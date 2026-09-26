@@ -1755,6 +1755,14 @@ jobs:
           cargo test --quiet --doc --workspace --locked
           --features rom-weaver-cli/typescript-types,rom-weaver-cli/wasm-app
 
+  emulator-runtime:
+    name: Emulator runtime
+    needs: changes
+    if: github.ref_type != 'tag' && needs.changes.outputs.rust == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/emulator-runtime.yml
+
   # Node-only lint and tests; Lighthouse runs in `webapp-lighthouse`.
   webapp-static:
     name: Webapp (static)
@@ -2121,6 +2129,7 @@ jobs:
         cli-linux-arm64,
         rust-macos,
         rust-windows,
+        emulator-runtime,
         webapp-static,
         webapp-lighthouse,
         webapp-browser,
@@ -2186,6 +2195,7 @@ jobs:
           '${{ needs.changes.outputs.rust }}'
           'rust-host=${{ needs.rust-host.result }}'
           'cli-platforms=${{ needs.cli-platforms.result }}'
+          'emulator-runtime=${{ needs.emulator-runtime.result }}'
 
       - name: Verify full native jobs
         if: ${{ !cancelled() }}
