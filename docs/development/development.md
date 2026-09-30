@@ -156,6 +156,14 @@ Use the repository's browser-test runner instead of invoking browser Vitest dire
 
 The runner runs the smallest file alone first, then starts the slowest files first. It orders by the durations recorded in `packages/rom-weaver-webapp/scripts/browser-test-durations.json` and estimates unrecorded files from size. Update that file when a test's runtime changes a lot. A stale or missing entry changes the order and which CI leg runs a file, never whether it runs.
 
+`tests/browser/verify-boot.browser.test.js` boots the patched NES sample in a hidden EmulatorJS player. It needs the pinned EmulatorJS files in `packages/rom-weaver-webapp/vendor/emulatorjs/data`. The `test:browser` scripts fetch them with `node scripts/ensure-emulatorjs.mjs`. Run that command yourself before you run the file alone:
+
+```bash
+cd packages/rom-weaver-webapp
+node scripts/ensure-emulatorjs.mjs
+node scripts/run-browser-tests.mjs tests/browser/verify-boot.browser.test.js
+```
+
 The fast end-to-end gate is also available separately:
 
 ```bash
