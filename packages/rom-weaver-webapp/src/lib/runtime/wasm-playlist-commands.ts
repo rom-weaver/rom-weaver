@@ -1,4 +1,5 @@
 import type { LogLevel } from "../../types/logging.ts";
+import type { RuntimeThreadBudgetInput } from "../../types/workflow-runtime-adapter.ts";
 import { createRomWeaverCommand } from "../../wasm/index.ts";
 import type {
   PlaylistDryRunPlan,
@@ -6,6 +7,7 @@ import type {
   RomWeaverRunJsonEvent,
 } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 import { getRomWeaverRunEventDetails } from "../../workers/rom-weaver/rom-weaver-run-events.ts";
+import { toThreadBudget } from "./compression-thread-budget.ts";
 import { toRomWeaverOptions } from "./run-options.ts";
 import { asRecord, ensureRomWeaverSuccess, getTerminalEvent } from "./run-result-parsing.ts";
 import { runRomWeaverJson } from "./wasm-command-shared.ts";
@@ -29,6 +31,8 @@ type RuntimePlaylistInput = {
   rename?: boolean;
   renameInPlace?: boolean;
   signal?: AbortSignal;
+  /** The Settings thread count; absent leaves the runner's default budget. */
+  threads?: RuntimeThreadBudgetInput;
 };
 
 const isStringArray = (value: unknown): value is string[] =>
@@ -69,6 +73,7 @@ const parsePlaylistPlan = (value: unknown): PlaylistDryRunPlan => {
 
 /** Run the engine's `playlist` command: a dry run plans, a run writes. */
 const runRomWeaverPlaylist = async (input: RuntimePlaylistInput, dryRun: boolean) => {
+  const threadArg = toThreadBudget(input.threads);
   const command = createRomWeaverCommand("playlist", {
     input: input.inputs,
     staged_paths: Object.fromEntries(input.knownPaths.map((path) => [path, path])),
@@ -79,6 +84,7 @@ const runRomWeaverPlaylist = async (input: RuntimePlaylistInput, dryRun: boolean
     ...(input.chd ? { chd: true } : {}),
     ...(input.codec ? { codec: input.codec } : {}),
     ...(input.renameInPlace ? { rename_in_place: true } : {}),
+    ...(threadArg ? { threads: threadArg } : {}),
   });
   const result = await runRomWeaverJson(
     { command, dry_run: dryRun },

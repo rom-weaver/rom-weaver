@@ -5,6 +5,7 @@ import type {
   PlaylistZipOptions,
 } from "../platform/browser/browser-playlist-api.ts";
 import type { Localizer } from "../presentation/localization/index.ts";
+import { useCreateSettings } from "../public/react/settings-context.tsx";
 import { useKeptZip } from "./use-kept-zip.ts";
 
 type PlaylistZipInput = PlaylistZipOptions & {
@@ -36,6 +37,7 @@ export function usePlaylistZip({
   setDone,
 }: PlaylistZipInput) {
   const { disposeZip, keepZip, keptZip, zipAbortRef } = useKeptZip();
+  const threads = useCreateSettings().workers?.threads;
   const [keptZipChoices, setKeptZipChoices] = useState("");
   const [zipPercent, setZipPercent] = useState<number | null>(null);
 
@@ -62,6 +64,7 @@ export function usePlaylistZip({
             if (!abort.signal.aborted && typeof event.percent === "number") setZipPercent(event.percent);
           },
           signal: abort.signal,
+          threads,
           zip: { chd, layout, rename },
         });
         if (!keepZip(output, abort.signal)) return;
