@@ -2962,9 +2962,8 @@ fn patch_apply_dcp_skips_optional_weave_cheats_like_other_patches() {
     assert!(output.path().is_file());
 }
 
-/// A single-track GD-ROM sheet whose data track is a cooked 2048-byte ISO
-/// payload preceded by `offset` zero bytes, with the GDI file-offset column
-/// pointing past that prefix (the layout from issue #1864).
+/// Writes a one-track GDI whose track holds `offset` zero bytes, then a cooked
+/// 2048-byte ISO. The offset column points past those zero bytes, as in issue #1864.
 fn write_dcp_offset_gdi(temp: &assert_fs::TempDir, offset: usize) -> Vec<u8> {
     let cooked = build_iso(
         &[IsoFile {
@@ -3042,8 +3041,7 @@ fn patch_apply_dcp_cooked_gdi_track_without_offset_rebuilds() {
 
 #[test]
 fn patch_apply_dcp_rejects_a_gdi_data_track_file_offset_by_name() {
-    // Issue #1864: the CHD path honors `track03.bin 2048`; a .dcp rebuild does not, so
-    // it must say so instead of claiming the disc has no GD-ROM data track.
+    // Issue #1864: the error must name the GDI offset, not report a missing track.
     for quoted in [false, true] {
         let temp = setup_temp_dir();
         write_dcp_offset_gdi(&temp, 2048);

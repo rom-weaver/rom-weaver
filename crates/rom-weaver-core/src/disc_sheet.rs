@@ -229,9 +229,9 @@ fn gdi_track_entries<'a>(text: &'a str, path: &Path) -> Result<Vec<GdiTrackEntry
     Ok(entries)
 }
 
-/// Read the `(file name, file offset)` pair of each track line in a `.gdi`
-/// sheet, in declaration order with repeated names kept. A track whose offset
-/// column is missing or not a number is left out.
+/// Read each track's `(file name, file offset)` pair from a `.gdi` sheet, in
+/// declaration order. Repeated names are kept. A track whose offset column is
+/// missing or not a number is left out.
 pub fn enumerate_gdi_file_offsets(path: &Path) -> Result<Vec<(String, u64)>> {
     let text = std::fs::read_to_string(path)?;
     Ok(gdi_track_entries(&text, path)?

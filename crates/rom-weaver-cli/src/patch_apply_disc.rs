@@ -62,8 +62,7 @@ fn sheet_directory(input: &Path) -> &Path {
     }
 }
 
-/// A read-only view of a file that starts `start` bytes in, so a GDI file
-/// offset can be probed without copying the track.
+/// A read-only view of a file that starts `start` bytes in.
 struct OffsetFile {
     file: fs::File,
     start: u64,
@@ -108,8 +107,8 @@ fn track_has_iso_at_offset(path: &Path, offset: u64) -> bool {
     .is_ok()
 }
 
-/// Every `.gdi` file offset declared for `name` across `sheet_paths`
-/// (non-`.gdi` sheets contribute nothing), paired with the declaring sheet.
+/// Returns each `.gdi` offset declared for `name`, paired with its sheet.
+/// Non-`.gdi` sheets are skipped.
 fn gdi_file_offsets(sheet_paths: &[PathBuf], name: &str) -> Result<Vec<(PathBuf, u64)>> {
     let mut offsets = Vec::new();
     for sheet in sheet_paths {
@@ -294,9 +293,8 @@ impl CliApp {
             }
         }
         // A `.gdi` may point a data track past a prefix in its file (`track03.bin 2048`).
-        // The CHD path honors that offset, but a `.dcp` rebuild reads and rewrites the
-        // track as a standalone raw MODE1/2352 file, so reject the layout by name
-        // instead of reporting a missing data track.
+        // The CHD path honors that offset. `.dcp` rebuilds write a raw track with
+        // no prefix, so they reject it.
         for &index in &order {
             let file = &files[index];
             for (sheet, offset) in gdi_file_offsets(sheet_paths, &file.name)? {
