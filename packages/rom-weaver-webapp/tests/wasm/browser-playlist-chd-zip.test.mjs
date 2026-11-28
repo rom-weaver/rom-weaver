@@ -15,9 +15,7 @@ const PANIC_TRACE = /\[rom-weaver-panic\]|wasi\.start threw/;
 const cueFor = (bin) =>
   new TextEncoder().encode(`FILE "${bin}" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n`);
 
-// The playlist command takes a thread budget, so the runner reserves workers for the CHD writer's
-// threads. Without it the writer's first thread spawn panicked ("failed to spawn thread") and the
-// run ended in a wasm `unreachable` trap.
+// The runner reserves workers for the CHD writer's threads, using the playlist thread budget.
 it("playlist --chd to a .zip compresses each disc without a wasm trap", async () => {
   await withTempFixture(async ({ dir, opfsHandle, worker }) => {
     const inputs = [];

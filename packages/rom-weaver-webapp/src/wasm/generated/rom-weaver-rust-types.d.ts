@@ -564,7 +564,6 @@ staged_paths?: { [key in string]: string }, input: Array<string>, output?: strin
 rename_in_place?: boolean,
 /**
  * `--chd` compresses each disc with this many threads, default `auto`.
- * The browser reserves workers from the requested count before the run starts.
  */
 threads?: ThreadBudget, };
 

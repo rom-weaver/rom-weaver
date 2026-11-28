@@ -3685,7 +3685,6 @@ pub struct PlaylistCommand {
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub rename_in_place: bool,
     /// `--chd` compresses each disc with this many threads, default `auto`.
-    /// The browser reserves workers from the requested count before the run starts.
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(

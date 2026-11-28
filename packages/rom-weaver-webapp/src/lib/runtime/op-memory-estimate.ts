@@ -69,7 +69,6 @@ const isSequentialPatch = (command: RomWeaverCommand): boolean =>
 
 /**
  * Estimate the scheduler reservation: one thread for patch apply/validate or trim, the full request for compress.
- * Playlist reserves the full request only for a real (not dry-run) `--chd` run and one thread otherwise.
  * Other commands scale with input size; a zero requested budget remains zero.
  */
 export function estimateScheduledThreads(
@@ -80,7 +79,7 @@ export function estimateScheduledThreads(
   if (requestedThreads <= 0) return 0;
   const command = readRomWeaverRunInputCommand(input);
   if (command.type === "trim" || isSequentialPatch(command)) return 1;
-  // Only the CHD writer starts threads; dry-run plans, `.m3u`-only runs, and non-CHD ZIPs run on one.
+  // Only a non-dry-run `--chd` run reserves the full budget; other playlist runs reserve one thread.
   if (command.type === "playlist")
     return command.args.chd === true && !isRomWeaverDryRunInput(input) ? requestedThreads : 1;
   // Preserve the requested compression budget because this estimate is also passed to the engine.
