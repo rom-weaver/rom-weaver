@@ -1117,7 +1117,11 @@ fn playlist_chd_writes_the_chd_compress_writes_for_each_disc() {
     for output in ["Game.zip", "roms"] {
         let out = temp.path().join(output);
         run_single_json_event(
-            &playlist_args(&inputs, out.to_str().expect("p"), &["--chd"]),
+            &playlist_args(
+                &inputs,
+                out.to_str().expect("p"),
+                &["--chd", "--threads", "2"],
+            ),
             0,
         );
         let folder = if output.ends_with(".zip") {

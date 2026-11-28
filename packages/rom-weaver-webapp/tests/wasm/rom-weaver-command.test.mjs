@@ -79,15 +79,16 @@ describe("rom-weaver command boundary helpers", () => {
     expect(collectRomWeaverRunInputPaths(command)).toEqual(["/work/game.sav"]);
   });
 
-  it("builds playlist commands and collects the disc paths without a thread budget", () => {
+  it("builds playlist commands and collects the disc paths with their thread budget", () => {
     const command = createRomWeaverCommand("playlist", {
       input: ["/work/Game (Disc 1).cue", "/work/Game (Disc 2).cue"],
       output: "/work/Game.m3u",
+      threads: 4,
     });
 
     expect(getRomWeaverCommandLabel(command)).toBe("playlist");
     expect(collectRomWeaverRunInputPaths(command)).toEqual(["/work/Game (Disc 1).cue", "/work/Game (Disc 2).cue"]);
-    expect(readRomWeaverRequestedThreadCount(command)).toBeNull();
+    expect(readRomWeaverRequestedThreadCount(command)).toBe(4);
   });
 
   it("builds cheat commands and collects only the local ROM path", () => {

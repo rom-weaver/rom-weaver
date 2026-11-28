@@ -570,6 +570,7 @@ Procedures: [Undo PPF in the browser](../how-to/undo-ppf-browser.md) and [Undo P
 | `--name GAME` | The game's name. Defaults to the `.zip` name, else the first disc's name without its extension and disc marker. Not valid with an `.m3u` output, which names the playlist itself. |
 | `--layout LAYOUT` | How a ZIP or folder output arranges the files (default `flat`). |
 | `--rename` | Name the discs `<game> (Disc N)` in playlist order, with their track files, sheets, and LibCrypt `.sbi` to match. Needs a ZIP or folder output. |
+| `-j`, `--threads auto\|N` | Threads for `--chd` compression and `zstd` ZIP output. Default `auto`. |
 | `--chd` | Compress each disc to CHD and list the `.chd` files. Needs a ZIP or folder output. |
 | `--codec CODEC` | Compression of a ZIP output: `store`, `deflate`, or `zstd` (default `deflate`). Not valid with another output. |
 | `--no-sort` | List the discs in the order given instead of by disc number. |

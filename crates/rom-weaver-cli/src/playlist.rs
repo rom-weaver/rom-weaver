@@ -1483,7 +1483,7 @@ impl CliApp {
         );
         let writes = job.writes();
         if job.kind == PlaylistOutput::Folder {
-            let context = self.context(ThreadBudget::default());
+            let context = self.context(args.threads);
             let compress_chd =
                 |chd: &ChdDisc, target: &Path| self.compress_disc_to_chd(chd, target, &context);
             write_playlist_folder(&job.output, &writes, &job.entries, &compress_chd)?;
@@ -1498,7 +1498,7 @@ impl CliApp {
             // `plan_job` refused an existing output, so a cancelled run may remove this one.
             rom_weaver_core::register_in_progress_output(&job.output);
             if job.kind == PlaylistOutput::Zip {
-                self.write_playlist_zip(&job, args.codec.clone())?;
+                self.write_playlist_zip(&job, args.codec.clone(), args.threads)?;
             } else {
                 let mut file = fs::OpenOptions::new()
                     .write(true)
@@ -1652,8 +1652,13 @@ impl CliApp {
         handler.create(&request, context).map(|_| ())
     }
 
-    fn write_playlist_zip(&self, job: &PlaylistJob, codec: Option<String>) -> Result<()> {
-        let context = self.context(ThreadBudget::default());
+    fn write_playlist_zip(
+        &self,
+        job: &PlaylistJob,
+        codec: Option<String>,
+        threads: ThreadBudget,
+    ) -> Result<()> {
+        let context = self.context(threads);
         let mut staged = Vec::new();
         let result = (|| {
             let mut inputs = Vec::with_capacity(job.entries.len());

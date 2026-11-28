@@ -241,6 +241,37 @@ describe("writeBrowserPlaylistZip", () => {
     }
   });
 
+  test("compresses discs big enough for threaded CHD hunks, reporting progress from 0 to 100", async () => {
+    // A CD hunk holds 8 sectors, so 600 sectors make 75 hunks.
+    // With a budget above one, the CHD writer spawns threads for discs of 2+ hunks.
+    // The playlist run must reserve them.
+    const sheet = (track) => `FILE "${track}" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n`;
+    const files = [1, 2].flatMap((number) => {
+      const name = `Game (Disc ${number})`;
+      return [
+        at(`${name}.cue`, [new File([sheet(`${name}.bin`)], `${name}.cue`)]),
+        at(`${name}.bin`, [new File([new Uint8Array(600 * SECTOR)], `${name}.bin`)]),
+      ];
+    });
+    const progress = [];
+    const output = await writeBrowserPlaylistZip({
+      files,
+      name: "Game",
+      onEvent: (event) => {
+        if (typeof event.percent === "number") progress.push(event.percent);
+      },
+      zip: { chd: true, layout: "flat", rename: false },
+    });
+    try {
+      expect(storedZipEntries(await readOutput(output)).size).toBe(3);
+      expect(progress.length).toBeGreaterThan(0);
+      expect(progress.every((value) => value >= 0 && value <= 100)).toBe(true);
+      expect(progress.at(-1)).toBe(100);
+    } finally {
+      await output.dispose();
+    }
+  });
+
   test("rejects a cancelled write, and the next write still works", async () => {
     const request = ff7Request({ layout: "flat", rename: true });
     await expect(writeBrowserPlaylistZip({ ...request, signal: AbortSignal.abort() })).rejects.toThrow();

@@ -412,6 +412,7 @@ fn in_place_args(dir: &Path, inputs: &[&str], name: Option<&str>) -> PlaylistCom
         flat: false,
         codec: None,
         rename_in_place: true,
+        threads: rom_weaver_core::ThreadBudget::default(),
     }
 }
 

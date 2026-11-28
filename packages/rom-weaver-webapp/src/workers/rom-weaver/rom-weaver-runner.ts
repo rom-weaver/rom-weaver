@@ -521,7 +521,7 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
   const requestedThreads = readRomWeaverRequestedThreadCount(commandOrRequest, { defaultThreads: threadBudget });
   const requested = romWeaverCommandSupportsThreads(command) ? (requestedThreads ?? threadBudget) : 0;
   const inputBytes = describeVirtualFilesForTrace(scopedActiveVirtualFiles).totalBytes;
-  const operationThreads = estimateScheduledThreads(command, inputBytes, requested);
+  const operationThreads = estimateScheduledThreads(commandOrRequest, inputBytes, requested);
   // Reserve the estimated working set from staged input sizes to prevent overlap that exhausts device memory.
   const operationBytes = estimateOpWorkingSetBytes(command, inputBytes);
 

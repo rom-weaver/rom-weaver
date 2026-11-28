@@ -561,7 +561,11 @@ staged_paths?: { [key in string]: string }, input: Array<string>, output?: strin
  * Plan renaming the discs `<game> (Disc N)` where they are, for the browser to carry out.
  * Only a dry run accepts it.
  */
-rename_in_place?: boolean, };
+rename_in_place?: boolean,
+/**
+ * `--chd` compresses each disc with this many threads, default `auto`.
+ */
+threads?: ThreadBudget, };
 
 export type PlaylistRename = {
 /**
