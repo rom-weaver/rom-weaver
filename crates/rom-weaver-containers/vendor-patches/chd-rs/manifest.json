@@ -203,6 +203,18 @@
       "tests": [
         "cargo test -p rom-weaver-containers --lib handlers_tests::tests::chd_create_codes_a_full_output_disk_as_storage_full -- --exact"
       ]
+    },
+    {
+      "file": "0016-rustdoc-links.patch",
+      "stage": "integration",
+      "reason": "Rustdoc cleanup: drop the redundant explicit crate::chd_rs link targets from intra-doc links so `cargo doc` reports no warnings.",
+      "upstream": {
+        "status": "project-specific",
+        "url": "https://github.com/SnowflakePowered/chd-rs"
+      },
+      "tests": [
+        "cargo doc -p rom-weaver-containers --no-deps --document-private-items"
+      ]
     }
   ]
 }

@@ -595,7 +595,7 @@ impl CliApp {
 }
 
 /// Sum the mapped ROM, recursively mirroring each partial tail to its bank size.
-/// Snes9x checksum_mirror_sum: https://github.com/snes9xgit/snes9x/blob/master/memmap.cpp
+/// Snes9x checksum_mirror_sum: <https://github.com/snes9xgit/snes9x/blob/master/memmap.cpp>
 fn sum_snes_mirrored_file(
     file: &mut File,
     start: usize,

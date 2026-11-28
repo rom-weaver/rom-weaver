@@ -46,7 +46,7 @@ const BPS_CREATE_FAST_INDEX_BYTES_PER_SLOT: u64 = 8;
 const BPS_CREATE_LOW_MEMORY_INDEX_BYTES_PER_SLOT: u64 = 4;
 
 /// Largest combined original + modified size whose estimated suffix-index memory, using the
-/// lower-memory index, still fits [`BPS_CREATE_MEMORY_LIMIT_BYTES`]. Pairs above this fail
+/// lower-memory index, still fits `BPS_CREATE_MEMORY_LIMIT_BYTES`. Pairs above this fail
 /// `bps_create_suffix_index_mode`, so callers SHOULD offer another format for them.
 pub const BPS_CREATE_MAX_COMBINED_INPUT_BYTES: u64 =
     bps_create_max_combined_input_bytes(BPS_CREATE_LOW_MEMORY_INDEX_BYTES_PER_SLOT);

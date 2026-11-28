@@ -295,7 +295,7 @@ impl UncompressedEntryProof {
     }
 }
 
-/// Iterator for [`Map`](crate::chd_rs::map::Map).
+/// Iterator for [`Map`].
 pub struct MapEntries<'a> {
     map: &'a Map,
     curr: usize,

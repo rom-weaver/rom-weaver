@@ -766,7 +766,7 @@ pub(crate) fn read_regular_archive_entry_prefixes_with_libarchive(
     })
 }
 
-/// [`rom_weaver_core::ContainerHandler::read_nested_entry_prefixes`] for a regular archive, with
+/// [`rom_weaver_core::ContainerHandlerOperations::read_nested_entry_prefixes`] for a regular archive, with
 /// member and inner entry names normalized as [`list_regular_archive_entries_with_libarchive`]
 /// reports them.
 pub(crate) fn read_nested_regular_archive_entry_prefixes_with_libarchive(

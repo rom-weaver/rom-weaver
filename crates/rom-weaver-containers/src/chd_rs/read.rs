@@ -9,7 +9,7 @@ use crate::chd_rs::error::Result;
 use crate::chd_rs::{Chd, Error, Hunk};
 use std::io::{BufRead, Cursor, Read, Seek, SeekFrom};
 
-/// Buffered `BufRead + Seek` adapter for [`Hunk`](crate::chd_rs::Hunk).
+/// Buffered `BufRead + Seek` adapter for [`Hunk`].
 pub struct HunkBufReader {
     inner: Cursor<Vec<u8>>,
 }
@@ -76,7 +76,7 @@ impl BufRead for HunkBufReader {
     }
 }
 
-/// Utility adapter for [`Chd`](crate::chd_rs::Chd) that implements `Read + Seek` over the logical
+/// Utility adapter for [`Chd`] that implements `Read + Seek` over the logical
 /// data of the CHD.
 ///
 /// `ChdReader` will allocate and manage intermediate buffers to support
@@ -93,7 +93,7 @@ pub struct ChdReader<F: Read + Seek> {
 }
 
 impl<F: Read + Seek> ChdReader<F> {
-    /// Create a new `ChdReader` from an opened [`Chd`](crate::chd_rs::Chd).
+    /// Create a new `ChdReader` from an opened [`Chd`].
     pub fn new(chd: Chd<F>) -> Self {
         ChdReader {
             chd,

@@ -379,7 +379,7 @@ pub(crate) fn coded_validation(code: &'static str, message: &'static str) -> Rom
 
 /// Stable code of the validation error for a patch that declares more output
 /// than a format allows. Two uses:
-/// - the whole declared output exceeds [`plausible_output_limit`]; carries
+/// - the whole declared output exceeds `plausible_output_limit`; carries
 ///   `format`, `output_size`, `limit`, `source_size` and `patch_size` fields;
 /// - a VCDIFF window declares a target over the per-window cap; carries only
 ///   `format`, `output_size` (the window size) and `limit` (the cap).

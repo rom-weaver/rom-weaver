@@ -18,8 +18,8 @@
 //! * CDZS (CD Zstandard)
 //!
 //! ## Iterating over hunks
-//! Because [`Hunk`](crate::chd_rs::Hunk) keeps a mutable reference to its owning
-//! [`Chd`](crate::chd_rs::Chd), direct iteration of hunks is not possible without
+//! Because [`Hunk`] keeps a mutable reference to its owning
+//! [`Chd`], direct iteration of hunks is not possible without
 //! Generic Associated Types. Instead, the hunk indices should be iterated over.
 //!
 //!```no_run

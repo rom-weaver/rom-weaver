@@ -30,7 +30,7 @@ pub const GBA_NINTENDO_LOGO: [u8; 156] = [
 ];
 
 /// Identify a standard GBA boot header before offering a checksum write.
-/// gbafix: https://github.com/devkitPro/gba-tools/blob/master/src/gbafix.c
+/// gbafix: <https://github.com/devkitPro/gba-tools/blob/master/src/gbafix.c>
 pub fn header_has_gba_boot_signature(prefix: &[u8]) -> bool {
     prefix.get(0x04..0xA0) == Some(GBA_NINTENDO_LOGO.as_slice()) && prefix.get(0xB2) == Some(&0x96)
 }

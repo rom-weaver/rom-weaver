@@ -35,7 +35,7 @@ pub trait CompressionCodec: CodecImplementation + CompressionCodecType + Send + 
 
 /// Trait for a codec that implements a known CHD codec type.
 pub trait CompressionCodecType {
-    /// Returns the known [`CodecType`](crate::chd_rs::header::CodecType) that this
+    /// Returns the known [`CodecType`] that this
     /// codec implements.
     fn codec_type(&self) -> CodecType
     where

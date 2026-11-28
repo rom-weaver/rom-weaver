@@ -7,7 +7,7 @@ use super::sys::{
 };
 
 /// IBM code page 437 for bytes 0x80-0xFF; the low half is ASCII.
-/// https://en.wikipedia.org/wiki/Code_page_437#Character_set
+/// <https://en.wikipedia.org/wiki/Code_page_437#Character_set>
 const CP437_HIGH: &str = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐\
 └┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u{a0}";
 
