@@ -6,7 +6,7 @@ import {
   resolveAppleMobileSharedMemoryMaximumPages,
   resolveMemoryCeilingBytes,
 } from "../../src/lib/runtime/op-memory-estimate.ts";
-import type { RomWeaverCommand } from "../../src/wasm/index.ts";
+import type { RomWeaverCommand, RomWeaverRunInput } from "../../src/wasm/index.ts";
 
 const MIB = 1024 * 1024;
 const GIB = 1024 * 1024 * 1024;
@@ -15,6 +15,10 @@ const BASE = 16 * MIB;
 const topLevel = (type: string): RomWeaverCommand => ({ args: {}, type }) as unknown as RomWeaverCommand;
 const patch = (patchType: string): RomWeaverCommand =>
   ({ args: { args: {}, type: patchType }, type: "patch" }) as unknown as RomWeaverCommand;
+
+const dryRun = (command: RomWeaverCommand): RomWeaverRunInput =>
+  ({ command, dry_run: true, output: {} }) as RomWeaverRunInput;
+const playlist = (args: object): RomWeaverCommand => ({ args, type: "playlist" }) as unknown as RomWeaverCommand;
 
 describe("estimateOpWorkingSetBytes", () => {
   it("returns the base estimate when the input size is unknown", () => {
@@ -145,6 +149,24 @@ describe("estimateScheduledThreads", () => {
     expect(estimateScheduledThreads(topLevel("compress"), 2 * MIB, 8)).toBe(8);
     expect(estimateScheduledThreads(topLevel("compress"), 1024 * MIB, 8)).toBe(8);
     expect(estimateScheduledThreads(topLevel("compress"), 48 * MIB, 8)).toBe(8);
+  });
+
+  it("gives a CHD playlist its full requested thread count", () => {
+    expect(estimateScheduledThreads(playlist({ chd: true }), 2 * MIB, 8)).toBe(8);
+    expect(estimateScheduledThreads(playlist({ chd: true }), 1024 * MIB, 8)).toBe(8);
+  });
+
+  it("reserves one thread for a CHD playlist dry run", () => {
+    expect(estimateScheduledThreads(dryRun(playlist({ chd: true })), 1024 * MIB, 8)).toBe(1);
+  });
+
+  it("reserves one thread for a playlist that does not write CHD", () => {
+    expect(estimateScheduledThreads(playlist({}), 1024 * MIB, 8)).toBe(1);
+    expect(estimateScheduledThreads(playlist({ chd: false }), 1024 * MIB, 8)).toBe(1);
+  });
+
+  it("keeps a zero requested budget at zero for a CHD playlist", () => {
+    expect(estimateScheduledThreads(playlist({ chd: true }), 1024 * MIB, 0)).toBe(0);
   });
 
   it("never exceeds the requested thread count", () => {

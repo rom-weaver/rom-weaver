@@ -242,7 +242,8 @@ describe("writeBrowserPlaylistZip", () => {
   });
 
   test("compresses discs big enough for threaded CHD hunks, reporting progress from 0 to 100", async () => {
-    // Discs of a few hunks make the CHD writer spawn threads, which the playlist run has to reserve.
+    // A CD hunk holds 8 sectors, so each 600-sector disc spans 75 hunks. The CHD writer spawns worker threads
+    // for any disc of 2 or more hunks, and the playlist run has to reserve them.
     const sheet = (track) => `FILE "${track}" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n`;
     const files = [1, 2].flatMap((number) => {
       const name = `Game (Disc ${number})`;

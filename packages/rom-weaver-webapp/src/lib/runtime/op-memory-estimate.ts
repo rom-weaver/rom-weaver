@@ -1,5 +1,6 @@
 import { hasMobileToken, isAppleMobileWebKit } from "../../platform/shared/webkit-runtime.ts";
-import type { RomWeaverCommand } from "../../wasm/index.ts";
+import type { RomWeaverCommand, RomWeaverRunInput } from "../../wasm/index.ts";
+import { isRomWeaverDryRunInput, readRomWeaverRunInputCommand } from "../../wasm/rom-weaver-command.ts";
 
 // Stage 2 memory-aware admission. These estimates are deliberately coarse: their only job is to keep
 // the scheduler from overlapping operations whose *combined* working set would exhaust the device. The
@@ -68,15 +69,20 @@ const isSequentialPatch = (command: RomWeaverCommand): boolean =>
 
 /**
  * Estimate the scheduler reservation: one thread for patch apply/validate or trim, the full request for compress.
+ * Playlist reserves the full request only for a real (not dry-run) `--chd` run and one thread otherwise.
  * Other commands scale with input size; a zero requested budget remains zero.
  */
 export function estimateScheduledThreads(
-  command: RomWeaverCommand,
+  input: RomWeaverRunInput,
   inputBytes: number,
   requestedThreads: number,
 ): number {
   if (requestedThreads <= 0) return 0;
+  const command = readRomWeaverRunInputCommand(input);
   if (command.type === "trim" || isSequentialPatch(command)) return 1;
+  // Only the CHD writer starts threads; dry-run plans, `.m3u`-only runs, and non-CHD ZIPs run on one.
+  if (command.type === "playlist")
+    return command.args.chd === true && !isRomWeaverDryRunInput(input) ? requestedThreads : 1;
   // Preserve the requested compression budget because this estimate is also passed to the engine.
   // A size-based reduction would restrict formats that can parallelize small inputs.
   if (command.type === "compress") return requestedThreads;

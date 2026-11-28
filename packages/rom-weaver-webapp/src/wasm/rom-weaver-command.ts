@@ -204,6 +204,10 @@ export function readRomWeaverRunInputCommand(input: RomWeaverRunInput): RomWeave
   return isRomWeaverRunRequestLike(input) ? input.command : input;
 }
 
+export function isRomWeaverDryRunInput(input: RomWeaverRunInput): boolean {
+  return isRomWeaverRunRequestLike(input) && input.dry_run === true;
+}
+
 export function readRomWeaverRunRequestCommand(request: RomWeaverRunRequest): RomWeaverCommand {
   return request.command;
 }
