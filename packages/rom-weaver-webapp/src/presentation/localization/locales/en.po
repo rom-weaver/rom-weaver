@@ -2340,6 +2340,16 @@ msgstr "Saving into a folder, or renaming discs where they are, needs Chrome or 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.zipCreate"
+msgstr "Create {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.zipReady"
+msgstr "{fileName} is ready. Select the download button to save it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipDownload"
 msgstr "Download {fileName}"
 

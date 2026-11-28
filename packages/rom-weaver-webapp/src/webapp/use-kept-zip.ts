@@ -4,17 +4,17 @@ import type { PublicOutput } from "../types/workflow-runtime-types.ts";
 /**
  * Holds the last ZIP a form wrote. `saveAs` returns once the browser starts reading the file.
  * The ZIP MUST stay in storage until it is replaced. Disposing it early cancels a large download
- * mid-transfer. Unmounting aborts the write in `zipAbortRef` and frees the kept ZIP.
+ * mid-transfer. `keptZip` is the held ZIP, for a later save. Unmounting aborts the write in `zipAbortRef` and frees the kept ZIP.
  */
 export function useKeptZip() {
   const zipAbortRef = useRef<AbortController | null>(null);
   const keptZipRef = useRef<PublicOutput | null>(null);
-  const [zipKept, setZipKept] = useState(false);
+  const [keptZip, setKeptZip] = useState<PublicOutput | null>(null);
 
   const disposeZip = useCallback(() => {
     const old = keptZipRef.current;
     keptZipRef.current = null;
-    setZipKept(false);
+    setKeptZip(null);
     void old?.dispose();
   }, []);
 
@@ -25,7 +25,7 @@ export function useKeptZip() {
       return false;
     }
     keptZipRef.current = output;
-    setZipKept(true);
+    setKeptZip(output);
     return true;
   }, []);
 
@@ -37,5 +37,5 @@ export function useKeptZip() {
     [disposeZip],
   );
 
-  return { disposeZip, keepZip, zipAbortRef, zipKept };
+  return { disposeZip, keepZip, keptZip, zipAbortRef, zipKept: !!keptZip };
 }

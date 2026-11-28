@@ -2340,6 +2340,16 @@ msgstr "Guardar en una carpeta o renombrar los discos donde están requiere Chro
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.zipCreate"
+msgstr "Crear {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.zipReady"
+msgstr "{fileName} está listo. Selecciona el botón de descarga para guardarlo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipDownload"
 msgstr "Descargar {fileName}"
 

@@ -2038,6 +2038,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Saving into a folder, or renaming discs where they are, needs Chrome or Edge on a computer. In any browser, you can download a ZIP with the playlist and the discs.",
   }),
+  "ui.playlist.zipCreate": msg({ id: "ui.playlist.zipCreate", message: "Create {fileName}" }),
+  "ui.playlist.zipReady": msg({
+    id: "ui.playlist.zipReady",
+    message: "{fileName} is ready. Select the download button to save it.",
+  }),
   "ui.playlist.zipDownload": msg({ id: "ui.playlist.zipDownload", message: "Download {fileName}" }),
   "ui.playlist.zipCreating": msg({ id: "ui.playlist.zipCreating", message: "Creating {fileName}…" }),
   "ui.playlist.zipCreatingPercent": msg({

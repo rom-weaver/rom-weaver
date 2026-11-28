@@ -320,6 +320,14 @@ const enabledButton = async (selector) => {
   return document.querySelector(selector);
 };
 
+/** Writes the ZIP with the first tap, then saves it with the separate download tap. */
+const createAndDownloadZip = async () => {
+  await enabledButton("#playlist-create-zip");
+  document.querySelector("#playlist-create-zip").click();
+  await enabledButton("#playlist-download-zip");
+  return commands.clickAndReadDownload("#playlist-download-zip");
+};
+
 const buttonNamed = (label) =>
   [...document.querySelectorAll("#playlist-container button")].find((button) => button.textContent.trim() === label);
 
@@ -361,9 +369,8 @@ test("renames the discs in the picked folder where the browser can move files, a
     const picker = document.querySelector("#playlist-input-picker");
     picker.files = transfer.files;
     picker.dispatchEvent(new Event("change", { bubbles: true }));
-    await enabledButton("#playlist-download-zip");
     expect(document.querySelector("#playlist-download")).toBeNull();
-    const plain = await commands.clickAndReadDownload("#playlist-download-zip");
+    const plain = await createAndDownloadZip();
     expect(plain.suggestedFilename).toBe("ff7.zip");
     expect(atob(plain.contentBase64)).toContain("ff7.disc01.cue\nff7.disc02.cue\n");
     expect(document.querySelector("#playlist-save-folder").disabled).toBe(true);
@@ -372,8 +379,7 @@ test("renames the discs in the picked folder where the browser can move files, a
     await expect.poll(() => rename.disabled).toBe(false);
     rename.click();
     await expect.poll(() => document.querySelector("#playlist-bundle")).toBeTruthy();
-    await expect.poll(() => document.querySelector("#playlist-download-zip").disabled).toBe(false);
-    const zip = await commands.clickAndReadDownload("#playlist-download-zip");
+    const zip = await createAndDownloadZip();
     expect(zip.suggestedFilename).toBe("ff7.zip");
     const text = atob(zip.contentBase64);
     expect(text).toContain("ff7 (Disc 1).cue\nff7 (Disc 2).cue\n");
@@ -463,8 +469,7 @@ test("plans a playlist for discs named only by number once a game name is typed"
     .poll(() => document.querySelector('#playlist-container [role="alert"]')?.textContent ?? "")
     .toContain("Type a game name");
   typeInto(document.querySelector("#playlist-name"), "FF7");
-  await enabledButton("#playlist-download-zip");
-  const download = await commands.clickAndReadDownload("#playlist-download-zip");
+  const download = await createAndDownloadZip();
   expect(download.suggestedFilename).toBe("FF7.zip");
   expect(atob(download.contentBase64)).toContain("Disc 1.cue\nDisc 2.cue\n");
 });
