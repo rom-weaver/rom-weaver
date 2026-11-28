@@ -27,6 +27,7 @@ const isPlaylistFinished = (event: RomWeaverRunJsonEvent) =>
  *
  * The engine reports each disc's CHD compression and then the ZIP store, each from 0 to 100.
  * Each compressed disc takes an equal slice of the whole and the store takes a smaller last one.
+ * With no disc compressed, the store takes the whole bar.
  * The result never falls, and stays under 100 until the playlist command reports it is done.
  * It returns `null` for an event that carries no percent.
  */
