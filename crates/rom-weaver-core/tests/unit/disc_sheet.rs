@@ -27,3 +27,21 @@ fn source_names_preserve_case_and_repeated_declarations() {
         assert_eq!(references.referenced_files, ["track.bin"]);
     }
 }
+
+#[test]
+fn gdi_file_offsets_pair_each_track_name_with_its_offset_column() {
+    let temp = assert_fs::TempDir::new().expect("temp");
+    let path = temp.path().join("disc.gdi");
+    std::fs::write(
+        &path,
+        "3\n1 0 4 2048 \"track 01.bin\" 0\n2 10 4 2048 track02.raw 2048\n3 20 4 2048 track03.bin bad\n",
+    )
+    .expect("sheet");
+    assert_eq!(
+        enumerate_gdi_file_offsets(&path).expect("offsets"),
+        [
+            ("track 01.bin".to_string(), 0),
+            ("track02.raw".to_string(), 2048)
+        ]
+    );
+}

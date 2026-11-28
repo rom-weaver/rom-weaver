@@ -95,12 +95,9 @@ impl std::io::Seek for OffsetFile {
 
 /// Whether `path` holds a GD-ROM ISO9660 filesystem starting `offset` bytes in.
 fn track_has_iso_at_offset(path: &Path, offset: u64) -> bool {
-    let Ok(mut file) = fs::File::open(path) else {
+    let Ok(file) = fs::File::open(path) else {
         return false;
     };
-    if std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(offset)).is_err() {
-        return false;
-    }
     crate::gdrom::GdRomFs::open(
         std::io::BufReader::new(OffsetFile {
             file,
@@ -111,53 +108,21 @@ fn track_has_iso_at_offset(path: &Path, offset: u64) -> bool {
     .is_ok()
 }
 
-/// Split one leading whitespace- or quote-delimited token off `text`.
-fn split_sheet_token(text: &str) -> Option<(&str, &str)> {
-    let trimmed = text.trim_start();
-    if trimmed.is_empty() {
-        return None;
-    }
-    if let Some(rest) = trimmed.strip_prefix('"') {
-        let end = rest.find('"')?;
-        Some((&rest[..end], &rest[end + 1..]))
-    } else {
-        let end = trimmed.find(char::is_whitespace).unwrap_or(trimmed.len());
-        Some((&trimmed[..end], &trimmed[end..]))
-    }
-}
-
-/// Parse the file-offset column of one `.gdi` track line, returning
-/// `(file name, offset)`. `None` for the header line or a malformed entry.
-fn parse_gdi_line_offset(line: &str) -> Option<(&str, u64)> {
-    let mut rest = line;
-    for _ in 0..4 {
-        rest = split_sheet_token(rest)?.1;
-    }
-    let (name, rest) = split_sheet_token(rest)?;
-    let (offset, _) = split_sheet_token(rest)?;
-    Some((name, offset.parse().ok()?))
-}
-
 /// Every `.gdi` file offset declared for `name` across `sheet_paths`
 /// (non-`.gdi` sheets contribute nothing), paired with the declaring sheet.
-fn gdi_file_offsets(sheet_paths: &[PathBuf], name: &str) -> Vec<(PathBuf, u64)> {
+fn gdi_file_offsets(sheet_paths: &[PathBuf], name: &str) -> Result<Vec<(PathBuf, u64)>> {
     let mut offsets = Vec::new();
     for sheet in sheet_paths {
         if detect_disc_sheet(sheet) != Some(DiscSheetKind::Gdi) {
             continue;
         }
-        let Ok(text) = fs::read_to_string(sheet) else {
-            continue;
-        };
-        for line in text.lines() {
-            if let Some((line_name, offset)) = parse_gdi_line_offset(line)
-                && line_name.eq_ignore_ascii_case(name)
-            {
+        for (line_name, offset) in rom_weaver_core::enumerate_gdi_file_offsets(sheet)? {
+            if line_name.eq_ignore_ascii_case(name) {
                 offsets.push((sheet.clone(), offset));
             }
         }
     }
-    offsets
+    Ok(offsets)
 }
 
 fn discover_disc_refs(input: &Path, kind: DiscSheetKind) -> Result<(Vec<PathBuf>, Vec<String>)> {
@@ -324,16 +289,7 @@ impl CliApp {
             std::cmp::Reverse(fs::metadata(&files[i].path).map(|m| m.len()).unwrap_or(0))
         });
         for &index in &order {
-            let file = match fs::File::open(&files[index].path) {
-                Ok(file) => file,
-                Err(_) => continue,
-            };
-            if crate::gdrom::GdRomFs::open(
-                std::io::BufReader::new(file),
-                crate::gdrom::GD_HIGH_DENSITY_START_LBA,
-            )
-            .is_ok()
-            {
+            if track_has_iso_at_offset(&files[index].path, 0) {
                 return Ok(index);
             }
         }
@@ -343,7 +299,7 @@ impl CliApp {
         // instead of reporting a missing data track.
         for &index in &order {
             let file = &files[index];
-            for (sheet, offset) in gdi_file_offsets(sheet_paths, &file.name) {
+            for (sheet, offset) in gdi_file_offsets(sheet_paths, &file.name)? {
                 if offset > 0 && track_has_iso_at_offset(&file.path, offset) {
                     debug!(track = %file.path.display(), offset, "GD-ROM data track starts at a GDI file offset");
                     return Err(RomWeaverError::Validation(format!(

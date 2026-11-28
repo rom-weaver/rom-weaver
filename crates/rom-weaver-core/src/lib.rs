@@ -51,7 +51,8 @@ pub use context::{
 };
 pub use disc_sheet::{
     DiscSheetKind, DiscSheetRefs, detect_disc_sheet, enumerate_disc_sheet_file_names,
-    enumerate_disc_sheet_refs, parse_disc_sheet_refs_from_text, sibling_gdi_path,
+    enumerate_disc_sheet_refs, enumerate_gdi_file_offsets, parse_disc_sheet_refs_from_text,
+    sibling_gdi_path,
 };
 pub use env::{app_version, env_u64, env_u64_opt};
 pub use error::{
