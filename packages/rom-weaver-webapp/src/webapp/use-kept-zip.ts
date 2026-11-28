@@ -37,5 +37,5 @@ export function useKeptZip() {
     [disposeZip],
   );
 
-  return { disposeZip, keepZip, keptZip, zipAbortRef, zipKept: !!keptZip };
+  return { disposeZip, keepZip, keptZip, zipAbortRef };
 }

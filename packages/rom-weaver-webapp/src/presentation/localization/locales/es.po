@@ -2346,7 +2346,7 @@ msgstr "Crear {fileName}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipReady"
-msgstr "{fileName} está listo. Selecciona el botón de descarga para guardarlo."
+msgstr "{fileName} está listo. Si no se descargó, selecciona el botón de descarga."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

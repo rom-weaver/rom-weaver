@@ -320,12 +320,14 @@ const enabledButton = async (selector) => {
   return document.querySelector(selector);
 };
 
-/** Writes the ZIP with the first tap, then saves it with the separate download tap. */
+/** Writes the ZIP with the first tap, which also saves it, then saves it again with the download tap. */
 const createAndDownloadZip = async () => {
   await enabledButton("#playlist-create-zip");
-  document.querySelector("#playlist-create-zip").click();
+  const saved = await commands.clickAndReadDownload("#playlist-create-zip");
   await enabledButton("#playlist-download-zip");
-  return commands.clickAndReadDownload("#playlist-download-zip");
+  const retried = await commands.clickAndReadDownload("#playlist-download-zip");
+  expect(retried).toEqual(saved);
+  return saved;
 };
 
 const buttonNamed = (label) =>
@@ -369,8 +371,8 @@ test("renames the discs in the picked folder where the browser can move files, a
     const picker = document.querySelector("#playlist-input-picker");
     picker.files = transfer.files;
     picker.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(document.querySelector("#playlist-download")).toBeNull();
     const plain = await createAndDownloadZip();
+    expect(document.querySelector("#playlist-download")).toBeNull();
     expect(plain.suggestedFilename).toBe("ff7.zip");
     expect(atob(plain.contentBase64)).toContain("ff7.disc01.cue\nff7.disc02.cue\n");
     expect(document.querySelector("#playlist-save-folder").disabled).toBe(true);
@@ -407,6 +409,9 @@ test("renames the discs in the picked folder where the browser can move files, a
   await expect
     .poll(() => document.querySelector("#playlist-entries")?.textContent ?? "")
     .toContain("Final Fantasy VII (Disc 2).cue");
+  // The plan that follows the new read has ended once the playlist can be saved into the folder.
+  await enabledButton("#playlist-save-folder");
+  expect(document.querySelector("#playlist-container")?.textContent ?? "").toContain("Renamed 5 files");
   expect(document.querySelector('#playlist-container [role="alert"]')).toBeNull();
 
   expect(await listFolder(folder)).toEqual({

@@ -2041,7 +2041,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.playlist.zipCreate": msg({ id: "ui.playlist.zipCreate", message: "Create {fileName}" }),
   "ui.playlist.zipReady": msg({
     id: "ui.playlist.zipReady",
-    message: "{fileName} is ready. Select the download button to save it.",
+    message: "{fileName} is ready. If it did not download, select the download button.",
   }),
   "ui.playlist.zipDownload": msg({ id: "ui.playlist.zipDownload", message: "Download {fileName}" }),
   "ui.playlist.zipCreating": msg({ id: "ui.playlist.zipCreating", message: "Creating {fileName}…" }),

@@ -78,10 +78,10 @@ const zipOutput = () => ({
   saveAs: vi.fn(async () => undefined),
 });
 
-/** Write the ZIP with the first tap and wait for its separate download button. */
+/** Write the ZIP with the first tap and wait for the download button that retries the save. */
 const createZip = async (create: HTMLElement) => {
   fireEvent.click(create);
-  await screen.findByText("Game.zip is ready. Select the download button to save it.");
+  await screen.findByText("Game.zip is ready. If it did not download, select the download button.");
   return screen.getByRole("button", { name: "Download Game.zip" });
 };
 
@@ -110,14 +110,16 @@ describe("PlaylistForm", () => {
     expect(support.writeZip).toHaveBeenCalledWith(
       expect.objectContaining({ zip: { chd: false, layout: "flat", rename: false } }),
     );
-    // The save needs a tap of its own: the one that wrote the ZIP is too old for an iOS share sheet.
+    // The write saves the ZIP without a tap, as Trim does. That save is not interactive: the tap that
+    // wrote the ZIP is too old for an iOS share sheet.
     expect(output.prepareDownload).toHaveBeenCalledTimes(1);
-    expect(output.saveAs).not.toHaveBeenCalled();
+    expect(output.saveAs).toHaveBeenCalledTimes(1);
+    expect(output.saveAs).toHaveBeenCalledWith({ fileName: "Game.zip" });
 
     fireEvent.click(save);
     await screen.findByText("Downloaded Game.zip");
-    expect(output.saveAs).toHaveBeenCalledTimes(1);
-    expect(output.saveAs).toHaveBeenCalledWith({ fileName: "Game.zip", interactive: true });
+    expect(output.saveAs).toHaveBeenCalledTimes(2);
+    expect(output.saveAs).toHaveBeenLastCalledWith({ fileName: "Game.zip", interactive: true });
     expect(support.writeZip).toHaveBeenCalledTimes(1);
   });
 
@@ -130,7 +132,7 @@ describe("PlaylistForm", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Rename the discs/ }));
     await screen.findByRole("button", { name: "Create Game.zip" });
     expect(screen.queryByRole("button", { name: "Download Game.zip" })).toBeNull();
-    expect(output.saveAs).not.toHaveBeenCalled();
+    expect(output.saveAs).toHaveBeenCalledTimes(1);
   });
 
   it("asks for the game's folder before saving into it or renaming in Chrome and Edge", async () => {
@@ -211,6 +213,50 @@ describe("PlaylistForm", () => {
     } finally {
       Reflect.deleteProperty(window, "showDirectoryPicker");
     }
+  });
+
+  it("keeps the rename notice after the folder is read again and planned again", async () => {
+    support.canWrite = true;
+    const folder = folderHandle("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
+    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => folder });
+    vi.mocked(planBrowserPlaylist).mockImplementation(async ({ renameInPlace }) =>
+      renameInPlace ? { ...PLAN, renames: [{ from: "Game CD1.cue", to: "Game (Disc 1).cue" }] } : PLAN,
+    );
+    try {
+      render(<PlaylistForm onSessionChange={vi.fn()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Open game folder" }));
+      const renameDiscs = await screen.findByRole("checkbox", { name: /Rename the discs/ });
+      await waitFor(() => expect((renameDiscs as HTMLInputElement).disabled).toBe(false));
+      fireEvent.click(renameDiscs);
+      const rename = await screen.findByRole("button", { name: "Rename discs and save playlist" });
+      await waitFor(() => expect((rename as HTMLButtonElement).disabled).toBe(false));
+
+      const plansBefore = vi.mocked(planBrowserPlaylist).mock.calls.length;
+      fireEvent.click(rename);
+      await screen.findByText("Renamed 1 file and saved Game.m3u in A");
+      // Reading the folder again plans again; the plan that follows MUST leave the notice.
+      await waitFor(() => expect(vi.mocked(planBrowserPlaylist).mock.calls.length).toBeGreaterThan(plansBefore));
+      const create = screen.getByRole("button", { name: "Create Game.zip" });
+      await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false));
+      expect(screen.getByText("Renamed 1 file and saved Game.m3u in A")).toBeTruthy();
+    } finally {
+      Reflect.deleteProperty(window, "showDirectoryPicker");
+    }
+  });
+
+  it("shows the ZIP is ready again when the choices return to the ones it was written for", async () => {
+    support.writeZip.mockResolvedValue(zipOutput());
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    await createZip(await dropDiscs());
+    const ready = "Game.zip is ready. If it did not download, select the download button.";
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Rename the discs/ }));
+    await screen.findByRole("button", { name: "Create Game.zip" });
+    expect(screen.queryByText(ready)).toBeNull();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Rename the discs/ }));
+    await screen.findByRole("button", { name: "Download Game.zip" });
+    expect(screen.getByText(ready)).toBeTruthy();
   });
 
   it("renames into a ZIP instead when the chosen game keeps its discs in subfolders", async () => {
@@ -353,7 +399,7 @@ describe("PlaylistForm", () => {
     expect(second.saveAs).not.toHaveBeenCalled();
     secondWrite.finish?.();
     fireEvent.click(await screen.findByRole("button", { name: "Download Game.zip" }));
-    await waitFor(() => expect(second.saveAs).toHaveBeenCalled());
+    await waitFor(() => expect(second.saveAs).toHaveBeenLastCalledWith({ fileName: "Game.zip", interactive: true }));
     expect(second.dispose).not.toHaveBeenCalled();
   });
 

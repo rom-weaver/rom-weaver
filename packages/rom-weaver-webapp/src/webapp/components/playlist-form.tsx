@@ -24,7 +24,7 @@ import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PlaylistLayout } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 import { useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { trackFilePicker } from "../file-picker-state.ts";
-import { useKeptZip } from "../use-kept-zip.ts";
+import { usePlaylistZip } from "../use-playlist-zip.ts";
 
 const PLAYLIST_ACTIVITY_KEY = "playlist";
 // A game folder holds discs, their tracks, and maybe one folder per disc; deeper trees are not games.
@@ -81,7 +81,7 @@ const isAbort = (error: unknown) => error instanceof DOMException && error.name 
 const isAllAtTop = (plan: BrowserPlaylistPlan) => plan.discs.every((disc) => !disc.path.includes("/"));
 
 /** The game's name, which names the playlist and the ZIP. */
-const getGameName = (plan: BrowserPlaylistPlan) => plan.file_name.replace(/\.m3u$/i, "");
+const getGameName = (plan: BrowserPlaylistPlan | null) => plan?.file_name.replace(/\.m3u$/i, "") ?? "";
 
 // In-place renaming changes the picked folder. It needs a writable folder, every disc at the top,
 // and the playlist beside them. Any other rename or layout, or discs compressed to CHD, go into a ZIP.
@@ -282,7 +282,7 @@ const GameNameField = ({ name, plan, problem, locked, onChange }: GameNameFieldP
           disabled={locked}
           id="playlist-name"
           onChange={(event) => onChange(event.currentTarget.value)}
-          placeholder={plan ? getGameName(plan) : ""}
+          placeholder={getGameName(plan)}
           spellCheck={false}
           type="text"
           value={name}
@@ -590,7 +590,6 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const [reasonFromRename, setReasonFromRename] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
-  const [zipPercent, setZipPercent] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const folderInputRef = useRef<HTMLInputElement | null>(null);
@@ -599,24 +598,50 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const surveyRef = useRef<BrowserPlaylistPlan | null>(null);
   const plannedSourceRef = useRef<PlaylistSource | null>(null);
   const busyRef = useRef(false);
-  // The choices the kept ZIP was written for; it is stale once they change.
-  const [keptZipChoices, setKeptZipChoices] = useState("");
-  const { disposeZip, keepZip, keptZip, zipAbortRef, zipKept } = useKeptZip();
   const nameProblem = checkGameName(name);
+
+  const runAction = async (kind: NonNullable<typeof busy>, action: () => Promise<void>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(kind);
+    setError("");
+    setDone("");
+    try {
+      await action();
+    } catch (cause) {
+      if (!isAbort(cause)) setError(getErrorMessage(cause));
+    } finally {
+      busyRef.current = false;
+      setBusy(null);
+    }
+  };
+
+  const { createZip, disposeZip, downloadZip, keptZip, notice, writtenZip, zipAbortRef, zipPercent } = usePlaylistZip({
+    chd,
+    done,
+    files: source?.files,
+    gameName: getGameName(plan),
+    layout,
+    localizer,
+    plan,
+    rename,
+    runAction,
+    setDone,
+  });
 
   useEffect(() => {
     // Read after hydration: the prerendered page cannot know the browser.
     setCanWriteFolders(canWritePlaylistFolders());
   }, []);
   useEffect(() => {
-    onSessionChange(busy === "rename" || busy === "zip" || zipKept);
-  }, [busy, onSessionChange, zipKept]);
+    onSessionChange(busy === "rename" || busy === "zip" || !!keptZip);
+  }, [busy, keptZip, onSessionChange]);
   useEffect(() => {
     setWorkbenchActivity(
       PLAYLIST_ACTIVITY_KEY,
-      getPlaylistActivity({ busy: !!busy, done, error, hasSource: !!source, localizer, planning }),
+      getPlaylistActivity({ busy: !!busy, done: notice, error, hasSource: !!source, localizer, planning }),
     );
-  }, [busy, done, error, localizer, planning, source]);
+  }, [busy, error, localizer, notice, planning, source]);
   useEffect(() => () => setWorkbenchActivity(PLAYLIST_ACTIVITY_KEY, { state: "idle" }), []);
 
   const games = useMemo(() => [...new Set((survey?.discs ?? []).map((disc) => disc.game))], [survey]);
@@ -667,7 +692,6 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
               onPlan: (next) => {
                 setPlan(next);
                 setError("");
-                setDone("");
               },
               onSurvey: (all) => {
                 if (!request.typedName) surveyRef.current = all;
@@ -727,22 +751,6 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     pageDrop.onConsumed?.();
   }, [addFiles, pageDrop]);
 
-  const runAction = async (kind: NonNullable<typeof busy>, action: () => Promise<void>) => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(kind);
-    setError("");
-    setDone("");
-    try {
-      await action();
-    } catch (cause) {
-      if (!isAbort(cause)) setError(getErrorMessage(cause));
-    } finally {
-      busyRef.current = false;
-      setBusy(null);
-    }
-  };
-
   const openFolder = () => {
     const picker = (window as DirectoryPickerWindow).showDirectoryPicker;
     // Check now rather than read canWriteFolders: it is set after the first render, and a click can come first.
@@ -797,57 +805,6 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     });
   };
 
-  const zipChoices = plan ? JSON.stringify([getGameName(plan), plan.discs, chd, layout, rename]) : "";
-  const writtenZip = keptZip && keptZipChoices === zipChoices ? keptZip : null;
-
-  const createZip = () => {
-    if (!(plan && source)) return;
-    const { discs } = plan;
-    const name = getGameName(plan);
-    const choices = zipChoices;
-    void runAction("zip", async () => {
-      const abort = new AbortController();
-      zipAbortRef.current = abort;
-      setZipPercent(null);
-      // Free the last ZIP first. A second one then needs no more free space than the first.
-      disposeZip();
-      try {
-        const { writeBrowserPlaylistZip } = await import("../../platform/browser/browser-playlist-api.ts");
-        const output = await writeBrowserPlaylistZip({
-          discs: discs.map((disc) => disc.path),
-          files: source.files,
-          name,
-          onEvent: (event) => {
-            if (!abort.signal.aborted && typeof event.percent === "number") setZipPercent(event.percent);
-          },
-          signal: abort.signal,
-          zip: { chd, layout, rename },
-        });
-        if (!keepZip(output, abort.signal)) return;
-        // Warm the snapshot so the download tap reaches the share sheet before its activation expires.
-        void output.prepareDownload?.().catch(() => undefined);
-        setKeptZipChoices(choices);
-        setDone(localizer.message("ui.playlist.zipReady", { fileName: `${name}.zip` }));
-      } catch (cause) {
-        if (!abort.signal.aborted) throw cause;
-      } finally {
-        zipAbortRef.current = null;
-        setZipPercent(null);
-      }
-    });
-  };
-
-  // The tap that saves the written ZIP. It MUST be a tap of its own: after the long write, the one that
-  // started it is too old for an installed iOS web app's share sheet.
-  const downloadZip = () => {
-    const output = writtenZip;
-    if (!output) return;
-    void runAction("download", async () => {
-      await output.saveAs({ fileName: output.fileName, interactive: true });
-      setDone(localizer.message("ui.playlist.doneZip", { fileName: output.fileName }));
-    });
-  };
-
   // Save into folder writes the playlist alone. The ZIP's playlist lists bare file names, so the list follows the action that runs.
   const savesPlaylistAlone = mode === "m3u" && canRename;
   const locked = !!busy;
@@ -859,12 +816,13 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     actions: {
       createZip: {
         description:
-          "Write a ZIP of the playlist and the discs, renamed, arranged, and compressed as the page's Rename, Layout, and CHD choices say. Then call downloadZip to save it.",
-        enabled: zipReady && !writtenZip,
+          "Write a ZIP of the playlist and the discs, renamed, arranged, and compressed as the page's Rename, Layout, and CHD choices say. The browser then saves it; call downloadZip if it did not.",
+        enabled: zipReady,
         execute: () => createZip(),
       },
       downloadZip: {
-        description: "Save the ZIP that createZip wrote. It needs a tap of its own, after the write.",
+        description:
+          "Save the ZIP that createZip wrote, with a tap of its own, when the browser did not save it after the write.",
         enabled: actionsReady && !!writtenZip,
         execute: () => downloadZip(),
       },
@@ -949,7 +907,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
             <PlaylistEntries outputPlan={savesPlaylistAlone ? null : outputPlan} plan={plan} planning={planning} />
             <ErrorNotice error={error} onDismiss={() => setError("")} />
           </StepSection>
-          <StepSection num="0x03" title={localizer.message("ui.playlist.stepSave")} woven={!!done}>
+          <StepSection num="0x03" title={localizer.message("ui.playlist.stepSave")} woven={!!notice}>
             <RenameChoice
               disabled={locked}
               name={name}
@@ -980,7 +938,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
                 zipWritten={!!writtenZip}
               />
             </div>
-            {done ? <Notice level="info">{done}</Notice> : null}
+            {notice ? <Notice level="info">{notice}</Notice> : null}
           </StepSection>
         </>
       ) : null}
