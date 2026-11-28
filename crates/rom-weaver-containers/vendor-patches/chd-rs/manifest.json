@@ -213,7 +213,7 @@
         "url": "https://github.com/SnowflakePowered/chd-rs"
       },
       "tests": [
-        "cargo doc -p rom-weaver-containers --no-deps --document-private-items"
+        "RUSTDOCFLAGS='-D warnings' cargo doc -p rom-weaver-containers --no-deps --document-private-items"
       ]
     }
   ]

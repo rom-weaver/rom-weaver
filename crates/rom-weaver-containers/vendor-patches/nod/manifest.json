@@ -370,13 +370,13 @@
     },
     {
       "file": "0030-rustdoc-links.patch",
-      "stage": "integration",
-      "reason": "Rustdoc cleanup: WIASegment no longer exists, so its two intra-doc links become plain code spans and `cargo doc` reports no warnings.",
+      "stage": "source",
+      "reason": "Rustdoc cleanup: WIASegment no longer exists, so the two doc comments that pointed at it drop the pointer and `cargo doc` reports no warnings.",
       "upstream": {
         "status": "local"
       },
       "tests": [
-        "cargo doc -p rom-weaver-containers --no-deps --document-private-items"
+        "RUSTDOCFLAGS='-D warnings' cargo doc -p rom-weaver-containers --no-deps --document-private-items"
       ]
     }
   ],
