@@ -374,13 +374,13 @@ export function romWeaverCommandSupportsThreads(inputCommand: RomWeaverCommand):
   switch (command.type) {
     case "probe":
     case "cheat":
-    case "playlist":
       return false;
     case "extract":
     case "checksum":
     case "identify":
     case "ingest":
     case "compress":
+    case "playlist":
     case "trim":
     // Pure planning: the `threads` field is the budget to plan for, not a worker spawn, so Rust leaves
     // it out of the generated list and it is passed through untouched (no clamp/inject/force).

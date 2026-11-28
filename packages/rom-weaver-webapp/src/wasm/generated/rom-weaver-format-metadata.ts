@@ -2546,6 +2546,7 @@ export const ROM_WEAVER_THREADED_COMMANDS = [
   "patch/apply",
   "patch/create",
   "patch/validate",
+  "playlist",
   "tools/ppf-undo",
   "trim",
   "weave/create",
