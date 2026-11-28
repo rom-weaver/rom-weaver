@@ -62,6 +62,68 @@ fn sheet_directory(input: &Path) -> &Path {
     }
 }
 
+/// A read-only view of a file that starts `start` bytes in.
+struct OffsetFile {
+    file: fs::File,
+    start: u64,
+}
+
+impl std::io::Read for OffsetFile {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.file.read(buf)
+    }
+}
+
+impl std::io::Seek for OffsetFile {
+    fn seek(&mut self, pos: std::io::SeekFrom) -> std::io::Result<u64> {
+        let absolute = match pos {
+            std::io::SeekFrom::Start(offset) => {
+                std::io::SeekFrom::Start(self.start.saturating_add(offset))
+            }
+            other => other,
+        };
+        let position = self.file.seek(absolute)?;
+        position.checked_sub(self.start).ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "seek before the start of the offset track",
+            )
+        })
+    }
+}
+
+/// Whether `path` holds a GD-ROM ISO9660 filesystem starting `offset` bytes in.
+fn track_has_iso_at_offset(path: &Path, offset: u64) -> bool {
+    let Ok(file) = fs::File::open(path) else {
+        return false;
+    };
+    crate::gdrom::GdRomFs::open(
+        std::io::BufReader::new(OffsetFile {
+            file,
+            start: offset,
+        }),
+        crate::gdrom::GD_HIGH_DENSITY_START_LBA,
+    )
+    .is_ok()
+}
+
+/// Returns each `.gdi` offset declared for `name`, paired with its sheet.
+/// Non-`.gdi` sheets are skipped.
+fn gdi_file_offsets(sheet_paths: &[PathBuf], name: &str) -> Result<Vec<(PathBuf, u64)>> {
+    let mut offsets = Vec::new();
+    for sheet in sheet_paths {
+        if detect_disc_sheet(sheet) != Some(DiscSheetKind::Gdi) {
+            continue;
+        }
+        for (line_name, offset) in rom_weaver_core::enumerate_gdi_file_offsets(sheet)? {
+            if line_name.eq_ignore_ascii_case(name) {
+                offsets.push((sheet.clone(), offset));
+            }
+        }
+    }
+    Ok(offsets)
+}
+
 fn discover_disc_refs(input: &Path, kind: DiscSheetKind) -> Result<(Vec<PathBuf>, Vec<String>)> {
     let mut sheet_paths = vec![input.to_path_buf()];
     let mut referenced_names = enumerate_disc_sheet_refs(input)?.referenced_files;
@@ -187,7 +249,7 @@ impl CliApp {
         trace!(input = %input.display(), ?kind, "resolving .dcp disc input");
 
         let (sheet_paths, files) = discover_disc_files(input, kind)?;
-        let target_index = self.select_dcp_data_track(input, &files)?;
+        let target_index = self.select_dcp_data_track(input, &sheet_paths, &files)?;
         trace!(target = %files[target_index].path.display(), "selected GD-ROM data track for .dcp rebuild");
         self.finish_disc_context(input, sheet_paths, files, target_index)
             .map(Some)
@@ -215,23 +277,35 @@ impl CliApp {
     /// Choose the GD-ROM high-density data track from a disc's files: the
     /// largest track whose bytes parse as an ISO9660 filesystem at the GD high
     /// density start LBA. That is the track a `.dcp` rebuilds.
-    fn select_dcp_data_track(&self, input: &Path, files: &[DiscFile]) -> Result<usize> {
+    fn select_dcp_data_track(
+        &self,
+        input: &Path,
+        sheet_paths: &[PathBuf],
+        files: &[DiscFile],
+    ) -> Result<usize> {
         let mut order: Vec<usize> = (0..files.len()).collect();
         order.sort_by_key(|&i| {
             std::cmp::Reverse(fs::metadata(&files[i].path).map(|m| m.len()).unwrap_or(0))
         });
         for &index in &order {
-            let file = match fs::File::open(&files[index].path) {
-                Ok(file) => file,
-                Err(_) => continue,
-            };
-            if crate::gdrom::GdRomFs::open(
-                std::io::BufReader::new(file),
-                crate::gdrom::GD_HIGH_DENSITY_START_LBA,
-            )
-            .is_ok()
-            {
+            if track_has_iso_at_offset(&files[index].path, 0) {
                 return Ok(index);
+            }
+        }
+        // A `.gdi` may point a data track past a prefix in its file (`track03.bin 2048`).
+        // The CHD path honors that offset. `.dcp` rebuilds write a raw track with
+        // no prefix, so they reject it.
+        for &index in &order {
+            let file = &files[index];
+            for (sheet, offset) in gdi_file_offsets(sheet_paths, &file.name)? {
+                if offset > 0 && track_has_iso_at_offset(&file.path, offset) {
+                    debug!(track = %file.path.display(), offset, "GD-ROM data track starts at a GDI file offset");
+                    return Err(RomWeaverError::Validation(format!(
+                        "GD-ROM data track `{}` starts at file offset {offset} in `{}`; a .dcp patch cannot honor a GDI data-track file offset. Remove the {offset}-byte prefix from the track file and set the offset to 0, then retry",
+                        file.name,
+                        sheet.display()
+                    )));
+                }
             }
         }
         Err(RomWeaverError::Validation(format!(

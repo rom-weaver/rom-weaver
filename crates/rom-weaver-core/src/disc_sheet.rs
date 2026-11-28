@@ -170,6 +170,28 @@ fn enumerate_gdi_refs_with(
     collect: fn(&mut Vec<String>, &str),
 ) -> Result<Vec<String>> {
     let mut files = Vec::new();
+    for entry in gdi_track_entries(text, path)? {
+        collect(&mut files, entry.name);
+    }
+    if files.is_empty() {
+        return Err(RomWeaverError::Validation(format!(
+            "gdi `{}` does not define any tracks",
+            path.display()
+        )));
+    }
+    Ok(files)
+}
+
+/// One track line of a gdi sheet.
+struct GdiTrackEntry<'a> {
+    name: &'a str,
+    /// The byte offset column; `None` when it is absent or not a number.
+    file_offset: Option<u64>,
+}
+
+/// Walk the track lines of a gdi sheet after validating its track-count header.
+fn gdi_track_entries<'a>(text: &'a str, path: &Path) -> Result<Vec<GdiTrackEntry<'a>>> {
+    let mut entries = Vec::new();
     let mut saw_header = false;
     for raw_line in text.lines() {
         let line = raw_line.trim();
@@ -187,13 +209,14 @@ fn enumerate_gdi_refs_with(
             continue;
         }
         // number, physframeofs, track_type, sector_size, name, file_offset
-        let name = (|| {
+        let entry = (|| {
             let (_number, rest) = split_token(line)?;
             let (_physframeofs, rest) = split_token(rest)?;
             let (_track_type, rest) = split_token(rest)?;
             let (_sector_size, rest) = split_token(rest)?;
-            let (name, _rest) = split_token(rest)?;
-            (!name.is_empty()).then_some(name)
+            let (name, rest) = split_token(rest)?;
+            let file_offset = split_token(rest).and_then(|(offset, _)| offset.parse().ok());
+            (!name.is_empty()).then_some(GdiTrackEntry { name, file_offset })
         })()
         .ok_or_else(|| {
             RomWeaverError::Validation(format!(
@@ -201,15 +224,20 @@ fn enumerate_gdi_refs_with(
                 path.display()
             ))
         })?;
-        collect(&mut files, name);
+        entries.push(entry);
     }
-    if files.is_empty() {
-        return Err(RomWeaverError::Validation(format!(
-            "gdi `{}` does not define any tracks",
-            path.display()
-        )));
-    }
-    Ok(files)
+    Ok(entries)
+}
+
+/// Read each track's `(file name, file offset)` pair from a `.gdi` sheet, in
+/// declaration order. Repeated names are kept. A track whose offset column is
+/// missing or not a number is left out.
+pub fn enumerate_gdi_file_offsets(path: &Path) -> Result<Vec<(String, u64)>> {
+    let text = std::fs::read_to_string(path)?;
+    Ok(gdi_track_entries(&text, path)?
+        .into_iter()
+        .filter_map(|entry| Some((entry.name.to_string(), entry.file_offset?)))
+        .collect())
 }
 
 /// Split the first whitespace- or quote-delimited token off `text`, returning
