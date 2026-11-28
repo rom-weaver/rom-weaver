@@ -11,7 +11,6 @@ const CHD_FILE = /\.chd$/i;
 /** The `format` of the CHD handler's progress events; the ZIP store reports another. */
 const CHD_FORMAT = "chd";
 
-/** How many discs `--chd` compresses: every disc that is not a CHD already. */
 const countDiscsToCompress = (discPaths: readonly string[], chd: boolean) =>
   chd ? discPaths.filter((path) => !CHD_FILE.test(path)).length : 0;
 
@@ -23,13 +22,8 @@ const isPlaylistFinished = (event: RomWeaverRunJsonEvent) =>
   event.command === "playlist" && event.status === "succeeded";
 
 /**
- * Maps the engine's progress events of one playlist ZIP onto a single percent from 0 to 100.
- *
- * The engine reports each disc's CHD compression and then the ZIP store, each from 0 to 100.
- * Each compressed disc takes an equal slice of the whole and the store takes a smaller last one.
- * With no disc compressed, the store takes the whole bar.
- * The result never falls, and stays under 100 until the playlist command reports it is done.
- * It returns `null` for an event that carries no percent.
+ * Maps one playlist ZIP's events onto a percent from 0 to 100 that never falls.
+ * Each compressed disc weighs 1 and the store 0.1, or 1 with no disc compressed.
  */
 const createPlaylistZipProgress = (discsToCompress: number) => {
   const storeWeight = discsToCompress > 0 ? STORE_WEIGHT : 1;
@@ -53,7 +47,7 @@ const createPlaylistZipProgress = (discsToCompress: number) => {
   };
 };
 
-/** Wraps an event listener so the percent it sees runs once from 0 to 100 across the whole ZIP. */
+/** Wraps a listener so its percent runs once from 0 to 100 across the ZIP. */
 const withPlaylistZipProgress = (
   discsToCompress: number,
   onEvent?: (event: RomWeaverRunJsonEvent) => void,

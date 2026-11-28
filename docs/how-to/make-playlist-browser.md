@@ -34,8 +34,8 @@ The ZIP also holds the track files their `.cue` or `.gdi` sheets name. A LibCryp
 7. To compress the discs, turn on **Compress the discs to CHD**. Each `.cue`, `.gdi`, or `.iso` becomes the `.chd` that [Compress](convert-to-chd-browser.md) makes with default settings. The playlist lists the `.chd` files without their tracks. Compressing takes longer than copying.
 
    A `.chd` disc is copied as it is. A disc that cannot become a CHD holds the download, and the page says why.
-8. Select **Create `<game>.zip`**. The percentage on the button rises once from 0 to 100 across every disc and the ZIP. Select **Cancel** to stop; no ZIP is saved.
-9. When the write ends, the browser saves the ZIP. If it did not, because an installed iOS web app can open its share sheet only from a tap made after a long write, select **Download `<game>.zip`**.
+8. Select **Create `<game>.zip`**. The button's percentage rises once from 0 to 100 across the ZIP. With **Compress the discs to CHD** on, it also covers each disc it compresses. Select **Cancel** to stop; no ZIP is saved.
+9. When the write ends, the browser saves the ZIP. If it did not, which can happen in an installed iOS web app, select **Download `<game>.zip`**.
 10. Unzip it where your frontend reads games.
 
 When the folder holds discs of more than one game, choose the game in the **Game** list.

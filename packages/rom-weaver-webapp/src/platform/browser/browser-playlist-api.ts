@@ -223,8 +223,7 @@ const planBrowserPlaylist = (request: BrowserPlaylistPlanRequest): Promise<Brows
 
 /**
  * Write the `.zip` that {@link planBrowserPlaylist} plans, into the browser's private storage.
- * The caller saves the returned output and disposes it. The events' percent runs once from 0 to
- * 100 across every disc's CHD compression and the ZIP store.
+ * The caller saves and disposes the output; `onEvent` percents run 0 to 100 once.
  */
 const writeBrowserPlaylistZip = (request: BrowserPlaylistZipRequest): Promise<PublicOutput> =>
   withMountedPlaylist(request, async ({ root, mounted, inputs }) => {

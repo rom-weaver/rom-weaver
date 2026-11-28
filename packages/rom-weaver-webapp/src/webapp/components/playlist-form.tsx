@@ -474,7 +474,7 @@ type SaveActionsProps = {
   plan: BrowserPlaylistPlan | null;
   /** How far the ZIP is written, or null when unknown. */
   zipPercent: number | null;
-  /** Whether a ZIP that matches the page's choices is written and waits for its download tap. */
+  /** Whether a ZIP matching the page's choices is written and waits for its download tap. */
   zipWritten: boolean;
   actionsReady: boolean;
   outputReady: boolean;
@@ -518,7 +518,7 @@ const SaveActions = ({
 }: SaveActionsProps) => {
   const localizer = useUiLocalizer();
   const zipLabel = getZipLabel({ busy, localizer, plan, zipPercent, zipWritten });
-  // The write and the save are two taps. A share sheet needs a tap made after the long write.
+  // The write and the interactive save take two taps.
   const zipId = zipWritten ? "playlist-download-zip" : "playlist-create-zip";
   const onZipClick = zipWritten ? onDownloadZip : onCreateZip;
   // Renaming in place is the main action there; the ZIP is the main action everywhere else.

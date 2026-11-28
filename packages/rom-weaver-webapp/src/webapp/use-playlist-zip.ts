@@ -20,9 +20,8 @@ type PlaylistZipInput = PlaylistZipOptions & {
 };
 
 /**
- * Writes the playlist's ZIP, keeps it, and saves it. The write saves it once without a tap, and a
- * later tap of its own saves it again if that was blocked. A ZIP is kept only for the choices it was
- * written for: `writtenZip` is null once they change.
+ * Writes the playlist's ZIP and saves it once without a tap.
+ * `writtenZip` is null once the choices it was written for change.
  */
 export function usePlaylistZip({
   chd,
@@ -67,9 +66,9 @@ export function usePlaylistZip({
         });
         if (!keepZip(output, abort.signal)) return;
         setKeptZipChoices(choices);
-        // Warm the snapshot so a later download tap reaches the share sheet before its activation expires.
+        // Prepare the download now so the later tap can open the share sheet in time.
         void output.prepareDownload?.().catch(() => undefined);
-        // Not interactive: this tap is too old for a share sheet, which then stays for the download tap.
+        // Not interactive: this tap is too old for a share sheet (#1893). The download tap opens one.
         if (typeof window !== "undefined") await output.saveAs({ fileName: output.fileName });
       } catch (cause) {
         if (!abort.signal.aborted) throw cause;
@@ -80,8 +79,8 @@ export function usePlaylistZip({
     });
   };
 
-  // The tap that saves the written ZIP again. It MUST be a tap of its own: after the long write, the one
-  // that started it is too old for an installed iOS web app's share sheet.
+  // The download tap MUST be its own tap (#1893).
+  // The write's tap is too old for an iOS web app's share sheet.
   const downloadZip = () => {
     const output = writtenZip;
     if (!output) return;

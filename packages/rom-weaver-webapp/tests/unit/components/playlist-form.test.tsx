@@ -78,7 +78,7 @@ const zipOutput = () => ({
   saveAs: vi.fn(async () => undefined),
 });
 
-/** Write the ZIP with the first tap and wait for the download button that retries the save. */
+/** Writes the ZIP on the first tap, then waits for the download button. */
 const createZip = async (create: HTMLElement) => {
   fireEvent.click(create);
   await screen.findByText("Game.zip is ready. If it did not download, select the download button.");
@@ -110,8 +110,7 @@ describe("PlaylistForm", () => {
     expect(support.writeZip).toHaveBeenCalledWith(
       expect.objectContaining({ zip: { chd: false, layout: "flat", rename: false } }),
     );
-    // The write saves the ZIP without a tap, as Trim does. That save is not interactive: the tap that
-    // wrote the ZIP is too old for an iOS share sheet.
+    // The save is non-interactive: the write's tap is too old for an iOS share sheet.
     expect(output.prepareDownload).toHaveBeenCalledTimes(1);
     expect(output.saveAs).toHaveBeenCalledTimes(1);
     expect(output.saveAs).toHaveBeenCalledWith({ fileName: "Game.zip" });

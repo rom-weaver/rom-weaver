@@ -64,7 +64,8 @@ describe("playlist ZIP progress", () => {
     const percents = seen.filter((percent): percent is number => percent !== null);
 
     expect(percents).toEqual([...percents].sort((left, right) => left - right));
-    // Two discs of weight 1 and a store of weight 0.1 make 2.1: 1 / 2.1, 2 / 2.1, and 2.05 / 2.1.
+    // Two discs weigh 1 each and the store 0.1, so the total is 2.1.
+    // The expected values are 1 / 2.1, 2 / 2.1, and 2.05 / 2.1.
     expect(seen[1 + 50]).toBeCloseTo(23.81, 2);
     expect(seen[101]).toBeCloseTo(47.62, 2);
     expect(seen[202]).toBeCloseTo(95.24, 2);

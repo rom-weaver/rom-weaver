@@ -320,7 +320,7 @@ const enabledButton = async (selector) => {
   return document.querySelector(selector);
 };
 
-/** Writes the ZIP with the first tap, which also saves it, then saves it again with the download tap. */
+/** Writes and saves the ZIP on the first tap; the download tap saves it again. */
 const createAndDownloadZip = async () => {
   await enabledButton("#playlist-create-zip");
   const saved = await commands.clickAndReadDownload("#playlist-create-zip");
@@ -409,7 +409,7 @@ test("renames the discs in the picked folder where the browser can move files, a
   await expect
     .poll(() => document.querySelector("#playlist-entries")?.textContent ?? "")
     .toContain("Final Fantasy VII (Disc 2).cue");
-  // The plan that follows the new read has ended once the playlist can be saved into the folder.
+  // Wait until the save button is enabled after the folder is read again.
   await enabledButton("#playlist-save-folder");
   expect(document.querySelector("#playlist-container")?.textContent ?? "").toContain("Renamed 5 files");
   expect(document.querySelector('#playlist-container [role="alert"]')).toBeNull();
