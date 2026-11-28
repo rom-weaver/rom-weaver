@@ -2961,3 +2961,119 @@ fn patch_apply_dcp_skips_optional_weave_cheats_like_other_patches() {
     );
     assert!(output.path().is_file());
 }
+
+/// A single-track GD-ROM sheet whose data track is a cooked 2048-byte ISO
+/// payload preceded by `offset` zero bytes, with the GDI file-offset column
+/// pointing past that prefix (the layout from issue #1864).
+fn write_dcp_offset_gdi(temp: &assert_fs::TempDir, offset: usize) -> Vec<u8> {
+    let cooked = build_iso(
+        &[IsoFile {
+            path: "KEEP.DAT".to_string(),
+            data: b"source file".to_vec(),
+        }],
+        GD_HIGH_DENSITY_START_LBA,
+        IsoTimestamp::default(),
+    )
+    .expect("source ISO");
+    let mut track = vec![0u8; offset];
+    track.extend_from_slice(&cooked);
+    fs::write(temp.child("track03.bin").path(), track).expect("source track");
+    temp.child("disc.gdi")
+        .write_str(&format!("1\n3 45000 4 2048 track03.bin {offset}\n"))
+        .expect("source GDI");
+    cooked
+}
+
+fn write_dcp_added_file(temp: &assert_fs::TempDir) {
+    fs::write(temp.child("NEW.DAT").path(), b"added by the DCP").expect("DCP payload");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            temp.child("NEW.DAT").path().to_str().expect("path"),
+            "--format",
+            "zip",
+            "--output",
+            temp.child("game.dcp").path().to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    );
+}
+
+fn apply_dcp_to_offset_gdi(temp: &assert_fs::TempDir) -> std::process::Output {
+    Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args([
+            "patch",
+            "apply",
+            "--input",
+            temp.child("disc.gdi").path().to_str().expect("path"),
+            "--patch",
+            temp.child("game.dcp").path().to_str().expect("path"),
+            "--no-compress",
+            "--output",
+            temp.child("out/x.gdi").path().to_str().expect("path"),
+            "--json",
+        ])
+        .output()
+        .expect("run patch apply")
+}
+
+#[test]
+fn patch_apply_dcp_cooked_gdi_track_without_offset_rebuilds() {
+    // Control for the offset case below: the same cooked track with offset 0 applies.
+    let temp = setup_temp_dir();
+    write_dcp_offset_gdi(&temp, 0);
+    write_dcp_added_file(&temp);
+    let output = apply_dcp_to_offset_gdi(&temp);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let mut rebuilt = GdRomFs::open(
+        File::open(temp.child("out/track03.bin").path()).expect("rebuilt track"),
+        GD_HIGH_DENSITY_START_LBA,
+    )
+    .expect("rebuilt filesystem");
+    let added = rebuilt.file("NEW.DAT").expect("added DCP file").clone();
+    assert_eq!(
+        rebuilt.read_file(&added).expect("added bytes"),
+        b"added by the DCP"
+    );
+}
+
+#[test]
+fn patch_apply_dcp_rejects_a_gdi_data_track_file_offset_by_name() {
+    // Issue #1864: the CHD path honors `track03.bin 2048`; a .dcp rebuild does not, so
+    // it must say so instead of claiming the disc has no GD-ROM data track.
+    for quoted in [false, true] {
+        let temp = setup_temp_dir();
+        write_dcp_offset_gdi(&temp, 2048);
+        if quoted {
+            temp.child("disc.gdi")
+                .write_str("1\n3 45000 4 2048 \"track03.bin\" 2048\n")
+                .expect("quoted GDI");
+        }
+        write_dcp_added_file(&temp);
+        let output = apply_dcp_to_offset_gdi(&temp);
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let terminal: serde_json::Value =
+            serde_json::from_str(stdout.lines().last().expect("terminal event"))
+                .expect("terminal JSON");
+        let message = terminal["error"]["message"]
+            .as_str()
+            .expect("error message");
+        assert!(
+            message.contains("GD-ROM data track `track03.bin` starts at file offset 2048")
+                && message.contains("cannot honor a GDI data-track file offset"),
+            "quoted={quoted}: {message}"
+        );
+        assert!(
+            !message.contains("has no GD-ROM data track"),
+            "quoted={quoted}: {message}"
+        );
+        assert!(
+            !temp.child("out").path().exists(),
+            "a rejected apply writes nothing"
+        );
+    }
+}
