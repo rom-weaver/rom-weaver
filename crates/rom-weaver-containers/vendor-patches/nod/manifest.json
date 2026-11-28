@@ -367,6 +367,17 @@
         "cargo test -p rom-weaver-containers --lib hash_warning",
         "cargo test -p rom-weaver-containers --lib nod::"
       ]
+    },
+    {
+      "file": "0030-rustdoc-links.patch",
+      "stage": "source",
+      "reason": "Rustdoc cleanup: WIASegment no longer exists, so the two doc comments that pointed at it drop the pointer and `cargo doc` reports no warnings.",
+      "upstream": {
+        "status": "local"
+      },
+      "tests": [
+        "RUSTDOCFLAGS='-D warnings' cargo doc -p rom-weaver-containers --no-deps --document-private-items"
+      ]
     }
   ],
   "materialized": true,

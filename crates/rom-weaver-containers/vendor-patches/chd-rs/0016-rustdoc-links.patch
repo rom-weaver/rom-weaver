@@ -1,0 +1,196 @@
+diff --git a/chdfile.rs b/chdfile.rs
+index 5953db10b..de73def37 100644
+--- a/chdfile.rs
++++ b/chdfile.rs
+@@ -32,13 +32,13 @@ impl<F: Read + Seek> Chd<F> {
+     /// The CHD header and hunk map are read and validated immediately.
+     ///
+     /// If the CHD file requires a parent, and a parent is provided, the parent hash is
+-    /// validated. If hash validation fails, returns [`Error::InvalidParent`](crate::chd_rs::Error::InvalidParent).
++    /// validated. If hash validation fails, returns [`Error::InvalidParent`].
+     ///
+     /// If the CHD file does not require a parent, and a parent is provided, returns
+-    /// [`Error::InvalidParameter`](crate::chd_rs::Error::InvalidParameter).
++    /// [`Error::InvalidParameter`].
+     /// If no parent CHD is provided and the file requires a parent, then the presence of the parent
+     /// will not be immediately validated. However, calls to [`read_hunk_in`](crate::chd_rs::Hunk::read_hunk_in)
+-    /// will fail with [`Error::RequiresParent`](crate::chd_rs::Error::RequiresParent) when a hunk is read that
++    /// will fail with [`Error::RequiresParent`] when a hunk is read that
+     /// refers to the parent CHD.
+     pub fn open(mut file: F, parent: Option<Box<Chd<F>>>) -> Result<Chd<F>> {
+         let header = Header::try_read_header(&mut file)?;
+@@ -392,10 +392,10 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
+     /// the output buffer.
+     ///
+     /// If the hunk refers to a parent CHD that was not provided, this will return
+-    /// [`Error::RequiresParent`](crate::chd_rs::Error::RequiresParent).
++    /// [`Error::RequiresParent`].
+     ///
+     /// If the provided output buffer is the wrong length, this will return
+-    /// [`Error::OutOfMemory`](crate::chd_rs::Error::OutOfMemory).
++    /// [`Error::OutOfMemory`].
+     pub fn read_hunk_in(
+         &mut self,
+         compressed_buffer: &mut Vec<u8>,
+diff --git a/compression/mod.rs b/compression/mod.rs
+index f9328f28d..d05c278b8 100644
+--- a/compression/mod.rs
++++ b/compression/mod.rs
+@@ -35,7 +35,7 @@ pub trait CompressionCodec: CodecImplementation + CompressionCodecType + Send +
+ 
+ /// Trait for a codec that implements a known CHD codec type.
+ pub trait CompressionCodecType {
+-    /// Returns the known [`CodecType`](crate::chd_rs::header::CodecType) that this
++    /// Returns the known [`CodecType`] that this
+     /// codec implements.
+     fn codec_type(&self) -> CodecType
+     where
+diff --git a/header/mod.rs b/header/mod.rs
+index 3f2a2257d..d647c035e 100644
+--- a/header/mod.rs
++++ b/header/mod.rs
+@@ -1,11 +1,11 @@
+ //! Types and methods relating to header data for a CHD file.
+ //!
+ //! CHD V1-5 all have different header formats that are supported by this library.
+-//! Common information can be accessed with the [`Header`](crate::chd_rs::header::Header) enum,
++//! Common information can be accessed with the [`Header`] enum,
+ //! but if version-specific information is needed, all fields in each version header struct
+ //! can be accessed publicly.
+ //!
+-//! [`Header`](crate::chd_rs::header::Header) makes no ABI guarantees and is not ABI-compatible
++//! [`Header`] makes no ABI guarantees and is not ABI-compatible
+ //! with [`libchdr::chd_header`](https://github.com/rtissera/libchdr/blob/6eeb6abc4adc094d489c8ba8cafdcff9ff61251b/include/libchdr/chd.h#L302).
+ use crate::chd_rs::chdfile::Codecs;
+ use crate::chd_rs::compression::CompressionCodec;
+@@ -139,7 +139,7 @@ pub enum Version {
+ /// A CHD V1/V2 header. V1 and V2 headers share a similar format with the only difference being
+ /// V1 having a fixed 512-byte sector length, and V2 having an arbitrary sector length.
+ ///
+-/// While all members of this struct are public, prefer the [`Header`](crate::chd_rs::header::Header) API over the fields
++/// While all members of this struct are public, prefer the [`Header`] API over the fields
+ /// of this struct.
+ #[derive(Clone)]
+ pub struct HeaderV1 {
+@@ -149,7 +149,7 @@ pub struct HeaderV1 {
+     pub length: u32,
+     /// CHD file flags.
+     pub flags: u32,
+-    /// The compression codec used in the CHD file. See [`CodecType`](crate::chd_rs::header::CodecType) for the
++    /// The compression codec used in the CHD file. See [`CodecType`] for the
+     /// valid codec types supported by this library.
+     pub compression: u32,
+     /// The size of each hunk in the CHD file in units of sector length.
+@@ -182,7 +182,7 @@ pub struct HeaderV1 {
+ 
+ /// A CHD V3 header.
+ ///
+-/// While all members of this struct are public, prefer the [`Header`](crate::chd_rs::header::Header) API over the fields
++/// While all members of this struct are public, prefer the [`Header`] API over the fields
+ /// of this struct.
+ #[derive(Clone)]
+ pub struct HeaderV3 {
+@@ -192,7 +192,7 @@ pub struct HeaderV3 {
+     pub length: u32,
+     /// CHD file flags.
+     pub flags: u32,
+-    /// The compression codec used in the CHD file. See [`CodecType`](crate::chd_rs::header::CodecType) for the
++    /// The compression codec used in the CHD file. See [`CodecType`] for the
+     /// valid codec types supported by this library.
+     pub compression: u32,
+     /// The size of each hunk of the CHD file in bytes.
+@@ -220,7 +220,7 @@ pub struct HeaderV3 {
+ /// A CHD V4 header. The major difference between a V3 header and V4 header is the absence of MD5
+ /// hash information in CHD V4.
+ ///
+-/// While all members of this struct are public, prefer the [`Header`](crate::chd_rs::header::Header) API over the fields
++/// While all members of this struct are public, prefer the [`Header`] API over the fields
+ /// of this struct.
+ #[derive(Clone)]
+ pub struct HeaderV4 {
+@@ -230,7 +230,7 @@ pub struct HeaderV4 {
+     pub length: u32,
+     /// CHD file flags.
+     pub flags: u32,
+-    /// The compression codec used in the CHD file. See [`CodecType`](crate::chd_rs::header::CodecType) for the
++    /// The compression codec used in the CHD file. See [`CodecType`] for the
+     /// valid codec types supported by this library.
+     pub compression: u32,
+     /// The total number of hunks in the CHD file.
+@@ -255,7 +255,7 @@ pub struct HeaderV4 {
+ 
+ /// A CHD V5 header.
+ ///
+-/// While all members of this struct are public, prefer the [`Header`](crate::chd_rs::header::Header) API over the fields
++/// While all members of this struct are public, prefer the [`Header`] API over the fields
+ /// of this struct.
+ #[derive(Clone)]
+ pub struct HeaderV5 {
+@@ -266,7 +266,7 @@ pub struct HeaderV5 {
+     /// The compression codec used in the CHD file. CHD V5 supports up to 4 different codecs in a
+     /// single CHD file.
+     ///
+-    /// See [`CodecType`](crate::chd_rs::header::CodecType) for the
++    /// See [`CodecType`] for the
+     /// valid codec types supported by this library.
+     pub compression: [u32; 4],
+     /// The logical size of the compressed data in bytes.
+diff --git a/map/mod.rs b/map/mod.rs
+index e64f22903..298dcbc7e 100644
+--- a/map/mod.rs
++++ b/map/mod.rs
+@@ -295,7 +295,7 @@ impl UncompressedEntryProof {
+     }
+ }
+ 
+-/// Iterator for [`Map`](crate::chd_rs::map::Map).
++/// Iterator for [`Map`].
+ pub struct MapEntries<'a> {
+     map: &'a Map,
+     curr: usize,
+diff --git a/mod.rs b/mod.rs
+index 66c7d4f00..18ed93581 100644
+--- a/mod.rs
++++ b/mod.rs
+@@ -18,8 +18,8 @@
+ //! * CDZS (CD Zstandard)
+ //!
+ //! ## Iterating over hunks
+-//! Because [`Hunk`](crate::chd_rs::Hunk) keeps a mutable reference to its owning
+-//! [`Chd`](crate::chd_rs::Chd), direct iteration of hunks is not possible without
++//! Because [`Hunk`] keeps a mutable reference to its owning
++//! [`Chd`], direct iteration of hunks is not possible without
+ //! Generic Associated Types. Instead, the hunk indices should be iterated over.
+ //!
+ //!```no_run
+diff --git a/read.rs b/read.rs
+index 6f6d98152..62ead415b 100644
+--- a/read.rs
++++ b/read.rs
+@@ -9,7 +9,7 @@ use crate::chd_rs::error::Result;
+ use crate::chd_rs::{Chd, Error, Hunk};
+ use std::io::{BufRead, Cursor, Read, Seek, SeekFrom};
+ 
+-/// Buffered `BufRead + Seek` adapter for [`Hunk`](crate::chd_rs::Hunk).
++/// Buffered `BufRead + Seek` adapter for [`Hunk`].
+ pub struct HunkBufReader {
+     inner: Cursor<Vec<u8>>,
+ }
+@@ -76,7 +76,7 @@ impl BufRead for HunkBufReader {
+     }
+ }
+ 
+-/// Utility adapter for [`Chd`](crate::chd_rs::Chd) that implements `Read + Seek` over the logical
++/// Utility adapter for [`Chd`] that implements `Read + Seek` over the logical
+ /// data of the CHD.
+ ///
+ /// `ChdReader` will allocate and manage intermediate buffers to support
+@@ -93,7 +93,7 @@ pub struct ChdReader<F: Read + Seek> {
+ }
+ 
+ impl<F: Read + Seek> ChdReader<F> {
+-    /// Create a new `ChdReader` from an opened [`Chd`](crate::chd_rs::Chd).
++    /// Create a new `ChdReader` from an opened [`Chd`].
+     pub fn new(chd: Chd<F>) -> Self {
+         ChdReader {
+             chd,

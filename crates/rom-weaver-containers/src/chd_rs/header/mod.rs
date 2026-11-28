@@ -1,11 +1,11 @@
 //! Types and methods relating to header data for a CHD file.
 //!
 //! CHD V1-5 all have different header formats that are supported by this library.
-//! Common information can be accessed with the [`Header`](crate::chd_rs::header::Header) enum,
+//! Common information can be accessed with the [`Header`] enum,
 //! but if version-specific information is needed, all fields in each version header struct
 //! can be accessed publicly.
 //!
-//! [`Header`](crate::chd_rs::header::Header) makes no ABI guarantees and is not ABI-compatible
+//! [`Header`] makes no ABI guarantees and is not ABI-compatible
 //! with [`libchdr::chd_header`](https://github.com/rtissera/libchdr/blob/6eeb6abc4adc094d489c8ba8cafdcff9ff61251b/include/libchdr/chd.h#L302).
 use crate::chd_rs::chdfile::Codecs;
 use crate::chd_rs::compression::CompressionCodec;
@@ -139,7 +139,7 @@ pub enum Version {
 /// A CHD V1/V2 header. V1 and V2 headers share a similar format with the only difference being
 /// V1 having a fixed 512-byte sector length, and V2 having an arbitrary sector length.
 ///
-/// While all members of this struct are public, prefer the [`Header`](crate::chd_rs::header::Header) API over the fields
+/// While all members of this struct are public, prefer the [`Header`] API over the fields
 /// of this struct.
 #[derive(Clone)]
 pub struct HeaderV1 {
@@ -149,7 +149,7 @@ pub struct HeaderV1 {
     pub length: u32,
     /// CHD file flags.
     pub flags: u32,
-    /// The compression codec used in the CHD file. See [`CodecType`](crate::chd_rs::header::CodecType) for the
+    /// The compression codec used in the CHD file. See [`CodecType`] for the
     /// valid codec types supported by this library.
     pub compression: u32,
     /// The size of each hunk in the CHD file in units of sector length.
@@ -182,7 +182,7 @@ pub struct HeaderV1 {
 
 /// A CHD V3 header.
 ///
-/// While all members of this struct are public, prefer the [`Header`](crate::chd_rs::header::Header) API over the fields
+/// While all members of this struct are public, prefer the [`Header`] API over the fields
 /// of this struct.
 #[derive(Clone)]
 pub struct HeaderV3 {
@@ -192,7 +192,7 @@ pub struct HeaderV3 {
     pub length: u32,
     /// CHD file flags.
     pub flags: u32,
-    /// The compression codec used in the CHD file. See [`CodecType`](crate::chd_rs::header::CodecType) for the
+    /// The compression codec used in the CHD file. See [`CodecType`] for the
     /// valid codec types supported by this library.
     pub compression: u32,
     /// The size of each hunk of the CHD file in bytes.
@@ -220,7 +220,7 @@ pub struct HeaderV3 {
 /// A CHD V4 header. The major difference between a V3 header and V4 header is the absence of MD5
 /// hash information in CHD V4.
 ///
-/// While all members of this struct are public, prefer the [`Header`](crate::chd_rs::header::Header) API over the fields
+/// While all members of this struct are public, prefer the [`Header`] API over the fields
 /// of this struct.
 #[derive(Clone)]
 pub struct HeaderV4 {
@@ -230,7 +230,7 @@ pub struct HeaderV4 {
     pub length: u32,
     /// CHD file flags.
     pub flags: u32,
-    /// The compression codec used in the CHD file. See [`CodecType`](crate::chd_rs::header::CodecType) for the
+    /// The compression codec used in the CHD file. See [`CodecType`] for the
     /// valid codec types supported by this library.
     pub compression: u32,
     /// The total number of hunks in the CHD file.
@@ -255,7 +255,7 @@ pub struct HeaderV4 {
 
 /// A CHD V5 header.
 ///
-/// While all members of this struct are public, prefer the [`Header`](crate::chd_rs::header::Header) API over the fields
+/// While all members of this struct are public, prefer the [`Header`] API over the fields
 /// of this struct.
 #[derive(Clone)]
 pub struct HeaderV5 {
@@ -266,7 +266,7 @@ pub struct HeaderV5 {
     /// The compression codec used in the CHD file. CHD V5 supports up to 4 different codecs in a
     /// single CHD file.
     ///
-    /// See [`CodecType`](crate::chd_rs::header::CodecType) for the
+    /// See [`CodecType`] for the
     /// valid codec types supported by this library.
     pub compression: [u32; 4],
     /// The logical size of the compressed data in bytes.

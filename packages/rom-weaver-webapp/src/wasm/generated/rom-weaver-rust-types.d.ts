@@ -311,7 +311,7 @@ export type CheatResolution = { "type": "romBakeable", writes: Array<CheatWrite>
 
 export type ClassifiedCheatRecord = { record: CheatRecord, resolution: CheatResolution, detectedKind: CheatKind | null,
 /**
- * The record's raw code split into individual codes by [`split_for_kind`],
+ * The record's raw code split into individual codes by `split_for_kind`,
  * so the webapp never re-implements the splitting rules.
  */
 codes?: Array<string>, };

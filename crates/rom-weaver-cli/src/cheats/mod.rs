@@ -228,7 +228,7 @@ pub struct ClassifiedCheatRecord {
     pub record: CheatRecord,
     pub resolution: CheatResolution,
     pub detected_kind: Option<CheatKind>,
-    /// The record's raw code split into individual codes by [`split_for_kind`],
+    /// The record's raw code split into individual codes by `split_for_kind`,
     /// so the webapp never re-implements the splitting rules.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional))]

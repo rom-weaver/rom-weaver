@@ -31,7 +31,7 @@ const CHARACTERS: [(&str, &str); 7] = [
 /// Mirrors the game's `SaveSlot_Checksum` at `$FF:FBE7`: starting with carry clear, it
 /// `ADC`s each little-endian word from slot offset `0x9fe` down to `0`, so each carry enters
 /// the next add and the last carry is dropped.
-/// https://github.com/dscotton/ct_disassembly/blob/eeae27acdb6565e96d1d796a3d60792c250c0aa1/bank_FF.asm#L1301-L1322
+/// <https://github.com/dscotton/ct_disassembly/blob/eeae27acdb6565e96d1d796a3d60792c250c0aa1/bank_FF.asm#L1301-L1322>
 fn checksum(bytes: &[u8], base: usize) -> u16 {
     let (sum, _) = bytes[base..base + SLOT_SIZE].chunks_exact(2).rev().fold(
         (0u16, false),

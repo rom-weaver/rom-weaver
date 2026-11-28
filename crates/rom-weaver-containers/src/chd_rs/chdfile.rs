@@ -32,13 +32,13 @@ impl<F: Read + Seek> Chd<F> {
     /// The CHD header and hunk map are read and validated immediately.
     ///
     /// If the CHD file requires a parent, and a parent is provided, the parent hash is
-    /// validated. If hash validation fails, returns [`Error::InvalidParent`](crate::chd_rs::Error::InvalidParent).
+    /// validated. If hash validation fails, returns [`Error::InvalidParent`].
     ///
     /// If the CHD file does not require a parent, and a parent is provided, returns
-    /// [`Error::InvalidParameter`](crate::chd_rs::Error::InvalidParameter).
+    /// [`Error::InvalidParameter`].
     /// If no parent CHD is provided and the file requires a parent, then the presence of the parent
     /// will not be immediately validated. However, calls to [`read_hunk_in`](crate::chd_rs::Hunk::read_hunk_in)
-    /// will fail with [`Error::RequiresParent`](crate::chd_rs::Error::RequiresParent) when a hunk is read that
+    /// will fail with [`Error::RequiresParent`] when a hunk is read that
     /// refers to the parent CHD.
     pub fn open(mut file: F, parent: Option<Box<Chd<F>>>) -> Result<Chd<F>> {
         let header = Header::try_read_header(&mut file)?;
@@ -392,10 +392,10 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
     /// the output buffer.
     ///
     /// If the hunk refers to a parent CHD that was not provided, this will return
-    /// [`Error::RequiresParent`](crate::chd_rs::Error::RequiresParent).
+    /// [`Error::RequiresParent`].
     ///
     /// If the provided output buffer is the wrong length, this will return
-    /// [`Error::OutOfMemory`](crate::chd_rs::Error::OutOfMemory).
+    /// [`Error::OutOfMemory`].
     pub fn read_hunk_in(
         &mut self,
         compressed_buffer: &mut Vec<u8>,

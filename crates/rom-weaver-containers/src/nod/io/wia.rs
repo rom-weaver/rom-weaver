@@ -173,7 +173,7 @@ impl TryFrom<u32> for DiscKind {
 pub enum WIACompression {
     /// No compression.
     None,
-    /// (WIA only) See [WIASegment]
+    /// (WIA only)
     Purge,
     /// BZIP2 compression
     Bzip2,
@@ -572,7 +572,7 @@ pub struct WIAException {
 /// Somewhat ironically, there are exceptions to how [WIAExceptionList] structs are handled:
 ///
 /// For the compression method [Purge](WIACompression::Purge), the [WIAExceptionList] structs are
-/// stored uncompressed (in other words, before the first [WIASegment]). For
+/// stored uncompressed (in other words, before the first segment). For
 /// [Bzip2](WIACompression::Bzip2), [Lzma](WIACompression::Lzma) and [Lzma2](WIACompression::Lzma2), they are
 /// compressed along with the rest of the data.
 ///
