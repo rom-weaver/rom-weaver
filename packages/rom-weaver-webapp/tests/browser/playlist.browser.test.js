@@ -320,6 +320,16 @@ const enabledButton = async (selector) => {
   return document.querySelector(selector);
 };
 
+/** Writes and saves the ZIP on the first tap; the download tap saves it again. */
+const createAndDownloadZip = async () => {
+  await enabledButton("#playlist-create-zip");
+  const saved = await commands.clickAndReadDownload("#playlist-create-zip");
+  await enabledButton("#playlist-download-zip");
+  const retried = await commands.clickAndReadDownload("#playlist-download-zip");
+  expect(retried).toEqual(saved);
+  return saved;
+};
+
 const buttonNamed = (label) =>
   [...document.querySelectorAll("#playlist-container button")].find((button) => button.textContent.trim() === label);
 
@@ -361,9 +371,8 @@ test("renames the discs in the picked folder where the browser can move files, a
     const picker = document.querySelector("#playlist-input-picker");
     picker.files = transfer.files;
     picker.dispatchEvent(new Event("change", { bubbles: true }));
-    await enabledButton("#playlist-download-zip");
+    const plain = await createAndDownloadZip();
     expect(document.querySelector("#playlist-download")).toBeNull();
-    const plain = await commands.clickAndReadDownload("#playlist-download-zip");
     expect(plain.suggestedFilename).toBe("ff7.zip");
     expect(atob(plain.contentBase64)).toContain("ff7.disc01.cue\nff7.disc02.cue\n");
     expect(document.querySelector("#playlist-save-folder").disabled).toBe(true);
@@ -372,8 +381,7 @@ test("renames the discs in the picked folder where the browser can move files, a
     await expect.poll(() => rename.disabled).toBe(false);
     rename.click();
     await expect.poll(() => document.querySelector("#playlist-bundle")).toBeTruthy();
-    await expect.poll(() => document.querySelector("#playlist-download-zip").disabled).toBe(false);
-    const zip = await commands.clickAndReadDownload("#playlist-download-zip");
+    const zip = await createAndDownloadZip();
     expect(zip.suggestedFilename).toBe("ff7.zip");
     const text = atob(zip.contentBase64);
     expect(text).toContain("ff7 (Disc 1).cue\nff7 (Disc 2).cue\n");
@@ -401,6 +409,9 @@ test("renames the discs in the picked folder where the browser can move files, a
   await expect
     .poll(() => document.querySelector("#playlist-entries")?.textContent ?? "")
     .toContain("Final Fantasy VII (Disc 2).cue");
+  // Wait until the save button is enabled after the folder is read again.
+  await enabledButton("#playlist-save-folder");
+  expect(document.querySelector("#playlist-container")?.textContent ?? "").toContain("Renamed 5 files");
   expect(document.querySelector('#playlist-container [role="alert"]')).toBeNull();
 
   expect(await listFolder(folder)).toEqual({
@@ -463,8 +474,7 @@ test("plans a playlist for discs named only by number once a game name is typed"
     .poll(() => document.querySelector('#playlist-container [role="alert"]')?.textContent ?? "")
     .toContain("Type a game name");
   typeInto(document.querySelector("#playlist-name"), "FF7");
-  await enabledButton("#playlist-download-zip");
-  const download = await commands.clickAndReadDownload("#playlist-download-zip");
+  const download = await createAndDownloadZip();
   expect(download.suggestedFilename).toBe("FF7.zip");
   expect(atob(download.contentBase64)).toContain("Disc 1.cue\nDisc 2.cue\n");
 });

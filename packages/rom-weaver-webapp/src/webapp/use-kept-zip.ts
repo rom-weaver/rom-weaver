@@ -9,12 +9,12 @@ import type { PublicOutput } from "../types/workflow-runtime-types.ts";
 export function useKeptZip() {
   const zipAbortRef = useRef<AbortController | null>(null);
   const keptZipRef = useRef<PublicOutput | null>(null);
-  const [zipKept, setZipKept] = useState(false);
+  const [keptZip, setKeptZip] = useState<PublicOutput | null>(null);
 
   const disposeZip = useCallback(() => {
     const old = keptZipRef.current;
     keptZipRef.current = null;
-    setZipKept(false);
+    setKeptZip(null);
     void old?.dispose();
   }, []);
 
@@ -25,7 +25,7 @@ export function useKeptZip() {
       return false;
     }
     keptZipRef.current = output;
-    setZipKept(true);
+    setKeptZip(output);
     return true;
   }, []);
 
@@ -37,5 +37,5 @@ export function useKeptZip() {
     [disposeZip],
   );
 
-  return { disposeZip, keepZip, zipAbortRef, zipKept };
+  return { disposeZip, keepZip, keptZip, zipAbortRef };
 }

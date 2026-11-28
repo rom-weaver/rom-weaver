@@ -2340,6 +2340,16 @@ msgstr "Das Speichern in einen Ordner und das Umbenennen von Discs an Ort und St
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.zipCreate"
+msgstr "{fileName} erstellen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.zipReady"
+msgstr "{fileName} ist fertig. Wurde die Datei nicht heruntergeladen, wähle die Schaltfläche zum Herunterladen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipDownload"
 msgstr "{fileName} herunterladen"
 

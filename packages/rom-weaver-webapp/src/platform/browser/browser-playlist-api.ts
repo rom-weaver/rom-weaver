@@ -1,3 +1,4 @@
+import { countDiscsToCompress, withPlaylistZipProgress } from "../../lib/runtime/playlist-zip-progress.ts";
 import { createRomWeaverOutputScope } from "../../lib/runtime/run-output-paths.ts";
 import { invokeRomWeaverPlaylistPlan, invokeRomWeaverPlaylistWrite } from "../../lib/runtime/wasm-playlist-commands.ts";
 import { withBrowserOutputStorageFailureContext } from "../../storage/browser/browser-output-storage-guard.ts";
@@ -222,7 +223,7 @@ const planBrowserPlaylist = (request: BrowserPlaylistPlanRequest): Promise<Brows
 
 /**
  * Write the `.zip` that {@link planBrowserPlaylist} plans, into the browser's private storage.
- * The caller saves the returned output and disposes it.
+ * The caller saves and disposes the output; `onEvent` percents run 0 to 100 once.
  */
 const writeBrowserPlaylistZip = (request: BrowserPlaylistZipRequest): Promise<PublicOutput> =>
   withMountedPlaylist(request, async ({ root, mounted, inputs }) => {
@@ -240,7 +241,13 @@ const writeBrowserPlaylistZip = (request: BrowserPlaylistZipRequest): Promise<Pu
         layout: zip.layout,
         logLevel,
         name,
-        onEvent,
+        onEvent: withPlaylistZipProgress(
+          countDiscsToCompress(
+            inputs.map((source) => source.path),
+            zip.chd,
+          ),
+          onEvent,
+        ),
         output,
         rename: zip.rename,
         signal,
