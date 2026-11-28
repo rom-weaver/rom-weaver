@@ -35,7 +35,7 @@ export function usePlaylistZip({
   runAction,
   setDone,
 }: PlaylistZipInput) {
-  const { disposeZip, keepZip, keptZip, zipAbortRef } = useKeptZip();
+  const { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
   const [keptZipChoices, setKeptZipChoices] = useState("");
   const [zipPercent, setZipPercent] = useState<number | null>(null);
 
@@ -47,33 +47,25 @@ export function usePlaylistZip({
     const { discs } = plan;
     const choices = zipChoices;
     void runAction("zip", async () => {
-      const abort = new AbortController();
-      zipAbortRef.current = abort;
       setZipPercent(null);
-      // Free the last ZIP first. A second one then needs no more free space than the first.
-      disposeZip();
       try {
-        const { writeBrowserPlaylistZip } = await import("../platform/browser/browser-playlist-api.ts");
-        const output = await writeBrowserPlaylistZip({
-          discs: discs.map((disc) => disc.path),
-          files,
-          name: gameName,
-          onEvent: (event) => {
-            if (!abort.signal.aborted && typeof event.percent === "number") setZipPercent(event.percent);
+        await writeZip({
+          onKept: () => setKeptZipChoices(choices),
+          write: async (signal) => {
+            const { writeBrowserPlaylistZip } = await import("../platform/browser/browser-playlist-api.ts");
+            return writeBrowserPlaylistZip({
+              discs: discs.map((disc) => disc.path),
+              files,
+              name: gameName,
+              onEvent: (event) => {
+                if (!signal.aborted && typeof event.percent === "number") setZipPercent(event.percent);
+              },
+              signal,
+              zip: { chd, layout, rename },
+            });
           },
-          signal: abort.signal,
-          zip: { chd, layout, rename },
         });
-        if (!keepZip(output, abort.signal)) return;
-        setKeptZipChoices(choices);
-        // Prepare the download now so the later tap can open the share sheet in time.
-        void output.prepareDownload?.().catch(() => undefined);
-        // Not interactive: this tap is too old for a share sheet (#1893). The download tap opens one.
-        if (typeof window !== "undefined") await output.saveAs({ fileName: output.fileName });
-      } catch (cause) {
-        if (!abort.signal.aborted) throw cause;
       } finally {
-        zipAbortRef.current = null;
         setZipPercent(null);
       }
     });
@@ -85,7 +77,7 @@ export function usePlaylistZip({
     const output = writtenZip;
     if (!output) return;
     void runAction("download", async () => {
-      await output.saveAs({ fileName: output.fileName, interactive: true });
+      await saveKeptZip(output);
       setDone(localizer.message("ui.playlist.doneZip", { fileName: output.fileName }));
     });
   };

@@ -37,7 +37,9 @@ To stop a long extraction, cancel it from the progress bar. Select **Extract aga
 
 1. In **Files**, select the files you need.
 2. Select **Download 1 file**, or **Download N files as ZIP** for several files.
-3. Save the download.
+3. For one file, save the download.
+4. For a ZIP, wait while it is written. The browser then saves it.
+5. If the ZIP did not save, select **Download `<name>.zip`**. This can happen in an installed iOS web app.
 
 The extracted files stay in this browser until you add another file or leave the page.
 

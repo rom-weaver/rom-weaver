@@ -27,7 +27,8 @@ Extract accepts one archive or disc image. Cancel from the progress bar; select 
 1. For a DVD, select the ISO and choose **Download 1 file**.
 2. For a CD or GD-ROM, select the sheet and all its tracks.
 3. Choose **Download N files as ZIP** for several files.
-4. Save and unpack the ZIP before opening the disc in your emulator.
+4. When the ZIP is written, the browser saves it. If it did not, select **Download `<name>.zip`**.
+5. Unpack the ZIP before opening the disc in your emulator.
 
 Keep the CUE or GDI sheet and tracks together with their original filenames. Use the output in **Files**. Not every CHD converts to ISO; renaming BIN to ISO does not convert its sectors.
 

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getWorkbenchActivity } from "../../../src/lib/activity-store.ts";
 import {
@@ -21,15 +21,14 @@ const output = (relativePath: string, path = `/ops/1/${relativePath}`) => ({
   dispose: vi.fn(async () => undefined),
   fileName: relativePath.split("/").at(-1),
   path,
+  prepareDownload: vi.fn(async () => undefined),
   relativePath,
   saveAs: vi.fn(async () => undefined),
   size: 4,
 });
 
-const addFile = (file: File) =>
-  fireEvent.change(screen.getByLabelText("Drop an archive or disc image to extract it"), {
-    target: { files: [file] },
-  });
+const addFile = (file: File, label = "Drop an archive or disc image to extract it") =>
+  fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
 
 describe("ExtractForm", () => {
   beforeEach(() => {
@@ -188,7 +187,8 @@ describe("ExtractForm", () => {
 
   it("extracts on add, then downloads one file as itself and several as one ZIP", async () => {
     const outputs = [output("game.sfc"), output("docs/readme.txt")];
-    const archive = output("game.zip");
+    // The runtime's own name for the ZIP does not decide the saved name.
+    const archive = { ...output("game.zip"), fileName: "worker-1.zip" };
     runtime.extract.mockResolvedValue({ outputs });
     runtime.create.mockResolvedValue({ output: archive });
     render(<ExtractForm />);
@@ -200,7 +200,10 @@ describe("ExtractForm", () => {
     expect(runtime.probe).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Download 2 files as ZIP" }));
-    await waitFor(() => expect(archive.saveAs).toHaveBeenCalledWith({ fileName: "game.zip", interactive: true }));
+    // The write's tap is too old for an iOS share sheet, so this save is not interactive (#1893).
+    await waitFor(() => expect(archive.saveAs).toHaveBeenCalledWith({ fileName: "game.zip" }));
+    expect(archive.prepareDownload).toHaveBeenCalledTimes(1);
+    expect(archive.saveAs).not.toHaveBeenCalledWith(expect.objectContaining({ interactive: true }));
     // The ZIP MUST outlive saveAs: the browser reads it after saveAs returns.
     expect(archive.dispose).not.toHaveBeenCalled();
     expect(runtime.create).toHaveBeenCalledWith(
@@ -212,10 +215,61 @@ describe("ExtractForm", () => {
       }),
     );
 
+    // The download tap is the first await of an interactive save: nothing runs between the click and saveAs.
+    fireEvent.click(await screen.findByRole("button", { name: "Download game.zip" }));
+    expect(archive.saveAs).toHaveBeenLastCalledWith({ fileName: "game.zip", interactive: true });
+    expect(archive.dispose).not.toHaveBeenCalled();
+
     fireEvent.click(screen.getByLabelText(/docs › readme\.txt/));
     fireEvent.click(await screen.findByRole("button", { name: "Download 1 file" }));
     await waitFor(() => expect(outputs[0]?.saveAs).toHaveBeenCalledWith({ fileName: "game.sfc", interactive: true }));
     expect(runtime.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the ZIP for its download tap until another ZIP replaces it or another file is added", async () => {
+    runtime.extract.mockResolvedValue({ outputs: [output("a.bin"), output("b.bin"), output("c.bin")] });
+    const first = output("set.zip");
+    const second = output("set.zip");
+    runtime.create.mockResolvedValueOnce({ output: first }).mockResolvedValueOnce({ output: second });
+    render(<ExtractForm />);
+
+    addFile(new File(["zip"], "set.zip"));
+    fireEvent.click(await screen.findByRole("button", { name: "Download 3 files as ZIP" }));
+    await screen.findByRole("button", { name: "Download set.zip" });
+    expect(getAgentWorkflow("extract")?.getState().zipReady).toBe(true);
+
+    fireEvent.click(screen.getByLabelText(/c\.bin/));
+    fireEvent.click(await screen.findByRole("button", { name: "Download 2 files as ZIP" }));
+    await waitFor(() => expect(first.dispose).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(second.saveAs).toHaveBeenCalledWith({ fileName: "set.zip" }));
+    expect(second.dispose).not.toHaveBeenCalled();
+
+    addFile(new File(["zip"], "next.zip"), "Replace the file");
+    await waitFor(() => expect(second.dispose).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Download set.zip" })).toBeNull());
+  });
+
+  it("shows a failed download tap as an error and keeps the ZIP for another tap", async () => {
+    runtime.extract.mockResolvedValue({ outputs: [output("a.bin"), output("b.bin")] });
+    const archive = output("set.zip");
+    runtime.create.mockResolvedValue({ output: archive });
+    render(<ExtractForm />);
+
+    addFile(new File(["zip"], "set.zip"));
+    fireEvent.click(await screen.findByRole("button", { name: "Download 2 files as ZIP" }));
+    const download = await screen.findByRole("button", { name: "Download set.zip" });
+    archive.saveAs.mockRejectedValueOnce(new Error("Tap the download button again."));
+    fireEvent.click(download);
+
+    expect(await screen.findByText("Tap the download button again.")).toBeTruthy();
+    expect(archive.dispose).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Download set.zip" }));
+    expect(archive.saveAs).toHaveBeenLastCalledWith({ fileName: "set.zip", interactive: true });
+    expect(runtime.create).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(getAgentWorkflow("extract")?.actions.downloadZip?.enabled).toBe(true));
+    await act(async () => getAgentWorkflow("extract")?.actions.downloadZip?.execute());
+    expect(archive.saveAs).toHaveBeenCalledTimes(4);
   });
 
   it("reports a staged file as ready from the moment it is added until the form is removed", async () => {
