@@ -536,8 +536,8 @@ mod tests {
         vec![
             (CodecType::ZLibV5, 9, zlib_levels.clone()),
             (CodecType::ZLibCdV5, 9, zlib_levels),
-            (CodecType::LzmaV5, 6, lzma_levels.clone()),
-            (CodecType::LzmaCdV5, 6, lzma_levels),
+            (CodecType::LzmaV5, 8, lzma_levels.clone()),
+            (CodecType::LzmaCdV5, 8, lzma_levels),
             (CodecType::ZstdV5, zstd_default, zstd_levels.clone()),
             (CodecType::ZstdCdV5, zstd_default, zstd_levels),
             (CodecType::FlacV5, 8, flac_levels.clone()),

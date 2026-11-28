@@ -1,0 +1,102 @@
+diff --git a/compression/lzma.rs b/compression/lzma.rs
+index 606a14139..e5ffcf6c6 100644
+--- a/compression/lzma.rs
++++ b/compression/lzma.rs
+@@ -57,8 +57,9 @@ pub struct LzmaCodec<const LC: u32 = 3, const LP: u32 = 0, const PB: u32 = 2> {
+     encode_dict_size: u32,
+ }
+ 
+-/// The LZMA level that MAME compresses with.
+-const MAME_LZMA_LEVEL: u32 = 6;
++/// The LZMA level that MAME compresses with: `chd_lzma_compressor::configure_properties` in
++/// `src/lib/util/chdcodec.cpp` sets `props.level = 8` and `props.reduceSize = hunkbytes`.
++const MAME_LZMA_LEVEL: u32 = 8;
+ 
+ impl<const LC: u32, const LP: u32, const PB: u32> CompressionCodec for LzmaCodec<LC, LP, PB> {}
+ 
+@@ -135,7 +136,7 @@ impl<const LC: u32, const LP: u32, const PB: u32> CodecImplementation for LzmaCo
+         })
+     }
+ 
+-    /// LZMA levels range from 0 to 9, like LzmaEncProps. chdman uses 6.
++    /// LZMA levels range from 0 to 9, like LzmaEncProps. chdman uses 8.
+     ///
+     /// Hunks compressed at any level decompress with the dictionary size of level 9.
+     fn with_level(hunk_size: u32, level: i32) -> Result<Self> {
+@@ -173,7 +174,7 @@ impl<const LC: u32, const LP: u32, const PB: u32> CodecImplementation for LzmaCo
+     }
+ 
+     fn compress(&mut self, input: &[u8], output: &mut [u8]) -> Result<usize> {
+-        // MAME compresses with LzmaEncProps level 6, in
++        // MAME compresses with LzmaEncProps level 8, in
+         // https://github.com/mamedev/mame/blob/74b9fae5a3ca3c99828fe41da154e3c84951414e/src/lib/util/chdcodec.cpp#L1312-L1318
+         //
+         // rom-weaver already links liblzma, so this avoids carrying a second LZMA encoder.
+@@ -201,7 +202,7 @@ impl<const LC: u32, const LP: u32, const PB: u32> CodecImplementation for LzmaCo
+         // normalizes the level to the fast algorithm with a HC4 hash chain match finder below
+         // level 5, or the normal (optimum) algorithm with a BT4 binary tree otherwise
+         // (btMode = algo, numHashBytes = 4), fb = 32 below level 7 or 64 otherwise, and
+-        // mc = (16 + fb / 2), halved for hash chains. Level 6 is normal, BT4, fb = 32 and mc = 32.
++        // mc = (16 + fb / 2), halved for hash chains. Level 8 is normal, BT4, fb = 64 and mc = 48.
+         (options.mode, options.mf, options.nice_len, options.depth) = lzma_enc_props(self.level);
+         options.lc = LC;
+         options.lp = LP;
+@@ -246,7 +247,8 @@ impl<const LC: u32, const LP: u32, const PB: u32> CodecImplementation for LzmaCo
+ 
+ #[cfg(test)]
+ mod tests {
+-    use super::lzma_enc_props;
++    use super::{LzmaCodec, lzma_enc_props};
++    use crate::chd_rs::compression::CodecImplementation;
+     use liblzma_sys::{LZMA_MF_BT4, LZMA_MF_HC4, LZMA_MODE_FAST, LZMA_MODE_NORMAL};
+ 
+     #[test]
+@@ -260,4 +262,33 @@ mod tests {
+         assert_eq!(lzma_enc_props(7), (LZMA_MODE_NORMAL, LZMA_MF_BT4, 64, 48));
+         assert_eq!(lzma_enc_props(9), (LZMA_MODE_NORMAL, LZMA_MF_BT4, 64, 48));
+     }
++
++    /// Pseudo-random bytes drawn from a small alphabet, so the optimal parse has many
++    /// candidate matches and the level-dependent search settings change the stream.
++    fn parse_sensitive_hunk(len: usize) -> Vec<u8> {
++        let mut state = 0x2545_f491_u32;
++        (0..len)
++            .map(|_| {
++                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
++                b"abcd"[(state >> 24) as usize % 4]
++            })
++            .collect()
++    }
++
++    fn compress_with(mut codec: LzmaCodec, hunk: &[u8]) -> Vec<u8> {
++        let mut output = vec![0_u8; hunk.len()];
++        let len = codec.compress(hunk, &mut output).unwrap();
++        output.truncate(len);
++        output
++    }
++
++    #[test]
++    fn default_codec_compresses_at_the_chdman_level() {
++        let hunk = parse_sensitive_hunk(19_584);
++        let default_stream = compress_with(LzmaCodec::new(19_584).unwrap(), &hunk);
++        let chdman_level = compress_with(LzmaCodec::with_level(19_584, 8).unwrap(), &hunk);
++        let old_level = compress_with(LzmaCodec::with_level(19_584, 6).unwrap(), &hunk);
++        assert_eq!(default_stream, chdman_level);
++        assert_ne!(default_stream, old_level);
++    }
+ }
+diff --git a/write/compressed.rs b/write/compressed.rs
+index 4fcb0e004..ceff4fea0 100644
+--- a/write/compressed.rs
++++ b/write/compressed.rs
+@@ -536,8 +536,8 @@ mod tests {
+         vec![
+             (CodecType::ZLibV5, 9, zlib_levels.clone()),
+             (CodecType::ZLibCdV5, 9, zlib_levels),
+-            (CodecType::LzmaV5, 6, lzma_levels.clone()),
+-            (CodecType::LzmaCdV5, 6, lzma_levels),
++            (CodecType::LzmaV5, 8, lzma_levels.clone()),
++            (CodecType::LzmaCdV5, 8, lzma_levels),
+             (CodecType::ZstdV5, zstd_default, zstd_levels.clone()),
+             (CodecType::ZstdCdV5, zstd_default, zstd_levels),
+             (CodecType::FlacV5, 8, flac_levels.clone()),
