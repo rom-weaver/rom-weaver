@@ -2962,9 +2962,10 @@ fn patch_apply_dcp_skips_optional_weave_cheats_like_other_patches() {
     assert!(output.path().is_file());
 }
 
-/// Writes a one-track GDI whose track holds `offset` zero bytes, then a cooked
-/// 2048-byte ISO. The offset column points past those zero bytes, as in issue #1864.
-fn write_dcp_offset_gdi(temp: &assert_fs::TempDir, offset: usize) -> Vec<u8> {
+/// Writes a one-track GDI whose track holds `prefix` zero bytes, then a cooked
+/// 2048-byte ISO. The sheet's offset column is `sheet_offset`; issue #1864 has it
+/// point past the prefix, and the two differ when the sheet misdescribes the file.
+fn write_dcp_offset_gdi(temp: &assert_fs::TempDir, prefix: usize, sheet_offset: usize) -> Vec<u8> {
     let cooked = build_iso(
         &[IsoFile {
             path: "KEEP.DAT".to_string(),
@@ -2974,17 +2975,21 @@ fn write_dcp_offset_gdi(temp: &assert_fs::TempDir, offset: usize) -> Vec<u8> {
         IsoTimestamp::default(),
     )
     .expect("source ISO");
-    let mut track = vec![0u8; offset];
+    let mut track = vec![0u8; prefix];
     track.extend_from_slice(&cooked);
     fs::write(temp.child("track03.bin").path(), track).expect("source track");
     temp.child("disc.gdi")
-        .write_str(&format!("1\n3 45000 4 2048 track03.bin {offset}\n"))
+        .write_str(&format!("1\n3 45000 4 2048 track03.bin {sheet_offset}\n"))
         .expect("source GDI");
     cooked
 }
 
 fn write_dcp_added_file(temp: &assert_fs::TempDir) {
-    fs::write(temp.child("NEW.DAT").path(), b"added by the DCP").expect("DCP payload");
+    write_dcp_patch_adding(temp, b"added by the DCP");
+}
+
+fn write_dcp_patch_adding(temp: &assert_fs::TempDir, payload: &[u8]) {
+    fs::write(temp.child("NEW.DAT").path(), payload).expect("DCP payload");
     command_stdout(
         &[
             "compress",
@@ -3023,7 +3028,7 @@ fn apply_dcp_to_offset_gdi(temp: &assert_fs::TempDir) -> std::process::Output {
 fn patch_apply_dcp_cooked_gdi_track_without_offset_rebuilds() {
     // Control for the offset case below: the same cooked track with offset 0 applies.
     let temp = setup_temp_dir();
-    write_dcp_offset_gdi(&temp, 0);
+    write_dcp_offset_gdi(&temp, 0, 0);
     write_dcp_added_file(&temp);
     let output = apply_dcp_to_offset_gdi(&temp);
     assert_eq!(output.status.code(), Some(0), "{output:?}");
@@ -3039,12 +3044,23 @@ fn patch_apply_dcp_cooked_gdi_track_without_offset_rebuilds() {
     );
 }
 
+fn dcp_apply_error_message(output: &std::process::Output) -> String {
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let terminal: serde_json::Value =
+        serde_json::from_str(stdout.lines().last().expect("terminal event"))
+            .expect("terminal JSON");
+    terminal["error"]["message"]
+        .as_str()
+        .expect("error message")
+        .to_string()
+}
+
 #[test]
 fn patch_apply_dcp_rejects_a_gdi_data_track_file_offset_by_name() {
     // Issue #1864: the error must name the GDI offset, not report a missing track.
     for quoted in [false, true] {
         let temp = setup_temp_dir();
-        write_dcp_offset_gdi(&temp, 2048);
+        write_dcp_offset_gdi(&temp, 2048, 2048);
         if quoted {
             temp.child("disc.gdi")
                 .write_str("1\n3 45000 4 2048 \"track03.bin\" 2048\n")
@@ -3053,13 +3069,7 @@ fn patch_apply_dcp_rejects_a_gdi_data_track_file_offset_by_name() {
         write_dcp_added_file(&temp);
         let output = apply_dcp_to_offset_gdi(&temp);
         assert_eq!(output.status.code(), Some(1), "{output:?}");
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let terminal: serde_json::Value =
-            serde_json::from_str(stdout.lines().last().expect("terminal event"))
-                .expect("terminal JSON");
-        let message = terminal["error"]["message"]
-            .as_str()
-            .expect("error message");
+        let message = dcp_apply_error_message(&output);
         assert!(
             message.contains("GD-ROM data track `track03.bin` starts at file offset 2048")
                 && message.contains("cannot honor a GDI data-track file offset"),
@@ -3074,4 +3084,177 @@ fn patch_apply_dcp_rejects_a_gdi_data_track_file_offset_by_name() {
             "a rejected apply writes nothing"
         );
     }
+}
+
+#[test]
+fn patch_apply_dcp_rejects_a_gdi_offset_the_track_file_does_not_hold() {
+    // The ISO sits at byte 0 but the sheet says it starts 2048 bytes in. The CHD
+    // path would read from the sheet offset, so the sheet and file disagree.
+    let temp = setup_temp_dir();
+    write_dcp_offset_gdi(&temp, 0, 2048);
+    write_dcp_added_file(&temp);
+    let output = apply_dcp_to_offset_gdi(&temp);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let message = dcp_apply_error_message(&output);
+    assert!(
+        message.contains("GD-ROM data track `track03.bin` holds its ISO at byte 0")
+            && message.contains("gives file offset 2048"),
+        "{message}"
+    );
+    assert!(
+        !temp.child("out").path().exists(),
+        "a rejected apply writes nothing"
+    );
+}
+
+#[test]
+fn patch_apply_dcp_declares_the_raw_sector_size_for_a_cooked_gdi_track() {
+    // The rebuilt track is always 2352-byte raw sectors, so a sheet that kept
+    // `2048` would describe a track that is not a multiple of 2048 bytes.
+    let temp = setup_temp_dir();
+    write_dcp_offset_gdi(&temp, 0, 0);
+    write_dcp_added_file(&temp);
+    let output = apply_dcp_to_offset_gdi(&temp);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_eq!(
+        fs::read_to_string(temp.child("out/x.gdi").path()).expect("output sheet"),
+        "1\n3 45000 4 2352 track03.bin 0\n"
+    );
+    let track_len = fs::metadata(temp.child("out/track03.bin").path())
+        .expect("rebuilt track")
+        .len();
+    assert_eq!(track_len % 2352, 0, "rebuilt track is raw sectors");
+}
+
+/// Writes a three-track GD-ROM GDI (a GD-ROM CHD needs tracks 1 to 3) whose data
+/// track is cooked 2048-byte sectors, padded with zero bytes to `min_len`.
+fn write_cooked_dcp_disc(temp: &assert_fs::TempDir, min_len: usize) {
+    write_dcp_source_gdi(temp);
+    write_dcp_offset_gdi(temp, 0, 0);
+    let mut track = fs::read(temp.child("track03.bin").path()).expect("cooked track");
+    track.resize(track.len().max(min_len), 0);
+    fs::write(temp.child("track03.bin").path(), track).expect("padded track");
+    temp.child("disc.gdi")
+        .write_str(concat!(
+            "3\n1 0 4 2352 track01.bin 0\n2 8 0 2352 track02.bin 0\n",
+            "3 45000 4 2048 track03.bin 0\n"
+        ))
+        .expect("cooked GDI");
+}
+
+/// Applies the DCP straight to a CHD and through a staged disc, and checks the
+/// two CHDs match. The staged sheet must declare the raw rebuilt track.
+fn assert_dcp_chd_matches_the_staged_disc(temp: &assert_fs::TempDir) {
+    let path = |name: &str| temp.child(name).path().to_str().expect("path").to_string();
+    for (output, extra) in [
+        ("full/x.gdi", &["--no-compress"][..]),
+        ("direct.chd", &[][..]),
+    ] {
+        let mut args = vec![
+            "patch".to_string(),
+            "apply".to_string(),
+            "--input".to_string(),
+            path("disc.gdi"),
+            "--patch".to_string(),
+            path("game.dcp"),
+            "--output".to_string(),
+            path(output),
+            "--json".to_string(),
+        ];
+        args.extend(extra.iter().map(ToString::to_string));
+        let args = args.iter().map(String::as_str).collect::<Vec<_>>();
+        command_stdout(&args, 0);
+    }
+    assert!(
+        fs::read_to_string(temp.child("full/x.gdi").path())
+            .expect("staged sheet")
+            .contains("4 2352 track03.bin 0"),
+        "the staged sheet must declare the raw track"
+    );
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            &path("full/x.gdi"),
+            "--output",
+            &path("staged.chd"),
+            "--json",
+        ],
+        0,
+    );
+    assert!(
+        fs::read(temp.child("direct.chd").path()).expect("direct CHD")
+            == fs::read(temp.child("staged.chd").path()).expect("staged CHD"),
+        "the DCP CHD must match compressing the rebuilt disc"
+    );
+}
+
+#[test]
+fn patch_apply_dcp_builds_a_gd_chd_from_a_cooked_gdi_track() {
+    let temp = setup_temp_dir();
+    write_cooked_dcp_disc(&temp, 0);
+    write_dcp_added_file(&temp);
+    assert_dcp_chd_matches_the_staged_disc(&temp);
+}
+
+#[test]
+fn patch_apply_dcp_cooked_gdi_track_declares_raw_when_the_rebuilt_size_matches() {
+    // 147 cooked sectors and 128 raw sectors are both 301056 bytes, so the
+    // rebuilt track keeps the source size and compression must still stage the sheet.
+    let temp = setup_temp_dir();
+    write_cooked_dcp_disc(&temp, 147 * 2048);
+    write_dcp_patch_adding(&temp, &vec![0x5a; 106 * 2048]);
+    let rebuilt = temp.child("size-check/x.gdi");
+    command_stdout(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            temp.child("disc.gdi").path().to_str().expect("path"),
+            "--patch",
+            temp.child("game.dcp").path().to_str().expect("path"),
+            "--no-compress",
+            "--output",
+            rebuilt.path().to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    );
+    assert_eq!(
+        fs::metadata(temp.child("size-check/track03.bin").path())
+            .expect("rebuilt track")
+            .len(),
+        147 * 2048,
+        "the fixture must rebuild a track as long as the cooked one"
+    );
+    assert_dcp_chd_matches_the_staged_disc(&temp);
+}
+
+#[test]
+fn patch_apply_dcp_declares_the_raw_sector_size_for_a_cooked_cue_track() {
+    let temp = setup_temp_dir();
+    write_dcp_offset_gdi(&temp, 0, 0);
+    temp.child("disc.cue")
+        .write_str("FILE \"track03.bin\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n")
+        .expect("cooked cue");
+    write_dcp_added_file(&temp);
+    command_stdout(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            temp.child("disc.cue").path().to_str().expect("path"),
+            "--patch",
+            temp.child("game.dcp").path().to_str().expect("path"),
+            "--no-compress",
+            "--output",
+            temp.child("out/x.cue").path().to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    );
+    assert_eq!(
+        fs::read_to_string(temp.child("out/x.cue").path()).expect("output sheet"),
+        "FILE \"track03.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"
+    );
 }

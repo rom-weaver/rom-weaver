@@ -282,6 +282,17 @@ impl CliApp {
         report
     }
 
+    /// Whether the rebuilt track can replace the source track in place: it has the
+    /// source track's size and the source sheet already declares raw sectors.
+    fn dcp_track_replaces_in_place(
+        disc: &super::patch_apply_disc::DiscContext,
+        rebuilt_path: &Path,
+    ) -> Result<bool> {
+        let replacements = BTreeMap::from([(disc.target_file.clone(), rebuilt_path.to_path_buf())]);
+        Ok(Self::disc_replacements_keep_track_sizes(&replacements)?
+            && !disc.declares_cooked_target()?)
+    }
+
     /// Rebuild the data track from the `.dcp`, reassemble the disc, and emit it.
     fn rebuild_and_emit_dcp(
         &self,
@@ -421,27 +432,28 @@ impl CliApp {
         // Emit: compress (default) reads every untouched track in place from the
         // source disc and redirects only the rebuilt track via a create override
         // (no whole-disc scratch copy), unless the rebuild changed the track's
-        // size, which needs a staged disc; --no-compress stages the full disc
-        // and writes it beside the output sheet.
+        // size or the sheet declares cooked sectors, which needs a staged disc;
+        // --no-compress stages the full disc and writes it beside the output sheet.
         let report = if compression_options.enabled {
-            let prepared = Self::disc_replacements_keep_track_sizes(&BTreeMap::from([(
-                disc.target_file.clone(),
-                rebuilt_path.clone(),
-            )]))
-            .and_then(|keep_track_sizes| {
-                if keep_track_sizes {
-                    let track_override =
-                        self.disc_target_track_override(disc, &rebuilt_path, &mut temp_paths)?;
-                    Ok((
-                        self.primary_disc_sheet(disc).to_path_buf(),
-                        vec![track_override],
-                    ))
-                } else {
-                    let staged_sheet =
-                        self.stage_disc_directory(disc, &rebuilt_path, context, &mut temp_paths)?;
-                    Ok((staged_sheet, Vec::new()))
-                }
-            });
+            let prepared =
+                Self::dcp_track_replaces_in_place(disc, &rebuilt_path).and_then(|in_place| {
+                    if in_place {
+                        let track_override =
+                            self.disc_target_track_override(disc, &rebuilt_path, &mut temp_paths)?;
+                        Ok((
+                            self.primary_disc_sheet(disc).to_path_buf(),
+                            vec![track_override],
+                        ))
+                    } else {
+                        let staged_sheet = self.stage_disc_directory(
+                            disc,
+                            &rebuilt_path,
+                            context,
+                            &mut temp_paths,
+                        )?;
+                        Ok((staged_sheet, Vec::new()))
+                    }
+                });
             let (sheet, overrides) = match prepared {
                 Ok(prepared) => prepared,
                 Err(error) => {
