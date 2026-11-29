@@ -58,7 +58,7 @@ for (const sheet of ["gdi", "cue"]) {
 }
 
 // A cooked 2048-byte-sector copy of the raw fixture disc, declared as such in its sheet.
-// The rebuilt track is always raw. The output sheet must declare 2352, and the CHD must match the raw disc's.
+// The rebuilt track MUST still come out raw.
 const COOKED_DECLARATIONS = {
   cue: ["TRACK 03 MODE1/2352", "TRACK 03 MODE1/2048"],
   gdi: ["3 45000 4 2352 track03.bin 0", "3 45000 4 2048 track03.bin 0"],

@@ -45,18 +45,18 @@ const SHEET_CASES = [
 
 const TRACK_NAMES = ["track01.bin", "track02.bin", "track03.bin"];
 
-type SheetSpec = { bytes?: Uint8Array; extension: "gdi" | "cue"; text: string };
+type SheetSpec = { bytes?: Uint8Array; extension: "gdi" | "cue"; groupId?: string; name?: string; text: string };
 
 const makeDisc = async (sheetSpecs: SheetSpec[]): Promise<InputAsset[]> => {
   const sheets = await Promise.all(
-    sheetSpecs.map(async ({ bytes, extension, text }) => {
-      const sheetName = `disc.${extension}`;
+    sheetSpecs.map(async ({ bytes, extension, groupId = "group", name = "disc", text }) => {
+      const sheetName = `${name}.${extension}`;
       const sheetFile = await createPatchFile(new File([bytes ?? text], sheetName), sheetName);
-      const sheetId = `sheet-${extension}`;
+      const sheetId = `sheet-${name}-${extension}`;
       const sheet =
         extension === "gdi"
-          ? makeGdiAsset(sheetId, sheetName, sheetFile, "group", text)
-          : makeCueAsset(sheetId, sheetName, sheetFile, "group", text);
+          ? makeGdiAsset(sheetId, sheetName, sheetFile, groupId, text)
+          : makeCueAsset(sheetId, sheetName, sheetFile, groupId, text);
       sheetFile.metadata = { ...sheetFile.metadata, format: "GD-ROM" };
       return sheet;
     }),
@@ -75,9 +75,7 @@ const makeDisc = async (sheetSpecs: SheetSpec[]): Promise<InputAsset[]> => {
   return [...sheets, ...tracks];
 };
 
-// Records what each output path hands the runtime.
-// That is the archive entries (ZIP and 7z output) and the sheet the CHD is created from.
-// A "none" compression is a stored ZIP.
+// Records what each output path hands the runtime: the archive entries (ZIP and 7z output) and the CHD source sheet.
 const makeRuntime = () => {
   const outputs: { archiveSheets: Map<string, Uint8Array>; chdSheet?: Uint8Array } = { archiveSheets: new Map() };
   const readBytes = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
@@ -160,7 +158,7 @@ describe("runApplyWorkflow with a DCP patch", () => {
       expect(decode(outputSheet(outputs, compression, extension))).toBe(dcpSheetText(extension, raw, cooked));
     });
 
-    // A text round trip drops a byte order mark and turns a non-UTF-8 byte into U+FFFD.
+    // A text round trip drops a byte order mark. It also turns non-UTF-8 bytes into U+FFFD.
     it.each([
       ["a byte order mark", (body: Uint8Array) => new Uint8Array([0xef, 0xbb, 0xbf, ...body])],
       ["a non-UTF-8 byte", (body: Uint8Array) => new Uint8Array([...body, 0xe9])],
@@ -182,5 +180,22 @@ describe("runApplyWorkflow with a DCP patch", () => {
     });
     expect(decode(outputs.archiveSheets.get("disc.gdi"))).toBe(dcpSheetText("gdi", "2352"));
     expect(decode(outputs.archiveSheets.get("disc.cue"))).toBe(dcpSheetText("cue", "MODE1/2352"));
+  });
+
+  it("leaves the sheets of another disc group unchanged", async () => {
+    const decoy = { groupId: "other-group", name: "other" } as const;
+    const outputs = await applyDcp({
+      compression: "zip",
+      sheets: [
+        { extension: "gdi", text: dcpSheetText("gdi", "2048") },
+        { extension: "cue", text: dcpSheetText("cue", "MODE1/2048") },
+        { ...decoy, extension: "gdi", text: dcpSheetText("gdi", "2048") },
+        { ...decoy, extension: "cue", text: dcpSheetText("cue", "MODE1/2048") },
+      ],
+    });
+    expect(decode(outputs.archiveSheets.get("disc.gdi"))).toBe(dcpSheetText("gdi", "2352"));
+    expect(decode(outputs.archiveSheets.get("disc.cue"))).toBe(dcpSheetText("cue", "MODE1/2352"));
+    expect(decode(outputs.archiveSheets.get("other.gdi"))).toBe(dcpSheetText("gdi", "2048"));
+    expect(decode(outputs.archiveSheets.get("other.cue"))).toBe(dcpSheetText("cue", "MODE1/2048"));
   });
 });

@@ -29,7 +29,7 @@ describe("replaceCuePatchFileName", () => {
   });
 });
 
-// Covers the cases of the two Rust tests, plus the MODE2 modes the CLI test covers.
+// Covers the two Rust tests' cases, plus the CLI test's MODE2 modes.
 // The Rust tests are `write_sheet_declares_raw_sectors_only_for_the_raw_target` and
 // `write_sheet_keeps_raw_and_audio_tracks_of_the_raw_target` in `staging.rs`.
 describe("declareRawCueTracks", () => {

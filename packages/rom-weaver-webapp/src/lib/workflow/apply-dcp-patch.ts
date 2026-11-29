@@ -1,7 +1,7 @@
 import { declareRawCueTracks } from "../../workers/protocol/cue-file-utils.ts";
 import { declareRawGdiTracks } from "../../workers/protocol/gdi-file-utils.ts";
 import { createOutputFile, decodeUtf8, getPatchFileBytes, type PatchFileInstance } from "../input/binary-service.ts";
-import { getSheetMetadataText, getSheetTextKey, type InputAsset } from "../input/input-assets.ts";
+import { getSheetTextKey, type InputAsset } from "../input/input-assets.ts";
 import { getBaseFileName } from "../input/path-utils.ts";
 import { getDiscSheetChdMode } from "../input/rom-specific-file-utils.ts";
 import type { StagedSource } from "./apply-workflow-state.ts";
@@ -31,12 +31,11 @@ const findDcpDiscSheet = (assets: readonly InputAsset[]): InputAsset | undefined
 };
 
 /**
- * Returns the disc sheet declaring the rebuilt track raw MODE1/2352.
- * Returns `undefined` if the sheet needs no change. Its metadata holds the new text.
+ * Returns the disc sheet with the rebuilt track declared raw (`MODE1/2352` in a `.cue`, `2352` in a `.gdi`) and its new text in metadata, or `undefined` if no change is needed.
  */
 const createRawDeclaredDiscSheet = (sheet: InputAsset, trackFileName: string): PatchFileInstance | undefined => {
   const textKey = getSheetTextKey(sheet);
-  const originalText = getSheetMetadataText(sheet, sheet.file) ?? decodeUtf8(getPatchFileBytes(sheet.file));
+  const originalText = sheet.file.metadata?.[textKey] ?? decodeUtf8(getPatchFileBytes(sheet.file));
   const trackBaseName = getBaseFileName(trackFileName).toLowerCase();
   const isRebuiltTrack = (name: string) => getBaseFileName(name).toLowerCase() === trackBaseName;
   const text = (sheet.kind === "gdi" ? declareRawGdiTracks : declareRawCueTracks)(originalText, isRebuiltTrack);

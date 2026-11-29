@@ -101,7 +101,6 @@ const replaceCueFileReferences = (cueText: string, resolveFileName: (fileName: s
   });
 
 // Mirrors `raw_declaration_edit` in `staging.rs`. A rebuilt track is always raw MODE1/2352.
-// Each track in its FILE block gets that mode, except audio and raw MODE1 modes.
 const declareRawCueTracks = (cueText: string, isRawFile: (fileName: string) => boolean) => {
   let inRawFile = false;
   return cueText

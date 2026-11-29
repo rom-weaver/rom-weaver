@@ -25,8 +25,7 @@ const replaceGdiFileReferences = (gdiText: string, replace: (name: string) => st
     },
   );
 
-// Mirrors `raw_declaration_edit` in `staging.rs`. A rebuilt track is always raw.
-// Only its `2048` entry changes, and the offset column stays.
+// Mirrors `raw_declaration_edit` in `staging.rs`: only the rebuilt track's `2048` entry becomes `2352`, and the offset column stays.
 const GDI_COOKED_TRACK_ENTRY_REGEX =
   /^([ \t]*\d+[ \t]+\d+[ \t]+\d+[ \t]+)2048(?=[ \t]+(?:"([^"\r\n]+)"|([^\s"\r\n]+)))/gm;
 
