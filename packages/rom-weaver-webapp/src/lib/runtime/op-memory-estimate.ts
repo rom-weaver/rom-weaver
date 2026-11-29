@@ -69,7 +69,8 @@ const isSequentialPatch = (command: RomWeaverCommand): boolean =>
 
 /**
  * Estimate the scheduler reservation: one thread for patch apply/validate or trim, the full request for compress.
- * A playlist dry run reserves none. Other commands scale with input size; a zero requested budget remains zero.
+ * A playlist dry run reserves none; a playlist write reserves one, or the full request with `--chd`.
+ * A zero requested budget stays zero.
  */
 export function estimateScheduledThreads(
   input: RomWeaverRunInput,

@@ -1,21 +1,17 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import type { RomWeaverRunRequest } from "../../../src/wasm/index.ts";
 import { PlaylistForm } from "../../../src/webapp/components/playlist-form.tsx";
+import { createZip, dropDiscs, zipOutput } from "./playlist-form-fixture.ts";
 
 const runner = vi.hoisted(() => ({ runJson: vi.fn() }));
 
 // The runner is the lowest fake: the form, the browser API, and the command builder are real.
 vi.mock("../../../src/lib/runtime/wasm-command-shared.ts", () => ({ runRomWeaverJson: runner.runJson }));
 vi.mock("../../../src/storage/vfs/runtime-output.ts", () => ({
-  createRuntimeOutputFromVfs: vi.fn(async () => ({
-    dispose: vi.fn(async () => undefined),
-    fileName: "Game.zip",
-    prepareDownload: vi.fn(async () => undefined),
-    saveAs: vi.fn(async () => undefined),
-  })),
+  createRuntimeOutputFromVfs: vi.fn(async () => zipOutput()),
 }));
 vi.mock("../../../src/storage/browser/playlist-folder-support.ts", () => ({
   canWritePlaylistFolders: () => false,
@@ -44,13 +40,7 @@ const writeZipWith = async (settings: object) => {
       <PlaylistForm onSessionChange={vi.fn()} />
     </RomWeaverSettingsProvider>,
   );
-  fireEvent.change(screen.getByLabelText("Drop the discs of one game"), {
-    target: { files: [new File(["one"], "Game (Disc 1).cue"), new File(["two"], "Game (Disc 2).cue")] },
-  });
-  const create = await screen.findByRole("button", { name: "Create Game.zip" });
-  await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(create);
-  await screen.findByText("Game.zip is ready. If it did not download, select the download button.");
+  await createZip(await dropDiscs());
   const requests = runner.runJson.mock.calls.map(([request]) => request as RomWeaverRunRequest);
   return requests.find((request) => request.dry_run === false);
 };
