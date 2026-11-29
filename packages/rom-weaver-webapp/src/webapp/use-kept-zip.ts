@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicOutput } from "../types/workflow-runtime-types.ts";
 
+type WriteZipInput = {
+  /** The name to save under. It defaults to the ZIP's own. */
+  fileName?: string;
+  /** Runs once the finished ZIP is kept. */
+  onKept?: () => void;
+  /** Writes the ZIP. It MUST stop when the signal aborts. */
+  write: (signal: AbortSignal) => Promise<PublicOutput>;
+};
+
 /**
  * Holds the last ZIP a form wrote. `saveAs` returns once the browser starts reading the file.
  * The ZIP MUST stay in storage until it is replaced. Disposing it early cancels a large download
@@ -29,6 +38,34 @@ export function useKeptZip() {
     return true;
   }, []);
 
+  // Saves without a tap: the write's tap is too old for an iOS share sheet (#1893).
+  const writeZip = useCallback(
+    async ({ fileName, onKept, write }: WriteZipInput) => {
+      const abort = new AbortController();
+      zipAbortRef.current = abort;
+      // Free the last ZIP first. A second one then needs no more free space than the first.
+      disposeZip();
+      try {
+        const output = await write(abort.signal);
+        if (!keepZip(output, abort.signal)) return;
+        onKept?.();
+        // Prepare the download now so the later tap can open the share sheet in time.
+        void output.prepareDownload?.().catch(() => undefined);
+        // Not interactive: this tap is too old for a share sheet. The download tap opens one.
+        if (typeof window !== "undefined") await output.saveAs({ fileName: fileName ?? output.fileName });
+      } catch (cause) {
+        if (!abort.signal.aborted) throw cause;
+      } finally {
+        zipAbortRef.current = null;
+      }
+    },
+    [disposeZip, keepZip],
+  );
+
+  // The download tap. It MUST be the tap's first await.
+  const saveKeptZip = (output: PublicOutput, fileName?: string) =>
+    output.saveAs({ fileName: fileName ?? output.fileName, interactive: true });
+
   useEffect(
     () => () => {
       zipAbortRef.current?.abort();
@@ -37,5 +74,5 @@ export function useKeptZip() {
     [disposeZip],
   );
 
-  return { disposeZip, keepZip, keptZip, zipAbortRef };
+  return { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef };
 }

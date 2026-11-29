@@ -1,4 +1,4 @@
-import { RotateCcw } from "lucide-react";
+import { Archive, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
@@ -60,6 +60,26 @@ const nextProgress = (previous: ProgressState | null, label: string, percent?: n
   return { label, percent: previous?.label === label ? previous.percent : null };
 };
 
+// The ZIP holds the chosen outputs in list order. The same choice gives the same key.
+const choiceKey = (outputs: PublicOutput[], ids: string[]): string =>
+  JSON.stringify(outputs.filter((output) => ids.includes(output.path)).map((output) => output.path));
+
+// A ZIP written for other choices is stale. It stays hidden until the choices match again.
+const useWrittenZip = (keptZip: PublicOutput | null, outputs: PublicOutput[]) => {
+  const [selectedKey, setSelectedKey] = useState("");
+  const [keptZipKey, setKeptZipKey] = useState("");
+  return {
+    /** Records the current choice and returns its key. */
+    choose: (ids: string[]) => {
+      const key = choiceKey(outputs, ids);
+      setSelectedKey(key);
+      return key;
+    },
+    keepFor: setKeptZipKey,
+    writtenZip: keptZip && keptZipKey === selectedKey ? keptZip : null,
+  };
+};
+
 const percentText = (percent: number | null): string => (percent === null ? "" : `${Math.round(percent)}%`);
 
 const isNestedExtract = (event: ProgressEvent): boolean =>
@@ -93,7 +113,8 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
   const [skipped, setSkipped] = useState<string[]>([]);
   const outputRef = useRef<PublicOutput[]>([]);
   const abortRef = useRef<AbortController | null>(null);
-  const { disposeZip, keepZip, zipAbortRef } = useKeptZip();
+  const { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
+  const { choose, keepFor, writtenZip } = useWrittenZip(keptZip, outputs);
   const handledDropRef = useRef(0);
   const runIdRef = useRef(0);
 
@@ -261,48 +282,64 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
   };
 
   // One file downloads as itself; several download together as one uncompressed ZIP.
+  // The ZIP's write also saves it, not interactively. `downloadZip` is the tap that saves it again (#1893).
   const download = async (ids: string[]) => {
     if (!source || downloadBusy) return;
     const chosen = outputs.filter((output) => ids.includes(output.path));
     if (!chosen.length) return;
+    const key = choose(ids);
     setDownloadBusy(true);
     setError("");
-    const abort = new AbortController();
     try {
       const [single] = chosen;
       if (chosen.length === 1 && single) {
         await single.saveAs({ fileName: single.fileName, interactive: true });
         return;
       }
-      disposeZip();
-      zipAbortRef.current = abort;
       const label = `Creating ${zipName(source)}…`;
       setZipProgress({ label, percent: null });
-      const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
-      const result = await browserRuntime.compression.create?.({
-        entries: chosen.map((output) => ({ filePath: output.path, filename: outputPath(output) })),
-        format: "zip",
-        options: {
-          onProgress: (event) => {
-            if (!abort.signal.aborted) setZipProgress((previous) => nextProgress(previous, label, event.percent));
-          },
-          outputName: zipName(source),
-          preservePaths: true,
-          signal: abort.signal,
-          zipCodec: "store",
+      await writeZip({
+        fileName: zipName(source),
+        onKept: () => keepFor(key),
+        write: async (signal) => {
+          const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
+          const result = await browserRuntime.compression.create?.({
+            entries: chosen.map((output) => ({ filePath: output.path, filename: outputPath(output) })),
+            format: "zip",
+            options: {
+              onProgress: (event) => {
+                if (!signal.aborted) setZipProgress((previous) => nextProgress(previous, label, event.percent));
+              },
+              outputName: zipName(source),
+              preservePaths: true,
+              signal,
+              zipCodec: "store",
+            },
+          });
+          if (!result) throw new Error("ZIP downloads are not available in this browser.");
+          const archive = "output" in result ? result.output : result;
+          if (!archive) throw new Error("The ZIP file was not created.");
+          setZipProgress(null);
+          return archive;
         },
       });
-      if (!result) throw new Error("ZIP downloads are not available in this browser.");
-      const archive = "output" in result ? result.output : result;
-      if (!archive) throw new Error("The ZIP file was not created.");
-      if (!keepZip(archive, abort.signal)) return;
-      setZipProgress(null);
-      await archive.saveAs({ fileName: zipName(source), interactive: true });
     } catch (cause) {
-      if (!abort.signal.aborted) setError(errorMessage(cause));
+      setError(errorMessage(cause));
     } finally {
-      zipAbortRef.current = null;
       setZipProgress(null);
+      setDownloadBusy(false);
+    }
+  };
+
+  const downloadZip = async () => {
+    if (!(source && writtenZip) || downloadBusy) return;
+    setDownloadBusy(true);
+    setError("");
+    try {
+      await saveKeptZip(writtenZip, zipName(source));
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
       setDownloadBusy(false);
     }
   };
@@ -316,6 +353,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
       downloadBusy,
       progress,
       downloadProgress: zipProgress,
+      zipReady: !!writtenZip,
       error: error || null,
       skippedFiles: skipped,
       splitChoiceRequired: !!splitPrompt,
@@ -337,6 +375,11 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
         description: "Download every extracted output, using a ZIP when needed.",
         enabled: outputs.length > 0 && !downloadBusy,
         execute: () => download(outputs.map((output) => output.path)),
+      },
+      downloadZip: {
+        description: "Save the ZIP that downloadAll wrote, with a tap of its own, when the browser did not save it.",
+        enabled: !!writtenZip && !downloadBusy,
+        execute: () => downloadZip(),
       },
       cancel: {
         description: "Cancel extraction or ZIP creation.",
@@ -412,9 +455,23 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
               <SelectionCheckList
                 disabled={downloadBusy}
                 items={outputs.map(toSelectionItem)}
+                onSelectionChange={choose}
                 onSubmit={(ids) => void download(ids)}
                 submitLabel={(count) => (count === 1 ? "Download 1 file" : `Download ${count} files as ZIP`)}
               />
+              {writtenZip ? (
+                <>
+                  <p className="pdesc">{`${zipName(source)} is ready. If it did not download, select the download button.`}</p>
+                  <RunButton
+                    disabled={downloadBusy}
+                    icon={<Archive aria-hidden="true" />}
+                    id="extract-download-zip"
+                    onClick={() => void downloadZip()}
+                  >
+                    {`Download ${zipName(source)}`}
+                  </RunButton>
+                </>
+              ) : null}
             </>
           ) : null}
           {canRetry ? (
