@@ -63,10 +63,10 @@ export function usePlaylistZip({
                 if (!signal.aborted && typeof event.percent === "number") setZipPercent(event.percent);
               },
               signal,
+              threads,
               zip: { chd, layout, rename },
             });
           },
-          threads,
         });
       } finally {
         setZipPercent(null);
