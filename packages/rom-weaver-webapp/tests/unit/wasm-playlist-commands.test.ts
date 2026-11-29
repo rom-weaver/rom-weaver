@@ -51,6 +51,21 @@ describe("playlist commands", () => {
     });
   });
 
+  it.each([
+    { expected: 1, threads: 1 },
+    { expected: 4, threads: "4" },
+  ])("writes with the thread count $threads the caller passes", async ({ expected, threads }) => {
+    runJson.mockResolvedValue(succeeded(PLAN));
+    await invokeRomWeaverPlaylistWrite({ ...input, threads });
+    expect(runJson.mock.calls[0]?.[0].command.args.threads).toBe(expected);
+  });
+
+  it.each([undefined, null, "", 0])("leaves the thread count out for %j", async (threads) => {
+    runJson.mockResolvedValue(succeeded(PLAN));
+    await invokeRomWeaverPlaylistWrite({ ...input, threads });
+    expect(runJson.mock.calls[0]?.[0].command.args).not.toHaveProperty("threads");
+  });
+
   it("returns the plan's bundle", async () => {
     runJson.mockResolvedValue(succeeded(PLAN));
     expect((await invokeRomWeaverPlaylistPlan(input)).bundle).toEqual(PLAN.bundle);

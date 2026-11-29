@@ -5,6 +5,7 @@ import { withBrowserOutputStorageFailureContext } from "../../storage/browser/br
 import { getBaseName } from "../../storage/shared/path-utils.ts";
 import { createRuntimeOutputFromVfs } from "../../storage/vfs/runtime-output.ts";
 import type { LogLevel } from "../../types/logging.ts";
+import type { RuntimeThreadBudgetInput } from "../../types/workflow-runtime-adapter.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import type {
   PlaylistDryRunPlan,
@@ -43,6 +44,8 @@ type BrowserPlaylistZipRequest = Omit<BrowserPlaylistPlanRequest, "name" | "rena
   /** The game's name, which names the ZIP, the playlist, and renamed discs. */
   name: string;
   onEvent?: (event: RomWeaverRunJsonEvent) => void;
+  /** The Settings thread count for the write. */
+  threads?: RuntimeThreadBudgetInput;
   zip: PlaylistZipOptions;
 };
 
@@ -227,7 +230,7 @@ const planBrowserPlaylist = (request: BrowserPlaylistPlanRequest): Promise<Brows
  */
 const writeBrowserPlaylistZip = (request: BrowserPlaylistZipRequest): Promise<PublicOutput> =>
   withMountedPlaylist(request, async ({ root, mounted, inputs }) => {
-    const { name, zip, logLevel, onEvent, signal } = request;
+    const { name, zip, logLevel, onEvent, signal, threads } = request;
     const zipName = `${name}.zip`;
     const knownPaths = mounted.map((source) => toGuestPath(root, source.path));
     const scope = createRomWeaverOutputScope();
@@ -251,6 +254,7 @@ const writeBrowserPlaylistZip = (request: BrowserPlaylistZipRequest): Promise<Pu
         output,
         rename: zip.rename,
         signal,
+        threads,
       });
       const [cleanup] = await scope.createOutputCleanups([output], (filePath) => browserVfs.remove(filePath));
       return await createRuntimeOutputFromVfs(browserVfs, output, zipName, { cleanup });
