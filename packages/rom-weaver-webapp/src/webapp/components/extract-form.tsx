@@ -60,6 +60,26 @@ const nextProgress = (previous: ProgressState | null, label: string, percent?: n
   return { label, percent: previous?.label === label ? previous.percent : null };
 };
 
+// The ZIP holds the chosen outputs in list order. The same choice gives the same key.
+const choiceKey = (outputs: PublicOutput[], ids: string[]): string =>
+  JSON.stringify(outputs.filter((output) => ids.includes(output.path)).map((output) => output.path));
+
+// A ZIP written for other choices is stale. It stays hidden until the choices match again.
+const useWrittenZip = (keptZip: PublicOutput | null, outputs: PublicOutput[]) => {
+  const [selectedKey, setSelectedKey] = useState("");
+  const [keptZipKey, setKeptZipKey] = useState("");
+  return {
+    /** Records the current choice and returns its key. */
+    choose: (ids: string[]) => {
+      const key = choiceKey(outputs, ids);
+      setSelectedKey(key);
+      return key;
+    },
+    keepFor: setKeptZipKey,
+    writtenZip: keptZip && keptZipKey === selectedKey ? keptZip : null,
+  };
+};
+
 const percentText = (percent: number | null): string => (percent === null ? "" : `${Math.round(percent)}%`);
 
 const isNestedExtract = (event: ProgressEvent): boolean =>
@@ -94,6 +114,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
   const outputRef = useRef<PublicOutput[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
+  const { choose, keepFor, writtenZip } = useWrittenZip(keptZip, outputs);
   const handledDropRef = useRef(0);
   const runIdRef = useRef(0);
 
@@ -266,6 +287,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
     if (!source || downloadBusy) return;
     const chosen = outputs.filter((output) => ids.includes(output.path));
     if (!chosen.length) return;
+    const key = choose(ids);
     setDownloadBusy(true);
     setError("");
     try {
@@ -278,6 +300,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
       setZipProgress({ label, percent: null });
       await writeZip({
         fileName: zipName(source),
+        onKept: () => keepFor(key),
         write: async (signal) => {
           const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
           const result = await browserRuntime.compression.create?.({
@@ -309,11 +332,11 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
   };
 
   const downloadZip = async () => {
-    if (!(source && keptZip) || downloadBusy) return;
+    if (!(source && writtenZip) || downloadBusy) return;
     setDownloadBusy(true);
     setError("");
     try {
-      await saveKeptZip(keptZip, zipName(source));
+      await saveKeptZip(writtenZip, zipName(source));
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -330,7 +353,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
       downloadBusy,
       progress,
       downloadProgress: zipProgress,
-      zipReady: !!keptZip,
+      zipReady: !!writtenZip,
       error: error || null,
       skippedFiles: skipped,
       splitChoiceRequired: !!splitPrompt,
@@ -355,7 +378,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
       },
       downloadZip: {
         description: "Save the ZIP that downloadAll wrote, with a tap of its own, when the browser did not save it.",
-        enabled: !!keptZip && !downloadBusy,
+        enabled: !!writtenZip && !downloadBusy,
         execute: () => downloadZip(),
       },
       cancel: {
@@ -432,10 +455,11 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
               <SelectionCheckList
                 disabled={downloadBusy}
                 items={outputs.map(toSelectionItem)}
+                onSelectionChange={choose}
                 onSubmit={(ids) => void download(ids)}
                 submitLabel={(count) => (count === 1 ? "Download 1 file" : `Download ${count} files as ZIP`)}
               />
-              {keptZip ? (
+              {writtenZip ? (
                 <>
                   <p className="pdesc">{`${zipName(source)} is ready. If it did not download, select the download button.`}</p>
                   <RunButton
