@@ -182,9 +182,9 @@ describe("estimateScheduledThreads", () => {
     await Promise.all([running, planning]);
   });
 
-  it("reserves one thread for a playlist that does not write CHD", () => {
-    expect(estimateScheduledThreads(playlist({}), 1024 * MIB, 8)).toBe(1);
-    expect(estimateScheduledThreads(playlist({ chd: false }), 1024 * MIB, 8)).toBe(1);
+  it("gives a playlist that does not write CHD its full requested thread count", () => {
+    expect(estimateScheduledThreads(playlist({}), 1024 * MIB, 8)).toBe(8);
+    expect(estimateScheduledThreads(playlist({ chd: false }), 1024 * MIB, 8)).toBe(8);
   });
 
   it("keeps a zero requested budget at zero for a CHD playlist", () => {
