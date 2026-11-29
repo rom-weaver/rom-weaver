@@ -201,7 +201,7 @@ impl ChdWriteOptions {
     /// | Codec | Levels | Default |
     /// |-------|--------|---------|
     /// | Deflate (`zlib`, `cdzl`) | 0 to 9 | 9, like chdman |
-    /// | LZMA (`lzma`, `cdlz`) | 0 to 9 | 6, like chdman |
+    /// | LZMA (`lzma`, `cdlz`) | 0 to 9 | 8, like chdman |
     /// | Zstandard (`zstd`, `cdzs`) with `fast_zstd` | zstd's negative levels to 22, where 0 is 3 | 22, like chdman |
     /// | Zstandard (`zstd`, `cdzs`) without `fast_zstd` | -8 to 4, where 0 is 1 | 1 |
     /// | FLAC (`flac`, `cdfl`) | 0 to 8 | 8, like chdman |

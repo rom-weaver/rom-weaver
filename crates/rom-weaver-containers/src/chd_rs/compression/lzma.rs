@@ -174,8 +174,8 @@ impl<const LC: u32, const LP: u32, const PB: u32> CodecImplementation for LzmaCo
     }
 
     fn compress(&mut self, input: &[u8], output: &mut [u8]) -> Result<usize> {
-        // MAME compresses with LzmaEncProps level 8, in
-        // https://github.com/mamedev/mame/blob/74b9fae5a3ca3c99828fe41da154e3c84951414e/src/lib/util/chdcodec.cpp#L1312-L1318
+        // MAME 0.289 compresses with LzmaEncProps level 8, in
+        // https://github.com/mamedev/mame/blob/f34f02505e32c1993c6a782b6814232cbfc74e36/src/lib/util/chdcodec.cpp#L1311-L1317
         //
         // rom-weaver already links liblzma, so this avoids carrying a second LZMA encoder.
         // liblzma's presets differ from LzmaEncProps_Normalize in mode, match finder, nice
@@ -247,8 +247,7 @@ impl<const LC: u32, const LP: u32, const PB: u32> CodecImplementation for LzmaCo
 
 #[cfg(test)]
 mod tests {
-    use super::{LzmaCodec, lzma_enc_props};
-    use crate::chd_rs::compression::CodecImplementation;
+    use super::lzma_enc_props;
     use liblzma_sys::{LZMA_MF_BT4, LZMA_MF_HC4, LZMA_MODE_FAST, LZMA_MODE_NORMAL};
 
     #[test]
@@ -261,34 +260,5 @@ mod tests {
         assert_eq!(lzma_enc_props(6), (LZMA_MODE_NORMAL, LZMA_MF_BT4, 32, 32));
         assert_eq!(lzma_enc_props(7), (LZMA_MODE_NORMAL, LZMA_MF_BT4, 64, 48));
         assert_eq!(lzma_enc_props(9), (LZMA_MODE_NORMAL, LZMA_MF_BT4, 64, 48));
-    }
-
-    /// Pseudo-random bytes drawn from a small alphabet, so the optimal parse has many
-    /// candidate matches and the level-dependent search settings change the stream.
-    fn parse_sensitive_hunk(len: usize) -> Vec<u8> {
-        let mut state = 0x2545_f491_u32;
-        (0..len)
-            .map(|_| {
-                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-                b"abcd"[(state >> 24) as usize % 4]
-            })
-            .collect()
-    }
-
-    fn compress_with(mut codec: LzmaCodec, hunk: &[u8]) -> Vec<u8> {
-        let mut output = vec![0_u8; hunk.len()];
-        let len = codec.compress(hunk, &mut output).unwrap();
-        output.truncate(len);
-        output
-    }
-
-    #[test]
-    fn default_codec_compresses_at_the_chdman_level() {
-        let hunk = parse_sensitive_hunk(19_584);
-        let default_stream = compress_with(LzmaCodec::new(19_584).unwrap(), &hunk);
-        let chdman_level = compress_with(LzmaCodec::with_level(19_584, 8).unwrap(), &hunk);
-        let old_level = compress_with(LzmaCodec::with_level(19_584, 6).unwrap(), &hunk);
-        assert_eq!(default_stream, chdman_level);
-        assert_ne!(default_stream, old_level);
     }
 }
