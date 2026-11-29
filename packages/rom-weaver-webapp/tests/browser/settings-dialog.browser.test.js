@@ -133,7 +133,8 @@ for (const width of [320, 1280]) {
       await page.viewport(width, 900);
       await preloadCatalog(language);
       root.render(createElement(SettingsPanelHarness, { language }));
-      await expect.poll(() => document.querySelector(".setchecks label.popt.opt")).not.toBeNull();
+      // The dialog opens in an effect. Until then its labels have no box.
+      await expect.poll(() => document.querySelector("dialog:modal .setchecks label.popt.opt")).not.toBeNull();
       // A replaced hover transition rejects `finished`, which would fail `Promise.all`.
       await Promise.allSettled(
         document
