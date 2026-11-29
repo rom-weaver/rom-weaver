@@ -80,7 +80,7 @@ export function estimateScheduledThreads(
   if (requestedThreads <= 0) return 0;
   const command = readRomWeaverRunInputCommand(input);
   if (command.type === "trim" || isSequentialPatch(command)) return 1;
-  // A playlist dry run only reads sheets and starts no threads.
+  // A playlist dry run only plans the write and starts no threads.
   if (command.type === "playlist") return isRomWeaverDryRunInput(input) ? 0 : requestedThreads;
   // Preserve the requested compression budget because this estimate is also passed to the engine.
   // A size-based reduction would restrict formats that can parallelize small inputs.
