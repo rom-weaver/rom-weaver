@@ -282,8 +282,8 @@ impl CliApp {
         report
     }
 
-    /// Whether the rebuilt track can replace the source track in place: it has the
-    /// source track's size and the source sheet declares no other sector mode.
+    /// Whether the rebuilt track can replace the source track in place.
+    /// It must keep the source track's size, and the sheet must declare no other sector mode.
     fn dcp_track_replaces_in_place(
         disc: &super::patch_apply_disc::DiscContext,
         rebuilt_path: &Path,
@@ -429,12 +429,9 @@ impl CliApp {
             label = format!("{label}; {warning}");
         }
 
-        // Emit: compress (default) reads every untouched track in place from the
-        // source disc and redirects only the rebuilt track via a create override
-        // (no whole-disc scratch copy), unless the rebuild changed the track's
-        // size or the sheet declares another sector mode, which needs a staged disc;
-        // --no-compress stages the full disc beside a `.cue` or `.gdi` output;
-        // any other output gets only the rebuilt track.
+        // Compress reads untouched tracks from the source disc and redirects only the
+        // rebuilt track. Staging is needed when the track changes size or the sheet
+        // declares another sector mode.
         let report = if compression_options.enabled {
             let prepared =
                 Self::dcp_track_replaces_in_place(disc, &rebuilt_path).and_then(|in_place| {

@@ -2963,7 +2963,6 @@ fn patch_apply_dcp_skips_optional_weave_cheats_like_other_patches() {
 }
 
 /// Writes a one-track GDI whose track holds `prefix` zero bytes, then a cooked ISO.
-/// The sheet's offset column is `sheet_offset`. Issue #1864 sets it equal to `prefix`.
 fn write_dcp_offset_gdi(temp: &assert_fs::TempDir, prefix: usize, sheet_offset: usize) -> Vec<u8> {
     let cooked = build_iso(
         &[IsoFile {
@@ -3107,7 +3106,7 @@ fn patch_apply_dcp_rejects_a_gdi_offset_the_track_file_does_not_hold() {
 }
 
 /// Writes a three-track GDI with a cooked 2048-byte data track.
-/// The data track is zero-padded to `min_len`.
+/// The data track is zero-padded to at least `min_len` bytes.
 fn write_cooked_dcp_disc(temp: &assert_fs::TempDir, min_len: usize) {
     write_dcp_source_gdi(temp);
     write_dcp_offset_gdi(temp, 0, 0);
@@ -3278,7 +3277,7 @@ fn dcp_sheet_text(extension: &str, data_track: &str) -> String {
     )
 }
 
-/// Applies the DCP to a disc, once staged beside a sheet and once straight to a CHD.
+/// Applies the DCP twice: once staged beside a sheet, once straight to a CHD.
 /// Returns the staged sheet, the staged track length, and the CHD bytes.
 fn apply_dcp_to_sheet_case(
     extension: &str,
@@ -3319,9 +3318,8 @@ fn apply_dcp_to_sheet_case(
 
 #[test]
 fn patch_apply_dcp_declares_the_raw_track_for_every_source_sector_layout() {
-    // The rebuilt data track is always raw MODE1/2352.
-    // The staged sheet must say so, and the CHD must match the raw source's CHD.
-    // Raw rows keep their sheet as given.
+    // The rebuilt track is always raw MODE1/2352, so the sheet must declare it.
+    // The CHD must match the raw source's CHD, and raw rows keep their sheet.
     let cases = [
         ("gdi cooked", "gdi", "cooked", "2048", "2352"),
         ("gdi raw", "gdi", "mode1-raw", "2352", "2352"),

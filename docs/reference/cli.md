@@ -384,7 +384,11 @@ Without an explicit compression flag, an output extension matching the selected 
 
 `--no-compress` and its compatibility alias `--raw` force raw output. `--compress-format`, `--compress-codec`, and `--compress-level` remain the canonical compression flags; `--format`, `--codec`, and `--level` are accepted aliases on `patch apply`. `--no-compress` cannot be combined with `--compress-format`, `--compress-codec`, or `--compress-level`.
 
-DCP patches need a Dreamcast `.cue` or `.gdi` input. They rebuild the GD-ROM data track and reassemble the disc. They cannot chain with another patch or combine with cheats (`--code`, `--cheat`, or required weave cheats), header transforms, or checksum options. They are rejected when a `.gdi` gives the data track a non-zero file offset. Remove any prefix and set the offset to 0. The rebuilt track uses raw MODE1/2352 sectors. The output sheet declares that, whatever the source sheet said. With `--no-compress`, a `.cue` or `.gdi` output receives the whole disc, with its tracks beside it; any other output path receives only the rebuilt data track. The JSON result names that track in `details.dcp_data_track`.
+DCP patches need a Dreamcast `.cue` or `.gdi` input. They rebuild the GD-ROM data track and reassemble the disc. The rebuilt track uses raw MODE1/2352 sectors, and the output sheet declares that for cooked GDI and non-raw CUE sources.
+
+They cannot chain with another patch or combine with cheats (`--code`, `--cheat`, or required weave cheats), header transforms, or checksum options. They are rejected when a `.gdi` gives the data track a non-zero file offset. See [Apply patches from the CLI](../how-to/cli-apply.md).
+
+With `--no-compress`, a `.cue` or `.gdi` output receives the whole disc, with its tracks beside it; any other output path receives only the rebuilt data track. The JSON result names that track in `details.dcp_data_track`.
 
 <a id="bundle-detection"></a>
 

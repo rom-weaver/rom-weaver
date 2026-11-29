@@ -315,10 +315,8 @@ impl CliApp {
         order.sort_by_key(|&i| {
             std::cmp::Reverse(fs::metadata(&files[i].path).map(|m| m.len()).unwrap_or(0))
         });
-        // A `.gdi` may point a data track past a prefix in its file (`track03.bin 2048`).
-        // The CHD path honors that offset. `.dcp` rebuilds write a raw track with
-        // no prefix. They reject any non-zero offset on the data track. That holds
-        // whether or not the file has its ISO there.
+        // The CHD path honors a `.gdi` file offset, such as `track03.bin 2048`.
+        // `.dcp` rebuilds write a raw track with no prefix, so they reject any non-zero offset.
         for &index in &order {
             let file = &files[index];
             if !track_has_iso_at_offset(&file.path, 0) {

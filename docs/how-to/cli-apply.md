@@ -55,7 +55,11 @@ rom-weaver patch apply --input game.gdi --patch hack.dcp --output patched.chd
 
 For a CUE-based disc, replace `game.gdi` with the `.cue` path. DCP rebuilds the high-density data track's filesystem and selects that track automatically.
 
-DCP cannot run in a patch chain or with cheats, an explicit target, or byte-level header, checksum-repair, and N64 byte-order transforms. It also rejects the checksum guards `--expect-in`, `--expect-out`, `--patch-input-check`, and `--patch-output-check`, and fails before writing output. It also rejects a `.gdi` that gives the data track a non-zero file offset. Remove any prefix from the track file and set the offset to 0. The rebuilt track uses raw MODE1/2352 sectors. The output sheet declares that, whatever the source sheet said. A weave's optional cheats are skipped with a warning; its required cheats fail the apply unless you pass `--without-cheats`.
+DCP cannot run in a patch chain or with cheats, an explicit target, or byte-level header, checksum-repair, and N64 byte-order transforms. It also rejects the checksum guards `--expect-in`, `--expect-out`, `--patch-input-check`, and `--patch-output-check`, and fails before writing output. It also rejects a `.gdi` that gives the data track a non-zero file offset. Remove any prefix from the track file and set the offset to 0.
+
+The rebuilt track uses raw MODE1/2352 sectors, and the output sheet declares that for cooked GDI and non-raw CUE sources.
+
+A weave's optional cheats are skipped with a warning; its required cheats fail the apply unless you pass `--without-cheats`.
 
 Test the resulting CHD in a compatible Dreamcast emulator. Keep the original disc and tracks until you check the result.
 
