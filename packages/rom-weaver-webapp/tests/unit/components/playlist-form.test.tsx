@@ -6,6 +6,7 @@ import { preloadCatalog } from "../../../src/presentation/localization/index.ts"
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { PlaylistForm } from "../../../src/webapp/components/playlist-form.tsx";
 import { isFilePickerOpen } from "../../../src/webapp/file-picker-state.ts";
+import { createZip, dropDiscs, zipOutput } from "./playlist-form-fixture.ts";
 
 const support = vi.hoisted(() => ({
   canWrite: false,
@@ -37,17 +38,6 @@ vi.mock("../../../src/storage/browser/playlist-folder-support.ts", () => ({
   canWritePlaylistFolders: () => support.canWrite,
 }));
 
-const dropDiscs = async () => {
-  fireEvent.change(screen.getByLabelText("Drop the discs of one game"), {
-    target: {
-      files: [new File(["two"], "Game (Disc 2).cue"), new File(["one"], "Game (Disc 1).cue")],
-    },
-  });
-  const download = await screen.findByRole("button", { name: "Create Game.zip" });
-  await waitFor(() => expect((download as HTMLButtonElement).disabled).toBe(false));
-  return download;
-};
-
 type FolderTree = { [name: string]: string | FolderTree };
 
 /** A folder from the directory picker; each string is a file's text. */
@@ -70,20 +60,6 @@ beforeEach(() => {
   support.writeZip.mockReset();
   support.renameFolder.mockClear();
 });
-
-const zipOutput = () => ({
-  dispose: vi.fn(async () => undefined),
-  fileName: "Game.zip",
-  prepareDownload: vi.fn(async () => undefined),
-  saveAs: vi.fn(async () => undefined),
-});
-
-/** Writes the ZIP on the first tap, then waits for the download button. */
-const createZip = async (create: HTMLElement) => {
-  fireEvent.click(create);
-  await screen.findByText("Game.zip is ready. If it did not download, select the download button.");
-  return screen.getByRole("button", { name: "Download Game.zip" });
-};
 
 /** Write the ZIP, then save it with the second tap. */
 const saveZip = async (create: HTMLElement) => {

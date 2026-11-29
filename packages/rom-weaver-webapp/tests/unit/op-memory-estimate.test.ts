@@ -7,6 +7,7 @@ import {
   resolveMemoryCeilingBytes,
 } from "../../src/lib/runtime/op-memory-estimate.ts";
 import type { RomWeaverCommand, RomWeaverRunInput } from "../../src/wasm/index.ts";
+import { createOperationScheduler } from "../../src/workers/rom-weaver/runner-scheduler.ts";
 
 const MIB = 1024 * 1024;
 const GIB = 1024 * 1024 * 1024;
@@ -156,8 +157,29 @@ describe("estimateScheduledThreads", () => {
     expect(estimateScheduledThreads(playlist({ chd: true }), 1024 * MIB, 8)).toBe(8);
   });
 
-  it("reserves one thread for a CHD playlist dry run", () => {
-    expect(estimateScheduledThreads(dryRun(playlist({ chd: true })), 1024 * MIB, 8)).toBe(1);
+  it.each([{ chd: true }, { chd: false }, {}])("reserves no thread for a playlist dry run with %j", (args) => {
+    expect(estimateScheduledThreads(dryRun(playlist(args)), 1024 * MIB, 8)).toBe(0);
+  });
+
+  it("admits a playlist dry run beside a CHD playlist write that holds the whole budget", async () => {
+    const scheduler = createOperationScheduler({ maxConcurrency: 4, totalThreadBudget: 8 });
+    const write = playlist({ chd: true });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const running = scheduler.schedule(
+      { paths: new Set(), threads: estimateScheduledThreads(write, 1024 * MIB, 8) },
+      () => held,
+    );
+    const planning = scheduler.schedule(
+      { paths: new Set(), threads: estimateScheduledThreads(dryRun(write), 1024 * MIB, 8) },
+      async () => undefined,
+    );
+    expect(scheduler.inFlightCount).toBe(2);
+    expect(scheduler.waitingCount).toBe(0);
+    release();
+    await Promise.all([running, planning]);
   });
 
   it("reserves one thread for a playlist that does not write CHD", () => {
