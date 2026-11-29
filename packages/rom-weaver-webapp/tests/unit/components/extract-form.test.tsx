@@ -200,7 +200,7 @@ describe("ExtractForm", () => {
     expect(runtime.probe).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Download 2 files as ZIP" }));
-    // The write's tap is too old for an iOS share sheet, so this save is not interactive (#1893).
+    // The write's tap is too old for an iOS share sheet. This save is not interactive (#1893).
     await waitFor(() => expect(archive.saveAs).toHaveBeenCalledWith({ fileName: "game.zip" }));
     expect(archive.prepareDownload).toHaveBeenCalledTimes(1);
     expect(archive.saveAs).not.toHaveBeenCalledWith(expect.objectContaining({ interactive: true }));

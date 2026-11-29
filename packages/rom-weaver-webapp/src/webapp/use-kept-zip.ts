@@ -14,9 +14,6 @@ type WriteZipInput = {
  * Holds the last ZIP a form wrote. `saveAs` returns once the browser starts reading the file.
  * The ZIP MUST stay in storage until it is replaced. Disposing it early cancels a large download
  * mid-transfer. Unmounting aborts the write in `zipAbortRef` and frees the kept ZIP.
- *
- * `writeZip` saves the ZIP without a tap, because the write's tap is too old for an iOS web app's
- * share sheet (#1893). `saveKeptZip` is the download tap: it MUST be the tap's first await.
  */
 export function useKeptZip() {
   const zipAbortRef = useRef<AbortController | null>(null);
@@ -41,6 +38,7 @@ export function useKeptZip() {
     return true;
   }, []);
 
+  // Saves without a tap: the write's tap is too old for an iOS share sheet (#1893).
   const writeZip = useCallback(
     async ({ fileName, onKept, write }: WriteZipInput) => {
       const abort = new AbortController();
@@ -64,6 +62,7 @@ export function useKeptZip() {
     [disposeZip, keepZip],
   );
 
+  // The download tap. It MUST be the tap's first await.
   const saveKeptZip = (output: PublicOutput, fileName?: string) =>
     output.saveAs({ fileName: fileName ?? output.fileName, interactive: true });
 

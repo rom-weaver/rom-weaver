@@ -29,7 +29,7 @@ test("writes and saves a multi-file ZIP on the first tap, then saves it again on
     const entries = readStoredZipEntries(Uint8Array.from(atob(saved.contentBase64), (char) => char.charCodeAt(0)));
     expect(entries.map((entry) => entry.fileName).sort()).toEqual(["bonus.sfc", "game.bin"]);
 
-    // The write's tap is spent, so the page keeps the ZIP and its own button saves it again.
+    // The write's tap is spent. The page keeps the ZIP for its own Download button.
     await enabledButton(DOWNLOAD_ZIP);
     expect(document.querySelector(DOWNLOAD_ZIP).textContent.trim()).toBe("Download multi-rom.zip");
     expect(await commands.clickAndReadDownload(DOWNLOAD_ZIP)).toEqual(saved);
