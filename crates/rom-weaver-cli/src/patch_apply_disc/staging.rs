@@ -157,9 +157,15 @@ fn cue_track_mode_range(line: &str) -> Option<std::ops::Range<usize>> {
     token(line, end).map(|(range, _)| range)
 }
 
-/// The byte range and raw replacement for a cooked 2048-byte sector size
-/// declared on `line` for a track of the target file, if it declares one.
-fn cooked_size_edit(
+/// Whether a CUE track mode is neither audio nor a raw MODE1 spelling.
+fn cue_mode_needs_raw_declaration(mode: &str) -> bool {
+    !["AUDIO", RAW_CUE_TRACK_MODE, "MODE1_RAW"]
+        .iter()
+        .any(|raw| mode.eq_ignore_ascii_case(raw))
+}
+
+/// The edit that declares the line's track raw MODE1/2352, or `None` if it needs none.
+fn raw_declaration_edit(
     kind: DiscSheetKind,
     line: &str,
     is_reference: bool,
@@ -169,19 +175,14 @@ fn cooked_size_edit(
             .filter(|range| &line[range.clone()] == COOKED_SECTOR_SIZE)
             .map(|range| (range, RAW_SECTOR_SIZE)),
         DiscSheetKind::Cue if !is_reference => cue_track_mode_range(line)
-            .filter(|range| {
-                line[range.clone()]
-                    .rsplit_once('/')
-                    .is_some_and(|(_, size)| size == COOKED_SECTOR_SIZE)
-            })
+            .filter(|range| cue_mode_needs_raw_declaration(&line[range.clone()]))
             .map(|range| (range, RAW_CUE_TRACK_MODE)),
         _ => None,
     }
 }
 
-/// The sheet `text` with every track of the files `is_target` accepts declared as
-/// raw 2352-byte sectors where it declared cooked 2048-byte ones; all other
-/// bytes stay. `.dcp` rebuilds write raw sectors, so the cooked size would be stale.
+/// The sheet `text` with the tracks of `is_target` files declared raw MODE1/2352.
+/// Audio, raw tracks, and all other bytes stay.
 fn declare_raw_sectors(
     kind: DiscSheetKind,
     text: &str,
@@ -196,7 +197,7 @@ fn declare_raw_sectors(
             in_target = is_target(&line[range.clone()]);
         }
         let edit = in_target
-            .then(|| cooked_size_edit(kind, line, reference.is_some()))
+            .then(|| raw_declaration_edit(kind, line, reference.is_some()))
             .flatten();
         let Some((range, replacement)) = edit else {
             output.push_str(line);
@@ -284,9 +285,8 @@ pub(crate) fn rewrite_sheet(
     Ok(output)
 }
 
-/// Stage the sheet at `source` into `dest` with each reference renamed to its
-/// output name. A `raw_target` output name has its cooked 2048-byte track
-/// declarations rewritten to raw 2352-byte ones.
+/// Stage the sheet into `dest`, renaming each reference to its output name.
+/// Tracks of the `raw_target` output file are declared raw MODE1/2352.
 pub(super) fn write_sheet(
     source: &Path,
     dest: &Path,
@@ -318,8 +318,8 @@ pub(super) fn write_sheet(
     Ok(())
 }
 
-/// Whether the sheet at `source` declares a cooked 2048-byte track for `target_name`.
-pub(super) fn declares_cooked_target(source: &Path, target_name: &str) -> Result<bool> {
+/// Whether the sheet declares a `target_name` track as other than raw MODE1/2352.
+pub(super) fn declares_non_raw_target(source: &Path, target_name: &str) -> Result<bool> {
     let text = fs::read_to_string(source)?;
     let raw = declare_raw_sectors(sheet_kind(source)?, &text, |name| {
         name.eq_ignore_ascii_case(target_name)
@@ -464,8 +464,25 @@ mod tests {
             fs::write(&source, text).expect("source");
             write_sheet(&source, &dest, &files, Some("a.bin")).expect("staged sheet");
             assert_eq!(fs::read_to_string(dest).expect("staged text"), expected);
-            assert!(declares_cooked_target(&source, "A.BIN").expect("declares"));
-            assert!(!declares_cooked_target(&source, "c.bin").expect("declares"));
+            assert!(declares_non_raw_target(&source, "A.BIN").expect("declares"));
+            assert!(!declares_non_raw_target(&source, "c.bin").expect("declares"));
         }
+    }
+
+    #[test]
+    fn write_sheet_keeps_raw_and_audio_tracks_of_the_raw_target() {
+        let temp = assert_fs::TempDir::new().expect("temp directory");
+        let files = [DiscFile {
+            name: "a.bin".into(),
+            output_name: "a.bin".into(),
+            path: temp.path().join("a.bin"),
+        }];
+        let text = "FILE a.bin BINARY\n  TRACK 01 mode1_raw\n    INDEX 01 00:00:00\n  TRACK 02 mode1/2352\n    INDEX 01 00:01:00\n  TRACK 03 AUDIO\n    INDEX 01 00:02:00\n";
+        let source = temp.path().join("source.cue");
+        let dest = temp.path().join("staged.cue");
+        fs::write(&source, text).expect("source");
+        write_sheet(&source, &dest, &files, Some("a.bin")).expect("staged sheet");
+        assert_eq!(fs::read_to_string(dest).expect("staged text"), text);
+        assert!(!declares_non_raw_target(&source, "a.bin").expect("declares"));
     }
 }

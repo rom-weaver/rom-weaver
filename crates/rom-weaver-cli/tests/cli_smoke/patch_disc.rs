@@ -2962,9 +2962,8 @@ fn patch_apply_dcp_skips_optional_weave_cheats_like_other_patches() {
     assert!(output.path().is_file());
 }
 
-/// Writes a one-track GDI whose track holds `prefix` zero bytes, then a cooked
-/// 2048-byte ISO. The sheet's offset column is `sheet_offset`; issue #1864 has it
-/// point past the prefix, and the two differ when the sheet misdescribes the file.
+/// Writes a one-track GDI whose track holds `prefix` zero bytes, then a cooked ISO.
+/// The sheet's offset column is `sheet_offset`. Issue #1864 sets it equal to `prefix`.
 fn write_dcp_offset_gdi(temp: &assert_fs::TempDir, prefix: usize, sheet_offset: usize) -> Vec<u8> {
     let cooked = build_iso(
         &[IsoFile {
@@ -3088,8 +3087,8 @@ fn patch_apply_dcp_rejects_a_gdi_data_track_file_offset_by_name() {
 
 #[test]
 fn patch_apply_dcp_rejects_a_gdi_offset_the_track_file_does_not_hold() {
-    // The ISO sits at byte 0 but the sheet says it starts 2048 bytes in. The CHD
-    // path would read from the sheet offset, so the sheet and file disagree.
+    // The ISO sits at byte 0, but the sheet says 2048.
+    // The CHD path would read from byte 2048.
     let temp = setup_temp_dir();
     write_dcp_offset_gdi(&temp, 0, 2048);
     write_dcp_added_file(&temp);
@@ -3107,27 +3106,8 @@ fn patch_apply_dcp_rejects_a_gdi_offset_the_track_file_does_not_hold() {
     );
 }
 
-#[test]
-fn patch_apply_dcp_declares_the_raw_sector_size_for_a_cooked_gdi_track() {
-    // The rebuilt track is always 2352-byte raw sectors, so a sheet that kept
-    // `2048` would describe a track that is not a multiple of 2048 bytes.
-    let temp = setup_temp_dir();
-    write_dcp_offset_gdi(&temp, 0, 0);
-    write_dcp_added_file(&temp);
-    let output = apply_dcp_to_offset_gdi(&temp);
-    assert_eq!(output.status.code(), Some(0), "{output:?}");
-    assert_eq!(
-        fs::read_to_string(temp.child("out/x.gdi").path()).expect("output sheet"),
-        "1\n3 45000 4 2352 track03.bin 0\n"
-    );
-    let track_len = fs::metadata(temp.child("out/track03.bin").path())
-        .expect("rebuilt track")
-        .len();
-    assert_eq!(track_len % 2352, 0, "rebuilt track is raw sectors");
-}
-
-/// Writes a three-track GD-ROM GDI (a GD-ROM CHD needs tracks 1 to 3) whose data
-/// track is cooked 2048-byte sectors, padded with zero bytes to `min_len`.
+/// Writes a three-track GDI with a cooked 2048-byte data track.
+/// The data track is zero-padded to `min_len`.
 fn write_cooked_dcp_disc(temp: &assert_fs::TempDir, min_len: usize) {
     write_dcp_source_gdi(temp);
     write_dcp_offset_gdi(temp, 0, 0);
@@ -3142,8 +3122,8 @@ fn write_cooked_dcp_disc(temp: &assert_fs::TempDir, min_len: usize) {
         .expect("cooked GDI");
 }
 
-/// Applies the DCP straight to a CHD and through a staged disc, and checks the
-/// two CHDs match. The staged sheet must declare the raw rebuilt track.
+/// Applies the DCP straight to a CHD and through a staged disc.
+/// Checks the two CHDs match and the staged sheet declares the raw track.
 fn assert_dcp_chd_matches_the_staged_disc(temp: &assert_fs::TempDir) {
     let path = |name: &str| temp.child(name).path().to_str().expect("path").to_string();
     for (output, extra) in [
@@ -3199,8 +3179,8 @@ fn patch_apply_dcp_builds_a_gd_chd_from_a_cooked_gdi_track() {
 
 #[test]
 fn patch_apply_dcp_cooked_gdi_track_declares_raw_when_the_rebuilt_size_matches() {
-    // 147 cooked sectors and 128 raw sectors are both 301056 bytes, so the
-    // rebuilt track keeps the source size and compression must still stage the sheet.
+    // 147 cooked sectors and 128 raw sectors are both 301056 bytes.
+    // The rebuilt track keeps the source size, yet compression must still stage the sheet.
     let temp = setup_temp_dir();
     write_cooked_dcp_disc(&temp, 147 * 2048);
     write_dcp_patch_adding(&temp, &vec![0x5a; 106 * 2048]);
@@ -3230,31 +3210,188 @@ fn patch_apply_dcp_cooked_gdi_track_declares_raw_when_the_rebuilt_size_matches()
     assert_dcp_chd_matches_the_staged_disc(&temp);
 }
 
-#[test]
-fn patch_apply_dcp_declares_the_raw_sector_size_for_a_cooked_cue_track() {
-    let temp = setup_temp_dir();
-    write_dcp_offset_gdi(&temp, 0, 0);
-    temp.child("disc.cue")
-        .write_str("FILE \"track03.bin\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n")
-        .expect("cooked cue");
-    write_dcp_added_file(&temp);
-    command_stdout(
-        &[
-            "patch",
-            "apply",
-            "--input",
-            temp.child("disc.cue").path().to_str().expect("path"),
-            "--patch",
-            temp.child("game.dcp").path().to_str().expect("path"),
-            "--no-compress",
-            "--output",
-            temp.child("out/x.cue").path().to_str().expect("path"),
-            "--json",
-        ],
+/// The source data track bytes for `layout`: `cooked`, `mode2-2336`, `mode2-raw`
+/// (MODE2/2352 Form 1), or `mode1-raw`.
+fn dcp_source_track(layout: &str) -> Vec<u8> {
+    let cooked = build_iso(
+        &[IsoFile {
+            path: "KEEP.DAT".to_string(),
+            data: b"source file".to_vec(),
+        }],
+        GD_HIGH_DENSITY_START_LBA,
+        IsoTimestamp::default(),
+    )
+    .expect("source ISO");
+    let sectors = cooked.len() / USER_DATA_SIZE;
+    assert_ne!(
+        sectors % 64,
         0,
+        "a 2336-byte track must not look 2048-aligned"
     );
-    assert_eq!(
-        fs::read_to_string(temp.child("out/x.cue").path()).expect("output sheet"),
-        "FILE \"track03.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"
-    );
+    if layout == "cooked" {
+        return cooked;
+    }
+    let subheader = [0, 0, 8, 0, 0, 0, 8, 0];
+    cooked
+        .chunks_exact(USER_DATA_SIZE)
+        .enumerate()
+        .flat_map(|(index, user)| {
+            let lba = GD_HIGH_DENSITY_START_LBA + index as u32;
+            let mode1 = encode_mode1_sector(lba, user.try_into().expect("cooked sector"));
+            let mut sector = Vec::new();
+            match layout {
+                "mode1-raw" => sector.extend_from_slice(&mode1),
+                "mode2-2336" => {
+                    sector.extend_from_slice(&subheader);
+                    sector.extend_from_slice(user);
+                    sector.resize(2336, 0);
+                }
+                "mode2-raw" => {
+                    sector.extend_from_slice(&mode1[..15]);
+                    sector.push(2);
+                    sector.extend_from_slice(&subheader);
+                    sector.extend_from_slice(user);
+                    sector.resize(2352, 0);
+                }
+                other => panic!("unknown layout {other}"),
+            }
+            sector
+        })
+        .collect()
+}
+
+/// The three-track sheet for `disc.<extension>`; a GD-ROM CHD needs tracks 1 to 3.
+/// Its data track declares `data_track`, a GDI sector size or a CUE mode.
+fn dcp_sheet_text(extension: &str, data_track: &str) -> String {
+    if extension == "gdi" {
+        return format!(
+            "3\n1 0 4 2352 track01.bin 0\n2 8 0 2352 track02.bin 0\n3 45000 4 {data_track} track03.bin 0\n"
+        );
+    }
+    format!(
+        concat!(
+            "REM SINGLE-DENSITY AREA\nFILE \"track01.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+            "FILE \"track02.bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n",
+            "REM HIGH-DENSITY AREA\nFILE \"track03.bin\" BINARY\n  TRACK 03 {}\n    INDEX 01 00:00:00\n"
+        ),
+        data_track
+    )
+}
+
+/// Applies the DCP to a disc, once staged beside a sheet and once straight to a CHD.
+/// Returns the staged sheet, the staged track length, and the CHD bytes.
+fn apply_dcp_to_sheet_case(
+    extension: &str,
+    layout: &str,
+    declared: &str,
+) -> (String, u64, Vec<u8>) {
+    let temp = setup_temp_dir();
+    write_dcp_source_gdi(&temp);
+    fs::write(temp.child("track03.bin").path(), dcp_source_track(layout)).expect("data track");
+    fs::remove_file(temp.child("disc.gdi").path()).expect("fixture GDI");
+    let sheet = format!("disc.{extension}");
+    temp.child(&sheet)
+        .write_str(&dcp_sheet_text(extension, declared))
+        .expect("source sheet");
+    write_dcp_added_file(&temp);
+    let path = |name: &str| temp.child(name).path().to_str().expect("path").to_string();
+    let (input, patch) = (path(&sheet), path("game.dcp"));
+    let staged = format!("staged/x.{extension}");
+    for (output, flags) in [
+        (staged.as_str(), &["--no-compress"][..]),
+        ("direct.chd", &[][..]),
+    ] {
+        let output = path(output);
+        let mut args = vec![
+            "patch", "apply", "--input", &input, "--patch", &patch, "--output", &output, "--json",
+        ];
+        args.extend_from_slice(flags);
+        command_stdout(&args, 0);
+    }
+    (
+        fs::read_to_string(temp.child(format!("staged/x.{extension}")).path()).expect("sheet"),
+        fs::metadata(temp.child("staged/track03.bin").path())
+            .expect("staged track")
+            .len(),
+        fs::read(temp.child("direct.chd").path()).expect("direct CHD"),
+    )
+}
+
+#[test]
+fn patch_apply_dcp_declares_the_raw_track_for_every_source_sector_layout() {
+    // The rebuilt data track is always raw MODE1/2352.
+    // The staged sheet must say so, and the CHD must match the raw source's CHD.
+    // Raw rows keep their sheet as given.
+    let cases = [
+        ("gdi cooked", "gdi", "cooked", "2048", "2352"),
+        ("gdi raw", "gdi", "mode1-raw", "2352", "2352"),
+        (
+            "cue MODE1/2048",
+            "cue",
+            "cooked",
+            "MODE1/2048",
+            "MODE1/2352",
+        ),
+        (
+            "cue MODE2/2048",
+            "cue",
+            "cooked",
+            "MODE2/2048",
+            "MODE1/2352",
+        ),
+        (
+            "cue MODE2/2336",
+            "cue",
+            "mode2-2336",
+            "MODE2/2336",
+            "MODE1/2352",
+        ),
+        (
+            "cue MODE2/2352",
+            "cue",
+            "mode2-raw",
+            "MODE2/2352",
+            "MODE1/2352",
+        ),
+        (
+            "cue MODE1/2352",
+            "cue",
+            "mode1-raw",
+            "MODE1/2352",
+            "MODE1/2352",
+        ),
+    ];
+    let references: Vec<(&str, Vec<u8>)> = ["gdi", "cue"]
+        .into_iter()
+        .map(|extension| {
+            let (.., chd) = apply_dcp_to_sheet_case(
+                extension,
+                "mode1-raw",
+                if extension == "gdi" {
+                    "2352"
+                } else {
+                    "MODE1/2352"
+                },
+            );
+            (extension, chd)
+        })
+        .collect();
+    for (name, extension, layout, declared, expected) in cases {
+        let (sheet, track_len, chd) = apply_dcp_to_sheet_case(extension, layout, declared);
+        assert_eq!(
+            sheet,
+            dcp_sheet_text(extension, expected),
+            "{name}: staged sheet"
+        );
+        assert_eq!(track_len % 2352, 0, "{name}: rebuilt track is raw sectors");
+        let reference = &references
+            .iter()
+            .find(|(kind, _)| *kind == extension)
+            .expect("reference")
+            .1;
+        assert!(
+            chd == *reference,
+            "{name}: CHD must match the raw MODE1/2352 source"
+        );
+    }
 }

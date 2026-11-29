@@ -33,12 +33,12 @@ pub(super) struct DiscContext {
     /// Non-fatal notes (e.g. ignored unreferenced files) to surface in the
     /// report label.
     pub warnings: Vec<String>,
-    /// The target track is replaced with raw 2352-byte sectors, so staged sheets declare that size.
+    /// Set when the target track is rebuilt as raw MODE1/2352.
     rebuilds_target_raw: bool,
 }
 
 impl DiscContext {
-    /// Output name of the target track when staged sheets must declare it raw.
+    /// Output name of the target track when staged sheets must declare it raw MODE1/2352.
     fn raw_target_output_name(&self) -> Option<&str> {
         self.rebuilds_target_raw
             .then(|| self.files.iter().find(|file| file.path == self.target_file))
@@ -46,10 +46,10 @@ impl DiscContext {
             .map(|file| file.output_name.as_str())
     }
 
-    /// Whether a source sheet declares the target track as cooked 2048-byte sectors.
-    pub(super) fn declares_cooked_target(&self) -> Result<bool> {
+    /// Whether a source sheet declares the target track as other than raw MODE1/2352.
+    pub(super) fn declares_non_raw_target(&self) -> Result<bool> {
         for sheet in &self.sheet_paths {
-            if staging::declares_cooked_target(sheet, &self.target_name)? {
+            if staging::declares_non_raw_target(sheet, &self.target_name)? {
                 return Ok(true);
             }
         }
@@ -317,7 +317,8 @@ impl CliApp {
         });
         // A `.gdi` may point a data track past a prefix in its file (`track03.bin 2048`).
         // The CHD path honors that offset. `.dcp` rebuilds write a raw track with
-        // no prefix, so they reject a sheet whose offset the file does not match.
+        // no prefix. They reject any non-zero offset on the data track. That holds
+        // whether or not the file has its ISO there.
         for &index in &order {
             let file = &files[index];
             if !track_has_iso_at_offset(&file.path, 0) {
