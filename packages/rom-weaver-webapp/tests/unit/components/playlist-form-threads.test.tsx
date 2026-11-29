@@ -8,7 +8,7 @@ import { createZip, dropDiscs, zipOutput } from "./playlist-form-fixture.ts";
 
 const runner = vi.hoisted(() => ({ runJson: vi.fn() }));
 
-// The runner is the lowest fake: the form, the browser API, and the command builder are real.
+// The runner, output, and folder support are faked. The form, browser API, and command builder are real.
 vi.mock("../../../src/lib/runtime/wasm-command-shared.ts", () => ({ runRomWeaverJson: runner.runJson }));
 vi.mock("../../../src/storage/vfs/runtime-output.ts", () => ({
   createRuntimeOutputFromVfs: vi.fn(async () => zipOutput()),
@@ -33,7 +33,7 @@ const succeeded = (plan?: unknown) => ({
   stderr: "",
 });
 
-/** Drops two discs, writes the ZIP, and returns the command the runner received for the write. */
+/** Drops two discs, writes the ZIP, and returns the write request the runner received. */
 const writeZipWith = async (settings: object) => {
   render(
     <RomWeaverSettingsProvider settings={settings}>
