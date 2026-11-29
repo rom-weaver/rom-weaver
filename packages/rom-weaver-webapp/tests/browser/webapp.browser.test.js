@@ -179,9 +179,8 @@ const openMenuSheet = async () => {
   return document.querySelector(".menu-sheet");
 };
 
-// The shell attaches its document drag listeners in an effect after the first commit, so a drop
-// sent as soon as the page renders can land before any listener exists. A page that claims a
-// file dragover has them.
+// The shell adds drag listeners after the first commit, so early drops are lost.
+// A page that prevents a file dragover has them.
 const waitForPageDrops = () =>
   expect
     .poll(() => {
@@ -1435,7 +1434,7 @@ test("workflow help stays outside unrelated Settings across scroll and resize", 
     const dialog = document.querySelector(".log-dlg:modal");
     const body = dialog.querySelector(".settings-body");
     await expect.element(page.elementLocator(body)).toBeVisible();
-    // A replaced hover transition rejects `finished`. It is settled, so wait for settling.
+    // A replaced hover transition rejects `finished`, which would fail `Promise.all`.
     await Promise.allSettled(
       document
         .getAnimations()
@@ -1494,7 +1493,7 @@ test("Settings help above the phone dock remains readable and interactive", asyn
     await expect.element(trigger).toHaveAttribute("aria-expanded", "true");
     const panel = document.getElementById(trigger.element().getAttribute("aria-controls"));
     await expect.element(page.elementLocator(panel)).toBeVisible();
-    // A replaced hover transition rejects `finished`. It is settled, so wait for settling.
+    // A replaced hover transition rejects `finished`, which would fail `Promise.all`.
     await Promise.allSettled(
       document
         .getAnimations()
