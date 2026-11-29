@@ -218,11 +218,21 @@ const isChecksummableInputAsset = (asset: InputAsset) => asset.kind !== "cue" &&
 const getPrimaryInputAsset = (assets: readonly InputAsset[]): InputAsset | undefined =>
   assets.find((asset) => asset.patchable) || assets.find(isChecksummableInputAsset) || assets[0];
 
+const getSheetTextKey = (asset: InputAsset): "cueText" | "gdiText" => (asset.kind === "cue" ? "cueText" : "gdiText");
+
+const getSheetMetadataText = (asset: InputAsset, file: PatchFileInstance): string | undefined => {
+  const key = getSheetTextKey(asset);
+  // A patched sheet carries its own text in its metadata. A clone of the input sheet carries none.
+  return file.metadata?.[key] ?? asset.file.metadata?.[key];
+};
+
 export type { InputAsset, InputParentCompression, PreparedSidecarPatch };
 export {
   attachInputPreparationMetrics,
   getInputPreparationMetrics,
   getPrimaryInputAsset,
+  getSheetMetadataText,
+  getSheetTextKey,
   isChecksummableInputAsset,
   makeCueAsset,
   makeGdiAsset,

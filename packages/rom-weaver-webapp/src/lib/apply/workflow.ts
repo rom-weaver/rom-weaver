@@ -30,6 +30,7 @@ import { type createPatchFile, getPatchFileExternalSource } from "../input/binar
 import { createPatchFileFromPublicOutput } from "../runtime/public-output-bin-file.ts";
 import { RomWeaverError } from "../errors.ts";
 import {
+  createRawDeclaredDiscSheet,
   DCP_DISC_REQUIRED_MESSAGE,
   DCP_PATCH_ALONE_MESSAGE,
   findDcpDiscSheet,
@@ -706,9 +707,8 @@ const applyDcpPatchToDisc = async ({
     throw new RomWeaverError("UNSUPPORTED_FORMAT", "Dreamcast DCP patches are not supported in this runtime");
   const sheet = findDcpDiscSheet(inputAssets);
   if (!sheet) throw new RomWeaverError("INVALID_INPUT", DCP_DISC_REQUIRED_MESSAGE);
-  const tracks = inputAssets.filter(
-    (asset) => asset.kind === "track" && (!sheet.groupId || asset.groupId === sheet.groupId),
-  );
+  const isInDisc = (asset: InputAsset) => !sheet.groupId || asset.groupId === sheet.groupId;
+  const tracks = inputAssets.filter((asset) => asset.kind === "track" && isInDisc(asset));
   const patchFileName = patchFile.fileName || "patch.dcp";
   const applyLabel = `Applying ${patchFileName} to ${sheet.fileName}`;
   reportProgress(options, { label: applyLabel, percent: null, stage: "apply" });
@@ -753,10 +753,17 @@ const applyDcpPatchToDisc = async ({
     canReuseWorkerOutputPath(workerOutput) ? { materializeBlob: false, preferExternalFilePath: true } : undefined,
   );
   file.fileName = target.fileName;
+  const patchedById = new Map([[target.id, file]]);
+  for (const discSheet of inputAssets.filter(
+    (asset) => (asset.kind === "cue" || asset.kind === "gdi") && isInDisc(asset),
+  )) {
+    const rawSheet = createRawDeclaredDiscSheet(discSheet, target.fileName);
+    if (rawSheet) patchedById.set(discSheet.id, rawSheet);
+  }
   return {
     applyTimeMs: 0,
     hasApplyTimeMs: false,
-    patchedById: new Map([[target.id, file]]),
+    patchedById,
     targets: [target],
     workerOutputsById: new Map([[target.id, workerOutput]]),
   };

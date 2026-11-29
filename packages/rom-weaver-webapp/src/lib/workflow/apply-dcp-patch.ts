@@ -1,4 +1,8 @@
-import type { InputAsset } from "../input/input-assets.ts";
+import { declareRawCueTracks } from "../../workers/protocol/cue-file-utils.ts";
+import { declareRawGdiTracks } from "../../workers/protocol/gdi-file-utils.ts";
+import { createOutputFile, decodeUtf8, getPatchFileBytes, type PatchFileInstance } from "../input/binary-service.ts";
+import { getSheetTextKey, type InputAsset } from "../input/input-assets.ts";
+import { getBaseFileName } from "../input/path-utils.ts";
 import { getDiscSheetChdMode } from "../input/rom-specific-file-utils.ts";
 import type { StagedSource } from "./apply-workflow-state.ts";
 
@@ -24,6 +28,21 @@ const isDcpPatchStage = <TSource>(stage: StagedSource<TSource>): boolean =>
 const findDcpDiscSheet = (assets: readonly InputAsset[]): InputAsset | undefined => {
   const sheet = assets.find((asset) => asset.kind === "gdi") ?? assets.find((asset) => asset.kind === "cue");
   return sheet && getDiscSheetChdMode(sheet) === "gd" ? sheet : undefined;
+};
+
+/**
+ * Returns the disc sheet with the rebuilt track declared raw (`MODE1/2352` in a `.cue`, `2352` in a `.gdi`) and its new text in metadata, or `undefined` if no change is needed.
+ */
+const createRawDeclaredDiscSheet = (sheet: InputAsset, trackFileName: string): PatchFileInstance | undefined => {
+  const textKey = getSheetTextKey(sheet);
+  const originalText = sheet.file.metadata?.[textKey] ?? decodeUtf8(getPatchFileBytes(sheet.file));
+  const trackBaseName = getBaseFileName(trackFileName).toLowerCase();
+  const isRebuiltTrack = (name: string) => getBaseFileName(name).toLowerCase() === trackBaseName;
+  const text = (sheet.kind === "gdi" ? declareRawGdiTracks : declareRawCueTracks)(originalText, isRebuiltTrack);
+  if (text === originalText) return undefined;
+  const file = createOutputFile(new TextEncoder().encode(text), sheet.fileName);
+  file.metadata = { ...sheet.file.metadata, [textKey]: text };
+  return file;
 };
 
 type DcpReadinessContext = {
@@ -68,6 +87,7 @@ const evaluateDcpPatchStage = <TSource>(stage: StagedSource<TSource>, context: D
 };
 
 export {
+  createRawDeclaredDiscSheet,
   DCP_DISC_REQUIRED_MESSAGE,
   DCP_PATCH_ALONE_MESSAGE,
   evaluateDcpPatchStage,

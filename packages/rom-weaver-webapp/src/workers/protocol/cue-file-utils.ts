@@ -8,6 +8,10 @@ const CUE_BINARY_FILE_ENTRY_REGEX = /^([ \t]*)FILE[ \t]+"?.+?"?[ \t]+BINARY[ \t]
 const CUE_ANY_FILE_ENTRY_REGEX = /^([ \t]*)FILE[ \t]+"?.+?"?[ \t]+(\S+?)[ \t]*(\r?)$/im;
 const CUE_FILE_REFERENCE_REGEX = /^([ \t]*FILE[ \t]+)"?(.+?)"?([ \t]+\S+[ \t]*)$/gim;
 const LINE_BREAK_REGEX = /\r?\n/;
+const CUE_FILE_NAME_REGEX = /^[ \t]*FILE[ \t]+(?:"([^"\r\n]*)"|([^\s"]\S*))/i;
+const CUE_TRACK_MODE_REGEX = /^([ \t]*TRACK[ \t]+\S+[ \t]+)(\S+)/i;
+const RAW_CUE_TRACK_MODE = "MODE1/2352";
+const CUE_MODES_WITHOUT_RAW_DECLARATION = new Set(["AUDIO", RAW_CUE_TRACK_MODE, "MODE1_RAW"]);
 
 type ChdCueFileEntry = {
   name: string;
@@ -96,4 +100,23 @@ const replaceCueFileReferences = (cueText: string, resolveFileName: (fileName: s
     return replacement ? `${prefix}"${replacement.replace(/"/g, "")}"${suffix}` : line;
   });
 
-export { parseCueFile, replaceCueFileReferences, replaceCuePatchFileName };
+// Mirrors `raw_declaration_edit` in `staging.rs`. A rebuilt track is always raw MODE1/2352.
+const declareRawCueTracks = (cueText: string, isRawFile: (fileName: string) => boolean) => {
+  let inRawFile = false;
+  return cueText
+    .split("\n")
+    .map((line) => {
+      const file = line.match(CUE_FILE_NAME_REGEX);
+      if (file) {
+        inRawFile = isRawFile(file[1] ?? file[2] ?? "");
+        return line;
+      }
+      if (!inRawFile) return line;
+      return line.replace(CUE_TRACK_MODE_REGEX, (track, prefix: string, mode: string) =>
+        CUE_MODES_WITHOUT_RAW_DECLARATION.has(mode.toUpperCase()) ? track : `${prefix}${RAW_CUE_TRACK_MODE}`,
+      );
+    })
+    .join("\n");
+};
+
+export { declareRawCueTracks, parseCueFile, replaceCueFileReferences, replaceCuePatchFileName };
