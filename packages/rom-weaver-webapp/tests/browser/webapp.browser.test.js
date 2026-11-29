@@ -179,6 +179,19 @@ const openMenuSheet = async () => {
   return document.querySelector(".menu-sheet");
 };
 
+// The shell adds drag listeners after the first commit, so early drops are lost.
+// A page that prevents a file dragover has them.
+const waitForPageDrops = () =>
+  expect
+    .poll(() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([], "probe"));
+      const dragover = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: transfer });
+      document.dispatchEvent(dragover);
+      return dragover.defaultPrevented;
+    })
+    .toBe(true);
+
 const selectionPatch = (name) => new File([new Uint8Array([80, 65, 84, 67, 72, 0, 0, 1, 0, 1, 66, 69, 79, 70])], name);
 const sendHomeSelection = (kind, files) => {
   const transfer = new DataTransfer();
@@ -195,6 +208,7 @@ const patchNames = () =>
 test.each(["pick", "drop"])("Home retains separate %s selections through routing to Apply", async (kind) => {
   mountWebappRoot({ initialView: "home" });
   await expect.poll(() => document.querySelector("#home-file-input")).toBeTruthy();
+  await waitForPageDrops();
   sendHomeSelection(kind, [selectionPatch("first.ips")]);
   sendHomeSelection(kind, [selectionPatch("second.ips")]);
   await expect.poll(() => patchNames().includes("second.ips")).toBe(true);
@@ -204,6 +218,7 @@ test.each(["pick", "drop"])("Home retains separate %s selections through routing
 test.each(["pick", "drop"])("Home retains a batch %s selection", async (kind) => {
   mountWebappRoot({ initialView: "home" });
   await expect.poll(() => document.querySelector("#home-file-input")).toBeTruthy();
+  await waitForPageDrops();
   sendHomeSelection(kind, [selectionPatch("first.ips"), selectionPatch("second.ips")]);
   await expect.poll(() => patchNames()).toEqual(["first.ips", "second.ips"]);
 });
@@ -211,6 +226,7 @@ test.each(["pick", "drop"])("Home retains a batch %s selection", async (kind) =>
 test.each(["pick", "drop"])("Home queues newer %s arrivals while the destination transition waits", async (kind) => {
   mountWebappRoot({ initialView: "home" });
   await expect.poll(() => document.querySelector("#home-file-input")).toBeTruthy();
+  await waitForPageDrops();
   let openDestination;
   let finish;
   const finished = new Promise((resolve) => {
@@ -237,6 +253,7 @@ test.each(["pick", "drop"])("Home queues newer %s arrivals while the destination
 test.each(["pick", "drop"])("Home replay waits for routing and includes newer buffered %s selections", async (kind) => {
   mountWebappRoot({ initialView: "home" });
   await expect.poll(() => document.querySelector("#home-file-input")).toBeTruthy();
+  await waitForPageDrops();
   const source = indexHtml.match(/<script>\s*\/\/ Buffer clicks[\s\S]*?<\/script>/i)[0];
   const script = document.createElement("script");
   script.textContent = source.replace(/^<script>|<\/script>$/gi, "");
@@ -304,6 +321,7 @@ test("Home cancels a pending file handoff when the user navigates away", async (
 test.each(["history", "soft-link"])("Home cancels file routing on external %s navigation", async (navigation) => {
   mountWebappRoot({ initialView: "home" });
   await expect.poll(() => document.querySelector("#home-file-input")).toBeTruthy();
+  await waitForPageDrops();
   let openDestination;
   let finish;
   const finished = new Promise((resolve) => {
@@ -351,6 +369,7 @@ const dropVeilText = () => document.querySelector(".dropveil-text")?.textContent
 test.each(["pick", "drop"])("Home names the workflow a %s selection opens", async (kind) => {
   mountWebappRoot({ initialView: "home" });
   await expect.poll(() => document.querySelector("#home-file-input")).toBeTruthy();
+  await waitForPageDrops();
   let openDestination;
   let finish;
   const finished = new Promise((resolve) => {
@@ -406,6 +425,7 @@ const slowFolderDrop = (file) => {
 test("a workflow says it is reading a slow page drop and clears once the files land", async () => {
   mountWebappRoot({ initialView: "patcher" });
   await expect.poll(() => document.querySelector("#panel-patcher:not([hidden])")).toBeTruthy();
+  await waitForPageDrops();
   const { event, release } = slowFolderDrop(selectionPatch("folder.ips"));
   document.dispatchEvent(event);
   await expect.poll(isDropRouting).toBe(true);
@@ -423,6 +443,7 @@ test("a workflow says it is reading a slow page drop and clears once the files l
 test.each(["home", "patcher"])("%s clears the reading veil when a dropped folder is empty", async (view) => {
   mountWebappRoot({ initialView: view });
   await expect.poll(() => document.querySelector(`#panel-${view}:not([hidden])`)).toBeTruthy();
+  await waitForPageDrops();
   const { event, release } = slowFolderDrop();
   document.dispatchEvent(event);
   await expect.poll(isDropRouting).toBe(true);
@@ -438,6 +459,7 @@ test.each([
 ])("%s keeps feedback while a second slow folder waits (first has files: %s)", async (view, hasFiles) => {
   mountWebappRoot({ initialView: view });
   await expect.poll(() => document.querySelector(`#panel-${view}:not([hidden])`)).toBeTruthy();
+  await waitForPageDrops();
   const first = slowFolderDrop(hasFiles ? selectionPatch("first.ips") : undefined);
   const second = slowFolderDrop(selectionPatch("second.ips"));
   const firstDelivery = dispatchSelectionDelivery(document, first.event);
@@ -467,6 +489,7 @@ test.each([
 ])("a %s fast %s hides reading words (after slow read: %s)", async (view, kind, afterSlowRead) => {
   mountWebappRoot({ initialView: view });
   await expect.poll(() => document.querySelector(`#panel-${view}:not([hidden])`)).toBeTruthy();
+  await waitForPageDrops();
   if (afterSlowRead) {
     const first = slowFolderDrop();
     const delivery = dispatchSelectionDelivery(document, first.event);
@@ -500,6 +523,7 @@ test.each([
 test("a workflow drops the reading veil when navigation cancels a slow page drop", async () => {
   mountWebappRoot({ initialView: "patcher" });
   await expect.poll(() => document.querySelector("#panel-patcher:not([hidden])")).toBeTruthy();
+  await waitForPageDrops();
   const { event, release } = slowFolderDrop(selectionPatch("cancelled.ips"));
   document.dispatchEvent(event);
   navRow("Create").click();
@@ -518,6 +542,7 @@ test.each([
 ])("%s offers %s for a ZIP containing a weave and its ROM", async (initialView, destination, action) => {
   mountWebappRoot({ initialView });
   await expect.poll(() => document.querySelector(`#panel-${initialView}:not([hidden])`)).toBeTruthy();
+  await waitForPageDrops();
   const transfer = new DataTransfer();
   transfer.items.add(await loadFixtureFile("first-weave.zip", "application/zip"));
   document.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
@@ -738,6 +763,7 @@ test("mobile Docs docks one docs bar on the workflow dock and opens everything f
 });
 
 const dropOnPage = async (fileName) => {
+  await waitForPageDrops();
   const transfer = new DataTransfer();
   transfer.items.add(new File([new Uint8Array([1, 2, 3, 4])], fileName));
   document.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: transfer }));
@@ -1408,7 +1434,8 @@ test("workflow help stays outside unrelated Settings across scroll and resize", 
     const dialog = document.querySelector(".log-dlg:modal");
     const body = dialog.querySelector(".settings-body");
     await expect.element(page.elementLocator(body)).toBeVisible();
-    await Promise.all(
+    // A replaced hover transition rejects `finished`, which would fail `Promise.all`.
+    await Promise.allSettled(
       document
         .getAnimations()
         .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
@@ -1466,7 +1493,8 @@ test("Settings help above the phone dock remains readable and interactive", asyn
     await expect.element(trigger).toHaveAttribute("aria-expanded", "true");
     const panel = document.getElementById(trigger.element().getAttribute("aria-controls"));
     await expect.element(page.elementLocator(panel)).toBeVisible();
-    await Promise.all(
+    // A replaced hover transition rejects `finished`, which would fail `Promise.all`.
+    await Promise.allSettled(
       document
         .getAnimations()
         .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
