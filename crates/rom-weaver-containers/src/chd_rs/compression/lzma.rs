@@ -57,8 +57,10 @@ pub struct LzmaCodec<const LC: u32 = 3, const LP: u32 = 0, const PB: u32 = 2> {
     encode_dict_size: u32,
 }
 
-/// The LZMA level that MAME compresses with: `chd_lzma_compressor::configure_properties` in
-/// `src/lib/util/chdcodec.cpp` sets `props.level = 8` and `props.reduceSize = hunkbytes`.
+/// The LZMA level MAME compresses with.
+///
+/// `chd_lzma_compressor::configure_properties` in `src/lib/util/chdcodec.cpp` sets
+/// `props.level = 8` and `props.reduceSize = hunkbytes`.
 const MAME_LZMA_LEVEL: u32 = 8;
 
 impl<const LC: u32, const LP: u32, const PB: u32> CompressionCodec for LzmaCodec<LC, LP, PB> {}
@@ -202,7 +204,7 @@ impl<const LC: u32, const LP: u32, const PB: u32> CodecImplementation for LzmaCo
         // normalizes the level to the fast algorithm with a HC4 hash chain match finder below
         // level 5, or the normal (optimum) algorithm with a BT4 binary tree otherwise
         // (btMode = algo, numHashBytes = 4), fb = 32 below level 7 or 64 otherwise, and
-        // mc = (16 + fb / 2), halved for hash chains. Level 8 is normal, BT4, fb = 64 and mc = 48.
+        // mc = (16 + fb / 2), halved for hash chains.
         (options.mode, options.mf, options.nice_len, options.depth) = lzma_enc_props(self.level);
         options.lc = LC;
         options.lp = LP;
