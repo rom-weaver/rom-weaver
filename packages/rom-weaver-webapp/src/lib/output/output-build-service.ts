@@ -28,7 +28,7 @@ import {
   getPatchFileExternalSource,
   isLazyExternalPatchFile,
 } from "../input/binary-service.ts";
-import type { InputAsset } from "../input/input-assets.ts";
+import { getSheetMetadataText, type InputAsset } from "../input/input-assets.ts";
 import { appendFileNameExtension, getBaseFileName, getFileNameWithoutExtension } from "../input/path-utils.ts";
 import { sanitizeTypedOutputName } from "../path-utils.ts";
 import {
@@ -413,12 +413,6 @@ const getOutputBaseName = (assets: InputAsset[]) => {
 
 const resolveRawRequestedOutputName = (outputName: string, source: PatchFileInstance) =>
   withOutputExtension(outputName, typeof source.getExtension === "function" ? source.getExtension() : "");
-
-// A patched sheet carries its own text in its metadata; a clone of the input sheet carries none.
-const getSheetMetadataText = (asset: InputAsset, file: PatchFileInstance): string | undefined => {
-  const key = asset.kind === "cue" ? "cueText" : "gdiText";
-  return file.metadata?.[key] ?? asset.file.metadata?.[key];
-};
 
 const createArchiveEntryFromPatchFile = (
   asset: InputAsset,

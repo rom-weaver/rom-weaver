@@ -707,9 +707,8 @@ const applyDcpPatchToDisc = async ({
     throw new RomWeaverError("UNSUPPORTED_FORMAT", "Dreamcast DCP patches are not supported in this runtime");
   const sheet = findDcpDiscSheet(inputAssets);
   if (!sheet) throw new RomWeaverError("INVALID_INPUT", DCP_DISC_REQUIRED_MESSAGE);
-  const tracks = inputAssets.filter(
-    (asset) => asset.kind === "track" && (!sheet.groupId || asset.groupId === sheet.groupId),
-  );
+  const isInDisc = (asset: InputAsset) => !sheet.groupId || asset.groupId === sheet.groupId;
+  const tracks = inputAssets.filter((asset) => asset.kind === "track" && isInDisc(asset));
   const patchFileName = patchFile.fileName || "patch.dcp";
   const applyLabel = `Applying ${patchFileName} to ${sheet.fileName}`;
   reportProgress(options, { label: applyLabel, percent: null, stage: "apply" });
@@ -755,8 +754,12 @@ const applyDcpPatchToDisc = async ({
   );
   file.fileName = target.fileName;
   const patchedById = new Map([[target.id, file]]);
-  const rawSheet = createRawDeclaredDiscSheet(sheet, target.fileName);
-  if (rawSheet) patchedById.set(sheet.id, rawSheet);
+  for (const discSheet of inputAssets.filter(
+    (asset) => (asset.kind === "cue" || asset.kind === "gdi") && isInDisc(asset),
+  )) {
+    const rawSheet = createRawDeclaredDiscSheet(discSheet, target.fileName);
+    if (rawSheet) patchedById.set(discSheet.id, rawSheet);
+  }
   return {
     applyTimeMs: 0,
     hasApplyTimeMs: false,

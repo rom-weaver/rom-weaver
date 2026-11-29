@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { declareRawGdiTracks } from "../../src/workers/protocol/gdi-file-utils.ts";
 
-// Same rows as `write_sheet_declares_raw_sectors_only_for_the_raw_target` in
-// crates/rom-weaver-cli/src/patch_apply_disc/staging.rs and the `gdi` rows of
-// `patch_apply_dcp_declares_the_raw_track_for_every_source_sector_layout`.
+// Covers the cases of the named tests, plus audio and offset-column rows.
+// They are `write_sheet_declares_raw_sectors_only_for_the_raw_target` in `staging.rs`
+// and `patch_apply_dcp_declares_the_raw_track_for_every_source_sector_layout`.
 describe("declareRawGdiTracks", () => {
   const isRawFile = (name: string) => name === "a.bin";
 

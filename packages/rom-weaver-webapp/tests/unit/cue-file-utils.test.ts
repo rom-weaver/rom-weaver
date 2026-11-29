@@ -29,8 +29,9 @@ describe("replaceCuePatchFileName", () => {
   });
 });
 
-// Same rows as `write_sheet_declares_raw_sectors_only_for_the_raw_target` and
-// `write_sheet_keeps_raw_and_audio_tracks_of_the_raw_target` in crates/rom-weaver-cli/src/patch_apply_disc/staging.rs.
+// Covers the cases of the two Rust tests, plus the MODE2 modes the CLI test covers.
+// The Rust tests are `write_sheet_declares_raw_sectors_only_for_the_raw_target` and
+// `write_sheet_keeps_raw_and_audio_tracks_of_the_raw_target` in `staging.rs`.
 describe("declareRawCueTracks", () => {
   const isRawFile = (name: string) => name === "a.bin";
   const track = (mode: string) => `FILE a.bin BINARY\n  TRACK 01 ${mode}\n    INDEX 01 00:00:00\n`;

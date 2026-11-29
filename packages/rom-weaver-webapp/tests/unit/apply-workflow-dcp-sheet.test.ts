@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The test runtime has no filesystem to publish the final output to; everything before that is real.
+// The test runtime cannot publish output and stubs the DCP engine and compression.
+// The sheet handling runs as written.
 vi.mock("../../src/lib/apply/patch-apply-service.ts", async () => ({
   ...(await vi.importActual<typeof import("../../src/lib/apply/patch-apply-service.ts")>(
     "../../src/lib/apply/patch-apply-service.ts",
@@ -17,13 +18,17 @@ import { runApplyWorkflow } from "../../src/lib/apply/workflow.ts";
 import type { InputAsset } from "../../src/lib/input/input-assets.ts";
 import type { WorkflowRuntime } from "../../src/types/workflow-runtime-adapter.ts";
 
-// The same sheets and expectations as the CLI test
+// Uses the same sheets and expectations as the CLI test
 // `patch_apply_dcp_declares_the_raw_track_for_every_source_sector_layout`.
-const dcpSheetText = (extension: "gdi" | "cue", dataTrack: string) =>
+const dcpSheetText = (
+  extension: "gdi" | "cue",
+  dataTrack: string,
+  firstTrack = extension === "gdi" ? "2352" : "MODE1/2352",
+) =>
   extension === "gdi"
-    ? `3\n1 0 4 2352 track01.bin 0\n2 8 0 2352 track02.bin 0\n3 45000 4 ${dataTrack} track03.bin 0\n`
+    ? `3\n1 0 4 ${firstTrack} track01.bin 0\n2 8 0 2352 track02.bin 0\n3 45000 4 ${dataTrack} track03.bin 0\n`
     : [
-        'REM SINGLE-DENSITY AREA\nFILE "track01.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n',
+        `REM SINGLE-DENSITY AREA\nFILE "track01.bin" BINARY\n  TRACK 01 ${firstTrack}\n    INDEX 01 00:00:00\n`,
         'FILE "track02.bin" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n',
         `REM HIGH-DENSITY AREA\nFILE "track03.bin" BINARY\n  TRACK 03 ${dataTrack}\n    INDEX 01 00:00:00\n`,
       ].join("");
@@ -40,14 +45,22 @@ const SHEET_CASES = [
 
 const TRACK_NAMES = ["track01.bin", "track02.bin", "track03.bin"];
 
-const makeDisc = async (extension: "gdi" | "cue", sheetText: string): Promise<InputAsset[]> => {
-  const sheetName = `disc.${extension}`;
-  const sheetFile = await createPatchFile(new File([sheetText], sheetName), sheetName);
-  const sheet =
-    extension === "gdi"
-      ? makeGdiAsset("sheet", sheetName, sheetFile, "group", sheetText)
-      : makeCueAsset("sheet", sheetName, sheetFile, "group", sheetText);
-  sheetFile.metadata = { ...sheetFile.metadata, format: "GD-ROM" };
+type SheetSpec = { bytes?: Uint8Array; extension: "gdi" | "cue"; text: string };
+
+const makeDisc = async (sheetSpecs: SheetSpec[]): Promise<InputAsset[]> => {
+  const sheets = await Promise.all(
+    sheetSpecs.map(async ({ bytes, extension, text }) => {
+      const sheetName = `disc.${extension}`;
+      const sheetFile = await createPatchFile(new File([bytes ?? text], sheetName), sheetName);
+      const sheetId = `sheet-${extension}`;
+      const sheet =
+        extension === "gdi"
+          ? makeGdiAsset(sheetId, sheetName, sheetFile, "group", text)
+          : makeCueAsset(sheetId, sheetName, sheetFile, "group", text);
+      sheetFile.metadata = { ...sheetFile.metadata, format: "GD-ROM" };
+      return sheet;
+    }),
+  );
   const tracks = await Promise.all(
     TRACK_NAMES.map(async (name, index) =>
       makeTrackAsset(
@@ -59,22 +72,21 @@ const makeDisc = async (extension: "gdi" | "cue", sheetText: string): Promise<In
       ),
     ),
   );
-  return [sheet, ...tracks];
+  return [...sheets, ...tracks];
 };
 
-// Records what each output path hands the runtime: archive entries (folder and ZIP output) and the
-// sheet the CHD is created from.
+// Records what each output path hands the runtime.
+// That is the archive entries (ZIP and 7z output) and the sheet the CHD is created from.
+// A "none" compression is a stored ZIP.
 const makeRuntime = () => {
-  const outputs: { archiveSheets: Map<string, string>; chdSheet?: string } = { archiveSheets: new Map() };
+  const outputs: { archiveSheets: Map<string, Uint8Array>; chdSheet?: Uint8Array } = { archiveSheets: new Map() };
+  const readBytes = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
   const create = vi.fn(async (request: Record<string, unknown>) => {
     const source = request.source as File | undefined;
-    if (request.format === "chd" && source) outputs.chdSheet = await source.text();
+    if (request.format === "chd" && source) outputs.chdSheet = await readBytes(source);
     const entries = (request.entries as Array<{ data?: Uint8Array; file?: Blob; fileName: string }> | undefined) ?? [];
     for (const entry of entries.filter(({ fileName }) => /\.(cue|gdi)$/i.test(fileName)))
-      outputs.archiveSheets.set(
-        entry.fileName,
-        entry.file ? await entry.file.text() : new TextDecoder().decode(entry.data),
-      );
+      outputs.archiveSheets.set(entry.fileName, entry.file ? await readBytes(entry.file) : (entry.data as Uint8Array));
     return { output: { data: new Uint8Array([1]), fileName: `patched.${String(request.format)}`, size: 1 } };
   });
   const applyDcpPatch = vi.fn(async () => ({
@@ -92,23 +104,13 @@ const makeRuntime = () => {
   return { outputs, runtime };
 };
 
-const applyDcp = async ({
-  compression,
-  declared,
-  extension,
-  sheetText = dcpSheetText(extension, declared),
-}: {
-  compression: "zip" | "chd";
-  declared: string;
-  extension: "gdi" | "cue";
-  sheetText?: string;
-}) => {
-  const assets = await makeDisc(extension, sheetText);
+const applyDcp = async ({ compression, sheets }: { compression: "zip" | "chd"; sheets: SheetSpec[] }) => {
+  const assets = await makeDisc(sheets);
   const patch = await createPatchFile(new File(["dcp"], "game.dcp"), "game.dcp");
   const { outputs, runtime } = makeRuntime();
   await runApplyWorkflow(
     {
-      inputs: { fileName: `disc.${extension}`, size: 1, source: `/work/disc.${extension}` },
+      inputs: { fileName: "disc.gdi", size: 1, source: "/work/disc.gdi" },
       options: { output: { compression, outputName: "patched" } },
       parsedPatches: [{}],
       patches: [{ fileName: "game.dcp", size: 3, source: "/work/game.dcp" }],
@@ -120,31 +122,65 @@ const applyDcp = async ({
   return outputs;
 };
 
+const decode = (bytes: Uint8Array | undefined) => (bytes ? new TextDecoder().decode(bytes) : undefined);
+
+const outputSheet = (
+  outputs: Awaited<ReturnType<typeof applyDcp>>,
+  compression: "zip" | "chd",
+  extension: "gdi" | "cue",
+) => (compression === "chd" ? outputs.chdSheet : outputs.archiveSheets.get(`disc.${extension}`));
+
 describe("runApplyWorkflow with a DCP patch", () => {
   describe.each(["zip", "chd"] as const)("%s output", (compression) => {
     it.each(SHEET_CASES)(
       "declares the rebuilt raw track for a %s source",
       async (_name, extension, declared, expected) => {
-        const outputs = await applyDcp({ compression, declared, extension });
-        const sheet = compression === "chd" ? outputs.chdSheet : outputs.archiveSheets.get(`disc.${extension}`);
-        expect(sheet).toBe(dcpSheetText(extension, expected));
+        const outputs = await applyDcp({
+          compression,
+          sheets: [{ extension, text: dcpSheetText(extension, declared) }],
+        });
+        expect(decode(outputSheet(outputs, compression, extension))).toBe(dcpSheetText(extension, expected));
       },
     );
-  });
 
-  it.each(["zip", "chd"] as const)(
-    "finds the rebuilt track by base name, ignoring case, in %s output",
-    async (compression) => {
+    it("finds the rebuilt track by base name, ignoring case", async () => {
       const sheet = (mode: string) => dcpSheetText("cue", mode).replace("track03.bin", "data/Track03.BIN");
+      const outputs = await applyDcp({ compression, sheets: [{ extension: "cue", text: sheet("MODE2/2352") }] });
+      expect(decode(outputSheet(outputs, compression, "cue"))).toBe(sheet("MODE1/2352"));
+    });
+
+    it.each([
+      ["gdi", "2048", "2352"],
+      ["cue", "MODE1/2048", "MODE1/2352"],
+    ] as const)("keeps a cooked track that is not the rebuilt one in a %s", async (extension, cooked, raw) => {
       const outputs = await applyDcp({
         compression,
-        declared: "MODE2/2352",
-        extension: "cue",
-        sheetText: sheet("MODE2/2352"),
+        sheets: [{ extension, text: dcpSheetText(extension, cooked, cooked) }],
       });
-      expect(compression === "chd" ? outputs.chdSheet : outputs.archiveSheets.get("disc.cue")).toBe(
-        sheet("MODE1/2352"),
-      );
-    },
-  );
+      expect(decode(outputSheet(outputs, compression, extension))).toBe(dcpSheetText(extension, raw, cooked));
+    });
+
+    // A text round trip drops a byte order mark and turns a non-UTF-8 byte into U+FFFD.
+    it.each([
+      ["a byte order mark", (body: Uint8Array) => new Uint8Array([0xef, 0xbb, 0xbf, ...body])],
+      ["a non-UTF-8 byte", (body: Uint8Array) => new Uint8Array([...body, 0xe9])],
+    ] as const)("keeps the bytes of a raw GDI with %s", async (_name, withExtraBytes) => {
+      const text = dcpSheetText("gdi", "2352");
+      const bytes = withExtraBytes(new TextEncoder().encode(text));
+      const outputs = await applyDcp({ compression, sheets: [{ bytes, extension: "gdi", text }] });
+      expect(outputSheet(outputs, compression, "gdi")).toEqual(bytes);
+    });
+  });
+
+  it("declares the raw track in every sheet of the disc group", async () => {
+    const outputs = await applyDcp({
+      compression: "zip",
+      sheets: [
+        { extension: "gdi", text: dcpSheetText("gdi", "2048") },
+        { extension: "cue", text: dcpSheetText("cue", "MODE1/2048") },
+      ],
+    });
+    expect(decode(outputs.archiveSheets.get("disc.gdi"))).toBe(dcpSheetText("gdi", "2352"));
+    expect(decode(outputs.archiveSheets.get("disc.cue"))).toBe(dcpSheetText("cue", "MODE1/2352"));
+  });
 });

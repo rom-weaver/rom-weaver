@@ -116,7 +116,7 @@ Add a single-file `.hdiff`/`.hpatchz` and its matching source. Check the author'
 3. Add the `.dcp` as the only patch, with no cheats turned on. Its card targets the whole disc and has no track, header, or checks controls.
 4. [Choose the output and apply](#choose-the-output-and-apply): CHD, ZIP, 7z, or the uncompressed disc.
 
-rom-weaver rebuilds the disc's GD-ROM data track and keeps every other track as it was. The rebuilt track uses raw MODE1/2352 sectors, and the output sheet declares that for cooked GDI and non-raw CUE sources. If the card says the DCP must be applied on its own, remove or turn off the other patches and cheats. If it asks for a GD-ROM disc, add the disc instead of a single file. The [CLI DCP procedure](cli-apply.md#apply-a-dreamcast-dcp-patch) produces the same disc.
+rom-weaver rebuilds the disc's GD-ROM data track and keeps every other track as it was. The [CLI reference](../reference/cli.md#output-and-compression) lists the sector layout of the rebuilt track. If the card says the DCP must be applied on its own, remove or turn off the other patches and cheats. If it asks for a GD-ROM disc, add the disc instead of a single file. The [CLI DCP procedure](cli-apply.md#apply-a-dreamcast-dcp-patch) produces the same disc.
 
 NINJA1 and PDS cannot be applied. See [support limits](../reference/formats.md#patch-formats).
 
