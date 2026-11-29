@@ -33,6 +33,28 @@ pub(super) struct DiscContext {
     /// Non-fatal notes (e.g. ignored unreferenced files) to surface in the
     /// report label.
     pub warnings: Vec<String>,
+    /// Set when the target track is rebuilt as raw MODE1/2352.
+    rebuilds_target_raw: bool,
+}
+
+impl DiscContext {
+    /// Output name of the target track when staged sheets must declare it raw MODE1/2352.
+    fn raw_target_output_name(&self) -> Option<&str> {
+        self.rebuilds_target_raw
+            .then(|| self.files.iter().find(|file| file.path == self.target_file))
+            .flatten()
+            .map(|file| file.output_name.as_str())
+    }
+
+    /// Whether a source sheet declares the target track as other than raw MODE1/2352.
+    pub(super) fn declares_non_raw_target(&self) -> Result<bool> {
+        for sheet in &self.sheet_paths {
+            if staging::declares_non_raw_target(sheet, &self.target_name)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
 }
 
 /// Default cap for buffering a single freshly produced disc track in memory
@@ -252,7 +274,12 @@ impl CliApp {
         let target_index = self.select_dcp_data_track(input, &sheet_paths, &files)?;
         trace!(target = %files[target_index].path.display(), "selected GD-ROM data track for .dcp rebuild");
         self.finish_disc_context(input, sheet_paths, files, target_index)
-            .map(Some)
+            .map(|disc| {
+                Some(DiscContext {
+                    rebuilds_target_raw: true,
+                    ..disc
+                })
+            })
     }
 
     fn finish_disc_context(
@@ -271,6 +298,7 @@ impl CliApp {
             target_file,
             target_name,
             warnings,
+            rebuilds_target_raw: false,
         })
     }
 
@@ -287,14 +315,24 @@ impl CliApp {
         order.sort_by_key(|&i| {
             std::cmp::Reverse(fs::metadata(&files[i].path).map(|m| m.len()).unwrap_or(0))
         });
+        // The CHD path honors a `.gdi` file offset, such as `track03.bin 2048`.
+        // `.dcp` rebuilds write a raw track with no prefix, so they reject any non-zero offset.
         for &index in &order {
-            if track_has_iso_at_offset(&files[index].path, 0) {
-                return Ok(index);
+            let file = &files[index];
+            if !track_has_iso_at_offset(&file.path, 0) {
+                continue;
             }
+            let declared = gdi_file_offsets(sheet_paths, &file.name)?;
+            if let Some((sheet, offset)) = declared.into_iter().find(|(_, offset)| *offset > 0) {
+                debug!(track = %file.path.display(), offset, "GD-ROM data track starts at byte 0 despite a GDI file offset");
+                return Err(RomWeaverError::Validation(format!(
+                    "GD-ROM data track `{}` holds its ISO at byte 0, but `{}` gives file offset {offset}. Set the offset to 0, then retry",
+                    file.name,
+                    sheet.display()
+                )));
+            }
+            return Ok(index);
         }
-        // A `.gdi` may point a data track past a prefix in its file (`track03.bin 2048`).
-        // The CHD path honors that offset. `.dcp` rebuilds write a raw track with
-        // no prefix, so they reject it.
         for &index in &order {
             let file = &files[index];
             for (sheet, offset) in gdi_file_offsets(sheet_paths, &file.name)? {
@@ -660,7 +698,7 @@ impl CliApp {
                 ))
             })?;
             let dest = stage_dir.join(name);
-            staging::write_sheet(sheet, &dest, &disc.files)?;
+            staging::write_sheet(sheet, &dest, &disc.files, disc.raw_target_output_name())?;
             if index == 0 {
                 primary_sheet = Some(dest);
             }

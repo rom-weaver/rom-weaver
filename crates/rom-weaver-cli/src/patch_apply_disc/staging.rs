@@ -6,6 +6,12 @@ use super::{
 use crate::path_access::path_basename;
 use std::collections::BTreeSet;
 
+const GDI_SECTOR_SIZE_FIELD: usize = 3;
+const GDI_FILE_FIELD: usize = 4;
+const COOKED_SECTOR_SIZE: &str = "2048";
+const RAW_SECTOR_SIZE: &str = "2352";
+const RAW_CUE_TRACK_MODE: &str = "MODE1/2352";
+
 fn portable_file_name(name: &str) -> bool {
     name.is_ascii()
         && !name.is_empty()
@@ -110,6 +116,15 @@ fn token(text: &str, start: usize) -> Option<(std::ops::Range<usize>, usize)> {
     }
 }
 
+/// Byte range of the 0-based `field` on a GDI track line, if it has one.
+fn gdi_field_range(line: &str, field: usize) -> Option<std::ops::Range<usize>> {
+    let mut end = 0;
+    for _ in 0..field {
+        end = token(line, end).map(|(_, end)| end).unwrap_or(line.len());
+    }
+    token(line, end).map(|(range, _)| range)
+}
+
 /// Byte range of the file reference on one sheet line, if it has one.
 /// `saw_gdi_header` tracks the GDI track-count line across calls.
 fn reference_range(
@@ -117,10 +132,10 @@ fn reference_range(
     line: &str,
     saw_gdi_header: &mut bool,
 ) -> Option<std::ops::Range<usize>> {
-    let range = match kind {
+    match kind {
         DiscSheetKind::Cue => token(line, 0).and_then(|(keyword, end)| {
             (!line.trim_start().starts_with('"') && line[keyword].eq_ignore_ascii_case("FILE"))
-                .then(|| token(line, end))
+                .then(|| token(line, end).map(|(range, _)| range))
                 .flatten()
         }),
         DiscSheetKind::Gdi if line.trim().is_empty() => None,
@@ -128,15 +143,71 @@ fn reference_range(
             *saw_gdi_header = true;
             None
         }
-        DiscSheetKind::Gdi => {
-            let mut end = 0;
-            for _ in 0..4 {
-                end = token(line, end).map(|(_, end)| end).unwrap_or(line.len());
-            }
-            token(line, end)
+        DiscSheetKind::Gdi => gdi_field_range(line, GDI_FILE_FIELD),
+    }
+}
+
+/// Byte range of the mode (`MODE1/2048`) on a CUE `TRACK` line, if it is one.
+fn cue_track_mode_range(line: &str) -> Option<std::ops::Range<usize>> {
+    let (keyword, end) = token(line, 0)?;
+    if !line[keyword].eq_ignore_ascii_case("TRACK") {
+        return None;
+    }
+    let (_, end) = token(line, end)?;
+    token(line, end).map(|(range, _)| range)
+}
+
+/// Whether a CUE track mode is neither audio nor a raw MODE1 spelling.
+fn cue_mode_needs_raw_declaration(mode: &str) -> bool {
+    !["AUDIO", RAW_CUE_TRACK_MODE, "MODE1_RAW"]
+        .iter()
+        .any(|raw| mode.eq_ignore_ascii_case(raw))
+}
+
+/// The edit that declares the line's track raw MODE1/2352, or `None` if it needs none.
+fn raw_declaration_edit(
+    kind: DiscSheetKind,
+    line: &str,
+    is_reference: bool,
+) -> Option<(std::ops::Range<usize>, &'static str)> {
+    match kind {
+        DiscSheetKind::Gdi if is_reference => gdi_field_range(line, GDI_SECTOR_SIZE_FIELD)
+            .filter(|range| &line[range.clone()] == COOKED_SECTOR_SIZE)
+            .map(|range| (range, RAW_SECTOR_SIZE)),
+        DiscSheetKind::Cue if !is_reference => cue_track_mode_range(line)
+            .filter(|range| cue_mode_needs_raw_declaration(&line[range.clone()]))
+            .map(|range| (range, RAW_CUE_TRACK_MODE)),
+        _ => None,
+    }
+}
+
+/// The sheet `text` with the tracks of `is_target` files declared raw MODE1/2352.
+/// Audio, raw tracks, and all other bytes stay.
+fn declare_raw_sectors(
+    kind: DiscSheetKind,
+    text: &str,
+    is_target: impl Fn(&str) -> bool,
+) -> String {
+    let mut output = String::with_capacity(text.len());
+    let mut saw_gdi_header = false;
+    let mut in_target = false;
+    for line in text.split_inclusive('\n') {
+        let reference = reference_range(kind, line, &mut saw_gdi_header);
+        if let Some(range) = &reference {
+            in_target = is_target(&line[range.clone()]);
         }
-    };
-    range.map(|(range, _)| range)
+        let edit = in_target
+            .then(|| raw_declaration_edit(kind, line, reference.is_some()))
+            .flatten();
+        let Some((range, replacement)) = edit else {
+            output.push_str(line);
+            continue;
+        };
+        output.push_str(&line[..range.start]);
+        output.push_str(replacement);
+        output.push_str(&line[range.end..]);
+    }
+    output
 }
 
 /// References are matched ignoring case, so a differently-cased reference must
@@ -164,6 +235,12 @@ fn check_case_alias(source: &Path, name: &str, file: &DiscFile) -> Result<()> {
     Ok(())
 }
 
+fn sheet_kind(source: &Path) -> Result<DiscSheetKind> {
+    super::detect_disc_sheet(source).ok_or_else(|| {
+        RomWeaverError::Validation(format!("unrecognized disc sheet `{}`", source.display()))
+    })
+}
+
 /// The text of the sheet at `source` with each file reference replaced by `rename(reference)`
 /// and every other byte kept. A new name with whitespace gains quotes when the reference had none.
 pub(crate) fn rewrite_sheet(
@@ -171,9 +248,7 @@ pub(crate) fn rewrite_sheet(
     mut rename: impl FnMut(&str) -> Result<String>,
 ) -> Result<String> {
     let text = fs::read_to_string(source)?;
-    let kind = super::detect_disc_sheet(source).ok_or_else(|| {
-        RomWeaverError::Validation(format!("unrecognized disc sheet `{}`", source.display()))
-    })?;
+    let kind = sheet_kind(source)?;
     let mut output = String::with_capacity(text.len());
     let mut written = Vec::new();
     let mut saw_gdi_header = false;
@@ -210,8 +285,15 @@ pub(crate) fn rewrite_sheet(
     Ok(output)
 }
 
-pub(super) fn write_sheet(source: &Path, dest: &Path, files: &[DiscFile]) -> Result<()> {
-    let output = rewrite_sheet(source, |name| {
+/// Stage the sheet into `dest`, renaming each reference to its output name.
+/// Tracks of the `raw_target` output file are declared raw MODE1/2352.
+pub(super) fn write_sheet(
+    source: &Path,
+    dest: &Path,
+    files: &[DiscFile],
+    raw_target: Option<&str>,
+) -> Result<()> {
+    let mut output = rewrite_sheet(source, |name| {
         let file = files
             .iter()
             .find(|file| file.name.eq_ignore_ascii_case(name))
@@ -224,6 +306,9 @@ pub(super) fn write_sheet(source: &Path, dest: &Path, files: &[DiscFile]) -> Res
         check_case_alias(source, name, file)?;
         Ok(file.output_name.clone())
     })?;
+    if let Some(raw_target) = raw_target {
+        output = declare_raw_sectors(sheet_kind(source)?, &output, |name| name == raw_target);
+    }
     let mut target = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -231,6 +316,15 @@ pub(super) fn write_sheet(source: &Path, dest: &Path, files: &[DiscFile]) -> Res
         .io_op(IoOp::Create, dest)?;
     std::io::Write::write_all(&mut target, output.as_bytes()).io_op(IoOp::Write, dest)?;
     Ok(())
+}
+
+/// Whether the sheet declares a `target_name` track as other than raw MODE1/2352.
+pub(super) fn declares_non_raw_target(source: &Path, target_name: &str) -> Result<bool> {
+    let text = fs::read_to_string(source)?;
+    let raw = declare_raw_sectors(sheet_kind(source)?, &text, |name| {
+        name.eq_ignore_ascii_case(target_name)
+    });
+    Ok(raw != text)
 }
 
 #[cfg(test)]
@@ -310,7 +404,7 @@ mod tests {
             output_name: "track.bin".into(),
             path: temp.path().join("track.bin"),
         }];
-        assert!(write_sheet(&source, &dest, &files).is_err());
+        assert!(write_sheet(&source, &dest, &files, None).is_err());
         assert_eq!(
             fs::read(dest).expect("preserved member"),
             b"existing member"
@@ -340,8 +434,55 @@ mod tests {
             let source = temp.path().join(format!("source.{extension}"));
             let dest = temp.path().join(format!("staged.{extension}"));
             fs::write(&source, text).expect("source");
-            write_sheet(&source, &dest, &files).expect("staged sheet");
+            write_sheet(&source, &dest, &files, None).expect("staged sheet");
             assert_eq!(fs::read_to_string(dest).expect("staged text"), expected);
         }
+    }
+
+    #[test]
+    fn write_sheet_declares_raw_sectors_only_for_the_raw_target() {
+        let temp = assert_fs::TempDir::new().expect("temp directory");
+        let files = ["a.bin", "b.bin"].map(|name| DiscFile {
+            name: name.into(),
+            output_name: name.into(),
+            path: temp.path().join(name),
+        });
+        for (extension, text, expected) in [
+            (
+                "gdi",
+                "2\r\n1 0 4 2048 \"a.bin\" 0\r\n2 5 4 2048 b.bin 0\r\n",
+                "2\r\n1 0 4 2352 \"a.bin\" 0\r\n2 5 4 2048 b.bin 0\r\n",
+            ),
+            (
+                "cue",
+                "FILE a.bin BINARY\n  TRACK 01 mode2/2048\n    INDEX 01 00:00:00\nFILE b.bin BINARY\n  TRACK 02 MODE1/2048\n    INDEX 01 00:00:00\n",
+                "FILE a.bin BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\nFILE b.bin BINARY\n  TRACK 02 MODE1/2048\n    INDEX 01 00:00:00\n",
+            ),
+        ] {
+            let source = temp.path().join(format!("source.{extension}"));
+            let dest = temp.path().join(format!("staged.{extension}"));
+            fs::write(&source, text).expect("source");
+            write_sheet(&source, &dest, &files, Some("a.bin")).expect("staged sheet");
+            assert_eq!(fs::read_to_string(dest).expect("staged text"), expected);
+            assert!(declares_non_raw_target(&source, "A.BIN").expect("declares"));
+            assert!(!declares_non_raw_target(&source, "c.bin").expect("declares"));
+        }
+    }
+
+    #[test]
+    fn write_sheet_keeps_raw_and_audio_tracks_of_the_raw_target() {
+        let temp = assert_fs::TempDir::new().expect("temp directory");
+        let files = [DiscFile {
+            name: "a.bin".into(),
+            output_name: "a.bin".into(),
+            path: temp.path().join("a.bin"),
+        }];
+        let text = "FILE a.bin BINARY\n  TRACK 01 mode1_raw\n    INDEX 01 00:00:00\n  TRACK 02 mode1/2352\n    INDEX 01 00:01:00\n  TRACK 03 AUDIO\n    INDEX 01 00:02:00\n";
+        let source = temp.path().join("source.cue");
+        let dest = temp.path().join("staged.cue");
+        fs::write(&source, text).expect("source");
+        write_sheet(&source, &dest, &files, Some("a.bin")).expect("staged sheet");
+        assert_eq!(fs::read_to_string(dest).expect("staged text"), text);
+        assert!(!declares_non_raw_target(&source, "a.bin").expect("declares"));
     }
 }
