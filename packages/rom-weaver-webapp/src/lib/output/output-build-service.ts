@@ -414,6 +414,12 @@ const getOutputBaseName = (assets: InputAsset[]) => {
 const resolveRawRequestedOutputName = (outputName: string, source: PatchFileInstance) =>
   withOutputExtension(outputName, typeof source.getExtension === "function" ? source.getExtension() : "");
 
+// A patched sheet carries its own text in its metadata; a clone of the input sheet carries none.
+const getSheetMetadataText = (asset: InputAsset, file: PatchFileInstance): string | undefined => {
+  const key = asset.kind === "cue" ? "cueText" : "gdiText";
+  return file.metadata?.[key] ?? asset.file.metadata?.[key];
+};
+
 const createArchiveEntryFromPatchFile = (
   asset: InputAsset,
   file: PatchFileInstance,
@@ -421,8 +427,7 @@ const createArchiveEntryFromPatchFile = (
   sheetTextOverride?: string,
 ): ArchiveOutputEntry => {
   if (asset.kind === "cue" || asset.kind === "gdi") {
-    const metadataText = asset.kind === "cue" ? asset.file.metadata?.cueText : asset.file.metadata?.gdiText;
-    const text = sheetTextOverride ?? metadataText ?? decodeUtf8(getPatchFileBytes(file));
+    const text = sheetTextOverride ?? getSheetMetadataText(asset, file) ?? decodeUtf8(getPatchFileBytes(file));
     const data = new TextEncoder().encode(text);
     return {
       entry: { data, filename: outputFileName },
@@ -456,7 +461,7 @@ const createArchiveEntriesFromOutputAssets = (
     sheetText?: string,
   ) => {
     if (asset.kind === "gdi") {
-      const originalText = asset.file.metadata?.gdiText ?? decodeUtf8(getPatchFileBytes(file));
+      const originalText = getSheetMetadataText(asset, file) ?? decodeUtf8(getPatchFileBytes(file));
       sheetText = replaceGdiFileReferences(originalText, (name) =>
         trackFileNames.get(getBaseFileName(name).toLowerCase()),
       );
@@ -477,7 +482,7 @@ const createArchiveEntriesFromOutputAssets = (
     let cueText: string;
     try {
       cueText = replaceCuePatchFileName(
-        cueOutput.asset.file.metadata?.cueText || decodeUtf8(getPatchFileBytes(cueOutput.file)),
+        getSheetMetadataText(cueOutput.asset, cueOutput.file) || decodeUtf8(getPatchFileBytes(cueOutput.file)),
         trackFileName,
       );
     } catch {

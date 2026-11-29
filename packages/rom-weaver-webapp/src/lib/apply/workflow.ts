@@ -30,6 +30,7 @@ import { type createPatchFile, getPatchFileExternalSource } from "../input/binar
 import { createPatchFileFromPublicOutput } from "../runtime/public-output-bin-file.ts";
 import { RomWeaverError } from "../errors.ts";
 import {
+  createRawDeclaredDiscSheet,
   DCP_DISC_REQUIRED_MESSAGE,
   DCP_PATCH_ALONE_MESSAGE,
   findDcpDiscSheet,
@@ -753,10 +754,13 @@ const applyDcpPatchToDisc = async ({
     canReuseWorkerOutputPath(workerOutput) ? { materializeBlob: false, preferExternalFilePath: true } : undefined,
   );
   file.fileName = target.fileName;
+  const patchedById = new Map([[target.id, file]]);
+  const rawSheet = createRawDeclaredDiscSheet(sheet, target.fileName);
+  if (rawSheet) patchedById.set(sheet.id, rawSheet);
   return {
     applyTimeMs: 0,
     hasApplyTimeMs: false,
-    patchedById: new Map([[target.id, file]]),
+    patchedById,
     targets: [target],
     workerOutputsById: new Map([[target.id, workerOutput]]),
   };

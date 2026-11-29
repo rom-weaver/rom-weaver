@@ -25,4 +25,17 @@ const replaceGdiFileReferences = (gdiText: string, replace: (name: string) => st
     },
   );
 
-export { parseGdiFileReferences, replaceGdiFileReferences };
+// Mirrors `raw_declaration_edit` in crates/rom-weaver-cli/src/patch_apply_disc/staging.rs: a rebuilt
+// GD-ROM data track is always raw 2352-byte sectors, so only its cooked `2048` entry is rewritten and the
+// offset column stays.
+const GDI_COOKED_TRACK_ENTRY_REGEX =
+  /^([ \t]*\d+[ \t]+\d+[ \t]+\d+[ \t]+)2048(?=[ \t]+(?:"([^"\r\n]+)"|([^\s"\r\n]+)))/gm;
+
+const declareRawGdiTracks = (gdiText: string, isRawTrack: (name: string) => boolean): string =>
+  gdiText.replace(
+    GDI_COOKED_TRACK_ENTRY_REGEX,
+    (entry, prefix: string, quoted: string | undefined, bare: string | undefined) =>
+      isRawTrack(quoted ?? bare ?? "") ? `${prefix}2352` : entry,
+  );
+
+export { declareRawGdiTracks, parseGdiFileReferences, replaceGdiFileReferences };

@@ -57,6 +57,36 @@ for (const sheet of ["gdi", "cue"]) {
   });
 }
 
+// A cooked 2048-byte-sector copy of the raw fixture disc, declared as such in its sheet. The rebuilt
+// track is always raw, so the output sheet must declare 2352 and the CHD must match the raw disc's.
+const COOKED_DECLARATIONS = {
+  cue: ["TRACK 03 MODE1/2352", "TRACK 03 MODE1/2048"],
+  gdi: ["3 45000 4 2352 track03.bin 0", "3 45000 4 2048 track03.bin 0"],
+};
+
+const cookedDiscFiles = async (sheet) => {
+  const [sheetFile, ...tracks] = await discFiles(sheet);
+  const [raw, cooked] = COOKED_DECLARATIONS[sheet];
+  const text = (await sheetFile.text()).replace(raw, cooked);
+  expect(text).not.toBe(await sheetFile.text());
+  const dataTrack = new Uint8Array(await tracks[2].arrayBuffer());
+  const sectors = Array.from({ length: dataTrack.length / 2352 }, (_, index) =>
+    dataTrack.subarray(index * 2352 + 16, index * 2352 + 16 + 2048),
+  );
+  return [new File([text], sheetFile.name), tracks[0], tracks[1], new File(sectors, "track03.bin")];
+};
+
+for (const sheet of ["gdi", "cue"]) {
+  test(`a DCP applied to a cooked ${sheet.toUpperCase()} disc declares the rebuilt raw track`, async () => {
+    const expected = (await loadExpected())[sheet];
+    const [rawDeclaration] = COOKED_DECLARATIONS[sheet];
+    const entries = readStoredZipEntries(await applyDcp(await cookedDiscFiles(sheet), "none"));
+    const sheetEntry = entries.find((entry) => entry.fileName === `disc.${sheet}`);
+    expect(new TextDecoder().decode(sheetEntry.bytes)).toContain(rawDeclaration);
+    expect(await sha1(await applyDcp(await cookedDiscFiles(sheet), "chd"))).toBe(expected.chd);
+  });
+}
+
 test("an unmarked loose GD-ROM CUE uses the engine verdict for DCP and CHD", async () => {
   const [cue, ...tracks] = await discFiles("cue");
   const text = (await cue.text()).replace(/^REM (?:SINGLE|HIGH)-DENSITY AREA\r?\n/gm, "");

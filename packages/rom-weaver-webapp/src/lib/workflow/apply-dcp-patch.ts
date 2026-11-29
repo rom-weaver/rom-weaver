@@ -1,4 +1,8 @@
+import { declareRawCueTracks } from "../../workers/protocol/cue-file-utils.ts";
+import { declareRawGdiTracks } from "../../workers/protocol/gdi-file-utils.ts";
+import { createOutputFile, decodeUtf8, getPatchFileBytes, type PatchFileInstance } from "../input/binary-service.ts";
 import type { InputAsset } from "../input/input-assets.ts";
+import { getBaseFileName } from "../input/path-utils.ts";
 import { getDiscSheetChdMode } from "../input/rom-specific-file-utils.ts";
 import type { StagedSource } from "./apply-workflow-state.ts";
 
@@ -24,6 +28,24 @@ const isDcpPatchStage = <TSource>(stage: StagedSource<TSource>): boolean =>
 const findDcpDiscSheet = (assets: readonly InputAsset[]): InputAsset | undefined => {
   const sheet = assets.find((asset) => asset.kind === "gdi") ?? assets.find((asset) => asset.kind === "cue");
   return sheet && getDiscSheetChdMode(sheet) === "gd" ? sheet : undefined;
+};
+
+/**
+ * The disc sheet declaring the rebuilt track raw, or `undefined` when it already does. The engine always
+ * rebuilds the data track as raw MODE1/2352 sectors, so a cooked sheet would describe the wrong sector
+ * size. The returned file carries the new text in its metadata, which the output builders prefer.
+ */
+const createRawDeclaredDiscSheet = (sheet: InputAsset, trackFileName: string): PatchFileInstance | undefined => {
+  const isGdi = sheet.kind === "gdi";
+  const textKey = isGdi ? "gdiText" : "cueText";
+  const originalText = sheet.file.metadata?.[textKey] ?? decodeUtf8(getPatchFileBytes(sheet.file));
+  const trackBaseName = getBaseFileName(trackFileName).toLowerCase();
+  const isRebuiltTrack = (name: string) => getBaseFileName(name).toLowerCase() === trackBaseName;
+  const text = (isGdi ? declareRawGdiTracks : declareRawCueTracks)(originalText, isRebuiltTrack);
+  if (text === originalText) return undefined;
+  const file = createOutputFile(new TextEncoder().encode(text), sheet.fileName);
+  file.metadata = { ...sheet.file.metadata, [textKey]: text };
+  return file;
 };
 
 type DcpReadinessContext = {
@@ -68,6 +90,7 @@ const evaluateDcpPatchStage = <TSource>(stage: StagedSource<TSource>, context: D
 };
 
 export {
+  createRawDeclaredDiscSheet,
   DCP_DISC_REQUIRED_MESSAGE,
   DCP_PATCH_ALONE_MESSAGE,
   evaluateDcpPatchStage,
