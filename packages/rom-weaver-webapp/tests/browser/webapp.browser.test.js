@@ -1586,7 +1586,8 @@ for (const [width, height] of [
       if (advancedSwitch().getAttribute("aria-checked") !== "true") advancedSwitch().click();
       await expect.poll(() => document.querySelector("#logpanel-storage .opfs-inspector")).toBeTruthy();
       // A frame still sliding in has no settled centre to hit.
-      await Promise.all(
+      // A replaced hover transition rejects `finished`, which would fail `Promise.all`.
+      await Promise.allSettled(
         document
           .querySelector(".log-dlg")
           .getAnimations({ subtree: true })
