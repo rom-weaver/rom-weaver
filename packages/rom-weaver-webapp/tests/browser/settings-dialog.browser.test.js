@@ -134,7 +134,8 @@ for (const width of [320, 1280]) {
       await preloadCatalog(language);
       root.render(createElement(SettingsPanelHarness, { language }));
       await expect.poll(() => document.querySelector(".setchecks label.popt.opt")).not.toBeNull();
-      await Promise.all(
+      // A replaced hover transition rejects `finished`, which would fail `Promise.all`.
+      await Promise.allSettled(
         document
           .getAnimations()
           .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
@@ -167,7 +168,8 @@ test("Settings help does not intercept adjacent field edges", async () => {
   root.render(createElement(SettingsPanelHarness));
   const help = page.getByRole("button", { name: "About Log level", exact: true });
   await expect.element(help).toBeVisible();
-  await Promise.all(
+  // A replaced hover transition rejects `finished`, which would fail `Promise.all`.
+  await Promise.allSettled(
     document
       .getAnimations()
       .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
