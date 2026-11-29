@@ -215,6 +215,19 @@
       "tests": [
         "RUSTDOCFLAGS='-D warnings' cargo doc -p rom-weaver-containers --no-deps --document-private-items"
       ]
+    },
+    {
+      "file": "0017-mame-lzma-level.patch",
+      "stage": "integration",
+      "reason": "Make CodecImplementation::new for LzmaCodec compress at LZMA level 8. That is the level chdman sets in `chd_lzma_compressor::configure_properties`. MAME 0.289 `src/lib/util/chdcodec.cpp` sets `props.level = 8` and `props.reduceSize = hunkbytes`. Upstream uses 6, which breaks patch 0002's rule that defaults stay the chdman levels.",
+      "upstream": {
+        "status": "project-specific",
+        "url": "https://github.com/SnowflakePowered/chd-rs"
+      },
+      "tests": [
+        "cargo test -p rom-weaver-containers --lib chd_rs::compression::lzma::",
+        "cargo test -p rom-weaver-containers --lib chd_rs::write::compressed::tests::default_levels_are_chdman_levels"
+      ]
     }
   ]
 }

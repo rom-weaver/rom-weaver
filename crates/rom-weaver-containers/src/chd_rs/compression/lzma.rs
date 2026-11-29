@@ -57,8 +57,11 @@ pub struct LzmaCodec<const LC: u32 = 3, const LP: u32 = 0, const PB: u32 = 2> {
     encode_dict_size: u32,
 }
 
-/// The LZMA level that MAME compresses with.
-const MAME_LZMA_LEVEL: u32 = 6;
+/// The LZMA level MAME compresses with.
+///
+/// `chd_lzma_compressor::configure_properties` in `src/lib/util/chdcodec.cpp` sets
+/// `props.level = 8` and `props.reduceSize = hunkbytes`.
+const MAME_LZMA_LEVEL: u32 = 8;
 
 impl<const LC: u32, const LP: u32, const PB: u32> CompressionCodec for LzmaCodec<LC, LP, PB> {}
 
@@ -135,7 +138,7 @@ impl<const LC: u32, const LP: u32, const PB: u32> CodecImplementation for LzmaCo
         })
     }
 
-    /// LZMA levels range from 0 to 9, like LzmaEncProps. chdman uses 6.
+    /// LZMA levels range from 0 to 9, like LzmaEncProps. chdman uses 8.
     ///
     /// Hunks compressed at any level decompress with the dictionary size of level 9.
     fn with_level(hunk_size: u32, level: i32) -> Result<Self> {
@@ -173,8 +176,8 @@ impl<const LC: u32, const LP: u32, const PB: u32> CodecImplementation for LzmaCo
     }
 
     fn compress(&mut self, input: &[u8], output: &mut [u8]) -> Result<usize> {
-        // MAME compresses with LzmaEncProps level 6, in
-        // https://github.com/mamedev/mame/blob/74b9fae5a3ca3c99828fe41da154e3c84951414e/src/lib/util/chdcodec.cpp#L1312-L1318
+        // MAME 0.289 compresses with LzmaEncProps level 8, in
+        // https://github.com/mamedev/mame/blob/f34f02505e32c1993c6a782b6814232cbfc74e36/src/lib/util/chdcodec.cpp#L1311-L1317
         //
         // rom-weaver already links liblzma, so this avoids carrying a second LZMA encoder.
         // liblzma's presets differ from LzmaEncProps_Normalize in mode, match finder, nice
@@ -201,7 +204,7 @@ impl<const LC: u32, const LP: u32, const PB: u32> CodecImplementation for LzmaCo
         // normalizes the level to the fast algorithm with a HC4 hash chain match finder below
         // level 5, or the normal (optimum) algorithm with a BT4 binary tree otherwise
         // (btMode = algo, numHashBytes = 4), fb = 32 below level 7 or 64 otherwise, and
-        // mc = (16 + fb / 2), halved for hash chains. Level 6 is normal, BT4, fb = 32 and mc = 32.
+        // mc = (16 + fb / 2), halved for hash chains.
         (options.mode, options.mf, options.nice_len, options.depth) = lzma_enc_props(self.level);
         options.lc = LC;
         options.lp = LP;
