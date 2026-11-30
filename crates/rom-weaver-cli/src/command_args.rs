@@ -3641,7 +3641,7 @@ pub struct PlaylistCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Compress each disc to the format `compress` recommends, with its defaults: RVZ for a GameCube or Wii disc, else CHD. A .chd or .rvz disc is copied as it is. Needs a .zip or folder output"
+            help = "Compress each GameCube or Wii disc to RVZ and each other disc to CHD, as `compress` writes them with its defaults. A .chd or .rvz disc is copied as it is. Needs a .zip or folder output"
         )
     )]
     #[serde(default)]

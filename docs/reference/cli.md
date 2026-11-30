@@ -595,9 +595,9 @@ A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file
 
 `--rename` numbers the discs from 1 in playlist order and keeps each extension. A disc's single sheet file takes the disc's name, for example `Game (Disc 1).bin`. The `.sbi` and the `.ccd`/`.mds` data files take the disc's name too, for example `Game (Disc 1).sbi`. Several take `<disc> (Track N)`, zero-padded to the width of the file count, for example `Game (Disc 1) (Track 01).bin`. The rewritten sheet quotes names that contain spaces, and the source sheet is not changed. An `.mds` disc cannot be renamed, because it can name its `.mdf` inside.
 
-`--compress` writes each disc in the format `compress` recommends for it, with that format's default codecs and level: RVZ for a GameCube or Wii disc, and CHD for any other disc. The file is named `<disc>.rvz` or `<disc>.chd`, or `<game> (Disc N)` with that extension under `--rename`. A CHD holds the files the disc's sheet names, so they are not copied. A `.chd` or `.rvz` disc is copied as it is.
+`--compress` writes each GameCube or Wii disc as RVZ and each other disc as CHD, with that format's default codecs and level. The file is named `<disc>.rvz` or `<disc>.chd`, or `<game> (Disc N)` with that extension under `--rename`. A CHD holds the files the disc's sheet names, so they are not copied. A `.chd` or `.rvz` disc is copied as it is.
 
-Discs that cannot become a CD, GD-ROM, or DVD CHD, or an RVZ, are rejected before writing. Examples are a `.pbp`, an `.mds`, or an `.iso` that is not whole sectors. The error says why. Renaming in place does not accept `--compress`.
+Discs that cannot become a CD, GD-ROM, or DVD CHD, or an RVZ, are rejected before writing. Examples are a `.pbp`, an `.mds`, an Xbox `.iso`, or an `.iso` that is not whole sectors. The error says why. Renaming in place does not accept `--compress`.
 
 Procedure: [Make an M3U playlist from the CLI](../how-to/cli-playlist.md).
 

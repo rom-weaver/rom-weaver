@@ -561,8 +561,8 @@ fn renamed_companions(disc: &PlannedDisc, disc_stem: &str) -> Vec<String> {
 struct BundleOptions<'a> {
     layout: PlaylistLayout,
     rename: bool,
-    /// Compress each disc that is not already a CHD or RVZ to the format these containers
-    /// recommend; `None` copies the discs.
+    /// Compress each disc that is not already a CHD or RVZ: to RVZ when these containers
+    /// recommend it, else to CHD. `None` copies the discs.
     compress: Option<&'a ContainerRegistry>,
 }
 
