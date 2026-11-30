@@ -6,9 +6,10 @@ use std::{
 };
 
 use super::{
-    BundleOptions, BundleSource, CliApp, Companion, PlannedDisc, PlaylistCommand, PlaylistLayout,
-    checked_game_name, disc_number, game_name, natural_cmp, order_discs, plan_bundle, plan_job,
-    relative_playlist_path, renamed_companions, render_m3u, sheet_track_path,
+    BundleOptions, BundleSource, CliApp, Companion, ContainerRegistry, PlannedDisc,
+    PlaylistCommand, PlaylistLayout, checked_game_name, disc_number, game_name, natural_cmp,
+    order_discs, plan_bundle, plan_job, relative_playlist_path, renamed_companions, render_m3u,
+    sheet_track_path,
 };
 
 fn names(paths: Vec<PathBuf>) -> Vec<String> {
@@ -318,7 +319,7 @@ fn each_layout_places_the_playlist_discs_and_tracks() {
         let options = BundleOptions {
             layout,
             rename: false,
-            chd: false,
+            compress: None,
         };
         let (lines, entries) = plan_bundle(&discs(), "Game", options).unwrap();
         let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
@@ -344,7 +345,7 @@ fn rename_numbers_discs_in_playlist_order_and_refuses_mds() {
     let options = BundleOptions {
         layout: PlaylistLayout::Flat,
         rename: true,
-        chd: false,
+        compress: None,
     };
     let (lines, _) = plan_bundle(&discs, "FF7", options).unwrap();
     assert_eq!(lines, ["FF7 (Disc 1).chd", "FF7 (Disc 2).chd"]);
@@ -407,7 +408,7 @@ fn in_place_args(dir: &Path, inputs: &[&str], name: Option<&str>) -> PlaylistCom
         name: name.map(str::to_string),
         layout: PlaylistLayout::Flat,
         rename: false,
-        chd: false,
+        compress: false,
         no_sort: false,
         flat: false,
         codec: None,
@@ -426,11 +427,14 @@ fn rename_in_place_renames_discs_tracks_and_same_named_files() {
     fs::write(temp.path().join("ff7.disc01.nfo"), b"nfo").expect("write nfo");
     fs::write(temp.path().join("notes.txt"), b"keep").expect("write notes");
     fs::write(temp.path().join("ff7.disc01.m3u"), b"old").expect("write old playlist");
-    let plan = plan_job(&in_place_args(
-        temp.path(),
-        &["ff7.disc02.cue", "ff7.disc01.cue"],
-        Some("Final Fantasy VII"),
-    ))
+    let plan = plan_job(
+        &in_place_args(
+            temp.path(),
+            &["ff7.disc02.cue", "ff7.disc01.cue"],
+            Some("Final Fantasy VII"),
+        ),
+        &ContainerRegistry::new(),
+    )
     .expect("plan")
     .dry_run_plan();
     assert_eq!(plan.file_name, "Final Fantasy VII.m3u");
@@ -481,7 +485,10 @@ fn in_place_refusal(setup: impl Fn(&Path), inputs: &[&str], name: Option<&str>) 
     let temp = assert_fs::TempDir::new().expect("temp dir");
     fs::create_dir(temp.path().join("sub")).expect("sub folder");
     setup(temp.path());
-    match plan_job(&in_place_args(temp.path(), inputs, name)) {
+    match plan_job(
+        &in_place_args(temp.path(), inputs, name),
+        &ContainerRegistry::new(),
+    ) {
         Ok(_) => panic!("planned renaming {inputs:?} in place"),
         Err(error) => error.to_string(),
     }
@@ -566,9 +573,12 @@ fn zip_plan_lists_each_file_with_its_source_and_rewritten_sheet() {
     for stem in ["Game CD1", "Game CD2"] {
         write_cue_disc(temp.path(), stem, &[&format!("{stem}.bin")]);
     }
-    let plan = plan_job(&bundle_args(temp.path(), "Game.zip", true, None))
-        .expect("plan")
-        .dry_run_plan();
+    let plan = plan_job(
+        &bundle_args(temp.path(), "Game.zip", true, None),
+        &ContainerRegistry::new(),
+    )
+    .expect("plan")
+    .dry_run_plan();
     assert_eq!(plan.bundle[0].path, "Game.m3u");
     assert!(plan.bundle[0].source.is_none() && plan.bundle[0].text.is_none());
     let mut paths: Vec<_> = plan.bundle[1..]
@@ -620,12 +630,17 @@ fn only_a_zip_or_folder_plan_lists_a_bundle() {
     m3u.name = None;
     let in_place = in_place_args(temp.path(), &["Game CD1.cue", "Game CD2.cue"], Some("Game"));
     for args in [m3u, in_place] {
-        let plan = plan_job(&args).expect("plan").dry_run_plan();
+        let plan = plan_job(&args, &ContainerRegistry::new())
+            .expect("plan")
+            .dry_run_plan();
         assert!(plan.bundle.is_empty(), "{:?}", plan.bundle);
     }
-    let folder = plan_job(&bundle_args(temp.path(), "out", false, None))
-        .expect("plan")
-        .dry_run_plan();
+    let folder = plan_job(
+        &bundle_args(temp.path(), "out", false, None),
+        &ContainerRegistry::new(),
+    )
+    .expect("plan")
+    .dry_run_plan();
     assert_eq!(folder.bundle.len(), 5);
 }
 
@@ -635,11 +650,20 @@ fn codec_needs_a_zip_output() {
     for stem in ["Game CD1", "Game CD2"] {
         write_cue_disc(temp.path(), stem, &[&format!("{stem}.bin")]);
     }
-    assert!(plan_job(&bundle_args(temp.path(), "Game.zip", false, Some("store"))).is_ok());
+    assert!(
+        plan_job(
+            &bundle_args(temp.path(), "Game.zip", false, Some("store")),
+            &ContainerRegistry::new()
+        )
+        .is_ok()
+    );
     for output in ["out", "Game.m3u"] {
         let mut args = bundle_args(temp.path(), output, false, Some("store"));
         args.name = None;
-        let error = plan_job(&args).err().expect("refused").to_string();
+        let error = plan_job(&args, &ContainerRegistry::new())
+            .err()
+            .expect("refused")
+            .to_string();
         assert!(error.contains("--codec"), "{output}: {error}");
     }
 }
@@ -661,10 +685,10 @@ fn app() -> CliApp {
     )
 }
 
-fn chd_args(dir: &Path, output: &str, inputs: &[&str], rename: bool) -> PlaylistCommand {
+fn compress_args(dir: &Path, output: &str, inputs: &[&str], rename: bool) -> PlaylistCommand {
     PlaylistCommand {
         input: inputs.iter().map(|input| dir.join(input)).collect(),
-        chd: true,
+        compress: true,
         ..bundle_args(dir, output, rename, None)
     }
 }
@@ -679,9 +703,12 @@ fn chd_plan_lists_one_chd_per_disc_without_its_tracks() {
         (true, "Game (Disc 1).chd", "Game (Disc 2).chd"),
         (false, "Game CD1.chd", "Game CD2.chd"),
     ] {
-        let plan = plan_job(&chd_args(temp.path(), "Game.zip", &inputs, rename))
-            .expect("plan")
-            .dry_run_plan();
+        let plan = plan_job(
+            &compress_args(temp.path(), "Game.zip", &inputs, rename),
+            &ContainerRegistry::new(),
+        )
+        .expect("plan")
+        .dry_run_plan();
         let files: Vec<(&str, String)> = plan
             .bundle
             .iter()
@@ -713,14 +740,14 @@ fn chd_refuses_discs_it_cannot_compress_and_outputs_that_do_not_copy() {
     write_cd_disc(temp.path(), "Game CD1");
     write_cd_disc(temp.path(), "Game CD2");
     fs::write(temp.path().join("Game CD2.chd"), b"chd").expect("write chd");
-    let mut m3u = chd_args(temp.path(), "Game.m3u", &["Game CD1.cue"], false);
+    let mut m3u = compress_args(temp.path(), "Game.m3u", &["Game CD1.cue"], false);
     m3u.name = None;
-    let mut in_place = chd_args(temp.path(), "unused", &["Game CD1.cue"], false);
+    let mut in_place = compress_args(temp.path(), "unused", &["Game CD1.cue"], false);
     in_place.output = None;
     in_place.rename_in_place = true;
     for (args, message) in [
         (
-            chd_args(
+            compress_args(
                 temp.path(),
                 "Game.zip",
                 &["Game CD2.cue", "Game CD2.chd"],
@@ -728,10 +755,13 @@ fn chd_refuses_discs_it_cannot_compress_and_outputs_that_do_not_copy() {
             ),
             "two files would both be written as `Game CD2.chd`",
         ),
-        (m3u, "--chd copy the discs"),
-        (in_place, "--chd"),
+        (m3u, "--compress copy the discs"),
+        (in_place, "--compress"),
     ] {
-        let error = plan_job(&args).err().expect("refused").to_string();
+        let error = plan_job(&args, &ContainerRegistry::new())
+            .err()
+            .expect("refused")
+            .to_string();
         assert!(error.contains(message), "{:?}: {error}", args.input);
     }
 }
@@ -755,23 +785,21 @@ fn chd_refuses_a_disc_compress_refuses_with_its_reason() {
         ),
         (
             "Game CD3.iso",
-            "--chd cannot compress `Game CD3.iso`: dvd image size must be a multiple of 2048 bytes",
+            "--compress cannot compress `Game CD3.iso` to CHD: dvd image size must be a multiple of 2048 bytes",
         ),
         // `compress` makes a raw CHD of a `.pbp`, which Compress does not offer.
         (
             "Game CD3.pbp",
-            "--chd cannot compress `Game CD3.pbp`: it is not a CD, GD-ROM, or DVD image",
+            "--compress cannot compress `Game CD3.pbp` to CHD: it is not a CD, GD-ROM, or DVD image",
         ),
     ] {
-        let job = plan_job(&chd_args(
-            temp.path(),
-            "Game.zip",
-            &["Game CD1.cue", second],
-            false,
-        ))
+        let job = plan_job(
+            &compress_args(temp.path(), "Game.zip", &["Game CD1.cue", second], false),
+            &ContainerRegistry::new(),
+        )
         .expect("plan");
         let error = app()
-            .check_playlist_discs_compress_to_chd(&job)
+            .check_playlist_discs_compress(&job)
             .expect_err("refused")
             .to_string();
         assert!(error.contains(message), "{second}: {error}");
@@ -790,16 +818,16 @@ fn chd_compresses_a_disc_whose_sheet_names_its_track_in_another_case() {
     let sheet = fs::read_to_string(&cue).expect("read cue");
     fs::write(&cue, sheet.replace("Game CD1.bin", "GAME CD1.BIN")).expect("write cue");
     // The browser passes every picked file, and its sheets' tracks match them in any case.
-    let mut args = chd_args(&picked, "out", &["Game CD1.cue"], false);
+    let mut args = compress_args(&picked, "out", &["Game CD1.cue"], false);
     args.staged_paths = [cue.clone(), picked.join("Game CD1.bin")]
         .into_iter()
         .map(|path| (path.clone(), path))
         .collect();
     let app = app();
-    app.check_playlist_discs_compress_to_chd(&plan_job(&args).expect("plan"))
+    app.check_playlist_discs_compress(&plan_job(&args, &ContainerRegistry::new()).expect("plan"))
         .expect("compressible");
     app.build_playlist(&args).expect("write picked");
-    app.build_playlist(&chd_args(&exact, "out", &["Game CD1.cue"], false))
+    app.build_playlist(&compress_args(&exact, "out", &["Game CD1.cue"], false))
         .expect("write exact");
     let chd = |dir: &Path| fs::read(dir.join("out/Game CD1.chd")).expect("read chd");
     assert_eq!(chd(&picked), chd(&exact));

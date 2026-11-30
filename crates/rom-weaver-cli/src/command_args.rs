@@ -3641,12 +3641,12 @@ pub struct PlaylistCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Compress each disc to the CHD that `compress` writes with its defaults, and list the .chd files. A .chd disc is copied as it is. Needs a .zip or folder output"
+            help = "Compress each GameCube or Wii disc to RVZ and each other disc to CHD, as `compress` writes them with its defaults. A .chd or .rvz disc is copied as it is. Needs a .zip or folder output"
         )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub chd: bool,
+    pub compress: bool,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -3684,7 +3684,7 @@ pub struct PlaylistCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub rename_in_place: bool,
-    /// `--chd` compresses each disc with this many threads, default `auto`.
+    /// `--compress` compresses each disc with this many threads, default `auto`.
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(

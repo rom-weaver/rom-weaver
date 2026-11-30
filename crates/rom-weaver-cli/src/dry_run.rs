@@ -156,11 +156,11 @@ impl CliApp {
                 return outcome;
             }
         }
-        let planned = super::playlist::plan_job(args).and_then(|job| {
+        let planned = super::playlist::plan_job(args, &self.containers).and_then(|job| {
             if let Some(codec) = args.codec.as_deref() {
                 self.validate_playlist_zip_codec(&job, codec)?;
             }
-            self.check_playlist_discs_compress_to_chd(&job)?;
+            self.check_playlist_discs_compress(&job)?;
             Ok(job)
         });
         match planned {

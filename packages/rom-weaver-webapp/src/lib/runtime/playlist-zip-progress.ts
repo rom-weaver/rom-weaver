@@ -6,13 +6,14 @@ const STORE_WEIGHT = 0.1;
 /** A running ZIP never reads 100; only the playlist command's own report does. */
 const MAX_RUNNING_PERCENT = 99;
 
-const CHD_FILE = /\.chd$/i;
+/** A disc `--compress` copies as it is. */
+const COMPRESSED_DISC_FILE = /\.(chd|rvz)$/i;
 
-/** The `format` of the CHD handler's progress events; the ZIP store reports another. */
-const CHD_FORMAT = "chd";
+/** The `format`s of the CHD and RVZ handlers' progress events; the ZIP store reports another. */
+const DISC_FORMATS: ReadonlySet<unknown> = new Set(["chd", "rvz"]);
 
-const countDiscsToCompress = (discPaths: readonly string[], chd: boolean) =>
-  chd ? discPaths.filter((path) => !CHD_FILE.test(path)).length : 0;
+const countDiscsToCompress = (discPaths: readonly string[], compress: boolean) =>
+  compress ? discPaths.filter((path) => !COMPRESSED_DISC_FILE.test(path)).length : 0;
 
 /** The playlist command's percent-less event that it begins compressing the next disc. */
 const isDiscCompressionStart = (event: RomWeaverRunJsonEvent) =>
@@ -38,7 +39,7 @@ const createPlaylistZipProgress = (discsToCompress: number) => {
     }
     if (typeof event.percent !== "number" || Number.isNaN(event.percent)) return null;
     const fraction = Math.min(Math.max(event.percent, 0), 100) / 100;
-    const compressing = discsToCompress > 0 && event.format === CHD_FORMAT;
+    const compressing = discsToCompress > 0 && DISC_FORMATS.has(event.format);
     const currentDisc = Math.min(Math.max(startedDiscs - 1, 0), discsToCompress - 1);
     const finishedWeight = compressing ? currentDisc + fraction : discsToCompress + fraction * storeWeight;
     const percent = Math.min((finishedWeight / totalWeight) * 100, MAX_RUNNING_PERCENT);

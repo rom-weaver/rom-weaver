@@ -84,7 +84,7 @@ describe("PlaylistForm", () => {
 
     const save = await createZip(download);
     expect(support.writeZip).toHaveBeenCalledWith(
-      expect.objectContaining({ zip: { chd: false, layout: "flat", rename: false } }),
+      expect.objectContaining({ zip: { compress: false, layout: "flat", rename: false } }),
     );
     // The save is non-interactive: the write's tap is too old for an iOS share sheet.
     expect(output.prepareDownload).toHaveBeenCalledTimes(1);
@@ -290,7 +290,7 @@ describe("PlaylistForm", () => {
     expect(await screen.findByText("Game.m3u/Game (Disc 1).cue")).toBeTruthy();
     await waitFor(() =>
       expect(planBrowserPlaylist).toHaveBeenCalledWith(
-        expect.objectContaining({ name: "Game", zip: { chd: false, layout: "m3u-folder", rename: true } }),
+        expect.objectContaining({ name: "Game", zip: { compress: false, layout: "m3u-folder", rename: true } }),
       ),
     );
     expect(screen.getByText("← Game CD1.cue")).toBeTruthy();
@@ -302,7 +302,7 @@ describe("PlaylistForm", () => {
       expect.objectContaining({
         discs: ["Game (Disc 1).cue", "Game (Disc 2).cue"],
         name: "Game",
-        zip: { chd: false, layout: "m3u-folder", rename: true },
+        zip: { compress: false, layout: "m3u-folder", rename: true },
       }),
     );
     expect(output.saveAs).toHaveBeenCalledWith({ fileName: "Game.zip", interactive: true });
@@ -318,7 +318,7 @@ describe("PlaylistForm", () => {
     const folder = folderHandle("Game", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
     Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => folder });
     vi.mocked(planBrowserPlaylist).mockImplementation(async ({ zip }) =>
-      zip?.chd
+      zip?.compress
         ? {
             ...PLAN,
             bundle: [{ path: "Game.m3u" }, { path: "Game (Disc 1).chd", source: "Game (Disc 1).cue" }],
@@ -329,7 +329,9 @@ describe("PlaylistForm", () => {
     try {
       render(<PlaylistForm onSessionChange={vi.fn()} />);
       fireEvent.click(screen.getByRole("button", { name: "Open game folder" }));
-      const chd = await screen.findByRole("checkbox", { name: "Compress the discs to CHD" });
+      const chd = await screen.findByRole("checkbox", {
+        name: "Compress the discs (CHD, or RVZ for GameCube and Wii)",
+      });
       await screen.findByRole("button", { name: "Save into folder" });
 
       fireEvent.click(chd);
@@ -343,7 +345,7 @@ describe("PlaylistForm", () => {
 
       await saveZip(download);
       expect(support.writeZip).toHaveBeenCalledWith(
-        expect.objectContaining({ zip: { chd: true, layout: "flat", rename: true } }),
+        expect.objectContaining({ zip: { compress: true, layout: "flat", rename: true } }),
       );
     } finally {
       Reflect.deleteProperty(window, "showDirectoryPicker");
@@ -406,14 +408,14 @@ describe("PlaylistForm", () => {
 
   it("names the ZIP, not the rename, when renamed discs cannot become CHDs", async () => {
     vi.mocked(planBrowserPlaylist).mockImplementation(async ({ zip }) => {
-      if (zip?.chd) throw new Error("Cannot compress `Game (Disc 2).pbp`");
+      if (zip?.compress) throw new Error("Cannot compress `Game (Disc 2).pbp`");
       return PLAN;
     });
     render(<PlaylistForm onSessionChange={vi.fn()} />);
     await dropDiscs();
 
     fireEvent.click(screen.getByRole("checkbox", { name: /Rename the discs/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Compress the discs to CHD" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compress the discs (CHD, or RVZ for GameCube and Wii)" }));
     await screen.findByText("Can't make the ZIP: Cannot compress `Game (Disc 2).pbp`");
     expect(screen.queryByText(/Can't rename/)).toBeNull();
   });

@@ -227,14 +227,36 @@ describe("writeBrowserPlaylistZip", () => {
     const output = await writeBrowserPlaylistZip({
       files: discs.flatMap(({ bin, picked }) => [at(picked.name, [picked]), at(bin.name, [bin])]),
       name: "Game",
-      zip: { chd: true, layout: "flat", rename: false },
+      zip: { compress: true, layout: "flat", rename: false },
     });
     try {
       const entries = storedZipEntries(await readOutput(output));
       expect([...entries.keys()]).toEqual(["Game.m3u", "Game (Disc 1).chd", "Game (Disc 2).chd"]);
       expect(new TextDecoder().decode(entries.get("Game.m3u"))).toBe("Game (Disc 1).chd\nGame (Disc 2).chd\n");
       for (const [index, disc] of discs.entries()) {
-        expect(entries.get(`Game (Disc ${index + 1}).chd`)).toEqual(await compressLikeCompressPage(disc));
+        expect(entries.get(`Game (Disc ${index + 1}).chd`)).toEqual(
+          await compressLikeCompressPage([disc.cue, disc.bin], { codecs: ["cdlz", "cdzl", "cdfl"], format: "chd" }),
+        );
+      }
+    } finally {
+      await output.dispose();
+    }
+  });
+
+  test("compresses each GameCube disc to the RVZ that Compress writes for it", async () => {
+    const discs = [1, 2].map((number) => new File([gamecubeIso(number)], `Game (Disc ${number}).iso`));
+    const output = await writeBrowserPlaylistZip({
+      files: discs.map((disc) => at(disc.name, [disc])),
+      name: "Game",
+      zip: { compress: true, layout: "flat", rename: false },
+    });
+    try {
+      const entries = storedZipEntries(await readOutput(output));
+      expect([...entries.keys()]).toEqual(["Game.m3u", "Game (Disc 1).rvz", "Game (Disc 2).rvz"]);
+      for (const [index, disc] of discs.entries()) {
+        expect(entries.get(`Game (Disc ${index + 1}).rvz`)).toEqual(
+          await compressLikeCompressPage([disc], { format: "rvz" }),
+        );
       }
     } finally {
       await output.dispose();
@@ -260,7 +282,7 @@ describe("writeBrowserPlaylistZip", () => {
       onEvent: (event) => {
         if (typeof event.percent === "number") progress.push(event.percent);
       },
-      zip: { chd: true, layout: "flat", rename: false },
+      zip: { compress: true, layout: "flat", rename: false },
     });
     try {
       expect(storedZipEntries(await readOutput(output)).size).toBe(3);
@@ -292,6 +314,17 @@ const cdTrack = (seed) => {
   return new TextEncoder().encode(text.slice(0, 8 * SECTOR));
 };
 
+/** A GameCube disc header and a payload that differs by `seed`, in whole 2048-byte sectors. */
+const gamecubeIso = (seed) => {
+  const bytes = new Uint8Array(0x8000);
+  bytes.set(new TextEncoder().encode("RWTEST"), 0);
+  // The GameCube disc magic word.
+  bytes.set([0xc2, 0x33, 0x9f, 0x3d], 0x1c);
+  bytes.set(new TextEncoder().encode("rom-weaver-test"), 0x20);
+  for (let index = 0x440; index < bytes.length; index += 1) bytes[index] = (index * seed) % 251;
+  return bytes;
+};
+
 /** The entries of a ZIP whose files are stored, by name, in central directory order. */
 const storedZipEntries = (bytes) => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -312,19 +345,19 @@ const storedZipEntries = (bytes) => {
   return entries;
 };
 
-/** The Compress page's CHD for a CUE/BIN disc, with its default CD codecs and level. */
-const compressLikeCompressPage = async ({ bin, cue }) => {
+/** The bytes the Compress page writes for `files[0]` in `format` at its default level. Other files sit beside it. */
+const compressLikeCompressPage = async (files, { codecs, format }) => {
   const root = `${WORKER_OPFS_MOUNTPOINT}/compress-${crypto.randomUUID()}`;
-  const paths = [cue, bin].map((file) => `${root}/${file.name}`);
-  const release = [cue, bin].map((file, index) => registerBrowserVirtualFile({ path: paths[index], source: file }));
+  const paths = files.map((file) => `${root}/${file.name}`);
+  const release = files.map((file, index) => registerBrowserVirtualFile({ path: paths[index], source: file }));
   try {
     const result = await invokeRomWeaverCompressionCreateWorker({
-      codecs: ["cdlz", "cdzl", "cdfl"],
-      format: "chd",
+      ...(codecs ? { codecs } : {}),
+      format,
       inputPaths: [paths[0]],
       knownInputPaths: paths,
       levelProfile: "max",
-      outputFileName: cue.name.replace(/\.cue$/, ".chd"),
+      outputFileName: files[0].name.replace(/\.[^.]+$/, `.${format}`),
     });
     try {
       const bytes = new Uint8Array(result.size);

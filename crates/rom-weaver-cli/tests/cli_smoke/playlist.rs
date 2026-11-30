@@ -820,7 +820,7 @@ fn playlist_refuses_copy_options_for_a_lone_m3u() {
         &["--layout", "folder"],
         &["--name", "Other"],
         &["--codec", "store"],
-        &["--chd"],
+        &["--compress"],
     ] {
         let json = run_single_json_event(
             &playlist_args(&[disc_path], out.path().to_str().expect("p"), extra),
@@ -1082,7 +1082,7 @@ fn write_cd_disc(dir: &Path, stem: &str, seed: u32) {
 }
 
 #[test]
-fn playlist_chd_writes_the_chd_compress_writes_for_each_disc() {
+fn playlist_compress_writes_the_chd_compress_writes_for_each_disc() {
     let temp = setup_temp_dir();
     let discs = temp.child("discs");
     fs::create_dir_all(discs.path()).expect("discs dir");
@@ -1120,7 +1120,7 @@ fn playlist_chd_writes_the_chd_compress_writes_for_each_disc() {
             &playlist_args(
                 &inputs,
                 out.to_str().expect("p"),
-                &["--chd", "--threads", "2"],
+                &["--compress", "--threads", "2"],
             ),
             0,
         );
@@ -1166,7 +1166,90 @@ fn playlist_chd_writes_the_chd_compress_writes_for_each_disc() {
 }
 
 #[test]
-fn playlist_chd_refuses_a_disc_compress_stores_as_raw_data_before_writing() {
+fn playlist_compress_writes_the_rvz_compress_writes_for_each_gamecube_disc() {
+    let temp = setup_temp_dir();
+    let discs = temp.child("discs");
+    fs::create_dir_all(discs.path()).expect("discs dir");
+    // Whole 2048-byte sectors, so `compress` could also store each disc as a DVD CHD.
+    let mut iso = build_test_gamecube_iso(0x8000 - 0x440);
+    let iso_path = |number: u8| discs.path().join(format!("Game (Disc {number}).iso"));
+    for number in [1, 2] {
+        iso[0x440] = number;
+        fs::write(iso_path(number), &iso).expect("write iso");
+    }
+    let expected = [1, 2].map(|number| {
+        let rvz = temp.path().join(format!("compressed {number}.rvz"));
+        command_stdout(
+            &[
+                "compress",
+                "--input",
+                iso_path(number).to_str().expect("p"),
+                "--output",
+                rvz.to_str().expect("p"),
+                "--json",
+            ],
+            0,
+        );
+        fs::read(&rvz).expect("read rvz")
+    });
+    // A disc already in RVZ is copied as it is, not compressed again.
+    let third = discs.path().join("Game (Disc 3).rvz");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            iso_path(1).to_str().expect("p"),
+            "--output",
+            third.to_str().expect("p"),
+            "--level",
+            "min",
+            "--json",
+        ],
+        0,
+    );
+    let third_bytes = fs::read(&third).expect("read rvz");
+    assert!(
+        third_bytes != expected[0],
+        "a min-level RVZ must differ from the default one"
+    );
+    let inputs = [iso_path(2), third, iso_path(1)];
+    let inputs: Vec<&str> = inputs
+        .iter()
+        .map(|path| path.to_str().expect("p"))
+        .collect();
+    for output in ["Game.zip", "roms"] {
+        let out = temp.path().join(output);
+        run_single_json_event(
+            &playlist_args(&inputs, out.to_str().expect("p"), &["--compress"]),
+            0,
+        );
+        let folder = if output.ends_with(".zip") {
+            let unzipped = temp.path().join("unzipped");
+            extract_zip(&out, &unzipped);
+            unzipped
+        } else {
+            out
+        };
+        assert_eq!(
+            fs::read_to_string(folder.join("Game.m3u")).expect("m3u"),
+            "Game (Disc 1).rvz\nGame (Disc 2).rvz\nGame (Disc 3).rvz\n",
+            "{output}"
+        );
+        for (name, bytes) in [
+            ("Game (Disc 1).rvz", &expected[0]),
+            ("Game (Disc 2).rvz", &expected[1]),
+            ("Game (Disc 3).rvz", &third_bytes),
+        ] {
+            assert!(
+                fs::read(folder.join(name)).expect(name) == *bytes,
+                "{output}: `{name}` differs from the compress output"
+            );
+        }
+    }
+}
+
+#[test]
+fn playlist_compress_refuses_a_disc_compress_stores_as_raw_data_before_writing() {
     let temp = setup_temp_dir();
     write_cd_disc(temp.path(), "Game (Disc 1)", 1);
     let cue = temp.path().join("Game (Disc 1).cue");
@@ -1174,12 +1257,12 @@ fn playlist_chd_refuses_a_disc_compress_stores_as_raw_data_before_writing() {
     fs::write(&pbp, b"PBP").expect("write pbp");
     let inputs = [&cue, &pbp].map(|path| path.to_str().expect("p"));
     let zip = temp.path().join("Game.zip");
-    for extra in [&["--chd", "--dry-run"][..], &["--chd"]] {
+    for extra in [&["--compress", "--dry-run"][..], &["--compress"]] {
         let json =
             run_single_json_event(&playlist_args(&inputs, zip.to_str().expect("p"), extra), 1);
         assert!(
             json.to_string()
-                .contains("--chd cannot compress `Game (Disc 2).pbp`"),
+                .contains("--compress cannot compress `Game (Disc 2).pbp` to CHD"),
             "{extra:?}: {json}"
         );
     }
@@ -1188,7 +1271,7 @@ fn playlist_chd_refuses_a_disc_compress_stores_as_raw_data_before_writing() {
 
 #[cfg(unix)]
 #[test]
-fn playlist_chd_names_an_unreadable_track_before_writing() {
+fn playlist_compress_names_an_unreadable_track_before_writing() {
     use std::os::unix::fs::PermissionsExt;
 
     let temp = setup_temp_dir();
@@ -1208,7 +1291,7 @@ fn playlist_chd_names_an_unreadable_track_before_writing() {
     let roms = temp.path().join("roms");
     let results = [&zip, &roms].map(|out| {
         run_single_json_event(
-            &playlist_args(&inputs, out.to_str().expect("p"), &["--chd"]),
+            &playlist_args(&inputs, out.to_str().expect("p"), &["--compress"]),
             1,
         )
     });

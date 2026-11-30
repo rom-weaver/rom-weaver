@@ -25,7 +25,7 @@ type PlaylistZipInput = PlaylistZipOptions & {
  * `writtenZip` is null once the choices it was written for change.
  */
 export function usePlaylistZip({
-  chd,
+  compress,
   done,
   files,
   gameName,
@@ -41,7 +41,7 @@ export function usePlaylistZip({
   const [keptZipChoices, setKeptZipChoices] = useState("");
   const [zipPercent, setZipPercent] = useState<number | null>(null);
 
-  const zipChoices = plan ? JSON.stringify([gameName, plan.discs, chd, layout, rename]) : "";
+  const zipChoices = plan ? JSON.stringify([gameName, plan.discs, compress, layout, rename]) : "";
   const writtenZip = keptZip && keptZipChoices === zipChoices ? keptZip : null;
 
   const createZip = () => {
@@ -64,7 +64,7 @@ export function usePlaylistZip({
               },
               signal,
               threads,
-              zip: { chd, layout, rename },
+              zip: { compress, layout, rename },
             });
           },
         });

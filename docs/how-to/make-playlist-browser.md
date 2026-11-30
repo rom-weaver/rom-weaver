@@ -31,10 +31,10 @@ The ZIP also holds the track files their `.cue` or `.gdi` sheets name. A LibCryp
    - **In a game folder** (MinUI, muOS): a `<game>` folder that holds the playlist and discs.
    - **In a .m3u folder** (ES-DE, RetroDECK): a `<game>.m3u` folder that holds the playlist and discs.
    - **One folder per disc** (igir): the playlist beside one folder for each disc.
-7. To compress the discs, turn on **Compress the discs to CHD**. Each `.cue`, `.gdi`, or `.iso` becomes the `.chd` that [Compress](convert-to-chd-browser.md) makes with default settings. The playlist lists the `.chd` files without their tracks. Compressing takes longer than copying.
+7. To compress the discs, turn on **Compress the discs (CHD, or RVZ for GameCube and Wii)**. A GameCube or Wii disc becomes the `.rvz` that [Compress](convert-to-rvz-browser.md) makes with default settings. Each other `.cue`, `.gdi`, or `.iso` becomes the `.chd` that [Compress](convert-to-chd-browser.md) makes. The playlist lists the compressed files without their tracks. Compressing takes longer than copying.
 
-   A `.chd` disc is copied as it is. A disc that cannot become a CHD holds the download, and the page says why.
-8. Select **Create `<game>.zip`**. The button's percentage rises once from 0 to 100 across the ZIP. With **Compress the discs to CHD** on, it also covers each disc it compresses. Select **Cancel** to stop; no ZIP is saved.
+   A `.chd` or `.rvz` disc is copied as it is. A disc that cannot be compressed holds the download, and the page says why.
+8. Select **Create `<game>.zip`**. The button's percentage rises once from 0 to 100 across the ZIP. With compression on, it also covers each disc it compresses. Select **Cancel** to stop; no ZIP is saved.
 9. When the write ends, the browser saves the ZIP. If it did not, which can happen in an installed iOS web app, select **Download `<game>.zip`**.
 10. Unzip it where your frontend reads games.
 
@@ -44,7 +44,7 @@ In subfolders, **Beside the discs** moves each disc to the top of the ZIP. Its p
 
 Most emulators name save files after the playlist. Saves made while playing one disc directly keep that disc's name, so rename them to match the playlist.
 
-The ZIP is stored without compression. Building it needs free browser storage about the size of the discs. With **Compress the discs to CHD** on, it also needs room for the compressed discs. If storage runs out, the page reports it and removes the partial ZIP.
+The ZIP is stored without compression. Building it needs free browser storage about the size of the discs. With compression on, it also needs room for the compressed discs. If storage runs out, the page reports it and removes the partial ZIP.
 
 The finished ZIP stays in storage. Making another ZIP, adding other discs, or reloading the page frees it. Until then, the page asks before you leave or reload it.
 
@@ -64,7 +64,7 @@ Renaming the files in the folder needs all of these:
 - Chrome or Edge on a computer.
 - The game's folder opened, with every disc in that folder itself.
 - The **Beside the discs** layout.
-- **Compress the discs to CHD** turned off.
+- **Compress the discs (CHD, or RVZ for GameCube and Wii)** turned off.
 
 In every other case, **Rename the discs** renames copies in the ZIP instead. See [Download the playlist and discs as a ZIP](#download-the-playlist-and-discs-as-a-zip).
 

@@ -16,7 +16,7 @@ const cueFor = (bin) =>
   new TextEncoder().encode(`FILE "${bin}" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n`);
 
 // The runner reserves workers for the CHD writer's threads, using the playlist thread budget.
-it("playlist --chd to a .zip compresses each disc without a wasm trap", async () => {
+it("playlist --compress to a .zip compresses each CD disc to CHD without a wasm trap", async () => {
   await withTempFixture(async ({ dir, opfsHandle, worker }) => {
     const inputs = [];
     for (const disc of [1, 2]) {
@@ -28,7 +28,7 @@ it("playlist --chd to a .zip compresses each disc without a wasm trap", async ()
     const outputPath = joinGuestPath(dir, "Game.zip");
     const trace = [];
     const result = await worker.runJson(
-      createRomWeaverCommand("playlist", { chd: true, input: inputs, output: outputPath }),
+      createRomWeaverCommand("playlist", { compress: true, input: inputs, output: outputPath }),
       {
         onTraceNonJsonLine: (line) => trace.push(String(line)),
       },
