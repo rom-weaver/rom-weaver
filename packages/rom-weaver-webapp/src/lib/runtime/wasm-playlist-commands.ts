@@ -13,7 +13,7 @@ import { asRecord, ensureRomWeaverSuccess, getTerminalEvent } from "./run-result
 import { runRomWeaverJson } from "./wasm-command-shared.ts";
 
 type RuntimePlaylistInput = {
-  /** Compress each disc of a `.zip` or folder output: to RVZ for GameCube and Wii, else to CHD. */
+  /** Compress the discs of a `.zip` or folder output: RVZ for GameCube and Wii, else CHD. */
   compress?: boolean;
   /** The `.zip` compression, such as `store`; only a `.zip` output takes one. */
   codec?: string;

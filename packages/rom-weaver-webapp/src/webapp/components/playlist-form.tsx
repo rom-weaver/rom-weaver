@@ -363,7 +363,7 @@ const LayoutChoice = ({ layout, locked, onChange }: LayoutChoiceProps) => {
 
 type CompressChoiceProps = { compress: boolean; locked: boolean; onChange: (compress: boolean) => void };
 
-/** The checkbox to compress the discs in the ZIP: to RVZ for GameCube and Wii, else to CHD. */
+/** The checkbox to compress the discs in the ZIP: RVZ for GameCube and Wii, else CHD. */
 const CompressChoice = ({ compress, locked, onChange }: CompressChoiceProps) => {
   const localizer = useUiLocalizer();
   return (

@@ -561,8 +561,8 @@ fn renamed_companions(disc: &PlannedDisc, disc_stem: &str) -> Vec<String> {
 struct BundleOptions<'a> {
     layout: PlaylistLayout,
     rename: bool,
-    /// Compress each disc that is not already a CHD or RVZ: to RVZ when these containers
-    /// recommend it, else to CHD. `None` copies the discs.
+    /// Compress each disc that is not already a CHD or RVZ. Use RVZ when these containers
+    /// recommend it, else CHD. `None` copies the discs.
     compress: Option<&'a ContainerRegistry>,
 }
 
@@ -635,7 +635,7 @@ fn compressed_disc_source(disc: &PlannedDisc, format: DiscFormat) -> Result<Bund
     }))
 }
 
-/// The name a disc takes in a `.zip` or folder output, and the format `--compress` writes it in.
+/// The name a disc takes in a `.zip` or folder output, and its `--compress` format.
 fn bundle_disc_name(
     disc: &PlannedDisc,
     index: usize,
@@ -1615,9 +1615,9 @@ impl CliApp {
         handler.validate_create(&request, &self.context(ThreadBudget::default()))
     }
 
-    /// Refuse a disc that `compress` cannot store in its format: a CHD that is not a CD, GD-ROM,
-    /// or DVD, or an RVZ that the RVZ writer rejects. The error gives `compress`'s reason when it
-    /// has one.
+    /// Refuse a disc that `compress` cannot store in its format. A CHD must hold a CD, GD-ROM,
+    /// or DVD, and an RVZ must pass the RVZ writer's check. The error gives `compress`'s reason
+    /// when it has one.
     pub(super) fn check_playlist_discs_compress(&self, job: &PlaylistJob) -> Result<()> {
         let context = self.context(ThreadBudget::default());
         for entry in &job.entries {

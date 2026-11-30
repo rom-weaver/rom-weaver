@@ -83,7 +83,7 @@ The copies are `Final Fantasy VII (Disc 1).cue` and so on, and each copied `.cue
 
 ## Compress the discs
 
-`--compress` compresses each disc as it copies the game: a GameCube or Wii disc to RVZ, and other discs to CHD. The playlist lists the compressed files:
+`--compress` compresses each disc as it copies the game. GameCube and Wii discs become RVZ; other discs become CHD. The playlist lists the compressed files:
 
 ```bash
 rom-weaver playlist --compress --codec store \

@@ -345,7 +345,7 @@ const storedZipEntries = (bytes) => {
   return entries;
 };
 
-/** The bytes the Compress page writes for `files[0]` in `format` at its default level, with the other files beside it. */
+/** The bytes the Compress page writes for `files[0]` in `format` at its default level. Other files sit beside it. */
 const compressLikeCompressPage = async (files, { codecs, format }) => {
   const root = `${WORKER_OPFS_MOUNTPOINT}/compress-${crypto.randomUUID()}`;
   const paths = files.map((file) => `${root}/${file.name}`);

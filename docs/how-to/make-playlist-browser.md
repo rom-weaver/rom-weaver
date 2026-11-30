@@ -34,7 +34,7 @@ The ZIP also holds the track files their `.cue` or `.gdi` sheets name. A LibCryp
 7. To compress the discs, turn on **Compress the discs (CHD, or RVZ for GameCube and Wii)**. A GameCube or Wii disc becomes the `.rvz` that [Compress](convert-to-rvz-browser.md) makes with default settings. Each other `.cue`, `.gdi`, or `.iso` becomes the `.chd` that [Compress](convert-to-chd-browser.md) makes. The playlist lists the compressed files without their tracks. Compressing takes longer than copying.
 
    A `.chd` or `.rvz` disc is copied as it is. A disc that cannot be compressed holds the download, and the page says why.
-8. Select **Create `<game>.zip`**. The button's percentage rises once from 0 to 100 across the ZIP. With **Compress the discs (CHD, or RVZ for GameCube and Wii)** on, it also covers each disc it compresses. Select **Cancel** to stop; no ZIP is saved.
+8. Select **Create `<game>.zip`**. The button's percentage rises once from 0 to 100 across the ZIP. With compression on, it also covers each disc it compresses. Select **Cancel** to stop; no ZIP is saved.
 9. When the write ends, the browser saves the ZIP. If it did not, which can happen in an installed iOS web app, select **Download `<game>.zip`**.
 10. Unzip it where your frontend reads games.
 
@@ -44,7 +44,7 @@ In subfolders, **Beside the discs** moves each disc to the top of the ZIP. Its p
 
 Most emulators name save files after the playlist. Saves made while playing one disc directly keep that disc's name, so rename them to match the playlist.
 
-The ZIP is stored without compression. Building it needs free browser storage about the size of the discs. With **Compress the discs (CHD, or RVZ for GameCube and Wii)** on, it also needs room for the compressed discs. If storage runs out, the page reports it and removes the partial ZIP.
+The ZIP is stored without compression. Building it needs free browser storage about the size of the discs. With compression on, it also needs room for the compressed discs. If storage runs out, the page reports it and removes the partial ZIP.
 
 The finished ZIP stays in storage. Making another ZIP, adding other discs, or reloading the page frees it. Until then, the page asks before you leave or reload it.
 

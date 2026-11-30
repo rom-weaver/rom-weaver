@@ -1192,7 +1192,7 @@ fn playlist_compress_writes_the_rvz_compress_writes_for_each_gamecube_disc() {
         );
         fs::read(&rvz).expect("read rvz")
     });
-    // A disc that is already an RVZ is copied as it is, not compressed again with the defaults.
+    // A disc already in RVZ is copied as it is, not compressed again.
     let third = discs.path().join("Game (Disc 3).rvz");
     command_stdout(
         &[
