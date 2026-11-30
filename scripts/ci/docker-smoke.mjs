@@ -508,9 +508,9 @@ const fetchPath = (origin, prefix) => async (path) => {
 };
 
 // The first hashed script or stylesheet the home page references: its path, the name before the
-// hash, and its extension.
+// hash, and its extension. The hash is 8 base64url characters, so it can contain `-` and `_`.
 function hashedAsset(html) {
-  const match = /["'(]\.?\/?((assets\/[^"')?]+)-[^"')?.-]+\.(js|css))/.exec(html);
+  const match = /["'(]\.?\/?((assets\/[^"')?]+?)-[\w-]{8}\.(js|css))/.exec(html);
   assert.ok(match, "the home page must reference a hashed asset");
   return { ext: match[3], path: match[1], stem: match[2] };
 }
