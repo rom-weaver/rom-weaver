@@ -1192,9 +1192,26 @@ fn playlist_compress_writes_the_rvz_compress_writes_for_each_gamecube_disc() {
         );
         fs::read(&rvz).expect("read rvz")
     });
-    // A disc that is already an RVZ is copied as it is.
+    // A disc that is already an RVZ is copied as it is, not compressed again with the defaults.
     let third = discs.path().join("Game (Disc 3).rvz");
-    fs::write(&third, &expected[0]).expect("write rvz");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            iso_path(1).to_str().expect("p"),
+            "--output",
+            third.to_str().expect("p"),
+            "--level",
+            "min",
+            "--json",
+        ],
+        0,
+    );
+    let third_bytes = fs::read(&third).expect("read rvz");
+    assert!(
+        third_bytes != expected[0],
+        "a min-level RVZ must differ from the default one"
+    );
     let inputs = [iso_path(2), third, iso_path(1)];
     let inputs: Vec<&str> = inputs
         .iter()
@@ -1221,7 +1238,7 @@ fn playlist_compress_writes_the_rvz_compress_writes_for_each_gamecube_disc() {
         for (name, bytes) in [
             ("Game (Disc 1).rvz", &expected[0]),
             ("Game (Disc 2).rvz", &expected[1]),
-            ("Game (Disc 3).rvz", &expected[0]),
+            ("Game (Disc 3).rvz", &third_bytes),
         ] {
             assert!(
                 fs::read(folder.join(name)).expect(name) == *bytes,
