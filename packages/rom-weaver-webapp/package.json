@@ -155,7 +155,7 @@
     "npm-run-all2": "9.0.4",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
-    "oxlint-tsgolint": "7.0.2007",
+    "oxlint-tsgolint": "7.0.2008",
     "parse5": "8.1.1",
     "playwright": "1.65.0",
     "rollup-plugin-visualizer": "7.1.3",
