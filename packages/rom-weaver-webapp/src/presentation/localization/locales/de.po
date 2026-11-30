@@ -2245,8 +2245,8 @@ msgstr "Anordnung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.playlist.compressChd"
-msgstr "Discs zu CHD komprimieren"
+msgid "ui.playlist.compressDiscs"
+msgstr "Discs komprimieren (CHD, oder RVZ für GameCube und Wii)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

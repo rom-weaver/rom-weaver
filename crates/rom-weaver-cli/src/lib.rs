@@ -236,7 +236,8 @@ A .zip --output holds the playlist and its discs, with the files each .cue,
 .gdi, .ccd, or .mds needs, and a same-named LibCrypt .sbi. A folder --output
 (ending in `/`, or without an extension) gets a copy of them instead. --layout
 arranges both for a frontend, --rename names the discs `<game> (Disc N)`, and
---chd compresses each disc to CHD:
+--compress compresses each disc, to RVZ for GameCube and Wii and to CHD for
+other discs:
 
   rom-weaver playlist -i 'FF7 (Disc 1).cue' -i 'FF7 (Disc 2).cue' \\
     -o roms/psx --layout folder

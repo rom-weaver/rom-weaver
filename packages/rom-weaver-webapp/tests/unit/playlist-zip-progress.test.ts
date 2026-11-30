@@ -28,6 +28,7 @@ const event = (fields: Partial<RomWeaverRunJsonEvent>): RomWeaverRunJsonEvent =>
 
 const discStart = () => event({ command: "playlist", family: "command", format: "playlist", stage: "compress" });
 const chd = (percent: number) => event({ percent });
+const rvz = (percent: number) => event({ format: "rvz", percent });
 const store = (percent: number) => event({ format: "zip", percent });
 const finished = () =>
   event({
@@ -51,13 +52,13 @@ const everyPercent = (from: number, to: number, make: (percent: number) => RomWe
   Array.from({ length: to - from + 1 }, (_, index) => make(from + index));
 
 describe("playlist ZIP progress", () => {
-  it("runs once from 0 to 100 across two CHD discs and the store", () => {
+  it("runs once from 0 to 100 across a CHD disc, an RVZ disc, and the store", () => {
     const seen = shownPercents(2, [
       event({ command: "playlist", family: "command", format: "playlist", stage: "playlist" }),
       discStart(),
       ...everyPercent(1, 100, chd),
       discStart(),
-      ...everyPercent(1, 100, chd),
+      ...everyPercent(1, 100, rvz),
       ...everyPercent(0, 100, store),
       finished(),
     ]);
@@ -102,8 +103,8 @@ describe("playlist ZIP progress", () => {
     expect(listener).toHaveBeenCalledWith(noPercent);
   });
 
-  it("counts the discs that --chd compresses, leaving CHDs as they are", () => {
-    const discs = ["a/Game (Disc 1).cue", "Game (Disc 2).CHD", "Game (Disc 3).iso"];
+  it("counts the discs that --compress compresses, leaving CHDs and RVZs as they are", () => {
+    const discs = ["a/Game (Disc 1).cue", "Game (Disc 2).CHD", "Game (Disc 3).iso", "Game (Disc 4).rvz"];
 
     expect(countDiscsToCompress(discs, true)).toBe(2);
     expect(countDiscsToCompress(discs, false)).toBe(0);
@@ -128,7 +129,7 @@ describe("writeBrowserPlaylistZip progress", () => {
       onEvent: (mapped) => {
         if (typeof mapped.percent === "number") seen.push(mapped.percent);
       },
-      zip: { chd: true, layout: "flat", rename: false },
+      zip: { compress: true, layout: "flat", rename: false },
     });
 
     expect(seen.map((percent) => Math.round(percent))).toEqual([48, 71, 95, 99]);

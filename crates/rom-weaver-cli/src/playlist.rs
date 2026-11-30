@@ -481,11 +481,42 @@ enum BundleSource {
         source: PathBuf,
         text: String,
     },
-    Chd(ChdDisc),
+    Compressed(CompressedDisc),
 }
 
-/// A disc to compress to CHD, with the track files its sheet names.
-struct ChdDisc {
+/// The format `--compress` writes a disc in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DiscFormat {
+    Chd,
+    Rvz,
+}
+
+impl DiscFormat {
+    const ALL: [Self; 2] = [Self::Chd, Self::Rvz];
+
+    /// RVZ when `compress` recommends it, as it does for a GameCube or Wii disc, else CHD.
+    fn for_disc(containers: &ContainerRegistry, disc: &Path) -> Self {
+        let recommendation = containers.recommend_compress_format(disc);
+        trace!(disc = %disc.display(), format = recommendation.format_name, reason = recommendation.reason, "playlist disc compress recommendation");
+        if recommendation.format_name == Self::Rvz.name() {
+            Self::Rvz
+        } else {
+            Self::Chd
+        }
+    }
+
+    /// The container format name `compress` takes.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Chd => "chd",
+            Self::Rvz => "rvz",
+        }
+    }
+}
+
+/// A disc to compress, with the track files its sheet names.
+struct CompressedDisc {
+    format: DiscFormat,
     disc: PathBuf,
     tracks: Vec<PathBuf>,
     /// The sheet text with each track named by the file found for it. Set only when a track was
@@ -527,11 +558,12 @@ fn renamed_companions(disc: &PlannedDisc, disc_stem: &str) -> Vec<String> {
 
 /// How a `.zip` or folder output names, places, and stores the discs.
 #[derive(Clone, Copy)]
-struct BundleOptions {
+struct BundleOptions<'a> {
     layout: PlaylistLayout,
     rename: bool,
-    /// Compress each disc that is not already a CHD to CHD.
-    chd: bool,
+    /// Compress each disc that is not already a CHD or RVZ to the format these containers
+    /// recommend; `None` copies the discs.
+    compress: Option<&'a ContainerRegistry>,
 }
 
 /// A disc copied as it is, or under `--rename` a disc sheet's text naming its renamed tracks.
@@ -558,8 +590,8 @@ fn copied_disc_source(disc: &PlannedDisc, names: &[String], rename: bool) -> Res
     })
 }
 
-/// A disc to compress to CHD. See [`ChdDisc::sheet`] for when it carries a rewritten sheet.
-fn chd_disc_source(disc: &PlannedDisc) -> Result<BundleSource> {
+/// A disc to compress. See [`CompressedDisc::sheet`] for when it carries a rewritten sheet.
+fn compressed_disc_source(disc: &PlannedDisc, format: DiscFormat) -> Result<BundleSource> {
     let sheet_dir = disc.path.parent().unwrap_or_else(|| Path::new(""));
     let tracks: Vec<&Companion> = disc
         .companions
@@ -591,8 +623,9 @@ fn chd_disc_source(disc: &PlannedDisc) -> Result<BundleSource> {
     } else {
         None
     };
-    trace!(disc = %disc.path.display(), rewritten = sheet.is_some(), "playlist disc compresses to chd");
-    Ok(BundleSource::Chd(ChdDisc {
+    trace!(disc = %disc.path.display(), ?format, rewritten = sheet.is_some(), "playlist disc compresses");
+    Ok(BundleSource::Compressed(CompressedDisc {
+        format,
         disc: disc.path.clone(),
         tracks: tracks
             .iter()
@@ -602,13 +635,13 @@ fn chd_disc_source(disc: &PlannedDisc) -> Result<BundleSource> {
     }))
 }
 
-/// The name a disc takes in a `.zip` or folder output, and whether `--chd` compresses it.
+/// The name a disc takes in a `.zip` or folder output, and the format `--compress` writes it in.
 fn bundle_disc_name(
     disc: &PlannedDisc,
     index: usize,
     game: &str,
     options: BundleOptions,
-) -> Result<(String, bool)> {
+) -> Result<(String, Option<DiscFormat>)> {
     let original = file_name_of(&disc.path);
     let original_extension = &original[stem_of(&original).len()..];
     if options.rename && original_extension.eq_ignore_ascii_case(".mds") {
@@ -616,14 +649,23 @@ fn bundle_disc_name(
             "--rename cannot rename `{original}`: an .mds can name its .mdf inside"
         )));
     }
-    let compress = options.chd && !original_extension.eq_ignore_ascii_case(".chd");
-    let extension = if compress { ".chd" } else { original_extension };
+    let is_compressed = DiscFormat::ALL
+        .iter()
+        .any(|format| original_extension.eq_ignore_ascii_case(&format!(".{}", format.name())));
+    let format = options
+        .compress
+        .filter(|_| !is_compressed)
+        .map(|containers| DiscFormat::for_disc(containers, &disc.path));
+    let extension = format.map_or_else(
+        || original_extension.to_string(),
+        |format| format!(".{}", format.name()),
+    );
     let stem = if options.rename {
         format!("{game} (Disc {})", index + 1)
     } else {
         stem_of(&original).to_string()
     };
-    Ok((format!("{stem}{extension}"), compress))
+    Ok((format!("{stem}{extension}"), format))
 }
 
 /// The names of a disc's companions in a `.zip` or folder output.
@@ -638,8 +680,8 @@ fn bundle_companion_names(disc: &PlannedDisc, disc_stem: &str, rename: bool) -> 
 }
 
 /// The playlist lines and the files of a `.zip` or folder output, the playlist first, placed as
-/// the layout arranges them for a frontend. A disc compressed to CHD holds its sheet's tracks, so
-/// they are left out.
+/// the layout arranges them for a frontend. A compressed disc holds its sheet's tracks, so they are
+/// left out.
 fn plan_bundle(
     discs: &[PlannedDisc],
     game: &str,
@@ -654,7 +696,7 @@ fn plan_bundle(
     let mut files = Vec::with_capacity(discs.len());
     let mut companions = Vec::new();
     for (index, disc) in discs.iter().enumerate() {
-        let (name, compress) = bundle_disc_name(disc, index, game, options)?;
+        let (name, format) = bundle_disc_name(disc, index, game, options)?;
         let disc_stem = stem_of(&name);
         let folder = if options.layout == PlaylistLayout::DiscFolders {
             format!("{disc_stem}/")
@@ -662,17 +704,16 @@ fn plan_bundle(
             String::new()
         };
         let names = bundle_companion_names(disc, disc_stem, options.rename);
-        let source = if compress {
-            chd_disc_source(disc)?
-        } else {
-            copied_disc_source(disc, &names, options.rename)?
+        let source = match format {
+            Some(format) => compressed_disc_source(disc, format)?,
+            None => copied_disc_source(disc, &names, options.rename)?,
         };
         files.push(BundleEntry {
             path: format!("{root}{folder}{name}"),
             source,
         });
         for (companion, companion_name) in disc.companions.iter().zip(names) {
-            if compress && companion.reference.is_some() {
+            if format.is_some() && companion.reference.is_some() {
                 continue;
             }
             companions.push(BundleEntry {
@@ -767,9 +808,8 @@ pub struct PlaylistBundleFile {
 impl BundleEntry {
     fn planned_file(&self) -> PlaylistBundleFile {
         let (source, text) = match &self.source {
-            BundleSource::File(source) | BundleSource::Chd(ChdDisc { disc: source, .. }) => {
-                (Some(source), None)
-            }
+            BundleSource::File(source)
+            | BundleSource::Compressed(CompressedDisc { disc: source, .. }) => (Some(source), None),
             BundleSource::Text(_) => (None, None),
             BundleSource::Sheet { source, text } => (Some(source), Some(text.clone())),
         };
@@ -903,10 +943,10 @@ fn resolve_game_name(
 /// and same-named companions (such as a LibCrypt `.sbi`), and the playlist beside them. The
 /// browser carries it out, so the plan refuses anything a rename could lose or overwrite.
 fn plan_rename_in_place(args: &PlaylistCommand) -> Result<PlaylistJob> {
-    let copies_discs = args.layout != PlaylistLayout::Flat || args.rename || args.chd;
+    let copies_discs = args.layout != PlaylistLayout::Flat || args.rename || args.compress;
     if args.output.is_some() || copies_discs || args.flat {
         return Err(RomWeaverError::Validation(
-            "renaming in place writes the playlist beside the discs; drop --output, --layout, --rename, --chd, and --flat"
+            "renaming in place writes the playlist beside the discs; drop --output, --layout, --rename, --compress, and --flat"
                 .to_string(),
         ));
     }
@@ -923,7 +963,7 @@ fn plan_rename_in_place(args: &PlaylistCommand) -> Result<PlaylistJob> {
     let options = BundleOptions {
         layout: PlaylistLayout::Flat,
         rename: true,
-        chd: false,
+        compress: None,
     };
     let (lines, entries) = plan_bundle(&discs, &game, options)?;
     let entries = unique_entries(entries)?;
@@ -988,8 +1028,8 @@ fn disc_renames(entries: &[BundleEntry]) -> Result<(Vec<PlaylistRename>, HashSet
         let (source, text) = match &entry.source {
             BundleSource::File(source) => (source, None),
             BundleSource::Sheet { source, text } => (source, Some(text.clone())),
-            // Renaming in place refuses --chd.
-            BundleSource::Text(_) | BundleSource::Chd(_) => continue,
+            // Renaming in place refuses --compress.
+            BundleSource::Text(_) | BundleSource::Compressed(_) => continue,
         };
         if !sources.insert(source.clone()) {
             return Err(RomWeaverError::Validation(format!(
@@ -1122,7 +1162,11 @@ fn check_rename_targets(
 }
 
 /// Validate a `playlist` request and decide every file it writes, without writing any.
-pub(super) fn plan_job(args: &PlaylistCommand) -> Result<PlaylistJob> {
+/// `containers` picks each disc's format under `--compress`.
+pub(super) fn plan_job(
+    args: &PlaylistCommand,
+    containers: &ContainerRegistry,
+) -> Result<PlaylistJob> {
     if args.rename_in_place {
         return plan_rename_in_place(args);
     }
@@ -1151,7 +1195,7 @@ pub(super) fn plan_job(args: &PlaylistCommand) -> Result<PlaylistJob> {
         let options = BundleOptions {
             layout: args.layout,
             rename: args.rename,
-            chd: args.chd,
+            compress: args.compress.then_some(containers),
         };
         let (lines, entries) = plan_bundle(&discs, &game, options)?;
         (lines, unique_entries(entries)?)
@@ -1165,7 +1209,7 @@ pub(super) fn plan_job(args: &PlaylistCommand) -> Result<PlaylistJob> {
         ?kind,
         layout = ?args.layout,
         rename = args.rename,
-        chd = args.chd,
+        compress = args.compress,
         discs = discs.len(),
         files = entries.len(),
         "planned playlist"
@@ -1194,10 +1238,10 @@ fn checked_output_kind(args: &PlaylistCommand) -> Result<PlaylistOutput> {
         None => PlaylistOutput::M3u,
     };
     if kind == PlaylistOutput::M3u
-        && (args.layout != PlaylistLayout::Flat || args.rename || args.chd)
+        && (args.layout != PlaylistLayout::Flat || args.rename || args.compress)
     {
         return Err(RomWeaverError::Validation(
-            "--layout, --rename, and --chd copy the discs, so they need a .zip or folder --output"
+            "--layout, --rename, and --compress copy the discs, so they need a .zip or folder --output"
                 .to_string(),
         ));
     }
@@ -1316,7 +1360,9 @@ fn check_folder_target_is_free(target: &Path) -> Result<()> {
 fn check_entries_are_readable(entries: &[BundleEntry]) -> Result<()> {
     let sources = entries.iter().flat_map(|entry| match &entry.source {
         BundleSource::File(source) => vec![source],
-        BundleSource::Chd(chd) => std::iter::once(&chd.disc).chain(&chd.tracks).collect(),
+        BundleSource::Compressed(compressed) => std::iter::once(&compressed.disc)
+            .chain(&compressed.tracks)
+            .collect(),
         BundleSource::Text(_) | BundleSource::Sheet { .. } => Vec::new(),
     });
     for source in sources {
@@ -1326,22 +1372,22 @@ fn check_entries_are_readable(entries: &[BundleEntry]) -> Result<()> {
     Ok(())
 }
 
-/// The sheet or image `compress` reads for a [`ChdDisc`]. It is the disc, or a temporary copy of
-/// its rewritten sheet that drop removes.
-struct ChdInput {
+/// The sheet or image `compress` reads for a [`CompressedDisc`]. It is the disc, or a temporary
+/// copy of its rewritten sheet that drop removes.
+struct DiscInput {
     path: PathBuf,
     temporary: bool,
 }
 
-impl ChdInput {
-    fn new(chd: &ChdDisc, context: &OperationContext) -> Result<Self> {
-        let Some(text) = &chd.sheet else {
+impl DiscInput {
+    fn new(compressed: &CompressedDisc, context: &OperationContext) -> Result<Self> {
+        let Some(text) = &compressed.sheet else {
             return Ok(Self {
-                path: chd.disc.clone(),
+                path: compressed.disc.clone(),
                 temporary: false,
             });
         };
-        let extension = chd
+        let extension = compressed
             .disc
             .extension()
             .and_then(|extension| extension.to_str());
@@ -1357,7 +1403,7 @@ impl ChdInput {
     }
 }
 
-impl Drop for ChdInput {
+impl Drop for DiscInput {
     fn drop(&mut self) {
         if self.temporary {
             let _ = fs::remove_file(&self.path);
@@ -1375,14 +1421,14 @@ pub(super) fn playlist_failure(error: RomWeaverError) -> OperationReport {
     )
 }
 
-/// Copy a folder output's files under `folder`, never replacing a file. Write each CHD entry with
-/// `compress_chd(chd, target)`. A failed or cancelled run removes the files and folders it
-/// made, so no partial game is left behind.
+/// Copy a folder output's files under `folder`, never replacing a file. Write each compressed
+/// entry with `compress_disc(disc, target)`. A failed or cancelled run removes the files and
+/// folders it made, so no partial game is left behind.
 fn write_playlist_folder(
     folder: &Path,
     targets: &[PathBuf],
     entries: &[BundleEntry],
-    compress_chd: &dyn Fn(&ChdDisc, &Path) -> Result<()>,
+    compress_disc: &dyn Fn(&CompressedDisc, &Path) -> Result<()>,
 ) -> Result<()> {
     let token = rom_weaver_core::process_cancellation_token();
     let mut made_dirs: Vec<PathBuf> = Vec::new();
@@ -1420,10 +1466,10 @@ fn write_playlist_folder(
                         },
                     )?;
                 }
-                BundleSource::Chd(chd) => {
-                    // The CHD writer reopens the claimed target and truncates it.
+                BundleSource::Compressed(compressed) => {
+                    // The container writer reopens the claimed target and truncates it.
                     drop(file);
-                    compress_chd(chd, target)?;
+                    compress_disc(compressed, target)?;
                 }
             }
         }
@@ -1467,8 +1513,8 @@ impl CliApp {
                     .to_string(),
             ));
         }
-        let job = plan_job(args)?;
-        self.check_playlist_discs_compress_to_chd(&job)?;
+        let job = plan_job(args, &self.containers)?;
+        self.check_playlist_discs_compress(&job)?;
         let thread_execution = None;
         self.emit_running(
             OperationLabel {
@@ -1484,9 +1530,10 @@ impl CliApp {
         let writes = job.writes();
         if job.kind == PlaylistOutput::Folder {
             let context = self.context(args.threads);
-            let compress_chd =
-                |chd: &ChdDisc, target: &Path| self.compress_disc_to_chd(chd, target, &context);
-            write_playlist_folder(&job.output, &writes, &job.entries, &compress_chd)?;
+            let compress_disc = |compressed: &CompressedDisc, target: &Path| {
+                self.compress_playlist_disc(compressed, target, &context)
+            };
+            write_playlist_folder(&job.output, &writes, &job.entries, &compress_disc)?;
         } else {
             // The ZIP writer's errors name no path, so a denied folder is reported here first.
             let parent = job
@@ -1548,9 +1595,8 @@ impl CliApp {
             .entries
             .iter()
             .find_map(|entry| match &entry.source {
-                BundleSource::File(path) | BundleSource::Chd(ChdDisc { disc: path, .. }) => {
-                    Some(path.clone())
-                }
+                BundleSource::File(path)
+                | BundleSource::Compressed(CompressedDisc { disc: path, .. }) => Some(path.clone()),
                 BundleSource::Text(_) | BundleSource::Sheet { .. } => None,
             })
             .ok_or_else(|| {
@@ -1569,41 +1615,54 @@ impl CliApp {
         handler.validate_create(&request, &self.context(ThreadBudget::default()))
     }
 
-    /// Refuse a disc that `compress` cannot store as a CD, GD-ROM, or DVD CHD. The error gives
-    /// `compress`'s reason when it has one.
-    pub(super) fn check_playlist_discs_compress_to_chd(&self, job: &PlaylistJob) -> Result<()> {
+    /// Refuse a disc that `compress` cannot store in its format: a CHD that is not a CD, GD-ROM,
+    /// or DVD, or an RVZ that the RVZ writer rejects. The error gives `compress`'s reason when it
+    /// has one.
+    pub(super) fn check_playlist_discs_compress(&self, job: &PlaylistJob) -> Result<()> {
         let context = self.context(ThreadBudget::default());
         for entry in &job.entries {
-            let BundleSource::Chd(chd) = &entry.source else {
+            let BundleSource::Compressed(compressed) = &entry.source else {
                 continue;
             };
-            let input = ChdInput::new(chd, &context)?;
-            let mode = Self::chd_create_mode_for_path(&input.path);
+            let input = DiscInput::new(compressed, &context)?;
+            let mode = match compressed.format {
+                DiscFormat::Chd => Self::chd_create_mode_for_path(&input.path),
+                DiscFormat::Rvz => None,
+            };
             if matches!(mode, Some("cd" | "gd" | "dvd")) {
                 continue;
             }
-            trace!(disc = %chd.disc.display(), ?mode, "playlist disc cannot become a disc CHD");
-            // `compress` says why it cannot read a sheet or image. It stores other files as raw
-            // or hard-disk CHDs, which Compress does not offer.
-            let handler = self.containers.find_creatable_by_name("chd")?;
-            let request = Self::default_chd_request(handler.as_ref(), &input.path, &job.output);
-            let reason = match handler.validate_create(&request, &context) {
-                Err(RomWeaverError::Validation(reason)) => reason,
-                Err(error) => return Err(error),
-                Ok(()) => {
+            let handler = self
+                .containers
+                .find_creatable_by_name(compressed.format.name())?;
+            let request =
+                Self::default_compress_request(handler.as_ref(), &input.path, &job.output);
+            // `compress` says why it cannot read a sheet or image.
+            let reason = match (
+                handler.validate_create(&request, &context),
+                compressed.format,
+            ) {
+                (Err(RomWeaverError::Validation(reason)), _) => reason,
+                (Err(error), _) => return Err(error),
+                (Ok(()), DiscFormat::Rvz) => continue,
+                // `compress` stores other files as raw or hard-disk CHDs, which Compress does not
+                // offer.
+                (Ok(()), DiscFormat::Chd) => {
                     "it is not a CD, GD-ROM, or DVD image such as a .cue, .gdi, or .iso".to_string()
                 }
             };
+            trace!(disc = %compressed.disc.display(), format = ?compressed.format, ?mode, "playlist disc cannot be compressed");
             return Err(RomWeaverError::Validation(format!(
-                "--chd cannot compress `{}`: {reason}",
-                file_name_of(&chd.disc)
+                "--compress cannot compress `{}` to {}: {reason}",
+                file_name_of(&compressed.disc),
+                compressed.format.name().to_ascii_uppercase()
             )));
         }
         Ok(())
     }
 
     /// The request `compress` makes for `input` with its default codecs and level.
-    fn default_chd_request(
+    fn default_compress_request(
         handler: &dyn ContainerHandler,
         input: &Path,
         output: &Path,
@@ -1627,16 +1686,19 @@ impl CliApp {
         }
     }
 
-    /// Compress a disc to the CHD `compress` writes with its default codecs and level.
-    fn compress_disc_to_chd(
+    /// Compress a disc to the file `compress` writes in its format with its default codecs and
+    /// level.
+    fn compress_playlist_disc(
         &self,
-        chd: &ChdDisc,
+        compressed: &CompressedDisc,
         output: &Path,
         context: &OperationContext,
     ) -> Result<()> {
-        let handler = self.containers.find_creatable_by_name("chd")?;
-        let input = ChdInput::new(chd, context)?;
-        let request = Self::default_chd_request(handler.as_ref(), &input.path, output);
+        let handler = self
+            .containers
+            .find_creatable_by_name(compressed.format.name())?;
+        let input = DiscInput::new(compressed, context)?;
+        let request = Self::default_compress_request(handler.as_ref(), &input.path, output);
         self.emit_running(
             OperationLabel {
                 command: "playlist",
@@ -1644,11 +1706,15 @@ impl CliApp {
                 format: Some(PLAYLIST_FORMAT),
             },
             "compress",
-            format!("compressing `{}` to CHD", file_name_of(&chd.disc)),
+            format!(
+                "compressing `{}` to {}",
+                file_name_of(&compressed.disc),
+                compressed.format.name().to_ascii_uppercase()
+            ),
             None,
             None,
         );
-        debug!(disc = %chd.disc.display(), input = %input.path.display(), output = %output.display(), level = ?request.level, "compressing playlist disc to chd");
+        debug!(disc = %compressed.disc.display(), format = ?compressed.format, input = %input.path.display(), output = %output.display(), level = ?request.level, "compressing playlist disc");
         handler.create(&request, context).map(|_| ())
     }
 
@@ -1665,13 +1731,15 @@ impl CliApp {
             for entry in &job.entries {
                 inputs.push(match &entry.source {
                     BundleSource::File(path) => path.clone(),
-                    BundleSource::Chd(chd) => {
-                        let path = context.temp_paths().next_path("playlist", Some("chd"));
+                    BundleSource::Compressed(compressed) => {
+                        let path = context
+                            .temp_paths()
+                            .next_path("playlist", Some(compressed.format.name()));
                         if let Some(parent) = path.parent() {
                             fs::create_dir_all(parent)?;
                         }
                         staged.push(path.clone());
-                        self.compress_disc_to_chd(chd, &path, &context)?;
+                        self.compress_playlist_disc(compressed, &path, &context)?;
                         path
                     }
                     BundleSource::Text(text) | BundleSource::Sheet { text, .. } => {

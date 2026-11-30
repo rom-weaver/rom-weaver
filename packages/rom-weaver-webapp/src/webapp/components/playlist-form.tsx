@@ -54,7 +54,7 @@ type OutputMode = "in-place" | "zip" | "m3u";
 
 type OutputChoices = {
   canRename: boolean;
-  chd: boolean;
+  compress: boolean;
   layout: PlaylistLayout;
   plan: BrowserPlaylistPlan | null;
   rename: boolean;
@@ -84,12 +84,12 @@ const isAllAtTop = (plan: BrowserPlaylistPlan) => plan.discs.every((disc) => !di
 const getGameName = (plan: BrowserPlaylistPlan | null) => plan?.file_name.replace(/\.m3u$/i, "") ?? "";
 
 // In-place renaming changes the picked folder. It needs a writable folder, every disc at the top,
-// and the playlist beside them. Any other rename or layout, or discs compressed to CHD, go into a ZIP.
-const getOutputMode = ({ canRename, chd, layout, plan, rename }: OutputChoices): OutputMode => {
-  const keepsDiscFiles = layout === "flat" && !chd;
+// and the playlist beside them. Any other rename or layout, or compressed discs, go into a ZIP.
+const getOutputMode = ({ canRename, compress, layout, plan, rename }: OutputChoices): OutputMode => {
+  const keepsDiscFiles = layout === "flat" && !compress;
   const fitsInPlace = canRename && keepsDiscFiles && !!plan && isAllAtTop(plan);
   if (rename && fitsInPlace) return "in-place";
-  return rename || chd || layout !== "flat" ? "zip" : "m3u";
+  return rename || compress || layout !== "flat" ? "zip" : "m3u";
 };
 
 /** Every file in a picked folder, with paths from that folder. */
@@ -221,7 +221,7 @@ const planPlaylistSource = async ({ request, cachedSurvey, choices, isCurrent }:
   if (!isCurrent()) return;
   report.onPlan(plan);
   const mode = getOutputMode({ ...choices, plan });
-  const zip = { chd: choices.chd, layout: choices.layout, rename: choices.rename };
+  const zip = { compress: choices.compress, layout: choices.layout, rename: choices.rename };
   const output = await planOutput(request, plan, getPlannedOutput(mode, plan, zip));
   if (isCurrent()) report.onOutput(output);
 };
@@ -361,22 +361,22 @@ const LayoutChoice = ({ layout, locked, onChange }: LayoutChoiceProps) => {
   );
 };
 
-type ChdChoiceProps = { chd: boolean; locked: boolean; onChange: (chd: boolean) => void };
+type CompressChoiceProps = { compress: boolean; locked: boolean; onChange: (compress: boolean) => void };
 
-/** The checkbox to compress the discs in the ZIP to CHD. */
-const ChdChoice = ({ chd, locked, onChange }: ChdChoiceProps) => {
+/** The checkbox to compress the discs in the ZIP: to RVZ for GameCube and Wii, else to CHD. */
+const CompressChoice = ({ compress, locked, onChange }: CompressChoiceProps) => {
   const localizer = useUiLocalizer();
   return (
     <label className="checkrow">
       <input
-        checked={chd}
+        checked={compress}
         disabled={locked}
-        id="playlist-chd"
+        id="playlist-compress"
         onChange={(event) => onChange(event.currentTarget.checked)}
         type="checkbox"
       />
       <Disc aria-hidden="true" />
-      <span>{localizer.message("ui.playlist.compressChd")}</span>
+      <span>{localizer.message("ui.playlist.compressDiscs")}</span>
     </label>
   );
 };
@@ -582,7 +582,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const [plan, setPlan] = useState<BrowserPlaylistPlan | null>(null);
   const [rename, setRename] = useState(false);
   const [layout, setLayout] = useState<PlaylistLayout>("flat");
-  const [chd, setChd] = useState(false);
+  const [compress, setCompress] = useState(false);
   const [outputPlan, setOutputPlan] = useState<BrowserPlaylistPlan | null>(null);
   const [outputReason, setOutputReason] = useState("");
   // Whether the plan behind `outputReason` renamed the discs without compressing them.
@@ -617,7 +617,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   };
 
   const { createZip, disposeZip, downloadZip, keptZip, notice, writtenZip, zipAbortRef, zipPercent } = usePlaylistZip({
-    chd,
+    compress,
     done,
     files: source?.files,
     gameName: getGameName(plan),
@@ -651,7 +651,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   useEffect(() => {
     if (canRename) void import("../../storage/browser/playlist-folder-write.ts");
   }, [canRename]);
-  const mode = getOutputMode({ canRename, chd, layout, plan, rename });
+  const mode = getOutputMode({ canRename, compress, layout, plan, rename });
 
   // Plan again whenever the inputs, the game, or the name change. A newer run wins. New files
   // plan at once; later changes wait for typing to pause.
@@ -678,7 +678,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
           await planPlaylistSource(
             {
               cachedSurvey: surveyRef.current,
-              choices: { canRename, chd, layout, rename },
+              choices: { canRename, compress, layout, rename },
               isCurrent: () => planRunRef.current === run,
               request,
             },
@@ -686,8 +686,8 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
               onOutput: ({ outputPlan: planned, reason }) => {
                 setOutputPlan(planned);
                 setOutputReason(reason);
-                // With CHD on, the failure may come from compressing, not from renaming.
-                setReasonFromRename(rename && !chd);
+                // With compression on, the failure may come from compressing, not from renaming.
+                setReasonFromRename(rename && !compress);
               },
               onPlan: (next) => {
                 setPlan(next);
@@ -714,7 +714,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [canRename, chd, game, layout, name, nameProblem, rename, source]);
+  }, [canRename, compress, game, layout, name, nameProblem, rename, source]);
 
   const replaceSource = useCallback(
     (next: PlaylistSource | null) => {
@@ -816,7 +816,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     actions: {
       createZip: {
         description:
-          "Write a ZIP of the playlist and the discs, renamed, arranged, and compressed as the page's Rename, Layout, and CHD choices say. The browser then saves it; call downloadZip if it did not.",
+          "Write a ZIP of the playlist and the discs, renamed, arranged, and compressed as the page's Rename, Layout, and Compress choices say. The browser then saves it; call downloadZip if it did not.",
         enabled: zipReady,
         execute: () => createZip(),
       },
@@ -829,7 +829,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     },
     getState: () => ({
       busy,
-      chd,
+      compress,
       entries: (savesPlaylistAlone ? plan : outputPlan)?.entries ?? plan?.entries ?? [],
       error: error || null,
       fileName: plan?.file_name ?? null,
@@ -861,7 +861,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
         onFiles={addFiles}
         supported={[
           {
-            extensions: ["cue", "gdi", "ccd", "mds", "chd", "iso", "cso", "pbp", "rvz"],
+            extensions: ["cue", "gdi", "ccd", "mds", "compress", "iso", "cso", "pbp", "rvz"],
             label: localizer.message("ui.playlist.discFiles"),
           },
         ]}
@@ -917,7 +917,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
               renaming={rename}
             />
             <LayoutChoice layout={layout} locked={locked} onChange={setLayout} />
-            <ChdChoice chd={chd} locked={locked} onChange={setChd} />
+            <CompressChoice compress={compress} locked={locked} onChange={setCompress} />
             <RenameCards renamePlan={mode === "in-place" ? outputPlan : null} />
             <BundleCards zipPlan={mode === "zip" ? outputPlan : null} />
             <FolderSupportNote canWriteFolders={canWriteFolders} folderHint={folderHint} />

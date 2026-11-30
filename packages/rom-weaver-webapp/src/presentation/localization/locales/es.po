@@ -2245,8 +2245,8 @@ msgstr "Disposición"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.playlist.compressChd"
-msgstr "Comprimir los discos a CHD"
+msgid "ui.playlist.compressDiscs"
+msgstr "Comprimir los discos (CHD, o RVZ para GameCube y Wii)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
