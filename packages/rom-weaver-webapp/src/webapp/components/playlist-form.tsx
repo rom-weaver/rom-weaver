@@ -861,7 +861,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
         onFiles={addFiles}
         supported={[
           {
-            extensions: ["cue", "gdi", "ccd", "mds", "compress", "iso", "cso", "pbp", "rvz"],
+            extensions: ["cue", "gdi", "ccd", "mds", "chd", "iso", "cso", "pbp", "rvz"],
             label: localizer.message("ui.playlist.discFiles"),
           },
         ]}
