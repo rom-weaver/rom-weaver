@@ -68,7 +68,7 @@ const entryOf = (name: string, value: string | FolderTree) =>
       };
 
 /** Drops a folder on the page. Chrome and Edge also hand out a handle for it, which a browser without one leaves out. */
-const dropFolder = (name: string, tree: FolderTree, { withHandle = true } = {}) => {
+const dropFolder = (name: string, tree: FolderTree, { looseFiles = [] as File[], withHandle = true } = {}) => {
   const handle = folderHandle(name, tree);
   fireEvent.drop(document.querySelector("label.drop") as HTMLElement, {
     dataTransfer: {
@@ -80,6 +80,7 @@ const dropFolder = (name: string, tree: FolderTree, { withHandle = true } = {}) 
           kind: "file",
           webkitGetAsEntry: () => entryOf(name, tree),
         },
+        ...looseFiles.map((file) => ({ getAsFile: () => file, kind: "file", webkitGetAsEntry: () => null })),
       ],
     },
   });
@@ -166,6 +167,36 @@ describe("PlaylistForm", () => {
     fireEvent.click(rename);
     await screen.findByRole("button", { name: "Save into folder" });
     expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull();
+  });
+
+  it("keeps a folder dropped with another file as loose discs, since two sources cannot be one folder", async () => {
+    support.canWrite = true;
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("A", { "Game (Disc 1).cue": "one" }, { looseFiles: [new File(["two"], "Game (Disc 2).cue")] });
+
+    await screen.findByRole("button", { name: "Create Game.zip" });
+    expect((screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save into folder" })).toBeNull();
+  });
+
+  it("tells to save into the folder for discs in subfolders only once the playlist can be saved alone", async () => {
+    support.canWrite = true;
+    vi.mocked(planBrowserPlaylist).mockImplementation(async ({ files }) => ({
+      ...PLAN,
+      discs: files.map((entry) => ({ game: "Game", path: entry.path })),
+      entries: files.map((entry) => entry.path),
+    }));
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("B", { "Disc 1": { "Game (Disc 1).cue": "one" }, "Disc 2": { "Game (Disc 2).cue": "two" } });
+    await screen.findByText("Disc 2/Game (Disc 2).cue");
+    await screen.findByRole("button", { name: "Create Game.zip" });
+    const hint = /The discs are in subfolders, so the playlist lists their paths/;
+    expect(screen.queryByText(hint)).toBeNull();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Rename the discs/ }));
+    await screen.findByRole("button", { name: "Save into folder" });
+    expect(screen.getByText(hint)).toBeTruthy();
   });
 
   it("reads a dropped folder as loose discs, with no renaming in place, when the browser gives no folder handle", async () => {

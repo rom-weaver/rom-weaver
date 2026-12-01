@@ -215,10 +215,16 @@ const planPlaylistSource = async ({ request, cachedSurvey, choices, isCurrent }:
 /** The hint under the save options; empty when there is nothing to say. */
 const getFolderHint = (
   localizer: Localizer,
-  { allAtTop, hasFolder, plan }: { allAtTop: boolean; hasFolder: boolean; plan: BrowserPlaylistPlan | null },
+  {
+    allAtTop,
+    hasFolder,
+    mode,
+    plan,
+  }: { allAtTop: boolean; hasFolder: boolean; mode: OutputMode; plan: BrowserPlaylistPlan | null },
 ) => {
   if (!hasFolder) return localizer.message("ui.playlist.hintDropFolder");
-  if (plan && !allAtTop) return localizer.message("ui.playlist.hintSubfolders");
+  // The hint tells the user to save into the folder, which only the playlist-alone mode offers.
+  if (plan && !allAtTop && mode === "m3u") return localizer.message("ui.playlist.hintSubfolders");
   return "";
 };
 
@@ -807,7 +813,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     }),
   });
 
-  const folderHint = getFolderHint(localizer, { allAtTop, hasFolder: !!source?.directory, plan });
+  const folderHint = getFolderHint(localizer, { allAtTop, hasFolder: !!source?.directory, mode, plan });
 
   return (
     <section className="panel" id="playlist-container">
