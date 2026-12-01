@@ -1,7 +1,8 @@
-import { Archive, Disc, FolderOpen, FolderPen, Save } from "lucide-react";
+import { Archive, Disc, FolderPen, Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getErrorMessage } from "../../lib/errors.ts";
+import { getDroppedDirectory } from "../../lib/input/dropped-files.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import type {
@@ -23,7 +24,6 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PlaylistLayout } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 import { useAgentWorkflow } from "../agent/workflow-registry.ts";
-import { trackFilePicker } from "../file-picker-state.ts";
 import { usePlaylistZip } from "../use-playlist-zip.ts";
 
 const PLAYLIST_ACTIVITY_KEY = "playlist";
@@ -72,10 +72,6 @@ type PlaylistFormProps = {
   pageDrop?: PageFileDrop | null;
 };
 
-type DirectoryPickerWindow = Window & {
-  showDirectoryPicker?: (options: { id?: string; mode: "read" | "readwrite" }) => Promise<FileSystemDirectoryHandle>;
-};
-
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
 
 const isAllAtTop = (plan: BrowserPlaylistPlan) => plan.discs.every((disc) => !disc.path.includes("/"));
@@ -111,16 +107,6 @@ const readFolder = async (directory: FileSystemDirectoryHandle, localizer: Local
   };
   await walk(directory, "", 1);
   return files;
-};
-
-/** Files from `<input webkitdirectory>`, with the picked folder's own name taken off their paths. */
-const readFolderInput = (list: FileList) => {
-  const files = Array.from(list);
-  const folderName = files[0]?.webkitRelativePath.split("/")[0] ?? null;
-  return {
-    files: files.map((file) => ({ file, path: file.webkitRelativePath.split("/").slice(1).join("/") || file.name })),
-    folderName,
-  };
 };
 
 type PlaylistActivityInput = {
@@ -231,7 +217,7 @@ const getFolderHint = (
   localizer: Localizer,
   { allAtTop, hasFolder, plan }: { allAtTop: boolean; hasFolder: boolean; plan: BrowserPlaylistPlan | null },
 ) => {
-  if (!hasFolder) return localizer.message("ui.playlist.hintOpenFolder");
+  if (!hasFolder) return localizer.message("ui.playlist.hintDropFolder");
   if (plan && !allAtTop) return localizer.message("ui.playlist.hintSubfolders");
   return "";
 };
@@ -389,19 +375,6 @@ const ErrorNotice = ({ error, onDismiss }: { error: string; onDismiss: () => voi
     </Notice>
   ) : null;
 
-type OpenFolderButtonProps = { opening: boolean; locked: boolean; onClick: () => void };
-
-/** Opens the game's folder, which lets the page save the playlist into it and rename its discs. */
-const OpenFolderButton = ({ opening, locked, onClick }: OpenFolderButtonProps) => {
-  const localizer = useUiLocalizer();
-  return (
-    <button className="btn slim ghost" disabled={locked} onClick={onClick} type="button">
-      <FolderOpen aria-hidden="true" />
-      {localizer.message(opening ? "ui.playlist.openingFolder" : "ui.playlist.openFolder")}
-    </button>
-  );
-};
-
 type PlaylistEntriesProps = {
   plan: BrowserPlaylistPlan | null;
   planning: boolean;
@@ -551,10 +524,10 @@ const SaveActions = ({
         </RunButton>
       ) : null}
       {zipButton}
-      {mode === "m3u" ? (
+      {mode === "m3u" && canSaveToFolder ? (
         <button
           className="btn ghost"
-          disabled={!(canSaveToFolder && actionsReady)}
+          disabled={!actionsReady}
           id="playlist-save-folder"
           onClick={onSaveToFolder}
           type="button"
@@ -592,7 +565,6 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
-  const folderInputRef = useRef<HTMLInputElement | null>(null);
   const handledDropRef = useRef(0);
   const planRunRef = useRef(0);
   const surveyRef = useRef<BrowserPlaylistPlan | null>(null);
@@ -600,7 +572,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const busyRef = useRef(false);
   const nameProblem = checkGameName(name);
 
-  const runAction = async (kind: NonNullable<typeof busy>, action: () => Promise<void>) => {
+  const runAction = useCallback(async (kind: NonNullable<typeof busy>, action: () => Promise<void>) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(kind);
@@ -614,7 +586,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
       busyRef.current = false;
       setBusy(null);
     }
-  };
+  }, []);
 
   const { createZip, disposeZip, downloadZip, keptZip, notice, writtenZip, zipAbortRef, zipPercent } = usePlaylistZip({
     compress,
@@ -726,8 +698,8 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
       setPlan(null);
       setOutputPlan(null);
       setOutputReason("");
-      // Renaming moves files, so a new folder starts without the last folder's choice.
-      setRename(false);
+      // A folder the page can write to starts with renaming on; anything else starts without it.
+      setRename(!!next?.directory && canWritePlaylistFolders());
       setGame("");
       setError("");
       setDone("");
@@ -736,12 +708,24 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     [disposeZip],
   );
 
+  const reloadFolder = useCallback(
+    async (directory: FileSystemDirectoryHandle) => {
+      replaceSource({ directory, files: await readFolder(directory, localizer), folderName: directory.name });
+    },
+    [localizer, replaceSource],
+  );
+
   const addFiles = useCallback(
     (files: File[]) => {
       if (busyRef.current || !files.length) return;
+      const directory = getDroppedDirectory(files);
+      if (directory) {
+        void runAction("open", () => reloadFolder(directory));
+        return;
+      }
       replaceSource({ directory: null, files: files.map((file) => ({ file, path: file.name })), folderName: null });
     },
-    [replaceSource],
+    [reloadFolder, replaceSource, runAction],
   );
 
   useEffect(() => {
@@ -750,23 +734,6 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     addFiles(pageDrop.files);
     pageDrop.onConsumed?.();
   }, [addFiles, pageDrop]);
-
-  const openFolder = () => {
-    const picker = (window as DirectoryPickerWindow).showDirectoryPicker;
-    // Check now rather than read canWriteFolders: it is set after the first render, and a click can come first.
-    if (!(canWritePlaylistFolders() && picker)) {
-      folderInputRef.current?.click();
-      return;
-    }
-    void runAction("open", async () => {
-      const directory = await trackFilePicker(() => picker.call(window, { id: "rom-weaver-playlist", mode: "read" }));
-      replaceSource({ directory, files: await readFolder(directory, localizer), folderName: directory.name });
-    });
-  };
-
-  const reloadFolder = async (directory: FileSystemDirectoryHandle) => {
-    replaceSource({ directory, files: await readFolder(directory, localizer), folderName: directory.name });
-  };
 
   const saveToFolder = () => {
     const directory = source?.directory;
@@ -794,8 +761,8 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
         playlist: { fileName: outputPlan.file_name, text: outputPlan.text },
         renames: outputPlan.renames,
       });
-      setRename(false);
       await reloadFolder(directory);
+      setRename(false);
       setDone(
         localizer.messageCount("ui.playlist.doneRenamed", outputPlan.renames.length, {
           fileName: outputPlan.file_name,
@@ -848,8 +815,6 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
       {source ? null : <ErrorNotice error={error} onDismiss={() => setError("")} />}
       <UnifiedDropZone
         addLabel={localizer.message("ui.playlist.addDiscs")}
-        // Below the drop target, not in the header: on phones the whole header is the add-files button.
-        afterDropZone={<OpenFolderButton locked={locked} onClick={openFolder} opening={busy === "open"} />}
         big={!source}
         disabled={locked}
         guide={WORKFLOW_GUIDES.playlist}
@@ -865,26 +830,6 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
             label: localizer.message("ui.playlist.discFiles"),
           },
         ]}
-      />
-      <input
-        aria-hidden="true"
-        className="sr-only"
-        hidden
-        multiple
-        onChange={(event) => {
-          const list = event.currentTarget.files;
-          if (list?.length) {
-            const { files, folderName } = readFolderInput(list);
-            replaceSource({ directory: null, files, folderName });
-          }
-          event.currentTarget.value = "";
-        }}
-        ref={(input) => {
-          folderInputRef.current = input;
-          input?.setAttribute("webkitdirectory", "");
-        }}
-        tabIndex={-1}
-        type="file"
       />
       {source ? null : (
         <GhostSteps

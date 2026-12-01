@@ -2260,8 +2260,8 @@ msgstr "Make playlist"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.playlist.hintOpenFolder"
-msgstr "Open the game's folder to save the playlist into it or rename its discs."
+msgid "ui.playlist.hintDropFolder"
+msgstr "Drop the game's folder to save the playlist into it or rename its discs."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2312,16 +2312,6 @@ msgstr "Can't rename these discs: {reason}"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.cannotZip"
 msgstr "Can't make the ZIP: {reason}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.openingFolder"
-msgstr "Opening folder…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.openFolder"
-msgstr "Open game folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

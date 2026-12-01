@@ -2009,9 +2009,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: '"{folder}" holds more than {max} files. Pick the folder of one game.',
   }),
   "ui.playlist.activityStage": msg({ id: "ui.playlist.activityStage", message: "Make playlist" }),
-  "ui.playlist.hintOpenFolder": msg({
-    id: "ui.playlist.hintOpenFolder",
-    message: "Open the game's folder to save the playlist into it or rename its discs.",
+  "ui.playlist.hintDropFolder": msg({
+    id: "ui.playlist.hintDropFolder",
+    message: "Drop the game's folder to save the playlist into it or rename its discs.",
   }),
   "ui.playlist.hintSubfolders": msg({
     id: "ui.playlist.hintSubfolders",
@@ -2032,8 +2032,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.playlist.renameDiscs": msg({ id: "ui.playlist.renameDiscs", message: "Rename the discs to {name}" }),
   "ui.playlist.cannotRename": msg({ id: "ui.playlist.cannotRename", message: "Can't rename these discs: {reason}" }),
   "ui.playlist.cannotZip": msg({ id: "ui.playlist.cannotZip", message: "Can't make the ZIP: {reason}" }),
-  "ui.playlist.openingFolder": msg({ id: "ui.playlist.openingFolder", message: "Opening folder…" }),
-  "ui.playlist.openFolder": msg({ id: "ui.playlist.openFolder", message: "Open game folder" }),
   "ui.playlist.readingSheets": msg({ id: "ui.playlist.readingSheets", message: "Reading the disc sheets…" }),
   "ui.playlist.discNumber": msg({ id: "ui.playlist.discNumber", message: "Disc {n}" }),
   "ui.playlist.supportNote": msg({

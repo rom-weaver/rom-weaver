@@ -2260,8 +2260,8 @@ msgstr "Crear lista de discos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.playlist.hintOpenFolder"
-msgstr "Abre la carpeta del juego para guardar la lista en ella o renombrar sus discos."
+msgid "ui.playlist.hintDropFolder"
+msgstr "Suelta la carpeta del juego para guardar la lista en ella o renombrar sus discos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2312,16 +2312,6 @@ msgstr "No se pueden renombrar estos discos: {reason}"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.cannotZip"
 msgstr "No se puede crear el ZIP: {reason}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.openingFolder"
-msgstr "Abriendo carpeta…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.openFolder"
-msgstr "Abrir carpeta del juego"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
