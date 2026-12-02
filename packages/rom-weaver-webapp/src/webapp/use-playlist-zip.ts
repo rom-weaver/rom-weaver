@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type {
   BrowserPlaylistPlan,
   PlaylistSourceFile,
@@ -20,7 +20,7 @@ type PlaylistZipInput = PlaylistZipOptions & {
 
 /**
  * Writes the playlist's ZIP and saves it once without a tap.
- * `writtenZip` is null once its choices change. The ZIP is freed unless a write is still saving.
+ * `writtenZip` is null once its choices change or `forgetZip` runs. The ZIP stays kept until it is replaced.
  */
 export function usePlaylistZip({
   compress,
@@ -33,18 +33,16 @@ export function usePlaylistZip({
   runAction,
   setDone,
 }: PlaylistZipInput) {
-  const { disposeZip, isWriting, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
+  const { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
   const threads = useCreateSettings().workers?.threads;
-  const [keptZipChoices, setKeptZipChoices] = useState("");
+  const [keptZipChoices, setKeptZipChoices] = useState<string | null>(null);
   const [zipPercent, setZipPercent] = useState<number | null>(null);
 
   const zipChoices = plan ? JSON.stringify([gameName, plan.discs, compress, layout, rename]) : "";
   const writtenZip = keptZip && keptZipChoices === zipChoices ? keptZip : null;
 
-  // A ZIP for other choices is no use and holds storage. A write that is still saving keeps it until the save returns.
-  useEffect(() => {
-    if (keptZip && keptZipChoices !== zipChoices && !isWriting) disposeZip();
-  }, [disposeZip, isWriting, keptZip, keptZipChoices, zipChoices]);
+  /** Stops offering the kept ZIP, even when the choices come back to the ones it was written for. */
+  const forgetZip = useCallback(() => setKeptZipChoices(null), []);
 
   const createZip = () => {
     if (!(plan && files)) return;
@@ -87,5 +85,5 @@ export function usePlaylistZip({
     });
   };
 
-  return { createZip, disposeZip, downloadZip, keptZip, writtenZip, zipAbortRef, zipPercent };
+  return { createZip, disposeZip, downloadZip, forgetZip, keptZip, writtenZip, zipAbortRef, zipPercent };
 }

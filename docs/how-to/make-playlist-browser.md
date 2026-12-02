@@ -49,7 +49,7 @@ Most emulators name save files after the playlist. Saves made while playing one 
 
 The ZIP is stored without compression. Building it needs free browser storage about the size of the discs. With compression on, it also needs room for the compressed discs. If storage runs out, the page reports it and removes the partial ZIP.
 
-The finished ZIP stays in storage. Making another ZIP, removing or adding discs, or reloading the page frees it. Until then, the page asks before you leave or reload it.
+The finished ZIP stays in storage, even after a changed choice takes its download button away. Making another ZIP, opening other files or a folder in place of the discs, removing the last disc, or reloading the page frees it. Until then, the page asks before you leave or reload it.
 
 ## Download the playlist alone
 

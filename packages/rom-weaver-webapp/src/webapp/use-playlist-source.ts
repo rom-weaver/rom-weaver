@@ -34,12 +34,14 @@ type PlaylistSourceInput = {
   setSource: Dispatch<SetStateAction<PlaylistSource | null>>;
   setRemoved: Dispatch<SetStateAction<ReadonlySet<string>>>;
   setDismissedRefusal: (key: string) => void;
-  /** The discs the playlist lists now, in order. */
-  listed: readonly string[];
+  /** The track files that go with each listed disc. */
+  companions: ReadonlyMap<string, readonly PlaylistSourceFile[]>;
   busyRef: { current: boolean };
   runAction: (kind: "open", action: () => Promise<void>) => Promise<void>;
-  /** Frees what the last output made. */
+  /** Clears the written output and the notices. */
   clearOutput: () => void;
+  /** Frees the written ZIP, for files that replace the ones on the page. */
+  disposeZip: () => void;
   /** Forgets every plan, for files unlike the last ones. */
   resetPlan: () => void;
   /** Reads the discs of the next files again, keeping the plans on show. */
@@ -50,8 +52,9 @@ type PlaylistSourceInput = {
 const usePlaylistSource = ({
   busyRef,
   clearOutput,
+  companions,
+  disposeZip,
   forgetSurvey,
-  listed,
   localizer,
   pageDrop,
   resetPlan,
@@ -68,12 +71,13 @@ const usePlaylistSource = ({
   const replaceSource = useCallback(
     (next: PlaylistSource | null) => {
       clearOutput();
+      disposeZip();
       resetPlan();
       setSource(next);
       setRemoved(new Set());
       setDismissedRefusal("");
     },
-    [clearOutput, resetPlan, setDismissedRefusal, setRemoved, setSource],
+    [clearOutput, disposeZip, resetPlan, setDismissedRefusal, setRemoved, setSource],
   );
 
   /** Plans again with other loose files. The plan on show stays until the new one is ready. */
@@ -138,7 +142,7 @@ const usePlaylistSource = ({
     replaceSource({ directory: null, files, folderName });
   };
 
-  /** Leaves a disc out. An opened folder keeps the file and notes it as left out. A loose disc is dropped. */
+  /** Leaves a disc out. An opened folder keeps the file and notes it as left out. A loose disc goes with its tracks. */
   const removeDisc = (path: string) => {
     if (!source || busyRef.current) return;
     if (source.folderName) {
@@ -146,10 +150,9 @@ const usePlaylistSource = ({
       setRemoved((previous) => new Set(previous).add(path));
       return;
     }
-    const files = source.files.filter((entry) => entry.path !== path);
-    // With no plan nothing is listed. The files that remain stay for the next plan.
-    const lastDisc = listed.length > 0 && listed.every((disc) => disc === path);
-    if (files.length && !lastDisc) changeFiles(files);
+    const leaving = new Set([path, ...(companions.get(path) ?? []).map((track) => track.path)]);
+    const files = source.files.filter((entry) => !leaving.has(entry.path));
+    if (files.length) changeFiles(files);
     else replaceSource(null);
   };
 

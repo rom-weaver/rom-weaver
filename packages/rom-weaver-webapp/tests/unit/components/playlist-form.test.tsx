@@ -186,7 +186,7 @@ describe("PlaylistForm", () => {
     );
   });
 
-  it("clears the written ZIP when a choice changes, and does not bring it back when the choice returns", async () => {
+  it("clears the written ZIP when a choice changes, keeps it stored, and does not bring it back when the choice returns", async () => {
     const output = zipOutput();
     support.writeZip.mockResolvedValue(output);
     render(<PlaylistForm onSessionChange={vi.fn()} />);
@@ -196,11 +196,12 @@ describe("PlaylistForm", () => {
     await createButton();
     expect(screen.queryByRole("button", { name: /^Download Game\.zip/ })).toBeNull();
     expect(output.saveAs).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(output.dispose).toHaveBeenCalledTimes(1));
 
     choose("Rename", "on");
-    await createButton();
+    await readyButton("Create Game.zip");
     expect(screen.queryByRole("button", { name: /^Download Game\.zip/ })).toBeNull();
+    // Freeing it could cancel a download the browser is still reading.
+    expect(output.dispose).not.toHaveBeenCalled();
   });
 
   it("offers in folder only for a folder the browser can write to", async () => {
@@ -450,10 +451,10 @@ describe("PlaylistForm", () => {
     expect(screen.queryByRole("button", { name: "Remove Game (Disc 3).cue" })).toBeNull();
   });
 
-  it("leaves a removed loose disc out of the plan, and starts over when the last disc goes", async () => {
+  it("leaves a removed loose disc and its track out of the plan, and starts over when the last disc goes", async () => {
     planEveryFile();
     render(<PlaylistForm onSessionChange={vi.fn()} />);
-    addLooseDiscs("Game (Disc 1).cue", "Game (Disc 2).cue");
+    addLooseDiscs("Game (Disc 1).cue", "Game (Disc 1).bin", "Game (Disc 2).cue", "Game (Disc 2).bin");
     await screen.findByRole("button", { name: "Remove Game (Disc 2).cue" });
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Game (Disc 1).cue" }));
@@ -464,12 +465,27 @@ describe("PlaylistForm", () => {
           .mocked(planBrowserPlaylist)
           .mock.calls.at(-1)?.[0]
           .files.map((entry) => entry.path),
-      ).toEqual(["Game (Disc 2).cue"]),
+      ).toEqual(["Game (Disc 2).cue", "Game (Disc 2).bin"]),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Game (Disc 2).cue" }));
     expect(screen.getByLabelText("Drop the discs of one game")).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "Output format" })).toBeNull();
+  });
+
+  it("keeps a disc added while the next plan runs when the disc listed before it is taken out", async () => {
+    planEveryFile();
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    addLooseDiscs("Game (Disc 1).cue");
+    const removeFirst = await screen.findByRole("button", { name: "Remove Game (Disc 1).cue" });
+
+    // The plan still lists only the first disc when the remove tap comes.
+    addLooseDiscs("Game (Disc 2).cue");
+    fireEvent.click(removeFirst);
+
+    await screen.findByRole("button", { name: "Remove Game (Disc 2).cue" });
+    expect(screen.queryByRole("button", { name: "Remove Game (Disc 1).cue" })).toBeNull();
+    expect(screen.queryByLabelText("Drop the discs of one game")).toBeNull();
   });
 
   it("opens a game folder as a card with a Files drawer, and notes the discs, tracks, and files it does not use", async () => {
@@ -871,9 +887,9 @@ describe("PlaylistForm", () => {
 
     choose("Rename", "keep");
     const again = await readyButton("Create Game.zip");
-    // A changed choice already freed the first ZIP.
-    await waitFor(() => expect(first.dispose).toHaveBeenCalledTimes(1));
+    expect(first.dispose).not.toHaveBeenCalled();
     fireEvent.click(again);
+    await waitFor(() => expect(first.dispose).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(secondWrite.finish).not.toBeNull());
     expect(second.saveAs).not.toHaveBeenCalled();
     secondWrite.finish?.();
@@ -883,14 +899,18 @@ describe("PlaylistForm", () => {
     expect(first.dispose).toHaveBeenCalledTimes(1);
   });
 
-  it("frees the ZIP when other discs are added to the page", async () => {
+  it("stops offering the ZIP when discs are added, and frees it when a folder replaces the discs", async () => {
     const output = zipOutput();
     support.writeZip.mockResolvedValue(output);
     render(<PlaylistForm onSessionChange={vi.fn()} />);
     await createZip(await dropDiscs());
 
     addLooseDiscs("Game (Disc 3).cue");
-    expect(output.dispose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /^Download Game\.zip/ })).toBeNull();
+    expect(output.dispose).not.toHaveBeenCalled();
+
+    dropFolder("Other", { "Other (Disc 1).cue": "one" });
+    await waitFor(() => expect(output.dispose).toHaveBeenCalledTimes(1));
   });
 
   it("says why the discs cannot be renamed into a ZIP, and holds the download", async () => {
@@ -1066,7 +1086,7 @@ describe("PlaylistForm", () => {
     expect(output.saveAs).not.toHaveBeenCalled();
   });
 
-  it("frees a ZIP once its save ends when Identify renamed the game while it was saving", async () => {
+  it("keeps a ZIP stored but stops offering it when Identify renames the game while it is saving", async () => {
     const output = zipOutput();
     const saving: { finish: (() => void) | null } = { finish: null };
     output.saveAs.mockImplementation(
@@ -1101,8 +1121,9 @@ describe("PlaylistForm", () => {
     expect(output.dispose).not.toHaveBeenCalled();
 
     saving.finish?.();
-    await waitFor(() => expect(output.dispose).toHaveBeenCalledTimes(1));
+    await screen.findByRole("button", { name: "Create Final Fantasy VII.zip" });
     expect(screen.queryByRole("button", { name: /^Download / })).toBeNull();
+    expect(output.dispose).not.toHaveBeenCalled();
   });
 
   it("shows the ZIP's progress and cancels it without an error or a saved file", async () => {
@@ -1162,6 +1183,10 @@ describe("PlaylistForm", () => {
     await createZip(create);
     expect(onSessionChange).toHaveBeenLastCalledWith(true);
     addLooseDiscs("Game (Disc 3).cue");
+    await readyButton("Create Game.zip");
+    expect(onSessionChange).toHaveBeenLastCalledWith(true);
+
+    dropFolder("Other", { "Other (Disc 1).cue": "one" });
     await waitFor(() => expect(onSessionChange).toHaveBeenLastCalledWith(false));
   });
 

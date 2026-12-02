@@ -314,32 +314,34 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const { companions, discs } = usePlaylistDiscs(source, plan, planned.survey);
   const error = actionError || planError;
 
-  const { createZip, disposeZip, downloadZip, keptZip, writtenZip, zipAbortRef, zipPercent } = usePlaylistZip({
-    compress,
-    files: source?.files,
-    gameName: getGameName(plan),
-    layout,
-    localizer,
-    plan,
-    rename,
-    runAction,
-    setDone,
-  });
+  const { createZip, disposeZip, downloadZip, forgetZip, keptZip, writtenZip, zipAbortRef, zipPercent } =
+    usePlaylistZip({
+      compress,
+      files: source?.files,
+      gameName: getGameName(plan),
+      layout,
+      localizer,
+      plan,
+      rename,
+      runAction,
+      setDone,
+    });
 
-  /** Frees the written ZIP and the notice, as any change to the choices does. */
+  /** Clears the written output and the notice, as any change to the choices does. */
   const clearOutput = useCallback(() => {
-    disposeZip();
+    forgetZip();
     setDone("");
     setActionError("");
-  }, [disposeZip, setActionError, setDone]);
+  }, [forgetZip, setActionError, setDone]);
 
   const listed = useMemo(() => (plan?.discs ?? []).map((disc) => disc.path), [plan]);
   const { addFiles, folderInputRef, openFolder, openFolderFiles, reloadFolder, removeDisc, replaceSource } =
     usePlaylistSource({
       busyRef,
       clearOutput,
+      companions,
+      disposeZip,
       forgetSurvey: planned.forgetSurvey,
-      listed,
       localizer,
       pageDrop,
       resetPlan: planned.resetPlan,
