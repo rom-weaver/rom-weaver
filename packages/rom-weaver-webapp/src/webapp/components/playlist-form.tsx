@@ -411,8 +411,16 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
 
   const refusedKey = planned.refused.join("\n");
   const nameNeeded = !plan && !!source && planError.includes(GAME_NAME_NEEDED);
-  const errorNotice = <ErrorNotice error={error} onDismiss={() => setActionError("")} />;
-  // Clear the output first, so a ZIP is never kept for choices that have changed.
+  const errorNotice = (
+    <ErrorNotice
+      error={error}
+      onDismiss={() => {
+        setActionError("");
+        planned.clearPlanError();
+      }}
+    />
+  );
+  // Hide the output first, so a ZIP is not offered for choices that have changed.
   const changeChoice =
     <Value,>(set: (value: Value) => void) =>
     (value: Value) => {

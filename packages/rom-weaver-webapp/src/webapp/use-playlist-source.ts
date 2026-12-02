@@ -138,8 +138,10 @@ const usePlaylistSource = ({
 
   /** Files from `<input webkitdirectory>`, for a browser that cannot hand out a folder handle. */
   const openFolderFiles = (list: FileList) => {
-    const { files, folderName } = readFolderInput(list);
-    replaceSource({ directory: null, files, folderName });
+    void runAction("open", async () => {
+      const { files, folderName } = readFolderInput(list, localizer);
+      replaceSource({ directory: null, files, folderName });
+    });
   };
 
   /** Leaves a disc out. An opened folder keeps the file and notes it as left out. A loose disc goes with its tracks. */

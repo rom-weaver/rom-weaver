@@ -119,7 +119,10 @@ const usePlaylistPlan = ({ choices, removed, source, typedName }: PlaylistPlanIn
     setPlanError("");
   }, []);
 
+  const clearPlanError = useCallback(() => setPlanError(""), []);
+
   return {
+    clearPlanError,
     forgetSurvey,
     identification,
     identifiedName,

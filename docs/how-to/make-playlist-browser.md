@@ -41,7 +41,7 @@ The ZIP also holds the track files their `.cue` or `.gdi` sheets name. A LibCryp
 11. When the write ends, the browser saves the ZIP and the button becomes **Download `<game>.zip`** with the file's size. If the browser did not save it, which can happen in an installed iOS web app, select that button.
 12. Unzip it where your frontend reads games.
 
-Changing the format, name, or any option clears a finished ZIP. Make it again.
+Changing the format, name, or any option hides a finished ZIP's download. Make it again.
 
 In subfolders, **Flat** moves each disc to the top of the ZIP. Its playlist then lists bare file names.
 

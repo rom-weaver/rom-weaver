@@ -74,9 +74,11 @@ const chooseDiscs = (
   survey: BrowserPlaylistPlan,
   { game, removed }: Pick<PlanRequest, "game" | "removed">,
 ): ChosenDiscs => {
-  const chosenGame = game || survey.discs[0]?.game || "";
+  const available = survey.discs.filter((disc) => !removed.has(disc.path));
+  const hasLockedGame = !!game && available.some((disc) => disc.game === game);
+  const chosenGame = hasLockedGame ? game : (available[0]?.game ?? (game || survey.discs[0]?.game || ""));
   const refused = survey.discs.filter((disc) => disc.game !== chosenGame).map((disc) => disc.path);
-  const kept = survey.discs.filter((disc) => disc.game === chosenGame && !removed.has(disc.path));
+  const kept = available.filter((disc) => disc.game === chosenGame);
   const keepsAll = kept.length === survey.discs.length;
   return { discs: keepsAll ? undefined : kept.map((disc) => disc.path), game: chosenGame, refused };
 };

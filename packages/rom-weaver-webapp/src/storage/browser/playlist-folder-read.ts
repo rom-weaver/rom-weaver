@@ -1,7 +1,7 @@
 import type { Localizer } from "../../presentation/localization/index.ts";
 import type { PlaylistSourceFile } from "../../platform/browser/browser-playlist-api.ts";
 
-// A game folder holds discs, their tracks, and maybe one folder per disc. Deeper trees are not games.
+// A game folder holds discs, their tracks, and up to two nested folder levels. Deeper trees are not games.
 const MAX_FOLDER_DEPTH = 3;
 const MAX_FOLDER_FILES = 2000;
 
@@ -27,13 +27,21 @@ const readFolder = async (directory: FileSystemDirectoryHandle, localizer: Local
 };
 
 /** Files from `<input webkitdirectory>`, with the picked folder's own name taken off their paths. */
-const readFolderInput = (list: FileList) => {
-  const files = Array.from(list);
-  const folderName = files[0]?.webkitRelativePath.split("/")[0] ?? null;
-  return {
-    files: files.map((file) => ({ file, path: file.webkitRelativePath.split("/").slice(1).join("/") || file.name })),
-    folderName,
-  };
+const readFolderInput = (list: FileList, localizer: Localizer) => {
+  const rawFiles = Array.from(list);
+  const folderName = rawFiles[0]?.webkitRelativePath.split("/")[0] ?? null;
+  const files: PlaylistSourceFile[] = [];
+  for (const file of rawFiles) {
+    const relativeParts = file.webkitRelativePath.split("/").slice(1).filter(Boolean);
+    if (relativeParts.length > MAX_FOLDER_DEPTH) continue;
+    if (files.length >= MAX_FOLDER_FILES) {
+      throw new Error(
+        localizer.message("ui.playlist.folderTooLarge", { folder: folderName ?? "", max: MAX_FOLDER_FILES }),
+      );
+    }
+    files.push({ file, path: relativeParts.join("/") || file.name });
+  }
+  return { files, folderName };
 };
 
 export { readFolder, readFolderInput };
