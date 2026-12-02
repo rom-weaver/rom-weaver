@@ -155,7 +155,7 @@
     pointer-events: none;
   }
 
-  .rw-app .unified-drop-step > .step-head > .info {
+  .rw-app .unified-drop-step > .step-head > :is(.info, .step-head-buttons) {
     position: relative;
     z-index: 2;
   }
