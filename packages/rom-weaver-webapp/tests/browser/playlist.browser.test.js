@@ -391,9 +391,37 @@ const createAndDownloadZip = async () => {
   return saved;
 };
 
-const typeInto = (input, value) => {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
+/** Types a game name once the Output step is shown. */
+const typeName = async (value) => {
+  await expect.poll(() => document.querySelector("#playlist-name")).toBeTruthy();
+  const field = document.querySelector("#playlist-name");
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, value);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+};
+
+const selectNamed = (label) => document.querySelector(`select[aria-label="${label}"]`);
+
+/** Picks a value in the Output format select or an Options select. Options selects are inert while their drawer is shut. */
+const choose = async (label, value) => {
+  if (label !== "Output format") {
+    const head = [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Options"));
+    if (head?.getAttribute("aria-expanded") !== "true") head?.click();
+  }
+  await expect.poll(() => selectNamed(label)?.disabled).toBe(false);
+  const select = selectNamed(label);
+  select.value = value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+};
+
+const panelText = () => document.querySelector("#playlist-container")?.textContent ?? "";
+
+const dropLooseFiles = async (entries) => {
+  const transfer = new DataTransfer();
+  for (const [name, content] of entries) transfer.items.add(new File([content], name));
+  await expect.poll(() => document.querySelector("#playlist-input-picker")).toBeTruthy();
+  const picker = document.querySelector("#playlist-input-picker");
+  picker.files = transfer.files;
+  picker.dispatchEvent(new Event("change", { bubbles: true }));
 };
 
 const seedFolder = async (folder, files) => {
@@ -469,22 +497,18 @@ test("renames the discs in the picked folder where the browser can move files, a
   await seedFolder(folder, seed);
   if (!canWriteFolders) {
     mountForm();
-    const transfer = new DataTransfer();
-    for (const [name, content] of Object.entries(seed)) transfer.items.add(new File([content], name));
-    await expect.poll(() => document.querySelector("#playlist-input-picker")).toBeTruthy();
-    const picker = document.querySelector("#playlist-input-picker");
-    picker.files = transfer.files;
-    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    await dropLooseFiles(Object.entries(seed));
+    await choose("Rename", "keep");
+    await choose("Discs", "keep");
     const plain = await createAndDownloadZip();
-    expect(document.querySelector("#playlist-download")).toBeNull();
+    // No handle to write to: the format list offers no `in folder`.
+    expect(selectNamed("Output format").value).toBe("zip");
+    expect([...selectNamed("Output format").options].map((option) => option.value)).toEqual(["zip", "m3u"]);
+    expect(document.querySelector("#playlist-save-folder")).toBeNull();
     expect(plain.suggestedFilename).toBe("ff7.zip");
     expect(atob(plain.contentBase64)).toContain("ff7.disc01.cue\nff7.disc02.cue\n");
-    expect(document.querySelector("#playlist-save-folder")).toBeNull();
-    const rename = document.querySelector("#playlist-rename-discs");
-    // The form is still freeing the first ZIP when its download arrives.
-    await expect.poll(() => rename.disabled).toBe(false);
-    rename.click();
-    await expect.poll(() => document.querySelector("#playlist-bundle")).toBeTruthy();
+    await choose("Rename", "on");
+    await expect.poll(() => panelText()).toContain("ff7 (Disc 1).cue");
     const zip = await createAndDownloadZip();
     expect(zip.suggestedFilename).toBe("ff7.zip");
     const text = atob(zip.contentBase64);
@@ -496,24 +520,20 @@ test("renames the discs in the picked folder where the browser can move files, a
 
   mountForm();
   await dropFolder(folder);
-  await expect.poll(() => document.querySelector("#playlist-entries")?.textContent ?? "").toContain("ff7 (Disc 2).cue");
-  typeInto(document.querySelector("#playlist-name"), "Final Fantasy VII");
-  // Renaming is on once a folder the browser can change is dropped.
-  await expect.poll(() => document.querySelector("#playlist-rename-discs").checked).toBe(true);
-  await expect
-    .poll(() => document.querySelector("#playlist-renames")?.textContent ?? "")
-    .toContain("Final Fantasy VII (Disc 1).sbi");
+  await expect.poll(() => panelText()).toContain("ff7.disc02.cue");
+  await choose("Output format", "folder");
+  await typeName("Final Fantasy VII");
+  // Renaming is on by default.
+  await expect.poll(() => selectNamed("Rename").value).toBe("on");
+  await expect.poll(() => panelText()).toContain("Final Fantasy VII (Disc 1).sbi");
   (await enabledButton("#playlist-rename")).click();
-  await expect
-    .poll(() => document.querySelector("#playlist-container")?.textContent ?? "")
-    .toContain("Renamed 5 files");
+  await expect.poll(() => panelText()).toContain("Renamed 5 files");
   // The folder is read again, now with the new playlist beside the renamed discs.
-  await expect
-    .poll(() => document.querySelector("#playlist-entries")?.textContent ?? "")
-    .toContain("Final Fantasy VII (Disc 2).cue");
-  // Wait until the save button is enabled after the folder is read again.
+  await expect.poll(() => panelText()).toContain("Final Fantasy VII (Disc 2).cue");
+  // The files carry the new names, so the rename turns off. The button then saves the playlist alone.
+  await expect.poll(() => selectNamed("Rename").value).toBe("keep");
   await enabledButton("#playlist-save-folder");
-  expect(document.querySelector("#playlist-container")?.textContent ?? "").toContain("Renamed 5 files");
+  expect(panelText()).toContain("Renamed 5 files");
   expect(document.querySelector('#playlist-container [role="alert"]')).toBeNull();
 
   expect(await listFolder(folder)).toEqual({
@@ -529,7 +549,7 @@ test("renames the discs in the picked folder where the browser can move files, a
   });
 });
 
-test("turns the rename choice back on when another folder is dropped", async () => {
+test("keeps the format and rename choices when another folder is dropped", async () => {
   if (!browserCanWriteFolders()) return;
   const root = await navigator.storage.getDirectory();
   folderName = `playlist-folder-${crypto.randomUUID()}`;
@@ -542,37 +562,46 @@ test("turns the rename choice back on when another folder is dropped", async () 
   }
   mountForm();
   await dropFolder(folders[0]);
-  await expect.poll(() => document.querySelector("#playlist-entries")?.textContent ?? "").toContain("ff7 (Disc 2).cue");
-  (await enabledButton("#playlist-rename-discs")).click();
-  await expect.poll(() => document.querySelector("#playlist-rename-discs").checked).toBe(false);
+  await expect.poll(() => panelText()).toContain("disc-set-a");
+  await choose("Output format", "folder");
+  await choose("Rename", "keep");
+  await enabledButton("#playlist-save-folder");
 
   await dropFolder(folders[1]);
-  await expect.poll(() => document.querySelector("#playlist-container")?.textContent ?? "").toContain("disc-set-b");
-  await enabledButton("#playlist-rename-discs");
-  await expect.poll(() => document.querySelector("#playlist-rename-discs").checked).toBe(true);
-  await expect.poll(() => document.querySelector("#playlist-renames")).toBeTruthy();
+  await expect.poll(() => panelText()).toContain("disc-set-b");
+  expect(panelText()).not.toContain("disc-set-a");
+  await enabledButton("#playlist-save-folder");
+  expect(selectNamed("Output format").value).toBe("folder");
+  expect(selectNamed("Rename").value).toBe("keep");
 });
 
 test("plans a playlist for discs named only by number once a game name is typed", async () => {
   mountForm();
-  const transfer = new DataTransfer();
-  for (const [name, content] of [
+  await dropLooseFiles([
     ["Disc 1.cue", sheet("Disc 1.bin")],
     ["Disc 1.bin", track(1)],
     ["Disc 2.cue", sheet("Disc 2.bin")],
     ["Disc 2.bin", track(2)],
-  ]) {
-    transfer.items.add(new File([content], name));
-  }
-  await expect.poll(() => document.querySelector("#playlist-input-picker")).toBeTruthy();
-  const picker = document.querySelector("#playlist-input-picker");
-  picker.files = transfer.files;
-  picker.dispatchEvent(new Event("change", { bubbles: true }));
+  ]);
   await expect
     .poll(() => document.querySelector('#playlist-container [role="alert"]')?.textContent ?? "")
     .toContain("Type a game name");
-  typeInto(document.querySelector("#playlist-name"), "FF7");
+  await typeName("FF7");
+  await choose("Rename", "keep");
+  await choose("Discs", "keep");
   const download = await createAndDownloadZip();
   expect(download.suggestedFilename).toBe("FF7.zip");
   expect(atob(download.contentBase64)).toContain("Disc 1.cue\nDisc 2.cue\n");
+});
+
+test("downloads the playlist alone as a .m3u", async () => {
+  mountForm();
+  await dropLooseFiles(Object.entries(ff7Files()));
+  await typeName("Final Fantasy VII");
+  await choose("Output format", "m3u");
+  await expect.poll(() => selectNamed("Rename")).toBeNull();
+  await enabledButton("#playlist-download-m3u");
+  const download = await commands.clickAndReadDownload("#playlist-download-m3u");
+  expect(download.suggestedFilename).toBe("Final Fantasy VII.m3u");
+  expect(lines(atob(download.contentBase64))).toEqual(["ff7.disc01.cue", "ff7.disc02.cue"]);
 });

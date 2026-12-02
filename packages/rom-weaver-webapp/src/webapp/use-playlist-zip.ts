@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type {
   BrowserPlaylistPlan,
   PlaylistSourceFile,
@@ -9,8 +9,6 @@ import { useCreateSettings } from "../public/react/settings-context.tsx";
 import { useKeptZip } from "./use-kept-zip.ts";
 
 type PlaylistZipInput = PlaylistZipOptions & {
-  /** The notice another action left; it wins over the ZIP's own. */
-  done: string;
   files: PlaylistSourceFile[] | undefined;
   gameName: string;
   localizer: Localizer;
@@ -22,11 +20,10 @@ type PlaylistZipInput = PlaylistZipOptions & {
 
 /**
  * Writes the playlist's ZIP and saves it once without a tap.
- * `writtenZip` is null once the choices it was written for change.
+ * `writtenZip` is null once its choices change or `forgetZip` runs. The ZIP stays kept until it is replaced.
  */
 export function usePlaylistZip({
   compress,
-  done,
   files,
   gameName,
   layout,
@@ -38,11 +35,14 @@ export function usePlaylistZip({
 }: PlaylistZipInput) {
   const { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
   const threads = useCreateSettings().workers?.threads;
-  const [keptZipChoices, setKeptZipChoices] = useState("");
+  const [keptZipChoices, setKeptZipChoices] = useState<string | null>(null);
   const [zipPercent, setZipPercent] = useState<number | null>(null);
 
   const zipChoices = plan ? JSON.stringify([gameName, plan.discs, compress, layout, rename]) : "";
   const writtenZip = keptZip && keptZipChoices === zipChoices ? keptZip : null;
+
+  /** Stops offering the kept ZIP, even when the choices come back to the ones it was written for. */
+  const forgetZip = useCallback(() => setKeptZipChoices(null), []);
 
   const createZip = () => {
     if (!(plan && files)) return;
@@ -81,13 +81,9 @@ export function usePlaylistZip({
     if (!output) return;
     void runAction("download", async () => {
       await saveKeptZip(output);
-      setDone(localizer.message("ui.playlist.doneZip", { fileName: output.fileName }));
+      setDone(localizer.message("ui.playlist.doneDownloaded", { fileName: output.fileName }));
     });
   };
 
-  // A written ZIP is ready to download until another notice replaces it.
-  const readyNotice = writtenZip ? localizer.message("ui.playlist.zipReady", { fileName: writtenZip.fileName }) : "";
-  const notice = done || readyNotice;
-
-  return { createZip, disposeZip, downloadZip, keptZip, notice, writtenZip, zipAbortRef, zipPercent };
+  return { createZip, disposeZip, downloadZip, forgetZip, keptZip, writtenZip, zipAbortRef, zipPercent };
 }

@@ -7,6 +7,9 @@ const FILE_NAME_BYTE_LIMIT = 255;
 const LONGEST_RENAMED_FILE_SUFFIX = " (Disc 99) (Track 99).bin";
 const textEncoder = new TextEncoder();
 
+/** These words end the planner error that asks for a game name. It happens for discs named only by number. */
+const GAME_NAME_NEEDED = "Type a game name";
+
 type GameNameProblem = "characters" | "dot" | "length" | "windows";
 
 /** Why a game name cannot name its playlist and renamed discs; null when it can. */
@@ -20,5 +23,14 @@ const checkGameName = (name: string): GameNameProblem | null => {
   return null;
 };
 
-export { checkGameName };
+// Database titles name one disc of a game: `Final Fantasy VII (USA) (Disc 1)`.
+const DISC_MARKER = /\s*\(Disc \d+(?: of \d+)?\)/gi;
+
+/** The game's name from a database title, without its disc marker. Empty when no file can carry it. */
+const gameNameFromTitle = (title: string) => {
+  const name = title.replace(DISC_MARKER, "").trim();
+  return checkGameName(name) ? "" : name;
+};
+
+export { checkGameName, GAME_NAME_NEEDED, gameNameFromTitle };
 export type { GameNameProblem };

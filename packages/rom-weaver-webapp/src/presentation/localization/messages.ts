@@ -1989,35 +1989,93 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Download a ZIP of the playlist and the discs, renamed and arranged for your frontend. In Chrome or Edge on a computer you can also save the playlist into the game's folder and rename the discs there. Nothing is uploaded.",
   }),
-  "ui.playlist.layoutFlat": msg({
-    id: "ui.playlist.layoutFlat",
-    message: "Beside the discs (RetroArch, Batocera, Recalbox)",
+  "ui.playlist.openFolder": msg({ id: "ui.playlist.openFolder", message: "Open game folder" }),
+  "ui.playlist.gameFolder": msg({ id: "ui.playlist.gameFolder", message: "Game folder" }),
+  "ui.playlist.closeFolder": msg({ id: "ui.playlist.closeFolder", message: "Close the folder" }),
+  "ui.playlist.removeDisc": msg({ id: "ui.playlist.removeDisc", message: "Remove {name}" }),
+  "ui.playlist.refusedDiscs": msg({
+    id: "ui.playlist.refusedDiscs",
+    message:
+      "{count, plural, one {{files} is a disc of another game, so it was not added. A playlist holds the discs of one game.} other {{files} are discs of another game, so they were not added. A playlist holds the discs of one game.}}",
   }),
-  "ui.playlist.layoutFolder": msg({ id: "ui.playlist.layoutFolder", message: "In a game folder (MinUI, muOS)" }),
-  "ui.playlist.layoutM3uFolder": msg({
-    id: "ui.playlist.layoutM3uFolder",
-    message: "In a .m3u folder (ES-DE, RetroDECK)",
+  "ui.playlist.noteLeftOut": msg({ id: "ui.playlist.noteLeftOut", message: "left out" }),
+  "ui.playlist.noteTrack": msg({ id: "ui.playlist.noteTrack", message: "track" }),
+  "ui.playlist.noteNotUsed": msg({ id: "ui.playlist.noteNotUsed", message: "not used" }),
+  "ui.playlist.noteRenamed": msg({ id: "ui.playlist.noteRenamed", message: "renamed" }),
+  "ui.playlist.noteNew": msg({ id: "ui.playlist.noteNew", message: "new" }),
+  "ui.playlist.lineCount": msg({
+    id: "ui.playlist.lineCount",
+    message: "{count, plural, one {# line} other {# lines}}",
   }),
-  "ui.playlist.layoutDiscFolders": msg({ id: "ui.playlist.layoutDiscFolders", message: "One folder per disc (igir)" }),
+  "ui.playlist.discCount": msg({
+    id: "ui.playlist.discCount",
+    message: "{count, plural, one {# disc} other {# discs}}",
+  }),
+  "ui.playlist.canRenameHere": msg({ id: "ui.playlist.canRenameHere", message: "can rename here" }),
+  "ui.playlist.preview": msg({ id: "ui.playlist.preview", message: "Preview" }),
+  "ui.playlist.formatFolder": msg({ id: "ui.playlist.formatFolder", message: "in folder" }),
+  "ui.playlist.rename": msg({ id: "ui.playlist.rename", message: "Rename" }),
+  "ui.playlist.renameKeep": msg({ id: "ui.playlist.renameKeep", message: "Keep the names" }),
+  "ui.playlist.renameIdentified": msg({
+    id: "ui.playlist.renameIdentified",
+    message: "Identified title (Disc N)",
+  }),
+  "ui.playlist.renameGame": msg({ id: "ui.playlist.renameGame", message: "Game name (Disc N)" }),
+  "ui.playlist.discs": msg({ id: "ui.playlist.discs", message: "Discs" }),
+  "ui.playlist.discsKeep": msg({ id: "ui.playlist.discsKeep", message: "Keep as they are" }),
+  "ui.playlist.discsCompress": msg({ id: "ui.playlist.discsCompress", message: "Compress to CHD or RVZ" }),
+  "ui.playlist.readoutOn": msg({ id: "ui.playlist.readoutOn", message: "On" }),
+  "ui.playlist.readoutOff": msg({ id: "ui.playlist.readoutOff", message: "Off" }),
+  "ui.playlist.readoutIdentified": msg({ id: "ui.playlist.readoutIdentified", message: "Identified" }),
+  "ui.playlist.readoutAsIs": msg({ id: "ui.playlist.readoutAsIs", message: "As is" }),
+  "ui.playlist.readoutCompressed": msg({ id: "ui.playlist.readoutCompressed", message: "CHD/RVZ" }),
+  "ui.playlist.readoutInPlace": msg({ id: "ui.playlist.readoutInPlace", message: "In place" }),
+  "ui.playlist.layoutFlat": msg({ id: "ui.playlist.layoutFlat", message: "Flat" }),
+  "ui.playlist.layoutFolder": msg({ id: "ui.playlist.layoutFolder", message: "Game folder" }),
+  "ui.playlist.layoutM3uFolder": msg({ id: "ui.playlist.layoutM3uFolder", message: ".m3u folder" }),
+  "ui.playlist.layoutDiscFolders": msg({ id: "ui.playlist.layoutDiscFolders", message: "Folder per disc" }),
+  "ui.playlist.layoutFlatWhere": msg({
+    id: "ui.playlist.layoutFlatWhere",
+    message: "The playlist goes beside the discs, with no folders.",
+  }),
+  "ui.playlist.layoutFolderWhere": msg({
+    id: "ui.playlist.layoutFolderWhere",
+    message: "The playlist and the discs go in a folder named after the game.",
+  }),
+  "ui.playlist.layoutM3uFolderWhere": msg({
+    id: "ui.playlist.layoutM3uFolderWhere",
+    message: "The playlist and the discs go in a folder named after the playlist, ending in .m3u.",
+  }),
+  "ui.playlist.layoutDiscFoldersWhere": msg({
+    id: "ui.playlist.layoutDiscFoldersWhere",
+    message: "Each disc goes in a folder of its own, beside the playlist.",
+  }),
   "ui.playlist.layout": msg({ id: "ui.playlist.layout", message: "Layout" }),
-  "ui.playlist.compressDiscs": msg({
-    id: "ui.playlist.compressDiscs",
-    message: "Compress the discs (CHD, or RVZ for GameCube and Wii)",
+  "ui.playlist.zipOnly": msg({
+    id: "ui.playlist.zipOnly",
+    message: "Applies to a .zip. In the folder the discs stay where they are, in their format.",
+  }),
+  "ui.playlist.inFolderNote": msg({
+    id: "ui.playlist.inFolderNote",
+    message:
+      "Renaming in the folder keeps each disc in place and in its format, so Discs and Layout apply only to a .zip.",
+  }),
+  "ui.playlist.infoTitle": msg({ id: "ui.playlist.infoTitle", message: "What each format saves" }),
+  "ui.playlist.infoFormats": msg({
+    id: "ui.playlist.infoFormats",
+    message:
+      "A .zip holds the playlist and copies of the discs, renamed after the game, compressed and arranged for your frontend. A .m3u is the playlist alone: put it in the folder that holds the discs.",
+  }),
+  "ui.playlist.infoInFolder": msg({
+    id: "ui.playlist.infoInFolder",
+    message:
+      "With the game folder open in Chrome or Edge, “in folder” renames the discs where they are instead of copying them.",
   }),
   "ui.playlist.folderTooLarge": msg({
     id: "ui.playlist.folderTooLarge",
     message: '"{folder}" holds more than {max} files. Pick the folder of one game.',
   }),
   "ui.playlist.activityStage": msg({ id: "ui.playlist.activityStage", message: "Make playlist" }),
-  "ui.playlist.hintDropFolder": msg({
-    id: "ui.playlist.hintDropFolder",
-    message: "Drop the game's folder to save the playlist into it or rename its discs.",
-  }),
-  "ui.playlist.hintSubfolders": msg({
-    id: "ui.playlist.hintSubfolders",
-    message: "The discs are in subfolders, so the playlist lists their paths. Save it into the folder you opened.",
-  }),
-  "ui.playlist.game": msg({ id: "ui.playlist.game", message: "Game" }),
   "ui.playlist.gameName": msg({ id: "ui.playlist.gameName", message: "Game name" }),
   "ui.playlist.nameCharacters": msg({
     id: "ui.playlist.nameCharacters",
@@ -2029,7 +2087,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.playlist.nameLength",
     message: "That game name is too long for a file name.",
   }),
-  "ui.playlist.renameDiscs": msg({ id: "ui.playlist.renameDiscs", message: "Rename the discs to {name}" }),
   "ui.playlist.cannotRename": msg({ id: "ui.playlist.cannotRename", message: "Can't rename these discs: {reason}" }),
   "ui.playlist.cannotZip": msg({ id: "ui.playlist.cannotZip", message: "Can't make the ZIP: {reason}" }),
   "ui.playlist.readingSheets": msg({ id: "ui.playlist.readingSheets", message: "Reading the disc sheets…" }),
@@ -2040,28 +2097,23 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "Saving into a folder, or renaming discs where they are, needs Chrome or Edge on a computer. In any browser, you can download a ZIP with the playlist and the discs.",
   }),
   "ui.playlist.zipCreate": msg({ id: "ui.playlist.zipCreate", message: "Create {fileName}" }),
-  "ui.playlist.zipReady": msg({
-    id: "ui.playlist.zipReady",
-    message: "{fileName} is ready. If it did not download, select the download button.",
+  "ui.playlist.zipDownloadHint": msg({
+    id: "ui.playlist.zipDownloadHint",
+    message: "If it did not download, select this button",
   }),
-  "ui.playlist.zipDownload": msg({ id: "ui.playlist.zipDownload", message: "Download {fileName}" }),
   "ui.playlist.zipCreating": msg({ id: "ui.playlist.zipCreating", message: "Creating {fileName}…" }),
-  "ui.playlist.zipCreatingPercent": msg({
-    id: "ui.playlist.zipCreatingPercent",
-    message: "Creating {fileName}… {percent}%",
-  }),
   "ui.playlist.renamingDiscs": msg({ id: "ui.playlist.renamingDiscs", message: "Renaming discs…" }),
   "ui.playlist.renameAndSave": msg({ id: "ui.playlist.renameAndSave", message: "Rename discs and save playlist" }),
   "ui.playlist.saving": msg({ id: "ui.playlist.saving", message: "Saving…" }),
-  "ui.playlist.saveToFolder": msg({ id: "ui.playlist.saveToFolder", message: "Save into folder" }),
+  "ui.playlist.saveToFolder": msg({ id: "ui.playlist.saveToFolder", message: "Save playlist into folder" }),
   "ui.playlist.doneSaved": msg({ id: "ui.playlist.doneSaved", message: "Saved {fileName} in {folder}" }),
   "ui.playlist.doneRenamed": msg({
     id: "ui.playlist.doneRenamed",
     message:
       "{count, plural, one {Renamed # file and saved {fileName} in {folder}} other {Renamed # files and saved {fileName} in {folder}}}",
   }),
-  "ui.playlist.doneZip": msg({ id: "ui.playlist.doneZip", message: "Downloaded {fileName}" }),
-  "ui.playlist.addDiscs": msg({ id: "ui.playlist.addDiscs", message: "Replace the discs" }),
+  "ui.playlist.doneDownloaded": msg({ id: "ui.playlist.doneDownloaded", message: "Downloaded {fileName}" }),
+  "ui.playlist.addDiscs": msg({ id: "ui.playlist.addDiscs", message: "Add discs" }),
   "ui.playlist.dropDiscs": msg({ id: "ui.playlist.dropDiscs", message: "Drop the discs of one game" }),
   "ui.playlist.tapDiscs": msg({ id: "ui.playlist.tapDiscs", message: "Tap to add the discs of one game" }),
   "ui.playlist.dropInfo": msg({
@@ -2069,8 +2121,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "A playlist lists each disc of a multi-disc game, so an emulator can change discs.",
   }),
   "ui.playlist.discFiles": msg({ id: "ui.playlist.discFiles", message: "Disc files" }),
-  "ui.playlist.stepPlaylist": msg({ id: "ui.playlist.stepPlaylist", message: "Playlist" }),
-  "ui.playlist.stepSave": msg({ id: "ui.playlist.stepSave", message: "Save" }),
   "ui.about.testTitle": msg({ id: "ui.about.testTitle", message: "About the online ROM tester" }),
   "ui.about.testBody1": msg({
     id: "ui.about.testBody1",

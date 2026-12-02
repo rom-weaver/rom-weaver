@@ -66,6 +66,28 @@ const fitPanelHead = (panel: HTMLElement, head: HTMLElement) => {
 };
 
 /**
+ * Keeps the first step's header buttons (`.step-head-buttons`) out from under the head.
+ * They stop short of it, or take their own row when the title row is full.
+ */
+const clearHeaderButtons = (panel: HTMLElement, head: HTMLElement) => {
+  const stepHead = panel.querySelector<HTMLElement>(".workflow-body .step > .step-head");
+  const buttons = stepHead?.querySelector<HTMLElement>(":scope > .step-head-buttons");
+  const headRect = head.getBoundingClientRect();
+  if (!(stepHead && buttons && headRect.width)) return;
+  stepHead.style.removeProperty("--panel-head-clear");
+  delete stepHead.dataset.buttonsBelow;
+  const reachesHead = () => {
+    const rect = buttons.getBoundingClientRect();
+    return rect.bottom > headRect.top && rect.top < headRect.bottom && rect.right > headRect.left - TITLE_CLEARANCE_PX;
+  };
+  if (!reachesHead()) return;
+  stepHead.style.setProperty("--panel-head-clear", `${Math.ceil(headRect.width + TITLE_CLEARANCE_PX)}px`);
+  if (buttons.getBoundingClientRect().top < headRect.bottom) return;
+  stepHead.style.removeProperty("--panel-head-clear");
+  stepHead.dataset.buttonsBelow = "";
+};
+
+/**
  * Refits whenever the panel, the head, or the mounted form changes size.
  * Without ResizeObserver the media-query floor in workbench.css stands alone.
  */
@@ -76,6 +98,7 @@ const observePanelHeadFit = (head: HTMLElement): (() => void) | undefined => {
   const run = () => {
     frame = 0;
     fitPanelHead(panel, head);
+    clearHeaderButtons(panel, head);
   };
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(run);

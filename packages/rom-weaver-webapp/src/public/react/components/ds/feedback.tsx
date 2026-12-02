@@ -256,6 +256,7 @@ const RunButton = ({
   download,
   ariaLabel,
   id,
+  title,
   type = "button",
 }: {
   onClick?: () => void;
@@ -266,6 +267,8 @@ const RunButton = ({
   /** Accessible label (e.g. the full output filename behind a format-only face). */
   ariaLabel?: string;
   id?: string;
+  /** Hint shown on hover, such as how to download again. */
+  title?: string;
   type?: "button" | "submit";
 }) => {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -280,6 +283,7 @@ const RunButton = ({
       onClick={onClick}
       onPointerDown={pressThroughLayoutShift}
       ref={buttonRef}
+      title={title}
       type={type}
     >
       {icon}
