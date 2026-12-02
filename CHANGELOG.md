@@ -1,5 +1,130 @@
 # Changelog
 
+## [0.26.0](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.26.0) (2026-12-02)
+
+### Highlights
+
+#### New features
+
+* Make playlist is out of beta and downloads a ZIP with the `.m3u` playlist, discs, and rewritten sheets in every browser ([#1855](https://github.com/rom-weaver/rom-weaver/issues/1855))
+
+#### Improvements
+
+* Drop a game folder directly onto Make playlist to load its discs, and configure inputs and output with the same steps as Compress (#1919, #1923)
+* Webapp updates apply automatically without a prompt, load pages faster from offline cache while checking the network, and download only changed files on new releases (#1845, #1846, #1833, #1834)
+* Faster parallel compression and extraction on Linux musl CLI builds ([#1836](https://github.com/rom-weaver/rom-weaver/issues/1836))
+
+#### Fixes
+
+* Compress GameCube and Wii playlist discs to RVZ instead of CHD so Dolphin can load them ([#1907](https://github.com/rom-weaver/rom-weaver/issues/1907))
+* Copy PlayStation LibCrypt `.sbi` files alongside playlist discs ([#1885](https://github.com/rom-weaver/rom-weaver/issues/1885))
+* Rewrite `.gdi` and `.cue` disc sheets with the rebuilt raw track size when applying Dreamcast DCP patches in the CLI and webapp (#1901, #1905)
+* Save multi-file Extract ZIPs with a separate Download button so installed iOS web apps do not lose the share-sheet tap during long writes ([#1898](https://github.com/rom-weaver/rom-weaver/issues/1898))
+* Allow compressing playlist discs to CHD in the browser and honor the Settings thread count (#1897, #1899, #1903)
+* Report GD-ROM as the disc format when probing CHGD CHD images ([#1886](https://github.com/rom-weaver/rom-weaver/issues/1886))
+* Serve uncompressed identify assets to browsers without Brotli support on static hosts and Docker (#1852, #1853)
+
+#### Security
+
+* Update TLS certificate verification (`rustls-webpki` 0.103.17) to fix RUSTSEC-2026-0382 ([#1879](https://github.com/rom-weaver/rom-weaver/issues/1879))
+
+### ⚠ BREAKING CHANGES
+
+* **webapp:** ship a self-hosting zip ([#1851](https://github.com/rom-weaver/rom-weaver/issues/1851))
+
+<details>
+<summary>All changes</summary>
+
+[Compare v0.25.1...v0.26.0](https://github.com/rom-weaver/rom-weaver/compare/v0.25.1...v0.26.0)
+
+### Features
+
+* **webapp:** download playlist as ZIP, end beta ([#1855](https://github.com/rom-weaver/rom-weaver/issues/1855)) ([4fc9638](https://github.com/rom-weaver/rom-weaver/commit/4fc96386170c2d131c23fb2cd5a72114c4ee35c8))
+
+### User Experience
+
+* **webapp:** apply updates without a prompt, load pages from the network first ([#1845](https://github.com/rom-weaver/rom-weaver/issues/1845)) ([f4c1eb3](https://github.com/rom-weaver/rom-weaver/commit/f4c1eb3cee3864d272ed51eb974fd4e5845a77c1))
+* **webapp:** open playlist folders by dropping them ([#1919](https://github.com/rom-weaver/rom-weaver/issues/1919)) ([0f4a4d3](https://github.com/rom-weaver/rom-weaver/commit/0f4a4d31a246c5c74dd3a4bc939ddef68b45a674))
+* **webapp:** race page loads, reload hidden idle tabs, and mark news with a dot ([#1846](https://github.com/rom-weaver/rom-weaver/issues/1846)) ([4aa858e](https://github.com/rom-weaver/rom-weaver/commit/4aa858e776874993f7aa73298bc5391ba4e9d93b))
+* **webapp:** rebuild Make playlist on the shared workflow steps ([#1923](https://github.com/rom-weaver/rom-weaver/issues/1923)) ([33a2c3d](https://github.com/rom-weaver/rom-weaver/commit/33a2c3dfd5c6dcb26eb82af0103d108a3c35ef0a))
+
+### Bug Fixes
+
+* **chd:** report GD-ROM as the disc format of a CHGD CHD ([#1886](https://github.com/rom-weaver/rom-weaver/issues/1886)) ([2d388cd](https://github.com/rom-weaver/rom-weaver/commit/2d388cd3c5699a48fa837ec99cb1a4fb293caf07))
+* **cli:** compress GameCube and Wii playlist discs to RVZ ([#1907](https://github.com/rom-weaver/rom-weaver/issues/1907)) ([a18a1a7](https://github.com/rom-weaver/rom-weaver/commit/a18a1a72272c2be3c2a555809e922eb55bc473d3))
+* **cli:** copy LibCrypt .sbi files with playlist discs ([#1885](https://github.com/rom-weaver/rom-weaver/issues/1885)) ([a98749f](https://github.com/rom-weaver/rom-weaver/commit/a98749f0e8f352ae629541cb39345bc13cf8cfd6))
+* **cli:** explain GDI track offsets in DCP apply ([#1896](https://github.com/rom-weaver/rom-weaver/issues/1896)) ([c510f44](https://github.com/rom-weaver/rom-weaver/commit/c510f44bde42414ded867d673235c0e8426b5a36))
+* **cli:** make disc sheets match the rebuilt DCP track ([#1901](https://github.com/rom-weaver/rom-weaver/issues/1901)) ([9d9de7b](https://github.com/rom-weaver/rom-weaver/commit/9d9de7b924c09cebf177d2b3db653f0f8cb340b9))
+* **docker:** honor rejected encodings ([#1853](https://github.com/rom-weaver/rom-weaver/issues/1853)) ([a337d1e](https://github.com/rom-weaver/rom-weaver/commit/a337d1ea62df82eba6c13939ce3630fc5737530e))
+* give the playlist command a thread budget ([#1897](https://github.com/rom-weaver/rom-weaver/issues/1897)) ([d6bf9cb](https://github.com/rom-weaver/rom-weaver/commit/d6bf9cb28ed7521964e51aebb252938c148a6949))
+* **webapp:** apply the thread setting to playlist CHD writes ([#1899](https://github.com/rom-weaver/rom-weaver/issues/1899)) ([9acca63](https://github.com/rom-weaver/rom-weaver/commit/9acca6392ff87a6d9fc2a556f6b9a4c47b5c8ca1))
+* **webapp:** declare the raw track size in the rebuilt DCP sheet ([#1905](https://github.com/rom-weaver/rom-weaver/issues/1905)) ([f4f58b1](https://github.com/rom-weaver/rom-weaver/commit/f4f58b1b9479e9565607d3995f6728f51f7eea51))
+* **webapp:** fix playlist ZIP progress and save ([#1894](https://github.com/rom-weaver/rom-weaver/issues/1894)) ([04de3fc](https://github.com/rom-weaver/rom-weaver/commit/04de3fc965fe797094eb27804f137caf9d04eb19))
+* **webapp:** keep Identify drawer names in original case ([#1924](https://github.com/rom-weaver/rom-weaver/issues/1924)) ([d3a7b46](https://github.com/rom-weaver/rom-weaver/commit/d3a7b46c5623106dc446acde97194547a036d6fc))
+* **webapp:** keep Opening animation glyphs inside narrow viewports ([#1883](https://github.com/rom-weaver/rom-weaver/issues/1883)) ([44c8222](https://github.com/rom-weaver/rom-weaver/commit/44c8222868bf6ee4c61863714cc38850e2d02189))
+* **webapp:** keep OPFS controls reachable in short windows ([#1884](https://github.com/rom-weaver/rom-weaver/issues/1884)) ([88ed605](https://github.com/rom-weaver/rom-weaver/commit/88ed605bb60a46d09fec50f492377257ed1ec40f))
+* **webapp:** keep retained weave files after parse cleanup ([#1887](https://github.com/rom-weaver/rom-weaver/issues/1887)) ([5738e51](https://github.com/rom-weaver/rom-weaver/commit/5738e51cd141fd5628977a55bb26d9b3c0b28bbf))
+* **webapp:** keep weave files the workflow owns ([#1889](https://github.com/rom-weaver/rom-weaver/issues/1889)) ([947da42](https://github.com/rom-weaver/rom-weaver/commit/947da42ed72406fa89facc8138c0fa9592bb3407))
+* **webapp:** release the last removed Apply patch ([#1892](https://github.com/rom-weaver/rom-weaver/issues/1892)) ([0567f8e](https://github.com/rom-weaver/rom-weaver/commit/0567f8e93b80b53f2fbe89d00609c74985f51963))
+* **webapp:** reserve the thread budget for every playlist write ([#1903](https://github.com/rom-weaver/rom-weaver/issues/1903)) ([026489c](https://github.com/rom-weaver/rom-weaver/commit/026489c6636e3f3ed53e121e543a9e0963fb9b67))
+* **webapp:** save the Extract ZIP with a separate download tap ([#1898](https://github.com/rom-weaver/rom-weaver/issues/1898)) ([b752bdb](https://github.com/rom-weaver/rom-weaver/commit/b752bdb488850e838d184087772f7912c4facd6f))
+* **webapp:** serve raw identify assets ([#1852](https://github.com/rom-weaver/rom-weaver/issues/1852)) ([dafe383](https://github.com/rom-weaver/rom-weaver/commit/dafe383bf46ff83895a1b2986336a52cd8f865ac))
+* **webapp:** stop duplicate pages from being indexed and add guide links ([#1848](https://github.com/rom-weaver/rom-weaver/issues/1848)) ([3a159d3](https://github.com/rom-weaver/rom-weaver/commit/3a159d3441e4d50708ce838fb10254a6e66d0b7d))
+* **webapp:** stop edge caching raw assets ([#1856](https://github.com/rom-weaver/rom-weaver/issues/1856)) ([311b109](https://github.com/rom-weaver/rom-weaver/commit/311b1094961c4a50ee0df94dd14e9432d64b7c33))
+* **webapp:** wrap hero help links in long locales ([#1850](https://github.com/rom-weaver/rom-weaver/issues/1850)) ([0b6776a](https://github.com/rom-weaver/rom-weaver/commit/0b6776afa728bd6fc0dff044c6a9f4827d87c618))
+
+### Security
+
+* **deps:** update rustls-webpki to 0.103.17 ([#1879](https://github.com/rom-weaver/rom-weaver/issues/1879)) ([ed7fac4](https://github.com/rom-weaver/rom-weaver/commit/ed7fac45949cca934060b41947a6556d8f10ca49))
+
+### Localization
+
+* **webapp:** localize the ghost step label ([#1882](https://github.com/rom-weaver/rom-weaver/issues/1882)) ([c30b0ab](https://github.com/rom-weaver/rom-weaver/commit/c30b0ab6f046b112cdc6e0ff975a8ce6c7838065))
+
+### Performance Improvements
+
+* **cli:** use mimalloc on musl builds ([#1836](https://github.com/rom-weaver/rom-weaver/issues/1836)) ([552dc3a](https://github.com/rom-weaver/rom-weaver/commit/552dc3a989b216c376499b44aa1fca224e7d3ced))
+* **wasm:** keep module bytes on version bumps ([#1834](https://github.com/rom-weaver/rom-weaver/issues/1834)) ([f5aaeab](https://github.com/rom-weaver/rom-weaver/commit/f5aaeaba2e52e27ba552b00c4616b3fadf6c18fe))
+* **webapp:** download only changed files on release updates ([#1833](https://github.com/rom-weaver/rom-weaver/issues/1833)) ([09183bd](https://github.com/rom-weaver/rom-weaver/commit/09183bdd0d62aed0bc37a92960bc79a05affa1d1))
+
+### Documentation
+
+* align guides and references with current CLI, webapp, and CI behavior ([#1849](https://github.com/rom-weaver/rom-weaver/issues/1849)) ([56da132](https://github.com/rom-weaver/rom-weaver/commit/56da132edaacc765208c2201a8b9cc92881595bc))
+* fix the rustdoc warnings in cargo doc ([#1895](https://github.com/rom-weaver/rom-weaver/issues/1895)) ([01da484](https://github.com/rom-weaver/rom-weaver/commit/01da48447f3af94adc69c97a5c19d3bdaeb9beb1))
+
+### Dependencies
+
+* bump @types/react from 19.3.0 to 19.3.3 in /packages/rom-weaver-webapp in the react group ([#1908](https://github.com/rom-weaver/rom-weaver/issues/1908)) ([2ae2ec7](https://github.com/rom-weaver/rom-weaver/commit/2ae2ec796117173a43b85294cad8b65f9e785866))
+* bump cross-spawn from 7.0.6 to 7.1.2 in /packages/rom-weaver-webapp ([#1921](https://github.com/rom-weaver/rom-weaver/issues/1921)) ([2071d24](https://github.com/rom-weaver/rom-weaver/commit/2071d24f056e5db81d4f2fb155df9ae89b48b988))
+* bump lzma-rust2 from 0.25.0 to 0.26.0 ([#1915](https://github.com/rom-weaver/rom-weaver/issues/1915)) ([a6a335b](https://github.com/rom-weaver/rom-weaver/commit/a6a335b266b7f952d25a21c602aa6a1260ddd050))
+* bump minimatch from 11.0.5 to 11.0.10 in /packages/rom-weaver-webapp ([#1920](https://github.com/rom-weaver/rom-weaver/issues/1920)) ([59d2d9a](https://github.com/rom-weaver/rom-weaver/commit/59d2d9a168fa2857715d0b90e8cb2e3b132355e2))
+* bump oxlint-tsgolint to 7.0.2008 ([#1918](https://github.com/rom-weaver/rom-weaver/issues/1918)) ([2a95e5d](https://github.com/rom-weaver/rom-weaver/commit/2a95e5dbbceaec9ffa812d0fd301f67db2f66251))
+* bump taiki-e/install-action from 2.90.3 to 2.90.6 in the actions group ([#1842](https://github.com/rom-weaver/rom-weaver/issues/1842)) ([81e73e8](https://github.com/rom-weaver/rom-weaver/commit/81e73e82158fd26a995ee5f92072a22ba28d5ad7))
+* bump taiki-e/install-action from 2.90.6 to 2.90.11 in the actions group ([#1912](https://github.com/rom-weaver/rom-weaver/issues/1912)) ([bf8f43e](https://github.com/rom-weaver/rom-weaver/commit/bf8f43eeba3d1e3ce3d5c4428f3dfd310b2ab03a))
+* bump the build-toolchain group in /packages/rom-weaver-webapp with 4 updates ([#1840](https://github.com/rom-weaver/rom-weaver/issues/1840)) ([639a04c](https://github.com/rom-weaver/rom-weaver/commit/639a04cc43dd5b658271c69d412e6fe5f436ce85))
+* bump the build-toolchain group in /packages/rom-weaver-webapp with 5 updates ([#1910](https://github.com/rom-weaver/rom-weaver/issues/1910)) ([281d92f](https://github.com/rom-weaver/rom-weaver/commit/281d92f91d9fcb436e850298a314445c995bbbff))
+* bump the linting group in /packages/rom-weaver-webapp with 4 updates ([#1841](https://github.com/rom-weaver/rom-weaver/issues/1841)) ([f09ad82](https://github.com/rom-weaver/rom-weaver/commit/f09ad8258236d286ff077c6eb00a8841eafb7689))
+* bump the linting group in /packages/rom-weaver-webapp with 4 updates ([#1911](https://github.com/rom-weaver/rom-weaver/issues/1911)) ([eee1608](https://github.com/rom-weaver/rom-weaver/commit/eee160890c53441554aac35094ed1b7ac4d34118))
+* bump the root-npm group with 2 updates ([#1839](https://github.com/rom-weaver/rom-weaver/issues/1839)) ([8b4691f](https://github.com/rom-weaver/rom-weaver/commit/8b4691f222b1bbe1a6f66d44cd028fb1ff746e84))
+* bump the root-npm group with 3 updates ([#1909](https://github.com/rom-weaver/rom-weaver/issues/1909)) ([d854493](https://github.com/rom-weaver/rom-weaver/commit/d8544936152f05c08ad993971a62e6d654f8a977))
+* bump the rust-dependencies group with 7 updates ([#1843](https://github.com/rom-weaver/rom-weaver/issues/1843)) ([cda5d17](https://github.com/rom-weaver/rom-weaver/commit/cda5d17ab6f77e64d54517a1b80ae205f9c0a343))
+* bump the rust-dependencies group with 8 updates ([#1914](https://github.com/rom-weaver/rom-weaver/issues/1914)) ([400e877](https://github.com/rom-weaver/rom-weaver/commit/400e877f7acc007c191c99548e47927c5d0a85a2))
+* **webapp:** update zod to 4.6.7 ([#1880](https://github.com/rom-weaver/rom-weaver/issues/1880)) ([d013ce0](https://github.com/rom-weaver/rom-weaver/commit/d013ce0f85d3cd01b13a07fe617bad16f47fa312))
+
+<details>
+<summary>Internal</summary>
+
+* **containers:** use the chdman LZMA level in the default codec ([#1900](https://github.com/rom-weaver/rom-weaver/issues/1900)) ([4160f3a](https://github.com/rom-weaver/rom-weaver/commit/4160f3a6c01e74ce67f64bec457392654372c9f9))
+* **docker:** compile dependencies in their own layer ([#1812](https://github.com/rom-weaver/rom-weaver/issues/1812)) ([6da9e1f](https://github.com/rom-weaver/rom-weaver/commit/6da9e1f2ca378e4455cb183bbb059abfea2ad56e))
+* **docker:** find the entry asset when its hash contains a dash ([#1916](https://github.com/rom-weaver/rom-weaver/issues/1916)) ([057f4b8](https://github.com/rom-weaver/rom-weaver/commit/057f4b8c56ce0aea47e31454a7d6192700a67d52))
+* **webapp:** ship a self-hosting zip ([#1851](https://github.com/rom-weaver/rom-weaver/issues/1851)) ([123c6cc](https://github.com/rom-weaver/rom-weaver/commit/123c6cc19254a1684de1fb186c58b59cb0f80840))
+* **webapp:** stop replaced hover transitions failing animation waits ([#1904](https://github.com/rom-weaver/rom-weaver/issues/1904)) ([0bd3b04](https://github.com/rom-weaver/rom-weaver/commit/0bd3b040e40cab4c4ed75e5709ba4442b038556b))
+* **webapp:** stop shell test navigating to example.com ([#1881](https://github.com/rom-weaver/rom-weaver/issues/1881)) ([15b6071](https://github.com/rom-weaver/rom-weaver/commit/15b6071fefca661247c0fb0bc2c5403cc26353f2))
+* **webapp:** wait for the open Settings dialog before measuring toggles ([#1906](https://github.com/rom-weaver/rom-weaver/issues/1906)) ([f5321c0](https://github.com/rom-weaver/rom-weaver/commit/f5321c06dfbf0badd461ad6cc64345ff7dc1f824))
+* **webapp:** wait for the page drop listeners in WebKit tests ([#1902](https://github.com/rom-weaver/rom-weaver/issues/1902)) ([c978370](https://github.com/rom-weaver/rom-weaver/commit/c97837033b7469e386678d48625deece3a623ac8))
+</details>
+</details>
+
 ## [0.25.1](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.25.1) (2026-11-19)
 
 <details>
