@@ -10,16 +10,15 @@ type PlaylistPlanInput = {
   choices: PlaylistChoices;
   /** The files the playlist is made from; nothing is planned without them. */
   source: { files: PlaylistSourceFile[] } | null;
-  /** The game name the user typed; empty when none or when it cannot name a file. */
+  /** The game name the user typed. Empty when none exists or it cannot name a file. */
   typedName: string;
   /** Discs the user took out of an opened folder. */
   removed: ReadonlySet<string>;
 };
 
 /**
- * Plans the playlist again whenever the files, the name, or the choices change, and keeps the
- * latest plans. A newer run wins. New files plan at once; later changes wait for typing to pause.
- * Until a name is typed, the first disc's identified title names the game.
+ * Plans the playlist again when the files, name, or choices change; the newest run wins.
+ * New files plan at once, and later changes wait for typing to pause.
  */
 const usePlaylistPlan = ({ choices, removed, source, typedName }: PlaylistPlanInput) => {
   const { canRename, compress, format, layout, rename } = choices;
@@ -74,7 +73,7 @@ const usePlaylistPlan = ({ choices, removed, source, typedName }: PlaylistPlanIn
             setPlanError("");
           },
           onSurvey: (all, chosen) => {
-            // A survey planned with a name is not cached: the name may change what it holds.
+            // A survey planned with a name is not cached. The name may change what it holds.
             if (!request.name) surveyRef.current = all;
             gameRef.current = chosen.game;
             setSurvey(all);
@@ -114,7 +113,7 @@ const usePlaylistPlan = ({ choices, removed, source, typedName }: PlaylistPlanIn
     forgetIdentity();
   }, [forgetIdentity]);
 
-  /** Keeps the plans on show and the game, but reads the discs of the next files again. */
+  /** Keeps the plans and game on show, but reads the next files' discs again. */
   const forgetSurvey = useCallback(() => {
     surveyRef.current = null;
     setPlanError("");

@@ -12,8 +12,8 @@ const hasSameFiles = (left: readonly PlaylistSourceFile[], right: readonly Playl
   left.length === right.length && left.every((entry, index) => entry === right[index]);
 
 /**
- * The first disc's sheet and the track files it names, once they are found. The array stays the
- * same while those files do, so adding or taking out another disc does not change it.
+ * The first disc's sheet and the track files it names, once found.
+ * Adding or removing another disc keeps the same array while those files stay.
  */
 const useFirstDiscFiles = (files: readonly PlaylistSourceFile[] | undefined, firstDiscPath: string) => {
   const sheet = files?.find((entry) => entry.path === firstDiscPath);
@@ -37,8 +37,8 @@ const useFirstDiscFiles = (files: readonly PlaylistSourceFile[] | undefined, fir
 };
 
 /**
- * Identifies the playlist's first disc in the background. The match stays with the disc it came
- * from, so a name for another first disc is never used.
+ * Identifies the playlist's first disc in the background. The match stays with its disc.
+ * A name for another first disc is never used.
  */
 const usePlaylistIdentity = (files: readonly PlaylistSourceFile[] | undefined, firstDiscPath: string) => {
   const [identity, setIdentity] = useState<DiscIdentity | null>(null);

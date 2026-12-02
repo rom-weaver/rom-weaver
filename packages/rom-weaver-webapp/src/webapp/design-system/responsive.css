@@ -332,11 +332,8 @@
 .apply-output .optsgroup {
   display: contents;
 }
-/* A cell grows by about 0.5rem per character of its longest choice, plus room
-   for the arrow, so a long list takes a row of its own instead of clipping.
-   Every cell also grows by about 0.42rem per bold label character, plus 16px
-   for the insets, or 44px with the gap and info button, so the label is not
-   cut off. Apply and the playlist output share this sizing. */
+/* A cell grows by 0.5rem per character of its longest choice, so long lists get a row.
+   It also grows by 0.42rem per label character, so the label is not cut off. */
 :is(.apply-output, .playlist-output) .ofld {
   --ofld-label-basis: calc(var(--ofld-label-ch, 0) * 0.42rem + 16px);
   flex: 1 1 max(96px, calc(var(--ofld-ch, 0) * 0.5rem + 36px), var(--ofld-label-basis));

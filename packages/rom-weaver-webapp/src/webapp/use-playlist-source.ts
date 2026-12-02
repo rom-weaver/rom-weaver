@@ -18,7 +18,7 @@ type DirectoryPickerWindow = Window & {
   showDirectoryPicker?: (options: { id?: string; mode: "read" | "readwrite" }) => Promise<FileSystemDirectoryHandle>;
 };
 
-/** The listed files plus the added ones. An added file with the path of a listed one is skipped; null when none is new. */
+/** The listed files plus the added ones. An added file with the path of a listed one is skipped. Null when none is new. */
 const mergeFiles = (listed: readonly PlaylistSourceFile[], added: readonly File[]) => {
   const known = new Set(listed.map((entry) => entry.path));
   const fresh = added.filter((file) => !known.has(file.name)).map((file) => ({ file, path: file.name }));
@@ -46,7 +46,7 @@ type PlaylistSourceInput = {
   forgetSurvey: () => void;
 };
 
-/** How the files on the page change: discs added or taken out, and a folder opened, dropped, or closed. */
+/** How files change: discs added or removed, a folder opened, dropped, or closed. */
 const usePlaylistSource = ({
   busyRef,
   clearOutput,
@@ -76,7 +76,7 @@ const usePlaylistSource = ({
     [clearOutput, resetPlan, setDismissedRefusal, setRemoved, setSource],
   );
 
-  /** Plans again with other loose files, keeping the plan on show until the new one is ready. */
+  /** Plans again with other loose files. The plan on show stays until the new one is ready. */
   const changeFiles = useCallback(
     (files: PlaylistSourceFile[]) => {
       if (!source) return;
@@ -122,7 +122,7 @@ const usePlaylistSource = ({
 
   const openFolder = () => {
     const picker = (window as DirectoryPickerWindow).showDirectoryPicker;
-    // Check now rather than read canWriteFolders: it is set after the first render, and a click can come first.
+    // Check now rather than read canWriteFolders. It is set after the first render, and a click can come first.
     if (!(canWritePlaylistFolders() && picker)) {
       folderInputRef.current?.click();
       return;
@@ -138,7 +138,7 @@ const usePlaylistSource = ({
     replaceSource({ directory: null, files, folderName });
   };
 
-  /** Leaves a disc out. An opened folder keeps the file and notes it as left out; a loose disc is dropped. */
+  /** Leaves a disc out. An opened folder keeps the file and notes it as left out. A loose disc is dropped. */
   const removeDisc = (path: string) => {
     if (!source || busyRef.current) return;
     if (source.folderName) {
@@ -147,7 +147,7 @@ const usePlaylistSource = ({
       return;
     }
     const files = source.files.filter((entry) => entry.path !== path);
-    // With no plan nothing is listed, and the files that remain stay for the next plan.
+    // With no plan nothing is listed. The files that remain stay for the next plan.
     const lastDisc = listed.length > 0 && listed.every((disc) => disc === path);
     if (files.length && !lastDisc) changeFiles(files);
     else replaceSource(null);

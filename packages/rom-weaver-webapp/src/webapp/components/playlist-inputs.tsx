@@ -21,7 +21,7 @@ type DiscCardsProps = {
   onRemove: (path: string) => void;
 };
 
-/** One card per disc in playlist order, each with a button that leaves the disc out. */
+/** One card per disc in playlist order. Each card has a button that leaves the disc out. */
 const DiscCards = ({ discs, identification, locked, onRemove }: DiscCardsProps) => {
   const localizer = useUiLocalizer();
   return (
@@ -54,7 +54,7 @@ const DiscCards = ({ discs, identification, locked, onRemove }: DiscCardsProps) 
 
 type LooseFileCardsProps = { files: readonly PlaylistDisc[]; locked: boolean; onRemove: (path: string) => void };
 
-/** One card per added file, for files that make no playlist, so they can still be taken out. */
+/** One card per added file that makes no playlist. Each can still be taken out. */
 const LooseFileCards = ({ files, locked, onRemove }: LooseFileCardsProps) => {
   const localizer = useUiLocalizer();
   return (
@@ -110,7 +110,7 @@ const FolderCard = ({ canRename, folderName, locked, onClose, tree }: FolderCard
   );
 };
 
-/** Opens the game's folder, which lets the page rename its discs and save the playlist into it. */
+/** Opens the game's folder. The page can then rename its discs and save the playlist into it. */
 const OpenFolderButton = ({ locked, onClick }: { locked: boolean; onClick: () => void }) => {
   const localizer = useUiLocalizer();
   return (
@@ -157,7 +157,7 @@ type PlaylistInputsStepProps = {
   onDismissRefused: () => void;
 };
 
-/** The Inputs step: the drop zone, the opened folder and the discs as cards, and the notice for refused discs. */
+/** The Inputs step: drop zone, opened folder, disc cards, and refused-disc notice. */
 const PlaylistInputsStep = ({
   canRename,
   discs,

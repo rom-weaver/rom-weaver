@@ -21,7 +21,7 @@ const textBytes = (text: string) => new TextEncoder().encode(text).length;
 
 const getStem = (path: string) => path.replace(/\.[^./]*$/, "");
 
-/** Rows for the entries in the order given, with a folder row before the first entry in it. */
+/** Rows for the entries in the order given. A folder row comes before the first entry in it. */
 const buildTree = (entries: readonly TreeEntry[], localizer: Localizer, root?: string): PlaylistTree => {
   const offset = root ? 1 : 0;
   const rows: PathTreeRow[] = root ? [{ depth: 0, key: `dir:/${root}`, name: `${root}/` }] : [];
@@ -50,8 +50,8 @@ const buildTree = (entries: readonly TreeEntry[], localizer: Localizer, root?: s
 };
 
 /**
- * The track files that go with each disc: the ones its sheet names, and the files beside it that
- * share its name (`Game.img` and `Game.sub` for `Game.ccd`).
+ * The track files for each disc: those its sheet names and files sharing its name.
+ * `Game.img` and `Game.sub` go with `Game.ccd`.
  */
 const getDiscCompanions = (
   files: readonly PlaylistSourceFile[],
@@ -83,13 +83,13 @@ type FolderTreeInput = {
   localizer: Localizer;
 };
 
-/** Orders paths by code unit, so the same files list the same way in every locale. */
+/** Orders paths by code unit, so every locale lists the same files the same way. */
 const comparePaths = (left: string, right: string) => {
   if (left === right) return 0;
   return left < right ? -1 : 1;
 };
 
-/** The opened folder: each disc noted with its number, its tracks, and the files the playlist does not use. */
+/** The opened folder, with each disc's number and tracks noted and unused files marked. */
 const buildFolderTree = ({ companions, files, folderName, leftOut, listed, localizer }: FolderTreeInput) => {
   const tracks = new Set([...companions.values()].flatMap((track) => track.map((entry) => entry.path)));
   const getNote = (path: string) => {
@@ -126,7 +126,7 @@ const getCompressedNote = (path: string) => {
 
 type BundleFile = BrowserPlaylistPlan["bundle"][number];
 
-/** A bundle file's size in bytes: its new text, its source's size, or the playlist's text; unknown once compressed. */
+/** A bundle file's size in bytes: its new text, source size, or playlist text. Unknown once compressed. */
 const getBundleFileSize = (file: BundleFile, sourceSizes: ReadonlyMap<string, number>, playlistText: string) => {
   if (getCompressedNote(file.path)) return undefined;
   if (file.text) return textBytes(file.text);
@@ -178,7 +178,7 @@ const buildFolderOutputTree = ({ files, folderName, localizer, outputPlan, plan 
   );
 };
 
-/** What the playlist saves: the ZIP's files, the opened folder as it will be, or the lone playlist. */
+/** What the playlist saves: the ZIP's files, the folder after saving, or the playlist alone. */
 const buildOutputTree = (input: OutputTreeInput): PlaylistTree => {
   const { format, localizer, plan } = input;
   if (format === "zip") return buildZipTree(input);

@@ -17,7 +17,7 @@ type PlaylistSaveInput = {
   onRenamed: () => void;
 };
 
-/** The saves that are not a ZIP: the playlist into the opened folder, the discs renamed in it, or the playlist as a download. */
+/** The non-ZIP saves: playlist into the folder, rename in it, or playlist download. */
 const usePlaylistSaves = ({
   localizer,
   onRenamed,

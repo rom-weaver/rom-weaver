@@ -95,7 +95,7 @@ const dropFolder = (name: string, tree: FolderTree, { looseFiles = [] as File[],
   });
 };
 
-/** Plans every disc file it is given as a disc of one game, as the planner does for files of one name. */
+/** Plans every given disc file as a disc of one game. The planner does the same for files of one name. */
 const planEveryFile = () =>
   vi.mocked(planBrowserPlaylist).mockImplementation(async ({ discs, files }) => {
     const paths = discs ?? files.filter((entry) => entry.path.endsWith(".cue")).map((entry) => entry.path);
@@ -160,7 +160,7 @@ describe("PlaylistForm", () => {
     expect(output.prepareDownload).toHaveBeenCalledTimes(1);
     expect(output.saveAs).toHaveBeenCalledTimes(1);
     expect(output.saveAs).toHaveBeenCalledWith({ fileName: "Game.zip" });
-    // The hint for a download that did not start is the button's title, not a notice.
+    // The hint for an unstarted download is the button's title, not a notice.
     expect(download.getAttribute("title")).toBe("If it did not download, select this button");
     expect(download.textContent).toContain("2.05 KB");
     expect(screen.queryByText(/is ready/)).toBeNull();

@@ -10,7 +10,7 @@ type SheetTracks = ReadonlyMap<string, readonly PlaylistSourceFile[]>;
 
 /**
  * The track files that go with each disc, so a disc's size and the folder's tree count them.
- * The sheets are read after the first render; until then only the files named like the disc count.
+ * Sheets are read after the first render. Until then only files named like the disc count.
  */
 const usePlaylistCompanions = (files: readonly PlaylistSourceFile[] | undefined, discPaths: ReadonlySet<string>) => {
   const [sheetTracks, setSheetTracks] = useState<SheetTracks>(new Map());

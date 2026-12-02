@@ -66,8 +66,8 @@ const fitPanelHead = (panel: HTMLElement, head: HTMLElement) => {
 };
 
 /**
- * Keeps the first step's header buttons (`.step-head-buttons`) out from under the head: they stop short
- * of it, or take a row of their own under the title when the row has no room for both.
+ * Keeps the first step's header buttons (`.step-head-buttons`) out from under the head.
+ * They stop short of it, or take their own row when the title row is full.
  */
 const clearHeaderButtons = (panel: HTMLElement, head: HTMLElement) => {
   const stepHead = panel.querySelector<HTMLElement>(".workflow-body .step > .step-head");

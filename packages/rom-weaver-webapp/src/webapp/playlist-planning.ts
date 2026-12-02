@@ -14,7 +14,7 @@ const isAllAtTop = (plan: BrowserPlaylistPlan) => plan.discs.every((disc) => !di
 /** Whether the rename gives its file a new name. The planner also lists files that already have their final name. */
 const isNameChange = (rename: BrowserPlaylistPlan["renames"][number]) => rename.from !== rename.to;
 
-/** Whether the plan lists renames and none changes a name, so renaming the discs would change no file. */
+/** Whether the plan lists renames that all keep the same name. Renaming would then change no file. */
 const keepsEveryName = (plan: BrowserPlaylistPlan | null) =>
   !!plan && plan.renames.length > 0 && !plan.renames.some(isNameChange);
 
@@ -24,24 +24,24 @@ const getGameName = (plan: BrowserPlaylistPlan | null) => plan?.file_name.replac
 type PlaylistChoices = {
   canRename: boolean;
   compress: boolean;
-  /** The format the user picked; "in folder" is only kept where the browser and the discs allow it. */
+  /** The format the user picked. "in folder" is kept only where the browser and discs allow it. */
   format: PlaylistFormat;
   layout: PlaylistZipOptions["layout"];
   rename: boolean;
 };
 
-/** Saving into the folder needs a folder the page can write to, with every disc at its top and the playlist beside them. */
+/** Saving into the folder needs a folder the page can write to. Every disc MUST sit at its top, beside the playlist. */
 const resolveFormat = (
   { canRename, format }: Pick<PlaylistChoices, "canRename" | "format">,
   plan: BrowserPlaylistPlan | null,
 ) => (format === "folder" && !(canRename && plan && isAllAtTop(plan)) ? "zip" : format);
 
-/** What one planning run reads: the files, the game, the name to plan with, and the planner the run loaded. */
+/** What one planning run reads: files, game, planning name, and the loaded planner. */
 type PlanRequest = {
   files: readonly PlaylistSourceFile[];
   /** The game the playlist holds; empty for the first game the files hold. */
   game: string;
-  /** The typed or identified game name; empty when none or when it cannot name a file. */
+  /** The typed or identified game name. Empty when none exists or it cannot name a file. */
   name: string;
   /** Discs the user took out of an opened folder. */
   removed: ReadonlySet<string>;
@@ -49,7 +49,7 @@ type PlanRequest = {
   signal: AbortSignal;
 };
 
-/** What a planning run changes about the playlist it plans: its output, and the name that output needs. */
+/** What a run changes about its playlist: the output and the name the output needs. */
 type PlannedOutput = { name?: string; renameInPlace?: boolean; zip?: PlaylistZipOptions };
 
 const planPlaylistDiscs = (request: PlanRequest, discs?: string[], output?: PlannedOutput) =>
@@ -81,7 +81,7 @@ const chooseDiscs = (
   return { discs: keepsAll ? undefined : kept.map((disc) => disc.path), game: chosenGame, refused };
 };
 
-/** The output a format writes: a ZIP, a rename in place, or nothing yet to plan. */
+/** The output a format writes: a ZIP, an in-place rename, or none yet. */
 const getPlannedOutput = (
   format: PlaylistFormat,
   plan: BrowserPlaylistPlan,
@@ -135,7 +135,7 @@ type PlanJob = {
 };
 
 type PlanReport = {
-  /** Every disc the files hold, the game the playlist keeps, and the discs of other games left out. */
+  /** Every disc found, the game the playlist keeps, and other games' discs left out. */
   onSurvey: (survey: BrowserPlaylistPlan, chosen: ChosenDiscs) => void;
   /** The playlist's plan, or null when every disc was taken out. */
   onPlan: (plan: BrowserPlaylistPlan | null) => void;

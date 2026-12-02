@@ -1,7 +1,7 @@
 import type { Localizer } from "../../presentation/localization/index.ts";
 import type { PlaylistSourceFile } from "../../platform/browser/browser-playlist-api.ts";
 
-// A game folder holds discs, their tracks, and maybe one folder per disc; deeper trees are not games.
+// A game folder holds discs, their tracks, and maybe one folder per disc. Deeper trees are not games.
 const MAX_FOLDER_DEPTH = 3;
 const MAX_FOLDER_FILES = 2000;
 

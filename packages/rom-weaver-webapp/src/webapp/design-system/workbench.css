@@ -96,9 +96,8 @@
   padding: var(--step-pt) var(--pad) 2px;
 }
 /*
- * Steps that put buttons in their header (the emulator, Open game folder) wrap
- * them in this group. They cannot shrink, so on a narrow screen the row needs
- * somewhere to go rather than overflowing.
+ * Steps with header buttons (the emulator, Open game folder) wrap them in this group.
+ * The buttons cannot shrink, so on a narrow screen the row wraps instead of overflowing.
  */
 .rw-app .step-head:has(> .step-head-buttons) {
   flex-wrap: wrap;

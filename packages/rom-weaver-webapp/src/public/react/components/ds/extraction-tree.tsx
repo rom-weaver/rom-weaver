@@ -314,7 +314,7 @@ const ExtractDrawer = ({
   );
 };
 
-/** One row of a file tree: the folders and files a card or an output will hold. */
+/** A row of a file tree: a folder or file a card or output holds. */
 type PathTreeRow = {
   depth: number;
   /** Unique among the rows. */
@@ -335,7 +335,7 @@ type PathTreeDrawerProps = {
   integrated?: boolean;
 };
 
-/** A Files-style drawer over rows the caller built, with a note beside each, rather than an archive's levels. */
+/** A Files-style drawer over rows the caller built, each with a note. The rows are not an archive's levels. */
 const PathTreeDrawer = ({ integrated, label, labelIcon, readouts, rows }: PathTreeDrawerProps) => {
   const depths = rows.map((row) => row.depth);
   return (

@@ -4,7 +4,7 @@ import { normalizePathSeparators } from "../shared/path-utils.ts";
 // A disc sheet is a few lines; a larger file is not one.
 const MAX_SHEET_BYTES = 1024 * 1024;
 const CUE_TRACK_FILE = /^\s*FILE\s+(?:"([^"]+)"|(\S+))/gim;
-// Spaces and tabs only: the first line is the track count, and its newline must not join it to track 1.
+// Spaces and tabs only. The track-count line's newline MUST NOT join it to track 1.
 const GDI_TRACK_FILE = /^[ \t]*\d+[ \t]+\d+[ \t]+\d+[ \t]+\d+[ \t]+(?:"([^"]+)"|(\S+))/gm;
 
 const getSheetPattern = (path: string) => {
@@ -15,7 +15,7 @@ const getSheetPattern = (path: string) => {
 
 const getDirectory = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
 
-/** The track files a `.cue` or `.gdi` names, found beside it; none for any other disc file. */
+/** The track files a `.cue` or `.gdi` names, found beside it. Any other disc file has none. */
 const findTrackFiles = async (sheet: PlaylistSourceFile, files: readonly PlaylistSourceFile[]) => {
   const pattern = getSheetPattern(sheet.path);
   if (!pattern || sheet.file.size > MAX_SHEET_BYTES) return [];

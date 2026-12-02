@@ -56,7 +56,7 @@ type PlaylistOptionsProps = {
   rename: boolean;
   compress: boolean;
   layout: PlaylistLayout;
-  /** Whether the game's name comes from Identify, so Rename names the discs after the identified title. */
+  /** Whether Identify supplies the game's name. If so, Rename names the discs after the identified title. */
   nameFromIdentify: boolean;
   locked: boolean;
   onRename: (rename: boolean) => void;
@@ -76,7 +76,7 @@ type OptionFieldProps = {
   onChange: (value: string) => void;
 };
 
-/** One select of the options grid, sized by its longest choice so none is cut off. */
+/** One select of the options grid, sized to fit its longest choice. */
 const OptionField = ({ choices, disabled, label, onChange, title, value }: OptionFieldProps) => (
   <OutputField
     label={label}
@@ -258,7 +258,7 @@ const ZipAction = ({
       id={writtenZip ? "playlist-download-zip" : "playlist-create-zip"}
       onClick={writtenZip ? onDownloadZip : onCreateZip}
       progress={progress}
-      // The tap that writes the ZIP is too old for iOS to open its share sheet, so this one downloads (#1893).
+      // The tap that writes the ZIP is too old for iOS's share sheet. This tap downloads it (#1893).
       title={writtenZip ? localizer.message("ui.playlist.zipDownloadHint") : undefined}
     >
       {localizer.message("ui.playlist.zipCreate", { fileName: `${getGameName(plan)}.zip` })}
@@ -266,7 +266,7 @@ const ZipAction = ({
   );
 };
 
-/** Renames the discs in the opened folder and saves the playlist there, or saves the playlist alone. */
+/** Renames the discs in the opened folder and saves the playlist there. It can also save the playlist alone. */
 const FolderAction = ({
   onRenameDiscs,
   onSaveToFolder,
@@ -288,7 +288,7 @@ const FolderAction = ({
   );
 };
 
-/** The step's main button: it creates the ZIP, downloads it, saves into the folder, or downloads the playlist. */
+/** The step's main button. It creates or downloads the ZIP, saves into the folder, or downloads the playlist. */
 const PlaylistRunAction = ({ format, plan, ...props }: PlaylistRunActionProps) => {
   if (format === "folder") return <FolderAction {...props} />;
   if (format === "zip") return <ZipAction plan={plan} {...props} />;
@@ -307,7 +307,7 @@ const PlaylistRunAction = ({ format, plan, ...props }: PlaylistRunActionProps) =
 };
 
 type PlaylistOutputStepProps = {
-  /** Null while the discs make no plan yet, which leaves the name to be typed and nothing to run. */
+  /** Null while the discs make no plan yet. The name is then left to type and nothing runs. */
   plan: BrowserPlaylistPlan | null;
   tree: PlaylistTree | null;
   options: PlaylistOptionsProps;
@@ -333,7 +333,7 @@ type PlaylistNoticesProps = Pick<
   "done" | "name" | "nameProblem" | "reason" | "reasonFromRename"
 >;
 
-/** What the step has to say: a name that cannot be used, why the output cannot be made, and what was done. */
+/** The step's messages: a bad name, why no output is possible, and what was done. */
 const PlaylistNotices = ({ done, name, nameProblem, reason, reasonFromRename }: PlaylistNoticesProps) => {
   const localizer = useUiLocalizer();
   return (
@@ -351,15 +351,15 @@ const PlaylistNotices = ({ done, name, nameProblem, reason, reasonFromRename }: 
   );
 };
 
-/** The Options drawer's content; the .m3u has none, and nothing is planned to choose from without a plan. */
+/** The Options drawer's content. The .m3u has none, and without a plan there is nothing to choose from. */
 const getOptionsDrawer = (plan: BrowserPlaylistPlan | null, options: PlaylistOptionsProps) =>
   options.format === "m3u" || !plan
     ? null
     : { children: <PlaylistOptionFields {...options} />, readouts: <PlaylistOptionReadouts {...options} /> };
 
 /**
- * The Output step: the game name, the format and its options, a preview of what is saved, and the action.
- * Without a plan it holds only the name, so discs named by number can be given one.
+ * The Output step: name, format and options, preview, and action.
+ * Without a plan, only the name shows, so number-named discs can get one.
  */
 const PlaylistOutputStep = ({
   action,

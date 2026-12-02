@@ -64,7 +64,7 @@ type ProgressInput = {
   onCancel: () => void;
 };
 
-/** The run's progress while an action writes: the ZIP with its percent and a cancel, or a rename or save with no percent. */
+/** The run's progress while an action writes. A ZIP shows a percent and a cancel; a rename or save has no percent. */
 const getProgress = ({ busy, localizer, onCancel, plan, zipPercent }: ProgressInput): FileProgressProps | undefined => {
   if (busy === "zip") {
     return {
@@ -81,7 +81,7 @@ const getProgress = ({ busy, localizer, onCancel, plan, zipPercent }: ProgressIn
   return undefined;
 };
 
-/** Runs one action at a time, keeping what it is doing, its error, and its notice. */
+/** Runs one action at a time, keeping its current action, error, and notice. */
 const useBusyAction = () => {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState("");
@@ -105,7 +105,7 @@ const useBusyAction = () => {
   return { busy, busyRef, done, error, runAction, setDone, setError };
 };
 
-/** What the page shows of the discs: a card per listed disc with its size, and the tracks that go with each. */
+/** What the page shows of the discs. Each listed disc gets a card with its size and its tracks. */
 const usePlaylistDiscs = (
   source: PlaylistSource | null,
   plan: BrowserPlaylistPlan | null,
@@ -135,7 +135,7 @@ type PlaylistReport = {
   onSessionChange: (active: boolean) => void;
 };
 
-/** Tells the page when leaving would lose work, and the workbench what the form is doing. */
+/** Tells the page when leaving would lose work. Tells the workbench what the form is doing. */
 const usePlaylistReport = ({
   busy,
   done,
@@ -167,14 +167,14 @@ const useCanWriteFolders = () => {
   return canWriteFolders;
 };
 
-/** Loads the folder writer before a click, which must ask for folder access while it still counts as a user action. */
+/** Loads the folder writer before a click. The folder access prompt MUST run inside the click's user action. */
 const usePreloadFolderWriter = (canRename: boolean) => {
   useEffect(() => {
     if (canRename) void import("../../storage/browser/playlist-folder-write.ts");
   }, [canRename]);
 };
 
-/** The loose files to list one by one while they make no playlist, each with a button to take it out. */
+/** The loose files to list one by one while they make no playlist. Each has a button to take it out. */
 const getStrayFiles = (source: PlaylistSource | null, shown: { plan: boolean; planning: boolean }) =>
   source && !(shown.plan || shown.planning || source.folderName)
     ? source.files.map((entry) => ({ bytes: entry.file.size, path: entry.path }))
@@ -233,7 +233,7 @@ const usePlaylistTrees = ({
   return { folder, previewTree };
 };
 
-/** The lines of the playlist the format saves: the plain one for .m3u, the ZIP's or the folder's own otherwise. */
+/** The lines of the playlist the format saves. A .m3u saves the plain one; the ZIP and folder save their own. */
 const getEntries = (format: PlaylistFormat, plan: BrowserPlaylistPlan | null, outputPlan: BrowserPlaylistPlan | null) =>
   (format === "m3u" ? plan : outputPlan)?.entries ?? plan?.entries ?? [];
 
@@ -375,7 +375,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const format = resolveFormat({ canRename, format: chosenFormat }, plan);
   const locked = !!busy;
   const actionsReady = !!plan && !planning && !locked && !nameProblem;
-  // A clash that stops the ZIP or the rename holds its action.
+  // Without an output plan, the ZIP or rename action waits.
   const needsOutputPlan = format === "zip" || (format === "folder" && rename);
   const outputReady = actionsReady && (!needsOutputPlan || !!outputPlan);
   const { folder, previewTree } = usePlaylistTrees({
@@ -410,7 +410,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const refusedKey = planned.refused.join("\n");
   const nameNeeded = !plan && !!source && planError.includes(GAME_NAME_NEEDED);
   const errorNotice = <ErrorNotice error={error} onDismiss={() => setActionError("")} />;
-  // Clearing the output first means a changed choice never leaves a ZIP written for the old one.
+  // Clear the output first, so a ZIP is never kept for choices that have changed.
   const changeChoice =
     <Value,>(set: (value: Value) => void) =>
     (value: Value) => {
@@ -435,7 +435,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
         zipPercent,
       })}
       ready={outputReady}
-      // Discs that already have their final names leave nothing to rename: only the playlist is saved.
+      // Discs with their final names need no rename. Only the playlist is saved.
       rename={rename && !keepsEveryName(outputPlan)}
       writtenZip={writtenZip}
     />

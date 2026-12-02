@@ -104,7 +104,7 @@ const runBrowserCheats = async ({ records, rom, signal }: BrowserCheatInput) => 
 
 type BrowserIngestRomOptions = {
   checksumAlgorithms?: string[];
-  /** The track files of a `.cue` or `.gdi` source; the source MUST be a `File` when given. */
+  /** The track files of a `.cue` or `.gdi` source. The source MUST be a `File` when given. */
   companionFiles?: File[];
   identify?: boolean;
   identifyAllRomEntries?: boolean;

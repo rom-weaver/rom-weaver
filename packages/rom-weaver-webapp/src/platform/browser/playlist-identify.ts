@@ -23,8 +23,8 @@ type PlaylistDiscIdentity = {
 const NO_IDENTITY: PlaylistDiscIdentity = { name: "" };
 
 /**
- * Identifies the disc at `discPath`. The match names the game, so a disc of any number does. The
- * name is empty when the database holds no single match or cannot be read.
+ * Identifies the disc at `discPath`, whatever its disc number.
+ * The name is empty when the database has no single match or cannot be read.
  */
 const identifyPlaylistDisc = async ({
   discPath,

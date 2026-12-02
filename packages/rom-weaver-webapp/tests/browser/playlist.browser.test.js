@@ -401,7 +401,7 @@ const typeName = async (value) => {
 
 const selectNamed = (label) => document.querySelector(`select[aria-label="${label}"]`);
 
-/** Picks a value in the Output format select, or in one of the Options selects, which are inert while their drawer is shut. */
+/** Picks a value in the Output format select or an Options select. Options selects are inert while their drawer is shut. */
 const choose = async (label, value) => {
   if (label !== "Output format") {
     const head = [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Options"));
@@ -530,7 +530,7 @@ test("renames the discs in the picked folder where the browser can move files, a
   await expect.poll(() => panelText()).toContain("Renamed 5 files");
   // The folder is read again, now with the new playlist beside the renamed discs.
   await expect.poll(() => panelText()).toContain("Final Fantasy VII (Disc 2).cue");
-  // The files carry the new names, so the rename turns off and the button saves the playlist alone.
+  // The files carry the new names, so the rename turns off. The button then saves the playlist alone.
   await expect.poll(() => selectNamed("Rename").value).toBe("keep");
   await enabledButton("#playlist-save-folder");
   expect(panelText()).toContain("Renamed 5 files");

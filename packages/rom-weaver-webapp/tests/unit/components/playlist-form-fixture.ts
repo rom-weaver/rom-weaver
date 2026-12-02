@@ -27,13 +27,13 @@ const createZip = async (create: HTMLElement) => {
   return screen.findByRole("button", { name: /^Download Game\.zip/ });
 };
 
-/** Opens the Options drawer, which hides the Rename, Discs, and Layout selects while it is shut. */
+/** Opens the Options drawer. It hides the Rename, Discs, and Layout selects while shut. */
 const openOptions = () => {
   const head = screen.getByRole("button", { name: /^Options/ });
   if (head.getAttribute("aria-expanded") !== "true") fireEvent.click(head);
 };
 
-/** Picks a value in one of the Options selects, or in the format select with the label "Output format". */
+/** Picks a value in an Options select, or in the format select labelled "Output format". */
 const choose = (label: string, value: string) => {
   if (label !== "Output format") openOptions();
   fireEvent.change(screen.getByRole("combobox", { name: label }), { target: { value } });

@@ -20,7 +20,7 @@ type PlaylistZipInput = PlaylistZipOptions & {
 
 /**
  * Writes the playlist's ZIP and saves it once without a tap.
- * `writtenZip` is null once the choices it was written for change, and that ZIP is freed.
+ * `writtenZip` is null once its choices change. The ZIP is freed unless a write is still saving.
  */
 export function usePlaylistZip({
   compress,
