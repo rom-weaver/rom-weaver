@@ -18,13 +18,25 @@ const zipOutput = () => ({
   fileName: "Game.zip",
   prepareDownload: vi.fn(async () => undefined),
   saveAs: vi.fn(async () => undefined),
+  size: 2048,
 });
 
 /** Writes the ZIP on the first tap, then waits for the download button. */
 const createZip = async (create: HTMLElement) => {
   fireEvent.click(create);
-  await screen.findByText("Game.zip is ready. If it did not download, select the download button.");
-  return screen.getByRole("button", { name: "Download Game.zip" });
+  return screen.findByRole("button", { name: /^Download Game\.zip/ });
 };
 
-export { createZip, dropDiscs, zipOutput };
+/** Opens the Options drawer, which hides the Rename, Discs, and Layout selects while it is shut. */
+const openOptions = () => {
+  const head = screen.getByRole("button", { name: /^Options/ });
+  if (head.getAttribute("aria-expanded") !== "true") fireEvent.click(head);
+};
+
+/** Picks a value in one of the Options selects, or in the format select with the label "Output format". */
+const choose = (label: string, value: string) => {
+  if (label !== "Output format") openOptions();
+  fireEvent.change(screen.getByRole("combobox", { name: label }), { target: { value } });
+};
+
+export { choose, createZip, dropDiscs, openOptions, zipOutput };

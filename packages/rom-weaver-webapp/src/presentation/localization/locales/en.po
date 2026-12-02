@@ -90,8 +90,18 @@ msgstr ".7z only"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.layoutM3uFolder"
+msgstr ".m3u folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.defaultCompression.zipOnly"
 msgstr ".zip only"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.folderTooLarge"
+msgstr "\"{folder}\" holds more than {max} files. Pick the folder of one game."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -120,6 +130,11 @@ msgstr "{compressed} transferred, {uncompressed} stored"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.refusedDiscs"
+msgstr "{count, plural, one {{files} is a disc of another game, so it was not added. A playlist holds the discs of one game.} other {{files} are discs of another game, so they were not added. A playlist holds the discs of one game.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.unsupportedPatch"
 msgstr "{count, plural, one {{names} is not a recognised ROM or patch format and was not used.} other {{names} are not recognised ROM or patch formats and were not used.}}"
 
@@ -137,6 +152,11 @@ msgstr "{count, plural, one {# cheat} other {# cheats}}"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.checkedCopies"
 msgstr "{count, plural, one {# checked copy} other {# checked copies}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.discCount"
+msgstr "{count, plural, one {# disc} other {# discs}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -165,6 +185,11 @@ msgstr "{count, plural, one {# item} other {# items}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.lineCount"
+msgstr "{count, plural, one {# line} other {# lines}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.disabledCount"
 msgstr "{count, plural, one {# off} other {# off}}"
 
@@ -182,6 +207,11 @@ msgstr "{count, plural, one {# write} other {# writes}}"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.openFiles"
 msgstr "{count, plural, one {Open # file in {page}} other {Open # files in {page}}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.doneRenamed"
+msgstr "{count, plural, one {Renamed # file and saved {fileName} in {folder}} other {Renamed # files and saved {fileName} in {folder}}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -315,6 +345,11 @@ msgstr "A"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.infoFormats"
+msgstr "A .zip holds the playlist and copies of the discs, renamed after the game, compressed and arranged for your frontend. A .m3u is the playlist alone: put it in the folder that holds the discs."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeDisc"
 msgstr "A compressed disc image"
 
@@ -322,6 +357,16 @@ msgstr "A compressed disc image"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.load.title"
 msgstr "A game is loaded"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.nameCharacters"
+msgstr "A game name cannot contain < > : \" / \\ | ? or *."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.nameDot"
+msgstr "A game name cannot end with a dot."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -367,6 +412,11 @@ msgstr "A patch only works on the exact ROM its author used. BPS patches record 
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routePatch"
 msgstr "A patch someone shared"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.dropInfo"
+msgstr "A playlist lists each disc of a multi-disc game, so an emulator can change discs."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -605,6 +655,11 @@ msgstr "Add code manually"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.addDiscs"
+msgstr "Add discs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.browse"
 msgstr "Add files"
 
@@ -737,6 +792,11 @@ msgstr "Appearance"
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.appliesAfter"
 msgstr "applies after patch {n}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.zipOnly"
+msgstr "Applies to a .zip. In the folder the discs stay where they are, in their format."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -907,6 +967,11 @@ msgstr "Archives are decompressed; we find the ROM or let you choose."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadQuestion"
 msgstr "Are my ROMs or patches uploaded?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.readoutAsIs"
+msgstr "As is"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1150,13 +1215,28 @@ msgstr "Can I make my own ROM patch?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.canRenameHere"
+msgstr "can rename here"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.delivery.unsupported"
 msgstr "Can't be written into the ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.cannotZip"
+msgstr "Can't make the ZIP: {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.unreadable"
 msgstr "Can't read this version"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.cannotRename"
+msgstr "Can't rename these discs: {reason}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1237,6 +1317,11 @@ msgstr "chd, rvz, and z3ds are decompressed to raw formats before patching."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.compressed"
 msgstr "chd, rvz/wia/gcz, and z3ds files are decompressed before patching."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.readoutCompressed"
+msgstr "CHD/RVZ"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1565,6 +1650,11 @@ msgstr "Close other memory-heavy tabs before trying again. If this keeps happeni
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.closeFolder"
+msgstr "Close the folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.code"
 msgstr "Code"
 
@@ -1687,6 +1777,11 @@ msgstr "Compress ISO, BIN/CUE, or GDI disc images to CHD, and GameCube or Wii IS
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.compressThesis"
 msgstr "Compress ROMs and disc images."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.discsCompress"
+msgstr "Compress to CHD or RVZ"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1830,6 +1925,11 @@ msgstr "Create"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.zipCreate"
+msgstr "Create {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.createRom"
 msgstr "Create {format} ROM weave"
 
@@ -1907,6 +2007,11 @@ msgstr "Create save"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.patchCreated"
 msgstr "Created {fileName} from {count, plural, one {# ROM cheat} other {# ROM cheats}}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.zipCreating"
+msgstr "Creating {fileName}…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2090,8 +2195,23 @@ msgstr "Disc {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.discNumber"
+msgstr "Disc {n}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.discFiles"
+msgstr "Disc files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.condition.unsupported_media_profile"
 msgstr "Disc layout can't be matched"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.discs"
+msgstr "Discs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2175,6 +2295,11 @@ msgstr "Download a test weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.playlistBody3"
+msgstr "Download a ZIP of the playlist and the discs, renamed and arranged for your frontend. In Chrome or Edge on a computer you can also save the playlist into the game's folder and rename the discs there. Nothing is uploaded."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.postDownload"
 msgstr "Download after patching"
 
@@ -2215,216 +2340,6 @@ msgstr "Download requested"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.playlistBody3"
-msgstr "Download a ZIP of the playlist and the discs, renamed and arranged for your frontend. In Chrome or Edge on a computer you can also save the playlist into the game's folder and rename the discs there. Nothing is uploaded."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.layoutFlat"
-msgstr "Beside the discs (RetroArch, Batocera, Recalbox)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.layoutFolder"
-msgstr "In a game folder (MinUI, muOS)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.layoutM3uFolder"
-msgstr "In a .m3u folder (ES-DE, RetroDECK)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.layoutDiscFolders"
-msgstr "One folder per disc (igir)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.layout"
-msgstr "Layout"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.compressDiscs"
-msgstr "Compress the discs (CHD, or RVZ for GameCube and Wii)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.folderTooLarge"
-msgstr "\"{folder}\" holds more than {max} files. Pick the folder of one game."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.activityStage"
-msgstr "Make playlist"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.hintDropFolder"
-msgstr "Drop the game's folder to save the playlist into it or rename its discs."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.hintSubfolders"
-msgstr "The discs are in subfolders, so the playlist lists their paths. Save it into the folder you opened."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.game"
-msgstr "Game"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.gameName"
-msgstr "Game name"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.nameCharacters"
-msgstr "A game name cannot contain < > : \" / \\ | ? or *."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.nameWindows"
-msgstr "Windows reserves the name \"{name}\"."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.nameDot"
-msgstr "A game name cannot end with a dot."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.nameLength"
-msgstr "That game name is too long for a file name."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.renameDiscs"
-msgstr "Rename the discs to {name}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.cannotRename"
-msgstr "Can't rename these discs: {reason}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.cannotZip"
-msgstr "Can't make the ZIP: {reason}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.readingSheets"
-msgstr "Reading the disc sheets…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.discNumber"
-msgstr "Disc {n}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.supportNote"
-msgstr "Saving into a folder, or renaming discs where they are, needs Chrome or Edge on a computer. In any browser, you can download a ZIP with the playlist and the discs."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.zipCreate"
-msgstr "Create {fileName}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.zipReady"
-msgstr "{fileName} is ready. If it did not download, select the download button."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.zipDownload"
-msgstr "Download {fileName}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.zipCreating"
-msgstr "Creating {fileName}…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.zipCreatingPercent"
-msgstr "Creating {fileName}… {percent}%"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.renamingDiscs"
-msgstr "Renaming discs…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.renameAndSave"
-msgstr "Rename discs and save playlist"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.saving"
-msgstr "Saving…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.saveToFolder"
-msgstr "Save into folder"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.doneSaved"
-msgstr "Saved {fileName} in {folder}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.doneRenamed"
-msgstr "{count, plural, one {Renamed # file and saved {fileName} in {folder}} other {Renamed # files and saved {fileName} in {folder}}}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.doneZip"
-msgstr "Downloaded {fileName}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.addDiscs"
-msgstr "Replace the discs"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.dropDiscs"
-msgstr "Drop the discs of one game"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.tapDiscs"
-msgstr "Tap to add the discs of one game"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.dropInfo"
-msgstr "A playlist lists each disc of a multi-disc game, so an emulator can change discs."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.discFiles"
-msgstr "Disc files"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.stepPlaylist"
-msgstr "Playlist"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.stepSave"
-msgstr "Save"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.secondary.downloadWeave"
 msgstr "Download the weave"
 
@@ -2437,6 +2352,11 @@ msgstr "Download this ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.trimCert"
 msgstr "download-play certificate preserved"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.doneDownloaded"
+msgstr "Downloaded {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2495,6 +2415,11 @@ msgstr "Drop or click to add ROMs, patches, weaves, or archives"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.dropDiscs"
+msgstr "Drop the discs of one game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.dumpStatus"
 msgstr "Dump status"
 
@@ -2512,6 +2437,11 @@ msgstr "DVD codecs"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.description"
 msgstr "Each backup can hold both a save state and an in-game save. Matching to the same ROM is automatic."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.layoutDiscFoldersWhere"
+msgstr "Each disc goes in a folder of its own, beside the playlist."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2850,6 +2780,16 @@ msgstr "Fix order"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.layoutFlat"
+msgstr "Flat"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.layoutDiscFolders"
+msgstr "Folder per disc"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.format"
 msgstr "Format"
 
@@ -2870,8 +2810,28 @@ msgstr "full table"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.gameFolder"
+msgstr "Game folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.layoutFolder"
+msgstr "Game folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.generator.gameLabel"
 msgstr "Game for the new save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.gameName"
+msgstr "Game name"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.renameGame"
+msgstr "Game name (Disc N)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3010,6 +2970,16 @@ msgstr "Identified"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.readoutIdentified"
+msgstr "Identified"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.renameIdentified"
+msgstr "Identified title (Disc N)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.identify"
 msgstr "Identify"
 
@@ -3070,6 +3040,11 @@ msgstr "Identifying…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.zipDownloadHint"
+msgstr "If it did not download, select this button"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.import"
 msgstr "Import"
 
@@ -3092,6 +3067,16 @@ msgstr "Import warnings"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.importReplaces"
 msgstr "Importing replaces the stored save for {label}, last changed {date}. Export it first to keep it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.formatFolder"
+msgstr "in folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.readoutInPlace"
+msgstr "In place"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3225,6 +3210,11 @@ msgstr "Keep an offline copy"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.discsKeep"
+msgstr "Keep as they are"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.keep"
 msgstr "keep current"
 
@@ -3252,6 +3242,11 @@ msgstr "Keep rom-weaver working without a network."
 #: src/presentation/localization/messages.ts
 msgid "settings.keepTestedRomsEnabled"
 msgstr "Keep tested ROMs on this device"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.renameKeep"
+msgstr "Keep the names"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3305,6 +3300,11 @@ msgstr "Last visit"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.layout"
+msgstr "Layout"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.layoutDiffers"
 msgstr "layout differs"
 
@@ -3322,6 +3322,11 @@ msgstr "Leave the ROM out for a patch-only release, so each player supplies thei
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionUnchanged"
 msgstr "Leave unchanged"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.noteLeftOut"
+msgstr "left out"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3447,6 +3452,11 @@ msgstr "Make all optional"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolPlaylist"
 msgstr "Make disc playlists"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.activityStage"
+msgstr "Make playlist"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3665,6 +3675,11 @@ msgstr "Never"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.noteNew"
+msgstr "new"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.generator.newSave"
 msgstr "New save"
 
@@ -3870,6 +3885,11 @@ msgstr "Not the ROM you meant?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.noteNotUsed"
+msgstr "not used"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.unusedInputs"
 msgstr "Not used: {names}{count, plural, =0 {} one {, and one more} other {, and # more}}."
 
@@ -3896,6 +3916,11 @@ msgstr "Now"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.off"
+msgstr "Off"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.readoutOff"
 msgstr "Off"
 
 #. js-lingui-explicit-id
@@ -3936,6 +3961,11 @@ msgstr "Offline support off"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.on"
+msgstr "On"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.readoutOn"
 msgstr "On"
 
 #. js-lingui-explicit-id
@@ -4037,6 +4067,11 @@ msgstr "Open Checks to see the CRC32, MD5 and SHA-1."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqDiscAnswer"
 msgstr "Open Compress, add the ISO, BIN/CUE, or GDI image, and choose CHD. GameCube and Wii ISOs can become RVZ. Extract turns CHD and RVZ files back into disc images."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.openFolder"
+msgstr "Open game folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4665,6 +4700,11 @@ msgstr "Press Swap twice to see it flip and flip back."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.preview"
+msgstr "Preview"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.channel.preview"
 msgstr "Preview build"
 
@@ -4855,6 +4895,11 @@ msgstr "Reading folder…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.readingSheets"
+msgstr "Reading the disc sheets…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.reading"
 msgstr "Reading the save…"
 
@@ -4955,6 +5000,11 @@ msgstr "Remove {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.removeDisc"
+msgstr "Remove {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.removeFromStack"
 msgstr "Remove {name} from the cheat list"
 
@@ -5017,6 +5067,31 @@ msgstr "Removes downloaded app files. Your files, saves, and settings stay on th
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.removingOffline"
 msgstr "Removing offline copy…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.rename"
+msgstr "Rename"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.renameAndSave"
+msgstr "Rename discs and save playlist"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.noteRenamed"
+msgstr "renamed"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.renamingDiscs"
+msgstr "Renaming discs…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.inFolderNote"
+msgstr "Renaming in the folder keeps each disc in place and in its format, so Discs and Layout apply only to a .zip."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5295,6 +5370,11 @@ msgstr "Save files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.saveToFolder"
+msgstr "Save playlist into folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.saveSize"
 msgstr "Save size"
 
@@ -5315,6 +5395,11 @@ msgstr "Save their order and checksums in one weave file that others can apply."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.doneSaved"
+msgstr "Saved {fileName} in {folder}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
 msgstr "saved {size}"
 
@@ -5322,6 +5407,16 @@ msgstr "saved {size}"
 #: src/presentation/localization/messages.ts
 msgid "ui.console.storage"
 msgstr "Saves & storage"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.supportNote"
+msgstr "Saving into a folder, or renaming discs where they are, needs Chrome or Edge on a computer. In any browser, you can download a ZIP with the playlist and the discs."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.saving"
+msgstr "Saving…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5750,6 +5845,11 @@ msgstr "Tap to add ROMs, patches, weaves, or archives"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.tapDiscs"
+msgstr "Tap to add the discs of one game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.tap"
 msgstr "Tap to choose files"
 
@@ -5812,6 +5912,11 @@ msgstr "That file is no longer available. Add it again."
 #: src/presentation/localization/messages.ts
 msgid "error.SOURCE_NOT_FOUND"
 msgstr "That file is no longer available. Add it again."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.nameLength"
+msgstr "That game name is too long for a file name."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6045,6 +6150,21 @@ msgstr "The platform's data lists no version of this game."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.layoutFolderWhere"
+msgstr "The playlist and the discs go in a folder named after the game."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.layoutM3uFolderWhere"
+msgstr "The playlist and the discs go in a folder named after the playlist, ending in .m3u."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.layoutFlatWhere"
+msgstr "The playlist goes beside the discs, with no folders."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.load.body"
 msgstr "The practice ROM is a tiny homebrew NES game. You can also drop your own ROMs or archives here."
 
@@ -6272,6 +6392,11 @@ msgstr "Tools for this guide"
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.total"
 msgstr "TOTAL"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.noteTrack"
+msgstr "track"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6645,6 +6770,11 @@ msgstr "What do you want to do with this weave?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.infoTitle"
+msgstr "What each format saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routesTitle"
 msgstr "What file do you have?"
 
@@ -6705,6 +6835,11 @@ msgstr "Will it overwrite my original?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.nameWindows"
+msgstr "Windows reserves the name \"{name}\"."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.postApply.show"
 msgstr "With a button"
 
@@ -6717,6 +6852,11 @@ msgstr "with codec-aware compression settings"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.copierHeader"
 msgstr "with copier-header detection and repair"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.infoInFolder"
+msgstr "With the game folder open in Chrome or Edge, “in folder” renames the discs where they are instead of copying them."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

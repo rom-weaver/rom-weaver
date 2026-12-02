@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   BrowserPlaylistPlan,
   PlaylistSourceFile,
@@ -9,8 +9,6 @@ import { useCreateSettings } from "../public/react/settings-context.tsx";
 import { useKeptZip } from "./use-kept-zip.ts";
 
 type PlaylistZipInput = PlaylistZipOptions & {
-  /** The notice another action left; it wins over the ZIP's own. */
-  done: string;
   files: PlaylistSourceFile[] | undefined;
   gameName: string;
   localizer: Localizer;
@@ -22,11 +20,10 @@ type PlaylistZipInput = PlaylistZipOptions & {
 
 /**
  * Writes the playlist's ZIP and saves it once without a tap.
- * `writtenZip` is null once the choices it was written for change.
+ * `writtenZip` is null once the choices it was written for change, and that ZIP is freed.
  */
 export function usePlaylistZip({
   compress,
-  done,
   files,
   gameName,
   layout,
@@ -43,6 +40,11 @@ export function usePlaylistZip({
 
   const zipChoices = plan ? JSON.stringify([gameName, plan.discs, compress, layout, rename]) : "";
   const writtenZip = keptZip && keptZipChoices === zipChoices ? keptZip : null;
+
+  // A ZIP for other choices is no use and holds storage. A write that is still saving keeps it.
+  useEffect(() => {
+    if (keptZip && keptZipChoices !== zipChoices && !zipAbortRef.current) disposeZip();
+  }, [disposeZip, keptZip, keptZipChoices, zipAbortRef, zipChoices]);
 
   const createZip = () => {
     if (!(plan && files)) return;
@@ -81,13 +83,9 @@ export function usePlaylistZip({
     if (!output) return;
     void runAction("download", async () => {
       await saveKeptZip(output);
-      setDone(localizer.message("ui.playlist.doneZip", { fileName: output.fileName }));
+      setDone(localizer.message("ui.playlist.doneDownloaded", { fileName: output.fileName }));
     });
   };
 
-  // A written ZIP is ready to download until another notice replaces it.
-  const readyNotice = writtenZip ? localizer.message("ui.playlist.zipReady", { fileName: writtenZip.fileName }) : "";
-  const notice = done || readyNotice;
-
-  return { createZip, disposeZip, downloadZip, keptZip, notice, writtenZip, zipAbortRef, zipPercent };
+  return { createZip, disposeZip, downloadZip, keptZip, writtenZip, zipAbortRef, zipPercent };
 }
