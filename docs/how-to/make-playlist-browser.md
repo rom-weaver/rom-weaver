@@ -23,9 +23,9 @@ The page has two steps: **0x01 Inputs** and **0x02 Output**. The ZIP works in ev
 The ZIP also holds the track files their `.cue` or `.gdi` sheets name. A LibCrypt `.sbi` that shares a disc's name goes in too. Other files in the folder are left out.
 
 1. Open [Make playlist](https://rom-weaver.com/create-m3u-playlist).
-2. In **Inputs**, drop the discs of one game, with the track files their sheets name. You can also drop the folder that holds them, or select **Open game folder** (right of the step title) in Chrome or Edge. A playlist holds one game. If you add a disc of another game, the page leaves it out and says so.
+2. In **Inputs**, drop the discs of one game, with the track files their sheets name. You can also drop the folder that holds them, or select **Open game folder** (right of the step title). Chrome and Edge can also rename the discs and save into that folder; other browsers only read the files. A playlist holds one game. If you add a disc of another game, the page leaves it out and says so.
 3. Check the disc list. Each disc is a card in playlist order, marked `Disc N` with its size. Discs are ordered by the number in names such as `Disc 1`, `(Disc 2)`, and `.disc02`. Track files such as `.bin` are not listed as discs of their own. Select **Add discs** to add more discs; select the remove button on a card to leave that disc out.
-4. In **Output**, type a **Game name** for the playlist and ZIP, or keep the suggested one. The page suggests the title [Identify](identify-roms-browser.md) finds for the first disc, or else the first disc's file name. Discs named only by number, such as `Disc 1.cue`, give no name, so type one.
+4. In **Output**, type a **Game name** for the playlist and ZIP, or keep the suggested one. The page suggests the title [Identify](identify-roms-browser.md) finds for the first disc, or else the first disc's file name without its disc number and extension, so `Game (Disc 1).cue` suggests `Game`. Discs named only by number, such as `Disc 1.cue`, give no name, so type one.
 5. Keep the format on **.zip**, which is the default, and open **Options**.
 6. Choose how the ZIP names the discs in **Rename**. **Game name (Disc N)** is the default; the list shows **Identified title (Disc N)** when the name came from Identify. Each `.cue` or `.gdi` in the ZIP is rewritten to name its renamed track files. **Keep the names** leaves the file names as they are.
 7. Choose the **Layout** your frontend reads. The line under the fields describes the choice:
@@ -85,7 +85,7 @@ In every other case, **Rename** renames copies in the ZIP instead. See [Download
 1. Open the game's folder as in [Save it into the game's folder](#save-it-into-the-games-folder), and choose **in folder**.
 2. Type the **Game name**.
 3. Keep **Rename** on **Game name (Disc N)**, which is the default. The Preview marks each file's new name, `<game> (Disc N)` in playlist order, as renamed.
-4. Select **Rename discs and save playlist**, and allow the browser to change files in that folder when it asks. Choose **Keep the names** to save only the playlist.
+4. Select **Rename discs and save playlist**, and allow the browser to change files in that folder when it asks. With **Keep the names**, the button reads **Save playlist into folder** and saves only the playlist.
 
 Track files are renamed with their disc, and each `.cue` or `.gdi` is rewritten to name its renamed tracks. A file that shares a disc's name, such as a LibCrypt `.sbi` beside a PlayStation `.cue`, is renamed with it. Other files in the folder stay as they are.
 
