@@ -9,9 +9,10 @@ import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { canWritePlaylistFolders } from "../../storage/browser/playlist-folder-support.ts";
 import { checkGameName, GAME_NAME_NEEDED } from "../../storage/browser/playlist-game-name.ts";
+import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import type { PlaylistLayout } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 import { useAgentWorkflow } from "../agent/workflow-registry.ts";
-import { getGameName, isAbort, isAllAtTop, resolveFormat } from "../playlist-planning.ts";
+import { getGameName, isAbort, isAllAtTop, keepsEveryName, resolveFormat } from "../playlist-planning.ts";
 import { buildFolderTree, buildOutputTree, type PlaylistFormat } from "../playlist-trees.ts";
 import { usePlaylistCompanions } from "../use-playlist-companions.ts";
 import { usePlaylistSaves } from "../use-playlist-folder-actions.ts";
@@ -122,10 +123,175 @@ const usePlaylistDiscs = (
   return { companions, discs };
 };
 
+type PlaylistReport = {
+  busy: Busy;
+  done: string;
+  error: string;
+  hasSource: boolean;
+  /** Whether a written ZIP waits for its download. */
+  holdsZip: boolean;
+  localizer: Localizer;
+  planning: boolean;
+  onSessionChange: (active: boolean) => void;
+};
+
+/** Tells the page when leaving would lose work, and the workbench what the form is doing. */
+const usePlaylistReport = ({
+  busy,
+  done,
+  error,
+  hasSource,
+  holdsZip,
+  localizer,
+  onSessionChange,
+  planning,
+}: PlaylistReport) => {
+  useEffect(() => {
+    onSessionChange(busy === "rename" || busy === "zip" || holdsZip);
+  }, [busy, holdsZip, onSessionChange]);
+  useEffect(() => {
+    setWorkbenchActivity(
+      PLAYLIST_ACTIVITY_KEY,
+      getPlaylistActivity({ busy: !!busy, done, error, hasSource, localizer, planning }),
+    );
+  }, [busy, done, error, hasSource, localizer, planning]);
+  useEffect(() => () => setWorkbenchActivity(PLAYLIST_ACTIVITY_KEY, { state: "idle" }), []);
+};
+
+/** Whether the browser can change files in a folder. It is read after hydration: the prerendered page cannot know the browser. */
+const useCanWriteFolders = () => {
+  const [canWriteFolders, setCanWriteFolders] = useState(false);
+  useEffect(() => {
+    setCanWriteFolders(canWritePlaylistFolders());
+  }, []);
+  return canWriteFolders;
+};
+
+/** Loads the folder writer before a click, which must ask for folder access while it still counts as a user action. */
+const usePreloadFolderWriter = (canRename: boolean) => {
+  useEffect(() => {
+    if (canRename) void import("../../storage/browser/playlist-folder-write.ts");
+  }, [canRename]);
+};
+
+/** The loose files to list one by one while they make no playlist, each with a button to take it out. */
+const getStrayFiles = (source: PlaylistSource | null, shown: { plan: boolean; planning: boolean }) =>
+  source && !(shown.plan || shown.planning || source.folderName)
+    ? source.files.map((entry) => ({ bytes: entry.file.size, path: entry.path }))
+    : [];
+
+type PlaylistTreesInput = {
+  companions: ReturnType<typeof usePlaylistCompanions>;
+  format: PlaylistFormat;
+  listed: readonly string[];
+  localizer: Localizer;
+  outputPlan: BrowserPlaylistPlan | null;
+  plan: BrowserPlaylistPlan | null;
+  removed: ReadonlySet<string>;
+  source: PlaylistSource | null;
+};
+
+/** The opened folder as it is, and what the chosen format will save. */
+const usePlaylistTrees = ({
+  companions,
+  format,
+  listed,
+  localizer,
+  outputPlan,
+  plan,
+  removed,
+  source,
+}: PlaylistTreesInput) => {
+  const folderTree = useMemo(
+    () =>
+      source?.folderName
+        ? buildFolderTree({
+            companions,
+            files: source.files,
+            folderName: source.folderName,
+            leftOut: removed,
+            listed,
+            localizer,
+          })
+        : null,
+    [companions, listed, localizer, removed, source],
+  );
+  const previewTree = useMemo(
+    () =>
+      plan &&
+      buildOutputTree({
+        files: source?.files ?? [],
+        folderName: source?.folderName ?? null,
+        format,
+        localizer,
+        outputPlan,
+        plan,
+      }),
+    [format, localizer, outputPlan, plan, source],
+  );
+  const folder = source?.folderName && folderTree ? { name: source.folderName, tree: folderTree } : null;
+  return { folder, previewTree };
+};
+
+/** The lines of the playlist the format saves: the plain one for .m3u, the ZIP's or the folder's own otherwise. */
+const getEntries = (format: PlaylistFormat, plan: BrowserPlaylistPlan | null, outputPlan: BrowserPlaylistPlan | null) =>
+  (format === "m3u" ? plan : outputPlan)?.entries ?? plan?.entries ?? [];
+
+type PlaylistAgentInput = {
+  actionsReady: boolean;
+  busy: Busy;
+  compress: boolean;
+  createZip: () => void;
+  downloadZip: () => void;
+  error: string;
+  fileCount: number;
+  format: PlaylistFormat;
+  layout: PlaylistLayout;
+  outputPlan: BrowserPlaylistPlan | null;
+  outputReady: boolean;
+  plan: BrowserPlaylistPlan | null;
+  planning: boolean;
+  rename: boolean;
+  writtenZip: PublicOutput | null;
+};
+
+/** What an agent can read of the form and do with it. */
+const usePlaylistAgent = (input: PlaylistAgentInput) => {
+  const { actionsReady, createZip, downloadZip, format, outputReady, writtenZip } = input;
+  useAgentWorkflow(PLAYLIST_ACTIVITY_KEY, {
+    actions: {
+      createZip: {
+        description:
+          "Write a ZIP of the playlist and the discs, renamed, arranged, and compressed as the page's Rename, Discs, and Layout choices say. The browser then saves it; call downloadZip if it did not.",
+        enabled: outputReady && format === "zip",
+        execute: () => createZip(),
+      },
+      downloadZip: {
+        description:
+          "Save the ZIP that createZip wrote, with a tap of its own, when the browser did not save it after the write.",
+        enabled: actionsReady && !!writtenZip,
+        execute: () => downloadZip(),
+      },
+    },
+    getState: () => ({
+      busy: input.busy,
+      compress: input.compress,
+      entries: getEntries(format, input.plan, input.outputPlan),
+      error: input.error || null,
+      fileName: input.plan?.file_name ?? null,
+      files: input.fileCount,
+      format,
+      layout: input.layout,
+      planning: input.planning,
+      rename: input.rename,
+    }),
+  });
+};
+
 const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const localizer = useUiLocalizer();
   const { busy, busyRef, done, error: actionError, runAction, setDone, setError: setActionError } = useBusyAction();
-  const [canWriteFolders, setCanWriteFolders] = useState(false);
+  const canWriteFolders = useCanWriteFolders();
   const [source, setSource] = useState<PlaylistSource | null>(null);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const [dismissedRefusal, setDismissedRefusal] = useState("");
@@ -194,24 +360,17 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     source,
   });
 
-  useEffect(() => {
-    // Read after hydration: the prerendered page cannot know the browser.
-    setCanWriteFolders(canWritePlaylistFolders());
-  }, []);
-  useEffect(() => {
-    onSessionChange(busy === "rename" || busy === "zip" || !!keptZip);
-  }, [busy, keptZip, onSessionChange]);
-  useEffect(() => {
-    setWorkbenchActivity(
-      PLAYLIST_ACTIVITY_KEY,
-      getPlaylistActivity({ busy: !!busy, done, error, hasSource: !!source, localizer, planning }),
-    );
-  }, [busy, done, error, localizer, planning, source]);
-  useEffect(() => () => setWorkbenchActivity(PLAYLIST_ACTIVITY_KEY, { state: "idle" }), []);
-  // A click must ask for folder access while it still counts as a user action, so the writer loads before the click.
-  useEffect(() => {
-    if (canRename) void import("../../storage/browser/playlist-folder-write.ts");
-  }, [canRename]);
+  usePlaylistReport({
+    busy,
+    done,
+    error,
+    hasSource: !!source,
+    holdsZip: !!keptZip,
+    localizer,
+    onSessionChange,
+    planning,
+  });
+  usePreloadFolderWriter(canRename);
 
   const format = resolveFormat({ canRename, format: chosenFormat }, plan);
   const locked = !!busy;
@@ -219,62 +378,33 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   // A clash that stops the ZIP or the rename holds its action.
   const needsOutputPlan = format === "zip" || (format === "folder" && rename);
   const outputReady = actionsReady && (!needsOutputPlan || !!outputPlan);
+  const { folder, previewTree } = usePlaylistTrees({
+    companions,
+    format,
+    listed,
+    localizer,
+    outputPlan,
+    plan,
+    removed,
+    source,
+  });
 
-  const folderTree = useMemo(
-    () =>
-      source?.folderName
-        ? buildFolderTree({
-            companions,
-            files: source.files,
-            folderName: source.folderName,
-            leftOut: removed,
-            listed,
-            localizer,
-          })
-        : null,
-    [companions, listed, localizer, removed, source],
-  );
-  const previewTree = useMemo(
-    () =>
-      plan &&
-      buildOutputTree({
-        files: source?.files ?? [],
-        folderName: source?.folderName ?? null,
-        format,
-        localizer,
-        outputPlan,
-        plan,
-      }),
-    [format, localizer, outputPlan, plan, source],
-  );
-
-  useAgentWorkflow(PLAYLIST_ACTIVITY_KEY, {
-    actions: {
-      createZip: {
-        description:
-          "Write a ZIP of the playlist and the discs, renamed, arranged, and compressed as the page's Rename, Discs, and Layout choices say. The browser then saves it; call downloadZip if it did not.",
-        enabled: outputReady && format === "zip",
-        execute: () => createZip(),
-      },
-      downloadZip: {
-        description:
-          "Save the ZIP that createZip wrote, with a tap of its own, when the browser did not save it after the write.",
-        enabled: actionsReady && !!writtenZip,
-        execute: () => downloadZip(),
-      },
-    },
-    getState: () => ({
-      busy,
-      compress,
-      entries: plan?.entries ?? [],
-      error: error || null,
-      fileName: plan?.file_name ?? null,
-      files: source?.files.length ?? 0,
-      format,
-      layout,
-      planning,
-      rename,
-    }),
+  usePlaylistAgent({
+    actionsReady,
+    busy,
+    compress,
+    createZip,
+    downloadZip,
+    error,
+    fileCount: source?.files.length ?? 0,
+    format,
+    layout,
+    outputPlan,
+    outputReady,
+    plan,
+    planning,
+    rename,
+    writtenZip,
   });
 
   const refusedKey = planned.refused.join("\n");
@@ -305,7 +435,8 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
         zipPercent,
       })}
       ready={outputReady}
-      rename={rename}
+      // Discs that already have their final names leave nothing to rename: only the playlist is saved.
+      rename={rename && !keepsEveryName(outputPlan)}
       writtenZip={writtenZip}
     />
   ) : null;
@@ -317,7 +448,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
       <PlaylistInputsStep
         canRename={canRename}
         discs={discs}
-        folder={source?.folderName && folderTree ? { name: source.folderName, tree: folderTree } : null}
+        folder={folder}
         folderInputRef={folderInputRef}
         hasFiles={!!source}
         identification={identification}
@@ -330,11 +461,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
         onRemove={removeDisc}
         reading={!plan && planning}
         refused={refusedKey === dismissedRefusal ? [] : planned.refused}
-        strayFiles={
-          source && !(plan || planning || source.folderName)
-            ? source.files.map((entry) => ({ bytes: entry.file.size, path: entry.path }))
-            : []
-        }
+        strayFiles={getStrayFiles(source, { plan: !!plan, planning })}
       />
       {(plan && previewTree) || nameNeeded ? (
         <PlaylistOutputStep

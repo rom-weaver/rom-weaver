@@ -11,6 +11,13 @@ const isAbort = (error: unknown) => error instanceof DOMException && error.name 
 
 const isAllAtTop = (plan: BrowserPlaylistPlan) => plan.discs.every((disc) => !disc.path.includes("/"));
 
+/** Whether the rename gives its file a new name. The planner also lists files that already have their final name. */
+const isNameChange = (rename: BrowserPlaylistPlan["renames"][number]) => rename.from !== rename.to;
+
+/** Whether the plan lists renames and none changes a name, so renaming the discs would change no file. */
+const keepsEveryName = (plan: BrowserPlaylistPlan | null) =>
+  !!plan && plan.renames.length > 0 && !plan.renames.some(isNameChange);
+
 /** The game's name, which names the playlist and the ZIP. */
 const getGameName = (plan: BrowserPlaylistPlan | null) => plan?.file_name.replace(/\.m3u$/i, "") ?? "";
 
@@ -161,5 +168,5 @@ const planPlaylistSource = async (
   if (isCurrent()) report.onOutput(output);
 };
 
-export { getGameName, isAbort, isAllAtTop, planPlaylistSource, resolveFormat };
+export { getGameName, isAbort, isAllAtTop, isNameChange, keepsEveryName, planPlaylistSource, resolveFormat };
 export type { PlaylistChoices };

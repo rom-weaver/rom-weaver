@@ -1,6 +1,7 @@
 import { triggerBrowserDownload } from "../platform/browser/browser-download.ts";
 import type { BrowserPlaylistPlan } from "../platform/browser/browser-playlist-api.ts";
 import type { Localizer } from "../presentation/localization/index.ts";
+import { isNameChange } from "./playlist-planning.ts";
 import type { PlaylistSource } from "./use-playlist-source.ts";
 
 type PlaylistSaveInput = {
@@ -56,7 +57,7 @@ const usePlaylistSaves = ({
       await reloadFolder(directory);
       onRenamed();
       setDone(
-        localizer.messageCount("ui.playlist.doneRenamed", outputPlan.renames.length, {
+        localizer.messageCount("ui.playlist.doneRenamed", outputPlan.renames.filter(isNameChange).length, {
           fileName: outputPlan.file_name,
           folder: directory.name,
         }),

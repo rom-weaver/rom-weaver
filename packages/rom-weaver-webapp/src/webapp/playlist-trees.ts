@@ -2,6 +2,7 @@ import type { BrowserPlaylistPlan, PlaylistSourceFile } from "../platform/browse
 import type { Localizer } from "../presentation/localization/index.ts";
 import type { PathTreeRow } from "../public/react/components/ds/extraction-tree.tsx";
 import { getBaseName } from "../storage/shared/path-utils.ts";
+import { isNameChange } from "./playlist-planning.ts";
 
 /** How the playlist is saved. */
 type PlaylistFormat = "zip" | "m3u" | "folder";
@@ -82,6 +83,12 @@ type FolderTreeInput = {
   localizer: Localizer;
 };
 
+/** Orders paths by code unit, so the same files list the same way in every locale. */
+const comparePaths = (left: string, right: string) => {
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+};
+
 /** The opened folder: each disc noted with its number, its tracks, and the files the playlist does not use. */
 const buildFolderTree = ({ companions, files, folderName, leftOut, listed, localizer }: FolderTreeInput) => {
   const tracks = new Set([...companions.values()].flatMap((track) => track.map((entry) => entry.path)));
@@ -92,7 +99,7 @@ const buildFolderTree = ({ companions, files, folderName, leftOut, listed, local
     return localizer.message(tracks.has(path) ? "ui.playlist.noteTrack" : "ui.playlist.noteNotUsed");
   };
   const entries = [...files]
-    .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0))
+    .sort((left, right) => comparePaths(left.path, right.path))
     .map((entry) => ({
       leaf: listed.includes(entry.path),
       note: getNote(entry.path),
@@ -147,7 +154,7 @@ const buildFolderOutputTree = ({ files, folderName, localizer, outputPlan, plan 
   const renames = outputPlan?.renames ?? [];
   const renamedFrom = new Set(renames.map((rename) => rename.from));
   const renamedFiles = renames.map((rename) => ({
-    note: localizer.message("ui.playlist.noteRenamed"),
+    note: isNameChange(rename) ? localizer.message("ui.playlist.noteRenamed") : "",
     path: rename.to,
     size: rename.text ? textBytes(rename.text) : sizes.get(rename.from),
   }));

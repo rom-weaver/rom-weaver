@@ -14,11 +14,13 @@ type WriteZipInput = {
  * Holds the last ZIP a form wrote. `saveAs` returns once the browser starts reading the file.
  * The ZIP MUST stay in storage until it is replaced. Disposing it early cancels a large download
  * mid-transfer. Unmounting aborts the write in `zipAbortRef` and frees the kept ZIP.
+ * `isWriting` is true from the write's start until its save returns.
  */
 export function useKeptZip() {
   const zipAbortRef = useRef<AbortController | null>(null);
   const keptZipRef = useRef<PublicOutput | null>(null);
   const [keptZip, setKeptZip] = useState<PublicOutput | null>(null);
+  const [isWriting, setIsWriting] = useState(false);
 
   const disposeZip = useCallback(() => {
     const old = keptZipRef.current;
@@ -43,6 +45,7 @@ export function useKeptZip() {
     async ({ fileName, onKept, write }: WriteZipInput) => {
       const abort = new AbortController();
       zipAbortRef.current = abort;
+      setIsWriting(true);
       // Free the last ZIP first. A second one then needs no more free space than the first.
       disposeZip();
       try {
@@ -57,6 +60,7 @@ export function useKeptZip() {
         if (!abort.signal.aborted) throw cause;
       } finally {
         zipAbortRef.current = null;
+        setIsWriting(false);
       }
     },
     [disposeZip, keepZip],
@@ -74,5 +78,5 @@ export function useKeptZip() {
     [disposeZip],
   );
 
-  return { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef };
+  return { disposeZip, isWriting, keptZip, saveKeptZip, writeZip, zipAbortRef };
 }

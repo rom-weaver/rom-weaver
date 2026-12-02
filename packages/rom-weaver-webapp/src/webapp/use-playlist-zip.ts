@@ -33,7 +33,7 @@ export function usePlaylistZip({
   runAction,
   setDone,
 }: PlaylistZipInput) {
-  const { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
+  const { disposeZip, isWriting, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
   const threads = useCreateSettings().workers?.threads;
   const [keptZipChoices, setKeptZipChoices] = useState("");
   const [zipPercent, setZipPercent] = useState<number | null>(null);
@@ -41,10 +41,10 @@ export function usePlaylistZip({
   const zipChoices = plan ? JSON.stringify([gameName, plan.discs, compress, layout, rename]) : "";
   const writtenZip = keptZip && keptZipChoices === zipChoices ? keptZip : null;
 
-  // A ZIP for other choices is no use and holds storage. A write that is still saving keeps it.
+  // A ZIP for other choices is no use and holds storage. A write that is still saving keeps it until the save returns.
   useEffect(() => {
-    if (keptZip && keptZipChoices !== zipChoices && !zipAbortRef.current) disposeZip();
-  }, [disposeZip, keptZip, keptZipChoices, zipAbortRef, zipChoices]);
+    if (keptZip && keptZipChoices !== zipChoices && !isWriting) disposeZip();
+  }, [disposeZip, isWriting, keptZip, keptZipChoices, zipChoices]);
 
   const createZip = () => {
     if (!(plan && files)) return;

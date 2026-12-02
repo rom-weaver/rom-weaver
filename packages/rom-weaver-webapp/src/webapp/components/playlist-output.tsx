@@ -167,11 +167,8 @@ const PlaylistOptionReadouts = ({
   rename,
 }: Pick<PlaylistOptionsProps, "compress" | "format" | "layout" | "nameFromIdentify" | "rename">) => {
   const localizer = useUiLocalizer();
-  const renameValue = rename
-    ? nameFromIdentify
-      ? "ui.playlist.readoutIdentified"
-      : "ui.playlist.readoutOn"
-    : "ui.playlist.readoutOff";
+  const renameOnValue = nameFromIdentify ? "ui.playlist.readoutIdentified" : "ui.playlist.readoutOn";
+  const renameValue = rename ? renameOnValue : "ui.playlist.readoutOff";
   const layoutLabel =
     format === "folder"
       ? localizer.message("ui.playlist.readoutInPlace")
@@ -331,6 +328,35 @@ type PlaylistOutputStepProps = {
   onFormat: (format: PlaylistFormat) => void;
 };
 
+type PlaylistNoticesProps = Pick<
+  PlaylistOutputStepProps,
+  "done" | "name" | "nameProblem" | "reason" | "reasonFromRename"
+>;
+
+/** What the step has to say: a name that cannot be used, why the output cannot be made, and what was done. */
+const PlaylistNotices = ({ done, name, nameProblem, reason, reasonFromRename }: PlaylistNoticesProps) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      {nameProblem ? (
+        <Notice level="error">{localizer.message(NAME_PROBLEM_MESSAGES[nameProblem], { name: name.trim() })}</Notice>
+      ) : null}
+      {reason ? (
+        <Notice level="warn">
+          {localizer.message(reasonFromRename ? "ui.playlist.cannotRename" : "ui.playlist.cannotZip", { reason })}
+        </Notice>
+      ) : null}
+      {done ? <Notice level="info">{done}</Notice> : null}
+    </>
+  );
+};
+
+/** The Options drawer's content; the .m3u has none, and nothing is planned to choose from without a plan. */
+const getOptionsDrawer = (plan: BrowserPlaylistPlan | null, options: PlaylistOptionsProps) =>
+  options.format === "m3u" || !plan
+    ? null
+    : { children: <PlaylistOptionFields {...options} />, readouts: <PlaylistOptionReadouts {...options} /> };
+
 /**
  * The Output step: the game name, the format and its options, a preview of what is saved, and the action.
  * Without a plan it holds only the name, so discs named by number can be given one.
@@ -370,11 +396,7 @@ const PlaylistOutputStep = ({
         ) : null
       }
       className="playlist-output"
-      compress={
-        format === "m3u" || !plan
-          ? null
-          : { children: <PlaylistOptionFields {...options} />, readouts: <PlaylistOptionReadouts {...options} /> }
-      }
+      compress={getOptionsDrawer(plan, options)}
       disabled={locked}
       fault={fault}
       fileName={name}
@@ -390,19 +412,13 @@ const PlaylistOutputStep = ({
         ) : null
       }
       notice={
-        <>
-          {nameProblem ? (
-            <Notice level="error">
-              {localizer.message(NAME_PROBLEM_MESSAGES[nameProblem], { name: name.trim() })}
-            </Notice>
-          ) : null}
-          {reason ? (
-            <Notice level="warn">
-              {localizer.message(reasonFromRename ? "ui.playlist.cannotRename" : "ui.playlist.cannotZip", { reason })}
-            </Notice>
-          ) : null}
-          {done ? <Notice level="info">{done}</Notice> : null}
-        </>
+        <PlaylistNotices
+          done={done}
+          name={name}
+          nameProblem={nameProblem}
+          reason={reason}
+          reasonFromRename={reasonFromRename}
+        />
       }
       num="0x02"
       onFileNameChange={onName}

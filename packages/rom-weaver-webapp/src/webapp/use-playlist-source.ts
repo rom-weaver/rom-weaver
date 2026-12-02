@@ -147,7 +147,8 @@ const usePlaylistSource = ({
       return;
     }
     const files = source.files.filter((entry) => entry.path !== path);
-    const lastDisc = listed.every((disc) => disc === path);
+    // With no plan nothing is listed, and the files that remain stay for the next plan.
+    const lastDisc = listed.length > 0 && listed.every((disc) => disc === path);
     if (files.length && !lastDisc) changeFiles(files);
     else replaceSource(null);
   };

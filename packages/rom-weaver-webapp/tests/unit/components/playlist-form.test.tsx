@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { planBrowserPlaylist } from "../../../src/platform/browser/browser-playlist-api.ts";
 import { preloadCatalog } from "../../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+import { getAgentWorkflow } from "../../../src/webapp/agent/workflow-registry.ts";
 import { PlaylistForm } from "../../../src/webapp/components/playlist-form.tsx";
 import { choose, createZip, dropDiscs, openOptions, zipOutput } from "./playlist-form-fixture.ts";
 
@@ -548,6 +549,29 @@ describe("PlaylistForm", () => {
     expect(formatLabels()).toEqual([".zip", ".m3u"]);
   });
 
+  it("identifies the first disc once while other discs are added and taken out", async () => {
+    planEveryFile();
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    addLooseDiscs("Game (Disc 1).cue", "Game (Disc 2).cue");
+    await screen.findByRole("button", { name: "Remove Game (Disc 2).cue" });
+    await waitFor(() => expect(support.identify).toHaveBeenCalledTimes(1));
+
+    addLooseDiscs("Game (Disc 3).cue");
+    await screen.findByRole("button", { name: "Remove Game (Disc 3).cue" });
+    fireEvent.click(screen.getByRole("button", { name: "Remove Game (Disc 2).cue" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove Game (Disc 2).cue" })).toBeNull());
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(planBrowserPlaylist)
+          .mock.calls.at(-1)?.[0]
+          .files.map((entry) => entry.path),
+      ).toEqual(["Game (Disc 1).cue", "Game (Disc 3).cue"]),
+    );
+
+    expect(support.identify).toHaveBeenCalledTimes(1);
+  });
+
   it("names the game from Identify until a name is typed, and shows the Identify drawer on that disc", async () => {
     support.identify.mockResolvedValue({
       identification: {
@@ -664,6 +688,43 @@ describe("PlaylistForm", () => {
     expect(within(preview).getByText("renamed")).toBeTruthy();
   });
 
+  describe("when the planner lists a rename for a file that already has its final name", () => {
+    const unchanged = { from: "Game (Disc 1).cue", to: "Game (Disc 1).cue" };
+    const changed = { from: "Game CD2.cue", to: "Game (Disc 2).cue" };
+    const openFolderWith = async (renames: Array<{ from: string; to: string }>) => {
+      support.canWrite = true;
+      vi.mocked(planBrowserPlaylist).mockImplementation(async ({ renameInPlace }) =>
+        renameInPlace ? { ...PLAN, renames } : PLAN,
+      );
+      render(<PlaylistForm onSessionChange={vi.fn()} />);
+      dropFolder("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
+      await createButton();
+      choose("Output format", "folder");
+    };
+
+    it("tags only the files that get a new name as renamed, and counts only those", async () => {
+      await openFolderWith([unchanged, changed]);
+      const rename = await readyButton("Rename discs and save playlist");
+      const preview = screen.getByRole("button", { name: /^Preview/ }).closest(".cks") as HTMLElement;
+      expect(within(preview).getAllByText("renamed")).toHaveLength(1);
+
+      fireEvent.click(rename);
+      await screen.findByText("Renamed 1 file and saved Game.m3u in A");
+    });
+
+    it("offers to save the playlist alone when no file would change", async () => {
+      await openFolderWith([unchanged]);
+      const save = await readyButton("Save playlist into folder");
+      const preview = screen.getByRole("button", { name: /^Preview/ }).closest(".cks") as HTMLElement;
+      expect(within(preview).queryByText("renamed")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull();
+
+      fireEvent.click(save);
+      await screen.findByText("Saved Game.m3u in A");
+      expect(support.renameFolder).not.toHaveBeenCalled();
+    });
+  });
+
   it("explains the formats in the Output step's help, and where saving into a folder works", async () => {
     render(<PlaylistForm onSessionChange={vi.fn()} />);
     await dropDiscs();
@@ -776,6 +837,20 @@ describe("PlaylistForm", () => {
     expect(support.writeZip).toHaveBeenCalledWith(
       expect.objectContaining({ zip: { compress: true, layout: "flat", rename: true } }),
     );
+  });
+
+  it("tells an agent the lines of the playlist the format saves: the ZIP's own for .zip, the plain one for .m3u", async () => {
+    vi.mocked(planBrowserPlaylist).mockImplementation(async ({ zip }) =>
+      zip?.compress ? { ...PLAN, entries: ["Game (Disc 1).chd", "Game (Disc 2).chd"] } : PLAN,
+    );
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    await dropDiscs();
+    const entries = () => getAgentWorkflow("playlist")?.getState().entries;
+
+    expect(entries()).toEqual(["Game (Disc 1).chd", "Game (Disc 2).chd"]);
+    choose("Output format", "m3u");
+    await screen.findByRole("button", { name: /^Download Game\.m3u/ });
+    expect(entries()).toEqual(PLAN.entries);
   });
 
   it("frees the earlier ZIP before the next one is written, so storage holds one", async () => {
@@ -929,6 +1004,20 @@ describe("PlaylistForm", () => {
     expect(screen.getByLabelText("Game name")).toBe(field);
   });
 
+  it("keeps the other loose disc when one is removed while the discs still ask for a game name", async () => {
+    vi.mocked(planBrowserPlaylist).mockImplementation(async () => {
+      throw new Error("The discs give no game name. Type a game name");
+    });
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    addLooseDiscs("Disc 1.cue", "Disc 2.cue");
+    await screen.findByText(/Type a game name/);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Disc 1.cue" }));
+    await screen.findByRole("button", { name: "Remove Disc 2.cue" });
+    expect(screen.queryByRole("button", { name: "Remove Disc 1.cue" })).toBeNull();
+    expect(screen.queryByLabelText("Drop the discs of one game")).toBeNull();
+  });
+
   it("keeps the added files listed, each with a button to take it out, when they make no playlist", async () => {
     vi.mocked(planBrowserPlaylist).mockImplementation(async () => {
       throw new Error("No disc files");
@@ -975,6 +1064,45 @@ describe("PlaylistForm", () => {
     await waitFor(() => expect(output.dispose).toHaveBeenCalled());
     expect(write.signal?.aborted).toBe(true);
     expect(output.saveAs).not.toHaveBeenCalled();
+  });
+
+  it("frees a ZIP once its save ends when Identify renamed the game while it was saving", async () => {
+    const output = zipOutput();
+    const saving: { finish: (() => void) | null } = { finish: null };
+    output.saveAs.mockImplementation(
+      () =>
+        new Promise<undefined>((resolve) => {
+          saving.finish = () => resolve(undefined);
+        }),
+    );
+    support.writeZip.mockResolvedValue(output);
+    const identified: { finish: ((value: { name: string }) => void) | null } = { finish: null };
+    support.identify.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          identified.finish = resolve;
+        }),
+    );
+    vi.mocked(planBrowserPlaylist).mockImplementation(async ({ name }) => ({
+      ...PLAN,
+      file_name: `${name || "Game"}.m3u`,
+    }));
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    const create = await dropDiscs();
+    fireEvent.click(create);
+    await waitFor(() => expect(output.saveAs).toHaveBeenCalledTimes(1));
+
+    identified.finish?.({ name: "Final Fantasy VII" });
+    await waitFor(() =>
+      expect(vi.mocked(planBrowserPlaylist)).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "Final Fantasy VII" }),
+      ),
+    );
+    expect(output.dispose).not.toHaveBeenCalled();
+
+    saving.finish?.();
+    await waitFor(() => expect(output.dispose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("button", { name: /^Download / })).toBeNull();
   });
 
   it("shows the ZIP's progress and cancels it without an error or a saved file", async () => {
