@@ -910,6 +910,25 @@ describe("PlaylistForm", () => {
     expect(screen.queryByText(/Can't make the ZIP/)).toBeNull();
   });
 
+  it("asks for a game name when the discs are named only by number, and plans once one is typed", async () => {
+    vi.mocked(planBrowserPlaylist).mockImplementation(async ({ name }) => {
+      if (!name) throw new Error("The discs give no game name. Type a game name");
+      return { ...PLAN, file_name: `${name}.m3u` };
+    });
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Drop the discs of one game"), {
+      target: { files: [new File(["one"], "Disc 1.cue"), new File(["two"], "Disc 2.cue")] },
+    });
+
+    const field = await screen.findByLabelText("Game name");
+    await screen.findByText(/Type a game name/);
+    expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
+
+    fireEvent.change(field, { target: { value: "FF7" } });
+    await screen.findByRole("button", { name: "Create FF7.zip" });
+    expect(screen.getByLabelText("Game name")).toBe(field);
+  });
+
   it("keeps the added files listed, each with a button to take it out, when they make no playlist", async () => {
     vi.mocked(planBrowserPlaylist).mockImplementation(async () => {
       throw new Error("No disc files");

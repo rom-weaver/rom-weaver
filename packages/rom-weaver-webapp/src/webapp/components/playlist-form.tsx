@@ -8,7 +8,7 @@ import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { canWritePlaylistFolders } from "../../storage/browser/playlist-folder-support.ts";
-import { checkGameName } from "../../storage/browser/playlist-game-name.ts";
+import { checkGameName, GAME_NAME_NEEDED } from "../../storage/browser/playlist-game-name.ts";
 import type { PlaylistLayout } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 import { useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { getGameName, isAbort, isAllAtTop, resolveFormat } from "../playlist-planning.ts";
@@ -278,6 +278,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   });
 
   const refusedKey = planned.refused.join("\n");
+  const nameNeeded = !plan && !!source && planError.includes(GAME_NAME_NEEDED);
   const errorNotice = <ErrorNotice error={error} onDismiss={() => setActionError("")} />;
   // Clearing the output first means a changed choice never leaves a ZIP written for the old one.
   const changeChoice =
@@ -286,6 +287,28 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
       clearOutput();
       set(value);
     };
+
+  const action = plan ? (
+    <PlaylistRunAction
+      format={format}
+      onCreateZip={createZip}
+      onDownloadPlaylist={downloadPlaylist}
+      onDownloadZip={downloadZip}
+      onRenameDiscs={renameDiscs}
+      onSaveToFolder={saveToFolder}
+      plan={plan}
+      progress={getProgress({
+        busy,
+        localizer,
+        onCancel: () => zipAbortRef.current?.abort(),
+        plan,
+        zipPercent,
+      })}
+      ready={outputReady}
+      rename={rename}
+      writtenZip={writtenZip}
+    />
+  ) : null;
 
   return (
     <section className="panel" id="playlist-container">
@@ -313,30 +336,10 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
             : []
         }
       />
-      {plan && previewTree ? (
+      {(plan && previewTree) || nameNeeded ? (
         <PlaylistOutputStep
-          action={
-            <PlaylistRunAction
-              format={format}
-              onCreateZip={createZip}
-              onDownloadPlaylist={downloadPlaylist}
-              onDownloadZip={downloadZip}
-              onRenameDiscs={renameDiscs}
-              onSaveToFolder={saveToFolder}
-              plan={plan}
-              progress={getProgress({
-                busy,
-                localizer,
-                onCancel: () => zipAbortRef.current?.abort(),
-                plan,
-                zipPercent,
-              })}
-              ready={outputReady}
-              rename={rename}
-              writtenZip={writtenZip}
-            />
-          }
-          canSaveInFolder={canRename && isAllAtTop(plan)}
+          action={action}
+          canSaveInFolder={!!plan && canRename && isAllAtTop(plan)}
           canWriteFolders={canWriteFolders}
           done={done}
           fault={!!error}

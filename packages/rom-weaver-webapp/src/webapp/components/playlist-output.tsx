@@ -310,8 +310,9 @@ const PlaylistRunAction = ({ format, plan, ...props }: PlaylistRunActionProps) =
 };
 
 type PlaylistOutputStepProps = {
-  plan: BrowserPlaylistPlan;
-  tree: PlaylistTree;
+  /** Null while the discs make no plan yet, which leaves the name to be typed and nothing to run. */
+  plan: BrowserPlaylistPlan | null;
+  tree: PlaylistTree | null;
   options: PlaylistOptionsProps;
   action: ReactNode;
   name: string;
@@ -330,7 +331,10 @@ type PlaylistOutputStepProps = {
   onFormat: (format: PlaylistFormat) => void;
 };
 
-/** The Output step: the game name, the format and its options, a preview of what is saved, and the action. */
+/**
+ * The Output step: the game name, the format and its options, a preview of what is saved, and the action.
+ * Without a plan it holds only the name, so discs named by number can be given one.
+ */
 const PlaylistOutputStep = ({
   action,
   canSaveInFolder,
@@ -358,14 +362,16 @@ const PlaylistOutputStep = ({
   return (
     <WorkflowOutputStep
       action={
-        <>
-          <PlaylistPreview showTotal={format === "zip" && !options.compress} tree={tree} />
-          {action}
-        </>
+        tree ? (
+          <>
+            <PlaylistPreview showTotal={format === "zip" && !options.compress} tree={tree} />
+            {action}
+          </>
+        ) : null
       }
       className="playlist-output"
       compress={
-        format === "m3u"
+        format === "m3u" || !plan
           ? null
           : { children: <PlaylistOptionFields {...options} />, readouts: <PlaylistOptionReadouts {...options} /> }
       }
@@ -378,7 +384,11 @@ const PlaylistOutputStep = ({
       format={format}
       formatOptions={formatChoices}
       info={<PlaylistFormatInfo canWriteFolders={canWriteFolders} />}
-      meta={<span className="rb mono">{localizer.messageCount("ui.playlist.discCount", plan.discs.length)}</span>}
+      meta={
+        plan ? (
+          <span className="rb mono">{localizer.messageCount("ui.playlist.discCount", plan.discs.length)}</span>
+        ) : null
+      }
       notice={
         <>
           {nameProblem ? (

@@ -7,6 +7,9 @@ const FILE_NAME_BYTE_LIMIT = 255;
 const LONGEST_RENAMED_FILE_SUFFIX = " (Disc 99) (Track 99).bin";
 const textEncoder = new TextEncoder();
 
+/** The words that end a planner error asking for a game name, for discs named only by number. */
+const GAME_NAME_NEEDED = "Type a game name";
+
 type GameNameProblem = "characters" | "dot" | "length" | "windows";
 
 /** Why a game name cannot name its playlist and renamed discs; null when it can. */
@@ -29,5 +32,5 @@ const gameNameFromTitle = (title: string) => {
   return checkGameName(name) ? "" : name;
 };
 
-export { checkGameName, gameNameFromTitle };
+export { checkGameName, GAME_NAME_NEEDED, gameNameFromTitle };
 export type { GameNameProblem };

@@ -2,6 +2,7 @@ import { countDiscsToCompress, withPlaylistZipProgress } from "../../lib/runtime
 import { createRomWeaverOutputScope } from "../../lib/runtime/run-output-paths.ts";
 import { invokeRomWeaverPlaylistPlan, invokeRomWeaverPlaylistWrite } from "../../lib/runtime/wasm-playlist-commands.ts";
 import { withBrowserOutputStorageFailureContext } from "../../storage/browser/browser-output-storage-guard.ts";
+import { GAME_NAME_NEEDED } from "../../storage/browser/playlist-game-name.ts";
 import { getBaseName } from "../../storage/shared/path-utils.ts";
 import { createRuntimeOutputFromVfs } from "../../storage/vfs/runtime-output.ts";
 import type { LogLevel } from "../../types/logging.ts";
@@ -184,7 +185,7 @@ const rewordPlanError = (error: unknown, root: string) => {
   if (error instanceof Error) {
     error.message = error.message
       .replaceAll(`${root}/`, "")
-      .replace("; pass --name", ". Type a game name")
+      .replace("; pass --name", `. ${GAME_NAME_NEEDED}`)
       .replace("--rename cannot rename", "Cannot rename")
       .replace("--compress cannot compress", "Cannot compress");
   }
