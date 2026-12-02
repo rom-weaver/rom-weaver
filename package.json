@@ -160,6 +160,6 @@
     "markdownlint-cli2": "0.24.2",
     "oxlint": "1.95.0",
     "smol-toml": "1.9.1",
-    "tar": "7.5.24"
+    "tar": "8.0.2"
   }
 }
