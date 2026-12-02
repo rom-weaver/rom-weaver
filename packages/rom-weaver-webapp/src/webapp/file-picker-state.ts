@@ -1,6 +1,5 @@
-// Android hides the page while a native file or folder picker is open. The page gets no other sign of it.
+// Android hides the page while a native file picker is open. The page gets no other sign of it.
 let isInputPickerOpen = false;
-let pendingPickerCalls = 0;
 
 const setInputPickerOpen = (isOpen: boolean) => (event: Event) => {
   const { target } = event;
@@ -14,14 +13,4 @@ if (typeof window !== "undefined") {
   window.addEventListener("cancel", setInputPickerOpen(false), true);
 }
 
-export const isFilePickerOpen = () => isInputPickerOpen || pendingPickerCalls > 0;
-
-/** Runs a picker call such as `showDirectoryPicker`, counting its picker open until it settles. */
-export const trackFilePicker = async <T>(openPicker: () => Promise<T>): Promise<T> => {
-  pendingPickerCalls += 1;
-  try {
-    return await openPicker();
-  } finally {
-    pendingPickerCalls -= 1;
-  }
-};
+export const isFilePickerOpen = () => isInputPickerOpen;

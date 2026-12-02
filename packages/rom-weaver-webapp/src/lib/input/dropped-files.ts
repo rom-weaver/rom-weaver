@@ -56,7 +56,29 @@ type DroppedFilesTransfer = {
     kind: string;
     webkitGetAsEntry?: () => FileSystemEntry | null;
     getAsFile?: () => File | null;
+    getAsFileSystemHandle?: () => Promise<FileSystemHandle | null>;
   }>;
+};
+
+// Chromium hands out a handle for a dropped folder. The handle can be written to, which the flat file list cannot.
+const droppedDirectories = new WeakMap<File, FileSystemDirectoryHandle>();
+
+/** The one folder that every file came from, when the browser gave a handle for it; else null. */
+const getDroppedDirectory = (files: readonly File[]): FileSystemDirectoryHandle | null => {
+  const directories = new Set(files.map((file) => droppedDirectories.get(file)));
+  const [directory] = directories;
+  return directories.size === 1 && directory ? directory : null;
+};
+
+const rememberDroppedDirectory = async (
+  files: Promise<File[]>,
+  handle: Promise<FileSystemHandle | null>,
+): Promise<File[]> => {
+  const [read, directory] = await Promise.all([files, handle]);
+  if (directory?.kind === "directory") {
+    for (const file of read) droppedDirectories.set(file, directory as FileSystemDirectoryHandle);
+  }
+  return read;
 };
 
 // Replayed drops MUST reuse flattened files so browser entry reads cannot delay delivery again.
@@ -95,7 +117,10 @@ const readDataTransferFiles = async (dataTransfer: DroppedFilesTransfer | null):
     if (entry) {
       // WebKit can expose an unreadable filesystem entry for a valid in-memory
       // File. Keep that File as the entry's fallback.
-      collected.push(collectEntryFiles(entry, file));
+      const files = collectEntryFiles(entry, file);
+      // Ask for the handle now: like the entry, it is only available while the drop handler runs.
+      const handle = entry.isDirectory ? item.getAsFileSystemHandle?.().catch(() => null) : undefined;
+      collected.push(handle ? rememberDroppedDirectory(files, handle) : files);
       hadDirectory ||= entry.isDirectory;
     } else if (file && !isHiddenName(file.name)) {
       fallbackFiles.push(file);
@@ -114,5 +139,5 @@ const readDataTransferFiles = async (dataTransfer: DroppedFilesTransfer | null):
   return files;
 };
 
-export { createFileDataTransfer, readDataTransferFiles };
+export { createFileDataTransfer, getDroppedDirectory, readDataTransferFiles };
 export type { DroppedFilesTransfer };

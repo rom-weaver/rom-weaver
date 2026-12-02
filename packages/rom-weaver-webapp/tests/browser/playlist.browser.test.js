@@ -27,14 +27,11 @@ const ff7Files = () => ({
 
 let mounted = null;
 let folderName = null;
-const realPicker = Object.getOwnPropertyDescriptor(window, "showDirectoryPicker");
 
 afterEach(async () => {
   mounted?.unmount();
   mounted = null;
   document.getElementById("app")?.remove();
-  if (realPicker) Object.defineProperty(window, "showDirectoryPicker", realPicker);
-  else delete window.showDirectoryPicker;
   if (folderName) {
     const root = await navigator.storage.getDirectory();
     await root.removeEntry(folderName, { recursive: true }).catch(() => undefined);
@@ -394,9 +391,6 @@ const createAndDownloadZip = async () => {
   return saved;
 };
 
-const buttonNamed = (label) =>
-  [...document.querySelectorAll("#playlist-container button")].find((button) => button.textContent.trim() === label);
-
 const typeInto = (input, value) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -413,6 +407,52 @@ const seedFolder = async (folder, files) => {
 // Chrome and Edge offer both; Safari moves files only inside its private storage and has no picker.
 const browserCanWriteFolders = () =>
   typeof window.showDirectoryPicker === "function" && typeof FileSystemFileHandle.prototype.move === "function";
+
+const readChildren = async (folder) => {
+  const entries = [];
+  for await (const child of folder.values()) entries.push(entryOf(child));
+  return entries;
+};
+
+// A folder entry as a drop hands it out, backed by an OPFS folder.
+const entryOf = (handle) =>
+  handle.kind === "file"
+    ? { file: (done, fail) => handle.getFile().then(done, fail), isDirectory: false, isFile: true, name: handle.name }
+    : {
+        createReader: () => {
+          let read = false;
+          return {
+            readEntries: (done, fail) => {
+              if (read) return done([]);
+              read = true;
+              void readChildren(handle).then(done, fail);
+            },
+          };
+        },
+        isDirectory: true,
+        isFile: false,
+        name: handle.name,
+      };
+
+// Stands in for the user dropping the game's folder; a real drag needs a person. The folder's own handle comes with it, as in Chrome and Edge.
+const dropFolder = async (folder) => {
+  await expect.poll(() => document.querySelector("label.drop")).toBeTruthy();
+  const event = new DragEvent("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "dataTransfer", {
+    value: {
+      files: [],
+      items: [
+        {
+          getAsFile: () => null,
+          getAsFileSystemHandle: async () => folder,
+          kind: "file",
+          webkitGetAsEntry: () => entryOf(folder),
+        },
+      ],
+    },
+  });
+  document.querySelector("label.drop").dispatchEvent(event);
+};
 
 const listFolder = async (directory) => {
   const files = {};
@@ -439,7 +479,7 @@ test("renames the discs in the picked folder where the browser can move files, a
     expect(document.querySelector("#playlist-download")).toBeNull();
     expect(plain.suggestedFilename).toBe("ff7.zip");
     expect(atob(plain.contentBase64)).toContain("ff7.disc01.cue\nff7.disc02.cue\n");
-    expect(document.querySelector("#playlist-save-folder").disabled).toBe(true);
+    expect(document.querySelector("#playlist-save-folder")).toBeNull();
     const rename = document.querySelector("#playlist-rename-discs");
     // The form is still freeing the first ZIP when its download arrives.
     await expect.poll(() => rename.disabled).toBe(false);
@@ -454,14 +494,12 @@ test("renames the discs in the picked folder where the browser can move files, a
     return;
   }
 
-  // Stands in for the user picking the game's folder; the picker itself needs a person.
-  Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => folder });
   mountForm();
-  await expect.poll(() => buttonNamed("Open game folder")?.disabled).toBe(false);
-  buttonNamed("Open game folder").click();
-  await expect.poll(() => document.querySelector("#playlist-entries")?.textContent ?? "").toContain("ff7.disc02.cue");
+  await dropFolder(folder);
+  await expect.poll(() => document.querySelector("#playlist-entries")?.textContent ?? "").toContain("ff7 (Disc 2).cue");
   typeInto(document.querySelector("#playlist-name"), "Final Fantasy VII");
-  (await enabledButton("#playlist-rename-discs")).click();
+  // Renaming is on once a folder the browser can change is dropped.
+  await expect.poll(() => document.querySelector("#playlist-rename-discs").checked).toBe(true);
   await expect
     .poll(() => document.querySelector("#playlist-renames")?.textContent ?? "")
     .toContain("Final Fantasy VII (Disc 1).sbi");
@@ -491,7 +529,7 @@ test("renames the discs in the picked folder where the browser can move files, a
   });
 });
 
-test("clears the rename choice when another folder is opened", async () => {
+test("turns the rename choice back on when another folder is dropped", async () => {
   if (!browserCanWriteFolders()) return;
   const root = await navigator.storage.getDirectory();
   folderName = `playlist-folder-${crypto.randomUUID()}`;
@@ -502,21 +540,17 @@ test("clears the rename choice when another folder is opened", async () => {
     await seedFolder(folder, ff7Files());
     folders.push(folder);
   }
-  let opened = 0;
-  Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => folders[opened++] });
   mountForm();
-  await expect.poll(() => buttonNamed("Open game folder")?.disabled).toBe(false);
-  buttonNamed("Open game folder").click();
-  await expect.poll(() => document.querySelector("#playlist-entries")?.textContent ?? "").toContain("ff7.disc02.cue");
+  await dropFolder(folders[0]);
+  await expect.poll(() => document.querySelector("#playlist-entries")?.textContent ?? "").toContain("ff7 (Disc 2).cue");
   (await enabledButton("#playlist-rename-discs")).click();
-  await expect.poll(() => document.querySelector("#playlist-rename-discs").checked).toBe(true);
+  await expect.poll(() => document.querySelector("#playlist-rename-discs").checked).toBe(false);
 
-  buttonNamed("Open game folder").click();
-  // The checkbox reads unchecked while a folder's plan is pending, so check it only once the new plan is in.
+  await dropFolder(folders[1]);
   await expect.poll(() => document.querySelector("#playlist-container")?.textContent ?? "").toContain("disc-set-b");
   await enabledButton("#playlist-rename-discs");
-  expect(document.querySelector("#playlist-rename-discs").checked).toBe(false);
-  expect(document.querySelector("#playlist-renames")).toBeNull();
+  await expect.poll(() => document.querySelector("#playlist-rename-discs").checked).toBe(true);
+  await expect.poll(() => document.querySelector("#playlist-renames")).toBeTruthy();
 });
 
 test("plans a playlist for discs named only by number once a game name is typed", async () => {

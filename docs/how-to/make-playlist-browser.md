@@ -22,7 +22,7 @@ The ZIP works in every browser. It holds the playlist and copies of the discs. T
 The ZIP also holds the track files their `.cue` or `.gdi` sheets name. A LibCrypt `.sbi` that shares a disc's name goes in too. Other files in the folder are left out.
 
 1. Open [Make playlist](https://rom-weaver.com/create-m3u-playlist).
-2. Drop the discs of one game, with the track files their sheets name, or select **Open game folder** and pick the folder that holds them.
+2. Drop the discs of one game, with the track files their sheets name, or drop the folder that holds them.
 3. Check the disc list. Discs are ordered by the number in names such as `Disc 1`, `(Disc 2)`, and `.disc02`. Track files such as `.bin` are not listed as discs of their own.
 4. Type a **Game name** for the playlist and ZIP, or keep the first disc's name. Discs named only by number, such as `Disc 1.cue`, give no name, so type one.
 5. To rename the discs, turn on **Rename the discs to `<game>` (Disc N)**. Each `.cue` or `.gdi` in the ZIP is rewritten to name its renamed track files.
@@ -50,10 +50,11 @@ The finished ZIP stays in storage. Making another ZIP, adding other discs, or re
 
 ## Save it into the game's folder
 
-Saving into a folder needs Chrome or Edge on a computer. Other browsers show **Save into folder** disabled; download the ZIP instead.
+Saving into a folder needs Chrome or Edge on a computer. Other browsers do not show **Save into folder**; download the ZIP instead.
 
-1. Select **Open game folder** and pick the game's folder.
-2. Select **Save into folder**, and allow the browser to change files in that folder when it asks.
+1. Drop the game's folder on the page.
+2. Turn off **Rename the discs to `<game>` (Disc N)**, which is on after you drop a folder in Chrome or Edge.
+3. Select **Save into folder**, and allow the browser to change files in that folder when it asks.
 
 The playlist is saved next to the folder's other files. It never replaces a file that already has its name, even one that differs only in upper and lower case.
 
@@ -68,9 +69,9 @@ Renaming the files in the folder needs all of these:
 
 In every other case, **Rename the discs** renames copies in the ZIP instead. See [Download the playlist and discs as a ZIP](#download-the-playlist-and-discs-as-a-zip).
 
-1. Select **Open game folder** and pick the game's folder.
+1. Drop the game's folder on the page.
 2. Type the **Game name**.
-3. Turn on **Rename the discs to `<game>` (Disc N)**. The list shows each file's new name, `<game> (Disc N)` in playlist order.
+3. Keep **Rename the discs to `<game>` (Disc N)** on. It is on after you drop a folder in Chrome or Edge. The list shows each file's new name, `<game> (Disc N)` in playlist order.
 4. Select **Rename discs and save playlist**, and allow the browser to change files in that folder when it asks. Select **Create `<game>.zip`** instead to leave the files as they are.
 
 Track files are renamed with their disc, and each `.cue` or `.gdi` is rewritten to name its renamed tracks. A file that shares a disc's name, such as a LibCrypt `.sbi` beside a PlayStation `.cue`, is renamed with it. Other files in the folder stay as they are.

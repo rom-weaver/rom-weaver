@@ -2260,8 +2260,8 @@ msgstr "Playlist erstellen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.playlist.hintOpenFolder"
-msgstr "Öffne den Ordner des Spiels, um die Playlist darin zu speichern oder die Discs umzubenennen."
+msgid "ui.playlist.hintDropFolder"
+msgstr "Ziehe den Ordner des Spiels hierher, um die Playlist darin zu speichern oder die Discs umzubenennen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2312,16 +2312,6 @@ msgstr "Diese Discs lassen sich nicht umbenennen: {reason}"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.cannotZip"
 msgstr "Die ZIP-Datei lässt sich nicht erstellen: {reason}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.openingFolder"
-msgstr "Ordner wird geöffnet …"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.playlist.openFolder"
-msgstr "Spielordner öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

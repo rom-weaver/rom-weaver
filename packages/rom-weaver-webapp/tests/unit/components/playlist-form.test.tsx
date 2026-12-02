@@ -5,7 +5,6 @@ import { planBrowserPlaylist } from "../../../src/platform/browser/browser-playl
 import { preloadCatalog } from "../../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { PlaylistForm } from "../../../src/webapp/components/playlist-form.tsx";
-import { isFilePickerOpen } from "../../../src/webapp/file-picker-state.ts";
 import { createZip, dropDiscs, zipOutput } from "./playlist-form-fixture.ts";
 
 const support = vi.hoisted(() => ({
@@ -54,6 +53,39 @@ const folderHandle = (name: string, tree: FolderTree): FileSystemDirectoryHandle
     },
   }) as unknown as FileSystemDirectoryHandle;
 
+/** A folder entry as a drop hands it out, which the page reads file by file. */
+const entryOf = (name: string, value: string | FolderTree) =>
+  typeof value === "string"
+    ? { file: (done: (file: File) => void) => done(new File([value], name)), isDirectory: false, isFile: true, name }
+    : {
+        createReader: () => {
+          let batches = [Object.entries(value).map(([child, inner]) => entryOf(child, inner)), []];
+          return { readEntries: (done: (entries: unknown[]) => void) => done(batches.shift() ?? []) };
+        },
+        isDirectory: true,
+        isFile: false,
+        name,
+      };
+
+/** Drops a folder on the page. Chrome and Edge also hand out a handle for it, which a browser without one leaves out. */
+const dropFolder = (name: string, tree: FolderTree, { looseFiles = [] as File[], withHandle = true } = {}) => {
+  const handle = folderHandle(name, tree);
+  fireEvent.drop(document.querySelector("label.drop") as HTMLElement, {
+    dataTransfer: {
+      files: [],
+      items: [
+        {
+          getAsFile: () => null,
+          getAsFileSystemHandle: withHandle ? async () => handle : undefined,
+          kind: "file",
+          webkitGetAsEntry: () => entryOf(name, tree),
+        },
+        ...looseFiles.map((file) => ({ getAsFile: () => file, kind: "file", webkitGetAsEntry: () => null })),
+      ],
+    },
+  });
+};
+
 beforeEach(() => {
   vi.mocked(planBrowserPlaylist).mockImplementation(async () => PLAN);
   support.canWrite = false;
@@ -76,7 +108,7 @@ describe("PlaylistForm", () => {
 
     expect(screen.getByText("Game (Disc 1).cue")).toBeTruthy();
     expect(screen.getByText("Game (Disc 2).cue")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Save into folder" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save into folder" })).toBeNull();
     expect((screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement).disabled).toBe(false);
     expect(screen.getByText(/In any browser, you can download a ZIP/)).toBeTruthy();
 
@@ -115,9 +147,67 @@ describe("PlaylistForm", () => {
     render(<PlaylistForm onSessionChange={vi.fn()} />);
     await dropDiscs();
 
-    expect(screen.getByText("Open the game's folder to save the playlist into it or rename its discs.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Save into folder" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Drop the game's folder to save the playlist into it or rename its discs.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save into folder" })).toBeNull();
+    expect((screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement).checked).toBe(false);
     expect(screen.queryByText(/In any browser, you can download a ZIP/)).toBeNull();
+  });
+
+  it("renames the discs where they are by default once a folder is dropped, and saves only the playlist when that is off", async () => {
+    support.canWrite = true;
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
+
+    await screen.findByRole("button", { name: "Rename discs and save playlist" });
+    const rename = screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement;
+    expect(rename.checked).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save into folder" })).toBeNull();
+    expect(screen.queryByText(/Drop the game's folder/)).toBeNull();
+
+    fireEvent.click(rename);
+    await screen.findByRole("button", { name: "Save into folder" });
+    expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull();
+  });
+
+  it("keeps a folder dropped with another file as loose discs, since two sources cannot be one folder", async () => {
+    support.canWrite = true;
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("A", { "Game (Disc 1).cue": "one" }, { looseFiles: [new File(["two"], "Game (Disc 2).cue")] });
+
+    await screen.findByRole("button", { name: "Create Game.zip" });
+    expect((screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save into folder" })).toBeNull();
+  });
+
+  it("tells to save into the folder for discs in subfolders only once the playlist can be saved alone", async () => {
+    support.canWrite = true;
+    vi.mocked(planBrowserPlaylist).mockImplementation(async ({ files }) => ({
+      ...PLAN,
+      discs: files.map((entry) => ({ game: "Game", path: entry.path })),
+      entries: files.map((entry) => entry.path),
+    }));
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("B", { "Disc 1": { "Game (Disc 1).cue": "one" }, "Disc 2": { "Game (Disc 2).cue": "two" } });
+    await screen.findByText("Disc 2/Game (Disc 2).cue");
+    await screen.findByRole("button", { name: "Create Game.zip" });
+    const hint = /The discs are in subfolders, so the playlist lists their paths/;
+    expect(screen.queryByText(hint)).toBeNull();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Rename the discs/ }));
+    await screen.findByRole("button", { name: "Save into folder" });
+    expect(screen.getByText(hint)).toBeTruthy();
+  });
+
+  it("reads a dropped folder as loose discs, with no renaming in place, when the browser gives no folder handle", async () => {
+    support.canWrite = true;
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" }, { withHandle: false });
+
+    await screen.findByRole("button", { name: "Create Game.zip" });
+    expect((screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByRole("button", { name: "Save into folder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull();
   });
 
   it("waits for the new plan before offering the ZIP after the name changes", async () => {
@@ -129,34 +219,26 @@ describe("PlaylistForm", () => {
     await waitFor(() => expect((download as HTMLButtonElement).disabled).toBe(false));
   });
 
-  it("goes back to the ZIP when the next folder keeps its discs in subfolders", async () => {
+  it("makes a ZIP, with the rename kept on, when the next folder keeps its discs in subfolders", async () => {
     support.canWrite = true;
-    const folders = [
-      folderHandle("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" }),
-      folderHandle("B", { "Disc 1": { "Game (Disc 1).cue": "one" }, "Disc 2": { "Game (Disc 2).cue": "two" } }),
-    ];
-    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => folders.shift() });
+    const folderTrees = {
+      A: { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" },
+      B: { "Disc 1": { "Game (Disc 1).cue": "one" }, "Disc 2": { "Game (Disc 2).cue": "two" } },
+    };
     vi.mocked(planBrowserPlaylist).mockImplementation(async ({ files }) => ({
       ...PLAN,
       discs: files.map((entry) => ({ game: "Game", path: entry.path })),
       entries: files.map((entry) => entry.path),
     }));
-    try {
-      render(<PlaylistForm onSessionChange={vi.fn()} />);
-      fireEvent.click(screen.getByRole("button", { name: "Open game folder" }));
-      const renameDiscs = await screen.findByRole("checkbox", { name: /Rename the discs/ });
-      await waitFor(() => expect((renameDiscs as HTMLInputElement).disabled).toBe(false));
-      fireEvent.click(renameDiscs);
-      await screen.findByRole("button", { name: "Rename discs and save playlist" });
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("A", folderTrees.A);
+    await screen.findByRole("button", { name: "Rename discs and save playlist" });
 
-      fireEvent.click(screen.getByRole("button", { name: "Open game folder" }));
-      await screen.findByText("Disc 2/Game (Disc 2).cue");
-      await waitFor(() => expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull());
-      expect(screen.getByRole("button", { name: "Create Game.zip" })).toBeTruthy();
-      expect((screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement).checked).toBe(false);
-    } finally {
-      Reflect.deleteProperty(window, "showDirectoryPicker");
-    }
+    dropFolder("B", folderTrees.B);
+    await screen.findByText("Disc 2/Game (Disc 2).cue");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Create Game.zip" })).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement).checked).toBe(true);
   });
 
   it.each([
@@ -164,8 +246,6 @@ describe("PlaylistForm", () => {
     [2, "Renamed 2 files and saved Game.m3u in A"],
   ])("renames the discs where they are and counts %i changed file(s)", async (count, message) => {
     support.canWrite = true;
-    const folder = folderHandle("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
-    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => folder });
     const renames = [
       { from: "Game CD1.cue", to: "Game (Disc 1).cue" },
       { from: "Game CD2.cue", to: "Game (Disc 2).cue" },
@@ -173,50 +253,35 @@ describe("PlaylistForm", () => {
     vi.mocked(planBrowserPlaylist).mockImplementation(async ({ renameInPlace }) =>
       renameInPlace ? { ...PLAN, renames } : PLAN,
     );
-    try {
-      render(<PlaylistForm onSessionChange={vi.fn()} />);
-      fireEvent.click(screen.getByRole("button", { name: "Open game folder" }));
-      const renameDiscs = await screen.findByRole("checkbox", { name: /Rename the discs/ });
-      await waitFor(() => expect((renameDiscs as HTMLInputElement).disabled).toBe(false));
-      fireEvent.click(renameDiscs);
-      const rename = await screen.findByRole("button", { name: "Rename discs and save playlist" });
-      await waitFor(() => expect((rename as HTMLButtonElement).disabled).toBe(false));
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
+    const rename = await screen.findByRole("button", { name: "Rename discs and save playlist" });
+    await waitFor(() => expect((rename as HTMLButtonElement).disabled).toBe(false));
 
-      fireEvent.click(rename);
-      await screen.findByText(message);
-      expect(support.renameFolder).toHaveBeenCalledWith(expect.objectContaining({ renames }));
-    } finally {
-      Reflect.deleteProperty(window, "showDirectoryPicker");
-    }
+    fireEvent.click(rename);
+    await screen.findByText(message);
+    expect(support.renameFolder).toHaveBeenCalledWith(expect.objectContaining({ renames }));
   });
 
   it("keeps the rename notice after the folder is read again and planned again", async () => {
     support.canWrite = true;
-    const folder = folderHandle("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
-    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => folder });
     vi.mocked(planBrowserPlaylist).mockImplementation(async ({ renameInPlace }) =>
       renameInPlace ? { ...PLAN, renames: [{ from: "Game CD1.cue", to: "Game (Disc 1).cue" }] } : PLAN,
     );
-    try {
-      render(<PlaylistForm onSessionChange={vi.fn()} />);
-      fireEvent.click(screen.getByRole("button", { name: "Open game folder" }));
-      const renameDiscs = await screen.findByRole("checkbox", { name: /Rename the discs/ });
-      await waitFor(() => expect((renameDiscs as HTMLInputElement).disabled).toBe(false));
-      fireEvent.click(renameDiscs);
-      const rename = await screen.findByRole("button", { name: "Rename discs and save playlist" });
-      await waitFor(() => expect((rename as HTMLButtonElement).disabled).toBe(false));
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
+    const rename = await screen.findByRole("button", { name: "Rename discs and save playlist" });
+    await waitFor(() => expect((rename as HTMLButtonElement).disabled).toBe(false));
 
-      const plansBefore = vi.mocked(planBrowserPlaylist).mock.calls.length;
-      fireEvent.click(rename);
-      await screen.findByText("Renamed 1 file and saved Game.m3u in A");
-      // Reading the folder again plans again; the plan that follows MUST leave the notice.
-      await waitFor(() => expect(vi.mocked(planBrowserPlaylist).mock.calls.length).toBeGreaterThan(plansBefore));
-      const create = screen.getByRole("button", { name: "Create Game.zip" });
-      await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false));
-      expect(screen.getByText("Renamed 1 file and saved Game.m3u in A")).toBeTruthy();
-    } finally {
-      Reflect.deleteProperty(window, "showDirectoryPicker");
-    }
+    const plansBefore = vi.mocked(planBrowserPlaylist).mock.calls.length;
+    fireEvent.click(rename);
+    await screen.findByText("Renamed 1 file and saved Game.m3u in A");
+    // Reading the folder again plans again; the plan that follows MUST leave the notice.
+    await waitFor(() => expect(vi.mocked(planBrowserPlaylist).mock.calls.length).toBeGreaterThan(plansBefore));
+    const create = screen.getByRole("button", { name: "Create Game.zip" });
+    await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByText("Renamed 1 file and saved Game.m3u in A")).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement).checked).toBe(false);
   });
 
   it("shows the ZIP is ready again when the choices return to the ones it was written for", async () => {
@@ -242,33 +307,24 @@ describe("PlaylistForm", () => {
       { game: "Y", path: "Y/Y (Disc 1).cue" },
       { game: "Y", path: "Y/Y (Disc 2).cue" },
     ];
-    const folder = folderHandle("A", {
-      "X (Disc 1).cue": "one",
-      "X (Disc 2).cue": "two",
-      Y: { "Y (Disc 1).cue": "one", "Y (Disc 2).cue": "two" },
-    });
-    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => folder });
     vi.mocked(planBrowserPlaylist).mockImplementation(async ({ discs: chosen }) => {
       const picked = chosen ? discs.filter((disc) => chosen.includes(disc.path)) : discs;
       return { ...PLAN, discs: picked, entries: picked.map((disc) => disc.path) };
     });
-    try {
-      render(<PlaylistForm onSessionChange={vi.fn()} />);
-      fireEvent.click(screen.getByRole("button", { name: "Open game folder" }));
-      const renameDiscs = await screen.findByRole("checkbox", { name: /Rename the discs/ });
-      await waitFor(() => expect((renameDiscs as HTMLInputElement).disabled).toBe(false));
-      fireEvent.click(renameDiscs);
-      await screen.findByRole("button", { name: "Rename discs and save playlist" });
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("A", {
+      "X (Disc 1).cue": "one",
+      "X (Disc 2).cue": "two",
+      Y: { "Y (Disc 1).cue": "one", "Y (Disc 2).cue": "two" },
+    });
+    await screen.findByRole("button", { name: "Rename discs and save playlist" });
 
-      fireEvent.change(screen.getAllByRole("combobox")[0] as HTMLElement, { target: { value: "Y" } });
-      await screen.findByText("Y/Y (Disc 2).cue");
-      await screen.findByRole("button", { name: "Create Game.zip" });
-      expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull();
-      const checkbox = screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement;
-      expect(checkbox.checked).toBe(true);
-    } finally {
-      Reflect.deleteProperty(window, "showDirectoryPicker");
-    }
+    fireEvent.change(screen.getAllByRole("combobox")[0] as HTMLElement, { target: { value: "Y" } });
+    await screen.findByText("Y/Y (Disc 2).cue");
+    await screen.findByRole("button", { name: "Create Game.zip" });
+    expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull();
+    const checkbox = screen.getByRole("checkbox", { name: /Rename the discs/ }) as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
   });
 
   it("downloads a ZIP with the discs renamed and arranged as chosen, and keeps it for the download", async () => {
@@ -315,8 +371,6 @@ describe("PlaylistForm", () => {
   it("compresses the discs to CHD in a ZIP, even where the discs could be renamed in place", async () => {
     support.canWrite = true;
     support.writeZip.mockResolvedValue(zipOutput());
-    const folder = folderHandle("Game", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
-    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => folder });
     vi.mocked(planBrowserPlaylist).mockImplementation(async ({ zip }) =>
       zip?.compress
         ? {
@@ -326,30 +380,28 @@ describe("PlaylistForm", () => {
           }
         : PLAN,
     );
-    try {
-      render(<PlaylistForm onSessionChange={vi.fn()} />);
-      fireEvent.click(screen.getByRole("button", { name: "Open game folder" }));
-      const chd = await screen.findByRole("checkbox", {
-        name: "Compress the discs (CHD, or RVZ for GameCube and Wii)",
-      });
-      await screen.findByRole("button", { name: "Save into folder" });
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("Game", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
+    const chd = await screen.findByRole("checkbox", {
+      name: "Compress the discs (CHD, or RVZ for GameCube and Wii)",
+    });
+    await screen.findByRole("button", { name: "Rename discs and save playlist" });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Rename the discs/ }));
+    await screen.findByRole("button", { name: "Save into folder" });
 
-      fireEvent.click(chd);
-      expect(await screen.findByText("Game (Disc 2).chd")).toBeTruthy();
-      expect(screen.getByText("← Game (Disc 1).cue")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Save into folder" })).toBeNull();
-      fireEvent.click(screen.getByRole("checkbox", { name: /Rename the discs/ }));
-      const download = await screen.findByRole("button", { name: "Create Game.zip" });
-      await waitFor(() => expect((download as HTMLButtonElement).disabled).toBe(false));
-      expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull();
+    fireEvent.click(chd);
+    expect(await screen.findByText("Game (Disc 2).chd")).toBeTruthy();
+    expect(screen.getByText("← Game (Disc 1).cue")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save into folder" })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Rename the discs/ }));
+    const download = await screen.findByRole("button", { name: "Create Game.zip" });
+    await waitFor(() => expect((download as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryByRole("button", { name: "Rename discs and save playlist" })).toBeNull();
 
-      await saveZip(download);
-      expect(support.writeZip).toHaveBeenCalledWith(
-        expect.objectContaining({ zip: { compress: true, layout: "flat", rename: true } }),
-      );
-    } finally {
-      Reflect.deleteProperty(window, "showDirectoryPicker");
-    }
+    await saveZip(download);
+    expect(support.writeZip).toHaveBeenCalledWith(
+      expect.objectContaining({ zip: { compress: true, layout: "flat", rename: true } }),
+    );
   });
 
   it("frees the earlier ZIP before the next one is written, so storage holds one", async () => {
@@ -611,45 +663,10 @@ describe("PlaylistForm", () => {
     });
 
     expect(await screen.findByRole("button", { name: "Game.zip erstellen" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Spielordner öffnen" })).toBeTruthy();
     expect(screen.getByLabelText("Spielname")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Anordnung" })).toBeTruthy();
     expect(screen.getByText("Speichern")).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: /Discs umbenennen in/ })).toBeTruthy();
     expect(screen.getByText(/In jedem Browser kannst du eine ZIP-Datei/)).toBeTruthy();
-  });
-
-  it("opens the folder picker when the button is clicked before the page has checked for support", async () => {
-    render(<PlaylistForm onSessionChange={vi.fn()} />);
-    support.canWrite = true;
-    const picker = vi.fn(async () => {
-      throw new DOMException("The user aborted a request.", "AbortError");
-    });
-    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: picker });
-    try {
-      fireEvent.click(screen.getByRole("button", { name: "Open game folder" }));
-      await waitFor(() => expect(picker).toHaveBeenCalledWith({ id: "rom-weaver-playlist", mode: "read" }));
-    } finally {
-      Reflect.deleteProperty(window, "showDirectoryPicker");
-    }
-  });
-
-  it("reports a file picker open while the folder picker is, and closed once the pick is cancelled", async () => {
-    render(<PlaylistForm onSessionChange={vi.fn()} />);
-    support.canWrite = true;
-    let cancelPick: (cause: DOMException) => void = () => undefined;
-    const picker = () =>
-      new Promise<FileSystemDirectoryHandle>((_resolve, reject) => {
-        cancelPick = reject;
-      });
-    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: picker });
-    try {
-      fireEvent.click(screen.getByRole("button", { name: "Open game folder" }));
-      await waitFor(() => expect(isFilePickerOpen()).toBe(true));
-      cancelPick(new DOMException("The user aborted a request.", "AbortError"));
-      await waitFor(() => expect(isFilePickerOpen()).toBe(false));
-    } finally {
-      Reflect.deleteProperty(window, "showDirectoryPicker");
-    }
   });
 });

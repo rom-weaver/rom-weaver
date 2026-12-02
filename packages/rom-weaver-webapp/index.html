@@ -155,8 +155,20 @@
             var items = Array.prototype.map.call(event.dataTransfer.items || [], function (item) {
               var entry = typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null;
               var file = item.getAsFile ? item.getAsFile() : null;
+              // The handle is only available while the drop event runs, like the entry.
+              var handle =
+                entry && entry.isDirectory && typeof item.getAsFileSystemHandle === "function"
+                  ? item.getAsFileSystemHandle().catch(function () {
+                      return null;
+                    })
+                  : null;
               return {
                 kind: item.kind,
+                getAsFileSystemHandle: handle
+                  ? function () {
+                      return handle;
+                    }
+                  : undefined,
                 webkitGetAsEntry:
                   typeof item.webkitGetAsEntry === "function"
                     ? function () {

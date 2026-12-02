@@ -2,7 +2,7 @@ import { createElement, useLayoutEffect, useRef, useState } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import indexHtml from "../../index.html?raw";
-import { readDataTransferFiles } from "../../src/lib/input/dropped-files.ts";
+import { getDroppedDirectory, readDataTransferFiles } from "../../src/lib/input/dropped-files.ts";
 import { useInputUiController } from "../../src/public/react/use-patcher-controllers.ts";
 import { useUnifiedApplyDrop } from "../../src/public/react/use-unified-apply-drop.ts";
 import { captureShellClicks, replayShellSelections } from "../../src/webapp/shell-click-replay.ts";
@@ -275,6 +275,40 @@ const dropFolder = (extension) => {
     release: () => release(),
   };
 };
+
+test("a folder dropped before the first mount keeps its handle through the shell buffer", async () => {
+  const handle = { kind: "directory", name: "folder" };
+  const directory = {
+    name: "folder",
+    isFile: false,
+    isDirectory: true,
+    createReader: () => {
+      let batch = 0;
+      return { readEntries: (resolve) => resolve(batch++ === 0 ? [entryFile("disc.ips", [1])] : []) };
+    },
+  };
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([], "folder"));
+  Object.defineProperty(transfer, "items", {
+    value: [
+      {
+        kind: "file",
+        webkitGetAsEntry: () => directory,
+        getAsFile: () => null,
+        getAsFileSystemHandle: async () => handle,
+      },
+    ],
+  });
+  appRoot
+    .querySelector("input")
+    .dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  hydrate();
+  await expect.poll(() => typeof frame).toBe("function");
+  runFrame();
+  runReplayTask();
+  await expect.poll(() => received.length).toBe(1);
+  expect(getDroppedDirectory(receivedFiles[0])).toBe(handle);
+});
 
 for (const timing of ["before-commit", "before-frame", "before-task"]) {
   for (const kind of ["pick", "drop"]) {
