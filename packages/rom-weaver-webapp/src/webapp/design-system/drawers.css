@@ -389,12 +389,6 @@
 .rw-app :is(.patch-checks, .extract-d) > .cks-head .readouts > .rb.time {
   flex: none;
 }
-.rw-app .identify-drawer-names .ck-v,
-.rw-app .identify-drawer-evidence .ck-v {
-  text-transform: none;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
 /* Secondary chips (a format-implied note, a hidden weave) recede beside the
    values the user picked. Previously only `.step-meta` styled `.muted`, so the
    drawer headers rendered it at full emphasis. */
@@ -630,6 +624,14 @@
 /* The value size is fitted to a 40-character SHA-1, so a longer digest
    (SHA-256, BLAKE3) wraps inside its row instead of running under the copy glyph. */
 .rw-app .ck.ck-long .ck-v {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+/* Identify drawer names and evidence keep their original casing and wrap;
+   placed after .ck .ck-v so same-specificity rules override uppercase/nowrap. */
+.rw-app .identify-drawer-names .ck-v,
+.rw-app .identify-drawer-evidence .ck-v {
+  text-transform: none;
   overflow-wrap: anywhere;
   white-space: normal;
 }
