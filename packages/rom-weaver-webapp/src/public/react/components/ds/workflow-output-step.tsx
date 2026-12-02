@@ -31,6 +31,7 @@ type OutputRunActionProps = {
   id?: string;
   onClick?: () => void;
   progress?: FileProgressProps | null;
+  title?: string;
 };
 
 const WorkflowOutputStep = ({
@@ -64,11 +65,20 @@ const WorkflowOutputStep = ({
   </StepSection>
 );
 
-const OutputRunAction = ({ children, disabled, download, icon, id, onClick, progress }: OutputRunActionProps) => (
+const OutputRunAction = ({
+  children,
+  disabled,
+  download,
+  icon,
+  id,
+  onClick,
+  progress,
+  title,
+}: OutputRunActionProps) => (
   <>
     {progress ? <FileProgress {...progress} run /> : null}
     {progress ? null : (
-      <RunButton disabled={disabled} download={download} icon={icon} id={id} onClick={onClick}>
+      <RunButton disabled={disabled} download={download} icon={icon} id={id} onClick={onClick} title={title}>
         {children}
       </RunButton>
     )}

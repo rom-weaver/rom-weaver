@@ -1025,7 +1025,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         <>
           <StepSection
             headerExtra={
-              <div className="emulator-player-actions">
+              <div className="step-head-buttons">
                 {currentGame?.source === "apply" ? (
                   <a className="btn ghost slim" href="apply-patch">
                     <ArrowLeft aria-hidden="true" /> Back to Apply

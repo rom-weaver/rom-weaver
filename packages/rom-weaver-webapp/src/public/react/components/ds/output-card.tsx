@@ -66,16 +66,20 @@ const OutputField = ({
   labelInfo,
   className,
   style,
+  title,
   children,
 }: {
   label: ReactNode;
   labelInfo?: ReactNode;
   className?: string;
   style?: CSSProperties;
+  /** Hint on the whole cell, which still shows while its control is disabled. */
+  title?: string;
   children: ReactNode;
 }) => (
   <div
     className={join("ofld ofield", labelInfo ? "ofld-has-info" : false, className)}
+    title={title}
     // Phone layouts keep the cell wide enough for its label.
     style={typeof label === "string" ? ({ "--ofld-label-ch": label.length, ...style } as CSSProperties) : style}
   >

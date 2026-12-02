@@ -1,5 +1,5 @@
 import { Archive, ScanSearch } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { getBaseFileName } from "../../../../lib/input/path-utils.ts";
 import { createTiming, formatTiming } from "../../../../storage/shared/timing.ts";
 import { useUiLocalizer } from "../../settings-context.tsx";
@@ -314,4 +314,53 @@ const ExtractDrawer = ({
   );
 };
 
-export { ExtractDrawer, ExtractName, type ExtractPanelProps };
+/** One row of a file tree: the folders and files a card or an output will hold. */
+type PathTreeRow = {
+  depth: number;
+  /** Unique among the rows. */
+  key: string;
+  name: string;
+  /** The right-hand note, such as what happens to the file. */
+  note?: string;
+  size?: string;
+  /** Lit in the accent colour. */
+  leaf?: boolean;
+};
+
+type PathTreeDrawerProps = {
+  label: ReactNode;
+  labelIcon: ReactNode;
+  readouts?: ReactNode;
+  rows: readonly PathTreeRow[];
+  integrated?: boolean;
+};
+
+/** A Files-style drawer over rows the caller built, with a note beside each, rather than an archive's levels. */
+const PathTreeDrawer = ({ integrated, label, labelIcon, readouts, rows }: PathTreeDrawerProps) => {
+  const depths = rows.map((row) => row.depth);
+  return (
+    <Drawer
+      bodyClassName="taskbody"
+      className="extract-d"
+      defaultOpen
+      integrated={integrated}
+      label={label}
+      labelIcon={labelIcon}
+      readouts={readouts}
+    >
+      <div className="tree mono">
+        {rows.map((row, index) => (
+          <TreeRow
+            depth={row.depth}
+            key={row.key}
+            last={isLastAtDepth(depths, index)}
+            leaf={!!row.leaf}
+            level={{ name: row.name, sizeLabel: row.size, timing: row.note }}
+          />
+        ))}
+      </div>
+    </Drawer>
+  );
+};
+
+export { ExtractDrawer, ExtractName, type ExtractPanelProps, PathTreeDrawer, type PathTreeRow };
