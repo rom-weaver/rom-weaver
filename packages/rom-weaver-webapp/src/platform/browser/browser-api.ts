@@ -104,6 +104,8 @@ const runBrowserCheats = async ({ records, rom, signal }: BrowserCheatInput) => 
 
 type BrowserIngestRomOptions = {
   checksumAlgorithms?: string[];
+  /** The track files of a `.cue` or `.gdi` source; the source MUST be a `File` when given. */
+  companionFiles?: File[];
   identify?: boolean;
   identifyAllRomEntries?: boolean;
   identifyBounded?: boolean;
@@ -120,6 +122,7 @@ const ingestRom = async (source: Blob, fileName: string, options: BrowserIngestR
   if (!ingest?.run) throw new Error("The rom-weaver checksum runtime is unavailable.");
   return ingest.run({
     checksumAlgorithms: options.checksumAlgorithms || ["sha1"],
+    ...(options.companionFiles?.length ? { companionFiles: options.companionFiles } : {}),
     fileName,
     identify: options.identify,
     identifyAllRomEntries: options.identifyAllRomEntries,

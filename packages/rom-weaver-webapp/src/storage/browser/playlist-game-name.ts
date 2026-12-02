@@ -20,5 +20,14 @@ const checkGameName = (name: string): GameNameProblem | null => {
   return null;
 };
 
-export { checkGameName };
+// Database titles name one disc of a game: `Final Fantasy VII (USA) (Disc 1)`.
+const DISC_MARKER = /\s*\(Disc \d+(?: of \d+)?\)/gi;
+
+/** The game's name from a database title, without its disc marker; empty when no file can carry it. */
+const gameNameFromTitle = (title: string) => {
+  const name = title.replace(DISC_MARKER, "").trim();
+  return checkGameName(name) ? "" : name;
+};
+
+export { checkGameName, gameNameFromTitle };
 export type { GameNameProblem };
