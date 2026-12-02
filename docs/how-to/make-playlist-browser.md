@@ -1,6 +1,6 @@
 # Make an M3U playlist in the browser
 
-Use Make playlist to list every disc of a multi-disc game in an `.m3u` file. An emulator such as RetroArch uses it to change discs. Choose a format in the Output step. In any browser, a `.zip` holds the playlist and the discs, renamed, compressed, and arranged for your frontend. A `.m3u` is the playlist alone. Chrome and Edge on a computer can also save the playlist into the game's folder and rename the discs where they are.
+Make playlist lists every disc of a multi-disc game in an `.m3u` file. An emulator such as RetroArch uses it to change discs. In Output, a `.zip` holds the playlist and discs, and a `.m3u` only the playlist. Chrome and Edge on a computer can also save into the game's folder.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -18,14 +18,14 @@ Use Make playlist to list every disc of a multi-disc game in an `.m3u` file. An 
 
 ## Download the playlist and discs as a ZIP
 
-The page has two steps: **0x01 Inputs** and **0x02 Output**. The ZIP works in every browser. It holds the playlist and copies of the discs. The discs you picked are not changed.
+The page has two steps: **0x01 Inputs** and **0x02 Output**. The ZIP holds the playlist and copies of the discs. The discs you picked are not changed.
 
 The ZIP also holds the track files their `.cue` or `.gdi` sheets name. A LibCrypt `.sbi` that shares a disc's name goes in too. Other files in the folder are left out.
 
 1. Open [Make playlist](https://rom-weaver.com/create-m3u-playlist).
 2. In **Inputs**, drop the discs of one game, with the track files their sheets name. You can also drop the folder that holds them, or select **Open game folder** (right of the step title). Chrome and Edge can also rename the discs and save into that folder; other browsers only read the files. A playlist holds one game. If you add a disc of another game, the page leaves it out and says so.
 3. Check the disc list. Each disc is a card in playlist order, marked `Disc N` with its size. Discs are ordered by the number in names such as `Disc 1`, `(Disc 2)`, and `.disc02`. Track files such as `.bin` are not listed as discs of their own. Select **Add discs** to add more discs; select the remove button on a card to leave that disc out.
-4. In **Output**, type a **Game name** for the playlist and ZIP, or keep the suggested one. The page suggests the title [Identify](identify-roms-browser.md) finds for the first disc, or else the first disc's file name without its disc number and extension, so `Game (Disc 1).cue` suggests `Game`. Discs named only by number, such as `Disc 1.cue`, give no name, so type one.
+4. In **Output**, type a **Game name** for the playlist and ZIP, or keep the suggestion. The page suggests the title [Identify](identify-roms-browser.md) finds for the first disc. Otherwise it uses the first disc's file name, minus its disc number and extension. `Game (Disc 1).cue` suggests `Game`. Discs named only by number, such as `Disc 1.cue`, give no name, so type one.
 5. Keep the format on **.zip**, which is the default, and open **Options**.
 6. Choose how the ZIP names the discs in **Rename**. **Game name (Disc N)** is the default; the list shows **Identified title (Disc N)** when the name came from Identify. Each `.cue` or `.gdi` in the ZIP is rewritten to name its renamed track files. **Keep the names** leaves the file names as they are.
 7. Choose the **Layout** your frontend reads. The line under the fields describes the choice:
@@ -33,7 +33,7 @@ The ZIP also holds the track files their `.cue` or `.gdi` sheets name. A LibCryp
    - **Game folder** (MinUI, muOS): a `<game>` folder that holds the playlist and discs.
    - **.m3u folder** (ES-DE, RetroDECK): a `<game>.m3u` folder that holds the playlist and discs.
    - **Folder per disc** (igir): the playlist beside one folder for each disc.
-8. Choose what happens to the discs in **Discs**. **Compress to CHD or RVZ** is the default. A GameCube or Wii disc becomes the `.rvz` that [Compress](convert-to-rvz-browser.md) makes with default settings. Each other `.cue`, `.gdi`, or `.iso` becomes the `.chd` that [Compress](convert-to-chd-browser.md) makes. The playlist lists the compressed files without their tracks. Compressing takes longer than copying. Choose **Keep as they are** to copy the discs unchanged.
+8. Choose what happens to the discs in **Discs**. **Compress to CHD or RVZ** is the default. CHD is the Compressed Hunks of Data format, and RVZ is the Dolphin disc format. A GameCube or Wii disc becomes the `.rvz` that [Compress](convert-to-rvz-browser.md) makes with default settings. Each other `.cue`, `.gdi`, or `.iso` becomes the `.chd` that [Compress](convert-to-chd-browser.md) makes. The playlist lists the compressed files without their tracks. Compressing takes longer than copying. Choose **Keep as they are** to copy the discs unchanged.
 
    A `.chd` or `.rvz` disc is copied as it is. A disc that cannot be compressed holds the download, and the page says why.
 9. Open **Preview** to see the files the ZIP will hold. Files that are renamed or compressed carry a note.
@@ -64,7 +64,7 @@ Use this when the discs are already where your frontend reads them.
 
 The **in folder** format needs Chrome or Edge on a computer, the game's folder opened, and every disc in that folder itself. Other browsers do not list it; download the ZIP or the `.m3u` instead.
 
-1. Select **Open game folder**, or drop the game's folder on the page, and allow the browser to change files in that folder when it asks. The folder shows as one card, with a **Files** list that marks each disc `Disc N`, each track `track`, and other files `not used`. **can rename here** appears when the browser can write the folder.
+1. Select **Open game folder**, or drop the game's folder on the page. Allow the browser to change files in that folder when it asks. The folder shows as one card. Its **Files** list marks discs `Disc N`, tracks `track`, and other files `not used`. **can rename here** appears when the browser can write the folder.
 2. In **Output**, choose **in folder** as the format.
 3. Choose **Rename** > **Keep the names** and select **Save playlist into folder**. To rename the discs as well, see [Rename the discs](#rename-the-discs).
 
