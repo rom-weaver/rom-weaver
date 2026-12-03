@@ -4,7 +4,7 @@ import { createOfflineInstallProgressTracker } from "../../src/webapp/pwa/offlin
 
 const MIB = 1024 * 1024;
 
-/** Sizes that move the install percentage in whole steps, since every file also weighs 16 KiB. */
+/** Sizes that move the install percentage in whole steps. Every file also weighs 16 KiB. */
 const UNIT = 256 * 1024;
 
 type PrecacheManifestEntry =
@@ -693,7 +693,8 @@ describe("service worker bootstrap", () => {
         data: { action: "offline-warmup-pump" },
         ports: [{ postMessage: (reply) => replies.push(reply as (typeof replies)[number]) }],
       });
-      // MiB-sized chunks, because each file weighs 16 KiB too and byte steps under 1% leave the percent unchanged.
+      // MiB-sized chunks, because each file weighs 16 KiB too.
+      // Byte steps under 1% leave the percent unchanged.
       // The install starts with 3 MiB cached, so counts are sent relative to them.
       await vi.waitFor(() => expect(replies.at(-1)).toMatchObject({ cachedBytes: 0, ready: false }));
       const readState = vi.mocked(harness.warmup.getReadyState).getMockImplementation();
@@ -709,8 +710,9 @@ describe("service worker bootstrap", () => {
       await writer.write(new Uint8Array(3 * MIB));
       await writer.close();
       await Promise.all([interactive, pump]);
-      // Every byte is in before the file is cached, and that state is still sent shifted: 10 - 3 = 7 MiB.
-      // The install ends, and counts are sent unshifted, once the file is cached too.
+      // Every byte is in before the file is cached.
+      // That state is still sent shifted: 10 - 3 = 7 MiB.
+      // The install ends once the file is cached too, and counts are then sent unshifted.
       expect(replies.map((reply) => reply.cachedBytes)).toEqual([0, 4 * MIB, 7 * MIB, 10 * MIB, 10 * MIB]);
       expect(replies.at(-1)).toMatchObject({ action: "offline-warmup-progress", ready: true });
     } finally {
@@ -723,7 +725,8 @@ describe("service worker bootstrap", () => {
 
   it("sends the install tail with app download progress past 90%", async () => {
     const url = `${APP_ORIGIN}/assets/tail.bin`;
-    // A further 1 unit file stays uncached, so the install is never complete and the tail stays on the replies:
+    // A further 1 unit file stays uncached.
+    // The install is never complete, so the tail stays on the replies:
     // (20 units + 16 KiB) / (21 units + 32 KiB) is about 95%.
     const harness = await loadWorker({ manifest: [{ url, install: false, sizeBytes: 20 * UNIT }] });
     harness.fetchStub.handlers.set(url, () => new Response("0123456789"));
@@ -2157,9 +2160,11 @@ describe("precache plugin", () => {
   });
 
   it("reports incoming bytes before an install response finishes", async () => {
-    // Each file weighs 16 KiB too, so the sizes are 256 KiB units to move the percentage by whole steps.
+    // Each file weighs 16 KiB too.
+    // The sizes are 256 KiB units, to move the percentage by whole steps.
     const harness = await loadWorker({ manifest: [{ url: "assets/app.js", sizeBytes: 12 * UNIT }] });
-    // A fresh object per read, since the install adds its incoming bytes to the state it reads.
+    // A fresh object per read.
+    // The install adds its incoming bytes to the state it reads.
     vi.mocked(harness.warmup.getReadyState).mockImplementation(async () => ({
       cachedBytes: 40 * UNIT,
       cachedFiles: 2,
@@ -2207,7 +2212,8 @@ describe("precache plugin", () => {
     const harness = await loadWorker({
       manifest: [{ url: "assets/app.js", sizeBytes: 100 * UNIT, transferSizeBytes: 25 * UNIT }],
     });
-    // A fresh object per read, since the install adds its incoming bytes to the state it reads.
+    // A fresh object per read.
+    // The install adds its incoming bytes to the state it reads.
     vi.mocked(harness.warmup.getReadyState).mockImplementation(async () => ({
       cachedBytes: 40 * UNIT,
       cachedFiles: 2,
@@ -2230,7 +2236,8 @@ describe("precache plugin", () => {
       ),
     });
     const reader = response?.body?.getReader();
-    // 4 of 100 decoded units of a 25-unit download credit 1, so the install starts at 41 cached units.
+    // 4 of 100 decoded units of a 25-unit download credit 1.
+    // So the install starts at 41 cached units.
     streamController?.enqueue(new Uint8Array(4 * UNIT));
     await reader?.read();
     await vi.waitFor(() =>
@@ -2329,7 +2336,8 @@ describe("precache plugin", () => {
     expect(precacheMessages(harness.scope)).toHaveLength(2);
     expect(precacheMessages(harness.scope)[0]).toMatchObject({
       action: "offline-precache-progress",
-      // The install starts with 2 of 5 files cached, so the counts are sent relative to them.
+      // The install starts with 2 of 5 files cached.
+      // The counts are sent relative to them.
       cachedFiles: 0,
       phase: "precache",
       ready: false,
@@ -2717,8 +2725,9 @@ describe("offline warm-up messages", () => {
 
   it("keeps the install tail on the reply of a pump discarded by a pause", async () => {
     const harness = await loadWorker();
-    // Each file weighs 16 KiB on top of its bytes: 95 units of bytes and 5 files weigh 100 units,
-    // so 91 units and 4 files cached make 95%.
+    // Each file weighs 16 KiB on top of its bytes.
+    // 95 units of bytes and 5 files weigh 100 units.
+    // So 91 units and 4 files cached make 95%.
     const unitBytes = 16 * 1024;
     const sent = { cachedBytes: 91 * unitBytes, cachedFiles: 4, totalBytes: 95 * unitBytes, totalFiles: 5 };
     await harness.warmup.installProgress.record({ ...sent, cachedBytes: 0, cachedFiles: 0 });
@@ -2813,8 +2822,9 @@ describe("offline warm-up messages", () => {
 
   it("answers the ready-state query with the install tail without moving it", async () => {
     const harness = await loadWorker();
-    // Each file weighs 16 KiB on top of its bytes: 95 units of bytes and 5 files weigh 100 units,
-    // so 91 units and 4 files cached make 95%.
+    // Each file weighs 16 KiB on top of its bytes.
+    // 95 units of bytes and 5 files weigh 100 units.
+    // So 91 units and 4 files cached make 95%.
     const unitBytes = 16 * 1024;
     const sent = { cachedBytes: 91 * unitBytes, cachedFiles: 4, totalBytes: 95 * unitBytes, totalFiles: 5 };
     await harness.warmup.installProgress.record({ ...sent, cachedBytes: 0, cachedFiles: 0 });

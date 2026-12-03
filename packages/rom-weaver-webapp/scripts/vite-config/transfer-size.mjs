@@ -2,14 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { brotliCompressBuffer } from "../../../../scripts/wasm/brotli-compress.mjs";
 
-// What the offline install weighs a file by: the bytes the browser downloads,
-// not the bytes it stores. The production host (Cloudflare Pages) serves a
-// file's `.br` sidecar as-is, compresses text-like types on the fly, and sends
-// everything else (ROMs, emulator cores, zips, png, woff2) raw.
+// The install weighs each file by its download size, not its stored size.
+// Cloudflare serves `.br` sidecars as-is, compresses text on the fly, and sends the rest raw.
 //
-// Types the host compresses on the fly. Every extension the offline install
-// fetches that is not already compressed belongs here. Extensionless files
-// (NOTICE, LICENSE) are served as text by `_headers` (headers.mjs).
+// Every extension the offline install fetches that is not already compressed MUST be listed here.
+// Extensionless files (NOTICE, LICENSE) count as text; `_headers` types them (headers.mjs).
 const ON_THE_FLY_EXTENSIONS = new Set([
   ".css",
   ".html",
@@ -23,8 +20,7 @@ const ON_THE_FLY_EXTENSIONS = new Set([
   ".wasm",
   ".xml",
 ]);
-// A CDN compresses per request, so it runs a fast level rather than the q11 of
-// the build's sidecars. Quality 5 is in the range Cloudflare uses.
+// The host compresses per request at brotli quality 5, not the sidecars' quality 11.
 const ON_THE_FLY_QUALITY = 5;
 
 const isCompressedOnTheFly = (filePath) => {
@@ -34,11 +30,7 @@ const isCompressedOnTheFly = (filePath) => {
 
 const memo = new Map();
 
-/**
- * Bytes a client downloads for `filePath` in production: the `.br` sidecar's
- * size, else the on-the-fly brotli size for compressible types, else the raw
- * size. Never above the raw size. The sidecar MUST already be written.
- */
+/** Bytes a client downloads for `filePath` in production, never above the raw size. The `.br` sidecar MUST already be written. */
 export const expectedTransferBytes = (filePath) => {
   const rawSize = fs.statSync(filePath).size;
   const sidecar = `${filePath}.br`;

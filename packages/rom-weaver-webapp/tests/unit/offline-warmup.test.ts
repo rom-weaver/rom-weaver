@@ -349,8 +349,10 @@ describe("offline warm-up (service worker side)", () => {
 
   it("starts the file-paced tail at the first state sent at 90% or more, and clears it below", async () => {
     const { attach, record } = (await createWarmup()).installProgress;
-    // Every file weighs 16 KiB on top of its bytes, so sizes are in 16 KiB units: with 900 units of
-    // bytes and 100 files the install weighs 1000 units, and a state's fraction is (bytes + files) / 1000.
+    // Every file weighs 16 KiB on top of its bytes.
+    // Sizes are in 16 KiB units.
+    // With 900 units of bytes and 100 files the install weighs 1000 units.
+    // A state's fraction is (bytes + files) / 1000.
     const unit = 16 * 1024;
     const state = (cachedUnits: number, cachedFiles: number, totalFiles = 100) => ({
       cachedBytes: cachedUnits * unit,
@@ -393,8 +395,8 @@ describe("offline warm-up (service worker side)", () => {
       totalBytes: 1000,
       totalFiles: 20,
     });
-    // An update that kept most files: 850 of 1000 bytes and 17 of 20 files are already cached. Unshifted that
-    // reads (850 + 17 * 16384) / (1000 + 20 * 16384) = 85%.
+    // An update that kept most files: 850 of 1000 bytes and 17 of 20 files are already cached.
+    // Unshifted it is (850 + 17 * 16384) / (1000 + 20 * 16384) = 85%.
     const first = await record(state(850, 17));
     expect(first).toMatchObject({ cachedBytes: 0, cachedFiles: 0, totalBytes: 150, totalFiles: 3 });
     expect(offlineInstallPercent(first)).toBe(0);
@@ -466,7 +468,8 @@ describe("offline warm-up (service worker side)", () => {
       totalBytes: 150,
       totalFiles: 3,
     });
-    // Every byte in but one file still to cache is not complete, so the start stays.
+    // Every byte is in but one file is uncached.
+    // The install is not complete, so the start stays.
     expect(await restarted.installProgress.record({ ...state(1000, 19) })).toMatchObject({
       cachedBytes: 150,
       cachedFiles: 2,
@@ -504,8 +507,8 @@ describe("offline warm-up (service worker side)", () => {
       totalFiles: 3,
     });
     await vi.waitFor(async () => expect((await startPaths()).sort()).toEqual(["?build=build-a", "?build=build-b"]));
-    // Build A's worker still runs during B's install. A start it stores, and its install completing,
-    // leave B's start in place, so a restarted B keeps counting from it.
+    // Build A's worker still runs during B's install. A start it stores, and its install completing, leave B's start in place.
+    // A restarted B keeps counting from it.
     const buildA = await createWarmup();
     await buildA.installProgress.record(state(900, 18));
     await buildA.installProgress.record(state(1000, 20));
@@ -525,7 +528,8 @@ describe("offline warm-up (service worker side)", () => {
   });
 
   it("sends the tail with pump progress, and the percentage never drops while the install crosses 90%", async () => {
-    // The 18 MiB file carries the install past 90% of its weight, and the 1 MiB file finishes it.
+    // The 18 MiB file carries the install past 90% of its weight.
+    // The 1 MiB file finishes it.
     const body = {
       version: EMULATORJS_VERSION,
       files: [
@@ -1031,7 +1035,8 @@ describe("offline warm-up (service worker side)", () => {
     const fallback = fetcher.getMockImplementation();
     fetcher.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.url;
-      // Each file weighs 16 KiB on top of its bytes, so the chunks are MiB to move the percentage.
+      // Each file weighs 16 KiB on top of its bytes.
+      // The chunks are MiB to move the percentage.
       if (url.endsWith("emulatorjs/manifest.json")) {
         return Response.json({
           version: EMULATORJS_VERSION,

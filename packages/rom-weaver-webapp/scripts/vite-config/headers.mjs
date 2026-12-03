@@ -43,11 +43,10 @@ export const writeCloudflareHeaders = (distDir, channel) => {
   // Prod only: other channels get `noindex, nofollow` from `/*`. robots.txt
   // MUST NOT block these paths, or crawlers never see the noindex.
   const noindex = channel === "prod" ? "  X-Robots-Tag: noindex\n" : "";
-  // The attribution files are named `LICENSE-APACHE`, `COPYING`, `NOTICE`
-  // and so on, and the offline copy installs EmulatorJS's `LICENSE` and
-  // `NOTICE`. With no extension Cloudflare types them as a binary
-  // download, which both skips its on-the-fly compression (2.1 MB of text
-  // over the wire) and makes a browser download rather than display them.
+  // Attribution files such as `LICENSE-APACHE`, `COPYING` and `NOTICE` have no extension.
+  // Neither do EmulatorJS's `LICENSE` and `NOTICE`.
+  // Cloudflare types extensionless files as binary downloads.
+  // That skips compression for 2.1 MB of text and makes browsers download them.
   const licenseHeaders = `/third_party/licenses/*\n  Content-Type: text/plain; charset=utf-8\n${noindex}\n/NOTICE\n  Content-Type: text/plain; charset=utf-8\n${noindex}\n/WEBAPP_NOTICE\n  Content-Type: text/plain; charset=utf-8\n${noindex}\n/emulatorjs/LICENSE\n  Content-Type: text/plain; charset=utf-8\n${noindex}\n/emulatorjs/NOTICE\n  Content-Type: text/plain; charset=utf-8\n${noindex}`;
   const installerContentType = "/install.sh\n  Content-Type: text/plain; charset=utf-8\n";
   // The catalog file has no extension, so Cloudflare would serve it as a

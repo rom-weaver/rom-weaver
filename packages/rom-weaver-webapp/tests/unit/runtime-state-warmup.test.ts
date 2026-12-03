@@ -44,10 +44,12 @@ describe("runtime state with offline warm-up gating", () => {
   });
 
   it("runs both install stages on one byte scale", () => {
-    // Both stages report the same combined totals, so the precache stage and
-    // the warm-up stage read off one percentage instead of restarting.
-    // Every file weighs 16 KiB on top of its bytes. In 16 KiB units, 80 units of bytes and 20 files
-    // weigh 100, and 22 units of bytes with 3 files cached are 25.
+    // Both stages report the same combined totals.
+    // So the precache and warm-up stages read off one percentage instead of restarting.
+    // Every file weighs 16 KiB on top of its bytes.
+    // Sizes are in 16 KiB units.
+    // 80 units of bytes and 20 files weigh 100.
+    // 22 units of bytes with 3 files cached are 25.
     const unit = 16 * 1024;
     const precache = { cachedBytes: 22 * unit, cachedFiles: 3, phase: "precache" as const, ready: false };
     expect(offlineWarmupPercent({ ...precache, totalBytes: 80 * unit, totalFiles: 20 })).toBe(25);

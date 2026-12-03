@@ -327,9 +327,9 @@ const DEFERRED_MANIFEST = PRECACHE_MANIFEST.filter(
   (entry): entry is OfflinePrecacheEntry => typeof entry !== "string" && entry.install === false,
 );
 
-// Written beside the bundle by the build's manifestTransform, because workbox
-// strips per-entry sizes before injecting the manifest. Absent in dev and on a
-// host serving an older bundle; the warm-up then falls back to entry counts.
+// Written beside the bundle by the build's manifestTransform, since workbox strips per-entry sizes.
+// Absent in dev and on hosts serving an older bundle.
+// The warm-up then falls back to entry counts.
 // Each value is {sizeBytes, transferSizeBytes}; a bare number is a stored size.
 const PRECACHE_SIZES_URL = new URL("precache-sizes.json", self.registration.scope).href;
 
@@ -375,7 +375,7 @@ const loadPrecacheSizes = (): Promise<Map<string, InstallWeighted>> => {
   return precacheSizesPromise;
 };
 
-/** Stored and download sizes of a manifest entry, with the build's size file filling what the entry lacks. */
+/** Stored and download sizes of a manifest entry. The build's size file fills what the entry lacks. */
 const precacheEntryWeights = (entry: string | OfflinePrecacheEntry | undefined, fallback?: InstallWeighted) => {
   const own = typeof entry === "object" ? entry : undefined;
   return {

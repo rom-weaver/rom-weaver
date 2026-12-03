@@ -9,11 +9,7 @@ type OfflineInstallCounts = {
   totalFiles?: number;
 };
 
-/**
- * Bytes each file counts for on top of its download size, for the request round
- * trip and cache write it costs whatever its size. Without it, an install of many
- * small files reads as nearly done long before it is.
- */
+/** Bytes added to each file's download size for its request and cache write. */
 const PER_FILE_INSTALL_BYTES = 16 * 1024;
 
 /** Share of the install's weight cached: download bytes plus {@link PER_FILE_INSTALL_BYTES} per file. */
@@ -23,17 +19,16 @@ const installFraction = ({ cachedBytes, cachedFiles = 0, totalBytes, totalFiles 
 };
 
 /**
- * Install fraction from which the file count paces the percentage. The last bytes
- * are often many small files, and byte progress alone sits at 99% while they
- * download.
+ * Install fraction from which the file count paces the percentage.
+ * Byte progress alone sits at 99% while many small files finish.
  */
 const FILE_PACED_TAIL_START = 0.9;
 
 /**
- * Whole percent of an incomplete offline install, capped at 99; null when no total is known.
- * {@link installFraction} paces it until `fileTail` is set; from there the files cached since the tail began
- * pace the rest, and the percent never runs ahead of that fraction.
- * Entry counts alone are the fallback when no byte total is known.
+ * Whole percent of an incomplete install, capped at 99; null when no total is known.
+ * Paced by `installFraction` until `fileTail` is set.
+ * Then paced by files cached since the tail began, never ahead of `installFraction`.
+ * Entry counts are the fallback without a byte total.
  */
 const offlineInstallPercent = (counts: OfflineInstallCounts) => {
   const { cachedFiles = 0, fileTail, totalBytes, totalFiles = 0 } = counts;
@@ -60,28 +55,11 @@ const isInstallComplete = (state: InstallCounts) =>
 
 /**
  * Prepares the progress states an install sends to pages for {@link offlineInstallPercent}.
- *
- * Counts are sent relative to the install's start: the bytes and files already cached
- * in the first state it records are taken off both the cached and total counts, so the
- * percent covers only this install's own work. An update keeps most files, and counting
- * them would open near 100% and sit there while the changed files download. Pages from
- * the previous build read these counts too, so the shift MUST stay in the counts rather
- * than in a field only new pages understand.
- *
- * The start is stored at `startUrl` in `cacheName`, so a worker the browser stopped and
- * restarted mid-install keeps it. `startUrl` MUST name the build, so one build never
- * counts from another's start. The start moves down when files are removed, and clears once
- * a state shows every byte and file cached. `clearOtherBuilds` removes the starts unfinished
- * installs of other builds left, and `reset` clears every build's start.
- *
- * `record` also adds the install's `fileTail`, and MUST see the states progress
- * reporters and pump replies send, in send order. The tail starts at the
- * {@link installFraction} of the first such state at or past {@link FILE_PACED_TAIL_START}, so the percentage
- * does not drop when it starts. It restarts when the file total changes or files are
- * evicted, and clears below the threshold.
- *
- * `attach` shifts the counts and adds the current tail without changing either, for
- * states read outside that order, such as snapshots, which could otherwise restart it.
+ * Counts are relative to the install's start.
+ * The shift MUST stay in the counts, because the previous build's pages read them.
+ * The start is stored at `startUrl` in `cacheName`, and `startUrl` MUST name the build.
+ * `record` MUST see states in send order, and adds the install's `fileTail`.
+ * `attach` shifts counts and adds the current tail without changing either.
  */
 const createOfflineInstallProgressTracker = ({
   cacheName,
@@ -171,7 +149,7 @@ const createOfflineInstallProgressTracker = ({
     }
     return withTail(shifted);
   };
-  /** Forgets the start and tail, for when the offline copy's files are removed. */
+  /** Forgets the start and tail, and deletes every build's stored start. */
   const reset = () => {
     startLoad = Promise.resolve();
     tail = null;
@@ -179,8 +157,8 @@ const createOfflineInstallProgressTracker = ({
     writeStart((cache) => deleteStarts(cache, () => true));
   };
   /**
-   * Removes the starts other builds stored. Callers MUST run it only once no other build's
-   * worker can still record, such as when this build's worker activates.
+   * Removes the starts other builds stored.
+   * Callers MUST run it only after no other build's worker can still record.
    */
   const clearOtherBuilds = () => {
     writeStart((cache) => deleteStarts(cache, (url) => url !== startUrl));

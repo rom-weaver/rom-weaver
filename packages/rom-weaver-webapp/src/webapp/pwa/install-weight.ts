@@ -1,9 +1,6 @@
 /**
- * A file's share of the offline install progress. Downloads are mostly brotli
- * compressed, so the percentage is weighted by the bytes a file costs to
- * download (`transferSizeBytes`, recorded by the build) rather than by its
- * stored size (`sizeBytes`). Manifests from older builds carry only
- * `sizeBytes`, which then stands in for the weight.
+ * Progress weights each file by `transferSizeBytes`, the download size the build records.
+ * Older manifests carry only `sizeBytes`, which stands in.
  */
 type InstallWeighted = { sizeBytes?: number; transferSizeBytes?: number };
 
@@ -11,9 +8,8 @@ type InstallWeighted = { sizeBytes?: number; transferSizeBytes?: number };
 const installWeight = (file: InstallWeighted): number | undefined => file.transferSizeBytes ?? file.sizeBytes;
 
 /**
- * Weight credited for `loadedBytes` of a file received so far. Progress counts
- * decoded bytes, so the share of the file's decoded size that has arrived
- * scales the weight. Never more than the weight.
+ * Weight credited for `loadedBytes` of a file received so far, never more than the weight.
+ * Progress counts decoded bytes, so the arrived share of the decoded size scales the weight.
  */
 const installCredit = (file: InstallWeighted, loadedBytes: number): number => {
   const weight = installWeight(file) ?? 0;

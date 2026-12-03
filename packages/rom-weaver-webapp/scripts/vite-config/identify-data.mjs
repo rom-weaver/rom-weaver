@@ -35,8 +35,9 @@ export const identifyDataSources = Object.fromEntries(
     }),
 );
 const identifyPackGroups = resolveIdentifyPackGroups(identifyDataIndex);
-// Production serves the prebuilt `.br` as the download, so its size (`brotliBytes`)
-// is the weight the install progress gives the file.
+// Production serves the prebuilt `.br` as the download.
+// The install weighs the file by `brotliBytes`.
+// The raw size caps it and stands in when it is missing.
 const identifyTransferSizeBytes = (system) =>
   Math.min(system.rawBytes || 0, system.brotliBytes ?? (system.rawBytes || 0));
 const identifyPackEntry = (system) => ({

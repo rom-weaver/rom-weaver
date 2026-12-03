@@ -5,18 +5,9 @@ import { initialPrecacheUrls } from "../offline-downloads.mjs";
 import { revisionUnhashedAssets } from "../precache-revisions.mjs";
 import { expectedTransferBytes } from "./transfer-size.mjs";
 
-// The service worker cannot see how big its own precache is: workbox measures
-// every entry, sums the sizes for its build log, then deletes the field from
-// each entry before injecting the manifest (workbox-build's transform-manifest
-// - ManifestEntry is {integrity?, revision, url}). A manifestTransform runs
-// while the sizes are still there, so this writes them out beside the bundle
-// for the worker to fetch when it installs. Without it the install stage can
-// only count entries, and a 4 MB wasm module weighs the same as a translation
-// file. Emitted at the dist root, which keeps it out of the precache globs.
-// Each URL maps to {sizeBytes, transferSizeBytes}: the stored size, and the
-// bytes the host sends for it (see transfer-size.mjs), which weight the install
-// percentage. The manifest entries carry the same two fields; this file is the
-// fallback for a manifest without them.
+// Workbox strips per-entry sizes, so the build writes them to `precache-sizes.json` at the dist root.
+// The root keeps it out of the precache globs.
+// `sizeBytes` is the stored size; `transferSizeBytes` is the bytes the host sends (see transfer-size.mjs).
 const PRECACHE_SIZES_FILENAME = "precache-sizes.json";
 
 const writePrecacheSizes = (distDir) => (manifestEntries) => {
