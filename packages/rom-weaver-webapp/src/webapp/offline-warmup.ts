@@ -140,7 +140,7 @@ type OfflineWarmup = {
   setIdentifyGroupWanted: (groupId: string, wanted: boolean) => Promise<IdentifyGroupState[]>;
   reset: () => void;
   /** This install's tail tracker; see {@link createOfflineInstallTailTracker}. */
-  withFileTail: ReturnType<typeof createOfflineInstallTailTracker>;
+  installTail: ReturnType<typeof createOfflineInstallTailTracker>;
 };
 
 // EmulatorJS downloads one pump runs at once. A pump holds at least this many
@@ -472,7 +472,7 @@ const createOfflineWarmup = ({
     return queuePromise;
   };
 
-  const withFileTail = createOfflineInstallTailTracker();
+  const installTail = createOfflineInstallTailTracker();
   const getReadyState = async (): Promise<OfflineReadyState> => {
     const [emulatorJsCache, identifyCache] = await Promise.all([
       caches.open(emulatorJsCacheName),
@@ -867,7 +867,7 @@ const createOfflineWarmup = ({
       const progress = createOfflineProgressReporter(
         async () => {
           const unitLoadedBytes = Math.min(loadedBytes, unitTotalBytes || loadedBytes);
-          return withFileTail({
+          return installTail.record({
             ...baseline,
             cachedBytes: Math.min(baseCachedBytes + unitLoadedBytes, baseline.totalBytes || Number.MAX_SAFE_INTEGER),
             detail,
@@ -946,7 +946,7 @@ const createOfflineWarmup = ({
     pumpChain = run.catch(() => undefined);
     return run.then(async (unit) => {
       const state = await getReadyState();
-      return withFileTail({
+      return installTail.record({
         ...state,
         detail: unit ? unitDetail(unit) : null,
         unit: unit ? unitLabel(unit) : null,
@@ -1038,7 +1038,7 @@ const createOfflineWarmup = ({
     reset,
     serveOptionalIdentifyPack,
     setIdentifyGroupWanted,
-    withFileTail,
+    installTail,
   };
 };
 

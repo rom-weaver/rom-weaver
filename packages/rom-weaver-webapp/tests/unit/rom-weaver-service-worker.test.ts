@@ -47,7 +47,7 @@ type WarmupStub = {
   reset: () => void;
   serveOptionalIdentifyPack: (request: Request) => Promise<Response>;
   setIdentifyGroupWanted: (groupId: string, wanted: boolean) => Promise<Array<{ id: string }>>;
-  withFileTail: ReturnType<typeof createOfflineInstallTailTracker>;
+  installTail: ReturnType<typeof createOfflineInstallTailTracker>;
 };
 
 type WarmupConfig = {
@@ -264,7 +264,7 @@ const createWarmupStub = (): WarmupStub => ({
   reset: vi.fn(),
   serveOptionalIdentifyPack: vi.fn(async () => new Response("pack-bytes")),
   setIdentifyGroupWanted: vi.fn(async () => [{ id: "computers" }]),
-  withFileTail: createOfflineInstallTailTracker(),
+  installTail: createOfflineInstallTailTracker(),
 });
 
 type FetchStub = {
@@ -2585,6 +2585,32 @@ describe("offline warm-up messages", () => {
     }
   });
 
+  it("keeps the install tail on the reply of a pump discarded by a pause", async () => {
+    const harness = await loadWorker();
+    const sent = { cachedBytes: 95, cachedFiles: 3, totalBytes: 100, totalFiles: 5 };
+    harness.warmup.installTail.record(sent);
+    vi.mocked(harness.warmup.getReadyState).mockResolvedValue({ ...sent, pendingUnits: 2, ready: false });
+    let release: () => void = () => undefined;
+    vi.mocked(harness.warmup.runNextUnit).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ bytes: 12, files: 1 });
+        }),
+    );
+    const request = { action: "offline-warmup-pump", identifyGroupIds: ["optional-computers"] };
+    const first = collect(harness, request);
+    await vi.waitFor(() => expect(harness.warmup.runNextUnit).toHaveBeenCalledOnce());
+    const queued = collect(harness, request);
+    try {
+      await dispatch(harness.scope, "message", { data: { action: "offline-warmup-pause" } });
+      release();
+      expect((await queued).at(-1)).toMatchObject({ fileTail: { cachedFiles: 3, fraction: 0.95 } });
+    } finally {
+      release();
+      await Promise.all([first, queued]);
+    }
+  });
+
   it("streams interim progress and the final unit result for a pump", async () => {
     const harness = await loadWorker({ manifest: [] });
     vi.mocked(harness.warmup.runNextUnit).mockImplementation(async (onInterim) => {
@@ -2649,6 +2675,24 @@ describe("offline warm-up messages", () => {
     await expect(collect(harness, { action: "get-offline-ready-state" })).resolves.toEqual([
       { action: "offline-ready-state-failed", error: "no cache" },
     ]);
+  });
+
+  it("answers the ready-state query with the install tail without moving it", async () => {
+    const harness = await loadWorker();
+    const sent = { cachedBytes: 95, cachedFiles: 3, totalBytes: 100, totalFiles: 5 };
+    harness.warmup.installTail.record(sent);
+    // An older read than the last state sent, with fewer files cached.
+    vi.mocked(harness.warmup.getReadyState).mockResolvedValue({
+      ...sent,
+      cachedBytes: 92,
+      cachedFiles: 2,
+      pendingUnits: 3,
+      ready: false,
+    });
+    await expect(collect(harness, { action: "get-offline-ready-state" })).resolves.toEqual([
+      expect.objectContaining({ cachedBytes: 92, fileTail: { cachedFiles: 3, fraction: 0.95 } }),
+    ]);
+    expect(harness.warmup.installTail.record(sent).fileTail).toEqual({ cachedFiles: 3, fraction: 0.95 });
   });
 
   it("throttles the cached-files heartbeat and returns the inventory", async () => {

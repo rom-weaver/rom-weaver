@@ -38,20 +38,32 @@ const offlineInstallPercent = ({
   return wholePercent(Math.min(byteFraction, fileTail.fraction + (1 - fileTail.fraction) * tailFileFraction));
 };
 
+type InstallCounts = { cachedBytes: number; cachedFiles: number; totalBytes: number; totalFiles: number };
+
 /**
- * Returns a function that adds the install's `fileTail` to a progress state, for
- * {@link offlineInstallPercent}. Every state the page is sent MUST pass through it in send
- * order: the tail starts at the byte fraction first sent at or past {@link FILE_PACED_TAIL_START},
- * so the percentage does not drop when the tail starts. It restarts when the file total
- * changes or files are evicted, and clears below the threshold.
+ * Tracks the install's `fileTail` for {@link offlineInstallPercent}.
+ *
+ * `record` adds the tail to a progress state and MUST see the states progress
+ * reporters and pump replies send, in send order. The tail starts at the byte fraction
+ * of the first such state at or past {@link FILE_PACED_TAIL_START}, so the percentage
+ * does not drop when it starts. It restarts when the file total changes or files are
+ * evicted, and clears below the threshold.
+ *
+ * `attach` adds the current tail without changing it, for states read outside that
+ * order, such as snapshots, which could otherwise restart it.
  */
 const createOfflineInstallTailTracker = () => {
   let tail: (OfflineInstallTail & { totalFiles: number }) | null = null;
-  return <T extends { cachedBytes: number; cachedFiles: number; totalBytes: number; totalFiles: number }>(
-    state: T,
-  ): T & { fileTail?: OfflineInstallTail } => {
-    const { cachedBytes, cachedFiles, totalBytes, totalFiles } = state;
-    const fraction = totalBytes > 0 ? cachedBytes / totalBytes : 0;
+  const fractionOf = ({ cachedBytes, totalBytes }: InstallCounts) => (totalBytes > 0 ? cachedBytes / totalBytes : 0);
+  const attach = <T extends InstallCounts>(state: T): T & { fileTail?: OfflineInstallTail } => {
+    if (!tail) return state;
+    const isCurrent = tail.totalFiles === state.totalFiles && fractionOf(state) >= FILE_PACED_TAIL_START;
+    if (!isCurrent) return state;
+    return { ...state, fileTail: { cachedFiles: tail.cachedFiles, fraction: tail.fraction } };
+  };
+  const record = <T extends InstallCounts>(state: T): T & { fileTail?: OfflineInstallTail } => {
+    const { cachedFiles, totalFiles } = state;
+    const fraction = fractionOf(state);
     if (fraction < FILE_PACED_TAIL_START) {
       tail = null;
       return state;
@@ -59,8 +71,9 @@ const createOfflineInstallTailTracker = () => {
     if (!tail || tail.totalFiles !== totalFiles || cachedFiles < tail.cachedFiles) {
       tail = { cachedFiles, fraction, totalFiles };
     }
-    return { ...state, fileTail: { cachedFiles: tail.cachedFiles, fraction: tail.fraction } };
+    return attach(state);
   };
+  return { attach, record };
 };
 
 export type { OfflineInstallTail };

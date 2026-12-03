@@ -343,21 +343,26 @@ describe("offline warm-up (service worker side)", () => {
   });
 
   it("starts the file-paced tail at the first state sent at 90% or more, and clears it below", async () => {
-    const { withFileTail } = await createWarmup();
+    const { attach, record } = (await createWarmup()).installTail;
     const state = (cachedBytes: number, cachedFiles: number, totalFiles = 100) => ({
       cachedBytes,
       cachedFiles,
       totalBytes: 1000,
       totalFiles,
     });
-    expect(withFileTail(state(500, 30)).fileTail).toBeUndefined();
-    expect(withFileTail(state(950, 60)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
-    expect(withFileTail(state(990, 80)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    expect(record(state(500, 30)).fileTail).toBeUndefined();
+    expect(record(state(950, 60)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    expect(record(state(990, 80)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    // A snapshot gets the current tail and cannot restart or clear it.
+    expect(attach(state(920, 40)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    expect(attach(state(500, 40)).fileTail).toBeUndefined();
+    expect(attach(state(990, 40, 120)).fileTail).toBeUndefined();
+    expect(record(state(990, 80)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
     // Evicted files and a changed file total each restart the tail where it stands.
-    expect(withFileTail(state(990, 50)).fileTail).toEqual({ cachedFiles: 50, fraction: 0.99 });
-    expect(withFileTail(state(990, 55, 120)).fileTail).toEqual({ cachedFiles: 55, fraction: 0.99 });
-    expect(withFileTail(state(500, 55, 120)).fileTail).toBeUndefined();
-    expect(withFileTail(state(950, 70, 120)).fileTail).toEqual({ cachedFiles: 70, fraction: 0.95 });
+    expect(record(state(990, 50)).fileTail).toEqual({ cachedFiles: 50, fraction: 0.99 });
+    expect(record(state(990, 55, 120)).fileTail).toEqual({ cachedFiles: 55, fraction: 0.99 });
+    expect(record(state(500, 55, 120)).fileTail).toBeUndefined();
+    expect(record(state(950, 70, 120)).fileTail).toEqual({ cachedFiles: 70, fraction: 0.95 });
   });
 
   it("sends the tail with pump progress, and the percentage never drops while bytes cross 90%", async () => {
