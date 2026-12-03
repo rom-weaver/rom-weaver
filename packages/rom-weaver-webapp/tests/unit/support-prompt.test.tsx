@@ -113,17 +113,23 @@ describe("SupportPrompt", () => {
     origin.remove();
   });
 
-  it("leaves focus alone when it entered the card from nowhere", () => {
+  it.each([
+    ["a window refocus keeps it", "Dismiss", true],
+    ["entering from the page body drops it", "Buy coffee", false],
+  ])("tracks where focus came from: %s", (_, reentry, returns) => {
     const origin = document.body.appendChild(document.createElement("button"));
     renderPrompt();
     publish("running");
     publish("done");
+    const dismiss = screen.getByRole("button", { name: "Dismiss" });
     origin.focus();
-    act(() => screen.getByRole("button", { name: "Dismiss" }).focus());
-    act(() => (document.activeElement as HTMLElement).blur());
-    act(() => screen.getByRole("button", { name: "Dismiss" }).focus());
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(document.activeElement).not.toBe(origin);
+    act(() => dismiss.focus());
+    // Focus leaves to nowhere (window blur or a click on blank page), then comes back without a source.
+    act(() => dismiss.blur());
+    act(() => screen.getByRole(reentry === "Dismiss" ? "button" : "link", { name: reentry }).focus());
+    act(() => dismiss.focus());
+    fireEvent.click(dismiss);
+    expect(document.activeElement === origin).toBe(returns);
     origin.remove();
   });
 

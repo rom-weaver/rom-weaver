@@ -52,14 +52,22 @@ const useReturnFocus = () => {
   const ref = useCallback((root: HTMLElement | null) => {
     rootRef.current = root;
     if (!root) return undefined;
+    // The element that last lost focus to nowhere, such as when the window lost focus.
+    let leftToNowhere: EventTarget | null = null;
+    const rememberLeaving = (event: FocusEvent) => {
+      leftToNowhere = event.relatedTarget ? null : event.target;
+    };
     const rememberOrigin = (event: FocusEvent) => {
       const from = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
-      if (from && root.contains(from)) return;
-      // Focus from nowhere (the page body, another window) has no element to go back to.
+      const isRefocus = !from && event.target === leftToNowhere;
+      if (isRefocus || (from && root.contains(from))) return;
+      // Focus from the page body has no element to go back to.
       originRef.current = from;
     };
+    root.addEventListener("focusout", rememberLeaving);
     root.addEventListener("focusin", rememberOrigin);
     return () => {
+      root.removeEventListener("focusout", rememberLeaving);
       root.removeEventListener("focusin", rememberOrigin);
       rootRef.current = null;
     };
