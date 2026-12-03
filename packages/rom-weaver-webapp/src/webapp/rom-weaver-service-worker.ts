@@ -19,7 +19,7 @@ import { registerRoute } from "workbox-routing";
 import { bytesEqual } from "../lib/bytes-equal.ts";
 import { APP_BUILD_VERSION } from "./build-version.ts";
 import { createOfflineWarmup } from "./offline-warmup.ts";
-import { createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
+import { createCoalescedRefresh, createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
 import { prioritizePrecacheInstallRequest } from "./pwa/fetch-priority.ts";
 import { createDeferredPrecache } from "./pwa/deferred-precache.ts";
 import { type InstallWeighted, installCredit, installWeight } from "./pwa/install-weight.ts";
@@ -1092,19 +1092,18 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
       onInterim,
       (error) => logServiceWorker("offline progress failed", { error: formatError(error) }),
     );
-    let cacheUpdates = Promise.resolve();
-    const onCached = () => {
-      cacheUpdates = cacheUpdates
-        .then(async () => {
-          const state = await offlineWarmup.getReadyState();
-          baseline.cachedFiles = state.cachedFiles;
-          baseline.pendingUnits = state.pendingUnits;
-          baseline.transferredBytes = state.transferredBytes;
-          baseline.transferBytesIncomplete = state.transferBytesIncomplete;
-          await progress.update(true);
-        })
-        .catch((error) => logServiceWorker("offline cache progress failed", { error: formatError(error) }));
-    };
+    const cacheRefresh = createCoalescedRefresh(
+      async () => {
+        const state = await offlineWarmup.getReadyState();
+        baseline.cachedFiles = state.cachedFiles;
+        baseline.pendingUnits = state.pendingUnits;
+        baseline.transferredBytes = state.transferredBytes;
+        baseline.transferBytesIncomplete = state.transferBytesIncomplete;
+        await progress.update(true);
+      },
+      (error) => logServiceWorker("offline cache progress failed", { error: formatError(error) }),
+    );
+    const onCached = cacheRefresh.request;
     const shouldContinue = () =>
       generation === appPumpGeneration && offlineCopyRequestedEnabled && !self.registration.waiting;
     let downloaded: boolean;
@@ -1132,7 +1131,7 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
       }
     } finally {
       // Interim messages MUST finish before the final reply closes the page's subscription.
-      await cacheUpdates;
+      await cacheRefresh.settled();
       await progress.flush();
     }
     if (!downloaded && shouldContinue()) return offlineWarmup.runNextUnit(onInterim);

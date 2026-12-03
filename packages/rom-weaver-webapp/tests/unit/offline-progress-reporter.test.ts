@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { createOfflineProgressReporter } from "../../src/webapp/pwa/offline-progress-reporter.ts";
+import {
+  createCoalescedRefresh,
+  createOfflineProgressReporter,
+} from "../../src/webapp/pwa/offline-progress-reporter.ts";
 
 const state = (cachedBytes: number, totalBytes = 1000) => ({
   cachedBytes,
@@ -93,5 +96,48 @@ describe("offline progress reporter", () => {
     expect(onError).toHaveBeenCalledWith(error);
     await reporter.update();
     expect(report).toHaveBeenCalledWith(state(40));
+  });
+});
+
+describe("coalesced refresh", () => {
+  it("runs one refresh for a burst of requests, and the last run starts after the last request", async () => {
+    const releases: Array<() => void> = [];
+    const started: number[] = [];
+    let requests = 0;
+    const refresh = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          started.push(requests);
+          releases.push(resolve);
+        }),
+    );
+    const cacheRefresh = createCoalescedRefresh(refresh, () => undefined);
+    cacheRefresh.request();
+    requests += 1;
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    // 100 files cache while the first refresh reads.
+    for (let file = 0; file < 100; file += 1) {
+      cacheRefresh.request();
+      requests += 1;
+    }
+    releases.shift()?.();
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+    releases.shift()?.();
+    await cacheRefresh.settled();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    // The second run saw every request made before it started.
+    expect(started).toEqual([1, 101]);
+  });
+
+  it("reports a failed refresh and keeps running later requests", async () => {
+    const onError = vi.fn();
+    const refresh = vi.fn().mockRejectedValueOnce(new Error("cache read failed")).mockResolvedValue(undefined);
+    const cacheRefresh = createCoalescedRefresh(refresh, onError);
+    cacheRefresh.request();
+    await cacheRefresh.settled();
+    cacheRefresh.request();
+    await cacheRefresh.settled();
+    expect(onError).toHaveBeenCalledWith(new Error("cache read failed"));
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 });
