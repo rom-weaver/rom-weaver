@@ -454,7 +454,7 @@ const precacheProgress = createOfflineProgressReporter(
       state.totalBytes,
       state.cachedBytes + [...precacheIncomingBytes.values()].reduce((sum, value) => sum + value, 0),
     );
-    return offlineWarmup.installTail.record(state);
+    return offlineWarmup.installProgress.record(state);
   },
   (state) => postToWindowClients({ action: "offline-precache-progress", ...state, phase: "precache", ready: false }),
   (error) => logServiceWorker("precache progress failed", { error: formatError(error) }),
@@ -1049,6 +1049,7 @@ const offlineWarmup = createOfflineWarmup({
   log: logServiceWorker,
   policy: offlineCopyPolicy,
   precacheState,
+  precacheVersion: PRECACHE_VERSION,
   scope: self.registration.scope,
 });
 
@@ -1066,7 +1067,7 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
     const enabled = await offlineCopyPolicy.isEnabled();
     if (generation !== appPumpGeneration || !offlineCopyRequestedEnabled || !enabled) {
       return {
-        ...(await offlineWarmup.installTail.attach(await offlineWarmup.getReadyState())),
+        ...(await offlineWarmup.installProgress.attach(await offlineWarmup.getReadyState())),
         enabled: await offlineCopyPolicy.isEnabled(),
         ready: false,
       };
@@ -1081,7 +1082,7 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
     const baseCachedBytes = baseline.cachedBytes - coreCachedBytes - deferredCachedBytes;
     const progress = createOfflineProgressReporter(
       async () =>
-        offlineWarmup.installTail.record({
+        offlineWarmup.installProgress.record({
           ...baseline,
           cachedBytes: Math.min(baseline.totalBytes, baseCachedBytes + coreCachedBytes + deferredCachedBytes),
           deferredCachedBytes,
@@ -1135,7 +1136,7 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
       await progress.flush();
     }
     if (!downloaded && shouldContinue()) return offlineWarmup.runNextUnit(onInterim);
-    return offlineWarmup.installTail.record({
+    return offlineWarmup.installProgress.record({
       ...(await offlineWarmup.getReadyState()),
       detail: null,
       unit: "app-files",
@@ -1449,7 +1450,7 @@ self.addEventListener("message", (event) => {
       .isEnabled()
       .then(async (enabled) => ({
         enabled,
-        state: await offlineWarmup.installTail.attach(await offlineWarmup.getReadyState()),
+        state: await offlineWarmup.installProgress.attach(await offlineWarmup.getReadyState()),
       }))
       .then(({ enabled, state }) => ({
         action: "offline-ready-state",

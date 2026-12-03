@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_BUILD_VERSION } from "../../src/webapp/build-version.ts";
-import { createOfflineInstallTailTracker } from "../../src/webapp/pwa/offline-install-percent.ts";
+import { createOfflineInstallProgressTracker } from "../../src/webapp/pwa/offline-install-percent.ts";
 
 const MIB = 1024 * 1024;
 
@@ -54,7 +54,7 @@ type WarmupStub = {
   reset: () => void;
   serveOptionalIdentifyPack: (request: Request) => Promise<Response>;
   setIdentifyGroupWanted: (groupId: string, wanted: boolean) => Promise<Array<{ id: string }>>;
-  installTail: ReturnType<typeof createOfflineInstallTailTracker>;
+  installProgress: ReturnType<typeof createOfflineInstallProgressTracker>;
 };
 
 type WarmupConfig = {
@@ -271,7 +271,7 @@ const createWarmupStub = (): WarmupStub => ({
   reset: vi.fn(),
   serveOptionalIdentifyPack: vi.fn(async () => new Response("pack-bytes")),
   setIdentifyGroupWanted: vi.fn(async () => [{ id: "computers" }]),
-  installTail: createOfflineInstallTailTracker({
+  installProgress: createOfflineInstallProgressTracker({
     cacheName: "install-start-test",
     log: () => undefined,
     startUrl: "https://example.test/__rom-weaver-install-start__",
@@ -2709,8 +2709,8 @@ describe("offline warm-up messages", () => {
     // so 91 units and 4 files cached make 95%.
     const unitBytes = 16 * 1024;
     const sent = { cachedBytes: 91 * unitBytes, cachedFiles: 4, totalBytes: 95 * unitBytes, totalFiles: 5 };
-    await harness.warmup.installTail.record({ ...sent, cachedBytes: 0, cachedFiles: 0 });
-    await harness.warmup.installTail.record(sent);
+    await harness.warmup.installProgress.record({ ...sent, cachedBytes: 0, cachedFiles: 0 });
+    await harness.warmup.installProgress.record(sent);
     vi.mocked(harness.warmup.getReadyState).mockResolvedValue({ ...sent, pendingUnits: 1, ready: false });
     let release: () => void = () => undefined;
     vi.mocked(harness.warmup.runNextUnit).mockImplementationOnce(
@@ -2805,8 +2805,8 @@ describe("offline warm-up messages", () => {
     // so 91 units and 4 files cached make 95%.
     const unitBytes = 16 * 1024;
     const sent = { cachedBytes: 91 * unitBytes, cachedFiles: 4, totalBytes: 95 * unitBytes, totalFiles: 5 };
-    await harness.warmup.installTail.record({ ...sent, cachedBytes: 0, cachedFiles: 0 });
-    await harness.warmup.installTail.record(sent);
+    await harness.warmup.installProgress.record({ ...sent, cachedBytes: 0, cachedFiles: 0 });
+    await harness.warmup.installProgress.record(sent);
     // An older read than the last state sent, with fewer files cached: 90 + 3 of 100 is 93%.
     vi.mocked(harness.warmup.getReadyState).mockResolvedValue({
       ...sent,
@@ -2818,7 +2818,7 @@ describe("offline warm-up messages", () => {
     await expect(collect(harness, { action: "get-offline-ready-state" })).resolves.toEqual([
       expect.objectContaining({ cachedBytes: 90 * unitBytes, fileTail: { cachedFiles: 4, fraction: 0.95 } }),
     ]);
-    expect((await harness.warmup.installTail.record(sent)).fileTail).toEqual({ cachedFiles: 4, fraction: 0.95 });
+    expect((await harness.warmup.installProgress.record(sent)).fileTail).toEqual({ cachedFiles: 4, fraction: 0.95 });
   });
 
   it("throttles the cached-files heartbeat and returns the inventory", async () => {

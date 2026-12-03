@@ -69,8 +69,10 @@ const isInstallComplete = (state: InstallCounts) =>
  * than in a field only new pages understand.
  *
  * The start is stored at `startUrl` in `cacheName`, so a worker the browser stopped and
- * restarted mid-install keeps it. It moves down when files are removed, and clears once
- * a state shows every byte and file cached, or on `reset`.
+ * restarted mid-install keeps it. `startUrl` MUST name the build, so one build never
+ * counts from another's start. The start moves down when files are removed. Once a state
+ * shows every byte and file cached, or on `reset`, it clears, along with any start an
+ * unfinished install of another build left at the same path.
  *
  * `record` also adds the install's `fileTail`, and MUST see the states progress
  * reporters and pump replies send, in send order. The tail starts at the
@@ -81,7 +83,7 @@ const isInstallComplete = (state: InstallCounts) =>
  * `attach` shifts the counts and adds the current tail without changing either, for
  * states read outside that order, such as snapshots, which could otherwise restart it.
  */
-const createOfflineInstallTailTracker = ({
+const createOfflineInstallProgressTracker = ({
   cacheName,
   log,
   startUrl,
@@ -107,7 +109,13 @@ const createOfflineInstallTailTracker = ({
     startWrites = startWrites
       .then(async () => {
         const cache = await caches.open(cacheName);
-        await (next ? cache.put(startUrl, Response.json(next)) : cache.delete(startUrl));
+        if (next) {
+          await cache.put(startUrl, Response.json(next));
+          return;
+        }
+        const startPath = new URL(startUrl).pathname;
+        const stored = (await cache.keys()).filter((request) => new URL(request.url).pathname === startPath);
+        await Promise.all(stored.map((request) => cache.delete(request)));
       })
       .catch(logStartError("offline install start write failed"));
   };
@@ -167,4 +175,4 @@ const createOfflineInstallTailTracker = ({
 };
 
 export type { OfflineInstallTail };
-export { createOfflineInstallTailTracker, offlineInstallPercent };
+export { createOfflineInstallProgressTracker, offlineInstallPercent };

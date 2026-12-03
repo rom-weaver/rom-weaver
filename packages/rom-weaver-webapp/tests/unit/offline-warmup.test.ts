@@ -116,6 +116,7 @@ const createWarmup = async (
     identifyOptionalGroups: await buildGroups(),
     installStartCacheName: INSTALL_START_CACHE,
     log: () => undefined,
+    precacheVersion: "build-a",
     // Fixture files are a few bytes, so any small-file budget would fold every file into one pump.
     roundSmallFileBytes: 0,
     scope: SCOPE,
@@ -347,7 +348,7 @@ describe("offline warm-up (service worker side)", () => {
   });
 
   it("starts the file-paced tail at the first state sent at 90% or more, and clears it below", async () => {
-    const { attach, record } = (await createWarmup()).installTail;
+    const { attach, record } = (await createWarmup()).installProgress;
     // Every file weighs 16 KiB on top of its bytes, so sizes are in 16 KiB units: with 900 units of
     // bytes and 100 files the install weighs 1000 units, and a state's fraction is (bytes + files) / 1000.
     const unit = 16 * 1024;
@@ -385,7 +386,7 @@ describe("offline warm-up (service worker side)", () => {
   });
 
   it("sends counts relative to the install's start, and starts fresh after a complete state", async () => {
-    const { attach, record } = (await createWarmup()).installTail;
+    const { attach, record } = (await createWarmup()).installProgress;
     const state = (cachedBytes: number, cachedFiles: number) => ({
       cachedBytes,
       cachedFiles,
@@ -451,20 +452,22 @@ describe("offline warm-up (service worker side)", () => {
     });
     const stored = async () =>
       (
-        await (await caches.open(INSTALL_START_CACHE)).match(new URL("/__rom-weaver-install-start__", SCOPE).href)
+        await (
+          await caches.open(INSTALL_START_CACHE)
+        ).match(new URL("/__rom-weaver-install-start__?build=build-a", SCOPE).href)
       )?.json();
-    await (await createWarmup()).installTail.record(state(850, 17));
+    await (await createWarmup()).installProgress.record(state(850, 17));
     await vi.waitFor(async () => expect(await stored()).toEqual({ cachedBytes: 850, cachedFiles: 17 }));
     // A worker the browser restarted builds a new warm-up and reads the stored start.
     const restarted = await createWarmup();
-    expect(await restarted.installTail.attach(state(900, 18))).toMatchObject({
+    expect(await restarted.installProgress.attach(state(900, 18))).toMatchObject({
       cachedBytes: 50,
       cachedFiles: 1,
       totalBytes: 150,
       totalFiles: 3,
     });
     // Every byte in but one file still to cache is not complete, so the start stays.
-    expect(await restarted.installTail.record({ ...state(1000, 19) })).toMatchObject({
+    expect(await restarted.installProgress.record({ ...state(1000, 19) })).toMatchObject({
       cachedBytes: 150,
       cachedFiles: 2,
       totalBytes: 150,
@@ -472,12 +475,37 @@ describe("offline warm-up (service worker side)", () => {
     });
     restarted.reset();
     await vi.waitFor(async () => expect(await stored()).toBeUndefined());
-    expect(await restarted.installTail.record(state(300, 5))).toMatchObject({
+    expect(await restarted.installProgress.record(state(300, 5))).toMatchObject({
       cachedBytes: 0,
       cachedFiles: 0,
       totalBytes: 700,
       totalFiles: 15,
     });
+  });
+
+  it("ignores a start another build left unfinished, and clears it once an install completes", async () => {
+    const state = (cachedBytes: number, cachedFiles: number) => ({
+      cachedBytes,
+      cachedFiles,
+      totalBytes: 1000,
+      totalFiles: 20,
+    });
+    const startPaths = async () =>
+      (await (await caches.open(INSTALL_START_CACHE)).keys()).map((request) => new URL(request.url).search);
+    // Build A's install stopped at 100 bytes and 2 files and never completed.
+    await (await createWarmup()).installProgress.record(state(100, 2));
+    await vi.waitFor(async () => expect(await startPaths()).toHaveLength(1));
+    // Build B updates with 850 bytes and 17 files kept, and counts from there.
+    const buildB = await createWarmup(createFetcher(), { precacheVersion: "build-b" });
+    expect(await buildB.installProgress.record(state(850, 17))).toMatchObject({
+      cachedBytes: 0,
+      cachedFiles: 0,
+      totalBytes: 150,
+      totalFiles: 3,
+    });
+    await vi.waitFor(async () => expect((await startPaths()).sort()).toEqual(["?build=build-a", "?build=build-b"]));
+    await buildB.installProgress.record(state(1000, 20));
+    await vi.waitFor(async () => expect(await startPaths()).toEqual([]));
   });
 
   it("sends the tail with pump progress, and the percentage never drops while the install crosses 90%", async () => {
@@ -681,6 +709,7 @@ describe("offline warm-up (service worker side)", () => {
       identifyOptionalCacheName: IDENTIFY_CACHE,
       identifyOptionalGroups: await buildGroups(),
       installStartCacheName: INSTALL_START_CACHE,
+      precacheVersion: "build-a",
       log: () => undefined,
       scope: SCOPE,
     });
@@ -1335,7 +1364,7 @@ describe("offline warm-up install weight", () => {
     warmup.bumpPriority({ groupIds: ["optional-computers"], kind: "identify-groups" });
     const before = await warmup.getReadyState();
     // Start the install from nothing cached, so interim counts are not shifted.
-    await warmup.installTail.record({ ...before, cachedBytes: 0, cachedFiles: 0 });
+    await warmup.installProgress.record({ ...before, cachedBytes: 0, cachedFiles: 0 });
     const cachedBytes: number[] = [];
     await warmup.runNextUnit((interim) => cachedBytes.push(interim.cachedBytes));
     const after = await warmup.getReadyState();

@@ -2,7 +2,7 @@
  * The service worker caches EmulatorJS assets and required or selected identify groups in page-paced batches.
  * Progress comes from cached files and unit markers so completed downloads survive worker restarts.
  */
-import { createOfflineInstallTailTracker, type OfflineInstallTail } from "./pwa/offline-install-percent.ts";
+import { createOfflineInstallProgressTracker, type OfflineInstallTail } from "./pwa/offline-install-percent.ts";
 import { createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
 
 import {
@@ -105,6 +105,8 @@ type OfflineWarmupOptions = {
   identifyOptionalGroups: IdentifyOptionalPackGroup[];
   /** Cache that keeps the install's progress start across worker restarts. */
   installStartCacheName: string;
+  /** This build's precache version, so a start stored by another build is not used. */
+  precacheVersion: string;
   log: (message: string, details?: Record<string, unknown>) => void;
   policy?: OfflineCopyPolicy;
   /**
@@ -142,8 +144,8 @@ type OfflineWarmup = {
   serveOptionalIdentifyPack: (request: Request) => Promise<Response>;
   setIdentifyGroupWanted: (groupId: string, wanted: boolean) => Promise<IdentifyGroupState[]>;
   reset: () => void;
-  /** This install's tail tracker; see {@link createOfflineInstallTailTracker}. */
-  installTail: ReturnType<typeof createOfflineInstallTailTracker>;
+  /** This install's progress tracker; see {@link createOfflineInstallProgressTracker}. */
+  installProgress: ReturnType<typeof createOfflineInstallProgressTracker>;
 };
 
 // EmulatorJS downloads one pump runs at once. A pump holds at least this many
@@ -293,6 +295,7 @@ const createOfflineWarmup = ({
   log,
   policy,
   precacheState,
+  precacheVersion,
   scope,
   emulatorJsBatchSize = EMULATORJS_BATCH_SIZE,
   roundSmallFileBytes = ROUND_SMALL_FILE_BYTES,
@@ -492,10 +495,10 @@ const createOfflineWarmup = ({
     return queuePromise;
   };
 
-  const installTail = createOfflineInstallTailTracker({
+  const installProgress = createOfflineInstallProgressTracker({
     cacheName: installStartCacheName,
     log,
-    startUrl: new URL(INSTALL_START_PATH, scope).href,
+    startUrl: new URL(`${INSTALL_START_PATH}?build=${encodeURIComponent(precacheVersion)}`, scope).href,
   });
   const getReadyState = async (): Promise<OfflineReadyState> => {
     const [emulatorJsCache, identifyCache] = await Promise.all([
@@ -894,7 +897,7 @@ const createOfflineWarmup = ({
       const progress = createOfflineProgressReporter(
         async () => {
           const unitLoadedBytes = Math.min(loadedBytes, unitTotalBytes || loadedBytes);
-          return installTail.record({
+          return installProgress.record({
             ...baseline,
             cachedBytes: Math.min(baseCachedBytes + unitLoadedBytes, baseline.totalBytes || Number.MAX_SAFE_INTEGER),
             detail,
@@ -973,7 +976,7 @@ const createOfflineWarmup = ({
     pumpChain = run.catch(() => undefined);
     return run.then(async (unit) => {
       const state = await getReadyState();
-      return installTail.record({
+      return installProgress.record({
         ...state,
         detail: unit ? unitDetail(unit) : null,
         unit: unit ? unitLabel(unit) : null,
@@ -1053,7 +1056,7 @@ const createOfflineWarmup = ({
     manifestPromise = null;
     transferSizes.clear();
     failedPackUrls.clear();
-    installTail.reset();
+    installProgress.reset();
   };
 
   return {
@@ -1066,7 +1069,7 @@ const createOfflineWarmup = ({
     reset,
     serveOptionalIdentifyPack,
     setIdentifyGroupWanted,
-    installTail,
+    installProgress,
   };
 };
 
