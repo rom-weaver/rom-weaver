@@ -386,9 +386,9 @@ describe("deferred precache", () => {
     });
     const onBytes = vi.fn();
     const pump = queue.runNextBatch(onBytes);
-    await vi.waitFor(() => expect(streams.size).toBe(6));
+    await vi.waitFor(() => expect(streams.size).toBe(5));
     const interactive = queue.serve("assets/16.bin");
-    await vi.waitFor(() => expect(streams.size).toBe(7));
+    await vi.waitFor(() => expect(streams.size).toBe(6));
     const appStream = streams.get(new URL("assets/16.bin", SCOPE).href);
     try {
       appStream?.enqueue(new Uint8Array(3));
@@ -399,8 +399,8 @@ describe("deferred precache", () => {
         stream.enqueue(new Uint8Array(10));
         stream.close();
       }
-      for (let index = 6; index < 16; index += 6) {
-        const end = Math.min(index + 6, 16);
+      for (let index = 5; index < 16; index += 5) {
+        const end = Math.min(index + 5, 16);
         await vi.waitFor(() => expect(streams.size).toBe(end + 1));
         for (let next = index; next < end; next += 1) {
           const stream = streams.get(new URL(`assets/${next}.bin`, SCOPE).href);
@@ -426,7 +426,7 @@ describe("deferred precache", () => {
     const streams = new Map<string, ReadableStreamDefaultController<Uint8Array>>();
     const queue = createDeferredPrecache({
       cacheName: CACHE_NAME,
-      entries: Array.from({ length: 8 }, (_, index) => ({ url: `assets/${index}.bin`, sizeBytes: 1 })),
+      entries: Array.from({ length: 7 }, (_, index) => ({ url: `assets/${index}.bin`, sizeBytes: 1 })),
       scope: SCOPE,
       download: async (request) =>
         new Response(
@@ -439,20 +439,20 @@ describe("deferred precache", () => {
     });
     const pump = queue.runNextBatch();
     try {
-      await vi.waitFor(() => expect(streams.size).toBe(6));
+      await vi.waitFor(() => expect(streams.size).toBe(5));
       const finish = (index: number) => {
         const stream = streams.get(new URL(`assets/${index}.bin`, SCOPE).href);
         stream?.enqueue(new Uint8Array(1));
         stream?.close();
       };
       finish(1);
-      await vi.waitFor(() => expect(streams.size).toBe(7));
+      await vi.waitFor(() => expect(streams.size).toBe(6));
       expect(await queue.state()).toMatchObject({ cachedFiles: 1 });
       finish(4);
-      await vi.waitFor(() => expect(streams.size).toBe(8));
-      for (const index of [0, 2, 3, 5, 6, 7]) finish(index);
+      await vi.waitFor(() => expect(streams.size).toBe(7));
+      for (const index of [0, 2, 3, 5, 6]) finish(index);
       await pump;
-      expect(await queue.state()).toMatchObject({ cachedFiles: 8 });
+      expect(await queue.state()).toMatchObject({ cachedFiles: 7 });
     } finally {
       for (const stream of streams.values()) stream.error(new Error("test stream cleanup"));
       await Promise.allSettled([pump]);
@@ -463,7 +463,7 @@ describe("deferred precache", () => {
     { label: "small files fill one pump past the file limit", sizeBytes: 1024, firstPumpFiles: 40 },
     { label: "large files keep the file limit", sizeBytes: 1024 * 1024, firstPumpFiles: 16 },
     { label: "files of unknown size keep the file limit", sizeBytes: undefined, firstPumpFiles: 16 },
-  ])("$label, six downloads at a time", async ({ sizeBytes, firstPumpFiles }) => {
+  ])("$label, five downloads at a time", async ({ sizeBytes, firstPumpFiles }) => {
     let active = 0;
     let maxActive = 0;
     const queue = createDeferredPrecache({
@@ -480,7 +480,46 @@ describe("deferred precache", () => {
     });
     await queue.runNextBatch();
     expect(await queue.state()).toMatchObject({ cachedFiles: firstPumpFiles });
-    expect(maxActive).toBe(6);
+    expect(maxActive).toBe(5);
+  });
+
+  it.each([
+    { label: "h2", protocols: ["h2"], laterPumpMax: 8 },
+    { label: "h3", protocols: ["h3"], laterPumpMax: 8 },
+    { label: "http/1.1", protocols: ["http/1.1"], laterPumpMax: 5 },
+    { label: "no protocol", protocols: [""], laterPumpMax: 5 },
+    { label: "no protocol, then h2", protocols: ["", "h2"], laterPumpMax: 8 },
+  ])("runs $laterPumpMax downloads at a time once the host reports $label", async ({ protocols, laterPumpMax }) => {
+    let lookups = 0;
+    vi.spyOn(performance, "getEntriesByName").mockImplementation(() => {
+      const nextHopProtocol = protocols[Math.min(lookups++, protocols.length - 1)];
+      return [{ nextHopProtocol } as PerformanceResourceTiming];
+    });
+    let active = 0;
+    let maxActive = 0;
+    const queue = createDeferredPrecache({
+      cacheName: CACHE_NAME,
+      entries: Array.from({ length: 32 }, (_, index) => ({ sizeBytes: 1, url: `assets/${index}.bin` })),
+      roundSmallFileBytes: 0,
+      scope: SCOPE,
+      download: async () => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        active -= 1;
+        return new Response("x");
+      },
+    });
+    try {
+      await queue.runNextBatch();
+      // The first pump starts before any download has reported the host's protocol.
+      expect(maxActive).toBe(5);
+      maxActive = 0;
+      await queue.runNextBatch();
+      expect(maxActive).toBe(laterPumpMax);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("stops refilling on pause and resumes only missing files in the next pump", async () => {
@@ -488,7 +527,7 @@ describe("deferred precache", () => {
     let running = true;
     const queue = createDeferredPrecache({
       cacheName: CACHE_NAME,
-      entries: Array.from({ length: 7 }, (_, index) => ({ url: `assets/${index}.bin`, sizeBytes: 1 })),
+      entries: Array.from({ length: 6 }, (_, index) => ({ url: `assets/${index}.bin`, sizeBytes: 1 })),
       scope: SCOPE,
       download: async (request) =>
         new Response(
@@ -501,22 +540,22 @@ describe("deferred precache", () => {
     });
     const pump = queue.runNextBatch(undefined, undefined, () => running);
     try {
-      await vi.waitFor(() => expect(streams.size).toBe(6));
+      await vi.waitFor(() => expect(streams.size).toBe(5));
       running = false;
       for (const stream of streams.values()) {
         stream.enqueue(new Uint8Array(1));
         stream.close();
       }
       await pump;
-      expect(streams.size).toBe(6);
-      expect(await queue.state()).toMatchObject({ cachedFiles: 6 });
+      expect(streams.size).toBe(5);
+      expect(await queue.state()).toMatchObject({ cachedFiles: 5 });
       const resumed = queue.runNextBatch();
-      await vi.waitFor(() => expect(streams.size).toBe(7));
-      const last = streams.get(new URL("assets/6.bin", SCOPE).href);
+      await vi.waitFor(() => expect(streams.size).toBe(6));
+      const last = streams.get(new URL("assets/5.bin", SCOPE).href);
       last?.enqueue(new Uint8Array(1));
       last?.close();
       await resumed;
-      expect(await queue.state()).toMatchObject({ cachedFiles: 7 });
+      expect(await queue.state()).toMatchObject({ cachedFiles: 6 });
     } finally {
       for (const stream of streams.values()) stream.error(new Error("test stream cleanup"));
       await Promise.allSettled([pump]);
@@ -529,7 +568,7 @@ describe("deferred precache", () => {
     let retry = false;
     const queue = createDeferredPrecache({
       cacheName: CACHE_NAME,
-      entries: Array.from({ length: 8 }, (_, index) => ({ url: `assets/${index}.bin`, sizeBytes: 1 })),
+      entries: Array.from({ length: 7 }, (_, index) => ({ url: `assets/${index}.bin`, sizeBytes: 1 })),
       scope: SCOPE,
       download: async (request) => {
         fetched.push(request.url);
@@ -549,22 +588,22 @@ describe("deferred precache", () => {
     });
     const failed = expect(pump).rejects.toThrow("lost connection");
     try {
-      await vi.waitFor(() => expect(streams.size).toBe(6));
+      await vi.waitFor(() => expect(streams.size).toBe(5));
       streams.get(new URL("assets/0.bin", SCOPE).href)?.error(new Error("lost connection"));
       await vi.waitFor(async () => expect(await queue.state()).toMatchObject({ cachedFiles: 0 }));
       expect(settled).toBe(false);
-      for (const index of [1, 2, 3, 4, 5]) {
+      for (const index of [1, 2, 3, 4]) {
         const stream = streams.get(new URL(`assets/${index}.bin`, SCOPE).href);
         stream?.enqueue(new Uint8Array(1));
         stream?.close();
       }
       await failed;
-      expect(fetched).toHaveLength(6);
-      expect(await queue.state()).toMatchObject({ cachedFiles: 5 });
+      expect(fetched).toHaveLength(5);
+      expect(await queue.state()).toMatchObject({ cachedFiles: 4 });
       retry = true;
       await queue.runNextBatch();
-      expect(fetched.slice(6)).toEqual([0, 6, 7].map((index) => new URL(`assets/${index}.bin`, SCOPE).href));
-      expect(await queue.state()).toMatchObject({ cachedFiles: 8 });
+      expect(fetched.slice(5)).toEqual([0, 5, 6].map((index) => new URL(`assets/${index}.bin`, SCOPE).href));
+      expect(await queue.state()).toMatchObject({ cachedFiles: 7 });
     } finally {
       for (const stream of streams.values()) stream.error(new Error("test stream cleanup"));
       await Promise.allSettled([pump, failed]);

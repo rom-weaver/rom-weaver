@@ -9,8 +9,23 @@ import { cacheWithDownloadLog } from "./offline-download-log.ts";
 import type { OfflineCopyPolicy } from "./offline-copy-policy.ts";
 import { PRECACHE_REQUEST_HEADER } from "./precache-request-header.mjs";
 
-// Chrome opens at most 6 connections per host over HTTP/1.1; more downloads would only queue.
-const DOWNLOAD_CONCURRENCY = 6;
+// Chrome opens at most 6 connections per host over HTTP/1.1. One stays free so a page request
+// for a file that is not cached yet does not wait behind background downloads.
+const HTTP1_DOWNLOAD_CONCURRENCY = 5;
+// HTTP/2 and HTTP/3 carry every request over one connection, so more downloads never block a page
+// request, and each one waits less on latency while others transfer.
+const MULTIPLEXED_DOWNLOAD_CONCURRENCY = 8;
+
+/**
+ * Whether the host answered `url` over HTTP/2 or HTTP/3, from the worker's resource timing;
+ * undefined when the browser does not say (no entry, or an empty `nextHopProtocol`).
+ */
+const isMultiplexedResponse = (url: string): boolean | undefined => {
+  const entry = performance.getEntriesByName(url, "resource").at(-1);
+  const protocol = entry && "nextHopProtocol" in entry ? String(entry.nextHopProtocol) : "";
+  if (!protocol) return undefined;
+  return protocol === "h2" || protocol.startsWith("h3");
+};
 const BATCH_FILE_LIMIT = 16;
 
 type DeferredEntry = { url: string; revision?: string | null; sizeBytes?: number };
@@ -75,6 +90,8 @@ const createDeferredPrecache = ({
   const progressListeners = new Set<(key: string, loadedBytes: number) => void>();
   const cachedListeners = new Set<() => void>();
   const transferSizes = createCachedTransferSizeReader();
+  // Learned from the first download whose protocol the browser reports; the host does not change.
+  let isMultiplexedHost: boolean | undefined;
 
   const find = (input: string) => {
     const url = new URL(input, scope);
@@ -182,6 +199,7 @@ const createDeferredPrecache = ({
             for (const listener of entry.listeners) listener(delta);
             for (const listener of progressListeners) listener(file.key, entry.loadedBytes);
           });
+          isMultiplexedHost ??= isMultiplexedResponse(file.downloadUrl);
           const complete = bufferedResponse(response, buffer, encodedSizeOf(file.downloadUrl));
           if (selectEntries && !(await requiredFiles()).some((required) => required.key === file.key)) return complete;
           const stored = policy
@@ -261,7 +279,8 @@ const createDeferredPrecache = ({
           }
         }
       };
-      const results = await Promise.allSettled(Array.from({ length: DOWNLOAD_CONCURRENCY }, run));
+      const concurrency = isMultiplexedHost ? MULTIPLEXED_DOWNLOAD_CONCURRENCY : HTTP1_DOWNLOAD_CONCURRENCY;
+      const results = await Promise.allSettled(Array.from({ length: concurrency }, run));
       for (const result of results) {
         if (result.status === "rejected") throw result.reason;
       }
