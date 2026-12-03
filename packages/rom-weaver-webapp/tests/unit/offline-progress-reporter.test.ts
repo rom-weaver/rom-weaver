@@ -27,11 +27,11 @@ describe("offline progress reporter", () => {
     expect(report.mock.calls.map(([progress]) => progress.cachedBytes)).toEqual([30, 40, 50]);
   });
 
-  it("reports files cached in the install's last tenth while the byte share stays put", async () => {
+  it("reports files cached in the install's tail while the byte share stays put", async () => {
     let files = 500;
     const report = vi.fn();
     const reporter = createOfflineProgressReporter(
-      async () => ({ ...state(996), cachedFiles: files }),
+      async () => ({ ...state(996), cachedFiles: files, fileTail: { cachedFiles: 400, fraction: 0.9 } }),
       report,
       vi.fn(),
     );

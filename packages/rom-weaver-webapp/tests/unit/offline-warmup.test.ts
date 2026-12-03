@@ -341,6 +341,23 @@ describe("offline warm-up (service worker side)", () => {
     expect(state.cachedFiles).toBe(2);
   });
 
+  it("starts the file-paced tail where bytes first reach 90% and clears it below", async () => {
+    let precache = { cachedBytes: 500, cachedFiles: 30, totalBytes: 10_000, totalFiles: 100 };
+    const warmup = await createWarmupWithOptionalGroup(createFetcher(), { precacheState: async () => precache });
+    expect((await warmup.getReadyState()).fileTail).toBeUndefined();
+    precache = { ...precache, cachedBytes: 9500, cachedFiles: 60 };
+    const { fileTail, totalBytes } = await warmup.getReadyState();
+    expect(fileTail).toEqual({ cachedFiles: 60, fraction: 9500 / totalBytes });
+    precache = { ...precache, cachedBytes: 9900, cachedFiles: 80 };
+    expect((await warmup.getReadyState()).fileTail).toEqual(fileTail);
+    precache = { ...precache, cachedFiles: 50 };
+    expect((await warmup.getReadyState()).fileTail).toEqual({ cachedFiles: 50, fraction: 9900 / totalBytes });
+    precache = { ...precache, cachedBytes: 500 };
+    expect((await warmup.getReadyState()).fileTail).toBeUndefined();
+    precache = { ...precache, cachedBytes: 9500, cachedFiles: 70 };
+    expect((await warmup.getReadyState()).fileTail).toEqual({ cachedFiles: 70, fraction: 9500 / totalBytes });
+  });
+
   it("cannot finish offline preparation while app files remain missing", async () => {
     let appReady = false;
     const warmup = await createWarmup(createFetcher(), {

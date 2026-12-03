@@ -2,7 +2,7 @@ import { Globe, MonitorCheck, MonitorDown, MonitorOff, MonitorUp } from "lucide-
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
-import { offlineInstallPercent } from "../pwa/offline-install-percent.ts";
+import { type OfflineInstallTail, offlineInstallPercent } from "../pwa/offline-install-percent.ts";
 import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import { join } from "./shell-common.tsx";
 import { buildTagVersionText, channelSuffix } from "../build-tag-text.mjs";
@@ -76,6 +76,7 @@ type OfflineWarmupDisplayProgress = {
   cachedFiles?: number;
   /** Human description of the unit the progress event is about. */
   detail?: { kind: string; name: string } | null;
+  fileTail?: OfflineInstallTail;
   /**
    * The install stage that emitted these combined precache and warm-up totals.
    */

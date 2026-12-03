@@ -366,6 +366,7 @@ describe("offline warm-up client", () => {
       action: "offline-precache-progress",
       cachedBytes: 300,
       cachedFiles: 12,
+      fileTail: { cachedFiles: 10, fraction: 0.9 },
       pendingUnits: 5,
       totalBytes: 1200,
       totalFiles: 40,
@@ -375,6 +376,7 @@ describe("offline warm-up client", () => {
     expect(onProgress).toHaveBeenLastCalledWith({
       cachedBytes: 300,
       cachedFiles: 12,
+      fileTail: { cachedFiles: 10, fraction: 0.9 },
       pendingUnits: 5,
       phase: "precache",
       ready: false,
@@ -384,15 +386,18 @@ describe("offline warm-up client", () => {
       transferBytesIncomplete: true,
     });
 
-    for (const transferredBytes of [-1, Infinity, NaN, "200"]) {
+    const junkTails = [null, { cachedFiles: -1, fraction: 0.9 }, { cachedFiles: 1, fraction: 2 }, { cachedFiles: "1" }];
+    for (const [index, transferredBytes] of [-1, Infinity, NaN, "200"].entries()) {
       post({
         action: "offline-precache-progress",
         cachedBytes: "junk",
         cachedFiles: "junk",
+        fileTail: junkTails[index],
         totalFiles: -1,
         transferredBytes,
         transferBytesIncomplete: "yes",
       });
+      expect(onProgress.mock.lastCall?.[0]).not.toHaveProperty("fileTail");
       expect(onProgress).toHaveBeenLastCalledWith(
         expect.objectContaining({ cachedBytes: 0, cachedFiles: 0, totalBytes: 0, totalFiles: 0 }),
       );

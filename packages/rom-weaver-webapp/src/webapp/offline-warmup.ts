@@ -2,6 +2,7 @@
  * The service worker caches EmulatorJS assets and required or selected identify groups in page-paced batches.
  * Progress comes from cached files and unit markers so completed downloads survive worker restarts.
  */
+import { createOfflineInstallTailTracker, type OfflineInstallTail } from "./pwa/offline-install-percent.ts";
 import { createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
 
 import {
@@ -38,6 +39,7 @@ type OfflineReadyState = {
   deferredCachedBytes?: number;
   /** Files already cached, counting EmulatorJS files and identify packs individually. */
   cachedFiles: number;
+  fileTail?: OfflineInstallTail;
   pendingUnits: number;
   ready: boolean;
   totalBytes: number;
@@ -122,7 +124,7 @@ type OfflineWarmupOptions = {
   scope: string;
   /** EmulatorJS files one pump downloads concurrently. Default {@link EMULATORJS_BATCH_SIZE}. */
   emulatorJsBatchSize?: number;
-  /** Small-file bytes a pump adds past `emulatorJsBatchSize`; see {@link ROUND_SMALL_FILE_BYTES}. */
+  /** Bytes a pump may grow to by taking files past `emulatorJsBatchSize`; see {@link ROUND_SMALL_FILE_BYTES}. */
   roundSmallFileBytes?: number;
 };
 
@@ -140,7 +142,7 @@ type OfflineWarmup = {
 };
 
 // EmulatorJS downloads one pump runs at once. A pump holds at least this many
-// files, plus small files up to ROUND_SMALL_FILE_BYTES. Identify groups stay
+// files, plus more while the pump stays within ROUND_SMALL_FILE_BYTES. Identify groups stay
 // sequential because their installer limits itself to one pack connection at a time.
 const EMULATORJS_BATCH_SIZE = 6;
 // A group install stops after this many failed packs, so a systemic failure (every pack rejected)
@@ -468,6 +470,7 @@ const createOfflineWarmup = ({
     return queuePromise;
   };
 
+  const trackFileTail = createOfflineInstallTailTracker();
   const getReadyState = async (): Promise<OfflineReadyState> => {
     const [emulatorJsCache, identifyCache] = await Promise.all([
       caches.open(emulatorJsCacheName),
@@ -571,10 +574,12 @@ const createOfflineWarmup = ({
     }
     const ready = emulatorJsReady && pendingUnits === 0;
     await Promise.all(transferMeasurements);
+    const fileTail = trackFileTail({ cachedBytes, cachedFiles, totalBytes, totalFiles });
     return {
       cachedBytes,
       ...(deferredCachedBytes === undefined ? {} : { deferredCachedBytes }),
       cachedFiles,
+      ...(fileTail ? { fileTail } : {}),
       pendingUnits,
       ready,
       totalBytes,
