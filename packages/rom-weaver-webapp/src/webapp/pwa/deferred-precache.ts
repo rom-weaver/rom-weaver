@@ -10,11 +10,11 @@ import { cacheWithDownloadLog } from "./offline-download-log.ts";
 import type { OfflineCopyPolicy } from "./offline-copy-policy.ts";
 import { PRECACHE_REQUEST_HEADER } from "./precache-request-header.mjs";
 
-// Chrome opens at most 6 connections per host over HTTP/1.1. One stays free so a page request
-// for a file that is not cached yet does not wait behind background downloads.
+// Chrome opens at most 6 connections per host over HTTP/1.1.
+// One stays free so page requests for uncached files skip the download queue.
 const HTTP1_DOWNLOAD_CONCURRENCY = 5;
-// HTTP/2 and HTTP/3 carry every request over one connection, so more downloads never block a page
-// request, and each one waits less on latency while others transfer.
+// HTTP/2 and HTTP/3 send every request over one connection, so page requests need no free slot.
+// More downloads in flight spend less time idle on latency.
 const MULTIPLEXED_DOWNLOAD_CONCURRENCY = 8;
 const BATCH_FILE_LIMIT = 16;
 
@@ -214,8 +214,9 @@ const createDeferredPrecache = ({
   };
 
   /**
-   * Downloads `batch` several files at a time, in order, until a download fails, `shouldContinue`
-   * turns false, or the offline copy is turned off or reset. Throws the first failure.
+   * Downloads `batch` in order, several files at a time. Stops at the first failure, when
+   * `shouldContinue` turns false, or when the offline copy is turned off or reset.
+   * Throws the first failure.
    */
   const downloadBatch = async (
     batch: readonly (typeof files)[number][],

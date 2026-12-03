@@ -70,7 +70,7 @@ const keepResourceTimingsRecording = (scope: {
 
 /**
  * The newest Resource Timing entry for a just-completed request, or undefined.
- * Callers MUST have read the response body first: the entry only appears once
+ * Callers MUST read the response body first; the entry appears only after
  * the download finishes.
  */
 const latestResourceTiming = (url: string): Partial<PerformanceResourceTiming> | undefined => {
