@@ -139,6 +139,8 @@ type OfflineWarmup = {
   serveOptionalIdentifyPack: (request: Request) => Promise<Response>;
   setIdentifyGroupWanted: (groupId: string, wanted: boolean) => Promise<IdentifyGroupState[]>;
   reset: () => void;
+  /** This install's tail tracker; see {@link createOfflineInstallTailTracker}. */
+  withFileTail: ReturnType<typeof createOfflineInstallTailTracker>;
 };
 
 // EmulatorJS downloads one pump runs at once. A pump holds at least this many
@@ -470,7 +472,7 @@ const createOfflineWarmup = ({
     return queuePromise;
   };
 
-  const trackFileTail = createOfflineInstallTailTracker();
+  const withFileTail = createOfflineInstallTailTracker();
   const getReadyState = async (): Promise<OfflineReadyState> => {
     const [emulatorJsCache, identifyCache] = await Promise.all([
       caches.open(emulatorJsCacheName),
@@ -574,12 +576,10 @@ const createOfflineWarmup = ({
     }
     const ready = emulatorJsReady && pendingUnits === 0;
     await Promise.all(transferMeasurements);
-    const fileTail = trackFileTail({ cachedBytes, cachedFiles, totalBytes, totalFiles });
     return {
       cachedBytes,
       ...(deferredCachedBytes === undefined ? {} : { deferredCachedBytes }),
       cachedFiles,
-      ...(fileTail ? { fileTail } : {}),
       pendingUnits,
       ready,
       totalBytes,
@@ -867,7 +867,7 @@ const createOfflineWarmup = ({
       const progress = createOfflineProgressReporter(
         async () => {
           const unitLoadedBytes = Math.min(loadedBytes, unitTotalBytes || loadedBytes);
-          return {
+          return withFileTail({
             ...baseline,
             cachedBytes: Math.min(baseCachedBytes + unitLoadedBytes, baseline.totalBytes || Number.MAX_SAFE_INTEGER),
             detail,
@@ -875,7 +875,7 @@ const createOfflineWarmup = ({
             unit: label,
             unitLoadedBytes,
             unitTotalBytes,
-          };
+          });
         },
         onInterim,
         (error) => log("offline progress failed", { error: error instanceof Error ? error.message : String(error) }),
@@ -946,13 +946,13 @@ const createOfflineWarmup = ({
     pumpChain = run.catch(() => undefined);
     return run.then(async (unit) => {
       const state = await getReadyState();
-      return {
+      return withFileTail({
         ...state,
         detail: unit ? unitDetail(unit) : null,
         unit: unit ? unitLabel(unit) : null,
         unitLoadedBytes: null,
         unitTotalBytes: null,
-      };
+      });
     });
   };
 
@@ -1038,6 +1038,7 @@ const createOfflineWarmup = ({
     reset,
     serveOptionalIdentifyPack,
     setIdentifyGroupWanted,
+    withFileTail,
   };
 };
 

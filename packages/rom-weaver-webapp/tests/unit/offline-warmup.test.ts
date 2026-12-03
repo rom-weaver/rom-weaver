@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createOfflineWarmup } from "../../src/webapp/offline-warmup.ts";
+import { createOfflineWarmup, type WarmupProgress } from "../../src/webapp/offline-warmup.ts";
 import { createOfflineCopyPolicy } from "../../src/webapp/pwa/offline-copy-policy.ts";
+import { offlineInstallPercent } from "../../src/webapp/pwa/offline-install-percent.ts";
 
 const SCOPE = "https://example.test/";
 const EMULATORJS_CACHE = "emulatorjs-4.2.3";
@@ -341,21 +342,36 @@ describe("offline warm-up (service worker side)", () => {
     expect(state.cachedFiles).toBe(2);
   });
 
-  it("starts the file-paced tail where bytes first reach 90% and clears it below", async () => {
-    let precache = { cachedBytes: 500, cachedFiles: 30, totalBytes: 10_000, totalFiles: 100 };
-    const warmup = await createWarmupWithOptionalGroup(createFetcher(), { precacheState: async () => precache });
-    expect((await warmup.getReadyState()).fileTail).toBeUndefined();
-    precache = { ...precache, cachedBytes: 9500, cachedFiles: 60 };
-    const { fileTail, totalBytes } = await warmup.getReadyState();
-    expect(fileTail).toEqual({ cachedFiles: 60, fraction: 9500 / totalBytes });
-    precache = { ...precache, cachedBytes: 9900, cachedFiles: 80 };
-    expect((await warmup.getReadyState()).fileTail).toEqual(fileTail);
-    precache = { ...precache, cachedFiles: 50 };
-    expect((await warmup.getReadyState()).fileTail).toEqual({ cachedFiles: 50, fraction: 9900 / totalBytes });
-    precache = { ...precache, cachedBytes: 500 };
-    expect((await warmup.getReadyState()).fileTail).toBeUndefined();
-    precache = { ...precache, cachedBytes: 9500, cachedFiles: 70 };
-    expect((await warmup.getReadyState()).fileTail).toEqual({ cachedFiles: 70, fraction: 9500 / totalBytes });
+  it("starts the file-paced tail at the first state sent at 90% or more, and clears it below", async () => {
+    const { withFileTail } = await createWarmup();
+    const state = (cachedBytes: number, cachedFiles: number, totalFiles = 100) => ({
+      cachedBytes,
+      cachedFiles,
+      totalBytes: 1000,
+      totalFiles,
+    });
+    expect(withFileTail(state(500, 30)).fileTail).toBeUndefined();
+    expect(withFileTail(state(950, 60)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    expect(withFileTail(state(990, 80)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    // Evicted files and a changed file total each restart the tail where it stands.
+    expect(withFileTail(state(990, 50)).fileTail).toEqual({ cachedFiles: 50, fraction: 0.99 });
+    expect(withFileTail(state(990, 55, 120)).fileTail).toEqual({ cachedFiles: 55, fraction: 0.99 });
+    expect(withFileTail(state(500, 55, 120)).fileTail).toBeUndefined();
+    expect(withFileTail(state(950, 70, 120)).fileTail).toEqual({ cachedFiles: 70, fraction: 0.95 });
+  });
+
+  it("sends the tail with pump progress, and the percentage never drops while bytes cross 90%", async () => {
+    // 92 of 115 bytes are cached before the pump, and the 15 EmulatorJS bytes carry it past 90%.
+    const warmup = await createWarmup(createFetcher(), {
+      precacheState: async () => ({ cachedBytes: 92, cachedFiles: 9, totalBytes: 100, totalFiles: 10 }),
+    });
+    const sent: WarmupProgress[] = [];
+    sent.push(await warmup.runNextUnit((progress) => sent.push(progress)));
+    const percents = sent.map((progress) => offlineInstallPercent(progress) ?? -1);
+    expect(percents).toEqual([...percents].sort((left, right) => left - right));
+    const tailStates = sent.filter((progress) => progress.cachedBytes / progress.totalBytes >= 0.9);
+    expect(tailStates.length).toBeGreaterThan(0);
+    for (const progress of tailStates) expect(progress).toHaveProperty("fileTail");
   });
 
   it("cannot finish offline preparation while app files remain missing", async () => {
