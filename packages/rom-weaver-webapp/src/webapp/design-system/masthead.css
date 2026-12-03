@@ -668,7 +668,7 @@
 .rw-app .nav-support:focus-visible svg {
   fill: currentcolor;
 }
-/* One line in every shipped locale; each label fits the rail, give or take the row's padding. */
+/* One line in every shipped locale, so the label does not wrap in the rail. */
 .rw-app .nav-support .nav-row-label {
   white-space: nowrap;
 }

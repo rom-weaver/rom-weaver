@@ -26,6 +26,6 @@ A star costs nothing and helps other people find rom-weaver. Open [github.com/ro
 
 ## Other ways to help
 
-Report a bug or ask for a format in [the issue tracker](https://github.com/rom-weaver/rom-weaver/issues), or send a change through the [contribution guide](https://github.com/rom-weaver/rom-weaver/blob/main/CONTRIBUTING.md).
+Report a bug or ask for a format in [the issue tracker](https://github.com/rom-weaver/rom-weaver/issues). Send a change through the [contribution guide](https://github.com/rom-weaver/rom-weaver/blob/main/CONTRIBUTING.md).
 
 These are plain links. Nothing from GitHub or Ko-fi loads inside rom-weaver; see [privacy](privacy.md).

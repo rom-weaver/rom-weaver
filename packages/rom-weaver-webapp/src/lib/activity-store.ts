@@ -61,7 +61,7 @@ const notifyRunEdges = (workflowId: string, previous: WorkbenchActivity | undefi
   if (to === "running" && from !== "running") {
     for (const listener of runStartListeners) listener(workflowId);
   }
-  // Called after the map update, so a run still working is another workflow's; its own end reports instead.
+  // Called after the map update, so a run still working belongs to another workflow. That run's end reports instead.
   if (to === "done" && from === "running" && !isAnyRunWorking()) {
     for (const listener of runFinishListeners) listener(workflowId);
   }
@@ -115,9 +115,8 @@ const subscribeWorkbenchRunStart = (listener: (workflowId: string) => void) => {
 };
 
 /**
- * Calls `listener` with the workflow's id when one of its runs succeeds and no other run is still working,
- * so only the last run to end can report. Read per workflow, so another workflow's done, ready, or failed
- * state cannot hide or fake it.
+ * Calls `listener` with the workflow's id when one of its runs succeeds. Skips the call while
+ * another run works, so only the last run to end reports.
  */
 const subscribeWorkbenchRunFinish = (listener: (workflowId: string) => void) => {
   runFinishListeners.add(listener);

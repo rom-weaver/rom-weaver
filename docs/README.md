@@ -4,7 +4,7 @@ rom-weaver applies BPS, IPS, UPS, and xdelta ROM patches, converts discs to and 
 
 [What rom-weaver supports](reference/features.md) explains every feature in plain words, with links to exact support limits.
 
-If rom-weaver helps you, a [GitHub star or a coffee](legal/support.md) helps other people find it and keeps it going.
+If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it going. A star also helps other people find it.
 
 These pages are organised by what you need right now: learning, doing, looking up, or understanding.
 

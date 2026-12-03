@@ -177,9 +177,9 @@
   }
 }
 /* ── the support prompt ──
-   A corner card after a finished run. It floats so it shows wherever the
-   download scrolled the page. Phones put it at the top: the finished download
-   button scrolls to just above the dock, where a bottom card would cover it. */
+   A corner card shown after a successful run. Floats so it stays visible while
+   the page scrolls. Phones put it at the top, where a bottom card would cover
+   the download button. */
 .rw-app .support-prompt {
   --support-prompt-from: 16px;
   position: fixed;
@@ -203,7 +203,7 @@
     translate 0.2s var(--ease),
     display 0.2s allow-discrete;
 }
-/* `display` above beats the UA's [hidden]; allow-discrete holds it until the fade ends. */
+/* `display` above beats the browser's default `[hidden]` style; allow-discrete holds it until the fade ends. */
 .rw-app .support-prompt[hidden] {
   display: none;
 }

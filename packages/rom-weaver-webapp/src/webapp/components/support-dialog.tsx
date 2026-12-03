@@ -4,7 +4,7 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { guardExternalClick } from "./runtime-status.tsx";
 import { SUPPORT_OPTIONS } from "./support-options.ts";
 
-/** The ways to support the project, each a plain link that opens the other site in a new tab. */
+/** The ways to support the project. Each is a link that opens in a new tab. */
 const SupportDialog = ({
   confirmExternalNavigation,
   onClose,

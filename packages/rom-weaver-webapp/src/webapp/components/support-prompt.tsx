@@ -37,8 +37,8 @@ const writeSupportPromptDone = (reason: SupportPromptDoneReason) => {
   }
 };
 
-// The card keeps to two links with short labels, so its buttons fit one row on most phones;
-// monthly sponsoring lives in the Support dialog.
+// The card keeps two short-label links, so they fit one row on most phones.
+// Monthly sponsoring is in the Support dialog.
 const PROMPT_LABELS: Partial<Record<SupportOptionId, MessageId>> = {
   kofi: "ui.support.coffeeShort",
   star: "ui.support.starShort",
@@ -49,9 +49,8 @@ const PROMPT_OPTIONS = SUPPORT_OPTIONS.flatMap((option) => {
 });
 
 /**
- * After a run finishes, offers a Ko-fi tip and a GitHub star in one corner card. It hides
- * while the next run works. Dismiss closes it until a later run finishes; "Don't ask"
- * or either link stops it for good.
+ * Offers a Ko-fi tip and a GitHub star after a successful run. Dismiss hides it until the
+ * next one; "Don't ask" or a link ends it.
  */
 const SupportPrompt = ({
   confirmExternalNavigation,
