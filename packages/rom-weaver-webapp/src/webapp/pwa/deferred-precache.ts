@@ -2,6 +2,7 @@ import {
   bufferedResponse,
   createCachedTransferSizeReader,
   encodedSizeOf,
+  isMultiplexedResponse,
   readWithByteProgress,
 } from "./response-encoded-size.ts";
 import { ROUND_SMALL_FILE_BYTES, takeDownloadBatch } from "./download-batch.ts";
@@ -9,7 +10,12 @@ import { cacheWithDownloadLog } from "./offline-download-log.ts";
 import type { OfflineCopyPolicy } from "./offline-copy-policy.ts";
 import { PRECACHE_REQUEST_HEADER } from "./precache-request-header.mjs";
 
-const DOWNLOAD_CONCURRENCY = 4;
+// Chrome opens at most 6 connections per host over HTTP/1.1.
+// One stays free so page requests for uncached files skip the download queue.
+const HTTP1_DOWNLOAD_CONCURRENCY = 5;
+// HTTP/2 and HTTP/3 send every request over one connection, so page requests need no free slot.
+// More downloads in flight spend less time idle on latency.
+const MULTIPLEXED_DOWNLOAD_CONCURRENCY = 8;
 const BATCH_FILE_LIMIT = 16;
 
 type DeferredEntry = { url: string; revision?: string | null; sizeBytes?: number };
@@ -74,6 +80,8 @@ const createDeferredPrecache = ({
   const progressListeners = new Set<(key: string, loadedBytes: number) => void>();
   const cachedListeners = new Set<() => void>();
   const transferSizes = createCachedTransferSizeReader();
+  // Learned from the first download whose protocol the browser reports; the host does not change.
+  let isMultiplexedHost: boolean | undefined;
 
   const find = (input: string) => {
     const url = new URL(input, scope);
@@ -181,6 +189,7 @@ const createDeferredPrecache = ({
             for (const listener of entry.listeners) listener(delta);
             for (const listener of progressListeners) listener(file.key, entry.loadedBytes);
           });
+          isMultiplexedHost ??= isMultiplexedResponse(file.downloadUrl);
           const complete = bufferedResponse(response, buffer, encodedSizeOf(file.downloadUrl));
           if (selectEntries && !(await requiredFiles()).some((required) => required.key === file.key)) return complete;
           const stored = policy
@@ -201,6 +210,38 @@ const createDeferredPrecache = ({
       return (await pending.promise).clone();
     } finally {
       if (inFlight.get(file.key) === pending) inFlight.delete(file.key);
+    }
+  };
+
+  /**
+   * Downloads `batch` in order, several files at a time. Stops at the first failure, when
+   * `shouldContinue` turns false, or when the offline copy is turned off or reset.
+   * Throws the first failure.
+   */
+  const downloadBatch = async (
+    batch: readonly (typeof files)[number][],
+    generation: number | undefined,
+    shouldContinue: () => boolean,
+  ) => {
+    let next = 0;
+    let failed = false;
+    const isCurrent = async () => !policy || (generation === policy.token() && (await policy.isEnabled()));
+    const run = async () => {
+      while (!failed && shouldContinue() && (await isCurrent())) {
+        const file = batch[next++];
+        if (!file) return;
+        try {
+          await serve(file.url, undefined, generation);
+        } catch (error) {
+          failed = true;
+          throw error;
+        }
+      }
+    };
+    const concurrency = isMultiplexedHost ? MULTIPLEXED_DOWNLOAD_CONCURRENCY : HTTP1_DOWNLOAD_CONCURRENCY;
+    const results = await Promise.allSettled(Array.from({ length: concurrency }, run));
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
     }
   };
 
@@ -242,28 +283,7 @@ const createDeferredPrecache = ({
         sizeOf: (file) => file.sizeBytes,
       });
       if (batch.length > 0) report();
-      let next = 0;
-      let failed = false;
-      const run = async () => {
-        while (
-          !failed &&
-          shouldContinue() &&
-          (!policy || (generation === policy.token() && (await policy.isEnabled())))
-        ) {
-          const file = batch[next++];
-          if (!file) return;
-          try {
-            await serve(file.url, undefined, generation);
-          } catch (error) {
-            failed = true;
-            throw error;
-          }
-        }
-      };
-      const results = await Promise.allSettled(Array.from({ length: DOWNLOAD_CONCURRENCY }, run));
-      for (const result of results) {
-        if (result.status === "rejected") throw result.reason;
-      }
+      await downloadBatch(batch, generation, shouldContinue);
       return batch.length > 0;
     } finally {
       if (onProgress) progressListeners.delete(onBytes);

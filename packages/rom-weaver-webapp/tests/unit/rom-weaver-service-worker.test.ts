@@ -471,7 +471,7 @@ describe("worker log relay", () => {
 
 describe("service worker bootstrap", () => {
   it("ends the page's download loop when an update starts waiting mid-batch", async () => {
-    const urls = Array.from({ length: 6 }, (_, index) => `${APP_ORIGIN}/assets/${index}.bin`);
+    const urls = Array.from({ length: 8 }, (_, index) => `${APP_ORIGIN}/assets/${index}.bin`);
     const harness = await loadWorker({ manifest: urls.map((url) => ({ url, install: false, sizeBytes: 1 })) });
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
