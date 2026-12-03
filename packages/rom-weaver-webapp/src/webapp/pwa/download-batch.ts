@@ -1,12 +1,12 @@
 /**
- * Bytes of small files one offline download round MAY add past its file-count
- * limit. Every round costs a page round trip, an idle wait and a cache scan, so
+ * Bytes one offline download round MAY grow to by taking files past its
+ * file-count limit; the files within that limit count toward it. Every round costs a page round trip, an idle wait and a cache scan, so
  * many small files paced by count leave the network idle near the end of an install.
  */
 const ROUND_SMALL_FILE_BYTES = 4 * 1024 * 1024;
 
 type DownloadBatchLimits<T> = {
-  /** Bytes the batch may grow to past `minFiles`; 0 keeps the count limit alone. */
+  /** Bytes the whole batch may grow to by taking files past `minFiles`. */
   byteBudget: number;
   /** Files the batch always takes when available, whatever their size. */
   minFiles: number;

@@ -40,7 +40,7 @@ const createDeferredPrecache = ({
   policy?: OfflineCopyPolicy;
   selectEntries?: (entries: readonly DeferredEntry[]) => Promise<readonly DeferredEntry[]>;
   log?: (message: string, details?: Record<string, unknown>) => void;
-  /** Small-file bytes a round adds past {@link BATCH_FILE_LIMIT}; see {@link ROUND_SMALL_FILE_BYTES}. */
+  /** Bytes a round may grow to by taking files past {@link BATCH_FILE_LIMIT}; see {@link ROUND_SMALL_FILE_BYTES}. */
   roundSmallFileBytes?: number;
 }) => {
   const files = entries.map((entry) => {
