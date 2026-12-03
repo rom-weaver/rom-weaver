@@ -5,7 +5,7 @@ import path from "node:path";
 import { BLOBS } from "../fixtures/apply-matrix/generate.mjs";
 import { sha256 } from "../fixtures/apply-matrix/encoders.mjs";
 import { cliExtract } from "./lib/cli.mjs";
-import { applyNow, assert, drive, expectDownload, fail, Skip, stageAndSettle } from "./lib/scenario.mjs";
+import { applyNow, assert, drive, expectDownload, fail, stageAndSettle } from "./lib/scenario.mjs";
 
 const read = (file) => fs.readFileSync(file);
 const base = path.join(BLOBS, "base.bin");
@@ -256,6 +256,5 @@ export function outputCases() {
       });
     },
   });
-  void Skip;
   return cases;
 }

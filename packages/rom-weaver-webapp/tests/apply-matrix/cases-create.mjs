@@ -5,7 +5,6 @@
 //   3. the webapp's own Apply route (round trip through a second page).
 import fs from "node:fs";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { cliPath } from "../fixtures/apply-matrix/generate.mjs";
 import { prng, sha256, zip as zipEncode } from "../fixtures/apply-matrix/encoders.mjs";
 import {
@@ -27,7 +26,7 @@ import {
 } from "./lib/flows.mjs";
 import { cached, crc32Hex, createPairs, EXH_CACHE } from "./lib/gen.mjs";
 import { applyNow, assert, drive, Skip, stageAndSettle } from "./lib/scenario.mjs";
-import { applyWithReference, extractWithHost, have, testWithHost, withTempDir } from "./lib/tools.mjs";
+import { applyWithReference, extractWithHost, testWithHost, withTempDir } from "./lib/tools.mjs";
 import { MOBILE } from "./lib/ui.mjs";
 
 const TYPE = "#patch-builder-select-patch-type";
@@ -185,7 +184,7 @@ export function createCases() {
   // 1b. size buckets: the UI narrows the format list by ROM size (ips/ebp vanish at 16 MiB, ...)
   // bps is withheld once the pair's combined size passes the suffix-index cap the encoder can build.
   const bpsCap = ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY.limits.bpsMaxCombinedInputBytes;
-  const bucket = (id, size, offeredByPolicy, formats, { rawPath = false } = {}) => {
+  const bucket = (id, size, offeredByPolicy, formats) => {
     const wantOffered = offeredByPolicy.filter((name) => name !== "bps" || size * 2 <= bpsCap);
     cases.push({
       group: "create",
@@ -222,7 +221,6 @@ export function createCases() {
               `${format} ${out.bytes.length}B: ${await judge(h, { format, modified, original, patchBytes: out.bytes, patchName: out.name })}`,
             );
           }
-          void rawPath;
           return notes.join(" | ");
         } finally {
           await session.context.close();
@@ -535,7 +533,5 @@ export function createCases() {
     },
   });
 
-  void spawnSync;
-  void have;
   return cases;
 }

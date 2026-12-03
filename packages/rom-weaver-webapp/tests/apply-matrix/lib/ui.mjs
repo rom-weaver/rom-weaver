@@ -10,7 +10,7 @@ export const { chromium } = require("playwright");
 
 const UNIFIED_INPUT = "#rom-weaver-input-file-unified";
 
-export const DESKTOP = { height: 1100, width: 1280 };
+const DESKTOP = { height: 1100, width: 1280 };
 /** iPhone-class viewport with touch and a mobile user agent (Chromium emulation, not real Safari). */
 export const MOBILE = {
   hasTouch: true,

@@ -3,7 +3,6 @@ import fs from "node:fs";
 import { BLOBS, CACHE } from "../fixtures/apply-matrix/generate.mjs";
 import { cliApply } from "./lib/cli.mjs";
 import { assert, expectDownload, fail, scenario, Skip } from "./lib/scenario.mjs";
-import { runApply, snapshot, waitApplyEnabled } from "./lib/ui.mjs";
 
 const read = (file) => fs.readFileSync(file);
 const jsChain = [
@@ -194,9 +193,5 @@ export function chainCases({ manifest }) {
       return out.name;
     },
   });
-  void fail;
-  void runApply;
-  void snapshot;
-  void waitApplyEnabled;
   return cases;
 }

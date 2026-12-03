@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { cliPath } from "../fixtures/apply-matrix/generate.mjs";
 import { prng, sha256 } from "../fixtures/apply-matrix/encoders.mjs";
-import { mainText, visibleErrors } from "./lib/flows.mjs";
+import { mainText } from "./lib/flows.mjs";
 import { EXH_CACHE, FIXTURE_ROOT } from "./lib/gen.mjs";
 import { assert, Skip } from "./lib/scenario.mjs";
 import { chdInspect, extractWithHost, have, rvzInspect, withTempDir } from "./lib/tools.mjs";
@@ -112,7 +112,7 @@ export function extractCases() {
   const have3 = (file) => fs.existsSync(file);
 
   /** An input whose expected entries are computed. `expected()` returns [{ name, bytes }] or null. */
-  const positive = (id, file, expected, { nested = false, extraOk = false } = {}) =>
+  const positive = (id, file, expected, { extraOk = false } = {}) =>
     cases.push({
       group: "extract",
       id: `extract/${id}`,
@@ -152,7 +152,6 @@ export function extractCases() {
             gotShas.length === wantShas.length && gotShas.every((sha, i) => sha === wantShas[i]),
             `content mismatch: got [${got.map((f) => `${f.name}:${f.bytes.length}`).join(", ")}] want [${want.map((f) => `${f.name}:${f.bytes.length}`).join(", ")}]`,
           );
-          void nested;
           return `${out.name}: ${got.length} file(s)`;
         } finally {
           await session.context.close();
@@ -503,6 +502,5 @@ export function extractCases() {
       }
     },
   });
-  void visibleErrors;
   return cases;
 }

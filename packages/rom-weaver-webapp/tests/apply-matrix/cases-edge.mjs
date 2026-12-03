@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { BLOBS } from "../fixtures/apply-matrix/generate.mjs";
-import { prng, sha256 } from "../fixtures/apply-matrix/encoders.mjs";
+import { prng } from "../fixtures/apply-matrix/encoders.mjs";
 import { mainText, openCreate, runCreate, visibleErrors } from "./lib/flows.mjs";
 import { dropFixtures, dropPaths } from "./lib/drag.mjs";
 import { cached, EXH_CACHE, FIXTURE_ROOT } from "./lib/gen.mjs";
@@ -178,7 +178,7 @@ export function edgeCases() {
       },
     });
   }
-  for (const [label, files, expectRoute] of [
+  for (const [label, files] of [
     ["zip-with-rom-and-patch", [path.join(CTR, "rom-plus-patch.zip")], "apply"],
     ["7z-with-patch", [path.join(CTR, "patch.bps.7z")], "apply"],
     ["tar-gz-patch", [path.join(CTR, "patch.bps.tar.gz")], "apply"],
@@ -203,7 +203,6 @@ export function edgeCases() {
             state.cards.length > 0,
             `nothing staged for ${String(label)}: ${String(await mainText(session.page))}`,
           );
-          void expectRoute;
           return `${state.cards.length} card(s)${errs.length ? `; notices: ${errs[0]}` : ""}`;
         } finally {
           await session.context.close();
@@ -835,7 +834,5 @@ export function edgeCases() {
       return "no overflow";
     },
   });
-  void runCreate;
-  void sha256;
   return cases;
 }

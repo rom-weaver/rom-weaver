@@ -396,7 +396,6 @@ type RoutedEvent = {
 const routed = (harness: Harness, route: CapturedRoute, request: Request, event?: RoutedEvent) => {
   const url = new URL(request.url);
   if (!route.match({ request, url })) throw new Error(`Route did not match ${request.url}`);
-  void harness;
   return route.handler({ event, request, url });
 };
 
