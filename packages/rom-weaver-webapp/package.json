@@ -39,7 +39,7 @@
       "vite": "$vite"
     },
     "workbox-build@7.4.1": {
-      "glob": "14.0.4"
+      "glob": "14.0.7"
     }
   },
   "scripts": {
