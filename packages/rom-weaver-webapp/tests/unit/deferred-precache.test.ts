@@ -896,4 +896,86 @@ describe("deferred precache", () => {
     expect(await right.text()).toBe("shared");
     expect(fetched).toHaveLength(beforeInteractive + 1);
   });
+
+  describe("install weight", () => {
+    const weighted = [
+      { revision: "a", sizeBytes: 8, transferSizeBytes: 2, url: "assets/a.js" },
+      { revision: "b", sizeBytes: 10, url: "assets/b.js" },
+    ];
+
+    it("totals and credits cached files by transfer size, falling back to stored size", async () => {
+      const queue = createDeferredPrecache({
+        cacheName: CACHE_NAME,
+        download: async () => new Response("x"),
+        entries: weighted,
+        scope: SCOPE,
+      });
+      expect(await queue.state()).toMatchObject({ cachedBytes: 0, totalBytes: 12 });
+      await queue.serve("assets/a.js");
+      expect(await queue.state()).toMatchObject({ cachedBytes: 2, totalBytes: 12 });
+      await queue.serve("assets/b.js");
+      expect(await queue.state()).toMatchObject({ cachedBytes: 12, totalBytes: 12 });
+    });
+
+    it("scales in-flight decoded bytes to the file's weight and never exceeds it", async () => {
+      let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+      const queue = createDeferredPrecache({
+        cacheName: CACHE_NAME,
+        download: async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start: (controller) => {
+                stream = controller;
+              },
+            }),
+          ),
+        entries: [weighted[0] as (typeof weighted)[number]],
+        scope: SCOPE,
+      });
+      const progress: number[] = [];
+      const pump = queue.runNextBatch((bytes) => progress.push(bytes));
+      await vi.waitFor(() => expect(stream).toBeDefined());
+      stream?.enqueue(new Uint8Array(4));
+      await vi.waitFor(() => expect(progress).toContain(1));
+      expect(await queue.state()).toMatchObject({ cachedBytes: 1, totalBytes: 2 });
+      stream?.enqueue(new Uint8Array(20));
+      stream?.close();
+      await pump;
+      expect(Math.max(...progress)).toBe(2);
+      expect(progress.at(-1)).toBe(2);
+    });
+
+    it("budgets a round by transfer size", async () => {
+      const many = Array.from({ length: 17 }, (_, index) => ({
+        revision: `r${index}`,
+        sizeBytes: 100,
+        transferSizeBytes: 1,
+        url: `assets/${index}.bin`,
+      }));
+      const fetched: string[] = [];
+      const queue = createDeferredPrecache({
+        cacheName: CACHE_NAME,
+        download: async (request) => {
+          fetched.push(request.url);
+          return new Response("x");
+        },
+        entries: many,
+        roundSmallFileBytes: 20,
+        scope: SCOPE,
+      });
+      await queue.runNextBatch();
+      expect(fetched).toHaveLength(17);
+    });
+
+    it("fills missing sizes from the build's size file, transfer size included", async () => {
+      const queue = createDeferredPrecache({
+        cacheName: CACHE_NAME,
+        download: async () => new Response("x"),
+        entries: [{ revision: "a", url: "assets/a.js" }],
+        scope: SCOPE,
+      });
+      queue.setSizes(new Map([["/assets/a.js", { sizeBytes: 9, transferSizeBytes: 3 }]]));
+      expect(await queue.state()).toMatchObject({ totalBytes: 3 });
+    });
+  });
 });

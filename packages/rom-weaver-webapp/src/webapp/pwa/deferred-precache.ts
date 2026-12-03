@@ -6,6 +6,7 @@ import {
   readWithByteProgress,
 } from "./response-encoded-size.ts";
 import { ROUND_SMALL_FILE_BYTES, takeDownloadBatch } from "./download-batch.ts";
+import { installCredit, installWeight, type InstallWeighted } from "./install-weight.ts";
 import { cacheWithDownloadLog } from "./offline-download-log.ts";
 import type { OfflineCopyPolicy } from "./offline-copy-policy.ts";
 import { PRECACHE_REQUEST_HEADER } from "./precache-request-header.mjs";
@@ -18,7 +19,7 @@ const HTTP1_DOWNLOAD_CONCURRENCY = 5;
 const MULTIPLEXED_DOWNLOAD_CONCURRENCY = 8;
 const BATCH_FILE_LIMIT = 16;
 
-type DeferredEntry = { url: string; revision?: string | null; sizeBytes?: number };
+type DeferredEntry = { url: string; revision?: string | null; sizeBytes?: number; transferSizeBytes?: number };
 
 type DeferredState = {
   cachedBytes: number;
@@ -108,12 +109,12 @@ const createDeferredPrecache = ({
     };
     const measurements: Array<Promise<void>> = [];
     for (const file of required) {
-      result.totalBytes += file.sizeBytes ?? 0;
+      result.totalBytes += installWeight(file) ?? 0;
       if (!keys.has(file.key)) {
-        result.cachedBytes += Math.min(file.sizeBytes ?? 0, inFlight.get(file.key)?.loadedBytes ?? 0);
+        result.cachedBytes += installCredit(file, inFlight.get(file.key)?.loadedBytes ?? 0);
         continue;
       }
-      result.cachedBytes += file.sizeBytes ?? 0;
+      result.cachedBytes += installWeight(file) ?? 0;
       result.cachedFiles += 1;
       measurements.push(
         transferSizes.read(cache, file.key, file.sizeBytes).then((size) => {
@@ -259,10 +260,11 @@ const createDeferredPrecache = ({
     const report = () => {
       const keys = cachedKeys;
       if (!(keys && onProgress)) return;
-      const cachedBytes = required.reduce((sum, file) => {
-        const size = file.sizeBytes ?? 0;
-        return sum + (keys.has(file.key) ? size : Math.min(size, loaded.get(file.key) ?? 0));
-      }, 0);
+      const cachedBytes = required.reduce(
+        (sum, file) =>
+          sum + (keys.has(file.key) ? (installWeight(file) ?? 0) : installCredit(file, loaded.get(file.key) ?? 0)),
+        0,
+      );
       onProgress(cachedBytes);
     };
     // The listener MUST retain arrivals while the starting cache snapshot is pending.
@@ -280,7 +282,8 @@ const createDeferredPrecache = ({
       const batch = takeDownloadBatch([...started, ...missing.filter((file) => !inFlight.has(file.key))], {
         byteBudget: roundSmallFileBytes,
         minFiles: BATCH_FILE_LIMIT,
-        sizeOf: (file) => file.sizeBytes,
+        // A round's length is download time, so the budget counts what is downloaded.
+        sizeOf: installWeight,
       });
       if (batch.length > 0) report();
       await downloadBatch(batch, generation, shouldContinue);
@@ -319,8 +322,12 @@ const createDeferredPrecache = ({
     transferSizes.clear();
   };
 
-  const setSizes = (sizes: ReadonlyMap<string, number>) => {
-    for (const file of files) file.sizeBytes ??= sizes.get(new URL(file.url).pathname);
+  const setSizes = (sizes: ReadonlyMap<string, InstallWeighted>) => {
+    for (const file of files) {
+      const size = sizes.get(new URL(file.url).pathname);
+      file.sizeBytes ??= size?.sizeBytes;
+      file.transferSizeBytes ??= size?.transferSizeBytes;
+    }
   };
 
   return {

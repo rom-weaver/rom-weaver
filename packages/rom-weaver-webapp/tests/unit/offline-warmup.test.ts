@@ -1065,3 +1065,189 @@ describe("offline warm-up (service worker side)", () => {
     expect(marker).toBeDefined();
   });
 });
+
+describe("offline warm-up install weight", () => {
+  const weightedPack = async () => [
+    {
+      id: "optional-computers",
+      label: "Computers",
+      packs: [
+        {
+          sha256: await sha256Hex(PACK_BODY),
+          sizeBytes: 10,
+          transferSizeBytes: 4,
+          url: `assets/identify-computers.pack?sha256=${await sha256Hex(PACK_BODY)}`,
+        },
+      ],
+    },
+  ];
+  const twoPackGroup = async () => {
+    const second = "second-pack";
+    const group = await weightedPack();
+    group[0].packs.push({
+      sha256: await sha256Hex(second),
+      sizeBytes: 12,
+      transferSizeBytes: 6,
+      url: `assets/identify-computers-two.pack?sha256=${await sha256Hex(second)}`,
+    });
+    return group;
+  };
+  const weightedManifest = {
+    version: EMULATORJS_VERSION,
+    files: [
+      { path: "loader.js", sizeBytes: 3, transferSizeBytes: 1 },
+      { path: "cores/core.wasm", sizeBytes: 5, transferSizeBytes: 2 },
+      { path: "cores/extra.data", sizeBytes: 7 },
+    ],
+  };
+  const fetcherFor = (body: unknown) =>
+    vi.fn(async (input: Request | string) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url.endsWith("emulatorjs/manifest.json")) return Response.json(body);
+      if (url.includes("emulatorjs/data/")) return new Response("emulatorjs-asset");
+      if (url.includes("identify-computers.pack")) return new Response(PACK_BODY);
+      return new Response("missing", { status: 404 });
+    });
+
+  it("weights totals and cached bytes by transfer size, falling back to the stored size", async () => {
+    const warmup = await createWarmup(fetcherFor(weightedManifest), { identifyOptionalGroups: await weightedPack() });
+    await warmup.setIdentifyGroupWanted("optional-computers", true);
+    expect(await warmup.getReadyState()).toMatchObject({ cachedBytes: 0, totalBytes: 1 + 2 + 7 + 4 });
+    while (!(await warmup.runNextUnit()).ready) {
+      // Pump to completion.
+    }
+    expect(await warmup.getReadyState()).toMatchObject({ cachedBytes: 14, ready: true, totalBytes: 14 });
+  });
+
+  it("scales in-flight EmulatorJS bytes to the file's weight and caps them at it", async () => {
+    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const body = { version: EMULATORJS_VERSION, files: [{ path: "loader.js", sizeBytes: 8, transferSizeBytes: 2 }] };
+    const fetcher = vi.fn(async (input: Request | string) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url.endsWith("emulatorjs/manifest.json")) return Response.json(body);
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start: (streamController) => {
+            controller = streamController;
+          },
+        }),
+      );
+    });
+    const warmup = await createWarmup(fetcher, { identifyOptionalGroups: [] });
+    const loaded: number[] = [];
+    const cached: number[] = [];
+    const pump = warmup.runNextUnit((progress) => {
+      loaded.push(progress.unitLoadedBytes ?? 0);
+      cached.push(progress.cachedBytes);
+    });
+    await vi.waitFor(() => expect(controller).toBeDefined());
+    controller?.enqueue(new Uint8Array(4));
+    await vi.waitFor(() => expect(loaded).toContain(1));
+    controller?.enqueue(new Uint8Array(40));
+    controller?.close();
+    await pump;
+    expect(Math.max(...loaded)).toBe(2);
+    expect(Math.max(...cached)).toBeLessThanOrEqual(2);
+  });
+
+  it("scales in-flight pack bytes to the pack's weight", async () => {
+    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const fetcher = vi.fn(async (input: Request | string) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url.endsWith("emulatorjs/manifest.json")) return Response.json({ version: EMULATORJS_VERSION, files: [] });
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start: (streamController) => {
+            controller = streamController;
+          },
+        }),
+      );
+    });
+    const warmup = await createWarmup(fetcher, { identifyOptionalGroups: await weightedPack() });
+    await warmup.setIdentifyGroupWanted("optional-computers", true);
+    const loaded: number[] = [];
+    const pump = warmup.runNextUnit((progress) => loaded.push(progress.unitLoadedBytes ?? 0), ["optional-computers"]);
+    await vi.waitFor(() => expect(controller).toBeDefined());
+    controller?.enqueue(new Uint8Array(5));
+    await vi.waitFor(() => expect(loaded).toContain(2));
+    controller?.enqueue(new TextEncoder().encode(PACK_BODY.slice(0, 5)));
+    controller?.close();
+    await pump.catch(() => undefined);
+    expect(Math.max(...loaded)).toBeLessThanOrEqual(4);
+  });
+
+  it("does not double-count a cached pack's weight in interim progress", async () => {
+    const warmup = await createWarmup(fetcherFor(weightedManifest), { identifyOptionalGroups: await weightedPack() });
+    await warmup.setIdentifyGroupWanted("optional-computers", true);
+    const groups = await weightedPack();
+    await warmup.serveOptionalIdentifyPack(new Request(new URL(groups[0].packs[0].url, SCOPE).href));
+    warmup.bumpPriority({ groupIds: ["optional-computers"], kind: "identify-groups" });
+    const total = (await warmup.getReadyState()).totalBytes;
+    const cachedBytes: number[] = [];
+    await warmup.runNextUnit((interim) => cachedBytes.push(interim.cachedBytes));
+    expect(cachedBytes.length).toBeGreaterThan(0);
+    expect(Math.max(...cachedBytes)).toBeLessThanOrEqual(total);
+    expect(cachedBytes).toEqual([...cachedBytes].sort((left, right) => left - right));
+  });
+
+  it("ignores a malformed transferSizeBytes instead of rejecting the manifest", async () => {
+    const body = {
+      version: EMULATORJS_VERSION,
+      files: [
+        { path: "a.js", sizeBytes: 3, transferSizeBytes: "x" },
+        { path: "b.js", sizeBytes: 5, transferSizeBytes: -1 },
+        { path: "c.js", sizeBytes: 7, transferSizeBytes: 1.5 },
+      ],
+    };
+    const warmup = await createWarmup(fetcherFor(body), { identifyOptionalGroups: [] });
+    expect(await warmup.getReadyState()).toMatchObject({ totalBytes: 15 });
+  });
+
+  it("credits a partly cached group at its packs' weight", async () => {
+    const warmup = await createWarmup(fetcherFor(weightedManifest), { identifyOptionalGroups: await twoPackGroup() });
+    await warmup.setIdentifyGroupWanted("optional-computers", true);
+    const [first] = (await twoPackGroup())[0].packs;
+    await warmup.serveOptionalIdentifyPack(new Request(new URL(first.url, SCOPE).href));
+    // Cached pack: 4 of the group's 4 + 6 weight; nothing else is cached.
+    expect(await warmup.getReadyState()).toMatchObject({ cachedBytes: 4, totalBytes: 1 + 2 + 7 + 4 + 6 });
+  });
+
+  it("starts a pack batch's interim progress at the cached pack's weight, not its stored size", async () => {
+    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const groups = await twoPackGroup();
+    const fetcher = vi.fn(async (input: Request | string) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url.endsWith("emulatorjs/manifest.json")) return Response.json({ version: EMULATORJS_VERSION, files: [] });
+      if (url.includes("identify-computers.pack")) return new Response(PACK_BODY);
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start: (streamController) => {
+            controller = streamController;
+          },
+        }),
+      );
+    });
+    const warmup = await createWarmup(fetcher, { identifyOptionalGroups: groups });
+    await warmup.setIdentifyGroupWanted("optional-computers", true);
+    await warmup.serveOptionalIdentifyPack(new Request(new URL(groups[0].packs[0].url, SCOPE).href));
+    const loaded: number[] = [];
+    const pump = warmup.runNextUnit((progress) => loaded.push(progress.unitLoadedBytes ?? 0), ["optional-computers"]);
+    try {
+      // The cached pack credits its weight (4) while the second pack's body is still pending.
+      await vi.waitFor(() => expect(loaded).toContain(4));
+      expect(Math.max(...loaded)).toBe(4);
+    } finally {
+      controller?.error(new Error("test stream cleanup"));
+      await pump.catch(() => undefined);
+    }
+  });
+
+  it("keeps interim progress at the true total when an EmulatorJS file is already cached", async () => {
+    const warmup = await createWarmup(fetcherFor(weightedManifest), { identifyOptionalGroups: [] });
+    const cache = await cacheStorage.open(EMULATORJS_CACHE);
+    await cache.put(new Request(new URL("emulatorjs/data/loader.js", SCOPE).href), new Response("cached"));
+    const cachedBytes: number[] = [];
+    await warmup.runNextUnit((progress) => cachedBytes.push(progress.cachedBytes));
+    expect(Math.max(...cachedBytes)).toBe(1 + 2 + 7);
+  });
+});

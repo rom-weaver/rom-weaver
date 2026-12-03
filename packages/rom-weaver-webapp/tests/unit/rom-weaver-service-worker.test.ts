@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_BUILD_VERSION } from "../../src/webapp/build-version.ts";
 import { createOfflineInstallTailTracker } from "../../src/webapp/pwa/offline-install-percent.ts";
 
-type PrecacheManifestEntry = string | { revision?: string | null; url: string; install?: boolean; sizeBytes?: number };
+type PrecacheManifestEntry =
+  | string
+  | { revision?: string | null; url: string; install?: boolean; sizeBytes?: number; transferSizeBytes?: number };
 
 type CapturedRoute = {
   handler: (options: { event?: { type: string }; request: Request; url: URL }) => Promise<Response>;
@@ -2110,7 +2112,7 @@ describe("precache plugin", () => {
   });
 
   it("reports incoming bytes before an install response finishes", async () => {
-    const harness = await loadWorker();
+    const harness = await loadWorker({ manifest: [{ url: "assets/app.js", sizeBytes: 12 }] });
     await dispatch(harness.scope, "install", {});
     let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
     const source = new Response(
@@ -2131,6 +2133,43 @@ describe("precache plugin", () => {
     await vi.waitFor(() =>
       expect(harness.scope.clientMessages).toContainEqual(
         expect.objectContaining({ action: "offline-precache-progress", cachedBytes: 52, ready: false }),
+      ),
+    );
+    streamController?.close();
+    await reader?.read();
+    await harness.plugin.cacheDidUpdate?.({ request: new Request(`${APP_ORIGIN}/assets/app.js`) });
+  });
+  it("credits incoming install bytes scaled to the entry's transfer size", async () => {
+    const harness = await loadWorker({
+      manifest: [{ url: "assets/app.js", sizeBytes: 100, transferSizeBytes: 25 }],
+    });
+    await dispatch(harness.scope, "install", {});
+    let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const response = await harness.plugin.fetchDidSucceed?.({
+      event: { type: "install" },
+      request: new Request(`${APP_ORIGIN}/assets/app.js`),
+      response: new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            streamController = controller;
+          },
+        }),
+      ),
+    });
+    const reader = response?.body?.getReader();
+    streamController?.enqueue(new Uint8Array(40));
+    await reader?.read();
+    // The mocked ready state holds 40 of 100; 40 of 100 decoded bytes of a 25-byte download credit 10.
+    await vi.waitFor(() =>
+      expect(harness.scope.clientMessages).toContainEqual(
+        expect.objectContaining({ action: "offline-precache-progress", cachedBytes: 50 }),
+      ),
+    );
+    streamController?.enqueue(new Uint8Array(400));
+    await reader?.read();
+    await vi.waitFor(() =>
+      expect(harness.scope.clientMessages).toContainEqual(
+        expect.objectContaining({ action: "offline-precache-progress", cachedBytes: 65 }),
       ),
     );
     streamController?.close();
@@ -2984,6 +3023,45 @@ describe("precache state reported to the warm-up", () => {
       transferBytesIncomplete: false,
     });
     expect(harness.fetchStub.calls[0]?.init).toMatchObject({ priority: "low" });
+  });
+
+  it("weights initial and deferred entries by transfer size, falling back to the stored size", async () => {
+    const harness = await loadWorker({
+      manifest: [
+        { url: "index.html", revision: "r1", sizeBytes: 100, transferSizeBytes: 20 },
+        { url: "assets/app.js", sizeBytes: 50 },
+        { url: "assets/deferred.bin", install: false, sizeBytes: 80, transferSizeBytes: 10 },
+      ],
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(PRECACHE_NAME);
+        await cache.put(new Request(`${APP_ORIGIN}/index.html?__WB_REVISION__=r1`), new Response("<html>"));
+      },
+    });
+    harness.fetchStub.handlers.set(PRECACHE_SIZES_URL, () => new Response("not found", { status: 404 }));
+
+    await expect(harness.warmupConfig.precacheState()).resolves.toMatchObject({
+      cachedBytes: 20,
+      totalBytes: 20 + 50 + 10,
+    });
+  });
+
+  it("reads transfer sizes from the size table when an entry lacks them", async () => {
+    const harness = await loadWorker({
+      manifest: [{ url: "index.html", revision: "r1" }, { url: "assets/app.js" }, { url: "assets/old.js" }],
+    });
+    harness.fetchStub.handlers.set(
+      PRECACHE_SIZES_URL,
+      () =>
+        new Response(
+          JSON.stringify({
+            "assets/app.js": { sizeBytes: 20 },
+            "assets/old.js": 7,
+            "index.html": { sizeBytes: 100, transferSizeBytes: 25 },
+          }),
+        ),
+    );
+
+    await expect(harness.warmupConfig.precacheState()).resolves.toMatchObject({ totalBytes: 25 + 20 + 7 });
   });
 
   it("falls back to entry counts when the size table is missing", async () => {

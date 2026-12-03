@@ -3,6 +3,7 @@ import path from "node:path";
 import { injectManifest } from "workbox-build";
 import { initialPrecacheUrls } from "../offline-downloads.mjs";
 import { revisionUnhashedAssets } from "../precache-revisions.mjs";
+import { expectedTransferBytes } from "./transfer-size.mjs";
 
 // The service worker cannot see how big its own precache is: workbox measures
 // every entry, sums the sizes for its build log, then deletes the field from
@@ -12,12 +13,18 @@ import { revisionUnhashedAssets } from "../precache-revisions.mjs";
 // for the worker to fetch when it installs. Without it the install stage can
 // only count entries, and a 4 MB wasm module weighs the same as a translation
 // file. Emitted at the dist root, which keeps it out of the precache globs.
+// Each URL maps to {sizeBytes, transferSizeBytes}: the stored size, and the
+// bytes the host sends for it (see transfer-size.mjs), which weight the install
+// percentage. The manifest entries carry the same two fields; this file is the
+// fallback for a manifest without them.
 const PRECACHE_SIZES_FILENAME = "precache-sizes.json";
 
 const writePrecacheSizes = (distDir) => (manifestEntries) => {
   const sizes = {};
   for (const entry of manifestEntries) {
-    if (typeof entry.size === "number") sizes[entry.url] = entry.size;
+    if (typeof entry.size === "number") {
+      sizes[entry.url] = { sizeBytes: entry.size, transferSizeBytes: entry.transferSizeBytes ?? entry.size };
+    }
   }
   fs.writeFileSync(path.join(distDir, PRECACHE_SIZES_FILENAME), `${JSON.stringify(sizes)}\n`);
   return { manifest: manifestEntries };
@@ -29,6 +36,8 @@ const preparePrecacheEntries = (distDir) => (entries) => {
     ...entry,
     install: initial.has(entry.url),
     sizeBytes: entry.size,
+    // Brotli sidecars exist by now: the sidecar plugin runs before the channel stamp that injects.
+    transferSizeBytes: expectedTransferBytes(path.join(distDir, entry.url)),
   }));
   return { manifest };
 };

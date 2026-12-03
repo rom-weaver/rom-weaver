@@ -35,9 +35,22 @@ export const identifyDataSources = Object.fromEntries(
     }),
 );
 const identifyPackGroups = resolveIdentifyPackGroups(identifyDataIndex);
+// Production serves the prebuilt `.br` as the download, so it is the weight the
+// install progress gives the file. An index without the file (or the field)
+// falls back to the raw size.
+const identifyTransferSizeBytes = (system) => {
+  const rawBytes = system.rawBytes || 0;
+  if (!system.brotliFile) return rawBytes;
+  try {
+    return Math.min(rawBytes, fs.statSync(path.join(identifyDataDir, system.brotliFile)).size);
+  } catch {
+    return rawBytes;
+  }
+};
 const identifyPackEntry = (system) => ({
   sha256: system.sha256,
   sizeBytes: system.rawBytes || 0,
+  transferSizeBytes: identifyTransferSizeBytes(system),
   url: `assets/identify-${system.file}?sha256=${system.sha256}`,
 });
 // A cheat shard installs with the group that owns its platform's pack, so the
