@@ -1,4 +1,5 @@
 import type { OfflineReadyState } from "../offline-warmup.ts";
+import { offlineInstallPercent } from "./offline-install-percent.ts";
 
 const createOfflineProgressReporter = <T extends OfflineReadyState>(
   read: () => Promise<T>,
@@ -20,9 +21,7 @@ const createOfflineProgressReporter = <T extends OfflineReadyState>(
         const forced = forceNext;
         forceNext = false;
         const progress = await read();
-        const total = progress.totalBytes || progress.totalFiles;
-        const loaded = progress.totalBytes ? progress.cachedBytes : progress.cachedFiles;
-        const percent = total > 0 ? Math.min(99, Math.floor((loaded / total) * 100)) : null;
+        const percent = offlineInstallPercent(progress);
         if (!forced && percent === previousPercent) continue;
         previousPercent = percent;
         await report(progress);
