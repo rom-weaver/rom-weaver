@@ -4,6 +4,8 @@ rom-weaver applies BPS, IPS, UPS, and xdelta ROM patches, converts discs to and 
 
 [What rom-weaver supports](reference/features.md) explains every feature in plain words, with links to exact support limits.
 
+If rom-weaver helps you, a [GitHub star or a coffee](legal/support.md) helps other people find it and keeps it going.
+
 These pages are organised by what you need right now: learning, doing, looking up, or understanding.
 
 <!-- START doctoc -->
@@ -167,6 +169,7 @@ Background on the engine, formats, and design decisions.
 
 - [FAQ](faq.md): common questions, each pointing at the page that owns the answer.
 - [About](legal/about.md): who makes rom-weaver, its licence, and what it is built on.
+- [Support the project](legal/support.md): a GitHub star, a one-time tip, or a monthly sponsorship.
 - [Privacy](legal/privacy.md): browser storage, logs, analytics, and network requests.
 - [Notices](https://rom-weaver.com/docs/notices): licensing and third-party components.
 
