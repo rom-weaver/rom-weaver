@@ -47,6 +47,16 @@ const offlineInstallPercent = (counts: OfflineInstallCounts) => {
 };
 
 type InstallCounts = { cachedBytes: number; cachedFiles: number; totalBytes: number; totalFiles: number };
+type InstallStart = { cachedBytes: number; cachedFiles: number };
+
+const isInstallStart = (value: unknown): value is InstallStart => {
+  if (!value || typeof value !== "object") return false;
+  const { cachedBytes, cachedFiles } = value as Record<string, unknown>;
+  return Number.isFinite(cachedBytes) && Number.isFinite(cachedFiles);
+};
+
+const isInstallComplete = (state: InstallCounts) =>
+  state.totalBytes > 0 && state.cachedBytes >= state.totalBytes && state.cachedFiles >= state.totalFiles;
 
 /**
  * Prepares the progress states an install sends to pages for {@link offlineInstallPercent}.
@@ -56,8 +66,11 @@ type InstallCounts = { cachedBytes: number; cachedFiles: number; totalBytes: num
  * percent covers only this install's own work. An update keeps most files, and counting
  * them would open near 100% and sit there while the changed files download. Pages from
  * the previous build read these counts too, so the shift MUST stay in the counts rather
- * than in a field only new pages understand. The start resets once a state shows the
- * install complete.
+ * than in a field only new pages understand.
+ *
+ * The start is stored at `startUrl` in `cacheName`, so a worker the browser stopped and
+ * restarted mid-install keeps it. It moves down when files are removed, and clears once
+ * a state shows every byte and file cached, or on `reset`.
  *
  * `record` also adds the install's `fileTail`, and MUST see the states progress
  * reporters and pump replies send, in send order. The tail starts at the
@@ -68,9 +81,36 @@ type InstallCounts = { cachedBytes: number; cachedFiles: number; totalBytes: num
  * `attach` shifts the counts and adds the current tail without changing either, for
  * states read outside that order, such as snapshots, which could otherwise restart it.
  */
-const createOfflineInstallTailTracker = () => {
-  let start: { cachedBytes: number; cachedFiles: number } | null = null;
+const createOfflineInstallTailTracker = ({
+  cacheName,
+  log,
+  startUrl,
+}: {
+  cacheName: string;
+  log: (message: string, details?: Record<string, unknown>) => void;
+  startUrl: string;
+}) => {
+  let start: InstallStart | null = null;
   let tail: (OfflineInstallTail & { totalFiles: number }) | null = null;
+  let startLoad: Promise<void> | null = null;
+  let startWrites: Promise<void> = Promise.resolve();
+  const logStartError = (message: string) => (error: unknown) =>
+    log(message, { error: error instanceof Error ? error.message : String(error) });
+  const loadStart = () =>
+    (startLoad ??= (async () => {
+      const stored = await (await caches.open(cacheName)).match(startUrl);
+      const parsed: unknown = stored ? await stored.json() : null;
+      start ??= isInstallStart(parsed) ? parsed : null;
+    })().catch(logStartError("offline install start read failed")));
+  const setStart = (next: InstallStart | null) => {
+    start = next;
+    startWrites = startWrites
+      .then(async () => {
+        const cache = await caches.open(cacheName);
+        await (next ? cache.put(startUrl, Response.json(next)) : cache.delete(startUrl));
+      })
+      .catch(logStartError("offline install start write failed"));
+  };
   const fractionOf = (state: InstallCounts) => (state.totalBytes > 0 ? installFraction(state) : 0);
   const sinceStart = <T extends InstallCounts>(state: T): T => {
     if (!start) return state;
@@ -87,14 +127,24 @@ const createOfflineInstallTailTracker = () => {
     if (!(tail && isCurrent)) return state;
     return { ...state, fileTail: { cachedFiles: tail.cachedFiles, fraction: tail.fraction } };
   };
-  const attach = <T extends InstallCounts>(state: T) => withTail(sinceStart(state));
-  const record = <T extends InstallCounts>(state: T): T & { fileTail?: OfflineInstallTail } => {
-    if (state.totalBytes > 0 && state.cachedBytes >= state.totalBytes) {
-      start = null;
+  const attach = async <T extends InstallCounts>(state: T) => {
+    await loadStart();
+    return withTail(sinceStart(state));
+  };
+  const record = async <T extends InstallCounts>(state: T): Promise<T & { fileTail?: OfflineInstallTail }> => {
+    await loadStart();
+    if (isInstallComplete(state)) {
+      if (start) setStart(null);
       tail = null;
       return state;
     }
-    start ??= { cachedBytes: state.cachedBytes, cachedFiles: state.cachedFiles };
+    const isBelowStart = start && (state.cachedBytes < start.cachedBytes || state.cachedFiles < start.cachedFiles);
+    if (!start || isBelowStart) {
+      setStart({
+        cachedBytes: Math.min(state.cachedBytes, start?.cachedBytes ?? state.cachedBytes),
+        cachedFiles: Math.min(state.cachedFiles, start?.cachedFiles ?? state.cachedFiles),
+      });
+    }
     const shifted = sinceStart(state);
     const { cachedFiles, totalFiles } = shifted;
     const fraction = fractionOf(shifted);
@@ -107,7 +157,13 @@ const createOfflineInstallTailTracker = () => {
     }
     return withTail(shifted);
   };
-  return { attach, record };
+  /** Forgets the start and tail, for when the offline copy's files are removed. */
+  const reset = () => {
+    startLoad = Promise.resolve();
+    tail = null;
+    setStart(null);
+  };
+  return { attach, record, reset };
 };
 
 export type { OfflineInstallTail };

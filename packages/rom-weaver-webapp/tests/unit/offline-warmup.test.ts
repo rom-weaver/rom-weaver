@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOfflineWarmup, type WarmupProgress } from "../../src/webapp/offline-warmup.ts";
 import { createOfflineCopyPolicy } from "../../src/webapp/pwa/offline-copy-policy.ts";
-import {
-  createOfflineInstallTailTracker,
-  offlineInstallPercent,
-} from "../../src/webapp/pwa/offline-install-percent.ts";
+import { offlineInstallPercent } from "../../src/webapp/pwa/offline-install-percent.ts";
 
 const SCOPE = "https://example.test/";
 const EMULATORJS_CACHE = "emulatorjs-4.2.3";
 const IDENTIFY_CACHE = "identify-optional";
+const INSTALL_START_CACHE = "offline-policy";
 const EMULATORJS_VERSION = "4.2.3";
 
 const sha256Hex = async (text: string) => {
@@ -116,6 +114,7 @@ const createWarmup = async (
     fetchForWarmup: fetcher,
     identifyOptionalCacheName: IDENTIFY_CACHE,
     identifyOptionalGroups: await buildGroups(),
+    installStartCacheName: INSTALL_START_CACHE,
     log: () => undefined,
     // Fixture files are a few bytes, so any small-file budget would fold every file into one pump.
     roundSmallFileBytes: 0,
@@ -359,34 +358,34 @@ describe("offline warm-up (service worker side)", () => {
       totalFiles,
     });
     // The first state fixes the install's start, so it opens empty and nothing is shifted.
-    expect(record(state(0, 0)).fileTail).toBeUndefined();
+    expect((await record(state(0, 0))).fileTail).toBeUndefined();
     // 470 + 30 of 1000: 50%.
-    expect(record(state(470, 30)).fileTail).toBeUndefined();
+    expect((await record(state(470, 30))).fileTail).toBeUndefined();
     // 890 + 60 of 1000: 95%.
-    expect(record(state(890, 60)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    expect((await record(state(890, 60))).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
     // 899 + 91 of 1000: 99%.
-    expect(record(state(899, 91)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    expect((await record(state(899, 91))).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
     // A snapshot gets the current tail and cannot restart or clear it.
     // 880 + 40 of 1000: 92%.
-    expect(attach(state(880, 40)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    expect((await attach(state(880, 40))).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
     // 460 + 40 of 1000: 50%.
-    expect(attach(state(460, 40)).fileTail).toBeUndefined();
+    expect((await attach(state(460, 40))).fileTail).toBeUndefined();
     // 899 + 40 of 1020 (120 files): 92%, but the file total differs from the tail's.
-    expect(attach(state(899, 40, 120)).fileTail).toBeUndefined();
-    expect(record(state(899, 91)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    expect((await attach(state(899, 40, 120))).fileTail).toBeUndefined();
+    expect((await record(state(899, 91))).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
     // Evicted files and a changed file total each restart the tail where it stands.
     // 899 + 50 of 1000: 94.9%.
-    expect(record(state(899, 50)).fileTail).toEqual({ cachedFiles: 50, fraction: 0.949 });
+    expect((await record(state(899, 50))).fileTail).toEqual({ cachedFiles: 50, fraction: 0.949 });
     // 899 + 70 of 1020: 95%.
-    expect(record(state(899, 70, 120)).fileTail).toEqual({ cachedFiles: 70, fraction: 0.95 });
+    expect((await record(state(899, 70, 120))).fileTail).toEqual({ cachedFiles: 70, fraction: 0.95 });
     // 445 + 55 of 1020: 49%.
-    expect(record(state(445, 55, 120)).fileTail).toBeUndefined();
+    expect((await record(state(445, 55, 120))).fileTail).toBeUndefined();
     // 894 + 75 of 1020: 95%.
-    expect(record(state(894, 75, 120)).fileTail).toEqual({ cachedFiles: 75, fraction: 0.95 });
+    expect((await record(state(894, 75, 120))).fileTail).toEqual({ cachedFiles: 75, fraction: 0.95 });
   });
 
-  it("sends counts relative to the install's start, and starts fresh after a complete state", () => {
-    const { attach, record } = createOfflineInstallTailTracker();
+  it("sends counts relative to the install's start, and starts fresh after a complete state", async () => {
+    const { attach, record } = (await createWarmup()).installTail;
     const state = (cachedBytes: number, cachedFiles: number) => ({
       cachedBytes,
       cachedFiles,
@@ -395,26 +394,90 @@ describe("offline warm-up (service worker side)", () => {
     });
     // An update that kept most files: 850 of 1000 bytes and 17 of 20 files are already cached. Unshifted that
     // reads (850 + 17 * 16384) / (1000 + 20 * 16384) = 85%.
-    const first = record(state(850, 17));
+    const first = await record(state(850, 17));
     expect(first).toMatchObject({ cachedBytes: 0, cachedFiles: 0, totalBytes: 150, totalFiles: 3 });
     expect(offlineInstallPercent(first)).toBe(0);
     // 50 bytes and 1 file past the start: (50 + 16384) / (150 + 3 * 16384) = 16434 / 49302 = 33%.
-    const later = record(state(900, 18));
+    const later = await record(state(900, 18));
     expect(later).toMatchObject({ cachedBytes: 50, cachedFiles: 1, totalBytes: 150, totalFiles: 3 });
     expect(offlineInstallPercent(later)).toBe(33);
-    expect(attach(state(900, 18))).toMatchObject({ cachedBytes: 50, cachedFiles: 1, totalBytes: 150, totalFiles: 3 });
-    // Evictions below the start clamp at 0 rather than going negative.
-    expect(record(state(800, 16))).toMatchObject({ cachedBytes: 0, cachedFiles: 0, totalBytes: 150, totalFiles: 3 });
+    expect(await attach(state(900, 18))).toMatchObject({
+      cachedBytes: 50,
+      cachedFiles: 1,
+      totalBytes: 150,
+      totalFiles: 3,
+    });
+    // Files removed below the start move the start down to them: 800 bytes and 16 files.
+    expect(await record(state(800, 16))).toMatchObject({
+      cachedBytes: 0,
+      cachedFiles: 0,
+      totalBytes: 200,
+      totalFiles: 4,
+    });
+    expect(await record(state(850, 17))).toMatchObject({
+      cachedBytes: 50,
+      cachedFiles: 1,
+      totalBytes: 200,
+      totalFiles: 4,
+    });
     // A complete state is sent as it is and ends the install.
-    expect(record({ cachedBytes: 1000, cachedFiles: 20, totalBytes: 1000, totalFiles: 20 })).toEqual({
+    expect(await record({ cachedBytes: 1000, cachedFiles: 20, totalBytes: 1000, totalFiles: 20 })).toEqual({
       cachedBytes: 1000,
       cachedFiles: 20,
       totalBytes: 1000,
       totalFiles: 20,
     });
     // The next install starts from its own first state: 300 bytes and 5 files, not 850 and 17.
-    expect(record(state(300, 5))).toMatchObject({ cachedBytes: 0, cachedFiles: 0, totalBytes: 700, totalFiles: 15 });
-    expect(record(state(400, 7))).toMatchObject({ cachedBytes: 100, cachedFiles: 2, totalBytes: 700, totalFiles: 15 });
+    expect(await record(state(300, 5))).toMatchObject({
+      cachedBytes: 0,
+      cachedFiles: 0,
+      totalBytes: 700,
+      totalFiles: 15,
+    });
+    expect(await record(state(400, 7))).toMatchObject({
+      cachedBytes: 100,
+      cachedFiles: 2,
+      totalBytes: 700,
+      totalFiles: 15,
+    });
+  });
+
+  it("keeps the install's start across a worker restart, and forgets it on reset", async () => {
+    const state = (cachedBytes: number, cachedFiles: number) => ({
+      cachedBytes,
+      cachedFiles,
+      totalBytes: 1000,
+      totalFiles: 20,
+    });
+    const stored = async () =>
+      (
+        await (await caches.open(INSTALL_START_CACHE)).match(new URL("/__rom-weaver-install-start__", SCOPE).href)
+      )?.json();
+    await (await createWarmup()).installTail.record(state(850, 17));
+    await vi.waitFor(async () => expect(await stored()).toEqual({ cachedBytes: 850, cachedFiles: 17 }));
+    // A worker the browser restarted builds a new warm-up and reads the stored start.
+    const restarted = await createWarmup();
+    expect(await restarted.installTail.attach(state(900, 18))).toMatchObject({
+      cachedBytes: 50,
+      cachedFiles: 1,
+      totalBytes: 150,
+      totalFiles: 3,
+    });
+    // Every byte in but one file still to cache is not complete, so the start stays.
+    expect(await restarted.installTail.record({ ...state(1000, 19) })).toMatchObject({
+      cachedBytes: 150,
+      cachedFiles: 2,
+      totalBytes: 150,
+      totalFiles: 3,
+    });
+    restarted.reset();
+    await vi.waitFor(async () => expect(await stored()).toBeUndefined());
+    expect(await restarted.installTail.record(state(300, 5))).toMatchObject({
+      cachedBytes: 0,
+      cachedFiles: 0,
+      totalBytes: 700,
+      totalFiles: 15,
+    });
   });
 
   it("sends the tail with pump progress, and the percentage never drops while the install crosses 90%", async () => {
@@ -617,6 +680,7 @@ describe("offline warm-up (service worker side)", () => {
       fetchForWarmup: fetcher,
       identifyOptionalCacheName: IDENTIFY_CACHE,
       identifyOptionalGroups: await buildGroups(),
+      installStartCacheName: INSTALL_START_CACHE,
       log: () => undefined,
       scope: SCOPE,
     });
@@ -1269,11 +1333,15 @@ describe("offline warm-up install weight", () => {
     const groups = await weightedPack();
     await warmup.serveOptionalIdentifyPack(new Request(new URL(groups[0].packs[0].url, SCOPE).href));
     warmup.bumpPriority({ groupIds: ["optional-computers"], kind: "identify-groups" });
-    const total = (await warmup.getReadyState()).totalBytes;
+    const before = await warmup.getReadyState();
+    // Start the install from nothing cached, so interim counts are not shifted.
+    await warmup.installTail.record({ ...before, cachedBytes: 0, cachedFiles: 0 });
     const cachedBytes: number[] = [];
     await warmup.runNextUnit((interim) => cachedBytes.push(interim.cachedBytes));
+    const after = await warmup.getReadyState();
     expect(cachedBytes.length).toBeGreaterThan(0);
-    expect(Math.max(...cachedBytes)).toBeLessThanOrEqual(total);
+    // Interim progress never counts more than is cached once the unit lands.
+    expect(Math.max(...cachedBytes)).toBeLessThanOrEqual(after.cachedBytes);
     expect(cachedBytes).toEqual([...cachedBytes].sort((left, right) => left - right));
   });
 

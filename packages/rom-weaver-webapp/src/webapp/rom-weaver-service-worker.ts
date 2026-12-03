@@ -1044,6 +1044,8 @@ const offlineWarmup = createOfflineWarmup({
   fetchForInteractive,
   identifyOptionalCacheName: IDENTIFY_OPTIONAL_CACHE_NAME,
   identifyOptionalGroups: __IDENTIFY_OPTIONAL_PACK_GROUPS__,
+  // Removing the offline copy keeps this cache, and the warm-up's reset clears the start.
+  installStartCacheName: OFFLINE_POLICY_CACHE_NAME,
   log: logServiceWorker,
   policy: offlineCopyPolicy,
   precacheState,
@@ -1064,7 +1066,7 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
     const enabled = await offlineCopyPolicy.isEnabled();
     if (generation !== appPumpGeneration || !offlineCopyRequestedEnabled || !enabled) {
       return {
-        ...offlineWarmup.installTail.attach(await offlineWarmup.getReadyState()),
+        ...(await offlineWarmup.installTail.attach(await offlineWarmup.getReadyState())),
         enabled: await offlineCopyPolicy.isEnabled(),
         ready: false,
       };
@@ -1447,7 +1449,7 @@ self.addEventListener("message", (event) => {
       .isEnabled()
       .then(async (enabled) => ({
         enabled,
-        state: offlineWarmup.installTail.attach(await offlineWarmup.getReadyState()),
+        state: await offlineWarmup.installTail.attach(await offlineWarmup.getReadyState()),
       }))
       .then(({ enabled, state }) => ({
         action: "offline-ready-state",

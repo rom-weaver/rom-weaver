@@ -35,18 +35,10 @@ export const identifyDataSources = Object.fromEntries(
     }),
 );
 const identifyPackGroups = resolveIdentifyPackGroups(identifyDataIndex);
-// Production serves the prebuilt `.br` as the download, so it is the weight the
-// install progress gives the file. An index without the file (or the field)
-// falls back to the raw size.
-const identifyTransferSizeBytes = (system) => {
-  const rawBytes = system.rawBytes || 0;
-  if (!system.brotliFile) return rawBytes;
-  try {
-    return Math.min(rawBytes, fs.statSync(path.join(identifyDataDir, system.brotliFile)).size);
-  } catch {
-    return rawBytes;
-  }
-};
+// Production serves the prebuilt `.br` as the download, so its size (`brotliBytes`)
+// is the weight the install progress gives the file.
+const identifyTransferSizeBytes = (system) =>
+  Math.min(system.rawBytes || 0, system.brotliBytes ?? (system.rawBytes || 0));
 const identifyPackEntry = (system) => ({
   sha256: system.sha256,
   sizeBytes: system.rawBytes || 0,

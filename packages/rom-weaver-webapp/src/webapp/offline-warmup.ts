@@ -103,6 +103,8 @@ type OfflineWarmupOptions = {
   fetchForInteractive?: WarmupFetcher;
   identifyOptionalCacheName: string;
   identifyOptionalGroups: IdentifyOptionalPackGroup[];
+  /** Cache that keeps the install's progress start across worker restarts. */
+  installStartCacheName: string;
   log: (message: string, details?: Record<string, unknown>) => void;
   policy?: OfflineCopyPolicy;
   /**
@@ -153,6 +155,7 @@ const EMULATORJS_BATCH_SIZE = 6;
 const MAX_GROUP_PACK_FAILURES = 3;
 
 const EMULATORJS_COMPLETE_MARKER_PATH = "/__rom-weaver-emulatorjs-complete__";
+const INSTALL_START_PATH = "/__rom-weaver-install-start__";
 
 const optionalGroupMarkerUrl = (scope: string, groupId: string) =>
   new URL(`/__rom-weaver-identify-group__/${groupId}`, scope).href;
@@ -286,6 +289,7 @@ const createOfflineWarmup = ({
   fetchForInteractive = fetchForWarmup,
   identifyOptionalCacheName,
   identifyOptionalGroups,
+  installStartCacheName,
   log,
   policy,
   precacheState,
@@ -488,7 +492,11 @@ const createOfflineWarmup = ({
     return queuePromise;
   };
 
-  const installTail = createOfflineInstallTailTracker();
+  const installTail = createOfflineInstallTailTracker({
+    cacheName: installStartCacheName,
+    log,
+    startUrl: new URL(INSTALL_START_PATH, scope).href,
+  });
   const getReadyState = async (): Promise<OfflineReadyState> => {
     const [emulatorJsCache, identifyCache] = await Promise.all([
       caches.open(emulatorJsCacheName),
@@ -1045,6 +1053,7 @@ const createOfflineWarmup = ({
     manifestPromise = null;
     transferSizes.clear();
     failedPackUrls.clear();
+    installTail.reset();
   };
 
   return {
