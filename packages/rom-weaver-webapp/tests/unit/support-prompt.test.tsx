@@ -81,7 +81,7 @@ describe("SupportPrompt", () => {
     },
   );
 
-  it("waits for every run to end before it opens", () => {
+  it("opens only when the last run to end succeeds, and a save is not a run", () => {
     renderPrompt();
     publish("running", OTHER_WORKFLOW);
     publish("running");
@@ -89,6 +89,12 @@ describe("SupportPrompt", () => {
     expect(prompt().hidden).toBe(true);
 
     publish("done", OTHER_WORKFLOW);
+    expect(prompt().hidden).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    act(() => setWorkbenchActivity(OTHER_WORKFLOW, { saving: true, state: "running" }));
+    publish("running");
+    publish("done");
     expect(prompt().hidden).toBe(false);
   });
 
