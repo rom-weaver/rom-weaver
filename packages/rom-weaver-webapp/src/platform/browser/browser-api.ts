@@ -1,6 +1,7 @@
 import {
+  formatUnavailableOptionalPacks,
   IdentifyDataUnavailableError,
-  loadIdentifyPacks,
+  loadIdentifyPackSelection,
   loadIdentifyPackForPlatform,
   loadIdentifyTitleIndex,
   mapIdentifyTitleSearchMatches,
@@ -183,7 +184,8 @@ const identifyRom = async (
     // candidate creates an empty Checks drawer before the real track rows.
     const romAssets = result.assets.filter((asset) => asset.kind !== "cue" && asset.kind !== "gdi");
     const candidates: ParsedIdentifyCandidate[] = romAssets.map((asset) => {
-      const identification = identifyUnavailable ? undefined : asset.identification;
+      const matched = asset.identification?.status === "matched" || asset.identification?.status === "ambiguous";
+      const identification = identifyUnavailable && !matched ? undefined : asset.identification;
       return {
         checksumVariants: asset.checksumVariants || [],
         checksums: asset.checksums || {},
@@ -191,7 +193,7 @@ const identifyRom = async (
         matches: identification?.matches || [],
         path: asset.memberPath || asset.fileName || fileName,
         ...(Number.isFinite(asset.sizeBytes) ? { sizeBytes: asset.sizeBytes } : {}),
-        status: identifyUnavailable ? "unavailable" : identification?.status || "unknown",
+        status: identifyUnavailable && !matched ? "unavailable" : identification?.status || "unknown",
         ...(identification?.quality ? { quality: identification.quality } : {}),
         ...(identification?.platformCandidates ? { platformCandidates: identification.platformCandidates } : {}),
         ...(identification?.evidence ? { evidence: identification.evidence } : {}),
@@ -246,9 +248,9 @@ const identifyChecks = async (
   if (!normalized) throw new Error("Identify needs at least one checksum.");
   const workerIo = browserRuntime.workerIo;
   if (!workerIo) throw new Error("The rom-weaver identify runtime is unavailable.");
-  let packs: Awaited<ReturnType<typeof loadIdentifyPacks>>;
+  let selection: Awaited<ReturnType<typeof loadIdentifyPackSelection>>;
   try {
-    packs = await loadIdentifyPacks({ checksums: check.checksums }, (platforms) => {
+    selection = await loadIdentifyPackSelection({ checksums: check.checksums }, (platforms) => {
       options.onProgress?.({ message: `Loading identification data for ${platforms.length} systems…` });
     });
   } catch (error) {
@@ -260,7 +262,19 @@ const identifyChecks = async (
       unavailableReason: error.message,
     };
   }
+  const { packs, unavailablePlatforms } = selection;
+  const unavailableReason = unavailablePlatforms?.length
+    ? formatUnavailableOptionalPacks(unavailablePlatforms)
+    : undefined;
   if (!packs.length) {
+    if (unavailableReason) {
+      return {
+        candidates: [{ checksumVariants: [], checksums: {}, matches: [], path: normalized, status: "unavailable" }],
+        input: normalized,
+        status: "unavailable",
+        unavailableReason,
+      };
+    }
     return {
       candidates: [{ checksumVariants: [], checksums: {}, matches: [], path: normalized, status: "unknown" }],
       input: normalized,
@@ -287,6 +301,7 @@ const identifyChecks = async (
       },
       options.onProgress,
     );
+    const status = result.status === "unknown" && unavailableReason ? "unavailable" : result.status;
     return {
       candidates: [
         {
@@ -294,11 +309,12 @@ const identifyChecks = async (
           checksums: result.checksums,
           matches: result.matches,
           path: result.input || normalized,
-          status: result.status,
+          status,
         },
       ],
       input: result.input || normalized,
-      status: result.status,
+      status,
+      ...(status === "unavailable" && unavailableReason ? { unavailableReason } : {}),
     };
   } finally {
     await Promise.all(staged.map((entry) => entry.cleanup().catch(() => undefined)));

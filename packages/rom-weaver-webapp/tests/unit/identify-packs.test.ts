@@ -241,6 +241,96 @@ describe("optional identify pack groups", () => {
       expect.any(Array),
     );
   });
+
+  it("skips uncached optional packs on offline network failure when default packs succeed", async () => {
+    const bytes = routerBytes(["sony-playstation", "mobile-zeebo"]);
+    const index = {
+      ...(await routerIndex(bytes)),
+      groups: [
+        { default: true, id: "default", label: "Default", systems: ["sony-playstation"] },
+        { default: false, id: "optional-mobile", label: "Mobile", systems: ["mobile-zeebo"] },
+      ],
+      systems: [...INDEX_SYSTEMS, system("sony-playstation", "Sony PlayStation"), system("mobile-zeebo", "Zeebo")],
+    };
+    const baseFetch = stubFetch({ index, routerBytes: bytes });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL | RequestInfo) => {
+        if (String(input).includes("mobile-zeebo.pack")) throw new TypeError("Failed to fetch");
+        return baseFetch(input);
+      }),
+    );
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
+
+    const selection = await loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } });
+
+    expect(selection.packs.map((pack) => pack.slug)).toEqual(["sony-playstation"]);
+    expect(selection.unavailablePlatforms).toEqual(["Zeebo"]);
+  });
+
+  it("reports unavailable optional platforms when only uncached optional packs match", async () => {
+    const bytes = routerBytes(["mobile-zeebo", "sega-sg-1000"]);
+    const index = {
+      ...(await routerIndex(bytes)),
+      groups: [
+        { default: false, id: "optional-mobile", label: "Mobile", systems: ["mobile-zeebo"] },
+        { default: false, id: "optional-extended", label: "Extended", systems: ["sega-sg-1000"] },
+      ],
+      systems: [...INDEX_SYSTEMS, system("mobile-zeebo", "Zeebo"), system("sega-sg-1000", "Sega SG-1000")],
+    };
+    const baseFetch = stubFetch({ index, routerBytes: bytes });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL | RequestInfo) => {
+        if (String(input).includes("mobile-zeebo.pack") || String(input).includes("sega-sg-1000.pack")) {
+          throw new TypeError("Failed to fetch");
+        }
+        return baseFetch(input);
+      }),
+    );
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
+
+    const selection = await loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } });
+    expect(selection.packs).toEqual([]);
+    expect(selection.unavailablePlatforms).toEqual(["Zeebo", "Sega SG-1000"]);
+  });
+
+  it("still fails on HTTP 404 or checksum mismatch for an optional pack", async () => {
+    const bytes = routerBytes(["sony-playstation", "mobile-zeebo"]);
+    const baseIndex = await routerIndex(bytes);
+    const index = {
+      ...baseIndex,
+      groups: [{ default: false, id: "optional-mobile", label: "Mobile", systems: ["mobile-zeebo"] }],
+      systems: [...baseIndex.systems, system("mobile-zeebo", "Zeebo")],
+    };
+    const baseFetch = stubFetch({ index, routerBytes: bytes });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL | RequestInfo) => {
+        if (String(input).includes("mobile-zeebo.pack")) return new Response("missing", { status: 404 });
+        return baseFetch(input);
+      }),
+    );
+    const { IdentifyDataUnavailableError, loadIdentifyPackSelection, resetIdentifyPackCache } =
+      await import("../../src/platform/browser/identify-packs.ts");
+
+    await expect(loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } })).rejects.toThrow(/HTTP 404/u);
+
+    resetIdentifyPackCache();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL | RequestInfo) => {
+        if (String(input).includes("mobile-zeebo.pack")) {
+          return new Response("tampered", { status: 200 });
+        }
+        return baseFetch(input);
+      }),
+    );
+
+    const err = await loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } }).catch((cause: unknown) => cause);
+    expect(err).toBeInstanceOf(IdentifyDataUnavailableError);
+    expect((err as Error).message).toMatch(/size is invalid|checksum is invalid/u);
+  });
 });
 
 describe("checksum routing", () => {

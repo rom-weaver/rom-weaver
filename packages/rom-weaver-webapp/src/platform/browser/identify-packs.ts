@@ -113,13 +113,24 @@ type IdentifyPackHints = {
 
 type IdentifyPackSelection = {
   packs: BrowserIdentifyPack[];
+  /** Human platform names of optional packs that could not be fetched offline. */
+  unavailablePlatforms?: string[];
+};
+
+const formatUnavailableOptionalPacks = (platforms: readonly string[]): string => {
+  const noun = platforms.length === 1 ? "pack is" : "packs are";
+  return `Optional ROM identify ${noun} not available offline: ${platforms.join(", ")}`;
 };
 
 /** Raised when the identification database itself could not be loaded or validated. */
 class IdentifyDataUnavailableError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
+  /** True when the underlying `fetch` call rejected (offline or network failure), not an HTTP or validation error. */
+  readonly networkFailure: boolean;
+
+  constructor(message: string, options?: { cause?: unknown; networkFailure?: boolean }) {
     super(message, options);
     this.name = "IdentifyDataUnavailableError";
+    this.networkFailure = options?.networkFailure === true;
   }
 }
 
@@ -350,6 +361,27 @@ const defaultPackSlugs = (index: IdentifyIndex): Set<string> =>
       .flatMap((group) => group.systems),
   ]);
 
+const optionalPackSlugs = (index: IdentifyIndex): Set<string> => {
+  const defaults = defaultPackSlugs(index);
+  const optional = new Set<string>();
+  for (const group of identifyPackGroups(index)) {
+    if (!group.default) {
+      for (const slug of group.systems) {
+        if (!defaults.has(slug)) optional.add(slug);
+      }
+    }
+  }
+  for (const system of index.systems) {
+    if (
+      !defaults.has(system.slug) &&
+      (system.defaultPack === false || (Boolean(system.group) && system.group !== "default"))
+    ) {
+      optional.add(system.slug);
+    }
+  }
+  return optional;
+};
+
 /**
  * Optional pack group ids whose systems overlap the selection the hints
  * produce. Used to bump those groups to the front of the offline warm-up when
@@ -469,6 +501,7 @@ const fetchPackBytes = async (system: IdentifySystem): Promise<ArrayBuffer> => {
     logger.error("identify pack request failed", { error: describe(cause), file: system.file, url: url.href });
     throw new IdentifyDataUnavailableError(`ROM identify database request failed: ${system.file}: ${describe(cause)}`, {
       cause,
+      networkFailure: true,
     });
   }
   if (!response.ok) {
@@ -783,7 +816,34 @@ const loadIdentifyPackSelection = async (
     throw new IdentifyDataUnavailableError("The ROM identify index lists no usable database");
   }
   onSelected?.(systems.map((system) => system.platform));
-  const packs = await Promise.all(systems.map(loadPack));
+  const optionalSlugs = optionalPackSlugs(index);
+  const settled = await Promise.allSettled(systems.map(loadPack));
+  const packs: BrowserIdentifyPack[] = [];
+  const unavailableOptional: IdentifySystem[] = [];
+  for (const [index, result] of settled.entries()) {
+    const system = systems[index];
+    if (!system) continue;
+    if (result.status === "fulfilled") {
+      packs.push(result.value);
+      continue;
+    }
+    const isOptionalFetchFailure =
+      optionalSlugs.has(system.slug) &&
+      result.reason instanceof IdentifyDataUnavailableError &&
+      result.reason.networkFailure;
+    if (isOptionalFetchFailure) {
+      unavailableOptional.push(system);
+      continue;
+    }
+    throw result.reason;
+  }
+  if (unavailableOptional.length) {
+    const unavailablePlatforms = unavailableOptional.map((system) => system.platform);
+    logger.debug("optional identify packs unavailable", {
+      skipped: unavailableOptional.map((system) => system.slug).join(" "),
+    });
+    return { packs, unavailablePlatforms };
+  }
   return { packs };
 };
 
@@ -823,6 +883,7 @@ const loadIdentifyPacks = async (
 ): Promise<BrowserIdentifyPack[]> => (await loadIdentifyPackSelection(hints, onSelected)).packs;
 
 export {
+  formatUnavailableOptionalPacks,
   getIdentifyPackGroupState,
   identifyGroupIdsForHints,
   IdentifyDataUnavailableError,

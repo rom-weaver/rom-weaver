@@ -1,4 +1,9 @@
-import { identifyGroupIdsForHints, loadIdentifyPackSelection, selectIdentifySlugs } from "./identify-packs.ts";
+import {
+  formatUnavailableOptionalPacks,
+  identifyGroupIdsForHints,
+  loadIdentifyPackSelection,
+  selectIdentifySlugs,
+} from "./identify-packs.ts";
 import {
   bumpOfflineWarmupPriority,
   pauseOfflineWarmup,
@@ -272,9 +277,13 @@ const prepareIngestIdentify = async ({
     } else {
       selection = await bounded(loadIdentifyPackSelection(hints, reportSelectedPlatforms));
     }
+    const unavailable = selection.unavailablePlatforms?.length
+      ? formatUnavailableOptionalPacks(selection.unavailablePlatforms)
+      : undefined;
     return {
       entryNames,
       packs: selection.packs,
+      ...(unavailable ? { unavailable } : {}),
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -451,8 +460,20 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
           ),
         ),
       );
+      const hasUnmatchedAsset =
+        result.assets.length === 0 ||
+        result.assets.some(
+          (asset) =>
+            asset.kind !== "cue" &&
+            asset.kind !== "gdi" &&
+            (!asset.identification || asset.identification.status === "unknown"),
+        );
+      const identifyUnavailable =
+        identifyPacks.unavailable && (!identifyPacks.packs.length || hasUnmatchedAsset)
+          ? identifyPacks.unavailable
+          : undefined;
       return {
-        ...(identifyPacks.unavailable ? { identifyUnavailable: identifyPacks.unavailable } : {}),
+        ...(identifyUnavailable ? { identifyUnavailable } : {}),
         ...(identifyPacks.identifyRetry ? { identifyRetry: identifyPacks.identifyRetry } : {}),
         outputs,
         patchOutputs,
