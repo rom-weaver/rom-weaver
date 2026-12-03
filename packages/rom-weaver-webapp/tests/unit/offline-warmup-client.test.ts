@@ -917,6 +917,102 @@ describe("offline warm-up client", () => {
     }
   });
 
+  it("recovers quickly when the service worker stops mid-pump without closing the port", async () => {
+    vi.useFakeTimers();
+    const onProgress = vi.fn();
+    let pumpCount = 0;
+    const controller = {
+      postMessage: (message: Reply, transfer?: Transferable[]) => {
+        if (acknowledgePolicy(message, transfer)) return;
+        if (message.action !== "offline-warmup-pump") return;
+        pumpCount += 1;
+        const port = transfer?.[0] as MessagePort | undefined;
+        // First pump simulates a stopped worker: the port never receives a reply.
+        if (pumpCount === 1) return;
+        setTimeout(() => port?.postMessage(progressReply({ cachedBytes: 2, pendingUnits: 0, ready: true })), 0);
+      },
+    } as unknown as ServiceWorker;
+    const { serviceWorker } = createServiceWorker(controller);
+
+    cancel = scheduleOfflineWarmup({ delayMs: 0, idleDelayMs: 0, navigator: { serviceWorker }, onProgress });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(pumpCount).toBe(1);
+
+    // Within 10s (well under the old 120s timeout), the silent pump times out and a new pump resumes progress.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(pumpCount).toBe(2);
+    expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true }));
+  });
+
+  it("does not time out a slow live pump while interim progress keeps arriving", async () => {
+    vi.useFakeTimers();
+    const onProgress = vi.fn();
+    let pumpCount = 0;
+    let pumpPort: MessagePort | undefined;
+    const controller = {
+      postMessage: (message: Reply, transfer?: Transferable[]) => {
+        if (acknowledgePolicy(message, transfer)) return;
+        if (message.action !== "offline-warmup-pump") return;
+        pumpCount += 1;
+        pumpPort = transfer?.[0] as MessagePort | undefined;
+      },
+    } as unknown as ServiceWorker;
+    const { serviceWorker } = createServiceWorker(controller);
+
+    cancel = scheduleOfflineWarmup({ delayMs: 0, idleDelayMs: 0, navigator: { serviceWorker }, onProgress });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(pumpCount).toBe(1);
+    expect(pumpPort).toBeDefined();
+
+    for (let step = 1; step <= 4; step += 1) {
+      await vi.advanceTimersByTimeAsync(4_000);
+      pumpPort?.postMessage({ action: "offline-warmup-interim", cachedBytes: step, ready: false, totalBytes: 5 });
+    }
+    await vi.advanceTimersByTimeAsync(4_000);
+    pumpPort?.postMessage(progressReply({ cachedBytes: 5, pendingUnits: 0, ready: true, totalBytes: 5 }));
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(pumpCount).toBe(1);
+    expect(onProgress.mock.calls.map(([progress]) => progress.cachedBytes)).toEqual([1, 2, 3, 4, 5]);
+    expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true }));
+  });
+
+  it("keeps a live pump alive on keepalive heartbeats without reporting them as progress", async () => {
+    vi.useFakeTimers();
+    const onProgress = vi.fn();
+    let pumpCount = 0;
+    let pumpPort: MessagePort | undefined;
+    const controller = {
+      postMessage: (message: Reply, transfer?: Transferable[]) => {
+        if (acknowledgePolicy(message, transfer)) return;
+        if (message.action !== "offline-warmup-pump") return;
+        pumpCount += 1;
+        pumpPort = transfer?.[0] as MessagePort | undefined;
+      },
+    } as unknown as ServiceWorker;
+    const { serviceWorker } = createServiceWorker(controller);
+
+    cancel = scheduleOfflineWarmup({ delayMs: 0, idleDelayMs: 0, navigator: { serviceWorker }, onProgress });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(pumpCount).toBe(1);
+    expect(pumpPort).toBeDefined();
+
+    // Six 2s keepalives (12s total) exceed the 6s no-message timeout without any progress change.
+    for (let beat = 0; beat < 6; beat += 1) {
+      await vi.advanceTimersByTimeAsync(2_000);
+      pumpPort?.postMessage({ action: "offline-warmup-keepalive" });
+    }
+    expect(pumpCount).toBe(1);
+    expect(onProgress).not.toHaveBeenCalled();
+
+    pumpPort?.postMessage(progressReply({ cachedBytes: 5, pendingUnits: 0, ready: true, totalBytes: 5 }));
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(pumpCount).toBe(1);
+    expect(onProgress).toHaveBeenCalledTimes(1);
+    expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true }));
+  });
+
   it("stops pumping after cancel", async () => {
     const replies = Array.from({ length: 50 }, () => progressReply());
     const { controller, messages } = createFakeController(replies);

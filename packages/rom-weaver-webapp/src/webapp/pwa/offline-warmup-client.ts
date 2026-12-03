@@ -8,7 +8,10 @@ import type { OfflineCachedFile, OfflineReadyState, WarmupBumpTarget, WarmupProg
 import { detectDocsImageFormat } from "./docs-image-format.ts";
 import type { OfflineInstallTail } from "./offline-install-percent.ts";
 
-const PUMP_TIMEOUT_MS = 120_000;
+// The service worker posts a lightweight keepalive every 2 s while a request is
+// in flight, so this bounds how long the page waits on a silent MessageChannel
+// after the browser stops the worker.
+const PUMP_TIMEOUT_MS = 6_000;
 const CACHE_INVENTORY_TIMEOUT_MS = 2000;
 const MAX_FAILURE_DELAY_MS = 30_000;
 const logger = createLogger("offline-warmup");
@@ -184,6 +187,10 @@ const postPump = (
     channel.port1.onmessage = (event) => {
       const data = event.data || {};
       clearTimeout(timeout);
+      if (data.action === "offline-warmup-keepalive") {
+        armTimeout();
+        return;
+      }
       if (data.action === "offline-warmup-interim") {
         armTimeout();
         onInterim?.(data);

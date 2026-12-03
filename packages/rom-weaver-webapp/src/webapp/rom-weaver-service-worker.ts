@@ -1374,6 +1374,26 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+const REPLY_HEARTBEAT_INTERVAL_MS = 2_000;
+const REPLY_KEEPALIVE_ACTION = "offline-warmup-keepalive";
+
+const replyWithHeartbeat = (replyTo: (response: unknown) => void, work: Promise<unknown>): Promise<void> => {
+  const timer = setInterval(() => {
+    try {
+      replyTo({ action: REPLY_KEEPALIVE_ACTION });
+    } catch {
+      clearInterval(timer);
+    }
+  }, REPLY_HEARTBEAT_INTERVAL_MS);
+  return work
+    .finally(() => {
+      clearInterval(timer);
+    })
+    .then((response) => {
+      replyTo(response);
+    });
+};
+
 self.addEventListener("message", (event) => {
   if (!event.data) return;
 
@@ -1408,7 +1428,7 @@ self.addEventListener("message", (event) => {
       action: "offline-copy-state-failed",
       error: formatError(error),
     }));
-    event.waitUntil(update.then(replyTo));
+    event.waitUntil(replyWithHeartbeat(replyTo, update));
     return;
   }
 
@@ -1424,7 +1444,7 @@ self.addEventListener("message", (event) => {
     )
       .then((progress) => ({ action: "offline-warmup-progress", ...progress }))
       .catch((error) => ({ action: "offline-warmup-failed", error: formatError(error) }));
-    event.waitUntil(pump.then(replyTo));
+    event.waitUntil(replyWithHeartbeat(replyTo, pump));
     return;
   }
 
@@ -1461,7 +1481,7 @@ self.addEventListener("message", (event) => {
         ready: enabled && state.ready,
       }))
       .catch((error) => ({ action: "offline-ready-state-failed", error: formatError(error) }));
-    event.waitUntil(query.then(replyTo));
+    event.waitUntil(replyWithHeartbeat(replyTo, query));
     return;
   }
 
