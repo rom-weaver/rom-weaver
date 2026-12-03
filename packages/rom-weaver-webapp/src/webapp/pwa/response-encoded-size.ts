@@ -69,20 +69,37 @@ const keepResourceTimingsRecording = (scope: {
 };
 
 /**
- * On-the-wire bytes the browser recorded for a just-completed same-origin
- * request. Zero (its value for an unmeasured entry) and a missing entry both
- * read as unknown. Callers MUST have read the response body first: the Resource
- * Timing entry only appears once the download finishes.
+ * The newest Resource Timing entry for a just-completed request, or undefined.
+ * Callers MUST have read the response body first: the entry only appears once
+ * the download finishes.
  */
-const encodedSizeOf = (url: string): number | undefined => {
+const latestResourceTiming = (url: string): Partial<PerformanceResourceTiming> | undefined => {
   try {
-    const entries = performance.getEntriesByName?.(url, "resource");
-    const encoded = (entries?.at(-1) as PerformanceResourceTiming | undefined)?.encodedBodySize;
-    return typeof encoded === "number" && encoded > 0 ? encoded : undefined;
+    return performance.getEntriesByName?.(url, "resource")?.at(-1) as PerformanceResourceTiming | undefined;
   } catch {
-    // Resource Timing is unavailable in this worker; the size stays unknown.
+    // Resource Timing is unavailable in this worker; callers treat the request as unmeasured.
     return undefined;
   }
+};
+
+/**
+ * On-the-wire bytes the browser recorded for a just-completed same-origin
+ * request. Zero (its value for an unmeasured entry) and a missing entry both
+ * read as unknown.
+ */
+const encodedSizeOf = (url: string): number | undefined => {
+  const encoded = latestResourceTiming(url)?.encodedBodySize;
+  return typeof encoded === "number" && encoded > 0 ? encoded : undefined;
+};
+
+/**
+ * Whether the host answered a just-completed request over HTTP/2 or HTTP/3;
+ * undefined when the browser does not say (no entry, or an empty `nextHopProtocol`).
+ */
+const isMultiplexedResponse = (url: string): boolean | undefined => {
+  const protocol = latestResourceTiming(url)?.nextHopProtocol;
+  if (!protocol) return undefined;
+  return protocol === "h2" || protocol.startsWith("h3");
 };
 
 /** A cacheable copy of a fully read response, keeping its headers and status. */
@@ -148,6 +165,7 @@ export {
   ENCODED_SIZE_HEADER,
   encodedSizeOf,
   headerBytes,
+  isMultiplexedResponse,
   keepResourceTimingsRecording,
   readWithByteProgress,
   withMeasuredEncodedSize,

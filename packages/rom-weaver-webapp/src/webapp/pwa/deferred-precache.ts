@@ -2,6 +2,7 @@ import {
   bufferedResponse,
   createCachedTransferSizeReader,
   encodedSizeOf,
+  isMultiplexedResponse,
   readWithByteProgress,
 } from "./response-encoded-size.ts";
 import { ROUND_SMALL_FILE_BYTES, takeDownloadBatch } from "./download-batch.ts";
@@ -15,17 +16,6 @@ const HTTP1_DOWNLOAD_CONCURRENCY = 5;
 // HTTP/2 and HTTP/3 carry every request over one connection, so more downloads never block a page
 // request, and each one waits less on latency while others transfer.
 const MULTIPLEXED_DOWNLOAD_CONCURRENCY = 8;
-
-/**
- * Whether the host answered `url` over HTTP/2 or HTTP/3, from the worker's resource timing;
- * undefined when the browser does not say (no entry, or an empty `nextHopProtocol`).
- */
-const isMultiplexedResponse = (url: string): boolean | undefined => {
-  const entry = performance.getEntriesByName(url, "resource").at(-1);
-  const protocol = entry && "nextHopProtocol" in entry ? String(entry.nextHopProtocol) : "";
-  if (!protocol) return undefined;
-  return protocol === "h2" || protocol.startsWith("h3");
-};
 const BATCH_FILE_LIMIT = 16;
 
 type DeferredEntry = { url: string; revision?: string | null; sizeBytes?: number };
@@ -223,6 +213,37 @@ const createDeferredPrecache = ({
     }
   };
 
+  /**
+   * Downloads `batch` several files at a time, in order, until a download fails, `shouldContinue`
+   * turns false, or the offline copy is turned off or reset. Throws the first failure.
+   */
+  const downloadBatch = async (
+    batch: readonly (typeof files)[number][],
+    generation: number | undefined,
+    shouldContinue: () => boolean,
+  ) => {
+    let next = 0;
+    let failed = false;
+    const isCurrent = async () => !policy || (generation === policy.token() && (await policy.isEnabled()));
+    const run = async () => {
+      while (!failed && shouldContinue() && (await isCurrent())) {
+        const file = batch[next++];
+        if (!file) return;
+        try {
+          await serve(file.url, undefined, generation);
+        } catch (error) {
+          failed = true;
+          throw error;
+        }
+      }
+    };
+    const concurrency = isMultiplexedHost ? MULTIPLEXED_DOWNLOAD_CONCURRENCY : HTTP1_DOWNLOAD_CONCURRENCY;
+    const results = await Promise.allSettled(Array.from({ length: concurrency }, run));
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+    }
+  };
+
   // A pump MUST observe all downloads, including app requests that start after its batch selection.
   const runNextBatch = async (
     onProgress?: (cachedBytes: number) => void,
@@ -261,29 +282,7 @@ const createDeferredPrecache = ({
         sizeOf: (file) => file.sizeBytes,
       });
       if (batch.length > 0) report();
-      let next = 0;
-      let failed = false;
-      const run = async () => {
-        while (
-          !failed &&
-          shouldContinue() &&
-          (!policy || (generation === policy.token() && (await policy.isEnabled())))
-        ) {
-          const file = batch[next++];
-          if (!file) return;
-          try {
-            await serve(file.url, undefined, generation);
-          } catch (error) {
-            failed = true;
-            throw error;
-          }
-        }
-      };
-      const concurrency = isMultiplexedHost ? MULTIPLEXED_DOWNLOAD_CONCURRENCY : HTTP1_DOWNLOAD_CONCURRENCY;
-      const results = await Promise.allSettled(Array.from({ length: concurrency }, run));
-      for (const result of results) {
-        if (result.status === "rejected") throw result.reason;
-      }
+      await downloadBatch(batch, generation, shouldContinue);
       return batch.length > 0;
     } finally {
       if (onProgress) progressListeners.delete(onBytes);

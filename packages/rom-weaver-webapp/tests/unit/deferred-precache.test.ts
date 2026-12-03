@@ -522,6 +522,29 @@ describe("deferred precache", () => {
     }
   });
 
+  it("keeps downloading five at a time when the worker has no resource timing", async () => {
+    vi.stubGlobal("performance", { now: () => 0 });
+    let active = 0;
+    let maxActive = 0;
+    const queue = createDeferredPrecache({
+      cacheName: CACHE_NAME,
+      entries: Array.from({ length: 32 }, (_, index) => ({ sizeBytes: 1, url: `assets/${index}.bin` })),
+      roundSmallFileBytes: 0,
+      scope: SCOPE,
+      download: async () => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        active -= 1;
+        return new Response("x");
+      },
+    });
+    await queue.runNextBatch();
+    await queue.runNextBatch();
+    expect(await queue.state()).toMatchObject({ cachedFiles: 32 });
+    expect(maxActive).toBe(5);
+  });
+
   it("stops refilling on pause and resumes only missing files in the next pump", async () => {
     const streams = new Map<string, ReadableStreamDefaultController<Uint8Array>>();
     let running = true;
