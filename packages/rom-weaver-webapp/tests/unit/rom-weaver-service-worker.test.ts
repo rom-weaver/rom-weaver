@@ -461,6 +461,18 @@ describe("worker log relay", () => {
     expect(replayed[0].timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/u);
   });
 
+  it("removes install starts other builds left when it activates, and keeps its own", async () => {
+    const harness = await loadWorker();
+    const cache = await harness.cacheStorage.open("install-start-test");
+    const ownStart = "https://example.test/__rom-weaver-install-start__";
+    const otherBuildStart = `${ownStart}?build=older`;
+    await cache.put(ownStart, Response.json({ cachedBytes: 1, cachedFiles: 1 }));
+    await cache.put(otherBuildStart, Response.json({ cachedBytes: 2, cachedFiles: 2 }));
+    await dispatch(harness.scope, "activate");
+    expect(await cache.match(otherBuildStart)).toBeUndefined();
+    expect(await (await cache.match(ownStart))?.json()).toEqual({ cachedBytes: 1, cachedFiles: 1 });
+  });
+
   it("replays a held line before the line being logged now", async () => {
     const harness = await loadWorker();
     await Promise.resolve();

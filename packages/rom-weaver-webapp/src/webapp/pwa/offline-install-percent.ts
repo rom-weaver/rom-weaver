@@ -70,9 +70,9 @@ const isInstallComplete = (state: InstallCounts) =>
  *
  * The start is stored at `startUrl` in `cacheName`, so a worker the browser stopped and
  * restarted mid-install keeps it. `startUrl` MUST name the build, so one build never
- * counts from another's start. The start moves down when files are removed. Once a state
- * shows every byte and file cached, or on `reset`, it clears, along with any start an
- * unfinished install of another build left at the same path.
+ * counts from another's start. The start moves down when files are removed, and clears once
+ * a state shows every byte and file cached. `clearOtherBuilds` removes the starts unfinished
+ * installs of other builds left, and `reset` clears every build's start.
  *
  * `record` also adds the install's `fileTail`, and MUST see the states progress
  * reporters and pump replies send, in send order. The tail starts at the
@@ -104,20 +104,26 @@ const createOfflineInstallProgressTracker = ({
       const parsed: unknown = stored ? await stored.json() : null;
       start ??= isInstallStart(parsed) ? parsed : null;
     })().catch(logStartError("offline install start read failed")));
+  const startPath = new URL(startUrl).pathname;
+  const deleteStarts = async (cache: Cache, isDeleted: (url: string) => boolean) => {
+    const stored = (await cache.keys()).filter(
+      (request) => new URL(request.url).pathname === startPath && isDeleted(request.url),
+    );
+    await Promise.all(stored.map((request) => cache.delete(request)));
+  };
+  const writeStart = (write: (cache: Cache) => Promise<unknown>) => {
+    startWrites = startWrites
+      .then(async () => write(await caches.open(cacheName)))
+      .then(() => undefined)
+      .catch(logStartError("offline install start write failed"));
+  };
   const setStart = (next: InstallStart | null) => {
     start = next;
-    startWrites = startWrites
-      .then(async () => {
-        const cache = await caches.open(cacheName);
-        if (next) {
-          await cache.put(startUrl, Response.json(next));
-          return;
-        }
-        const startPath = new URL(startUrl).pathname;
-        const stored = (await cache.keys()).filter((request) => new URL(request.url).pathname === startPath);
-        await Promise.all(stored.map((request) => cache.delete(request)));
-      })
-      .catch(logStartError("offline install start write failed"));
+    if (!next) {
+      writeStart((cache) => cache.delete(startUrl));
+      return;
+    }
+    writeStart((cache) => cache.put(startUrl, Response.json(next)));
   };
   const fractionOf = (state: InstallCounts) => (state.totalBytes > 0 ? installFraction(state) : 0);
   const sinceStart = <T extends InstallCounts>(state: T): T => {
@@ -169,9 +175,18 @@ const createOfflineInstallProgressTracker = ({
   const reset = () => {
     startLoad = Promise.resolve();
     tail = null;
-    setStart(null);
+    start = null;
+    writeStart((cache) => deleteStarts(cache, () => true));
   };
-  return { attach, record, reset };
+  /**
+   * Removes the starts other builds stored. Callers MUST run it only once no other build's
+   * worker can still record, such as when this build's worker activates.
+   */
+  const clearOtherBuilds = () => {
+    writeStart((cache) => deleteStarts(cache, (url) => url !== startUrl));
+    return startWrites;
+  };
+  return { attach, clearOtherBuilds, record, reset };
 };
 
 export type { OfflineInstallTail };

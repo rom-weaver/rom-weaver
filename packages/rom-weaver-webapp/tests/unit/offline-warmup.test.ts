@@ -483,7 +483,7 @@ describe("offline warm-up (service worker side)", () => {
     });
   });
 
-  it("ignores a start another build left unfinished, and clears it once an install completes", async () => {
+  it("ignores a start another build left unfinished, and never deletes a newer build's start", async () => {
     const state = (cachedBytes: number, cachedFiles: number) => ({
       cachedBytes,
       cachedFiles,
@@ -504,7 +504,23 @@ describe("offline warm-up (service worker side)", () => {
       totalFiles: 3,
     });
     await vi.waitFor(async () => expect((await startPaths()).sort()).toEqual(["?build=build-a", "?build=build-b"]));
-    await buildB.installProgress.record(state(1000, 20));
+    // Build A's worker still runs during B's install. A start it stores, and its install completing,
+    // leave B's start in place, so a restarted B keeps counting from it.
+    const buildA = await createWarmup();
+    await buildA.installProgress.record(state(900, 18));
+    await buildA.installProgress.record(state(1000, 20));
+    await vi.waitFor(async () => expect(await startPaths()).toEqual(["?build=build-b"]));
+    const restartedB = await createWarmup(createFetcher(), { precacheVersion: "build-b" });
+    expect(await restartedB.installProgress.attach(state(900, 18))).toMatchObject({
+      cachedBytes: 50,
+      cachedFiles: 1,
+      totalBytes: 150,
+      totalFiles: 3,
+    });
+    // Once build B's worker activates, the starts other builds left are removed, and B's stays.
+    await restartedB.installProgress.clearOtherBuilds();
+    expect(await startPaths()).toEqual(["?build=build-b"]);
+    await restartedB.installProgress.record(state(1000, 20));
     await vi.waitFor(async () => expect(await startPaths()).toEqual([]));
   });
 

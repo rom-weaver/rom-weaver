@@ -1352,6 +1352,9 @@ self.addEventListener("activate", (event) => {
       await runServiceWorkerPhase("delete stale caches", () =>
         Promise.all(cachesToDelete.map((cacheName) => caches.delete(cacheName))),
       );
+      await runServiceWorkerPhase("clear other builds' install starts", () =>
+        offlineWarmup.installProgress.clearOtherBuilds(),
+      );
       offlineCopyRequestedEnabled = await offlineCopyPolicy.isEnabled();
       invalidateOfflineCopyCompleteness();
       if (offlineCopyRequestedEnabled) {
