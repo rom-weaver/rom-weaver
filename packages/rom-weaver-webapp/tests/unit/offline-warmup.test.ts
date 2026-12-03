@@ -111,6 +111,8 @@ const createWarmup = async (
     identifyOptionalCacheName: IDENTIFY_CACHE,
     identifyOptionalGroups: await buildGroups(),
     log: () => undefined,
+    // Fixture files are a few bytes, so any small-file budget would fold every file into one pump.
+    roundSmallFileBytes: 0,
     scope: SCOPE,
     ...options,
   });
@@ -715,6 +717,26 @@ describe("offline warm-up (service worker side)", () => {
       .filter((path) => path.endsWith(".pack"))
       .sort();
     expect(cachedPacks).toEqual(["/assets/identify-3.pack", "/assets/identify-4.pack", "/assets/identify-5.pack"]);
+  });
+
+  it("downloads small EmulatorJS files in one pump without exceeding the batch concurrency", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const fetcher = createFetcher();
+    const base = fetcher.getMockImplementation();
+    fetcher.mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (!url.includes("emulatorjs/data/")) return base ? base(input) : new Response("missing", { status: 404 });
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      active -= 1;
+      return new Response("emulatorjs-asset");
+    });
+    const warmup = await createWarmup(fetcher, { emulatorJsBatchSize: 2, roundSmallFileBytes: 1024 });
+    expect(await warmup.runNextUnit()).toMatchObject({ ready: true });
+    expect(fetchedUrls(fetcher).filter((url) => url.includes("emulatorjs/data/"))).toHaveLength(3);
+    expect(maxActive).toBe(2);
   });
 
   it("caches the rest of an EmulatorJS batch when one file fails and moves it behind the queue", async () => {

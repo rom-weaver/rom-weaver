@@ -4,6 +4,7 @@ import {
   encodedSizeOf,
   readWithByteProgress,
 } from "./response-encoded-size.ts";
+import { ROUND_SMALL_FILE_BYTES, takeDownloadBatch } from "./download-batch.ts";
 import { cacheWithDownloadLog } from "./offline-download-log.ts";
 import type { OfflineCopyPolicy } from "./offline-copy-policy.ts";
 import { PRECACHE_REQUEST_HEADER } from "./precache-request-header.mjs";
@@ -30,6 +31,7 @@ const createDeferredPrecache = ({
   policy,
   selectEntries,
   log = () => undefined,
+  roundSmallFileBytes = ROUND_SMALL_FILE_BYTES,
 }: {
   entries: DeferredEntry[];
   cacheName: string;
@@ -38,6 +40,8 @@ const createDeferredPrecache = ({
   policy?: OfflineCopyPolicy;
   selectEntries?: (entries: readonly DeferredEntry[]) => Promise<readonly DeferredEntry[]>;
   log?: (message: string, details?: Record<string, unknown>) => void;
+  /** Small-file bytes a round adds past {@link BATCH_FILE_LIMIT}; see {@link ROUND_SMALL_FILE_BYTES}. */
+  roundSmallFileBytes?: number;
 }) => {
   const files = entries.map((entry) => {
     const url = new URL(entry.url, scope);
@@ -232,7 +236,11 @@ const createDeferredPrecache = ({
       cachedKeys = keys;
       const missing = required.filter((file) => !keys.has(file.key));
       const started = missing.filter((file) => inFlight.has(file.key));
-      const batch = [...started, ...missing.filter((file) => !inFlight.has(file.key))].slice(0, BATCH_FILE_LIMIT);
+      const batch = takeDownloadBatch([...started, ...missing.filter((file) => !inFlight.has(file.key))], {
+        byteBudget: roundSmallFileBytes,
+        minFiles: BATCH_FILE_LIMIT,
+        sizeOf: (file) => file.sizeBytes,
+      });
       if (batch.length > 0) report();
       let next = 0;
       let failed = false;
