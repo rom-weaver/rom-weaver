@@ -108,6 +108,7 @@ The dispatch takes a `highlights` input: the release notes a person wrote, one p
 - It wraps every Release Please entry except a `⚠ BREAKING CHANGES` group in a collapsed `All changes` block, with `Internal` collapsed again inside it.
 - It links the version heading to the tagged release and puts a `Compare` link to the commit range first inside `All changes`.
 - It mirrors the section into the pull request body, which Release Please copies into the GitHub release on merge.
+- It ends the release notes, before the closing `---` line, with a line asking for a GitHub star or support. `CHANGELOG.md` does not get it.
 
 Release Please rewrites the branch and the body on every dispatch, so the script also keeps the highlights in a marked comment on the pull request. It restores them when a later dispatch leaves the input blank. The webapp's What's new page reads the same file: it shows each release's `Highlights` and any breaking changes, and keeps every other group under a collapsed `All changes` block with its own `Compare` link. The update banner leads with the first highlight of the newest release it announces, both while a newer deploy waits for a reload and on a returning visitor's first load of a newer release; What's new then marks the releases that visitor missed as new.
 

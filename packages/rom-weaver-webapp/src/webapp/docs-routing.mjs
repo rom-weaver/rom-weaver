@@ -393,6 +393,7 @@ const DOC_SOURCES = Object.freeze([
   // Generated at build time and not tracked in git, so GitHub has nothing to edit.
   Object.freeze({ editable: false, file: "wasm/notices.md", group: "Legal", label: "Notices", slug: "docs/notices" }),
   Object.freeze({ file: "legal/privacy.md", label: "Privacy", slug: "docs/privacy" }),
+  Object.freeze({ file: "legal/support.md", label: "Support the project", slug: "docs/support" }),
 ]);
 
 /**
@@ -567,7 +568,8 @@ const readDocsSlugFromPathname = (pathname, basePath = "/") => {
  *
  * @param {string} slug
  */
-const isLegalDocRoute = (slug) => slug === "docs/about" || slug === "docs/notices" || slug === "docs/privacy";
+const isLegalDocRoute = (slug) =>
+  slug === "docs/about" || slug === "docs/notices" || slug === "docs/privacy" || slug === "docs/support";
 
 /**
  * A path that starts at the origin root (`/docs/faq`). `//host` is protocol-relative, so it is not one.

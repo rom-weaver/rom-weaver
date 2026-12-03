@@ -23,6 +23,7 @@ type FindAction =
   | { type: "storage" }
   | { type: "logs" }
   | { type: "changelog" }
+  | { type: "support" }
   | { type: "external"; href: string };
 
 /**
@@ -58,9 +59,9 @@ type GuideRoute = Parameters<typeof searchDocs>[0][number];
 
 type FindSources = {
   baseHref?: string;
-  donateHref?: string;
   githubHref?: string;
   localizer: Localizer;
+  supportHref?: string;
   tabs: readonly WorkflowTab[];
 };
 
@@ -189,7 +190,7 @@ const CLI_GUIDES: readonly CliGuide[] = [
   },
 ];
 
-const createStaticEntries = ({ baseHref, donateHref, githubHref, localizer, tabs }: FindSources): FindEntry[] => {
+const createStaticEntries = ({ baseHref, githubHref, localizer, supportHref, tabs }: FindSources): FindEntry[] => {
   const message = (id: MessageId) => localizer.message(id);
   const tools: FindEntry[] = tabs.map((tab) => {
     const details = TOOL_FIND_DETAILS[tab.id];
@@ -267,13 +268,13 @@ const createStaticEntries = ({ baseHref, donateHref, githubHref, localizer, tabs
       kind: "app",
       label: message("ui.tools.github"),
     });
-  if (donateHref)
+  if (supportHref)
     app.push({
-      action: { type: "external", href: donateHref },
+      action: { type: "support" },
       hint: message("ui.tools.project"),
-      href: donateHref,
+      href: supportHref,
       id: "app:donate",
-      keywords: "support donate sponsor",
+      keywords: "support donate sponsor tip coffee ko-fi github sponsors",
       kind: "app",
       label: message("ui.footer.donate"),
     });

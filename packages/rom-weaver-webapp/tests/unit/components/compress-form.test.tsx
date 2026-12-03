@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { subscribeWorkbenchRunFinish } from "../../../src/lib/activity-store.ts";
 import { CompressForm } from "../../../src/webapp/components/compress-form.tsx";
 import { ContainerInputRejectedError } from "../../../src/webapp/compress-service.ts";
 import type { ApplyWorkflowOptions } from "../../../src/types/workflow-runtime-types.ts";
@@ -73,6 +74,24 @@ describe("CompressForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove fix.bps", exact: true }));
     await waitFor(() => expect(output.dispose).toHaveBeenCalledOnce());
     expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
+    unmount();
+  });
+
+  it("reports a finished run once, and not again for saving its output", async () => {
+    service.compressFiles.mockResolvedValue(makeOutput());
+    const finished = vi.fn();
+    const unsubscribe = subscribeWorkbenchRunFinish(finished);
+    const { unmount } = render(<CompressForm />);
+    addFiles([new File(["rom"], "game.sfc")]);
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+    const download = await screen.findByRole("button", { name: /Download/ });
+    expect(finished).toHaveBeenCalledOnce();
+
+    fireEvent.click(download);
+    await waitFor(() => expect((download as HTMLButtonElement).disabled).toBe(false));
+    expect(finished).toHaveBeenCalledOnce();
+    unsubscribe();
     unmount();
   });
 

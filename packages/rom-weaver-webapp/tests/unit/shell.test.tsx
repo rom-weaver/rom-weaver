@@ -279,7 +279,7 @@ describe("external links", () => {
         <Masthead
           {...mastheadProps}
           confirmExternalNavigation={confirmExternalNavigation}
-          donateHref="https://example.com/donate"
+          supportHref="/docs/support"
         />,
       ),
     );
@@ -288,12 +288,40 @@ describe("external links", () => {
       confirmExternalNavigation.mockClear();
       fireEvent.click(rowNamed(scope, "GitHub"));
       await vi.waitFor(() => expect(confirmExternalNavigation).toHaveBeenCalledWith("https://example.com/repo"));
-      fireEvent.click(rowNamed(scope, "Support"));
-      await vi.waitFor(() => expect(confirmExternalNavigation).toHaveBeenCalledWith("https://example.com/donate"));
     }
     await vi.waitFor(() =>
-      expect(open).toHaveBeenCalledWith("https://example.com/donate", "_blank", "noopener,noreferrer"),
+      expect(open).toHaveBeenCalledWith("https://example.com/repo", "_blank", "noopener,noreferrer"),
     );
+  });
+
+  it("opens the support dialog from every Support control, without the leave-page confirmation", () => {
+    const confirmExternalNavigation = vi.fn(async () => true);
+    const onOpenSupport = vi.fn();
+    const { container } = render(
+      withSettings(
+        <Masthead
+          {...mastheadProps}
+          confirmExternalNavigation={confirmExternalNavigation}
+          onOpenSupport={onOpenSupport}
+          supportHref="/docs/support"
+        />,
+      ),
+    );
+
+    const controls = [
+      ...Object.values(navs(container)).map((scope) => rowNamed(scope, "Support the project")),
+      within(container.querySelector(".topbar-tools") as HTMLElement).getByRole("link", {
+        name: "Support the project",
+      }),
+    ];
+    for (const control of controls) {
+      // A modified click still opens the page itself.
+      expect(control.getAttribute("href")).toBe("/docs/support");
+      expect(control.getAttribute("target")).toBeNull();
+      fireEvent.click(control);
+    }
+    expect(onOpenSupport).toHaveBeenCalledTimes(controls.length);
+    expect(confirmExternalNavigation).not.toHaveBeenCalled();
   });
 
   it("confirms before leaving from the top bar tiles too", async () => {
@@ -305,7 +333,7 @@ describe("external links", () => {
         <Masthead
           {...mastheadProps}
           confirmExternalNavigation={confirmExternalNavigation}
-          donateHref="https://example.com/donate"
+          supportHref="/docs/support"
         />,
       ),
     );

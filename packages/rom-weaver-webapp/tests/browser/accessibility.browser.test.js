@@ -1237,7 +1237,7 @@ describe("webapp responsive navigation", () => {
             { className: "app" },
             createElement(Masthead, {
               currentTab: "patcher",
-              donateHref: "https://example.com/donate",
+              supportHref: "/docs/support",
               githubHref: "https://example.com/repo",
               homeHref: "/apply-patch",
               onOpenWhatsNew: noop,

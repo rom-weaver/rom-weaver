@@ -668,6 +668,10 @@
 .rw-app .nav-support:focus-visible svg {
   fill: currentcolor;
 }
+/* One line in every shipped locale, so the label does not wrap in the rail. */
+.rw-app .nav-support .nav-row-label {
+  white-space: nowrap;
+}
 
 /* The banner is the whole chrome: identity, navigation and the top bar. It
    carries no box of its own, so each part lands in the grid cell the layout

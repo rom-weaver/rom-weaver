@@ -385,8 +385,18 @@ msgstr "Una coincidencia muestra el nombre del juego, la región y la revisión 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.support.sponsorNote"
+msgstr "Un importe mensual a través de GitHub Sponsors. Puedes cambiarlo o cancelarlo cuando quieras."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.updateDesc"
 msgstr "Se descargó una nueva versión en segundo plano. Recarga para cambiar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.kofiNote"
+msgstr "Una propina única en Ko-fi. No necesitas cuenta."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -467,6 +477,11 @@ msgstr "Un paquete de rom-weaver es una receta para aplicar una cadena de parche
 #: src/presentation/localization/messages.ts
 msgid "error.INVALID_SETTINGS"
 msgstr "Los ajustes seleccionados no son válidos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.promptDetail"
+msgstr "Una estrella o un café ayudan a mantenerlo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1137,6 +1152,16 @@ msgstr "Crea paquetes de parches y aplícalos de forma opcional."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkEdit"
 msgstr "Edición en bloque"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.coffeeShort"
+msgstr "Un café"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.coffee"
+msgstr "Invítame a un café"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2240,6 +2265,11 @@ msgstr "¿rom-weaver incluye juegos?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.support.never"
+msgstr "No preguntar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.done"
 msgstr "Listo"
 
@@ -2805,6 +2835,11 @@ msgstr "Encontrada por nombre del juego; agrega la ROM para verificarla"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.support.starNote"
+msgstr "Es gratis y ayuda a que otras personas encuentren rom-weaver."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.fullTable"
 msgstr "tabla completa"
 
@@ -2872,6 +2907,11 @@ msgstr "GitHub"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.weaveBody3"
 msgstr "Da a cada parche un nombre, una descripción, una versión y un autor, y añade comprobaciones de entrada o salida con valores CRC32, MD5, SHA-1 o de tamaño conocidos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.promptTitle"
+msgstr "¡Listo!"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5300,6 +5340,11 @@ msgstr "rom-weaver está en la caché de este navegador para usarlo sin conexió
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.support.dialogSubtitle"
+msgstr "rom-weaver es gratuito y lo mantiene una sola persona. Cada opción se abre en una pestaña nueva."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.copy"
 msgstr "Puede que rom-weaver se haya actualizado desde que abriste esta pestaña. Recarga para obtener la versión más reciente."
 
@@ -5660,6 +5705,11 @@ msgstr "Fuente"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.support.sponsor"
+msgstr "Patrocinar cada mes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.standard"
 msgstr "Estándar"
 
@@ -5667,6 +5717,16 @@ msgstr "Estándar"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.standard"
 msgstr "Estándar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.starShort"
+msgstr "Dar estrella"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.star"
+msgstr "Dar una estrella en GitHub"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5750,13 +5810,23 @@ msgstr "Strip aplica el parche a los bytes sin cabecera cuando el parche se cre�
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.footer.donate"
+msgid "ui.footer.donateShort"
 msgstr "Apoyar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.support"
 msgstr "Compatibilidad"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.promptLabel"
+msgstr "Apoya rom-weaver"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.footer.donate"
+msgstr "Apoyar el proyecto"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

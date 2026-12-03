@@ -702,6 +702,22 @@ fn native_assets_report_stdout_write_errors() {
 }
 
 #[test]
+fn only_long_help_links_the_support_page() {
+    let help = |flag: &str| {
+        let output = command()
+            .arg(flag)
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+            .clone();
+        String::from_utf8(output).expect("utf-8 help")
+    };
+    assert!(help("--help").contains("Support the project: https://rom-weaver.com/docs/support"));
+    assert!(!help("-h").contains("rom-weaver.com/docs/support"));
+}
+
+#[test]
 fn piped_help_ignores_the_terminal_width() {
     let help = |columns: &str| {
         let output = command()

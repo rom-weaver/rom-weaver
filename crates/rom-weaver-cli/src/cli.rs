@@ -76,8 +76,11 @@ inside it is found for you. Pass --no-extract to work on the raw bytes instead.
 
 Everything runs on your machine. Nothing is uploaded.";
 
+// One copy of the examples for both help forms; `concat!` only takes literals.
 #[cfg(not(target_arch = "wasm32"))]
-const CLI_AFTER_HELP: &str = "\
+macro_rules! cli_after_help {
+    () => {
+        "\
 Examples:
   # What is this file?
   rom-weaver probe --input game.iso
@@ -96,7 +99,19 @@ Examples:
   # Shrink a disc image; the .cue brings its tracks along
   rom-weaver compress --input game.cue --output game.chd
 
-Full guide: https://rom-weaver.com/docs/cli";
+Full guide: https://rom-weaver.com/docs/cli"
+    };
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+const CLI_AFTER_HELP: &str = cli_after_help!();
+
+// `--help` only; `-h` stays the short form.
+#[cfg(not(target_arch = "wasm32"))]
+const CLI_AFTER_LONG_HELP: &str = concat!(
+    cli_after_help!(),
+    "\nSupport the project: https://rom-weaver.com/docs/support"
+);
 
 #[derive(Debug)]
 #[cfg(not(target_arch = "wasm32"))]
@@ -109,6 +124,7 @@ Full guide: https://rom-weaver.com/docs/cli";
         about = "Inspect, extract, checksum, compress, trim, and patch ROMs and disc images",
         long_about = CLI_LONG_ABOUT,
         after_help = CLI_AFTER_HELP,
+        after_long_help = CLI_AFTER_LONG_HELP,
         // A bare `rom-weaver` has nothing to do, so show the full help instead
         // of the one-line usage error.
         arg_required_else_help = true,

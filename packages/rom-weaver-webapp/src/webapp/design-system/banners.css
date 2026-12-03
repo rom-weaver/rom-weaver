@@ -144,6 +144,7 @@
   border-color: color-mix(in oklab, var(--care) 45%, var(--seam));
 }
 .rw-app .update-banner::before,
+.rw-app .support-prompt::before,
 .rw-app .rel.is-new::before {
   position: absolute;
   inset-block: 0;
@@ -160,7 +161,8 @@
   background: var(--care);
 }
 /* The one moment of motion: the edge weaves down once the banner has opened. */
-.rw-app .reveal.is-open .update-banner::before {
+.rw-app .reveal.is-open .update-banner::before,
+.rw-app .support-prompt.is-open::before {
   animation: selvedge-weave 0.6s var(--ease) 0.3s both;
 }
 @keyframes selvedge-weave {
@@ -169,7 +171,125 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rw-app .reveal.is-open .update-banner::before {
+  .rw-app .reveal.is-open .update-banner::before,
+  .rw-app .support-prompt.is-open::before {
+    animation: none;
+  }
+}
+/* ── the support prompt ──
+   A corner card shown after a successful run. Floats so it stays visible while
+   the page scrolls. Phones put it at the top, where a bottom card would cover
+   the download button. */
+.rw-app .support-prompt {
+  --support-prompt-from: 16px;
+  position: fixed;
+  inset-block-end: calc(var(--dock-h, 0px) + var(--sp-l));
+  inset-inline-end: var(--sp-l);
+  z-index: 90;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-s) var(--sp-m);
+  align-items: start;
+  inline-size: min(380px, calc(100vw - 2 * var(--sp-l)));
+  padding: var(--sp-m) var(--sp-s) var(--sp-m) calc(var(--sp-m) + 8px);
+  background: color-mix(in oklab, var(--thread) 8%, var(--plate));
+  border: 1px solid color-mix(in oklab, var(--thread) 36%, var(--seam));
+  border-radius: var(--r-m);
+  box-shadow: var(--overlay-shadow);
+  opacity: 0;
+  translate: 0 var(--support-prompt-from);
+  transition:
+    opacity 0.16s,
+    translate 0.2s var(--ease),
+    display 0.2s allow-discrete;
+}
+/* `display` above beats the browser's default `[hidden]` style; allow-discrete holds it until the fade ends. */
+.rw-app .support-prompt[hidden] {
+  display: none;
+}
+.rw-app .support-prompt.is-open {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.22s,
+    translate 0.32s cubic-bezier(0.22, 0.9, 0.26, 1),
+    display 0.32s allow-discrete;
+}
+@starting-style {
+  .rw-app .support-prompt.is-open {
+    opacity: 0;
+    translate: 0 var(--support-prompt-from);
+  }
+}
+@media (max-width: 999px) {
+  .rw-app .support-prompt {
+    --support-prompt-from: -16px;
+    inset-block: max(var(--sp-l), var(--safe-t)) auto;
+    inset-inline: max(var(--sp-m), var(--safe-l)) max(var(--sp-m), var(--safe-r));
+    inline-size: auto;
+    padding: var(--sp-l) var(--sp-m) var(--sp-l) calc(var(--sp-l) + 8px);
+    border-color: color-mix(in oklab, var(--thread) 60%, var(--seam));
+  }
+}
+.rw-app .support-prompt-text {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.rw-app .support-prompt-text b {
+  font-weight: 650;
+}
+.rw-app .support-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1;
+  gap: var(--sp-s);
+}
+.rw-app .support-prompt-actions .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.rw-app .support-prompt-actions .btn svg {
+  width: 15px;
+  height: 15px;
+}
+.rw-app .support-prompt .banner-x {
+  grid-row: 1;
+  grid-column: 2;
+}
+/* Phones: a headline on its own line, and the buttons share the full width. */
+@media (max-width: 999px) {
+  .rw-app .support-prompt-text {
+    font-size: 0.95rem;
+  }
+  .rw-app .support-prompt-text b {
+    display: block;
+    margin-block-end: 2px;
+    font-size: 1.05rem;
+  }
+  .rw-app .support-prompt-actions {
+    grid-column: 1 / -1;
+  }
+  .rw-app .support-prompt-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+/* The star twinkles once after the card lands. */
+.rw-app .support-prompt.is-open .support-prompt-star svg {
+  animation: support-star-twinkle 0.7s var(--ease) 0.45s both;
+}
+@keyframes support-star-twinkle {
+  40% {
+    rotate: 18deg;
+    scale: 1.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rw-app .support-prompt,
+  .rw-app .support-prompt.is-open {
+    translate: none;
+  }
+  .rw-app .support-prompt.is-open .support-prompt-star svg {
     animation: none;
   }
 }

@@ -97,6 +97,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [About](https://rom-weaver.com/docs/about): Who makes rom-weaver, its license, and what it is built on.
 - [Notices](https://rom-weaver.com/docs/notices): Generated third-party licensing and component attribution for the current build.
 - [Privacy](https://rom-weaver.com/docs/privacy): Browser storage, logs, analytics, and every network request the site makes.
+- [Support the project](https://rom-weaver.com/docs/support): Ways to help: a GitHub star, a one-time Ko-fi tip, or a monthly GitHub Sponsors amount.
 - [Architecture](https://rom-weaver.com/docs/architecture): Understand the Rust command core, browser workers, and TypeScript boundary.
 - [Development](https://rom-weaver.com/docs/development): Prerequisites, native and WASM builds, dev server, tests, and linked worktrees.
 - [PBP emulator verification](https://rom-weaver.com/docs/emulator-pbp-verification): Legal homebrew fixtures and real-core browser boot evidence.

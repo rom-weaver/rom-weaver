@@ -15,6 +15,8 @@ type WorkbenchActivity = {
   state: WorkbenchActivityState;
   /** Short live description of the active stage; empty when not running. */
   stage: string;
+  /** Running only to save an output, so it starts and finishes no run. */
+  saving?: boolean;
 };
 
 const logger = createLogger("activity-store");
@@ -37,6 +39,7 @@ const activities = new Map<string, WorkbenchActivity>();
 let published: WorkbenchActivity = IDLE;
 const listeners = new Set<() => void>();
 const runStartListeners = new Set<(workflowId: string) => void>();
+const runFinishListeners = new Set<(workflowId: string) => void>();
 
 const getWorkbenchActivity = (): WorkbenchActivity => published;
 
@@ -48,14 +51,34 @@ const derivePublished = (): WorkbenchActivity => {
   return best ?? IDLE;
 };
 
+const isAnyRunWorking = () =>
+  [...activities.values()].some((activity) => activity.state === "running" && !activity.saving);
+
+const notifyRunEdges = (workflowId: string, previous: WorkbenchActivity | undefined, next: WorkbenchActivity) => {
+  if (previous?.saving || next.saving) return;
+  const from = previous?.state ?? "idle";
+  const to = next.state;
+  if (to === "running" && from !== "running") {
+    for (const listener of runStartListeners) listener(workflowId);
+  }
+  // Called after the map update, so a run still working belongs to another workflow. That run's end reports instead.
+  if (to === "done" && from === "running" && !isAnyRunWorking()) {
+    for (const listener of runFinishListeners) listener(workflowId);
+  }
+};
+
 const setWorkbenchActivity = (
   workflowId: string,
   next: Partial<WorkbenchActivity> & { state: WorkbenchActivityState },
 ) => {
-  const merged: WorkbenchActivity = { stage: next.stage ?? "", state: next.state };
+  const merged: WorkbenchActivity = {
+    stage: next.stage ?? "",
+    state: next.state,
+    ...(next.saving ? { saving: true } : {}),
+  };
   const previous = activities.get(workflowId);
   const unchanged = previous
-    ? previous.state === merged.state && previous.stage === merged.stage
+    ? previous.state === merged.state && previous.stage === merged.stage && previous.saving === merged.saving
     : merged.state === "idle";
   if (unchanged) return;
   // Idle is the absence of activity: drop the entry so a settled workflow cannot
@@ -63,9 +86,7 @@ const setWorkbenchActivity = (
   if (merged.state === "idle") activities.delete(workflowId);
   else activities.set(workflowId, merged);
   // Checked before the published state: a run that starts while another one runs leaves it unchanged.
-  if (merged.state === "running" && previous?.state !== "running") {
-    for (const listener of runStartListeners) listener(workflowId);
-  }
+  notifyRunEdges(workflowId, previous, merged);
   const nextPublished = derivePublished();
   if (nextPublished.state === published.state && nextPublished.stage === published.stage) return;
   logger.trace("Workbench activity changed", {
@@ -93,4 +114,21 @@ const subscribeWorkbenchRunStart = (listener: (workflowId: string) => void) => {
   };
 };
 
-export { getWorkbenchActivity, setWorkbenchActivity, subscribeWorkbenchActivity, subscribeWorkbenchRunStart };
+/**
+ * Calls `listener` with the workflow's id when one of its runs succeeds. Skips the call while
+ * another run works, so only the last run to end reports.
+ */
+const subscribeWorkbenchRunFinish = (listener: (workflowId: string) => void) => {
+  runFinishListeners.add(listener);
+  return () => {
+    runFinishListeners.delete(listener);
+  };
+};
+
+export {
+  getWorkbenchActivity,
+  setWorkbenchActivity,
+  subscribeWorkbenchActivity,
+  subscribeWorkbenchRunFinish,
+  subscribeWorkbenchRunStart,
+};

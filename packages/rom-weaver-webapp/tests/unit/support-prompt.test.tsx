@@ -1,0 +1,148 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setWorkbenchActivity } from "../../src/lib/activity-store.ts";
+import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
+import { SupportPrompt } from "../../src/webapp/components/support-prompt.tsx";
+
+const WORKFLOW = "support-prompt-test";
+const OTHER_WORKFLOW = "support-prompt-other";
+
+const renderPrompt = (confirmExternalNavigation?: (href: string) => Promise<boolean>) =>
+  render(
+    <RomWeaverSettingsProvider settings={{}}>
+      <SupportPrompt confirmExternalNavigation={confirmExternalNavigation} />
+    </RomWeaverSettingsProvider>,
+  );
+
+const prompt = () => screen.getByTestId("rom-weaver-support-prompt");
+
+type State = "done" | "failed" | "idle" | "ready" | "running";
+
+const publish = (state: State, workflow = WORKFLOW) => act(() => setWorkbenchActivity(workflow, { state }));
+
+const clickAndSettle = async (element: HTMLElement) => {
+  await act(async () => {
+    fireEvent.click(element);
+    await Promise.resolve();
+  });
+};
+
+describe("SupportPrompt", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.spyOn(window, "open").mockReturnValue(null);
+    publish("idle");
+    publish("idle", OTHER_WORKFLOW);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    publish("idle");
+    publish("idle", OTHER_WORKFLOW);
+  });
+
+  it("opens only when a run finishes, and hides again while the next run works", () => {
+    renderPrompt();
+    expect(prompt().hidden).toBe(true);
+
+    // A form that mounts with an output already done did not just finish a run.
+    publish("done");
+    expect(prompt().hidden).toBe(true);
+
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(false);
+    expect(screen.getByRole("link", { name: "Star it" }).getAttribute("href")).toBe(
+      "https://github.com/rom-weaver/rom-weaver/",
+    );
+    expect(screen.getByRole("link", { name: "Buy coffee" }).getAttribute("href")).toBe(
+      "https://ko-fi.com/brandonocasey",
+    );
+
+    publish("running");
+    expect(prompt().hidden).toBe(true);
+  });
+
+  it.each<[State]>([["ready"], ["failed"], ["done"]])(
+    "follows the run that ended while another tool stays %s",
+    (otherState) => {
+      renderPrompt();
+      publish(otherState, OTHER_WORKFLOW);
+
+      // A cancelled run ends idle, not done.
+      publish("running");
+      publish("idle");
+      expect(prompt().hidden).toBe(true);
+
+      publish("running");
+      publish("done");
+      expect(prompt().hidden).toBe(false);
+    },
+  );
+
+  it("opens only when the last run to end succeeds, and a save is not a run", () => {
+    renderPrompt();
+    publish("running", OTHER_WORKFLOW);
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(true);
+
+    publish("done", OTHER_WORKFLOW);
+    expect(prompt().hidden).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    act(() => setWorkbenchActivity(OTHER_WORKFLOW, { saving: true, state: "running" }));
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(false);
+  });
+
+  it("comes back after a later run once dismissed", () => {
+    renderPrompt();
+    publish("running");
+    publish("done");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(prompt().hidden).toBe(true);
+
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(false);
+  });
+
+  it.each([
+    ["Don’t ask", undefined, () => screen.getByRole("button", { name: "Don’t ask" })],
+    ["following a link", undefined, () => screen.getByRole("link", { name: "Buy coffee" })],
+    ["confirming the leave-page question", async () => true, () => screen.getByRole("link", { name: "Star it" })],
+  ])("never returns after %s, including after a reload", async (_, confirm, control) => {
+    renderPrompt(confirm);
+    publish("running");
+    publish("done");
+    await clickAndSettle(control());
+    expect(prompt().hidden).toBe(true);
+
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(true);
+
+    cleanup();
+    renderPrompt();
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(true);
+  });
+
+  it("keeps asking when the leave-page question is declined", async () => {
+    renderPrompt(async () => false);
+    publish("running");
+    publish("done");
+    await clickAndSettle(screen.getByRole("link", { name: "Buy coffee" }));
+    expect(window.open).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(false);
+  });
+});

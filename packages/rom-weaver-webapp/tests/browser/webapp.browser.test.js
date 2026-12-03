@@ -4,7 +4,7 @@ import { dispatchSelectionDelivery } from "../../src/lib/input/selection-deliver
 import { createElement, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, test, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { getDefaultBrowserThreadCount } from "../../src/platform/shared/compression-options.ts";
 import { createEmptyPageUpdateState } from "../../src/webapp/page-update-state.ts";
 import { getDefaultSettings } from "../../src/webapp/settings/settings-state.ts";
@@ -817,7 +817,7 @@ test("enabled PPF undo and Identify are named in the nav on desktop and phone", 
     expect(getComputedStyle(document.querySelector(".panel-view-toggle")).display).not.toBe("none");
     // Both layouts list every destination, App's included, under the same groups.
     if (width < 1000) await openMenuSheet();
-    for (const name of ["Docs", "Support", "Settings", "Offline app", "Saves & storage", "Logs"]) {
+    for (const name of ["Docs", "Support the project", "Settings", "Offline app", "Saves & storage", "Logs"]) {
       expect(navRow(name, scope)).toBeTruthy();
     }
     if (width < 1000) {
@@ -1689,6 +1689,45 @@ test("a phone console Close that opens the discard prompt skips the slide-out", 
   await page.viewport(1280, 900);
 });
 
+test("Support and its Find result open the support dialog with three new-tab links", async () => {
+  await page.viewport(1280, 900);
+  mountWebappRoot();
+  await expect.poll(() => navRow("Support the project")).toBeTruthy();
+
+  const supportLinks = async () => {
+    const dialog = page.getByRole("dialog", { name: "Support rom-weaver" });
+    await expect.element(dialog).toBeInTheDocument();
+    return [...dialog.element().querySelectorAll("a")].map((link) => [link.href, link.target]);
+  };
+  const closeDialog = async () => {
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.querySelector(".support-modal")).toBeNull();
+  };
+  const expected = [
+    ["https://ko-fi.com/brandonocasey", "_blank"],
+    ["https://github.com/sponsors/brandonocasey", "_blank"],
+    ["https://github.com/rom-weaver/rom-weaver/", "_blank"],
+  ];
+
+  const location = window.location.href;
+  navRow("Support the project").click();
+  expect(await supportLinks()).toEqual(expected);
+  expect(window.location.href).toBe(location);
+  await closeDialog();
+
+  await userEvent.keyboard("/");
+  await expect.poll(() => document.activeElement?.classList.contains("find-input")).toBe(true);
+  await userEvent.keyboard("support");
+  const supportResult = () =>
+    [...document.querySelectorAll(".find-results [role=option]")].find((option) =>
+      option.textContent.includes("Support the project"),
+    );
+  await expect.poll(supportResult).toBeTruthy();
+  supportResult().click();
+  expect(await supportLinks()).toEqual(expected);
+  await closeDialog();
+});
+
 test("the phone header carries the desktop tools, and Menu carries every destination", async () => {
   await page.viewport(390, 844);
   mountWebappRoot();
@@ -1699,7 +1738,7 @@ test("the phone header carries the desktop tools, and Menu carries every destina
   const tiles = [...document.querySelectorAll(".shell-head-tools .tool")];
   expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
     "View source on GitHub",
-    "Support",
+    "Support the project",
     document.querySelector(".desktop-runtime .sub-status").getAttribute("aria-label"),
     "Theme: Match system",
     "Accent: Madder",
@@ -1709,13 +1748,22 @@ test("the phone header carries the desktop tools, and Menu carries every destina
   for (const tile of tiles) expect(getComputedStyle(tile).display).not.toBe("none");
   for (const [label, href] of [
     ["View source on GitHub", "https://github.com/rom-weaver/rom-weaver/"],
-    ["Support", "https://ko-fi.com/brandonocasey"],
+    ["Support the project", "/docs/support"],
   ]) {
     expect(tiles.find((tile) => tile.getAttribute("aria-label") === label).getAttribute("href")).toBe(href);
   }
 
   await openMenuSheet();
-  for (const name of ["Home", "Docs", "GitHub", "Support", "Settings", "Offline app", "Saves & storage", "Logs"]) {
+  for (const name of [
+    "Home",
+    "Docs",
+    "GitHub",
+    "Support the project",
+    "Settings",
+    "Offline app",
+    "Saves & storage",
+    "Logs",
+  ]) {
     expect(navRow(name, ".menu-sheet")).toBeTruthy();
   }
   // Theme and accent stay in the header.
@@ -1727,9 +1775,9 @@ test("the phone header carries the desktop tools, and Menu carries every destina
   );
   expect(document.querySelector(".menu-sheet .sub-status")).toBeNull();
   expect(navRow("GitHub", ".menu-sheet").getAttribute("href")).toBe("https://github.com/rom-weaver/rom-weaver/");
-  expect(navRow("Support", ".menu-sheet").getAttribute("href")).toBe("https://ko-fi.com/brandonocasey");
+  expect(navRow("Support the project", ".menu-sheet").getAttribute("href")).toBe("/docs/support");
   // Support is the one row that is not neutral; every other row shares one ink.
-  const support = navRow("Support", ".menu-sheet");
+  const support = navRow("Support the project", ".menu-sheet");
   const neutral = getComputedStyle(navRow("Docs", ".menu-sheet")).color;
   expect(getComputedStyle(support).color).not.toBe(neutral);
   expect(getComputedStyle(support.querySelector("svg")).color).toBe(getComputedStyle(support).color);
