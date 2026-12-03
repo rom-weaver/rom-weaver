@@ -113,6 +113,20 @@ describe("SupportPrompt", () => {
     origin.remove();
   });
 
+  it("leaves focus alone when it entered the card from nowhere", () => {
+    const origin = document.body.appendChild(document.createElement("button"));
+    renderPrompt();
+    publish("running");
+    publish("done");
+    origin.focus();
+    act(() => screen.getByRole("button", { name: "Dismiss" }).focus());
+    act(() => (document.activeElement as HTMLElement).blur());
+    act(() => screen.getByRole("button", { name: "Dismiss" }).focus());
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(document.activeElement).not.toBe(origin);
+    origin.remove();
+  });
+
   it("comes back after a later run once dismissed", () => {
     renderPrompt();
     publish("running");

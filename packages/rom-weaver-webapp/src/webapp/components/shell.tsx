@@ -43,8 +43,8 @@ const Reveal = ({ open, children }: { open: boolean; children: ReactNode }) => (
 );
 
 /**
- * Sends focus back to where it entered a banner from, so closing the banner does not drop focus on
- * the page body. Put `ref` on the banner's root and call `returnFocus` before the banner closes.
+ * Returns focus to where it entered the banner. Put `ref` on the banner's root, and call `returnFocus`
+ * before the banner closes.
  */
 const useReturnFocus = () => {
   const rootRef = useRef<HTMLElement | null>(null);
@@ -53,9 +53,10 @@ const useReturnFocus = () => {
     rootRef.current = root;
     if (!root) return undefined;
     const rememberOrigin = (event: FocusEvent) => {
-      if (event.relatedTarget instanceof HTMLElement && !root.contains(event.relatedTarget)) {
-        originRef.current = event.relatedTarget;
-      }
+      const from = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+      if (from && root.contains(from)) return;
+      // Focus from nowhere (the page body, another window) has no element to go back to.
+      originRef.current = from;
     };
     root.addEventListener("focusin", rememberOrigin);
     return () => {

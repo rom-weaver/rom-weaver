@@ -1426,7 +1426,7 @@
   font-size: 0.66rem;
   text-align: center;
 }
-/* A word too long for its tile hyphenates onto a second line instead of losing its end. */
+/* A too-long word wraps to a second line, hyphenated where the browser can. */
 .rw-app #menu-sheet .nav-row-label,
 .rw-app #menu-sheet .nav-row-short {
   max-inline-size: 100%;
