@@ -123,7 +123,7 @@ const useListReorder = ({ count, disabled, onReorder }: UseListReorderArgs) => {
   const settleRow = (element: HTMLElement) => {
     element.style.transition = "none";
     element.style.transform = "";
-    void element.offsetHeight;
+    element.getBoundingClientRect(); // forces a reflow so the style change above applies first
     element.style.transition = "";
   };
 
@@ -156,7 +156,7 @@ const useListReorder = ({ count, disabled, onReorder }: UseListReorderArgs) => {
       }
       element.style.transition = "none";
       element.style.transform = `translateY(${delta}px)`;
-      void element.offsetHeight;
+      element.getBoundingClientRect(); // forces a reflow so the style change above applies first
       element.style.transition = `transform ${FLIP_MS}ms cubic-bezier(.2,.7,.3,1)`;
       element.style.transform = "";
       const clear = () => {

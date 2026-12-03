@@ -106,7 +106,6 @@ describe("runner worker init", () => {
       type: "ready",
       wasmUrl: "/app.wasm",
     });
-    void queue;
   });
 
   it("passes an empty options object and no mode when the request omits them", async () => {
@@ -115,7 +114,6 @@ describe("runner worker init", () => {
     await settle();
 
     expect(initRunner).toHaveBeenCalledWith({ mode: undefined, options: {} });
-    void queue;
   });
 
   it("reports a runner with no wasm url as null", async () => {
@@ -125,7 +123,6 @@ describe("runner worker init", () => {
     await settle();
 
     expect(messagesOfType("ready")[0]).toMatchObject({ threaded: false, wasmUrl: null });
-    void queue;
   });
 
   it("traces the queue lifecycle around every message", async () => {
@@ -138,7 +135,6 @@ describe("runner worker init", () => {
       "[runner-worker] message handling requestId=3 type=init queued=0",
       "[runner-worker] message handled requestId=3 type=init",
     ]);
-    void queue;
   });
 
   it("posts no trace lines for a message without a request id", async () => {
@@ -148,7 +144,6 @@ describe("runner worker init", () => {
 
     expect(traceLines()).toEqual([]);
     expect(messagesOfType("ready")[0]).toMatchObject({ requestId: null });
-    void queue;
   });
 });
 
@@ -162,7 +157,6 @@ describe("runner worker runJson", () => {
       error: { message: "worker is not initialized. Send an init message first." },
       requestId: 2,
     });
-    void queue;
   });
 
   it("forwards the request and posts the runner result", async () => {

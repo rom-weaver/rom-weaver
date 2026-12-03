@@ -114,7 +114,6 @@ export async function buildBrowserOpfsWasiFds({
       mounts.push(mount);
       trace?.(`[browser-opfs] mount acquire done path=${mountPath}`);
       mount.startRun({
-        runCloseables,
         trace,
         virtualFiles,
       });

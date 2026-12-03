@@ -1,8 +1,7 @@
 // One end-to-end Apply scenario: stage files, wait for staging to settle, optionally tweak options,
 // click Apply, and classify the outcome.
 import path from "node:path";
-import { errorNotices, newSession, runApply, snapshot, stage, waitApplyEnabled, waitSettled } from "./ui.mjs";
-void waitApplyEnabled;
+import { errorNotices, newSession, runApply, snapshot, stage, waitSettled } from "./ui.mjs";
 import { sha256 } from "../../fixtures/apply-matrix/encoders.mjs";
 
 export class Skip extends Error {

@@ -4,7 +4,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BLOBS, CACHE } from "../fixtures/apply-matrix/generate.mjs";
-import { cliApply } from "./lib/cli.mjs";
 import { applyNow, assert, choose, drive, expectDownload, fail, Skip, stageAndSettle } from "./lib/scenario.mjs";
 import { snapshot, stage, waitSettled } from "./lib/ui.mjs";
 
@@ -411,7 +410,5 @@ export function containerCases({ manifest }) {
       ["rar", "multi-volume"],
     ),
   );
-  void cliApply;
-  void assert;
   return cases;
 }

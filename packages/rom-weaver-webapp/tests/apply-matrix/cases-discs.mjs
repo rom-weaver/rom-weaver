@@ -160,7 +160,7 @@ export function discCases() {
   for (const fixture of patchContainerFixtures()) {
     add({
       buildFiles: () => {
-        const { patch, target } = rawBpsFixture(fixture.payload, offset);
+        const { patch } = rawBpsFixture(fixture.payload, offset);
         return {
           files: [
             { buffer: fixture.container, name: `disc.${fixture.extension}` },
@@ -177,7 +177,7 @@ export function discCases() {
   add({
     buildFiles: () => {
       const iso = gamecubeIso(0x30000); // whole 0x8000 blocks: the GCZ reader rejects a short final block
-      const { patch, target } = rawBpsFixture(iso, offset);
+      const { patch } = rawBpsFixture(iso, offset);
       return {
         files: [
           { buffer: gczFrom(iso), name: "game.gcz" },
@@ -198,8 +198,7 @@ export function discCases() {
         buffer: container.subarray(index * chunk, (index + 1) * chunk),
         name: index === 0 ? "Disc.wbfs" : `Disc.wbf${index}`,
       }));
-      const { patch, target } = rawBpsFixture(payload, offset);
-      void target;
+      const { patch } = rawBpsFixture(payload, offset);
       return {
         expectMessage: /split WBFS/i,
         expectRefusal: true,
@@ -260,7 +259,7 @@ export function discCases() {
   add({
     buildFiles: () => {
       const xiso = xisoFixture();
-      const { patch, target } = rawBpsFixture(xiso, 34 * 2048 + 1);
+      const { patch } = rawBpsFixture(xiso, 34 * 2048 + 1);
       return {
         files: [
           { buffer: xiso, name: "canonical.xiso" },
@@ -295,7 +294,7 @@ export function discCases() {
           throw new Error(
             `native extract of ${file} gave ${extracted.files.map((f) => f.name).join(",") || "nothing"}`,
           );
-        const { patch, target } = rawBpsFixture(payload, offset);
+        const { patch } = rawBpsFixture(payload, offset);
         return {
           files: [path.join(BROWSER_GENERATED, file), { buffer: patch, name: "flip.bps" }],
           target,

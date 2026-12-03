@@ -1,12 +1,11 @@
 // Trim route (trim-rom): every trim-capable input type x every output format the UI offers, archive
 // inputs, unsupported/invalid inputs, round trip through the native revert, mobile viewport.
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { cliPath } from "../fixtures/apply-matrix/generate.mjs";
 import { prng, sha256, zip as zipEncode } from "../fixtures/apply-matrix/encoders.mjs";
-import { buildGba, build3ds, buildNds, crc32Hex, EXH_CACHE, FIXTURE_ROOT, trimFixtures } from "./lib/gen.mjs";
+import { buildGba, build3ds, buildNds, EXH_CACHE, FIXTURE_ROOT, trimFixtures } from "./lib/gen.mjs";
 import {
   codecOptions,
   openOptions,
@@ -22,7 +21,7 @@ import {
 } from "./lib/flows.mjs";
 import { assert, Skip } from "./lib/scenario.mjs";
 import { chdUserData, extractWithHost, have, testWithHost, withTempDir } from "./lib/tools.mjs";
-import { DESKTOP, MOBILE, newSession, stage } from "./lib/ui.mjs";
+import { MOBILE, newSession, stage } from "./lib/ui.mjs";
 
 const TRIM_INPUT = "#trim-builder-input-file-unified";
 const FIXTURES = FIXTURE_ROOT;
@@ -72,7 +71,7 @@ const settleReport = (session, label) => {
 };
 
 /** Decode what the browser wrote back into the payload bytes we expect (null when not decodable here). */
-function decodeOutput(format, out, expectedKind) {
+function decodeOutput(format, out) {
   if (format === "zip" || format === "7z") {
     const extracted = extractWithHost(out.bytes, out.name);
     if (extracted.error) return { error: `host ${format} extract failed: ${extracted.error}` };
@@ -104,7 +103,6 @@ function decodeOutput(format, out, expectedKind) {
         : { error: `z3ds extracted ${files.length} files` };
     });
   }
-  void expectedKind;
   return { bytes: out.bytes };
 }
 
@@ -622,8 +620,5 @@ export function trimCases() {
     });
   }
 
-  void DESKTOP;
-  void os;
-  void crc32Hex;
   return cases;
 }

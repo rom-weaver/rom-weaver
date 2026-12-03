@@ -54,7 +54,7 @@ describe("BrowserOpfsMount per-run adapter pruning", () => {
     const mount = makeMount([{ file: baseFile, name: "rom.bin" }]);
     expect(mount.persistentOwnedFileCount).toBe(1);
 
-    mount.startRun({ runCloseables: [] });
+    mount.startRun({});
 
     // Simulate a run: a preopened output at the top level and a hydrated input nested in a directory.
     const outputFile = new StubFile();
@@ -87,7 +87,7 @@ describe("BrowserOpfsMount per-run adapter pruning", () => {
     const perRunFiles: StubFile[] = [];
 
     for (let run = 0; run < 2000; run += 1) {
-      mount.startRun({ runCloseables: [] });
+      mount.startRun({});
       const output = new StubFile();
       perRunFiles.push(output);
       mount.contents.set(`out-${run}.bin`, new WasiRandomAccessFileInode(output));
@@ -108,7 +108,7 @@ describe("BrowserOpfsMount per-run adapter pruning", () => {
     { closeOnLastFdClose: false, expected: false, name: "only hydrated inputs" },
   ])("marks the mount stale only after evicting $name", ({ closeOnLastFdClose, expected }) => {
     const mount = makeMount([{ file: new StubFile(), name: "rom.bin" }]);
-    mount.startRun({ runCloseables: [] });
+    mount.startRun({});
     const runFile = new StubFile();
     const subdir = new wasiShim.Directory(new Map());
     mount.contents.set("nested", subdir);
@@ -123,7 +123,7 @@ describe("BrowserOpfsMount per-run adapter pruning", () => {
   it("closes the persistent input set only on dispose", () => {
     const baseFile = new StubFile();
     const mount = makeMount([{ file: baseFile, name: "rom.bin" }]);
-    mount.startRun({ runCloseables: [] });
+    mount.startRun({});
     mount.finishRun();
     expect(baseFile.closed).toBe(false);
 

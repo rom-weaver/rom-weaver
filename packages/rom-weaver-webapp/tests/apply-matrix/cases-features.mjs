@@ -305,11 +305,5 @@ export function featureCases() {
       },
     });
   }
-  void Skip;
-  void assert;
-  void sha256;
-  void cliApply;
-  void fs;
-  void BLOBS;
   return cases;
 }

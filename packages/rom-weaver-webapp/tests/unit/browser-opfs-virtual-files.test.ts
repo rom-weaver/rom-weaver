@@ -16,8 +16,7 @@ import { WasiRandomAccessFileInode } from "../../src/wasm/browser-opfs-wasi-file
 
 /** The virtual-Blob adapter constructs one per file; it is a worker-only global in the browser. */
 class FakeFileReaderSync {
-  readAsArrayBuffer(blob: Blob): ArrayBuffer {
-    void blob;
+  readAsArrayBuffer(_blob: Blob): ArrayBuffer {
     return new ArrayBuffer(0);
   }
 }

@@ -117,16 +117,7 @@ export class BrowserOpfsMount {
     return isGuestPathWithinRoots(guestPath, this.writableRoots);
   }
 
-  startRun({
-    runCloseables,
-    virtualFiles,
-    trace,
-  }: {
-    runCloseables: unknown[];
-    virtualFiles?: NormalizedVirtualFile[];
-    trace?: TraceLine;
-  }) {
-    void runCloseables;
+  startRun({ virtualFiles, trace }: { virtualFiles?: NormalizedVirtualFile[]; trace?: TraceLine }) {
     this.finishRun();
     this.trace = typeof trace === "function" ? trace : null;
     trace?.(

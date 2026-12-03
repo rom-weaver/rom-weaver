@@ -186,6 +186,5 @@ export function optionCases({ manifest }) {
       });
     },
   });
-  void Skip;
   return cases;
 }

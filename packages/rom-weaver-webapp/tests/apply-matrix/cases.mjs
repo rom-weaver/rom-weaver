@@ -74,7 +74,6 @@ const mutate = {
 export function buildCases({ manifest }) {
   const cases = [];
   const fixtures = patchFixtures(manifest);
-  const formats = [...new Set(fixtures.map((f) => f.format))];
 
   // 1. Every patch fixture applies and reproduces the target byte for byte.
   for (const fx of fixtures) {
@@ -192,7 +191,6 @@ export function buildCases({ manifest }) {
       });
     }
   }
-  void formats;
   cases.push(
     ...chainCases({ manifest }),
     ...containerCases({ manifest }),
