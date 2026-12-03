@@ -128,11 +128,16 @@ describe("UpdateBanner with a deploy waiting", () => {
     const { onDismiss, onOpenWhatsNew, openBanner } = renderBanner();
     await waitFor(() => expect(openBanner()).not.toBeNull());
 
+    const origin = document.body.appendChild(document.createElement("button"));
+    origin.focus();
     fireEvent.click(screen.getByRole("button", { name: "See what’s new" }));
+    act(() => screen.getByRole("button", { name: "Dismiss" }).focus());
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
 
     expect(onOpenWhatsNew).toHaveBeenCalledTimes(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(origin);
+    origin.remove();
   });
 
   it("keeps its words while it closes", async () => {

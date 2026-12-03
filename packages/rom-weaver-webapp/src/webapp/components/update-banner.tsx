@@ -4,7 +4,7 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { APP_VERSION } from "../build-version.ts";
 import { isNewerVersion, recordReloadingInto } from "../last-seen-version.ts";
 import { fetchChangelog, HIGHLIGHTS_TITLE, type ReleaseChangelog } from "./changelog-source.tsx";
-import { BannerDismissButton, Reveal } from "./shell.tsx";
+import { BannerDismissButton, Reveal, useReturnFocus } from "./shell.tsx";
 
 /**
  * The last-resort prompt for a deploy waiting to load. It leads with one
@@ -41,9 +41,10 @@ const UpdateBannerView = ({
   title: string;
 }) => {
   const localizer = useUiLocalizer();
+  const { ref, returnFocus } = useReturnFocus();
   return (
     <Reveal open={open}>
-      <div className="updates update-banner update-ready" role="status">
+      <div className="updates update-banner update-ready" ref={ref} role="status">
         <div className="update-banner-body">
           <b className="update-banner-title">{title}</b>
           {highlight ? <p className="update-banner-highlight">{highlight}</p> : null}
@@ -56,7 +57,13 @@ const UpdateBannerView = ({
             {localizer.message("ui.update.reload")}
           </button>
         </div>
-        <BannerDismissButton label={localizer.message("ui.common.dismiss")} onDismiss={onDismiss} />
+        <BannerDismissButton
+          label={localizer.message("ui.common.dismiss")}
+          onDismiss={() => {
+            returnFocus();
+            onDismiss();
+          }}
+        />
       </div>
     </Reveal>
   );

@@ -5811,7 +5811,7 @@ msgstr "Strip patcht die headerlosen Bytes, wenn der Patch für eine ROM ohne Ko
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.footer.donateShort"
-msgstr "Unterstützen"
+msgstr "Fördern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5826,7 +5826,7 @@ msgstr "rom-weaver unterstützen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.footer.donate"
-msgstr "Projekt unterstützen"
+msgstr "Projekt fördern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

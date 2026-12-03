@@ -98,6 +98,41 @@ describe("SupportPrompt", () => {
     expect(prompt().hidden).toBe(false);
   });
 
+  it.each([
+    ["Dismiss", () => screen.getByRole("button", { name: "Dismiss" })],
+    ["Don’t ask", () => screen.getByRole("button", { name: "Don’t ask" })],
+  ])("sends focus back to where it came from when %s closes it", (_, control) => {
+    const origin = document.body.appendChild(document.createElement("button"));
+    renderPrompt();
+    publish("running");
+    publish("done");
+    origin.focus();
+    act(() => control().focus());
+    fireEvent.click(control());
+    expect(document.activeElement).toBe(origin);
+    origin.remove();
+  });
+
+  it.each([
+    ["a window refocus keeps it", "Dismiss", true],
+    ["entering from the page body drops it", "Buy coffee", false],
+  ])("tracks where focus came from: %s", (_, reentry, returns) => {
+    const origin = document.body.appendChild(document.createElement("button"));
+    renderPrompt();
+    publish("running");
+    publish("done");
+    const dismiss = screen.getByRole("button", { name: "Dismiss" });
+    origin.focus();
+    act(() => dismiss.focus());
+    // Focus leaves to nowhere (window blur or a click on blank page), then comes back without a source.
+    act(() => dismiss.blur());
+    act(() => screen.getByRole(reentry === "Dismiss" ? "button" : "link", { name: reentry }).focus());
+    act(() => dismiss.focus());
+    fireEvent.click(dismiss);
+    expect(document.activeElement === origin).toBe(returns);
+    origin.remove();
+  });
+
   it("comes back after a later run once dismissed", () => {
     renderPrompt();
     publish("running");

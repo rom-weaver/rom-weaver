@@ -1426,13 +1426,13 @@
   font-size: 0.66rem;
   text-align: center;
 }
+/* A too-long word wraps to a second line, hyphenated where the browser can. */
 .rw-app #menu-sheet .nav-row-label,
 .rw-app #menu-sheet .nav-row-short {
   max-inline-size: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   line-height: 1.15;
-  white-space: nowrap;
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 /* A tile too narrow for its full label shows the short one; the full one stays its name. */
 .rw-app .nav-row-short,
