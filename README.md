@@ -39,7 +39,7 @@ Apply two sample patches, test the result in the browser, and download it as 7z.
 <!-- apply-video:end -->
 
 <details>
-<summary>Contents</summary>
+<summary>Table of Contents</summary>
 
 <!-- START doctoc -->
 
