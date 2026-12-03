@@ -370,6 +370,20 @@ describe("offlineWarmupPercent", () => {
     expect(offlineWarmupPercent(null)).toBeNull();
   });
 
+  it("paces the tail by files cached since it began, so a tail of small files does not sit at 99", () => {
+    const install = { ready: false, totalBytes: 1000, totalFiles: 100 };
+    const fileTail = { cachedFiles: 60, fraction: 0.9 };
+    // 99.6% of the bytes, 20 of the 40 tail files: 90 + 10 * 0.5.
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 996, cachedFiles: 80, fileTail })).toBe(95);
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 996, cachedFiles: 99, fileTail })).toBe(99);
+    // When files lead, or before the tail began, bytes alone set the percent.
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 930, cachedFiles: 99, fileTail })).toBe(93);
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 996, cachedFiles: 80 })).toBe(99);
+    // A tail that began with every file counted has no files left to pace it.
+    const fullTail = { cachedFiles: 100, fraction: 0.95 };
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 960, cachedFiles: 100, fileTail: fullTail })).toBe(96);
+  });
+
   it("counts a missing cachedFiles as none cached yet", () => {
     expect(offlineWarmupPercent({ cachedBytes: 0, ready: false, totalBytes: 0, totalFiles: 4 })).toBe(0);
   });

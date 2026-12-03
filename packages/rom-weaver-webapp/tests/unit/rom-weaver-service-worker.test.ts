@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_BUILD_VERSION } from "../../src/webapp/build-version.ts";
+import { createOfflineInstallTailTracker } from "../../src/webapp/pwa/offline-install-percent.ts";
 
 type PrecacheManifestEntry = string | { revision?: string | null; url: string; install?: boolean; sizeBytes?: number };
 
@@ -46,6 +47,7 @@ type WarmupStub = {
   reset: () => void;
   serveOptionalIdentifyPack: (request: Request) => Promise<Response>;
   setIdentifyGroupWanted: (groupId: string, wanted: boolean) => Promise<Array<{ id: string }>>;
+  installTail: ReturnType<typeof createOfflineInstallTailTracker>;
 };
 
 type WarmupConfig = {
@@ -262,6 +264,7 @@ const createWarmupStub = (): WarmupStub => ({
   reset: vi.fn(),
   serveOptionalIdentifyPack: vi.fn(async () => new Response("pack-bytes")),
   setIdentifyGroupWanted: vi.fn(async () => [{ id: "computers" }]),
+  installTail: createOfflineInstallTailTracker(),
 });
 
 type FetchStub = {
@@ -690,6 +693,26 @@ describe("service worker bootstrap", () => {
       await Promise.allSettled([interactive, pump]);
       writer.releaseLock();
     }
+  });
+
+  it("sends the install tail with app download progress past 90%", async () => {
+    const url = `${APP_ORIGIN}/assets/tail.bin`;
+    const harness = await loadWorker({ manifest: [{ url, install: false, sizeBytes: 10 }] });
+    harness.fetchStub.handlers.set(url, () => new Response("0123456789"));
+    vi.mocked(harness.warmup.getReadyState).mockImplementation(async () => {
+      const state = await harness.warmupConfig.precacheState();
+      return { ...state, ready: false, pendingUnits: state.totalFiles - state.cachedFiles };
+    });
+    const replies: Array<{ action: string; cachedBytes: number; fileTail?: unknown; totalBytes: number }> = [];
+    await dispatch(harness.scope, "message", {
+      data: { action: "offline-warmup-pump" },
+      ports: [{ postMessage: (reply) => replies.push(reply as (typeof replies)[number]) }],
+    });
+    const tailReplies = replies.filter((reply) => reply.cachedBytes / reply.totalBytes >= 0.9);
+    expect(tailReplies.map((reply) => reply.action)).toEqual(
+      expect.arrayContaining(["offline-warmup-interim", "offline-warmup-progress"]),
+    );
+    for (const reply of tailReplies) expect(reply.fileTail).toBeDefined();
   });
 
   it("installs only essential entries and includes deferred files in offline totals", async () => {
@@ -2193,6 +2216,25 @@ describe("precache plugin", () => {
     });
   });
 
+  it("sends the install tail with first-install progress past 90%", async () => {
+    const harness = await loadWorker();
+    vi.mocked(harness.warmup.getReadyState).mockResolvedValue({
+      cachedBytes: 95,
+      cachedFiles: 4,
+      pendingUnits: 1,
+      ready: false,
+      totalBytes: 100,
+      totalFiles: 5,
+    });
+    await dispatch(harness.scope, "install");
+    await harness.plugin.handlerDidComplete?.({
+      event: { type: "install" },
+      request: new Request(APP_SCOPE),
+      response: new Response("ok"),
+    });
+    expect(precacheMessages(harness.scope).at(-1)).toMatchObject({ fileTail: { cachedFiles: 4, fraction: 0.95 } });
+  });
+
   it("stays silent for non-install completions and for update installs", async () => {
     const harness = await loadWorker({ hasActiveWorker: true });
     await dispatch(harness.scope, "install");
@@ -2543,6 +2585,32 @@ describe("offline warm-up messages", () => {
     }
   });
 
+  it("keeps the install tail on the reply of a pump discarded by a pause", async () => {
+    const harness = await loadWorker();
+    const sent = { cachedBytes: 95, cachedFiles: 3, totalBytes: 100, totalFiles: 5 };
+    harness.warmup.installTail.record(sent);
+    vi.mocked(harness.warmup.getReadyState).mockResolvedValue({ ...sent, pendingUnits: 2, ready: false });
+    let release: () => void = () => undefined;
+    vi.mocked(harness.warmup.runNextUnit).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ bytes: 12, files: 1 });
+        }),
+    );
+    const request = { action: "offline-warmup-pump", identifyGroupIds: ["optional-computers"] };
+    const first = collect(harness, request);
+    await vi.waitFor(() => expect(harness.warmup.runNextUnit).toHaveBeenCalledOnce());
+    const queued = collect(harness, request);
+    try {
+      await dispatch(harness.scope, "message", { data: { action: "offline-warmup-pause" } });
+      release();
+      expect((await queued).at(-1)).toMatchObject({ fileTail: { cachedFiles: 3, fraction: 0.95 } });
+    } finally {
+      release();
+      await Promise.all([first, queued]);
+    }
+  });
+
   it("streams interim progress and the final unit result for a pump", async () => {
     const harness = await loadWorker({ manifest: [] });
     vi.mocked(harness.warmup.runNextUnit).mockImplementation(async (onInterim) => {
@@ -2607,6 +2675,24 @@ describe("offline warm-up messages", () => {
     await expect(collect(harness, { action: "get-offline-ready-state" })).resolves.toEqual([
       { action: "offline-ready-state-failed", error: "no cache" },
     ]);
+  });
+
+  it("answers the ready-state query with the install tail without moving it", async () => {
+    const harness = await loadWorker();
+    const sent = { cachedBytes: 95, cachedFiles: 3, totalBytes: 100, totalFiles: 5 };
+    harness.warmup.installTail.record(sent);
+    // An older read than the last state sent, with fewer files cached.
+    vi.mocked(harness.warmup.getReadyState).mockResolvedValue({
+      ...sent,
+      cachedBytes: 92,
+      cachedFiles: 2,
+      pendingUnits: 3,
+      ready: false,
+    });
+    await expect(collect(harness, { action: "get-offline-ready-state" })).resolves.toEqual([
+      expect.objectContaining({ cachedBytes: 92, fileTail: { cachedFiles: 3, fraction: 0.95 } }),
+    ]);
+    expect(harness.warmup.installTail.record(sent).fileTail).toEqual({ cachedFiles: 3, fraction: 0.95 });
   });
 
   it("throttles the cached-files heartbeat and returns the inventory", async () => {

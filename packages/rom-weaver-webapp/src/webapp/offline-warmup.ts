@@ -2,6 +2,7 @@
  * The service worker caches EmulatorJS assets and required or selected identify groups in page-paced batches.
  * Progress comes from cached files and unit markers so completed downloads survive worker restarts.
  */
+import { createOfflineInstallTailTracker, type OfflineInstallTail } from "./pwa/offline-install-percent.ts";
 import { createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
 
 import {
@@ -14,6 +15,7 @@ import {
 } from "./pwa/response-encoded-size.ts";
 import { cacheWithDownloadLog } from "./pwa/offline-download-log.ts";
 import type { OfflineCopyPolicy } from "./pwa/offline-copy-policy.ts";
+import { ROUND_SMALL_FILE_BYTES, takeDownloadBatch } from "./pwa/download-batch.ts";
 
 type IdentifyOptionalPack = { sha256: string; sizeBytes?: number; url: string };
 
@@ -37,6 +39,7 @@ type OfflineReadyState = {
   deferredCachedBytes?: number;
   /** Files already cached, counting EmulatorJS files and identify packs individually. */
   cachedFiles: number;
+  fileTail?: OfflineInstallTail;
   pendingUnits: number;
   ready: boolean;
   totalBytes: number;
@@ -121,6 +124,8 @@ type OfflineWarmupOptions = {
   scope: string;
   /** EmulatorJS files one pump downloads concurrently. Default {@link EMULATORJS_BATCH_SIZE}. */
   emulatorJsBatchSize?: number;
+  /** Bytes a pump may grow to by taking files past `emulatorJsBatchSize`; see {@link ROUND_SMALL_FILE_BYTES}. */
+  roundSmallFileBytes?: number;
 };
 
 type OfflineWarmup = {
@@ -134,10 +139,13 @@ type OfflineWarmup = {
   serveOptionalIdentifyPack: (request: Request) => Promise<Response>;
   setIdentifyGroupWanted: (groupId: string, wanted: boolean) => Promise<IdentifyGroupState[]>;
   reset: () => void;
+  /** This install's tail tracker; see {@link createOfflineInstallTailTracker}. */
+  installTail: ReturnType<typeof createOfflineInstallTailTracker>;
 };
 
-// Download small EmulatorJS files in one pump. Identify groups stay sequential
-// because their installer limits itself to one pack connection at a time.
+// EmulatorJS downloads one pump runs at once. A pump holds at least this many
+// files, plus more while the pump stays within ROUND_SMALL_FILE_BYTES. Identify groups stay
+// sequential because their installer limits itself to one pack connection at a time.
 const EMULATORJS_BATCH_SIZE = 6;
 // A group install stops after this many failed packs, so a systemic failure (every pack rejected)
 // does not re-download the whole group on each retry.
@@ -156,6 +164,29 @@ const optionalGroupsWantedUrl = (scope: string) => new URL("/__rom-weaver-identi
 
 const optionalGroupRevision = (group: IdentifyOptionalPackGroup) =>
   group.packs.map((pack) => `${pack.url}:${pack.sha256}`).join("\n");
+
+/** Like `Promise.allSettled(items.map(run))`, with at most `limit` runs at once. */
+const settleWithConcurrency = async <T>(
+  items: readonly T[],
+  limit: number,
+  run: (item: T) => Promise<void>,
+): Promise<PromiseSettledResult<void>[]> => {
+  const results: PromiseSettledResult<void>[] = [];
+  const pending = [...items.entries()];
+  const runNext = async () => {
+    for (let next = pending.shift(); next; next = pending.shift()) {
+      const [index, item] = next;
+      try {
+        await run(item);
+        results[index] = { status: "fulfilled", value: undefined };
+      } catch (reason) {
+        results[index] = { status: "rejected", reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, limit) }, runNext));
+  return results;
+};
 
 const sha256HexOf = async (bytes: ArrayBuffer) => {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
@@ -254,6 +285,7 @@ const createOfflineWarmup = ({
   precacheState,
   scope,
   emulatorJsBatchSize = EMULATORJS_BATCH_SIZE,
+  roundSmallFileBytes = ROUND_SMALL_FILE_BYTES,
 }: OfflineWarmupOptions): OfflineWarmup => {
   const emulatorJsManifestUrl = new URL("emulatorjs/manifest.json", scope).href;
   const emulatorJsMarkerUrl = new URL(EMULATORJS_COMPLETE_MARKER_PATH, scope).href;
@@ -440,6 +472,7 @@ const createOfflineWarmup = ({
     return queuePromise;
   };
 
+  const installTail = createOfflineInstallTailTracker();
   const getReadyState = async (): Promise<OfflineReadyState> => {
     const [emulatorJsCache, identifyCache] = await Promise.all([
       caches.open(emulatorJsCacheName),
@@ -778,7 +811,10 @@ const createOfflineWarmup = ({
    * detail line names the batch's largest file. */
   const nextBatch = (units: WarmupUnit[]): WarmupUnit[] => {
     if (units[0]?.kind !== "emulatorjs-file") return units.slice(0, 1);
-    const batch = units.filter((unit) => unit.kind === "emulatorjs-file").slice(0, emulatorJsBatchSize);
+    const batch = takeDownloadBatch(
+      units.filter((unit) => unit.kind === "emulatorjs-file"),
+      { byteBudget: roundSmallFileBytes, minFiles: emulatorJsBatchSize, sizeOf: unitBytes },
+    );
     return batch.sort((left, right) => unitBytes(right) - unitBytes(left));
   };
 
@@ -831,7 +867,7 @@ const createOfflineWarmup = ({
       const progress = createOfflineProgressReporter(
         async () => {
           const unitLoadedBytes = Math.min(loadedBytes, unitTotalBytes || loadedBytes);
-          return {
+          return installTail.record({
             ...baseline,
             cachedBytes: Math.min(baseCachedBytes + unitLoadedBytes, baseline.totalBytes || Number.MAX_SAFE_INTEGER),
             detail,
@@ -839,7 +875,7 @@ const createOfflineWarmup = ({
             unit: label,
             unitLoadedBytes,
             unitTotalBytes,
-          };
+          });
         },
         onInterim,
         (error) => log("offline progress failed", { error: error instanceof Error ? error.message : String(error) }),
@@ -873,22 +909,20 @@ const createOfflineWarmup = ({
     // Remove completed files by identity because a priority bump can replace or reorder the live queue.
     const failedUnits: WarmupUnit[] = [];
     try {
-      const results = await Promise.allSettled(
-        batch.map(async (batchUnit) => {
-          try {
-            if (batchUnit.kind === "emulatorjs-file") {
-              const stored = await downloadEmulatorJsFile(batchUnit, onBytes);
-              onCached?.();
-              if (stored && queue) queue = queue.filter((candidate) => candidate !== batchUnit);
-            } else {
-              await installGroupWith(fetchForWarmup, batchUnit.group.id, onBytes, onCached);
-            }
-          } catch (error) {
-            failedUnits.push(batchUnit);
-            throw error;
+      const results = await settleWithConcurrency(batch, emulatorJsBatchSize, async (batchUnit) => {
+        try {
+          if (batchUnit.kind === "emulatorjs-file") {
+            const stored = await downloadEmulatorJsFile(batchUnit, onBytes);
+            onCached?.();
+            if (stored && queue) queue = queue.filter((candidate) => candidate !== batchUnit);
+          } else {
+            await installGroupWith(fetchForWarmup, batchUnit.group.id, onBytes, onCached);
           }
-        }),
-      );
+        } catch (error) {
+          failedUnits.push(batchUnit);
+          throw error;
+        }
+      });
       const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
       if (failure) throw failure.reason;
     } finally {
@@ -912,13 +946,13 @@ const createOfflineWarmup = ({
     pumpChain = run.catch(() => undefined);
     return run.then(async (unit) => {
       const state = await getReadyState();
-      return {
+      return installTail.record({
         ...state,
         detail: unit ? unitDetail(unit) : null,
         unit: unit ? unitLabel(unit) : null,
         unitLoadedBytes: null,
         unitTotalBytes: null,
-      };
+      });
     });
   };
 
@@ -1004,6 +1038,7 @@ const createOfflineWarmup = ({
     reset,
     serveOptionalIdentifyPack,
     setIdentifyGroupWanted,
+    installTail,
   };
 };
 

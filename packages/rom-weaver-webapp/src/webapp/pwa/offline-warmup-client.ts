@@ -6,6 +6,7 @@ import { createLogger } from "../../lib/logging.ts";
 import type { LogDetails } from "../../types/logging.ts";
 import type { OfflineCachedFile, OfflineReadyState, WarmupBumpTarget, WarmupProgress } from "../offline-warmup.ts";
 import { detectDocsImageFormat } from "./docs-image-format.ts";
+import type { OfflineInstallTail } from "./offline-install-percent.ts";
 
 const PUMP_TIMEOUT_MS = 120_000;
 const CACHE_INVENTORY_TIMEOUT_MS = 2000;
@@ -617,6 +618,13 @@ const persistOfflineReady = (ready: boolean) => {
   }
 };
 
+const isInstallTail = (value: unknown): value is OfflineInstallTail => {
+  if (typeof value !== "object" || value === null) return false;
+  const { cachedFiles, fraction } = value as Record<string, unknown>;
+  const isFileCount = typeof cachedFiles === "number" && Number.isFinite(cachedFiles) && cachedFiles >= 0;
+  return isFileCount && typeof fraction === "number" && fraction >= 0 && fraction <= 1;
+};
+
 /**
  * Progress of the first-install precache, broadcast by the installing worker
  * before it controls any page. It carries the same totals the warm-up reports
@@ -651,6 +659,7 @@ const listenForOfflinePrecacheProgress = (
       ...(typeof data.transferBytesIncomplete === "boolean"
         ? { transferBytesIncomplete: data.transferBytesIncomplete }
         : {}),
+      ...(isInstallTail(data.fileTail) ? { fileTail: data.fileTail } : {}),
     });
   };
   container.addEventListener("message", onMessage);

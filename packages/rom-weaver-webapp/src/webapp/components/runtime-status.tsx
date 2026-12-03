@@ -2,6 +2,7 @@ import { Globe, MonitorCheck, MonitorDown, MonitorOff, MonitorUp } from "lucide-
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
+import { type OfflineInstallTail, offlineInstallPercent } from "../pwa/offline-install-percent.ts";
 import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import { join } from "./shell-common.tsx";
 import { buildTagVersionText, channelSuffix } from "../build-tag-text.mjs";
@@ -75,6 +76,7 @@ type OfflineWarmupDisplayProgress = {
   cachedFiles?: number;
   /** Human description of the unit the progress event is about. */
   detail?: { kind: string; name: string } | null;
+  fileTail?: OfflineInstallTail;
   /**
    * The install stage that emitted these combined precache and warm-up totals.
    */
@@ -95,20 +97,11 @@ type OfflineWarmupDisplayProgress = {
 
 /**
  * Whole percent for an incomplete install; null when no total is known yet.
- * Both install stages report the same combined byte totals - the app's own
+ * Both install stages report the same combined totals - the app's own
  * precache plus the warm-up set - so one percentage covers the whole install.
- * Entry counts are the fallback for a build with no precache size map (dev, or
- * a host still serving an older weave).
  */
-const offlineWarmupPercent = (progress: OfflineWarmupDisplayProgress | null): number | null => {
-  if (!progress || progress.ready) return null;
-  const wholePercent = (done: number, total: number) => Math.min(99, Math.floor((done / total) * 100));
-  if (progress.totalBytes > 0) return wholePercent(progress.cachedBytes, progress.totalBytes);
-  if (typeof progress.totalFiles === "number" && progress.totalFiles > 0) {
-    return wholePercent(progress.cachedFiles ?? 0, progress.totalFiles);
-  }
-  return null;
-};
+const offlineWarmupPercent = (progress: OfflineWarmupDisplayProgress | null): number | null =>
+  !progress || progress.ready ? null : offlineInstallPercent(progress);
 
 /**
  * Human wording for a warm-up unit, for the status detail line. Prefers the

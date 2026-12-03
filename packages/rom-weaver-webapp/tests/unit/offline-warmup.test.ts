@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createOfflineWarmup } from "../../src/webapp/offline-warmup.ts";
+import { createOfflineWarmup, type WarmupProgress } from "../../src/webapp/offline-warmup.ts";
 import { createOfflineCopyPolicy } from "../../src/webapp/pwa/offline-copy-policy.ts";
+import { offlineInstallPercent } from "../../src/webapp/pwa/offline-install-percent.ts";
 
 const SCOPE = "https://example.test/";
 const EMULATORJS_CACHE = "emulatorjs-4.2.3";
@@ -111,6 +112,8 @@ const createWarmup = async (
     identifyOptionalCacheName: IDENTIFY_CACHE,
     identifyOptionalGroups: await buildGroups(),
     log: () => undefined,
+    // Fixture files are a few bytes, so any small-file budget would fold every file into one pump.
+    roundSmallFileBytes: 0,
     scope: SCOPE,
     ...options,
   });
@@ -337,6 +340,43 @@ describe("offline warm-up (service worker side)", () => {
     expect(state.cachedBytes).toBe(40);
     expect(state.totalFiles).toBe(5 + manifest.files.length + 1);
     expect(state.cachedFiles).toBe(2);
+  });
+
+  it("starts the file-paced tail at the first state sent at 90% or more, and clears it below", async () => {
+    const { attach, record } = (await createWarmup()).installTail;
+    const state = (cachedBytes: number, cachedFiles: number, totalFiles = 100) => ({
+      cachedBytes,
+      cachedFiles,
+      totalBytes: 1000,
+      totalFiles,
+    });
+    expect(record(state(500, 30)).fileTail).toBeUndefined();
+    expect(record(state(950, 60)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    expect(record(state(990, 80)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    // A snapshot gets the current tail and cannot restart or clear it.
+    expect(attach(state(920, 40)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    expect(attach(state(500, 40)).fileTail).toBeUndefined();
+    expect(attach(state(990, 40, 120)).fileTail).toBeUndefined();
+    expect(record(state(990, 80)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    // Evicted files and a changed file total each restart the tail where it stands.
+    expect(record(state(990, 50)).fileTail).toEqual({ cachedFiles: 50, fraction: 0.99 });
+    expect(record(state(990, 55, 120)).fileTail).toEqual({ cachedFiles: 55, fraction: 0.99 });
+    expect(record(state(500, 55, 120)).fileTail).toBeUndefined();
+    expect(record(state(950, 70, 120)).fileTail).toEqual({ cachedFiles: 70, fraction: 0.95 });
+  });
+
+  it("sends the tail with pump progress, and the percentage never drops while bytes cross 90%", async () => {
+    // 92 of 115 bytes are cached before the pump, and the 15 EmulatorJS bytes carry it past 90%.
+    const warmup = await createWarmup(createFetcher(), {
+      precacheState: async () => ({ cachedBytes: 92, cachedFiles: 9, totalBytes: 100, totalFiles: 10 }),
+    });
+    const sent: WarmupProgress[] = [];
+    sent.push(await warmup.runNextUnit((progress) => sent.push(progress)));
+    const percents = sent.map((progress) => offlineInstallPercent(progress) ?? -1);
+    expect(percents).toEqual([...percents].sort((left, right) => left - right));
+    const tailStates = sent.filter((progress) => progress.cachedBytes / progress.totalBytes >= 0.9);
+    expect(tailStates.length).toBeGreaterThan(0);
+    for (const progress of tailStates) expect(progress).toHaveProperty("fileTail");
   });
 
   it("cannot finish offline preparation while app files remain missing", async () => {
@@ -715,6 +755,26 @@ describe("offline warm-up (service worker side)", () => {
       .filter((path) => path.endsWith(".pack"))
       .sort();
     expect(cachedPacks).toEqual(["/assets/identify-3.pack", "/assets/identify-4.pack", "/assets/identify-5.pack"]);
+  });
+
+  it("downloads small EmulatorJS files in one pump without exceeding the batch concurrency", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const fetcher = createFetcher();
+    const base = fetcher.getMockImplementation();
+    fetcher.mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (!url.includes("emulatorjs/data/")) return base ? base(input) : new Response("missing", { status: 404 });
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      active -= 1;
+      return new Response("emulatorjs-asset");
+    });
+    const warmup = await createWarmup(fetcher, { emulatorJsBatchSize: 2, roundSmallFileBytes: 1024 });
+    expect(await warmup.runNextUnit()).toMatchObject({ ready: true });
+    expect(fetchedUrls(fetcher).filter((url) => url.includes("emulatorjs/data/"))).toHaveLength(3);
+    expect(maxActive).toBe(2);
   });
 
   it("caches the rest of an EmulatorJS batch when one file fails and moves it behind the queue", async () => {

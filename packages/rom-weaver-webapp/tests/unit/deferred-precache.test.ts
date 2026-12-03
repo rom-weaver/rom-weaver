@@ -373,6 +373,7 @@ describe("deferred precache", () => {
     const queue = createDeferredPrecache({
       cacheName: CACHE_NAME,
       entries: files,
+      roundSmallFileBytes: 0,
       scope: SCOPE,
       download: async (request) =>
         new Response(
@@ -455,6 +456,30 @@ describe("deferred precache", () => {
       for (const stream of streams.values()) stream.error(new Error("test stream cleanup"));
       await Promise.allSettled([pump]);
     }
+  });
+
+  it.each([
+    { label: "small files fill one pump past the file limit", sizeBytes: 1024, firstPumpFiles: 40 },
+    { label: "large files keep the file limit", sizeBytes: 1024 * 1024, firstPumpFiles: 16 },
+    { label: "files of unknown size keep the file limit", sizeBytes: undefined, firstPumpFiles: 16 },
+  ])("$label, four downloads at a time", async ({ sizeBytes, firstPumpFiles }) => {
+    let active = 0;
+    let maxActive = 0;
+    const queue = createDeferredPrecache({
+      cacheName: CACHE_NAME,
+      entries: Array.from({ length: 40 }, (_, index) => ({ sizeBytes, url: `assets/${index}.bin` })),
+      scope: SCOPE,
+      download: async () => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        active -= 1;
+        return new Response("x");
+      },
+    });
+    await queue.runNextBatch();
+    expect(await queue.state()).toMatchObject({ cachedFiles: firstPumpFiles });
+    expect(maxActive).toBe(4);
   });
 
   it("stops refilling on pause and resumes only missing files in the next pump", async () => {
@@ -778,6 +803,7 @@ describe("deferred precache", () => {
         return new Response("x");
       },
       entries: many,
+      roundSmallFileBytes: 0,
       scope: SCOPE,
     });
 

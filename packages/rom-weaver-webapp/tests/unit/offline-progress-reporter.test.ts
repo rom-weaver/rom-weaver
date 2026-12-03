@@ -27,6 +27,20 @@ describe("offline progress reporter", () => {
     expect(report.mock.calls.map(([progress]) => progress.cachedBytes)).toEqual([30, 40, 50]);
   });
 
+  it("reports files cached in the install's tail while the byte share stays put", async () => {
+    let files = 500;
+    const report = vi.fn();
+    const reporter = createOfflineProgressReporter(
+      async () => ({ ...state(996), cachedFiles: files, fileTail: { cachedFiles: 400, fraction: 0.9 } }),
+      report,
+      vi.fn(),
+    );
+    await reporter.update();
+    files = 600;
+    await reporter.update();
+    expect(report.mock.calls.map(([progress]) => progress.cachedFiles)).toEqual([500, 600]);
+  });
+
   it("coalesces chunks while a read is pending and flushes the latest state", async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
