@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOfflineWarmup, type WarmupProgress } from "../../src/webapp/offline-warmup.ts";
 import { createOfflineCopyPolicy } from "../../src/webapp/pwa/offline-copy-policy.ts";
-import { offlineInstallPercent } from "../../src/webapp/pwa/offline-install-percent.ts";
+import {
+  createOfflineInstallTailTracker,
+  offlineInstallPercent,
+} from "../../src/webapp/pwa/offline-install-percent.ts";
 
 const SCOPE = "https://example.test/";
 const EMULATORJS_CACHE = "emulatorjs-4.2.3";
@@ -62,6 +65,8 @@ const manifest = {
 };
 
 const PACK_BODY = "pack-bytes";
+
+const MIB = 1024 * 1024;
 
 const buildGroups = async () => [
   {
@@ -344,37 +349,102 @@ describe("offline warm-up (service worker side)", () => {
 
   it("starts the file-paced tail at the first state sent at 90% or more, and clears it below", async () => {
     const { attach, record } = (await createWarmup()).installTail;
-    const state = (cachedBytes: number, cachedFiles: number, totalFiles = 100) => ({
+    // Every file weighs 16 KiB on top of its bytes, so sizes are in 16 KiB units: with 900 units of
+    // bytes and 100 files the install weighs 1000 units, and a state's fraction is (bytes + files) / 1000.
+    const unit = 16 * 1024;
+    const state = (cachedUnits: number, cachedFiles: number, totalFiles = 100) => ({
+      cachedBytes: cachedUnits * unit,
+      cachedFiles,
+      totalBytes: 900 * unit,
+      totalFiles,
+    });
+    // The first state fixes the install's start, so it opens empty and nothing is shifted.
+    expect(record(state(0, 0)).fileTail).toBeUndefined();
+    // 470 + 30 of 1000: 50%.
+    expect(record(state(470, 30)).fileTail).toBeUndefined();
+    // 890 + 60 of 1000: 95%.
+    expect(record(state(890, 60)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    // 899 + 91 of 1000: 99%.
+    expect(record(state(899, 91)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    // A snapshot gets the current tail and cannot restart or clear it.
+    // 880 + 40 of 1000: 92%.
+    expect(attach(state(880, 40)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    // 460 + 40 of 1000: 50%.
+    expect(attach(state(460, 40)).fileTail).toBeUndefined();
+    // 899 + 40 of 1020 (120 files): 92%, but the file total differs from the tail's.
+    expect(attach(state(899, 40, 120)).fileTail).toBeUndefined();
+    expect(record(state(899, 91)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
+    // Evicted files and a changed file total each restart the tail where it stands.
+    // 899 + 50 of 1000: 94.9%.
+    expect(record(state(899, 50)).fileTail).toEqual({ cachedFiles: 50, fraction: 0.949 });
+    // 899 + 70 of 1020: 95%.
+    expect(record(state(899, 70, 120)).fileTail).toEqual({ cachedFiles: 70, fraction: 0.95 });
+    // 445 + 55 of 1020: 49%.
+    expect(record(state(445, 55, 120)).fileTail).toBeUndefined();
+    // 894 + 75 of 1020: 95%.
+    expect(record(state(894, 75, 120)).fileTail).toEqual({ cachedFiles: 75, fraction: 0.95 });
+  });
+
+  it("sends counts relative to the install's start, and starts fresh after a complete state", () => {
+    const { attach, record } = createOfflineInstallTailTracker();
+    const state = (cachedBytes: number, cachedFiles: number) => ({
       cachedBytes,
       cachedFiles,
       totalBytes: 1000,
-      totalFiles,
+      totalFiles: 20,
     });
-    expect(record(state(500, 30)).fileTail).toBeUndefined();
-    expect(record(state(950, 60)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
-    expect(record(state(990, 80)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
-    // A snapshot gets the current tail and cannot restart or clear it.
-    expect(attach(state(920, 40)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
-    expect(attach(state(500, 40)).fileTail).toBeUndefined();
-    expect(attach(state(990, 40, 120)).fileTail).toBeUndefined();
-    expect(record(state(990, 80)).fileTail).toEqual({ cachedFiles: 60, fraction: 0.95 });
-    // Evicted files and a changed file total each restart the tail where it stands.
-    expect(record(state(990, 50)).fileTail).toEqual({ cachedFiles: 50, fraction: 0.99 });
-    expect(record(state(990, 55, 120)).fileTail).toEqual({ cachedFiles: 55, fraction: 0.99 });
-    expect(record(state(500, 55, 120)).fileTail).toBeUndefined();
-    expect(record(state(950, 70, 120)).fileTail).toEqual({ cachedFiles: 70, fraction: 0.95 });
+    // An update that kept most files: 850 of 1000 bytes and 17 of 20 files are already cached. Unshifted that
+    // reads (850 + 17 * 16384) / (1000 + 20 * 16384) = 85%.
+    const first = record(state(850, 17));
+    expect(first).toMatchObject({ cachedBytes: 0, cachedFiles: 0, totalBytes: 150, totalFiles: 3 });
+    expect(offlineInstallPercent(first)).toBe(0);
+    // 50 bytes and 1 file past the start: (50 + 16384) / (150 + 3 * 16384) = 16434 / 49302 = 33%.
+    const later = record(state(900, 18));
+    expect(later).toMatchObject({ cachedBytes: 50, cachedFiles: 1, totalBytes: 150, totalFiles: 3 });
+    expect(offlineInstallPercent(later)).toBe(33);
+    expect(attach(state(900, 18))).toMatchObject({ cachedBytes: 50, cachedFiles: 1, totalBytes: 150, totalFiles: 3 });
+    // Evictions below the start clamp at 0 rather than going negative.
+    expect(record(state(800, 16))).toMatchObject({ cachedBytes: 0, cachedFiles: 0, totalBytes: 150, totalFiles: 3 });
+    // A complete state is sent as it is and ends the install.
+    expect(record({ cachedBytes: 1000, cachedFiles: 20, totalBytes: 1000, totalFiles: 20 })).toEqual({
+      cachedBytes: 1000,
+      cachedFiles: 20,
+      totalBytes: 1000,
+      totalFiles: 20,
+    });
+    // The next install starts from its own first state: 300 bytes and 5 files, not 850 and 17.
+    expect(record(state(300, 5))).toMatchObject({ cachedBytes: 0, cachedFiles: 0, totalBytes: 700, totalFiles: 15 });
+    expect(record(state(400, 7))).toMatchObject({ cachedBytes: 100, cachedFiles: 2, totalBytes: 700, totalFiles: 15 });
   });
 
-  it("sends the tail with pump progress, and the percentage never drops while bytes cross 90%", async () => {
-    // 92 of 115 bytes are cached before the pump, and the 15 EmulatorJS bytes carry it past 90%.
-    const warmup = await createWarmup(createFetcher(), {
-      precacheState: async () => ({ cachedBytes: 92, cachedFiles: 9, totalBytes: 100, totalFiles: 10 }),
+  it("sends the tail with pump progress, and the percentage never drops while the install crosses 90%", async () => {
+    // The 18 MiB file carries the install past 90% of its weight, and the 1 MiB file finishes it.
+    const body = {
+      version: EMULATORJS_VERSION,
+      files: [
+        { path: "big.js", sizeBytes: 18 * MIB },
+        { path: "small.js", sizeBytes: MIB },
+      ],
+    };
+    const fetcher = vi.fn(async (input: Request | string) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url.endsWith("emulatorjs/manifest.json")) return Response.json(body);
+      return new Response("emulatorjs-asset");
     });
+    const warmup = await createWarmup(fetcher, { emulatorJsBatchSize: 1, identifyOptionalGroups: [] });
     const sent: WarmupProgress[] = [];
-    sent.push(await warmup.runNextUnit((progress) => sent.push(progress)));
+    while (!sent.at(-1)?.ready) sent.push(await warmup.runNextUnit((progress) => sent.push(progress)));
     const percents = sent.map((progress) => offlineInstallPercent(progress) ?? -1);
     expect(percents).toEqual([...percents].sort((left, right) => left - right));
-    const tailStates = sent.filter((progress) => progress.cachedBytes / progress.totalBytes >= 0.9);
+    // After big.js: (18 MiB + 16 KiB) / (19 MiB + 32 KiB) is about 94.7%.
+    const fileWeight = 16 * 1024;
+    const tailStates = sent.filter(
+      (progress) =>
+        !progress.ready &&
+        (progress.cachedBytes + progress.cachedFiles * fileWeight) /
+          (progress.totalBytes + progress.totalFiles * fileWeight) >=
+          0.9,
+    );
     expect(tailStates.length).toBeGreaterThan(0);
     for (const progress of tailStates) expect(progress).toHaveProperty("fileTail");
   });
@@ -852,6 +922,17 @@ describe("offline warm-up (service worker side)", () => {
     const fallback = fetcher.getMockImplementation();
     fetcher.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.url;
+      // Each file weighs 16 KiB on top of its bytes, so the chunks are MiB to move the percentage.
+      if (url.endsWith("emulatorjs/manifest.json")) {
+        return Response.json({
+          version: EMULATORJS_VERSION,
+          files: [
+            { path: "loader.js", sizeBytes: 3 * MIB },
+            { path: "cores/core.wasm", sizeBytes: 5 },
+            { path: "cores/extra.data", sizeBytes: 7 },
+          ],
+        });
+      }
       if (url.endsWith("/loader.js")) {
         return new Response(
           new ReadableStream<Uint8Array>({
@@ -876,8 +957,8 @@ describe("offline warm-up (service worker side)", () => {
     let keys: ReturnType<typeof vi.spyOn> | undefined;
     try {
       await vi.waitFor(() => expect(controller).toBeDefined());
-      controller?.enqueue(new Uint8Array(1));
-      await vi.waitFor(() => expect(interims).toContain(1));
+      controller?.enqueue(new Uint8Array(MIB));
+      await vi.waitFor(() => expect(interims).toContain(MIB));
       const cache = await cacheStorage.open(EMULATORJS_CACHE);
       const readKeys = cache.keys.bind(cache);
       keys = vi.spyOn(cache, "keys").mockImplementation(async () => {
@@ -885,10 +966,10 @@ describe("offline warm-up (service worker side)", () => {
         return readKeys();
       });
       now += 50;
-      controller?.enqueue(new Uint8Array(1));
-      await vi.waitFor(() => expect(interims).toContain(2));
+      controller?.enqueue(new Uint8Array(MIB));
+      await vi.waitFor(() => expect(interims).toContain(2 * MIB));
       releaseCache();
-      controller?.enqueue(new Uint8Array(1));
+      controller?.enqueue(new Uint8Array(MIB));
       controller?.close();
       expect(await pump).toMatchObject({ cachedFiles: 1 });
     } finally {
@@ -1121,7 +1202,10 @@ describe("offline warm-up install weight", () => {
 
   it("scales in-flight EmulatorJS bytes to the file's weight and caps them at it", async () => {
     let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-    const body = { version: EMULATORJS_VERSION, files: [{ path: "loader.js", sizeBytes: 8, transferSizeBytes: 2 }] };
+    const body = {
+      version: EMULATORJS_VERSION,
+      files: [{ path: "loader.js", sizeBytes: 8 * MIB, transferSizeBytes: 2 * MIB }],
+    };
     const fetcher = vi.fn(async (input: Request | string) => {
       const url = typeof input === "string" ? input : input.url;
       if (url.endsWith("emulatorjs/manifest.json")) return Response.json(body);
@@ -1141,13 +1225,13 @@ describe("offline warm-up install weight", () => {
       cached.push(progress.cachedBytes);
     });
     await vi.waitFor(() => expect(controller).toBeDefined());
-    controller?.enqueue(new Uint8Array(4));
-    await vi.waitFor(() => expect(loaded).toContain(1));
-    controller?.enqueue(new Uint8Array(40));
+    controller?.enqueue(new Uint8Array(4 * MIB));
+    await vi.waitFor(() => expect(loaded).toContain(MIB));
+    controller?.enqueue(new Uint8Array(40 * MIB));
     controller?.close();
     await pump;
-    expect(Math.max(...loaded)).toBe(2);
-    expect(Math.max(...cached)).toBeLessThanOrEqual(2);
+    expect(Math.max(...loaded)).toBe(2 * MIB);
+    expect(Math.max(...cached)).toBeLessThanOrEqual(2 * MIB);
   });
 
   it("scales in-flight pack bytes to the pack's weight", async () => {
@@ -1163,17 +1247,20 @@ describe("offline warm-up install weight", () => {
         }),
       );
     });
-    const warmup = await createWarmup(fetcher, { identifyOptionalGroups: await weightedPack() });
+    const [group] = await weightedPack();
+    const [pack] = group?.packs ?? [];
+    const bigPack = [{ ...group, packs: [{ ...pack, sizeBytes: 10 * MIB, transferSizeBytes: 4 * MIB }] }];
+    const warmup = await createWarmup(fetcher, { identifyOptionalGroups: bigPack });
     await warmup.setIdentifyGroupWanted("optional-computers", true);
     const loaded: number[] = [];
     const pump = warmup.runNextUnit((progress) => loaded.push(progress.unitLoadedBytes ?? 0), ["optional-computers"]);
     await vi.waitFor(() => expect(controller).toBeDefined());
-    controller?.enqueue(new Uint8Array(5));
-    await vi.waitFor(() => expect(loaded).toContain(2));
-    controller?.enqueue(new TextEncoder().encode(PACK_BODY.slice(0, 5)));
+    controller?.enqueue(new Uint8Array(5 * MIB));
+    await vi.waitFor(() => expect(loaded).toContain(2 * MIB));
+    controller?.enqueue(new Uint8Array(5 * MIB));
     controller?.close();
     await pump.catch(() => undefined);
-    expect(Math.max(...loaded)).toBeLessThanOrEqual(4);
+    expect(Math.max(...loaded)).toBeLessThanOrEqual(4 * MIB);
   });
 
   it("does not double-count a cached pack's weight in interim progress", async () => {

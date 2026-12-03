@@ -1,4 +1,4 @@
-/** Byte fraction and cached file count when an install entered its file-paced tail. */
+/** Install fraction and cached file count when an install entered its file-paced tail. */
 type OfflineInstallTail = { cachedFiles: number; fraction: number };
 
 type OfflineInstallCounts = {
@@ -10,7 +10,20 @@ type OfflineInstallCounts = {
 };
 
 /**
- * Byte fraction from which the file count paces the percentage. The last bytes
+ * Bytes each file counts for on top of its download size, for the request round
+ * trip and cache write it costs whatever its size. Without it, an install of many
+ * small files reads as nearly done long before it is.
+ */
+const PER_FILE_INSTALL_BYTES = 16 * 1024;
+
+/** Share of the install's weight cached: download bytes plus {@link PER_FILE_INSTALL_BYTES} per file. */
+const installFraction = ({ cachedBytes, cachedFiles = 0, totalBytes, totalFiles = 0 }: OfflineInstallCounts) => {
+  const total = totalBytes + totalFiles * PER_FILE_INSTALL_BYTES;
+  return total > 0 ? (cachedBytes + cachedFiles * PER_FILE_INSTALL_BYTES) / total : 0;
+};
+
+/**
+ * Install fraction from which the file count paces the percentage. The last bytes
  * are often many small files, and byte progress alone sits at 99% while they
  * download.
  */
@@ -18,60 +31,81 @@ const FILE_PACED_TAIL_START = 0.9;
 
 /**
  * Whole percent of an incomplete offline install, capped at 99; null when no total is known.
- * Bytes pace it until `fileTail` is set; from there the files cached since the tail began
- * pace the rest, and the percent never runs ahead of bytes.
+ * {@link installFraction} paces it until `fileTail` is set; from there the files cached since the tail began
+ * pace the rest, and the percent never runs ahead of that fraction.
  * Entry counts alone are the fallback when no byte total is known.
  */
-const offlineInstallPercent = ({
-  cachedBytes,
-  cachedFiles = 0,
-  fileTail,
-  totalBytes,
-  totalFiles = 0,
-}: OfflineInstallCounts) => {
+const offlineInstallPercent = (counts: OfflineInstallCounts) => {
+  const { cachedFiles = 0, fileTail, totalBytes, totalFiles = 0 } = counts;
   const wholePercent = (fraction: number) => Math.min(99, Math.floor(fraction * 100));
   if (totalBytes <= 0) return totalFiles > 0 ? wholePercent(cachedFiles / totalFiles) : null;
-  const byteFraction = cachedBytes / totalBytes;
+  const weightFraction = installFraction(counts);
   const tailFiles = totalFiles - (fileTail?.cachedFiles ?? totalFiles);
-  if (!fileTail || tailFiles <= 0) return wholePercent(byteFraction);
+  if (!fileTail || tailFiles <= 0) return wholePercent(weightFraction);
   const tailFileFraction = Math.max(0, cachedFiles - fileTail.cachedFiles) / tailFiles;
-  return wholePercent(Math.min(byteFraction, fileTail.fraction + (1 - fileTail.fraction) * tailFileFraction));
+  return wholePercent(Math.min(weightFraction, fileTail.fraction + (1 - fileTail.fraction) * tailFileFraction));
 };
 
 type InstallCounts = { cachedBytes: number; cachedFiles: number; totalBytes: number; totalFiles: number };
 
 /**
- * Tracks the install's `fileTail` for {@link offlineInstallPercent}.
+ * Prepares the progress states an install sends to pages for {@link offlineInstallPercent}.
  *
- * `record` adds the tail to a progress state and MUST see the states progress
- * reporters and pump replies send, in send order. The tail starts at the byte fraction
- * of the first such state at or past {@link FILE_PACED_TAIL_START}, so the percentage
+ * Counts are sent relative to the install's start: the bytes and files already cached
+ * in the first state it records are taken off both the cached and total counts, so the
+ * percent covers only this install's own work. An update keeps most files, and counting
+ * them would open near 100% and sit there while the changed files download. Pages from
+ * the previous build read these counts too, so the shift MUST stay in the counts rather
+ * than in a field only new pages understand. The start resets once a state shows the
+ * install complete.
+ *
+ * `record` also adds the install's `fileTail`, and MUST see the states progress
+ * reporters and pump replies send, in send order. The tail starts at the
+ * {@link installFraction} of the first such state at or past {@link FILE_PACED_TAIL_START}, so the percentage
  * does not drop when it starts. It restarts when the file total changes or files are
  * evicted, and clears below the threshold.
  *
- * `attach` adds the current tail without changing it, for states read outside that
- * order, such as snapshots, which could otherwise restart it.
+ * `attach` shifts the counts and adds the current tail without changing either, for
+ * states read outside that order, such as snapshots, which could otherwise restart it.
  */
 const createOfflineInstallTailTracker = () => {
+  let start: { cachedBytes: number; cachedFiles: number } | null = null;
   let tail: (OfflineInstallTail & { totalFiles: number }) | null = null;
-  const fractionOf = ({ cachedBytes, totalBytes }: InstallCounts) => (totalBytes > 0 ? cachedBytes / totalBytes : 0);
-  const attach = <T extends InstallCounts>(state: T): T & { fileTail?: OfflineInstallTail } => {
-    if (!tail) return state;
-    const isCurrent = tail.totalFiles === state.totalFiles && fractionOf(state) >= FILE_PACED_TAIL_START;
-    if (!isCurrent) return state;
+  const fractionOf = (state: InstallCounts) => (state.totalBytes > 0 ? installFraction(state) : 0);
+  const sinceStart = <T extends InstallCounts>(state: T): T => {
+    if (!start) return state;
+    return {
+      ...state,
+      cachedBytes: Math.max(0, state.cachedBytes - start.cachedBytes),
+      cachedFiles: Math.max(0, state.cachedFiles - start.cachedFiles),
+      totalBytes: Math.max(0, state.totalBytes - start.cachedBytes),
+      totalFiles: Math.max(0, state.totalFiles - start.cachedFiles),
+    };
+  };
+  const withTail = <T extends InstallCounts>(state: T): T & { fileTail?: OfflineInstallTail } => {
+    const isCurrent = tail?.totalFiles === state.totalFiles && fractionOf(state) >= FILE_PACED_TAIL_START;
+    if (!(tail && isCurrent)) return state;
     return { ...state, fileTail: { cachedFiles: tail.cachedFiles, fraction: tail.fraction } };
   };
+  const attach = <T extends InstallCounts>(state: T) => withTail(sinceStart(state));
   const record = <T extends InstallCounts>(state: T): T & { fileTail?: OfflineInstallTail } => {
-    const { cachedFiles, totalFiles } = state;
-    const fraction = fractionOf(state);
-    if (fraction < FILE_PACED_TAIL_START) {
+    if (state.totalBytes > 0 && state.cachedBytes >= state.totalBytes) {
+      start = null;
       tail = null;
       return state;
+    }
+    start ??= { cachedBytes: state.cachedBytes, cachedFiles: state.cachedFiles };
+    const shifted = sinceStart(state);
+    const { cachedFiles, totalFiles } = shifted;
+    const fraction = fractionOf(shifted);
+    if (fraction < FILE_PACED_TAIL_START) {
+      tail = null;
+      return shifted;
     }
     if (!tail || tail.totalFiles !== totalFiles || cachedFiles < tail.cachedFiles) {
       tail = { cachedFiles, fraction, totalFiles };
     }
-    return attach(state);
+    return withTail(shifted);
   };
   return { attach, record };
 };

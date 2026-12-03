@@ -2,7 +2,7 @@
  * A file's share of the offline install progress. Downloads are mostly brotli
  * compressed, so the percentage is weighted by the bytes a file costs to
  * download (`transferSizeBytes`, recorded by the build) rather than by its
- * stored size (`sizeBytes`). Older manifests and the dev server carry only
+ * stored size (`sizeBytes`). Manifests from older builds carry only
  * `sizeBytes`, which then stands in for the weight.
  */
 type InstallWeighted = { sizeBytes?: number; transferSizeBytes?: number };
