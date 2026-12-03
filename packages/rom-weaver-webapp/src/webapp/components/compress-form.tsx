@@ -171,7 +171,7 @@ const CompressForm = ({ pageDrop, onSessionChange }: CompressFormProps) => {
     else if (error) state = "failed";
     else if (output) state = "done";
     else if (files.length) state = "ready";
-    setWorkbenchActivity("compress-form", { state });
+    setWorkbenchActivity("compress-form", { saving: downloadBusy && !busy, state });
   }, [busy, downloadBusy, error, files.length, output, staging]);
 
   useEffect(

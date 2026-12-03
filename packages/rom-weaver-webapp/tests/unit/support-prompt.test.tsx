@@ -81,6 +81,17 @@ describe("SupportPrompt", () => {
     },
   );
 
+  it("waits for every run to end before it opens", () => {
+    renderPrompt();
+    publish("running", OTHER_WORKFLOW);
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(true);
+
+    publish("done", OTHER_WORKFLOW);
+    expect(prompt().hidden).toBe(false);
+  });
+
   it("comes back after a later run once dismissed", () => {
     renderPrompt();
     publish("running");
