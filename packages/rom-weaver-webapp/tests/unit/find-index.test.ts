@@ -47,7 +47,7 @@ const GUIDES = [
 ];
 
 const sources = {
-  donateHref: "https://example.com/donate",
+  supportHref: "/docs/support",
   githubHref: "https://example.com/repo",
   localizer: createLocalizer("en"),
   tabs: TABS,

@@ -817,7 +817,7 @@ test("enabled PPF undo and Identify are named in the nav on desktop and phone", 
     expect(getComputedStyle(document.querySelector(".panel-view-toggle")).display).not.toBe("none");
     // Both layouts list every destination, App's included, under the same groups.
     if (width < 1000) await openMenuSheet();
-    for (const name of ["Docs", "Support", "Settings", "Offline app", "Saves & storage", "Logs"]) {
+    for (const name of ["Docs", "Support the project", "Settings", "Offline app", "Saves & storage", "Logs"]) {
       expect(navRow(name, scope)).toBeTruthy();
     }
     if (width < 1000) {
@@ -1699,7 +1699,7 @@ test("the phone header carries the desktop tools, and Menu carries every destina
   const tiles = [...document.querySelectorAll(".shell-head-tools .tool")];
   expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
     "View source on GitHub",
-    "Support",
+    "Support the project",
     document.querySelector(".desktop-runtime .sub-status").getAttribute("aria-label"),
     "Theme: Match system",
     "Accent: Madder",
@@ -1709,13 +1709,22 @@ test("the phone header carries the desktop tools, and Menu carries every destina
   for (const tile of tiles) expect(getComputedStyle(tile).display).not.toBe("none");
   for (const [label, href] of [
     ["View source on GitHub", "https://github.com/rom-weaver/rom-weaver/"],
-    ["Support", "https://ko-fi.com/brandonocasey"],
+    ["Support the project", "/docs/support"],
   ]) {
     expect(tiles.find((tile) => tile.getAttribute("aria-label") === label).getAttribute("href")).toBe(href);
   }
 
   await openMenuSheet();
-  for (const name of ["Home", "Docs", "GitHub", "Support", "Settings", "Offline app", "Saves & storage", "Logs"]) {
+  for (const name of [
+    "Home",
+    "Docs",
+    "GitHub",
+    "Support the project",
+    "Settings",
+    "Offline app",
+    "Saves & storage",
+    "Logs",
+  ]) {
     expect(navRow(name, ".menu-sheet")).toBeTruthy();
   }
   // Theme and accent stay in the header.
@@ -1727,9 +1736,9 @@ test("the phone header carries the desktop tools, and Menu carries every destina
   );
   expect(document.querySelector(".menu-sheet .sub-status")).toBeNull();
   expect(navRow("GitHub", ".menu-sheet").getAttribute("href")).toBe("https://github.com/rom-weaver/rom-weaver/");
-  expect(navRow("Support", ".menu-sheet").getAttribute("href")).toBe("https://ko-fi.com/brandonocasey");
+  expect(navRow("Support the project", ".menu-sheet").getAttribute("href")).toBe("/docs/support");
   // Support is the one row that is not neutral; every other row shares one ink.
-  const support = navRow("Support", ".menu-sheet");
+  const support = navRow("Support the project", ".menu-sheet");
   const neutral = getComputedStyle(navRow("Docs", ".menu-sheet")).color;
   expect(getComputedStyle(support).color).not.toBe(neutral);
   expect(getComputedStyle(support.querySelector("svg")).color).toBe(getComputedStyle(support).color);

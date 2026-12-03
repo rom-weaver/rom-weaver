@@ -77,10 +77,11 @@ import type { WorkflowTab } from "./components/shell.tsx";
 // Static, unlike the routes: a deploy that is waiting has already replaced
 // the old hashed chunks on the host, so a lazy banner could no longer load.
 import { UpdateBanner } from "./components/update-banner.tsx";
+import { SupportPrompt } from "./components/support-prompt.tsx";
 import { useScreenWakeLock } from "./components/wake-lock-notice.tsx";
 import { resolveHostIngestFiles, subscribeHostIngest } from "./host-ingest.ts";
 import { runAppearanceTransition } from "./appearance-transition.ts";
-import { ABOUT_URL, DONATE_URL, GITHUB_URL, PRIVACY_URL } from "./project-links.ts";
+import { ABOUT_URL, GITHUB_URL, PRIVACY_URL, SUPPORT_URL } from "./project-links.ts";
 import { getSettingsUiState, SETTINGS_FIELD_METADATA } from "./settings/settings-state.ts";
 import { shouldWarnBeforeUnload } from "./unload-guard.ts";
 import type { WebappView } from "./webapp-state-types.ts";
@@ -231,6 +232,9 @@ const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
 const LogDialog = lazy(loadLogDialog);
 const SettingsPanel = lazy(loadSettingsPanel);
 // Only a drop that could go to more than one place opens it, so it stays out of the entry chunk.
+const SupportDialog = lazy(() =>
+  import("./components/support-dialog.tsx").then((module) => ({ default: module.SupportDialog })),
+);
 const DropRouteDialog = lazy(() =>
   import("./components/drop-route-dialog.tsx").then((module) => ({ default: module.DropRouteDialog })),
 );
@@ -575,6 +579,7 @@ function WebappRoot({
   const routeChoiceRef = useRef<(() => void) | null>(null);
   const pageDropIdRef = useRef(0);
   const [dropRoute, setDropRoute] = useState<DropRouteRequest | null>(null);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [saveImport, setSaveImport] = useState<EmulatorSaveImportRequest | null>(null);
   const clearSaveImport = useCallback(() => setSaveImport(null), []);
   const [dropRouting, setDropRouting] = useState<DropRouting | null>(null);
@@ -1089,14 +1094,15 @@ function WebappRoot({
               confirmExternalNavigation={actions.onConfirmExternalNavigation}
               currentTab={notFound ? "" : state.currentView}
               docsSlug={docsSlug}
-              donateHref={DONATE_URL}
               githubHref={GITHUB_URL}
+              supportHref={appPathHref(SUPPORT_URL, resolvedAssetBaseUrl)}
               onAccentChange={actions.onAccentChange}
               commitsSinceVersion={COMMITS_SINCE_VERSION}
               dirty={Boolean(DIRTY_HASH)}
               hasNews={updatedSince.announce}
               onOpenWhatsNew={openWhatsNew}
               onOpenAbout={openAboutTab}
+              onOpenSupport={() => setSupportOpen(true)}
               onOpenLog={openLogsTab}
               onOpenStatus={openStatusTab}
               onOpenStorage={openStorageTab}
@@ -1126,6 +1132,7 @@ function WebappRoot({
             <UrlSessionBanner onRetry={urlSessionBoot.retry} state={urlSessionBoot.state} />
             <PausedGameBanner active={state.currentView !== "test"} onOpenTest={() => handleSelectTab("test")} />
             <ActivityWakeLock pageHasPendingChanges={pageHasPendingChanges} />
+            <SupportPrompt confirmExternalNavigation={actions.onConfirmExternalNavigation} />
             <main className={notFound ? "workbench is-not-found" : "workbench"} id="main-content" tabIndex={-1}>
               {notFound ? (
                 <NotFoundPage onSelectTab={handleSelectTab} />
@@ -1320,6 +1327,15 @@ function WebappRoot({
                   </Suspense>
                 }
                 updateReady={pageUpdate.ready}
+              />
+            </Suspense>
+          ) : null}
+          {supportOpen ? (
+            <Suspense fallback={null}>
+              <SupportDialog
+                confirmExternalNavigation={actions.onConfirmExternalNavigation}
+                onClose={() => setSupportOpen(false)}
+                open
               />
             </Suspense>
           ) : null}

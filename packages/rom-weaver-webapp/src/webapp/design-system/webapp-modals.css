@@ -95,6 +95,123 @@ html:has(.rw-modal) {
 .rw-modal.select-modal .modal-body {
   padding-block-start: var(--sp-s);
 }
+/* Support: large link rows, the first in the thread colour. */
+.rw-modal.support-modal .rw-modal-card {
+  width: min(460px, 100%);
+}
+.rw-modal .support-options {
+  display: grid;
+  gap: var(--sp-s);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.rw-modal .support-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--sp-m);
+  align-items: center;
+  min-block-size: 64px;
+  padding: var(--sp-m);
+  color: var(--ink);
+  text-decoration: none;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-m);
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    transform 0.15s var(--ease);
+}
+@media (hover: hover) {
+  .rw-modal .support-option:hover {
+    background: color-mix(in oklab, var(--thread) 8%, var(--plate));
+    border-color: color-mix(in oklab, var(--thread) 50%, var(--seam));
+    transform: translateY(-1px);
+  }
+}
+.rw-modal .support-option:active {
+  background: color-mix(in oklab, var(--thread) 8%, var(--plate));
+  border-color: color-mix(in oklab, var(--thread) 50%, var(--seam));
+  transform: scale(0.99);
+}
+.rw-modal .support-option:focus-visible {
+  outline: 2px solid var(--thread);
+  outline-offset: 2px;
+}
+.rw-modal .support-option.is-featured {
+  background: color-mix(in oklab, var(--thread) 10%, var(--plate));
+  border-color: color-mix(in oklab, var(--thread) 55%, var(--seam));
+}
+.rw-modal .support-option-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  color: var(--thread-text);
+  background: color-mix(in oklab, var(--thread) 14%, transparent);
+  border-radius: 50%;
+}
+.rw-modal .support-option-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.rw-modal .support-option-text {
+  display: grid;
+  gap: 2px;
+}
+.rw-modal .support-option-label {
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.rw-modal .support-option-note {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.rw-modal .support-option-out {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-3);
+}
+/* Phones: denser rows so the dialog stays a compact card. */
+@media (max-width: 999px) {
+  .rw-modal.support-modal .modal-head {
+    padding: var(--sp-m) var(--sp-l);
+  }
+  .rw-modal.support-modal .modal-sub {
+    font-size: 0.74rem;
+  }
+  .rw-modal.support-modal .modal-body {
+    padding: var(--sp-m);
+  }
+  .rw-modal .support-options {
+    gap: var(--sp-xs);
+  }
+  .rw-modal .support-option {
+    gap: var(--sp-s);
+    min-block-size: 48px;
+    padding: var(--sp-s) var(--sp-m);
+  }
+  .rw-modal .support-option-icon {
+    inline-size: 30px;
+    block-size: 30px;
+  }
+  .rw-modal .support-option-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+  .rw-modal .support-option-label {
+    font-size: 0.86rem;
+  }
+  .rw-modal .support-option-note {
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+  .rw-modal .support-option-out {
+    width: 14px;
+    height: 14px;
+  }
+}
 /* Stack the label over its control when the group, not the viewport, runs
    narrow: the control then takes the group's full width. */
 @container setgroup (max-width: 27rem) {

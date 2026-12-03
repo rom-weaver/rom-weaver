@@ -197,6 +197,7 @@ describe("isLegalDocRoute", () => {
     expect(isLegalDocRoute("docs/about")).toBe(true);
     expect(isLegalDocRoute("docs/notices")).toBe(true);
     expect(isLegalDocRoute("docs/privacy")).toBe(true);
+    expect(isLegalDocRoute("docs/support")).toBe(true);
   });
 
   it("does not flag other routes", () => {

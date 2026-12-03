@@ -331,4 +331,4 @@ const MenuSheet = ({
 };
 
 export type { NavGroup, NavSectionData, WorkflowTab };
-export { MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor };
+export { activateOnClick, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor };

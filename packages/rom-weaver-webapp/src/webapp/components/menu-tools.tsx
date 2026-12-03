@@ -8,6 +8,7 @@ import { runAppearanceTransition } from "../appearance-transition.ts";
 import type { ThemePreference } from "../theme.ts";
 import { useTheme } from "../theme.ts";
 import { Github } from "./shell-common.tsx";
+import { activateOnClick } from "./shell-nav.tsx";
 import { guardExternalClick } from "./runtime-status.tsx";
 
 /** Match system wears the button's auto look: the live sun or moon plus the badge. */
@@ -272,14 +273,17 @@ const AccentTile = ({
 /** Source and support: the project links shared by the desktop and phone chrome. */
 const ProjectTiles = ({
   confirmExternalNavigation,
-  donateHref,
   githubHref,
   localizer,
+  onOpenSupport,
+  supportHref,
 }: {
   confirmExternalNavigation?: (href: string) => Promise<boolean>;
-  donateHref?: string;
   githubHref?: string;
   localizer: Localizer;
+  onOpenSupport?: () => void;
+  /** In-app support page, followed by modified clicks; a plain click opens the dialog. */
+  supportHref?: string;
 }) => {
   const githubLabel = localizer.message("ui.tools.github");
   const supportLabel = localizer.message("ui.footer.donate");
@@ -300,14 +304,14 @@ const ProjectTiles = ({
           </span>
         </a>
       ) : null}
-      {donateHref ? (
+      {supportHref ? (
         <a
           aria-label={supportLabel}
           className="tool tool-project tool-support"
-          href={donateHref}
-          onClick={(event) => guardExternalClick(event, donateHref, confirmExternalNavigation)}
-          rel="noreferrer"
-          target="_blank"
+          href={supportHref}
+          onClick={(event) => {
+            if (onOpenSupport) activateOnClick(event, onOpenSupport);
+          }}
         >
           <Heart aria-hidden="true" />
           <span aria-hidden="true" className="tip">

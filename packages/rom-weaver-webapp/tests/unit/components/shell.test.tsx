@@ -88,7 +88,7 @@ const TABS = [
 const mastheadProps = {
   currentTab: "patcher",
   homeHref: "/",
-  donateHref: "https://example.com/donate",
+  supportHref: "/docs/support",
   githubHref: "https://example.com/repo",
   onOpenWhatsNew: () => undefined,
   onOpenLog: () => undefined,
@@ -127,7 +127,7 @@ describe("Masthead", () => {
       "Docs",
       "What\u2019s new",
       "GitHub",
-      "Support",
+      "Support the project",
       "Apply",
       "Create",
       "PPF undo",
@@ -148,7 +148,7 @@ describe("Masthead", () => {
       "Docs",
       "What\u2019s new",
       "GitHub",
-      "Support",
+      "Support the project",
     ]);
 
     // The brand and Home row both reach the app's base route.
@@ -370,7 +370,7 @@ describe("Masthead", () => {
       Array.from(container.querySelectorAll(`${scope} .tool`)).map((tool) => tool.getAttribute("aria-label"));
     const expected = [
       "View source on GitHub",
-      "Support",
+      "Support the project",
       "Installing offline copy",
       "Theme: Match system",
       "Accent: Madder",
@@ -386,7 +386,7 @@ describe("Masthead", () => {
         ? [previous]
         : Array.from(previous?.querySelectorAll(".tool") ?? []);
       const previousTool = previousTools.at(-1);
-      expect(previousTool?.getAttribute("aria-label")).toBe("Support");
+      expect(previousTool?.getAttribute("aria-label")).toBe("Support the project");
       expect(separator?.nextElementSibling?.querySelector(".tool")?.getAttribute("aria-label")).toBe(
         "Installing offline copy",
       );

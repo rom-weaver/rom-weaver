@@ -59,6 +59,7 @@ const Masthead = ({
   onSelectTab,
   onOpenWhatsNew,
   onOpenAbout,
+  onOpenSupport,
   onOpenLog,
   onOpenStatus,
   onOpenStorage,
@@ -72,7 +73,7 @@ const Masthead = ({
   previewPhoneOverlay = false,
   previewVersionStatus = false,
   confirmExternalNavigation,
-  donateHref,
+  supportHref,
   githubHref,
   updateReady = false,
   version,
@@ -93,6 +94,8 @@ const Masthead = ({
   onSelectTab: (id: string) => void;
   onOpenWhatsNew: () => void;
   onOpenAbout?: () => void;
+  /** Opens the support dialog; the support href stays for modified clicks. */
+  onOpenSupport?: () => void;
   onOpenLog: () => void;
   onOpenStatus: () => void;
   onOpenStorage?: () => void;
@@ -108,7 +111,7 @@ const Masthead = ({
   previewPhoneOverlay?: boolean;
   previewVersionStatus?: boolean;
   confirmExternalNavigation?: (href: string) => Promise<boolean>;
-  donateHref?: string;
+  supportHref?: string;
   githubHref?: string;
   updateReady?: boolean;
   version?: string;
@@ -148,11 +151,11 @@ const Masthead = ({
   const findSources = useMemo(
     () => ({
       baseHref: homeHref,
-      donateHref,
+      supportHref,
       githubHref,
       tabs: tabs.filter((tab) => betaToolsEnabled || !tab.beta),
     }),
-    [betaToolsEnabled, donateHref, githubHref, homeHref, tabs],
+    [betaToolsEnabled, supportHref, githubHref, homeHref, tabs],
   );
   const closeFind = useCallback(() => setFindOpen(false), []);
   /* Menu opens for browsing, so the keyboard stays down; the Find shortcut
@@ -219,6 +222,7 @@ const Masthead = ({
     else if (action.type === "storage") (onOpenStorage ?? onOpenLog)();
     else if (action.type === "logs") onOpenLog();
     else if (action.type === "changelog") onSelectTab("whats-new");
+    else if (action.type === "support") onOpenSupport?.();
     else if (action.type === "external") openExternalFromFind(action.href, confirmExternalNavigation);
   };
   // `/` from anywhere outside a text field, plus the ⌘K / Ctrl+K alias.
@@ -436,15 +440,15 @@ const Masthead = ({
         title: localizer.message("ui.tools.github"),
       });
     }
-    if (donateHref) {
+    if (supportHref) {
       project.entries.push({
         className: "nav-support",
-        external: true,
-        href: donateHref,
+        href: supportHref,
         icon: <Heart aria-hidden="true" />,
         id: "support",
         label: localizer.message("ui.footer.donate"),
-        onExternalClick: (event) => guardExternalClick(event, donateHref, confirmExternalNavigation),
+        onSelect: onOpenSupport,
+        shortLabel: localizer.message("ui.footer.donateShort"),
       });
     }
     return [project, workflowGroup("patches"), workflowGroup("roms"), workflowGroup("files"), device];
@@ -452,13 +456,14 @@ const Masthead = ({
     betaVisible,
     confirmExternalNavigation,
     currentTab,
-    donateHref,
+    supportHref,
     docsSlug,
     githubHref,
     hasNews,
     homeHref,
     localizer,
     onOpenAbout,
+    onOpenSupport,
     onOpenLog,
     onOpenSettings,
     onOpenStatus,
@@ -609,9 +614,10 @@ const Masthead = ({
   const projectTiles = (
     <ProjectTiles
       confirmExternalNavigation={confirmExternalNavigation}
-      donateHref={donateHref}
+      supportHref={supportHref}
       githubHref={githubHref}
       localizer={localizer}
+      onOpenSupport={onOpenSupport}
     />
   );
 

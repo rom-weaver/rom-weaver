@@ -67,6 +67,17 @@
   height: 46px;
   font-size: 0.9rem;
 }
+/* The support prompt's phone tap targets, here for the same layer reason. */
+@media (max-width: 999px) {
+  .rw-app .support-prompt-actions .btn.slim {
+    height: 44px;
+    font-size: 0.86rem;
+  }
+  .rw-app .support-prompt-actions .btn.slim.support-prompt-never {
+    color: var(--ink-2);
+    border-color: var(--seam);
+  }
+}
 .rw-app .btn.danger {
   color: var(--fault);
   background: transparent;
