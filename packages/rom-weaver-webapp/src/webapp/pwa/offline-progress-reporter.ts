@@ -39,8 +39,8 @@ const createOfflineProgressReporter = <T extends OfflineReadyState>(
 };
 
 /**
- * Runs `refresh` after each `request`. Requests made while a run waits fold into it, so at
- * most one run waits behind the running one; the last run starts after the last request.
+ * Runs `refresh` after `request`. Requests made while a run waits join that run.
+ * At most one run waits, and the last run starts after the last request.
  */
 const createCoalescedRefresh = (refresh: () => Promise<void>, onError: (error: unknown) => void) => {
   let isQueued = false;
