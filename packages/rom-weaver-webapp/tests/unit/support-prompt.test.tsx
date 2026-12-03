@@ -1,31 +1,45 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setWorkbenchActivity } from "../../src/lib/activity-store.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { SupportPrompt } from "../../src/webapp/components/support-prompt.tsx";
 
 const WORKFLOW = "support-prompt-test";
+const OTHER_WORKFLOW = "support-prompt-other";
 
-const renderPrompt = () =>
+const renderPrompt = (confirmExternalNavigation?: (href: string) => Promise<boolean>) =>
   render(
     <RomWeaverSettingsProvider settings={{}}>
-      <SupportPrompt />
+      <SupportPrompt confirmExternalNavigation={confirmExternalNavigation} />
     </RomWeaverSettingsProvider>,
   );
 
 const prompt = () => screen.getByTestId("rom-weaver-support-prompt");
 
-const publish = (state: "done" | "idle" | "running") => act(() => setWorkbenchActivity(WORKFLOW, { state }));
+type State = "done" | "failed" | "idle" | "ready" | "running";
+
+const publish = (state: State, workflow = WORKFLOW) => act(() => setWorkbenchActivity(workflow, { state }));
+
+const clickAndSettle = async (element: HTMLElement) => {
+  await act(async () => {
+    fireEvent.click(element);
+    await Promise.resolve();
+  });
+};
 
 describe("SupportPrompt", () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.spyOn(window, "open").mockReturnValue(null);
     publish("idle");
+    publish("idle", OTHER_WORKFLOW);
   });
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     publish("idle");
+    publish("idle", OTHER_WORKFLOW);
   });
 
   it("opens only when a run finishes, and hides again while the next run works", () => {
@@ -50,6 +64,23 @@ describe("SupportPrompt", () => {
     expect(prompt().hidden).toBe(true);
   });
 
+  it.each<[State]>([["ready"], ["failed"], ["done"]])(
+    "follows the run that ended while another tool stays %s",
+    (otherState) => {
+      renderPrompt();
+      publish(otherState, OTHER_WORKFLOW);
+
+      // A cancelled run ends idle, not done.
+      publish("running");
+      publish("idle");
+      expect(prompt().hidden).toBe(true);
+
+      publish("running");
+      publish("done");
+      expect(prompt().hidden).toBe(false);
+    },
+  );
+
   it("comes back after a later run once dismissed", () => {
     renderPrompt();
     publish("running");
@@ -63,13 +94,14 @@ describe("SupportPrompt", () => {
   });
 
   it.each([
-    ["Don’t ask", () => fireEvent.click(screen.getByRole("button", { name: "Don’t ask" }))],
-    ["following a link", () => fireEvent.click(screen.getByRole("link", { name: "Buy coffee" }))],
-  ])("never returns after %s, including after a reload", (_, finish) => {
-    renderPrompt();
+    ["Don’t ask", undefined, () => screen.getByRole("button", { name: "Don’t ask" })],
+    ["following a link", undefined, () => screen.getByRole("link", { name: "Buy coffee" })],
+    ["confirming the leave-page question", async () => true, () => screen.getByRole("link", { name: "Star it" })],
+  ])("never returns after %s, including after a reload", async (_, confirm, control) => {
+    renderPrompt(confirm);
     publish("running");
     publish("done");
-    finish();
+    await clickAndSettle(control());
     expect(prompt().hidden).toBe(true);
 
     publish("running");
@@ -81,5 +113,19 @@ describe("SupportPrompt", () => {
     publish("running");
     publish("done");
     expect(prompt().hidden).toBe(true);
+  });
+
+  it("keeps asking when the leave-page question is declined", async () => {
+    renderPrompt(async () => false);
+    publish("running");
+    publish("done");
+    await clickAndSettle(screen.getByRole("link", { name: "Buy coffee" }));
+    expect(window.open).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { getWorkbenchActivity, subscribeWorkbenchActivity } from "../../lib/activity-store.ts";
+import { useEffect, useState } from "react";
+import { subscribeWorkbenchRunFinish, subscribeWorkbenchRunStart } from "../../lib/activity-store.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { guardExternalClick } from "./runtime-status.tsx";
@@ -37,9 +37,7 @@ const writeSupportPromptDone = (reason: SupportPromptDoneReason) => {
   }
 };
 
-const isWorking = (state: string) => state === "running" || state === "staging";
-
-// The card keeps to two links with short labels, so all three buttons share one row on phones;
+// The card keeps to two links with short labels, so its buttons fit one row on most phones;
 // monthly sponsoring lives in the Support dialog.
 const PROMPT_LABELS: Partial<Record<SupportOptionId, MessageId>> = {
   kofi: "ui.support.coffeeShort",
@@ -61,17 +59,20 @@ const SupportPrompt = ({
   confirmExternalNavigation?: (href: string) => Promise<boolean>;
 }) => {
   const localizer = useUiLocalizer();
-  const activity = useSyncExternalStore(subscribeWorkbenchActivity, getWorkbenchActivity, getWorkbenchActivity);
   const [open, setOpen] = useState(false);
   const [finished, setFinished] = useState(readSupportPromptDone);
-  const previousState = useRef(activity.state);
+  useEffect(() => subscribeWorkbenchRunStart(() => setOpen(false)), []);
   useEffect(() => {
-    const wasWorking = isWorking(previousState.current);
-    previousState.current = activity.state;
-    if (isWorking(activity.state)) setOpen(false);
-    else if (wasWorking && activity.state === "done" && !finished) setOpen(true);
-  }, [activity.state, finished]);
+    if (finished) return undefined;
+    return subscribeWorkbenchRunFinish(() => setOpen(true));
+  }, [finished]);
 
+  // Finishes only once the link really opens, not when the leave-page question is declined.
+  const confirmThenFinish = async (href: string, reason: SupportOptionId) => {
+    const accepted = confirmExternalNavigation ? await confirmExternalNavigation(href) : true;
+    if (accepted) finish(reason);
+    return accepted;
+  };
   // Stays mounted after it finishes, so the closing transition can play.
   const finish = (reason: SupportPromptDoneReason) => {
     writeSupportPromptDone(reason);
@@ -95,10 +96,7 @@ const SupportPrompt = ({
             className={`btn slim support-prompt-${option.id}${index === 0 ? " primary" : ""}`}
             href={option.href}
             key={option.id}
-            onClick={(event) => {
-              finish(option.id);
-              guardExternalClick(event, option.href, confirmExternalNavigation);
-            }}
+            onClick={(event) => guardExternalClick(event, option.href, (href) => confirmThenFinish(href, option.id))}
             rel="noreferrer"
             target="_blank"
           >

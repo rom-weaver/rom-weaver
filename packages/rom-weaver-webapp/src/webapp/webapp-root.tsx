@@ -77,6 +77,7 @@ import type { WorkflowTab } from "./components/shell.tsx";
 // Static, unlike the routes: a deploy that is waiting has already replaced
 // the old hashed chunks on the host, so a lazy banner could no longer load.
 import { UpdateBanner } from "./components/update-banner.tsx";
+import { openSupportDialog, SupportDialogHost } from "./components/support-dialog-host.tsx";
 import { SupportPrompt } from "./components/support-prompt.tsx";
 import { useScreenWakeLock } from "./components/wake-lock-notice.tsx";
 import { resolveHostIngestFiles, subscribeHostIngest } from "./host-ingest.ts";
@@ -232,9 +233,6 @@ const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
 const LogDialog = lazy(loadLogDialog);
 const SettingsPanel = lazy(loadSettingsPanel);
 // Only a drop that could go to more than one place opens it, so it stays out of the entry chunk.
-const SupportDialog = lazy(() =>
-  import("./components/support-dialog.tsx").then((module) => ({ default: module.SupportDialog })),
-);
 const DropRouteDialog = lazy(() =>
   import("./components/drop-route-dialog.tsx").then((module) => ({ default: module.DropRouteDialog })),
 );
@@ -579,7 +577,6 @@ function WebappRoot({
   const routeChoiceRef = useRef<(() => void) | null>(null);
   const pageDropIdRef = useRef(0);
   const [dropRoute, setDropRoute] = useState<DropRouteRequest | null>(null);
-  const [supportOpen, setSupportOpen] = useState(false);
   const [saveImport, setSaveImport] = useState<EmulatorSaveImportRequest | null>(null);
   const clearSaveImport = useCallback(() => setSaveImport(null), []);
   const [dropRouting, setDropRouting] = useState<DropRouting | null>(null);
@@ -1102,7 +1099,7 @@ function WebappRoot({
               hasNews={updatedSince.announce}
               onOpenWhatsNew={openWhatsNew}
               onOpenAbout={openAboutTab}
-              onOpenSupport={() => setSupportOpen(true)}
+              onOpenSupport={openSupportDialog}
               onOpenLog={openLogsTab}
               onOpenStatus={openStatusTab}
               onOpenStorage={openStorageTab}
@@ -1330,15 +1327,7 @@ function WebappRoot({
               />
             </Suspense>
           ) : null}
-          {supportOpen ? (
-            <Suspense fallback={null}>
-              <SupportDialog
-                confirmExternalNavigation={actions.onConfirmExternalNavigation}
-                onClose={() => setSupportOpen(false)}
-                open
-              />
-            </Suspense>
-          ) : null}
+          <SupportDialogHost confirmExternalNavigation={actions.onConfirmExternalNavigation} />
           {dropRoute ? (
             <Suspense fallback={null}>
               <DropRouteDialog

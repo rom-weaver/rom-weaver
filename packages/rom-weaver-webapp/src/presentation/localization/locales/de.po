@@ -5826,7 +5826,7 @@ msgstr "rom-weaver unterstützen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.footer.donate"
-msgstr "Projekt fördern"
+msgstr "Projekt unterstützen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

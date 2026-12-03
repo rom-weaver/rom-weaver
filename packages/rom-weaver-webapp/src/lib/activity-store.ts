@@ -37,6 +37,7 @@ const activities = new Map<string, WorkbenchActivity>();
 let published: WorkbenchActivity = IDLE;
 const listeners = new Set<() => void>();
 const runStartListeners = new Set<(workflowId: string) => void>();
+const runFinishListeners = new Set<(workflowId: string) => void>();
 
 const getWorkbenchActivity = (): WorkbenchActivity => published;
 
@@ -46,6 +47,15 @@ const derivePublished = (): WorkbenchActivity => {
     if (!best || STATE_PRIORITY[entry.state] > STATE_PRIORITY[best.state]) best = entry;
   }
   return best ?? IDLE;
+};
+
+const notifyRunEdges = (workflowId: string, from: WorkbenchActivityState, to: WorkbenchActivityState) => {
+  if (to === "running" && from !== "running") {
+    for (const listener of runStartListeners) listener(workflowId);
+  }
+  if (to === "done" && from === "running") {
+    for (const listener of runFinishListeners) listener(workflowId);
+  }
 };
 
 const setWorkbenchActivity = (
@@ -63,9 +73,7 @@ const setWorkbenchActivity = (
   if (merged.state === "idle") activities.delete(workflowId);
   else activities.set(workflowId, merged);
   // Checked before the published state: a run that starts while another one runs leaves it unchanged.
-  if (merged.state === "running" && previous?.state !== "running") {
-    for (const listener of runStartListeners) listener(workflowId);
-  }
+  notifyRunEdges(workflowId, previous?.state ?? "idle", merged.state);
   const nextPublished = derivePublished();
   if (nextPublished.state === published.state && nextPublished.stage === published.stage) return;
   logger.trace("Workbench activity changed", {
@@ -93,4 +101,21 @@ const subscribeWorkbenchRunStart = (listener: (workflowId: string) => void) => {
   };
 };
 
-export { getWorkbenchActivity, setWorkbenchActivity, subscribeWorkbenchActivity, subscribeWorkbenchRunStart };
+/**
+ * Calls `listener` with the workflow's id each time one of its runs succeeds. Read per workflow,
+ * so another workflow's done, ready, or failed state cannot hide or fake it.
+ */
+const subscribeWorkbenchRunFinish = (listener: (workflowId: string) => void) => {
+  runFinishListeners.add(listener);
+  return () => {
+    runFinishListeners.delete(listener);
+  };
+};
+
+export {
+  getWorkbenchActivity,
+  setWorkbenchActivity,
+  subscribeWorkbenchActivity,
+  subscribeWorkbenchRunFinish,
+  subscribeWorkbenchRunStart,
+};
