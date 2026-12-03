@@ -257,12 +257,25 @@ const aggregatePrereleaseChangelog = (changelog, version, highlights = "") => {
   };
 };
 
+// Only the GitHub release gets this line; CHANGELOG.md, which What's new reads, does not.
+// It MUST NOT contain a `---` line, which delimits the notes in the pull request body.
+const RELEASE_SUPPORT_FOOTER =
+  "Like rom-weaver? [Star it on GitHub](https://github.com/rom-weaver/rom-weaver) or [support the project](https://rom-weaver.com/docs/support).";
+
 const replaceReleasePullRequestNotes = (body, section) => {
   const lines = body.trim().split(/\r?\n/);
   const firstDelimiter = lines.indexOf("---");
   const lastDelimiter = lines.lastIndexOf("---");
   if (firstDelimiter < 0 || lastDelimiter <= firstDelimiter || !section) return body;
-  return [...lines.slice(0, firstDelimiter + 1), "", section.trim(), "", ...lines.slice(lastDelimiter)].join("\n");
+  return [
+    ...lines.slice(0, firstDelimiter + 1),
+    "",
+    section.trim(),
+    "",
+    RELEASE_SUPPORT_FOOTER,
+    "",
+    ...lines.slice(lastDelimiter),
+  ].join("\n");
 };
 
 const highlightsComment = (highlights) =>

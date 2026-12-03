@@ -331,4 +331,7 @@ This PR was generated with Release Please.`;
   assert.match(updated, /full notes/);
   assert.doesNotMatch(updated, /old notes/);
   assert.match(updated, /This PR was generated with Release Please/);
+  assert.match(updated, /full notes\n\nLike rom-weaver\? \[Star it on GitHub\]/);
+  // A rerun over its own output keeps one footer.
+  assert.equal(replaceReleasePullRequestNotes(updated, "## [0.6.0]\n\nfull notes"), updated);
 });
