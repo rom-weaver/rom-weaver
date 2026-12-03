@@ -98,6 +98,21 @@ describe("SupportPrompt", () => {
     expect(prompt().hidden).toBe(false);
   });
 
+  it.each([
+    ["Dismiss", () => screen.getByRole("button", { name: "Dismiss" })],
+    ["Don’t ask", () => screen.getByRole("button", { name: "Don’t ask" })],
+  ])("sends focus back to where it came from when %s closes it", (_, control) => {
+    const origin = document.body.appendChild(document.createElement("button"));
+    renderPrompt();
+    publish("running");
+    publish("done");
+    origin.focus();
+    act(() => control().focus());
+    fireEvent.click(control());
+    expect(document.activeElement).toBe(origin);
+    origin.remove();
+  });
+
   it("comes back after a later run once dismissed", () => {
     renderPrompt();
     publish("running");

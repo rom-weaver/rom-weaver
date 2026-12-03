@@ -3,7 +3,7 @@ import { subscribeWorkbenchRunFinish, subscribeWorkbenchRunStart } from "../../l
 import { createLogger } from "../../lib/logging.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { guardExternalClick } from "./runtime-status.tsx";
-import { BannerDismissButton } from "./shell.tsx";
+import { BannerDismissButton, useReturnFocus } from "./shell.tsx";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { SUPPORT_OPTIONS, type SupportOptionId } from "./support-options.ts";
 
@@ -60,6 +60,7 @@ const SupportPrompt = ({
   const localizer = useUiLocalizer();
   const [open, setOpen] = useState(false);
   const [finished, setFinished] = useState(readSupportPromptDone);
+  const { ref, returnFocus } = useReturnFocus();
   useEffect(() => subscribeWorkbenchRunStart(() => setOpen(false)), []);
   useEffect(() => {
     if (finished) return undefined;
@@ -73,9 +74,13 @@ const SupportPrompt = ({
     return accepted;
   };
   // Stays mounted after it finishes, so the closing transition can play.
+  const close = () => {
+    returnFocus();
+    setOpen(false);
+  };
   const finish = (reason: SupportPromptDoneReason) => {
     writeSupportPromptDone(reason);
-    setOpen(false);
+    close();
     setFinished(true);
   };
   return (
@@ -85,6 +90,7 @@ const SupportPrompt = ({
       data-testid="rom-weaver-support-prompt"
       hidden={!open}
       inert={!open}
+      ref={ref}
     >
       <p className="support-prompt-text">
         <b>{localizer.message("ui.support.promptTitle")}</b> {localizer.message("ui.support.promptDetail")}
@@ -107,7 +113,7 @@ const SupportPrompt = ({
           {localizer.message("ui.support.never")}
         </button>
       </div>
-      <BannerDismissButton label={localizer.message("ui.common.dismiss")} onDismiss={() => setOpen(false)} />
+      <BannerDismissButton label={localizer.message("ui.common.dismiss")} onDismiss={close} />
     </aside>
   );
 };

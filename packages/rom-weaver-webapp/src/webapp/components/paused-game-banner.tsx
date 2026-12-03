@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { isLargeEntry, useEmulatorSession } from "../../public/react/emulator-session-store.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
-import { BannerDismissButton, Reveal } from "./shell.tsx";
+import { BannerDismissButton, Reveal, useReturnFocus } from "./shell.tsx";
 
 /** Warns outside the Test tab that the disc-sized game paused there closes once another action starts. */
 const PausedGameBanner = ({ active, onOpenTest }: { active: boolean; onOpenTest: () => void }) => {
   const localizer = useUiLocalizer();
   const { entries } = useEmulatorSession();
   const [dismissedId, setDismissedId] = useState<string>();
+  const { ref, returnFocus } = useReturnFocus();
   const game = entries.find(isLargeEntry);
   return (
     <Reveal open={active && !!game && game.id !== dismissedId}>
       {game ? (
-        <div className="updates paused-game-banner" data-testid="rom-weaver-paused-game-banner" role="status">
+        <div className="updates paused-game-banner" data-testid="rom-weaver-paused-game-banner" ref={ref} role="status">
           <span className="updates-text">
             <b>{localizer.message("ui.pausedGame.title", { fileName: game.fileName })}</b>{" "}
             {localizer.message("ui.pausedGame.detail")}
@@ -22,7 +23,10 @@ const PausedGameBanner = ({ active, onOpenTest }: { active: boolean; onOpenTest:
           </button>
           <BannerDismissButton
             label={localizer.message("ui.common.dismiss")}
-            onDismiss={() => setDismissedId(game.id)}
+            onDismiss={() => {
+              returnFocus();
+              setDismissedId(game.id);
+            }}
           />
         </div>
       ) : null}

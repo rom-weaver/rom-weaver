@@ -48,8 +48,13 @@ describe("PausedGameBanner", () => {
     expect(screen.queryByRole("status")).toBeNull();
 
     rerender(withSettings(<PausedGameBanner active onOpenTest={() => undefined} />));
+    const origin = document.body.appendChild(document.createElement("button"));
+    origin.focus();
+    act(() => screen.getByRole("button", { name: "Dismiss" }).focus());
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("status")).toBeNull();
+    expect(document.activeElement).toBe(origin);
+    origin.remove();
 
     act(() => addEntry(entry({ fileName: "next.chd", id: "next" })));
     expect(screen.getByRole("status").textContent).toContain("next.chd is paused in Test.");
