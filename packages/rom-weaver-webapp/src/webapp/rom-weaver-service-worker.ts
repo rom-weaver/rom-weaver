@@ -22,6 +22,7 @@ import { createOfflineWarmup } from "./offline-warmup.ts";
 import { createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
 import { prioritizePrecacheInstallRequest } from "./pwa/fetch-priority.ts";
 import { createDeferredPrecache } from "./pwa/deferred-precache.ts";
+import { type InstallWeighted, installCredit, installWeight } from "./pwa/install-weight.ts";
 import { createOfflineCopyPolicy } from "./pwa/offline-copy-policy.ts";
 import { createDocsImagePolicy } from "./pwa/docs-image-format.ts";
 import { cacheWithDownloadLog, fetchWithDownloadLog, observeDownloadTimings } from "./pwa/offline-download-log.ts";
@@ -40,7 +41,7 @@ declare const __REDIRECT_SOURCE_PATHS__: string[];
 declare const __IDENTIFY_OPTIONAL_PACK_GROUPS__: Array<{
   id: string;
   label: string;
-  packs: Array<{ sha256: string; sizeBytes?: number; url: string }>;
+  packs: Array<{ sha256: string; sizeBytes?: number; transferSizeBytes?: number; url: string }>;
   required?: boolean;
 }>;
 
@@ -49,6 +50,7 @@ type OfflinePrecacheEntry = {
   url: string;
   install?: boolean;
   sizeBytes?: number;
+  transferSizeBytes?: number;
 };
 declare let self: ServiceWorkerGlobalScope;
 
@@ -325,28 +327,41 @@ const DEFERRED_MANIFEST = PRECACHE_MANIFEST.filter(
   (entry): entry is OfflinePrecacheEntry => typeof entry !== "string" && entry.install === false,
 );
 
-// Written beside the bundle by the build's manifestTransform, because workbox
-// strips per-entry sizes before injecting the manifest. Absent in dev and on a
-// host serving an older bundle; the warm-up then falls back to entry counts.
+// Written beside the bundle by the build's manifestTransform, since workbox strips per-entry sizes.
+// Absent in dev and on hosts serving an older bundle.
+// The warm-up then falls back to entry counts.
+// Each value is {sizeBytes, transferSizeBytes}; a bare number is a stored size.
 const PRECACHE_SIZES_URL = new URL("precache-sizes.json", self.registration.scope).href;
 
 const precacheEntryPath = (url: string) => new URL(url, self.registration.scope).pathname;
 
-let precacheSizesPromise: Promise<Map<string, number>> | null = null;
+let precacheSizesPromise: Promise<Map<string, InstallWeighted>> | null = null;
 const precacheTransferSizes = createCachedTransferSizeReader();
 
-/** Entry path to byte size, for the entries the build could measure. */
-const loadPrecacheSizes = (): Promise<Map<string, number>> => {
+/** Entry path to stored and download sizes, for the entries the build could measure. */
+const loadPrecacheSizes = (): Promise<Map<string, InstallWeighted>> => {
   if (!precacheSizesPromise) {
     precacheSizesPromise = (async () => {
-      const sizes = new Map<string, number>();
+      const sizes = new Map<string, InstallWeighted>();
+      const validSize = (value: unknown): value is number =>
+        typeof value === "number" && Number.isFinite(value) && value >= 0;
       try {
         const response = await fetchForWarmup(PRECACHE_SIZES_URL);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const parsed: unknown = await response.json();
         if (parsed && typeof parsed === "object") {
-          for (const [url, size] of Object.entries(parsed as Record<string, unknown>)) {
-            if (typeof size === "number" && Number.isFinite(size) && size >= 0) sizes.set(precacheEntryPath(url), size);
+          for (const [url, value] of Object.entries(parsed as Record<string, unknown>)) {
+            const { sizeBytes, transferSizeBytes } = (
+              typeof value === "number" ? { sizeBytes: value } : (value ?? {})
+            ) as {
+              sizeBytes?: unknown;
+              transferSizeBytes?: unknown;
+            };
+            if (!validSize(sizeBytes)) continue;
+            sizes.set(precacheEntryPath(url), {
+              sizeBytes,
+              ...(validSize(transferSizeBytes) ? { transferSizeBytes } : {}),
+            });
           }
         }
       } catch (err) {
@@ -358,6 +373,15 @@ const loadPrecacheSizes = (): Promise<Map<string, number>> => {
     })();
   }
   return precacheSizesPromise;
+};
+
+/** Stored and download sizes of a manifest entry. The build's size file fills what the entry lacks. */
+const precacheEntryWeights = (entry: string | OfflinePrecacheEntry | undefined, fallback?: InstallWeighted) => {
+  const own = typeof entry === "object" ? entry : undefined;
+  return {
+    sizeBytes: own?.sizeBytes ?? fallback?.sizeBytes,
+    transferSizeBytes: own?.transferSizeBytes ?? fallback?.transferSizeBytes,
+  };
 };
 
 /**
@@ -380,13 +404,14 @@ const precacheState = async () => {
   const transferMeasurements: Array<Promise<void>> = [];
   for (const entry of INITIAL_MANIFEST) {
     const path = precacheEntryPath(typeof entry === "string" ? entry : entry.url);
-    const decodedSize = (typeof entry === "string" ? undefined : entry.sizeBytes) ?? sizes.get(path);
-    const size = decodedSize ?? 0;
-    totalBytes += size;
+    const weights = precacheEntryWeights(entry, sizes.get(path));
+    const decodedSize = weights.sizeBytes;
+    const weight = installWeight(weights) ?? 0;
+    totalBytes += weight;
     const key = new URL(typeof entry === "string" ? entry : entry.url, self.registration.scope);
     if (typeof entry !== "string" && entry.revision) key.searchParams.set("__WB_REVISION__", entry.revision);
     if (cachedKeys.has(key.href)) {
-      cachedBytes += size;
+      cachedBytes += weight;
       cachedFiles += 1;
       transferMeasurements.push(
         precacheTransferSizes.read(cache, key.href, decodedSize).then((encodedSize) => {
@@ -412,6 +437,7 @@ let firstInstallInProgress = false;
 let precacheInstalledCount = 0;
 let installStartedAt = 0;
 let precacheInstallFailed = false;
+/** Install weight already credited to each initial entry still downloading, by request URL. */
 const precacheIncomingBytes = new Map<string, number>();
 
 const postToWindowClients = async (message: Record<string, unknown>) => {
@@ -428,7 +454,7 @@ const precacheProgress = createOfflineProgressReporter(
       state.totalBytes,
       state.cachedBytes + [...precacheIncomingBytes.values()].reduce((sum, value) => sum + value, 0),
     );
-    return offlineWarmup.installTail.record(state);
+    return offlineWarmup.installProgress.record(state);
   },
   (state) => postToWindowClients({ action: "offline-precache-progress", ...state, phase: "precache", ready: false }),
   (error) => logServiceWorker("precache progress failed", { error: formatError(error) }),
@@ -464,10 +490,20 @@ const precachePlugin: WorkboxPlugin = {
   async fetchDidSucceed({ event, request, response }) {
     if (event.type !== "install" || !firstInstallInProgress || !response.body || !response.ok) return response;
     precacheIncomingBytes.set(request.url, 0);
+    const sizes = await loadPrecacheSizes();
+    const requested = new URL(request.url);
+    requested.searchParams.delete("__WB_REVISION__");
+    const entry = INITIAL_MANIFEST.find(
+      (candidate) =>
+        precacheEntryPath(typeof candidate === "string" ? candidate : candidate.url) === requested.pathname,
+    );
+    const weighted = precacheEntryWeights(entry, sizes.get(requested.pathname));
+    let loadedBytes = 0;
     const body = response.body.pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, controller) {
-          precacheIncomingBytes.set(request.url, (precacheIncomingBytes.get(request.url) ?? 0) + chunk.byteLength);
+          loadedBytes += chunk.byteLength;
+          precacheIncomingBytes.set(request.url, installCredit(weighted, loadedBytes));
           controller.enqueue(chunk);
           void precacheProgress.update();
         },
@@ -1008,9 +1044,12 @@ const offlineWarmup = createOfflineWarmup({
   fetchForInteractive,
   identifyOptionalCacheName: IDENTIFY_OPTIONAL_CACHE_NAME,
   identifyOptionalGroups: __IDENTIFY_OPTIONAL_PACK_GROUPS__,
+  // Removing the offline copy keeps this cache, and the warm-up's reset clears the start.
+  installStartCacheName: OFFLINE_POLICY_CACHE_NAME,
   log: logServiceWorker,
   policy: offlineCopyPolicy,
   precacheState,
+  precacheVersion: PRECACHE_VERSION,
   scope: self.registration.scope,
 });
 
@@ -1028,7 +1067,7 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
     const enabled = await offlineCopyPolicy.isEnabled();
     if (generation !== appPumpGeneration || !offlineCopyRequestedEnabled || !enabled) {
       return {
-        ...offlineWarmup.installTail.attach(await offlineWarmup.getReadyState()),
+        ...(await offlineWarmup.installProgress.attach(await offlineWarmup.getReadyState())),
         enabled: await offlineCopyPolicy.isEnabled(),
         ready: false,
       };
@@ -1043,7 +1082,7 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
     const baseCachedBytes = baseline.cachedBytes - coreCachedBytes - deferredCachedBytes;
     const progress = createOfflineProgressReporter(
       async () =>
-        offlineWarmup.installTail.record({
+        offlineWarmup.installProgress.record({
           ...baseline,
           cachedBytes: Math.min(baseline.totalBytes, baseCachedBytes + coreCachedBytes + deferredCachedBytes),
           deferredCachedBytes,
@@ -1097,7 +1136,7 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
       await progress.flush();
     }
     if (!downloaded && shouldContinue()) return offlineWarmup.runNextUnit(onInterim);
-    return offlineWarmup.installTail.record({
+    return offlineWarmup.installProgress.record({
       ...(await offlineWarmup.getReadyState()),
       detail: null,
       unit: "app-files",
@@ -1313,6 +1352,9 @@ self.addEventListener("activate", (event) => {
       await runServiceWorkerPhase("delete stale caches", () =>
         Promise.all(cachesToDelete.map((cacheName) => caches.delete(cacheName))),
       );
+      await runServiceWorkerPhase("clear other builds' install starts", () =>
+        offlineWarmup.installProgress.clearOtherBuilds(),
+      );
       offlineCopyRequestedEnabled = await offlineCopyPolicy.isEnabled();
       invalidateOfflineCopyCompleteness();
       if (offlineCopyRequestedEnabled) {
@@ -1411,7 +1453,7 @@ self.addEventListener("message", (event) => {
       .isEnabled()
       .then(async (enabled) => ({
         enabled,
-        state: offlineWarmup.installTail.attach(await offlineWarmup.getReadyState()),
+        state: await offlineWarmup.installProgress.attach(await offlineWarmup.getReadyState()),
       }))
       .then(({ enabled, state }) => ({
         action: "offline-ready-state",

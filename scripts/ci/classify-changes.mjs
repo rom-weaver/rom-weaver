@@ -163,6 +163,7 @@ const WASM_RUNTIME_SUPPORT = new Set([
   "packages/rom-weaver-webapp/src/webapp/offline-warmup.ts",
   "packages/rom-weaver-webapp/src/webapp/pwa/docs-image-format.ts",
   "packages/rom-weaver-webapp/src/webapp/pwa/download-batch.ts",
+  "packages/rom-weaver-webapp/src/webapp/pwa/install-weight.ts",
   "packages/rom-weaver-webapp/src/webapp/pwa/offline-copy-policy.ts",
   "packages/rom-weaver-webapp/src/webapp/pwa/offline-download-log.ts",
   "packages/rom-weaver-webapp/src/webapp/pwa/offline-install-percent.ts",

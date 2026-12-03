@@ -33,7 +33,7 @@ The masthead shows an icon-only offline-status button. Selecting it opens **Offl
 | `active` | **Offline active** | The service worker controls the page and the offline copy (app, emulator cores, and required or selected databases) is cached. |
 | `ready` | **Offline ready** | The offline copy is cached in this browser; the controlling worker state is not yet verified over `MessageChannel`. |
 | `update` | **Update available** | A newer version finished downloading in the background. Reload to switch to it. |
-| `installing` | **Installing app** / **Installing offline copy** | Caching the app precache or background offline assets. When totals are known, the icon shows a progress ring and percentage. |
+| `installing` | **Installing app** / **Installing offline copy** | Caching the app precache or background offline assets. When totals are known, the icon shows a progress ring and percentage. Each file weighs its download size (`transferSizeBytes`), or its stored size if none is recorded. The build records it from the brotli sidecar, or estimates brotli for on-the-fly text. Each file also adds 16 KiB for its request and cache write. Only the work left when the install starts counts, so an update that keeps most files opens at 0%. |
 | `online` | **Offline copy disabled** | **Keep an offline copy** is turned off, so automatic offline downloads are paused. |
 | `disabled` | **Offline support off** | Service-worker offline support is disabled, unavailable in this browser context, or registration failed. |
 

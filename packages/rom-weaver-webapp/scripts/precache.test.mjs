@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { makeTempDir } from "../../../scripts/test-temp-dirs.mjs";
@@ -24,4 +24,33 @@ test("injectPrecacheManifest: an asset over the size limit fails instead of drop
     assert.match(error.message, /assets\/module\.wasm/u);
     return true;
   });
+});
+
+test("injectPrecacheManifest: entries and the size file carry the transfer size beside the stored size", async () => {
+  const distDir = makeTempDir("precache-transfer-");
+  mkdirSync(path.join(distDir, ".vite"), { recursive: true });
+  mkdirSync(path.join(distDir, "assets"), { recursive: true });
+  writeFileSync(
+    path.join(distDir, ".vite", "manifest.json"),
+    JSON.stringify({ "index.html": { file: "assets/index.js" } }),
+  );
+  const text = Buffer.from("rom-weaver ".repeat(2000));
+  writeFileSync(path.join(distDir, "index.html"), text);
+  writeFileSync(path.join(distDir, "assets", "index.js"), text);
+  writeFileSync(path.join(distDir, "assets", "index.js.br"), Buffer.alloc(77));
+  writeFileSync(path.join(distDir, "assets", "module.wasm"), Buffer.alloc(300));
+  const swSrc = path.join(distDir, "sw-template.js");
+  writeFileSync(swSrc, "self.__WB_MANIFEST;\n");
+  const swDest = path.join(distDir, "sw.js");
+
+  await injectPrecacheManifest({ distDir, swDest, swSrc });
+
+  const sizes = JSON.parse(readFileSync(path.join(distDir, "precache-sizes.json"), "utf8"));
+  assert.deepEqual(sizes["assets/index.js"], { sizeBytes: text.length, transferSizeBytes: 77 });
+  assert.equal(sizes["index.html"].sizeBytes, text.length);
+  assert.ok(sizes["index.html"].transferSizeBytes < text.length / 10);
+  assert.deepEqual(sizes["assets/module.wasm"].sizeBytes, 300);
+  assert.ok(sizes["assets/module.wasm"].transferSizeBytes < 300);
+  const injected = readFileSync(swDest, "utf8");
+  assert.match(injected, /transferSizeBytes:\s*77\b|"transferSizeBytes":\s*77\b/u);
 });

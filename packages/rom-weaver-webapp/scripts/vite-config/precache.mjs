@@ -3,21 +3,19 @@ import path from "node:path";
 import { injectManifest } from "workbox-build";
 import { initialPrecacheUrls } from "../offline-downloads.mjs";
 import { revisionUnhashedAssets } from "../precache-revisions.mjs";
+import { expectedTransferBytes } from "./transfer-size.mjs";
 
-// The service worker cannot see how big its own precache is: workbox measures
-// every entry, sums the sizes for its build log, then deletes the field from
-// each entry before injecting the manifest (workbox-build's transform-manifest
-// - ManifestEntry is {integrity?, revision, url}). A manifestTransform runs
-// while the sizes are still there, so this writes them out beside the bundle
-// for the worker to fetch when it installs. Without it the install stage can
-// only count entries, and a 4 MB wasm module weighs the same as a translation
-// file. Emitted at the dist root, which keeps it out of the precache globs.
+// Workbox strips per-entry sizes, so the build writes them to `precache-sizes.json` at the dist root.
+// The root keeps it out of the precache globs.
+// `sizeBytes` is the stored size; `transferSizeBytes` is the bytes the host sends (see transfer-size.mjs).
 const PRECACHE_SIZES_FILENAME = "precache-sizes.json";
 
 const writePrecacheSizes = (distDir) => (manifestEntries) => {
   const sizes = {};
   for (const entry of manifestEntries) {
-    if (typeof entry.size === "number") sizes[entry.url] = entry.size;
+    if (typeof entry.size === "number") {
+      sizes[entry.url] = { sizeBytes: entry.size, transferSizeBytes: entry.transferSizeBytes ?? entry.size };
+    }
   }
   fs.writeFileSync(path.join(distDir, PRECACHE_SIZES_FILENAME), `${JSON.stringify(sizes)}\n`);
   return { manifest: manifestEntries };
@@ -29,6 +27,8 @@ const preparePrecacheEntries = (distDir) => (entries) => {
     ...entry,
     install: initial.has(entry.url),
     sizeBytes: entry.size,
+    // Brotli sidecars exist by now: the sidecar plugin runs before the channel stamp that injects.
+    transferSizeBytes: expectedTransferBytes(path.join(distDir, entry.url)),
   }));
   return { manifest };
 };

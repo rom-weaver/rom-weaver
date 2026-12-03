@@ -862,8 +862,8 @@ describe("offline warm-up client", () => {
     expect(completions).toHaveLength(2);
     expect(completions[0]?.details).toMatchObject({
       cachedFiles: 1,
-      decodedCachedByteCount: 1,
-      decodedTotalByteCount: 2,
+      cachedInstallByteCount: 1,
+      totalInstallByteCount: 2,
       transferredByteCount: 123,
       pendingUnits: 1,
       pumpNumber: 1,

@@ -44,10 +44,15 @@ describe("runtime state with offline warm-up gating", () => {
   });
 
   it("runs both install stages on one byte scale", () => {
-    // Both stages report the same combined totals, so the precache stage and
-    // the warm-up stage read off one percentage instead of restarting.
-    const precache = { cachedBytes: 25, cachedFiles: 3, phase: "precache" as const, ready: false };
-    expect(offlineWarmupPercent({ ...precache, totalBytes: 100, totalFiles: 20 })).toBe(25);
+    // Both stages report the same combined totals.
+    // So the precache and warm-up stages read off one percentage instead of restarting.
+    // Every file weighs 16 KiB on top of its bytes.
+    // Sizes are in 16 KiB units.
+    // 80 units of bytes and 20 files weigh 100.
+    // 22 units of bytes with 3 files cached are 25.
+    const unit = 16 * 1024;
+    const precache = { cachedBytes: 22 * unit, cachedFiles: 3, phase: "precache" as const, ready: false };
+    expect(offlineWarmupPercent({ ...precache, totalBytes: 80 * unit, totalFiles: 20 })).toBe(25);
     expect(offlineWarmupPercent({ cachedBytes: 50, ready: false, totalBytes: 100 })).toBe(50);
     expect(offlineWarmupPercent({ cachedBytes: 100, ready: false, totalBytes: 100 })).toBe(99);
 
@@ -60,13 +65,14 @@ describe("runtime state with offline warm-up gating", () => {
   });
 
   it("names the stage the percent belongs to", () => {
+    // 80 units of 16 KiB bytes and 20 files weigh 100; 15 units and 10 files cached are 25.
     expect(
       installingRuntimeLabel(localizer, {
-        cachedBytes: 25,
+        cachedBytes: 15 * 16 * 1024,
         cachedFiles: 10,
         phase: "precache",
         ready: false,
-        totalBytes: 100,
+        totalBytes: 80 * 16 * 1024,
         totalFiles: 20,
       }),
     ).toBe('ui.runtime.installingAppProgress:{"percent":25}');

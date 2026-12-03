@@ -399,17 +399,38 @@ describe("offlineWarmupPercent", () => {
   });
 
   it("paces the tail by files cached since it began, so a tail of small files does not sit at 99", () => {
-    const install = { ready: false, totalBytes: 1000, totalFiles: 100 };
+    // Every file weighs 16 KiB on top of its bytes.
+    // Sizes are in 16 KiB units.
+    // 900 units of bytes and 100 files weigh 1000.
+    // A state's weight fraction is (cached units + cached files) / 1000.
+    const unit = 16 * 1024;
+    const install = { ready: false, totalBytes: 900 * unit, totalFiles: 100 };
     const fileTail = { cachedFiles: 60, fraction: 0.9 };
-    // 99.6% of the bytes, 20 of the 40 tail files: 90 + 10 * 0.5.
-    expect(offlineWarmupPercent({ ...install, cachedBytes: 996, cachedFiles: 80, fileTail })).toBe(95);
-    expect(offlineWarmupPercent({ ...install, cachedBytes: 996, cachedFiles: 99, fileTail })).toBe(99);
-    // When files lead, or before the tail began, bytes alone set the percent.
-    expect(offlineWarmupPercent({ ...install, cachedBytes: 930, cachedFiles: 99, fileTail })).toBe(93);
-    expect(offlineWarmupPercent({ ...install, cachedBytes: 996, cachedFiles: 80 })).toBe(99);
+    // 896 + 80 is 97.6% of the weight, but 20 of the 40 tail files: 90 + 10 * 0.5.
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 896 * unit, cachedFiles: 80, fileTail })).toBe(95);
+    // 896 + 99 is 99.5% of the weight.
+    // 39 of 40 tail files would allow 99.75, so the weight sets 99.
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 896 * unit, cachedFiles: 99, fileTail })).toBe(99);
+    // When files lead, or before the tail began, the weight alone sets the percent.
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 832 * unit, cachedFiles: 99, fileTail })).toBe(93);
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 896 * unit, cachedFiles: 80 })).toBe(97);
     // A tail that began with every file counted has no files left to pace it.
     const fullTail = { cachedFiles: 100, fraction: 0.95 };
-    expect(offlineWarmupPercent({ ...install, cachedBytes: 960, cachedFiles: 100, fileTail: fullTail })).toBe(96);
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 860 * unit, cachedFiles: 100, fileTail: fullTail })).toBe(
+      96,
+    );
+  });
+
+  it("counts each file's request cost, so many small files do not read as nearly done", () => {
+    // 100 files of 1 KiB and one of 1 MiB: 1,150,976 bytes in 101 files. Every file weighs 16 KiB on top.
+    // The weight is 1,150,976 + 101 * 16,384 = 2,805,760.
+    const install = { ready: false, totalBytes: 100 * 1024 + 1024 * 1024, totalFiles: 101 };
+    // The big file cached, the small ones not: 1,048,576 of the bytes is 91%, but
+    // (1,048,576 + 16,384) / 2,805,760 is 37%.
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 1024 * 1024, cachedFiles: 1 })).toBe(37);
+    // The small files cached, the big one not: 102,400 of the bytes is 8%.
+    // But (102,400 + 100 * 16,384) / 2,805,760 is 62%.
+    expect(offlineWarmupPercent({ ...install, cachedBytes: 100 * 1024, cachedFiles: 100 })).toBe(62);
   });
 
   it("counts a missing cachedFiles as none cached yet", () => {

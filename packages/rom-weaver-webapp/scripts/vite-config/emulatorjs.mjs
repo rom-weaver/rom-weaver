@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { rootDir } from "./paths.mjs";
+import { expectedTransferBytes } from "./transfer-size.mjs";
 
 const EMULATORJS_DATA_PREFIX = "/emulatorjs/data/";
 const EMULATORJS_BIOS_PREFIX = "/emulatorjs/bios/";
@@ -45,7 +46,11 @@ const createEmulatorJsManifest = (assetRoot) => ({
     if (!isRegularFile(sourcePath)) {
       throw new Error(`rom-weaver-emulatorjs: locked asset is missing: ${relativePath}`);
     }
-    return { path: relativePath, sizeBytes: fs.statSync(sourcePath).size };
+    return {
+      path: relativePath,
+      sizeBytes: fs.statSync(sourcePath).size,
+      transferSizeBytes: expectedTransferBytes(sourcePath),
+    };
   }),
 });
 

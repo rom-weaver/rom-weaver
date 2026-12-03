@@ -35,9 +35,15 @@ export const identifyDataSources = Object.fromEntries(
     }),
 );
 const identifyPackGroups = resolveIdentifyPackGroups(identifyDataIndex);
+// Production serves the prebuilt `.br` as the download.
+// The install weighs the file by `brotliBytes`.
+// The raw size caps it and stands in when it is missing.
+const identifyTransferSizeBytes = (system) =>
+  Math.min(system.rawBytes || 0, system.brotliBytes ?? (system.rawBytes || 0));
 const identifyPackEntry = (system) => ({
   sha256: system.sha256,
   sizeBytes: system.rawBytes || 0,
+  transferSizeBytes: identifyTransferSizeBytes(system),
   url: `assets/identify-${system.file}?sha256=${system.sha256}`,
 });
 // A cheat shard installs with the group that owns its platform's pack, so the

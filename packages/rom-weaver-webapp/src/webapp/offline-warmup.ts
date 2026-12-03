@@ -2,7 +2,7 @@
  * The service worker caches EmulatorJS assets and required or selected identify groups in page-paced batches.
  * Progress comes from cached files and unit markers so completed downloads survive worker restarts.
  */
-import { createOfflineInstallTailTracker, type OfflineInstallTail } from "./pwa/offline-install-percent.ts";
+import { createOfflineInstallProgressTracker, type OfflineInstallTail } from "./pwa/offline-install-percent.ts";
 import { createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
 
 import {
@@ -16,8 +16,9 @@ import {
 import { cacheWithDownloadLog } from "./pwa/offline-download-log.ts";
 import type { OfflineCopyPolicy } from "./pwa/offline-copy-policy.ts";
 import { ROUND_SMALL_FILE_BYTES, takeDownloadBatch } from "./pwa/download-batch.ts";
+import { installWeight, weightedByteProgress } from "./pwa/install-weight.ts";
 
-type IdentifyOptionalPack = { sha256: string; sizeBytes?: number; url: string };
+type IdentifyOptionalPack = { sha256: string; sizeBytes?: number; transferSizeBytes?: number; url: string };
 
 type IdentifyOptionalPackGroup = {
   id: string;
@@ -28,7 +29,7 @@ type IdentifyOptionalPackGroup = {
 };
 
 type WarmupUnit =
-  | { kind: "emulatorjs-file"; path: string; sizeBytes: number }
+  | { kind: "emulatorjs-file"; path: string; sizeBytes: number; transferSizeBytes?: number }
   | { kind: "identify-group"; group: IdentifyOptionalPackGroup };
 
 type WarmupBumpTarget = { kind: "emulatorjs" } | { kind: "identify-groups"; groupIds: string[] };
@@ -88,7 +89,7 @@ type WarmupProgress = OfflineReadyState & {
 
 type EmulatorJsManifest = {
   version: string;
-  files: Array<{ path: string; sizeBytes: number }>;
+  files: Array<{ path: string; sizeBytes: number; transferSizeBytes?: number }>;
 };
 
 type WarmupFetcher = (request: Request | string, init?: RequestInit) => Promise<Response>;
@@ -102,6 +103,10 @@ type OfflineWarmupOptions = {
   fetchForInteractive?: WarmupFetcher;
   identifyOptionalCacheName: string;
   identifyOptionalGroups: IdentifyOptionalPackGroup[];
+  /** Cache that keeps the install's progress start across worker restarts. */
+  installStartCacheName: string;
+  /** This build's precache version, so a start stored by another build is not used. */
+  precacheVersion: string;
   log: (message: string, details?: Record<string, unknown>) => void;
   policy?: OfflineCopyPolicy;
   /**
@@ -139,8 +144,8 @@ type OfflineWarmup = {
   serveOptionalIdentifyPack: (request: Request) => Promise<Response>;
   setIdentifyGroupWanted: (groupId: string, wanted: boolean) => Promise<IdentifyGroupState[]>;
   reset: () => void;
-  /** This install's tail tracker; see {@link createOfflineInstallTailTracker}. */
-  installTail: ReturnType<typeof createOfflineInstallTailTracker>;
+  /** This install's progress tracker; see {@link createOfflineInstallProgressTracker}. */
+  installProgress: ReturnType<typeof createOfflineInstallProgressTracker>;
 };
 
 // EmulatorJS downloads one pump runs at once. A pump holds at least this many
@@ -152,6 +157,7 @@ const EMULATORJS_BATCH_SIZE = 6;
 const MAX_GROUP_PACK_FAILURES = 3;
 
 const EMULATORJS_COMPLETE_MARKER_PATH = "/__rom-weaver-emulatorjs-complete__";
+const INSTALL_START_PATH = "/__rom-weaver-install-start__";
 
 const optionalGroupMarkerUrl = (scope: string, groupId: string) =>
   new URL(`/__rom-weaver-identify-group__/${groupId}`, scope).href;
@@ -227,7 +233,7 @@ const fetchVerifiedPack = async (
   if (!response.ok) {
     throw new Error(`ROM identify pack download failed with HTTP ${response.status}: ${pack.url}`);
   }
-  const buffer = await readWithByteProgress(response, onBytes);
+  const buffer = await readWithByteProgress(response, weightedByteProgress(pack, onBytes));
   const verifyStartedAt = performance.now();
   const actualSha256 = await sha256HexOf(buffer);
   log("identify pack checksum complete", {
@@ -263,12 +269,17 @@ const parseEmulatorJsManifest = (value: unknown): EmulatorJsManifest => {
   const isValidSize = (size: unknown): size is number =>
     typeof size === "number" && Number.isSafeInteger(size) && size >= 0;
   const files = record.files.map((entry) => {
-    const file = (entry ?? {}) as { path?: unknown; sizeBytes?: unknown };
+    const file = (entry ?? {}) as { path?: unknown; sizeBytes?: unknown; transferSizeBytes?: unknown };
     if (!(isSafeAssetPath(file.path) && isValidSize(file.sizeBytes)) || paths.has(file.path)) {
       throw new Error("EmulatorJS manifest contains an invalid file");
     }
     paths.add(file.path);
-    return { path: file.path, sizeBytes: file.sizeBytes };
+    // A bad download size only costs the weighting: the stored size stands in for it.
+    return {
+      path: file.path,
+      sizeBytes: file.sizeBytes,
+      ...(isValidSize(file.transferSizeBytes) ? { transferSizeBytes: file.transferSizeBytes } : {}),
+    };
   });
   return { files, version: record.version };
 };
@@ -280,9 +291,11 @@ const createOfflineWarmup = ({
   fetchForInteractive = fetchForWarmup,
   identifyOptionalCacheName,
   identifyOptionalGroups,
+  installStartCacheName,
   log,
   policy,
   precacheState,
+  precacheVersion,
   scope,
   emulatorJsBatchSize = EMULATORJS_BATCH_SIZE,
   roundSmallFileBytes = ROUND_SMALL_FILE_BYTES,
@@ -402,7 +415,7 @@ const createOfflineWarmup = ({
     let files = 0;
     for (const file of manifest.files) {
       if (cachedUrls.has(emulatorJsAssetUrl(file.path))) {
-        bytes += file.sizeBytes;
+        bytes += installWeight(file) ?? 0;
         files += 1;
       }
     }
@@ -415,15 +428,20 @@ const createOfflineWarmup = ({
     let files = 0;
     for (const pack of group.packs) {
       if (cachedUrls.has(new URL(pack.url, scope).href)) {
-        bytes += pack.sizeBytes || 0;
+        bytes += installWeight(pack) ?? 0;
         files += 1;
       }
     }
     return { bytes, files };
   };
 
+  /** Stored size of a group, for the settings list. */
   const groupBytes = (group: IdentifyOptionalPackGroup) =>
     group.packs.reduce((sum, pack) => sum + (pack.sizeBytes || 0), 0);
+
+  /** Install progress weight of a group: what its packs cost to download. */
+  const groupInstallBytes = (group: IdentifyOptionalPackGroup) =>
+    group.packs.reduce((sum, pack) => sum + (installWeight(pack) ?? 0), 0);
 
   const buildQueue = async (): Promise<WarmupUnit[]> => {
     if (policy && !(await policy.isEnabled())) return [];
@@ -445,7 +463,12 @@ const createOfflineWarmup = ({
       const [manifest, cachedUrls] = await Promise.all([loadEmulatorJsManifest(), cachedRequestUrls(emulatorJsCache)]);
       for (const file of manifest.files) {
         if (!cachedUrls.has(emulatorJsAssetUrl(file.path))) {
-          units.push({ kind: "emulatorjs-file", path: file.path, sizeBytes: file.sizeBytes });
+          units.push({
+            kind: "emulatorjs-file",
+            path: file.path,
+            sizeBytes: file.sizeBytes,
+            transferSizeBytes: file.transferSizeBytes,
+          });
         }
       }
       // Runtime requests can cache every file before this marker exists. An empty pump writes the marker.
@@ -472,7 +495,11 @@ const createOfflineWarmup = ({
     return queuePromise;
   };
 
-  const installTail = createOfflineInstallTailTracker();
+  const installProgress = createOfflineInstallProgressTracker({
+    cacheName: installStartCacheName,
+    log,
+    startUrl: new URL(`${INSTALL_START_PATH}?build=${encodeURIComponent(precacheVersion)}`, scope).href,
+  });
   const getReadyState = async (): Promise<OfflineReadyState> => {
     const [emulatorJsCache, identifyCache] = await Promise.all([
       caches.open(emulatorJsCacheName),
@@ -527,7 +554,7 @@ const createOfflineWarmup = ({
     }
     try {
       const manifest = await loadEmulatorJsManifest();
-      const manifestBytes = manifest.files.reduce((sum, file) => sum + file.sizeBytes, 0);
+      const manifestBytes = manifest.files.reduce((sum, file) => sum + (installWeight(file) ?? 0), 0);
       for (const file of manifest.files) {
         const url = emulatorJsAssetUrl(file.path);
         if (emulatorJsReady || cachedEmulatorJsUrls.has(url)) measureTransfer(emulatorJsCache, url, file.sizeBytes);
@@ -561,10 +588,10 @@ const createOfflineWarmup = ({
         const url = new URL(pack.url, scope).href;
         if (installedGroups[index] || cachedIdentifyUrls.has(url)) measureTransfer(identifyCache, url, pack.sizeBytes);
       }
-      totalBytes += groupBytes(group);
+      totalBytes += groupInstallBytes(group);
       totalFiles += group.packs.length;
       if (installedGroups[index]) {
-        cachedBytes += groupBytes(group);
+        cachedBytes += groupInstallBytes(group);
         cachedFiles += group.packs.length;
       } else {
         // Count packs cached by an interrupted install or an on-demand fetch.
@@ -637,7 +664,7 @@ const createOfflineWarmup = ({
       if (policy && (generation !== policy.token() || !(await policy.isEnabled()))) return null;
       if (await cache.match(new URL(pack.url, scope).href)) {
         // Credit cached packs so a resumed group reports continuous progress.
-        onBytes?.(pack.sizeBytes || 0);
+        onBytes?.(installWeight(pack) ?? 0);
         onCached?.();
         continue;
       }
@@ -743,13 +770,13 @@ const createOfflineWarmup = ({
     const cache = await caches.open(emulatorJsCacheName);
     const url = emulatorJsAssetUrl(unit.path);
     if (await cache.match(url)) {
-      onBytes?.(unit.sizeBytes);
+      onBytes?.(installWeight(unit) ?? 0);
       return true;
     }
     if (policy && (generation !== policy.token() || !(await policy.isEnabled()))) return false;
     const response = await fetchForWarmup(url);
     if (!response.ok) throw new Error(`EmulatorJS warm-up download failed with HTTP ${response.status}: ${unit.path}`);
-    const buffer = await readWithByteProgress(response, onBytes);
+    const buffer = await readWithByteProgress(response, weightedByteProgress(unit, onBytes));
     const stored = policy
       ? await policy.write(
           () => cacheWithDownloadLog(cache, url, bufferedResponse(response, buffer, encodedSizeOf(url)), log),
@@ -786,7 +813,8 @@ const createOfflineWarmup = ({
     if (units.some((unit) => unit.kind === "emulatorjs-file")) {
       const cachedUrls = await cachedRequestUrls(await caches.open(emulatorJsCacheName));
       for (const unit of units) {
-        if (unit.kind === "emulatorjs-file" && cachedUrls.has(emulatorJsAssetUrl(unit.path))) total += unit.sizeBytes;
+        if (unit.kind === "emulatorjs-file" && cachedUrls.has(emulatorJsAssetUrl(unit.path)))
+          total += installWeight(unit) ?? 0;
       }
     }
     for (const unit of units) {
@@ -805,7 +833,9 @@ const createOfflineWarmup = ({
       ? { kind: "emulatorjs", name: batchSize > 1 ? `${unit.path} (+${batchSize - 1})` : unit.path }
       : { kind: "identify-group", name: unit.group.label };
 
-  const unitBytes = (unit: WarmupUnit) => (unit.kind === "emulatorjs-file" ? unit.sizeBytes : groupBytes(unit.group));
+  // Install weight, which also budgets a batch: a round's length is download time.
+  const unitBytes = (unit: WarmupUnit) =>
+    unit.kind === "emulatorjs-file" ? (installWeight(unit) ?? 0) : groupInstallBytes(unit.group);
 
   /** A pump downloads one identify group or a bounded EmulatorJS batch. The
    * detail line names the batch's largest file. */
@@ -867,7 +897,7 @@ const createOfflineWarmup = ({
       const progress = createOfflineProgressReporter(
         async () => {
           const unitLoadedBytes = Math.min(loadedBytes, unitTotalBytes || loadedBytes);
-          return installTail.record({
+          return installProgress.record({
             ...baseline,
             cachedBytes: Math.min(baseCachedBytes + unitLoadedBytes, baseline.totalBytes || Number.MAX_SAFE_INTEGER),
             detail,
@@ -946,7 +976,7 @@ const createOfflineWarmup = ({
     pumpChain = run.catch(() => undefined);
     return run.then(async (unit) => {
       const state = await getReadyState();
-      return installTail.record({
+      return installProgress.record({
         ...state,
         detail: unit ? unitDetail(unit) : null,
         unit: unit ? unitLabel(unit) : null,
@@ -1026,6 +1056,7 @@ const createOfflineWarmup = ({
     manifestPromise = null;
     transferSizes.clear();
     failedPackUrls.clear();
+    installProgress.reset();
   };
 
   return {
@@ -1038,7 +1069,7 @@ const createOfflineWarmup = ({
     reset,
     serveOptionalIdentifyPack,
     setIdentifyGroupWanted,
-    installTail,
+    installProgress,
   };
 };
 

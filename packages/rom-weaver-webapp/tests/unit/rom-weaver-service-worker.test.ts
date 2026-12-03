@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_BUILD_VERSION } from "../../src/webapp/build-version.ts";
-import { createOfflineInstallTailTracker } from "../../src/webapp/pwa/offline-install-percent.ts";
+import { createOfflineInstallProgressTracker } from "../../src/webapp/pwa/offline-install-percent.ts";
 
-type PrecacheManifestEntry = string | { revision?: string | null; url: string; install?: boolean; sizeBytes?: number };
+const MIB = 1024 * 1024;
+
+/** Sizes that move the install percentage in whole steps. Every file also weighs 16 KiB. */
+const UNIT = 256 * 1024;
+
+type PrecacheManifestEntry =
+  | string
+  | { revision?: string | null; url: string; install?: boolean; sizeBytes?: number; transferSizeBytes?: number };
 
 type CapturedRoute = {
   handler: (options: { event?: { type: string }; request: Request; url: URL }) => Promise<Response>;
@@ -47,7 +54,7 @@ type WarmupStub = {
   reset: () => void;
   serveOptionalIdentifyPack: (request: Request) => Promise<Response>;
   setIdentifyGroupWanted: (groupId: string, wanted: boolean) => Promise<Array<{ id: string }>>;
-  installTail: ReturnType<typeof createOfflineInstallTailTracker>;
+  installProgress: ReturnType<typeof createOfflineInstallProgressTracker>;
 };
 
 type WarmupConfig = {
@@ -264,7 +271,11 @@ const createWarmupStub = (): WarmupStub => ({
   reset: vi.fn(),
   serveOptionalIdentifyPack: vi.fn(async () => new Response("pack-bytes")),
   setIdentifyGroupWanted: vi.fn(async () => [{ id: "computers" }]),
-  installTail: createOfflineInstallTailTracker(),
+  installProgress: createOfflineInstallProgressTracker({
+    cacheName: "install-start-test",
+    log: () => undefined,
+    startUrl: "https://example.test/__rom-weaver-install-start__",
+  }),
 });
 
 type FetchStub = {
@@ -448,6 +459,18 @@ describe("worker log relay", () => {
     expect(replayed.map((entry) => entry.message)).toContain("install event");
     expect(replayed.every((entry) => entry.queued)).toBe(true);
     expect(replayed[0].timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/u);
+  });
+
+  it("removes install starts other builds left when it activates, and keeps its own", async () => {
+    const harness = await loadWorker();
+    const cache = await harness.cacheStorage.open("install-start-test");
+    const ownStart = "https://example.test/__rom-weaver-install-start__";
+    const otherBuildStart = `${ownStart}?build=older`;
+    await cache.put(ownStart, Response.json({ cachedBytes: 1, cachedFiles: 1 }));
+    await cache.put(otherBuildStart, Response.json({ cachedBytes: 2, cachedFiles: 2 }));
+    await dispatch(harness.scope, "activate");
+    expect(await cache.match(otherBuildStart)).toBeUndefined();
+    expect(await (await cache.match(ownStart))?.json()).toEqual({ cachedBytes: 1, cachedFiles: 1 });
   });
 
   it("replays a held line before the line being logged now", async () => {
@@ -642,7 +665,7 @@ describe("service worker bootstrap", () => {
 
   it("counts a shared download once and streams progress while cache snapshots are blocked", async () => {
     const url = `${APP_ORIGIN}/assets/shared.bin`;
-    const harness = await loadWorker({ manifest: [{ url, install: false, sizeBytes: 10 }] });
+    const harness = await loadWorker({ manifest: [{ url, install: false, sizeBytes: 10 * MIB }] });
     const body = new TransformStream<Uint8Array, Uint8Array>();
     const writer = body.writable.getWriter();
     harness.fetchStub.handlers.set(url, () => new Response(body.readable));
@@ -664,13 +687,16 @@ describe("service worker bootstrap", () => {
     });
     let pump: Promise<void> | undefined;
     try {
-      await writer.write(new Uint8Array(3));
-      expect(await harness.warmup.getReadyState()).toMatchObject({ cachedBytes: 3, ready: false });
+      await writer.write(new Uint8Array(3 * MIB));
+      expect(await harness.warmup.getReadyState()).toMatchObject({ cachedBytes: 3 * MIB, ready: false });
       pump = dispatch(harness.scope, "message", {
         data: { action: "offline-warmup-pump" },
         ports: [{ postMessage: (reply) => replies.push(reply as (typeof replies)[number]) }],
       });
-      await vi.waitFor(() => expect(replies.at(-1)).toMatchObject({ cachedBytes: 3, ready: false }));
+      // MiB-sized chunks, because each file weighs 16 KiB too.
+      // Byte steps under 1% leave the percent unchanged.
+      // The install starts with 3 MiB cached, so counts are sent relative to them.
+      await vi.waitFor(() => expect(replies.at(-1)).toMatchObject({ cachedBytes: 0, ready: false }));
       const readState = vi.mocked(harness.warmup.getReadyState).getMockImplementation();
       vi.mocked(harness.warmup.getReadyState).mockImplementation(async () => {
         await snapshotGate;
@@ -678,13 +704,16 @@ describe("service worker bootstrap", () => {
         return readState();
       });
       now += 50;
-      await writer.write(new Uint8Array(4));
-      await vi.waitFor(() => expect(replies.at(-1)).toMatchObject({ cachedBytes: 7, ready: false }));
+      await writer.write(new Uint8Array(4 * MIB));
+      await vi.waitFor(() => expect(replies.at(-1)).toMatchObject({ cachedBytes: 4 * MIB, ready: false }));
       releaseSnapshot();
-      await writer.write(new Uint8Array(3));
+      await writer.write(new Uint8Array(3 * MIB));
       await writer.close();
       await Promise.all([interactive, pump]);
-      expect(replies.map((reply) => reply.cachedBytes)).toEqual([3, 7, 10, 10, 10]);
+      // Every byte is in before the file is cached.
+      // That state is still sent shifted: 10 - 3 = 7 MiB.
+      // The install ends once the file is cached too, and counts are then sent unshifted.
+      expect(replies.map((reply) => reply.cachedBytes)).toEqual([0, 4 * MIB, 7 * MIB, 10 * MIB, 10 * MIB]);
       expect(replies.at(-1)).toMatchObject({ action: "offline-warmup-progress", ready: true });
     } finally {
       releaseSnapshot();
@@ -696,18 +725,39 @@ describe("service worker bootstrap", () => {
 
   it("sends the install tail with app download progress past 90%", async () => {
     const url = `${APP_ORIGIN}/assets/tail.bin`;
-    const harness = await loadWorker({ manifest: [{ url, install: false, sizeBytes: 10 }] });
+    // A further 1 unit file stays uncached.
+    // The install is never complete, so the tail stays on the replies:
+    // (20 units + 16 KiB) / (21 units + 32 KiB) is about 95%.
+    const harness = await loadWorker({ manifest: [{ url, install: false, sizeBytes: 20 * UNIT }] });
     harness.fetchStub.handlers.set(url, () => new Response("0123456789"));
     vi.mocked(harness.warmup.getReadyState).mockImplementation(async () => {
       const state = await harness.warmupConfig.precacheState();
-      return { ...state, ready: false, pendingUnits: state.totalFiles - state.cachedFiles };
+      return {
+        ...state,
+        pendingUnits: state.totalFiles + 1 - state.cachedFiles,
+        ready: false,
+        totalBytes: state.totalBytes + UNIT,
+        totalFiles: state.totalFiles + 1,
+      };
     });
-    const replies: Array<{ action: string; cachedBytes: number; fileTail?: unknown; totalBytes: number }> = [];
+    const replies: Array<{
+      action: string;
+      cachedBytes: number;
+      cachedFiles: number;
+      fileTail?: unknown;
+      totalBytes: number;
+      totalFiles: number;
+    }> = [];
     await dispatch(harness.scope, "message", {
       data: { action: "offline-warmup-pump" },
       ports: [{ postMessage: (reply) => replies.push(reply as (typeof replies)[number]) }],
     });
-    const tailReplies = replies.filter((reply) => reply.cachedBytes / reply.totalBytes >= 0.9);
+    const fileWeight = 16 * 1024;
+    const tailReplies = replies.filter(
+      (reply) =>
+        (reply.cachedBytes + reply.cachedFiles * fileWeight) / (reply.totalBytes + reply.totalFiles * fileWeight) >=
+        0.9,
+    );
     expect(tailReplies.map((reply) => reply.action)).toEqual(
       expect.arrayContaining(["offline-warmup-interim", "offline-warmup-progress"]),
     );
@@ -2110,7 +2160,19 @@ describe("precache plugin", () => {
   });
 
   it("reports incoming bytes before an install response finishes", async () => {
-    const harness = await loadWorker();
+    // Each file weighs 16 KiB too.
+    // The sizes are 256 KiB units, to move the percentage by whole steps.
+    const harness = await loadWorker({ manifest: [{ url: "assets/app.js", sizeBytes: 12 * UNIT }] });
+    // A fresh object per read.
+    // The install adds its incoming bytes to the state it reads.
+    vi.mocked(harness.warmup.getReadyState).mockImplementation(async () => ({
+      cachedBytes: 40 * UNIT,
+      cachedFiles: 2,
+      pendingUnits: 1,
+      ready: false,
+      totalBytes: 100 * UNIT,
+      totalFiles: 5,
+    }));
     await dispatch(harness.scope, "install", {});
     let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
     const source = new Response(
@@ -2126,11 +2188,77 @@ describe("precache plugin", () => {
       response: source,
     });
     const reader = response?.body?.getReader();
-    streamController?.enqueue(new Uint8Array(12));
-    expect((await reader?.read())?.value?.byteLength).toBe(12);
+    // The first state seen fixes the install's start: 44 units cached, so it reads 0.
+    streamController?.enqueue(new Uint8Array(4 * UNIT));
+    expect((await reader?.read())?.value?.byteLength).toBe(4 * UNIT);
     await vi.waitFor(() =>
       expect(harness.scope.clientMessages).toContainEqual(
-        expect.objectContaining({ action: "offline-precache-progress", cachedBytes: 52, ready: false }),
+        expect.objectContaining({ action: "offline-precache-progress", cachedBytes: 0, ready: false }),
+      ),
+    );
+    // 12 incoming units on top of the 40 cached make 52; relative to the start of 44, 8.
+    streamController?.enqueue(new Uint8Array(8 * UNIT));
+    expect((await reader?.read())?.value?.byteLength).toBe(8 * UNIT);
+    await vi.waitFor(() =>
+      expect(harness.scope.clientMessages).toContainEqual(
+        expect.objectContaining({ action: "offline-precache-progress", cachedBytes: 8 * UNIT, ready: false }),
+      ),
+    );
+    streamController?.close();
+    await reader?.read();
+    await harness.plugin.cacheDidUpdate?.({ request: new Request(`${APP_ORIGIN}/assets/app.js`) });
+  });
+  it("credits incoming install bytes scaled to the entry's transfer size", async () => {
+    const harness = await loadWorker({
+      manifest: [{ url: "assets/app.js", sizeBytes: 100 * UNIT, transferSizeBytes: 25 * UNIT }],
+    });
+    // A fresh object per read.
+    // The install adds its incoming bytes to the state it reads.
+    vi.mocked(harness.warmup.getReadyState).mockImplementation(async () => ({
+      cachedBytes: 40 * UNIT,
+      cachedFiles: 2,
+      pendingUnits: 1,
+      ready: false,
+      totalBytes: 100 * UNIT,
+      totalFiles: 5,
+    }));
+    await dispatch(harness.scope, "install", {});
+    let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const response = await harness.plugin.fetchDidSucceed?.({
+      event: { type: "install" },
+      request: new Request(`${APP_ORIGIN}/assets/app.js`),
+      response: new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            streamController = controller;
+          },
+        }),
+      ),
+    });
+    const reader = response?.body?.getReader();
+    // 4 of 100 decoded units of a 25-unit download credit 1.
+    // So the install starts at 41 cached units.
+    streamController?.enqueue(new Uint8Array(4 * UNIT));
+    await reader?.read();
+    await vi.waitFor(() =>
+      expect(harness.scope.clientMessages).toContainEqual(
+        expect.objectContaining({ action: "offline-precache-progress", cachedBytes: 0 }),
+      ),
+    );
+    streamController?.enqueue(new Uint8Array(36 * UNIT));
+    await reader?.read();
+    // 40 decoded units credit 10: 50 cached, 9 past the start of 41.
+    await vi.waitFor(() =>
+      expect(harness.scope.clientMessages).toContainEqual(
+        expect.objectContaining({ action: "offline-precache-progress", cachedBytes: 9 * UNIT }),
+      ),
+    );
+    streamController?.enqueue(new Uint8Array(160 * UNIT));
+    await reader?.read();
+    // The credit stops at the entry's 25 units: 65 cached, 24 past the start.
+    await vi.waitFor(() =>
+      expect(harness.scope.clientMessages).toContainEqual(
+        expect.objectContaining({ action: "offline-precache-progress", cachedBytes: 24 * UNIT }),
       ),
     );
     streamController?.close();
@@ -2208,29 +2336,40 @@ describe("precache plugin", () => {
     expect(precacheMessages(harness.scope)).toHaveLength(2);
     expect(precacheMessages(harness.scope)[0]).toMatchObject({
       action: "offline-precache-progress",
-      cachedFiles: 2,
+      // The install starts with 2 of 5 files cached.
+      // The counts are sent relative to them.
+      cachedFiles: 0,
       phase: "precache",
       ready: false,
-      totalFiles: 5,
+      totalFiles: 3,
     });
   });
 
   it("sends the install tail with first-install progress past 90%", async () => {
     const harness = await loadWorker();
-    vi.mocked(harness.warmup.getReadyState).mockResolvedValue({
-      cachedBytes: 95,
-      cachedFiles: 4,
-      pendingUnits: 1,
+    // Each file weighs 16 KiB on top of its bytes: with 95 units of bytes and 5 files the install
+    // weighs 100 units. 91 units of bytes and 4 files cached make 95%.
+    const UNIT_BYTES = 16 * 1024;
+    const readyState = (cachedUnits: number, cachedFiles: number) => ({
+      cachedBytes: cachedUnits * UNIT_BYTES,
+      cachedFiles,
+      pendingUnits: 5 - cachedFiles,
       ready: false,
-      totalBytes: 100,
+      totalBytes: 95 * UNIT_BYTES,
       totalFiles: 5,
     });
+    vi.mocked(harness.warmup.getReadyState).mockResolvedValue(readyState(0, 0));
     await dispatch(harness.scope, "install");
-    await harness.plugin.handlerDidComplete?.({
-      event: { type: "install" },
-      request: new Request(APP_SCOPE),
-      response: new Response("ok"),
-    });
+    const completeOne = () =>
+      harness.plugin.handlerDidComplete?.({
+        event: { type: "install" },
+        request: new Request(APP_SCOPE),
+        response: new Response("ok"),
+      });
+    await completeOne();
+    expect(precacheMessages(harness.scope).at(-1)).not.toHaveProperty("fileTail");
+    vi.mocked(harness.warmup.getReadyState).mockResolvedValue(readyState(91, 4));
+    await completeOne();
     expect(precacheMessages(harness.scope).at(-1)).toMatchObject({ fileTail: { cachedFiles: 4, fraction: 0.95 } });
   });
 
@@ -2586,9 +2725,14 @@ describe("offline warm-up messages", () => {
 
   it("keeps the install tail on the reply of a pump discarded by a pause", async () => {
     const harness = await loadWorker();
-    const sent = { cachedBytes: 95, cachedFiles: 3, totalBytes: 100, totalFiles: 5 };
-    harness.warmup.installTail.record(sent);
-    vi.mocked(harness.warmup.getReadyState).mockResolvedValue({ ...sent, pendingUnits: 2, ready: false });
+    // Each file weighs 16 KiB on top of its bytes.
+    // 95 units of bytes and 5 files weigh 100 units.
+    // So 91 units and 4 files cached make 95%.
+    const unitBytes = 16 * 1024;
+    const sent = { cachedBytes: 91 * unitBytes, cachedFiles: 4, totalBytes: 95 * unitBytes, totalFiles: 5 };
+    await harness.warmup.installProgress.record({ ...sent, cachedBytes: 0, cachedFiles: 0 });
+    await harness.warmup.installProgress.record(sent);
+    vi.mocked(harness.warmup.getReadyState).mockResolvedValue({ ...sent, pendingUnits: 1, ready: false });
     let release: () => void = () => undefined;
     vi.mocked(harness.warmup.runNextUnit).mockImplementationOnce(
       () =>
@@ -2603,7 +2747,7 @@ describe("offline warm-up messages", () => {
     try {
       await dispatch(harness.scope, "message", { data: { action: "offline-warmup-pause" } });
       release();
-      expect((await queued).at(-1)).toMatchObject({ fileTail: { cachedFiles: 3, fraction: 0.95 } });
+      expect((await queued).at(-1)).toMatchObject({ fileTail: { cachedFiles: 4, fraction: 0.95 } });
     } finally {
       release();
       await Promise.all([first, queued]);
@@ -2678,20 +2822,25 @@ describe("offline warm-up messages", () => {
 
   it("answers the ready-state query with the install tail without moving it", async () => {
     const harness = await loadWorker();
-    const sent = { cachedBytes: 95, cachedFiles: 3, totalBytes: 100, totalFiles: 5 };
-    harness.warmup.installTail.record(sent);
-    // An older read than the last state sent, with fewer files cached.
+    // Each file weighs 16 KiB on top of its bytes.
+    // 95 units of bytes and 5 files weigh 100 units.
+    // So 91 units and 4 files cached make 95%.
+    const unitBytes = 16 * 1024;
+    const sent = { cachedBytes: 91 * unitBytes, cachedFiles: 4, totalBytes: 95 * unitBytes, totalFiles: 5 };
+    await harness.warmup.installProgress.record({ ...sent, cachedBytes: 0, cachedFiles: 0 });
+    await harness.warmup.installProgress.record(sent);
+    // An older read than the last state sent, with fewer files cached: 90 + 3 of 100 is 93%.
     vi.mocked(harness.warmup.getReadyState).mockResolvedValue({
       ...sent,
-      cachedBytes: 92,
-      cachedFiles: 2,
-      pendingUnits: 3,
+      cachedBytes: 90 * unitBytes,
+      cachedFiles: 3,
+      pendingUnits: 2,
       ready: false,
     });
     await expect(collect(harness, { action: "get-offline-ready-state" })).resolves.toEqual([
-      expect.objectContaining({ cachedBytes: 92, fileTail: { cachedFiles: 3, fraction: 0.95 } }),
+      expect.objectContaining({ cachedBytes: 90 * unitBytes, fileTail: { cachedFiles: 4, fraction: 0.95 } }),
     ]);
-    expect(harness.warmup.installTail.record(sent).fileTail).toEqual({ cachedFiles: 3, fraction: 0.95 });
+    expect((await harness.warmup.installProgress.record(sent)).fileTail).toEqual({ cachedFiles: 4, fraction: 0.95 });
   });
 
   it("throttles the cached-files heartbeat and returns the inventory", async () => {
@@ -2984,6 +3133,45 @@ describe("precache state reported to the warm-up", () => {
       transferBytesIncomplete: false,
     });
     expect(harness.fetchStub.calls[0]?.init).toMatchObject({ priority: "low" });
+  });
+
+  it("weights initial and deferred entries by transfer size, falling back to the stored size", async () => {
+    const harness = await loadWorker({
+      manifest: [
+        { url: "index.html", revision: "r1", sizeBytes: 100, transferSizeBytes: 20 },
+        { url: "assets/app.js", sizeBytes: 50 },
+        { url: "assets/deferred.bin", install: false, sizeBytes: 80, transferSizeBytes: 10 },
+      ],
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(PRECACHE_NAME);
+        await cache.put(new Request(`${APP_ORIGIN}/index.html?__WB_REVISION__=r1`), new Response("<html>"));
+      },
+    });
+    harness.fetchStub.handlers.set(PRECACHE_SIZES_URL, () => new Response("not found", { status: 404 }));
+
+    await expect(harness.warmupConfig.precacheState()).resolves.toMatchObject({
+      cachedBytes: 20,
+      totalBytes: 20 + 50 + 10,
+    });
+  });
+
+  it("reads transfer sizes from the size table when an entry lacks them", async () => {
+    const harness = await loadWorker({
+      manifest: [{ url: "index.html", revision: "r1" }, { url: "assets/app.js" }, { url: "assets/old.js" }],
+    });
+    harness.fetchStub.handlers.set(
+      PRECACHE_SIZES_URL,
+      () =>
+        new Response(
+          JSON.stringify({
+            "assets/app.js": { sizeBytes: 20 },
+            "assets/old.js": 7,
+            "index.html": { sizeBytes: 100, transferSizeBytes: 25 },
+          }),
+        ),
+    );
+
+    await expect(harness.warmupConfig.precacheState()).resolves.toMatchObject({ totalBytes: 25 + 20 + 7 });
   });
 
   it("falls back to entry counts when the size table is missing", async () => {

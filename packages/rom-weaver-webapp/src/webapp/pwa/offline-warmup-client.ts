@@ -434,8 +434,8 @@ const scheduleOfflineWarmup = (options: ScheduleOfflineWarmupOptions = {}): (() 
         logger.debug("offline warm-up pump completed", {
           action: reply.action,
           cachedFiles: reply.cachedFiles,
-          decodedCachedByteCount: reply.cachedBytes,
-          decodedTotalByteCount: reply.totalBytes,
+          cachedInstallByteCount: reply.cachedBytes,
+          totalInstallByteCount: reply.totalBytes,
           transferredByteCount: reply.transferredBytes,
           durationMs: previousPumpCompletedAt - pumpStartedAt,
           pendingUnits: reply.pendingUnits,
