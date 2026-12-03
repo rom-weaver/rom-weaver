@@ -66,7 +66,7 @@ const useReturnFocus = () => {
   }, []);
   const returnFocus = useCallback(() => {
     const origin = originRef.current;
-    if (origin?.isConnected && rootRef.current?.contains(document.activeElement)) origin.focus();
+    if (origin?.isConnected && rootRef.current?.contains(document.activeElement)) origin.focus({ preventScroll: true });
   }, []);
   return { ref, returnFocus };
 };
