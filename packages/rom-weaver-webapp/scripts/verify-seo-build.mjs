@@ -114,6 +114,7 @@ for (const publicPath of [
   "/auth.md",
   "/NOTICE",
   "/WEBAPP_NOTICE",
+  "/emulatorjs/LICENSE",
   "/third_party/licenses/LICENSE-APACHE",
   "/rom-weaver-bundle-v2.schema.json",
   "/rom-weaver-weave-v2.schema.json",

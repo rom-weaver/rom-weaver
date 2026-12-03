@@ -8,8 +8,8 @@ import { brotliCompressBuffer } from "../../../../scripts/wasm/brotli-compress.m
 // everything else (ROMs, emulator cores, zips, png, woff2) raw.
 //
 // Types the host compresses on the fly. Every extension the offline install
-// fetches that is not already compressed belongs here; extensionless files
-// (NOTICE) are plain text.
+// fetches that is not already compressed belongs here. Extensionless files
+// (NOTICE, LICENSE) are served as text by `_headers` (headers.mjs).
 const ON_THE_FLY_EXTENSIONS = new Set([
   ".css",
   ".html",
