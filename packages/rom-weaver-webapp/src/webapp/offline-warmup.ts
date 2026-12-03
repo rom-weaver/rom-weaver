@@ -3,7 +3,7 @@
  * Progress comes from cached files and unit markers so completed downloads survive worker restarts.
  */
 import { createOfflineInstallProgressTracker, type OfflineInstallTail } from "./pwa/offline-install-percent.ts";
-import { createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
+import { createCoalescedRefresh, createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
 
 import {
   bufferedResponse,
@@ -910,23 +910,21 @@ const createOfflineWarmup = ({
         onInterim,
         (error) => log("offline progress failed", { error: error instanceof Error ? error.message : String(error) }),
       );
-      let cacheUpdates = Promise.resolve();
-      onCached = () => {
-        cacheUpdates = cacheUpdates
-          .then(async () => {
-            const state = await getReadyState();
-            baseline.cachedFiles = state.cachedFiles;
-            baseline.pendingUnits = state.pendingUnits;
-            baseline.transferredBytes = state.transferredBytes;
-            baseline.transferBytesIncomplete = state.transferBytesIncomplete;
-            await progress.update(true);
-          })
-          .catch((error) =>
-            log("offline cache progress failed", { error: error instanceof Error ? error.message : String(error) }),
-          );
-      };
+      const cacheRefresh = createCoalescedRefresh(
+        async () => {
+          const state = await getReadyState();
+          baseline.cachedFiles = state.cachedFiles;
+          baseline.pendingUnits = state.pendingUnits;
+          baseline.transferredBytes = state.transferredBytes;
+          baseline.transferBytesIncomplete = state.transferBytesIncomplete;
+          await progress.update(true);
+        },
+        (error) =>
+          log("offline cache progress failed", { error: error instanceof Error ? error.message : String(error) }),
+      );
+      onCached = cacheRefresh.request;
       flushInterims = async () => {
-        await cacheUpdates;
+        await cacheRefresh.settled();
         await progress.flush();
       };
       onBytes = (delta) => {

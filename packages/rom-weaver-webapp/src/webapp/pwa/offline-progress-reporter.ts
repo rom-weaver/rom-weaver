@@ -38,4 +38,24 @@ const createOfflineProgressReporter = <T extends OfflineReadyState>(
   return { update, flush: () => running ?? Promise.resolve() };
 };
 
-export { createOfflineProgressReporter };
+/**
+ * Runs `refresh` after `request`. Requests made while a run waits join that run.
+ * At most one run waits, and the last run starts after the last request.
+ */
+const createCoalescedRefresh = (refresh: () => Promise<void>, onError: (error: unknown) => void) => {
+  let isQueued = false;
+  let runs = Promise.resolve();
+  const request = () => {
+    if (isQueued) return;
+    isQueued = true;
+    runs = runs
+      .then(() => {
+        isQueued = false;
+        return refresh();
+      })
+      .catch(onError);
+  };
+  return { request, settled: () => runs };
+};
+
+export { createCoalescedRefresh, createOfflineProgressReporter };
