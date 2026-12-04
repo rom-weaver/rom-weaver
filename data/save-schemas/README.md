@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1369 profiles: the original seven game-family definitions and 1347 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1372 profiles: the original seven game-family definitions and 1350 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -114,6 +114,7 @@ These profiles require explicit game selection and a game-made template. They ex
 | Banjo-Tooie | 3 | Canonical 2 KiB N64 EEPROM | Egg, feather, honeycomb, glowbo, and other inventory counters; fixed file profiles |
 | Donkey Kong 64 | 3 | Canonical 2 KiB N64 EEPROM | Health, characters, basic moves, coins, banana fairies, battle crowns, boss keys, and locks; fixed file profiles |
 | Pokémon Snap | 2 | Canonical 128 KiB N64 FlashRAM | Challenge scores, furthest unlocked course with its mirrored word, and control options; Europe/USA/Australia and Japan profiles |
+| Mystical Ninja Starring Goemon | 3 | Controller Pak note, or a raw 3,840-byte note | Location, character roster and powers, items, castles, fortune dolls, and visited places in each occupied slot; CRC repair per slot; Europe, USA, and Japan profiles |
 | Mystical Ninja 2 Starring Goemon, Japan | 4 | Canonical 32 KiB N64 SRAM | Sound in the options record; location, character roster, powers, costumes, and per-player stats in each occupied slot; CRC repair per record |
 | Tekken | 45 | Single-block save in a raw 128 KiB PS1 card | Difficulty and character unlocks |
 | Rayman | 45 | Single-block save in a raw 128 KiB PS1 card | Lives and Tings |
@@ -137,7 +138,9 @@ These profiles require explicit game selection and a game-made template. They ex
 
 The additional save editors table lists 46 titles and 1078 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects an exact product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile and accepts only five contiguous, ascending blocks; other multi-block saves, standalone save exports, and PC ports remain unsupported. DexDrive and Virtual Game Station card wrappers are preserved by the existing container layer.
 
-Mystical Ninja 2 Starring Goemon covers the Japanese cartridge-SRAM layout from [Game Tools Collection revision `15d71340c3f1717745139c2e0774510cd37dfbdd`](https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd/src/lib/templates/mystical-ninja-2-starring-goemon/saveEditor). The USA and Europe versions, and the other Nintendo 64 games in that revision that store their data only in Controller Pak notes, are not covered because the schema layer has no Controller Pak note container.
+Mystical Ninja 2 Starring Goemon covers the Japanese cartridge-SRAM layout from [Game Tools Collection revision `15d71340c3f1717745139c2e0774510cd37dfbdd`](https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd/src/lib/templates/mystical-ninja-2-starring-goemon/saveEditor). The USA and Europe versions, and the other Nintendo 64 games in that revision that store their data only in Controller Pak notes, are not covered by this module. Mystical Ninja Starring Goemon is covered separately.
+
+Mystical Ninja Starring Goemon covers the Controller Pak note layout from [Game Tools Collection revision `ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/mystical-ninja-starring-goemon/saveEditor). A profile reads the game's note from a 32 KiB Controller Pak and writes edits back into the same pages. It also accepts a raw note of 3,840 bytes.
 
 The PlayStation role-playing batch adds five titles and 375 profiles. Chrono Cross is not included: its slot data is stored in a bespoke bit-packed compressed stream that cannot be rewritten without a verified codec. The Silent Hill profiles omit the options section, which the game copies into every Silent Hill block. They expose only populated slots, in the order the game lists them. Resident Evil excludes the Windows port.
 

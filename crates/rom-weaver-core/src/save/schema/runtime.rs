@@ -14,6 +14,9 @@ pub struct Runtime {
     pub known_rom_sha1: Vec<String>,
     pub checksum_sizes: Vec<u16>,
     pub logical_size: Option<usize>,
+    /// Four-byte note serial. When set, a Controller Pak input is read through the note that
+    /// carries it; any other input is a raw save.
+    pub controller_pak: Option<String>,
     pub layout: Option<Layout>,
     pub recognition: Option<Recognition>,
     pub checks: Vec<Check>,

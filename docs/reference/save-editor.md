@@ -47,7 +47,7 @@ The Save Editor changes persistent game data. It does not change emulator save s
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1347 fixed profiles for 100 title groups. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1350 fixed profiles for 101 title groups. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Editable fields
 
@@ -141,11 +141,13 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1369 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1347 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1372 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1350 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
-The 1347 additional profiles require explicit game selection. The original game families retain automatic recognition.
+The 1350 additional profiles require explicit game selection. The original game families retain automatic recognition.
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. A compatible physical format or save size does not make an unrecognized game editable.
+
+Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the 32 KiB pak and writes edits back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected.
 
 The built-in definitions use the shared storage, layout, checksum, recovery, and text engines. Game-specific Rust callbacks implement rules that need conditional fields, checked arithmetic, or linked writes. The CLI and browser use the same registry and editing engine.
 

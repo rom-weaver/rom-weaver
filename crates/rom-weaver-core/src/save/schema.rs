@@ -1,4 +1,5 @@
 pub(super) mod catalog;
+mod controller_pak;
 mod definition;
 pub mod field;
 pub mod generation;
@@ -7,7 +8,11 @@ pub mod generation;
 mod schema_catalog_tests;
 #[cfg(test)]
 mod tests;
+use controller_pak::{ControllerPakNote, NoteLookup};
 use generation::{Generation, GenerationDefinition};
+#[cfg(test)]
+#[path = "../../tests/unit/schema_controller_pak.rs"]
+mod controller_pak_tests;
 pub mod layout;
 pub mod rules;
 #[cfg(test)]
@@ -106,18 +111,10 @@ impl SchemaSaveHandler {
     }
 
     pub fn recognize(&self, input: &SaveDetectionInput) -> SaveRecognition {
-        if self.game.runtime.require_selection
-            && input.selected_game.as_deref() != Some(&self.game.id)
-        {
-            return SaveRecognition {
-                outcome: SaveRecognitionOutcome::Unsupported {
-                    reasons: vec![SaveRecognitionReason::UnsupportedLayout],
-                },
-                candidates: Vec::new(),
-                reasons: vec![SaveRecognitionReason::UnsupportedLayout],
-            };
-        }
-        let input = self.game.unpadded_input(input);
+        let Some(windowed) = self.game.recognition_window(input) else {
+            return unsupported_layout();
+        };
+        let input = self.game.unpadded_input(&windowed);
         if self.game.runtime.recognition.is_some() {
             return self.game.recognize_configured(&input);
         }
@@ -190,9 +187,10 @@ impl SchemaSaveHandler {
         game: &SaveGameIdentity,
     ) -> Result<SaveDocument> {
         self.game.check_identity(game)?;
+        let (windowed, _) = self.game.pak_window(input)?;
         let mut document = self
             .game
-            .parse_document(&self.game.unpadded_input(input), game)?;
+            .parse_document(&self.game.unpadded_input(&windowed), game)?;
         document.save_size = input.bytes.len() as u32;
         Ok(document)
     }
@@ -204,11 +202,15 @@ impl SchemaSaveHandler {
         edits: &[SaveEdit],
         dry_run: bool,
     ) -> Result<SaveEditResult> {
-        let normalized = self.game.unpadded_input(input);
+        let (windowed, note) = self.game.pak_window(input)?;
+        let normalized = self.game.unpadded_input(&windowed);
         let mut result = self.game.apply_edits(&normalized, game, edits, dry_run)?;
         result.document.save_size = input.bytes.len() as u32;
         if let Some(bytes) = &mut result.bytes {
-            bytes.extend_from_slice(&input.bytes[normalized.bytes.len()..]);
+            bytes.extend_from_slice(&windowed.bytes[normalized.bytes.len()..]);
+            if let Some(note) = note {
+                *bytes = note.write(&input.bytes, bytes)?;
+            }
         }
         Ok(result)
     }
@@ -558,6 +560,12 @@ impl GameSchema {
                 .unwrap_or_else(|| "schema-v1".into()),
             supported_save_sizes: std::iter::once(self.save_size)
                 .chain(self.padded_sizes.iter().copied())
+                .chain(
+                    self.runtime
+                        .controller_pak
+                        .is_some()
+                        .then_some(controller_pak::PAK_SIZE),
+                )
                 .map(|size| size as u32)
                 .collect(),
             known_rom_sha1: self.runtime.known_rom_sha1.clone(),
@@ -582,6 +590,51 @@ impl GameSchema {
             bytes,
             selected_game: Some(self.id.clone()),
             rom_sha1: None,
+        }
+    }
+
+    /// The input as recognition sees it, or `None` when the game needs a selection the input lacks or
+    /// the Controller Pak holds no usable note.
+    fn recognition_window<'a>(
+        &self,
+        input: &'a SaveDetectionInput,
+    ) -> Option<Cow<'a, SaveDetectionInput>> {
+        let unselected = self.runtime.require_selection
+            && input.selected_game.as_deref() != Some(self.id.as_str());
+        if unselected {
+            return None;
+        }
+        self.pak_window(input).ok().map(|(windowed, _)| windowed)
+    }
+
+    /// Cuts the game's note out of a Controller Pak input so the schema sees the note alone. Other
+    /// inputs pass through unchanged. The returned note writes the edited bytes back into the pak.
+    fn pak_window<'a>(
+        &self,
+        input: &'a SaveDetectionInput,
+    ) -> Result<(Cow<'a, SaveDetectionInput>, Option<ControllerPakNote>)> {
+        let Some(serial) = &self.runtime.controller_pak else {
+            return Ok((Cow::Borrowed(input), None));
+        };
+        match ControllerPakNote::find(&input.bytes, serial) {
+            NoteLookup::NotPak => Ok((Cow::Borrowed(input), None)),
+            NoteLookup::Missing => Err(validation(
+                "save_note_missing",
+                "the Controller Pak has no note for this game",
+            )),
+            NoteLookup::Ambiguous => Err(validation(
+                "save_note_ambiguous",
+                "the Controller Pak has several notes for this game",
+            )),
+            NoteLookup::Found(note) => {
+                trace!(game = %self.id, serial, pages = note.len() / 0x100, "read a Controller Pak note");
+                let window = SaveDetectionInput {
+                    bytes: note.read(&input.bytes),
+                    selected_game: input.selected_game.clone(),
+                    rom_sha1: input.rom_sha1.clone(),
+                };
+                Ok((Cow::Owned(window), Some(note)))
+            }
         }
     }
 
@@ -1725,6 +1778,16 @@ fn invalid(message: &str) -> RomWeaverError {
 fn invalid_owned(message: String) -> RomWeaverError {
     RomWeaverError::Validation(message)
 }
+fn unsupported_layout() -> SaveRecognition {
+    SaveRecognition {
+        outcome: SaveRecognitionOutcome::Unsupported {
+            reasons: vec![SaveRecognitionReason::UnsupportedLayout],
+        },
+        candidates: Vec::new(),
+        reasons: vec![SaveRecognitionReason::UnsupportedLayout],
+    }
+}
+
 fn validation(code: &'static str, message: &'static str) -> RomWeaverError {
     RomWeaverError::ValidationCode(ValidationCodeError::new(code).with_message(message))
 }
