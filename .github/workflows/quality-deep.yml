@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: quality-deep-${{ github.ref }}
+  group: quality-deep-${{ github.ref }}-${{ inputs.mutation_shard == 'all' && 'sweep' || 'rotating' }}
   cancel-in-progress: true
 jobs:
   assurance:
@@ -105,7 +105,7 @@ jobs:
     name: Deep quality (mutation ${{ matrix.shard }})
     if: github.event_name == 'workflow_dispatch' && inputs.mutation_shard == 'all'
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 20

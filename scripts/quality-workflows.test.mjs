@@ -140,6 +140,8 @@ test("a full mutation sweep runs every shard, 20 at a time, and replaces the sin
     Array.from({ length: 64 }, (_, index) => index),
   );
   assert.equal(sweep.strategy["max-parallel"], 20);
+  assert.equal(sweep["timeout-minutes"], 360);
+  assert.match(deep.concurrency.group, /sweep/);
   assert.equal(
     sweep.if,
     "github.event_name == 'workflow_dispatch' && inputs.mutation_shard == 'all'",
