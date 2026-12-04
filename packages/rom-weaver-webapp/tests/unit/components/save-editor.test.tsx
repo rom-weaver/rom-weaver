@@ -667,6 +667,14 @@ describe("SaveEditor", () => {
     await waitFor(() => expect(setSaveFields).toHaveBeenCalled());
     expect(setSaveFields).toHaveBeenLastCalledWith(expect.objectContaining({ outputName: "mysave.srm" }));
   });
+  it("names the file the step will download in its heading", async () => {
+    const { container } = render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    const heading = () => container.querySelector("#save-editor-output-name")?.closest(".step")?.textContent ?? "";
+    expect(heading()).toContain("game-edited.sav");
+    fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "7z" } });
+    expect(heading()).toContain("game-edited.7z");
+  });
   it("downloads a ZIP of the written save when ZIP is chosen", async () => {
     const written = writtenOutput();
     const archive = { dispose: vi.fn(), saveAs: vi.fn() };

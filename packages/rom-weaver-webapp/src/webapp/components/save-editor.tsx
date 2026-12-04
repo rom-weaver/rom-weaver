@@ -1470,6 +1470,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 ) : null}
               </>
             }
+            meta={<span className="mono">{compression === "none" ? saveName : `${outputName}.${compression}`}</span>}
             num="0x03"
             onFileNameChange={(value) => {
               setOutputBase(value);

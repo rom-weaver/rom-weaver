@@ -706,7 +706,8 @@
 }
 .rw-app .save-editor-group-head {
   display: flex;
-  gap: var(--sp-m);
+  flex-wrap: wrap;
+  gap: var(--sp-s) var(--sp-m);
   align-items: baseline;
   width: 100%;
   padding: 9px 14px;
