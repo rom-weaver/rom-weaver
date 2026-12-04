@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { planBrowserPlaylist } from "../../../src/platform/browser/browser-playlist-api.ts";
 import { preloadCatalog } from "../../../src/presentation/localization/index.ts";
@@ -130,6 +130,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   Reflect.deleteProperty(window, "showDirectoryPicker");
 });
 
