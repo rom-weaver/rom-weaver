@@ -149,11 +149,11 @@ describe("selectIdentifySlugs", () => {
   });
 });
 
-describe("loadIdentifyPacks", () => {
+describe("loadIdentifyPackSelection packs", () => {
   it("loads the current index and addresses only the selected self-hosted pack", async () => {
     const fetchMock = stubFetch();
-    const { loadIdentifyPacks } = await import("../../src/platform/browser/identify-packs.ts");
-    const packs = await loadIdentifyPacks({ fileName: "game.32x" });
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
+    const packs = (await loadIdentifyPackSelection({ fileName: "game.32x" })).packs;
 
     // 32X shares its cartridge shape with Mega Drive, so both packs load - and only those two.
     expect(packs.map((pack) => pack.slug).sort()).toEqual(["sega-32x", "sega-mega-drive-genesis"]);
@@ -168,44 +168,51 @@ describe("loadIdentifyPacks", () => {
 
   it("falls back to every pack when nothing narrows the input", async () => {
     stubFetch();
-    const { loadIdentifyPacks } = await import("../../src/platform/browser/identify-packs.ts");
-    expect(await loadIdentifyPacks({ fileName: "game.bin" })).toHaveLength(INDEX_SYSTEMS.length);
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
+    expect((await loadIdentifyPackSelection({ fileName: "game.bin" })).packs).toHaveLength(INDEX_SYSTEMS.length);
   });
 
   it("reports a failed index request as unavailable data", async () => {
     stubFetch({ indexStatus: 503 });
-    const { IdentifyDataUnavailableError, loadIdentifyPacks } =
+    const { IdentifyDataUnavailableError, loadIdentifyPackSelection } =
       await import("../../src/platform/browser/identify-packs.ts");
-    await expect(loadIdentifyPacks({ fileName: "game.gba" })).rejects.toBeInstanceOf(IdentifyDataUnavailableError);
+    await expect(loadIdentifyPackSelection({ fileName: "game.gba" })).rejects.toBeInstanceOf(
+      IdentifyDataUnavailableError,
+    );
   });
 
   it("reports an invalid index format as unavailable data", async () => {
     stubFetch({ index: { format: "something-else", systems: [] } });
-    const { IdentifyDataUnavailableError, loadIdentifyPacks } =
+    const { IdentifyDataUnavailableError, loadIdentifyPackSelection } =
       await import("../../src/platform/browser/identify-packs.ts");
-    await expect(loadIdentifyPacks({ fileName: "game.gba" })).rejects.toBeInstanceOf(IdentifyDataUnavailableError);
+    await expect(loadIdentifyPackSelection({ fileName: "game.gba" })).rejects.toBeInstanceOf(
+      IdentifyDataUnavailableError,
+    );
   });
 
   it("rejects a pack whose length does not match the index", async () => {
     stubFetch({ packBody: "abcd" });
-    const { IdentifyDataUnavailableError, loadIdentifyPacks } =
+    const { IdentifyDataUnavailableError, loadIdentifyPackSelection } =
       await import("../../src/platform/browser/identify-packs.ts");
-    await expect(loadIdentifyPacks({ fileName: "game.gba" })).rejects.toBeInstanceOf(IdentifyDataUnavailableError);
+    await expect(loadIdentifyPackSelection({ fileName: "game.gba" })).rejects.toBeInstanceOf(
+      IdentifyDataUnavailableError,
+    );
   });
 
   it("rejects a pack whose SHA-256 does not match the index", async () => {
     stubFetch({ packBody: "xyz" });
-    const { loadIdentifyPacks } = await import("../../src/platform/browser/identify-packs.ts");
-    await expect(loadIdentifyPacks({ fileName: "game.gba" })).rejects.toThrow(/checksum is invalid/u);
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
+    await expect(loadIdentifyPackSelection({ fileName: "game.gba" })).rejects.toThrow(/checksum is invalid/u);
   });
 
   it("refetches after a failure so a retry can succeed", async () => {
     stubFetch({ indexStatus: 503 });
-    const { loadIdentifyPacks, resetIdentifyPackCache } = await import("../../src/platform/browser/identify-packs.ts");
-    await expect(loadIdentifyPacks({ fileName: "game.gba" })).rejects.toThrow();
+    const { loadIdentifyPackSelection, resetIdentifyPackCache } =
+      await import("../../src/platform/browser/identify-packs.ts");
+    await expect(loadIdentifyPackSelection({ fileName: "game.gba" })).rejects.toThrow();
     resetIdentifyPackCache();
     stubFetch();
-    expect(await loadIdentifyPacks({ fileName: "game.gba" })).toHaveLength(1);
+    expect((await loadIdentifyPackSelection({ fileName: "game.gba" })).packs).toHaveLength(1);
   });
 });
 
@@ -241,15 +248,107 @@ describe("optional identify pack groups", () => {
       expect.any(Array),
     );
   });
+
+  it("skips uncached optional packs on offline network failure when default packs succeed", async () => {
+    const bytes = routerBytes(["sony-playstation", "mobile-zeebo"]);
+    const index = {
+      ...(await routerIndex(bytes)),
+      groups: [
+        { default: true, id: "default", label: "Default", systems: ["sony-playstation"] },
+        { default: false, id: "optional-mobile", label: "Mobile", systems: ["mobile-zeebo"] },
+      ],
+      systems: [...INDEX_SYSTEMS, system("sony-playstation", "Sony PlayStation"), system("mobile-zeebo", "Zeebo")],
+    };
+    const baseFetch = stubFetch({ index, routerBytes: bytes });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL | RequestInfo) => {
+        if (String(input).includes("mobile-zeebo.pack")) throw new TypeError("Failed to fetch");
+        return baseFetch(input);
+      }),
+    );
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
+
+    const selection = await loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } });
+
+    expect(selection.packs.map((pack) => pack.slug)).toEqual(["sony-playstation"]);
+    expect(selection.unavailableReason).toBe("Optional ROM identify pack is not available offline: Zeebo");
+  });
+
+  it("reports unavailable optional platforms when only uncached optional packs match", async () => {
+    const bytes = routerBytes(["mobile-zeebo", "sega-sg-1000"]);
+    const index = {
+      ...(await routerIndex(bytes)),
+      groups: [
+        { default: false, id: "optional-mobile", label: "Mobile", systems: ["mobile-zeebo"] },
+        { default: false, id: "optional-extended", label: "Extended", systems: ["sega-sg-1000"] },
+      ],
+      systems: [...INDEX_SYSTEMS, system("mobile-zeebo", "Zeebo"), system("sega-sg-1000", "Sega SG-1000")],
+    };
+    const baseFetch = stubFetch({ index, routerBytes: bytes });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL | RequestInfo) => {
+        if (String(input).includes("mobile-zeebo.pack") || String(input).includes("sega-sg-1000.pack")) {
+          throw new TypeError("Failed to fetch");
+        }
+        return baseFetch(input);
+      }),
+    );
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
+
+    const selection = await loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } });
+    expect(selection.packs).toEqual([]);
+    expect(selection.unavailableReason).toBe(
+      "Optional ROM identify packs are not available offline: Zeebo, Sega SG-1000",
+    );
+  });
+
+  it("still fails on HTTP 404 or checksum mismatch for an optional pack", async () => {
+    const bytes = routerBytes(["sony-playstation", "mobile-zeebo"]);
+    const baseIndex = await routerIndex(bytes);
+    const index = {
+      ...baseIndex,
+      groups: [{ default: false, id: "optional-mobile", label: "Mobile", systems: ["mobile-zeebo"] }],
+      systems: [...baseIndex.systems, system("mobile-zeebo", "Zeebo")],
+    };
+    const baseFetch = stubFetch({ index, routerBytes: bytes });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL | RequestInfo) => {
+        if (String(input).includes("mobile-zeebo.pack")) return new Response("missing", { status: 404 });
+        return baseFetch(input);
+      }),
+    );
+    const { IdentifyDataUnavailableError, loadIdentifyPackSelection, resetIdentifyPackCache } =
+      await import("../../src/platform/browser/identify-packs.ts");
+
+    await expect(loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } })).rejects.toThrow(/HTTP 404/u);
+
+    resetIdentifyPackCache();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL | RequestInfo) => {
+        if (String(input).includes("mobile-zeebo.pack")) {
+          return new Response("tampered", { status: 200 });
+        }
+        return baseFetch(input);
+      }),
+    );
+
+    const err = await loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } }).catch((cause: unknown) => cause);
+    expect(err).toBeInstanceOf(IdentifyDataUnavailableError);
+    expect((err as Error).message).toMatch(/size is invalid|checksum is invalid/u);
+  });
 });
 
 describe("checksum routing", () => {
   it("routes a bare checksum to the disc pack that may hold it", async () => {
     const bytes = routerBytes();
     const fetchMock = stubFetch({ index: await routerIndex(bytes), routerBytes: bytes });
-    const { loadIdentifyPacks } = await import("../../src/platform/browser/identify-packs.ts");
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
 
-    const packs = await loadIdentifyPacks({ checksums: { crc32: PS_CRC32 } });
+    const packs = (await loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } })).packs;
 
     expect(packs.map((pack) => pack.slug)).toEqual(["sony-playstation"]);
     const routerUrl = new URL(String(fetchMock.mock.calls.find((call) => String(call[0]).includes(".bin"))?.[0]));
@@ -268,9 +367,9 @@ describe("checksum routing", () => {
   it("keeps the cartridge fallback for a file with no hint and no checksum", async () => {
     const bytes = routerBytes();
     stubFetch({ index: await routerIndex(bytes), routerBytes: bytes });
-    const { loadIdentifyPacks } = await import("../../src/platform/browser/identify-packs.ts");
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
 
-    const packs = await loadIdentifyPacks({ fileName: "game.bin" });
+    const packs = (await loadIdentifyPackSelection({ fileName: "game.bin" })).packs;
 
     expect(packs.length).toBe(INDEX_SYSTEMS.length);
     expect(packs.map((pack) => pack.slug)).not.toContain("sony-playstation");
@@ -279,9 +378,9 @@ describe("checksum routing", () => {
   it("keeps the cartridge fallback for digests the router cannot answer for", async () => {
     const bytes = routerBytes();
     const fetchMock = stubFetch({ index: await routerIndex(bytes), routerBytes: bytes });
-    const { loadIdentifyPacks } = await import("../../src/platform/browser/identify-packs.ts");
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
 
-    const packs = await loadIdentifyPacks({ checksums: { crc32: "1234567", sha256: "ab".repeat(32) } });
+    const packs = (await loadIdentifyPackSelection({ checksums: { crc32: "1234567", sha256: "ab".repeat(32) } })).packs;
 
     expect(packs.length).toBe(INDEX_SYSTEMS.length);
     const routerFetches = fetchMock.mock.calls.filter(([url]) => String(url).includes("checksum-routes.bin"));
@@ -291,10 +390,10 @@ describe("checksum routing", () => {
   it("reports a router size mismatch as unavailable data", async () => {
     const bytes = routerBytes();
     stubFetch({ index: await routerIndex(bytes, { rawBytes: bytes.length + 1 }), routerBytes: bytes });
-    const { IdentifyDataUnavailableError, loadIdentifyPacks } =
+    const { IdentifyDataUnavailableError, loadIdentifyPackSelection } =
       await import("../../src/platform/browser/identify-packs.ts");
 
-    await expect(loadIdentifyPacks({ checksums: { crc32: PS_CRC32 } })).rejects.toBeInstanceOf(
+    await expect(loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } })).rejects.toBeInstanceOf(
       IdentifyDataUnavailableError,
     );
   });
@@ -305,10 +404,10 @@ describe("checksum routing", () => {
       index: await routerIndex(bytes, { format: "rom-weaver-identify-checksum-router-v0" }),
       routerBytes: bytes,
     });
-    const { IdentifyDataUnavailableError, loadIdentifyPacks } =
+    const { IdentifyDataUnavailableError, loadIdentifyPackSelection } =
       await import("../../src/platform/browser/identify-packs.ts");
 
-    await expect(loadIdentifyPacks({ checksums: { crc32: PS_CRC32 } })).rejects.toBeInstanceOf(
+    await expect(loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } })).rejects.toBeInstanceOf(
       IdentifyDataUnavailableError,
     );
   });
@@ -316,37 +415,40 @@ describe("checksum routing", () => {
   it("reports a router SHA-256 mismatch as unavailable data", async () => {
     const bytes = routerBytes();
     stubFetch({ index: await routerIndex(bytes, { sha256: SHA256_ABC }), routerBytes: bytes });
-    const { loadIdentifyPacks } = await import("../../src/platform/browser/identify-packs.ts");
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
 
-    await expect(loadIdentifyPacks({ checksums: { crc32: PS_CRC32 } })).rejects.toThrow(/checksum is invalid/u);
+    await expect(loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } })).rejects.toThrow(/checksum is invalid/u);
   });
 
   it("reports a router that names an unknown pack as unavailable data", async () => {
     const bytes = routerBytes(["not-a-real-system"]);
     stubFetch({ index: await routerIndex(bytes), routerBytes: bytes });
-    const { loadIdentifyPacks } = await import("../../src/platform/browser/identify-packs.ts");
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
 
-    await expect(loadIdentifyPacks({ checksums: { crc32: PS_CRC32 } })).rejects.toThrow(/unknown packs/u);
+    await expect(loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } })).rejects.toThrow(/unknown packs/u);
   });
 
   it("reports an index without a checksum router as unavailable data", async () => {
     stubFetch();
-    const { loadIdentifyPacks } = await import("../../src/platform/browser/identify-packs.ts");
+    const { loadIdentifyPackSelection } = await import("../../src/platform/browser/identify-packs.ts");
 
-    await expect(loadIdentifyPacks({ checksums: { crc32: PS_CRC32 } })).rejects.toThrow(/lists no checksum router/u);
+    await expect(loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } })).rejects.toThrow(
+      /lists no checksum router/u,
+    );
   });
 
   it("refetches the router after resetIdentifyPackCache", async () => {
     const bytes = routerBytes();
     const index = await routerIndex(bytes);
     const first = stubFetch({ index, routerBytes: bytes });
-    const { loadIdentifyPacks, resetIdentifyPackCache } = await import("../../src/platform/browser/identify-packs.ts");
-    await loadIdentifyPacks({ checksums: { crc32: PS_CRC32 } });
+    const { loadIdentifyPackSelection, resetIdentifyPackCache } =
+      await import("../../src/platform/browser/identify-packs.ts");
+    await loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } });
     expect(first.mock.calls.filter((call) => String(call[0]).includes(".bin"))).toHaveLength(1);
 
     resetIdentifyPackCache();
     const second = stubFetch({ index, routerBytes: bytes });
-    await loadIdentifyPacks({ checksums: { crc32: PS_CRC32 } });
+    await loadIdentifyPackSelection({ checksums: { crc32: PS_CRC32 } });
 
     expect(second.mock.calls.filter((call) => String(call[0]).includes(".bin"))).toHaveLength(1);
   });

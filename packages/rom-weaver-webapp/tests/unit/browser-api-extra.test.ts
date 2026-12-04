@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   preparePbpEmulatorBundle: vi.fn(),
   identifyHashWorker: vi.fn(),
   invokeRomWeaverPpfUndoWorker: vi.fn(),
-  loadIdentifyPacks: vi.fn(),
+  loadIdentifyPackSelection: vi.fn(),
   preloadCapability: vi.fn(),
   readBrowserOpfsPrefix: vi.fn(),
   scheduleBrowserRuntimeWarmupExtraction: vi.fn(),
@@ -40,7 +40,7 @@ vi.mock("../../src/platform/browser/browser-runtime-warmup.ts", () => ({
 }));
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
   IdentifyDataUnavailableError,
-  loadIdentifyPacks: mocks.loadIdentifyPacks,
+  loadIdentifyPackSelection: mocks.loadIdentifyPackSelection,
 }));
 vi.mock("../../src/lib/runtime/wasm-command-runtime.ts", () => ({
   invokeRomWeaverIdentifyHashWorker: mocks.identifyHashWorker,
@@ -65,7 +65,7 @@ beforeEach(() => {
   mocks.runtime.workerIo.stageSources.mockResolvedValue([]);
   mocks.runtime.workerIo.createWorkerOutput.mockReturnValue({ output: true });
   mocks.runtime.preload.preloadCapability.mockResolvedValue(undefined);
-  mocks.loadIdentifyPacks.mockResolvedValue([]);
+  mocks.loadIdentifyPackSelection.mockResolvedValue({ packs: [] });
 });
 
 describe("browser ingest and identify API", () => {
@@ -171,7 +171,7 @@ describe("browser ingest and identify API", () => {
 
   it("reports identify database outages and runs hash checks through staged packs", async () => {
     const unavailable = new IdentifyDataUnavailableError("packs are offline");
-    mocks.loadIdentifyPacks.mockRejectedValueOnce(unavailable);
+    mocks.loadIdentifyPackSelection.mockRejectedValueOnce(unavailable);
     await expect(api.identifyHash("  ABCD  ")).resolves.toEqual({
       candidates: [{ checksumVariants: [], checksums: {}, matches: [], path: "abcd", status: "unavailable" }],
       input: "abcd",
@@ -183,12 +183,14 @@ describe("browser ingest and identify API", () => {
       { cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/work/identify-1.pack" },
       { cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/work/identify-2.pack" },
     ];
-    mocks.loadIdentifyPacks.mockImplementationOnce(async (_options, onProgress) => {
+    mocks.loadIdentifyPackSelection.mockImplementationOnce(async (_options, onProgress) => {
       onProgress(["gba", "nes"]);
-      return [
-        { blob: blob("gba.pack"), fileName: "gba.pack" },
-        { blob: blob("nes.pack"), fileName: "nes.pack" },
-      ];
+      return {
+        packs: [
+          { blob: blob("gba.pack"), fileName: "gba.pack" },
+          { blob: blob("nes.pack"), fileName: "nes.pack" },
+        ],
+      };
     });
     mocks.runtime.workerIo.stageSources.mockResolvedValueOnce(staged);
     mocks.identifyHashWorker.mockResolvedValueOnce({

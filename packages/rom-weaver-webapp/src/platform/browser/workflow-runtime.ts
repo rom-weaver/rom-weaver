@@ -8,6 +8,7 @@ import { createBundleRuntime } from "../../lib/runtime/bundle-runtime.ts";
 import { invokeRomWeaverChecksumWorker } from "../../lib/runtime/wasm-checksum-command.ts";
 import { getPathBaseName } from "../../lib/path-utils.ts";
 import { boundIdentifyWait } from "./bounded-identify-wait.ts";
+import { isChecksummableInputAsset } from "../../lib/input/input-assets.ts";
 import { createLogger, emitTraceLog } from "../../lib/logging.ts";
 import { createRomWeaverOutputScope } from "../../lib/runtime/run-output-paths.ts";
 import { romTypeFromEmittedFile } from "../../lib/runtime/run-result-parsing.ts";
@@ -275,6 +276,7 @@ const prepareIngestIdentify = async ({
     return {
       entryNames,
       packs: selection.packs,
+      unavailable: selection.unavailableReason,
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -290,6 +292,24 @@ type IngestDiscAsset = { discGroupId?: string; gdiText?: string };
 // Whether a track belongs to a disc whose sheet is a `.gdi` (a GD-ROM), from the same ingest result.
 const isGdiDiscTrack = (track: IngestDiscAsset, assets: readonly IngestDiscAsset[]): boolean =>
   assets.some((asset) => !!asset.gdiText && asset.discGroupId === track.discGroupId);
+
+type IdentifiableAsset = { identification?: { status?: string }; kind?: string };
+
+// Whether no asset was identified, or a ROM asset (not a disc sheet) is still unidentified.
+const hasUnmatchedRomAsset = (assets: readonly IdentifiableAsset[]): boolean =>
+  assets.length === 0 ||
+  assets.some(
+    (asset) => isChecksummableInputAsset(asset) && (!asset.identification || asset.identification.status === "unknown"),
+  );
+
+// Partly unavailable identify data is only reported when it can still change an answer.
+const unavailableIdentifyReason = (
+  identifyPacks: { packs: readonly unknown[]; unavailable?: string },
+  assets: readonly IdentifiableAsset[],
+): string | undefined => {
+  if (!identifyPacks.unavailable) return undefined;
+  return !identifyPacks.packs.length || hasUnmatchedRomAsset(assets) ? identifyPacks.unavailable : undefined;
+};
 
 // Ingest a staged source and adopt extracted leaves as path-backed outputs. Bare ROMs are checksummed
 // in place and produce no output leaf.
@@ -451,8 +471,9 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
           ),
         ),
       );
+      const identifyUnavailable = unavailableIdentifyReason(identifyPacks, result.assets);
       return {
-        ...(identifyPacks.unavailable ? { identifyUnavailable: identifyPacks.unavailable } : {}),
+        ...(identifyUnavailable ? { identifyUnavailable } : {}),
         ...(identifyPacks.identifyRetry ? { identifyRetry: identifyPacks.identifyRetry } : {}),
         outputs,
         patchOutputs,

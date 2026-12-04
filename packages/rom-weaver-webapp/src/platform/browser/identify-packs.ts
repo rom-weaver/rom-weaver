@@ -113,13 +113,24 @@ type IdentifyPackHints = {
 
 type IdentifyPackSelection = {
   packs: BrowserIdentifyPack[];
+  /** Why optional packs were skipped (names the platforms that could not be fetched offline). */
+  unavailableReason?: string;
+};
+
+const formatUnavailableOptionalPacks = (platforms: readonly string[]): string => {
+  const noun = platforms.length === 1 ? "pack is" : "packs are";
+  return `Optional ROM identify ${noun} not available offline: ${platforms.join(", ")}`;
 };
 
 /** Raised when the identification database itself could not be loaded or validated. */
 class IdentifyDataUnavailableError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
+  /** True when the underlying `fetch` call rejected (offline or network failure), not an HTTP or validation error. */
+  readonly networkFailure: boolean;
+
+  constructor(message: string, options?: { cause?: unknown; networkFailure?: boolean }) {
     super(message, options);
     this.name = "IdentifyDataUnavailableError";
+    this.networkFailure = options?.networkFailure === true;
   }
 }
 
@@ -350,6 +361,18 @@ const defaultPackSlugs = (index: IdentifyIndex): Set<string> =>
       .flatMap((group) => group.systems),
   ]);
 
+const isOptionalSystem = (system: IdentifySystem): boolean =>
+  system.defaultPack === false || (Boolean(system.group) && system.group !== "default");
+
+const optionalPackSlugs = (index: IdentifyIndex): Set<string> => {
+  const defaults = defaultPackSlugs(index);
+  const groupSlugs = identifyPackGroups(index)
+    .filter((group) => !group.default)
+    .flatMap((group) => group.systems);
+  const systemSlugs = index.systems.filter(isOptionalSystem).map((system) => system.slug);
+  return new Set([...groupSlugs, ...systemSlugs].filter((slug) => !defaults.has(slug)));
+};
+
 /**
  * Optional pack group ids whose systems overlap the selection the hints
  * produce. Used to bump those groups to the front of the offline warm-up when
@@ -469,6 +492,7 @@ const fetchPackBytes = async (system: IdentifySystem): Promise<ArrayBuffer> => {
     logger.error("identify pack request failed", { error: describe(cause), file: system.file, url: url.href });
     throw new IdentifyDataUnavailableError(`ROM identify database request failed: ${system.file}: ${describe(cause)}`, {
       cause,
+      networkFailure: true,
     });
   }
   if (!response.ok) {
@@ -722,6 +746,46 @@ const mapIdentifyTitleSearchMatches = async (
 };
 
 /**
+ * Fetch every selected pack. Only an optional pack whose fetch itself rejected
+ * (offline) is skipped and reported; any other failure fails the lookup.
+ */
+const settleSelectedPacks = async (
+  systems: IdentifySystem[],
+  optionalSlugs: Set<string>,
+): Promise<IdentifyPackSelection> => {
+  const settled = await Promise.all(
+    systems.map((system) =>
+      loadPack(system).then(
+        (pack) => ({ pack, system, status: "fulfilled" as const }),
+        (reason: unknown) => ({ reason, system, status: "rejected" as const }),
+      ),
+    ),
+  );
+  const packs: BrowserIdentifyPack[] = [];
+  const unavailableOptional: IdentifySystem[] = [];
+  for (const result of settled) {
+    if (result.status === "fulfilled") {
+      packs.push(result.pack);
+      continue;
+    }
+    const isOptionalFetchFailure =
+      optionalSlugs.has(result.system.slug) &&
+      result.reason instanceof IdentifyDataUnavailableError &&
+      result.reason.networkFailure;
+    if (!isOptionalFetchFailure) throw result.reason;
+    unavailableOptional.push(result.system);
+  }
+  if (!unavailableOptional.length) return { packs };
+  logger.debug("optional identify packs unavailable", {
+    skipped: unavailableOptional.map((system) => system.slug).join(" "),
+  });
+  return {
+    packs,
+    unavailableReason: formatUnavailableOptionalPacks(unavailableOptional.map((system) => system.platform)),
+  };
+};
+
+/**
  * Load the packs an input could match. Throws {@link IdentifyDataUnavailableError}
  * when the database - not the ROM - is the problem.
  */
@@ -767,8 +831,8 @@ const loadIdentifyPackSelection = async (
     // Generic cartridge files often have no useful extension or header. Keep
     // the bounded cartridge fallback, but do not load every optical pack.
     systems = index.systems.filter((system) => CARTRIDGE_FALLBACK_SLUGS.has(system.slug));
-    // The whole fallback set has to load for one answer, so any single pack
-    // failure fails the lookup. Name the set that is about to be fetched.
+    // Optional packs in the fallback set may be skipped offline; any other
+    // pack failure fails the lookup. Name the set that is about to be fetched.
     logger.debug("identify pack selection", {
       packs: systems.length,
       selected: systems.map((system) => system.slug).join(" "),
@@ -783,8 +847,7 @@ const loadIdentifyPackSelection = async (
     throw new IdentifyDataUnavailableError("The ROM identify index lists no usable database");
   }
   onSelected?.(systems.map((system) => system.platform));
-  const packs = await Promise.all(systems.map(loadPack));
-  return { packs };
+  return settleSelectedPacks(systems, optionalPackSlugs(index));
 };
 
 /**
@@ -816,12 +879,6 @@ const loadIdentifyPackForPlatform = async (
   return loadPack(system);
 };
 
-/** Back-compat wrapper over {@link loadIdentifyPackSelection} that returns the packs alone. */
-const loadIdentifyPacks = async (
-  hints: IdentifyPackHints,
-  onSelected?: (platforms: string[]) => void,
-): Promise<BrowserIdentifyPack[]> => (await loadIdentifyPackSelection(hints, onSelected)).packs;
-
 export {
   getIdentifyPackGroupState,
   identifyGroupIdsForHints,
@@ -830,7 +887,6 @@ export {
   listOptionalIdentifyPackGroups,
   loadIdentifyPackForPlatform,
   loadIdentifyIndexAndCatalog,
-  loadIdentifyPacks,
   loadIdentifyPackSelection,
   resetIdentifyPackCache,
   loadIdentifyTitleIndex,

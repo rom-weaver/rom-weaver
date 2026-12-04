@@ -366,6 +366,54 @@ describe("browser ingest and weave runtime", () => {
     );
   });
 
+  it.each([
+    {
+      label: "reports no outage when every ROM asset matched",
+      assets: [
+        { checksums: {}, fileName: "a.gba", identification: { matches: [], status: "matched" }, path: "/w/a.gba" },
+      ],
+      expected: undefined,
+    },
+    {
+      label: "reports the skipped packs when a ROM asset is unknown",
+      assets: [
+        { checksums: {}, fileName: "a.gba", identification: { matches: [], status: "matched" }, path: "/w/a.gba" },
+        { checksums: {}, fileName: "b.gba", identification: { matches: [], status: "unknown" }, path: "/w/b.gba" },
+      ],
+      expected: "Optional ROM identify pack is not available offline: Zeebo",
+    },
+    {
+      label: "reports the skipped packs when no asset was identified",
+      assets: [],
+      expected: "Optional ROM identify pack is not available offline: Zeebo",
+    },
+    {
+      label: "ignores a disc sheet beside matched tracks",
+      assets: [
+        { checksums: {}, fileName: "disc.cue", kind: "cue", path: "/w/disc.cue" },
+        {
+          checksums: {},
+          fileName: "disc.bin",
+          identification: { matches: [], status: "matched" },
+          path: "/w/disc.bin",
+        },
+      ],
+      expected: undefined,
+    },
+  ])("with loaded packs and skipped optional packs, $label", async ({ assets, expected }) => {
+    state.identifySelection.mockResolvedValueOnce({
+      packs: [{ blob: new Blob(["pack"]), fileName: "p.pack", platform: "Game Boy Advance" }],
+      unavailableReason: "Optional ROM identify pack is not available offline: Zeebo",
+    });
+    state.ingest.mockResolvedValueOnce({ assets, patches: [] });
+    const result = await browserRuntime.ingest.run({
+      fileName: "pair.zip",
+      identify: true,
+      source: "bytes",
+    } as never);
+    expect(result.identifyUnavailable).toBe(expected);
+  });
+
   it("keeps the offline warm-up held after the identify bound until the background download settles", async () => {
     vi.useFakeTimers();
     try {

@@ -1212,6 +1212,14 @@ describe("offline warm-up (service worker side)", () => {
     }
   });
 
+  it("rejects a pack missing from this worker's table instead of looking offline", async () => {
+    const warmup = await createWarmup();
+    await buildGroups();
+    await expect(
+      warmup.serveOptionalIdentifyPack(new Request(new URL("identify/unknown-pack.bin", SCOPE).href)),
+    ).rejects.toThrow(/pack table/);
+  });
+
   it("serves an optional pack on demand without a group marker and verifies its checksum", async () => {
     const warmup = await createWarmup();
     const groups = await buildGroups();

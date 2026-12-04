@@ -4,7 +4,7 @@ const ingest = vi.fn();
 const dispose = vi.fn();
 const stageSource = vi.fn();
 const stageSources = vi.fn();
-const loadIdentifyPacks = vi.fn();
+const loadIdentifyPackSelection = vi.fn();
 const loadIdentifyTitleIndex = vi.fn();
 const mapIdentifyTitleSearchMatches = vi.fn();
 const invokeRomWeaverIdentifyHashWorker = vi.fn();
@@ -21,7 +21,7 @@ class IdentifyDataUnavailableError extends Error {}
 
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
   IdentifyDataUnavailableError,
-  loadIdentifyPacks,
+  loadIdentifyPackSelection,
   loadIdentifyTitleIndex,
   mapIdentifyTitleSearchMatches,
 }));
@@ -208,13 +208,47 @@ describe("identifyRom", () => {
     expect(result.candidates[0]?.status).toBe("unavailable");
     expect(result.candidates[0]?.checksums).toEqual({ crc32: "22222222" });
   });
+
+  it("keeps a matched asset matched while an unknown sibling is unavailable", async () => {
+    ingest.mockResolvedValue({
+      identifyUnavailable: "Optional ROM identify pack is not available offline: Zeebo",
+      outputs: [],
+      patchOutputs: [],
+      result: {
+        assets: [
+          {
+            checksums: { crc32: "11111111" },
+            checksumVariants: [],
+            copiedInPlace: true,
+            fileName: "known.gba",
+            identification: { matches: [match("Known Game (USA)")], status: "matched" },
+            path: "/work/staged/known.gba",
+          },
+          {
+            checksums: { crc32: "22222222" },
+            checksumVariants: [],
+            copiedInPlace: true,
+            fileName: "mystery.gba",
+            path: "/work/staged/mystery.gba",
+          },
+        ],
+      },
+    });
+
+    const result = await identifyRom(new Blob(["rom"]), "pair.zip");
+
+    expect(result.candidates.map((entry) => entry.status)).toEqual(["matched", "unavailable"]);
+    expect(result.candidates[0]?.matches).toEqual([match("Known Game (USA)")]);
+    expect(result.candidates[1]?.matches).toEqual([]);
+    expect(result.status).toBe("unavailable");
+  });
 });
 
 describe("identifyChecks", () => {
   it("hands the checksums to the pack selection and stages only what it returns", async () => {
-    loadIdentifyPacks.mockResolvedValue([
-      { blob: new Blob(["pack"]), fileName: "sony-playstation.pack", platform: "Sony PlayStation" },
-    ]);
+    loadIdentifyPackSelection.mockResolvedValue({
+      packs: [{ blob: new Blob(["pack"]), fileName: "sony-playstation.pack", platform: "Sony PlayStation" }],
+    });
     stageSources.mockResolvedValue([{ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/1.pack" }]);
     invokeRomWeaverIdentifyHashWorker.mockResolvedValue({
       checksumVariants: [],
@@ -226,12 +260,12 @@ describe("identifyChecks", () => {
 
     const result = await identifyChecks({ checksums: { crc32: "deadbeef" } });
 
-    expect(loadIdentifyPacks).toHaveBeenCalledWith({ checksums: { crc32: "deadbeef" } }, expect.any(Function));
+    expect(loadIdentifyPackSelection).toHaveBeenCalledWith({ checksums: { crc32: "deadbeef" } }, expect.any(Function));
     expect(result.status).toBe("matched");
   });
 
   it("reports unknown, not unavailable, when the router claims no pack", async () => {
-    loadIdentifyPacks.mockResolvedValue([]);
+    loadIdentifyPackSelection.mockResolvedValue({ packs: [] });
 
     const result = await identifyChecks({ checksums: { crc32: "deadbeef" } });
 
@@ -243,12 +277,92 @@ describe("identifyChecks", () => {
   });
 
   it("reports unavailable when the identify database could not load", async () => {
-    loadIdentifyPacks.mockRejectedValue(new IdentifyDataUnavailableError("ROM identify index request failed"));
+    loadIdentifyPackSelection.mockRejectedValue(new IdentifyDataUnavailableError("ROM identify index request failed"));
 
     const result = await identifyChecks({ checksums: { crc32: "deadbeef" } });
 
     expect(result.status).toBe("unavailable");
     expect(result.unavailableReason).toBe("ROM identify index request failed");
+  });
+
+  it("returns a match found in a default pack while an optional pack is unavailable offline", async () => {
+    loadIdentifyPackSelection.mockResolvedValue({
+      packs: [{ blob: new Blob(["pack"]), fileName: "sony-playstation.pack", platform: "Sony PlayStation" }],
+      unavailableReason: "Optional ROM identify pack is not available offline: Zeebo",
+    });
+    stageSources.mockResolvedValue([{ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/1.pack" }]);
+    invokeRomWeaverIdentifyHashWorker.mockResolvedValue({
+      checksumVariants: [],
+      checksums: { crc32: "deadbeef" },
+      input: "deadbeef",
+      matches: [match("Known Game (USA)")],
+      status: "matched",
+    });
+
+    const result = await identifyChecks({ checksums: { crc32: "deadbeef" } });
+
+    expect(result.status).toBe("matched");
+    expect(result.unavailableReason).toBeUndefined();
+    expect(result.candidates[0]?.matches).toEqual([match("Known Game (USA)")]);
+  });
+
+  it("reports unavailable naming the skipped optional pack when no loaded pack matches", async () => {
+    loadIdentifyPackSelection.mockResolvedValue({
+      packs: [{ blob: new Blob(["pack"]), fileName: "sony-playstation.pack", platform: "Sony PlayStation" }],
+      unavailableReason: "Optional ROM identify packs are not available offline: Zeebo, Sega SG-1000",
+    });
+    stageSources.mockResolvedValue([{ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/1.pack" }]);
+    invokeRomWeaverIdentifyHashWorker.mockResolvedValue({
+      checksumVariants: [],
+      checksums: { crc32: "deadbeef" },
+      input: "deadbeef",
+      matches: [],
+      status: "unknown",
+    });
+
+    const result = await identifyChecks({ checksums: { crc32: "deadbeef" } });
+
+    expect(result.status).toBe("unavailable");
+    expect(result.candidates[0]?.status).toBe("unavailable");
+    expect(result.unavailableReason).toMatch(/not available offline:.*Zeebo.*Sega SG-1000/u);
+  });
+
+  it("reports unknown when all selected packs loaded and nothing matched", async () => {
+    loadIdentifyPackSelection.mockResolvedValue({
+      packs: [{ blob: new Blob(["pack"]), fileName: "sony-playstation.pack", platform: "Sony PlayStation" }],
+    });
+    stageSources.mockResolvedValue([{ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/1.pack" }]);
+    invokeRomWeaverIdentifyHashWorker.mockResolvedValue({
+      checksumVariants: [],
+      checksums: { crc32: "deadbeef" },
+      input: "deadbeef",
+      matches: [],
+      status: "unknown",
+    });
+
+    const result = await identifyChecks({ checksums: { crc32: "deadbeef" } });
+
+    expect(result.status).toBe("unknown");
+    expect(result.candidates[0]?.status).toBe("unknown");
+    expect(result.unavailableReason).toBeUndefined();
+  });
+
+  it("reports unavailable on HTTP 404 or checksum mismatch for an optional pack", async () => {
+    loadIdentifyPackSelection.mockRejectedValueOnce(
+      new IdentifyDataUnavailableError("ROM identify database request failed with HTTP 404"),
+    );
+
+    const httpResult = await identifyChecks({ checksums: { crc32: "deadbeef" } });
+    expect(httpResult.status).toBe("unavailable");
+    expect(httpResult.unavailableReason).toMatch(/HTTP 404/u);
+
+    loadIdentifyPackSelection.mockRejectedValueOnce(
+      new IdentifyDataUnavailableError("ROM identify database checksum is invalid: mobile-zeebo.pack"),
+    );
+
+    const checksumResult = await identifyChecks({ checksums: { crc32: "deadbeef" } });
+    expect(checksumResult.status).toBe("unavailable");
+    expect(checksumResult.unavailableReason).toMatch(/checksum is invalid/u);
   });
 });
 

@@ -213,7 +213,7 @@ const getInputPreparationMetrics = (assets: InputAsset[]): InputPreparationMetri
   assets.find((asset) => asset.preparation)?.preparation;
 
 // Disc sheets are sidecars, not ROM data.
-const isChecksummableInputAsset = (asset: InputAsset) => asset.kind !== "cue" && asset.kind !== "gdi";
+const isChecksummableInputAsset = (asset: { kind?: string }) => asset.kind !== "cue" && asset.kind !== "gdi";
 
 const getPrimaryInputAsset = (assets: readonly InputAsset[]): InputAsset | undefined =>
   assets.find((asset) => asset.patchable) || assets.find(isChecksummableInputAsset) || assets[0];
