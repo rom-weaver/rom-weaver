@@ -331,7 +331,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [profiles, setProfiles] = useState<SaveGameDefinition[] | null>(null);
   const [selectedProfile, setSelectedProfile] = useState("");
   const outputRef = useRef<PublicOutput | null>(null);
-  /** The ZIP or 7z last handed to the browser. It is disposed when the next download replaces it, when the output is cleared by a field edit or reset, or when the editor is cleared, because disposing it can cancel a download still in progress. */
+  /** The ZIP or 7z last handed to the browser. Disposing it can cancel a download still in progress, so it is kept until the next download replaces it, a field edit or reset clears the output, or the editor is cleared. */
   const archiveRef = useRef<PublicOutput | null>(null);
   const handledDropRef = useRef(0);
   const requestRef = useRef(0);
@@ -507,7 +507,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     void identifySelected(file, romSha1, activeRequest);
   };
   selectSourceRef.current = selectSource;
-  const generateSave = async (game: string, { fromBrowse = false } = {}) => {
+  const generateSave = async (game: string) => {
     resetEditor();
     const activeRequest = startRequest();
     setBusy(true);
@@ -517,7 +517,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       if (activeRequest.request !== requestRef.current) return;
       setSource(file);
       setGenerated(true);
-      setOpenedFromBrowse(fromBrowse);
+      setOpenedFromBrowse(true);
       await inspectSelected(file, game, undefined, activeRequest);
     } catch (cause) {
       if (activeRequest.request === requestRef.current)
@@ -1278,7 +1278,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
           filter={browseFilter}
           onError={setError}
           onFilterChange={setBrowseFilter}
-          onGenerate={(game) => generateSave(game, { fromBrowse: true })}
+          onGenerate={generateSave}
         />
         {error ? <Notice level="error">{error}</Notice> : null}
       </div>
