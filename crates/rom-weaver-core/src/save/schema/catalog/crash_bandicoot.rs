@@ -4,8 +4,8 @@ use rules::{Check, Condition, ReadValue, Scalar, Store};
 
 // Fields, linked writes and the checksum MUST follow this pinned game layout.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/crash-bandicoot/saveEditor
-// The save data starts one frame after the icon frames, so it moves 0x80 bytes per extra icon
-// frame; the completion text in the title frame stays at the block start.
+// Each extra icon frame moves the save data 0x80 bytes later.
+// The completion text in the title frame stays at the block start.
 const CHECKSUM: usize = 0x17c;
 const CHECKED: std::ops::Range<usize> = 0x100..0x180;
 const FRAME: usize = 0x80;
@@ -111,8 +111,9 @@ fn level_preview(bytes: &[u8], data: usize) -> i64 {
     i64::from(bytes[data + 0x100] & 0x1f)
 }
 
-/// The completion percentage text the game keeps in the save title: up to three full-width digits
-/// then a percent sign and a closing mark, as big-endian Shift-JIS words.
+/// The save title holds the completion percentage as text.
+/// It has up to three full-width digits, a percent sign, and a closing mark.
+/// Each is a big-endian Shift-JIS word.
 fn rate_words(levels: i64, gems: i64, keys: i64) -> (usize, [u16; RATE_WORDS]) {
     let completed = ((levels - 1).min(28)) as f64;
     let mut percent = ((completed * 2.0 + gems as f64 + keys as f64 * 3.0) / RATE_DIVISOR) * 100.0;
@@ -141,8 +142,9 @@ fn progress_inputs(bytes: &[u8], data: usize) -> Vec<u8> {
     inputs
 }
 
-/// Value of a derived preview store: recomputed only when an edit changed the level counter or a
-/// gem or key flag, otherwise the stored value is kept.
+/// Derived preview store.
+/// An edit that changes the level counter, a gem, or a key recomputes it.
+/// Otherwise the stored value is kept.
 fn derived(
     data: usize,
     current: Scalar,

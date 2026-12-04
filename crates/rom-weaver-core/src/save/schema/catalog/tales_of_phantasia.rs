@@ -259,7 +259,10 @@ mod tests {
         }
     }
 
-    /// Random block data made valid for every field: choices at their first value, ranges at the larger of their minimum and a third of their maximum, preview copies equal to their source, and both sums sealed.
+    /// Random block data that is valid for every field.
+    /// Choices use their first value.
+    /// Ranges use the larger of their minimum and a third of their maximum.
+    /// Preview copies match their source, and both sums are sealed.
     fn template() -> Vec<u8> {
         let game = profile(BLOCK);
         let mut bytes = playstation_card::fixture(PRODUCT, BLOCK);

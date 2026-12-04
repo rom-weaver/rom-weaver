@@ -4,7 +4,8 @@ use tracing::{debug, trace};
 
 // The cartridge-EEPROM layout, derived-progression rules, clear-time words, and checksum MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/blast-corps/saveEditor
-// The same records can live in Controller Pak notes, which have no schema container, so only the 512-byte EEPROM is exposed.
+// The same records can live in Controller Pak notes.
+// Those have no schema container, so only the 512-byte EEPROM is exposed.
 const NAME_CODEC: &str = "blast_corps_name";
 const EEPROM_SIZE: usize = 512;
 const CHECKSUM_START: usize = 0xfc;
@@ -32,7 +33,6 @@ struct Level {
     name: &'static str,
 }
 
-/// Builds a level from its index, `(kind, communication points)`, main-level flag, and name.
 const fn level(
     index: usize,
     (kind, communication_points): (u8, u8),
@@ -151,8 +151,9 @@ fn crc8(chunk: &[u8]) -> u8 {
     })
 }
 
-/// Sums the CRC-8 of each 32-byte chunk of the first 0x100 bytes into four byte lanes (chunk
-/// number modulo four), with the stored checksum word read as zero.
+/// Sums the CRC-8 of each 32-byte chunk of the first 0x100 bytes.
+/// Chunk number modulo four picks one of four byte lanes.
+/// The stored checksum word counts as zero.
 fn checksum(bytes: &[u8]) -> u32 {
     let mut data = [0u8; CHECKSUM_END];
     data.copy_from_slice(&bytes[..CHECKSUM_END]);
@@ -277,8 +278,8 @@ fn derived_store(offset: usize, storage: Storage, pick: fn(&Derived) -> i64) -> 
     }
 }
 
-/// A clear time switches between the "no time" word and a zero time as the level's medal is
-/// obtained or removed; an unchanged medal state keeps the stored time.
+/// Medal changes flip the clear time between "no time" and zero.
+/// An unchanged medal state keeps the stored time.
 fn time_transition_store(level: &Level) -> Store {
     let progression = level.progression_offset();
     let destination = Scalar {
