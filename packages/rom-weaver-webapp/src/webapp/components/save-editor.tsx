@@ -1538,6 +1538,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                           <Undo2 aria-hidden="true" /> {localizer.message("ui.saves.editor.undoReplacement")}
                         </button>
                       ) : null}
+                      <button className="btn slim ghost" disabled={busy} onClick={resetEditor} type="button">
+                        {localizer.message("ui.saves.editor.removeSave")}
+                      </button>
                     </div>
                     {pendingReplacement ? (
                       <div className="save-editor-confirm" role="alert">

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { preloadCatalog } from "../../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
@@ -897,6 +897,7 @@ describe("SaveEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download edited copy" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Replace the selected in-game save" })).toBeTruthy());
     const group = screen.getByRole("region", { name: "Emulator save" });
+    expect(within(group).getByRole("button", { name: "Remove save" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Replace the selected in-game save" }));
     expect(group.contains(screen.getByRole("alert"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
