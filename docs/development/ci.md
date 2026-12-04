@@ -871,7 +871,7 @@ The independent signals below target plausible incorrect implementations and cha
 
 `quality-deep.yml` runs weekly and by dispatch, with independent jobs and timeouts: a rotating zero-based 1-of-64 broad mutation shard, 15-minute-per-target fuzzing, native sanitizers, Miri, Kani, 256-case Rust patch/container properties, and a separate production-WASM browser lifecycle/resource lane. Ordinary Rust property tests default to 32 cases.
 
-The mutation shard is explicit in its command/report: a scheduled green shard covers only its selected mutants, not all 64 shards. Dispatch can select `i/n` or `all`; full broad runs can exceed the workflow timeout.
+The mutation shard is explicit in its command/report: a scheduled green shard covers only its selected mutants, not all 64 shards. Dispatch can select `i/n`, or `all`: `all` skips the single mutation leg and runs the `mutation-sweep` job, 64 shard jobs with at most 20 running at once.
 
 Container properties compare independently generated paths/bytes after ZIP and 7z creation at thread budgets 1 and 3, including empty entries, 64/128 KiB boundaries, byte-identical outputs across budgets and unsafe member names. The CI import-graph classifier test also covers the real runtime suite’s host helpers outside worker directories; ordinary unrelated UI changes retain their existing selection.
 

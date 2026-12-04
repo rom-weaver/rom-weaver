@@ -133,6 +133,22 @@ test("nightly and deep quality lanes remain bounded and upload artifacts", () =>
   assert.deepEqual(deep.on.schedule, [{ cron: "17 7 * * 1" }]);
 });
 
+test("a full mutation sweep runs every shard, 20 at a time, and replaces the single mutation leg", () => {
+  const sweep = deep.jobs["mutation-sweep"];
+  assert.deepEqual(
+    sweep.strategy.matrix.shard,
+    Array.from({ length: 64 }, (_, index) => index),
+  );
+  assert.equal(sweep.strategy["max-parallel"], 20);
+  assert.equal(
+    sweep.if,
+    "github.event_name == 'workflow_dispatch' && inputs.mutation_shard == 'all'",
+  );
+  const single = deep.jobs.assurance.steps.find((step) => step.id === "mutation");
+  assert.ok(single.if.includes("inputs.mutation_shard != 'all'"));
+  assert.ok(sweep.steps.some((step) => step.run?.includes('quality-mutation broad "${{ matrix.shard }}/64"')));
+});
+
 test("quality evidence in hidden scratch directories is uploaded", () => {
   for (const job of [
     ci.jobs["quality-fast"],
