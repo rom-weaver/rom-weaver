@@ -3,15 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       mutation_shard:
-        description: Zero-based i/n shard, or all (full run may exceed timeout)
+        description: Zero-based i/n shard, or all (64 shard jobs, 20 at a time)
         type: string
         default: "0/64"
   schedule:
-    - cron: "17 7 * * 1"
+    - cron: "0 8 * * 6"
 permissions:
   contents: read
 concurrency:
-  group: quality-deep-${{ github.ref }}
+  group: quality-deep-${{ github.ref }}-${{ (github.event_name == 'schedule' || inputs.mutation_shard == 'all') && 'sweep' || 'rotating' }}
   cancel-in-progress: true
 jobs:
   assurance:
@@ -40,20 +40,10 @@ jobs:
           save: "true"
       - name: Mutation testing
         id: mutation
-        if: matrix.signal == 'mutation'
+        if: matrix.signal == 'mutation' && github.event_name != 'schedule' && inputs.mutation_shard != 'all'
         env:
           QUALITY_SHARD: ${{ inputs.mutation_shard || '' }}
-        run: |
-          shard="$QUALITY_SHARD"
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            index=$(node -e 'process.stdout.write(String(Math.floor(Date.now()/604800000)%64))')
-            shard="$index/64"
-          fi
-          if [ "$shard" = "all" ]; then
-            mise run quality-mutation broad
-          else
-            mise run quality-mutation broad "${shard:-0/64}"
-          fi
+        run: mise run quality-mutation broad "${QUALITY_SHARD:-0/64}"
       - name: Long fuzzing
         id: fuzz
         if: matrix.signal == 'fuzz'
@@ -103,6 +93,38 @@ jobs:
             .agent/quality-kani/*.json
             .agent/quality-kani/*.log
             fuzz/artifacts/**
+          if-no-files-found: ignore
+
+  mutation-sweep:
+    name: Deep quality (mutation ${{ matrix.shard }})
+    if: github.event_name == 'schedule' || inputs.mutation_shard == 'all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: node rust cargo-mutants
+          apt-packages: cmake ninja-build pkg-config clang-18 libclang-18-dev libclang-rt-18-dev
+          identify-data-cache: "true"
+          cache-save: "false"
+      - name: Mutation testing
+        run: mise run quality-mutation broad "${{ matrix.shard }}/64"
+      - name: Upload evidence and counterexamples
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: deep-quality-mutation-${{ matrix.shard }}
+          overwrite: true
+          include-hidden-files: true
+          path: |
+            .agent/quality-mutation/summary.json
+            .agent/quality-mutation/mutants.out/**
           if-no-files-found: ignore
 
   browser:
