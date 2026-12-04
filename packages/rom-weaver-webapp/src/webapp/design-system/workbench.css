@@ -605,6 +605,12 @@
   font-size: 0.8rem;
   color: var(--ink-3);
 }
+/* The output step's notes and secondary actions sit under the output card. */
+.rw-app .outcard ~ .save-editor-empty,
+.rw-app .outcard ~ .save-editor-actions,
+.rw-app .outcard ~ .save-editor-ledger {
+  margin-block-start: var(--sp-s);
+}
 .rw-app .save-editor-back {
   justify-self: start;
   margin-block-end: var(--sp-s);

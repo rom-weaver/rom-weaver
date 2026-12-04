@@ -24,13 +24,15 @@ import {
 } from "../../lib/runtime/save-editor-result.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import { useUiLocalizer } from "../../public/react/settings-context.tsx";
+import { toApplyWorkflowSettings, useRomWeaverSettings, useUiLocalizer } from "../../public/react/settings-context.tsx";
+import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { join } from "../../public/react/components/ds/cx.ts";
 import { Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
 import { FileCard } from "../../public/react/components/ds/file-card.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { StepSection } from "../../public/react/components/ds/layout.tsx";
+import { WorkflowOutputStep } from "../../public/react/components/ds/workflow-output-step.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { getEmulatorJsCore } from "../../public/react/components/emulatorjs.ts";
@@ -108,12 +110,11 @@ const candidateFromRecognition = (recognition?: SaveRecognition): SaveCandidate 
 };
 
 const formatAssignment = (field: SaveField, value: string) => `${field.id}=${value}`;
+const saveExtensionOf = (name: string) => /\.([^.]+)$/.exec(name)?.[1] ?? "sav";
 // A wrapped save (.sps/.xps/.gsv) stays wrapped on output, so the edited file
 // keeps the source extension instead of forcing .sav.
-const editedSaveName = (name: string) => {
-  const extension = /\.([^.]+)$/.exec(name)?.[1] ?? "sav";
-  return `${name.replace(/\.[^.]+$/, "")}-edited.${extension}`;
-};
+const defaultSaveBase = (name: string) => `${name.replace(/\.[^.]+$/, "")}-edited`;
+type SaveCompression = "none" | "zip" | "7z";
 const loadSaveApi = () => import("../../platform/browser/browser-save-api.ts");
 const titleFor = (segment: string) =>
   GROUP_TITLES[segment] ?? segment.charAt(0).toUpperCase() + segment.slice(1).replaceAll("_", " ");
@@ -277,6 +278,7 @@ const SaveFieldControl = ({
 
 const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps) => {
   const localizer = useUiLocalizer();
+  const settings = useRomWeaverSettings();
   const { currentGameId, entries } = useEmulatorSession();
   const testGame = entries.find((entry) => entry.id === currentGameId);
   const [source, setSource] = useState<File | null>(null);
@@ -300,6 +302,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [fieldQuery, setFieldQuery] = useState("");
   const [generated, setGenerated] = useState(false);
   const [sourceMode, setSourceMode] = useState<"emulator" | "browse">("emulator");
+  const [outputBase, setOutputBase] = useState<string | null>(null);
+  const [outputExtension, setOutputExtension] = useState<string | null>(null);
+  const [compression, setCompression] = useState<SaveCompression>("none");
   const [browseOpened, setBrowseOpened] = useState(false);
   const [browseFilter, setBrowseFilter] = useState<BrowseFilter>(EMPTY_BROWSE_FILTER);
   const [openedFromBrowse, setOpenedFromBrowse] = useState(false);
@@ -312,6 +317,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [profiles, setProfiles] = useState<SaveGameDefinition[] | null>(null);
   const [selectedProfile, setSelectedProfile] = useState("");
   const outputRef = useRef<PublicOutput | null>(null);
+  /** The ZIP or 7z last handed to the browser. It stays in storage until replaced, because disposing it can cancel a download still in progress. */
+  const archiveRef = useRef<PublicOutput | null>(null);
   const handledDropRef = useRef(0);
   const requestRef = useRef(0);
   const requestAbortRef = useRef<AbortController | null>(null);
@@ -324,19 +331,27 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     return { request: ++requestRef.current, signal: controller.signal };
   };
 
+  const disposeArchive = useCallback(() => {
+    const previous = archiveRef.current;
+    archiveRef.current = null;
+    if (previous) void previous.dispose();
+  }, []);
   const clearOutput = useCallback(() => {
     const previous = outputRef.current;
     outputRef.current = null;
     setOutput(null);
     setDownloaded(false);
     if (previous) void previous.dispose();
-  }, []);
+    disposeArchive();
+  }, [disposeArchive]);
   const resetEditor = useCallback(() => {
     requestAbortRef.current?.abort();
     requestAbortRef.current = null;
     requestRef.current += 1;
     clearOutput();
     setSource(null);
+    setOutputBase(null);
+    setOutputExtension(null);
     setDocument(null);
     setRecognition(undefined);
     setSaveSize(undefined);
@@ -368,6 +383,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       requestAbortRef.current?.abort();
       requestRef.current += 1;
       void outputRef.current?.dispose();
+      void archiveRef.current?.dispose();
     },
     [],
   );
@@ -544,6 +560,39 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       })) || [];
   const assignments = pendingChanges.map(({ field, next }) => formatAssignment(field, saveValueToText(next)));
   const hasErrors = Object.values(errors).some(Boolean);
+  const defaultBase = source ? defaultSaveBase(source.name) : "";
+  const outputName = sanitizeTypedOutputName(outputBase ?? defaultBase) || defaultBase;
+  const sourceExtension = source ? saveExtensionOf(source.name) : "sav";
+  const extension = outputExtension ?? sourceExtension;
+  const saveName = `${outputName}.${extension}`;
+  /** A wrapped save keeps its container extension; a raw save may take any raw save extension. */
+  const extensionChoices = containerName
+    ? [sourceExtension]
+    : [...new Set([sourceExtension, ...ROM_WEAVER_SAVE_FILE_EXTENSIONS.raw])];
+  const packageSave = async (written: PublicOutput): Promise<PublicOutput> => {
+    const [{ compressFiles }, { browserRuntime }] = await Promise.all([
+      import("../compress-service.ts"),
+      import("../../platform/browser/workflow-runtime.ts"),
+    ]);
+    const saveFile = new File([await readRuntimeOutputBlob(written)], saveName, { type: "application/octet-stream" });
+    const options = toApplyWorkflowSettings(settings);
+    return compressFiles(
+      [saveFile],
+      { ...options, output: { ...options.output, compression, outputName } },
+      browserRuntime,
+    );
+  };
+  /** Hands the written save to the browser's download, packed into a ZIP or 7z when one is chosen. */
+  const saveOutput = async (written: PublicOutput) => {
+    if (compression === "none") {
+      await written.saveAs();
+      return;
+    }
+    disposeArchive();
+    const archive = await packageSave(written);
+    archiveRef.current = archive;
+    await archive.saveAs();
+  };
   const previewChanges = async () => {
     if (!(source && document) || assignments.length === 0 || hasErrors) return;
     const { request, signal } = startRequest();
@@ -578,7 +627,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         assignments,
         fileName: source.name,
         game: document?.identity.id,
-        outputName: editedSaveName(source.name),
+        outputName: saveName,
         romSha1: sourceRomSha1,
         signal,
         source,
@@ -590,7 +639,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       outputRef.current = result.output;
       setOutput(result.output);
       if (download) {
-        await result.output.saveAs();
+        await saveOutput(result.output);
         if (request === requestRef.current) setDownloaded(true);
       }
       return result.output;
@@ -639,7 +688,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     if (!output) return;
     setBusy(true);
     try {
-      await output.saveAs();
+      await saveOutput(output);
       setDownloaded(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -1326,119 +1375,160 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
               </Notice>
             ) : null}
           </StepSection>
-          <StepSection num="0x03" title={localizer.message("ui.cheats.write")} woven={!!output}>
-            {pendingChanges.length ? (
-              <ul aria-live="polite" className="save-editor-ledger">
-                {pendingChanges.map(({ field, next, original }) => (
-                  <li className="save-editor-chip" key={field.id}>
-                    <span>{field.label}</span>
-                    <span className="mono">
-                      {displayValue(original, localizer)} → {displayValue(next, localizer)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="save-editor-empty">
-                {generated
-                  ? localizer.message("ui.saves.editor.freshReady")
-                  : localizer.message("ui.saves.editor.noChanges")}
-              </p>
-            )}
-            {preview ? (
-              <div aria-live="polite" className="save-editor-preview mono">
-                {localizer.messageCount("ui.saves.editor.previewChanges", preview.changes?.length || 0, {
-                  integrity: localizer.message(
-                    preview.output_valid ? "ui.saves.editor.integrityValid" : "ui.saves.editor.integrityInvalid",
-                  ),
-                })}
-                {preview.touched_sections?.length
-                  ? ` · ${localizer.message("ui.saves.editor.sections", { sections: preview.touched_sections.join(", ") })}`
-                  : ""}
-              </div>
-            ) : null}
-            <div className="save-editor-run-row">
-              {output ? (
-                <RunButton
-                  disabled={busy}
-                  icon={<Download aria-hidden="true" />}
-                  onClick={() => void downloadEditedSave()}
-                >
-                  {localizer.message("ui.saves.editor.downloadEdited")}
-                </RunButton>
-              ) : (
-                <RunButton
-                  disabled={!(pendingChanges.length || generated) || busy || hasErrors || !document}
-                  icon={<Download aria-hidden="true" />}
-                  onClick={() => void writeEditedSave()}
-                >
-                  {localizer.message("ui.saves.editor.downloadEdited")}
-                </RunButton>
-              )}
-              {onSelectTab ? (
-                <button
-                  className="btn save-editor-test"
-                  disabled={!document || busy || hasErrors}
-                  onClick={() => void testSave()}
-                  type="button"
-                >
-                  <Gamepad aria-hidden="true" />{" "}
-                  {canTest
-                    ? localizer.message("ui.saves.editor.testInRom")
-                    : localizer.message("ui.saves.editor.chooseRomTest")}
-                </button>
-              ) : null}
-            </div>
-            <div className="save-editor-actions">
-              <button
-                className="btn slim ghost"
-                disabled={!pendingChanges.length || busy}
-                onClick={resetAll}
-                type="button"
-              >
-                {localizer.message("ui.saves.editor.resetAll")}
-              </button>
-              <button
-                className="btn slim ghost"
-                disabled={!pendingChanges.length || busy || hasErrors}
-                onClick={() => void previewChanges()}
-                type="button"
-              >
-                {localizer.message("ui.saves.editor.preview")}
-              </button>
-              {onSelectTab && document ? (
-                <p className={join("save-status", canTest ? "is-ready" : "is-waiting")}>{testStatus}</p>
-              ) : null}
-            </div>
-            {selectedSaveId && output ? (
-              <div className="save-editor-replace">
-                <button
-                  className="btn slim ghost"
-                  disabled={busy}
-                  onClick={() => setPendingReplacement(true)}
-                  type="button"
-                >
-                  {localizer.message("ui.saves.editor.replaceSram")}
-                </button>
-                {pendingReplacement ? (
-                  <span role="alert">
-                    {localizer.message("ui.saves.editor.replaceWarning")}{" "}
-                    <button className="btn slim danger" onClick={() => void replaceSelectedSram()} type="button">
-                      {localizer.message("ui.saves.editor.confirm")}
-                    </button>
-                    <button className="btn slim ghost" onClick={() => setPendingReplacement(false)} type="button">
-                      {localizer.message("ui.common.cancel")}
-                    </button>
-                  </span>
-                ) : null}
-                {undoAvailable ? (
-                  <button className="btn slim ghost" onClick={() => void undoReplacement()} type="button">
-                    <Undo2 aria-hidden="true" /> {localizer.message("ui.saves.editor.undoReplacement")}
+          <WorkflowOutputStep
+            action={
+              <div className="save-editor-run-row">
+                {output ? (
+                  <RunButton
+                    disabled={busy}
+                    icon={<Download aria-hidden="true" />}
+                    onClick={() => void downloadEditedSave()}
+                  >
+                    {localizer.message("ui.saves.editor.downloadEdited")}
+                  </RunButton>
+                ) : (
+                  <RunButton
+                    disabled={!(pendingChanges.length || generated) || busy || hasErrors || !document}
+                    icon={<Download aria-hidden="true" />}
+                    onClick={() => void writeEditedSave()}
+                  >
+                    {localizer.message("ui.saves.editor.downloadEdited")}
+                  </RunButton>
+                )}
+                {onSelectTab ? (
+                  <button
+                    className="btn save-editor-test"
+                    disabled={!document || busy || hasErrors}
+                    onClick={() => void testSave()}
+                    type="button"
+                  >
+                    <Gamepad aria-hidden="true" />{" "}
+                    {canTest
+                      ? localizer.message("ui.saves.editor.testInRom")
+                      : localizer.message("ui.saves.editor.chooseRomTest")}
                   </button>
                 ) : null}
               </div>
-            ) : null}
-          </StepSection>
+            }
+            compress={{
+              children: null,
+              formatId: "save-editor-compression",
+              formatLabel: localizer.message("ui.settings.section.compression"),
+              formatOptions: [
+                { label: localizer.message("ui.settings.option.defaultCompression.none"), value: "none" },
+                { label: "ZIP", value: "zip" },
+                { label: "7z", value: "7z" },
+              ],
+              formatValue: compression,
+              onFormatChange: (value) => setCompression(value as SaveCompression),
+            }}
+            disabled={busy}
+            fileName={outputName}
+            fileNameId="save-editor-output-name"
+            format={extension}
+            formatOptions={extensionChoices.map((value) => ({ label: `.${value}`, value }))}
+            notice={
+              <>
+                {pendingChanges.length ? (
+                  <ul aria-live="polite" className="save-editor-ledger">
+                    {pendingChanges.map(({ field, next, original }) => (
+                      <li className="save-editor-chip" key={field.id}>
+                        <span>{field.label}</span>
+                        <span className="mono">
+                          {displayValue(original, localizer)} → {displayValue(next, localizer)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="save-editor-empty">
+                    {generated
+                      ? localizer.message("ui.saves.editor.freshReady")
+                      : localizer.message("ui.saves.editor.noChanges")}
+                  </p>
+                )}
+                {preview ? (
+                  <div aria-live="polite" className="save-editor-preview mono">
+                    {localizer.messageCount("ui.saves.editor.previewChanges", preview.changes?.length || 0, {
+                      integrity: localizer.message(
+                        preview.output_valid ? "ui.saves.editor.integrityValid" : "ui.saves.editor.integrityInvalid",
+                      ),
+                    })}
+                    {preview.touched_sections?.length
+                      ? ` · ${localizer.message("ui.saves.editor.sections", { sections: preview.touched_sections.join(", ") })}`
+                      : ""}
+                  </div>
+                ) : null}
+              </>
+            }
+            num="0x03"
+            onFileNameChange={(value) => {
+              setOutputBase(value);
+              clearOutput();
+              setPreview(null);
+            }}
+            onFormatChange={(value) => {
+              setOutputExtension(value);
+              clearOutput();
+              setPreview(null);
+            }}
+            outputExtensions={[extension]}
+            secondary={
+              <>
+                <div className="save-editor-actions">
+                  <button
+                    className="btn slim ghost"
+                    disabled={!pendingChanges.length || busy}
+                    onClick={resetAll}
+                    type="button"
+                  >
+                    {localizer.message("ui.saves.editor.resetAll")}
+                  </button>
+                  <button
+                    className="btn slim ghost"
+                    disabled={!pendingChanges.length || busy || hasErrors}
+                    onClick={() => void previewChanges()}
+                    type="button"
+                  >
+                    {localizer.message("ui.saves.editor.preview")}
+                  </button>
+                  {onSelectTab && document ? (
+                    <p className={join("save-status", canTest ? "is-ready" : "is-waiting")}>{testStatus}</p>
+                  ) : null}
+                </div>
+                {selectedSaveId && output ? (
+                  <div className="save-editor-replace">
+                    <button
+                      className="btn slim ghost"
+                      disabled={busy}
+                      onClick={() => setPendingReplacement(true)}
+                      type="button"
+                    >
+                      {localizer.message("ui.saves.editor.replaceSram")}
+                    </button>
+                    {pendingReplacement ? (
+                      <span role="alert">
+                        {localizer.message("ui.saves.editor.replaceWarning")}{" "}
+                        <button className="btn slim danger" onClick={() => void replaceSelectedSram()} type="button">
+                          {localizer.message("ui.saves.editor.confirm")}
+                        </button>
+                        <button className="btn slim ghost" onClick={() => setPendingReplacement(false)} type="button">
+                          {localizer.message("ui.common.cancel")}
+                        </button>
+                      </span>
+                    ) : null}
+                    {undoAvailable ? (
+                      <button className="btn slim ghost" onClick={() => void undoReplacement()} type="button">
+                        <Undo2 aria-hidden="true" /> {localizer.message("ui.saves.editor.undoReplacement")}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </>
+            }
+            title={localizer.message("ui.cheats.write")}
+            woven={!!output}
+          />
         </>
       ) : (
         <GhostSteps steps={GHOST_STEPS.map((step) => ({ num: step.num, title: localizer.message(step.titleId) }))} />

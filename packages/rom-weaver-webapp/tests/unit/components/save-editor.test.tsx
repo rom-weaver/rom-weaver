@@ -6,6 +6,7 @@ import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-co
 import { SaveEditor } from "../../../src/webapp/components/save-editor.tsx";
 
 const {
+  compressFiles,
   createSave,
   listSaveGames,
   identifySave,
@@ -20,6 +21,7 @@ const {
   restartCurrentGameWithSave,
   useEmulatorSession,
 } = vi.hoisted(() => ({
+  compressFiles: vi.fn(),
   identifySave: vi.fn(),
   createSave: vi.fn(),
   listSaveGames: vi.fn(),
@@ -43,6 +45,8 @@ vi.mock("../../../src/platform/browser/browser-save-api.ts", () => ({
   previewSaveFields,
   setSaveFields,
 }));
+vi.mock("../../../src/webapp/compress-service.ts", () => ({ compressFiles }));
+vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: {} }));
 vi.mock("../../../src/storage/browser/emulator-saves.ts", () => ({
   listEmulatorSaves,
   replaceEmulatorSaveSram,
@@ -612,6 +616,44 @@ describe("SaveEditor", () => {
     expect(container.querySelector(".save-editor-field.is-written")).not.toBeNull();
   });
 
+  const writtenOutput = (saveAs = vi.fn()) => ({
+    dispose: vi.fn(),
+    fileName: "edited.sav",
+    path: "/work/edited.sav",
+    saveAs,
+    size: 4,
+    vfs: { getFile: async () => new File([new Uint8Array([1, 2, 3, 4])], "edited.sav") },
+  });
+  it("writes the save under the typed name and chosen extension", async () => {
+    setSaveFields.mockResolvedValueOnce({ output: writtenOutput() });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
+    fireEvent.change(screen.getByLabelText("Output filename"), { target: { value: "mysave" } });
+    fireEvent.change(screen.getByLabelText("Output format"), { target: { value: "srm" } });
+    fireEvent.click(screen.getByRole("button", { name: "Download edited copy" }));
+    await waitFor(() => expect(setSaveFields).toHaveBeenCalled());
+    expect(setSaveFields).toHaveBeenLastCalledWith(expect.objectContaining({ outputName: "mysave.srm" }));
+  });
+  it("downloads a ZIP of the written save when ZIP is chosen", async () => {
+    const written = writtenOutput();
+    const archive = { dispose: vi.fn(), saveAs: vi.fn() };
+    setSaveFields.mockResolvedValueOnce({ output: written });
+    compressFiles.mockResolvedValueOnce(archive);
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
+    fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "zip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Download edited copy" }));
+    await waitFor(() => expect(archive.saveAs).toHaveBeenCalled());
+    const [files, options] = compressFiles.mock.calls[0];
+    expect(files.map((file) => file.name)).toEqual(["game-edited.sav"]);
+    expect(options.output).toEqual(expect.objectContaining({ compression: "zip", outputName: "game-edited" }));
+    expect(written.saveAs).not.toHaveBeenCalled();
+    expect(archive.dispose).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Output filename"), { target: { value: "other" } });
+    await waitFor(() => expect(archive.dispose).toHaveBeenCalled());
+  });
   it("does not call a save downloaded when it was only written for Test", async () => {
     inspectSave.mockResolvedValueOnce({
       document: { ...documentResult([textField(), moneyField()]).document, save_size: 4 },
