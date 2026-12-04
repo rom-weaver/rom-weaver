@@ -1,9 +1,4 @@
-import {
-  formatUnavailableOptionalPacks,
-  identifyGroupIdsForHints,
-  loadIdentifyPackSelection,
-  selectIdentifySlugs,
-} from "./identify-packs.ts";
+import { identifyGroupIdsForHints, loadIdentifyPackSelection, selectIdentifySlugs } from "./identify-packs.ts";
 import {
   bumpOfflineWarmupPriority,
   pauseOfflineWarmup,
@@ -277,13 +272,10 @@ const prepareIngestIdentify = async ({
     } else {
       selection = await bounded(loadIdentifyPackSelection(hints, reportSelectedPlatforms));
     }
-    const unavailable = selection.unavailablePlatforms?.length
-      ? formatUnavailableOptionalPacks(selection.unavailablePlatforms)
-      : undefined;
     return {
       entryNames,
       packs: selection.packs,
-      ...(unavailable ? { unavailable } : {}),
+      unavailable: selection.unavailableReason,
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -299,6 +291,27 @@ type IngestDiscAsset = { discGroupId?: string; gdiText?: string };
 // Whether a track belongs to a disc whose sheet is a `.gdi` (a GD-ROM), from the same ingest result.
 const isGdiDiscTrack = (track: IngestDiscAsset, assets: readonly IngestDiscAsset[]): boolean =>
   assets.some((asset) => !!asset.gdiText && asset.discGroupId === track.discGroupId);
+
+type IdentifiableAsset = { identification?: { status?: string }; kind?: string };
+
+// Whether no asset was identified, or a ROM asset (not a disc sheet) is still unidentified.
+const hasUnmatchedRomAsset = (assets: readonly IdentifiableAsset[]): boolean =>
+  assets.length === 0 ||
+  assets.some(
+    (asset) =>
+      asset.kind !== "cue" &&
+      asset.kind !== "gdi" &&
+      (!asset.identification || asset.identification.status === "unknown"),
+  );
+
+// Partly unavailable identify data is only reported when it can still change an answer.
+const unavailableIdentifyReason = (
+  identifyPacks: { packs: readonly unknown[]; unavailable?: string },
+  assets: readonly IdentifiableAsset[],
+): string | undefined => {
+  if (!identifyPacks.unavailable) return undefined;
+  return !identifyPacks.packs.length || hasUnmatchedRomAsset(assets) ? identifyPacks.unavailable : undefined;
+};
 
 // Ingest a staged source and adopt extracted leaves as path-backed outputs. Bare ROMs are checksummed
 // in place and produce no output leaf.
@@ -460,18 +473,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
           ),
         ),
       );
-      const hasUnmatchedAsset =
-        result.assets.length === 0 ||
-        result.assets.some(
-          (asset) =>
-            asset.kind !== "cue" &&
-            asset.kind !== "gdi" &&
-            (!asset.identification || asset.identification.status === "unknown"),
-        );
-      const identifyUnavailable =
-        identifyPacks.unavailable && (!identifyPacks.packs.length || hasUnmatchedAsset)
-          ? identifyPacks.unavailable
-          : undefined;
+      const identifyUnavailable = unavailableIdentifyReason(identifyPacks, result.assets);
       return {
         ...(identifyUnavailable ? { identifyUnavailable } : {}),
         ...(identifyPacks.identifyRetry ? { identifyRetry: identifyPacks.identifyRetry } : {}),

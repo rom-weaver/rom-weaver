@@ -39,8 +39,6 @@ vi.mock("../../src/platform/browser/browser-runtime-warmup.ts", () => ({
   scheduleBrowserRuntimeWarmupExtraction: mocks.scheduleBrowserRuntimeWarmupExtraction,
 }));
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
-  formatUnavailableOptionalPacks: (platforms: readonly string[]) =>
-    `Optional ROM identify ${platforms.length === 1 ? "pack is" : "packs are"} not available offline: ${platforms.join(", ")}`,
   IdentifyDataUnavailableError,
   loadIdentifyPackSelection: mocks.loadIdentifyPackSelection,
 }));

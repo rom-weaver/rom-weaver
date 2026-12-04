@@ -19,13 +19,7 @@ vi.mock("../../src/platform/browser/workflow-runtime.ts", () => ({
 
 class IdentifyDataUnavailableError extends Error {}
 
-const formatUnavailableOptionalPacks = (platforms: readonly string[]): string => {
-  const noun = platforms.length === 1 ? "pack is" : "packs are";
-  return `Optional ROM identify ${noun} not available offline: ${platforms.join(", ")}`;
-};
-
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
-  formatUnavailableOptionalPacks,
   IdentifyDataUnavailableError,
   loadIdentifyPackSelection,
   loadIdentifyTitleIndex,
@@ -214,6 +208,40 @@ describe("identifyRom", () => {
     expect(result.candidates[0]?.status).toBe("unavailable");
     expect(result.candidates[0]?.checksums).toEqual({ crc32: "22222222" });
   });
+
+  it("keeps a matched asset matched while an unknown sibling is unavailable", async () => {
+    ingest.mockResolvedValue({
+      identifyUnavailable: "Optional ROM identify pack is not available offline: Zeebo",
+      outputs: [],
+      patchOutputs: [],
+      result: {
+        assets: [
+          {
+            checksums: { crc32: "11111111" },
+            checksumVariants: [],
+            copiedInPlace: true,
+            fileName: "known.gba",
+            identification: { matches: [match("Known Game (USA)")], status: "matched" },
+            path: "/work/staged/known.gba",
+          },
+          {
+            checksums: { crc32: "22222222" },
+            checksumVariants: [],
+            copiedInPlace: true,
+            fileName: "mystery.gba",
+            path: "/work/staged/mystery.gba",
+          },
+        ],
+      },
+    });
+
+    const result = await identifyRom(new Blob(["rom"]), "pair.zip");
+
+    expect(result.candidates.map((entry) => entry.status)).toEqual(["matched", "unavailable"]);
+    expect(result.candidates[0]?.matches).toEqual([match("Known Game (USA)")]);
+    expect(result.candidates[1]?.matches).toEqual([]);
+    expect(result.status).toBe("unavailable");
+  });
 });
 
 describe("identifyChecks", () => {
@@ -260,7 +288,7 @@ describe("identifyChecks", () => {
   it("returns a match found in a default pack while an optional pack is unavailable offline", async () => {
     loadIdentifyPackSelection.mockResolvedValue({
       packs: [{ blob: new Blob(["pack"]), fileName: "sony-playstation.pack", platform: "Sony PlayStation" }],
-      unavailablePlatforms: ["Zeebo"],
+      unavailableReason: "Optional ROM identify pack is not available offline: Zeebo",
     });
     stageSources.mockResolvedValue([{ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/1.pack" }]);
     invokeRomWeaverIdentifyHashWorker.mockResolvedValue({
@@ -281,7 +309,7 @@ describe("identifyChecks", () => {
   it("reports unavailable naming the skipped optional pack when no loaded pack matches", async () => {
     loadIdentifyPackSelection.mockResolvedValue({
       packs: [{ blob: new Blob(["pack"]), fileName: "sony-playstation.pack", platform: "Sony PlayStation" }],
-      unavailablePlatforms: ["Zeebo", "Sega SG-1000"],
+      unavailableReason: "Optional ROM identify packs are not available offline: Zeebo, Sega SG-1000",
     });
     stageSources.mockResolvedValue([{ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/1.pack" }]);
     invokeRomWeaverIdentifyHashWorker.mockResolvedValue({

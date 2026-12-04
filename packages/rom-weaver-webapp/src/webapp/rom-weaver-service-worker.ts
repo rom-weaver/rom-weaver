@@ -1210,6 +1210,9 @@ const setOfflineCopyEnabled = (enabled: boolean, docImageFormat?: "avif" | "webp
   return transition;
 };
 
+const isNetworkFailure = (err: unknown): boolean =>
+  err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError");
+
 // Packs are no longer precached, but a build installed before that change may
 // still hold them there, so the precache is still consulted first.
 const serveIdentifyPack = async ({ request }: { request: Request }) => {
@@ -1219,7 +1222,14 @@ const serveIdentifyPack = async ({ request }: { request: Request }) => {
     return await offlineWarmup.serveOptionalIdentifyPack(request);
   } catch (err) {
     logServiceWorker("optional identify pack request failed", { error: formatError(err), url: request.url });
-    return Response.error();
+    // The page MUST be able to tell offline from a failed or invalid pack. A
+    // rejected fetch (network or abort) stays a network error; an HTTP status,
+    // checksum, or pack-table failure reaches the page as a non-OK response.
+    if (isNetworkFailure(err)) return Response.error();
+    return new Response(err instanceof Error ? err.message : String(err), {
+      status: 502,
+      statusText: "Identify pack unavailable",
+    });
   }
 };
 

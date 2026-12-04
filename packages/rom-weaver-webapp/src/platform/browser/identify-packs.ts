@@ -113,8 +113,8 @@ type IdentifyPackHints = {
 
 type IdentifyPackSelection = {
   packs: BrowserIdentifyPack[];
-  /** Human platform names of optional packs that could not be fetched offline. */
-  unavailablePlatforms?: string[];
+  /** Why optional packs were skipped (names the platforms that could not be fetched offline). */
+  unavailableReason?: string;
 };
 
 const formatUnavailableOptionalPacks = (platforms: readonly string[]): string => {
@@ -361,25 +361,16 @@ const defaultPackSlugs = (index: IdentifyIndex): Set<string> =>
       .flatMap((group) => group.systems),
   ]);
 
+const isOptionalSystem = (system: IdentifySystem): boolean =>
+  system.defaultPack === false || (Boolean(system.group) && system.group !== "default");
+
 const optionalPackSlugs = (index: IdentifyIndex): Set<string> => {
   const defaults = defaultPackSlugs(index);
-  const optional = new Set<string>();
-  for (const group of identifyPackGroups(index)) {
-    if (!group.default) {
-      for (const slug of group.systems) {
-        if (!defaults.has(slug)) optional.add(slug);
-      }
-    }
-  }
-  for (const system of index.systems) {
-    if (
-      !defaults.has(system.slug) &&
-      (system.defaultPack === false || (Boolean(system.group) && system.group !== "default"))
-    ) {
-      optional.add(system.slug);
-    }
-  }
-  return optional;
+  const groupSlugs = identifyPackGroups(index)
+    .filter((group) => !group.default)
+    .flatMap((group) => group.systems);
+  const systemSlugs = index.systems.filter(isOptionalSystem).map((system) => system.slug);
+  return new Set([...groupSlugs, ...systemSlugs].filter((slug) => !defaults.has(slug)));
 };
 
 /**
@@ -755,6 +746,43 @@ const mapIdentifyTitleSearchMatches = async (
 };
 
 /**
+ * Fetch every selected pack. Only an optional pack whose fetch itself rejected
+ * (offline) is skipped and reported; any other failure fails the lookup.
+ */
+const settleSelectedPacks = async (
+  systems: IdentifySystem[],
+  optionalSlugs: Set<string>,
+): Promise<IdentifyPackSelection> => {
+  const settled = await Promise.all(
+    systems.map((system) =>
+      loadPack(system).then(
+        (pack) => ({ pack, system, status: "fulfilled" as const }),
+        (reason: unknown) => ({ reason, system, status: "rejected" as const }),
+      ),
+    ),
+  );
+  const packs: BrowserIdentifyPack[] = [];
+  const unavailableOptional: IdentifySystem[] = [];
+  for (const result of settled) {
+    if (result.status === "fulfilled") {
+      packs.push(result.pack);
+      continue;
+    }
+    const isOptionalFetchFailure =
+      optionalSlugs.has(result.system.slug) &&
+      result.reason instanceof IdentifyDataUnavailableError &&
+      result.reason.networkFailure;
+    if (!isOptionalFetchFailure) throw result.reason;
+    unavailableOptional.push(result.system);
+  }
+  if (!unavailableOptional.length) return { packs };
+  logger.debug("optional identify packs unavailable", {
+    skipped: unavailableOptional.map((system) => system.slug).join(" "),
+  });
+  return { packs, unavailableReason: formatUnavailableOptionalPacks(unavailableOptional.map((s) => s.platform)) };
+};
+
+/**
  * Load the packs an input could match. Throws {@link IdentifyDataUnavailableError}
  * when the database - not the ROM - is the problem.
  */
@@ -800,8 +828,8 @@ const loadIdentifyPackSelection = async (
     // Generic cartridge files often have no useful extension or header. Keep
     // the bounded cartridge fallback, but do not load every optical pack.
     systems = index.systems.filter((system) => CARTRIDGE_FALLBACK_SLUGS.has(system.slug));
-    // The whole fallback set has to load for one answer, so any single pack
-    // failure fails the lookup. Name the set that is about to be fetched.
+    // Optional packs in the fallback set may be skipped offline; any other
+    // pack failure fails the lookup. Name the set that is about to be fetched.
     logger.debug("identify pack selection", {
       packs: systems.length,
       selected: systems.map((system) => system.slug).join(" "),
@@ -816,35 +844,7 @@ const loadIdentifyPackSelection = async (
     throw new IdentifyDataUnavailableError("The ROM identify index lists no usable database");
   }
   onSelected?.(systems.map((system) => system.platform));
-  const optionalSlugs = optionalPackSlugs(index);
-  const settled = await Promise.allSettled(systems.map(loadPack));
-  const packs: BrowserIdentifyPack[] = [];
-  const unavailableOptional: IdentifySystem[] = [];
-  for (const [index, result] of settled.entries()) {
-    const system = systems[index];
-    if (!system) continue;
-    if (result.status === "fulfilled") {
-      packs.push(result.value);
-      continue;
-    }
-    const isOptionalFetchFailure =
-      optionalSlugs.has(system.slug) &&
-      result.reason instanceof IdentifyDataUnavailableError &&
-      result.reason.networkFailure;
-    if (isOptionalFetchFailure) {
-      unavailableOptional.push(system);
-      continue;
-    }
-    throw result.reason;
-  }
-  if (unavailableOptional.length) {
-    const unavailablePlatforms = unavailableOptional.map((system) => system.platform);
-    logger.debug("optional identify packs unavailable", {
-      skipped: unavailableOptional.map((system) => system.slug).join(" "),
-    });
-    return { packs, unavailablePlatforms };
-  }
-  return { packs };
+  return settleSelectedPacks(systems, optionalPackSlugs(index));
 };
 
 /**
@@ -876,14 +876,7 @@ const loadIdentifyPackForPlatform = async (
   return loadPack(system);
 };
 
-/** Back-compat wrapper over {@link loadIdentifyPackSelection} that returns the packs alone. */
-const loadIdentifyPacks = async (
-  hints: IdentifyPackHints,
-  onSelected?: (platforms: string[]) => void,
-): Promise<BrowserIdentifyPack[]> => (await loadIdentifyPackSelection(hints, onSelected)).packs;
-
 export {
-  formatUnavailableOptionalPacks,
   getIdentifyPackGroupState,
   identifyGroupIdsForHints,
   IdentifyDataUnavailableError,
@@ -891,7 +884,6 @@ export {
   listOptionalIdentifyPackGroups,
   loadIdentifyPackForPlatform,
   loadIdentifyIndexAndCatalog,
-  loadIdentifyPacks,
   loadIdentifyPackSelection,
   resetIdentifyPackCache,
   loadIdentifyTitleIndex,

@@ -2072,13 +2072,31 @@ describe("identify pack route", () => {
     expect(harness.warmup.serveOptionalIdentifyPack).toHaveBeenCalledTimes(1);
   });
 
-  it("returns a network error when the warm-up cannot serve the pack", async () => {
+  it.each([
+    { name: "a rejected fetch", error: new TypeError("Failed to fetch"), network: true },
+    { name: "an aborted fetch", error: new DOMException("aborted", "AbortError"), network: true },
+    {
+      name: "a checksum failure",
+      error: new Error("ROM identify pack checksum failed: /p.bin: expected a, got b (1 bytes)"),
+      network: false,
+    },
+    {
+      name: "an HTTP status failure",
+      error: new Error("ROM identify pack download failed with HTTP 404: /p.bin"),
+      network: false,
+    },
+  ])("maps $name from the warm-up so the page can tell offline from a failed pack", async ({ error, network }) => {
     const harness = await loadWorker();
-    vi.mocked(harness.warmup.serveOptionalIdentifyPack).mockRejectedValue(new Error("pack digest mismatch"));
+    vi.mocked(harness.warmup.serveOptionalIdentifyPack).mockRejectedValue(error);
 
     const response = await routed(harness, harness.identifyPackRoute, new Request(PACK_URL));
 
-    expect(response.type).toBe("error");
+    if (network) {
+      expect(response.type).toBe("error");
+      return;
+    }
+    expect(response.status).toBe(502);
+    await expect(response.text()).resolves.toContain(error.message);
   });
 });
 

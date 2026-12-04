@@ -1022,7 +1022,7 @@ const createOfflineWarmup = ({
       .find((candidate) => new URL(candidate.url, scope).pathname === requestUrl.pathname);
     if (!pack) {
       log("identify pack is not in this worker's pack table", { url: requestUrl.pathname });
-      return Response.error();
+      throw new Error(`ROM identify pack is not in this worker's pack table: ${requestUrl.pathname}`);
     }
     // The table matches by pathname, so log both digests to detect a page and worker revision mismatch.
     log("identify pack fetch", {

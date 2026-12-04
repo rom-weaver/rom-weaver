@@ -1,5 +1,4 @@
 import {
-  formatUnavailableOptionalPacks,
   IdentifyDataUnavailableError,
   loadIdentifyPackSelection,
   loadIdentifyPackForPlatform,
@@ -161,6 +160,15 @@ const probeRom = async (source: Blob, fileName: string, options: BrowserProbeRom
   });
 };
 
+/** A resolved identification stays valid even when the identify data was only partly available. */
+const isUnavailableAsset = (
+  asset: { identification?: { status?: string } },
+  identifyUnavailable: string | undefined,
+): boolean =>
+  Boolean(identifyUnavailable) &&
+  asset.identification?.status !== "matched" &&
+  asset.identification?.status !== "ambiguous";
+
 /**
  * Identify every ROM candidate in one input. An archive contributes one result
  * per selectable member rather than one arbitrary winner, and a database that
@@ -184,8 +192,8 @@ const identifyRom = async (
     // candidate creates an empty Checks drawer before the real track rows.
     const romAssets = result.assets.filter((asset) => asset.kind !== "cue" && asset.kind !== "gdi");
     const candidates: ParsedIdentifyCandidate[] = romAssets.map((asset) => {
-      const matched = asset.identification?.status === "matched" || asset.identification?.status === "ambiguous";
-      const identification = identifyUnavailable && !matched ? undefined : asset.identification;
+      const isUnavailable = isUnavailableAsset(asset, identifyUnavailable);
+      const identification = isUnavailable ? undefined : asset.identification;
       return {
         checksumVariants: asset.checksumVariants || [],
         checksums: asset.checksums || {},
@@ -193,7 +201,7 @@ const identifyRom = async (
         matches: identification?.matches || [],
         path: asset.memberPath || asset.fileName || fileName,
         ...(Number.isFinite(asset.sizeBytes) ? { sizeBytes: asset.sizeBytes } : {}),
-        status: identifyUnavailable && !matched ? "unavailable" : identification?.status || "unknown",
+        status: isUnavailable ? "unavailable" : identification?.status || "unknown",
         ...(identification?.quality ? { quality: identification.quality } : {}),
         ...(identification?.platformCandidates ? { platformCandidates: identification.platformCandidates } : {}),
         ...(identification?.evidence ? { evidence: identification.evidence } : {}),
@@ -231,6 +239,45 @@ const identifyCheckHashes = (check: BrowserIdentifyCheck): string[] =>
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean);
 
+const unavailableChecksResult = (path: string, unavailableReason: string): ParsedIdentifyResult => ({
+  candidates: [{ checksumVariants: [], checksums: {}, matches: [], path, status: "unavailable" }],
+  input: path,
+  status: "unavailable",
+  unavailableReason,
+});
+
+const noPackChecksResult = (path: string, unavailableReason: string | undefined): ParsedIdentifyResult => {
+  if (unavailableReason) return unavailableChecksResult(path, unavailableReason);
+  return {
+    candidates: [{ checksumVariants: [], checksums: {}, matches: [], path, status: "unknown" }],
+    input: path,
+    status: "unknown",
+  };
+};
+
+/** An `unknown` answer is `unavailable` when optional packs that might have held the match were skipped. */
+const hashChecksResult = (
+  result: Awaited<ReturnType<typeof invokeRomWeaverIdentifyHashWorker>>,
+  fallbackPath: string,
+  unavailableReason: string | undefined,
+): ParsedIdentifyResult => {
+  const status = result.status === "unknown" && unavailableReason ? "unavailable" : result.status;
+  return {
+    candidates: [
+      {
+        checksumVariants: result.checksumVariants,
+        checksums: result.checksums,
+        matches: result.matches,
+        path: result.input || fallbackPath,
+        status,
+      },
+    ],
+    input: result.input || fallbackPath,
+    status,
+    ...(status === "unavailable" && unavailableReason ? { unavailableReason } : {}),
+  };
+};
+
 /**
  * Identify from checks alone - a bare crc32/md5/sha1 digest, or the whole rom
  * check a weave entry or a patch's source requirement carries - through the
@@ -255,32 +302,10 @@ const identifyChecks = async (
     });
   } catch (error) {
     if (!(error instanceof IdentifyDataUnavailableError)) throw error;
-    return {
-      candidates: [{ checksumVariants: [], checksums: {}, matches: [], path: normalized, status: "unavailable" }],
-      input: normalized,
-      status: "unavailable",
-      unavailableReason: error.message,
-    };
+    return unavailableChecksResult(normalized, error.message);
   }
-  const { packs, unavailablePlatforms } = selection;
-  const unavailableReason = unavailablePlatforms?.length
-    ? formatUnavailableOptionalPacks(unavailablePlatforms)
-    : undefined;
-  if (!packs.length) {
-    if (unavailableReason) {
-      return {
-        candidates: [{ checksumVariants: [], checksums: {}, matches: [], path: normalized, status: "unavailable" }],
-        input: normalized,
-        status: "unavailable",
-        unavailableReason,
-      };
-    }
-    return {
-      candidates: [{ checksumVariants: [], checksums: {}, matches: [], path: normalized, status: "unknown" }],
-      input: normalized,
-      status: "unknown",
-    };
-  }
+  const { packs, unavailableReason } = selection;
+  if (!packs.length) return noPackChecksResult(normalized, unavailableReason);
   const staged = await workerIo.stageSources(
     packs.map((pack, index) => ({
       fallbackFileName: pack.fileName,
@@ -301,21 +326,7 @@ const identifyChecks = async (
       },
       options.onProgress,
     );
-    const status = result.status === "unknown" && unavailableReason ? "unavailable" : result.status;
-    return {
-      candidates: [
-        {
-          checksumVariants: result.checksumVariants,
-          checksums: result.checksums,
-          matches: result.matches,
-          path: result.input || normalized,
-          status,
-        },
-      ],
-      input: result.input || normalized,
-      status,
-      ...(status === "unavailable" && unavailableReason ? { unavailableReason } : {}),
-    };
+    return hashChecksResult(result, normalized, unavailableReason);
   } finally {
     await Promise.all(staged.map((entry) => entry.cleanup().catch(() => undefined)));
   }
