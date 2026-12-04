@@ -271,7 +271,7 @@ fn derived_store(offset: usize, storage: Storage, pick: fn(&Derived) -> i64) -> 
             if derived_inputs_changed(original, bytes) {
                 Ok(pick(&derive(bytes)))
             } else {
-                current.read(bytes)
+                current.read(original)
             }
         }),
     }
@@ -481,31 +481,8 @@ fn level_fields(level: &Level) -> Vec<FieldDefinition> {
     fields
 }
 
-/// Puts back the stored global progression when an edit's Time Attack write leaves the unlock
-/// state unchanged; the `on_edit` conversion of the written 0 or 1 cannot see the original byte.
-fn unchanged_unlock_store() -> Store {
-    Store {
-        when: None,
-        destination: Scalar {
-            offset: GLOBAL_PROGRESSION,
-            storage: Storage::U8,
-            mask: None,
-        },
-        value: ReadValue::with_original(|original, bytes| {
-            let unlocked = |bytes: &[u8]| bytes[GLOBAL_PROGRESSION] >= TIME_ATTACK_UNLOCKED;
-            let kept = if unlocked(original) == unlocked(bytes) {
-                original
-            } else {
-                bytes
-            };
-            Ok(i64::from(kept[GLOBAL_PROGRESSION]))
-        }),
-    }
-}
-
 fn after_edit_stores() -> Vec<Store> {
     let mut stores = vec![
-        unchanged_unlock_store(),
         derived_store(GLOBAL_PROGRESSION, Storage::U8, |derived| {
             i64::from(derived.progression)
         }),
@@ -599,23 +576,19 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 mod tests {
     use super::*;
 
-    /// Shifts one data byte (or 8 zero bits when `byte` is `None`) into the checksum register.
-    fn feed_byte(mut int: u32, byte: Option<u8>) -> u32 {
+    /// Shifts the 8 bits of `byte` into the checksum register.
+    fn feed_byte(mut int: u32, byte: u8) -> u32 {
         for bit in (0..8).rev() {
             let xor = if int & 0x80 != 0 { 0x85 } else { 0 };
-            int = ((int << 1 | byte.map_or(0, |byte| u32::from((byte >> bit) & 1))) ^ xor) & 0xff;
+            int = ((int << 1 | u32::from((byte >> bit) & 1)) ^ xor) & 0xff;
         }
         int
     }
 
-    /// One checksum lane: 0x20 data bytes starting at `offset`, then a zero byte.
-    fn lane_register(data: &[u8], offset: &mut usize) -> u8 {
-        let mut int = 0u32;
-        for _ in 0..0x20 {
-            int = feed_byte(int, Some(data[*offset]));
-            *offset += 1;
-        }
-        feed_byte(int, None) as u8
+    /// One checksum lane: 0x20 data bytes, then a zero byte.
+    fn lane_register(chunk: &[u8]) -> u8 {
+        let int = chunk.iter().fold(0u32, |int, &byte| feed_byte(int, byte));
+        feed_byte(int, 0) as u8
     }
 
     /// Bit-serial port of the source's checksum loop, which shifts each data bit into the register.
@@ -623,11 +596,9 @@ mod tests {
         let mut data = bytes[..0x100].to_vec();
         data[0xfc..].fill(0);
         let mut lanes = [0u8; 4];
-        let mut offset = 0;
-        for _ in (0..0x100).step_by(0x80) {
-            for lane in &mut lanes {
-                *lane = lane.wrapping_add(lane_register(&data, &mut offset));
-            }
+        for (chunk, bytes) in data.chunks(0x20).enumerate() {
+            let lane = &mut lanes[chunk % 4];
+            *lane = lane.wrapping_add(lane_register(bytes));
         }
         u32::from_be_bytes(lanes)
     }

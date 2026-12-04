@@ -520,22 +520,18 @@ mod tests {
         let after = run(
             frames,
             &template,
-            &[gem("gem.hog_wild"), gem("key.whole_dog")],
+            &[
+                gem("gem.hog_wild"),
+                gem("gem.the_lab"),
+                gem("key.whole_dog"),
+            ],
         )
         .unwrap();
-        // Five gems at bits 5..9 and two keys at bits 10..11 of the level preview word.
+        // Six gems at bits 5..9 and two keys at bits 10..11 of the level preview word.
         assert_eq!(
             after[d + 0x100..d + 0x102],
-            (5u16 | 5 << 5 | 2 << 10).to_le_bytes()
+            (5u16 | 6 << 5 | 2 << 10).to_le_bytes()
         );
-    }
-
-    #[test]
-    fn the_lab_gem_is_editable_and_counted() {
-        let mut bytes = vec![0; 0x200];
-        bytes[0x11f] = 1 << 5;
-        assert_eq!(gem_count(&bytes, 0), 1);
-        assert!(fields(0).iter().any(|field| field.id == "gem.the_lab"));
     }
 
     #[test]
