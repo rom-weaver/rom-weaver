@@ -130,10 +130,10 @@ test("nightly and deep quality lanes remain bounded and upload artifacts", () =>
     "properties",
   ]);
   assert.equal(deep.on.pull_request, undefined);
-  assert.deepEqual(deep.on.schedule, [{ cron: "17 7 * * 1" }]);
+  assert.deepEqual(deep.on.schedule, [{ cron: "0 8 * * 6" }]);
 });
 
-test("a full mutation sweep runs every shard, 20 at a time, and replaces the single mutation leg", () => {
+test("the weekly schedule and a full dispatch run every mutation shard, 20 at a time, in place of the single mutation leg", () => {
   const sweep = deep.jobs["mutation-sweep"];
   assert.deepEqual(
     sweep.strategy.matrix.shard,
@@ -144,9 +144,10 @@ test("a full mutation sweep runs every shard, 20 at a time, and replaces the sin
   assert.match(deep.concurrency.group, /sweep/);
   assert.equal(
     sweep.if,
-    "github.event_name == 'workflow_dispatch' && inputs.mutation_shard == 'all'",
+    "github.event_name == 'schedule' || inputs.mutation_shard == 'all'",
   );
   const single = deep.jobs.assurance.steps.find((step) => step.id === "mutation");
+  assert.ok(single.if.includes("github.event_name != 'schedule'"));
   assert.ok(single.if.includes("inputs.mutation_shard != 'all'"));
   assert.ok(sweep.steps.some((step) => step.run?.includes('quality-mutation broad "${{ matrix.shard }}/64"')));
 });

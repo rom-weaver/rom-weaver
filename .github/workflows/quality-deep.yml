@@ -7,11 +7,11 @@ on:
         type: string
         default: "0/64"
   schedule:
-    - cron: "17 7 * * 1"
+    - cron: "0 8 * * 6"
 permissions:
   contents: read
 concurrency:
-  group: quality-deep-${{ github.ref }}-${{ inputs.mutation_shard == 'all' && 'sweep' || 'rotating' }}
+  group: quality-deep-${{ github.ref }}-${{ (github.event_name == 'schedule' || inputs.mutation_shard == 'all') && 'sweep' || 'rotating' }}
   cancel-in-progress: true
 jobs:
   assurance:
@@ -40,16 +40,10 @@ jobs:
           save: "true"
       - name: Mutation testing
         id: mutation
-        if: matrix.signal == 'mutation' && inputs.mutation_shard != 'all'
+        if: matrix.signal == 'mutation' && github.event_name != 'schedule' && inputs.mutation_shard != 'all'
         env:
           QUALITY_SHARD: ${{ inputs.mutation_shard || '' }}
-        run: |
-          shard="$QUALITY_SHARD"
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            index=$(node -e 'process.stdout.write(String(Math.floor(Date.now()/604800000)%64))')
-            shard="$index/64"
-          fi
-          mise run quality-mutation broad "${shard:-0/64}"
+        run: mise run quality-mutation broad "${QUALITY_SHARD:-0/64}"
       - name: Long fuzzing
         id: fuzz
         if: matrix.signal == 'fuzz'
@@ -103,7 +97,7 @@ jobs:
 
   mutation-sweep:
     name: Deep quality (mutation ${{ matrix.shard }})
-    if: github.event_name == 'workflow_dispatch' && inputs.mutation_shard == 'all'
+    if: github.event_name == 'schedule' || inputs.mutation_shard == 'all'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
