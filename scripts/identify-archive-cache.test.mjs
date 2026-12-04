@@ -52,9 +52,11 @@ test("concurrent callers in one process share a single download", async () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     await copyFile(source, partial);
   };
+  // Each caller extracts into its own directory: tar truncates an existing file before
+  // rewriting it, so a shared one can read back empty while another caller extracts.
   const results = await Promise.all(
-    Array.from({ length: 4 }, () =>
-      withCachedArchive({ archive, download, use: extractExample(work) }),
+    Array.from({ length: 4 }, (_, caller) =>
+      withCachedArchive({ archive, download, use: extractExample(join(work, `caller-${caller}`)) }),
     ),
   );
   assert.deepEqual(results, ["payload", "payload", "payload", "payload"]);
