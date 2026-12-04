@@ -382,6 +382,24 @@ describe("browser ingest and weave runtime", () => {
       ],
       expected: "Optional ROM identify pack is not available offline: Zeebo",
     },
+    {
+      label: "reports the skipped packs when no asset was identified",
+      assets: [],
+      expected: "Optional ROM identify pack is not available offline: Zeebo",
+    },
+    {
+      label: "ignores a disc sheet beside matched tracks",
+      assets: [
+        { checksums: {}, fileName: "disc.cue", kind: "cue", path: "/w/disc.cue" },
+        {
+          checksums: {},
+          fileName: "disc.bin",
+          identification: { matches: [], status: "matched" },
+          path: "/w/disc.bin",
+        },
+      ],
+      expected: undefined,
+    },
   ])("with loaded packs and skipped optional packs, $label", async ({ assets, expected }) => {
     state.identifySelection.mockResolvedValueOnce({
       packs: [{ blob: new Blob(["pack"]), fileName: "p.pack", platform: "Game Boy Advance" }],

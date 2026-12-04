@@ -8,6 +8,7 @@ import { createBundleRuntime } from "../../lib/runtime/bundle-runtime.ts";
 import { invokeRomWeaverChecksumWorker } from "../../lib/runtime/wasm-checksum-command.ts";
 import { getPathBaseName } from "../../lib/path-utils.ts";
 import { boundIdentifyWait } from "./bounded-identify-wait.ts";
+import { isChecksummableInputAsset } from "../../lib/input/input-assets.ts";
 import { createLogger, emitTraceLog } from "../../lib/logging.ts";
 import { createRomWeaverOutputScope } from "../../lib/runtime/run-output-paths.ts";
 import { romTypeFromEmittedFile } from "../../lib/runtime/run-result-parsing.ts";
@@ -298,10 +299,7 @@ type IdentifiableAsset = { identification?: { status?: string }; kind?: string }
 const hasUnmatchedRomAsset = (assets: readonly IdentifiableAsset[]): boolean =>
   assets.length === 0 ||
   assets.some(
-    (asset) =>
-      asset.kind !== "cue" &&
-      asset.kind !== "gdi" &&
-      (!asset.identification || asset.identification.status === "unknown"),
+    (asset) => isChecksummableInputAsset(asset) && (!asset.identification || asset.identification.status === "unknown"),
   );
 
 // Partly unavailable identify data is only reported when it can still change an answer.

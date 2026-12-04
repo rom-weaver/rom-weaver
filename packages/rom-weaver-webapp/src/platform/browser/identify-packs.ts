@@ -779,7 +779,10 @@ const settleSelectedPacks = async (
   logger.debug("optional identify packs unavailable", {
     skipped: unavailableOptional.map((system) => system.slug).join(" "),
   });
-  return { packs, unavailableReason: formatUnavailableOptionalPacks(unavailableOptional.map((s) => s.platform)) };
+  return {
+    packs,
+    unavailableReason: formatUnavailableOptionalPacks(unavailableOptional.map((system) => system.platform)),
+  };
 };
 
 /**
