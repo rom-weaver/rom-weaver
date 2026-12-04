@@ -345,7 +345,8 @@ describe("SaveEditor", () => {
     inspectSave.mockResolvedValue(documentResult([textField()]));
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await openBrowse();
-    fireEvent.click(screen.getByRole("button", { name: /Lonely Game/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Lonely Game SNES" }));
+    expect(document.body.textContent).not.toMatch(/schema/i);
     expect(screen.queryByLabelText("Files to edit")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
@@ -396,13 +397,20 @@ describe("SaveEditor", () => {
     fireEvent.change(search, { target: { value: "nothing" } });
     expect(screen.getByRole("status").textContent).toBe("No games match.");
   });
+  it("keeps the picked game only while it matches the search", async () => {
+    await mockMarioAndZelda();
+    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
+    fireEvent.change(screen.getByLabelText("Search games"), { target: { value: "mario" } });
+    expect((screen.getByRole("button", { name: "Create save" }) as HTMLButtonElement).disabled).toBe(true);
+  });
   it("clears a game-list error when the retry succeeds", async () => {
     listSaveGames.mockRejectedValueOnce(new Error("List failed"));
     render(<SaveEditor onSessionChange={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Find & browse" }));
     await waitFor(() => expect(screen.getByText("List failed")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Emulator saves" }));
-    await openBrowse();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Retry loading games" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Retry loading games" }));
+    await waitFor(() => expect(screen.getByLabelText("Search games")).toBeTruthy());
     expect(screen.queryByText("List failed")).toBeNull();
   });
   it("renders generated text and integer controls", async () => {

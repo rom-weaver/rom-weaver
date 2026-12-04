@@ -85,6 +85,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.browse.drop"
+#~ msgstr "Partidas del emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.newSave"
+#~ msgstr "Nueva partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -2545,11 +2555,6 @@ msgstr "SRAM del emulador"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.drop"
-msgstr "Partidas del emulador"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Partidas del emulador"
 
@@ -3732,11 +3737,6 @@ msgstr "Ocultar botón"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.noteNew"
 msgstr "nuevo"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.newSave"
-msgstr "Nueva partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5255,6 +5255,11 @@ msgstr "Reintentar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.retry"
+msgstr "Reintentar cargar los juegos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.revision"
 msgstr "Revisión"
 
@@ -5920,12 +5925,12 @@ msgstr "Cambia de pestaña"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.system"
+msgid "ui.identifyDrawer.system"
 msgstr "Sistema"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identifyDrawer.system"
+msgid "ui.saves.browse.system"
 msgstr "Sistema"
 
 #. js-lingui-explicit-id

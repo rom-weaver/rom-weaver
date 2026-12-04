@@ -121,7 +121,8 @@ const prepareScreenshot = async (page, name) => {
     return;
   }
   if (name === "save-editor") {
-    await page.getByRole("button", { name: "Choose a game", exact: true }).click();
+    await page.getByRole("button", { name: "Find & browse", exact: true }).click();
+    await page.getByRole("button", { name: /Zelda/ }).click();
     await page.getByRole("button", { name: "Create save", exact: true }).click();
     await page.getByRole("searchbox", { name: "Find a property" }).fill("player name");
     await page.getByRole("textbox", { name: "File 1 player name" }).fill("HERO");

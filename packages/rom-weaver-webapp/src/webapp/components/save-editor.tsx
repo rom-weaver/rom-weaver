@@ -281,6 +281,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [fieldQuery, setFieldQuery] = useState("");
   const [generated, setGenerated] = useState(false);
   const [sourceMode, setSourceMode] = useState<"emulator" | "browse">("emulator");
+  const [browseOpened, setBrowseOpened] = useState(false);
   const [originalSram, setOriginalSram] = useState<Uint8Array | null>(null);
   const [replacementSram, setReplacementSram] = useState<Uint8Array | null>(null);
   const [pendingReplacement, setPendingReplacement] = useState(false);
@@ -1144,19 +1145,24 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                     <button
                       aria-pressed={sourceMode === mode}
                       className="seg-btn"
+                      disabled={busy}
                       key={mode}
-                      onClick={() => setSourceMode(mode)}
+                      onClick={() => {
+                        setSourceMode(mode);
+                        if (mode === "browse") setBrowseOpened(true);
+                      }}
                       type="button"
                     >
-                      {localizer.message(mode === "emulator" ? "ui.saves.browse.drop" : "ui.saves.browse.find")}
+                      {localizer.message(mode === "emulator" ? "ui.saves.emulator.title" : "ui.saves.browse.find")}
                     </button>
                   ))}
                 </fieldset>
-                {sourceMode === "emulator" ? (
-                  sramList
-                ) : (
-                  <SaveGameBrowser disabled={busy} onError={setError} onGenerate={generateSave} />
-                )}
+                {sourceMode === "emulator" ? sramList : null}
+                {browseOpened ? (
+                  <div hidden={sourceMode !== "browse"}>
+                    <SaveGameBrowser disabled={busy} onError={setError} onGenerate={generateSave} />
+                  </div>
+                ) : null}
               </div>
               {error ? <Notice level="error">{error}</Notice> : null}
             </>

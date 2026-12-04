@@ -85,6 +85,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.browse.drop"
+#~ msgstr "Emulator saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.newSave"
+#~ msgstr "New save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -2545,11 +2555,6 @@ msgstr "emulator in-game save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.drop"
-msgstr "Emulator saves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Emulator saves"
 
@@ -3732,11 +3737,6 @@ msgstr "Never"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.noteNew"
 msgstr "new"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.newSave"
-msgstr "New save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5255,6 +5255,11 @@ msgstr "Retry"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.retry"
+msgstr "Retry loading games"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.revision"
 msgstr "Revision"
 
@@ -5920,12 +5925,12 @@ msgstr "Switches tab"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.system"
+msgid "ui.identifyDrawer.system"
 msgstr "System"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identifyDrawer.system"
+msgid "ui.saves.browse.system"
 msgstr "System"
 
 #. js-lingui-explicit-id

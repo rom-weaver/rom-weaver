@@ -591,7 +591,8 @@
   }
 }
 .rw-app .save-editor-candidate:active,
-.rw-app .save-editor-record:active {
+.rw-app .save-editor-record:active,
+.rw-app .save-editor-record[aria-pressed="true"] {
   background: var(--well);
   border-color: var(--thread);
 }
@@ -629,10 +630,6 @@
 }
 .rw-app .save-browser .save-editor-toolbar .select {
   flex: 0 1 12rem;
-}
-.rw-app .save-editor-record[aria-pressed="true"] {
-  background: var(--well);
-  border-color: var(--thread);
 }
 .rw-app .save-editor-search {
   position: relative;

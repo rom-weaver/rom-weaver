@@ -13,37 +13,61 @@ const FILE_ONE_SUFFIX = / \(File 1 schema\)$/;
  * the file scope is a choice after the game, not a second game.
  */
 const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
-  const fileOne = new Map<string, string>();
+  const fileOne = new Map<string, { id: string; platform: string }>();
   const choices: GameChoice[] = [];
   for (const entry of games) {
     if (FILE_ONE_SUFFIX.test(entry.identity.name))
-      fileOne.set(entry.identity.name.replace(FILE_ONE_SUFFIX, ""), entry.identity.id);
+      fileOne.set(entry.identity.name.replace(FILE_ONE_SUFFIX, ""), {
+        id: entry.identity.id,
+        platform: entry.platform,
+      });
     else choices.push({ fileOneId: null, id: entry.identity.id, name: entry.identity.name, platform: entry.platform });
   }
   const grouped = choices.map((choice) => {
-    const id = fileOne.get(choice.name) ?? null;
+    const id = fileOne.get(choice.name)?.id ?? null;
     fileOne.delete(choice.name);
     return { ...choice, fileOneId: id };
   });
   // A File 1 profile with no all-files twin stays reachable under the game's own name.
-  for (const [name, id] of fileOne) grouped.push({ fileOneId: null, id, name, platform: "" });
+  for (const [name, profile] of fileOne)
+    grouped.push({ fileOneId: null, id: profile.id, name, platform: profile.platform });
   return grouped;
 };
 
 const matchesQuery = (game: GameChoice, query: string) => `${game.name} ${game.platform}`.toLowerCase().includes(query);
 
-/** Search and system filter over the games that can start a fresh save. The list comes from the wasm worker, so it loads when the browser first opens. */
-export const SaveGameBrowser = ({
+const BrowserNotice = ({ failed, loaded, onRetry }: { failed: boolean; loaded: boolean; onRetry: () => void }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="save-browser">
+      {failed ? (
+        <button className="btn ghost" onClick={onRetry} type="button">
+          {localizer.message("ui.saves.browse.retry")}
+        </button>
+      ) : (
+        <p className="drop-tray-note">
+          {localizer.message(loaded ? "ui.saves.generator.none" : "ui.saves.generator.loading")}
+        </p>
+      )}
+    </div>
+  );
+};
+
+/** Search and system filter over the games that can start a fresh save. The list comes from the wasm worker, so it loads when the tab is first opened. */
+const GameBrowserPanel = ({
   disabled,
   onError,
   onGenerate,
+  onRetry,
 }: {
   disabled: boolean;
   onError: (message: string) => void;
   onGenerate: (game: string) => Promise<void>;
+  onRetry: () => void;
 }) => {
   const localizer = useUiLocalizer();
   const [games, setGames] = useState<GameChoice[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [system, setSystem] = useState("");
   const [fileOnly, setFileOnly] = useState(false);
@@ -52,6 +76,7 @@ export const SaveGameBrowser = ({
   useEffect(() => {
     const controller = new AbortController();
     onError("");
+    setFailed(false);
     void (async () => {
       try {
         const { listSaveGames } = await import("../../platform/browser/browser-save-api.ts");
@@ -60,10 +85,15 @@ export const SaveGameBrowser = ({
         const supported = (result.games ?? []).filter((entry) => result.generationGames?.includes(entry.identity.id));
         setGames(groupGames(supported));
       } catch (cause) {
-        if (!controller.signal.aborted) onError(cause instanceof Error ? cause.message : String(cause));
+        if (controller.signal.aborted) return;
+        setFailed(true);
+        onError(cause instanceof Error ? cause.message : String(cause));
       }
     })();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      onError("");
+    };
   }, [onError]);
 
   const systems = useMemo(
@@ -72,11 +102,10 @@ export const SaveGameBrowser = ({
   );
   const needle = query.trim().toLowerCase();
   const visible = (games ?? []).filter((game) => (!system || game.platform === system) && matchesQuery(game, needle));
-  const selected = games?.find((entry) => entry.id === picked);
-  const gameId = fileOnly && selected?.fileOneId ? selected.fileOneId : picked;
+  const selected = visible.find((entry) => entry.id === picked);
+  const gameId = fileOnly && selected?.fileOneId ? selected.fileOneId : selected?.id;
 
-  if (!games) return <p className="drop-tray-note">{localizer.message("ui.saves.generator.loading")}</p>;
-  if (!games.length) return <p className="drop-tray-note">{localizer.message("ui.saves.generator.none")}</p>;
+  if (!games?.length) return <BrowserNotice failed={failed} loaded={games !== null} onRetry={onRetry} />;
   return (
     <div className="save-browser">
       <div className="save-editor-toolbar">
@@ -126,11 +155,10 @@ export const SaveGameBrowser = ({
             ))}
           </div>
         </fieldset>
-      ) : (
-        <p className="drop-tray-note" role="status">
-          {localizer.message("ui.saves.browse.noMatch")}
-        </p>
-      )}
+      ) : null}
+      <p className="drop-tray-note" role="status">
+        {visible.length ? "" : localizer.message("ui.saves.browse.noMatch")}
+      </p>
       <div className="drop-tray-control">
         {selected?.fileOneId ? (
           <select
@@ -144,10 +172,23 @@ export const SaveGameBrowser = ({
             <option value="file-1">File 1 only</option>
           </select>
         ) : null}
-        <button className="btn" disabled={disabled || !picked} onClick={() => void onGenerate(gameId)} type="button">
+        <button
+          className="btn"
+          disabled={disabled || !gameId}
+          onClick={() => gameId && void onGenerate(gameId)}
+          type="button"
+        >
           {localizer.message("ui.saves.generator.create")}
         </button>
       </div>
     </div>
   );
+};
+
+type SaveGameBrowserProps = Omit<Parameters<typeof GameBrowserPanel>[0], "onRetry">;
+
+/** Remounts the panel to retry a failed load, which also resets its search and pick. */
+export const SaveGameBrowser = (props: SaveGameBrowserProps) => {
+  const [attempt, setAttempt] = useState(0);
+  return <GameBrowserPanel {...props} key={attempt} onRetry={() => setAttempt((count) => count + 1)} />;
 };

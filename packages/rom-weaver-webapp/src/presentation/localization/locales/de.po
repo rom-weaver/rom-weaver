@@ -85,6 +85,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.browse.drop"
+#~ msgstr "Emulator-Spielstände"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.newSave"
+#~ msgstr "Neuer Spielstand"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -2545,11 +2555,6 @@ msgstr "Emulator-SRAM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.drop"
-msgstr "Emulator-Spielstände"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Emulator-Spielstände"
 
@@ -3732,11 +3737,6 @@ msgstr "Schaltfläche ausblenden"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.noteNew"
 msgstr "neu"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.newSave"
-msgstr "Neuer Spielstand"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5255,6 +5255,11 @@ msgstr "Erneut"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.retry"
+msgstr "Spiele erneut laden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.revision"
 msgstr "Revision"
 
@@ -5920,12 +5925,12 @@ msgstr "Wechselt den Tab"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.system"
+msgid "ui.identifyDrawer.system"
 msgstr "System"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identifyDrawer.system"
+msgid "ui.saves.browse.system"
 msgstr "System"
 
 #. js-lingui-explicit-id
