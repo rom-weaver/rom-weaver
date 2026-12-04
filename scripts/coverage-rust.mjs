@@ -23,6 +23,12 @@ export const coverageSelections = [
   },
 ];
 
+// zerocopy treats 1.100.0-nightly as having stable allocator_api; this cfg opts out until 1.100.0 ships.
+// https://github.com/google/zerocopy/blob/v0.8.66/src/lib.rs#L400
+export function nightlyRustflags(existing = "") {
+  return `${existing} --cfg no_zerocopy_allocator_api_1_100_0`.trim();
+}
+
 export function testCounts(output) {
   const results = [
     ...output.matchAll(
@@ -79,6 +85,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
       (args) => {
         const result = spawnSync("cargo", branch ? ["+nightly-2026-08-25", ...args] : args, {
           encoding: "utf8",
+          env: branch ? { ...process.env, RUSTFLAGS: nightlyRustflags(process.env.RUSTFLAGS) } : process.env,
           maxBuffer: 64 * 1024 * 1024,
           timeout: 60 * 60 * 1000,
         });

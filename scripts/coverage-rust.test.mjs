@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
-import { collectCoverage, testCounts } from "./coverage-rust.mjs";
+import { collectCoverage, nightlyRustflags, testCounts } from "./coverage-rust.mjs";
 
 const log = "test result: ok. 3 passed; 0 failed; 2 ignored; 0 measured; 1 filtered out";
 test("coverage includes feature gated examples, accumulates profiles and records ignored tests", (t) => {
@@ -68,5 +68,13 @@ test("branch mode instruments every selected test run rather than just relabelin
   assert.equal(
     JSON.parse(readFileSync(`${output}/selection.json`)).branchCoverage,
     "nightly Rust branch instrumentation",
+  );
+});
+
+test("nightly coverage keeps caller RUSTFLAGS and opts out of zerocopy allocator_api", () => {
+  assert.equal(nightlyRustflags(), "--cfg no_zerocopy_allocator_api_1_100_0");
+  assert.equal(
+    nightlyRustflags("-C debuginfo=2"),
+    "-C debuginfo=2 --cfg no_zerocopy_allocator_api_1_100_0",
   );
 });
