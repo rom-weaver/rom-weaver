@@ -20,7 +20,7 @@ import { ApplyWorkflowController } from "../../lib/workflow/apply-workflow-contr
 import { CreateWorkflowController } from "../../lib/workflow/create-workflow-controller.ts";
 import { ChecksumWorkflowController } from "../../lib/workflow/checksum-workflow-controller.ts";
 import { TrimWorkflowController } from "../../lib/workflow/trim-workflow-controller.ts";
-import { aggregateIdentifyStatus } from "../../types/identify.ts";
+import { aggregateIdentifyStatus, hasIdentifiedRom } from "../../types/identify.ts";
 import type { ParsedIdentifyCandidate, ParsedIdentifyResult } from "../../types/identify.ts";
 import type { LogLevel } from "../../types/logging.ts";
 import type { BrowserSaveDestination } from "../../types/output.ts";
@@ -160,19 +160,16 @@ const probeRom = async (source: Blob, fileName: string, options: BrowserProbeRom
   });
 };
 
-/** A resolved identification stays valid even when the identify data was only partly available. */
 const isUnavailableAsset = (
   asset: { identification?: { status?: string } },
   identifyUnavailable: string | undefined,
-): boolean =>
-  Boolean(identifyUnavailable) &&
-  asset.identification?.status !== "matched" &&
-  asset.identification?.status !== "ambiguous";
+): boolean => Boolean(identifyUnavailable) && !hasIdentifiedRom(asset.identification);
 
 /**
  * Identify every ROM candidate in one input. An archive contributes one result
- * per selectable member rather than one arbitrary winner, and a database that
- * never loaded reports `unavailable` instead of a false "no match".
+ * per selectable member rather than one arbitrary winner. A ROM whose identify
+ * data never loaded reports `unavailable` instead of a false "no match", and a
+ * matched ROM beside it is still the input's answer.
  */
 const identifyRom = async (
   source: Blob,
@@ -218,7 +215,10 @@ const identifyRom = async (
       ...(archiveName ? { archiveName } : {}),
       candidates,
       input: fileName,
-      status: identifyUnavailable ? "unavailable" : aggregateIdentifyStatus(candidates.map((entry) => entry.status)),
+      status:
+        identifyUnavailable && !candidates.length
+          ? "unavailable"
+          : aggregateIdentifyStatus(candidates.map((entry) => entry.status)),
       ...(identifyUnavailable ? { unavailableReason: identifyUnavailable } : {}),
     };
   } finally {

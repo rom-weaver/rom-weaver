@@ -172,19 +172,32 @@ const isIdentifyQuality = (value: unknown): value is IdentifyQuality =>
 const isIdentifyCondition = (value: unknown): value is IdentifyCondition =>
   value === "database_required" || value === "unsupported_media_profile";
 
+/** Whether an identification names a ROM. It stays valid when identify data for other ROMs was unavailable. */
+const hasIdentifiedRom = (identification: { status?: string } | undefined): boolean =>
+  identification?.status === "matched" || identification?.status === "ambiguous";
+
+/** The identification to keep when identify data was unavailable: a found ROM stays, anything else reports unavailable. */
+const identificationWithUnavailableData = (
+  identification: ParsedIdentifyResolution | undefined,
+  unavailableReason: string,
+): ParsedIdentifyResolution | undefined =>
+  hasIdentifiedRom(identification) ? identification : { matches: [], status: "unavailable", unavailableReason };
+
 /**
- * Fold per-candidate statuses into the one the workflow reports. An unloadable
- * database wins outright, then an ambiguous candidate, then any match.
+ * Fold per-candidate statuses into the one the workflow reports: an ambiguous
+ * candidate, then any match, then unloadable data. A matched ROM is an answer
+ * even when another ROM in the same input could not be looked up.
  */
 const aggregateIdentifyStatus = (statuses: readonly IdentifyStatus[]): IdentifyStatus => {
-  if (!statuses.length) return "unknown";
-  if (statuses.includes("unavailable")) return "unavailable";
   if (statuses.includes("ambiguous")) return "ambiguous";
-  return statuses.includes("matched") ? "matched" : "unknown";
+  if (statuses.includes("matched")) return "matched";
+  return statuses.includes("unavailable") ? "unavailable" : "unknown";
 };
 
 export {
   aggregateIdentifyStatus,
+  hasIdentifiedRom,
+  identificationWithUnavailableData,
   identifyHashAlgorithm,
   isIdentifyCondition,
   isIdentifyLookupStatus,

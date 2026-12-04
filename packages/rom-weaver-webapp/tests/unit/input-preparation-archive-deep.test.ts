@@ -411,6 +411,21 @@ describe("resolveUnclassifiedInputAssets", () => {
     });
   });
 
+  it("keeps a matched identification when identify data for another ROM was unavailable", async () => {
+    const file = archive("game.sfc", 8) as Record<string, unknown>;
+    const identification = { matches: [{ name: "Known Game (USA)", platform: "SNES" }], status: "matched" };
+    runtime.ingest.run.mockResolvedValue({
+      identifyRetry: Promise.resolve(true),
+      identifyUnavailable: "Optional ROM identify pack is not available offline: Zeebo",
+      outputs: [],
+      patchOutputs: [],
+      result: { isRom: true, assets: [{ copiedInPlace: true, checksums: { crc32: "a1b2c3d4" }, identification }] },
+    });
+    await resolveUnclassifiedInputAssets(file as never, undefined, runtime as never);
+    expect(file.identification).toEqual(identification);
+    expect(file.identifyRetry).toBeUndefined();
+  });
+
   it("is best effort for non-ROM, unavailable, failed, and already computed inputs", async () => {
     const existing = archive("existing.sfc") as Record<string, unknown>;
     existing.checksums = { crc32: "existing" };

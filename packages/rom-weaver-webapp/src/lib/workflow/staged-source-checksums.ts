@@ -1,5 +1,5 @@
 import type { ChecksumRomProbe, ChecksumVariant, RomTypeTag } from "../../types/checksum.ts";
-import type { ParsedIdentifyResolution } from "../../types/identify.ts";
+import { identificationWithUnavailableData, type ParsedIdentifyResolution } from "../../types/identify.ts";
 import type { LogLevel } from "../../types/logging.ts";
 import type { WorkflowKind, WorkflowProgress, WorkflowProgressRole } from "../../types/progress.ts";
 import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
@@ -255,18 +255,13 @@ const calculateInputChecksumsForFile = async ({
     checksums[algorithm] = typeof value === "string" ? value.trim().toLowerCase() : "";
   }
   // The lookup database is separate from the ROM: when it could not be loaded the
-  // checksums are still valid, so the workflow reports "unavailable" and carries on.
-  const identification = identifyUnavailable
-    ? ({
-        matches: [],
-        status: "unavailable",
-        unavailableReason: identifyUnavailable,
-      } satisfies ParsedIdentifyResolution)
-    : cloneIdentification(asset?.identification);
+  // checksums are still valid, so the workflow carries on.
+  const cloned = cloneIdentification(asset?.identification);
+  const identification = identifyUnavailable ? identificationWithUnavailableData(cloned, identifyUnavailable) : cloned;
   return {
     checksums,
     identification,
-    ...(identifyUnavailable && identifyRetry ? { identifyRetry } : {}),
+    ...(identification?.status === "unavailable" && identifyRetry ? { identifyRetry } : {}),
     romType: getPreparedFileRomType(file, {
       discFormat: asset?.discFormat,
       platform: asset?.platform,

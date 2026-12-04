@@ -155,6 +155,25 @@ describe("apply input checksum finalization", () => {
     expect(ingest.mock.calls[0]?.[0]).toMatchObject({ identify: expected });
   });
 
+  it("keeps a matched identification when identify data for another ROM was unavailable", async () => {
+    const matched = { matches: [{ name: "Known Game (USA)", platform: "SNES" }], status: "matched" };
+    const source = asset("matched", file("matched.sfc"));
+    const ingest = vi.fn(async (_input: Record<string, unknown>) => ({
+      identifyRetry: Promise.resolve(true),
+      identifyUnavailable: "Optional ROM identify pack is not available offline: Zeebo",
+      result: {
+        assets: [{ checksums: { crc32: "AA", md5: "BB", sha1: "CC" }, identification: matched, isRom: true }],
+        isRom: true,
+      },
+    }));
+    const selected = { parentCompressions: [], preparedInputAssets: [source], state: state("source") };
+    const session = { stages: [selected], synthetic: false, view: selected };
+
+    await finalizeApplyInputChecksums(session as never, adapters({ ingest: { run: ingest } }, selected) as never);
+
+    expect(selected.state).toMatchObject({ identification: matched });
+  });
+
   it("checks every stage in a synthetic session and synchronizes its view", async () => {
     const firstFile = file("one.sfc", { checksums: { crc32: "1", md5: "2", sha1: "3" } });
     const secondFile = file("two.sfc", { checksums: { crc32: "4", md5: "5", sha1: "6" } });
