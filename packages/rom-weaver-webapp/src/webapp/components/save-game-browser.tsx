@@ -7,6 +7,22 @@ type BrowseFilter = { query: string; system: string };
 
 type GameChoice = { fileOneId: string | null; id: string; name: string; platform: string };
 
+/** Display names for the platform ids the save catalog uses; an unlisted id shows in upper case. */
+const PLATFORM_LABELS: Record<string, string> = {
+  "game-boy": "Game Boy",
+  gba: "Game Boy Advance",
+  genesis: "Genesis",
+  "master-system": "Master System",
+  n64: "Nintendo 64",
+  nds: "Nintendo DS",
+  nes: "NES",
+  "pc-engine-cd": "PC Engine CD",
+  psx: "PlayStation",
+  saturn: "Saturn",
+  snes: "SNES",
+};
+const platformLabel = (platform: string) => PLATFORM_LABELS[platform] ?? platform.toUpperCase();
+
 const FILE_ONE_SUFFIX = / \(File 1 schema\)$/;
 
 /**
@@ -36,7 +52,8 @@ const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
   return grouped;
 };
 
-const matchesQuery = (game: GameChoice, query: string) => `${game.name} ${game.platform}`.toLowerCase().includes(query);
+const matchesQuery = (game: GameChoice, query: string) =>
+  `${game.name} ${platformLabel(game.platform)}`.toLowerCase().includes(query);
 
 const BrowserNotice = ({ failed, loaded, onRetry }: { failed: boolean; loaded: boolean; onRetry: () => void }) => {
   const localizer = useUiLocalizer();
@@ -134,7 +151,7 @@ const GameBrowserPanel = ({
           <option value="">{localizer.message("ui.saves.browse.allSystems")}</option>
           {systems.map((platform) => (
             <option key={platform} value={platform}>
-              {platform.toUpperCase()}
+              {platformLabel(platform)}
             </option>
           ))}
         </select>
@@ -155,7 +172,7 @@ const GameBrowserPanel = ({
                 type="button"
               >
                 <span>{game.name}</span>
-                <span className="mono">{game.platform.toUpperCase()}</span>
+                <span className="mono">{platformLabel(game.platform)}</span>
               </button>
             ))}
           </div>
@@ -167,14 +184,14 @@ const GameBrowserPanel = ({
       <div className="drop-tray-control">
         {selected?.fileOneId ? (
           <select
-            aria-label="Files to edit"
+            aria-label={localizer.message("ui.saves.generator.filesToEdit")}
             className="select"
             disabled={disabled}
             onChange={(event) => setFileOnly(event.currentTarget.value === "file-1")}
             value={fileOnly ? "file-1" : "all"}
           >
-            <option value="all">All files</option>
-            <option value="file-1">File 1 only</option>
+            <option value="all">{localizer.message("ui.saves.generator.allFiles")}</option>
+            <option value="file-1">{localizer.message("ui.saves.generator.fileOneOnly")}</option>
           </select>
         ) : null}
         <button

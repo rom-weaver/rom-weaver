@@ -85,11 +85,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#~ msgid "ui.saves.browse.drop"
-#~ msgstr "Emulator-Spielstände"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 #~ msgid "ui.saves.generator.newSave"
 #~ msgstr "Neuer Spielstand"
 
@@ -782,6 +777,11 @@ msgstr "Erweitert"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSourceDescription"
 msgstr "Unter AGPL-3.0 lizenziert. Lies den Code, baue ihn selbst oder hoste die Webapp auf deiner eigenen Domain."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.generator.allFiles"
+msgstr "Alle Dateien"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2450,6 +2450,11 @@ msgstr "ROM zum Identifizieren hier ablegen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.drop"
+msgstr "Spielstand ablegen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.body"
 msgstr "Lege hier Dateien ab oder wähle Dateien hinzufügen, um eines der ROMs zu ersetzen."
 
@@ -2770,6 +2775,11 @@ msgstr "Datei {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.generator.fileOneOnly"
+msgstr "Nur Datei 1"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.byteUnits"
 msgstr "Dateigrößeneinheiten"
 
@@ -2792,6 +2802,11 @@ msgstr "Dateien"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.groupFiles"
 msgstr "Dateien"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.generator.filesToEdit"
+msgstr "Zu bearbeitende Dateien"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

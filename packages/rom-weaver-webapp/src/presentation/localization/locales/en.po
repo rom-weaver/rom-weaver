@@ -85,11 +85,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#~ msgid "ui.saves.browse.drop"
-#~ msgstr "Emulator saves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 #~ msgid "ui.saves.generator.newSave"
 #~ msgstr "New save"
 
@@ -782,6 +777,11 @@ msgstr "Advanced"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSourceDescription"
 msgstr "AGPL-3.0 licensed. Read the code, build it yourself, or host the webapp on your own domain."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.generator.allFiles"
+msgstr "All files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2450,6 +2450,11 @@ msgstr "Drop a ROM to identify it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.drop"
+msgstr "Drop a save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.body"
 msgstr "Drop files here or press Add files to replace either ROM."
 
@@ -2770,6 +2775,11 @@ msgstr "File {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.generator.fileOneOnly"
+msgstr "File 1 only"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.byteUnits"
 msgstr "File size units"
 
@@ -2792,6 +2802,11 @@ msgstr "Files"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.groupFiles"
 msgstr "Files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.generator.filesToEdit"
+msgstr "Files to edit"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

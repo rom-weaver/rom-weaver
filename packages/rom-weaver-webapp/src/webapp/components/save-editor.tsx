@@ -301,7 +301,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [selectedSlot, setSelectedSlot] = useState("");
   const [fieldQuery, setFieldQuery] = useState("");
   const [generated, setGenerated] = useState(false);
-  const [sourceMode, setSourceMode] = useState<"emulator" | "browse">("emulator");
+  const [sourceMode, setSourceMode] = useState<"drop" | "browse">("drop");
   const [outputBase, setOutputBase] = useState<string | null>(null);
   const [outputExtension, setOutputExtension] = useState<string | null>(null);
   const [compression, setCompression] = useState<SaveCompression>("none");
@@ -1232,75 +1232,82 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     </div>
   );
 
+  const sourceTabs = source ? null : (
+    <fieldset className="seg seg-fit save-editor-source-tabs">
+      <legend className="sr-only">{localizer.message("ui.saves.browse.tabs")}</legend>
+      {(["drop", "browse"] as const).map((mode) => (
+        <button
+          aria-pressed={sourceMode === mode}
+          className="seg-btn"
+          disabled={busy}
+          key={mode}
+          onClick={() => {
+            setSourceMode(mode);
+            if (mode === "browse") setBrowseOpened(true);
+          }}
+          type="button"
+        >
+          {localizer.message(mode === "drop" ? "ui.saves.browse.drop" : "ui.saves.browse.find")}
+        </button>
+      ))}
+    </fieldset>
+  );
+  const browsePanel =
+    !source && browseOpened ? (
+      <div hidden={sourceMode !== "browse"}>
+        <SaveGameBrowser
+          disabled={busy}
+          filter={browseFilter}
+          onError={setError}
+          onFilterChange={setBrowseFilter}
+          onGenerate={(game) => {
+            setOpenedFromBrowse(true);
+            return generateSave(game);
+          }}
+        />
+        {error ? <Notice level="error">{error}</Notice> : null}
+      </div>
+    ) : null;
+
   return (
     <section className="panel save-editor" id="save-editor-container">
-      <UnifiedDropZone
-        accept={SAVE_ACCEPT}
-        addLabel={localizer.message("ui.saves.editor.replaceSave")}
-        afterDropZone={
-          source ? (
-            fileCard
-          ) : (
-            <>
-              <div className="drop-tray save-editor-sources">
-                <fieldset className="seg seg-fit save-editor-source-tabs">
-                  <legend className="sr-only">{localizer.message("ui.saves.browse.tabs")}</legend>
-                  {(["emulator", "browse"] as const).map((mode) => (
-                    <button
-                      aria-pressed={sourceMode === mode}
-                      className="seg-btn"
-                      disabled={busy}
-                      key={mode}
-                      onClick={() => {
-                        setSourceMode(mode);
-                        if (mode === "browse") setBrowseOpened(true);
-                      }}
-                      type="button"
-                    >
-                      {localizer.message(mode === "emulator" ? "ui.saves.emulator.title" : "ui.saves.browse.find")}
-                    </button>
-                  ))}
-                </fieldset>
-                {sourceMode === "emulator" ? sramList : null}
-                {browseOpened ? (
-                  <div hidden={sourceMode !== "browse"}>
-                    <SaveGameBrowser
-                      disabled={busy}
-                      filter={browseFilter}
-                      onError={setError}
-                      onFilterChange={setBrowseFilter}
-                      onGenerate={(game) => {
-                        setOpenedFromBrowse(true);
-                        return generateSave(game);
-                      }}
-                    />
-                  </div>
-                ) : null}
-              </div>
-              {error ? <Notice level="error">{error}</Notice> : null}
-            </>
-          )
-        }
-        big={!source}
-        disabled={busy}
-        guide={WORKFLOW_GUIDES.save}
-        heroLabel={localizer.message("ui.saves.editor.heroLabel")}
-        heroLabelCoarse={localizer.message("ui.saves.editor.heroLabelCoarse")}
-        info={<p>{localizer.message("ui.saves.editor.info")}</p>}
-        inputId="save-editor-input-picker"
-        lead={{ line1: "ui.hero.saveThesis", description: "ui.hero.saveDescription" }}
-        multiple={false}
-        num="0x01"
-        onFiles={(files) => {
-          const selected = files.at(-1);
-          if (selected) selectSource(selected);
-        }}
-        supported={SAVE_SUPPORTED_FILES.map((group) => ({
-          extensions: group.extensions,
-          label: localizer.message(group.labelId),
-        }))}
-        title={localizer.message("ui.saves.editor.saveFile")}
-      />
+      {sourceTabs}
+      {browsePanel}
+      {source || sourceMode === "drop" ? (
+        <UnifiedDropZone
+          accept={SAVE_ACCEPT}
+          addLabel={localizer.message("ui.saves.editor.replaceSave")}
+          afterDropZone={
+            source ? (
+              fileCard
+            ) : (
+              <>
+                <div className="drop-tray save-editor-sources">{sramList}</div>
+                {error ? <Notice level="error">{error}</Notice> : null}
+              </>
+            )
+          }
+          big={!source}
+          disabled={busy}
+          guide={WORKFLOW_GUIDES.save}
+          heroLabel={localizer.message("ui.saves.editor.heroLabel")}
+          heroLabelCoarse={localizer.message("ui.saves.editor.heroLabelCoarse")}
+          info={<p>{localizer.message("ui.saves.editor.info")}</p>}
+          inputId="save-editor-input-picker"
+          lead={{ line1: "ui.hero.saveThesis", description: "ui.hero.saveDescription" }}
+          multiple={false}
+          num="0x01"
+          onFiles={(files) => {
+            const selected = files.at(-1);
+            if (selected) selectSource(selected);
+          }}
+          supported={SAVE_SUPPORTED_FILES.map((group) => ({
+            extensions: group.extensions,
+            label: localizer.message(group.labelId),
+          }))}
+          title={localizer.message("ui.saves.editor.saveFile")}
+        />
+      ) : null}
       {source ? (
         <>
           <StepSection

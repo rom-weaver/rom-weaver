@@ -462,6 +462,28 @@ describe("SaveEditor", () => {
     await waitFor(() => expect(screen.getByLabelText("Search games")).toBeTruthy());
     expect(screen.getByLabelText("Search games").value).toBe("zel");
   });
+  it("swaps the drop zone for the browser and drops the tabs once a save is open", async () => {
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    expect(document.querySelector("input[type=file]")).not.toBeNull();
+    await openBrowse();
+    expect(document.querySelector("input[type=file]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Drop a save" }));
+    expect(document.querySelector("input[type=file]")).not.toBeNull();
+    await chooseFile();
+    expect(screen.queryByRole("button", { name: "Find & browse" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Drop a save" })).toBeNull();
+  });
+  it("names systems in full and filters on the full name", async () => {
+    listSaveGames.mockResolvedValueOnce({
+      games: [{ identity: { id: "ruby", name: "Ruby" }, platform: "gba", supported_save_sizes: [4] }],
+      generationGames: ["ruby"],
+    });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    const search = await openBrowse();
+    expect(screen.getByRole("option", { name: "Game Boy Advance" })).toBeTruthy();
+    fireEvent.change(search, { target: { value: "advance" } });
+    expect(screen.getByRole("button", { name: /Ruby/ })).toBeTruthy();
+  });
   it("keeps the picked game only while it matches the search", async () => {
     await mockMarioAndZelda();
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
