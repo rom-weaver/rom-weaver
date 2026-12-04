@@ -258,6 +258,7 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.push("rondo-of-blood-japan".into());
     expected.extend(["sonic-advance", "sonic-advance-2", "sonic-advance-3"].map(str::to_owned));
     expected.extend((1..=3).map(|slot| format!("bomberman-64-canonical-eeprom-slot-{slot}")));
+    expected.push("blast-corps".into());
     expected.push("super-smash-bros-canonical-sram".into());
     for block in 1..=15 {
         for (game, regions) in [
