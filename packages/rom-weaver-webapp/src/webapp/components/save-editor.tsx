@@ -129,7 +129,8 @@ const toggleIdHint = (field: SaveField): string => {
   return hint === labelSlug ? "" : hint;
 };
 
-const isToggle = (field: SaveField) => field.kind === "boolean" || field.kind === "bitfield_boolean";
+/** A flag in a group reads as a checklist; a lone yes/no field reads as a switch. */
+const isFlag = (field: SaveField) => field.kind === "bitfield_boolean";
 const groupCount = (editable: number, total: number, localizer: Localizer) =>
   total > editable
     ? localizer.message("ui.saves.editor.countMixed", { editable, readOnly: total - editable })
@@ -208,6 +209,19 @@ const SaveFieldControl = ({
     id: `save-field-${field.id}`,
     onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.currentTarget.value),
   };
+  if (field.kind === "boolean") {
+    return (
+      <input
+        {...common}
+        aria-checked={text === "true"}
+        checked={text === "true"}
+        className="save-editor-switch"
+        onChange={(event) => onChange(String(event.currentTarget.checked))}
+        role="switch"
+        type="checkbox"
+      />
+    );
+  }
   const choices = field.constraints.choices ?? [];
   if (choices.length > MAX_SEGMENT_CHOICES) {
     return (
@@ -1033,9 +1047,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     for (const field of toggles) updateField(field, String(on));
   };
   const renderGroup = (group: FieldGroup) => {
-    const toggles = group.fields.filter(isToggle);
+    const toggles = group.fields.filter(isFlag);
     const editableToggles = toggles.filter((field) => !isReadOnly(field));
-    const rows = group.fields.filter((field) => !isToggle(field));
+    const rows = group.fields.filter((field) => !isFlag(field));
     const editable = group.fields.filter((field) => !isReadOnly(field)).length;
     const on = toggles.filter((field) => saveValueToText(values[field.id] || field.value) === "true").length;
     return (
@@ -1508,32 +1522,35 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 </div>
                 {onSelectTab && document && romMismatch ? <Notice level="warn">{testStatus}</Notice> : null}
                 {selectedSaveId && output ? (
-                  <div className="save-editor-replace">
-                    <button
-                      className="btn slim ghost"
-                      disabled={busy}
-                      onClick={() => setPendingReplacement(true)}
-                      type="button"
-                    >
-                      {localizer.message("ui.saves.editor.replaceSram")}
-                    </button>
+                  <section aria-labelledby="save-editor-emulator-save" className="save-editor-replace">
+                    <strong id="save-editor-emulator-save">{localizer.message("ui.saves.editor.emulatorSave")}</strong>
+                    <div className="save-editor-replace-actions">
+                      <button
+                        className="btn slim ghost"
+                        disabled={busy}
+                        onClick={() => setPendingReplacement(true)}
+                        type="button"
+                      >
+                        {localizer.message("ui.saves.editor.replaceSram")}
+                      </button>
+                      {undoAvailable ? (
+                        <button className="btn slim ghost" onClick={() => void undoReplacement()} type="button">
+                          <Undo2 aria-hidden="true" /> {localizer.message("ui.saves.editor.undoReplacement")}
+                        </button>
+                      ) : null}
+                    </div>
                     {pendingReplacement ? (
-                      <span role="alert">
-                        {localizer.message("ui.saves.editor.replaceWarning")}{" "}
+                      <div className="save-editor-confirm" role="alert">
+                        <span>{localizer.message("ui.saves.editor.replaceWarning")}</span>
                         <button className="btn slim danger" onClick={() => void replaceSelectedSram()} type="button">
                           {localizer.message("ui.saves.editor.confirm")}
                         </button>
                         <button className="btn slim ghost" onClick={() => setPendingReplacement(false)} type="button">
                           {localizer.message("ui.common.cancel")}
                         </button>
-                      </span>
+                      </div>
                     ) : null}
-                    {undoAvailable ? (
-                      <button className="btn slim ghost" onClick={() => void undoReplacement()} type="button">
-                        <Undo2 aria-hidden="true" /> {localizer.message("ui.saves.editor.undoReplacement")}
-                      </button>
-                    ) : null}
-                  </div>
+                  </section>
                 ) : null}
               </>
             }

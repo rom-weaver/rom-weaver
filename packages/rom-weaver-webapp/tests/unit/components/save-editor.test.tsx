@@ -430,7 +430,7 @@ describe("SaveEditor", () => {
     editable: true,
     encoding: null,
     id: `progress.boss_${n}`,
-    kind: "boolean",
+    kind: "bitfield_boolean",
     label: `Boss ${n}`,
     section_id: 1,
     step: null,
@@ -535,7 +535,7 @@ describe("SaveEditor", () => {
       editable: true,
       encoding: null,
       id,
-      kind: "boolean",
+      kind: "bitfield_boolean",
       label,
       section_id: 0,
       step: null,
@@ -550,6 +550,34 @@ describe("SaveEditor", () => {
     const ids = [...container.querySelectorAll(".save-editor-toggle-id")].map((node) => node.textContent);
     expect(ids).toEqual(["rtc"]);
     expect(screen.getByRole("checkbox", { name: "Region map zoom" })).toBeTruthy();
+  });
+
+  it("shows a lone yes/no field as a switch and writes the change", async () => {
+    inspectSave.mockResolvedValueOnce(
+      documentResult([
+        textField(),
+        {
+          constraints: { choices: [], max: null, max_length: null, min: null },
+          description: "Clock",
+          editable: true,
+          encoding: null,
+          id: "options.rtc",
+          kind: "boolean",
+          label: "Clock",
+          section_id: 0,
+          step: null,
+          value: { bool: false },
+          warnings: [],
+        },
+      ]),
+    );
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    const clock = screen.getByRole("switch", { name: "Clock" });
+    expect(clock.checked).toBe(false);
+    fireEvent.click(clock);
+    expect(screen.getByRole("switch", { name: "Clock" }).checked).toBe(true);
+    expect(screen.getByText("Was off")).toBeTruthy();
   });
 
   it("shows a field error, keeps the typed text visible, and keeps the previous value stored", async () => {
@@ -868,7 +896,9 @@ describe("SaveEditor", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
     fireEvent.click(screen.getByRole("button", { name: "Download edited copy" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Replace the selected in-game save" })).toBeTruthy());
+    const group = screen.getByRole("region", { name: "Emulator save" });
     fireEvent.click(screen.getByRole("button", { name: "Replace the selected in-game save" }));
+    expect(group.contains(screen.getByRole("alert"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() =>
       expect(replaceEmulatorSaveSram).toHaveBeenCalledWith(

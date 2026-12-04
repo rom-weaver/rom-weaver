@@ -1079,6 +1079,50 @@
   opacity: 0;
   clip-path: inset(50%);
 }
+/* A single yes/no field: a 38 x 22 track with a 14 px knob. */
+.rw-app .save-editor-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+  background: var(--well);
+  border: 1px solid var(--seam-strong);
+  border-radius: 999px;
+}
+.rw-app .save-editor-switch::before {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  width: 14px;
+  height: 14px;
+  content: "";
+  background: var(--ink-3);
+  border-radius: 50%;
+}
+.rw-app .save-editor-switch:checked {
+  background: var(--thread);
+  border-color: var(--thread);
+}
+.rw-app .save-editor-switch:checked::before {
+  background: var(--plate);
+  translate: 16px 0;
+}
+.rw-app .save-editor-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.rw-app .save-editor-switch:focus-visible {
+  outline: 2px solid var(--thread);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rw-app .save-editor-switch::before {
+    transition: translate 0.12s ease;
+  }
+}
 .rw-app .save-editor-toggle-mark {
   display: block;
   grid-area: 1 / 1;
@@ -1201,14 +1245,36 @@
 .rw-app .save-status.is-failed::before {
   background: var(--fault);
 }
-.rw-app .save-editor-actions,
-.rw-app .save-editor-replace {
+.rw-app .save-editor-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-s);
   align-items: center;
   min-width: 0;
   margin-block-start: var(--sp-m);
+}
+.rw-app .save-editor-replace {
+  display: grid;
+  gap: var(--sp-s);
+  min-width: 0;
+  padding: var(--sp-m);
+  margin-block-start: var(--sp-m);
+  background: var(--plate);
+  border: 1px solid var(--seam-strong);
+  border-radius: var(--r-m);
+}
+.rw-app .save-editor-replace-actions,
+.rw-app .save-editor-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+  align-items: center;
+  min-width: 0;
+}
+.rw-app .save-editor-confirm {
+  padding: var(--sp-s) var(--sp-m);
+  border: 1px solid var(--thread);
+  border-radius: var(--r-s);
 }
 @media (max-width: 720px) {
   .rw-app .save-editor-run-row {

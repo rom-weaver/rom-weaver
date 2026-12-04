@@ -2570,6 +2570,11 @@ msgstr "emulator in-game save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.emulatorSave"
+msgstr "Emulator save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Emulator saves"
 

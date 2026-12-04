@@ -2570,6 +2570,11 @@ msgstr "Emulator-SRAM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.emulatorSave"
+msgstr "Emulator-Spielstand"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Emulator-Spielstände"
 
