@@ -1377,17 +1377,8 @@ self.addEventListener("activate", (event) => {
 const REPLY_HEARTBEAT_INTERVAL_MS = 2_000;
 const REPLY_KEEPALIVE_ACTION = "offline-warmup-keepalive";
 
-/**
- * Replies with the settled `work`. When the page asked for keepalives, also posts
- * one at once and then every 2 s until then. Pages from older builds never ask:
- * they read any message other than an interim as the final reply.
- */
-const replyWithHeartbeat = (
-  replyTo: (response: unknown) => void,
-  work: Promise<unknown>,
-  wantsKeepalive: boolean,
-): Promise<void> => {
-  if (!wantsKeepalive) return work.then(replyTo);
+/** Replies with the settled `work`, posting a keepalive at once and then every 2 s until then. */
+const replyWithHeartbeat = (replyTo: (response: unknown) => void, work: Promise<unknown>): Promise<void> => {
   const sendKeepalive = () => {
     try {
       replyTo({ action: REPLY_KEEPALIVE_ACTION });
@@ -1421,6 +1412,10 @@ self.addEventListener("message", (event) => {
     if (event.ports?.[0]) event.ports[0].postMessage(response);
     else if (event.source && "postMessage" in event.source) event.source.postMessage(response);
   };
+  // Pages from older builds never ask for keepalives: they read any message
+  // other than an interim as the final reply.
+  const settleReply = (work: Promise<unknown>) =>
+    event.waitUntil(event.data.keepalive === true ? replyWithHeartbeat(replyTo, work) : work.then(replyTo));
 
   if (event.data.action === "offline-warmup-pause") {
     appPumpGeneration += 1;
@@ -1440,7 +1435,7 @@ self.addEventListener("message", (event) => {
       action: "offline-copy-state-failed",
       error: formatError(error),
     }));
-    event.waitUntil(replyWithHeartbeat(replyTo, update, event.data.keepalive === true));
+    settleReply(update);
     return;
   }
 
@@ -1456,7 +1451,7 @@ self.addEventListener("message", (event) => {
     )
       .then((progress) => ({ action: "offline-warmup-progress", ...progress }))
       .catch((error) => ({ action: "offline-warmup-failed", error: formatError(error) }));
-    event.waitUntil(replyWithHeartbeat(replyTo, pump, event.data.keepalive === true));
+    settleReply(pump);
     return;
   }
 
@@ -1493,7 +1488,7 @@ self.addEventListener("message", (event) => {
         ready: enabled && state.ready,
       }))
       .catch((error) => ({ action: "offline-ready-state-failed", error: formatError(error) }));
-    event.waitUntil(replyWithHeartbeat(replyTo, query, event.data.keepalive === true));
+    settleReply(query);
     return;
   }
 
