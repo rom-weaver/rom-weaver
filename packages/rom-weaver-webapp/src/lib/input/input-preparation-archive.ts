@@ -1,7 +1,7 @@
 import { ROM_WEAVER_FILE_FILTERS } from "../../wasm/generated/rom-weaver-format-metadata.ts";
 import { isVfsFileRef } from "../../storage/vfs/source-ref.ts";
 import type { ParsedIngestRomAsset } from "../../types/ingest.ts";
-import type { ParsedIdentifyResolution } from "../../types/identify.ts";
+import { hasIdentifiedRom, type ParsedIdentifyResolution } from "../../types/identify.ts";
 import type { SourceObject, SourceRef } from "../../types/source.ts";
 import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
 import { isNfsPartName } from "./nfs-inputs.ts";
@@ -475,13 +475,15 @@ const getChdMode = (assets: Array<{ discFormat?: string; kind?: string }>) => {
  * Ingest stops waiting for identify data after a bound and reports `identifyUnavailable` (plus an
  * `identifyRetry` for the still-loading data). Carry both on the staged file so the checksum step,
  * which reuses these precomputed values, shows "unavailable" and can re-identify once data loads.
+ * A file that already matched keeps its match.
  */
 const markIdentifyUnavailable = (
   file: PatchFileInstance,
   ingest: { identifyRetry?: Promise<boolean>; identifyUnavailable?: string },
 ): void => {
-  if (!ingest.identifyUnavailable) return;
-  (file as { identification?: ParsedIdentifyResolution }).identification = {
+  const staged = file as { identification?: ParsedIdentifyResolution };
+  if (!ingest.identifyUnavailable || hasIdentifiedRom(staged.identification)) return;
+  staged.identification = {
     matches: [],
     status: "unavailable",
     unavailableReason: ingest.identifyUnavailable,

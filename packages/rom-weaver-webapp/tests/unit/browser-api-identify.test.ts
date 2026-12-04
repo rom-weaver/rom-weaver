@@ -209,7 +209,7 @@ describe("identifyRom", () => {
     expect(result.candidates[0]?.checksums).toEqual({ crc32: "22222222" });
   });
 
-  it("keeps a matched asset matched while an unknown sibling is unavailable", async () => {
+  it("reports a matched asset as the answer while an unknown sibling is unavailable", async () => {
     ingest.mockResolvedValue({
       identifyUnavailable: "Optional ROM identify pack is not available offline: Zeebo",
       outputs: [],
@@ -240,6 +240,20 @@ describe("identifyRom", () => {
     expect(result.candidates.map((entry) => entry.status)).toEqual(["matched", "unavailable"]);
     expect(result.candidates[0]?.matches).toEqual([match("Known Game (USA)")]);
     expect(result.candidates[1]?.matches).toEqual([]);
+    expect(result.status).toBe("matched");
+  });
+
+  it("reports an input with no ROM asset as unavailable when identify data was unavailable", async () => {
+    ingest.mockResolvedValue({
+      identifyUnavailable: "Optional ROM identify pack is not available offline: Zeebo",
+      outputs: [],
+      patchOutputs: [],
+      result: { assets: [] },
+    });
+
+    const result = await identifyRom(new Blob(["rom"]), "empty.zip");
+
+    expect(result.candidates).toEqual([]);
     expect(result.status).toBe("unavailable");
   });
 });

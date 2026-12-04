@@ -113,9 +113,14 @@ const CandidateResult = ({
     <>
       {showMemberPath ? <p className="pdesc mono identify-member">ROM: {candidate.path}</p> : null}
       {candidate.status === "ambiguous" ? (
-        <p className="pdesc identify-ambiguous-lead">
+        <p className="pdesc identify-candidate-lead">
           {identifyMatchCountLabel(candidate.matches.length)} share this ROM&rsquo;s checksums. Every candidate is
           listed in the Identify drawer below.
+        </p>
+      ) : null}
+      {candidate.status === "unavailable" ? (
+        <p className="pdesc identify-candidate-lead">
+          The identification data for this ROM is not available on this device, so it was not classified.
         </p>
       ) : null}
       <RomInputPanels

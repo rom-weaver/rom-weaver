@@ -259,6 +259,28 @@ test("an ambiguous ROM names the count and lists every candidate", async () => {
   expect(host.querySelector(".card.warn")).not.toBeNull();
 });
 
+test("a matched ROM stays visible beside a ROM whose identify data is unavailable", async () => {
+  identifyRom.mockResolvedValue({
+    candidates: [
+      candidate("known.gba", "matched", [gbaMatch("Metroid Fusion (USA)")]),
+      candidate("mystery.sg", "unavailable"),
+    ],
+    input: "pair.zip",
+    status: "matched",
+    unavailableReason: "Optional ROM identify pack is not available offline: Sega - SG-1000",
+  });
+  await mountIdentifyForm();
+  await selectRom();
+  await runIdentify();
+  await waitForText("Metroid Fusion (USA)");
+
+  expect(host.querySelector(".identify-state").textContent).toContain("Identified");
+  expect(host.textContent).toContain(
+    "The identification data for this ROM is not available on this device, so it was not classified.",
+  );
+  expect(host.textContent).not.toContain("Identification data could not be loaded");
+});
+
 test("an unloadable database reports unavailable, and the retry succeeds", async () => {
   identifyRom
     .mockResolvedValueOnce({
