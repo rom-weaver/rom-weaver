@@ -10,17 +10,21 @@ type GameChoice = { fileOneId: string | null; id: string; name: string; platform
 /** Display names for the platform ids the save catalog uses; an unlisted id shows in upper case. */
 const PLATFORM_LABELS: Record<string, string> = {
   "game-boy": "Game Boy",
-  gba: "Game Boy Advance",
+  "game-boy-advance": "Game Boy Advance",
+  "game-boy-color": "Game Boy Color",
   genesis: "Genesis",
   "master-system": "Master System",
-  n64: "Nintendo 64",
-  nds: "Nintendo DS",
+  "nintendo-64": "Nintendo 64",
+  "nintendo-ds": "Nintendo DS",
   nes: "NES",
   "pc-engine-cd": "PC Engine CD",
   psx: "PlayStation",
   saturn: "Saturn",
   snes: "SNES",
 };
+/** The catalog spells some platforms two ways; fold the short id into the long one so a system lists once. */
+const PLATFORM_ALIASES: Record<string, string> = { gba: "game-boy-advance", n64: "nintendo-64", nds: "nintendo-ds" };
+const canonicalPlatform = (platform: string) => PLATFORM_ALIASES[platform] ?? platform;
 const platformLabel = (platform: string) => PLATFORM_LABELS[platform] ?? platform.toUpperCase();
 
 const FILE_ONE_SUFFIX = / \(File 1 schema\)$/;
@@ -37,9 +41,15 @@ const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
     if (FILE_ONE_SUFFIX.test(entry.identity.name))
       fileOne.set(entry.identity.name.replace(FILE_ONE_SUFFIX, ""), {
         id: entry.identity.id,
-        platform: entry.platform,
+        platform: canonicalPlatform(entry.platform),
       });
-    else choices.push({ fileOneId: null, id: entry.identity.id, name: entry.identity.name, platform: entry.platform });
+    else
+      choices.push({
+        fileOneId: null,
+        id: entry.identity.id,
+        name: entry.identity.name,
+        platform: canonicalPlatform(entry.platform),
+      });
   }
   const grouped = choices.map((choice) => {
     const id = fileOne.get(choice.name)?.id ?? null;
@@ -54,6 +64,9 @@ const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
 
 const matchesQuery = (game: GameChoice, query: string) =>
   `${game.name} ${platformLabel(game.platform)}`.toLowerCase().includes(query);
+
+const filterGames = (games: GameChoice[], system: string, needle: string) =>
+  games.filter((game) => (!system || game.platform === system) && matchesQuery(game, needle));
 
 const BrowserNotice = ({ failed, loaded, onRetry }: { failed: boolean; loaded: boolean; onRetry: () => void }) => {
   const localizer = useUiLocalizer();
@@ -72,29 +85,10 @@ const BrowserNotice = ({ failed, loaded, onRetry }: { failed: boolean; loaded: b
   );
 };
 
-/** Search and system filter over the games that can start a fresh save. The list comes from the wasm worker, so it loads when the tab is first opened. */
-const GameBrowserPanel = ({
-  disabled,
-  filter,
-  onError,
-  onFilterChange,
-  onGenerate,
-  onRetry,
-}: {
-  disabled: boolean;
-  filter: BrowseFilter;
-  onFilterChange: (filter: BrowseFilter) => void;
-  onError: (message: string) => void;
-  onGenerate: (game: string) => Promise<void>;
-  onRetry: () => void;
-}) => {
-  const localizer = useUiLocalizer();
+/** Loads the games that can start a fresh save from the wasm worker, and reports a failed load through `onError`. */
+const useSaveGames = (onError: (message: string) => void) => {
   const [games, setGames] = useState<GameChoice[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const { query, system } = filter;
-  const [fileOnly, setFileOnly] = useState(false);
-  const [picked, setPicked] = useState("");
-
   useEffect(() => {
     const controller = new AbortController();
     onError("");
@@ -117,13 +111,72 @@ const GameBrowserPanel = ({
       onError("");
     };
   }, [onError]);
+  return { failed, games };
+};
+
+/** The matching games as pressable cards; renders nothing when none match. */
+const GameCardList = ({
+  disabled,
+  games,
+  onPick,
+  picked,
+}: {
+  disabled: boolean;
+  games: GameChoice[];
+  onPick: (game: GameChoice) => void;
+  picked: string;
+}) => {
+  const localizer = useUiLocalizer();
+  if (!games.length) return null;
+  return (
+    <fieldset aria-label={localizer.message("ui.saves.generator.gameLabel")} className="save-editor-records">
+      <div className="save-editor-candidate-list">
+        {games.map((game) => (
+          <button
+            aria-pressed={game.id === picked}
+            className="save-editor-record"
+            disabled={disabled}
+            key={game.id}
+            onClick={() => onPick(game)}
+            type="button"
+          >
+            <span>{game.name}</span>
+            <span className="mono">{platformLabel(game.platform)}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+};
+
+/** Search and system filter over the games that can start a fresh save. The list comes from the wasm worker, so it loads when the tab is first opened. */
+const GameBrowserPanel = ({
+  disabled,
+  filter,
+  onError,
+  onFilterChange,
+  onGenerate,
+  onRetry,
+}: {
+  disabled: boolean;
+  filter: BrowseFilter;
+  onFilterChange: (filter: BrowseFilter) => void;
+  onError: (message: string) => void;
+  onGenerate: (game: string) => Promise<void>;
+  onRetry: () => void;
+}) => {
+  const localizer = useUiLocalizer();
+  const { failed, games } = useSaveGames(onError);
+  const { query, system } = filter;
+  const [fileOnly, setFileOnly] = useState(false);
+  const [picked, setPicked] = useState("");
 
   const systems = useMemo(
     () => [...new Set((games ?? []).map((game) => game.platform).filter(Boolean))].sort(),
     [games],
   );
   const needle = query.trim().toLowerCase();
-  const visible = (games ?? []).filter((game) => (!system || game.platform === system) && matchesQuery(game, needle));
+  const visible = filterGames(games ?? [], system, needle);
   const selected = visible.find((entry) => entry.id === picked);
   const gameId = fileOnly && selected?.fileOneId ? selected.fileOneId : selected?.id;
 
@@ -156,28 +209,15 @@ const GameBrowserPanel = ({
           ))}
         </select>
       </div>
-      {visible.length ? (
-        <fieldset aria-label={localizer.message("ui.saves.generator.gameLabel")} className="save-editor-records">
-          <div className="save-editor-candidate-list">
-            {visible.map((game) => (
-              <button
-                aria-pressed={game.id === picked}
-                className="save-editor-record"
-                disabled={disabled}
-                key={game.id}
-                onClick={() => {
-                  setPicked(game.id);
-                  setFileOnly(false);
-                }}
-                type="button"
-              >
-                <span>{game.name}</span>
-                <span className="mono">{platformLabel(game.platform)}</span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
+      <GameCardList
+        disabled={disabled}
+        games={visible}
+        onPick={(game) => {
+          setPicked(game.id);
+          setFileOnly(false);
+        }}
+        picked={picked}
+      />
       <p className="drop-tray-note" role="status">
         {visible.length ? "" : localizer.message("ui.saves.browse.noMatch")}
       </p>
@@ -209,10 +249,10 @@ const GameBrowserPanel = ({
 
 type SaveGameBrowserProps = Omit<Parameters<typeof GameBrowserPanel>[0], "onRetry">;
 
-/** Remounts the panel to retry a failed load, which also resets its search and pick. */
 export const EMPTY_BROWSE_FILTER: BrowseFilter = { query: "", system: "" };
 export type { BrowseFilter };
 
+/** Remounts the panel to retry a failed load, which clears its pick and Files to edit choice; the search and system filter stay. */
 export const SaveGameBrowser = (props: SaveGameBrowserProps) => {
   const [attempt, setAttempt] = useState(0);
   return <GameBrowserPanel {...props} key={attempt} onRetry={() => setAttempt((count) => count + 1)} />;

@@ -462,6 +462,38 @@ describe("SaveEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.getAllByRole("checkbox").every((box) => !box.checked)).toBe(true);
   });
+  it("lists a system once when the catalog spells its id two ways", async () => {
+    listSaveGames.mockResolvedValueOnce({
+      games: [
+        { identity: { id: "ruby", name: "Ruby" }, platform: "gba", supported_save_sizes: [4] },
+        { identity: { id: "emerald", name: "Emerald" }, platform: "game-boy-advance", supported_save_sizes: [4] },
+      ],
+      generationGames: ["ruby", "emerald"],
+    });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await openBrowse();
+    const names = [...screen.getByLabelText("System").querySelectorAll("option")].map((option) => option.textContent);
+    expect(names).toEqual(["All systems", "Game Boy Advance"]);
+  });
+  it("shows Back to results only for a save created from the browser", async () => {
+    await mockMarioAndZelda();
+    createSave.mockRejectedValueOnce(new Error("no save made"));
+    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
+    await screen.findByText("no save made");
+    fireEvent.click(screen.getByRole("button", { name: "Drop a save" }));
+    await chooseFile();
+    expect(screen.queryByRole("button", { name: "Back to results" })).toBeNull();
+  });
+
+  it("drops Back to results when a dropped file replaces a save made from the browser", async () => {
+    await mockMarioAndZelda();
+    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
+    await screen.findByRole("button", { name: "Back to results" });
+    await chooseFile("other.sav");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Back to results" })).toBeNull());
+  });
   it("returns to the browse results with the search kept", async () => {
     await mockMarioAndZelda();
     fireEvent.change(screen.getByLabelText("Search games"), { target: { value: "zel" } });
@@ -578,6 +610,16 @@ describe("SaveEditor", () => {
     fireEvent.click(clock);
     expect(screen.getByRole("switch", { name: "Clock" }).checked).toBe(true);
     expect(screen.getByText("Was off")).toBeTruthy();
+  });
+
+  it("keeps the spaces typed into the output name", async () => {
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    const name = screen.getByLabelText("Output filename") as HTMLTextAreaElement;
+    fireEvent.change(name, { target: { value: "my save " } });
+    expect(name.value).toBe("my save ");
+    fireEvent.change(name, { target: { value: "my save 1" } });
+    expect(name.value).toBe("my save 1");
   });
 
   it("shows a field error, keeps the typed text visible, and keeps the previous value stored", async () => {

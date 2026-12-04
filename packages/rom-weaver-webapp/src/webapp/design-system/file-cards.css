@@ -673,7 +673,7 @@
   --hero-extra-h: 120px;
 }
 /* The same attached footer, holding one or more labelled rows: the save
-   editor's source tabs and the panel they show, or Test's staged save. */
+   editor's emulator saves, or Test's staged save. */
 .rw-app .drop-tray {
   display: grid;
   padding: 0;

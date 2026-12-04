@@ -331,7 +331,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [profiles, setProfiles] = useState<SaveGameDefinition[] | null>(null);
   const [selectedProfile, setSelectedProfile] = useState("");
   const outputRef = useRef<PublicOutput | null>(null);
-  /** The ZIP or 7z last handed to the browser. It stays in storage until replaced, because disposing it can cancel a download still in progress. */
+  /** The ZIP or 7z last handed to the browser. It is disposed when the next download replaces it, when the output is cleared by a field edit or reset, or when the editor is cleared, because disposing it can cancel a download still in progress. */
   const archiveRef = useRef<PublicOutput | null>(null);
   const handledDropRef = useRef(0);
   const requestRef = useRef(0);
@@ -366,6 +366,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setSource(null);
     setOutputBase(null);
     setOutputExtension(null);
+    setOpenedFromBrowse(false);
     setDocument(null);
     setRecognition(undefined);
     setSaveSize(undefined);
@@ -506,7 +507,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     void identifySelected(file, romSha1, activeRequest);
   };
   selectSourceRef.current = selectSource;
-  const generateSave = async (game: string) => {
+  const generateSave = async (game: string, { fromBrowse = false } = {}) => {
     resetEditor();
     const activeRequest = startRequest();
     setBusy(true);
@@ -516,6 +517,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       if (activeRequest.request !== requestRef.current) return;
       setSource(file);
       setGenerated(true);
+      setOpenedFromBrowse(fromBrowse);
       await inspectSelected(file, game, undefined, activeRequest);
     } catch (cause) {
       if (activeRequest.request === requestRef.current)
@@ -574,6 +576,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       })) || [];
   const assignments = pendingChanges.map(({ field, next }) => formatAssignment(field, saveValueToText(next)));
   const hasErrors = Object.values(errors).some(Boolean);
+  const hasNothingToWrite = !((pendingChanges.length || generated) && document);
   const defaultBase = source ? defaultSaveBase(source.name) : "";
   const outputName = sanitizeTypedOutputName(outputBase ?? defaultBase) || defaultBase;
   const sourceExtension = source ? saveExtensionOf(source.name) : "sav";
@@ -1090,7 +1093,6 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
 
   const backToResults = () => {
     resetEditor();
-    setOpenedFromBrowse(false);
     setSourceMode("browse");
   };
   const fileCard = source ? (
@@ -1276,10 +1278,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
           filter={browseFilter}
           onError={setError}
           onFilterChange={setBrowseFilter}
-          onGenerate={(game) => {
-            setOpenedFromBrowse(true);
-            return generateSave(game);
-          }}
+          onGenerate={(game) => generateSave(game, { fromBrowse: true })}
         />
         {error ? <Notice level="error">{error}</Notice> : null}
       </div>
@@ -1411,7 +1410,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                   </RunButton>
                 ) : (
                   <RunButton
-                    disabled={!(pendingChanges.length || generated) || busy || hasErrors || !document}
+                    disabled={hasNothingToWrite || busy || hasErrors}
                     icon={<Download aria-hidden="true" />}
                     onClick={() => void writeEditedSave()}
                   >
@@ -1446,7 +1445,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
               onFormatChange: (value) => setCompression(value as SaveCompression),
             }}
             disabled={busy}
-            fileName={outputName}
+            fileName={outputBase ?? defaultBase}
             fileNameId="save-editor-output-name"
             format={extension}
             formatOptions={extensionChoices.map((value) => ({ label: `.${value}`, value }))}
