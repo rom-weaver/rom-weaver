@@ -2782,16 +2782,13 @@ describe("offline warm-up messages", () => {
       );
       const replies: unknown[] = [];
       const pending = dispatch(harness.scope, "message", {
-        data: { action: "offline-warmup-pump" },
+        data: { action: "offline-warmup-pump", keepalive: true },
         ports: [{ postMessage: (message: unknown) => replies.push(message) }],
       });
 
+      // One keepalive at once, then one every 2 s.
       await vi.advanceTimersByTimeAsync(6_000);
-      expect(replies).toEqual([
-        { action: "offline-warmup-keepalive" },
-        { action: "offline-warmup-keepalive" },
-        { action: "offline-warmup-keepalive" },
-      ]);
+      expect(replies).toEqual(Array(4).fill({ action: "offline-warmup-keepalive" }));
 
       release();
       await pending;
@@ -2800,6 +2797,35 @@ describe("offline warm-up messages", () => {
 
       await vi.advanceTimersByTimeAsync(10_000);
       expect(replies).toHaveLength(countAfterReply);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sends no keepalives to a page that did not ask for them", async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = await loadWorker({ manifest: [] });
+      let release: () => void = () => undefined;
+      vi.mocked(harness.warmup.runNextUnit).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ bytes: 12, files: 1 });
+          }),
+      );
+      const replies: unknown[] = [];
+      // Pages from older builds read any non-interim message as the final reply.
+      const pending = dispatch(harness.scope, "message", {
+        data: { action: "offline-warmup-pump" },
+        ports: [{ postMessage: (message: unknown) => replies.push(message) }],
+      });
+
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(replies).toEqual([]);
+
+      release();
+      await pending;
+      expect(replies).toEqual([{ action: "offline-warmup-progress", bytes: 12, files: 1 }]);
     } finally {
       vi.useRealTimers();
     }
@@ -2818,12 +2844,12 @@ describe("offline warm-up messages", () => {
       );
       const replies: unknown[] = [];
       const pending = dispatch(harness.scope, "message", {
-        data: { action: "offline-warmup-pump" },
+        data: { action: "offline-warmup-pump", keepalive: true },
         ports: [{ postMessage: (message: unknown) => replies.push(message) }],
       });
 
       await vi.advanceTimersByTimeAsync(4_000);
-      expect(replies).toEqual([{ action: "offline-warmup-keepalive" }, { action: "offline-warmup-keepalive" }]);
+      expect(replies).toEqual(Array(3).fill({ action: "offline-warmup-keepalive" }));
 
       fail(new Error("network down"));
       await pending;

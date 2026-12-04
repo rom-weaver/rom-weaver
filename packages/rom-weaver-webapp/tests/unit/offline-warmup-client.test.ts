@@ -120,14 +120,16 @@ describe("offline warm-up client", () => {
     cancel = scheduleOfflineWarmup({ navigator: { serviceWorker }, onProgress });
     await flush();
     expect(postMessage).toHaveBeenCalledWith(
-      { action: "set-offline-copy-enabled", enabled: true, docImageFormat: "avif" },
+      { action: "set-offline-copy-enabled", enabled: true, docImageFormat: "avif", keepalive: true },
       expect.any(Array),
     );
     serviceWorker.controller = controller;
     notifyControllerChange();
     await flush();
-    expect(policyMessages).toEqual([{ action: "set-offline-copy-enabled", enabled: true, docImageFormat: "avif" }]);
-    expect(messages).toEqual([{ action: "offline-warmup-pump" }]);
+    expect(policyMessages).toEqual([
+      { action: "set-offline-copy-enabled", enabled: true, docImageFormat: "avif", keepalive: true },
+    ]);
+    expect(messages).toEqual([{ action: "offline-warmup-pump", keepalive: true }]);
     expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true }));
   });
 
@@ -140,7 +142,7 @@ describe("offline warm-up client", () => {
     bumpOfflineWarmupPriority({ groupIds: ["optional-computers"], kind: "identify-groups" });
     notifyControllerChange();
     await flush();
-    expect(policyMessages).toEqual([{ action: "set-offline-copy-enabled", enabled: false }]);
+    expect(policyMessages).toEqual([{ action: "set-offline-copy-enabled", enabled: false, keepalive: true }]);
     expect(messages).toEqual([]);
     expect(getOfflineCopyState()).toMatchObject({ enabled: false, pending: false, error: null });
   });
@@ -157,7 +159,7 @@ describe("offline warm-up client", () => {
     expect(policyMessages.map(({ enabled }) => enabled)).toEqual([false, true]);
     expect(downloadOfflineCopy()).toBe(true);
     await flush();
-    expect(messages).toEqual([{ action: "offline-warmup-pump" }]);
+    expect(messages).toEqual([{ action: "offline-warmup-pump", keepalive: true }]);
   });
 
   it("starts a manual download from disabled and resumes automatic download after removal without data saver", async () => {
@@ -430,7 +432,7 @@ describe("offline warm-up client", () => {
     const { serviceWorker } = createServiceWorker(controller);
 
     await expect(queryOfflineCachedFiles({ serviceWorker })).resolves.toEqual(files);
-    expect(messages).toEqual([{ action: "get-offline-cached-files" }]);
+    expect(messages).toEqual([{ action: "get-offline-cached-files", keepalive: true }]);
   });
 
   it("stops waiting quickly when an older service worker ignores the inventory query", async () => {
@@ -485,14 +487,14 @@ describe("offline warm-up client", () => {
         navigator: { serviceWorker: Object.assign(serviceWorker, { getRegistration }) },
       });
       await flush();
-      expect(outgoing.messages).toEqual([{ action: "offline-warmup-pump" }]);
+      expect(outgoing.messages).toEqual([{ action: "offline-warmup-pump", keepalive: true }]);
 
       registration[slot] = null;
       serviceWorker.controller = update.controller;
       notifyControllerChange();
       await flush();
-      expect(outgoing.messages).toEqual([{ action: "offline-warmup-pump" }]);
-      expect(update.messages).toEqual([{ action: "offline-warmup-pump" }]);
+      expect(outgoing.messages).toEqual([{ action: "offline-warmup-pump", keepalive: true }]);
+      expect(update.messages).toEqual([{ action: "offline-warmup-pump", keepalive: true }]);
     },
   );
 
@@ -509,7 +511,7 @@ describe("offline warm-up client", () => {
     registration.installing = null;
     update.fail();
     await flush();
-    expect(messages).toEqual([{ action: "offline-warmup-pump" }]);
+    expect(messages).toEqual([{ action: "offline-warmup-pump", keepalive: true }]);
   });
 
   it("starts the first low-priority pump without a default delay", async () => {
@@ -706,7 +708,9 @@ describe("offline warm-up client", () => {
     bumpOfflineWarmupPriority({ groupIds: ["optional-computers"], kind: "identify-groups" });
     await flush();
     const pumps = messages.filter((message) => message.action === "offline-warmup-pump");
-    expect(pumps).toEqual([{ action: "offline-warmup-pump", identifyGroupIds: ["optional-computers"] }]);
+    expect(pumps).toEqual([
+      { action: "offline-warmup-pump", identifyGroupIds: ["optional-computers"], keepalive: true },
+    ]);
   });
 
   it("finishes both independently bumped groups before stopping on data saver", async () => {
@@ -720,8 +724,8 @@ describe("offline warm-up client", () => {
     bumpOfflineWarmupPriority({ groupIds: ["second"], kind: "identify-groups" });
     await flush();
     expect(messages.filter((message) => message.action === "offline-warmup-pump")).toEqual([
-      { action: "offline-warmup-pump", identifyGroupIds: ["first", "second"] },
-      { action: "offline-warmup-pump", identifyGroupIds: ["second"] },
+      { action: "offline-warmup-pump", identifyGroupIds: ["first", "second"], keepalive: true },
+      { action: "offline-warmup-pump", identifyGroupIds: ["second"], keepalive: true },
     ]);
   });
 
@@ -747,8 +751,8 @@ describe("offline warm-up client", () => {
     firstPort?.postMessage(progressReply({ unit }));
     await flush();
     expect(messages.filter((message) => message.action === "offline-warmup-pump")).toEqual([
-      { action: "offline-warmup-pump", identifyGroupIds: ["first"] },
-      { action: "offline-warmup-pump", identifyGroupIds: ["second"] },
+      { action: "offline-warmup-pump", identifyGroupIds: ["first"], keepalive: true },
+      { action: "offline-warmup-pump", identifyGroupIds: ["second"], keepalive: true },
     ]);
   });
 
@@ -927,8 +931,11 @@ describe("offline warm-up client", () => {
         if (message.action !== "offline-warmup-pump") return;
         pumpCount += 1;
         const port = transfer?.[0] as MessagePort | undefined;
-        // First pump simulates a stopped worker: the port never receives a reply.
-        if (pumpCount === 1) return;
+        // First pump simulates a worker the browser stops after its first keepalive.
+        if (pumpCount === 1) {
+          port?.postMessage({ action: "offline-warmup-keepalive" });
+          return;
+        }
         setTimeout(() => port?.postMessage(progressReply({ cachedBytes: 2, pendingUnits: 0, ready: true })), 0);
       },
     } as unknown as ServiceWorker;
@@ -938,9 +945,38 @@ describe("offline warm-up client", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(pumpCount).toBe(1);
 
-    // Within 10s (well under the old 120s timeout), the silent pump times out and a new pump resumes progress.
+    // Six seconds of silence after a keepalive time out the pump, and a new pump resumes progress.
     await vi.advanceTimersByTimeAsync(10_000);
     expect(pumpCount).toBe(2);
+    expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true }));
+  });
+
+  it("keeps the long deadline for a worker that sends no keepalives", async () => {
+    vi.useFakeTimers();
+    const onProgress = vi.fn();
+    let pumpCount = 0;
+    let pumpPort: MessagePort | undefined;
+    const controller = {
+      postMessage: (message: Reply, transfer?: Transferable[]) => {
+        if (acknowledgePolicy(message, transfer)) return;
+        if (message.action !== "offline-warmup-pump") return;
+        pumpCount += 1;
+        pumpPort = transfer?.[0] as MessagePort | undefined;
+      },
+    } as unknown as ServiceWorker;
+    const { serviceWorker } = createServiceWorker(controller);
+
+    cancel = scheduleOfflineWarmup({ delayMs: 0, idleDelayMs: 0, navigator: { serviceWorker }, onProgress });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(pumpCount).toBe(1);
+
+    // A worker from an older build answers a long pump with no message for a minute.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(pumpCount).toBe(1);
+
+    pumpPort?.postMessage(progressReply({ cachedBytes: 5, pendingUnits: 0, ready: true, totalBytes: 5 }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(pumpCount).toBe(1);
     expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true }));
   });
 

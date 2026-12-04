@@ -1377,14 +1377,26 @@ self.addEventListener("activate", (event) => {
 const REPLY_HEARTBEAT_INTERVAL_MS = 2_000;
 const REPLY_KEEPALIVE_ACTION = "offline-warmup-keepalive";
 
-const replyWithHeartbeat = (replyTo: (response: unknown) => void, work: Promise<unknown>): Promise<void> => {
-  const timer = setInterval(() => {
+/**
+ * Replies with the settled `work`. When the page asked for keepalives, also posts
+ * one at once and then every 2 s until then. Pages from older builds never ask:
+ * they read any message other than an interim as the final reply.
+ */
+const replyWithHeartbeat = (
+  replyTo: (response: unknown) => void,
+  work: Promise<unknown>,
+  wantsKeepalive: boolean,
+): Promise<void> => {
+  if (!wantsKeepalive) return work.then(replyTo);
+  const sendKeepalive = () => {
     try {
       replyTo({ action: REPLY_KEEPALIVE_ACTION });
     } catch {
       clearInterval(timer);
     }
-  }, REPLY_HEARTBEAT_INTERVAL_MS);
+  };
+  const timer = setInterval(sendKeepalive, REPLY_HEARTBEAT_INTERVAL_MS);
+  sendKeepalive();
   return work
     .finally(() => {
       clearInterval(timer);
@@ -1428,7 +1440,7 @@ self.addEventListener("message", (event) => {
       action: "offline-copy-state-failed",
       error: formatError(error),
     }));
-    event.waitUntil(replyWithHeartbeat(replyTo, update));
+    event.waitUntil(replyWithHeartbeat(replyTo, update, event.data.keepalive === true));
     return;
   }
 
@@ -1444,7 +1456,7 @@ self.addEventListener("message", (event) => {
     )
       .then((progress) => ({ action: "offline-warmup-progress", ...progress }))
       .catch((error) => ({ action: "offline-warmup-failed", error: formatError(error) }));
-    event.waitUntil(replyWithHeartbeat(replyTo, pump));
+    event.waitUntil(replyWithHeartbeat(replyTo, pump, event.data.keepalive === true));
     return;
   }
 
@@ -1481,7 +1493,7 @@ self.addEventListener("message", (event) => {
         ready: enabled && state.ready,
       }))
       .catch((error) => ({ action: "offline-ready-state-failed", error: formatError(error) }));
-    event.waitUntil(replyWithHeartbeat(replyTo, query));
+    event.waitUntil(replyWithHeartbeat(replyTo, query, event.data.keepalive === true));
     return;
   }
 
