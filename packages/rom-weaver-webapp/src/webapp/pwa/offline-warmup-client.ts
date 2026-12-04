@@ -9,6 +9,10 @@ import { detectDocsImageFormat } from "./docs-image-format.ts";
 import type { OfflineInstallTail } from "./offline-install-percent.ts";
 
 const PUMP_TIMEOUT_MS = 120_000;
+// Once a worker has sent a keepalive (every 2 s while a pump, offline-copy, or
+// ready-state reply is pending), this much silence means the browser stopped it.
+// Older workers send none, so their replies keep the longer deadline.
+const KEEPALIVE_SILENCE_TIMEOUT_MS = 6_000;
 const CACHE_INVENTORY_TIMEOUT_MS = 2000;
 const MAX_FAILURE_DELAY_MS = 30_000;
 const logger = createLogger("offline-warmup");
@@ -172,18 +176,24 @@ const postPump = (
       return;
     }
     signal?.addEventListener("abort", abort, { once: true });
-    // Interim events reset the deadline: a large file on a slow connection is
-    // alive as long as bytes keep arriving.
+    // Interim events and keepalives reset the deadline: a large file on a slow
+    // connection is alive as long as the worker keeps answering.
+    let deadlineMs = timeoutMs;
     const armTimeout = () => {
       timeout = setTimeout(() => {
         cleanup();
         reject(new Error(`offline warm-up ${action} timed out`));
-      }, timeoutMs);
+      }, deadlineMs);
     };
     armTimeout();
     channel.port1.onmessage = (event) => {
       const data = event.data || {};
       clearTimeout(timeout);
+      if (data.action === "offline-warmup-keepalive") {
+        deadlineMs = Math.min(timeoutMs, KEEPALIVE_SILENCE_TIMEOUT_MS);
+        armTimeout();
+        return;
+      }
       if (data.action === "offline-warmup-interim") {
         armTimeout();
         onInterim?.(data);
@@ -193,7 +203,7 @@ const postPump = (
       resolve(data);
     };
     try {
-      controller.postMessage({ ...payload, action }, [channel.port2]);
+      controller.postMessage({ ...payload, action, keepalive: true }, [channel.port2]);
     } catch (error) {
       cleanup();
       reject(error instanceof Error ? error : new Error(String(error)));
