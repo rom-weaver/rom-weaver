@@ -80,6 +80,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.choose"
+#~ msgstr "Spiel wählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -767,6 +772,11 @@ msgstr "Erweitert"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSourceDescription"
 msgstr "Unter AGPL-3.0 lizenziert. Lies den Code, baue ihn selbst oder hoste die Webapp auf deiner eigenen Domain."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.allSystems"
+msgstr "Alle Systeme"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1497,11 +1507,6 @@ msgstr "Prüfsummen werden berechnet"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.checksummingProgress"
 msgstr "Prüfsummen werden berechnet…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.choose"
-msgstr "Spiel wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2540,6 +2545,11 @@ msgstr "Emulator-SRAM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.drop"
+msgstr "Emulator-Spielstände"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Emulator-Spielstände"
 
@@ -2782,6 +2792,11 @@ msgstr "Protokoll filtern"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.label"
 msgstr "Suchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.find"
+msgstr "Suchen & Stöbern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3807,6 +3822,11 @@ msgstr "Kein Spiel in den Identifikationsdaten hat diesen Namen."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.generator.none"
 msgstr "Noch kein Spiel kann einen neuen Spielstand erzeugen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.noMatch"
+msgstr "Keine passenden Spiele."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5425,6 +5445,11 @@ msgstr "Spielstandgröße"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.tabs"
+msgstr "Quelle des Spielstands"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindState"
 msgstr "Savestate"
 
@@ -5512,6 +5537,11 @@ msgstr "Cheat-Datenbanken nach System durchsuchen…"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.search"
 msgstr "Cheats durchsuchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.search"
+msgstr "Spiele suchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5887,6 +5917,11 @@ msgstr "Wechsle zu Einfach, um wieder eine Schublade pro Datei zu sehen. Deine W
 #: src/presentation/localization/messages.ts
 msgid "ui.related.hintTool"
 msgstr "Wechselt den Tab"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.system"
+msgstr "System"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

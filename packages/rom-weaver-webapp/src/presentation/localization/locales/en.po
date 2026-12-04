@@ -80,6 +80,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.choose"
+#~ msgstr "Choose a game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -767,6 +772,11 @@ msgstr "Advanced"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSourceDescription"
 msgstr "AGPL-3.0 licensed. Read the code, build it yourself, or host the webapp on your own domain."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.allSystems"
+msgstr "All systems"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1497,11 +1507,6 @@ msgstr "Checksumming"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.checksummingProgress"
 msgstr "Checksumming…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.choose"
-msgstr "Choose a game"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2540,6 +2545,11 @@ msgstr "emulator in-game save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.drop"
+msgstr "Emulator saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Emulator saves"
 
@@ -2782,6 +2792,11 @@ msgstr "Filter log"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.label"
 msgstr "Find"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.find"
+msgstr "Find & browse"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3807,6 +3822,11 @@ msgstr "No game in the identification data has that name."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.generator.none"
 msgstr "No games can generate a fresh save yet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.noMatch"
+msgstr "No games match."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5425,6 +5445,11 @@ msgstr "Save size"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.tabs"
+msgstr "Save source"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindState"
 msgstr "Save state"
 
@@ -5512,6 +5537,11 @@ msgstr "Search cheat databases by system…"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.search"
 msgstr "Search cheats"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.search"
+msgstr "Search games"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5887,6 +5917,11 @@ msgstr "Switch to Simple to go back to one drawer per file. Your choice is saved
 #: src/presentation/localization/messages.ts
 msgid "ui.related.hintTool"
 msgstr "Switches tab"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.system"
+msgstr "System"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -80,6 +80,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.choose"
+#~ msgstr "Elegir un juego"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -767,6 +772,11 @@ msgstr "Avanzado"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSourceDescription"
 msgstr "Con licencia AGPL-3.0. Lee el código, compílalo tú mismo u hospeda la aplicación web en tu propio dominio."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.allSystems"
+msgstr "Todos los sistemas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1497,11 +1507,6 @@ msgstr "Calculando sumas de verificación"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.checksummingProgress"
 msgstr "Calculando sumas de verificación…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.choose"
-msgstr "Elegir un juego"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2540,6 +2545,11 @@ msgstr "SRAM del emulador"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.drop"
+msgstr "Partidas del emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Partidas del emulador"
 
@@ -2782,6 +2792,11 @@ msgstr "Filtrar el registro"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.label"
 msgstr "Buscar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.find"
+msgstr "Buscar y explorar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3807,6 +3822,11 @@ msgstr "Ningún juego en los datos de identificación tiene ese nombre."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.generator.none"
 msgstr "Todavía ningún juego puede generar una partida nueva."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.noMatch"
+msgstr "Ningún juego coincide."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5425,6 +5445,11 @@ msgstr "Tamaño de la partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.tabs"
+msgstr "Origen de la partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindState"
 msgstr "Estado guardado"
 
@@ -5512,6 +5537,11 @@ msgstr "Buscar bases de datos de trucos por sistema…"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.search"
 msgstr "Buscar trucos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.search"
+msgstr "Buscar juegos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5887,6 +5917,11 @@ msgstr "Cambia a Simple para volver a un cajón por archivo. Tu elección se gua
 #: src/presentation/localization/messages.ts
 msgid "ui.related.hintTool"
 msgstr "Cambia de pestaña"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.system"
+msgstr "Sistema"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

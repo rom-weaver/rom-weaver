@@ -157,7 +157,7 @@ test("loads a recognized local save with generic grouped fields", async () => {
 
 test("uses the compiled catalog without a schema-pack control", async () => {
   await expect.element(page.getByRole("button", { name: "Load schema pack" })).not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Choose a game" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Find & browse" })).toBeVisible();
 });
 
 test("finds properties while retaining pending changes", async () => {

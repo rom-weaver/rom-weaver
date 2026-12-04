@@ -36,7 +36,7 @@ import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { getEmulatorJsCore } from "../../public/react/components/emulatorjs.ts";
 import { restartCurrentGameWithSave, useEmulatorSession } from "../../public/react/emulator-session-store.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
-import { SaveGenerator } from "./save-generator.tsx";
+import { SaveGameBrowser } from "./save-game-browser.tsx";
 import { SaveNumberField } from "./save-number-field.tsx";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 
@@ -280,6 +280,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [selectedSlot, setSelectedSlot] = useState("");
   const [fieldQuery, setFieldQuery] = useState("");
   const [generated, setGenerated] = useState(false);
+  const [sourceMode, setSourceMode] = useState<"emulator" | "browse">("emulator");
   const [originalSram, setOriginalSram] = useState<Uint8Array | null>(null);
   const [replacementSram, setReplacementSram] = useState<Uint8Array | null>(null);
   const [pendingReplacement, setPendingReplacement] = useState(false);
@@ -1137,8 +1138,25 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
           ) : (
             <>
               <div className="drop-tray save-editor-sources">
-                {sramList}
-                <SaveGenerator disabled={busy} onError={setError} onGenerate={generateSave} />
+                <fieldset className="seg seg-fit save-editor-source-tabs">
+                  <legend className="sr-only">{localizer.message("ui.saves.browse.tabs")}</legend>
+                  {(["emulator", "browse"] as const).map((mode) => (
+                    <button
+                      aria-pressed={sourceMode === mode}
+                      className="seg-btn"
+                      key={mode}
+                      onClick={() => setSourceMode(mode)}
+                      type="button"
+                    >
+                      {localizer.message(mode === "emulator" ? "ui.saves.browse.drop" : "ui.saves.browse.find")}
+                    </button>
+                  ))}
+                </fieldset>
+                {sourceMode === "emulator" ? (
+                  sramList
+                ) : (
+                  <SaveGameBrowser disabled={busy} onError={setError} onGenerate={generateSave} />
+                )}
               </div>
               {error ? <Notice level="error">{error}</Notice> : null}
             </>

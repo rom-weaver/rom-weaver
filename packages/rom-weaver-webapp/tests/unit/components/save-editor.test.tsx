@@ -137,8 +137,8 @@ beforeEach(() => {
   useEmulatorSession.mockReturnValue({ currentGameId: null, entries: [] });
   listSaveGames.mockResolvedValue({
     games: [
-      { identity: { id: "zelda-a-link-to-the-past", name: "Zelda" }, supported_save_sizes: [4] },
-      { identity: { id: "pokemon-ruby", name: "Ruby" }, supported_save_sizes: [4, 131072] },
+      { identity: { id: "zelda-a-link-to-the-past", name: "Zelda" }, platform: "snes", supported_save_sizes: [4] },
+      { identity: { id: "pokemon-ruby", name: "Ruby" }, platform: "gba", supported_save_sizes: [4, 131072] },
     ],
     generationGames: ["zelda-a-link-to-the-past"],
   });
@@ -183,11 +183,16 @@ const chooseFile = async (name = "game.sav") => {
   await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
 };
 
+const openBrowse = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Find & browse" }));
+  return screen.findByLabelText("Search games");
+};
+
 describe("SaveEditor", () => {
   it("uses the compiled save catalog without a schema-pack control", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "Load schema pack" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Choose a game" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Find & browse" })).toBeTruthy();
   });
   it("tests the raw bytes of a wrapped save in the ROM on Test", async () => {
     const checksum = "a".repeat(40);
@@ -245,9 +250,9 @@ describe("SaveEditor", () => {
     });
     render(<SaveEditor onSessionChange={vi.fn()} />);
     expect(listSaveGames).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Choose a game" }));
-    await waitFor(() => expect(screen.getByLabelText("Game for the new save")).toBeTruthy());
-    expect(screen.queryByRole("option", { name: "Ruby" })).toBeNull();
+    await openBrowse();
+    expect(screen.queryByRole("button", { name: /Ruby/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
     fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
     expect(createSave).toHaveBeenCalledWith(expect.objectContaining({ game: "zelda-a-link-to-the-past" }));
@@ -267,14 +272,17 @@ describe("SaveEditor", () => {
       games: [
         {
           identity: { id: "super-mario-world", name: "Super Mario World" },
+          platform: "snes",
           supported_save_sizes: [2048],
         },
         {
           identity: { id: "super-mario-world-schema", name: "Super Mario World (File 1 schema)" },
+          platform: "snes",
           supported_save_sizes: [2048],
         },
         {
           identity: { id: "zelda-a-link-to-the-past", name: "Zelda" },
+          platform: "snes",
           supported_save_sizes: [8192],
         },
       ],
@@ -282,19 +290,15 @@ describe("SaveEditor", () => {
     });
     inspectSave.mockResolvedValue(documentResult([textField()]));
     render(<SaveEditor onSessionChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Choose a game" }));
-    return waitFor(() => expect(screen.getByLabelText("Game for the new save")).toBeTruthy());
+    return openBrowse();
   };
 
   it("lists one entry per game and creates the all-files save by default", async () => {
     await mockMarioAndZelda();
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-      "Super Mario World",
-      "Zelda",
-      "All files",
-      "File 1 only",
-    ]);
+    expect(screen.getByRole("button", { name: /Super Mario World/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Zelda/ })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/schema/i);
+    fireEvent.click(screen.getByRole("button", { name: /Super Mario World/ }));
     fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
     expect(createSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "super-mario-world" }));
@@ -302,6 +306,7 @@ describe("SaveEditor", () => {
 
   it("creates the File 1 profile when File 1 only is chosen and hides the choice for other games", async () => {
     await mockMarioAndZelda();
+    fireEvent.click(screen.getByRole("button", { name: /Super Mario World/ }));
     fireEvent.change(screen.getByLabelText("Files to edit"), { target: { value: "file-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
@@ -310,21 +315,16 @@ describe("SaveEditor", () => {
 
   it("offers no file choice for a game without a File 1 profile", async () => {
     await mockMarioAndZelda();
-    fireEvent.change(screen.getByLabelText("Game for the new save"), {
-      target: { value: "zelda-a-link-to-the-past" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
     expect(screen.queryByLabelText("Files to edit")).toBeNull();
   });
 
   it("returns to All files when the game changes", async () => {
     await mockMarioAndZelda();
+    fireEvent.click(screen.getByRole("button", { name: /Super Mario World/ }));
     fireEvent.change(screen.getByLabelText("Files to edit"), { target: { value: "file-1" } });
-    fireEvent.change(screen.getByLabelText("Game for the new save"), {
-      target: { value: "zelda-a-link-to-the-past" },
-    });
-    fireEvent.change(screen.getByLabelText("Game for the new save"), {
-      target: { value: "super-mario-world" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Super Mario World/ }));
     expect((screen.getByLabelText("Files to edit") as HTMLSelectElement).value).toBe("all");
     fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
@@ -336,6 +336,7 @@ describe("SaveEditor", () => {
       games: [
         {
           identity: { id: "lonely-schema", name: "Lonely Game (File 1 schema)" },
+          platform: "snes",
           supported_save_sizes: [2048],
         },
       ],
@@ -343,9 +344,8 @@ describe("SaveEditor", () => {
     });
     inspectSave.mockResolvedValue(documentResult([textField()]));
     render(<SaveEditor onSessionChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Choose a game" }));
-    await waitFor(() => expect(screen.getByLabelText("Game for the new save")).toBeTruthy());
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Lonely Game"]);
+    await openBrowse();
+    fireEvent.click(screen.getByRole("button", { name: /Lonely Game/ }));
     expect(screen.queryByLabelText("Files to edit")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
@@ -360,8 +360,8 @@ describe("SaveEditor", () => {
       },
     });
     render(<SaveEditor onSessionChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Choose a game" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create save" })).toBeTruthy());
+    await openBrowse();
+    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
     fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
     expect(screen.queryByLabelText("Badge 1")).toBeNull();
@@ -371,19 +371,38 @@ describe("SaveEditor", () => {
   it("shows generation errors without hiding the generator", async () => {
     createSave.mockRejectedValueOnce(new Error("Generation failed"));
     render(<SaveEditor onSessionChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Choose a game" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create save" })).toBeTruthy());
+    await openBrowse();
+    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
     fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(screen.getByText("Generation failed")).toBeTruthy());
     expect(screen.getByRole("button", { name: "Create save" })).toBeTruthy();
   });
+  it("filters games by search text and system", async () => {
+    listSaveGames.mockResolvedValueOnce({
+      games: [
+        { identity: { id: "zelda-a-link-to-the-past", name: "Zelda" }, platform: "snes", supported_save_sizes: [4] },
+        { identity: { id: "pokemon-ruby", name: "Ruby" }, platform: "gba", supported_save_sizes: [4] },
+      ],
+      generationGames: ["zelda-a-link-to-the-past", "pokemon-ruby"],
+    });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    const search = await openBrowse();
+    fireEvent.change(search, { target: { value: "rub" } });
+    expect(screen.queryByRole("button", { name: /Zelda/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Ruby/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("System"), { target: { value: "snes" } });
+    expect(screen.queryByRole("button", { name: /Ruby/ })).toBeNull();
+    fireEvent.change(search, { target: { value: "nothing" } });
+    expect(screen.getByRole("status").textContent).toBe("No games match.");
+  });
   it("clears a game-list error when the retry succeeds", async () => {
     listSaveGames.mockRejectedValueOnce(new Error("List failed"));
     render(<SaveEditor onSessionChange={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Choose a game" }));
+    fireEvent.click(screen.getByRole("button", { name: "Find & browse" }));
     await waitFor(() => expect(screen.getByText("List failed")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Choose a game" }));
-    await waitFor(() => expect(screen.getByLabelText("Game for the new save")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Emulator saves" }));
+    await openBrowse();
     expect(screen.queryByText("List failed")).toBeNull();
   });
   it("renders generated text and integer controls", async () => {
@@ -727,9 +746,8 @@ describe("SaveEditor in German", () => {
         <SaveEditor onSessionChange={vi.fn()} />
       </RomWeaverSettingsProvider>,
     );
-    expect(screen.getByText("Neuer Spielstand")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Spiel wählen" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Choose a game" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Suchen & Stöbern" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Find & browse" })).toBeNull();
     view.unmount();
   });
 });

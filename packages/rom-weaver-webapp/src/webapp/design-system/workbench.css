@@ -620,6 +620,20 @@
 .rw-app .save-editor-toolbar .save-editor-slots {
   flex: 1 1 auto;
 }
+/* The game browser pads its own body: it sits in the drop tray, which gives rows their padding but not a stack. */
+.rw-app .save-browser {
+  display: grid;
+  gap: var(--sp-m);
+  min-width: 0;
+  padding: var(--sp-m);
+}
+.rw-app .save-browser .save-editor-toolbar .select {
+  flex: 0 1 12rem;
+}
+.rw-app .save-editor-record[aria-pressed="true"] {
+  background: var(--well);
+  border-color: var(--thread);
+}
 .rw-app .save-editor-search {
   position: relative;
   flex: 1 1 14rem;
