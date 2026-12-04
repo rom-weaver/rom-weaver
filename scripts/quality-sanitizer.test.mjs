@@ -18,6 +18,7 @@ test("sanitizer lane instruments C/C++ and Rust in an isolated build directory",
   assert.equal(env.CXX, "clang++-18");
   assert.match(env.CFLAGS, /address,undefined/);
   assert.match(env.RUSTFLAGS, /-Zsanitizer=address/);
+  assert.match(env.RUSTFLAGS, /--cfg no_zerocopy_allocator_api_1_100_0/);
   assert.equal(env.KEEP, "yes");
   assert.ok(!("CARGO_ENCODED_RUSTFLAGS" in env));
 });

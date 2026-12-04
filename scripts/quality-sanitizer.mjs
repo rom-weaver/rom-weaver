@@ -20,8 +20,9 @@ export function sanitizerEnvironment(root, inherited = process.env) {
     CXX: "clang++-18",
     CFLAGS: "-fsanitize=address,undefined -fno-omit-frame-pointer",
     CXXFLAGS: "-fsanitize=address,undefined -fno-omit-frame-pointer",
+    // zerocopy treats 1.100.0-nightly as having stable allocator_api; this cfg opts out until 1.100.0 ships.
     RUSTFLAGS:
-      "-Zsanitizer=address -Zexternal-clangrt -C linker=clang-18 -C link-arg=-fsanitize=address,undefined -C force-frame-pointers=yes",
+      "-Zsanitizer=address -Zexternal-clangrt -C linker=clang-18 -C link-arg=-fsanitize=address,undefined -C force-frame-pointers=yes --cfg no_zerocopy_allocator_api_1_100_0",
     ASAN_OPTIONS: "detect_leaks=1:halt_on_error=1",
     UBSAN_OPTIONS: "halt_on_error=1:print_stacktrace=1",
   };
