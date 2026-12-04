@@ -348,6 +348,7 @@ pub(in crate::save) mod advance_wars;
 pub(in crate::save) mod azure_dreams;
 pub(in crate::save) mod banjo_kazooie;
 pub(in crate::save) mod banjo_tooie;
+pub(in crate::save) mod blast_corps;
 pub(in crate::save) mod bomberman_64;
 pub(in crate::save) mod builtin_pokemon_gen1;
 pub(in crate::save) mod builtin_pokemon_gen2;
@@ -498,6 +499,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(rondo_of_blood::schemas());
             games.extend(sonic_advance_series::schemas());
             games.extend(bomberman_64::schemas());
+            games.extend(blast_corps::schemas());
             games.extend(super_smash_bros::schemas());
             games.extend(ps1_single_block::schemas());
             games.extend(paper_mario::schemas());
