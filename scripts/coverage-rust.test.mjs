@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
-import { collectCoverage, nightlyRustflags, testCounts } from "./coverage-rust.mjs";
+import { cargoInvocation, collectCoverage, testCounts } from "./coverage-rust.mjs";
 
 const log = "test result: ok. 3 passed; 0 failed; 2 ignored; 0 measured; 1 filtered out";
 test("coverage includes feature gated examples, accumulates profiles and records ignored tests", (t) => {
@@ -71,10 +71,12 @@ test("branch mode instruments every selected test run rather than just relabelin
   );
 });
 
-test("nightly coverage keeps caller RUSTFLAGS and opts out of zerocopy allocator_api", () => {
-  assert.equal(nightlyRustflags(), "--cfg no_zerocopy_allocator_api_1_100_0");
-  assert.equal(
-    nightlyRustflags("-C debuginfo=2"),
-    "-C debuginfo=2 --cfg no_zerocopy_allocator_api_1_100_0",
-  );
+test("branch coverage runs on the pinned nightly with the zerocopy opt-out; stable coverage is untouched", () => {
+  const inherited = { RUSTFLAGS: "-C debuginfo=2", CARGO_ENCODED_RUSTFLAGS: "-Cdebuginfo=0\x1f-Copt-level=1", KEEP: "yes" };
+  const branch = cargoInvocation(["llvm-cov"], { branch: true, inherited });
+  assert.deepEqual(branch.args, ["+nightly-2026-08-25", "llvm-cov"]);
+  assert.equal(branch.env.RUSTFLAGS, "-Cdebuginfo=0 -Copt-level=1 --cfg no_zerocopy_allocator_api_1_100_0");
+  assert.ok(!("CARGO_ENCODED_RUSTFLAGS" in branch.env));
+  assert.equal(branch.env.KEEP, "yes");
+  assert.deepEqual(cargoInvocation(["llvm-cov"], { branch: false, inherited }), { args: ["llvm-cov"], env: inherited });
 });

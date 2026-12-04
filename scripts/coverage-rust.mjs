@@ -4,6 +4,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { NIGHTLY_TOOLCHAIN, nightlyEnvironment } from "./nightly-rust.mjs";
 import { runMain } from "./run-main.mjs";
 
 export const coverageSelections = [
@@ -23,10 +24,9 @@ export const coverageSelections = [
   },
 ];
 
-// zerocopy treats 1.100.0-nightly as having stable allocator_api; this cfg opts out until 1.100.0 ships.
-// https://github.com/google/zerocopy/blob/v0.8.66/src/lib.rs#L400
-export function nightlyRustflags(existing = "") {
-  return `${existing} --cfg no_zerocopy_allocator_api_1_100_0`.trim();
+export function cargoInvocation(args, { branch, inherited }) {
+  if (!branch) return { args, env: inherited };
+  return { args: [`+${NIGHTLY_TOOLCHAIN}`, ...args], env: nightlyEnvironment(inherited) };
 }
 
 export function testCounts(output) {
@@ -83,9 +83,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
     collectCoverage(
       output,
       (args) => {
-        const result = spawnSync("cargo", branch ? ["+nightly-2026-08-25", ...args] : args, {
+        const invocation = cargoInvocation(args, { branch, inherited: process.env });
+        const result = spawnSync("cargo", invocation.args, {
           encoding: "utf8",
-          env: branch ? { ...process.env, RUSTFLAGS: nightlyRustflags(process.env.RUSTFLAGS) } : process.env,
+          env: invocation.env,
           maxBuffer: 64 * 1024 * 1024,
           timeout: 60 * 60 * 1000,
         });

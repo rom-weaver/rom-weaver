@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::PathBuf;
 
 use rom_weaver_core::{CancellationToken, RomWeaverError};
 
@@ -16,27 +17,35 @@ const VARIABLE_SEED: [u32; 4] = [0xAAAA_0000, 0xBBBB_0001, 0xCCCC_0002, 0xDDDD_0
 const WORD_A: u32 = 0x4433_2211;
 const WORD_B: u32 = 0x8877_6655;
 
-/// Runs `body` against a VM whose patch space is `patch` and whose file buffer
-/// is a real temp file seeded with `input`, then returns the body's value and
-/// the file bytes the VM left behind.
+/// Opens a VM whose patch space is `patch` and whose file buffer is a real
+/// file in `temp` seeded with `input`; returns the VM and the file's path.
+fn open_vm(temp: &TestDir, patch: &[u8], input: &[u8]) -> (BspVm<'static>, PathBuf) {
+    let input_path = temp.child("input.bin");
+    fs::write(&input_path, input).expect("input fixture");
+    let vm = BspVm::new(patch, &input_path, None).expect("BSP VM should open the input file");
+    (vm, input_path)
+}
+
+/// Runs `body` against a VM opened by `open_vm`, then returns the body's value
+/// and the file bytes the VM left behind.
 fn run_vm_with_output<R>(
     patch: &[u8],
     input: &[u8],
     body: impl FnOnce(&mut BspVm<'static>) -> R,
 ) -> (R, Vec<u8>) {
     let temp = TestDir::new();
-    let input_path = temp.child("input.bin");
-    fs::write(&input_path, input).expect("input fixture");
-    let mut vm: BspVm<'static> =
-        BspVm::new(patch, &input_path, None).expect("BSP VM should open the input file");
+    let (mut vm, input_path) = open_vm(&temp, patch, input);
     let result = body(&mut vm);
     drop(vm);
     let bytes = fs::read(&input_path).expect("VM output file");
     (result, bytes)
 }
 
+/// Like `run_vm_with_output`, without reading the output file back.
 fn run_vm<R>(patch: &[u8], input: &[u8], body: impl FnOnce(&mut BspVm<'static>) -> R) -> R {
-    run_vm_with_output(patch, input, body).0
+    let temp = TestDir::new();
+    let (mut vm, _) = open_vm(&temp, patch, input);
+    body(&mut vm)
 }
 
 fn step(vm: &mut BspVm<'static>, opcode: u8, args: &[u32]) -> StepControl {
@@ -482,17 +491,14 @@ fn file_write_opcodes_reject_a_pointer_at_the_end_of_the_address_space() {
 #[cfg(unix)]
 #[test]
 fn file_write_opcodes_accept_the_last_pointer_that_still_fits() {
-    let temp = TestDir::new();
-    let input_path = temp.child("input.bin");
-    fs::write(&input_path, []).expect("input fixture");
-    let mut vm: BspVm<'static> =
-        BspVm::new(&[], &input_path, None).expect("BSP VM should open the input file");
-    assert_continue(step(&mut vm, 0x60, &[0xFFFF_FFFE]));
-    assert_continue(step(&mut vm, 0x18, &[0xAA]));
-    assert_continue(step(&mut vm, 0x60, &[0xFFFF_FFFD]));
-    assert_continue(step(&mut vm, 0x1A, &[0x1234]));
-    assert_continue(step(&mut vm, 0x60, &[0xFFFF_FFFB]));
-    assert_continue(step(&mut vm, 0x1C, &[0x8877_6655]));
+    run_vm(&[], &[], |vm| {
+        assert_continue(step(vm, 0x60, &[0xFFFF_FFFE]));
+        assert_continue(step(vm, 0x18, &[0xAA]));
+        assert_continue(step(vm, 0x60, &[0xFFFF_FFFD]));
+        assert_continue(step(vm, 0x1A, &[0x1234]));
+        assert_continue(step(vm, 0x60, &[0xFFFF_FFFB]));
+        assert_continue(step(vm, 0x1C, &[0x8877_6655]));
+    });
 }
 
 #[test]
