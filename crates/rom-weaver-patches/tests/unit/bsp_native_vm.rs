@@ -479,6 +479,18 @@ fn file_write_opcodes_reject_a_pointer_at_the_end_of_the_address_space() {
 }
 
 #[test]
+fn file_write_opcodes_accept_the_last_pointer_that_still_fits() {
+    run_vm(&[], &[], |vm| {
+        assert_continue(step(vm, 0x60, &[0xFFFF_FFFE]));
+        assert_continue(step(vm, 0x18, &[0xAA]));
+        assert_continue(step(vm, 0x60, &[0xFFFF_FFFD]));
+        assert_continue(step(vm, 0x1A, &[0x1234]));
+        assert_continue(step(vm, 0x60, &[0xFFFF_FFFB]));
+        assert_continue(step(vm, 0x1C, &[0x8877_6655]));
+    });
+}
+
+#[test]
 fn truncate_opcodes_shrink_the_file_buffer() {
     let (_, output) = run_vm_with_output(&[], &[0x01, 0x02, 0x03, 0x04, 0x05], |vm| {
         assert_continue(step(vm, 0x60, &[3]));
