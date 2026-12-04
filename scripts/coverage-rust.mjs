@@ -4,6 +4,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { NIGHTLY_TOOLCHAIN, nightlyEnvironment } from "./nightly-rust.mjs";
 import { runMain } from "./run-main.mjs";
 
 export const coverageSelections = [
@@ -22,6 +23,11 @@ export const coverageSelections = [
     ],
   },
 ];
+
+export function cargoInvocation(args, { branch, inherited }) {
+  if (!branch) return { args, env: inherited };
+  return { args: [`+${NIGHTLY_TOOLCHAIN}`, ...args], env: nightlyEnvironment(inherited) };
+}
 
 export function testCounts(output) {
   const results = [
@@ -77,8 +83,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
     collectCoverage(
       output,
       (args) => {
-        const result = spawnSync("cargo", branch ? ["+nightly-2026-08-25", ...args] : args, {
+        const invocation = cargoInvocation(args, { branch, inherited: process.env });
+        const result = spawnSync("cargo", invocation.args, {
           encoding: "utf8",
+          env: invocation.env,
           maxBuffer: 64 * 1024 * 1024,
           timeout: 60 * 60 * 1000,
         });

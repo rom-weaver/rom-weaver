@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { nightlyRustflags } from "./nightly-rust.mjs";
 import { runMain } from "./run-main.mjs";
 export function sanitizerEnvironment(root, inherited = process.env) {
   const env = {
@@ -20,8 +21,9 @@ export function sanitizerEnvironment(root, inherited = process.env) {
     CXX: "clang++-18",
     CFLAGS: "-fsanitize=address,undefined -fno-omit-frame-pointer",
     CXXFLAGS: "-fsanitize=address,undefined -fno-omit-frame-pointer",
-    RUSTFLAGS:
+    RUSTFLAGS: nightlyRustflags(
       "-Zsanitizer=address -Zexternal-clangrt -C linker=clang-18 -C link-arg=-fsanitize=address,undefined -C force-frame-pointers=yes",
+    ),
     ASAN_OPTIONS: "detect_leaks=1:halt_on_error=1",
     UBSAN_OPTIONS: "halt_on_error=1:print_stacktrace=1",
   };
