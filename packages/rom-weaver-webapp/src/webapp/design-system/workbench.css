@@ -605,6 +605,10 @@
   font-size: 0.8rem;
   color: var(--ink-3);
 }
+.rw-app .save-editor-back {
+  justify-self: start;
+  margin-block-end: var(--sp-s);
+}
 .rw-app .save-editor-fields {
   display: grid;
   gap: var(--sp-m);
@@ -702,6 +706,11 @@
   padding: 9px 14px;
   background: var(--plate-2);
   border-bottom: 1px solid var(--seam-soft);
+}
+.rw-app .save-editor-group-bulk {
+  display: inline-flex;
+  gap: var(--sp-s);
+  margin-inline-start: var(--sp-m);
 }
 .rw-app .save-editor-group-title {
   font-weight: 650;

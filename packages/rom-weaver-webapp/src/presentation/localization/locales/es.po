@@ -1080,6 +1080,11 @@ msgstr "Atrás"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.back"
+msgstr "Volver a los resultados"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.open"
 msgstr "Volver a Probar"
 
@@ -1672,6 +1677,11 @@ msgstr "Elige si se incluye la ROM en un weave compartido. El tipo de compresió
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Elige tu ROM original"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.clearAll"
+msgstr "Borrar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5577,6 +5587,11 @@ msgstr "Ver novedades"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr "Ver formatos compatibles"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.selectAll"
+msgstr "Seleccionar todo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -1080,6 +1080,11 @@ msgstr "Back"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.back"
+msgstr "Back to results"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.open"
 msgstr "Back to Test"
 
@@ -1672,6 +1677,11 @@ msgstr "Choose whether to include the ROM in a shared weave. The Compression typ
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Choose your original ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.clearAll"
+msgstr "Clear"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5577,6 +5587,11 @@ msgstr "See what’s new"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr "See what’s supported"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.selectAll"
+msgstr "Select all"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

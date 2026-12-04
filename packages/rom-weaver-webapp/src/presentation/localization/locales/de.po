@@ -1080,6 +1080,11 @@ msgstr "Zurück"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.back"
+msgstr "Zurück zu den Ergebnissen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.open"
 msgstr "Zurück zu Test"
 
@@ -1672,6 +1677,11 @@ msgstr "Lege fest, ob die ROM in einen geteilten Weave aufgenommen wird. Der Kom
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Wähle dein Original-ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.clearAll"
+msgstr "Leeren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5577,6 +5587,11 @@ msgstr "Neuigkeiten ansehen"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr "Unterstützte Formate ansehen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.selectAll"
+msgstr "Alle auswählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

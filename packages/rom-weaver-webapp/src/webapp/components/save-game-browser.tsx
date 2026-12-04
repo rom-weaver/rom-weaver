@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { SaveGameDefinition } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 
+type BrowseFilter = { query: string; system: string };
+
 type GameChoice = { fileOneId: string | null; id: string; name: string; platform: string };
 
 const FILE_ONE_SUFFIX = / \(File 1 schema\)$/;
@@ -56,11 +58,15 @@ const BrowserNotice = ({ failed, loaded, onRetry }: { failed: boolean; loaded: b
 /** Search and system filter over the games that can start a fresh save. The list comes from the wasm worker, so it loads when the tab is first opened. */
 const GameBrowserPanel = ({
   disabled,
+  filter,
   onError,
+  onFilterChange,
   onGenerate,
   onRetry,
 }: {
   disabled: boolean;
+  filter: BrowseFilter;
+  onFilterChange: (filter: BrowseFilter) => void;
   onError: (message: string) => void;
   onGenerate: (game: string) => Promise<void>;
   onRetry: () => void;
@@ -68,8 +74,7 @@ const GameBrowserPanel = ({
   const localizer = useUiLocalizer();
   const [games, setGames] = useState<GameChoice[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [query, setQuery] = useState("");
-  const [system, setSystem] = useState("");
+  const { query, system } = filter;
   const [fileOnly, setFileOnly] = useState(false);
   const [picked, setPicked] = useState("");
 
@@ -114,7 +119,7 @@ const GameBrowserPanel = ({
           <input
             aria-label={localizer.message("ui.saves.browse.search")}
             className="input"
-            onChange={(event) => setQuery(event.currentTarget.value)}
+            onChange={(event) => onFilterChange({ ...filter, query: event.currentTarget.value })}
             placeholder={localizer.message("ui.saves.browse.search")}
             type="search"
             value={query}
@@ -123,7 +128,7 @@ const GameBrowserPanel = ({
         <select
           aria-label={localizer.message("ui.saves.browse.system")}
           className="select"
-          onChange={(event) => setSystem(event.currentTarget.value)}
+          onChange={(event) => onFilterChange({ ...filter, system: event.currentTarget.value })}
           value={system}
         >
           <option value="">{localizer.message("ui.saves.browse.allSystems")}</option>
@@ -188,6 +193,9 @@ const GameBrowserPanel = ({
 type SaveGameBrowserProps = Omit<Parameters<typeof GameBrowserPanel>[0], "onRetry">;
 
 /** Remounts the panel to retry a failed load, which also resets its search and pick. */
+export const EMPTY_BROWSE_FILTER: BrowseFilter = { query: "", system: "" };
+export type { BrowseFilter };
+
 export const SaveGameBrowser = (props: SaveGameBrowserProps) => {
   const [attempt, setAttempt] = useState(0);
   return <GameBrowserPanel {...props} key={attempt} onRetry={() => setAttempt((count) => count + 1)} />;

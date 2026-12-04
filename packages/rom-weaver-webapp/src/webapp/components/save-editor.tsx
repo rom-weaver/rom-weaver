@@ -1,4 +1,4 @@
-import { Download, Gamepad, RotateCcw, Save, Search, Undo2 } from "lucide-react";
+import { ArrowLeft, Download, Gamepad, RotateCcw, Save, Search, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   clearPendingTestSave,
@@ -36,7 +36,7 @@ import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { getEmulatorJsCore } from "../../public/react/components/emulatorjs.ts";
 import { restartCurrentGameWithSave, useEmulatorSession } from "../../public/react/emulator-session-store.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
-import { SaveGameBrowser } from "./save-game-browser.tsx";
+import { EMPTY_BROWSE_FILTER, SaveGameBrowser, type BrowseFilter } from "./save-game-browser.tsx";
 import { SaveNumberField } from "./save-number-field.tsx";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 
@@ -65,6 +65,8 @@ const SAVE_SUPPORTED_FILES = [
   },
 ] as const;
 const SAVE_ACCEPT = `${SAVE_SUPPORTED_FILES.flatMap((group) => group.extensions.map((extension) => `.${extension}`)).join(",")},application/octet-stream`;
+/** Up to this many choices read as one segmented row; longer lists collapse to a dropdown. */
+const MAX_SEGMENT_CHOICES = 4;
 const GHOST_STEPS = [
   { num: "0x02", titleId: "ui.saves.editor.step.fields" },
   { num: "0x03", titleId: "ui.cheats.write" },
@@ -205,7 +207,24 @@ const SaveFieldControl = ({
     id: `save-field-${field.id}`,
     onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.currentTarget.value),
   };
-  if (field.constraints.choices?.length) {
+  const choices = field.constraints.choices ?? [];
+  if (choices.length > MAX_SEGMENT_CHOICES) {
+    return (
+      <select
+        {...common}
+        className="select save-editor-control"
+        onChange={(event) => onChange(event.currentTarget.value)}
+        value={text}
+      >
+        {choices.map((choice) => (
+          <option key={choice} value={choice}>
+            {choice}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  if (choices.length) {
     return (
       <div aria-label={field.label} className="save-editor-segment" role="radiogroup">
         {field.constraints.choices.map((choice) => (
@@ -282,6 +301,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [generated, setGenerated] = useState(false);
   const [sourceMode, setSourceMode] = useState<"emulator" | "browse">("emulator");
   const [browseOpened, setBrowseOpened] = useState(false);
+  const [browseFilter, setBrowseFilter] = useState<BrowseFilter>(EMPTY_BROWSE_FILTER);
+  const [openedFromBrowse, setOpenedFromBrowse] = useState(false);
   const [originalSram, setOriginalSram] = useState<Uint8Array | null>(null);
   const [replacementSram, setReplacementSram] = useState<Uint8Array | null>(null);
   const [pendingReplacement, setPendingReplacement] = useState(false);
@@ -957,8 +978,12 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       </label>
     );
   };
+  const setToggles = (toggles: SaveField[], on: boolean) => {
+    for (const field of toggles) updateField(field, String(on));
+  };
   const renderGroup = (group: FieldGroup) => {
     const toggles = group.fields.filter(isToggle);
+    const editableToggles = toggles.filter((field) => !isReadOnly(field));
     const rows = group.fields.filter((field) => !isToggle(field));
     const editable = group.fields.filter((field) => !isReadOnly(field)).length;
     const on = toggles.filter((field) => saveValueToText(values[field.id] || field.value) === "true").length;
@@ -971,6 +996,26 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
               ? `${on} / ${toggles.length}`
               : groupCount(editable, group.fields.length, localizer)}
           </span>
+          {editableToggles.length > 1 ? (
+            <span className="save-editor-group-bulk">
+              <button
+                className="btn slim ghost"
+                disabled={busy || on === toggles.length}
+                onClick={() => setToggles(editableToggles, true)}
+                type="button"
+              >
+                {localizer.message("ui.saves.editor.selectAll")}
+              </button>
+              <button
+                className="btn slim ghost"
+                disabled={busy || on === 0}
+                onClick={() => setToggles(editableToggles, false)}
+                type="button"
+              >
+                {localizer.message("ui.saves.editor.clearAll")}
+              </button>
+            </span>
+          ) : null}
         </legend>
         {rows.length ? <div className="save-editor-rows">{rows.map(renderField)}</div> : null}
         {toggles.length ? <div className="save-editor-toggles">{toggles.map(renderToggle)}</div> : null}
@@ -978,8 +1023,18 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     );
   };
 
+  const backToResults = () => {
+    resetEditor();
+    setOpenedFromBrowse(false);
+    setSourceMode("browse");
+  };
   const fileCard = source ? (
     <div className="cards save-editor-file">
+      {openedFromBrowse ? (
+        <button className="btn slim ghost save-editor-back" onClick={backToResults} type="button">
+          <ArrowLeft aria-hidden="true" /> {localizer.message("ui.saves.browse.back")}
+        </button>
+      ) : null}
       <FileCard
         meta={
           <>
@@ -1160,7 +1215,16 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 {sourceMode === "emulator" ? sramList : null}
                 {browseOpened ? (
                   <div hidden={sourceMode !== "browse"}>
-                    <SaveGameBrowser disabled={busy} onError={setError} onGenerate={generateSave} />
+                    <SaveGameBrowser
+                      disabled={busy}
+                      filter={browseFilter}
+                      onError={setError}
+                      onFilterChange={setBrowseFilter}
+                      onGenerate={(game) => {
+                        setOpenedFromBrowse(true);
+                        return generateSave(game);
+                      }}
+                    />
                   </div>
                 ) : null}
               </div>

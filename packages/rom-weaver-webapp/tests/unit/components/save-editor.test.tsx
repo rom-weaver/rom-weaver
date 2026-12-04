@@ -397,6 +397,67 @@ describe("SaveEditor", () => {
     fireEvent.change(search, { target: { value: "nothing" } });
     expect(screen.getByRole("status").textContent).toBe("No games match.");
   });
+  const choiceField = (id, label, choices) => ({
+    constraints: { choices, max: null, max_length: null, min: null },
+    description: label,
+    editable: true,
+    encoding: null,
+    id,
+    kind: "enum",
+    label,
+    section_id: 0,
+    step: null,
+    value: { enum: choices[0] },
+    warnings: [],
+  });
+  const flagField = (n) => ({
+    constraints: { choices: [], max: null, max_length: null, min: null },
+    description: `Boss ${n}`,
+    editable: true,
+    encoding: null,
+    id: `progress.boss_${n}`,
+    kind: "boolean",
+    label: `Boss ${n}`,
+    section_id: 1,
+    step: null,
+    value: { bool: false },
+    warnings: [],
+  });
+  it("shows an enum as a segment up to four choices and as a dropdown above", async () => {
+    inspectSave.mockResolvedValue(
+      documentResult([
+        choiceField("trainer.four", "Four", ["a", "b", "c", "d"]),
+        choiceField("trainer.five", "Five", ["a", "b", "c", "d", "e"]),
+      ]),
+    );
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    const input = document.querySelector("input[type=file]");
+    fireEvent.change(input, { target: { files: [new File(["save"], "ruby.sav")] } });
+    await waitFor(() => expect(screen.getByRole("radiogroup", { name: "Four" })).toBeTruthy());
+    expect(screen.getByRole("combobox", { name: "Five" })).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: "Five" })).toBeNull();
+  });
+  it("selects and clears every flag in a group", async () => {
+    inspectSave.mockResolvedValue(documentResult([flagField(1), flagField(2)]));
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    const input = document.querySelector("input[type=file]");
+    fireEvent.change(input, { target: { files: [new File(["save"], "ruby.sav")] } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Select all" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    expect(screen.getAllByRole("checkbox").every((box) => box.checked)).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getAllByRole("checkbox").every((box) => !box.checked)).toBe(true);
+  });
+  it("returns to the browse results with the search kept", async () => {
+    await mockMarioAndZelda();
+    fireEvent.change(screen.getByLabelText("Search games"), { target: { value: "zel" } });
+    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Back to results" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Back to results" }));
+    await waitFor(() => expect(screen.getByLabelText("Search games")).toBeTruthy());
+    expect(screen.getByLabelText("Search games").value).toBe("zel");
+  });
   it("keeps the picked game only while it matches the search", async () => {
     await mockMarioAndZelda();
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
