@@ -279,6 +279,11 @@ test("a matched ROM stays visible beside a ROM whose identify data is unavailabl
     "The identification data for this ROM is not available on this device, so it was not classified.",
   );
   expect(host.textContent).not.toContain("Identification data could not be loaded");
+
+  // Retry runs the archive again so the missing ROM can be classified once its data loads.
+  const calls = identifyRom.mock.calls.length;
+  await page.getByRole("button", { name: "Retry identification" }).click();
+  await waitFor(() => identifyRom.mock.calls.length > calls);
 });
 
 test("an unloadable database reports unavailable, and the retry succeeds", async () => {

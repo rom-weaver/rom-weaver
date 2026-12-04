@@ -1,5 +1,5 @@
 import type { ChecksumRomProbe, ChecksumVariant, RomTypeTag } from "../../types/checksum.ts";
-import { hasIdentifiedRom, type ParsedIdentifyResolution } from "../../types/identify.ts";
+import { identificationWithUnavailableData, type ParsedIdentifyResolution } from "../../types/identify.ts";
 import type { LogLevel } from "../../types/logging.ts";
 import type { WorkflowKind, WorkflowProgress, WorkflowProgressRole } from "../../types/progress.ts";
 import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
@@ -189,19 +189,6 @@ const createChecksumProgressDetails = (state: StandardChecksumState) => ({
 });
 
 /**
- * The lookup database is separate from the ROM: when it could not be loaded the
- * checksums are still valid, so an unidentified ROM reports "unavailable" and the
- * workflow carries on. A ROM that already matched keeps its match.
- */
-const stagedIdentification = (
-  identification: ParsedIdentifyResolution | undefined,
-  identifyUnavailable: string | undefined,
-): ParsedIdentifyResolution | undefined => {
-  if (!identifyUnavailable || hasIdentifiedRom(identification)) return cloneIdentification(identification);
-  return { matches: [], status: "unavailable", unavailableReason: identifyUnavailable };
-};
-
-/**
  * Hash one prepared input asset with `algorithms` via `ingest`, which classifies the
  * (already-extracted) leaf as a bare ROM and hashes it in place with the shared variant engine.
  * Algorithms the run did not produce map to an empty string.
@@ -267,7 +254,10 @@ const calculateInputChecksumsForFile = async ({
     const value = assetChecksums[algorithm];
     checksums[algorithm] = typeof value === "string" ? value.trim().toLowerCase() : "";
   }
-  const identification = stagedIdentification(asset?.identification, identifyUnavailable);
+  // The lookup database is separate from the ROM: when it could not be loaded the
+  // checksums are still valid, so the workflow carries on.
+  const cloned = cloneIdentification(asset?.identification);
+  const identification = identifyUnavailable ? identificationWithUnavailableData(cloned, identifyUnavailable) : cloned;
   return {
     checksums,
     identification,

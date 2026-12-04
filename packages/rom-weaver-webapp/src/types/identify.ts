@@ -176,6 +176,13 @@ const isIdentifyCondition = (value: unknown): value is IdentifyCondition =>
 const hasIdentifiedRom = (identification: { status?: string } | undefined): boolean =>
   identification?.status === "matched" || identification?.status === "ambiguous";
 
+/** The identification to keep when identify data was unavailable: a found ROM stays, anything else reports unavailable. */
+const identificationWithUnavailableData = (
+  identification: ParsedIdentifyResolution | undefined,
+  unavailableReason: string,
+): ParsedIdentifyResolution | undefined =>
+  hasIdentifiedRom(identification) ? identification : { matches: [], status: "unavailable", unavailableReason };
+
 /**
  * Fold per-candidate statuses into the one the workflow reports: an ambiguous
  * candidate, then any match, then unloadable data. A matched ROM is an answer
@@ -190,6 +197,7 @@ const aggregateIdentifyStatus = (statuses: readonly IdentifyStatus[]): IdentifyS
 export {
   aggregateIdentifyStatus,
   hasIdentifiedRom,
+  identificationWithUnavailableData,
   identifyHashAlgorithm,
   isIdentifyCondition,
   isIdentifyLookupStatus,

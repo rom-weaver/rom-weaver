@@ -1,7 +1,7 @@
 import { ROM_WEAVER_FILE_FILTERS } from "../../wasm/generated/rom-weaver-format-metadata.ts";
 import { isVfsFileRef } from "../../storage/vfs/source-ref.ts";
 import type { ParsedIngestRomAsset } from "../../types/ingest.ts";
-import { hasIdentifiedRom, type ParsedIdentifyResolution } from "../../types/identify.ts";
+import { identificationWithUnavailableData, type ParsedIdentifyResolution } from "../../types/identify.ts";
 import type { SourceObject, SourceRef } from "../../types/source.ts";
 import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
 import { isNfsPartName } from "./nfs-inputs.ts";
@@ -482,12 +482,10 @@ const markIdentifyUnavailable = (
   ingest: { identifyRetry?: Promise<boolean>; identifyUnavailable?: string },
 ): void => {
   const staged = file as { identification?: ParsedIdentifyResolution };
-  if (!ingest.identifyUnavailable || hasIdentifiedRom(staged.identification)) return;
-  staged.identification = {
-    matches: [],
-    status: "unavailable",
-    unavailableReason: ingest.identifyUnavailable,
-  };
+  if (!ingest.identifyUnavailable) return;
+  const identification = identificationWithUnavailableData(staged.identification, ingest.identifyUnavailable);
+  if (identification?.status !== "unavailable") return;
+  staged.identification = identification;
   if (ingest.identifyRetry) (file as { identifyRetry?: Promise<boolean> }).identifyRetry = ingest.identifyRetry;
 };
 

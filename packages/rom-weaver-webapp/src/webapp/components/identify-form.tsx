@@ -248,6 +248,10 @@ const IdentifyForm = ({
   const hasFiles = entries.length > 0;
   const result = only?.result ?? null;
   const unavailable = entries.some((entry) => entry.result?.status === "unavailable");
+  const needsRetry = (entry: (typeof entries)[number]) =>
+    !entry.result ||
+    entry.result.status === "unavailable" ||
+    entry.result.candidates.some((candidate) => candidate.status === "unavailable");
 
   useEffect(() => {
     const settled = entries.filter((entry) => entry.result);
@@ -277,11 +281,10 @@ const IdentifyForm = ({
 
   /* The unavailable notice only renders for a staged file; the checksum search
      reports its own failures inline. Retry replays every file that did not get
-     a verdict. */
+     a verdict, including an archive where only some ROMs could not be classified. */
   const retry = () => {
     if (busy) return;
-    for (const entry of entries)
-      if (!entry.result || entry.result.status === "unavailable") void runEntry(entry.id, entry.file);
+    for (const entry of entries) if (needsRetry(entry)) void runEntry(entry.id, entry.file);
   };
 
   const removeEntry = (id: number) => {
@@ -490,7 +493,7 @@ const IdentifyForm = ({
             <>
               {errorBlock}
               {unavailableBlock}
-              {!(unavailable || busy) && entries.some((entry) => !(entry.result || entry.error)) ? (
+              {!(unavailable || busy) && entries.some((entry) => !entry.error && needsRetry(entry)) ? (
                 <RunButton icon={<RotateCcw aria-hidden="true" />} onClick={retry}>
                   Retry identification
                 </RunButton>

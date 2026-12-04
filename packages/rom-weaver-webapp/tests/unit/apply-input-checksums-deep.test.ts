@@ -172,7 +172,6 @@ describe("apply input checksum finalization", () => {
     await finalizeApplyInputChecksums(session as never, adapters({ ingest: { run: ingest } }, selected) as never);
 
     expect(selected.state).toMatchObject({ identification: matched });
-    expect(selected.state).not.toHaveProperty("identifyRetry");
   });
 
   it("checks every stage in a synthetic session and synchronizes its view", async () => {

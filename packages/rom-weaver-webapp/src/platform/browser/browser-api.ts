@@ -167,8 +167,9 @@ const isUnavailableAsset = (
 
 /**
  * Identify every ROM candidate in one input. An archive contributes one result
- * per selectable member rather than one arbitrary winner, and a database that
- * never loaded reports `unavailable` instead of a false "no match".
+ * per selectable member rather than one arbitrary winner. A ROM whose identify
+ * data never loaded reports `unavailable` instead of a false "no match", and a
+ * matched ROM beside it is still the input's answer.
  */
 const identifyRom = async (
   source: Blob,
