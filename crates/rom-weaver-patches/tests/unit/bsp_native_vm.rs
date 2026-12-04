@@ -478,16 +478,21 @@ fn file_write_opcodes_reject_a_pointer_at_the_end_of_the_address_space() {
     });
 }
 
+// quality-reason: Writing at the last pointer makes a 4 GiB file; only Unix creates it sparse.
+#[cfg(unix)]
 #[test]
 fn file_write_opcodes_accept_the_last_pointer_that_still_fits() {
-    run_vm(&[], &[], |vm| {
-        assert_continue(step(vm, 0x60, &[0xFFFF_FFFE]));
-        assert_continue(step(vm, 0x18, &[0xAA]));
-        assert_continue(step(vm, 0x60, &[0xFFFF_FFFD]));
-        assert_continue(step(vm, 0x1A, &[0x1234]));
-        assert_continue(step(vm, 0x60, &[0xFFFF_FFFB]));
-        assert_continue(step(vm, 0x1C, &[0x8877_6655]));
-    });
+    let temp = TestDir::new();
+    let input_path = temp.child("input.bin");
+    fs::write(&input_path, []).expect("input fixture");
+    let mut vm: BspVm<'static> =
+        BspVm::new(&[], &input_path, None).expect("BSP VM should open the input file");
+    assert_continue(step(&mut vm, 0x60, &[0xFFFF_FFFE]));
+    assert_continue(step(&mut vm, 0x18, &[0xAA]));
+    assert_continue(step(&mut vm, 0x60, &[0xFFFF_FFFD]));
+    assert_continue(step(&mut vm, 0x1A, &[0x1234]));
+    assert_continue(step(&mut vm, 0x60, &[0xFFFF_FFFB]));
+    assert_continue(step(&mut vm, 0x1C, &[0x8877_6655]));
 }
 
 #[test]
