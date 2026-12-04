@@ -17,8 +17,8 @@ const VARIABLE_SEED: [u32; 4] = [0xAAAA_0000, 0xBBBB_0001, 0xCCCC_0002, 0xDDDD_0
 const WORD_A: u32 = 0x4433_2211;
 const WORD_B: u32 = 0x8877_6655;
 
-/// Opens a VM whose patch space is `patch` and whose file buffer is a real
-/// file in `temp` seeded with `input`; returns the VM and the file's path.
+/// Opens a VM on `patch`. Its file buffer is a real file in `temp`, seeded with
+/// `input`. Returns the VM and that file's path.
 fn open_vm(temp: &TestDir, patch: &[u8], input: &[u8]) -> (BspVm<'static>, PathBuf) {
     let input_path = temp.child("input.bin");
     fs::write(&input_path, input).expect("input fixture");
@@ -26,8 +26,8 @@ fn open_vm(temp: &TestDir, patch: &[u8], input: &[u8]) -> (BspVm<'static>, PathB
     (vm, input_path)
 }
 
-/// Runs `body` against a VM opened by `open_vm`, then returns the body's value
-/// and the file bytes the VM left behind.
+/// Runs `body` on the VM from `open_vm`. Returns the body's value and the file
+/// bytes the VM left behind.
 fn run_vm_with_output<R>(
     patch: &[u8],
     input: &[u8],
