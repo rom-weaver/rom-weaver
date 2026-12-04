@@ -1,12 +1,34 @@
 # Changelog
 
-## [0.26.1](https://github.com/rom-weaver/rom-weaver/compare/v0.26.0...v0.26.1) (2026-12-04)
+## [0.26.1](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.26.1) (2026-12-04)
 
+### Highlights
+
+#### Improvements
+
+* Offline install no longer sits at 99%, and its progress now follows real download time (#1926, #1932)
+* Offline install resumes within seconds after the browser stops the service worker, instead of freezing for about 2 minutes ([#1934](https://github.com/rom-weaver/rom-weaver/issues/1934))
+* Offline updates download faster, with fewer stalls between the docs and assets rounds and a concurrency picked from the HTTP version (#1933, #1930)
+* Ask for a Ko-fi tip or a GitHub star after a successful run, and open a Support dialog with Ko-fi, GitHub Sponsors, and star links from the sidebar, header heart, phone menu, and Find result ([#1929](https://github.com/rom-weaver/rom-weaver/issues/1929))
+* Keyboard focus returns to where it was after you close the support, update, or paused-game banner, and long Menu labels now wrap at 320 px ([#1931](https://github.com/rom-weaver/rom-weaver/issues/1931))
+
+#### Fixes
+
+* Identifying offline now works when an optional identify pack, such as Mobile - Zeebo or Sega - SG-1000, was never downloaded ([#1935](https://github.com/rom-weaver/rom-weaver/issues/1935))
+* When an input holds several ROMs, a matched ROM now stays identified next to one that can't be identified offline, rather than every ROM showing as unavailable ([#1936](https://github.com/rom-weaver/rom-weaver/issues/1936))
+
+#### Security
+
+* Update `tar`, `glob`, and `terser` to clear open Dependabot alerts, and fix a regex that long whitespace runs could slow down ([#1927](https://github.com/rom-weaver/rom-weaver/issues/1927))
+
+<details>
+<summary>All changes</summary>
+
+[Compare v0.26.0...v0.26.1](https://github.com/rom-weaver/rom-weaver/compare/v0.26.0...v0.26.1)
 
 ### User Experience
 
 * offer a star or tip after a successful run ([#1929](https://github.com/rom-weaver/rom-weaver/issues/1929)) ([6442363](https://github.com/rom-weaver/rom-weaver/commit/6442363251972dcd9355d9cde717444820edcdb8))
-
 
 ### Bug Fixes
 
@@ -15,16 +37,13 @@
 * **webapp:** resume offline install soon after a worker stop ([#1934](https://github.com/rom-weaver/rom-weaver/issues/1934)) ([9cdc75d](https://github.com/rom-weaver/rom-weaver/commit/9cdc75dec262972e43f9990bf99b589c96c4d03a))
 * **webapp:** show a matched ROM beside one that cannot be identified offline ([#1936](https://github.com/rom-weaver/rom-weaver/issues/1936)) ([3fb63eb](https://github.com/rom-weaver/rom-weaver/commit/3fb63ebfefef4b0732a82a11a247d9495469b06f))
 
-
 ### Security
 
 * resolve open Dependabot and code-scanning alerts ([#1927](https://github.com/rom-weaver/rom-weaver/issues/1927)) ([b5a7100](https://github.com/rom-weaver/rom-weaver/commit/b5a7100e5543c34d4c637c5a8c8707da2a02ed81))
 
-
 ### Accessibility
 
 * **webapp:** return focus from closed banners and fit Menu labels ([#1931](https://github.com/rom-weaver/rom-weaver/issues/1931)) ([d793846](https://github.com/rom-weaver/rom-weaver/commit/d79384693ee70f7820692602ad80ebfb8a64a0ae))
-
 
 ### Performance Improvements
 
@@ -32,20 +51,20 @@
 * **webapp:** pick offline download concurrency by HTTP version ([#1930](https://github.com/rom-weaver/rom-weaver/issues/1930)) ([e634582](https://github.com/rom-weaver/rom-weaver/commit/e6345829f79c46b5b63caf9e6b40099565620f64))
 * **webapp:** stop cache reads stalling offline downloads ([#1933](https://github.com/rom-weaver/rom-weaver/issues/1933)) ([60ce4fd](https://github.com/rom-weaver/rom-weaver/commit/60ce4fd666c7dc9fb35cfb5aa15b74be57eb03c6))
 
-
 ### Documentation
 
 * title README contents summary "Table of Contents" ([#1928](https://github.com/rom-weaver/rom-weaver/issues/1928)) ([ad97e55](https://github.com/rom-weaver/rom-weaver/commit/ad97e55cb5fd3ca8db8cdfa9b1e131fb95dae834))
-
 
 ### Dependencies
 
 * bump the other-webapp group across 1 directory with 10 updates ([#1913](https://github.com/rom-weaver/rom-weaver/issues/1913)) ([9844147](https://github.com/rom-weaver/rom-weaver/commit/9844147983cf6577f2d3b1aeb5ee402d773c380d))
 
-
-### Internal
+<details>
+<summary>Internal</summary>
 
 * **scripts:** extract into a directory per caller in the archive cache test ([#1937](https://github.com/rom-weaver/rom-weaver/issues/1937)) ([987b433](https://github.com/rom-weaver/rom-weaver/commit/987b433bfa6ed53588001e3b0c693830119fb4c0))
+</details>
+</details>
 
 ## [0.26.0](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.26.0) (2026-12-02)
 
