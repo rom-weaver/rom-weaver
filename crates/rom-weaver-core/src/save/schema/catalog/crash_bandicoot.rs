@@ -30,8 +30,8 @@ const KEYS: [(&str, &str, usize, u8); 2] = [
     ("whole_dog", "Whole Dog key", 0x122, 4),
     ("fumbling_in_the_dark", "Fumbling in the Dark key", 0x121, 2),
 ];
-/// Gem flags the game can award; the boss-level gem bits are never set and are left out.
-const GEMS: [(&str, &str, usize, u8); 23] = [
+/// Gem flags the game can award. Boss-level gem bits are not in this list; `LOCKED_GEMS` counts them toward the preview.
+const GEMS: [(&str, &str, usize, u8); 24] = [
     ("n_sanity_beach", "N. Sanity Beach", 0x11c, 1),
     ("jungle_rollers", "Jungle Rollers", 0x11c, 2),
     ("the_great_gate", "The Great Gate", 0x11c, 3),
@@ -55,6 +55,7 @@ const GEMS: [(&str, &str, usize, u8); 23] = [
     ("lights_out", "Lights Out", 0x11f, 1),
     ("jaws_of_darkness", "Jaws of Darkness", 0x11f, 2),
     ("castle_machinery", "Castle Machinery", 0x11f, 3),
+    ("the_lab", "The Lab", 0x11f, 5),
 ];
 /// Gem flags of the two bonus levels.
 const BONUS_GEMS: [(&str, &str, usize, u8); 2] = [
@@ -206,7 +207,7 @@ fn preview_stores(game: &mut GameDefinition, base: usize, data: usize) {
     game.runtime.after_edit.extend(stores);
 }
 
-fn flag(id: &str, label: &str, data: usize, offset: usize, bit: u8) -> FieldDefinition {
+fn flag(id: &str, label: &str, data: usize, (offset, bit): (usize, u8)) -> FieldDefinition {
     catalog_field(id, label, data + offset, Storage::Bit).bit(bit)
 }
 
@@ -227,12 +228,11 @@ fn fields(data: usize) -> Vec<FieldDefinition> {
             &format!("gem.{id}"),
             &format!("{label} gem"),
             data,
-            *offset,
-            *bit,
+            (*offset, *bit),
         ));
     }
     for (id, label, offset, bit) in KEYS {
-        fields.push(flag(&format!("key.{id}"), label, data, offset, bit));
+        fields.push(flag(&format!("key.{id}"), label, data, (offset, bit)));
     }
     for (id, label, offset) in [
         ("options.effects_volume", "Effects volume", 0x114),
@@ -409,7 +409,7 @@ mod tests {
 
     #[test]
     fn completion_text_follows_the_percentage() {
-        // Hand-worked: (levels * 2 + gems + keys * 3) / 88 as full-width digits in Shift-JIS.
+        // Hand-worked: ((levels - 1, at most 28) * 2 + gems + keys * 3) / 88 as full-width digits in Shift-JIS.
         for ((levels, gems, keys), expected) in [
             ((5, 4, 1), vec![0x8250, 0x8256]),
             ((10, 4, 1), vec![0x8251, 0x8257]),
@@ -485,7 +485,7 @@ mod tests {
         let d = data(frames);
         let template = template(frames);
         let edits = edit_each_field(&game(frames), &template);
-        assert_eq!(edits.len(), 1 + 25 + 2 + 2);
+        assert_eq!(edits.len(), 1 + 26 + 2 + 2);
         let original = parse_fields(&game(frames), &template);
         for edit in edits {
             assert!(
@@ -528,6 +528,14 @@ mod tests {
             after[d + 0x100..d + 0x102],
             (5u16 | 5 << 5 | 2 << 10).to_le_bytes()
         );
+    }
+
+    #[test]
+    fn the_lab_gem_is_editable_and_counted() {
+        let mut bytes = vec![0; 0x200];
+        bytes[0x11f] = 1 << 5;
+        assert_eq!(gem_count(&bytes, 0), 1);
+        assert!(fields(0).iter().any(|field| field.id == "gem.the_lab"));
     }
 
     #[test]

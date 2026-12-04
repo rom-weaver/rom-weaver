@@ -103,6 +103,25 @@ pub(in crate::save) fn error_code(error: crate::RomWeaverError) -> String {
     }
 }
 
+fn crash_bandicoot_ids() -> Vec<String> {
+    let mut ids = Vec::new();
+    for block in 1..=15 {
+        for region in ["europe", "usa", "japan"] {
+            ids.extend(
+                (1..=3)
+                    .map(|frames| format!("crash-bandicoot-{region}-block-{block}-icons-{frames}")),
+            );
+        }
+    }
+    ids
+}
+
+fn tales_of_phantasia_ids() -> Vec<String> {
+    (1..=15)
+        .map(|block| format!("tales-of-phantasia-japan-block-{block}"))
+        .collect()
+}
+
 #[test]
 fn registry_lists_every_game_with_format_metadata() {
     let definitions = SaveGameRegistry::default().definitions();
@@ -345,14 +364,7 @@ fn registry_lists_every_game_with_format_metadata() {
         }
     }
     expected.extend(["fire-emblem-the-blazing-blade", "azure-dreams"].map(str::to_owned));
-    for block in 1..=15 {
-        for region in ["europe", "usa", "japan"] {
-            expected
-                .extend((1..=3).map(|frames| {
-                    format!("crash-bandicoot-{region}-block-{block}-icons-{frames}")
-                }));
-        }
-    }
+    expected.extend(crash_bandicoot_ids());
     for block in 1..=15 {
         expected.extend(
             ["europe", "usa", "japan"]
@@ -426,7 +438,7 @@ fn registry_lists_every_game_with_format_metadata() {
             );
         }
     }
-    expected.extend((1..=15).map(|block| format!("tales-of-phantasia-japan-block-{block}")));
+    expected.extend(tales_of_phantasia_ids());
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {
         definition.platform == "gba"

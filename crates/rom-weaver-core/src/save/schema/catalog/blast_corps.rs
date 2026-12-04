@@ -32,10 +32,10 @@ struct Level {
     name: &'static str,
 }
 
+/// Builds a level from its index, `(kind, communication points)`, main-level flag, and name.
 const fn level(
     index: usize,
-    kind: u8,
-    communication_points: u8,
+    (kind, communication_points): (u8, u8),
     main: bool,
     name: &'static str,
 ) -> Level {
@@ -49,66 +49,66 @@ const fn level(
 }
 
 const LEVELS: [Level; 60] = [
-    level(0x00, 0, 0, true, "Simian Acres"),
-    level(0x01, 2, 0, true, "Angel City"),
-    level(0x02, 1, 2, true, "Outland Farm"),
-    level(0x03, 0, 2, true, "Blackridge Works"),
-    level(0x04, 2, 0, true, "Glory Crossing"),
-    level(0x05, 1, 1, true, "Shuttle Gully"),
-    level(0x06, 3, 0, false, "Salvage Wharf"),
-    level(0x07, 3, 0, false, "Skyfall"),
-    level(0x08, 3, 0, false, "Twilight Foundry"),
-    level(0x09, 2, 2, true, "Crystal Rift"),
-    level(0x0a, 0, 2, true, "Argent Towers"),
-    level(0x0b, 3, 0, false, "Skerries"),
-    level(0x0c, 2, 0, true, "Diamond Sands"),
-    level(0x0d, 1, 1, true, "Ebony Coast"),
-    level(0x0e, 2, 1, true, "Oyster Harbour"),
-    level(0x0f, 0, 2, true, "Carrick Point"),
-    level(0x10, 0, 2, true, "Havoc District"),
-    level(0x11, 1, 0, true, "Ironstone Mine"),
-    level(0x12, 1, 1, true, "Beeton Tracks"),
-    level(0x13, 3, 0, false, "J-Bomb"),
-    level(0x14, 3, 0, false, "Jade Plateau"),
-    level(0x15, 3, 0, false, "Marine Quarter"),
-    level(0x16, 3, 1, false, "Cooter Creek"),
-    level(0x17, 3, 0, false, "Gibbon's Gate"),
-    level(0x18, 3, 0, false, "Baboon Catacomb"),
-    level(0x19, 3, 0, false, "Sleek Streets"),
-    level(0x1a, 2, 0, true, "Obsidian Mile"),
-    level(0x1b, 3, 1, false, "Corvine Bluff"),
-    level(0x1c, 3, 0, false, "Sideswipe"),
-    level(0x1d, 1, 2, true, "Echo Marches"),
-    level(0x1e, 3, 0, false, "Kipling Plant"),
-    level(0x1f, 3, 0, false, "Falchion Field"),
-    level(0x20, 3, 0, false, "Morgan Hall"),
-    level(0x21, 1, 1, true, "Tempest City"),
-    level(0x22, 3, 0, false, "Orion Plaza"),
-    level(0x23, 3, 0, false, "Glander's Ranch"),
-    level(0x24, 3, 1, false, "Dagger Pass"),
-    level(0x25, 3, 1, false, "Geode Square"),
-    level(0x26, HIDDEN, 0, true, "Shuttle Island"),
-    level(0x27, 3, 0, false, "Mica Park"),
-    level(0x28, 4, 0, false, "Moon"),
-    level(0x29, 3, 0, false, "Cobalt Quarry"),
-    level(0x2a, 3, 0, false, "Moraine Chase"),
-    level(0x2b, 4, 0, false, "Mercury"),
-    level(0x2c, 4, 0, false, "Venus"),
-    level(0x2d, 4, 0, false, "Mars"),
-    level(0x2e, 4, 0, false, "Neptune"),
-    level(0x2f, HIDDEN, 0, true, "Introduction"),
-    level(0x30, 3, 0, false, "Silver Junction"),
-    level(0x31, HIDDEN, 0, true, "Ending"),
-    level(SHUTTLE_CLEAR, 4, 0, true, "Shuttle Clear"),
-    level(0x33, 3, 0, false, "Dark Heartland"),
-    level(0x34, 3, 1, false, "Magma Peak"),
-    level(0x35, 3, 0, false, "Thunderfist"),
-    level(0x36, 3, 1, false, "Saline Watch"),
-    level(0x37, 3, 0, false, "Backlash"),
-    level(0x38, 3, 0, false, "Bison Ridge"),
-    level(0x39, 2, 0, true, "Ember Hamlet"),
-    level(0x3a, 1, 0, true, "Cromlech Court"),
-    level(0x3b, 3, 1, false, "Lizard Island"),
+    level(0x00, (0, 0), true, "Simian Acres"),
+    level(0x01, (2, 0), true, "Angel City"),
+    level(0x02, (1, 2), true, "Outland Farm"),
+    level(0x03, (0, 2), true, "Blackridge Works"),
+    level(0x04, (2, 0), true, "Glory Crossing"),
+    level(0x05, (1, 1), true, "Shuttle Gully"),
+    level(0x06, (3, 0), false, "Salvage Wharf"),
+    level(0x07, (3, 0), false, "Skyfall"),
+    level(0x08, (3, 0), false, "Twilight Foundry"),
+    level(0x09, (2, 2), true, "Crystal Rift"),
+    level(0x0a, (0, 2), true, "Argent Towers"),
+    level(0x0b, (3, 0), false, "Skerries"),
+    level(0x0c, (2, 0), true, "Diamond Sands"),
+    level(0x0d, (1, 1), true, "Ebony Coast"),
+    level(0x0e, (2, 1), true, "Oyster Harbour"),
+    level(0x0f, (0, 2), true, "Carrick Point"),
+    level(0x10, (0, 2), true, "Havoc District"),
+    level(0x11, (1, 0), true, "Ironstone Mine"),
+    level(0x12, (1, 1), true, "Beeton Tracks"),
+    level(0x13, (3, 0), false, "J-Bomb"),
+    level(0x14, (3, 0), false, "Jade Plateau"),
+    level(0x15, (3, 0), false, "Marine Quarter"),
+    level(0x16, (3, 1), false, "Cooter Creek"),
+    level(0x17, (3, 0), false, "Gibbon's Gate"),
+    level(0x18, (3, 0), false, "Baboon Catacomb"),
+    level(0x19, (3, 0), false, "Sleek Streets"),
+    level(0x1a, (2, 0), true, "Obsidian Mile"),
+    level(0x1b, (3, 1), false, "Corvine Bluff"),
+    level(0x1c, (3, 0), false, "Sideswipe"),
+    level(0x1d, (1, 2), true, "Echo Marches"),
+    level(0x1e, (3, 0), false, "Kipling Plant"),
+    level(0x1f, (3, 0), false, "Falchion Field"),
+    level(0x20, (3, 0), false, "Morgan Hall"),
+    level(0x21, (1, 1), true, "Tempest City"),
+    level(0x22, (3, 0), false, "Orion Plaza"),
+    level(0x23, (3, 0), false, "Glander's Ranch"),
+    level(0x24, (3, 1), false, "Dagger Pass"),
+    level(0x25, (3, 1), false, "Geode Square"),
+    level(0x26, (HIDDEN, 0), true, "Shuttle Island"),
+    level(0x27, (3, 0), false, "Mica Park"),
+    level(0x28, (4, 0), false, "Moon"),
+    level(0x29, (3, 0), false, "Cobalt Quarry"),
+    level(0x2a, (3, 0), false, "Moraine Chase"),
+    level(0x2b, (4, 0), false, "Mercury"),
+    level(0x2c, (4, 0), false, "Venus"),
+    level(0x2d, (4, 0), false, "Mars"),
+    level(0x2e, (4, 0), false, "Neptune"),
+    level(0x2f, (HIDDEN, 0), true, "Introduction"),
+    level(0x30, (3, 0), false, "Silver Junction"),
+    level(0x31, (HIDDEN, 0), true, "Ending"),
+    level(SHUTTLE_CLEAR, (4, 0), true, "Shuttle Clear"),
+    level(0x33, (3, 0), false, "Dark Heartland"),
+    level(0x34, (3, 1), false, "Magma Peak"),
+    level(0x35, (3, 0), false, "Thunderfist"),
+    level(0x36, (3, 1), false, "Saline Watch"),
+    level(0x37, (3, 0), false, "Backlash"),
+    level(0x38, (3, 0), false, "Bison Ridge"),
+    level(0x39, (2, 0), true, "Ember Hamlet"),
+    level(0x3a, (1, 0), true, "Cromlech Court"),
+    level(0x3b, (3, 1), false, "Lizard Island"),
 ];
 
 impl Level {
@@ -481,8 +481,31 @@ fn level_fields(level: &Level) -> Vec<FieldDefinition> {
     fields
 }
 
+/// Puts back the stored global progression when an edit's Time Attack write leaves the unlock
+/// state unchanged; the `on_edit` conversion of the written 0 or 1 cannot see the original byte.
+fn unchanged_unlock_store() -> Store {
+    Store {
+        when: None,
+        destination: Scalar {
+            offset: GLOBAL_PROGRESSION,
+            storage: Storage::U8,
+            mask: None,
+        },
+        value: ReadValue::with_original(|original, bytes| {
+            let unlocked = |bytes: &[u8]| bytes[GLOBAL_PROGRESSION] >= TIME_ATTACK_UNLOCKED;
+            let kept = if unlocked(original) == unlocked(bytes) {
+                original
+            } else {
+                bytes
+            };
+            Ok(i64::from(kept[GLOBAL_PROGRESSION]))
+        }),
+    }
+}
+
 fn after_edit_stores() -> Vec<Store> {
     let mut stores = vec![
+        unchanged_unlock_store(),
         derived_store(GLOBAL_PROGRESSION, Storage::U8, |derived| {
             i64::from(derived.progression)
         }),
@@ -576,6 +599,25 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 mod tests {
     use super::*;
 
+    /// Shifts one data byte (or 8 zero bits when `byte` is `None`) into the checksum register.
+    fn feed_byte(mut int: u32, byte: Option<u8>) -> u32 {
+        for bit in (0..8).rev() {
+            let xor = if int & 0x80 != 0 { 0x85 } else { 0 };
+            int = ((int << 1 | byte.map_or(0, |byte| u32::from((byte >> bit) & 1))) ^ xor) & 0xff;
+        }
+        int
+    }
+
+    /// One checksum lane: 0x20 data bytes starting at `offset`, then a zero byte.
+    fn lane_register(data: &[u8], offset: &mut usize) -> u8 {
+        let mut int = 0u32;
+        for _ in 0..0x20 {
+            int = feed_byte(int, Some(data[*offset]));
+            *offset += 1;
+        }
+        feed_byte(int, None) as u8
+    }
+
     /// Bit-serial port of the source's checksum loop, which shifts each data bit into the register.
     fn upstream_checksum(bytes: &[u8]) -> u32 {
         let mut data = bytes[..0x100].to_vec();
@@ -584,21 +626,7 @@ mod tests {
         let mut offset = 0;
         for _ in (0..0x100).step_by(0x80) {
             for lane in &mut lanes {
-                let mut int = 0u32;
-                for k in 0..0x21 {
-                    for bit in (0..8).rev() {
-                        let xor = if int & 0x80 != 0 { 0x85 } else { 0 };
-                        int <<= 1;
-                        if k != 0x20 {
-                            int |= u32::from((data[offset] >> bit) & 1);
-                        }
-                        int = (int ^ xor) & 0xff;
-                    }
-                    if k != 0x20 {
-                        offset += 1;
-                    }
-                }
-                *lane = lane.wrapping_add(int as u8);
+                *lane = lane.wrapping_add(lane_register(&data, &mut offset));
             }
         }
         u32::from_be_bytes(lanes)
@@ -791,6 +819,25 @@ mod tests {
         expected[PROGRESSION_BASE + 0x2f] = 5;
         seal(&mut expected);
         assert_eq!(locked, expected);
+    }
+
+    #[test]
+    fn unchanged_time_attack_state_keeps_global_progression() {
+        for (stored, state) in [(6, "locked"), (0xd, "unlocked")] {
+            let mut bytes = fixture();
+            bytes[GLOBAL_PROGRESSION] = stored;
+            seal(&mut bytes);
+            let edited = apply(
+                bytes,
+                &[
+                    edit("money", SaveValue::U32(2000)),
+                    edit("time_attack", SaveValue::Enum(state.into())),
+                ],
+            )
+            .unwrap()
+            .unwrap();
+            assert_eq!(edited[GLOBAL_PROGRESSION], stored, "{state}");
+        }
     }
 
     #[test]
