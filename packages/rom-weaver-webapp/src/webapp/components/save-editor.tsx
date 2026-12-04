@@ -781,6 +781,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     getEmulatorJsCore(document.platform) === testCore &&
     (!sourceRomSha1 || sourceRomSha1 === testGame.checksum),
   );
+  /** A ROM is loaded in Test but it cannot play this save. */
+  const romMismatch = Boolean(testGame) && !canTest;
   let testStatus = localizer.message("ui.saves.editor.testNone");
   if (testGame && canTest) {
     testStatus = localizer.message("ui.saves.editor.testReady", { file: testGame.fileName });
@@ -1499,10 +1501,11 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                   >
                     {localizer.message("ui.saves.editor.preview")}
                   </button>
-                  {onSelectTab && document ? (
+                  {onSelectTab && document && !romMismatch ? (
                     <p className={join("save-status", canTest ? "is-ready" : "is-waiting")}>{testStatus}</p>
                   ) : null}
                 </div>
+                {onSelectTab && document && romMismatch ? <Notice level="warn">{testStatus}</Notice> : null}
                 {selectedSaveId && output ? (
                   <div className="save-editor-replace">
                     <button

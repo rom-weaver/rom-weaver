@@ -198,6 +198,16 @@ describe("SaveEditor", () => {
     expect(screen.queryByRole("button", { name: "Load schema pack" })).toBeNull();
     expect(screen.getByRole("button", { name: "Find & browse" })).toBeTruthy();
   });
+  it("warns when the ROM loaded in Test cannot play the save", async () => {
+    useEmulatorSession.mockReturnValue({
+      currentGameId: "rom-1",
+      entries: [{ id: "rom-1", checksum: "b".repeat(40), core: "snes9x", fileName: "Other.sfc" }],
+    });
+    const { container } = render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
+    await chooseFile();
+    expect(container.querySelector(".notice.warn")?.textContent).toContain("Other.sfc does not match this save");
+    expect(container.querySelector(".save-status")).toBeNull();
+  });
   it("tests the raw bytes of a wrapped save in the ROM on Test", async () => {
     const checksum = "a".repeat(40);
     useEmulatorSession.mockReturnValue({
