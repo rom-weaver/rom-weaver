@@ -80,6 +80,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.choose"
+#~ msgstr "Spiel wählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.newSave"
+#~ msgstr "Neuer Spielstand"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -770,6 +780,16 @@ msgstr "Unter AGPL-3.0 lizenziert. Lies den Code, baue ihn selbst oder hoste die
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.generator.allFiles"
+msgstr "Alle Dateien"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.allSystems"
+msgstr "Alle Systeme"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.playlistBody1"
 msgstr "Eine .m3u-Playlist listet die Discs eines Spiels mit mehreren Discs der Reihe nach auf. Emulatoren wie RetroArch lesen sie, damit du die Disc wechseln kannst."
 
@@ -1057,6 +1077,11 @@ msgstr "Lädt die App für die Offline-Nutzung automatisch herunter, außer wenn
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.back"
 msgstr "Zurück"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.back"
+msgstr "Zurück zu den Ergebnissen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1500,11 +1525,6 @@ msgstr "Prüfsummen werden berechnet…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.choose"
-msgstr "Spiel wählen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.choose.game"
 msgstr "Wähle oben ein Spiel."
 
@@ -1657,6 +1677,11 @@ msgstr "Lege fest, ob die ROM in einen geteilten Weave aufgenommen wird. Der Kom
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Wähle dein Original-ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.clearAll"
+msgstr "Leeren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2425,6 +2450,11 @@ msgstr "ROM zum Identifizieren hier ablegen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.drop"
+msgstr "Spielstand ablegen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.body"
 msgstr "Lege hier Dateien ab oder wähle Dateien hinzufügen, um eines der ROMs zu ersetzen."
 
@@ -2537,6 +2567,11 @@ msgstr "Emulator-Steuerung"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.emulatorSram"
 msgstr "Emulator-SRAM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.emulatorSave"
+msgstr "Emulator-Spielstand"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2745,6 +2780,11 @@ msgstr "Datei {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.generator.fileOneOnly"
+msgstr "Nur Datei 1"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.byteUnits"
 msgstr "Dateigrößeneinheiten"
 
@@ -2770,6 +2810,11 @@ msgstr "Dateien"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.generator.filesToEdit"
+msgstr "Zu bearbeitende Dateien"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.filter"
 msgstr "Filtern"
 
@@ -2782,6 +2827,11 @@ msgstr "Protokoll filtern"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.label"
 msgstr "Suchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.find"
+msgstr "Suchen & Stöbern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3720,11 +3770,6 @@ msgstr "neu"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.newSave"
-msgstr "Neuer Spielstand"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.next"
 msgstr "Weiter"
 
@@ -3807,6 +3852,11 @@ msgstr "Kein Spiel in den Identifikationsdaten hat diesen Namen."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.generator.none"
 msgstr "Noch kein Spiel kann einen neuen Spielstand erzeugen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.noMatch"
+msgstr "Keine passenden Spiele."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5235,6 +5285,11 @@ msgstr "Erneut"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.retry"
+msgstr "Spiele erneut laden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.revision"
 msgstr "Revision"
 
@@ -5425,6 +5480,11 @@ msgstr "Spielstandgröße"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.tabs"
+msgstr "Quelle des Spielstands"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindState"
 msgstr "Savestate"
 
@@ -5515,6 +5575,11 @@ msgstr "Cheats durchsuchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.search"
+msgstr "Spiele suchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identify.searching"
 msgstr "Suche läuft…"
 
@@ -5542,6 +5607,11 @@ msgstr "Neuigkeiten ansehen"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr "Unterstützte Formate ansehen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.selectAll"
+msgstr "Alle auswählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5891,6 +5961,11 @@ msgstr "Wechselt den Tab"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.system"
+msgstr "System"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.system"
 msgstr "System"
 
 #. js-lingui-explicit-id
