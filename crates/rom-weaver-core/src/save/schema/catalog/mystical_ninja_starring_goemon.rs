@@ -1,6 +1,7 @@
 use super::mystical_ninja_2_starring_goemon::checksum;
 use super::rules::{Check, Condition, ReadValue, Scalar, Store};
 use super::*;
+use crate::save::schema::controller_pak::read_u16;
 
 // The note layout, empty-slot rule, location writes, fortune-doll totals, character flags, and CRC MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/mystical-ninja-starring-goemon/saveEditor
@@ -255,10 +256,6 @@ const VISITED: [(usize, u8, &str); 15] = [
     (0x3e3, 0, "Folkypoke Village"),
     (0x3e7, 0, "Awaji Island"),
 ];
-
-fn read_u16(bytes: &[u8], offset: usize) -> u16 {
-    u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
-}
 
 /// The template disables a slot whose maximum health is zero.
 fn is_occupied(bytes: &[u8], base: usize) -> bool {

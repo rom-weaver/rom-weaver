@@ -34,7 +34,7 @@ pub(super) enum NoteLookup {
     Found(ControllerPakNote),
 }
 
-fn read_u16(bytes: &[u8], offset: usize) -> u16 {
+pub(super) fn read_u16(bytes: &[u8], offset: usize) -> u16 {
     u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
 }
 

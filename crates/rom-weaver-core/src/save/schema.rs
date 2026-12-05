@@ -111,13 +111,6 @@ impl SchemaSaveHandler {
     }
 
     pub fn recognize(&self, input: &SaveDetectionInput) -> SaveRecognition {
-        let Some(windowed) = self.game.recognition_window(input) else {
-            return unsupported_layout();
-        };
-        let input = self.game.unpadded_input(&windowed);
-        if self.game.runtime.recognition.is_some() {
-            return self.game.recognize_configured(&input);
-        }
         let unsupported = |reason: SaveRecognitionReason| SaveRecognition {
             outcome: SaveRecognitionOutcome::Unsupported {
                 reasons: vec![reason.clone()],
@@ -125,6 +118,13 @@ impl SchemaSaveHandler {
             candidates: Vec::new(),
             reasons: vec![reason],
         };
+        let Some(windowed) = self.game.recognition_window(input) else {
+            return unsupported(SaveRecognitionReason::UnsupportedLayout);
+        };
+        let input = self.game.unpadded_input(&windowed);
+        if self.game.runtime.recognition.is_some() {
+            return self.game.recognize_configured(&input);
+        }
         if input
             .selected_game
             .as_deref()
@@ -1777,15 +1777,6 @@ fn invalid(message: &str) -> RomWeaverError {
 }
 fn invalid_owned(message: String) -> RomWeaverError {
     RomWeaverError::Validation(message)
-}
-fn unsupported_layout() -> SaveRecognition {
-    SaveRecognition {
-        outcome: SaveRecognitionOutcome::Unsupported {
-            reasons: vec![SaveRecognitionReason::UnsupportedLayout],
-        },
-        candidates: Vec::new(),
-        reasons: vec![SaveRecognitionReason::UnsupportedLayout],
-    }
 }
 
 fn validation(code: &'static str, message: &'static str) -> RomWeaverError {
