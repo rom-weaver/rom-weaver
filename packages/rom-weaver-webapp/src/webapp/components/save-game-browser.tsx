@@ -237,7 +237,9 @@ const GameBrowserPanel = ({
         <button
           className="btn"
           disabled={disabled || !gameId}
-          onClick={() => gameId && void onGenerate(gameId)}
+          onClick={() => {
+            if (gameId) void onGenerate(gameId);
+          }}
           type="button"
         >
           {localizer.message("ui.saves.generator.create")}

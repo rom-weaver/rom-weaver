@@ -504,6 +504,16 @@ describe("SaveEditor", () => {
     await waitFor(() => expect(screen.getByLabelText("Search games")).toBeTruthy());
     expect(screen.getByLabelText("Search games").value).toBe("zel");
   });
+  it("re-enables the tabs when Back to results is clicked while a created save is still opening", async () => {
+    await mockMarioAndZelda();
+    inspectSave.mockReturnValueOnce(new Promise(() => undefined));
+    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to results" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Find & browse" })).toBeTruthy());
+    expect((screen.getByRole("button", { name: "Find & browse" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Drop a save" }) as HTMLButtonElement).disabled).toBe(false);
+  });
   it("swaps the drop zone for the browser and drops the tabs once a save is open", async () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     expect(document.querySelector("input[type=file]")).not.toBeNull();

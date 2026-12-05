@@ -362,6 +362,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     requestAbortRef.current?.abort();
     requestAbortRef.current = null;
     requestRef.current += 1;
+    setBusy(false);
     clearOutput();
     setSource(null);
     setOutputBase(null);
