@@ -268,7 +268,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const selectedCheatPositionsRef = useRef<number[]>([]);
   const selectedCheatWeavePositionsRef = useRef<number[]>([]);
   const [cheatConflictMessage, setCheatConflictMessage] = useState("");
-  // Mirrors the cheat card's On switches so the header controls in 0x03 and 0x04 can refuse a strip.
+  // Mirrors the cheat card's On switches so the header controls in step 3 and step 4 can refuse a strip.
   const [cheatsOn, setCheatsOn] = useState(false);
   const [cheatsPresent, setCheatsPresent] = useState(false);
   const [cheatNames, setCheatNames] = useState<string[]>([]);

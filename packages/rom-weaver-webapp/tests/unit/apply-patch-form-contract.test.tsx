@@ -285,13 +285,13 @@ describe("ApplyPatchForm - empty mount", () => {
     latestFakeWorkflow = null;
   });
 
-  it("mounts to the 0x01 hero without touching the real workflow loader", () => {
+  it("mounts to the step 1 hero without touching the real workflow loader", () => {
     const { container } = renderForm();
 
     expect(container.querySelector("section.step.is-input.is-empty")).toBeTruthy();
     expect(container.querySelector("#rom-weaver-input-file-unified")).toBeTruthy();
     const numbers = Array.from(container.querySelectorAll(".step-num")).map((el) => el.textContent);
-    expect(numbers).toEqual(["0x01"]);
+    expect(numbers).toEqual(["1"]);
     // Nothing has staged yet, so the fake workflow class is never constructed.
     expect(latestFakeWorkflow).toBeNull();
   });
@@ -363,7 +363,7 @@ describe("ApplyPatchForm - staging a dropped ROM", () => {
     });
     expect(container.querySelector("#rom-weaver-list-input-stack .card.file")).toBeTruthy();
     expect(container.querySelector("#rom-weaver-row-cheat-stack")).toBeTruthy();
-    expect(container.querySelector("#rom-weaver-row-patch-stack .step-num")?.textContent).toBe("0x03");
+    expect(container.querySelector("#rom-weaver-row-patch-stack .step-num")?.textContent).toBe("3");
     expect(container.querySelector("#rom-weaver-row-patch-stack #rom-weaver-row-cheat-stack")).toBeTruthy();
     expect(container.querySelector("#rom-weaver-row-patch-stack button.cheat-add")).toBeTruthy();
   });

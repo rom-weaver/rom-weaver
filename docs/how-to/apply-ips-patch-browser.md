@@ -26,7 +26,7 @@ A ZIP or 7z that holds either file works as it is.
 ## Apply the IPS patch
 
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
-2. Drop the ROM and the `.ips` file into **0x01 Inputs**, or choose **Add files**.
+2. Drop the ROM and the `.ips` file into **Inputs**, or choose **Add files**.
 3. Wait for **Checksumming** to finish.
 4. [Check the ROM yourself](#check-the-rom-yourself). The patch card's **Checks** line shows **IPS** and a dashed circle for any ROM. The patch has no checksum to compare.
 5. Choose **Apply & download** and save the patched ROM.
@@ -43,7 +43,7 @@ When the author gives a CRC32, MD5, or SHA-1, let Apply compare it:
 2. Next to **Input**, open **Add** and choose the checksum type.
 3. Paste the author's value and press Enter.
 
-The right ROM shows **Matches the ROM**. A wrong ROM shows **Checks failed** and blocks **Apply & download**. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists the causes; a fresh ROM dropped into **0x01 Inputs** replaces the wrong one.
+The right ROM shows **Matches the ROM**. A wrong ROM shows **Checks failed** and blocks **Apply & download**. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists the causes; a fresh ROM dropped into **Inputs** replaces the wrong one.
 
 When the author gives no checksum, match the region and revision by their notes. Then [test the result](#test-the-patched-rom) before you rely on it.
 

@@ -29,11 +29,11 @@ const model = () => ({
     format: "nes",
     formatOptions: [],
     id: "trim-builder-row-output",
-    num: "0x03",
+    num: "3",
     title: "Trim",
   },
   sourceEmpty: true,
-  sourceStep: { id: "trim-builder-row-source", items: [], num: "0x02", title: "ROM" },
+  sourceStep: { id: "trim-builder-row-source", items: [], num: "2", title: "ROM" },
 });
 
 const renderView = (overrides: Record<string, unknown> = {}) =>

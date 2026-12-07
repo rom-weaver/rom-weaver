@@ -36,7 +36,7 @@ Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.
 ## Patch a ROM in four steps
 
 1. Open the [online ROM patcher](https://rom-weaver.com/apply-rom-patches).
-2. Drop your clean ROM and the IPS, BPS, UPS, or xdelta patch into **0x01 Inputs**.
+2. Drop your clean ROM and the IPS, BPS, UPS, or xdelta patch into **Inputs**.
 3. Wait for checksumming, then open **Checks**. If the source does not match, [fix the checksum mismatch](fix-checksum-errors.md) first.
 4. Select **Apply & download** and save the patched ROM. Your original stays untouched.
 
@@ -61,14 +61,14 @@ Keep the patch author's notes open and check:
 
 Compare the checksum, not the filename; [how patching works](../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explains why. Changing a patch's format does not fix a ROM mismatch. See [patch formats](../explanation/patch-formats.md) or the [tool comparison](../explanation/comparisons.md#applying-a-patch).
 
-Without the source file, use **Identify by checksum or game name** below the empty drop zone or in **0x02 ROM**. Search a checksum, or choose a game, system, region, and revision. The card shows locally indexed checksums and size. This search appears only when a weave or patch has not already named the expected source.
+Without the source file, use **Identify by checksum or game name** below the empty drop zone or in **ROM**. Search a checksum, or choose a game, system, region, and revision. The card shows locally indexed checksums and size. This search appears only when a weave or patch has not already named the expected source.
 
 Keep one clean original somewhere safe. rom-weaver writes a separate result, but a known-good copy makes updates and troubleshooting easier.
 
 ## Add the files
 
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
-2. Drop the ROM and patch into **0x01 Inputs**, or choose **Add files**. A folder or [supported archive](../reference/formats.md#container-and-compression-formats) also works; nested archives, CHD, and RVZ are unpacked.
+2. Drop the ROM and patch into **Inputs**, or choose **Add files**. A folder or [supported archive](../reference/formats.md#container-and-compression-formats) also works; nested archives, CHD, and RVZ are unpacked.
 3. Wait for **Reading** and **Checksumming**. If asked, choose the entry the author named.
 
 Files dropped on Home, Docs, or What's New offer matching workflows.
@@ -197,7 +197,7 @@ Expand **Download a combined patch**, set its filename and format, then choose *
 
 A weave ZIP dropped on Home, Docs, or What's New opens in **Apply Patches** or **Weave Patches**.
 
-Add the [weave recipe](../explanation/bundles.md) to **0x01 Inputs**, or open the author's preload link. Supply the matching ROM for a patch-only weave, review optional switches, and use **Apply & download**. To publish one, follow [Create a weave](create-bundles.md).
+Add the [weave recipe](../explanation/bundles.md) to **Inputs**, or open the author's preload link. Supply the matching ROM for a patch-only weave, review optional switches, and use **Apply & download**. To publish one, follow [Create a weave](create-bundles.md).
 
 ## If the ROM does not match
 

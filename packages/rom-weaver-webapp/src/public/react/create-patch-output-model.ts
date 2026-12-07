@@ -122,7 +122,7 @@ const getDisplaySourceChecksumTiming = (source: CreateDisplaySourceState | null 
     (source as (CreateDisplaySourceState & { checksumTimeMs?: number }) | null | undefined)?.checksumTimeMs,
   );
 
-/** Full registry support, listed in the 0x01 info popover. */
+/** Full registry support, listed in the step 1 info popover. */
 const CREATE_SUPPORTED_FILES = [
   { extensions: ROM_FILE_EXTENSIONS, label: "ROMs" },
   { extensions: ARCHIVE_FILE_EXTENSIONS, label: "Archives & containers" },

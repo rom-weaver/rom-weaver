@@ -1,7 +1,7 @@
 import { ARCHIVE_FILE_EXTENSIONS } from "./file-classification.ts";
 
 /**
- * Trim's supported inputs for the 0x01 drop zone, grouped by platform. Every extension must appear in
+ * Trim's supported inputs for the step 1 drop zone, grouped by platform. Every extension must appear in
  * the generated `ROM_WEAVER_TRIM_INPUT_EXTENSIONS` table (Rust's trim extension list); a unit test
  * checks that, so this list can only narrow the generated one, never drift from it.
  */

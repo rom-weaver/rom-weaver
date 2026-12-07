@@ -330,7 +330,7 @@ const WorkflowPanelHead = ({ children, threads }: { children: React.ReactNode; t
   );
 };
 
-/** File-detail switch for the workflow panel's `0x01` heading band. */
+/** File-detail switch for the workflow panel's step 1 heading band. */
 const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: (enabled: boolean) => void }) => {
   const localizer = useUiLocalizer();
   const simpleLabel = localizer.message("ui.view.simple");

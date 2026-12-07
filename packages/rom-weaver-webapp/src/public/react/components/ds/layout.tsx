@@ -19,7 +19,7 @@ const stampDroppedFiles = (files: readonly File[], atMs: number): void => {
 let tickerHasMounted = false;
 
 /**
- * Loom layout primitives: the numbered step section (0x01 …), the inline info
+ * Loom layout primitives: the numbered step section (1, 2, …), the inline info
  * popover, and the drag-and-drop file affordance (hero / add-row variants).
  * Shared by every workflow so the section/upload chrome is defined once.
  */
@@ -73,9 +73,7 @@ const StepSection = ({
       id={id}
     >
       <div className="step-head">
-        <span aria-hidden="true" className="step-num mono">
-          {num}
-        </span>
+        <span className="step-num">{num}</span>
         <h2 className="step-title">{title}</h2>
         {info}
         {meta ? <span className="step-meta mono">{meta}</span> : null}
@@ -351,7 +349,7 @@ const DropZone = ({
 
 /**
  * Quiet directive shown by a secondary input section while empty: points the
- * user up to the 0x01 INPUTS hero instead of offering its own drop target.
+ * user up to the step 1 Inputs hero instead of offering its own drop target.
  */
 const NeedsInput = ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
   <button className="needs-input" onClick={onClick} type="button">

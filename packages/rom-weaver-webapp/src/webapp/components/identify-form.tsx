@@ -323,7 +323,7 @@ const IdentifyForm = ({
     hadExpectationRef.current = false;
     logger.debug("expected ROM cleared");
   }, [expectationChecks]);
-  /* The hero stands until something answers 0x02 - a file, or a checksum the
+  /* The hero stands until something answers step 2 - a file, or a checksum the
      data recognized. Typing, a search in flight, or a failed one all leave it
      in place: nothing flips for a non-answer. */
   const heroShown = !(hasFiles || expectation);
@@ -558,13 +558,13 @@ const IdentifyForm = ({
               id,
             };
           })}
-          num="0x02"
+          num="2"
           title={localizer.message("ui.step.rom")}
           woven={romStepWoven}
         />
       ) : expectation ? (
         /* A checksum match is an answer on its own, so the ROM step opens to
-           hold it; the ROM that verifies it is added in 0x01 like any other
+           hold it; the ROM that verifies it is added in step 1 like any other
            input. The search stays under the card as the refine row until then. */
         <WorkflowRomInputStep
           afterItems={errorBlock}
@@ -588,12 +588,12 @@ const IdentifyForm = ({
             </>
           }
           items={[]}
-          num="0x02"
+          num="2"
           title={localizer.message("ui.step.rom")}
           woven
         />
       ) : (
-        <GhostSteps steps={[{ num: "0x02", title: localizer.message("ui.step.rom") }]} />
+        <GhostSteps steps={[{ num: "2", title: localizer.message("ui.step.rom") }]} />
       )}
       {!busy && (!!expectation || (!!result && !unavailable)) && onSelectTab ? (
         <RelatedStrip

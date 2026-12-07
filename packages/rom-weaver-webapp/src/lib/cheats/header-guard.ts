@@ -2,7 +2,7 @@
  * Cheat offsets are computed against the original ROM bytes, header included,
  * so stripping the header before a patch moves every baked write. The CLI
  * refuses `--code` with `--patch-header strip`; the webapp derives the same
- * rule from the per-patch header select in 0x03. The output header in 0x05 is
+ * rule from the per-patch header select in step 3. The output header in step 5 is
  * applied after the cheats bake and is not part of the rule.
  */
 

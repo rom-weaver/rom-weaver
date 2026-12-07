@@ -1551,16 +1551,15 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   height: 16px;
   color: var(--thread-text);
 }
-.rw-app .needs-input .hexref {
+.rw-app .needs-input .stepref {
   font-weight: 700;
   color: var(--thread-text);
-  letter-spacing: 0.04em;
 }
 
 /* ═══ ghost steps ═══
    preview of the stages the bench grows once files land - the empty page
-   shows the whole journey as one "Next:" line: mono thread-accent hex numbers
-   beside ink titles, previewing the real 0x0N headings. Input steps join with
+   shows the whole journey as one "Next:" line: thread-accent step numbers
+   beside ink titles, previewing the real step headings. Input steps join with
    "+", the arrow marks the final step they flow into. Purely decorative;
    shared by every viewport. */
 /* air between the live drop hero above and the upcoming-steps line */
@@ -1597,7 +1596,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   font-size: 0.74rem;
   font-weight: 650;
   color: var(--thread-text);
-  letter-spacing: 0.06em;
 }
 .rw-app .ghost-next .ghost-next-title {
   font-size: 0.76rem;

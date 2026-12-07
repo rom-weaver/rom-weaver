@@ -629,7 +629,7 @@
   overflow-wrap: anywhere;
 }
 /* Manual checksum search: the file-free alternative to the drop zone. In the
-   Apply hero it is the quiet second door after the drop target. In 0x02 it is
+   Apply hero it is the quiet second door after the drop target. In step 2 it is
    the one-line refine row under an expectation card. */
 .rw-app .identify-search {
   display: flex;

@@ -12,12 +12,12 @@ import { DropZone, InfoPopover, NeedsInput, StepSection } from "../../../src/pub
 describe("StepSection", () => {
   it("renders the hex step number, title, and meta chips", () => {
     const { container } = render(
-      <StepSection meta={<span className="rb mono">1 file</span>} num="0x03" title="Patches">
+      <StepSection meta={<span className="rb mono">1 file</span>} num="3" title="Patches">
         <div>body</div>
       </StepSection>,
     );
     const head = container.querySelector(".step .step-head");
-    expect(head?.querySelector(".step-num")?.textContent).toBe("0x03");
+    expect(head?.querySelector(".step-num")?.textContent).toBe("3");
     expect(head?.querySelector(".step-title")?.textContent).toBe("Patches");
     expect(head?.querySelector(".step-meta .rb")?.textContent).toBe("1 file");
     expect(container.querySelector(".step-body")?.textContent).toBe("body");
@@ -25,7 +25,7 @@ describe("StepSection", () => {
 
   it("flags woven and faulted stages", () => {
     const { container } = render(
-      <StepSection fault num="0x04" title="Apply" woven>
+      <StepSection fault num="4" title="Apply" woven>
         <div />
       </StepSection>,
     );
@@ -59,9 +59,9 @@ describe("InfoPopover", () => {
 describe("NeedsInput", () => {
   it("is a quiet directive button", () => {
     const onClick = vi.fn();
-    const { container } = render(<NeedsInput onClick={onClick}>Add a ROM in 0x01 above</NeedsInput>);
+    const { container } = render(<NeedsInput onClick={onClick}>Add a ROM in step 1 above</NeedsInput>);
     const button = container.querySelector("button.needs-input") as HTMLButtonElement;
-    expect(button.textContent).toContain("Add a ROM in 0x01 above");
+    expect(button.textContent).toContain("Add a ROM in step 1 above");
     fireEvent.click(button);
     expect(onClick).toHaveBeenCalledTimes(1);
   });

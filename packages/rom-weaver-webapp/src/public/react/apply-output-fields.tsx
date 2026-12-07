@@ -509,7 +509,7 @@ export const WeaveOutputStep = ({
         { label: ".7z", value: "7z" },
       ]}
       id="rom-weaver-weave-job"
-      num="0x04"
+      num="4"
       onFileNameChange={onFileNameChange}
       onFormatChange={onFormatChange}
       secondary={secondary}

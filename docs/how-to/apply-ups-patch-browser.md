@@ -24,7 +24,7 @@ A ZIP or 7z that holds either file works as it is.
 ## Apply the UPS patch
 
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
-2. Drop the ROM and the `.ups` file into **0x01 Inputs**, or choose **Add files**.
+2. Drop the ROM and the `.ups` file into **Inputs**, or choose **Add files**.
 3. Wait for **Checksumming** to finish.
 4. Read the **Checks** line on the patch card. It should show **UPS** and a check mark.
 5. Choose **Apply & download** and save the patched ROM.
@@ -51,7 +51,7 @@ With the wrong ROM, the patch card shows **Checks failed** and **Input checks do
 
 Open the ROM card's **Checks** to compare the values. **Computed** is your ROM, and **Expected** is what the patch wants.
 
-The usual causes are the wrong region or revision, or a ROM changed by another patch. Find the ROM with the expected CRC32 and drop it into **0x01 Inputs**; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
+The usual causes are the wrong region or revision, or a ROM changed by another patch. Find the ROM with the expected CRC32 and drop it into **Inputs**; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
 
 **Apply anyway despite patch and ROM check mismatch** skips the check. It does not repair the ROM, so the result may not work.
 

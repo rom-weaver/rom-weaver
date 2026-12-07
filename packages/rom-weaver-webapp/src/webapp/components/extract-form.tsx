@@ -426,7 +426,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
               </>
             ) : undefined
           }
-          num="0x02"
+          num="2"
           title="Files"
           woven={outputs.length > 0}
         >
@@ -484,7 +484,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
           ) : null}
         </StepSection>
       ) : (
-        <GhostSteps steps={[{ num: "0x02", title: "Files" }]} />
+        <GhostSteps steps={[{ num: "2", title: "Files" }]} />
       )}
       {source && skipped.length ? (
         <Notice level="warn" onDismiss={() => setSkipped([])}>

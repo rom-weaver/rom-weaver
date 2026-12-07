@@ -23,15 +23,15 @@ type TrimPatchFormViewModel = {
   dialog?: ReactNode;
   /** True once a trim run has produced a downloadable ROM. */
   done?: boolean;
-  /** Unified ROM/archive drop zone (step 0x01). */
+  /** Unified ROM/archive drop zone (step 1). */
   dropZone: ComponentProps<typeof UnifiedDropZone>;
   /** The nav's own tab-switch handler, threaded down for the related-links strip. */
   onSelectTab?: (id: string) => void;
-  /** Output step (0x03): filename, output format, compression, run action. */
+  /** Output (step 3): filename, output format, compression, run action. */
   output: ComponentProps<typeof WorkflowOutputStep>;
   /** No source staged yet - show only the hero. */
   sourceEmpty: boolean;
-  /** ROM source step (0x02). */
+  /** ROM source (step 2). */
   sourceStep: ComponentProps<typeof WorkflowRomInputStep>;
 };
 
@@ -56,8 +56,8 @@ const TrimPatchFormView = ({
       {sourceEmpty ? (
         <GhostSteps
           steps={[
-            { num: "0x02", title: localizer.message("ui.step.rom") },
-            { num: "0x03", title: localizer.message("ui.step.output") },
+            { num: "2", title: localizer.message("ui.step.rom") },
+            { num: "3", title: localizer.message("ui.step.output") },
           ]}
         />
       ) : (

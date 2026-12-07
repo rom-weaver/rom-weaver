@@ -404,7 +404,7 @@ const CompressForm = ({ pageDrop, onSessionChange }: CompressFormProps) => {
           ]}
           formatOptions={formatOptions}
           meta={<span className="rb mono">{formatByteSize(totalSize)}</span>}
-          num="0x02"
+          num="2"
           onFileNameChange={(value) => {
             clearOutput();
             setOutputName(value);
@@ -417,7 +417,7 @@ const CompressForm = ({ pageDrop, onSessionChange }: CompressFormProps) => {
           woven={!!output}
         />
       ) : (
-        <GhostSteps steps={[{ num: "0x02", title: localizer.message("ui.apply.outputOptions.output") }]} />
+        <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
       )}
       {error ? (
         <Notice level="error" onDismiss={() => setError("")} onRetry={() => void run()}>

@@ -1054,7 +1054,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
             }
             id="emulator-test-player"
             meta={currentGame ? <span>{formatByteSize(currentGame.sizeBytes)}</span> : undefined}
-            num="0x02"
+            num="2"
             title="Play"
           >
             <div className="card emulator-player">
@@ -1124,7 +1124,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           </StepSection>
         </>
       ) : (
-        <GhostSteps steps={[{ num: "0x02", title: "Play" }]} />
+        <GhostSteps steps={[{ num: "2", title: "Play" }]} />
       )}
     </div>
   );

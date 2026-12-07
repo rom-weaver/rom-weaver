@@ -99,7 +99,7 @@
     margin: 8px 0;
     overflow: visible;
   }
-  /* the margin above pushes `0x01` down; reset rides that row, so it follows */
+  /* the margin above pushes step 1 down; reset rides that row, so it follows */
   .rw-app .panel.workflow {
     --step-lead: 8px;
   }

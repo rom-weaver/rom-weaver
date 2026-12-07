@@ -1626,7 +1626,7 @@ msgstr "Elija el juego que necesita"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.validationMismatchOverride"
-msgstr "Elige la ROM para la que se creó este parche o activa «Aplicar de todos modos» en el paso 0x04."
+msgstr "Elige la ROM para la que se creó este parche o activa «Aplicar de todos modos» en el paso 4."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
