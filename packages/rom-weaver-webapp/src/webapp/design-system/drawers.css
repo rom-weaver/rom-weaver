@@ -522,8 +522,6 @@
   font-size: 0.62rem;
   font-weight: 800;
   color: var(--ink);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   isolation: isolate;
 }
 .rw-app .ck-group-head::before {
@@ -989,8 +987,6 @@
   font-size: 0.62rem;
   font-weight: 700;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .rw-app .cue-sub-head .cue-copy {
   margin-inline-start: auto;

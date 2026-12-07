@@ -276,8 +276,6 @@ html:has(.docs-workbench) {
   font-size: 0.78rem;
   font-weight: 750;
   font-stretch: 90%;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   scroll-margin-top: 5.5rem;
   background: var(--well);
   border: 1px solid var(--seam);
@@ -780,8 +778,6 @@ html:has(.docs-workbench) {
   font-weight: 700;
   font-stretch: 88%;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   background: transparent;
 }
 /* thread on the marks only, the way the shelf +/- markers carry it */
@@ -802,8 +798,6 @@ html:has(.docs-workbench) {
   font-weight: 700;
   font-stretch: 86%;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 /* Page names wrap rather than truncate: a cut-off name cannot say where the step goes. */
 .rw-app .docs-step-copy b {
@@ -824,8 +818,6 @@ html:has(.docs-workbench) {
   font-weight: 700;
   font-stretch: 88%;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   text-decoration: none;
   border: 1px solid transparent;
   border-radius: var(--r-m);

@@ -926,8 +926,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   padding: var(--sp-2xs) var(--sp-s);
   font-size: 0.62rem;
   color: var(--ink-4);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 .rw-app .sample-tutorial-start-action {
   display: flex;
@@ -1064,6 +1062,7 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   bottom: calc(var(--dock-h, max(0px, env(safe-area-inset-bottom))) + 18px);
   z-index: 1004;
   display: grid;
+  /* Column 1 is a deliberately empty gutter that sets the copy's line length. */
   grid-template-columns: 48px minmax(0, 1fr);
   gap: var(--sp-l);
   width: min(720px, calc(100vw - 2 * var(--gutter)));
@@ -1143,21 +1142,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   pointer-events: none;
   opacity: 0;
 }
-.rw-app .sample-tutorial-beacon {
-  display: grid;
-  grid-column: 1;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  font-weight: 850;
-  color: var(--thread-text);
-  letter-spacing: -0.04em;
-  background: color-mix(in oklab, var(--thread) 14%, var(--well));
-  border: 1px solid color-mix(in oklab, var(--thread) 72%, var(--seam-strong));
-  border-radius: var(--r-s);
-}
 .rw-app .sample-tutorial-copy-area {
   grid-column: 2;
 }
@@ -1224,8 +1208,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   font-size: 0.64rem;
   font-style: normal;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .rw-app .sample-tutorial-try b {
   color: var(--thread-text);
@@ -1483,7 +1465,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
      names the current view and what the other one adds. A step with a Try it
      folds its body and practice-file extras behind More, so the card leaves
      the row most of the screen. */
-  .rw-app .sample-tutorial-beacon,
   .rw-app .sample-tutorial-action-label,
   .rw-app .sample-tutorial-action-list,
   .rw-app .sample-tutorial-actions .sample-tutorial-end-hint,

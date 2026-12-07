@@ -73,7 +73,9 @@ const StepSection = ({
       id={id}
     >
       <div className="step-head">
-        <span className="step-num mono">{num}</span>
+        <span aria-hidden="true" className="step-num mono">
+          {num}
+        </span>
         <h2 className="step-title">{title}</h2>
         {info}
         {meta ? <span className="step-meta mono">{meta}</span> : null}

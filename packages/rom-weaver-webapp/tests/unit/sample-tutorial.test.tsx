@@ -710,7 +710,7 @@ describe("sample tutorial step card", () => {
     STEPS[1] as SampleTutorialStep,
   ];
 
-  it("numbers the step in the beacon and kicker and shows its Try it action", () => {
+  it("numbers the step in the kicker and shows its Try it action", () => {
     render(
       <div className="rw-app">
         <TutorialSection id="tutorial-first" label="First drawer" />
@@ -727,7 +727,6 @@ describe("sample tutorial step card", () => {
       </div>,
     );
 
-    expect(document.querySelector(".sample-tutorial-beacon")?.textContent).toBe("0x01");
     expect(document.querySelector(".sample-tutorial-kicker")?.textContent).toBe("Step 1 of 2");
     expect(document.querySelectorAll(".sample-tutorial-pips i")).toHaveLength(2);
     expect(document.querySelector(".sample-tutorial-pips [data-state='current']")).toBe(

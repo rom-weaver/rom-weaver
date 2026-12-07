@@ -372,8 +372,6 @@
   font-size: 0.66rem;
   font-weight: 700;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
   cursor: pointer;
   background: none;
   border: 0;
@@ -497,8 +495,6 @@
   font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 .rw-app .patch-shared-meta-field .input {
   grid-column: 1 / -1;
@@ -855,8 +851,6 @@
   font-size: var(--dropdown-fs, 0.66rem);
   font-weight: 700;
   color: inherit;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
   appearance: none;
   cursor: pointer;
   background: none;
@@ -951,8 +945,6 @@
   font-size: 0.62rem;
   font-weight: 700;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
 }
 .rw-app .ofld .input {
   height: var(--fld-h, 32px);

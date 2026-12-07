@@ -297,8 +297,6 @@
   min-height: 40px;
   padding-block: 6px;
   color: var(--thread-text);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   background: color-mix(in oklab, var(--thread) 9%, transparent);
   border-color: color-mix(in oklab, var(--thread) 42%, var(--seam-strong));
 }
