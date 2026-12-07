@@ -248,7 +248,7 @@ const TrimOutputAction = ({
           : null
     }
   >
-    {mode === "restore" ? "RESTORE & DOWNLOAD" : "TRIM & DOWNLOAD"}
+    {mode === "restore" ? "Restore & download" : "Trim & download"}
   </OutputRunAction>
 );
 

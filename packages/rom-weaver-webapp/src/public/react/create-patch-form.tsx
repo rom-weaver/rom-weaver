@@ -1393,7 +1393,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
                 : null
           }
         >
-          CREATE & DOWNLOAD PATCH
+          Create & download patch
         </OutputRunAction>
       ),
       compress: buildOutputCompressionPanel({
