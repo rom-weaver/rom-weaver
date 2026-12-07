@@ -33,7 +33,7 @@ Use the filename shown in **Files**. A `.zcia` produces `.cia`, `.zcci` produces
 
 A `.z3ds` file can produce `.cci` when its contents identify a cartridge image. It does not always produce a `.3ds` filename.
 
-A `.zcci` file is a `.cci` cartridge image compressed with Z3DS, so decompressing it gives you the `.cci` back. A cartridge `.3ds` dump is the same NCSD image as a `.cci`. To go from `.3ds` to `.cci`, or back, rename the file; no conversion is needed.
+A `.zcci` file is a `.cci` cartridge image compressed with Z3DS, so decompressing it gives you the `.cci` back. A cartridge `.3ds` dump is the same NCSD image as a `.cci`. To go from a cartridge `.3ds` to `.cci`, or back, rename the file; no conversion is needed.
 
 Check the [Z3DS filename reference](../reference/formats.md#z3ds-filename-variants) for the complete mapping. Renaming `.zcia` to `.z3ds` does not convert CIA contents into a cartridge image.
 
