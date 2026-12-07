@@ -89,7 +89,7 @@ Test the actual archive you will publish:
 2. Add the downloaded weave archive.
 3. For a patch-only weave, add a fresh copy of the documented Original.
 4. Confirm the displayed patch order, names, required switches, and optional switches match the release.
-5. Run **APPLY & DOWNLOAD**.
+5. Run **Apply & download**.
 6. Compare the result checksum with your intended Modified file.
 7. Launch the result in the emulator or hardware you support.
 8. Repeat for every optional combination you promise works.
@@ -118,7 +118,7 @@ Share a link that preloads the public weave:
 https://rom-weaver.com/weave-rom-patches?weave=https%3A%2F%2Fexample.com%2Frelease.zip
 ```
 
-Weave links open **Weave**, including links that start on the Apply route. Recipients add their matching ROM, review the recipe, expand **Download this ROM**, and choose **APPLY & DOWNLOAD**. Opening the link does not apply patches automatically.
+Weave links open **Weave**, including links that start on the Apply route. Recipients add their matching ROM, review the recipe, expand **Download this ROM**, and choose **Apply & download**. Opening the link does not apply patches automatically.
 
 Use the [copyable Apply-button examples](../hosting/webapp-integration.md#add-an-apply-button) for HTML and Markdown release pages.
 

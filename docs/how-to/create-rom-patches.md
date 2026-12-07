@@ -118,7 +118,7 @@ Your Modified file working does not prove the downloaded patch works. Test the a
 2. Add a fresh copy of the documented Original.
 3. Add the patch you just downloaded.
 4. Confirm the card accepts the Original without a checksum warning.
-5. Choose **APPLY & DOWNLOAD**.
+5. Choose **Apply & download**.
 6. Compare the result's checksum with the Modified checksum shown on Create.
 7. Launch the rebuilt result in the emulator or hardware you support.
 

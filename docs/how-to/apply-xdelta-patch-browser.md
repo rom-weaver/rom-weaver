@@ -25,7 +25,7 @@ Apply an xdelta patch to a ROM or disc image online with rom-weaver's [Apply](ht
 2. Drop the ROM or disc image and the patch into **0x01 Inputs**, or choose **Add files**.
 3. Wait for **Checksumming** to finish. If asked, choose the entry the author names.
 4. [Check the source file](#check-the-source-file). The patch card's **Checks** line shows **XDELTA** or **VCDIFF**, and a check circle or a dashed circle.
-5. Choose **APPLY & DOWNLOAD** and save the result.
+5. Choose **Apply & download** and save the result.
 
 The download is named after the source file and the patch, such as `game [hack].bin`. Your original file stays unchanged.
 
@@ -33,8 +33,8 @@ The download is named after the source file and the patch, such as `game [hack].
 
 An xdelta patch has no fixed checksum of the file it expects unless the author used xdelta3's armor option. What it catches depends on how the author made it.
 
-- A patch made with the armor option records a BLAKE3 digest of the source. A wrong source fails with a `source file BLAKE3 mismatch` message, and **APPLY & DOWNLOAD** is blocked.
-- A patch with window checksums catches a wrong source. The card shows **Checks failed** with a `target window checksum mismatch` message, and **APPLY & DOWNLOAD** is blocked.
+- A patch made with the armor option records a BLAKE3 digest of the source. A wrong source fails with a `source file BLAKE3 mismatch` message, and **Apply & download** is blocked.
+- A patch with window checksums catches a wrong source. The card shows **Checks failed** with a `target window checksum mismatch` message, and **Apply & download** is blocked.
 - A patch with neither applies to a wrong source without a warning.
 
 For patches without armor, a dashed circle means the patch only applies, so compare the author's checksum yourself. Add it as an input check on the patch card, as in [Check the ROM yourself](apply-ips-patch-browser.md#check-the-rom-yourself). A wrong file then fails the check.

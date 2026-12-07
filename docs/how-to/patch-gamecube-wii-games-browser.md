@@ -27,7 +27,7 @@ A Riivolution pack or a folder of replacement game files is not a patch file. Ap
 3. Wait for **Reading** and **Checksumming**. Apply reads the ISO inside an RVZ.
 4. Read the patch card's **Checks** line. For an xdelta patch, [Check the source file](apply-xdelta-patch-browser.md#check-the-source-file) explains what it can catch.
 5. In **Apply**, the format selector starts on **.rvz**. Pick **.iso** to keep a raw image instead.
-6. Choose **APPLY & DOWNLOAD** and save the result.
+6. Choose **Apply & download** and save the result.
 
 Your original disc stays unchanged.
 

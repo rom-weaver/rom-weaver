@@ -27,7 +27,7 @@ A LayeredFS mod, a folder of replacement game files, is not a patch file. Apply 
 3. Wait for **Reading** and **Checksumming**.
 4. Read the patch card's **Checks** line.
 5. In **Apply**, the format selector starts on a compressed Z3DS format, such as **.zcci**. Pick **.3ds** or **.cci** to keep a raw file instead.
-6. Choose **APPLY & DOWNLOAD** and save the result.
+6. Choose **Apply & download** and save the result.
 
 Your original ROM stays unchanged.
 

@@ -38,7 +38,7 @@ Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.
 1. Open the [online ROM patcher](https://rom-weaver.com/apply-rom-patches).
 2. Drop your clean ROM and the IPS, BPS, UPS, or xdelta patch into **0x01 Inputs**.
 3. Wait for checksumming, then open **Checks**. If the source does not match, [fix the checksum mismatch](fix-checksum-errors.md) first.
-4. Select **APPLY & DOWNLOAD** and save the patched ROM. Your original stays untouched.
+4. Select **Apply & download** and save the patched ROM. Your original stays untouched.
 
 A `.bps`, `.ips`, or `.ups` file is a patch, not a game: an emulator cannot run it until you apply it to the ROM it was made for.
 
@@ -162,12 +162,12 @@ In **Patches & Cheats**, select **Add cheats to the patch order**, then choose d
 
 ## Choose the output and apply
 
-If **APPLY & DOWNLOAD** is disabled, wait for checksumming and resolve the nearby warning. In **Apply**:
+If **Apply & download** is disabled, wait for checksumming and resolve the nearby warning. In **Apply**:
 
 1. Enter a filename without an extension. Characters Windows rejects in file names (`< > : " / \ | ? *`) become spaces, and control characters are removed, in the saved file, archive entries, and cue sheet references; the field keeps what you typed. A name with nothing usable left gets the automatic name.
 2. The format selector starts on the ROM's own extension, such as **.gba**, or a ROM-specific format for disc images such as **.chd**. A **.bin** starts on **.chd** only when its contents show a CD image ([content check](../reference/formats.md#container-and-compression-formats)) or a supplied cue sheet names it; a cartridge **.bin** stays on **.bin**. To keep the raw output, pick its own extension, such as **.bin**; a disc with a cue or gdi sheet has several raw files, so its raw choice names them, such as **.bin/.cue** or **.gdi**, and saves them together in one uncompressed **.zip**. Pick **.zip** or **.7z** only if you need a compressed archive; the selector adds the extension.
 3. Open **Options** for compression, output header, or post-apply download and test settings when needed.
-4. Choose **APPLY & DOWNLOAD**, wait, and save the new file.
+4. Choose **Apply & download**, wait, and save the new file.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
@@ -197,7 +197,7 @@ Expand **Download a combined patch**, set its filename and format, then choose *
 
 A weave ZIP dropped on Home, Docs, or What's New opens in **Apply Patches** or **Weave Patches**.
 
-Add the [weave recipe](../explanation/bundles.md) to **0x01 Inputs**, or open the author's preload link. Supply the matching ROM for a patch-only weave, review optional switches, and use **APPLY & DOWNLOAD**. To publish one, follow [Create a weave](create-bundles.md).
+Add the [weave recipe](../explanation/bundles.md) to **0x01 Inputs**, or open the author's preload link. Supply the matching ROM for a patch-only weave, review optional switches, and use **Apply & download**. To publish one, follow [Create a weave](create-bundles.md).
 
 ## If the ROM does not match
 

@@ -27,7 +27,7 @@ A ZIP or 7z that holds either file works as it is.
 2. Drop the ROM and the `.ups` file into **0x01 Inputs**, or choose **Add files**.
 3. Wait for **Checksumming** to finish.
 4. Read the **Checks** line on the patch card. It should show **UPS** and a check mark.
-5. Choose **APPLY & DOWNLOAD** and save the patched ROM.
+5. Choose **Apply & download** and save the patched ROM.
 
 The download is named after the ROM and the patch, such as `game [hack].gba`. Your original ROM stays unchanged. [Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) covers the filename, ZIP or 7z output, and other options.
 
@@ -47,7 +47,7 @@ A UPS patch also matches the ROM it produces. With an already patched copy, **Ch
 
 ## If the checks fail
 
-With the wrong ROM, the patch card shows **Checks failed** and **Input checks do not match the ROM**. **APPLY & DOWNLOAD** is blocked.
+With the wrong ROM, the patch card shows **Checks failed** and **Input checks do not match the ROM**. **Apply & download** is blocked.
 
 Open the ROM card's **Checks** to compare the values. **Computed** is your ROM, and **Expected** is what the patch wants.
 
