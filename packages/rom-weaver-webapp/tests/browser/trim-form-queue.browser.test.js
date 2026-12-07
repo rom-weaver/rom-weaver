@@ -417,7 +417,7 @@ test("trim output edits after completion reuse prepared source", async () => {
 
   const trimButton = document.getElementById("trim-builder-button-run");
   expect(trimButton).toBeInstanceOf(HTMLButtonElement);
-  await expect.poll(() => trimButton.textContent || "").toContain("TRIM");
+  await expect.poll(() => trimButton.textContent || "").toContain("Trim & download");
   trimButton.click();
   await dismissTrimWarning();
   await expect.poll(() => workflowMockState.runCalls).toBe(2);
