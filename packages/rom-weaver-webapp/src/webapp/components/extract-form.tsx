@@ -403,8 +403,8 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
         heroLabelCoarse="Tap to add an archive or disc image"
         info={
           <p>
-            Extraction runs locally. For NFS, select the hif_*.nfs parts and htk.bin together. For a split WBFS, select
-            the .wbfs and every .wbf1, .wbf2, ... part together.
+            For NFS, select the hif_*.nfs parts and htk.bin together. For a split WBFS, select the .wbfs and every
+            .wbf1, .wbf2, ... part together.
           </p>
         }
         inputId="extract-input-picker"

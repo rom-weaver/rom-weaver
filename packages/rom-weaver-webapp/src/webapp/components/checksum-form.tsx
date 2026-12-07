@@ -587,7 +587,6 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
           guide={WORKFLOW_GUIDES.checksum}
           heroLabel="Drop a file to checksum it"
           heroLabelCoarse="Tap to add a file"
-          info={<p>Checksums are calculated locally. Your files never leave this browser.</p>}
           inputId="checksum-input-picker"
           lead={{
             line1: "ui.hero.checksumThesis",

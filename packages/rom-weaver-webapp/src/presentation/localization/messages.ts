@@ -14,20 +14,19 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.checksumDescription": msg({
     id: "ui.hero.checksumDescription",
     message:
-      "Calculate CRC32, MD5, SHA-1, SHA-256, and other file hashes. Compare them with expected checksums. Auto extract opens archives and containers. Everything runs locally in your browser.",
+      "Calculate CRC32, MD5, SHA-1, SHA-256, and other file hashes. Compare them with expected checksums. Auto extract opens archives and containers.",
   }),
   "ui.hero.compressThesis": msg({ id: "ui.hero.compressThesis", message: "Compress ROMs and disc images." }),
   "ui.hero.compressDescription": msg({
     id: "ui.hero.compressDescription",
     message:
-      "Compress ISO, BIN/CUE, or GDI disc images to CHD, and GameCube or Wii ISO to RVZ. Create Z3DS ROMs, ZIP, or 7z archives. Everything runs locally in your browser.",
+      "Compress ISO, BIN/CUE, or GDI disc images to CHD, and GameCube or Wii ISO to RVZ. Create Z3DS ROMs, ZIP, or 7z archives.",
   }),
   "ui.compress.drop": msg({ id: "ui.compress.drop", message: "Drop files to compress them" }),
   "ui.compress.tap": msg({ id: "ui.compress.tap", message: "Tap to add files to compress" }),
   "ui.compress.local": msg({
     id: "ui.compress.local",
-    message:
-      "Your files stay in this browser. Archives and compressed disc images open so you can choose the files inside.",
+    message: "Archives and compressed disc images open so you can choose the files inside.",
   }),
   "ui.compress.keepPacked": msg({ id: "ui.compress.keepPacked", message: "Keep packed" }),
   "ui.compress.reading": msg({ id: "ui.compress.reading", message: "Reading" }),
@@ -614,7 +613,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.tutorial.addFiles.body": msg({
     id: "ui.apply.tutorial.addFiles.body",
     message:
-      "Drop a ROM and its patches here: single files, a whole folder, a ZIP or 7z archive, or a weave. Or press Add files to pick them. rom-weaver works out what each file is and puts it on the right card. Nothing leaves your browser.",
+      "Drop a ROM and its patches here: single files, a folder, a ZIP or 7z archive, or a weave. rom-weaver sorts each file onto the right card.",
   }),
   "ui.apply.tutorial.addFiles.title": msg({ id: "ui.apply.tutorial.addFiles.title", message: "Add your files" }),
   "ui.apply.tutorial.applyDownload": msg({ id: "ui.apply.tutorial.applyDownload", message: "Apply & download" }),
@@ -629,7 +628,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.tutorial.header": msg({ id: "ui.apply.tutorial.header", message: "Header options" }),
   "ui.apply.tutorial.loading": msg({
     id: "ui.apply.tutorial.loading",
-    message: "Unpacking a tiny ROM and two patches, then checking each one. Nothing leaves your browser.",
+    message: "Unpacking a tiny ROM and two patches, then checking each one.",
   }),
   "ui.apply.tutorial.moveDown": msg({ id: "ui.apply.tutorial.moveDown", message: "Move down" }),
   "ui.apply.tutorial.moveUp": msg({ id: "ui.apply.tutorial.moveUp", message: "Move up" }),
@@ -849,7 +848,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.copierHeader": msg({ id: "ui.home.copierHeader", message: "with copier-header detection and repair" }),
   "ui.home.filesStayDescription": msg({
     id: "ui.home.filesStayDescription",
-    message: "Everything runs in this browser tab, on the same engine as the command-line tool.",
+    message: "Files are read and saved on your device.",
   }),
   "ui.home.flowApplyBring": msg({
     id: "ui.home.flowApplyBring",
@@ -1220,7 +1219,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tutorial.preparing": msg({ id: "ui.tutorial.preparing", message: "Preparing practice files…" }),
   "ui.tutorial.preparingProgress": msg({ id: "ui.tutorial.preparingProgress", message: "Preparing practice files" }),
   "ui.tutorial.start": msg({ id: "ui.tutorial.start", message: "Practice runs" }),
-  "ui.tutorial.step": msg({ id: "ui.tutorial.step", message: "Practice run, step {step} of {total}" }),
+  "ui.tutorial.step": msg({ id: "ui.tutorial.step", message: "Step {step} of {total}" }),
   "ui.tutorial.tryApply": msg({ id: "ui.tutorial.tryApply", message: "Patch a practice ROM" }),
   "ui.tutorial.tryWeave": msg({ id: "ui.tutorial.tryWeave", message: "Share practice patches as a weave" }),
   "ui.tutorial.tryCreate": msg({ id: "ui.tutorial.tryCreate", message: "Make a patch from practice ROMs" }),
@@ -1742,7 +1741,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.applyDescription": msg({
     id: "ui.hero.applyDescription",
     message:
-      "Apply BPS, IPS, UPS, xdelta, PPF, and other ROM patches online. Open archives, apply patches in order, and choose your output format. Your files stay on your device.",
+      "Apply BPS, IPS, UPS, xdelta, PPF, and other ROM patches online. Open archives, apply patches in order, and choose your output format.",
   }),
   "ui.hero.applyBpsGuide": msg({ id: "ui.hero.applyBpsGuide", message: "Apply a BPS patch" }),
   "ui.hero.applyGuide": msg({ id: "ui.hero.applyGuide", message: "Read the Apply guide" }),
@@ -1786,7 +1785,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.extractDescription": msg({
     id: "ui.hero.extractDescription",
     message:
-      "Decompress GameCube or Wii RVZ to ISO. Decompress CHD to ISO for DVDs, BIN/CUE for CDs, or GDI with tracks for GD-ROMs. Extract ZIP, 7z, Z3DS, and other supported formats locally in your browser.",
+      "Decompress GameCube or Wii RVZ to ISO. Decompress CHD to ISO for DVDs, BIN/CUE for CDs, or GDI with tracks for GD-ROMs. Extract ZIP, 7z, Z3DS, and other supported formats.",
   }),
   "ui.hero.extractThesis": msg({ id: "ui.hero.extractThesis", message: "Extract files from CHD, RVZ, and archives." }),
   "ui.hero.identifyDescription": msg({
@@ -1813,8 +1812,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.testDescription": msg({
     id: "ui.hero.testDescription",
-    message:
-      "Use the ROM tester to play supported games in your browser. Open a ROM, ZIP, or 7z file. Your files stay on your device.",
+    message: "Use the ROM tester to play supported games in your browser. Open a ROM, ZIP, or 7z file.",
   }),
   "ui.hero.supportedFormats": msg({ id: "ui.hero.supportedFormats", message: "Supported formats" }),
   "ui.hero.howItWorks": msg({ id: "ui.hero.howItWorks", message: "How it works" }),
@@ -2310,7 +2308,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.applyCheatsDescription": msg({
     id: "ui.hero.applyCheatsDescription",
-    message: "Add supported cheat codes to your ROM and download the modified game. Files stay on your device.",
+    message: "Add supported cheat codes to your ROM and download the modified game.",
   }),
   "ui.hero.createCheatsThesis": msg({
     id: "ui.hero.createCheatsThesis",
@@ -2318,7 +2316,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.createCheatsDescription": msg({
     id: "ui.hero.createCheatsDescription",
-    message: "Turn supported cheat codes into a patch for your ROM. Files stay on your device.",
+    message: "Turn supported cheat codes into a patch for your ROM.",
   }),
   "ui.docs.toolApply": msg({ id: "ui.docs.toolApply", message: "Apply ROM patches" }),
   "ui.docs.toolCreate": msg({ id: "ui.docs.toolCreate", message: "Create ROM patches" }),
@@ -2992,7 +2990,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.info": msg({
     id: "ui.saves.editor.info",
     message:
-      "Editing runs locally and never changes the file you add. Use a raw game save, not an emulator save state. A new Pokémon save needs a save made by the game as its template.",
+      "Editing never changes the file you add. Use a raw game save, not an emulator save state. A new Pokémon save needs a save made by the game as its template.",
   }),
   "ui.saves.editor.saveFile": msg({ id: "ui.saves.editor.saveFile", message: "Save file" }),
   "ui.saves.editor.pending": msg({ id: "ui.saves.editor.pending", message: "{count} pending" }),

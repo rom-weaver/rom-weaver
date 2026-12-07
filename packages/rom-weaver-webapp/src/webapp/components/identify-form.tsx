@@ -466,7 +466,6 @@ const IdentifyForm = ({
         guide={WORKFLOW_GUIDES.identify}
         heroLabel={localizer.message("ui.identify.drop")}
         heroLabelCoarse={localizer.message("ui.identify.tap")}
-        info={<p>Identification runs locally. Your ROM never leaves this browser.</p>}
         inputId={inputId}
         lead={{
           line1: "ui.hero.identifyThesis",

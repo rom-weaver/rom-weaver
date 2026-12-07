@@ -1190,11 +1190,9 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   background: var(--thread);
 }
 .rw-app .sample-tutorial-kicker {
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--thread-text);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .rw-app .sample-tutorial-copy h2 {
   margin: 0 0 var(--sp-xs);

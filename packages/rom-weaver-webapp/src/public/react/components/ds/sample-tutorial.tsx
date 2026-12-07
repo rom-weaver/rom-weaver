@@ -1256,7 +1256,7 @@ const SampleTutorial = ({
           <div aria-live="polite" className="sample-tutorial-live">
             <div className="sample-tutorial-copy" key={copyKey}>
               <div className="sample-tutorial-kicker-row">
-                <span className="sample-tutorial-kicker mono">
+                <span className="sample-tutorial-kicker">
                   {live
                     ? localizer.message("ui.tutorial.step", { step: stepIndex + 1, total: steps.length })
                     : localizer.message("ui.tutorial.preparing")}
