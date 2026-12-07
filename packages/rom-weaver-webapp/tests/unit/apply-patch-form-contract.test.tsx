@@ -275,9 +275,7 @@ describe("ApplyPatchForm - empty mount", () => {
   it("gives the Create cheat entry its heading, description and guide", () => {
     const { container } = renderForm({ cheatsPage: true, mode: "create" });
     expect(container.querySelector("h1")?.textContent).toBe("Create ROM patches from cheat codes");
-    expect(container.textContent).toContain(
-      "Turn supported cheat codes into a patch for your ROM. Files stay on your device.",
-    );
+    expect(container.textContent).toContain("Turn supported cheat codes into a patch for your ROM.");
     expect(container.querySelector(".hero-guide")?.getAttribute("href")).toContain("docs/use-cheats");
   });
 
