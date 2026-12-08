@@ -177,20 +177,18 @@ const patchProbeRequirementsFromDescriptor = (
   const sourceTitles = [
     ...new Set(descriptor.sourceIdentification?.matches.map((match) => match.name.trim()).filter(Boolean) || []),
   ];
-  if (
-    !(
-      format ||
-      hasSourceChecksums ||
-      minimumSourceSize !== undefined ||
-      sourceSize !== undefined ||
-      targetSize !== undefined ||
-      sourceCrc32 ||
-      targetCrc32 ||
-      patchCrc32 ||
-      filenameCrc32 ||
-      sourceTitles.length
-    )
-  )
+  if (!(
+    format ||
+    hasSourceChecksums ||
+    minimumSourceSize !== undefined ||
+    sourceSize !== undefined ||
+    targetSize !== undefined ||
+    sourceCrc32 ||
+    targetCrc32 ||
+    patchCrc32 ||
+    filenameCrc32 ||
+    sourceTitles.length
+  ))
     return undefined;
   return {
     ...(filenameCrc32 ? { filenameCrc32 } : {}),

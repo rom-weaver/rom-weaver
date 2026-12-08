@@ -1541,12 +1541,10 @@ const runPpfUndoJourney = async (createContext, baseUrl) => {
       restore.click(),
     ]);
     const compressedPath = await compressed.path();
-    if (
-      !(
-        compressedPath &&
-        [...readUndoJourneyZip(fs.readFileSync(compressedPath)).values()].some((bytes) => bytes.equals(original))
-      )
-    ) {
+    if (!(
+      compressedPath &&
+      [...readUndoJourneyZip(fs.readFileSync(compressedPath)).values()].some((bytes) => bytes.equals(original))
+    )) {
       throw new Error("PPF Undo: ZIP output did not contain the original ROM bytes");
     }
     if (compressed.suggestedFilename() !== "patched-restored.zip")
@@ -1571,12 +1569,10 @@ const runPpfUndoJourney = async (createContext, baseUrl) => {
       const downloadPath = await download.path();
       if (!downloadPath) throw new Error("PPF Undo: missing disc download");
       const entries = readUndoJourneyZip(fs.readFileSync(downloadPath));
-      if (
-        !(
-          entries.get("track.bin")?.equals(originalDisc) &&
-          [...entries.entries()].some(([name, bytes]) => name.endsWith(".cue") && bytes.equals(cue))
-        )
-      ) {
+      if (!(
+        entries.get("track.bin")?.equals(originalDisc) &&
+        [...entries.entries()].some(([name, bytes]) => name.endsWith(".cue") && bytes.equals(cue))
+      )) {
         throw new Error("PPF Undo: disc download did not preserve the restored track and sheet");
       }
     };

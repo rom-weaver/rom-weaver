@@ -894,4 +894,4 @@ export {
   selectIdentifySlugs,
   setIdentifyPackGroupWanted,
 };
-export type { BrowserIdentifyPack, IdentifyPackGroupState, IdentifyTitleHit };
+export type { BrowserIdentifyPack, IdentifyPackGroupState };
