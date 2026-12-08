@@ -191,10 +191,24 @@ fn character_is(offset: usize, character: u16) -> Condition {
     })
 }
 
+/// Where an item's count and the selected character live in a save slot.
+struct ItemSlot {
+    base: usize,
+    at: usize,
+    character: usize,
+    usa: bool,
+}
+
 /// Linked flag writes after an item edit. The USA second special item picks its flags from the
 /// selected character; other special items set the matching bonus flag when obtained; keys keep
 /// their obtained flag while the used flag is set.
-fn item_links(base: usize, at: usize, character: usize, item: &Item, usa: bool) -> Vec<Store> {
+fn item_links(slot: &ItemSlot, item: &Item) -> Vec<Store> {
+    let ItemSlot {
+        base,
+        at,
+        character,
+        usa,
+    } = *slot;
     let Some([first, second]) = item.flags else {
         return Vec::new();
     };
@@ -397,7 +411,15 @@ fn fields(base: usize, usa: bool) -> Vec<FieldDefinition> {
             )
             .max(item.max)
             .behavior(field::FieldBehavior {
-                on_edit: item_links(base, offset, at(0x5c) - base, &item, usa),
+                on_edit: item_links(
+                    &ItemSlot {
+                        base,
+                        at: offset,
+                        character: at(0x5c) - base,
+                        usa,
+                    },
+                    &item,
+                ),
                 ..Default::default()
             }),
         );

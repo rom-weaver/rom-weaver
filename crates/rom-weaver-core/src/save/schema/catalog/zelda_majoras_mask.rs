@@ -222,17 +222,18 @@ fn magic_level_field(base: usize) -> FieldDefinition {
         })
 }
 
-fn upgrade_field(
-    id: &str,
-    label: &str,
+struct Upgrade<'a> {
+    id: &'a str,
+    label: &'a str,
     offset: usize,
     mask: u32,
-    entries: &[(&str, i64)],
-    on_edit: Vec<Store>,
-) -> FieldDefinition {
-    catalog_field(id, label, offset, Storage::U8)
-        .mask(mask)
-        .choices(named_choices(entries))
+    entries: &'a [(&'a str, i64)],
+}
+
+fn upgrade_field(upgrade: &Upgrade, on_edit: Vec<Store>) -> FieldDefinition {
+    catalog_field(upgrade.id, upgrade.label, upgrade.offset, Storage::U8)
+        .mask(upgrade.mask)
+        .choices(named_choices(upgrade.entries))
         .behavior(field::FieldBehavior {
             on_edit,
             ..Default::default()
@@ -353,11 +354,13 @@ fn fields(base: usize) -> Vec<FieldDefinition> {
                 ("mirror_shield", 2),
             ])),
         upgrade_field(
-            "wallet",
-            "Wallet",
-            at(0xba),
-            0x30,
-            &[("Wallet", 0), ("Adult Wallet", 1), ("Giant Wallet", 2)],
+            &Upgrade {
+                id: "wallet",
+                label: "Wallet",
+                offset: at(0xba),
+                mask: 0x30,
+                entries: &[("Wallet", 0), ("Adult Wallet", 1), ("Giant Wallet", 2)],
+            },
             vec![clamp_quantity(
                 Scalar {
                     offset: at(0x3a),
@@ -370,16 +373,18 @@ fn fields(base: usize) -> Vec<FieldDefinition> {
             )],
         ),
         upgrade_field(
-            "quiver",
-            "Quiver",
-            at(0xbb),
-            0x03,
-            &[
-                ("none", 0),
-                ("Quiver", 1),
-                ("Large Quiver", 2),
-                ("Largest Quiver", 3),
-            ],
+            &Upgrade {
+                id: "quiver",
+                label: "Quiver",
+                offset: at(0xbb),
+                mask: 0x03,
+                entries: &[
+                    ("none", 0),
+                    ("Quiver", 1),
+                    ("Large Quiver", 2),
+                    ("Largest Quiver", 3),
+                ],
+            },
             vec![clamp_quantity(
                 u8_scalar(at(0xa1), None),
                 at(0xbb),
@@ -388,16 +393,18 @@ fn fields(base: usize) -> Vec<FieldDefinition> {
             )],
         ),
         upgrade_field(
-            "bomb_bag",
-            "Bomb Bag",
-            at(0xbb),
-            0x18,
-            &[
-                ("none", 0),
-                ("Bomb Bag", 1),
-                ("Big Bomb Bag", 2),
-                ("Biggest Bomb Bag", 3),
-            ],
+            &Upgrade {
+                id: "bomb_bag",
+                label: "Bomb Bag",
+                offset: at(0xbb),
+                mask: 0x18,
+                entries: &[
+                    ("none", 0),
+                    ("Bomb Bag", 1),
+                    ("Big Bomb Bag", 2),
+                    ("Biggest Bomb Bag", 3),
+                ],
+            },
             vec![clamp_quantity(
                 u8_scalar(at(0xa6), None),
                 at(0xbb),

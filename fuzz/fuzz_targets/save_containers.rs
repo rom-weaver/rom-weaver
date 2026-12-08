@@ -24,6 +24,8 @@ const PAK_PREFIXES: &[&str] = &[
     "micro-machines-64-turbo",
     "mystical-ninja",
     "blast-corps",
+    "castlevania-europe-controller-pak",
+    "castlevania-usa-controller-pak",
 ];
 const SATURN_PREFIXES: &[&str] = &["shining-"];
 const CARD_PREFIXES: &[&str] = &["tekken-2", "tekken-3"];
@@ -32,7 +34,7 @@ const CARD_PREFIXES: &[&str] = &["tekken-2", "tekken-3"];
 /// fuzzer can still mutate any byte.
 const SERIALS: &[&[u8; 4]] = &[
     b"NETP", b"NETE", b"NETJ", b"NETF", b"NETD", b"NY2P", b"NY2E", b"NV3P", b"NV3E", b"NG5P",
-    b"NG5E", b"NG5J", b"NGME", b"NGMP", b"NBCE", b"NBCJ", b"OTHR",
+    b"NG5E", b"NG5J", b"NGME", b"NGMP", b"NBCE", b"NBCJ", b"ND3E", b"ND3P", b"OTHR",
 ];
 const SATURN_NAMES: &[&[u8]] = &[b"HOLY_ARK_", b"SFORCE31_", b"SFORCE32_", b"SFORCE33_"];
 
@@ -89,14 +91,39 @@ fn kind_of(id: &str) -> Option<Kind> {
     }
 }
 
-fn pak(stream: &mut Stream) -> Vec<u8> {
-    let mut bytes = vec![0u8; PAK_SIZE];
+fn pak_header(stream: &mut Stream, bytes: &mut [u8]) {
     stream.fill(&mut bytes[0x20..0x3c]);
     let sum = bytes[0x20..0x3c].chunks_exact(2).fold(0u16, |sum, word| {
         sum.wrapping_add(u16::from_be_bytes([word[0], word[1]]))
     });
     bytes[0x3c..0x3e].copy_from_slice(&sum.to_be_bytes());
     bytes[0x3e..0x40].copy_from_slice(&0xfff2u16.wrapping_sub(sum).to_be_bytes());
+}
+
+/// Writes the note at directory `entry` with a chain of 1 to 4 pages ending in the last-page
+/// mark; a data bit breaks the chain.
+fn pak_note(stream: &mut Stream, bytes: &mut [u8], entry: usize, serial: &[u8; 4]) {
+    let offset = 0x300 + entry * 0x20;
+    bytes[offset..offset + 4].copy_from_slice(serial);
+    let first = 5 + entry * 7;
+    bytes[offset + 6..offset + 8].copy_from_slice(&(first as u16).to_be_bytes());
+    stream.fill(&mut bytes[offset + 8..offset + 0x20]);
+    let length = 1 + usize::from(stream.byte()) % 4;
+    let broken = stream.byte() % 11 == 0;
+    for step in 0..length {
+        let page = first + step;
+        let next = if step + 1 == length {
+            if broken { 0 } else { 1 }
+        } else {
+            (page + 1) as u16
+        };
+        bytes[0x100 + page * 2..0x102 + page * 2].copy_from_slice(&next.to_be_bytes());
+    }
+}
+
+fn pak(stream: &mut Stream) -> Vec<u8> {
+    let mut bytes = vec![0u8; PAK_SIZE];
+    pak_header(stream, &mut bytes);
     // Random index table so stray chains also exist.
     for page in 5..0x80usize {
         let next = stream.u16();
@@ -107,31 +134,18 @@ fn pak(stream: &mut Stream) -> Vec<u8> {
     let rotate = usize::from(stream.byte());
     let duplicate = stream.byte();
     for entry in 0..16usize {
-        let offset = 0x300 + entry * 0x20;
         if stream.byte() % 16 == 0 {
             continue;
         }
-        let serial = if entry >= SERIALS.len() && duplicate & 1 == 0 {
+        if entry >= SERIALS.len() && duplicate & 1 == 0 {
             continue;
-        } else {
-            SERIALS[(entry + rotate) % SERIALS.len()]
-        };
-        bytes[offset..offset + 4].copy_from_slice(serial);
-        let first = 5 + entry * 7;
-        bytes[offset + 6..offset + 8].copy_from_slice(&(first as u16).to_be_bytes());
-        stream.fill(&mut bytes[offset + 8..offset + 0x20]);
-        // Chain of 1 to 4 pages ending in the last-page mark; a data bit breaks it.
-        let length = 1 + usize::from(stream.byte()) % 4;
-        let broken = stream.byte() % 11 == 0;
-        for step in 0..length {
-            let page = first + step;
-            let next = if step + 1 == length {
-                if broken { 0 } else { 1 }
-            } else {
-                (page + 1) as u16
-            };
-            bytes[0x100 + page * 2..0x102 + page * 2].copy_from_slice(&next.to_be_bytes());
         }
+        pak_note(
+            stream,
+            &mut bytes,
+            entry,
+            SERIALS[(entry + rotate) % SERIALS.len()],
+        );
     }
     stream.fill(&mut bytes[0x500..]);
     bytes

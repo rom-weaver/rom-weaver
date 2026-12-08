@@ -199,6 +199,28 @@ const groupFields = (fields: readonly SaveField[]): FieldSlot[] => {
   }));
 };
 
+const integerFieldError = (field: SaveField, text: string, localizer: Localizer): string => {
+  const minimum = field.constraints.min ?? (field.kind === "signed_integer" ? -Number.MAX_SAFE_INTEGER : 0);
+  const rangeMessage = () =>
+    field.constraints.max === null || field.constraints.max === undefined
+      ? localizer.message("ui.saves.editor.invalidInteger")
+      : localizer.message("ui.saves.editor.invalidIntegerRange", {
+          max: Number(field.constraints.max).toLocaleString(localizer.locale),
+          min: Number(minimum).toLocaleString(localizer.locale),
+        });
+  if (!text.trim()) return rangeMessage();
+  /* Plain digits only: Number() would also accept `0x10`, `1e3` and `1.0`. */
+  const number = /^-?\d+$/.test(text.trim()) ? Number(text) : Number.NaN;
+  if (
+    !Number.isSafeInteger(number) ||
+    number < minimum ||
+    number > (field.constraints.max ?? Number.MAX_SAFE_INTEGER)
+  ) {
+    return rangeMessage();
+  }
+  return "";
+};
+
 const SaveFieldControl = ({
   field,
   value,
@@ -555,28 +577,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     pageDrop.onConsumed?.();
   }, [pageDrop]);
   const validateField = (field: SaveField, text: string): string => {
-    const numericKind = field.kind === "unsigned_integer" || field.kind === "signed_integer";
-    if (numericKind) {
-      const rangeMessage = () =>
-        field.constraints.max === null || field.constraints.max === undefined
-          ? localizer.message("ui.saves.editor.invalidInteger")
-          : localizer.message("ui.saves.editor.invalidIntegerRange", {
-              max: Number(field.constraints.max).toLocaleString(localizer.locale),
-              min: Number(
-                field.constraints.min ?? (field.kind === "signed_integer" ? -Number.MAX_SAFE_INTEGER : 0),
-              ).toLocaleString(localizer.locale),
-            });
-      if (!text.trim()) return rangeMessage();
-      /* Plain digits only: Number() would also accept `0x10`, `1e3` and `1.0`. */
-      const number = /^-?\d+$/.test(text.trim()) ? Number(text) : Number.NaN;
-      const minimum = field.constraints.min ?? (field.kind === "signed_integer" ? -Number.MAX_SAFE_INTEGER : 0);
-      if (
-        !Number.isSafeInteger(number) ||
-        number < minimum ||
-        number > (field.constraints.max ?? Number.MAX_SAFE_INTEGER)
-      ) {
-        return rangeMessage();
-      }
+    if (field.kind === "unsigned_integer" || field.kind === "signed_integer") {
+      const integerError = integerFieldError(field, text, localizer);
+      if (integerError) return integerError;
     }
     if (field.constraints.max_length !== null && text.length > field.constraints.max_length)
       return localizer.message("ui.saves.editor.tooLong");

@@ -165,20 +165,23 @@ impl Layout {
     /// Flags laid out bit by bit from `offset`, one per name in `names`.
     fn flags(
         &self,
-        fields: &mut Vec<FieldDefinition>,
         prefix: &str,
         title: &str,
         offset: usize,
         names: &[&str],
-    ) {
-        for (index, name) in names.iter().enumerate() {
-            fields.push(self.flag(
-                &format!("character_{index}.{prefix}"),
-                &format!("{name} {title}"),
-                offset + index / 8,
-                (index % 8) as u8,
-            ));
-        }
+    ) -> Vec<FieldDefinition> {
+        names
+            .iter()
+            .enumerate()
+            .map(|(index, name)| {
+                self.flag(
+                    &format!("character_{index}.{prefix}"),
+                    &format!("{name} {title}"),
+                    offset + index / 8,
+                    (index % 8) as u8,
+                )
+            })
+            .collect()
     }
 
     fn key_config(
@@ -260,8 +263,7 @@ impl Layout {
 }
 
 fn tekken_2_fields(layout: &Layout) -> Vec<FieldDefinition> {
-    let mut fields = Vec::new();
-    layout.flags(&mut fields, "unlocked", "unlocked", 1, TEKKEN_2_CHARACTERS);
+    let mut fields = layout.flags("unlocked", "unlocked", 1, TEKKEN_2_CHARACTERS);
     for (index, name) in TEKKEN_2_CHARACTERS.iter().enumerate() {
         let (offset, bit) = match index {
             0 => (7, 7),
@@ -316,8 +318,7 @@ fn tekken_2_fields(layout: &Layout) -> Vec<FieldDefinition> {
 }
 
 fn tekken_3_fields(layout: &Layout) -> Vec<FieldDefinition> {
-    let mut fields = Vec::new();
-    layout.flags(&mut fields, "unlocked", "unlocked", 1, TEKKEN_3_CHARACTERS);
+    let mut fields = layout.flags("unlocked", "unlocked", 1, TEKKEN_3_CHARACTERS);
     for &index in TEKKEN_3_COSTUMES {
         fields.push(layout.flag(
             &format!("character_{index}.costume_unlocked"),
@@ -326,13 +327,12 @@ fn tekken_3_fields(layout: &Layout) -> Vec<FieldDefinition> {
             (index % 8) as u8,
         ));
     }
-    layout.flags(
-        &mut fields,
+    fields.extend(layout.flags(
         "arcade_completed",
         "arcade completed",
         9,
         TEKKEN_3_CHARACTERS,
-    );
+    ));
     fields.extend([
         layout.flag(
             "tekken_ball_mode_unlocked",
@@ -427,14 +427,20 @@ fn tekken_3_fields(layout: &Layout) -> Vec<FieldDefinition> {
     fields
 }
 
-fn definition(
-    id: &str,
-    title: &str,
-    region: &str,
+struct Edition {
+    id: &'static str,
+    title: &'static str,
+    region: &'static str,
     product: &'static str,
-    block: usize,
-    fields: Vec<FieldDefinition>,
-) -> GameDefinition {
+}
+
+fn definition(edition: &Edition, block: usize, fields: Vec<FieldDefinition>) -> GameDefinition {
+    let Edition {
+        id,
+        title,
+        region,
+        product,
+    } = *edition;
     let base = block * BLOCK_SIZE;
     let mut game = playstation_card::definition(id, title, region, product, block, 1, fields);
     game.runtime.codec = Some(runtime::ByteCodec {
@@ -470,28 +476,26 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             ("usa", "SLUS-00213"),
             ("japan", "SLPS-00300"),
         ] {
-            games.push(definition(
-                "tekken-2",
-                "Tekken 2",
+            let edition = Edition {
+                id: "tekken-2",
+                title: "Tekken 2",
                 region,
                 product,
-                block,
-                tekken_2_fields(&layout),
-            ));
+            };
+            games.push(definition(&edition, block, tekken_2_fields(&layout)));
         }
         for (region, product) in [
             ("europe-australia", "SCES-01237"),
             ("usa", "SLUS-00402"),
             ("japan", "SLPS-01300"),
         ] {
-            games.push(definition(
-                "tekken-3",
-                "Tekken 3",
+            let edition = Edition {
+                id: "tekken-3",
+                title: "Tekken 3",
                 region,
                 product,
-                block,
-                tekken_3_fields(&layout),
-            ));
+            };
+            games.push(definition(&edition, block, tekken_3_fields(&layout)));
         }
     }
     build(games, BTreeMap::new(), true)

@@ -206,59 +206,83 @@ struct Derived {
     shuttle_island: u8,
 }
 
-fn derive(bytes: &[u8]) -> Derived {
-    let mut cleared = [0u32; 4];
-    let mut medals = [0u32; 4];
-    let mut earth_medals = [0u32; 4];
-    let scientists = bytes[SCIENTISTS].count_ones();
-    let time_attack = bytes[GLOBAL_PROGRESSION] >= TIME_ATTACK_UNLOCKED;
+/// Per-medal-grade level counts the derived values are computed from.
+#[derive(Default)]
+struct Tally {
+    cleared: [u32; 4],
+    medals: [u32; 4],
+    earth_medals: [u32; 4],
+}
+
+fn tally_levels(bytes: &[u8]) -> Tally {
+    let mut tally = Tally::default();
     for level in &LEVELS {
         let progression = bytes[level.progression_offset()];
         if level.kind <= 2 && (1..=5).contains(&progression) {
-            cleared[usize::from(level.kind)] += 1;
+            tally.cleared[usize::from(level.kind)] += 1;
         }
         if level.index == SHUTTLE_CLEAR && (1..=5).contains(&progression) {
-            cleared[3] += 1;
+            tally.cleared[3] += 1;
         }
         if (1..=4).contains(&progression) {
             let slot = usize::from(progression) - 1;
             if level.kind != 4 || level.index == SHUTTLE_CLEAR {
-                earth_medals[slot] += 1;
+                tally.earth_medals[slot] += 1;
             }
-            medals[slot] += 1;
+            tally.medals[slot] += 1;
         }
     }
-    let progression = if time_attack {
-        match (medals[2] + medals[3], medals[3]) {
+    tally
+}
+
+fn derive_progression(bytes: &[u8], tally: &Tally, time_attack: bool) -> u8 {
+    let Tally {
+        cleared,
+        medals,
+        earth_medals,
+    } = tally;
+    if time_attack {
+        return match (medals[2] + medals[3], medals[3]) {
             (57, 57) => 0xd,
             (57, _) => 0xc,
             _ => 0xb,
-        }
-    } else {
-        let moon_cleared = (1..=5).contains(&bytes[PROGRESSION_BASE + MOON]);
-        let stages = [
-            cleared[0] == 5,
-            cleared[1] == 8,
-            cleared[2] == 7,
-            scientists == 6,
-            cleared[3] == 1,
-            moon_cleared,
-            earth_medals[2] + earth_medals[3] == 52,
-            medals[2] + medals[3] == 57,
-        ];
-        // Each stage only counts when every earlier one is met; the scientists stage skips value 5.
-        let reached = stages.iter().take_while(|met| **met).count();
-        match reached {
-            0..=3 => reached as u8 + 1,
-            _ => reached as u8 + 2,
-        }
-    };
-    let total_cleared: u32 = cleared.iter().sum();
+        };
+    }
+    let moon_cleared = (1..=5).contains(&bytes[PROGRESSION_BASE + MOON]);
+    let stages = [
+        cleared[0] == 5,
+        cleared[1] == 8,
+        cleared[2] == 7,
+        bytes[SCIENTISTS].count_ones() == 6,
+        cleared[3] == 1,
+        moon_cleared,
+        earth_medals[2] + earth_medals[3] == 52,
+        medals[2] + medals[3] == 57,
+    ];
+    // Each stage only counts when every earlier one is met; the scientists stage skips value 5.
+    let reached = stages.iter().take_while(|met| **met).count();
+    match reached {
+        0..=3 => reached as u8 + 1,
+        _ => reached as u8 + 2,
+    }
+}
+
+fn derive_points(tally: &Tally, time_attack: bool) -> u32 {
+    let medals = &tally.medals;
+    let total_cleared: u32 = tally.cleared.iter().sum();
     let mut points = total_cleared * 3 * if time_attack { 2 } else { 1 };
     points += medals[0] + medals[1] * 2 + medals[2] * 3 + medals[3] * 4;
     if points == 354 {
         points = 360;
     }
+    points
+}
+
+fn derive(bytes: &[u8]) -> Derived {
+    let tally = tally_levels(bytes);
+    let time_attack = bytes[GLOBAL_PROGRESSION] >= TIME_ATTACK_UNLOCKED;
+    let progression = derive_progression(bytes, &tally, time_attack);
+    let points = derive_points(&tally, time_attack);
     let flag = |met: bool| if met { 5 } else { 0 };
     Derived {
         progression,

@@ -137,12 +137,27 @@ impl Runtime {
         if size == 0 || size > MAX_SAVE_SIZE {
             return Err(invalid("logical_size exceeds the schema limit"));
         }
+        self.validate_layout(save_size, size)?;
+        self.validate_slots(save_size)?;
+        self.validate_metadata()?;
+        self.validate_checks(size)?;
+        self.validate_recognition(size)?;
+        self.validate_known_hashes()?;
+        self.validate_recovery()?;
+        self.validate_effects(size)
+    }
+
+    fn validate_layout(&self, save_size: usize, size: usize) -> Result<()> {
         if let Some(layout) = &self.layout {
             layout.validate(save_size, size)?;
         }
         if self.layout.is_none() && size != save_size {
             return Err(invalid("logical_size requires a layout"));
         }
+        Ok(())
+    }
+
+    fn validate_slots(&self, save_size: usize) -> Result<()> {
         if let Some(slots) = &self.controller_pak_slots
             && (self.controller_pak.is_none()
                 || slots.note_size == 0
@@ -157,6 +172,10 @@ impl Runtime {
         {
             return Err(invalid("a slot mask must fit equal slots of the save"));
         }
+        Ok(())
+    }
+
+    fn validate_metadata(&self) -> Result<()> {
         for text in [
             &self.family,
             &self.handler_id,
@@ -168,6 +187,10 @@ impl Runtime {
         {
             bounded_text(text, "game metadata")?;
         }
+        Ok(())
+    }
+
+    fn validate_checks(&self, size: usize) -> Result<()> {
         for checks in [&self.checks, &self.document_checks, &self.edit_checks] {
             if checks.len() > MAX_COMPONENTS {
                 return Err(invalid("game checks exceed 4096 entries"));
@@ -176,6 +199,10 @@ impl Runtime {
                 check.validate(size)?;
             }
         }
+        Ok(())
+    }
+
+    fn validate_recognition(&self, size: usize) -> Result<()> {
         if let Some(recognition) = &self.recognition {
             if recognition.checks.len() > MAX_COMPONENTS || recognition.reasons.len() > 16 {
                 return Err(invalid("recognition rules exceed their limits"));
@@ -184,6 +211,10 @@ impl Runtime {
                 check.validate(size)?;
             }
         }
+        Ok(())
+    }
+
+    fn validate_known_hashes(&self) -> Result<()> {
         if self.known_rom_sha1.len() > MAX_COMPONENTS || self.checksum_sizes.len() > MAX_COMPONENTS
         {
             return Err(invalid("game metadata arrays exceed 4096 entries"));
@@ -195,33 +226,42 @@ impl Runtime {
                 ));
             }
         }
-        if let Some(recovery) = &self.recovery {
-            bounded_text(&recovery.no_valid.code, "recovery error code")?;
-            bounded_text(&recovery.no_valid.message, "recovery error message")?;
-            for outcome in [
-                &recovery.incomplete,
-                &recovery.damaged,
-                &recovery.unrecoverable,
-                &recovery.differing,
-            ]
-            .into_iter()
-            .flatten()
+        Ok(())
+    }
+
+    fn validate_recovery(&self) -> Result<()> {
+        let Some(recovery) = &self.recovery else {
+            return Ok(());
+        };
+        bounded_text(&recovery.no_valid.code, "recovery error code")?;
+        bounded_text(&recovery.no_valid.message, "recovery error message")?;
+        for outcome in [
+            &recovery.incomplete,
+            &recovery.damaged,
+            &recovery.unrecoverable,
+            &recovery.differing,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            for error in [&outcome.issue, &outcome.edit_error, &outcome.parse_error]
+                .into_iter()
+                .flatten()
             {
-                for error in [&outcome.issue, &outcome.edit_error, &outcome.parse_error]
-                    .into_iter()
-                    .flatten()
-                {
-                    bounded_text(&error.code, "recovery error code")?;
-                    bounded_text(&error.message, "recovery error message")?;
-                }
-                for text in [&outcome.warning, &outcome.field_warning]
-                    .into_iter()
-                    .flatten()
-                {
-                    bounded_text(text, "recovery warning")?;
-                }
+                bounded_text(&error.code, "recovery error code")?;
+                bounded_text(&error.message, "recovery error message")?;
+            }
+            for text in [&outcome.warning, &outcome.field_warning]
+                .into_iter()
+                .flatten()
+            {
+                bounded_text(text, "recovery warning")?;
             }
         }
+        Ok(())
+    }
+
+    fn validate_effects(&self, size: usize) -> Result<()> {
         if self.before_edit.len() > MAX_COMPONENTS || self.after_edit.len() > MAX_COMPONENTS {
             return Err(invalid("game write effects exceed 4096 entries"));
         }

@@ -78,6 +78,20 @@ const documentResult = (fields) => ({
     warnings: [],
   },
 });
+const toggle = (id: string, label: string, kind = "bitfield_boolean") => ({
+  constraints: { choices: [], max: null, max_length: null, min: null },
+  description: label,
+  editable: true,
+  encoding: null,
+  id,
+  kind,
+  label,
+  section_id: 0,
+  step: null,
+  value: { bool: false },
+  warnings: [],
+});
+
 const textField = (overrides = {}) => ({
   constraints: { choices: [], max: null, max_length: 8, min: null },
   description: "Trainer name",
@@ -543,19 +557,6 @@ describe("SaveEditor", () => {
   });
 
   it("shows a toggle's id only when it differs from its label", async () => {
-    const toggle = (id: string, label: string) => ({
-      constraints: { choices: [], max: null, max_length: null, min: null },
-      description: label,
-      editable: true,
-      encoding: null,
-      id,
-      kind: "bitfield_boolean",
-      label,
-      section_id: 0,
-      step: null,
-      value: { bool: false },
-      warnings: [],
-    });
     inspectSave.mockResolvedValueOnce(
       documentResult([textField(), toggle("options.region_map_zoom", "Region map zoom"), toggle("flags.rtc", "Clock")]),
     );
@@ -571,24 +572,7 @@ describe("SaveEditor", () => {
   });
 
   it("hides a toggle's raw id in Simple mode", async () => {
-    inspectSave.mockResolvedValueOnce(
-      documentResult([
-        textField(),
-        {
-          constraints: { choices: [], max: null, max_length: null, min: null },
-          description: "Clock",
-          editable: true,
-          encoding: null,
-          id: "flags.rtc",
-          kind: "bitfield_boolean",
-          label: "Clock",
-          section_id: 0,
-          step: null,
-          value: { bool: false },
-          warnings: [],
-        },
-      ]),
-    );
+    inspectSave.mockResolvedValueOnce(documentResult([textField(), toggle("flags.rtc", "Clock")]));
     const { container } = render(<SaveEditor onSessionChange={vi.fn()} />);
     await chooseFile();
     expect(screen.getByRole("checkbox", { name: "Clock" })).toBeTruthy();
@@ -596,24 +580,7 @@ describe("SaveEditor", () => {
   });
 
   it("shows a lone yes/no field as a switch and writes the change", async () => {
-    inspectSave.mockResolvedValueOnce(
-      documentResult([
-        textField(),
-        {
-          constraints: { choices: [], max: null, max_length: null, min: null },
-          description: "Clock",
-          editable: true,
-          encoding: null,
-          id: "options.rtc",
-          kind: "boolean",
-          label: "Clock",
-          section_id: 0,
-          step: null,
-          value: { bool: false },
-          warnings: [],
-        },
-      ]),
-    );
+    inspectSave.mockResolvedValueOnce(documentResult([textField(), toggle("options.rtc", "Clock", "boolean")]));
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await chooseFile();
     const clock = screen.getByRole("switch", { name: "Clock" });

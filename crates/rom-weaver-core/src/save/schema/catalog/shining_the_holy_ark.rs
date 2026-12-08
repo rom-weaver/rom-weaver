@@ -389,6 +389,25 @@ mod tests {
             .clone()
     }
 
+    fn assert_slot_edits_only_itself(bytes: &[u8], slots: usize, slot: usize) {
+        let (document, same) = slot_call(bytes, slot, &[]).unwrap();
+        assert_eq!(gold(&document), SaveValue::U32((slot as u32 + 1) * 1000));
+        assert!(same.is_none_or(|out| out == bytes));
+        let (_, edited) = slot_call(bytes, slot, &[edit("gold", 77)]).unwrap();
+        let edited = edited.unwrap();
+        for other in 0..slots {
+            let (document, _) = slot_call(&edited, other, &[]).unwrap();
+            let expected = if other == slot {
+                77
+            } else {
+                (other as u32 + 1) * 1000
+            };
+            assert_eq!(gold(&document), SaveValue::U32(expected));
+        }
+        let changed = edited.iter().zip(bytes).filter(|(a, b)| a != b).count();
+        assert!(changed > 0 && changed <= 8, "{changed} bytes changed");
+    }
+
     #[test]
     fn each_slot_edits_only_its_own_file_in_name_order() {
         assert_eq!(SLOTS, 9);
@@ -400,22 +419,7 @@ mod tests {
             for interleave in [false, true] {
                 let bytes = multi_image(names, interleave);
                 for slot in 0..names.len() {
-                    let (document, same) = slot_call(&bytes, slot, &[]).unwrap();
-                    assert_eq!(gold(&document), SaveValue::U32((slot as u32 + 1) * 1000));
-                    assert!(same.is_none_or(|out| out == bytes));
-                    let (_, edited) = slot_call(&bytes, slot, &[edit("gold", 77)]).unwrap();
-                    let edited = edited.unwrap();
-                    for other in 0..names.len() {
-                        let (document, _) = slot_call(&edited, other, &[]).unwrap();
-                        let expected = if other == slot {
-                            77
-                        } else {
-                            (other as u32 + 1) * 1000
-                        };
-                        assert_eq!(gold(&document), SaveValue::U32(expected));
-                    }
-                    let changed = edited.iter().zip(&bytes).filter(|(a, b)| a != b).count();
-                    assert!(changed > 0 && changed <= 8, "{changed} bytes changed");
+                    assert_slot_edits_only_itself(&bytes, names.len(), slot);
                 }
                 assert_eq!(
                     error_code(slot_call(&bytes, names.len(), &[]).map(|(_, out)| out)),

@@ -122,6 +122,20 @@ fn tales_of_phantasia_ids() -> Vec<String> {
         .collect()
 }
 
+fn block_ids(games: &[(&str, &[&str])]) -> Vec<String> {
+    let mut ids = Vec::new();
+    for block in 1..=15 {
+        for (game, regions) in games {
+            ids.extend(
+                regions
+                    .iter()
+                    .map(|region| format!("{game}-{region}-block-{block}")),
+            );
+        }
+    }
+    ids
+}
+
 #[test]
 fn registry_lists_every_game_with_format_metadata() {
     let definitions = SaveGameRegistry::default().definitions();
@@ -282,26 +296,18 @@ fn registry_lists_every_game_with_format_metadata() {
         (1..=4).map(move |slot| format!("blast-corps-controller-pak-{region}-slot-{slot}"))
     }));
     expected.push("super-smash-bros-canonical-sram".into());
-    for block in 1..=15 {
-        for (game, regions) in [
-            ("tekken", &["europe", "usa", "japan"][..]),
-            ("rayman", &["europe", "usa", "japan"][..]),
-            (
-                "castlevania-symphony-of-the-night",
-                &["europe", "usa", "japan", "asia"][..],
-            ),
-            (
-                "grandia",
-                &["europe", "usa", "japan", "france", "germany"][..],
-            ),
-        ] {
-            expected.extend(
-                regions
-                    .iter()
-                    .map(|region| format!("{game}-{region}-block-{block}")),
-            );
-        }
-    }
+    expected.extend(block_ids(&[
+        ("tekken", &["europe", "usa", "japan"][..]),
+        ("rayman", &["europe", "usa", "japan"][..]),
+        (
+            "castlevania-symphony-of-the-night",
+            &["europe", "usa", "japan", "asia"][..],
+        ),
+        (
+            "grandia",
+            &["europe", "usa", "japan", "france", "germany"][..],
+        ),
+    ]));
     expected.extend((1..=4).map(|slot| format!("paper-mario-canonical-flashram-file-{slot}")));
     expected
         .extend((1..=3).map(|slot| format!("zelda-ocarina-of-time-canonical-sram-file-{slot}")));
@@ -338,40 +344,32 @@ fn registry_lists_every_game_with_format_metadata() {
         .map(str::to_owned),
     );
     expected.extend((1..=3).map(|slot| format!("banjo-kazooie-canonical-eeprom-file-{slot}")));
-    for block in 1..=15 {
-        for (game, regions) in [
-            (
-                "final-fantasy-vii",
-                &[
-                    "europe",
-                    "usa",
-                    "japan",
-                    "japan-international",
-                    "france",
-                    "germany",
-                    "spain",
-                ][..],
-            ),
-            (
-                "final-fantasy-viii",
-                &[
-                    "europe-australia",
-                    "usa",
-                    "japan",
-                    "france",
-                    "germany",
-                    "italy",
-                    "spain",
-                ][..],
-            ),
-        ] {
-            expected.extend(
-                regions
-                    .iter()
-                    .map(|region| format!("{game}-{region}-block-{block}")),
-            );
-        }
-    }
+    expected.extend(block_ids(&[
+        (
+            "final-fantasy-vii",
+            &[
+                "europe",
+                "usa",
+                "japan",
+                "japan-international",
+                "france",
+                "germany",
+                "spain",
+            ][..],
+        ),
+        (
+            "final-fantasy-viii",
+            &[
+                "europe-australia",
+                "usa",
+                "japan",
+                "france",
+                "germany",
+                "italy",
+                "spain",
+            ][..],
+        ),
+    ]));
     expected.extend(["fire-emblem-the-blazing-blade", "azure-dreams"].map(str::to_owned));
     expected.extend(crash_bandicoot_ids());
     for block in 1..=15 {
@@ -461,18 +459,10 @@ fn registry_lists_every_game_with_format_metadata() {
         ["europe", "usa", "japan"]
             .map(|region| format!("mystical-ninja-starring-goemon-controller-pak-{region}")),
     );
-    for block in 1..=15 {
-        for (game, regions) in [
-            ("tekken-2", &["europe", "usa", "japan"][..]),
-            ("tekken-3", &["europe-australia", "usa", "japan"][..]),
-        ] {
-            expected.extend(
-                regions
-                    .iter()
-                    .map(|region| format!("{game}-{region}-block-{block}")),
-            );
-        }
-    }
+    expected.extend(block_ids(&[
+        ("tekken-2", &["europe", "usa", "japan"][..]),
+        ("tekken-3", &["europe-australia", "usa", "japan"][..]),
+    ]));
     expected.extend(
         [
             "shining-force-3-scenario-1",
