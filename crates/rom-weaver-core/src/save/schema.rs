@@ -10,6 +10,7 @@ mod schema_catalog_tests;
 mod tests;
 use controller_pak::{ControllerPakNote, NoteLookup};
 use generation::{Generation, GenerationDefinition};
+use saturn_backup_ram::{FileLookup, SaturnBackupFile};
 #[cfg(test)]
 #[path = "../../tests/unit/schema_controller_pak.rs"]
 mod controller_pak_tests;
@@ -18,6 +19,7 @@ pub mod rules;
 #[cfg(test)]
 mod rules_tests;
 pub mod runtime;
+mod saturn_backup_ram;
 #[cfg(test)]
 #[path = "../../tests/unit/schema_snes.rs"]
 mod snes_tests;
@@ -208,11 +210,26 @@ impl SchemaSaveHandler {
         result.document.save_size = input.bytes.len() as u32;
         if let Some(bytes) = &mut result.bytes {
             bytes.extend_from_slice(&windowed.bytes[normalized.bytes.len()..]);
-            if let Some(note) = note {
-                *bytes = note.write(&input.bytes, bytes)?;
+            if let Some(container) = note {
+                *bytes = container.write(&input.bytes, bytes)?;
             }
         }
         Ok(result)
+    }
+}
+
+/// The container a game's bytes were cut from; it writes the edited bytes back in place.
+enum SaveWindow {
+    Pak(ControllerPakNote),
+    Saturn(SaturnBackupFile),
+}
+
+impl SaveWindow {
+    fn write(&self, container: &[u8], edited: &[u8]) -> Result<Vec<u8>> {
+        match self {
+            Self::Pak(note) => note.write(container, edited),
+            Self::Saturn(file) => file.write(container, edited),
+        }
     }
 }
 
@@ -566,6 +583,14 @@ impl GameSchema {
                         .is_some()
                         .then_some(controller_pak::PAK_SIZE),
                 )
+                .chain(
+                    self.runtime
+                        .saturn_backup_file
+                        .is_some()
+                        .then_some(saturn_backup_ram::SIZES)
+                        .into_iter()
+                        .flatten(),
+                )
                 .map(|size| size as u32)
                 .collect(),
             known_rom_sha1: self.runtime.known_rom_sha1.clone(),
@@ -612,7 +637,10 @@ impl GameSchema {
     fn pak_window<'a>(
         &self,
         input: &'a SaveDetectionInput,
-    ) -> Result<(Cow<'a, SaveDetectionInput>, Option<ControllerPakNote>)> {
+    ) -> Result<(Cow<'a, SaveDetectionInput>, Option<SaveWindow>)> {
+        if let Some(name) = &self.runtime.saturn_backup_file {
+            return self.saturn_window(input, name);
+        }
         let Some(serial) = &self.runtime.controller_pak else {
             return Ok((Cow::Borrowed(input), None));
         };
@@ -633,7 +661,42 @@ impl GameSchema {
                     selected_game: input.selected_game.clone(),
                     rom_sha1: input.rom_sha1.clone(),
                 };
-                Ok((Cow::Owned(window), Some(note)))
+                Ok((Cow::Owned(window), Some(SaveWindow::Pak(note))))
+            }
+        }
+    }
+
+    /// Cuts the game's file out of a Saturn backup RAM dump. Only backup RAM images are accepted.
+    fn saturn_window<'a>(
+        &self,
+        input: &'a SaveDetectionInput,
+        name: &str,
+    ) -> Result<(Cow<'a, SaveDetectionInput>, Option<SaveWindow>)> {
+        match SaturnBackupFile::find(&input.bytes, name, self.save_size) {
+            FileLookup::NotBackupRam => Err(validation(
+                "save_backup_ram_invalid",
+                "the input is not a Saturn internal backup RAM image",
+            )),
+            FileLookup::Missing => Err(validation(
+                "save_file_missing",
+                "the backup RAM has no save file for this game",
+            )),
+            FileLookup::Ambiguous => Err(validation(
+                "save_file_ambiguous",
+                "the backup RAM has several save files for this game",
+            )),
+            FileLookup::TooShort => Err(validation(
+                "save_size_invalid",
+                "the backup RAM save file is smaller than the schema",
+            )),
+            FileLookup::Found(file) => {
+                trace!(game = %self.id, name, bytes = file.len(), "read a Saturn backup RAM file");
+                let window = SaveDetectionInput {
+                    bytes: file.read(&input.bytes),
+                    selected_game: input.selected_game.clone(),
+                    rom_sha1: input.rom_sha1.clone(),
+                };
+                Ok((Cow::Owned(window), Some(SaveWindow::Saturn(file))))
             }
         }
     }
