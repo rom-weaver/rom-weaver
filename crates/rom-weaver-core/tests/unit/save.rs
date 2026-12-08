@@ -439,6 +439,10 @@ fn registry_lists_every_game_with_format_metadata() {
         }
     }
     expected.extend(tales_of_phantasia_ids());
+    expected.extend(
+        ["europe", "usa", "japan"]
+            .map(|region| format!("mystical-ninja-starring-goemon-controller-pak-{region}")),
+    );
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {
         definition.platform == "gba"

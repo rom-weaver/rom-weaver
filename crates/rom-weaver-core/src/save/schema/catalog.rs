@@ -393,6 +393,7 @@ pub(in crate::save) mod mario_party_2;
 pub(in crate::save) mod mission_impossible;
 pub(in crate::save) mod mystic_quest_legend;
 pub(in crate::save) mod mystical_ninja_2_starring_goemon;
+pub(in crate::save) mod mystical_ninja_starring_goemon;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod playstation_card;
 pub(in crate::save) mod pokemon_generation_i;
@@ -538,6 +539,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_resident_evil::schemas());
             games.extend(ps1_silent_hill::schemas());
             games.extend(tales_of_phantasia::schemas());
+            games.extend(mystical_ninja_starring_goemon::schemas());
             games
         })
         .clone()
