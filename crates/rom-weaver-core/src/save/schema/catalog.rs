@@ -390,6 +390,7 @@ pub(in crate::save) mod lylat_wars;
 pub(in crate::save) mod mario_kart_64;
 pub(in crate::save) mod mario_party;
 pub(in crate::save) mod mario_party_2;
+pub(in crate::save) mod micro_machines_64_turbo;
 pub(in crate::save) mod mission_impossible;
 pub(in crate::save) mod mystic_quest_legend;
 pub(in crate::save) mod mystical_ninja_2_starring_goemon;
@@ -410,6 +411,7 @@ pub(in crate::save) mod ps1_resident_evil;
 pub(in crate::save) mod ps1_silent_hill;
 pub(in crate::save) mod ps1_single_block;
 pub(in crate::save) mod rare_eeprom;
+pub(in crate::save) mod rayman_2_the_great_escape;
 pub(in crate::save) mod rondo_of_blood;
 pub(in crate::save) mod secret_of_mana;
 pub(in crate::save) mod shining_force;
@@ -540,6 +542,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_silent_hill::schemas());
             games.extend(tales_of_phantasia::schemas());
             games.extend(mystical_ninja_starring_goemon::schemas());
+            games.extend(rayman_2_the_great_escape::schemas());
+            games.extend(micro_machines_64_turbo::schemas());
             games
         })
         .clone()
@@ -555,6 +559,64 @@ fn choices(entries: &[(&str, i64)]) -> Vec<FieldChoice> {
             value: *value,
         })
         .collect()
+}
+
+/// A numbered save slot whose fields exist only while the slot holds any non-zero byte.
+#[derive(Clone, Copy)]
+struct OccupiedSlot {
+    base: usize,
+    number: usize,
+    size: usize,
+}
+
+impl OccupiedSlot {
+    fn is_occupied(&self, bytes: &[u8]) -> bool {
+        bytes[self.base..self.base + self.size]
+            .iter()
+            .any(|byte| *byte != 0)
+    }
+
+    fn when_occupied(&self) -> rules::Condition {
+        let slot = *self;
+        rules::Condition::new(move |bytes| Ok(slot.is_occupied(bytes)))
+    }
+
+    fn field(&self, id: &str, label: &str, (offset, storage): (usize, Storage)) -> FieldDefinition {
+        let number = self.number;
+        let mut field = catalog_field(
+            &format!("slot_{number}.{id}"),
+            &format!("Slot {number}: {label}"),
+            self.base + offset,
+            storage,
+        );
+        field.behavior.present_when = Some(self.when_occupied());
+        field
+    }
+
+    fn bit_field(&self, id: &str, label: &str, (offset, bit): (usize, u8)) -> FieldDefinition {
+        self.field(id, label, (offset, Storage::Bit)).bit(bit)
+    }
+
+    /// An unsigned field limited to `0..=max`.
+    fn byte(&self, id: &str, label: &str, offset: usize, max: i64) -> FieldDefinition {
+        self.field(id, label, (offset, Storage::U8)).min(0).max(max)
+    }
+
+    /// A one-byte field limited to the choices' values.
+    fn choice(
+        &self,
+        id: &str,
+        label: &str,
+        offset: usize,
+        entries: &[(&str, i64)],
+    ) -> FieldDefinition {
+        let low = entries.iter().map(|(_, value)| *value).min().unwrap_or(0);
+        let high = entries.iter().map(|(_, value)| *value).max().unwrap_or(0);
+        self.field(id, label, (offset, Storage::U8))
+            .choices(choices(entries))
+            .min(low)
+            .max(high)
+    }
 }
 
 /// Edit check that rejects an edited save when any `(current, maximum)` pair has the current value above the maximum.

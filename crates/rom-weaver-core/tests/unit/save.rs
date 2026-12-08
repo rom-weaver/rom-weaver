@@ -443,6 +443,13 @@ fn registry_lists_every_game_with_format_metadata() {
         ["europe", "usa", "japan"]
             .map(|region| format!("mystical-ninja-starring-goemon-controller-pak-{region}")),
     );
+    expected.extend(
+        ["europe", "usa"]
+            .map(|region| format!("rayman-2-the-great-escape-controller-pak-{region}")),
+    );
+    expected.extend(
+        ["europe", "usa"].map(|region| format!("micro-machines-64-turbo-controller-pak-{region}")),
+    );
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {
         definition.platform == "gba"

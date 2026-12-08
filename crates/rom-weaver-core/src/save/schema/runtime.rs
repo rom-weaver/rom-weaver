@@ -1,6 +1,7 @@
 use super::{
     layout::{Layout, Resolved},
     rules::{Check, Store},
+    slot_mask::SlotMask,
     *,
 };
 
@@ -17,6 +18,12 @@ pub struct Runtime {
     /// Four-byte note serial. When set, a Controller Pak input is read through the note that
     /// carries it; any other input is a raw save.
     pub controller_pak: Option<String>,
+    /// How many notes carrying the serial the save spans, each one slot of `save_size / n` bytes.
+    /// At most that many notes are read in table order and missing slots read as zeros; a pak with
+    /// more notes is rejected. Zero or one means a single note.
+    pub controller_pak_notes: usize,
+    /// Byte masking the game applies to each slot before saving.
+    pub slot_mask: Option<SlotMask>,
     pub layout: Option<Layout>,
     pub recognition: Option<Recognition>,
     pub checks: Vec<Check>,
@@ -97,6 +104,19 @@ impl Runtime {
         }
         if self.layout.is_none() && size != save_size {
             return Err(invalid("logical_size requires a layout"));
+        }
+        if self.controller_pak_notes > 1
+            && (self.controller_pak.is_none()
+                || !save_size.is_multiple_of(self.controller_pak_notes))
+        {
+            return Err(invalid(
+                "multi-note Controller Pak saves need a serial and equal slots",
+            ));
+        }
+        if let Some(mask) = &self.slot_mask
+            && (!mask.validate() || !save_size.is_multiple_of(mask.slot_size))
+        {
+            return Err(invalid("a slot mask must fit equal slots of the save"));
         }
         for text in [
             &self.family,
