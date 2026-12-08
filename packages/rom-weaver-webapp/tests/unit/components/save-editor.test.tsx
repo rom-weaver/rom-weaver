@@ -765,6 +765,48 @@ describe("SaveEditor", () => {
     fireEvent.change(screen.getByLabelText("Output filename"), { target: { value: "other" } });
     await waitFor(() => expect(archive.dispose).toHaveBeenCalled());
   });
+  it("packs the written save in the new format when compression changes after a write", async () => {
+    const written = writtenOutput();
+    const zip = { dispose: vi.fn(), fileName: "archive.zip", saveAs: vi.fn() };
+    const sevenZip = { dispose: vi.fn(), fileName: "archive.7z", saveAs: vi.fn() };
+    setSaveFields.mockResolvedValueOnce({ output: written });
+    compressFiles.mockResolvedValueOnce(zip).mockResolvedValueOnce(sevenZip);
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
+    fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "zip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
+    await screen.findByRole("button", { name: "Download edited copy" });
+    fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "7z" } });
+    await waitFor(() => expect(zip.dispose).toHaveBeenCalled());
+    expect(written.dispose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
+    await waitFor(() => expect(sevenZip.saveAs).toHaveBeenCalledTimes(1));
+    expect(setSaveFields).toHaveBeenCalledTimes(1);
+    expect(compressFiles.mock.calls[1][1].output).toEqual(expect.objectContaining({ compression: "7z" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
+    expect(sevenZip.saveAs).toHaveBeenLastCalledWith({ fileName: "archive.7z", interactive: true });
+    expect(zip.saveAs).toHaveBeenCalledTimes(1);
+  });
+  it("packs the save written for Test when the next write uses ZIP", async () => {
+    inspectSave.mockResolvedValueOnce({
+      document: { ...documentResult([textField(), moneyField()]).document, save_size: 4 },
+    });
+    const written = writtenOutput();
+    const archive = { dispose: vi.fn(), fileName: "archive.zip", saveAs: vi.fn() };
+    setSaveFields.mockResolvedValueOnce({ output: written });
+    compressFiles.mockResolvedValueOnce(archive);
+    render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
+    await chooseFile();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
+    fireEvent.click(screen.getByRole("button", { name: "Choose ROM and test" }));
+    await waitFor(() => expect(stagePendingTestSave).toHaveBeenCalled());
+    fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "zip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
+    await waitFor(() => expect(archive.saveAs).toHaveBeenCalledTimes(1));
+    expect(setSaveFields).toHaveBeenCalledTimes(1);
+    expect(written.saveAs).not.toHaveBeenCalled();
+  });
   it("does not call a save downloaded when it was only written for Test", async () => {
     inspectSave.mockResolvedValueOnce({
       document: { ...documentResult([textField(), moneyField()]).document, save_size: 4 },

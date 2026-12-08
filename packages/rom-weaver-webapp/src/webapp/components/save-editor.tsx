@@ -607,7 +607,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       if (request === requestRef.current) setBusy(false);
     }
   };
-  const writeEditedSave = async (download = true): Promise<PublicOutput | undefined> => {
+  const writeEditedSave = async (publishNow = true): Promise<PublicOutput | undefined> => {
     if (!source || (!generated && assignments.length === 0) || hasErrors) return undefined;
     const { request, signal } = startRequest();
     setBusy(true);
@@ -630,7 +630,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       }
       outputRef.current = result.output;
       setOutput(result.output);
-      if (download) {
+      if (publishNow) {
         await publish(result.output);
       }
       return result.output;
@@ -681,13 +681,15 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       await writeEditedSave();
       return;
     }
+    const { request } = startRequest();
     setBusy(true);
+    setError("");
     try {
       await publish(output);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (request === requestRef.current) setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setBusy(false);
+      if (request === requestRef.current) setBusy(false);
     }
   };
   const downloadEditedSave = async () => {
@@ -1386,7 +1388,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
               formatValue: compression,
               onFormatChange: (value) => {
                 setCompression(value as SaveCompression);
-                clearOutput();
+                disposeZip();
+                setDownloaded(false);
               },
             }}
             disabled={busy}
