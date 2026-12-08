@@ -382,6 +382,7 @@ pub(in crate::save) mod game_boy_camera;
 pub(in crate::save) mod golden_sun;
 pub(in crate::save) mod goldeneye_007;
 pub(in crate::save) mod gran_turismo;
+pub(in crate::save) mod holy_magic_century;
 pub(in crate::save) mod kingdom_hearts_chain_of_memories;
 pub(in crate::save) mod kirbys_adventure;
 pub(in crate::save) mod konami_krazy_racers;
@@ -539,6 +540,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_resident_evil::schemas());
             games.extend(ps1_silent_hill::schemas());
             games.extend(tales_of_phantasia::schemas());
+            games.extend(holy_magic_century::schemas());
             games.extend(mystical_ninja_starring_goemon::schemas());
             games
         })

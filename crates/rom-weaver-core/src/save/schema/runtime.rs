@@ -17,6 +17,9 @@ pub struct Runtime {
     /// Four-byte note serial. When set, a Controller Pak input is read through the note that
     /// carries it; any other input is a raw save.
     pub controller_pak: Option<String>,
+    /// With `controller_pak`: the note length in bytes of a game that keeps one slot per note. The
+    /// schema sees every such note joined in note-table order, zero-padded to its save size.
+    pub controller_pak_slot_size: Option<usize>,
     pub layout: Option<Layout>,
     pub recognition: Option<Recognition>,
     pub checks: Vec<Check>,
