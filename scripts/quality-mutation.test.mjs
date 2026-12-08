@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
-import { mutationArgs, mutationSummary, runMutation } from "./quality-mutation.mjs";
+import { linuxTestRunnerEnv, mutationArgs, mutationSummary, runMutation } from "./quality-mutation.mjs";
 const outcome = (summary) => ({
   scenario: { Mutant: { file: "src/parser.rs", line: 42 } },
   summary,
@@ -125,12 +125,34 @@ test("QUALITY_MUTATION_JOBS overrides cargo-mutants worker count and rejects non
       run: runner,
       output,
       env: { QUALITY_MUTATION_JOBS: "1" },
+      platform: "linux",
     }),
     0,
   );
   const jobsIndex = capturedArgs.indexOf("--jobs");
   assert.equal(capturedArgs[jobsIndex + 1], "1");
   assert.equal(capturedOptions.timeout, 330 * 60 * 1000);
+  assert.ok(
+    capturedOptions.env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER.endsWith(
+      "quality-mutation-runner.sh",
+    ),
+  );
+});
+
+test("Linux mutation runs cap test-binary address space unless disabled", () => {
+  const linuxEnv = linuxTestRunnerEnv({}, "linux");
+  assert.ok(linuxEnv.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER.endsWith("quality-mutation-runner.sh"));
+  assert.ok(linuxEnv.CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER.endsWith("quality-mutation-runner.sh"));
+  assert.deepEqual(linuxTestRunnerEnv({}, "darwin"), {});
+  assert.deepEqual(linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: "0" }, "linux"), {});
+  assert.throws(
+    () => linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: "-1" }, "linux"),
+    /memory limit/i,
+  );
+  assert.throws(
+    () => linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: "abc" }, "linux"),
+    /memory limit/i,
+  );
 });
 
 for (const result of [

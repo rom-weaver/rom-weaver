@@ -52,6 +52,26 @@ export function mutationSummary(report) {
 
 // Leave 30 minutes before the 360-minute CI shard timeout for setup and upload.
 const SUBPROCESS_TIMEOUT_MS = 330 * 60 * 1000;
+const LINUX_TEST_RUNNER = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "quality-mutation-runner.sh",
+);
+
+export function linuxTestRunnerEnv(env = process.env, platform = process.platform) {
+  const limit = env.QUALITY_MUTATION_MEM_LIMIT_KB;
+  if (limit !== undefined && !/^(?:0|[1-9]\d*)$/u.test(String(limit))) {
+    throw new Error("Mutation memory limit must be 0 or a positive integer in KiB");
+  }
+  if (platform !== "linux" || limit === "0") return {};
+  const runnerEnv = {};
+  if (!env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER) {
+    runnerEnv.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER = LINUX_TEST_RUNNER;
+  }
+  if (!env.CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER) {
+    runnerEnv.CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER = LINUX_TEST_RUNNER;
+  }
+  return runnerEnv;
+}
 
 export function mutationArgs({ diff, output, list = false, shard, jobs = "2" }) {
   const jobCount = String(jobs);
@@ -82,7 +102,12 @@ export function mutationArgs({ diff, output, list = false, shard, jobs = "2" }) 
 
 export function runMutation(
   argv,
-  { run = spawnSync, output = path.resolve(".agent/quality-mutation"), env = process.env } = {},
+  {
+    run = spawnSync,
+    output = path.resolve(".agent/quality-mutation"),
+    env = process.env,
+    platform = process.platform,
+  } = {},
 ) {
   const [mode = "broad", base = "origin/main"] = argv;
   if (!["broad", "diff", "list"].includes(mode))
@@ -129,6 +154,7 @@ export function runMutation(
       stdio: "inherit",
       env: {
         ...env,
+        ...linuxTestRunnerEnv(env, platform),
         CARGO_BUILD_JOBS: env.CARGO_BUILD_JOBS ?? "4",
         TMPDIR: output,
         TMP: output,

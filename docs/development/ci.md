@@ -880,6 +880,8 @@ The independent signals below target plausible incorrect implementations and cha
 
 Each `mutation-sweep` job has a 360-minute timeout, with up to 20 running at once. It sets `QUALITY_MUTATION_JOBS=1` for one `cargo-mutants` worker per 4-core runner. One worker prevents CPU and memory starvation.
 
+On Linux, `scripts/quality-mutation-runner.sh` caps each test binary at 6 GiB of address space. Set `QUALITY_MUTATION_MEM_LIMIT_KB` to override the limit, or `0` to disable it. Unbounded-allocation mutants then abort the test instead of crashing the runner.
+
 Scheduled and `all` sweeps share the `sweep` concurrency group. Single-shard and subset dispatches key their concurrency group on `mutation_shard`. Distinct shard dispatches do not cancel each other or an active sweep.
 
 Setting `mutation_only=true` on dispatch skips the non-mutation `assurance` and `browser` jobs.
