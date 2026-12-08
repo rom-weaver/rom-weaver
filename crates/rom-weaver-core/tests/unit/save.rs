@@ -302,6 +302,13 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.extend((1..=4).map(|slot| format!("paper-mario-canonical-flashram-file-{slot}")));
     expected
         .extend((1..=3).map(|slot| format!("zelda-ocarina-of-time-canonical-sram-file-{slot}")));
+    expected
+        .extend((1..=2).map(|file| format!("zelda-majoras-mask-canonical-flashram-file-{file}")));
+    for region in ["europe", "usa"] {
+        expected.extend(
+            (1..=4).map(|slot| format!("castlevania-{region}-canonical-eeprom-slot-{slot}")),
+        );
+    }
     expected.extend(
         [
             "wario-land-4",
