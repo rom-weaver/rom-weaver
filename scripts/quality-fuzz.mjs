@@ -7,6 +7,7 @@ import { runMain } from "./run-main.mjs";
 export const FUZZ_TARGETS = [
   "ips_apply",
   "save_parse",
+  "save_containers",
   "disc_sheet",
   "weave_parse",
   "dcp_zip",
