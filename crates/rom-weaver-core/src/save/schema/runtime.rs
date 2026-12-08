@@ -350,18 +350,22 @@ impl GameSchema {
         let bytes = resolved
             .as_ref()
             .map_or(input.bytes.as_slice(), |layout| layout.bytes.as_slice());
+        // Checks read the selected copies, so a save without one reports that first.
+        if resolved
+            .as_ref()
+            .is_some_and(|layout| layout.groups.iter().all(|group| group.selected.is_none()))
+        {
+            return Err(self.runtime.recovery.as_ref().map_or_else(
+                || validation("save_integrity_invalid", "the save has no valid copy"),
+                |policy| policy.no_valid.error(),
+            ));
+        }
         for check in &self.runtime.checks {
             check.run(bytes)?;
         }
         let mut output =
             self.parse_flat_document(&self.input(bytes.to_vec()), game, resolved.as_ref())?;
         if let Some(layout) = &resolved {
-            if layout.groups.iter().all(|group| group.selected.is_none()) {
-                return Err(self.runtime.recovery.as_ref().map_or_else(
-                    || validation("save_integrity_invalid", "the save has no valid copy"),
-                    |policy| policy.no_valid.error(),
-                ));
-            }
             output.integrity = SaveIntegrity {
                 state: SaveIntegrityState::Valid,
                 issues: Vec::new(),

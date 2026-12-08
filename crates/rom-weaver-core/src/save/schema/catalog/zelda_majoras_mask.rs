@@ -867,6 +867,21 @@ mod tests {
         assert!(apply(0, &bytes, &[edit("rupees", SaveValue::U32(1))]).is_err());
     }
 
+    // Upstream's USA dump: file 1 is word-swapped, file 2 was never saved.
+    #[test]
+    fn an_unused_file_reports_no_valid_copy() {
+        let mut bytes = swap_words(&fixture());
+        bytes[SLOT_SIZE..2 * SLOT_SIZE].fill(0xff);
+        bytes[OWL_BASES[1]..OWL_BASES[1] + SLOT_SIZE].fill(0);
+        let handler = schemas().remove(1);
+        let identity = handler.definitions().remove(0).identity;
+        let error = handler.parse(&input(&bytes), &identity).unwrap_err();
+        assert!(
+            error.to_string().contains("the save has no valid copy"),
+            "{error}"
+        );
+    }
+
     #[test]
     fn word_swapped_dumps_open_edit_and_keep_their_byte_order() {
         let mut canonical = fixture();
