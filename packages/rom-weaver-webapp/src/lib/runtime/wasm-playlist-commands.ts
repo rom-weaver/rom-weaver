@@ -55,17 +55,15 @@ const parsePlaylistPlan = (value: unknown): PlaylistDryRunPlan => {
   const discs = Array.isArray(plan?.discs) ? plan.discs.map(asRecord) : null;
   const renames = Array.isArray(plan?.renames) ? plan.renames.map(asRecord) : null;
   const bundle = Array.isArray(plan?.bundle) ? plan.bundle.map(asRecord) : null;
-  if (
-    !(
-      plan &&
-      isStringArray(plan.entries) &&
-      typeof plan.file_name === "string" &&
-      typeof plan.text === "string" &&
-      discs?.every(isPlannedDisc) &&
-      renames?.every(isPlannedRename) &&
-      bundle?.every(isPlannedBundleFile)
-    )
-  ) {
+  if (!(
+    plan &&
+    isStringArray(plan.entries) &&
+    typeof plan.file_name === "string" &&
+    typeof plan.text === "string" &&
+    discs?.every(isPlannedDisc) &&
+    renames?.every(isPlannedRename) &&
+    bundle?.every(isPlannedBundleFile)
+  )) {
     throw new Error("The playlist plan is missing or malformed.");
   }
   return plan as unknown as PlaylistDryRunPlan;
