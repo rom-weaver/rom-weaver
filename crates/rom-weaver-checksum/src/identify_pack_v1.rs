@@ -1614,4 +1614,209 @@ mod tests {
         let error = owner_error(&[vec![0], vec![]], 1, &[1], &hashes);
         assert!(error.contains("owner mapping is invalid"), "{error}");
     }
+
+    #[test]
+    fn role_and_upstream_codes_round_trip_every_variant() {
+        let roles = [
+            (PackComponentRole::PrimaryPayload, 0u8),
+            (PackComponentRole::DataTrack, 1),
+            (PackComponentRole::AudioTrack, 2),
+            (PackComponentRole::ArcadeRom, 3),
+            (PackComponentRole::Partition, 4),
+            (PackComponentRole::ContentFile, 5),
+            (PackComponentRole::DiskSide, 6),
+            (PackComponentRole::ChildDisc, 7),
+        ];
+        for (variant, code) in roles {
+            assert_eq!(role(variant), code);
+        }
+        let upstreams = [
+            (UpstreamSource::Libretro, 0u8),
+            (UpstreamSource::Redump, 1),
+            (UpstreamSource::NoIntro, 2),
+            (UpstreamSource::Tosec, 3),
+            (UpstreamSource::Mame, 4),
+            (UpstreamSource::Fbneo, 5),
+            (UpstreamSource::OpenGood, 6),
+            (UpstreamSource::Unknown, 255),
+        ];
+        for (variant, code) in upstreams {
+            assert_eq!(upstream(variant), code);
+        }
+
+        let games: Vec<PackGame> = roles
+            .iter()
+            .zip(upstreams.iter())
+            .enumerate()
+            .map(|(i, (&(comp_role, _), &(src, _)))| {
+                let mut g = game();
+                g.name = format!("Variant {i}");
+                g.upstream_source = src;
+                g.components[0].role = comp_role;
+                g.components[0].size = 1000 + i as u64;
+                g.components[0].crc32 = Some(format!("{:08x}", 0x1000_0000 + i));
+                g.components[0].sha1 = None;
+                g.components[0].md5 = None;
+                g.components[0].sha256 = None;
+                g
+            })
+            .collect();
+        let bytes = encode("Test", IdentifySource::Redump, "test-v1", &json!([]), games)
+            .expect("variant pack encodes");
+        let pack = ArtifactPack::parse(&bytes).expect("variant pack parses");
+        for (i, (&(comp_role, _), &(src, _))) in roles.iter().zip(upstreams.iter()).enumerate() {
+            let decoded = pack.game(i as u32).expect("decoded game exists");
+            assert_eq!(decoded.upstream_source, src);
+            assert_eq!(decoded.components[0].role, comp_role);
+        }
+    }
+
+    #[test]
+    fn cursor_and_strings_enforce_varint_count_string_and_trailing_bounds() {
+        // u64::MAX encodes as 9 bytes of 0xff followed by 0x01 (shift 63, x == 1).
+        let mut max_var = b"RWS5\x01".to_vec();
+        max_var.extend_from_slice(&[0xff; 9]);
+        max_var.push(0x01);
+        let mut cursor = Cursor::new(&max_var, b"RWS5").unwrap();
+        assert_eq!(cursor.var().unwrap(), u64::MAX);
+        cursor.finish().unwrap();
+
+        // Trailing bytes are rejected by finish().
+        let trailing = b"RWS5\x01\x00\x99";
+        let mut trailing_cursor = Cursor::new(trailing, b"RWS5").unwrap();
+        assert_eq!(trailing_cursor.var().unwrap(), 0);
+        assert!(
+            trailing_cursor
+                .finish()
+                .unwrap_err()
+                .to_string()
+                .contains("trailing")
+        );
+
+        // Count at MAX_COUNT is accepted; MAX_COUNT + 1 is rejected.
+        let mut at_max_count = b"RWS5\x01".to_vec();
+        at_max_count.extend_from_slice(&enc(MAX_COUNT as u64));
+        assert_eq!(
+            Cursor::new(&at_max_count, b"RWS5")
+                .unwrap()
+                .count()
+                .unwrap(),
+            MAX_COUNT
+        );
+        let mut over_max_count = b"RWS5\x01".to_vec();
+        over_max_count.extend_from_slice(&enc((MAX_COUNT + 1) as u64));
+        assert!(
+            Cursor::new(&over_max_count, b"RWS5")
+                .unwrap()
+                .count()
+                .unwrap_err()
+                .to_string()
+                .contains("exceeds limit")
+        );
+
+        // String length at MAX_STRING parses; MAX_STRING + 1 is rejected.
+        let mut at_max_str = b"RWS5\x01\x01".to_vec();
+        at_max_str.extend_from_slice(&enc(MAX_STRING as u64));
+        at_max_str.extend(std::iter::repeat_n(b'a', MAX_STRING));
+        assert_eq!(
+            Strings::parse(&at_max_str).unwrap().values[0].len(),
+            MAX_STRING
+        );
+
+        let mut over_max_str = b"RWS5\x01\x01".to_vec();
+        over_max_str.extend_from_slice(&enc((MAX_STRING + 1) as u64));
+        assert!(
+            Strings::parse(&over_max_str)
+                .err()
+                .expect("oversized string must fail")
+                .to_string()
+                .contains("too long")
+        );
+    }
+
+    #[test]
+    fn parse_components_and_owners_enforce_presence_flags_and_ascending_ids() {
+        let mut strings_bytes = b"RWS5\x01\x01".to_vec();
+        strings_bytes.extend_from_slice(&enc(5));
+        strings_bytes.extend_from_slice(b"a.bin");
+        let strings = Strings::parse(&strings_bytes).unwrap();
+        let hashes = [owner_hash(10)];
+
+        // Four components covering filename presence (0/1) and all 4 (required, discriminating) flag pairs.
+        let mut comp_bytes = b"RWC5\x01\x04".to_vec();
+        for (presence, flags) in [(0u8, 0u8), (1, 1), (0, 2), (1, 3)] {
+            comp_bytes.push(0); // hash id 0
+            comp_bytes.push(presence);
+            if presence & 1 != 0 {
+                comp_bytes.push(0); // string id 0
+            }
+            comp_bytes.push(0); // PrimaryPayload
+            comp_bytes.push(flags);
+        }
+        let (comps, _) = parse_components(&comp_bytes, &hashes, &strings).unwrap();
+        assert_eq!(comps[0].filename, None);
+        assert!(!comps[0].required && !comps[0].discriminating);
+        assert_eq!(comps[1].filename.as_deref(), Some("a.bin"));
+        assert!(comps[1].required && !comps[1].discriminating);
+        assert_eq!(comps[2].filename, None);
+        assert!(!comps[2].required && comps[2].discriminating);
+        assert_eq!(comps[3].filename.as_deref(), Some("a.bin"));
+        assert!(comps[3].required && comps[3].discriminating);
+
+        // Multi-owner ascending deltas: first id = 1, second delta = 2 -> [1, 3] within components = 4.
+        let ok_owners = b"RWO5\x01\x01\x02\x01\x02";
+        assert_eq!(parse_owners(ok_owners, 1, 4).unwrap(), vec![vec![1, 3]]);
+
+        // Zero delta on second entry (id == last) is not ascending and must fail.
+        let dup_owners = b"RWO5\x01\x01\x02\x01\x00";
+        assert!(
+            parse_owners(dup_owners, 1, 4)
+                .unwrap_err()
+                .to_string()
+                .contains("not ascending")
+        );
+
+        // Owner id equal to component count is out of range.
+        let oob_owners = b"RWO5\x01\x01\x01\x04";
+        assert!(
+            parse_owners(oob_owners, 1, 4)
+                .unwrap_err()
+                .to_string()
+                .contains("not ascending")
+        );
+    }
+
+    #[test]
+    fn real_artifact_pack_routes_second_game_through_artifact_match() {
+        use crate::artifact_match::{
+            ArtifactFingerprint, ArtifactMatchQuality, ArtifactMatchStatus, match_artifact,
+        };
+
+        let first = game();
+        let mut second = game();
+        second.name = "Second Game".to_string();
+        second.components[0].size = 2048;
+        second.components[0].crc32 = Some("22222222".to_string());
+        second.components[0].sha1 = None;
+        second.components[0].md5 = None;
+        second.components[0].sha256 = None;
+        let bytes = encode(
+            "Test",
+            IdentifySource::Redump,
+            "test-v1",
+            &json!([]),
+            vec![first, second],
+        )
+        .expect("pack encodes");
+        let pack = ArtifactPack::parse(&bytes).expect("pack parses");
+        let outcome = match_artifact(
+            &pack,
+            &ArtifactFingerprint::from_single_blob(2048, Some("22222222"), None, None),
+        )
+        .expect("match succeeds");
+        assert_eq!(outcome.status, ArtifactMatchStatus::Matched);
+        assert_eq!(outcome.quality, Some(ArtifactMatchQuality::Exact));
+        assert_eq!(outcome.matches.len(), 1);
+        assert_eq!(outcome.matches[0].name, "Second Game");
+    }
 }

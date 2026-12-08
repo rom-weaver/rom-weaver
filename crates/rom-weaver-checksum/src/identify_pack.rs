@@ -144,3 +144,71 @@ fn read_u64(bytes: &[u8], offset: usize) -> Result<u64> {
 pub(crate) fn invalid_pack(message: impl Into<String>) -> RomWeaverError {
     RomWeaverError::Validation(format!("invalid ROM identify pack: {}", message.into()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{is_pack, read_members_with_magic};
+    use crate::identify_pack_v1::PACK_V1_MAGIC;
+
+    #[test]
+    fn is_pack_detects_rwfp1_magic() {
+        assert!(is_pack(PACK_V1_MAGIC));
+        assert!(is_pack(b"RWFP1\x00\x00\x00\x00"));
+        assert!(!is_pack(b"RWFP"));
+        assert!(!is_pack(b"OTHER1234"));
+    }
+
+    #[test]
+    fn read_members_with_magic_enforces_header_and_count_bounds() {
+        // Exact header size with zero entries is valid; one byte shorter is rejected.
+        let mut empty = PACK_V1_MAGIC.to_vec();
+        empty.extend_from_slice(&0u32.to_le_bytes());
+        assert!(
+            read_members_with_magic(&empty, PACK_V1_MAGIC, "RWFP1")
+                .expect("empty pack parses")
+                .is_empty()
+        );
+        let short_header_err =
+            read_members_with_magic(&empty[..empty.len() - 1], PACK_V1_MAGIC, "RWFP1")
+                .expect_err("11-byte header must fail magic/header length check");
+        assert!(
+            short_header_err
+                .to_string()
+                .contains("pack magic does not match RWFP1"),
+            "{short_header_err}"
+        );
+        let shorter_than_magic_err = read_members_with_magic(b"RWFP1", PACK_V1_MAGIC, "RWFP1")
+            .expect_err("slice shorter than magic must fail without panicking");
+        assert!(
+            shorter_than_magic_err
+                .to_string()
+                .contains("pack magic does not match RWFP1"),
+            "{shorter_than_magic_err}"
+        );
+
+        // Wrong magic with full length is rejected even when length >= magic.len() + 4.
+        let mut wrong_magic = vec![b'X'; PACK_V1_MAGIC.len()];
+        wrong_magic.extend_from_slice(&0u32.to_le_bytes());
+        assert!(read_members_with_magic(&wrong_magic, PACK_V1_MAGIC, "RWFP1").is_err());
+
+        // Exact directory bound: 1 entry with empty name and empty payload takes 10 bytes (2 + 8).
+        let mut one_empty = PACK_V1_MAGIC.to_vec();
+        one_empty.extend_from_slice(&1u32.to_le_bytes());
+        one_empty.extend_from_slice(&0u16.to_le_bytes());
+        one_empty.extend_from_slice(&0u64.to_le_bytes());
+        let parsed = read_members_with_magic(&one_empty, PACK_V1_MAGIC, "RWFP1")
+            .expect("single empty-name empty-payload entry fits exact 10-byte directory bound");
+        assert_eq!(parsed.get(""), Some(&[].as_slice()));
+
+        // Claiming count = 2 with only 10 bytes remaining exceeds (bytes.len() - cursor) / 10 = 1.
+        let mut over_count = PACK_V1_MAGIC.to_vec();
+        over_count.extend_from_slice(&2u32.to_le_bytes());
+        over_count.extend_from_slice(&[0u8; 10]);
+        let error = read_members_with_magic(&over_count, PACK_V1_MAGIC, "RWFP1")
+            .expect_err("entry count past 10-byte minimum must fail");
+        assert!(
+            error.to_string().contains("count is out of range"),
+            "{error}"
+        );
+    }
+}

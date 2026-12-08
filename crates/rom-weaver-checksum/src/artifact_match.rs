@@ -331,7 +331,7 @@ fn verify_candidate(
         .map(|(_, component)| fingerprint_component_name(component))
         .collect();
 
-    let all_required_matched = required_matched == required_total && required_total > 0;
+    let all_required_matched = required_matched == required_total;
     let layout_matched = all_required_matched && unexpected.is_empty();
     let quality = if layout_matched {
         ArtifactMatchQuality::Exact

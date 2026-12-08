@@ -957,7 +957,7 @@ fn plan_gba_repair(header: &[u8], total_len: u64) -> Option<GbaRepair> {
 }
 
 fn plan_sega_repair(header: &[u8], total_len: u64) -> Option<SegaRepair> {
-    if total_len <= 0x18F || total_len < 0x200 || header.len() < 0x190 {
+    if total_len < 0x200 || header.len() < 0x190 {
         return None;
     }
     let sega_probe = &header[0x100..0x105];
@@ -1703,5 +1703,47 @@ mod tests {
         .expect_err("a missing source must fail");
         assert!(matches!(error, RomWeaverError::Io(_)), "{error}");
         assert!(rows.is_empty());
+    }
+
+    #[test]
+    fn n64_accumulator_computes_exact_cic_6102_crc_pair() {
+        let mut acc = N64Accumulator::new(N64ByteOrder::BigEndian, 0, 12);
+        let mut words = Vec::new();
+        for word in [0xFFFF_FFF0u32, 0x1234_5678, 0x8000_0001] {
+            words.extend_from_slice(&word.to_be_bytes());
+        }
+        acc.feed(0, &words);
+        assert_eq!(acc.crc_pair(), (0xe735_0dce, 0xa4f6_1f04));
+    }
+
+    #[test]
+    fn repair_planners_and_cic_detector_enforce_exact_length_boundaries() {
+        let mut sega = vec![0u8; 0x190];
+        sega[0x100..0x104].copy_from_slice(b"SEGA");
+        assert!(plan_sega_repair(&sega, 0x1FF).is_none());
+        assert!(plan_sega_repair(&sega[..0x18F], 0x200).is_none());
+        assert!(plan_sega_repair(&sega, 0x200).is_some());
+
+        let mut n64 = vec![0u8; 0x18];
+        n64[..4].copy_from_slice(&[0x80, 0x37, 0x12, 0x40]);
+        assert!(plan_n64_repair(&n64, 0x100_FFF).is_none());
+        assert!(plan_n64_repair(&n64[..0x17], 0x101_000).is_none());
+        assert!(plan_n64_repair(&n64, 0x101_000).is_some());
+
+        // Bootcode at [0x40..0x1000] requires header length >= 0x1000; last 4 bytes force
+        // IEEE CRC-32 0x90BB_6CB5 (CIC-6102) so 0x0FFF returns None and 0x1000 matches.
+        let mut n64_boot = vec![0u8; 0x1000];
+        n64_boot[0x0FFC..0x1000].copy_from_slice(&[0x89, 0x26, 0x79, 0xfb]);
+        assert!(detect_n64_cic(&n64_boot[..0x0FFF], N64ByteOrder::BigEndian).is_none());
+        assert_eq!(
+            detect_n64_cic(&n64_boot, N64ByteOrder::BigEndian),
+            Some(N64Cic::Cic6102)
+        );
+
+        // Strippable iNES header (16 bytes) requires total_len >= 16.
+        let mut ines = vec![0u8; 16];
+        ines[..4].copy_from_slice(b"NES\x1A");
+        assert!(detect_strippable_rom_header(&ines, 16, Some(".nes")).is_some());
+        assert!(detect_strippable_rom_header(&ines, 15, Some(".nes")).is_none());
     }
 }
