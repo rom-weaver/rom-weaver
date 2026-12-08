@@ -404,7 +404,7 @@ for (const [legacy, canonical] of [
   ["extract", "extract-files"],
   ["test-rom", "play-rom"],
 ]) {
-  for (const suffix of ["", "/", ".html", "/index.html", ...(legacy === "save-editor" ? [] : [".md"])]) {
+  for (const suffix of ["", "/", ".html", "/index.html", ".md"]) {
     const destination = `/${canonical}${suffix === ".md" ? ".md" : ""}`;
     assertIncludes(redirects, `/${legacy}${suffix} ${destination} 301`, `${legacy}${suffix} migration redirect`);
     assertIncludes(
@@ -500,7 +500,7 @@ for (const [label, html] of [
   ["apply", applyHtml],
   ["docs", read("docs.html")],
 ]) {
-  assertExcludes(html, 'href="/rom-save-editor"', `${label} hidden beta save editor link`);
+  assertIncludes(html, 'href="/rom-save-editor"', `${label} save editor link`);
   assertContainerHasNoHeadings(html, "side-nav", label);
 }
 // Home is the only current Project destination on the landing page.
@@ -800,16 +800,13 @@ for (const script of bundledScripts) {
     throw new Error(`${script} bundles the Markdown parser; guides must be rendered at build time`);
 }
 
-for (const [slug, title] of [
-  ["rom-save-editor", "Save Editor | rom-weaver"],
-  ["whats-new", "What's new | rom-weaver"],
-]) {
+for (const [slug, title] of [["whats-new", "What's new | rom-weaver"]]) {
   const html = read(`${slug}/index.html`);
   assertIncludes(html, `<title>${title}`, `${slug} title`);
   assertIncludes(html, `property="og:title" content="${title}`, `${slug} og:title`);
   assertIncludes(html, `name="twitter:title" content="${title}`, `${slug} twitter:title`);
 }
-for (const beta of ["whats-new", "rom-save-editor"]) {
+for (const beta of ["whats-new"]) {
   assertIncludes(read(`${beta}/index.html`), 'name="robots" content="noindex, nofollow"', `${beta} noindex`);
   assertIncludes(
     read(`${beta}/index.html`),
@@ -892,6 +889,23 @@ for (const weave of ["weave/index.html", "weave.html"]) {
     trimHtml,
     `name="robots" content="${production ? "index, follow" : "noindex, nofollow"}"`,
     "trim robots directive",
+  );
+}
+// The Save Editor left beta the same way.
+{
+  const saveEditorHtml = read("rom-save-editor/index.html");
+  const route = WORKFLOW_SEO_ROUTES["save-editor"];
+  assertIncludes(saveEditorHtml, `<title>${escapeHtml(route.title)}`, "save editor title");
+  assertIncludes(saveEditorHtml, route.description, "save editor description");
+  assertIncludes(
+    saveEditorHtml,
+    'rel="canonical" href="https://rom-weaver.com/rom-save-editor"',
+    "save editor canonical",
+  );
+  assertIncludes(
+    saveEditorHtml,
+    `name="robots" content="${production ? "index, follow" : "noindex, nofollow"}"`,
+    "save editor robots directive",
   );
 }
 // The retired /tools/ slug serves the PPF undo page and canonicalizes to it.
