@@ -62,6 +62,7 @@ export const SaveBrowsePanel = ({
   onError,
   onFilterChange,
   onGenerate,
+  onOpenProfile,
 }: {
   busy: boolean;
   error: string;
@@ -70,6 +71,7 @@ export const SaveBrowsePanel = ({
   onError: (message: string) => void;
   onFilterChange: Dispatch<SetStateAction<BrowseFilter>>;
   onGenerate: (game: string) => Promise<void>;
+  onOpenProfile: (id: string, name: string) => void;
 }) => (
   <div hidden={hidden}>
     <SaveGameBrowser
@@ -78,6 +80,7 @@ export const SaveBrowsePanel = ({
       onError={onError}
       onFilterChange={onFilterChange}
       onGenerate={onGenerate}
+      onOpenProfile={onOpenProfile}
     />
     {error ? <Notice level="error">{error}</Notice> : null}
   </div>
@@ -260,6 +263,7 @@ export const SaveEditActions = ({
   hasPending,
   onPreview,
   onResetAll,
+  onUndoReset,
   romMismatch,
   showTestStatus,
   testStatus,
@@ -270,6 +274,8 @@ export const SaveEditActions = ({
   hasPending: boolean;
   onPreview: () => void;
   onResetAll: () => void;
+  /** Set while the last Reset all can still be taken back. */
+  onUndoReset: (() => void) | undefined;
   romMismatch: boolean;
   showTestStatus: boolean;
   testStatus: string;
@@ -281,6 +287,11 @@ export const SaveEditActions = ({
         <button className="btn slim ghost" disabled={!hasPending || busy} onClick={onResetAll} type="button">
           {localizer.message("ui.saves.editor.resetAll")}
         </button>
+        {onUndoReset ? (
+          <button className="btn slim ghost" disabled={busy} onClick={onUndoReset} type="button">
+            {localizer.message("ui.saves.editor.undoReset")}
+          </button>
+        ) : null}
         <button
           className="btn slim ghost"
           disabled={!hasPending || busy || hasErrors}

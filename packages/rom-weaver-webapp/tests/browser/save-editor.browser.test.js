@@ -7,6 +7,7 @@ import "../../src/webapp/design-system/index.css";
 
 const mocks = vi.hoisted(() => ({
   identifySave: vi.fn(),
+  createSave: vi.fn(),
   inspectSave: vi.fn(),
   listSaveGames: vi.fn(),
   listEmulatorSaves: vi.fn(),
@@ -176,29 +177,100 @@ test("finds properties while retaining pending changes", async () => {
   await expect.element(page.getByLabelText("Money", { exact: true })).toHaveValue("12,345");
 });
 
+const withCoins = () => {
+  const result = documentResult();
+  result.document.fields.push({
+    constraints: { choices: [], max: 200, max_length: null, min: 0 },
+    description: "Coins",
+    editable: true,
+    encoding: null,
+    id: "trainer.coins",
+    kind: "unsigned_integer",
+    label: "Coins",
+    section_id: 0,
+    step: 1,
+    value: { u32: 50 },
+    warnings: [],
+  });
+  return result;
+};
+
 test("changes a bounded number with the buttons, the slider keys, and typed shorthand", async () => {
+  mocks.inspectSave.mockResolvedValueOnce(withCoins());
   await uploadSave();
   const money = page.getByLabelText("Money", { exact: true });
   await page.getByRole("button", { name: "Raise Money by 1" }).click();
   await expect.element(money).toHaveValue("5,001");
   await page.getByRole("button", { name: "Lower Money by 1" }).click();
   await expect.element(money).toHaveValue("5,000");
-  const slider = page.getByRole("slider", { name: "Money slider" });
-  await expect.element(slider).toHaveAttribute("aria-valuemax", "999999");
+  /* Money spans 999,999 steps: too many for a slider a thumb can aim, so only the number box shows. */
+  expect(page.getByRole("slider", { name: "Money slider" }).elements()).toHaveLength(0);
+  const coins = page.getByLabelText("Coins", { exact: true });
+  const slider = page.getByRole("slider", { name: "Coins slider" });
+  await expect.element(slider).toHaveAttribute("aria-valuemax", "200");
   /* Pressing the handle itself grabs it without moving the value; pressing the bar jumps there. */
   await page.elementLocator(slider.element().querySelector(".save-number-knob")).click();
-  await expect.element(money).toHaveValue("5,000");
+  await expect.element(coins).toHaveValue("50");
   await slider.click({ position: { x: slider.element().getBoundingClientRect().width - 1, y: 25 } });
-  await expect.element(money).toHaveValue("999,999");
+  await expect.element(coins).toHaveValue("200");
   await userEvent.keyboard("{Home}");
-  await expect.element(money).toHaveValue("0");
+  await expect.element(coins).toHaveValue("0");
   await money.fill("1.5m");
   await expect.element(page.getByText("Enter a whole number from 0 to 999,999.")).toBeVisible();
   await money.fill("50k");
   await expect.element(page.getByText("Enter a whole number from 0 to 999,999.")).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Preview changes" }).click();
   await expect.poll(() => mocks.previewSaveFields.mock.calls.length).toBe(1);
-  expect(mocks.previewSaveFields.mock.calls[0][0].assignments).toEqual(["trainer.money=50000"]);
+  expect(mocks.previewSaveFields.mock.calls[0][0].assignments).toEqual(
+    expect.arrayContaining(["trainer.money=50000", "trainer.coins=0"]),
+  );
+});
+
+test("Reset all can be undone until the next edit", async () => {
+  await uploadSave();
+  const money = page.getByLabelText("Money", { exact: true });
+  await money.fill("8000");
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect.element(money).toHaveValue("5,000");
+  await page.getByRole("button", { name: "Undo reset" }).click();
+  await expect.element(money).toHaveValue("8,000");
+  await expect.element(page.getByRole("button", { name: "Undo reset" })).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await money.fill("6000");
+  await expect.element(page.getByRole("button", { name: "Undo reset" })).not.toBeInTheDocument();
+});
+
+test("Undo reset stays gone after a field is edited and set back", async () => {
+  await uploadSave();
+  const money = page.getByLabelText("Money", { exact: true });
+  await money.fill("8000");
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect.element(page.getByRole("button", { name: "Undo reset" })).toBeInTheDocument();
+  await money.fill("5001");
+  await expect.element(page.getByRole("button", { name: "Undo reset" })).not.toBeInTheDocument();
+  await money.fill("5000");
+  await expect.element(money).toHaveValue("5000");
+  await expect.element(page.getByRole("button", { name: "Undo reset" })).not.toBeInTheDocument();
+});
+
+test("a browsed game without fresh-save generation opens the drop flow with its profile", async () => {
+  const definition = (id, name) => ({
+    identity: { family: "gen3", id, name },
+    platform: "game-boy-advance",
+    supported_save_sizes: [4],
+  });
+  mocks.listSaveGames.mockResolvedValue({
+    games: [definition("fresh-game", "Fresh Game"), definition("drop-only", "Drop Only")],
+    generationGames: ["fresh-game"],
+  });
+  await page.getByRole("button", { name: "Find & browse" }).click();
+  await expect.element(page.getByRole("button", { name: /Fresh Game/ })).toBeInTheDocument();
+  await page.getByRole("button", { name: /Drop Only/ }).click();
+  await expect.element(page.getByText("Drop your save for Drop Only.")).toBeInTheDocument();
+  expect(mocks.createSave).not.toHaveBeenCalled();
+  await page.getByLabelText("Drop a game save to edit it").upload(new File(["save"], "game.sav"));
+  await expect.poll(() => mocks.inspectSave.mock.calls.length).toBe(1);
+  expect(mocks.inspectSave.mock.calls[0][0].game).toBe("drop-only");
 });
 
 test("keeps an invalid typed number on screen and keeps focus on a button that reaches its limit", async () => {

@@ -3900,6 +3900,11 @@ msgstr "Keine passenden Spiele."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.dropFor"
+msgstr "Lege deinen Spielstand für {game} ab."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.webappItem1"
 msgstr "Keine Installation, kein Konto. Öffne eine Seite und lege Dateien ab."
 
@@ -5292,6 +5297,11 @@ msgstr "{label} zurücksetzen"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.resetAll"
 msgstr "Alle zurücksetzen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.undoReset"
+msgstr "Zurücksetzen rückgängig machen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
