@@ -129,22 +129,21 @@ fn pak(stream: &mut Stream) -> Vec<u8> {
         let next = stream.u16();
         bytes[0x100 + page * 2..0x102 + page * 2].copy_from_slice(&next.to_be_bytes());
     }
-    // One note per known serial, each with its own short chain, so whichever game is selected
-    // finds its note; a data bit duplicates a serial to reach the ambiguous-note path.
+    // The 16 directory entries take consecutive known serials from a random start, each with its
+    // own short chain, so the selected game usually finds its note; a data bit makes the last
+    // entry repeat the first entry's serial to reach the ambiguous-note path.
     let rotate = usize::from(stream.byte());
-    let duplicate = stream.byte();
+    let duplicate = stream.byte() & 1 == 1;
     for entry in 0..16usize {
         if stream.byte() % 16 == 0 {
             continue;
         }
-        if entry >= SERIALS.len() && duplicate & 1 == 0 {
-            continue;
-        }
+        let serial_index = if duplicate && entry == 15 { 0 } else { entry };
         pak_note(
             stream,
             &mut bytes,
             entry,
-            SERIALS[(entry + rotate) % SERIALS.len()],
+            SERIALS[(serial_index + rotate) % SERIALS.len()],
         );
     }
     stream.fill(&mut bytes[0x500..]);
