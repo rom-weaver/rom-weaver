@@ -373,7 +373,10 @@ fn render_save_identify(surface: &Surface, event: &ProgressEvent) {
             ("Parser".to_string(), string_field(document, "handler_id")),
             ("Save size".to_string(), size_field(save, "save_size")),
             ("Container".to_string(), container_field(save)),
-            ("Integrity".to_string(), string_field(integrity, "state")),
+            (
+                "Integrity".to_string(),
+                title_case(&string_field(integrity, "state").replace('_', " ")),
+            ),
             ("Recognition".to_string(), confidence),
             (
                 "Active save slot".to_string(),

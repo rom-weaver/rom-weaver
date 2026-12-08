@@ -593,7 +593,8 @@ fn game(region: &(&str, &str, &str)) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(REGIONS.iter().map(game).collect(), BTreeMap::new(), true)
+    // The region note serial identifies the game, so a pak is recognized unselected.
+    build(REGIONS.iter().map(game).collect(), BTreeMap::new(), false)
 }
 
 #[cfg(test)]

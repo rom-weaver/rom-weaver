@@ -201,7 +201,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             .map(game)
             .collect(),
         BTreeMap::new(),
-        true,
+        // The backup RAM file name identifies the scenario, so an image is recognized unselected.
+        false,
     )
 }
 

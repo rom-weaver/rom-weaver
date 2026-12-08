@@ -466,7 +466,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             }
         })
     });
-    build(games.collect(), BTreeMap::new(), true)
+    // The note serial and exact note length identify the game, so a pak is recognized unselected.
+    build(games.collect(), BTreeMap::new(), false)
 }
 
 #[cfg(test)]

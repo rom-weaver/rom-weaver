@@ -498,7 +498,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             games.push(definition(&edition, block, tekken_3_fields(&layout)));
         }
     }
-    build(games, BTreeMap::new(), true)
+    // The directory product code and checksum identify the game, so a card is recognized unselected.
+    build(games, BTreeMap::new(), false)
 }
 
 #[cfg(test)]

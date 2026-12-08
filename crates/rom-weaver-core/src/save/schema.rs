@@ -125,6 +125,12 @@ impl SchemaSaveHandler {
         let Some(windowed) = self.game.recognition_window(input) else {
             return unsupported(SaveRecognitionReason::UnsupportedLayout);
         };
+        // An owned window means the Controller Pak note serial or the Saturn backup RAM file name was
+        // found, which names the game by itself; pass-through raw bytes carry no such evidence.
+        let container_match = matches!(windowed, Cow::Owned(_))
+            && (self.game.runtime.controller_pak.is_some()
+                || self.game.runtime.saturn_backup_file.is_some());
+        trace!(game = %self.game.id, container_match, "recognizing a save");
         let unmasked = self.game.unmasked(&windowed);
         let input = self.game.unpadded_input(&unmasked);
         if self.game.runtime.recognition.is_some() {
@@ -142,6 +148,7 @@ impl SchemaSaveHandler {
         }
         if self.game.signatures.is_empty()
             && self.game.checksums.is_empty()
+            && !container_match
             && input.selected_game.as_deref() != Some(self.game.id.as_str())
         {
             return unsupported(SaveRecognitionReason::UnsupportedLayout);
@@ -165,12 +172,17 @@ impl SchemaSaveHandler {
         if !self.game.signatures.is_empty() {
             reasons.push(SaveRecognitionReason::SignatureValid);
         }
+        if container_match && self.game.signatures.is_empty() {
+            reasons.push(SaveRecognitionReason::SignatureValid);
+        }
         if reasons.is_empty() {
             reasons.push(SaveRecognitionReason::SelectedGame);
         }
         let candidate = SaveGameCandidate {
             identity: self.game.identity(),
-            confidence: if input.selected_game.as_deref() == Some(self.game.id.as_str()) {
+            confidence: if container_match
+                || input.selected_game.as_deref() == Some(self.game.id.as_str())
+            {
                 SaveRecognitionConfidence::High
             } else {
                 SaveRecognitionConfidence::Medium
