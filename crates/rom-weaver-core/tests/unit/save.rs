@@ -443,6 +443,18 @@ fn registry_lists_every_game_with_format_metadata() {
         ["europe", "usa", "japan"]
             .map(|region| format!("mystical-ninja-starring-goemon-controller-pak-{region}")),
     );
+    for block in 1..=15 {
+        for (game, regions) in [
+            ("tekken-2", &["europe", "usa", "japan"][..]),
+            ("tekken-3", &["europe-australia", "usa", "japan"][..]),
+        ] {
+            expected.extend(
+                regions
+                    .iter()
+                    .map(|region| format!("{game}-{region}-block-{block}")),
+            );
+        }
+    }
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {
         definition.platform == "gba"

@@ -409,6 +409,7 @@ pub(in crate::save) mod ps1_kagero_deception_ii;
 pub(in crate::save) mod ps1_resident_evil;
 pub(in crate::save) mod ps1_silent_hill;
 pub(in crate::save) mod ps1_single_block;
+pub(in crate::save) mod ps1_tekken_obfuscated;
 pub(in crate::save) mod rare_eeprom;
 pub(in crate::save) mod rondo_of_blood;
 pub(in crate::save) mod secret_of_mana;
@@ -540,6 +541,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_silent_hill::schemas());
             games.extend(tales_of_phantasia::schemas());
             games.extend(mystical_ninja_starring_goemon::schemas());
+            games.extend(ps1_tekken_obfuscated::schemas());
             games
         })
         .clone()

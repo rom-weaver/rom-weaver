@@ -4,8 +4,32 @@ use super::{
     *,
 };
 
+/// Reversible in-place transform of an obfuscated save region. `decode` runs on `region` of the
+/// input before recognition, parsing, and editing; `encode` runs on the edited output. Inputs
+/// too short to hold `region` pass through unchanged, and `encode(decode(x)) == x` MUST hold.
+#[derive(Clone, Debug)]
+pub struct ByteCodec {
+    pub region: std::ops::Range<usize>,
+    pub decode: fn(&mut [u8]),
+    pub encode: fn(&mut [u8]),
+}
+
+impl ByteCodec {
+    pub(super) fn decode(&self, bytes: &mut [u8]) {
+        if let Some(region) = bytes.get_mut(self.region.clone()) {
+            (self.decode)(region);
+        }
+    }
+    pub(super) fn encode(&self, bytes: &mut [u8]) {
+        if let Some(region) = bytes.get_mut(self.region.clone()) {
+            (self.encode)(region);
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Runtime {
+    pub codec: Option<ByteCodec>,
     pub require_selection: bool,
     pub family: Option<String>,
     pub handler_id: Option<String>,

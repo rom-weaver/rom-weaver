@@ -207,6 +207,9 @@ impl SchemaSaveHandler {
         let mut result = self.game.apply_edits(&normalized, game, edits, dry_run)?;
         result.document.save_size = input.bytes.len() as u32;
         if let Some(bytes) = &mut result.bytes {
+            if let Some(codec) = &self.game.runtime.codec {
+                codec.encode(bytes);
+            }
             bytes.extend_from_slice(&windowed.bytes[normalized.bytes.len()..]);
             if let Some(note) = note {
                 *bytes = note.write(&input.bytes, bytes)?;
@@ -638,14 +641,29 @@ impl GameSchema {
         }
     }
 
+    /// Strips padding outside the game layout, then decodes the game's obfuscated region (if any)
+    /// so every later stage sees plain bytes. `apply` re-encodes the edited result.
     fn unpadded_input<'a>(&self, input: &'a SaveDetectionInput) -> Cow<'a, SaveDetectionInput> {
-        if !self.padded_sizes.contains(&input.bytes.len()) {
+        let padded = self.padded_sizes.contains(&input.bytes.len());
+        if !padded && self.runtime.codec.is_none() {
             return Cow::Borrowed(input);
         }
-        trace!(game = %self.id, size = input.bytes.len(), payload_size = self.save_size,
-            "preserving save padding outside the game layout");
+        if padded {
+            trace!(game = %self.id, size = input.bytes.len(), payload_size = self.save_size,
+                "preserving save padding outside the game layout");
+        }
+        let end = if padded {
+            self.save_size
+        } else {
+            input.bytes.len()
+        };
+        let mut bytes = input.bytes[..end].to_vec();
+        if let Some(codec) = &self.runtime.codec {
+            trace!(game = %self.id, "decoding the obfuscated save region");
+            codec.decode(&mut bytes);
+        }
         Cow::Owned(SaveDetectionInput {
-            bytes: input.bytes[..self.save_size].to_vec(),
+            bytes,
             selected_game: input.selected_game.clone(),
             rom_sha1: input.rom_sha1.clone(),
         })
