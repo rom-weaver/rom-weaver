@@ -172,8 +172,10 @@ The editor removes these wrappers before recognition and puts them back on outpu
 | DeSmuME save                      | `.dsv`         | Raw save, then a 122-byte footer                            | None                 |
 | DexDrive memory card              | `.gme`         | 3904-byte header, 128 KiB raw card                          | None                 |
 | Virtual Game Station memory card  | `.mem`, `.vgs` | 64-byte header, 128 KiB raw card                            | None                 |
+| PS3 PlayStation save              | `.psv`         | 132-byte header, one save of 8 KiB blocks                   | Recomputed on output |
+| PSP PlayStation memory card       | `.vmp`         | 128-byte header, 128 KiB raw card                           | Recomputed on output |
 
-A GameShark SP checksum that does not match produces a warning, not a rejection. A DeSmuME footer whose padded size disagrees with the file produces a warning.
+A `.psv` opens as a 128 KiB card with the save in block 1, and only the save's blocks go back into the file. The `.psv` and `.vmp` signatures are salted HMAC-SHA1 values that the editor recomputes with the keys the PS3 and PSP use. A signature that does not match produces a warning. A GameShark SP checksum that does not match produces a warning, not a rejection. A DeSmuME footer whose padded size disagrees with the file produces a warning.
 
 `save identify` reports the container under `container`, the raw save size under `save_size`, and the file size under `file_size`.
 
