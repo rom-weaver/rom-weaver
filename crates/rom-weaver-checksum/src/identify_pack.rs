@@ -168,8 +168,22 @@ mod tests {
                 .expect("empty pack parses")
                 .is_empty()
         );
+        let short_header_err =
+            read_members_with_magic(&empty[..empty.len() - 1], PACK_V1_MAGIC, "RWFP1")
+                .expect_err("11-byte header must fail magic/header length check");
         assert!(
-            read_members_with_magic(&empty[..empty.len() - 1], PACK_V1_MAGIC, "RWFP1").is_err()
+            short_header_err
+                .to_string()
+                .contains("pack magic does not match RWFP1"),
+            "{short_header_err}"
+        );
+        let shorter_than_magic_err = read_members_with_magic(b"RWFP1", PACK_V1_MAGIC, "RWFP1")
+            .expect_err("slice shorter than magic must fail without panicking");
+        assert!(
+            shorter_than_magic_err
+                .to_string()
+                .contains("pack magic does not match RWFP1"),
+            "{shorter_than_magic_err}"
         );
 
         // Wrong magic with full length is rejected even when length >= magic.len() + 4.

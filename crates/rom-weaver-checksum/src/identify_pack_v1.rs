@@ -1643,6 +1643,32 @@ mod tests {
         for (variant, code) in upstreams {
             assert_eq!(upstream(variant), code);
         }
+
+        let games: Vec<PackGame> = roles
+            .iter()
+            .zip(upstreams.iter())
+            .enumerate()
+            .map(|(i, (&(comp_role, _), &(src, _)))| {
+                let mut g = game();
+                g.name = format!("Variant {i}");
+                g.upstream_source = src;
+                g.components[0].role = comp_role;
+                g.components[0].size = 1000 + i as u64;
+                g.components[0].crc32 = Some(format!("{:08x}", 0x1000_0000 + i));
+                g.components[0].sha1 = None;
+                g.components[0].md5 = None;
+                g.components[0].sha256 = None;
+                g
+            })
+            .collect();
+        let bytes = encode("Test", IdentifySource::Redump, "test-v1", &json!([]), games)
+            .expect("variant pack encodes");
+        let pack = ArtifactPack::parse(&bytes).expect("variant pack parses");
+        for (i, (&(comp_role, _), &(src, _))) in roles.iter().zip(upstreams.iter()).enumerate() {
+            let decoded = pack.game(i as u32).expect("decoded game exists");
+            assert_eq!(decoded.upstream_source, src);
+            assert_eq!(decoded.components[0].role, comp_role);
+        }
     }
 
     #[test]

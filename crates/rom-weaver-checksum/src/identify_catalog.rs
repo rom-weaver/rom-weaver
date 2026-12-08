@@ -662,6 +662,10 @@ mod tests {
                 .collect();
             assert_eq!(import_platform_aliases(name), expected, "{name}");
         }
+        assert_eq!(
+            import_platform_aliases("Sony - PlayStation"),
+            import_platform_aliases("sony playstation")
+        );
         assert!(import_platform_aliases("definitely-not-a-platform").is_empty());
     }
 }

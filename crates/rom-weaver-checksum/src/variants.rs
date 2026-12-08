@@ -1730,9 +1730,15 @@ mod tests {
         assert!(plan_n64_repair(&n64[..0x17], 0x101_000).is_none());
         assert!(plan_n64_repair(&n64, 0x101_000).is_some());
 
-        // Short header (< 0x1000) cannot detect a CIC chip even if a bootcode prefix exists.
-        assert!(detect_n64_cic(&vec![0u8; 0x0FFF], N64ByteOrder::BigEndian).is_none());
-        assert!(detect_n64_cic(&vec![0u8; 0x1000], N64ByteOrder::BigEndian).is_none());
+        // Bootcode at [0x40..0x1000] requires header length >= 0x1000; last 4 bytes force
+        // IEEE CRC-32 0x90BB_6CB5 (CIC-6102) so 0x0FFF returns None and 0x1000 matches.
+        let mut n64_boot = vec![0u8; 0x1000];
+        n64_boot[0x0FFC..0x1000].copy_from_slice(&[0x89, 0x26, 0x79, 0xfb]);
+        assert!(detect_n64_cic(&n64_boot[..0x0FFF], N64ByteOrder::BigEndian).is_none());
+        assert_eq!(
+            detect_n64_cic(&n64_boot, N64ByteOrder::BigEndian),
+            Some(N64Cic::Cic6102)
+        );
 
         // Strippable iNES header (16 bytes) requires total_len >= 16.
         let mut ines = vec![0u8; 16];
