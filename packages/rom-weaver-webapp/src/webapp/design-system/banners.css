@@ -423,8 +423,6 @@
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--ink-2);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
 }
 .rw-app .release-changelog-group::after {
   position: absolute;

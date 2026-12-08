@@ -726,7 +726,7 @@ msgstr "Añade varios parches para aplicarlos en orden, o añade trucos compatib
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyCheatsDescription"
-msgstr "Añade códigos de trucos compatibles a tu ROM y descarga el juego modificado. Los archivos permanecen en tu dispositivo."
+msgstr "Añade códigos de trucos compatibles a tu ROM y descarga el juego modificado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -906,7 +906,7 @@ msgstr "Aplicar de todos modos pese a la suma de verificación dañada del archi
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyDescription"
-msgstr "Aplica parches BPS, IPS, UPS y xdelta. Abre archivos comprimidos, aplica parches en orden y elige el formato de salida. Tus archivos se quedan en tu dispositivo."
+msgstr "Aplica parches BPS, IPS, UPS y xdelta. Abre archivos comprimidos, aplica parches en orden y elige el formato de salida."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1002,6 +1002,11 @@ msgstr "Tipo de archivo"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.fileTypes.archives"
 msgstr "Archivos y contenedores"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.local"
+msgstr "Los archivos comprimidos y las imágenes de disco comprimidas se abren para que elijas los archivos que contienen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1246,7 +1251,7 @@ msgstr "Calcula la huella de cada archivo para ver si coinciden, aunque tengan o
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.checksumDescription"
-msgstr "Elige las sumas de comprobación de cualquier archivo. La extracción automática abre archivos comprimidos y contenedores. Todo se ejecuta localmente en tu navegador."
+msgstr "Elige las sumas de comprobación de cualquier archivo. La extracción automática abre archivos comprimidos y contenedores."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1651,7 +1656,7 @@ msgstr "Elija el juego que necesita"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.validationMismatchOverride"
-msgstr "Elige la ROM para la que se creó este parche o activa «Aplicar de todos modos» en el paso 0x04."
+msgstr "Elige la ROM para la que se creó este parche o activa «Aplicar de todos modos» en el paso 4."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1831,7 +1836,7 @@ msgstr "Comprime imágenes de disco ISO, BIN/CUE o GDI a CHD, un formato que muc
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.compressDescription"
-msgstr "Crea archivos ZIP o 7z con tus archivos. Comprime imágenes de disco y ROM compatibles a CHD, RVZ o Z3DS. Todo se ejecuta localmente en tu navegador."
+msgstr "Crea archivos ZIP o 7z con tus archivos. Comprime imágenes de disco y ROM compatibles a CHD, RVZ o Z3DS."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2446,7 +2451,7 @@ msgstr "Suelta una partida para editarla"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.body"
-msgstr "Suelta aquí una ROM y sus parches: archivos sueltos, una carpeta entera, un archivo ZIP o 7z, o un paquete. O pulsa Añadir archivos para elegirlos. rom-weaver averigua qué es cada archivo y lo coloca en la tarjeta correcta. Nada sale de tu navegador."
+msgstr "Suelta aquí una ROM y sus parches: archivos sueltos, una carpeta, un archivo ZIP o 7z, o un paquete. rom-weaver coloca cada archivo en la tarjeta correcta."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2556,7 +2561,7 @@ msgstr "Editado"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.info"
-msgstr "La edición se ejecuta en local y nunca modifica el archivo que añades. Usa una partida sin procesar, no un estado guardado de emulador. Una partida nueva de Pokémon necesita como plantilla una partida creada por el juego."
+msgstr "La edición nunca modifica el archivo que añades. Usa una partida sin procesar, no un estado guardado de emulador. Una partida nueva de Pokémon necesita como plantilla una partida creada por el juego."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2642,11 +2647,6 @@ msgstr "Cada comando puede imprimir JSON delimitado por líneas para scripts."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
 msgstr "Cada resultado es un archivo nuevo."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.filesStayDescription"
-msgstr "La aplicación web ejecuta el mismo motor que la CLI, compilado a WebAssembly y ejecutado en hilos de trabajo. No hay ningún servidor al que enviar datos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2812,6 +2812,11 @@ msgstr "Archivos"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.groupFiles"
 msgstr "Archivos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.filesStayDescription"
+msgstr "Los archivos se leen y se guardan en tu dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4745,11 +4750,6 @@ msgstr "Instrucciones del tutorial"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tutorial.step"
-msgstr "Práctica · Paso {step} de {total}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.start"
 msgstr "Practicar con archivos de ejemplo"
 
@@ -5840,6 +5840,11 @@ msgstr "Quedarse en {page}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.tutorial.step"
+msgstr "Paso {step} de {total}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.unload"
 msgstr "Detener y descargar de memoria"
 
@@ -6621,7 +6626,7 @@ msgstr "Convierte trucos compatibles en un archivo de parche. Al aplicar el parc
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.createCheatsDescription"
-msgstr "Convierte códigos de trucos compatibles en un parche para tu ROM. Los archivos permanecen en tu dispositivo."
+msgstr "Convierte códigos de trucos compatibles en un parche para tu ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6681,7 +6686,7 @@ msgstr "Salida de parche desconocida ({patch})"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.loading"
-msgstr "Descomprimiendo una ROM diminuta y dos parches y comprobando cada uno. Nada sale de tu navegador."
+msgstr "Descomprimiendo una ROM diminuta y dos parches y comprobando cada uno."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7107,11 +7112,6 @@ msgstr "Tu colección es tuya. La herramienta debe actuar como tal."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.readyTryIt"
 msgstr "Tus archivos ya están. Pulsa Continuar para verlos."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.compress.local"
-msgstr "Tus archivos permanecen en este navegador. Los archivos comprimidos y las imágenes de disco comprimidas se abren para que elijas los archivos que contienen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

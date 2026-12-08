@@ -42,7 +42,7 @@ A step that needs a control the page does not show, such as the **Simple/Detaile
 
 ## Ways files get into Apply
 
-All of these feed **0x01 Inputs**, which puts each file on its card.
+All of these feed **Inputs**, which puts each file on its card.
 
 | Route                         | Accepts                                                                                                       |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------- |

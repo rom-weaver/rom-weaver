@@ -192,9 +192,6 @@ const stepToward = (steps: readonly SampleTutorialStep[], from: number, directio
   return from;
 };
 
-/** Step numbers in the workbench's own 0x01 notation. */
-const hexStep = (index: number) => `0x${(index + 1).toString(16).toUpperCase().padStart(2, "0")}`;
-
 const ACTION_ICONS: Record<SampleTutorialAction, ComponentType<{ className?: string }>> = {
   apply: Stamp,
   archive: Archive,
@@ -1246,9 +1243,6 @@ const SampleTutorial = ({
         >
           <X aria-hidden="true" />
         </button>
-        <span aria-hidden="true" className="sample-tutorial-beacon">
-          {live ? hexStep(stepIndex) : "0x"}
-        </span>
         {/* The live region has to outlive the step copy: a region inserted
             together with its content is never announced, so only the copy
             inside it is keyed per step. */}
@@ -1256,7 +1250,7 @@ const SampleTutorial = ({
           <div aria-live="polite" className="sample-tutorial-live">
             <div className="sample-tutorial-copy" key={copyKey}>
               <div className="sample-tutorial-kicker-row">
-                <span className="sample-tutorial-kicker mono">
+                <span className="sample-tutorial-kicker">
                   {live
                     ? localizer.message("ui.tutorial.step", { step: stepIndex + 1, total: steps.length })
                     : localizer.message("ui.tutorial.preparing")}

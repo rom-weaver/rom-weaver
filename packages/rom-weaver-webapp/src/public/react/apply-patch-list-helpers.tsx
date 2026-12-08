@@ -84,7 +84,7 @@ const toFaultDetail = (message: string, localizer: Localizer): string => {
 };
 
 /** Failed dry-run verdict: an inset fault well with the verdict, the detail,
- * and what to do next (naming the 0x04 override toggle when it is offered). */
+ * and what to do next (naming the step 4 override toggle when it is offered). */
 export const PatchFaultWell = ({
   dcp,
   errorCode,

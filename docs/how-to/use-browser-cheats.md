@@ -36,7 +36,7 @@ The picker includes **Make the greeting start with M** (`80970D`) and **Change t
 4. Search the list and add the cheats you want.
 5. Close the dialog and check the selected cheats in the patch order.
 6. Move each cheat before or after the patches that it must use.
-7. Choose **APPLY & DOWNLOAD** and save the output ROM.
+7. Choose **Apply & download** and save the output ROM.
 
 Check the game and revision yourself when the database only matches a title. A title match is not an exact ROM match.
 

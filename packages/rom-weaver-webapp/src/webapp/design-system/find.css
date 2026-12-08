@@ -103,11 +103,9 @@
   background: var(--plate-2);
 }
 .rw-app .find-kind {
-  font-size: 0.58rem;
+  font-size: 0.62rem;
   font-weight: 650;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .rw-app .find-kind.is-tool {
   color: var(--thread-text);

@@ -718,7 +718,7 @@ test("create output edits after completion reuse prepared sources", async () => 
 
   const createButton = document.getElementById("patch-builder-button-create");
   expect(createButton).toBeInstanceOf(HTMLButtonElement);
-  await expect.poll(() => createButton.textContent || "").toContain("CREATE");
+  await expect.poll(() => createButton.textContent || "").toContain("Create & download patch");
   createButton.click();
   await expect.poll(() => workflowMockState.runCalls).toBe(2);
   expect(workflowMockState.originalSetCalls).toBe(1);

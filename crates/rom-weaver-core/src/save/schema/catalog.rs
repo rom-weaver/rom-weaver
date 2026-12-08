@@ -348,6 +348,7 @@ pub(in crate::save) mod advance_wars;
 pub(in crate::save) mod azure_dreams;
 pub(in crate::save) mod banjo_kazooie;
 pub(in crate::save) mod banjo_tooie;
+pub(in crate::save) mod blast_corps;
 pub(in crate::save) mod bomberman_64;
 pub(in crate::save) mod builtin_pokemon_gen1;
 pub(in crate::save) mod builtin_pokemon_gen2;
@@ -362,6 +363,7 @@ pub(in crate::save) mod castlevania_circle_of_the_moon;
 pub(in crate::save) mod castlevania_ds;
 pub(in crate::save) mod castlevania_harmony_of_dissonance;
 pub(in crate::save) mod chrono_trigger;
+pub(in crate::save) mod crash_bandicoot;
 pub(in crate::save) mod ctr_crash_team_racing;
 pub(in crate::save) mod diddy_kong_racing;
 pub(in crate::save) mod donkey_kong_64;
@@ -391,6 +393,7 @@ pub(in crate::save) mod mario_party_2;
 pub(in crate::save) mod mission_impossible;
 pub(in crate::save) mod mystic_quest_legend;
 pub(in crate::save) mod mystical_ninja_2_starring_goemon;
+pub(in crate::save) mod mystical_ninja_starring_goemon;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod playstation_card;
 pub(in crate::save) mod pokemon_generation_i;
@@ -423,6 +426,7 @@ pub(in crate::save) mod super_mario_world;
 pub(in crate::save) mod super_metroid;
 pub(in crate::save) mod super_punch_out;
 pub(in crate::save) mod super_smash_bros;
+pub(in crate::save) mod tales_of_phantasia;
 pub(in crate::save) mod tomb_raider_ii_starring_lara_croft;
 pub(in crate::save) mod tony_hawk_s_skateboarding;
 pub(in crate::save) mod wario_land_3;
@@ -498,6 +502,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(rondo_of_blood::schemas());
             games.extend(sonic_advance_series::schemas());
             games.extend(bomberman_64::schemas());
+            games.extend(blast_corps::schemas());
             games.extend(super_smash_bros::schemas());
             games.extend(ps1_single_block::schemas());
             games.extend(paper_mario::schemas());
@@ -518,6 +523,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_final_fantasy::schemas());
             games.extend(fire_emblem_the_blazing_blade::schemas());
             games.extend(azure_dreams::schemas());
+            games.extend(crash_bandicoot::schemas());
             games.extend(ctr_crash_team_racing::schemas());
             games.extend(gran_turismo::schemas());
             games.extend(tomb_raider_ii_starring_lara_croft::schemas());
@@ -532,6 +538,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_kagero_deception_ii::schemas());
             games.extend(ps1_resident_evil::schemas());
             games.extend(ps1_silent_hill::schemas());
+            games.extend(tales_of_phantasia::schemas());
+            games.extend(mystical_ninja_starring_goemon::schemas());
             games
         })
         .clone()

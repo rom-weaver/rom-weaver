@@ -121,8 +121,7 @@
   min-height: 46px;
   padding-block: 6px;
   font-size: 0.95rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 700;
   scroll-margin-block-end: calc(var(--dock-h, 0px) + var(--sp-l));
 }
 

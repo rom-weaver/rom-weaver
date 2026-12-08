@@ -82,8 +82,8 @@ const SAVE_ACCEPT = `${SAVE_SUPPORTED_FILES.flatMap((group) => group.extensions.
 /** Up to this many choices read as one segmented row; longer lists collapse to a dropdown. */
 const MAX_SEGMENT_CHOICES = 4;
 const GHOST_STEPS = [
-  { num: "0x02", titleId: "ui.saves.editor.step.fields" },
-  { num: "0x03", titleId: "ui.cheats.write" },
+  { num: "2", titleId: "ui.saves.editor.step.fields" },
+  { num: "3", titleId: "ui.cheats.write" },
 ] as const;
 /* Titles for the id segments the Rust handlers emit; anything else is capitalized. */
 const GROUP_TITLES: Record<string, string> = {
@@ -1276,7 +1276,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
           inputId="save-editor-input-picker"
           lead={{ line1: "ui.hero.saveThesis", description: "ui.hero.saveDescription" }}
           multiple={false}
-          num="0x01"
+          num="1"
           onFiles={(files) => {
             const selected = files.at(-1);
             if (selected) selectSource(selected);
@@ -1297,7 +1297,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 ? localizer.message("ui.saves.editor.pending", { count: pendingChanges.length })
                 : undefined
             }
-            num="0x02"
+            num="2"
             title={localizer.message("ui.saves.editor.step.fields")}
             woven={pendingChanges.length > 0}
           >
@@ -1399,7 +1399,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
             formatOptions={extensionChoices.map((value) => ({ label: `.${value}`, value }))}
             notice={<SaveChangeSummary generated={generated} pendingChanges={pendingChanges} preview={preview} />}
             meta={<span className="mono">{compression === "none" ? saveName : `${outputName}.${compression}`}</span>}
-            num="0x03"
+            num="3"
             onFileNameChange={(value) => {
               setOutputBase(value);
               clearOutput();

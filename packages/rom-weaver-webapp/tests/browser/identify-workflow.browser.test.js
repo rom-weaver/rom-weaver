@@ -485,7 +485,7 @@ test("text that is not a checksum searches the titles, and no title is not an an
   expect(lookupExpectedRom).not.toHaveBeenCalled();
   expect(searchExpectedRomTitles).toHaveBeenCalledWith("not-a-hash", expect.anything());
   expect(host.querySelector(".identify-search-error")).not.toBeNull();
-  // A non-answer never opens 0x02: the hero and its ghost steps stay put.
+  // A non-answer never opens step 2: the hero and its ghost steps stay put.
   expect(host.querySelector(".ghost-steps")).not.toBeNull();
   expect(host.querySelector(".unified-drop-step--hero")).not.toBeNull();
 });
@@ -600,7 +600,7 @@ test("staging a file keeps the expectation and verifies the ROM against it", asy
   await selectRom("other.gba");
   await runIdentify();
   await openDrawers();
-  // A staged ROM answers 0x01, so the search steps aside the way it does on
+  // A staged ROM answers step 1, so the search steps aside the way it does on
   // apply; the expectation it found survives as Expected rows on the card.
   expect(host.querySelector(".identify-search-input")).toBeNull();
   await waitFor(() => host.querySelector("#rom-weaver-rom-expected-checks"));

@@ -403,8 +403,6 @@
   font-size: 0.62rem;
   font-weight: 650;
   color: var(--ink-4);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .rw-app .nav-row {
   display: flex;
@@ -639,11 +637,9 @@
   flex: none;
   padding: 1px 6px;
   margin-inline-start: 7px;
-  font-size: 0.56rem;
+  font-size: 0.62rem;
   font-weight: 650;
   color: var(--thread-text);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   border: 1px solid currentcolor;
   border-radius: 999px;
 }
@@ -1034,8 +1030,6 @@
   font-size: 0.62rem;
   font-weight: 650;
   color: var(--ink-4);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .rw-app .tool-pop-item {
   display: flex;
@@ -1280,8 +1274,6 @@
   font-size: 0.62rem;
   font-weight: 650;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   text-decoration: none;
   appearance: none;
   cursor: pointer;

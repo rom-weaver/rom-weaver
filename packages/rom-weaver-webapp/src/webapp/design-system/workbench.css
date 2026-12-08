@@ -132,7 +132,6 @@
   font-size: clamp(0.9rem, 1.1vw + 0.55rem, 1.06rem);
   font-weight: 650;
   color: var(--thread-text);
-  letter-spacing: 0.06em;
   isolation: isolate;
   transition: color 0.3s;
 }
@@ -271,7 +270,7 @@
 /* Reset used to be an anonymous icon in the global toolbar; it belongs to the
    workflow it resets, so it rides that panel's head instead. It reads as part of
    the first step's heading row: right edge on the step column, centred on the
-   `0x01` line. It resets the whole panel rather than that one step, so it stays
+   step 1 line. It resets the whole panel rather than that one step, so it stays
    a sibling of the body and is placed over the row instead of being threaded
    through every form's first step. */
 .rw-app .panel.workflow {

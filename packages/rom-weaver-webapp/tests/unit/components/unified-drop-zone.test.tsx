@@ -14,13 +14,13 @@ import {
 import { DOC_SOURCES } from "../../../src/webapp/docs-routing.mjs";
 
 /**
- * The 0x01 INPUTS step contract: hero vs add-row state classes, the composed
+ * The step 1 Inputs section contract: hero vs add-row state classes, the composed
  * hint line, and the stable unified input id every workflow's tests upload
  * through.
  */
 
 describe("UnifiedDropZone", () => {
-  it("renders the empty-state hero as the 0x01 Inputs step", () => {
+  it("renders the empty-state hero as the step 1 Inputs step", () => {
     const { container } = render(
       <UnifiedDropZone
         big
@@ -37,7 +37,7 @@ describe("UnifiedDropZone", () => {
     expect(step).toBeTruthy();
     expect(step?.querySelector("h1")?.textContent).toBe("Online ROM patcher.");
     expect(step?.querySelector("h1")?.closest("label, button")).toBeNull();
-    expect(step?.querySelector(".step-num")?.textContent).toBe("0x01");
+    expect(step?.querySelector(".step-num")?.textContent).toBe("1");
     expect(step?.querySelector(".step-title")?.textContent).toBe("Inputs");
     expect(step?.querySelector(".drop.hero.bare")).toBeTruthy();
     expect(step?.querySelector(".formats")).toBeNull();

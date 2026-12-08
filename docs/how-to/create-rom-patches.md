@@ -33,8 +33,8 @@ Write down the region, revision, and header state now. The Create cards will sho
 ## Add Original and Modified
 
 1. Open [Create a ROM patch](https://rom-weaver.com/create-rom-patch?mode=rom).
-2. Drop both files onto **0x01 Inputs**, or choose **Add files** and select them. If more ROM candidates are available than Create can use, choose the Original and Modified files from the list. Extra files are not staged after you choose. If both files appear to be the same ROM, confirm before using them as a pair. **Modified ROM** is the default mode.
-3. Check the labels on **0x02 Original** and **0x03 Modified**.
+2. Drop both files onto **Inputs**, or choose **Add files** and select them. If more ROM candidates are available than Create can use, choose the Original and Modified files from the list. Extra files are not staged after you choose. If both files appear to be the same ROM, confirm before using them as a pair. **Modified ROM** is the default mode.
+3. Check the labels on **Original** and **Modified**.
 4. If they landed backwards, choose **Swap** between the two cards.
 5. Wait until reading and checksum work finishes.
 
@@ -62,7 +62,7 @@ If both files have identical contents, Create warns that the patch would change 
 
 ## Build from patches and cheats
 
-Choose **Patches & cheats** above the file picker, or open [Create a patch from cheat codes](https://rom-weaver.com/create-rom-cheat-patch), which starts in that mode; the step becomes **0x03 Changes**. Patch uploads, including archives, select this mode automatically. Switching modes preserves your inputs.
+Choose **Patches & cheats** above the file picker, or open [Create a patch from cheat codes](https://rom-weaver.com/create-rom-cheat-patch), which starts in that mode; the step becomes **Changes**. Patch uploads, including archives, select this mode automatically. Switching modes preserves your inputs.
 
 1. Add one clean **Original** ROM; multi-file ROMs are unsupported. If an Original is already loaded, choose whether the new ROM replaces it or becomes the **Modified ROM**.
 2. Add patches or choose **Add cheats to the patch order**.
@@ -76,7 +76,7 @@ Expand **Download patched ROM** for ROM compression options, or **Download the w
 
 ## Choose a patch format
 
-In **Modified ROM** mode, use **0x04 Patch** to name the download and choose its format.
+In **Modified ROM** mode, use **Patch** to name the download and choose its format.
 
 BPS is a strong default unless your community expects otherwise; [Choosing a patch format](../explanation/patch-formats.md) compares the choices and their trade-offs. If you do publish IPS, put the Original's checksum prominently in the release notes - the format cannot carry it.
 
@@ -89,7 +89,7 @@ To change an existing patch's format, [convert it](convert-patch-format-browser.
 1. Enter a patch filename without an extension.
 2. Select the patch format.
 3. Open **Options** when you want an archive. The download is the bare patch, such as `name.ips`; set **Type** to **.zip** or **.7z** for an archive.
-4. Choose **CREATE & DOWNLOAD PATCH**.
+4. Choose **Create & download patch**.
 5. Save the browser download somewhere separate from your working files.
 
 <figure class="docs-screenshot">
@@ -118,7 +118,7 @@ Your Modified file working does not prove the downloaded patch works. Test the a
 2. Add a fresh copy of the documented Original.
 3. Add the patch you just downloaded.
 4. Confirm the card accepts the Original without a checksum warning.
-5. Choose **APPLY & DOWNLOAD**.
+5. Choose **Apply & download**.
 6. Compare the result's checksum with the Modified checksum shown on Create.
 7. Launch the rebuilt result in the emulator or hardware you support.
 

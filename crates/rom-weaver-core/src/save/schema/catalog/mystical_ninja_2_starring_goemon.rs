@@ -16,7 +16,7 @@ const PLAYER_SIZE: usize = 0xa;
 /// CRC-32/BZIP2 (polynomial `0x04c11db7`, init and xorout `0xffffffff`, no reflection) over one
 /// record. The game ignores the record's first eight bytes when computing it; the checksum itself
 /// is stored in bytes 4..8.
-fn checksum(record: &[u8]) -> u32 {
+pub(super) fn checksum(record: &[u8]) -> u32 {
     let crc = record
         .iter()
         .enumerate()
@@ -34,7 +34,7 @@ fn checksum(record: &[u8]) -> u32 {
     trace!(
         length = record.len(),
         crc = !crc,
-        "computed Mystical Ninja 2 record CRC"
+        "computed Mystical Ninja record CRC"
     );
     !crc
 }

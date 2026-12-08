@@ -79,7 +79,7 @@ const appendCodes = (value: string, typedCodes: readonly string[], codes: readon
 };
 
 /**
- * The 0x03 step body in cheat-codes mode: a codes textarea, the classifier's
+ * The step 3 body in cheat-codes mode: a codes textarea, the classifier's
  * reading of those codes, one row per code showing the ROM writes it resolved
  * to, and the cheat database picker for adding codes without typing them.
  */

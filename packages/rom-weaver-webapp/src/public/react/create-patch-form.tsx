@@ -1339,7 +1339,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
         checksumProgress: getSourceChecksumProgress("modified"),
         file: modified,
         fileName: displayedModifiedFileName,
-        num: "0x03",
+        num: "3",
         onClear: () => updateModified(null),
         removeLabel: "Clear modified ROM",
         role: "modified",
@@ -1357,7 +1357,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       checksumProgress: getSourceChecksumProgress("original"),
       file: original,
       fileName: displayedOriginalFileName,
-      num: "0x02",
+      num: "2",
       onClear: () => updateOriginal(null),
       removeLabel: "Clear original ROM",
       role: "original",
@@ -1393,7 +1393,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
                 : null
           }
         >
-          CREATE & DOWNLOAD PATCH
+          Create & download patch
         </OutputRunAction>
       ),
       compress: buildOutputCompressionPanel({
@@ -1448,7 +1448,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
             {completedOutput.warnings.join(" ")}
           </Notice>
         ) : null,
-      num: "0x04",
+      num: "4",
       onFileNameChange: (value) => {
         setOutputName(value);
         updateSettings({

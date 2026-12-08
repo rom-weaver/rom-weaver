@@ -190,7 +190,7 @@ const ApplyPatchListStep = ({
   onWeaveMetaBulkChange?: (updates: Partial<WeavePatchMeta>) => void;
   onTogglePatch?: (index: number) => void;
   notice?: ReactNode;
-  /** The 0x04 "Apply anyway…" override toggle is on offer - fault hints name it. */
+  /** The step 4 "Apply anyway…" override toggle is on offer - fault hints name it. */
   overrideAvailable?: boolean;
   /** ROM id → its computed checks, for verifying user-entered input checks against
    * the real ROM (the chain-input patch's target). */
@@ -341,7 +341,7 @@ const ApplyPatchListStep = ({
           </>
         ) : undefined
       }
-      num="0x03"
+      num="3"
       title={title ?? localizer.message(cheats ? "ui.step.patchesCheats" : "ui.step.patches")}
       woven={woven}
     >

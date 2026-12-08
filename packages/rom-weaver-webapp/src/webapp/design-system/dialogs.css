@@ -678,8 +678,6 @@
   margin-block-end: var(--sp-s);
   font-size: 0.72rem;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   border-block-end: 1px solid var(--seam);
 }
 .rw-app .opfs-total {
@@ -1252,8 +1250,6 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--thread-text);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
 }
 .rw-app .status-group {
   padding: var(--sp-m) var(--sp-l) var(--sp-l);
@@ -1452,8 +1448,6 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
   font-size: 0.74rem;
   font-weight: 650;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .rw-app .status-rows {
   display: flex;

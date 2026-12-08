@@ -420,7 +420,7 @@ const PlaylistOutputStep = ({
           reasonFromRename={reasonFromRename}
         />
       }
-      num="0x02"
+      num="2"
       onFileNameChange={onName}
       onFormatChange={(value) => onFormat(value as PlaylistFormat)}
       title={localizer.message("ui.apply.outputOptions.output")}
