@@ -141,7 +141,8 @@ fn game(slot: usize) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build((0..SLOTS).map(game).collect(), BTreeMap::new(), true)
+    // The backup RAM file name identifies the game, so an image is recognized unselected.
+    build((0..SLOTS).map(game).collect(), BTreeMap::new(), false)
 }
 
 #[cfg(test)]

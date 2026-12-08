@@ -720,7 +720,8 @@ pub(in crate::save) fn controller_pak_schemas() -> Vec<SchemaSaveHandler> {
         games = games.len(),
         "built Blast Corps Controller Pak schemas"
     );
-    build(games, name_codecs(), true)
+    // The note serial and record checksums identify the game, so a pak is recognized unselected.
+    build(games, name_codecs(), false)
 }
 
 fn name_codecs() -> BTreeMap<String, text::TextCodec> {

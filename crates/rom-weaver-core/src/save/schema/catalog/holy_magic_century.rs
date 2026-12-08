@@ -379,7 +379,8 @@ fn game(region: &(&str, &str, &'static str)) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(REGIONS.iter().map(game).collect(), BTreeMap::new(), true)
+    // The region note serial identifies the game, so a pak is recognized unselected.
+    build(REGIONS.iter().map(game).collect(), BTreeMap::new(), false)
 }
 
 #[cfg(test)]
@@ -503,6 +504,36 @@ mod tests {
             ids.iter()
                 .all(|(_, sizes)| *sizes == [SAVE_SIZE as u32, 0x8000])
         );
+    }
+
+    #[test]
+    fn a_pak_note_serial_is_recognized_without_a_selection_but_a_raw_image_is_not() {
+        let handler = handler();
+        let unselected = |bytes: Vec<u8>| SaveDetectionInput {
+            selected_game: None,
+            ..input(bytes)
+        };
+        let recognized = handler.recognize(&unselected(pak_with(&image())));
+        let SaveRecognitionOutcome::Recognized { candidate } = recognized.outcome else {
+            panic!("a pak with the note serial must be recognized");
+        };
+        assert_eq!(
+            candidate.identity.id,
+            "holy-magic-century-controller-pak-usa"
+        );
+        assert_eq!(candidate.confidence, SaveRecognitionConfidence::High);
+        // The same bytes without the note carry no evidence of the game.
+        let raw = handler.recognize(&unselected(image()));
+        assert!(matches!(
+            raw.outcome,
+            SaveRecognitionOutcome::Unsupported { .. }
+        ));
+        // Another region's note serial does not name this profile.
+        let other = pak(&[(OTHER_SERIAL, &[5, 8])]);
+        assert!(matches!(
+            handler.recognize(&unselected(other)).outcome,
+            SaveRecognitionOutcome::Unsupported { .. }
+        ));
     }
 
     #[test]

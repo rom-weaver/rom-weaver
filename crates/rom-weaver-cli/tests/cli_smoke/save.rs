@@ -486,6 +486,20 @@ fn save_goemon_2_edits_repair_the_slot_crc_and_preserve_other_records() {
         report["details"]["save_editor"]["document"]["integrity"]["state"],
         "valid_with_warnings"
     );
+    // Human output reads the state as words; the JSON above keeps the slug.
+    let human = String::from_utf8(command_stdout(
+        &[
+            "save",
+            "identify",
+            output.path().to_str().unwrap(),
+            "--game",
+            game,
+        ],
+        0,
+    ))
+    .unwrap();
+    assert!(human.contains("Valid with warnings"), "{human}");
+    assert!(!human.contains("valid_with_warnings"), "{human}");
 }
 
 #[test]
