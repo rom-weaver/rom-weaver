@@ -5,9 +5,13 @@ use tracing::{debug, trace};
 // Slot layout, region offsets, item flag links, and checksums MUST follow the pinned MIT source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/castlevania/saveEditor
 // The Japanese release (a 0x10 header, one slot, and item links that disagree with its shifted offsets upstream) is not exposed.
+// Europe and USA carts have no EEPROM: the game writes one 0x900-byte (nine page) Controller Pak note whose first
+// four 0x200 slots are the save, followed by a 0x100 trailer that repeats the note header, so its serial sits at
+// 0x86c. Upstream (`unpackMpk`) hands the note to the slot layout unshifted and has no raw USA/Europe path.
 const SLOT_SIZE: usize = 0x200;
 const SLOTS: usize = 4;
-const EEPROM_SIZE: usize = SLOT_SIZE * SLOTS;
+const NOTE_SIZE: usize = SLOT_SIZE * SLOTS + 0x100;
+const SIGNATURE_OFFSET: usize = 0x86c;
 // Offsets in this range sit four bytes earlier in the USA release.
 const SHIFTED_START: usize = 0x58;
 
@@ -409,10 +413,10 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             debug!(region = region.id, slot, "building Castlevania slot schema");
             GameDefinition {
                 fields: fields(base, region.usa),
-                signatures: vec![SignatureDefinition { offset: 0, bytes: region.signature.to_vec() }],
+                signatures: vec![SignatureDefinition { offset: SIGNATURE_OFFSET, bytes: region.signature.to_vec() }],
                 checksums: checksums(base, region.usa),
                 description: format!(
-                    "Edits one occupied slot of the {} release in canonical 2 KiB EEPROM, including linked item and bonus flags. Event flags are not exposed; byte-swapped images and the Japanese release are unsupported. Requires a game-made template.",
+                    "Edits one occupied slot of the {} release in the game's Controller Pak note, including linked item and bonus flags. Event flags are not exposed; the Japanese release is unsupported. Requires a game-made note.",
                     region.name
                 ),
                 runtime: runtime::Runtime {
@@ -427,14 +431,15 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                         section_id: None,
                         warning: None,
                     }],
-                    save_format: Some("n64_eeprom_2k".into()),
+                    controller_pak: Some(String::from_utf8_lossy(region.signature).into_owned()),
+                    save_format: Some("n64_controller_pak_32k".into()),
                     ..Default::default()
                 },
                 ..GameDefinition::new(
-                    format!("castlevania-{}-canonical-eeprom-slot-{}", region.id, slot + 1),
-                    format!("Castlevania ({}, EEPROM, Slot {})", region.name, slot + 1),
+                    format!("castlevania-{}-controller-pak-slot-{}", region.id, slot + 1),
+                    format!("Castlevania ({}, Controller Pak note, Slot {})", region.name, slot + 1),
                     "nintendo-64".into(),
-                    EEPROM_SIZE,
+                    NOTE_SIZE,
                 )
             }
         })
@@ -470,10 +475,14 @@ mod tests {
     }
 
     fn fixture(usa: bool) -> Vec<u8> {
-        let mut bytes: Vec<u8> = (0..EEPROM_SIZE)
+        let mut bytes: Vec<u8> = (0..NOTE_SIZE)
             .map(|index| (index % 251) as u8 | 0x01)
             .collect();
-        bytes[..4].copy_from_slice(if usa { b"ND3E" } else { b"ND3P" });
+        bytes[SIGNATURE_OFFSET..SIGNATURE_OFFSET + 4].copy_from_slice(if usa {
+            b"ND3E"
+        } else {
+            b"ND3P"
+        });
         for slot in 0..SLOTS {
             let base = slot * SLOT_SIZE;
             // Character Reinhardt, max health 100, a Villa Yard location, and keys and specials unset.
@@ -695,15 +704,15 @@ mod tests {
             let mut bad_sum = good.clone();
             bad_sum[0x10] ^= 0xff;
             let mut other_region = good.clone();
-            other_region[3] ^= 0x1f;
+            other_region[SIGNATURE_OFFSET + 3] ^= 0x1f;
             let mut empty = good.clone();
             let place = shifted(usa, 0x60);
             empty[place..place + 2].fill(0);
             seal(&mut empty, 0, usa);
             for bytes in [
-                good[..EEPROM_SIZE - 1].to_vec(),
-                vec![0; EEPROM_SIZE],
-                vec![0xff; EEPROM_SIZE],
+                good[..NOTE_SIZE - 1].to_vec(),
+                vec![0; NOTE_SIZE],
+                vec![0xff; NOTE_SIZE],
                 bad_sum,
                 other_region,
                 empty,
@@ -722,5 +731,87 @@ mod tests {
                 .unwrap()
                 .is_some()
         );
+    }
+
+    const SERIALS: [&str; 2] = ["ND3P", "ND3E"];
+    const NOTE_PAGES: [usize; 9] = [5, 6, 7, 8, 9, 10, 11, 12, 13];
+
+    /// A pak holding the game's nine-page note after an unrelated one, as the game writes it.
+    fn pak_with(usa: bool, note: &[u8]) -> Vec<u8> {
+        use crate::save::schema::controller_pak::{ControllerPakNote, test_support::pak};
+        let serial = SERIALS[usize::from(usa)];
+        let pages = [14usize, 15];
+        let notes: Vec<(&str, &[usize])> = vec![("OTHR", &pages), (serial, &NOTE_PAGES)];
+        let blank = pak(&notes);
+        let found = ControllerPakNote::find_all(&blank, serial).unwrap();
+        ControllerPakNote::write_all(&found, &blank, note).unwrap()
+    }
+
+    #[test]
+    fn real_pak_notes_open_every_slot_and_keep_other_pages() {
+        for usa in [false, true] {
+            let note = fixture(usa);
+            let pak = pak_with(usa, &note);
+            for slot in 0..SLOTS {
+                assert_eq!(
+                    value(usa, slot, &pak, "location"),
+                    SaveValue::Enum("villa_yard".into())
+                );
+                let output = apply(usa, slot, &pak, &[edit("gold", SaveValue::U32(777))])
+                    .unwrap()
+                    .unwrap();
+                let mut expected = note.clone();
+                let base = slot * SLOT_SIZE;
+                let gold = base + shifted(usa, 0x64);
+                expected[gold..gold + 4].copy_from_slice(&777u32.to_be_bytes());
+                seal(&mut expected, base, usa);
+                assert_eq!(output, pak_with(usa, &expected));
+                let touched = |bytes: &[u8]| bytes[0x600..0xe00].to_vec();
+                assert_eq!(output.len(), pak.len());
+                assert_eq!(output[..0x500], pak[..0x500]);
+                assert_eq!(output[0xe00..], pak[0xe00..]);
+                assert_ne!(touched(&output), touched(&pak));
+            }
+        }
+    }
+
+    #[test]
+    fn pak_without_the_regions_note_is_rejected() {
+        use crate::save::schema::controller_pak::test_support::pak;
+        for usa in [false, true] {
+            let wrong = SERIALS[usize::from(!usa)];
+            let other = pak(&[(wrong, &NOTE_PAGES)]);
+            assert!(apply(usa, 0, &other, &[edit("gold", SaveValue::U32(1))]).is_err());
+            let none = pak(&[]);
+            assert!(apply(usa, 0, &none, &[edit("gold", SaveValue::U32(1))]).is_err());
+        }
+    }
+
+    #[test]
+    fn pak_note_of_a_deleted_slot_is_rejected() {
+        for usa in [false, true] {
+            let mut note = fixture(usa);
+            let place = shifted(usa, 0x60);
+            note[place..place + 2].fill(0);
+            seal(&mut note, 0, usa);
+            let pak = pak_with(usa, &note);
+            assert!(apply(usa, 0, &pak, &[edit("gold", SaveValue::U32(1))]).is_err());
+        }
+    }
+
+    #[test]
+    fn schemas_are_pak_notes_not_eeprom_images() {
+        for handler in schemas() {
+            for definition in handler.definitions() {
+                let id = &definition.identity.id;
+                assert!(id.contains("-controller-pak-slot-"), "{id}");
+                assert_eq!(definition.save_format, "n64_controller_pak_32k");
+                assert!(
+                    definition
+                        .supported_save_sizes
+                        .contains(&(NOTE_SIZE as u32))
+                );
+            }
+        }
     }
 }
