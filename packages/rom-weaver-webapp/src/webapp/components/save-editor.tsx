@@ -892,7 +892,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       },
       download: {
         description: "Download the edited save again.",
-        enabled: !!output && !busy,
+        enabled: !!output && isReady && !busy,
         execute: () => void downloadEditedSave(),
       },
       test: {

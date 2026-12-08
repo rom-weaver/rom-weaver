@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { preloadCatalog } from "../../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { SaveEditor } from "../../../src/webapp/components/save-editor.tsx";
+import { getAgentWorkflow } from "../../../src/webapp/agent/workflow-registry.ts";
 
 const {
   compressFiles,
@@ -780,6 +781,8 @@ describe("SaveEditor", () => {
     fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "7z" } });
     await waitFor(() => expect(zip.dispose).toHaveBeenCalled());
     expect(written.dispose).not.toHaveBeenCalled();
+    // The raw save MUST NOT download in place of the chosen archive before it is packed.
+    expect(getAgentWorkflow("save-editor")?.actions.download?.enabled).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
     await waitFor(() => expect(sevenZip.saveAs).toHaveBeenCalledTimes(1));
     expect(setSaveFields).toHaveBeenCalledTimes(1);
