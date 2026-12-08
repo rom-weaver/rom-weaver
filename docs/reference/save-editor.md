@@ -147,9 +147,11 @@ The 1488 additional profiles require explicit game selection. The original game 
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. A compatible physical format or save size does not make an unrecognized game editable.
 
-Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the 32 KiB pak and writes edits back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected. Rayman 2, Micro Machines 64 Turbo, Holy Magic Century, and the Mystical Ninja 2 and Blast Corps pak profiles keep each save slot in its own note or note region. Rayman 2 and Micro Machines 64 Turbo use up to three same-serial notes, Holy Magic Century up to sixteen, and a pak with more notes than slots is rejected. Pages outside those notes stay unchanged.
+Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the 32 KiB pak and writes edits back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected.
 
-Sega Saturn profiles (Shining Force III scenarios 1 to 3 and Shining the Holy Ark) read one file from internal backup RAM, either a 32 KiB image or a 64 KiB image with the data on odd bytes. The profile names the file by text its name contains. When several files match, each is one slot, ordered by name; a slot with no file is rejected. Edits change only that slot's file data bytes, and every other backup RAM byte stays unchanged. External cartridge RAM and raw emulator hook files are not accepted.
+Some games keep each save slot in its own note. Rayman 2 and Micro Machines 64 Turbo use up to three same-serial notes, Blast Corps four, and Holy Magic Century up to sixteen. Rayman 2, Micro Machines 64 Turbo, and Holy Magic Century reject a pak with more notes than slots. Mystical Ninja 2 and Castlevania keep their slots in regions of one note.
+
+Shining Force III (scenarios 1 to 3) and Shining the Holy Ark read one internal Sega Saturn backup RAM file. The image is 32 KiB, or 64 KiB with data on odd bytes. The profile names the file by text its name contains. When several files match, each is one slot, ordered by name; a slot with no file is rejected. Edits change only that slot's file data bytes, and every other backup RAM byte stays unchanged. External cartridge RAM and raw emulator hook files are not accepted.
 
 Tekken 2 and Tekken 3 store their payload obfuscated with a chained byte cipher. The editor decodes it before reading fields, verifies the checksum on the decoded bytes, and encodes it again on output.
 

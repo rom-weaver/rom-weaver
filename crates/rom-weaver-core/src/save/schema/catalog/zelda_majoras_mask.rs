@@ -4,8 +4,8 @@ use tracing::{debug, trace};
 
 // Slot layout, checksum, linked writes, and item tables MUST follow the pinned MIT source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/legend-of-zelda-the-majora-s-mask/saveEditor
-// Only the Nintendo 64 Europe and USA FlashRAM layout is exposed: the Japanese release (three slots, no owl save, different
-// offsets), GameCube images, name, trading items, C-buttons, and event flags are left out.
+// Only the Nintendo 64 Europe and USA FlashRAM layout is exposed. Left out: the Japanese release (three slots,
+// no owl save, different offsets), GameCube images, name, trading items, C-buttons, and event flags.
 const FLASH_SIZE: usize = 0x20000;
 const SLOT_SIZE: usize = 0x4000;
 const SAVE_SIZE: usize = 0x2000;
@@ -564,7 +564,7 @@ fn candidate(base: usize, owl: bool, swapped: bool) -> layout::Candidate {
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let games = (0..SLOTS).map(|slot| {
-        // The owl save area wins when it holds a valid slot, as upstream does.
+        // The owl save area wins only when it holds a valid slot; upstream selects it by signature alone.
         let candidates = [OWL_BASES[slot], slot * SLOT_SIZE]
             .into_iter()
             .flat_map(|base| {

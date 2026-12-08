@@ -5,7 +5,6 @@ use tracing::{debug, trace};
 // The Japanese cartridge-SRAM layout, linked costume and character writes, and CRC MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd/src/lib/templates/mystical-ninja-2-starring-goemon/saveEditor
 // The USA and Europe versions keep the same records in a Controller Pak note: the options record at the start and the slots at 0x100 with a 0x200 stride.
-// Their template is the pinned revision below; the Japanese layout above is unchanged.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/mystical-ninja-2-starring-goemon/saveEditor
 const OPTIONS_SIZE: usize = 0x10;
 const SLOT_START: usize = 0x10;

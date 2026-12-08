@@ -8,9 +8,8 @@ use flags::{FLAG_LEVELS, FlagLevel};
 // The cartridge-EEPROM layout, derived-progression rules, clear-time words, and checksum MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/blast-corps/saveEditor
 // The same records live in four 0xe00-byte Controller Pak notes, one slot each in note-table order,
-// with the 0x100-byte record first. A pak slot keeps its per-level times and flag words in other places, so only the
-// record fields, medal edits with their level flag words, and checksums are exposed for pak notes.
-// Pak per-level clear and vehicle times are not exposed.
+// with the 0x100-byte record first. Pak notes expose the record fields, medal edits with their level
+// flag words, and checksums; per-level clear and vehicle times are not exposed.
 const NAME_CODEC: &str = "blast_corps_name";
 const EEPROM_SIZE: usize = 512;
 const CHECKSUM_START: usize = 0xfc;

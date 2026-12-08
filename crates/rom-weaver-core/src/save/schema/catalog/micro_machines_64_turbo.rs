@@ -4,7 +4,8 @@ use super::*;
 
 // The note layout, record encodings, linked race, challenge, and vehicle writes, and the per-note byte obfuscation MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/micro-machines-64-turbo/saveEditor
-// The game saves each slot as its own Controller Pak note whose bytes `0x200..0x710` are stored offset by the key "IAIN"; the schema reads up to three notes carrying the serial as consecutive slots and removes the offset before reading fields.
+// Each slot is its own Controller Pak note. Bytes `0x200..0x710` are offset by the key "IAIN".
+// The schema reads up to three notes with the serial as consecutive slots and removes the offset before reading fields.
 // The template defines no checksum or signature, so a raw image of the right size cannot be told from other data and needs the game selected. The filename and the hidden saved markers are not exposed.
 const SLOTS: usize = 3;
 const SLOT_SIZE: usize = 0x800;

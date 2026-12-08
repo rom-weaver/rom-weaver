@@ -891,7 +891,7 @@ for (const weave of ["weave/index.html", "weave.html"]) {
     "trim robots directive",
   );
 }
-// The Save Editor left beta the same way.
+// Checks the Save Editor page the same way.
 {
   const saveEditorHtml = read("rom-save-editor/index.html");
   const route = WORKFLOW_SEO_ROUTES["save-editor"];

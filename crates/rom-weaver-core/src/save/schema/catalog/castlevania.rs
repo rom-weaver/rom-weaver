@@ -5,9 +5,9 @@ use tracing::{debug, trace};
 // Slot layout, region offsets, item flag links, and checksums MUST follow the pinned MIT source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/castlevania/saveEditor
 // The Japanese release (a 0x10 header, one slot, and item links that disagree with its shifted offsets upstream) is not exposed.
-// Europe and USA carts have no EEPROM: the game writes one 0x900-byte (nine page) Controller Pak note whose first
-// four 0x200 slots are the save, followed by a 0x100 trailer that repeats the note header, so its serial sits at
-// 0x86c. Upstream (`unpackMpk`) hands the note to the slot layout unshifted and has no raw USA/Europe path.
+// Europe and USA carts have no EEPROM. Their save is one 0x900-byte Controller Pak note: four 0x200 slots,
+// then a 0x100 trailer that repeats the note header, so the serial sits at 0x86c. Upstream (`unpackMpk`)
+// hands the note to the slot layout unshifted and has no raw USA/Europe path.
 const SLOT_SIZE: usize = 0x200;
 const SLOTS: usize = 4;
 const NOTE_SIZE: usize = SLOT_SIZE * SLOTS + 0x100;

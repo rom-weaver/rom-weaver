@@ -164,11 +164,9 @@ impl Entry {
 /// ICU root collation order of ASCII punctuation and symbols, all of which sort before digits.
 const PUNCTUATION_ORDER: &[u8] = b" _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
 
-/// Orders names like upstream `getRegionSaves`, `a.localeCompare(b, "en", { numeric: true })`
-/// (`src/lib/utils/common/saturn/backupRam.ts` in the upstream save-transfer companion), for ASCII: punctuation,
-/// then digits, then letters compared case-insensitively; digit runs compare as numbers. Names
-/// equal that way put lowercase before uppercase at the first differing letter, and names that
-/// differ only in leading zeros compare equal, so a stable sort keeps their RAM order as upstream's does.
+/// Orders ASCII names like upstream `getRegionSaves` (`a.localeCompare(b, "en", { numeric: true })` in
+/// `src/lib/utils/common/saturn/backupRam.ts`): punctuation, digits as numbers, then letters with lowercase first.
+/// Names that differ only in leading zeros compare equal, so a stable sort keeps their RAM order.
 fn collation_order(left: &[u8], right: &[u8]) -> Ordering {
     let rank = |byte: u8| -> u16 {
         match PUNCTUATION_ORDER.iter().position(|punct| *punct == byte) {

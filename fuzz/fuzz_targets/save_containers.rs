@@ -3,8 +3,8 @@
 //! card blocks with the Tekken byte codec) through the public registry API.
 //!
 //! `save_parse` only feeds tiny inputs to generatable schemas, so it never builds a container.
-//! This target derives a structurally valid container skeleton from the fuzz input so the lookup,
-//! page/block chain and slot code run instead of failing the size or signature checks.
+//! This target builds a structurally valid container skeleton from the fuzz input. The lookup,
+//! chain, and slot code then run instead of failing size or signature checks.
 use libfuzzer_sys::fuzz_target;
 use rom_weaver_core::save::{
     SaveDetectionInput, SaveEdit, SaveGameDefinition, SaveGameRegistry, SaveValue,

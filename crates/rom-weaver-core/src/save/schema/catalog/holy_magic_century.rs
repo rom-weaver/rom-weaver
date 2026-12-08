@@ -5,7 +5,8 @@ use super::*;
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/holy-magic-century/saveEditor
 // The game saves one slot per Controller Pak note. The schema reads every note of the region serial
 // joined in note-table order, so a raw image is those notes back to back (16 slots of 0x200 bytes).
-// The game keeps no checksum, so none is verified or repaired. The hidden chest flags, the unlabeled spirit flags, and the labeled spirit flags are not exposed: with the 150 inventory fields they would push 16 slots past the 4096-field schema limit.
+// The game keeps no checksum, so none is verified or repaired. Hidden chest flags and both spirit flag sets are not exposed.
+// With the 150 inventory fields, 16 slots of them would exceed the 4096-field schema limit.
 const SLOTS: usize = 16;
 const SLOT_SIZE: usize = 0x200;
 const SAVE_SIZE: usize = SLOTS * SLOT_SIZE;

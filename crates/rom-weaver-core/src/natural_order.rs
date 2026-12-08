@@ -12,12 +12,8 @@ fn without_leading_zeros(digits: &[u8]) -> &[u8] {
     &digits[zeros..]
 }
 
-/// Compare names so `Disc 2` sorts before `Disc 10`: digit runs compare as numbers (leading zeros
-/// ignored) and every other byte pair compares with `byte_order`. A name that is a prefix of the
-/// other sorts first.
-///
-/// Works on the UTF-8 bytes, so a caller folding only ASCII case matches comparing lowercased
-/// characters by code point.
+/// Compares names so `Disc 2` sorts before `Disc 10`: digit runs compare as numbers, ignoring
+/// leading zeros, and other bytes compare with `byte_order`. A prefix sorts first.
 pub fn natural_cmp_by(
     left: &[u8],
     right: &[u8],
@@ -52,7 +48,7 @@ pub fn natural_cmp_by(
     }
 }
 
-/// `natural_cmp_by` folding ASCII case, for display names such as disc titles.
+/// `natural_cmp_by` folding ASCII case.
 pub fn natural_cmp_ignore_case(left: &str, right: &str) -> Ordering {
     natural_cmp_by(left.as_bytes(), right.as_bytes(), |a, b| {
         a.to_ascii_lowercase().cmp(&b.to_ascii_lowercase())
