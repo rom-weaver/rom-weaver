@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { mutationArgs, mutationSummary, runMutation } from "./quality-mutation.mjs";
+import { linuxTestRunnerEnv, mutationArgs, mutationSummary, runMutation } from "./quality-mutation.mjs";
 const outcome = (summary) => ({
   scenario: { Mutant: { file: "src/parser.rs", line: 42 } },
   summary,
@@ -49,7 +50,7 @@ test("unviable mutants do not fail an otherwise caught run", (context) => {
     );
     return { status: 0 };
   };
-  assert.equal(runMutation(["broad"], runner, output), 0);
+  assert.equal(runMutation(["broad"], { run: runner, output }), 0);
 });
 test("a diff run whose selected mutants are all unviable fails", (context) => {
   const scratch = path.resolve(".agent/quality-mutation-tests");
@@ -67,7 +68,7 @@ test("a diff run whose selected mutants are all unviable fails", (context) => {
     );
     return { status: 0 };
   };
-  assert.equal(runMutation(["diff", "main"], runner, output), 1);
+  assert.equal(runMutation(["diff", "main"], { run: runner, output }), 1);
 });
 test("unknown/absent outcomes cannot silently count as caught", () => {
   assert.throws(() => mutationSummary({}), /Missing/);
@@ -99,6 +100,93 @@ test("broad mutation sharding is explicit and invalid shards fail", () => {
   assert.throws(() => mutationArgs({ output: "out", shard: "17/16" }), /exceeds/);
 });
 
+test("QUALITY_MUTATION_JOBS overrides cargo-mutants worker count and rejects non-positive values", (context) => {
+  assert.throws(() => mutationArgs({ output: "out", jobs: "0" }), /positive integer/);
+  assert.throws(() => mutationArgs({ output: "out", jobs: "abc" }), /positive integer/);
+  const scratch = path.resolve(".agent/quality-mutation-tests");
+  fs.mkdirSync(scratch, { recursive: true });
+  const output = fs.mkdtempSync(path.join(scratch, "run-"));
+  context.after(() => fs.rmSync(output, { recursive: true, force: true }));
+  let capturedArgs;
+  let capturedOptions;
+  const runner = (_command, args, options) => {
+    capturedArgs = args;
+    capturedOptions = options;
+    fs.mkdirSync(path.join(output, "mutants.out"), { recursive: true });
+    fs.writeFileSync(
+      path.join(output, "mutants.out/outcomes.json"),
+      JSON.stringify({
+        outcomes: [{ scenario: "Baseline", summary: "Success" }, outcome("CaughtMutant")],
+      }),
+    );
+    return { status: 0 };
+  };
+  assert.equal(
+    runMutation(["broad", "1/64"], {
+      run: runner,
+      output,
+      env: { QUALITY_MUTATION_JOBS: "1" },
+      platform: "linux",
+    }),
+    0,
+  );
+  const jobsIndex = capturedArgs.indexOf("--jobs");
+  assert.equal(capturedArgs[jobsIndex + 1], "1");
+  assert.equal(capturedOptions.timeout, 330 * 60 * 1000);
+  assert.ok(
+    capturedOptions.env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER.endsWith(
+      "quality-mutation-runner.sh",
+    ),
+  );
+});
+
+test("Linux mutation runs cap test-binary address space unless disabled", () => {
+  const linuxEnv = linuxTestRunnerEnv({}, "linux");
+  assert.ok(linuxEnv.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER.endsWith("quality-mutation-runner.sh"));
+  assert.ok(linuxEnv.CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER.endsWith("quality-mutation-runner.sh"));
+  assert.deepEqual(linuxTestRunnerEnv({}, "darwin"), {});
+  assert.deepEqual(linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: "0" }, "linux"), {});
+  assert.deepEqual(linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: 0 }, "linux"), {});
+  assert.deepEqual(
+    linuxTestRunnerEnv({}, "linux", "/tmp/dir with space/quality-mutation-runner.sh"),
+    {},
+  );
+  assert.deepEqual(
+    linuxTestRunnerEnv(
+      {
+        CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: "custom-x86",
+        CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: "custom-arm",
+      },
+      "linux",
+    ),
+    {},
+  );
+  assert.throws(
+    () => linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: "-1" }, "linux"),
+    /memory limit/i,
+  );
+  assert.throws(
+    () => linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: "abc" }, "linux"),
+    /memory limit/i,
+  );
+  if (process.platform === "linux") {
+    const runner = linuxEnv.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER;
+    const def = spawnSync(runner, ["bash", "-c", 'printf "%s:%s" "$MALLOC_ARENA_MAX" "$(ulimit -v)"'], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH },
+    });
+    assert.equal(def.status, 0, def.stderr);
+    assert.equal(def.stdout, "2:6291456");
+
+    const disabled = spawnSync(runner, ["bash", "-c", 'printf "%s" "$MALLOC_ARENA_MAX"'], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, QUALITY_MUTATION_MEM_LIMIT_KB: "0" },
+    });
+    assert.equal(disabled.status, 0, disabled.stderr);
+    assert.equal(disabled.stdout, "2");
+  }
+});
+
 for (const result of [
   { status: 7 },
   { status: null, signal: "SIGTERM" },
@@ -118,8 +206,13 @@ for (const result of [
       );
       return result;
     };
-    if (result.status === 7) assert.equal(runMutation(["diff", "main"], runner, output), 7);
-    else assert.throws(() => runMutation(["diff", "main"], runner, output), /subprocess failed/);
+    if (result.status === 7)
+      assert.equal(runMutation(["diff", "main"], { run: runner, output }), 7);
+    else
+      assert.throws(
+        () => runMutation(["diff", "main"], { run: runner, output }),
+        /subprocess failed/,
+      );
   });
 }
 test("stale outcomes are removed before invoking the tool", (context) => {
@@ -132,7 +225,7 @@ test("stale outcomes are removed before invoking the tool", (context) => {
     path.join(output, "mutants.out/outcomes.json"),
     JSON.stringify({ outcomes: [] }),
   );
-  assert.throws(() => runMutation(["broad"], () => ({ status: 1 }), output), /no outcomes/);
+  assert.throws(() => runMutation(["broad"], { run: () => ({ status: 1 }), output }), /no outcomes/);
 });
 
 test("successful diff runs with no selected mutants report no mutation evidence", (context) => {
@@ -145,7 +238,7 @@ test("successful diff runs with no selected mutants report no mutation evidence"
     return { status: 0 };
   };
 
-  assert.equal(runMutation(["diff", "main"], runner, output), 0);
+  assert.equal(runMutation(["diff", "main"], { run: runner, output }), 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output, "summary.json"), "utf8")), {
     caught: 0,
     surviving: 0,
@@ -179,7 +272,7 @@ test("diff runs pin a/ b/ prefixes regardless of user diff config", (context) =>
     return { status: 0 };
   };
 
-  runMutation(["diff", "main"], runner, output);
+  runMutation(["diff", "main"], { run: runner, output });
   const diffArgs = gitCalls.find((args) => args[0] === "diff");
   assert.ok(diffArgs.includes("--src-prefix=a/"));
   assert.ok(diffArgs.includes("--dst-prefix=b/"));
