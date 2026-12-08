@@ -2917,6 +2917,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.clearAll": msg({ id: "ui.saves.editor.clearAll", message: "Clear" }),
   "ui.saves.browse.retry": msg({ id: "ui.saves.browse.retry", message: "Retry loading games" }),
   "ui.saves.browse.noMatch": msg({ id: "ui.saves.browse.noMatch", message: "No games match." }),
+  "ui.saves.browse.dropFor": msg({ id: "ui.saves.browse.dropFor", message: "Drop your save for {game}." }),
   "ui.saves.editor.supported.raw": msg({ id: "ui.saves.editor.supported.raw", message: "Raw game saves" }),
   "ui.saves.editor.supported.gamesharkSp": msg({
     id: "ui.saves.editor.supported.gamesharkSp",
@@ -3080,6 +3081,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.testInRom": msg({ id: "ui.saves.editor.testInRom", message: "Test save in ROM" }),
   "ui.saves.editor.chooseRomTest": msg({ id: "ui.saves.editor.chooseRomTest", message: "Choose ROM and test" }),
   "ui.saves.editor.resetAll": msg({ id: "ui.saves.editor.resetAll", message: "Reset all" }),
+  "ui.saves.editor.undoReset": msg({ id: "ui.saves.editor.undoReset", message: "Undo reset" }),
   "ui.saves.editor.preview": msg({ id: "ui.saves.editor.preview", message: "Preview changes" }),
   "ui.saves.editor.replaceSram": msg({
     id: "ui.saves.editor.replaceSram",

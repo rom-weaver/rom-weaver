@@ -3900,6 +3900,11 @@ msgstr "No games match."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.dropFor"
+msgstr "Drop your save for {game}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.webappItem1"
 msgstr "No install, no account. Open a page and drop files in."
 
@@ -5292,6 +5297,11 @@ msgstr "Reset {label}"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.resetAll"
 msgstr "Reset all"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.undoReset"
+msgstr "Undo reset"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

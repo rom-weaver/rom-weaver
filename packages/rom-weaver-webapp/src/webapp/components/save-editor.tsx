@@ -369,6 +369,10 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [error, setError] = useState("");
   const [profiles, setProfiles] = useState<SaveGameDefinition[] | null>(null);
   const [selectedProfile, setSelectedProfile] = useState("");
+  /* A game picked in Find & browse that cannot start a fresh save: the next dropped save opens with this profile. */
+  const [requestedProfile, setRequestedProfile] = useState<{ id: string; name: string } | null>(null);
+  /* The values "Reset all" threw away, kept so one click brings them back until the next edit. */
+  const [resetSnapshot, setResetSnapshot] = useState<Record<string, SaveValue> | null>(null);
   const outputRef = useRef<PublicOutput | null>(null);
   const handledDropRef = useRef(0);
   const requestRef = useRef(0);
@@ -429,6 +433,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setError("");
     setProfiles(null);
     setSelectedProfile("");
+    setResetSnapshot(null);
   }, [clearOutput]);
   useEffect(() => {
     onSessionChange(Boolean(source || document || output || Object.keys(values).length));
@@ -486,6 +491,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setFieldQuery("");
     setGenerated(false);
     setPendingReplacement(false);
+    setResetSnapshot(null);
     setError("");
   };
   const loadProfiles = async () => {
@@ -518,6 +524,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     file: File,
     romSha1: string | undefined,
     activeRequest: ReturnType<typeof startRequest>,
+    requestedGame?: string,
   ) => {
     const { request, signal } = activeRequest;
     setBusy(true);
@@ -530,8 +537,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       setSaveSize(result.saveSize);
       setPotentialFormat(result.potentialFormat);
       setContainerName(result.containerName);
-      const candidate = candidateFromRecognition(result.recognition);
-      if (candidate) await inspectSelected(file, candidate.identity.id, romSha1, activeRequest);
+      const game = requestedGame ?? candidateFromRecognition(result.recognition)?.identity.id;
+      if (game) await inspectSelected(file, game, romSha1, activeRequest);
     } catch (cause) {
       if (request === requestRef.current) setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -547,7 +554,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setSource(file);
     setSourceRomSha1(romSha1);
     const activeRequest = startRequest();
-    void identifySelected(file, romSha1, activeRequest);
+    void identifySelected(file, romSha1, activeRequest, requestedProfile?.id);
+    setRequestedProfile(null);
   };
   selectSourceRef.current = selectSource;
   const generateSave = async (game: string) => {
@@ -740,10 +748,22 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setPreview(null);
   };
   const resetAll = () => {
+    setResetSnapshot({ ...values });
     setValues({ ...originalValues });
     setErrors({});
     clearOutput();
     setPreview(null);
+  };
+  const undoResetAll = () => {
+    if (!resetSnapshot) return;
+    setValues({ ...resetSnapshot });
+    setResetSnapshot(null);
+    clearOutput();
+    setPreview(null);
+  };
+  const openProfileForDrop = (id: string, name: string) => {
+    setRequestedProfile({ id, name });
+    setSourceMode("drop");
   };
   const chooseEmulatorSave = (record: EmulatorSaveRecord) => {
     if (!record.sram) return;
@@ -1257,6 +1277,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   );
 
   const showBrowseTab = () => {
+    setRequestedProfile(null);
     setSourceMode("browse");
     setBrowseOpened(true);
   };
@@ -1277,6 +1298,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         onError={setError}
         onFilterChange={setBrowseFilter}
         onGenerate={generateSave}
+        onOpenProfile={openProfileForDrop}
       />
     ) : null;
 
@@ -1293,6 +1315,11 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
               fileCard
             ) : (
               <>
+                {requestedProfile ? (
+                  <Notice level="info" onDismiss={() => setRequestedProfile(null)}>
+                    {localizer.message("ui.saves.browse.dropFor", { game: requestedProfile.name })}
+                  </Notice>
+                ) : null}
                 <div className="drop-tray save-editor-sources">{sramList}</div>
                 {error ? <Notice level="error">{error}</Notice> : null}
               </>
@@ -1451,6 +1478,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                   hasPending={pendingChanges.length > 0}
                   onPreview={() => void previewChanges()}
                   onResetAll={resetAll}
+                  onUndoReset={resetSnapshot && pendingChanges.length === 0 ? undoResetAll : undefined}
                   romMismatch={romMismatch}
                   showTestStatus={Boolean(onSelectTab && document)}
                   testStatus={testStatus}

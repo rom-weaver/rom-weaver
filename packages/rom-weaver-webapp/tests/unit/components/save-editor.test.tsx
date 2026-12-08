@@ -280,7 +280,8 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     expect(listSaveGames).not.toHaveBeenCalled();
     await openBrowse();
-    expect(screen.queryByRole("button", { name: /Ruby/ })).toBeNull();
+    /* Every supported game lists, including ones that cannot start a fresh save. */
+    expect(screen.getByRole("button", { name: /Ruby/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
     await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
     expect(createSave).toHaveBeenCalledWith(expect.objectContaining({ game: "zelda-a-link-to-the-past" }));
@@ -336,6 +337,30 @@ describe("SaveEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Super Mario World: File 1 only" }));
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
     expect(createSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "super-mario-world-schema" }));
+  });
+
+  it("lists games that cannot start a fresh save and opens the drop flow with their profile", async () => {
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await openBrowse();
+    fireEvent.click(screen.getByRole("button", { name: /Ruby/ }));
+    expect(createSave).not.toHaveBeenCalled();
+    expect(screen.getByText("Drop your save for Ruby.")).toBeTruthy();
+    await chooseFile();
+    expect(inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "pokemon-ruby" }));
+    expect(screen.queryByText("Drop your save for Ruby.")).toBeNull();
+  });
+
+  it("takes Reset all back with Undo reset until the next edit", async () => {
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    const name = screen.getByLabelText("Name") as HTMLInputElement;
+    const original = name.value;
+    fireEvent.change(name, { target: { value: "ZZZ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(original);
+    fireEvent.click(screen.getByRole("button", { name: "Undo reset" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("ZZZ");
+    expect(screen.queryByRole("button", { name: "Undo reset" })).toBeNull();
   });
 
   it("offers no File 1 button for a game without a File 1 profile", async () => {
@@ -606,7 +631,8 @@ describe("SaveEditor", () => {
     fireEvent.change(screen.getByLabelText("Money"), { target: { value: "1000000" } });
     expect(screen.getByRole("alert").textContent).toBe("Enter a whole number from 0 to 999,999.");
     expect((screen.getByLabelText("Money") as HTMLInputElement).value).toBe("1000000");
-    expect(screen.getByRole("slider", { name: "Money slider" }).getAttribute("aria-valuenow")).toBe("5000");
+    /* 999,999 steps is past the slider limit, so Money is a number box only. */
+    expect(screen.queryByRole("slider", { name: "Money slider" })).toBeNull();
   });
 
   it("rejects hex, exponent and decimal text, and resets an invalid box that was never edited", async () => {

@@ -24,6 +24,12 @@ const HOLD_DELAY_MS = 450;
 const HOLD_INTERVAL_MS = 70;
 const holdMultiplier = (repeats: number) => (repeats > 24 ? 100 : repeats > 12 ? 10 : 1);
 
+/**
+ * A range with more steps than this gets only the number box. On a 390 px phone the bar is about 250 px wide, so a
+ * 1 px drag over 1,024 steps already moves 4 values; a 0-65,535 bar would move hundreds and cannot be aimed.
+ */
+const SLIDER_MAX_STEPS = 1024;
+
 type DragState = { grabbed: boolean; id: number; moved: boolean; offset: number; touch: boolean; x: number; y: number };
 
 /**
@@ -58,6 +64,7 @@ export const SaveNumberField = ({
   const bounded = integer && min !== null && max !== null && max > min;
   /* The highest value the step grid reaches; the slider ends there so its End key and right edge agree. */
   const top = bounded ? snapSaveNumber(max, min, max, step) : null;
+  const sliderShown = bounded && top !== null && (top - min) / step <= SLIDER_MAX_STEPS;
   const current = parseSaveNumber(text);
   const [draft, setDraft] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
@@ -222,7 +229,7 @@ export const SaveNumberField = ({
   const style = { "--fraction": fraction } as CSSProperties;
   return (
     <div
-      className={join("save-number", bounded && "has-slider", dragging && "is-dragging", error && "is-invalid")}
+      className={join("save-number", sliderShown && "has-slider", dragging && "is-dragging", error && "is-invalid")}
       style={style}
     >
       <div className="save-number-row">
@@ -282,7 +289,7 @@ export const SaveNumberField = ({
           <Plus aria-hidden="true" />
         </button>
       </div>
-      {bounded ? (
+      {sliderShown ? (
         <div className="save-number-strip">
           <span className="save-number-limit mono">{format(min)}</span>
           <div

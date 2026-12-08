@@ -85,9 +85,10 @@ const BrowserNotice = ({ failed, loaded, onRetry }: { failed: boolean; loaded: b
   );
 };
 
-/** Loads the games that can start a fresh save from the wasm worker, and reports a failed load through `onError`. */
+/** Loads every supported game from the wasm worker, and reports a failed load through `onError`. `generationIds` marks the profiles that can also start a fresh save. */
 const useSaveGames = (onError: (message: string) => void) => {
   const [games, setGames] = useState<GameChoice[] | null>(null);
+  const [generationIds, setGenerationIds] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -98,8 +99,8 @@ const useSaveGames = (onError: (message: string) => void) => {
         const { listSaveGames } = await import("../../platform/browser/browser-save-api.ts");
         const result = await listSaveGames(controller.signal);
         if (controller.signal.aborted) return;
-        const supported = (result.games ?? []).filter((entry) => result.generationGames?.includes(entry.identity.id));
-        setGames(groupGames(supported));
+        setGenerationIds(new Set(result.generationGames ?? []));
+        setGames(groupGames(result.games ?? []));
       } catch (cause) {
         if (controller.signal.aborted) return;
         setFailed(true);
@@ -111,7 +112,7 @@ const useSaveGames = (onError: (message: string) => void) => {
       onError("");
     };
   }, [onError]);
-  return { failed, games };
+  return { failed, games, generationIds };
 };
 
 /** The matching games as cards; pressing one opens its editor. A game with a File 1 profile gets a second button for it. */
@@ -122,7 +123,7 @@ const GameCardList = ({
 }: {
   disabled: boolean;
   games: GameChoice[];
-  onPick: (gameId: string) => void;
+  onPick: (gameId: string, name: string) => void;
 }) => {
   const localizer = useUiLocalizer();
   if (!games.length) return null;
@@ -131,7 +132,12 @@ const GameCardList = ({
       <div className="save-editor-candidate-list">
         {games.map((game) => (
           <div className="save-editor-pick" key={game.id}>
-            <button className="save-editor-record" disabled={disabled} onClick={() => onPick(game.id)} type="button">
+            <button
+              className="save-editor-record"
+              disabled={disabled}
+              onClick={() => onPick(game.id, game.name)}
+              type="button"
+            >
               <span>{game.name}</span>
               <span className="mono">{platformLabel(game.platform)}</span>
             </button>
@@ -140,7 +146,7 @@ const GameCardList = ({
                 aria-label={`${game.name}: ${localizer.message("ui.saves.generator.fileOneOnly")}`}
                 className="btn slim ghost"
                 disabled={disabled}
-                onClick={() => onPick(game.fileOneId as string)}
+                onClick={() => onPick(game.fileOneId as string, game.name)}
                 type="button"
               >
                 {localizer.message("ui.saves.generator.fileOneOnly")}
@@ -153,13 +159,14 @@ const GameCardList = ({
   );
 };
 
-/** Search and system filter over the games that can start a fresh save. The list comes from the wasm worker, so it loads when the tab is first opened. */
+/** Search and system filter over every supported game. The list comes from the wasm worker, so it loads when the tab is first opened. */
 const GameBrowserPanel = ({
   disabled,
   filter,
   onError,
   onFilterChange,
   onGenerate,
+  onOpenProfile,
   onRetry,
 }: {
   disabled: boolean;
@@ -167,10 +174,12 @@ const GameBrowserPanel = ({
   onFilterChange: (filter: BrowseFilter) => void;
   onError: (message: string) => void;
   onGenerate: (game: string) => Promise<void>;
+  /** A game without fresh-save generation: open the drop flow with this profile preselected. */
+  onOpenProfile: (id: string, name: string) => void;
   onRetry: () => void;
 }) => {
   const localizer = useUiLocalizer();
-  const { failed, games } = useSaveGames(onError);
+  const { failed, games, generationIds } = useSaveGames(onError);
   const { query, system } = filter;
 
   const systems = useMemo(
@@ -209,7 +218,11 @@ const GameBrowserPanel = ({
           ))}
         </select>
       </div>
-      <GameCardList disabled={disabled} games={visible} onPick={(gameId) => void onGenerate(gameId)} />
+      <GameCardList
+        disabled={disabled}
+        games={visible}
+        onPick={(gameId, name) => (generationIds.has(gameId) ? void onGenerate(gameId) : onOpenProfile(gameId, name))}
+      />
       <p className="drop-tray-note" role="status">
         {visible.length ? "" : localizer.message("ui.saves.browse.noMatch")}
       </p>

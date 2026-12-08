@@ -84,6 +84,27 @@ describe("SaveNumberField", () => {
     expect(screen.queryByRole("slider")).toBeNull();
   });
 
+  it("shows only the number box when the range has more than 1,024 steps", () => {
+    mount(field({ constraints: { choices: [], max: 65535, max_length: null, min: 0 } }), "5");
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.getByLabelText("Coins")).toBeTruthy();
+  });
+
+  it("keeps the slider at exactly 1,024 steps", () => {
+    mount(field({ constraints: { choices: [], max: 1024, max_length: null, min: 0 } }), "0");
+    expect(screen.getByRole("slider")).toBeTruthy();
+  });
+
+  it("counts steps, not the raw range, when deciding on the slider", () => {
+    mount(field({ constraints: { choices: [], max: 8192, max_length: null, min: 0 }, step: 8 }), "0");
+    expect(screen.getByRole("slider")).toBeTruthy();
+  });
+
+  it("drops the slider one step past 1,024", () => {
+    mount(field({ constraints: { choices: [], max: 1025, max_length: null, min: 0 } }), "0");
+    expect(screen.queryByRole("slider")).toBeNull();
+  });
+
   it("shows the range at the ends of the slider and moves by the step with the keys", () => {
     const onValue = mount(field({ constraints: { choices: [], max: 160, max_length: null, min: 24 }, step: 8 }), "24");
     const slider = screen.getByRole("slider", { name: "Coins slider" });
