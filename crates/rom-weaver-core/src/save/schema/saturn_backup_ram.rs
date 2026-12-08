@@ -455,6 +455,28 @@ mod tests {
     }
 
     #[test]
+    fn an_unlisted_continuation_block_is_skipped_like_upstream() {
+        // Upstream `generateRoot` steps over the block that holds the rest of the block list even when
+        // the list does not name it. Here that block starts with a used mark and its bytes at 0x20
+        // and 0x22 are zero data, so read as a file it would be a valid file with no blocks.
+        let zeroed = TestFile {
+            name: "GAME_01",
+            window: vec![0; 0x4a0],
+            first: 10,
+            data: (60..80).rev().collect(),
+        };
+        let mut bytes = ram(&[zeroed], false);
+        let continuation = 11 * BLOCK_SIZE;
+        assert_eq!(bytes[continuation], USED_MARK);
+        assert_eq!(&bytes[continuation + 0x20..continuation + 0x24], &[0; 4]);
+        // The first listed block is the continuation block itself; list a free block instead.
+        let first_listed = 10 * BLOCK_SIZE + LIST_OFFSET;
+        assert_eq!(bytes[first_listed..first_listed + 2], 11u16.to_be_bytes());
+        bytes[first_listed..first_listed + 2].copy_from_slice(&100u16.to_be_bytes());
+        assert_eq!(ram_files(&bytes), 1);
+    }
+
+    #[test]
     fn names_order_like_upstream_locale_compare() {
         // `node -e` over these names with `a.localeCompare(b, "en", { numeric: true })`.
         let expected = [

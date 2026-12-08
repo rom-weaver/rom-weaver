@@ -739,3 +739,28 @@ fn added_schema_fields_and_initializers_use_the_declared_storage() {
     assert!(schema.supports_generation(&identity));
     assert_eq!(schema.generate(&identity).unwrap(), expected);
 }
+
+#[test]
+fn a_slot_mask_must_fit_equal_slots_of_the_save() {
+    let mask = |slot_size, range: std::ops::Range<usize>, key: Vec<u8>| {
+        let mut raw = game(vec![field("value", 0, Storage::U8)], 16);
+        raw.runtime.slot_mask = Some(slot_mask::SlotMask {
+            slot_size,
+            range,
+            key,
+        });
+        GameSchema::build(raw).is_ok()
+    };
+    assert!(mask(8, 2..6, vec![1, 2, 3]));
+    assert!(mask(8, 0..8, vec![1]));
+    // Empty key, empty range, reversed range, range past the slot, slots not dividing the save.
+    assert!(!mask(8, 2..6, Vec::new()));
+    assert!(!mask(8, 3..3, vec![1]));
+    assert!(!mask(8, std::ops::Range { start: 5, end: 2 }, vec![1]));
+    assert!(!mask(8, 2..9, vec![1]));
+    assert!(!mask(6, 2..4, vec![1]));
+    assert!(!mask(0, 0..0, vec![1]));
+    // Each condition alone is violated while the others hold.
+    assert!(!mask(4, 0..5, vec![1]));
+    assert!(!mask(4, 4..4, Vec::new()));
+}

@@ -646,6 +646,63 @@ mod tests {
     }
 
     #[test]
+    fn survivor_places_sit_eight_bytes_apart_and_take_only_listed_characters() {
+        // (id, product, upstream last character, upstream character count, upstream survivor base)
+        for (id, product, last, characters, base) in [
+            ("tekken-2-usa-block-3", "SLUS-00213", "Roger", 23, 0xed),
+            ("tekken-3-usa-block-3", "SLUS-00402", "True Ogre", 21, 0xf9),
+        ] {
+            let plain = plain_payload();
+            let input = card(product, &plain);
+            let edit = SaveEdit {
+                field: "survivor_6.character".into(),
+                value: SaveValue::Enum(last.into()),
+            };
+            let output = run(id, &input, &[edit]).expect(id);
+            let mut expected = plain.clone();
+            expected[base + 48..base + 50].copy_from_slice(&(characters as u16 - 1).to_le_bytes());
+            expected[0] = checksum(&expected) as u8;
+            assert_eq!(plain_of(&output), expected, "{id}");
+            let handler = handler(id);
+            let identity = handler.definitions()[0].identity.clone();
+            let document = handler
+                .parse(
+                    &SaveDetectionInput {
+                        bytes: input,
+                        selected_game: Some(id.into()),
+                        rom_sha1: None,
+                    },
+                    &identity,
+                )
+                .unwrap();
+            let field = document
+                .fields
+                .iter()
+                .find(|field| field.id == "survivor_6.character")
+                .unwrap();
+            assert_eq!(field.constraints.max, Some(characters - 1), "{id}");
+        }
+    }
+
+    #[test]
+    fn tekken_3_display_position_x_takes_negative_values() {
+        let id = "tekken-3-usa-block-3";
+        let plain = plain_payload();
+        let input = card("SLUS-00402", &plain);
+        for value in [-8, 0] {
+            let edit = SaveEdit {
+                field: "display_position_x".into(),
+                value: SaveValue::I32(value),
+            };
+            let output = run(id, &input, &[edit]).expect("in range");
+            let mut expected = plain.clone();
+            expected[0x35] = value as i8 as u8;
+            expected[0] = checksum(&expected) as u8;
+            assert_eq!(plain_of(&output), expected, "{value}");
+        }
+    }
+
+    #[test]
     fn noops_are_byte_identical_and_bad_input_is_rejected() {
         for (id, product) in CASES {
             let input = card(product, &plain_payload());
