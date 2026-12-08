@@ -637,7 +637,7 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await chooseFile();
     fireEvent.change(screen.getByLabelText("Money"), { target: { value: "1000000" } });
-    expect(screen.getByRole("alert").textContent).toBe("Enter a whole number from 0 to 999999.");
+    expect(screen.getByRole("alert").textContent).toBe("Enter a whole number from 0 to 999,999.");
     expect((screen.getByLabelText("Money") as HTMLInputElement).value).toBe("1000000");
     expect(screen.getByRole("slider", { name: "Money slider" }).getAttribute("aria-valuenow")).toBe("5000");
   });

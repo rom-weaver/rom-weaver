@@ -561,8 +561,10 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         field.constraints.max === null || field.constraints.max === undefined
           ? localizer.message("ui.saves.editor.invalidInteger")
           : localizer.message("ui.saves.editor.invalidIntegerRange", {
-              max: field.constraints.max,
-              min: field.constraints.min ?? (field.kind === "signed_integer" ? -Number.MAX_SAFE_INTEGER : 0),
+              max: Number(field.constraints.max).toLocaleString(localizer.locale),
+              min: Number(
+                field.constraints.min ?? (field.kind === "signed_integer" ? -Number.MAX_SAFE_INTEGER : 0),
+              ).toLocaleString(localizer.locale),
             });
       if (!text.trim()) return rangeMessage();
       /* Plain digits only: Number() would also accept `0x10`, `1e3` and `1.0`. */
