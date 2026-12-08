@@ -10,6 +10,8 @@ use crate::save::schema::controller_pak::read_u16;
 const SLOTS: usize = 3;
 const SLOT_SIZE: usize = 0x500;
 const NOTE_SIZE: usize = SLOTS * SLOT_SIZE;
+/// The manual asks for 16 free pages, so a note may be saved as 0x1000 bytes with the last page unused.
+const PADDED_NOTE_SIZE: usize = 0x1000;
 const CRC_OFFSET: usize = 0x100;
 const CRC_START: usize = 0x104;
 const CRC_END: usize = 0x408;
@@ -693,6 +695,7 @@ fn game(region: &(&str, &str, &str)) -> GameDefinition {
             save_format: Some(SAVE_FORMAT.into()),
             ..Default::default()
         },
+        padded_sizes: vec![PADDED_NOTE_SIZE],
         ..GameDefinition::new(
             format!("mystical-ninja-starring-goemon-controller-pak-{id}"),
             format!("Mystical Ninja Starring Goemon (Controller Pak note, {name})"),
@@ -837,7 +840,7 @@ mod tests {
                 (definition.identity.id, definition.supported_save_sizes)
             })
             .collect();
-        let sizes = vec![NOTE_SIZE as u32, 0x8000];
+        let sizes = vec![NOTE_SIZE as u32, PADDED_NOTE_SIZE as u32, 0x8000];
         assert_eq!(
             definitions,
             [
@@ -953,9 +956,36 @@ mod tests {
     }
 
     #[test]
+    fn a_sixteen_page_note_parses_and_edits_leaving_the_last_page_untouched() {
+        let mut padded = note();
+        padded.resize(PADDED_NOTE_SIZE, 0);
+        for (offset, byte) in padded[NOTE_SIZE..].iter_mut().enumerate() {
+            *byte = (offset as u8) ^ 0xa5;
+        }
+        assert_eq!(value(&padded, "slot_1.ryo"), value(&note(), "slot_1.ryo"));
+        let edited = apply(&padded, &[edit("slot_1.ryo", SaveValue::U32(4321))])
+            .unwrap()
+            .expect("the edit changes the note");
+        assert_eq!(edited.len(), PADDED_NOTE_SIZE);
+        assert_eq!(edited[NOTE_SIZE..], padded[NOTE_SIZE..]);
+        assert_eq!(value(&edited, "slot_1.ryo"), SaveValue::U32(4321));
+        let plain = apply(&note(), &[edit("slot_1.ryo", SaveValue::U32(4321))])
+            .unwrap()
+            .unwrap();
+        assert_eq!(edited[..NOTE_SIZE], plain[..]);
+    }
+
+    #[test]
     fn wrong_sizes_and_a_corrupted_crc_are_rejected() {
         let note = note();
-        for length in [NOTE_SIZE - 1, NOTE_SIZE + 1, 0x8001, 0] {
+        for length in [
+            NOTE_SIZE - 1,
+            NOTE_SIZE + 1,
+            PADDED_NOTE_SIZE - 1,
+            PADDED_NOTE_SIZE + 1,
+            0x8001,
+            0,
+        ] {
             let mut bytes = vec![0u8; length];
             let copied = length.min(note.len());
             bytes[..copied].copy_from_slice(&note[..copied]);
