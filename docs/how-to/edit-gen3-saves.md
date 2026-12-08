@@ -35,7 +35,7 @@ The editor also accepts the [supported save containers](../reference/save-editor
 4. Read the integrity results and warnings before you change any fields.
 5. Use **Find a property** to find the field you need.
 6. Change editable fields, then select **Preview changes**.
-7. Check the change summary and select **Download edited copy**.
+7. Check the change summary and select **Write edited copy**. The button then reads **Download edited copy**; select it to save the file again.
 
 Filtering does not discard changes in hidden fields. Use [Create game saves](create-game-saves-browser.md) for a fresh supported save.
 

@@ -157,7 +157,7 @@ test("loads a recognized local save with generic grouped fields", async () => {
 
 test("uses the compiled catalog without a schema-pack control", async () => {
   await expect.element(page.getByRole("button", { name: "Load schema pack" })).not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Choose a game" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Find & browse" })).toBeVisible();
 });
 
 test("finds properties while retaining pending changes", async () => {
@@ -264,7 +264,7 @@ test("tracks edits, resets one or all fields, previews, and downloads", async ()
   await expect.element(page.getByLabelText("Money", { exact: true })).toHaveValue("5,000");
 
   await page.getByLabelText("Name", { exact: true }).fill("MAY");
-  await page.getByRole("button", { name: "Download edited copy" }).click();
+  await page.getByRole("button", { name: "Write edited copy" }).click();
   await expect.poll(() => mocks.setSaveFields.mock.calls.length).toBe(1);
   await expect.poll(() => latestSaveAs.mock.calls.length).toBe(1);
 });
@@ -272,7 +272,7 @@ test("tracks edits, resets one or all fields, previews, and downloads", async ()
 test("keeps the game save extension for edited downloads", async () => {
   await uploadSave("zelda.srm");
   await page.getByLabelText("Money", { exact: true }).fill("7000");
-  await page.getByRole("button", { name: "Download edited copy" }).click();
+  await page.getByRole("button", { name: "Write edited copy" }).click();
   await expect.poll(() => mocks.setSaveFields.mock.calls.length).toBe(1);
   expect(mocks.setSaveFields).toHaveBeenCalledWith(expect.objectContaining({ outputName: "zelda-edited.srm" }));
 });

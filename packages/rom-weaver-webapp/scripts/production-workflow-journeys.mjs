@@ -663,7 +663,7 @@ export const runSaveEditorJourney = async (createContext, baseUrl) => {
     const money = editor.locator('[id="save-field-trainer.money"]');
     await money.fill("65432");
     const output = await downloadedBytes(page, () =>
-      editor.getByRole("button", { name: "Download edited copy", exact: true }).click(),
+      editor.getByRole("button", { name: "Write edited copy", exact: true }).click(),
     );
     assertJourneyBytes(output.bytes, expected, "Save Editor money and repaired checksum");
     await picker.setInputFiles(inputFile(output.name, output.bytes));

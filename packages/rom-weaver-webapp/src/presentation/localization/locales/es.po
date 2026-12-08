@@ -80,6 +80,31 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.choose"
+#~ msgstr "Elegir un juego"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.newSave"
+#~ msgstr "Nueva partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.allFiles"
+#~ msgstr "Todos los archivos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.create"
+#~ msgstr "Crear partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.filesToEdit"
+#~ msgstr "Archivos a editar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -770,6 +795,11 @@ msgstr "Con licencia AGPL-3.0. Lee el código, compílalo tú mismo u hospeda la
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.allSystems"
+msgstr "Todos los sistemas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.playlistBody1"
 msgstr "Una lista .m3u enumera en orden los discos de un juego multidisco. Emuladores como RetroArch la leen para que puedas cambiar de disco."
 
@@ -1062,6 +1092,11 @@ msgstr "Descarga la aplicación automáticamente para usarla sin conexión, salv
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.back"
 msgstr "Atrás"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.back"
+msgstr "Volver a los resultados"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1505,11 +1540,6 @@ msgstr "Calculando sumas de verificación…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.choose"
-msgstr "Elegir un juego"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.choose.game"
 msgstr "Elige un juego arriba."
 
@@ -1662,6 +1692,11 @@ msgstr "Elige si se incluye la ROM en un weave compartido. El tipo de compresió
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Elige tu ROM original"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.clearAll"
+msgstr "Borrar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2027,11 +2062,6 @@ msgstr "Crear parches de ROMs"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.createCheatsThesis"
 msgstr "Crea parches de ROMs a partir de códigos de trucos"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.create"
-msgstr "Crear partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2430,6 +2460,11 @@ msgstr "Suelta una ROM para identificarla"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.drop"
+msgstr "Soltar una partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.body"
 msgstr "Suelta archivos aquí o pulsa Añadir archivos para sustituir cualquiera de las ROM."
 
@@ -2542,6 +2577,11 @@ msgstr "Controles del emulador"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.emulatorSram"
 msgstr "SRAM del emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.emulatorSave"
+msgstr "Partida del emulador"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2745,6 +2785,11 @@ msgstr "Archivo {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.generator.fileOneOnly"
+msgstr "Solo el archivo 1"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.byteUnits"
 msgstr "Unidades de tamaño de archivo"
 
@@ -2787,6 +2832,11 @@ msgstr "Filtrar el registro"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.label"
 msgstr "Buscar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.find"
+msgstr "Buscar y explorar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3725,11 +3775,6 @@ msgstr "nuevo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.newSave"
-msgstr "Nueva partida"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.next"
 msgstr "Siguiente"
 
@@ -3812,6 +3857,11 @@ msgstr "Ningún juego en los datos de identificación tiene ese nombre."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.generator.none"
 msgstr "Todavía ningún juego puede generar una partida nueva."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.noMatch"
+msgstr "Ningún juego coincide."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5235,6 +5285,11 @@ msgstr "Reintentar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.retry"
+msgstr "Reintentar cargar los juegos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.revision"
 msgstr "Revisión"
 
@@ -5425,6 +5480,11 @@ msgstr "Tamaño de la partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.tabs"
+msgstr "Origen de la partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindState"
 msgstr "Estado guardado"
 
@@ -5515,6 +5575,11 @@ msgstr "Buscar trucos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.search"
+msgstr "Buscar juegos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identify.searching"
 msgstr "Buscando…"
 
@@ -5542,6 +5607,11 @@ msgstr "Ver novedades"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr "Ver formatos compatibles"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.selectAll"
+msgstr "Seleccionar todo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5896,6 +5966,11 @@ msgstr "Cambia de pestaña"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.system"
+msgstr "Sistema"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.system"
 msgstr "Sistema"
 
 #. js-lingui-explicit-id
@@ -6947,6 +7022,11 @@ msgstr "Funciona sin conexión"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.write"
 msgstr "Escritura"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.writeEdited"
+msgstr "Escribir copia editada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
