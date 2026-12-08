@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { linuxTestRunnerEnv, mutationArgs, mutationSummary, runMutation } from "./quality-mutation.mjs";
@@ -145,6 +146,21 @@ test("Linux mutation runs cap test-binary address space unless disabled", () => 
   assert.ok(linuxEnv.CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER.endsWith("quality-mutation-runner.sh"));
   assert.deepEqual(linuxTestRunnerEnv({}, "darwin"), {});
   assert.deepEqual(linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: "0" }, "linux"), {});
+  assert.deepEqual(linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: 0 }, "linux"), {});
+  assert.deepEqual(
+    linuxTestRunnerEnv({}, "linux", "/tmp/dir with space/quality-mutation-runner.sh"),
+    {},
+  );
+  assert.deepEqual(
+    linuxTestRunnerEnv(
+      {
+        CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: "custom-x86",
+        CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: "custom-arm",
+      },
+      "linux",
+    ),
+    {},
+  );
   assert.throws(
     () => linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: "-1" }, "linux"),
     /memory limit/i,
@@ -153,6 +169,22 @@ test("Linux mutation runs cap test-binary address space unless disabled", () => 
     () => linuxTestRunnerEnv({ QUALITY_MUTATION_MEM_LIMIT_KB: "abc" }, "linux"),
     /memory limit/i,
   );
+  if (process.platform === "linux") {
+    const runner = linuxEnv.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER;
+    const def = spawnSync(runner, ["bash", "-c", 'printf "%s:%s" "$MALLOC_ARENA_MAX" "$(ulimit -v)"'], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH },
+    });
+    assert.equal(def.status, 0, def.stderr);
+    assert.equal(def.stdout, "2:6291456");
+
+    const disabled = spawnSync(runner, ["bash", "-c", 'printf "%s" "$MALLOC_ARENA_MAX"'], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, QUALITY_MUTATION_MEM_LIMIT_KB: "0" },
+    });
+    assert.equal(disabled.status, 0, disabled.stderr);
+    assert.equal(disabled.stdout, "2");
+  }
 });
 
 for (const result of [

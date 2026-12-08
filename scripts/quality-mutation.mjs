@@ -57,18 +57,26 @@ const LINUX_TEST_RUNNER = path.join(
   "quality-mutation-runner.sh",
 );
 
-export function linuxTestRunnerEnv(env = process.env, platform = process.platform) {
-  const limit = env.QUALITY_MUTATION_MEM_LIMIT_KB;
-  if (limit !== undefined && !/^(?:0|[1-9]\d*)$/u.test(String(limit))) {
+export function linuxTestRunnerEnv(
+  env = process.env,
+  platform = process.platform,
+  runnerPath = LINUX_TEST_RUNNER,
+) {
+  const limit =
+    env.QUALITY_MUTATION_MEM_LIMIT_KB === undefined
+      ? undefined
+      : String(env.QUALITY_MUTATION_MEM_LIMIT_KB);
+  if (limit !== undefined && !/^(?:0|[1-9]\d*)$/u.test(limit)) {
     throw new Error("Mutation memory limit must be 0 or a positive integer in KiB");
   }
-  if (platform !== "linux" || limit === "0") return {};
+  // Cargo splits CARGO_TARGET_*_RUNNER on whitespace with no quoting syntax.
+  if (platform !== "linux" || limit === "0" || /\s/u.test(runnerPath)) return {};
   const runnerEnv = {};
   if (!env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER) {
-    runnerEnv.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER = LINUX_TEST_RUNNER;
+    runnerEnv.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER = runnerPath;
   }
   if (!env.CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER) {
-    runnerEnv.CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER = LINUX_TEST_RUNNER;
+    runnerEnv.CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER = runnerPath;
   }
   return runnerEnv;
 }
