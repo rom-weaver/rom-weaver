@@ -876,7 +876,13 @@ The independent signals below target plausible incorrect implementations and cha
 
 `quality-deep.yml` runs weekly and by dispatch, with independent jobs and timeouts: a full 64-shard broad mutation sweep on the weekly run (one or more selected shards on dispatch), 15-minute-per-target fuzzing, native sanitizers, Miri, Kani, 256-case Rust patch/container properties, and a separate production-WASM browser lifecycle/resource lane. Ordinary Rust property tests default to 32 cases.
 
-`plan-mutation` (`scripts/quality-deep-plan.mjs`) expands `schedule` and `mutation_shard=all` into all 64 shards, and accepts a single `i/n` shard or comma-separated shard indices (for example `1,3,4,5`) on manual dispatch. `mutation-sweep` runs up to 20 shard jobs at a time with a 360-minute timeout each and `QUALITY_MUTATION_JOBS=1` (one `cargo-mutants` worker per 4-vCPU runner to avoid CPU/memory starvation). Scheduled and `all` sweeps share the `sweep` concurrency group, while single-shard and subset dispatches key their concurrency group on `mutation_shard` so distinct shard dispatches do not cancel each other or an active sweep. Setting `mutation_only=true` on dispatch skips the non-mutation `assurance` and `browser` jobs.
+`plan-mutation` (`scripts/quality-deep-plan.mjs`) expands `schedule` and `mutation_shard=all` into all 64 shards. Manual dispatch accepts a single `i/n` shard or shard indices like `1,3,4,5`.
+
+Each `mutation-sweep` job has a 360-minute timeout, with up to 20 running at once. It sets `QUALITY_MUTATION_JOBS=1` for one `cargo-mutants` worker per 4-core runner. One worker prevents CPU and memory starvation.
+
+Scheduled and `all` sweeps share the `sweep` concurrency group. Single-shard and subset dispatches key their concurrency group on `mutation_shard`. Distinct shard dispatches do not cancel each other or an active sweep.
+
+Setting `mutation_only=true` on dispatch skips the non-mutation `assurance` and `browser` jobs.
 
 Container properties compare independently generated paths/bytes after ZIP and 7z creation at thread budgets 1 and 3, including empty entries, 64/128 KiB boundaries, byte-identical outputs across budgets and unsafe member names. The CI import-graph classifier test also covers the real runtime suite’s host helpers outside worker directories; ordinary unrelated UI changes retain their existing selection.
 

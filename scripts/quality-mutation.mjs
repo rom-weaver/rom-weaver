@@ -50,7 +50,7 @@ export function mutationSummary(report) {
   };
 }
 
-// Leave 30 minutes of headroom inside the 360-minute CI shard timeout for setup and artifact upload.
+// Leave 30 minutes before the 360-minute CI shard timeout for setup and upload.
 const SUBPROCESS_TIMEOUT_MS = 330 * 60 * 1000;
 
 export function mutationArgs({ diff, output, list = false, shard, jobs = "2" }) {
