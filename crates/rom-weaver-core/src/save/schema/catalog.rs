@@ -414,6 +414,8 @@ pub(in crate::save) mod rare_eeprom;
 pub(in crate::save) mod rondo_of_blood;
 pub(in crate::save) mod secret_of_mana;
 pub(in crate::save) mod shining_force;
+pub(in crate::save) mod shining_force_3;
+pub(in crate::save) mod shining_the_holy_ark;
 pub(in crate::save) mod snowboarding_1080;
 pub(in crate::save) mod solatorobo_red_the_hunter;
 pub(in crate::save) mod soleil;
@@ -542,6 +544,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(tales_of_phantasia::schemas());
             games.extend(mystical_ninja_starring_goemon::schemas());
             games.extend(ps1_tekken_obfuscated::schemas());
+            games.extend(shining_force_3::schemas());
+            games.extend(shining_the_holy_ark::schemas());
             games
         })
         .clone()

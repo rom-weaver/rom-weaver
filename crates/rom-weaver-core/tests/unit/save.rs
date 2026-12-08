@@ -455,6 +455,15 @@ fn registry_lists_every_game_with_format_metadata() {
             );
         }
     }
+    expected.extend(
+        [
+            "shining-force-3-scenario-1",
+            "shining-force-3-scenario-2",
+            "shining-force-3-scenario-3",
+            "shining-the-holy-ark",
+        ]
+        .map(String::from),
+    );
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {
         definition.platform == "gba"
