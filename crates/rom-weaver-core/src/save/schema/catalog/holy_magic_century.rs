@@ -383,7 +383,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::save::schema::controller_pak::{ControllerPakNote, NoteLookup, test_support::pak};
+    use crate::save::schema::controller_pak::{ControllerPakNote, test_support::pak};
 
     const SERIAL: &str = "NETE";
     const OTHER_SERIAL: &str = "OTHR";

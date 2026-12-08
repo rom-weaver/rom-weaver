@@ -2,16 +2,32 @@ use super::rules::{Check, Condition, ReadValue, Scalar, Store};
 use super::*;
 use tracing::{debug, trace};
 
+mod flags;
+use flags::{FLAG_LEVELS, FlagLevel};
+
 // The cartridge-EEPROM layout, derived-progression rules, clear-time words, and checksum MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/blast-corps/saveEditor
-// The same records can live in Controller Pak notes.
-// Those have no schema container, so only the 512-byte EEPROM is exposed.
+// The same records live in a Controller Pak note: four 0xe00-byte slots, each with the 0x100-byte
+// record first. A pak slot keeps its per-level times and flag words in other places, so only the
+// record fields, medal edits with their level flag words, and checksums are exposed for pak notes.
+// Pak per-level clear and vehicle times are not exposed.
 const NAME_CODEC: &str = "blast_corps_name";
 const EEPROM_SIZE: usize = 512;
 const CHECKSUM_START: usize = 0xfc;
 const CHECKSUM_END: usize = 0x100;
 const PROGRESSION_BASE: usize = 0x18;
 const TIME_BASE: usize = 0x100;
+const SLOT_SIZE: usize = 0xe00;
+const SLOTS: usize = 4;
+const PAK_SAVE_FORMAT: &str = "n64_controller_pak_32k";
+const NOTE_SIZE: usize = SLOT_SIZE * SLOTS;
+const FLAGS_BASE: usize = 0x880;
+const FLAG_BLOCK_SIZE: usize = 0x40;
+const FLAG_WORDS: usize = 11;
+const REGIONS: [(&str, &str, &str); 2] = [
+    ("europe-usa", "Europe and USA", "NBCE"),
+    ("japan", "Japan", "NBCJ"),
+];
 const SCIENTISTS: usize = 0x90;
 const GLOBAL_PROGRESSION: usize = 0x91;
 const RANK: usize = 0xc;
@@ -151,13 +167,13 @@ fn crc8(chunk: &[u8]) -> u8 {
     })
 }
 
-/// Sums the CRC-8 of each 32-byte chunk of the first 0x100 bytes.
+/// Sums the CRC-8 of each 32-byte chunk of a block (a multiple of 32 bytes).
 /// Chunk number modulo four picks one of four byte lanes.
-/// The stored checksum word counts as zero.
-fn checksum(bytes: &[u8]) -> u32 {
-    let mut data = [0u8; CHECKSUM_END];
-    data.copy_from_slice(&bytes[..CHECKSUM_END]);
-    data[CHECKSUM_START..].fill(0);
+/// The stored checksum word in the block's last four bytes counts as zero.
+fn block_checksum(block: &[u8]) -> u32 {
+    let mut data = block.to_vec();
+    let end = data.len();
+    data[end - 4..].fill(0);
     let mut lanes = [0u8; 4];
     for (chunk, data) in data.chunks(32).enumerate() {
         lanes[chunk % 4] = lanes[chunk % 4].wrapping_add(crc8(data));
@@ -165,6 +181,11 @@ fn checksum(bytes: &[u8]) -> u32 {
     let checksum = u32::from_be_bytes(lanes);
     trace!(checksum, "computed Blast Corps save checksum");
     checksum
+}
+
+/// The checksum of the 0x100-byte record at the start of `bytes`.
+fn checksum(bytes: &[u8]) -> u32 {
+    block_checksum(&bytes[..CHECKSUM_END])
 }
 
 fn stored_checksum(bytes: &[u8]) -> u32 {
@@ -258,9 +279,10 @@ fn derived_inputs_changed(original: &[u8], bytes: &[u8]) -> bool {
         || original[range.clone()] != bytes[range]
 }
 
-fn derived_store(offset: usize, storage: Storage, pick: fn(&Derived) -> i64) -> Store {
+/// Recomputes a value derived from the record at `base` when one of its inputs changed.
+fn derived_store(base: usize, offset: usize, storage: Storage, pick: fn(&Derived) -> i64) -> Store {
     let scalar = Scalar {
-        offset,
+        offset: base + offset,
         storage,
         mask: None,
     };
@@ -269,8 +291,8 @@ fn derived_store(offset: usize, storage: Storage, pick: fn(&Derived) -> i64) -> 
         when: None,
         destination: scalar,
         value: ReadValue::with_original(move |original, bytes| {
-            if derived_inputs_changed(original, bytes) {
-                Ok(pick(&derive(bytes)))
+            if derived_inputs_changed(&original[base..], &bytes[base..]) {
+                Ok(pick(&derive(&bytes[base..])))
             } else {
                 current.read(original)
             }
@@ -310,7 +332,7 @@ fn bit_field(id: &str, label: &str, offset: usize, bit: u8) -> FieldDefinition {
     catalog_field(id, label, offset, Storage::Bit).bit(bit)
 }
 
-fn general_fields() -> Vec<FieldDefinition> {
+fn general_fields(base: usize) -> Vec<FieldDefinition> {
     let current_level: Vec<(&str, i64)> = LEVELS
         .iter()
         .filter(|level| !level.is_hidden())
@@ -319,7 +341,7 @@ fn general_fields() -> Vec<FieldDefinition> {
     let mut time_attack = catalog_field(
         "time_attack",
         "Time Attack",
-        GLOBAL_PROGRESSION,
+        base + GLOBAL_PROGRESSION,
         Storage::U8,
     )
     .choices(choices(&[("locked", 0), ("unlocked", 1)]))
@@ -327,18 +349,20 @@ fn general_fields() -> Vec<FieldDefinition> {
     .max(1);
     // The unlock is stored as the global progression value; writing 0 or 1 is converted before
     // the derived progression is recomputed.
-    time_attack.behavior.read = Some(ReadValue::new(|bytes| {
-        Ok(i64::from(bytes[GLOBAL_PROGRESSION] >= TIME_ATTACK_UNLOCKED))
+    time_attack.behavior.read = Some(ReadValue::new(move |bytes| {
+        Ok(i64::from(
+            bytes[base + GLOBAL_PROGRESSION] >= TIME_ATTACK_UNLOCKED,
+        ))
     }));
     time_attack.behavior.on_edit = vec![Store {
         when: None,
         destination: Scalar {
-            offset: GLOBAL_PROGRESSION,
+            offset: base + GLOBAL_PROGRESSION,
             storage: Storage::U8,
             mask: None,
         },
-        value: ReadValue::new(|bytes| {
-            Ok(if bytes[GLOBAL_PROGRESSION] == 1 {
+        value: ReadValue::new(move |bytes| {
+            Ok(if bytes[base + GLOBAL_PROGRESSION] == 1 {
                 i64::from(TIME_ATTACK_UNLOCKED)
             } else {
                 0
@@ -347,7 +371,7 @@ fn general_fields() -> Vec<FieldDefinition> {
     }];
     let name_length = 7;
     let mut fields = vec![
-        catalog_field("name", "Name", 0, Storage::Ascii)
+        catalog_field("name", "Name", base, Storage::Ascii)
             .length(name_length)
             .editable(true)
             .text_codec(NAME_CODEC)
@@ -358,10 +382,10 @@ fn general_fields() -> Vec<FieldDefinition> {
                     .encoding(Some(NAME_CODEC)),
             ),
         time_attack,
-        catalog_field("money", "Money", 0x14, Storage::U32Be)
+        catalog_field("money", "Money", base + 0x14, Storage::U32Be)
             .min(0)
             .max(999_999_999),
-        catalog_field("current_level", "Current level", 0x8, Storage::U8)
+        catalog_field("current_level", "Current level", base + 0x8, Storage::U8)
             .choices(choices(&current_level)),
     ];
     for (bit, id, label) in [
@@ -375,7 +399,7 @@ fn general_fields() -> Vec<FieldDefinition> {
         fields.push(bit_field(
             &format!("scientist.{id}"),
             &format!("{label} scientist rescued"),
-            SCIENTISTS,
+            base + SCIENTISTS,
             bit,
         ));
     }
@@ -396,16 +420,17 @@ fn general_fields() -> Vec<FieldDefinition> {
         fields.push(bit_field(
             &format!("vehicle.{id}"),
             &format!("{label} unlocked"),
-            offset,
+            base + offset,
             bit,
         ));
     }
     fields
 }
 
-fn level_fields(level: &Level) -> Vec<FieldDefinition> {
+/// The medal and communication-point fields of a level in the record at `base`.
+fn level_fields(level: &Level, base: usize) -> Vec<FieldDefinition> {
     let id = level.id();
-    let progression_offset = level.progression_offset();
+    let progression_offset = base + level.progression_offset();
     let mut medals = vec![
         ("none", 0),
         ("bronze", 1),
@@ -444,7 +469,7 @@ fn level_fields(level: &Level) -> Vec<FieldDefinition> {
             catalog_field(
                 &format!("{id}.communication_points"),
                 &format!("{} communication points", level.name),
-                0x54 + level.index,
+                base + 0x54 + level.index,
                 Storage::U8,
             )
             .choices(choices(points))
@@ -452,6 +477,13 @@ fn level_fields(level: &Level) -> Vec<FieldDefinition> {
             .max(points.len() as i64 - 1),
         );
     }
+    fields
+}
+
+/// The EEPROM clear time of a level, stored with its own checksum word.
+fn clear_time_field(level: &Level) -> FieldDefinition {
+    let id = level.id();
+    let progression_offset = level.progression_offset();
     let time_offset = level.time_offset();
     let mut time = catalog_field(
         &format!("{id}.clear_time"),
@@ -478,49 +510,210 @@ fn level_fields(level: &Level) -> Vec<FieldDefinition> {
             ))
         }),
     }];
-    fields.push(time);
-    fields
+    time
+}
+
+/// Stores that keep the values derived from the record at `base` in step with its inputs.
+fn derived_stores(base: usize) -> Vec<Store> {
+    vec![
+        derived_store(base, GLOBAL_PROGRESSION, Storage::U8, |derived| {
+            i64::from(derived.progression)
+        }),
+        derived_store(base, RANK, Storage::U8, |derived| i64::from(derived.rank)),
+        derived_store(base, POINTS, Storage::U16Be, |derived| {
+            i64::from(derived.points)
+        }),
+        derived_store(base, PROGRESSION_BASE + 0x2f, Storage::U8, |derived| {
+            i64::from(derived.introduction)
+        }),
+        derived_store(base, PROGRESSION_BASE + 0x31, Storage::U8, |derived| {
+            i64::from(derived.ending)
+        }),
+        derived_store(base, PROGRESSION_BASE + 0x26, Storage::U8, |derived| {
+            i64::from(derived.shuttle_island)
+        }),
+    ]
+}
+
+fn record_checksum_store(base: usize) -> Store {
+    Store {
+        when: None,
+        destination: Scalar {
+            offset: base + CHECKSUM_START,
+            storage: Storage::U32Be,
+            mask: None,
+        },
+        value: ReadValue::new(move |bytes| Ok(i64::from(checksum(&bytes[base..])))),
+    }
 }
 
 fn after_edit_stores() -> Vec<Store> {
-    let mut stores = vec![
-        derived_store(GLOBAL_PROGRESSION, Storage::U8, |derived| {
-            i64::from(derived.progression)
-        }),
-        derived_store(RANK, Storage::U8, |derived| i64::from(derived.rank)),
-        derived_store(POINTS, Storage::U16Be, |derived| i64::from(derived.points)),
-        derived_store(PROGRESSION_BASE + 0x2f, Storage::U8, |derived| {
-            i64::from(derived.introduction)
-        }),
-        derived_store(PROGRESSION_BASE + 0x31, Storage::U8, |derived| {
-            i64::from(derived.ending)
-        }),
-        derived_store(PROGRESSION_BASE + 0x26, Storage::U8, |derived| {
-            i64::from(derived.shuttle_island)
-        }),
-    ];
+    let mut stores = derived_stores(0);
     stores.extend(
         LEVELS
             .iter()
             .filter(|level| !level.is_hidden())
             .map(time_transition_store),
     );
-    stores.push(Store {
-        when: None,
-        destination: Scalar {
-            offset: CHECKSUM_START,
-            storage: Storage::U32Be,
-            mask: None,
-        },
-        value: ReadValue::new(|bytes| Ok(i64::from(checksum(bytes)))),
-    });
+    stores.push(record_checksum_store(0));
     stores
 }
 
-pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut fields = general_fields();
+/// The flag words the game stores for a medal state; `None` for a value it never writes.
+fn flag_words(level: &FlagLevel, progression: u8) -> Option<[u32; FLAG_WORDS]> {
+    match progression {
+        0 => Some([0; FLAG_WORDS]),
+        1..=3 => Some(level.words[usize::from(progression)]),
+        4 => Some(level.words[3]),
+        5 => Some(level.words[0]),
+        _ => None,
+    }
+}
+
+fn flag_block_start(base: usize, level: &FlagLevel) -> usize {
+    base + FLAGS_BASE + level.flag_index * FLAG_BLOCK_SIZE
+}
+
+/// Rewrites a level's flag words from its medal state, as the game does when the medal changes.
+fn flag_stores(base: usize, level: &'static FlagLevel) -> Vec<Store> {
+    let progression = base + PROGRESSION_BASE + level.level;
+    (0..FLAG_WORDS)
+        .map(|word| {
+            let destination = Scalar {
+                offset: flag_block_start(base, level) + word * 4,
+                storage: Storage::U32Be,
+                mask: None,
+            };
+            let current = destination.clone();
+            Store {
+                when: None,
+                destination,
+                value: ReadValue::new(move |bytes| match flag_words(level, bytes[progression]) {
+                    Some(words) => Ok(i64::from(words[word])),
+                    None => current.read(bytes),
+                }),
+            }
+        })
+        .collect()
+}
+
+/// Repairs the checksum of a level's flag block when an edit changed the block.
+fn flag_checksum_store(base: usize, level: &FlagLevel) -> Store {
+    let start = flag_block_start(base, level);
+    let end = start + FLAG_BLOCK_SIZE;
+    let destination = Scalar {
+        offset: end - 4,
+        storage: Storage::U32Be,
+        mask: None,
+    };
+    let current = destination.clone();
+    Store {
+        when: None,
+        destination,
+        value: ReadValue::with_original(move |original, bytes| {
+            if original[start..end] == bytes[start..end] {
+                current.read(bytes)
+            } else {
+                Ok(i64::from(block_checksum(&bytes[start..end])))
+            }
+        }),
+    }
+}
+
+fn slot_game(region: &(&str, &str, &str), slot: usize) -> GameDefinition {
+    let (region_id, region_name, serial) = region;
+    let base = slot * SLOT_SIZE;
+    let mut fields = general_fields(base);
     for level in LEVELS.iter().filter(|level| !level.is_hidden()) {
-        fields.extend(level_fields(level));
+        let mut level_fields = level_fields(level, base);
+        if let Some(flags) = FLAG_LEVELS.iter().find(|flags| flags.level == level.index) {
+            level_fields[0].behavior.on_edit = flag_stores(base, flags);
+        }
+        fields.extend(level_fields);
+    }
+    let check = Check {
+        when: None,
+        assert: Condition::new(move |bytes| {
+            Ok(stored_checksum(&bytes[base..]) == checksum(&bytes[base..]))
+        }),
+        code: "blast_corps_checksum".into(),
+        message: "the Blast Corps checksum is invalid".into(),
+        section_id: None,
+        warning: None,
+    };
+    let new_slot = Check {
+        when: None,
+        assert: Condition::new(move |bytes| Ok(!bytes[base..].starts_with(NEW_SLOT_MARKER))),
+        code: "blast_corps_new_slot".into(),
+        message: "the Blast Corps save has not been written by the game yet".into(),
+        section_id: None,
+        warning: None,
+    };
+    let mut after_edit = derived_stores(base);
+    after_edit.extend(
+        FLAG_LEVELS
+            .iter()
+            .map(|level| flag_checksum_store(base, level)),
+    );
+    after_edit.push(record_checksum_store(base));
+    GameDefinition {
+        fields,
+        description: "Edits name, money, vehicles, scientists, Time Attack, level medals, and communication points of one slot in a Controller Pak note or a raw note image; level flag words, progression, rank, points, and checksums are recomputed. Per-level times are unsupported. Requires a game-made template.".into(),
+        runtime: runtime::Runtime {
+            require_selection: true,
+            recognition: Some(runtime::Recognition {
+                checks: vec![check.clone()],
+                reasons: vec![SaveRecognitionReason::ChecksumValid],
+                confidence: SaveRecognitionConfidence::High,
+                incomplete_confidence: None,
+                selected_reason: true,
+                empty_top_level_reasons: false,
+            }),
+            checks: vec![check, new_slot],
+            after_edit,
+            controller_pak: Some((*serial).into()),
+            save_format: Some(PAK_SAVE_FORMAT.into()),
+            ..Default::default()
+        },
+        ..GameDefinition::new(
+            format!("blast-corps-controller-pak-{region_id}-slot-{}", slot + 1),
+            format!("Blast Corps (Controller Pak note, {region_name}, Slot {})", slot + 1),
+            "nintendo-64".into(),
+            NOTE_SIZE,
+        )
+    }
+}
+
+pub(in crate::save) fn controller_pak_schemas() -> Vec<SchemaSaveHandler> {
+    let games: Vec<GameDefinition> = REGIONS
+        .iter()
+        .flat_map(|region| (0..SLOTS).map(move |slot| slot_game(region, slot)))
+        .collect();
+    debug!(
+        games = games.len(),
+        "built Blast Corps Controller Pak schemas"
+    );
+    build(games, name_codecs(), true)
+}
+
+fn name_codecs() -> BTreeMap<String, text::TextCodec> {
+    BTreeMap::from([(
+        NAME_CODEC.to_string(),
+        ascii_name_codec(
+            "./1234ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+            7,
+            0,
+            true,
+            "player name",
+        ),
+    )])
+}
+
+pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
+    let mut fields = general_fields(0);
+    for level in LEVELS.iter().filter(|level| !level.is_hidden()) {
+        fields.extend(level_fields(level, 0));
+        fields.push(clear_time_field(level));
     }
     debug!(fields = fields.len(), "built Blast Corps save fields");
     let check = Check {
@@ -560,17 +753,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         },
         ..GameDefinition::new("blast-corps".into(), "Blast Corps".into(), "nintendo-64".into(), EEPROM_SIZE)
     };
-    let codecs = BTreeMap::from([(
-        NAME_CODEC.to_string(),
-        ascii_name_codec(
-            "./1234ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-            7,
-            0,
-            true,
-            "player name",
-        ),
-    )]);
-    build(vec![game], codecs, true)
+    build(vec![game], name_codecs(), true)
 }
 
 #[cfg(test)]
@@ -849,5 +1032,223 @@ mod tests {
         seal(&mut fresh);
         assert!(apply(fresh, &edits).is_err());
         assert!(apply(fixture(), &[edit("name", SaveValue::Text("lower".into()))]).is_err());
+    }
+
+    // Controller Pak profiles.
+
+    const GOLD_SIMIAN_ACRES_WORDS: [u32; 11] = [
+        0x0fff0f00, 0x1ff0fff0, 0x03ffffff, 0x78007fff, 0xfff8000f, 0x07ffff81, 0xffffffff,
+        0xffffffff, 0xffffffff, 0xf0000000, 0x00000000,
+    ];
+
+    /// Same lane sum as the record checksum, over one block whose last word is the checksum.
+    fn upstream_block_checksum(block: &[u8]) -> u32 {
+        let mut data = block.to_vec();
+        let end = data.len();
+        data[end - 4..].fill(0);
+        let mut lanes = [0u8; 4];
+        for (chunk, bytes) in data.chunks(0x20).enumerate() {
+            let lane = &mut lanes[chunk % 4];
+            *lane = lane.wrapping_add(lane_register(bytes));
+        }
+        u32::from_be_bytes(lanes)
+    }
+
+    fn seal_slot(note: &mut [u8], slot: usize) {
+        let base = slot * SLOT_SIZE;
+        let sum = upstream_checksum(&note[base..]);
+        note[base + 0xfc..base + 0x100].copy_from_slice(&sum.to_be_bytes());
+    }
+
+    fn pak_note() -> Vec<u8> {
+        let mut note: Vec<u8> = (0..NOTE_SIZE).map(|index| (index * 3 + 7) as u8).collect();
+        for slot in 0..SLOTS {
+            let base = slot * SLOT_SIZE;
+            note[base..base + 0x100].fill(0);
+            note[base..base + 5].copy_from_slice(b"BLAST");
+            note[base + GLOBAL_PROGRESSION] = 1;
+            note[base + 0x14..base + 0x18].copy_from_slice(&1000u32.to_be_bytes());
+            seal_slot(&mut note, slot);
+        }
+        note
+    }
+
+    fn pak_with(serial: &str, note: &[u8]) -> Vec<u8> {
+        use crate::save::schema::controller_pak::{
+            ControllerPakNote, NoteLookup, test_support::pak,
+        };
+        let chain: Vec<usize> = (5..5 + NOTE_SIZE / 0x100).rev().collect();
+        let empty = pak(&[(serial, &chain)]);
+        let NoteLookup::Found(found) = ControllerPakNote::find(&empty, serial) else {
+            panic!("the synthetic pak lists the note");
+        };
+        found.write(&empty, note).unwrap()
+    }
+
+    fn note_of(pak: &[u8], serial: &str) -> Vec<u8> {
+        use crate::save::schema::controller_pak::{ControllerPakNote, NoteLookup};
+        let NoteLookup::Found(found) = ControllerPakNote::find(pak, serial) else {
+            panic!("the pak lists the note");
+        };
+        found.read(pak)
+    }
+
+    /// `region` 0 is Europe and USA, 1 is Japan.
+    fn pak_handler(region: usize, slot: usize) -> SchemaSaveHandler {
+        controller_pak_schemas().remove(region * SLOTS + slot)
+    }
+
+    fn pak_apply(
+        region: usize,
+        slot: usize,
+        bytes: &[u8],
+        edits: &[SaveEdit],
+    ) -> Result<Option<Vec<u8>>> {
+        let handler = pak_handler(region, slot);
+        let identity = handler.definitions().remove(0).identity;
+        let input = SaveDetectionInput {
+            bytes: bytes.to_vec(),
+            selected_game: Some(identity.id.clone()),
+            rom_sha1: None,
+        };
+        handler
+            .apply(&input, &identity, edits, false)
+            .map(|result| result.bytes)
+    }
+
+    #[test]
+    fn pak_profiles_cover_both_regions_with_four_slots() {
+        let ids: Vec<_> = controller_pak_schemas()
+            .iter()
+            .map(|handler| handler.definitions().remove(0).identity.id)
+            .collect();
+        let expected: Vec<String> = ["europe-usa", "japan"]
+            .iter()
+            .flat_map(|region| {
+                (1..=4).map(move |slot| format!("blast-corps-controller-pak-{region}-slot-{slot}"))
+            })
+            .collect();
+        assert_eq!(ids, expected);
+        assert_eq!(schemas().len(), 1, "the EEPROM profile is unchanged");
+    }
+
+    #[test]
+    fn pak_plain_edits_round_trip_and_repair_the_slot_checksum() {
+        for (region, serial) in [(0, "NBCE"), (1, "NBCJ")] {
+            for slot in 0..SLOTS {
+                let base = slot * SLOT_SIZE;
+                let note = pak_note();
+                let pak = pak_with(serial, &note);
+                let edits = [
+                    edit("money", SaveValue::U32(999_999_999)),
+                    edit("scientist.argent_towers", SaveValue::Bool(true)),
+                    edit("vehicle.ramdozer", SaveValue::Bool(true)),
+                    edit("time_attack", SaveValue::Enum("unlocked".into())),
+                ];
+                let output = pak_apply(region, slot, &pak, &edits).unwrap().unwrap();
+                let mut expected = note.clone();
+                expected[base + 0x14..base + 0x18].copy_from_slice(&999_999_999u32.to_be_bytes());
+                expected[base + SCIENTISTS] |= 1;
+                expected[base + 0x13] |= 1 << 4;
+                expected[base + GLOBAL_PROGRESSION] = 0xb;
+                expected[base + PROGRESSION_BASE + 0x2f] = 5;
+                // Time Attack counts as past the ending and the shuttle stages.
+                expected[base + PROGRESSION_BASE + 0x31] = 5;
+                expected[base + PROGRESSION_BASE + 0x26] = 5;
+                seal_slot(&mut expected, slot);
+                assert_eq!(
+                    note_of(&output, serial),
+                    expected,
+                    "region {region} slot {slot}"
+                );
+                assert_eq!(output, pak_with(serial, &expected));
+                assert_eq!(
+                    pak_apply(region, slot, &note, &edits).unwrap().unwrap(),
+                    expected,
+                    "a raw note image edits the same bytes"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pak_medal_edit_rewrites_level_flags_and_their_checksum() {
+        let base = SLOT_SIZE;
+        let note = pak_note();
+        let pak = pak_with("NBCE", &note);
+        let gold = [edit(
+            "simian_acres.progression",
+            SaveValue::Enum("gold".into()),
+        )];
+        let output = note_of(&pak_apply(0, 1, &pak, &gold).unwrap().unwrap(), "NBCE");
+        let mut expected = note.clone();
+        expected[base + PROGRESSION_BASE] = 3;
+        // One cleared level is worth 3 points and a gold medal 3 more.
+        expected[base + 0xa..base + 0xc].copy_from_slice(&6u16.to_be_bytes());
+        expected[base + PROGRESSION_BASE + 0x2f] = 5;
+        let flags = base + FLAGS_BASE;
+        for (word, value) in GOLD_SIMIAN_ACRES_WORDS.iter().enumerate() {
+            expected[flags + word * 4..flags + word * 4 + 4].copy_from_slice(&value.to_be_bytes());
+        }
+        let block_sum = upstream_block_checksum(&expected[flags..flags + 0x40]);
+        expected[flags + 0x3c..flags + 0x40].copy_from_slice(&block_sum.to_be_bytes());
+        seal_slot(&mut expected, 1);
+        assert_eq!(output, expected);
+
+        let back = [edit(
+            "simian_acres.progression",
+            SaveValue::Enum("none".into()),
+        )];
+        let cleared = pak_apply(0, 1, &pak_with("NBCE", &output), &back)
+            .unwrap()
+            .unwrap();
+        let cleared = note_of(&cleared, "NBCE");
+        assert_eq!(
+            cleared[flags..flags + FLAG_WORDS * 4],
+            [0u8; FLAG_WORDS * 4]
+        );
+        assert_eq!(
+            cleared[flags + 0x3c..flags + 0x40],
+            upstream_block_checksum(&cleared[flags..flags + 0x40]).to_be_bytes()
+        );
+        assert_eq!(cleared[base + PROGRESSION_BASE], 0);
+    }
+
+    #[test]
+    fn pak_no_op_keeps_every_byte_and_exposes_no_pak_clear_times() {
+        let pak = pak_with("NBCE", &pak_note());
+        assert!(pak_apply(0, 0, &pak, &[]).unwrap().is_none());
+        let handler = pak_handler(0, 0);
+        let identity = handler.definitions().remove(0).identity;
+        let input = SaveDetectionInput {
+            bytes: pak,
+            selected_game: Some(identity.id.clone()),
+            rom_sha1: None,
+        };
+        let fields = handler.parse(&input, &identity).unwrap().fields;
+        assert!(
+            fields
+                .iter()
+                .any(|field| field.id == "simian_acres.progression")
+        );
+        assert!(
+            fields
+                .iter()
+                .all(|field| !field.id.ends_with(".clear_time"))
+        );
+    }
+
+    #[test]
+    fn pak_rejects_bad_checksum_new_slot_wrong_size_and_other_region() {
+        let edits = [edit("money", SaveValue::U32(5))];
+        let mut corrupt = pak_note();
+        corrupt[SLOT_SIZE + 2] ^= 1;
+        assert!(pak_apply(0, 1, &pak_with("NBCE", &corrupt), &edits).is_err());
+        let mut fresh = pak_note();
+        fresh[2 * SLOT_SIZE..2 * SLOT_SIZE + 4].copy_from_slice(NEW_SLOT_MARKER);
+        seal_slot(&mut fresh, 2);
+        assert!(pak_apply(0, 2, &pak_with("NBCE", &fresh), &edits).is_err());
+        assert!(pak_apply(0, 0, &pak_note()[..NOTE_SIZE - 0x100], &edits).is_err());
+        assert!(pak_apply(1, 0, &pak_with("NBCE", &pak_note()), &edits).is_err());
     }
 }
