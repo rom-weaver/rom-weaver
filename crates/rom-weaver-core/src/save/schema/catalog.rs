@@ -503,6 +503,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(sonic_advance_series::schemas());
             games.extend(bomberman_64::schemas());
             games.extend(blast_corps::schemas());
+            games.extend(blast_corps::controller_pak_schemas());
             games.extend(super_smash_bros::schemas());
             games.extend(ps1_single_block::schemas());
             games.extend(paper_mario::schemas());
@@ -529,6 +530,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(tomb_raider_ii_starring_lara_croft::schemas());
             games.extend(tony_hawk_s_skateboarding::schemas());
             games.extend(mystical_ninja_2_starring_goemon::schemas());
+            games.extend(mystical_ninja_2_starring_goemon::controller_pak_schemas());
             games.extend(goldeneye_007::schemas());
             games.extend(banjo_tooie::schemas());
             games.extend(donkey_kong_64::schemas());

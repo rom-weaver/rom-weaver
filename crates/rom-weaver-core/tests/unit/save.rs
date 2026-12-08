@@ -278,6 +278,9 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.extend(["sonic-advance", "sonic-advance-2", "sonic-advance-3"].map(str::to_owned));
     expected.extend((1..=3).map(|slot| format!("bomberman-64-canonical-eeprom-slot-{slot}")));
     expected.push("blast-corps".into());
+    expected.extend(["europe-usa", "japan"].iter().flat_map(|region| {
+        (1..=4).map(move |slot| format!("blast-corps-controller-pak-{region}-slot-{slot}"))
+    }));
     expected.push("super-smash-bros-canonical-sram".into());
     for block in 1..=15 {
         for (game, regions) in [
@@ -397,6 +400,11 @@ fn registry_lists_every_game_with_format_metadata() {
         ["options", "slot-1", "slot-2", "slot-3"]
             .map(|part| format!("mystical-ninja-2-starring-goemon-canonical-sram-japan-{part}")),
     );
+    expected.extend(["europe", "usa"].iter().flat_map(|region| {
+        ["options", "slot-1", "slot-2", "slot-3"].map(move |part| {
+            format!("mystical-ninja-2-starring-goemon-controller-pak-{region}-{part}")
+        })
+    }));
     expected.extend((1..=4).map(|file| format!("goldeneye-007-canonical-eeprom-file-{file}")));
     expected.extend((1..=3).map(|file| format!("banjo-tooie-canonical-eeprom-file-{file}")));
     expected.extend((1..=3).map(|file| format!("donkey-kong-64-canonical-eeprom-file-{file}")));
