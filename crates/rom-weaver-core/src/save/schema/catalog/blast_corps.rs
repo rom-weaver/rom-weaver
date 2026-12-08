@@ -7,8 +7,8 @@ use flags::{FLAG_LEVELS, FlagLevel};
 
 // The cartridge-EEPROM layout, derived-progression rules, clear-time words, and checksum MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/blast-corps/saveEditor
-// The same records live in a Controller Pak note: four 0xe00-byte slots, each with the 0x100-byte
-// record first. A pak slot keeps its per-level times and flag words in other places, so only the
+// The same records live in four 0xe00-byte Controller Pak notes, one slot each in note-table order,
+// with the 0x100-byte record first. A pak slot keeps its per-level times and flag words in other places, so only the
 // record fields, medal edits with their level flag words, and checksums are exposed for pak notes.
 // Pak per-level clear and vehicle times are not exposed.
 const NAME_CODEC: &str = "blast_corps_name";
@@ -658,7 +658,7 @@ fn slot_game(region: &(&str, &str, &str), slot: usize) -> GameDefinition {
     after_edit.push(record_checksum_store(base));
     GameDefinition {
         fields,
-        description: "Edits name, money, vehicles, scientists, Time Attack, level medals, and communication points of one slot in a Controller Pak note or a raw note image; level flag words, progression, rank, points, and checksums are recomputed. Per-level times are unsupported. Requires a game-made template.".into(),
+        description: "Edits name, money, vehicles, scientists, Time Attack, level medals, and communication points of one slot in a Controller Pak or its four slot notes joined into a raw image; level flag words, progression, rank, points, and checksums are recomputed. Per-level times are unsupported. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
             require_selection: true,
             recognition: Some(runtime::Recognition {
@@ -672,6 +672,10 @@ fn slot_game(region: &(&str, &str, &str), slot: usize) -> GameDefinition {
             checks: vec![check, new_slot],
             after_edit,
             controller_pak: Some((*serial).into()),
+            controller_pak_slots: Some(runtime::PakSlots {
+                note_size: SLOT_SIZE,
+                skip_other_sizes: false,
+            }),
             save_format: Some(PAK_SAVE_FORMAT.into()),
             ..Default::default()
         },
@@ -1073,24 +1077,33 @@ mod tests {
         note
     }
 
+    /// A pak with one fragmented note per slot, as the game writes them.
     fn pak_with(serial: &str, note: &[u8]) -> Vec<u8> {
-        use crate::save::schema::controller_pak::{
-            ControllerPakNote, NoteLookup, test_support::pak,
-        };
-        let chain: Vec<usize> = (5..5 + NOTE_SIZE / 0x100).rev().collect();
-        let empty = pak(&[(serial, &chain)]);
-        let NoteLookup::Found(found) = ControllerPakNote::find(&empty, serial) else {
-            panic!("the synthetic pak lists the note");
-        };
-        found.write(&empty, note).unwrap()
+        use crate::save::schema::controller_pak::{ControllerPakNote, test_support::pak};
+        let pages_per_slot = SLOT_SIZE / 0x100;
+        let chains: Vec<Vec<usize>> = (0..SLOTS)
+            .map(|slot| {
+                let first = 5 + slot * pages_per_slot;
+                (first..first + pages_per_slot).rev().collect()
+            })
+            .collect();
+        let notes: Vec<(&str, &[usize])> = chains
+            .iter()
+            .map(|chain| (serial, chain.as_slice()))
+            .collect();
+        let empty = pak(&notes);
+        let found = ControllerPakNote::find_all(&empty, serial).expect("the pak lists the notes");
+        ControllerPakNote::write_all(&found, &empty, note).unwrap()
     }
 
+    /// The slot notes of a pak joined in note-table order.
     fn note_of(pak: &[u8], serial: &str) -> Vec<u8> {
-        use crate::save::schema::controller_pak::{ControllerPakNote, NoteLookup};
-        let NoteLookup::Found(found) = ControllerPakNote::find(pak, serial) else {
-            panic!("the pak lists the note");
-        };
-        found.read(pak)
+        use crate::save::schema::controller_pak::ControllerPakNote;
+        ControllerPakNote::find_all(pak, serial)
+            .expect("the pak lists the notes")
+            .iter()
+            .flat_map(|note| note.read(pak))
+            .collect()
     }
 
     /// `region` 0 is Europe and USA, 1 is Japan.

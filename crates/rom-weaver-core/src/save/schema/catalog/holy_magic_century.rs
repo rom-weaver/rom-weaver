@@ -9,7 +9,6 @@ use super::*;
 const SLOTS: usize = 16;
 const SLOT_SIZE: usize = 0x200;
 const SAVE_SIZE: usize = SLOTS * SLOT_SIZE;
-const SERIAL_LENGTH: usize = 4;
 const LOCATION_HIGH: usize = 0x3c;
 const LOCATION_LOW: usize = 0x40;
 const INVENTORY: usize = 0xb0;
@@ -143,11 +142,6 @@ fn u32_be(bytes: &[u8], offset: usize) -> u32 {
     u32::from_be_bytes(bytes[offset..offset + 4].try_into().unwrap())
 }
 
-/// A slot is used when it starts with the region serial; the zero padding of absent notes does not.
-fn is_occupied(bytes: &[u8], base: usize, serial: &str) -> bool {
-    &bytes[base..base + SERIAL_LENGTH] == serial.as_bytes()
-}
-
 /// The upstream editor joins the two words as `(high << 8) | low`.
 fn location_id(bytes: &[u8], base: usize) -> i64 {
     i64::from((u32_be(bytes, base + LOCATION_HIGH) << 8) | u32_be(bytes, base + LOCATION_LOW))
@@ -181,22 +175,28 @@ fn location_stores(base: usize) -> Vec<Store> {
 struct Slot {
     base: usize,
     number: usize,
-    serial: &'static str,
 }
 
 impl Slot {
+    /// A slot is used when its note exists; the notes join over zero padding.
+    fn when_used(&self) -> Condition {
+        OccupiedSlot {
+            base: self.base,
+            number: self.number,
+            size: SLOT_SIZE,
+        }
+        .when_occupied()
+    }
+
     fn field(&self, id: &str, label: &str, offset: usize, storage: Storage) -> FieldDefinition {
-        let (base, serial) = (self.base, self.serial);
-        let number = self.number;
+        let (base, number) = (self.base, self.number);
         let mut field = catalog_field(
             &format!("slot_{number}.{id}"),
             &format!("Slot {number}: {label}"),
             base + offset,
             storage,
         );
-        field.behavior.present_when = Some(Condition::new(move |bytes| {
-            Ok(is_occupied(bytes, base, serial))
-        }));
+        field.behavior.present_when = Some(self.when_used());
         field
     }
 
@@ -317,16 +317,14 @@ impl Slot {
 
     /// The template links each current value to its maximum.
     fn capacity_check(&self) -> Check {
-        let (base, serial) = (self.base, self.serial);
+        let base = self.base;
         let scalar = |offset| Scalar {
             offset: base + offset,
             storage: Storage::U16Be,
             mask: None,
         };
         Check {
-            when: Some(Condition::new(move |bytes| {
-                Ok(is_occupied(bytes, base, serial))
-            })),
+            when: Some(self.when_used()),
             ..capacity_check(
                 format!(
                     "Holy Magic Century slot {} HP or MP exceeds its maximum.",
@@ -347,17 +345,20 @@ fn game(region: &(&str, &str, &'static str)) -> GameDefinition {
         .map(|index| Slot {
             base: index * SLOT_SIZE,
             number: index + 1,
-            serial,
         })
         .collect();
     GameDefinition {
         fields: slots.iter().flat_map(Slot::fields).collect(),
         description: "Edits the status, location, inventory, bosses, and options of each used slot in a Controller Pak or in its notes joined into a raw image. Unused slots show no fields. The game stores no checksum. The chest and spirit flags are unsupported. Requires a game-made template.".into(),
-        signatures: vec![SignatureDefinition {
-            offset: 0,
-            bytes: serial.as_bytes().to_vec(),
-        }],
         runtime: runtime::Runtime {
+            checks: vec![Check {
+                when: None,
+                assert: Condition::new(|bytes| Ok(bytes.iter().any(|byte| *byte != 0))),
+                code: "holy_magic_century_no_slot".into(),
+                message: "The save has no used Holy Magic Century slot.".into(),
+                section_id: None,
+                warning: None,
+            }],
             edit_checks: slots.iter().map(Slot::capacity_check).collect(),
             controller_pak: Some((*serial).into()),
             controller_pak_slots: Some(runtime::PakSlots {
@@ -404,7 +405,8 @@ mod tests {
             for (index, byte) in image[base..base + SLOT_SIZE].iter_mut().enumerate() {
                 *byte = (index * 5 + slot) as u8;
             }
-            image[base..base + 4].copy_from_slice(SERIAL.as_bytes());
+            // Game-made slots start with zero bytes, as in the upstream USA test save.
+            image[base..base + 4].fill(0);
             image[base + CURRENT_HP..base + CURRENT_HP + 2].copy_from_slice(&40u16.to_be_bytes());
             image[base + MAX_HP..base + MAX_HP + 2].copy_from_slice(&100u16.to_be_bytes());
             image[base + CURRENT_MP..base + CURRENT_MP + 2].copy_from_slice(&5u16.to_be_bytes());
@@ -599,7 +601,7 @@ mod tests {
     }
 
     #[test]
-    fn wrong_sizes_garbage_and_a_pak_without_notes_are_rejected() {
+    fn wrong_sizes_an_empty_image_and_a_pak_without_notes_are_rejected() {
         let image = image();
         for length in [0, SAVE_SIZE - 1, SAVE_SIZE + 1, SLOT_SIZE, 0x8001] {
             let mut bytes = vec![0u8; length];
@@ -611,8 +613,10 @@ mod tests {
                 "{length}"
             );
         }
-        assert!(apply(&vec![0u8; SAVE_SIZE], &[]).is_err());
-        assert!(apply(&vec![0xa5u8; SAVE_SIZE], &[]).is_err());
+        assert_eq!(
+            error_code(apply(&vec![0u8; SAVE_SIZE], &[])),
+            "holy_magic_century_no_slot"
+        );
         let no_notes = pak(&[(OTHER_SERIAL, &[5, 8])]);
         assert_eq!(error_code(apply(&no_notes, &[])), "save_note_missing");
         let odd_only = pak(&[(SERIAL, &[10, 11, 12])]);
