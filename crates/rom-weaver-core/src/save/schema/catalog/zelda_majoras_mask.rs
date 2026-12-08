@@ -9,16 +9,20 @@ use tracing::{debug, trace};
 const FLASH_SIZE: usize = 0x20000;
 const SLOT_SIZE: usize = 0x4000;
 const SAVE_SIZE: usize = 0x2000;
+const LOGICAL_SIZE: usize = 0x1000;
 const SLOTS: usize = 2;
 const CHECKSUM_OFFSET: usize = 0x100a;
 const OWL_FLAG: usize = 0x23;
 const SIGNATURE_OFFSET: usize = 0x24;
+const SIGNATURE: &[u8; 6] = b"ZELDA3";
 const OWL_BASES: [usize; SLOTS] = [0x8000, 0x10000];
 
 const WALLET_MAX: [i64; 3] = [99, 200, 500];
 const ARROWS_MAX: [i64; 4] = [0, 30, 40, 50];
 const BOMBS_MAX: [i64; 4] = [0, 20, 30, 40];
 const MAGIC_MAX: [i64; 3] = [0, 48, 96];
+// A new game starts with 48 magic while the magic level is still 0.
+const NEW_GAME_MAGIC: i64 = 48;
 
 const ITEMS: [(usize, &str); 15] = [
     (0x70, "Ocarina of Time"),
@@ -469,7 +473,8 @@ fn checks(base: usize) -> Vec<Check> {
             rupees <= max_of(&WALLET_MAX, upgrade(bytes, base + 0xba, 0x30))?
                 && arrows <= max_of(&ARROWS_MAX, upgrade(bytes, base + 0xbb, 0x03))?
                 && bombs <= max_of(&BOMBS_MAX, upgrade(bytes, base + 0xbb, 0x18))?
-                && magic <= max_of(&MAGIC_MAX, usize::from(bytes[base + 0x38]))?,
+                && magic
+                    <= max_of(&MAGIC_MAX, usize::from(bytes[base + 0x38]))?.max(NEW_GAME_MAGIC),
         )
     };
     let health = move |bytes: &[u8]| -> Result<bool> {
@@ -492,30 +497,59 @@ fn checks(base: usize) -> Vec<Check> {
     .collect()
 }
 
+// Real FlashRAM dumps store each 32-bit word reversed, so byte `n` sits at `n ^ 3`.
+fn physical(offset: usize, swapped: bool) -> usize {
+    if swapped { offset ^ 3 } else { offset }
+}
+
 // A save marked as the owl save also sums the 0x2000 bytes after the main save.
-fn candidate(base: usize, owl: bool) -> layout::Candidate {
+// Only the first `LOGICAL_SIZE` bytes are exposed, which keeps a swapped copy within the layout span limit.
+fn candidate(base: usize, owl: bool, swapped: bool) -> layout::Candidate {
     let length = if owl { SLOT_SIZE } else { SAVE_SIZE };
-    layout::Candidate {
-        spans: vec![layout::Span {
+    let spans = if swapped {
+        (0..LOGICAL_SIZE)
+            .map(|offset| layout::Span {
+                logical_offset: offset,
+                physical_offset: base + physical(offset, true),
+                length: 1,
+            })
+            .collect()
+    } else {
+        vec![layout::Span {
             logical_offset: 0,
             physical_offset: base,
-            length: SLOT_SIZE,
-        }],
-        signatures: vec![layout::Signature {
-            offset: base + SIGNATURE_OFFSET,
-            bytes: b"ZELDA3".to_vec(),
-        }],
+            length: LOGICAL_SIZE,
+        }]
+    };
+    let signatures = (0..SIGNATURE.len())
+        .map(|index| layout::Signature {
+            offset: base + physical(SIGNATURE_OFFSET + index, swapped),
+            bytes: vec![SIGNATURE[index]],
+        })
+        .collect();
+    let checksum_offset =
+        base + physical(CHECKSUM_OFFSET, swapped).min(physical(CHECKSUM_OFFSET + 1, swapped));
+    layout::Candidate {
+        spans,
+        signatures,
         predicates: vec![Condition::new(move |bytes| {
-            Ok((bytes[base + OWL_FLAG] == 1) == owl)
+            Ok((bytes[base + physical(OWL_FLAG, swapped)] == 1) == owl)
         })],
         checksums: vec![ChecksumDefinition {
             start: Some(base),
             length: Some(length),
             exclude: vec![ChecksumExclusion {
-                offset: base + CHECKSUM_OFFSET,
+                offset: checksum_offset,
                 length: 2,
             }],
-            ..ChecksumDefinition::new(ChecksumAlgorithm::Add16Be, base + CHECKSUM_OFFSET)
+            ..ChecksumDefinition::new(
+                if swapped {
+                    ChecksumAlgorithm::Add16Le
+                } else {
+                    ChecksumAlgorithm::Add16Be
+                },
+                checksum_offset,
+            )
         }],
         ..Default::default()
     }
@@ -526,16 +560,19 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         // The owl save area wins when it holds a valid slot, as upstream does.
         let candidates = [OWL_BASES[slot], slot * SLOT_SIZE]
             .into_iter()
-            .flat_map(|base| [candidate(base, true), candidate(base, false)])
+            .flat_map(|base| {
+                [(true, true), (true, false), (false, true), (false, false)]
+                    .map(|(owl, swapped)| candidate(base, owl, swapped))
+            })
             .collect();
         debug!(slot, "building Majora's Mask slot schema");
         GameDefinition {
             fields: fields(0),
-            description: "Edits core progress, equipment, quantities, items, masks, bottles, songs and owl statues in one file of canonical 128 KiB Europe/USA FlashRAM. Prefers the owl save area when it holds a valid file, otherwise the main save area, and repairs that copy's checksum. Other files and unexposed event flags remain unchanged. Japanese, GameCube and byte-swapped saves are unsupported. Requires a game-made template.".into(),
+            description: "Edits core progress, equipment, quantities, items, masks, bottles, songs and owl statues in one file of 128 KiB Europe/USA FlashRAM, canonical or with each 32-bit word reversed as real dumps store it. Prefers the owl save area when it holds a valid file, otherwise the main save area, and repairs that copy's checksum. Other files and unexposed event flags remain unchanged. Japanese and GameCube saves are unsupported. Requires a game-made template.".into(),
             runtime: runtime::Runtime {
-                logical_size: Some(SLOT_SIZE),
+                logical_size: Some(LOGICAL_SIZE),
                 layout: Some(layout::Layout { groups: vec![layout::Group {
-                    id: "file".into(), logical_offset: 0, logical_length: SLOT_SIZE,
+                    id: "file".into(), logical_offset: 0, logical_length: LOGICAL_SIZE,
                     copies: layout::Copies::Fixed { candidates }, selection: layout::Selection::FirstValid,
                     write: layout::WritePolicy::Selected, empty: Vec::new(), empty_if_no_signature: false,
                 }] }),
@@ -808,5 +845,51 @@ mod tests {
         assert!(apply(0, &good, &[edit("health", SaveValue::U32(200))]).is_err());
         assert!(apply(0, &good, &[edit("max_health", SaveValue::U32(40))]).is_err());
         assert!(apply(0, &good, &[edit("magic", SaveValue::U32(60))]).is_err());
+    }
+
+    // Real FlashRAM dumps reverse the bytes of every 32-bit word.
+    fn swap_words(bytes: &[u8]) -> Vec<u8> {
+        bytes
+            .chunks(4)
+            .flat_map(|word| word.iter().rev().copied())
+            .collect()
+    }
+
+    #[test]
+    fn opens_a_new_game_that_holds_48_magic_at_magic_level_none() {
+        let mut bytes = fixture();
+        bytes[0x38] = 0;
+        bytes[0x39] = 48;
+        seal(&mut bytes, 0);
+        assert_eq!(value(0, &bytes, "magic"), SaveValue::U32(48));
+        bytes[0x39] = 49;
+        seal(&mut bytes, 0);
+        assert!(apply(0, &bytes, &[edit("rupees", SaveValue::U32(1))]).is_err());
+    }
+
+    #[test]
+    fn word_swapped_dumps_open_edit_and_keep_their_byte_order() {
+        let mut canonical = fixture();
+        write_slot(&mut canonical, OWL_BASES[1], true);
+        let swapped = swap_words(&canonical);
+        assert_eq!(value(1, &swapped, "rupees"), SaveValue::U32(50));
+        assert_eq!(value(1, &swapped, "is_owl_file"), SaveValue::U32(1));
+        assert!(apply(1, &swapped, &[]).unwrap().is_none());
+        let output = apply(
+            1,
+            &swapped,
+            &[
+                edit("rupees", SaveValue::U32(40)),
+                edit("item.hero_s_bow", SaveValue::Enum("owned".into())),
+            ],
+        )
+        .unwrap()
+        .unwrap();
+        let base = OWL_BASES[1];
+        let mut expected = canonical.clone();
+        expected[base + 0x3a..base + 0x3c].copy_from_slice(&40u16.to_be_bytes());
+        expected[base + 0x71] = 1;
+        seal(&mut expected, base);
+        assert_eq!(output, swap_words(&expected));
     }
 }
