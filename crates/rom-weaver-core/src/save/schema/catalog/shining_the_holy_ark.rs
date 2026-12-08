@@ -1,5 +1,5 @@
 use super::*;
-use crate::save::schema::rules::Scalar;
+use crate::save::schema::{rules::Scalar, saturn_backup_ram::max_files};
 
 // The general fields, party statistics, and checksum MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/shining-the-holy-ark/saveEditor
@@ -12,6 +12,8 @@ const NAME_PREFIX: &str = "HOLY_ARK_";
 const CHECKSUM_START: usize = 0x20;
 const CHECKSUM_OFFSET: usize = 0xbd8;
 const WINDOW_SIZE: usize = CHECKSUM_OFFSET + 4;
+/// Each matching backup RAM file is one slot; this many windows fit in the 511 usable blocks.
+const SLOTS: usize = max_files(WINDOW_SIZE);
 const GOLD: usize = 0xb80;
 const PLAYTIME: usize = 0xb84;
 /// 99 hours 59 minutes 59 seconds at 60 frames per second, plus the last frame.
@@ -105,7 +107,7 @@ fn capacity() -> rules::Check {
     )
 }
 
-fn game() -> GameDefinition {
+fn game(slot: usize) -> GameDefinition {
     GameDefinition {
         fields: fields(),
         checksums: vec![ChecksumDefinition {
@@ -117,12 +119,21 @@ fn game() -> GameDefinition {
         runtime: runtime::Runtime {
             edit_checks: vec![capacity()],
             saturn_backup_file: Some(NAME_PREFIX.into()),
+            saturn_backup_slot: slot,
             save_format: Some(SAVE_FORMAT.into()),
             ..Default::default()
         },
         ..GameDefinition::new(
-            "shining-the-holy-ark".into(),
-            "Shining the Holy Ark (Saturn backup RAM)".into(),
+            if slot == 0 {
+                "shining-the-holy-ark".into()
+            } else {
+                format!("shining-the-holy-ark-slot-{}", slot + 1)
+            },
+            if slot == 0 {
+                "Shining the Holy Ark (Saturn backup RAM)".into()
+            } else {
+                format!("Shining the Holy Ark (Saturn backup RAM, Slot {})", slot + 1)
+            },
             "saturn".into(),
             WINDOW_SIZE,
         )
@@ -130,7 +141,7 @@ fn game() -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(vec![game()], BTreeMap::new(), true)
+    build((0..SLOTS).map(game).collect(), BTreeMap::new(), true)
 }
 
 #[cfg(test)]
@@ -297,7 +308,8 @@ mod tests {
     fn a_wrong_checksum_is_reported_and_blocks_edits() {
         for interleave in [false, true] {
             let bytes = image(interleave);
-            let FileLookup::Found(file) = SaturnBackupFile::find(&bytes, NAME_PREFIX, WINDOW_SIZE)
+            let FileLookup::Found(file) =
+                SaturnBackupFile::find(&bytes, NAME_PREFIX, 0, WINDOW_SIZE)
             else {
                 panic!("the save file is missing");
             };
@@ -312,21 +324,110 @@ mod tests {
         }
     }
 
+    fn slot_game(slot: usize) -> String {
+        if slot == 0 {
+            "shining-the-holy-ark".into()
+        } else {
+            format!("shining-the-holy-ark-slot-{}", slot + 1)
+        }
+    }
+
+    /// `count` save files named `HOLY_ARK_{n}`, listed in reverse so the file order differs from the
+    /// name order; file `n` has gold `n * 1000`. The names sort numerically (`_2` before `_10`).
+    fn multi_image(names: &[&'static str], interleave: bool) -> Vec<u8> {
+        let files: Vec<TestFile> = names
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(index, name)| {
+                let mut bytes = window();
+                let gold = (index as u32 + 1) * 1000;
+                bytes[GOLD..GOLD + 4].copy_from_slice(&gold.to_be_bytes());
+                let sum = bytes[CHECKSUM_START..CHECKSUM_OFFSET]
+                    .iter()
+                    .fold(0u32, |sum, byte| sum.wrapping_add(u32::from(*byte)));
+                bytes[CHECKSUM_OFFSET..].copy_from_slice(&sum.to_be_bytes());
+                TestFile {
+                    name,
+                    window: bytes,
+                    first: 1 + index * 100,
+                    data: (index * 100 + 20..index * 100 + 80).collect(),
+                }
+            })
+            .collect();
+        ram(&files, interleave)
+    }
+
+    fn slot_call(
+        bytes: &[u8],
+        slot: usize,
+        edits: &[SaveEdit],
+    ) -> Result<(SaveDocument, Option<Vec<u8>>)> {
+        let handler = schemas()
+            .into_iter()
+            .find(|handler| handler.definitions()[0].identity.id == slot_game(slot))
+            .unwrap_or_else(|| panic!("slot {slot} has no profile"));
+        let game = handler.definitions().remove(0).identity;
+        let selected = SaveDetectionInput {
+            bytes: bytes.to_vec(),
+            selected_game: Some(slot_game(slot)),
+            rom_sha1: None,
+        };
+        let document = handler.parse(&selected, &game)?;
+        let out = handler.apply(&selected, &game, edits, false)?.bytes;
+        Ok((document, out))
+    }
+
+    fn gold(document: &SaveDocument) -> SaveValue {
+        document
+            .fields
+            .iter()
+            .find(|field| field.id == "gold")
+            .unwrap()
+            .value
+            .clone()
+    }
+
     #[test]
-    fn missing_ambiguous_short_and_garbage_inputs_are_rejected() {
+    fn each_slot_edits_only_its_own_file_in_name_order() {
+        assert_eq!(SLOTS, 9);
+        let sets: [&[&str]; 2] = [
+            &["HOLY_ARK_2", "HOLY_ARK_10"],
+            &["HOLY_ARK_2", "HOLY_ARK_3", "HOLY_ARK_10"],
+        ];
+        for names in sets {
+            for interleave in [false, true] {
+                let bytes = multi_image(names, interleave);
+                for slot in 0..names.len() {
+                    let (document, same) = slot_call(&bytes, slot, &[]).unwrap();
+                    assert_eq!(gold(&document), SaveValue::U32((slot as u32 + 1) * 1000));
+                    assert!(same.is_none_or(|out| out == bytes));
+                    let (_, edited) = slot_call(&bytes, slot, &[edit("gold", 77)]).unwrap();
+                    let edited = edited.unwrap();
+                    for other in 0..names.len() {
+                        let (document, _) = slot_call(&edited, other, &[]).unwrap();
+                        let expected = if other == slot {
+                            77
+                        } else {
+                            (other as u32 + 1) * 1000
+                        };
+                        assert_eq!(gold(&document), SaveValue::U32(expected));
+                    }
+                    let changed = edited.iter().zip(&bytes).filter(|(a, b)| a != b).count();
+                    assert!(changed > 0 && changed <= 8, "{changed} bytes changed");
+                }
+                assert_eq!(
+                    error_code(slot_call(&bytes, names.len(), &[]).map(|(_, out)| out)),
+                    "save_file_missing"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn missing_short_and_garbage_inputs_are_rejected() {
         let missing = ram(&files("OTHER_ARK"), false);
         assert_eq!(error_code(apply(&missing, &[])), "save_file_missing");
-        let mut twin = files(FILE);
-        twin.push(TestFile {
-            name: "HOLY_ARK_02",
-            window: window(),
-            first: 280,
-            data: (300..360).collect(),
-        });
-        assert_eq!(
-            error_code(apply(&ram(&twin, false), &[])),
-            "save_file_ambiguous"
-        );
         let short = ram(
             &[TestFile {
                 name: FILE,

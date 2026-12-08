@@ -54,6 +54,9 @@ pub struct Runtime {
     /// Save file name text. When set, the game is read through the one Saturn internal backup RAM
     /// file whose name contains it; any other input is rejected.
     pub saturn_backup_file: Option<String>,
+    /// With `saturn_backup_file`: which matching file (0-based, ordered by name) the game reads. Each
+    /// file is one slot, as upstream treats them.
+    pub saturn_backup_slot: usize,
     /// With `controller_pak`: the game keeps one slot per note. The schema sees the notes joined in
     /// note-table order, zero-padded to the save size. Without it, exactly one note is the save.
     pub controller_pak_slots: Option<PakSlots>,

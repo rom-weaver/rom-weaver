@@ -1,5 +1,5 @@
 use super::*;
-use crate::save::schema::rules::Scalar;
+use crate::save::schema::{rules::Scalar, saturn_backup_ram::max_files};
 
 // The general fields, party statistics, and checksum MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/shining-force-3/saveEditor
@@ -150,7 +150,7 @@ fn capacity(scenario: &Scenario) -> Vec<rules::Check> {
     )]
 }
 
-fn game(scenario: &Scenario) -> GameDefinition {
+fn game((scenario, slot): (&Scenario, usize)) -> GameDefinition {
     GameDefinition {
         fields: fields(scenario),
         checksums: vec![ChecksumDefinition {
@@ -166,15 +166,32 @@ fn game(scenario: &Scenario) -> GameDefinition {
         runtime: runtime::Runtime {
             edit_checks: capacity(scenario),
             saturn_backup_file: Some(scenario.name_prefix.into()),
+            saturn_backup_slot: slot,
             save_format: Some(SAVE_FORMAT.into()),
             ..Default::default()
         },
         ..GameDefinition::new(
-            format!("shining-force-3-scenario-{}", scenario.number),
-            format!(
-                "Shining Force III (Scenario {}, Saturn backup RAM)",
-                scenario.number
-            ),
+            if slot == 0 {
+                format!("shining-force-3-scenario-{}", scenario.number)
+            } else {
+                format!(
+                    "shining-force-3-scenario-{}-slot-{}",
+                    scenario.number,
+                    slot + 1
+                )
+            },
+            if slot == 0 {
+                format!(
+                    "Shining Force III (Scenario {}, Saturn backup RAM)",
+                    scenario.number
+                )
+            } else {
+                format!(
+                    "Shining Force III (Scenario {}, Saturn backup RAM, Slot {})",
+                    scenario.number,
+                    slot + 1
+                )
+            },
             "saturn".into(),
             scenario.checksum_end,
         )
@@ -182,7 +199,18 @@ fn game(scenario: &Scenario) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(SCENARIOS.iter().map(game).collect(), BTreeMap::new(), true)
+    build(
+        SCENARIOS
+            .iter()
+            .flat_map(|scenario| {
+                // Each matching backup RAM file is one slot; this many windows fit in the 511 usable blocks.
+                (0..max_files(scenario.checksum_end)).map(move |slot| (scenario, slot))
+            })
+            .map(game)
+            .collect(),
+        BTreeMap::new(),
+        true,
+    )
 }
 
 #[cfg(test)]
@@ -235,14 +263,34 @@ mod tests {
         )
     }
 
+    fn game_id(scenario: usize, slot: usize) -> String {
+        if slot == 0 {
+            format!("shining-force-3-scenario-{}", scenario + 1)
+        } else {
+            format!(
+                "shining-force-3-scenario-{}-slot-{}",
+                scenario + 1,
+                slot + 1
+            )
+        }
+    }
+
+    fn slot_handler(scenario: usize, slot: usize) -> SchemaSaveHandler {
+        let id = game_id(scenario, slot);
+        schemas()
+            .into_iter()
+            .find(|handler| handler.definitions()[0].identity.id == id)
+            .unwrap_or_else(|| panic!("{id} is missing"))
+    }
+
     fn handler(scenario: usize) -> SchemaSaveHandler {
-        schemas().remove(scenario)
+        slot_handler(scenario, 0)
     }
 
     fn input(scenario: usize, bytes: Vec<u8>) -> SaveDetectionInput {
         SaveDetectionInput {
             bytes,
-            selected_game: Some(format!("shining-force-3-scenario-{}", scenario + 1)),
+            selected_game: Some(game_id(scenario, 0)),
             rom_sha1: None,
         }
     }
@@ -384,6 +432,7 @@ mod tests {
         let SaturnLookup::Found(file) = SaturnBackupFile::find(
             &bytes,
             &format!("{}01", scenario.name_prefix),
+            0,
             scenario.checksum_end,
         ) else {
             panic!("the scenario file is missing");
@@ -411,28 +460,10 @@ mod tests {
     }
 
     #[test]
-    fn missing_and_ambiguous_files_are_rejected() {
+    fn missing_and_short_files_are_rejected() {
         let scenario = &SCENARIOS[0];
         let wrong = image(&SCENARIOS[1], false);
         assert_eq!(error_code(apply(0, &wrong, &[])), "save_file_missing");
-        let twin = ram(
-            &[
-                TestFile {
-                    name: "SFORCE31_01",
-                    window: window(scenario)[..0x400].to_vec(),
-                    first: 20,
-                    data: (100..120).collect(),
-                },
-                TestFile {
-                    name: "SFORCE31_02",
-                    window: window(scenario)[..0x400].to_vec(),
-                    first: 40,
-                    data: (300..320).collect(),
-                },
-            ],
-            false,
-        );
-        assert_eq!(error_code(apply(0, &twin, &[])), "save_file_ambiguous");
         let short = ram(
             &[TestFile {
                 name: "SFORCE31_01",
@@ -443,6 +474,99 @@ mod tests {
             false,
         );
         assert_eq!(error_code(apply(0, &short, &[])), "save_size_invalid");
+    }
+
+    /// Two scenario 1 files, in name order `_2` then `_10`, with distinct gold.
+    fn twin_image(interleave: bool) -> Vec<u8> {
+        let scenario = &SCENARIOS[0];
+        let file = |name: &'static str, gold: u32, first: usize, data: Vec<usize>| {
+            let mut bytes = window(scenario);
+            bytes[GOLD..GOLD + 4].copy_from_slice(&gold.to_be_bytes());
+            let sum = bytes[CHECKSUM_START..]
+                .iter()
+                .fold(0u32, |sum, byte| sum.wrapping_add(u32::from(*byte)));
+            bytes[CHECKSUM_OFFSET..CHECKSUM_OFFSET + 4].copy_from_slice(&sum.to_be_bytes());
+            TestFile {
+                name,
+                window: bytes,
+                first,
+                data,
+            }
+        };
+        ram(
+            &[
+                file("SFORCE31_10", 700, 1, (10..230).collect()),
+                file("SFORCE31_2", 300, 232, (250..470).rev().collect()),
+            ],
+            interleave,
+        )
+    }
+
+    #[test]
+    fn each_slot_reads_and_edits_only_its_own_file() {
+        assert_eq!(max_files(SCENARIOS[0].checksum_end), 2);
+        for interleave in [false, true] {
+            let bytes = twin_image(interleave);
+            for (slot, gold) in [(0, 300), (1, 700)] {
+                let handler = slot_handler(0, slot);
+                let game = handler.definitions().remove(0).identity;
+                let selected = SaveDetectionInput {
+                    bytes: bytes.clone(),
+                    selected_game: Some(game_id(0, slot)),
+                    rom_sha1: None,
+                };
+                let read = handler.parse(&selected, &game).unwrap();
+                let current = read.fields.iter().find(|field| field.id == "gold").unwrap();
+                assert_eq!(current.value, SaveValue::U32(gold));
+                let untouched = handler.apply(&selected, &game, &[], false).unwrap();
+                assert!(untouched.bytes.is_none_or(|out| out == bytes));
+                let edited = handler
+                    .apply(&selected, &game, &[edit("gold", 42)], false)
+                    .unwrap()
+                    .bytes
+                    .unwrap();
+                let other = twin_image(interleave);
+                let changed = edited.iter().zip(&other).filter(|(a, b)| a != b).count();
+                assert!(changed > 0 && changed <= 8, "{changed} bytes changed");
+                let again = SaveDetectionInput {
+                    bytes: edited.clone(),
+                    ..selected
+                };
+                let read = handler.parse(&again, &game).unwrap();
+                let current = read.fields.iter().find(|field| field.id == "gold").unwrap();
+                assert_eq!(current.value, SaveValue::U32(42));
+                // The other slot still reads its original gold.
+                let other_slot = 1 - slot;
+                let other_gold = if other_slot == 0 { 300 } else { 700 };
+                let handler = slot_handler(0, other_slot);
+                let game = handler.definitions().remove(0).identity;
+                let selected = SaveDetectionInput {
+                    bytes: edited,
+                    selected_game: Some(game_id(0, other_slot)),
+                    rom_sha1: None,
+                };
+                let read = handler.parse(&selected, &game).unwrap();
+                let current = read.fields.iter().find(|field| field.id == "gold").unwrap();
+                assert_eq!(current.value, SaveValue::U32(other_gold));
+            }
+        }
+    }
+
+    #[test]
+    fn a_slot_without_a_file_is_rejected() {
+        let handler = slot_handler(0, 1);
+        let game = handler.definitions().remove(0).identity;
+        let selected = SaveDetectionInput {
+            bytes: image(&SCENARIOS[0], false),
+            selected_game: Some(game_id(0, 1)),
+            rom_sha1: None,
+        };
+        match handler.apply(&selected, &game, &[], false) {
+            Err(RomWeaverError::ValidationCode(error)) => {
+                assert_eq!(error.code(), "save_file_missing");
+            }
+            other => panic!("expected save_file_missing, got {other:?}"),
+        }
     }
 
     #[test]

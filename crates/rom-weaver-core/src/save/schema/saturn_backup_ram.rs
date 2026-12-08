@@ -33,10 +33,8 @@ pub(super) struct SaturnBackupFile {
 pub(super) enum FileLookup {
     /// The bytes are not internal backup RAM.
     NotBackupRam,
-    /// No file whose name contains the prefix.
+    /// Fewer files than the slot needs, whose names contain the prefix.
     Missing,
-    /// Several files whose names contain the prefix.
-    Ambiguous,
     /// The file holds fewer bytes than the window needs.
     TooShort,
     Found(SaturnBackupFile),
@@ -161,6 +159,49 @@ impl Entry {
     }
 }
 
+/// Orders names bytewise, except that digit runs compare as numbers (upstream `localeCompare` with
+/// `numeric`).
+fn natural_order(left: &[u8], right: &[u8]) -> std::cmp::Ordering {
+    let (mut left, mut right) = (left, right);
+    while let (Some(a), Some(b)) = (left.first(), right.first()) {
+        if a.is_ascii_digit() && b.is_ascii_digit() {
+            let run = |bytes: &[u8]| {
+                bytes
+                    .iter()
+                    .take_while(|byte| byte.is_ascii_digit())
+                    .count()
+            };
+            let (a_len, b_len) = (run(left), run(right));
+            let trim = |digits: &[u8]| {
+                let zeros = digits.iter().take_while(|byte| **byte == b'0').count();
+                digits[zeros..].to_vec()
+            };
+            let (a_num, b_num) = (trim(&left[..a_len]), trim(&right[..b_len]));
+            let order = a_num
+                .len()
+                .cmp(&b_num.len())
+                .then_with(|| a_num.cmp(&b_num));
+            if order.is_ne() {
+                return order;
+            }
+            (left, right) = (&left[a_len..], &right[b_len..]);
+        } else if a != b {
+            return a.cmp(b);
+        } else {
+            (left, right) = (&left[1..], &right[1..]);
+        }
+    }
+    left.len().cmp(&right.len())
+}
+
+/// How many files whose `window` bytes fit in the 511 usable blocks, the most slots a game can have.
+/// A file of `n` blocks holds `58 * n - 30` bytes after its 0x20-byte header, once the block list is
+/// counted.
+pub(super) const fn max_files(window: usize) -> usize {
+    let blocks = (window - 2).div_ceil(58);
+    (BLOCK_COUNT - 1) / blocks
+}
+
 fn open(bytes: &[u8]) -> Option<Ram<'_>> {
     let ram = match bytes.len() {
         RAM_SIZE => Ram {
@@ -177,8 +218,10 @@ fn open(bytes: &[u8]) -> Option<Ram<'_>> {
 }
 
 impl SaturnBackupFile {
-    /// Finds the one file whose name contains `name` and keeps its first `window` bytes.
-    pub(super) fn find(bytes: &[u8], name: &str, window: usize) -> FileLookup {
+    /// Finds the `slot`th (0-based) file whose name contains `name` and keeps its first `window`
+    /// bytes. Matching files are ordered by name with digit runs compared as numbers, as upstream
+    /// `getRegionSaves` orders them, so each file is one slot.
+    pub(super) fn find(bytes: &[u8], name: &str, slot: usize, window: usize) -> FileLookup {
         let Some(ram) = open(bytes) else {
             return FileLookup::NotBackupRam;
         };
@@ -191,12 +234,11 @@ impl SaturnBackupFile {
                     .any(|part| part == name.as_bytes())
             })
             .collect();
-        if matches.len() > 1 {
-            return FileLookup::Ambiguous;
-        }
-        let Some(file) = matches.pop() else {
+        matches.sort_by(|left, right| natural_order(&left.name, &right.name));
+        if slot >= matches.len() {
             return FileLookup::Missing;
-        };
+        }
+        let file = matches.swap_remove(slot);
         let mut offsets = file.offsets();
         if file.size.min(offsets.len()) < window {
             return FileLookup::TooShort;
@@ -339,7 +381,7 @@ mod tests {
     }
 
     fn found(bytes: &[u8], window: usize) -> SaturnBackupFile {
-        match SaturnBackupFile::find(bytes, NAME, window) {
+        match SaturnBackupFile::find(bytes, NAME, 0, window) {
             FileLookup::Found(file) => file,
             _ => panic!("the file was not found"),
         }
@@ -407,31 +449,48 @@ mod tests {
         assert_eq!(bytes[60 * BLOCK_SIZE], USED_MARK);
         assert_eq!(ram_files(&bytes), 2);
         assert!(matches!(
-            SaturnBackupFile::find(&bytes, "OTHER", 0x60),
+            SaturnBackupFile::find(&bytes, "OTHER", 0, 0x60),
             FileLookup::Found(_)
         ));
         assert!(matches!(
-            SaturnBackupFile::find(&bytes, "GAME_", 0x20),
+            SaturnBackupFile::find(&bytes, "GAME_", 0, 0x20),
             FileLookup::Found(_)
         ));
     }
 
     #[test]
-    fn missing_ambiguous_short_and_garbage_inputs_are_rejected() {
+    fn names_order_numerically_and_capacity_bounds_slots() {
+        use std::cmp::Ordering::{Greater, Less};
+        assert_eq!(natural_order(b"A_2", b"A_10"), Less);
+        assert_eq!(natural_order(b"A_10", b"A_9"), Greater);
+        assert_eq!(max_files(0x3288), 2);
+        assert_eq!(max_files(0x3f98), 1);
+        assert_eq!(max_files(0xbdc), 9);
+    }
+
+    #[test]
+    fn missing_short_and_garbage_inputs_are_rejected() {
         let bytes = ram(&files(), false);
         assert!(matches!(
-            SaturnBackupFile::find(&bytes, "ABSENT", 0x20),
+            SaturnBackupFile::find(&bytes, "ABSENT", 0, 0x20),
             FileLookup::Missing
         ));
         assert!(matches!(
-            SaturnBackupFile::find(&bytes, "GAME_", 0x4a1),
+            SaturnBackupFile::find(&bytes, "GAME_", 0, 0x4a1),
             FileLookup::TooShort
         ));
         let mut twin = files();
         twin.push(file("GAME_02", 100, vec![101, 102], 0x80));
+        let twins = ram(&twin, false);
+        for slot in 0..2 {
+            assert!(matches!(
+                SaturnBackupFile::find(&twins, NAME, slot, 0x20),
+                FileLookup::Found(_)
+            ));
+        }
         assert!(matches!(
-            SaturnBackupFile::find(&ram(&twin, false), NAME, 0x20),
-            FileLookup::Ambiguous
+            SaturnBackupFile::find(&twins, NAME, 2, 0x20),
+            FileLookup::Missing
         ));
         let mut wrong_header = bytes.clone();
         wrong_header[0x30] ^= 1;
@@ -443,7 +502,7 @@ mod tests {
             Vec::new(),
         ] {
             assert!(matches!(
-                SaturnBackupFile::find(&garbage, NAME, 0x20),
+                SaturnBackupFile::find(&garbage, NAME, 0, 0x20),
                 FileLookup::NotBackupRam
             ));
         }
@@ -456,7 +515,7 @@ mod tests {
         let base = 10 * BLOCK_SIZE;
         bytes[base + 0x22..base + 0x24].copy_from_slice(&0x7fffu16.to_be_bytes());
         assert!(matches!(
-            SaturnBackupFile::find(&bytes, NAME, 0x20),
+            SaturnBackupFile::find(&bytes, NAME, 0, 0x20),
             FileLookup::Missing
         ));
     }

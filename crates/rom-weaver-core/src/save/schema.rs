@@ -729,18 +729,19 @@ impl GameSchema {
         input: &'a SaveDetectionInput,
         name: &str,
     ) -> Result<(Cow<'a, SaveDetectionInput>, Option<SaveWindow>)> {
-        match SaturnBackupFile::find(&input.bytes, name, self.save_size) {
+        match SaturnBackupFile::find(
+            &input.bytes,
+            name,
+            self.runtime.saturn_backup_slot,
+            self.save_size,
+        ) {
             FileLookup::NotBackupRam => Err(validation(
                 "save_backup_ram_invalid",
                 "the input is not a Saturn internal backup RAM image",
             )),
             FileLookup::Missing => Err(validation(
                 "save_file_missing",
-                "the backup RAM has no save file for this game",
-            )),
-            FileLookup::Ambiguous => Err(validation(
-                "save_file_ambiguous",
-                "the backup RAM has several save files for this game",
+                "the backup RAM has no save file for this game or slot",
             )),
             FileLookup::TooShort => Err(validation(
                 "save_size_invalid",

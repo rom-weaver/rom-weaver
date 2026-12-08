@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1501 profiles: the original seven game-family definitions and 1479 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1510 profiles: the original seven game-family definitions and 1488 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -123,8 +123,8 @@ These profiles require explicit game selection and a game-made template. They ex
 | Holy Magic Century | 5 | Controller Pak notes (raw 8 KiB or 32 KiB pak), Europe/USA/Japan/France/Germany | Playtime, stats, elements, experience, location, inventory, and defeated bosses in each of 16 note slots; spirit and chest flags not exposed; no checksum |
 | Rayman 2: The Great Escape | 2 | Up to three 256-byte Controller Pak notes (raw 0x300 or 32 KiB pak), Europe/USA | Level, health, power fists, lums, cages, masks, best times, and options per slot; both checksum words repaired |
 | Micro Machines 64 Turbo | 2 | Up to three 2 KiB Controller Pak notes (raw 0x1800 or 32 KiB pak), Europe/USA | Character, races, wins, progressions, challenge results, record times, and vehicle levels and stats per slot; masked region decoded; no checksum |
-| Shining Force III | 3 | Internal Sega Saturn backup RAM, 32 KiB or 64 KiB interleaved; one profile per scenario | Gold, playtime, and the first 20 (scenario 1) or 40 (scenario 2) party members' level, experience, HP, MP, and stats; scenario 3 exposes gold and playtime only; byte-sum checksum repaired |
-| Shining the Holy Ark | 1 | Internal Sega Saturn backup RAM, 32 KiB or 64 KiB interleaved | Gold, playtime, and the eight party members' HP, MP, and stats; byte-sum checksum repaired |
+| Shining Force III | 4 | Internal Sega Saturn backup RAM, 32 KiB or 64 KiB interleaved; one profile per scenario and file slot | Gold, playtime, and the first 20 (scenario 1) or 40 (scenario 2) party members' level, experience, HP, MP, and stats; scenario 3 exposes gold and playtime only; byte-sum checksum repaired |
+| Shining the Holy Ark | 9 | Internal Sega Saturn backup RAM, 32 KiB or 64 KiB interleaved | Gold, playtime, and the eight party members' HP, MP, and stats; byte-sum checksum repaired |
 | Tekken | 45 | Single-block save in a raw 128 KiB PS1 card | Difficulty and character unlocks |
 | Tekken 2 | 45 | Single-block save in a raw 128 KiB PS1 card, Europe/USA/Japan | Character unlock and defeated flags, survivor and usage records, and options and key presets; obfuscated payload decoded, checksum repaired |
 | Tekken 3 | 45 | Single-block save in a raw 128 KiB PS1 card, Europe/Australia/USA/Japan | Character, costume, and mode unlocks, arcade completion, Tekken Force, survivor and usage records, and options and key presets; obfuscated payload decoded, checksum repaired |

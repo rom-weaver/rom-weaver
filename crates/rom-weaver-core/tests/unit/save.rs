@@ -477,9 +477,18 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.extend(
         [
             "shining-force-3-scenario-1",
+            "shining-force-3-scenario-1-slot-2",
             "shining-force-3-scenario-2",
             "shining-force-3-scenario-3",
             "shining-the-holy-ark",
+            "shining-the-holy-ark-slot-2",
+            "shining-the-holy-ark-slot-3",
+            "shining-the-holy-ark-slot-4",
+            "shining-the-holy-ark-slot-5",
+            "shining-the-holy-ark-slot-6",
+            "shining-the-holy-ark-slot-7",
+            "shining-the-holy-ark-slot-8",
+            "shining-the-holy-ark-slot-9",
         ]
         .map(String::from),
     );
