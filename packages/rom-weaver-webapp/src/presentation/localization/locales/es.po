@@ -90,6 +90,21 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.allFiles"
+#~ msgstr "Todos los archivos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.create"
+#~ msgstr "Crear partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.saves.generator.filesToEdit"
+#~ msgstr "Archivos a editar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -777,11 +792,6 @@ msgstr "Avanzado"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSourceDescription"
 msgstr "Con licencia AGPL-3.0. Lee el código, compílalo tú mismo u hospeda la aplicación web en tu propio dominio."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.allFiles"
-msgstr "Todos los archivos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2050,11 +2060,6 @@ msgstr "Crea parches de ROMs a partir de códigos de trucos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.create"
-msgstr "Crear partida"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.patchCreated"
 msgstr "Se creó {fileName} a partir de {count, plural, one {# truco de ROM} other {# trucos de ROM}}."
 
@@ -2807,11 +2812,6 @@ msgstr "Archivos"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.groupFiles"
 msgstr "Archivos"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.filesToEdit"
-msgstr "Archivos a editar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7017,6 +7017,11 @@ msgstr "Funciona sin conexión"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.write"
 msgstr "Escritura"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.writeEdited"
+msgstr "Escribir copia editada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

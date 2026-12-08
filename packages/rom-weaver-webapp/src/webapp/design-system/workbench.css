@@ -567,6 +567,11 @@
   flex-wrap: wrap;
   gap: var(--sp-s);
 }
+.rw-app .save-editor-pick {
+  display: flex;
+  gap: var(--sp-xs);
+  align-items: stretch;
+}
 .rw-app .save-editor-candidate,
 .rw-app .save-editor-record {
   display: grid;

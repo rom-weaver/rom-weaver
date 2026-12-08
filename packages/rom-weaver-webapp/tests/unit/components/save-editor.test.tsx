@@ -267,10 +267,9 @@ describe("SaveEditor", () => {
     await openBrowse();
     expect(screen.queryByRole("button", { name: /Ruby/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
     expect(createSave).toHaveBeenCalledWith(expect.objectContaining({ game: "zelda-a-link-to-the-past" }));
-    fireEvent.click(screen.getByRole("button", { name: "Download edited copy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
     await waitFor(() => expect(setSaveFields).toHaveBeenCalled());
     expect(setSaveFields).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -309,40 +308,25 @@ describe("SaveEditor", () => {
 
   it("lists one entry per game and creates the all-files save by default", async () => {
     await mockMarioAndZelda();
-    expect(screen.getByRole("button", { name: /Super Mario World/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Super Mario World SNES" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Zelda/ })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/schema/i);
-    fireEvent.click(screen.getByRole("button", { name: /Super Mario World/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Super Mario World SNES" }));
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
     expect(createSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "super-mario-world" }));
   });
 
-  it("creates the File 1 profile when File 1 only is chosen and hides the choice for other games", async () => {
+  it("creates the File 1 profile from the card's File 1 only button", async () => {
     await mockMarioAndZelda();
-    fireEvent.click(screen.getByRole("button", { name: /Super Mario World/ }));
-    fireEvent.change(screen.getByLabelText("Files to edit"), { target: { value: "file-1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Super Mario World: File 1 only" }));
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
     expect(createSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "super-mario-world-schema" }));
   });
 
-  it("offers no file choice for a game without a File 1 profile", async () => {
+  it("offers no File 1 button for a game without a File 1 profile", async () => {
     await mockMarioAndZelda();
-    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
-    expect(screen.queryByLabelText("Files to edit")).toBeNull();
-  });
-
-  it("returns to All files when the game changes", async () => {
-    await mockMarioAndZelda();
-    fireEvent.click(screen.getByRole("button", { name: /Super Mario World/ }));
-    fireEvent.change(screen.getByLabelText("Files to edit"), { target: { value: "file-1" } });
-    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Super Mario World/ }));
-    expect((screen.getByLabelText("Files to edit") as HTMLSelectElement).value).toBe("all");
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
-    await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
-    expect(createSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "super-mario-world" }));
+    expect(screen.queryByRole("button", { name: "Zelda: File 1 only" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /File 1 only/ })).toHaveLength(1);
   });
 
   it("keeps a File 1 profile without an all-files twin under the game's name", async () => {
@@ -361,8 +345,7 @@ describe("SaveEditor", () => {
     await openBrowse();
     fireEvent.click(screen.getByRole("button", { name: "Lonely Game SNES" }));
     expect(document.body.textContent).not.toMatch(/schema/i);
-    expect(screen.queryByLabelText("Files to edit")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
+    expect(screen.queryByRole("button", { name: /File 1 only/ })).toBeNull();
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
     expect(createSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "lonely-schema" }));
   });
@@ -377,7 +360,6 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await openBrowse();
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
     expect(screen.queryByLabelText("Badge 1")).toBeNull();
     expect(screen.queryByRole("group", { name: "progress" })).toBeNull();
@@ -388,9 +370,8 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await openBrowse();
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(screen.getByText("Generation failed")).toBeTruthy());
-    expect(screen.getByRole("button", { name: "Create save" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Zelda/ })).toBeTruthy();
   });
   it("filters games by search text and system", async () => {
     listSaveGames.mockResolvedValueOnce({
@@ -479,7 +460,6 @@ describe("SaveEditor", () => {
     await mockMarioAndZelda();
     createSave.mockRejectedValueOnce(new Error("no save made"));
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await screen.findByText("no save made");
     fireEvent.click(screen.getByRole("button", { name: "Drop a save" }));
     await chooseFile();
@@ -489,7 +469,6 @@ describe("SaveEditor", () => {
   it("drops Back to results when a dropped file replaces a save made from the browser", async () => {
     await mockMarioAndZelda();
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await screen.findByRole("button", { name: "Back to results" });
     await chooseFile("other.sav");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Back to results" })).toBeNull());
@@ -498,7 +477,6 @@ describe("SaveEditor", () => {
     await mockMarioAndZelda();
     fireEvent.change(screen.getByLabelText("Search games"), { target: { value: "zel" } });
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Back to results" })).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Back to results" }));
     await waitFor(() => expect(screen.getByLabelText("Search games")).toBeTruthy());
@@ -508,7 +486,6 @@ describe("SaveEditor", () => {
     await mockMarioAndZelda();
     inspectSave.mockReturnValueOnce(new Promise(() => undefined));
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create save" }));
     fireEvent.click(await screen.findByRole("button", { name: "Back to results" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Find & browse" })).toBeTruthy());
     expect((screen.getByRole("button", { name: "Find & browse" }) as HTMLButtonElement).disabled).toBe(false);
@@ -535,12 +512,6 @@ describe("SaveEditor", () => {
     expect(screen.getByRole("option", { name: "Game Boy Advance" })).toBeTruthy();
     fireEvent.change(search, { target: { value: "advance" } });
     expect(screen.getByRole("button", { name: /Ruby/ })).toBeTruthy();
-  });
-  it("keeps the picked game only while it matches the search", async () => {
-    await mockMarioAndZelda();
-    fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
-    fireEvent.change(screen.getByLabelText("Search games"), { target: { value: "mario" } });
-    expect((screen.getByRole("button", { name: "Create save" }) as HTMLButtonElement).disabled).toBe(true);
   });
   it("clears a game-list error when the retry succeeds", async () => {
     listSaveGames.mockRejectedValueOnce(new Error("List failed"));
@@ -723,7 +694,8 @@ describe("SaveEditor", () => {
     expect(screen.getByText("Was ASH")).toBeTruthy();
     expect(container.querySelector(".save-editor-field.is-changed")).not.toBeNull();
     expect(container.querySelector(".save-editor-field.is-written")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Download edited copy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
     await waitFor(() => expect(screen.getByText("Downloaded. Was ASH")).toBeTruthy());
     expect(container.querySelector(".save-editor-field.is-written")).not.toBeNull();
   });
@@ -743,7 +715,7 @@ describe("SaveEditor", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
     fireEvent.change(screen.getByLabelText("Output filename"), { target: { value: "mysave" } });
     fireEvent.change(screen.getByLabelText("Output format"), { target: { value: "srm" } });
-    fireEvent.click(screen.getByRole("button", { name: "Download edited copy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
     await waitFor(() => expect(setSaveFields).toHaveBeenCalled());
     expect(setSaveFields).toHaveBeenLastCalledWith(expect.objectContaining({ outputName: "mysave.srm" }));
   });
@@ -755,22 +727,41 @@ describe("SaveEditor", () => {
     fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "7z" } });
     expect(heading()).toContain("game-edited.7z");
   });
+  it("downloads the plain save in its own tap after writing it", async () => {
+    const written = writtenOutput();
+    setSaveFields.mockResolvedValueOnce({ output: written });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
+    await waitFor(() => expect(written.saveAs).toHaveBeenCalledTimes(1));
+    expect(written.saveAs).toHaveBeenLastCalledWith();
+    fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
+    expect(written.saveAs).toHaveBeenCalledTimes(2);
+    expect(written.saveAs).toHaveBeenLastCalledWith({ fileName: "edited.sav", interactive: true });
+  });
   it("downloads a ZIP of the written save when ZIP is chosen", async () => {
     const written = writtenOutput();
-    const archive = { dispose: vi.fn(), saveAs: vi.fn() };
+    const archive = { dispose: vi.fn(), fileName: "archive.zip", saveAs: vi.fn() };
     setSaveFields.mockResolvedValueOnce({ output: written });
     compressFiles.mockResolvedValueOnce(archive);
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await chooseFile();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
     fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "zip" } });
-    fireEvent.click(screen.getByRole("button", { name: "Download edited copy" }));
-    await waitFor(() => expect(archive.saveAs).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
+    await waitFor(() => expect(archive.saveAs).toHaveBeenCalledTimes(1));
+    expect(archive.saveAs).toHaveBeenLastCalledWith({ fileName: "archive.zip" });
     const [files, options] = compressFiles.mock.calls[0];
     expect(files.map((file) => file.name)).toEqual(["game-edited.sav"]);
     expect(options.output).toEqual(expect.objectContaining({ compression: "zip", outputName: "game-edited" }));
     expect(written.saveAs).not.toHaveBeenCalled();
     expect(archive.dispose).not.toHaveBeenCalled();
+    // The download is its own tap, and saveAs MUST be the first thing it awaits (#1893).
+    fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
+    expect(archive.saveAs).toHaveBeenCalledTimes(2);
+    expect(archive.saveAs).toHaveBeenLastCalledWith({ fileName: "archive.zip", interactive: true });
+    expect(written.saveAs).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Output filename"), { target: { value: "other" } });
     await waitFor(() => expect(archive.dispose).toHaveBeenCalled());
   });
@@ -809,7 +800,7 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await chooseFile();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
-    fireEvent.click(screen.getByRole("button", { name: "Download edited copy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
     await waitFor(() => expect((screen.getByLabelText("Name") as HTMLInputElement).disabled).toBe(true));
     finish({
       output: {
@@ -946,7 +937,7 @@ describe("SaveEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: /Ruby/ }));
     await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
-    fireEvent.click(screen.getByRole("button", { name: "Download edited copy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Replace the selected in-game save" })).toBeTruthy());
     const group = screen.getByRole("region", { name: "Emulator save" });
     expect(within(group).getByRole("button", { name: "Remove save" })).toBeTruthy();

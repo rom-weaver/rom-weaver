@@ -114,17 +114,15 @@ const useSaveGames = (onError: (message: string) => void) => {
   return { failed, games };
 };
 
-/** The matching games as pressable cards; renders nothing when none match. */
+/** The matching games as cards; pressing one opens its editor. A game with a File 1 profile gets a second button for it. */
 const GameCardList = ({
   disabled,
   games,
   onPick,
-  picked,
 }: {
   disabled: boolean;
   games: GameChoice[];
-  onPick: (game: GameChoice) => void;
-  picked: string;
+  onPick: (gameId: string) => void;
 }) => {
   const localizer = useUiLocalizer();
   if (!games.length) return null;
@@ -132,17 +130,23 @@ const GameCardList = ({
     <fieldset aria-label={localizer.message("ui.saves.generator.gameLabel")} className="save-editor-records">
       <div className="save-editor-candidate-list">
         {games.map((game) => (
-          <button
-            aria-pressed={game.id === picked}
-            className="save-editor-record"
-            disabled={disabled}
-            key={game.id}
-            onClick={() => onPick(game)}
-            type="button"
-          >
-            <span>{game.name}</span>
-            <span className="mono">{platformLabel(game.platform)}</span>
-          </button>
+          <div className="save-editor-pick" key={game.id}>
+            <button className="save-editor-record" disabled={disabled} onClick={() => onPick(game.id)} type="button">
+              <span>{game.name}</span>
+              <span className="mono">{platformLabel(game.platform)}</span>
+            </button>
+            {game.fileOneId ? (
+              <button
+                aria-label={`${game.name}: ${localizer.message("ui.saves.generator.fileOneOnly")}`}
+                className="btn slim ghost"
+                disabled={disabled}
+                onClick={() => onPick(game.fileOneId as string)}
+                type="button"
+              >
+                {localizer.message("ui.saves.generator.fileOneOnly")}
+              </button>
+            ) : null}
+          </div>
         ))}
       </div>
     </fieldset>
@@ -168,8 +172,6 @@ const GameBrowserPanel = ({
   const localizer = useUiLocalizer();
   const { failed, games } = useSaveGames(onError);
   const { query, system } = filter;
-  const [fileOnly, setFileOnly] = useState(false);
-  const [picked, setPicked] = useState("");
 
   const systems = useMemo(
     () => [...new Set((games ?? []).map((game) => game.platform).filter(Boolean))].sort(),
@@ -177,8 +179,6 @@ const GameBrowserPanel = ({
   );
   const needle = query.trim().toLowerCase();
   const visible = filterGames(games ?? [], system, needle);
-  const selected = visible.find((entry) => entry.id === picked);
-  const gameId = fileOnly && selected?.fileOneId ? selected.fileOneId : selected?.id;
 
   if (!games?.length) return <BrowserNotice failed={failed} loaded={games !== null} onRetry={onRetry} />;
   return (
@@ -209,42 +209,10 @@ const GameBrowserPanel = ({
           ))}
         </select>
       </div>
-      <GameCardList
-        disabled={disabled}
-        games={visible}
-        onPick={(game) => {
-          setPicked(game.id);
-          setFileOnly(false);
-        }}
-        picked={picked}
-      />
+      <GameCardList disabled={disabled} games={visible} onPick={(gameId) => void onGenerate(gameId)} />
       <p className="drop-tray-note" role="status">
         {visible.length ? "" : localizer.message("ui.saves.browse.noMatch")}
       </p>
-      <div className="drop-tray-control">
-        {selected?.fileOneId ? (
-          <select
-            aria-label={localizer.message("ui.saves.generator.filesToEdit")}
-            className="select"
-            disabled={disabled}
-            onChange={(event) => setFileOnly(event.currentTarget.value === "file-1")}
-            value={fileOnly ? "file-1" : "all"}
-          >
-            <option value="all">{localizer.message("ui.saves.generator.allFiles")}</option>
-            <option value="file-1">{localizer.message("ui.saves.generator.fileOneOnly")}</option>
-          </select>
-        ) : null}
-        <button
-          className="btn"
-          disabled={disabled || !gameId}
-          onClick={() => {
-            if (gameId) void onGenerate(gameId);
-          }}
-          type="button"
-        >
-          {localizer.message("ui.saves.generator.create")}
-        </button>
-      </div>
     </div>
   );
 };
@@ -254,7 +222,7 @@ type SaveGameBrowserProps = Omit<Parameters<typeof GameBrowserPanel>[0], "onRetr
 export const EMPTY_BROWSE_FILTER: BrowseFilter = { query: "", system: "" };
 export type { BrowseFilter };
 
-/** Remounts the panel to retry a failed load, which clears its pick and Files to edit choice; the search and system filter stay. */
+/** Remounts the panel to retry a failed load; the search and system filter stay. */
 export const SaveGameBrowser = (props: SaveGameBrowserProps) => {
   const [attempt, setAttempt] = useState(0);
   return <GameBrowserPanel {...props} key={attempt} onRetry={() => setAttempt((count) => count + 1)} />;
