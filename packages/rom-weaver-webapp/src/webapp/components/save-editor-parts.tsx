@@ -128,9 +128,6 @@ export const SaveChangeSummary = ({
               preview.output_valid ? "ui.saves.editor.integrityValid" : "ui.saves.editor.integrityInvalid",
             ),
           })}
-          {preview.touched_sections?.length
-            ? ` · ${localizer.message("ui.saves.editor.sections", { sections: preview.touched_sections.join(", ") })}`
-            : ""}
         </div>
       ) : null}
     </>

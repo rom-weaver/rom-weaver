@@ -176,7 +176,7 @@ const systemChromeLaunchOptions =
 const HYDRATION_SETTINGS = JSON.stringify({
   apply: { compression: { threads: 3 } },
   // debug: the audit keeps the app's console log and prints its tail when a case fails (see runHydrationAudit).
-  common: { betaToolsEnabled: true, logLevel: "debug" },
+  common: { logLevel: "debug" },
   create: { compression: { threads: 3 } },
   version: 5,
 });
@@ -980,8 +980,6 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
         await setTheme(theme);
         await openSettingsPanel(page);
         await scanLiveApp(page, `Settings (${viewport.label}, ${theme})`);
-        const betaTools = page.locator("#settings-beta-tools-enabled");
-        if (!(await betaTools.isChecked())) await betaTools.check();
         await page.locator(".settings-actions .btn.primary:visible").click();
       }
       for (const tab of ["patcher", "creator"]) {
@@ -1472,7 +1470,6 @@ const runPpfUndoJourney = async (createContext, baseUrl) => {
     await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
     const nav = page.locator("#tab-ppf-undo");
     await nav.waitFor({ state: "visible" });
-    if (await nav.locator(".nav-beta").count()) throw new Error("PPF Undo navigation still has a beta chip");
     await nav.click();
     const picker = page.locator("#ppf-undo-input-picker");
     await picker.waitFor({ state: "attached" });

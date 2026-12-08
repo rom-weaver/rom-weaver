@@ -51,8 +51,8 @@ The [format reference](formats.md) owns the complete container, codec, checksum,
 | --- | --- | --- |
 | Test a ROM | Play a supported game or check a patched result with the built-in emulator. | [Browser only](../how-to/test-roms-in-browser.md); [supported systems](formats.md#browser-emulator-support) |
 | Store and export emulator saves | Keep progress in this browser and download a backup for another device. | [Browser only](../how-to/test-roms-in-browser.md#export-and-restore-a-save) |
-| Edit a game save | Change supported properties in the game's saved progress, then download a separate copy. | [Browser](../how-to/edit-gen3-saves.md) (beta setting) and [CLI](../how-to/cli-save.md) |
-| Create a game save | Make a fresh supported save, or use an existing save as a template. | [Browser](../how-to/create-game-saves-browser.md) (beta setting) and [CLI](../how-to/create-game-saves-cli.md) |
+| Edit a game save | Change supported properties in the game's saved progress, then download a separate copy. | [Browser](../how-to/edit-gen3-saves.md) and [CLI](../how-to/cli-save.md) |
+| Create a game save | Make a fresh supported save, or use an existing save as a template. | [Browser](../how-to/create-game-saves-browser.md) and [CLI](../how-to/create-game-saves-cli.md) |
 
 The [Save Editor reference](save-editor.md) lists the exact games, layouts, fields, and generation limits. A game save and an emulator save state are different files. The editor does not edit save states.
 
@@ -65,7 +65,6 @@ Patching support, emulator support, cheat support, and save editing support are 
 | Offline use | The offline copy caches the app, every emulator core, and selected databases. Remote links and unselected databases need a connection. [Offline setup](../how-to/browser-settings.md#prepare-for-offline-use). |
 | Browser preferences | Theme, accent, language, byte units, guided help, output defaults, compression settings, and worker threads. [Settings](../how-to/browser-settings.md). |
 | Guided practice runs | Step-by-step cards for Apply, Create, Weave, Test, and the two cheat workflows, using homebrew practice files. Guided Apply waits for you to add files. [Guided practice runs](guided-runs.md). |
-| Beta tools | Save Editor is behind the browser's beta setting. Trim, PPF Undo, Make playlist, and cheat tools in Apply, Create, and Identify are available without it. |
 | Scripts and pipelines | The CLI has file selection, dry runs, standard input/output, JSON results, JSON event streams, shell completions, and man pages. [CLI reference](cli.md). |
 | Hosting and integration | Static or Docker hosting, subpaths, URL-loaded ROMs and patches, weaves, and same-origin file integration. [Hosting](../hosting/self-hosting.md), [integration](../hosting/webapp-integration.md). |
 

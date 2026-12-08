@@ -12,7 +12,7 @@ Create a Super Mario World or Zelda save, edit its properties, and download a co
 
 ## Create a fresh save
 
-1. [Enable beta tools](browser-settings.md#enable-beta-tools), then open [Save Editor](https://rom-weaver.com/rom-save-editor).
+1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Select the **Find & browse** tab above the drop zone. Type in **Search games** or pick a system to narrow the list.
 3. Select the game's card. The editor opens the new file. With a **File 1 only** button, select it to edit File 1 alone. For Zelda this gives raw numeric codes.
 4. Change the properties you need. **Find a property** filters the fields. Fields outside the filter keep their pending edits.

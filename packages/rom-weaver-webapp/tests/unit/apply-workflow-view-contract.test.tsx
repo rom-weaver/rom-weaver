@@ -1255,7 +1255,7 @@ describe("apply workflow view - staged bench", () => {
     const rom = romRow("game.bin");
     rom.info.romType = { platform: "Nintendo Entertainment System" };
     const ui = { ...createEmptyPatcherUiState(), romInputs: [rom] };
-    const { container } = renderView({ patches: [patchItem("change.ips")], settings: { betaToolsEnabled: true }, ui });
+    const { container } = renderView({ patches: [patchItem("change.ips")], ui });
     // ROM card in the input stack
     const romCard = container.querySelector("#rom-weaver-list-input-stack .card.file");
     expect(romCard).toBeTruthy();
@@ -1322,9 +1322,9 @@ describe("apply workflow view - staged bench", () => {
     expect(patchCard?.querySelectorAll(".patch-checks.is-integrated")).toHaveLength(1);
   });
 
-  it.each([false, undefined])("shows cheats when beta tools are %s", (betaToolsEnabled) => {
+  it("shows the cheats step below the patch drop zone", () => {
     const ui = { ...createEmptyPatcherUiState(), romInputs: [romRow("game.bin")] };
-    const { container } = renderView({ settings: { betaToolsEnabled }, ui });
+    const { container } = renderView({ ui });
     const patchStep = container.querySelector("#rom-weaver-row-patch-stack");
     const drop = patchStep?.querySelector(".needs-input");
     const cheats = container.querySelector("[data-testid=cheats-step]");

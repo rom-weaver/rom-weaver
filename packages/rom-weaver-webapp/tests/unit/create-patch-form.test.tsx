@@ -180,7 +180,7 @@ class FakeCreateWorkflow {
   }
 }
 
-const renderForm = (props: Record<string, unknown> = {}, settings: { betaToolsEnabled?: boolean } = {}) =>
+const renderForm = (props: Record<string, unknown> = {}, settings: Record<string, never> = {}) =>
   render(
     <RomWeaverSettingsProvider settings={settings}>
       <CreatePatchFormForTest {...props} />
@@ -292,7 +292,7 @@ describe("CreatePatchForm", () => {
     expect(container.textContent).toContain("Patch .ips");
   });
 
-  const stageOriginalOnly = async (settings: { betaToolsEnabled?: boolean }) => {
+  const stageOriginalOnly = async (settings: Record<string, never>) => {
     const original = new File(["original"], "original.nes", { type: "application/octet-stream" });
     const view = renderForm(withSeams(), settings);
     const input = view.container.querySelector("#patch-builder-input-file-unified") as HTMLInputElement;
@@ -424,7 +424,7 @@ describe("CreatePatchForm", () => {
     expect(container.ownerDocument.body.textContent).not.toContain("Use duplicate ROMs");
   });
 
-  it("defaults to Modified ROM and offers Patches & cheats without beta tools", async () => {
+  it("defaults to Modified ROM and offers Patches & cheats", async () => {
     const { container } = await stageOriginalOnly({});
     expect(activeButton(container, "Modified ROM").getAttribute("aria-pressed")).toBe("true");
     expect(activeButton(container, "Patches & cheats").disabled).toBe(false);

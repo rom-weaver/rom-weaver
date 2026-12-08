@@ -16,7 +16,7 @@ import {
 } from "./settings/settings-state.ts";
 import { setThemePreference } from "./theme.ts";
 import { APP_BASE_PATH } from "./app-base.ts";
-import { BETA_WORKFLOW_VIEWS, matchAppRoute, readAppBaseUrl, VIEW_TO_ROUTE_SLUG } from "./app-routes.ts";
+import { matchAppRoute, readAppBaseUrl, VIEW_TO_ROUTE_SLUG } from "./app-routes.ts";
 import { createStore } from "./vanilla-store.ts";
 import {
   type CompressSessionState,
@@ -64,9 +64,6 @@ const normalizeWorkflowView = (value: unknown): WebappView | null => {
   return VALID_WORKFLOW_VIEWS.includes(normalized as WebappView) ? (normalized as WebappView) : null;
 };
 
-const normalizeWorkflowViewForSettings = (view: WebappView, settings: SettingsState): WebappView =>
-  !settings.betaToolsEnabled && BETA_WORKFLOW_VIEWS.has(view) ? DEFAULT_WORKFLOW_VIEW : view;
-
 type RouteHistoryMode = "none" | "push" | "replace";
 
 const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode): void => {
@@ -113,7 +110,6 @@ type ControllerOptions = {
 };
 
 type ViewSelectionOptions = {
-  allowDisabledBeta?: boolean;
   fallbackOnError?: boolean;
   historyMode?: RouteHistoryMode;
 };
@@ -178,8 +174,7 @@ const createWebappRootController = (options: ControllerOptions) => {
   // Before the React tree renders, so the accent tokens resolve on first paint.
   applyAccent(settings.accent);
   // A direct route MUST keep its requested view through the first render. The
-  // server emitted that route's shell, while beta settings only control later
-  // navigation from the app chrome.
+  // server emitted that route's shell.
   const initialView = matchAppRoute() || DEFAULT_WORKFLOW_VIEW;
   writeWorkflowViewToPath(initialView, options.initialHistoryMode ?? "replace");
   const store = createStore<WebappState>(() => ({
@@ -232,25 +227,13 @@ const createWebappRootController = (options: ControllerOptions) => {
       validation?: ValidationState;
     },
   ) => {
-    const previousSettings = store.getState().settings;
-    const currentView = store.getState().currentView;
-    // A direct beta route MUST survive unrelated settings changes. Leave it
-    // only when the user actually disables beta tools from an enabled state.
-    const betaToolsDisabled = previousSettings.betaToolsEnabled && !nextSettings.betaToolsEnabled;
-    const nextCurrentView = betaToolsDisabled
-      ? normalizeWorkflowViewForSettings(currentView, nextSettings)
-      : currentView;
     const nextState: Partial<WebappState> = {
       settings: copySettings(nextSettings),
     };
-    if (nextCurrentView !== currentView) nextState.currentView = nextCurrentView;
     if (optionsForApply?.draftSettings) nextState.draftSettings = optionsForApply.draftSettings;
     if (optionsForApply?.syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
     if (optionsForApply?.validation) nextState.validation = optionsForApply.validation;
     setState(nextState);
-    if (nextCurrentView !== currentView) {
-      writeWorkflowViewToPath(nextCurrentView, "replace");
-    }
     emitCommittedSettings();
     applyAccent(nextSettings.accent);
     options.onLocalizationChange(nextSettings.language);
@@ -290,7 +273,7 @@ const createWebappRootController = (options: ControllerOptions) => {
 
   return {
     activateInitialView(mode: string, optionsForSelection?: ViewSelectionOptions) {
-      return this.selectView(mode, { ...optionsForSelection, allowDisabledBeta: true });
+      return this.selectView(mode, optionsForSelection);
     },
     closeSettings() {
       if (!store.getState().settingsDialogOpen) return;
@@ -386,9 +369,6 @@ const createWebappRootController = (options: ControllerOptions) => {
     selectView(mode: string, optionsForSelection?: ViewSelectionOptions) {
       const state = store.getState();
       let nextView = normalizeWorkflowView(mode) || DEFAULT_WORKFLOW_VIEW;
-      if (!optionsForSelection?.allowDisabledBeta) {
-        nextView = normalizeWorkflowViewForSettings(nextView, state.settings);
-      }
       if (
         nextView !== state.currentView &&
         typeof options.onConfirmViewLeave === "function" &&

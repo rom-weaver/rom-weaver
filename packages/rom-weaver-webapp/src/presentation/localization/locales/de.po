@@ -105,6 +105,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -1120,11 +1122,6 @@ msgstr "Verhalten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tools.beta"
-msgstr "Beta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.channel.beta"
 msgstr "Beta-Build"
 
@@ -1140,8 +1137,28 @@ msgstr "Binär (KiB, MiB, GiB)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.blank"
+msgstr "Leer oder abgestürzt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.rvzBlockSize"
 msgstr "Blockgröße"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.boots"
+msgstr "Startet"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.hint"
+msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die der Test-Tab abspielen kann."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.verifyBootAfterApplyHelp"
+msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die der Test-Tab abspielen kann."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1457,6 +1474,11 @@ msgstr "Start-ROM prüfen"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr "Prüfe dein Ausgangs-ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.checking"
+msgstr "Start wird geprüft…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2585,6 +2607,11 @@ msgstr "Emulator-Spielstand"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.saveStateUnsupported"
+msgstr "Emulator-Speicherstände werden nicht unterstützt. Exportiere stattdessen den Batteriespeicher (SRAM) deines Emulators."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Emulator-Spielstände"
 
@@ -2600,11 +2627,6 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "settings.betaToolsEnabled"
-msgstr "Beta-Tools aktivieren (Save Editor)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.hashInvalid"
 msgstr "Geben Sie 8 (CRC32), 32 (MD5) oder 40 (SHA-1) Hex-Zeichen oder einen Spielnamen ein."
 
@@ -2612,6 +2634,11 @@ msgstr "Geben Sie 8 (CRC32), 32 (MD5) oder 40 (SHA-1) Hex-Zeichen oder einen Spi
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.invalidInteger"
 msgstr "Gib eine gültige ganze Zahl im erlaubten Bereich ein."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.invalidIntegerRange"
+msgstr "Gib eine ganze Zahl von {min} bis {max} ein."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5590,11 +5617,6 @@ msgstr "Bereiche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.sections"
-msgstr "Abschnitte {sections}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr "Alle Tabellen ansehen"
 
@@ -6080,6 +6102,11 @@ msgstr "Das Archiv enthält diesen Index und die Patch-Dateien. Das Original-ROM
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.error"
+msgstr "Die Startprüfung konnte nicht laufen: {message}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.console.hiddenOpfs"
 msgstr "Die OPFS-Dateiliste ist ausgeblendet."
 
@@ -6112,6 +6139,11 @@ msgstr "Die Cheat-Datenbank ist nicht verfügbar. {error}"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.unavailableOffline"
 msgstr "Die Cheat-Datenbank ist nicht verfügbar. Der Offline-Zugriff beginnt, nachdem dieses System einmal geladen wurde. {error}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.timeout"
+msgstr "Die Prüfung endete nach {seconds} s ohne Ergebnis. Öffne es zur Kontrolle im Test-Tab."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6167,6 +6199,11 @@ msgstr "Der bearbeitete Spielstand enthält die erwarteten rohen Spieldaten nich
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.outputGone"
 msgstr "Die Ausgabe des bearbeiteten Spielstands ist nicht mehr verfügbar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.failedToStart"
+msgstr "Der Emulator konnte dieses ROM nicht starten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6520,6 +6557,11 @@ msgstr "Threads, Codecs und die RVZ-Blockgröße sind ausgeblendet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.timedOut"
+msgstr "Zeit abgelaufen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.titleLookupUnavailable"
 msgstr "Titelsuche nicht verfügbar"
 
@@ -6807,6 +6849,16 @@ msgstr "Variantenklasse"
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.verifiedDuringWeave"
 msgstr "wird beim Anwenden überprüft"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.label"
+msgstr "Start nach Anwenden prüfen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.verifyBootAfterApply"
+msgstr "Start nach Anwenden prüfen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7152,59 +7204,3 @@ msgstr "ZIP-Codec"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z und Weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.blank"
-msgstr "Leer oder abgestürzt"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.boots"
-msgstr "Startet"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.checking"
-msgstr "Start wird geprüft…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.error"
-msgstr "Die Startprüfung konnte nicht laufen: {message}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.failedToStart"
-msgstr "Der Emulator konnte dieses ROM nicht starten."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.hint"
-msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die der Test-Tab abspielen kann."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.label"
-msgstr "Start nach Anwenden prüfen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.timeout"
-msgstr "Die Prüfung endete nach {seconds} s ohne Ergebnis. Öffne es zur Kontrolle im Test-Tab."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.verifyBootAfterApply"
-msgstr "Start nach Anwenden prüfen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.verifyBootAfterApplyHelp"
-msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die der Test-Tab abspielen kann."
-
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.timedOut"
-msgstr "Zeit abgelaufen"

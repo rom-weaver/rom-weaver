@@ -195,4 +195,4 @@ The Mupen64Plus combined save is the libretro core's `.srm`: EEPROM, four Contro
 
 Pokémon generations after V remain unsupported. Zelda support is limited to A Link to the Past, Link’s Awakening, Oracle of Ages, Oracle of Seasons, Ocarina of Time, and The Minish Cap, within the fields and physical variants listed in the catalog. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
 
-A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. Emulator save states are rejected.
+A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the battery save instead.

@@ -74,7 +74,6 @@ const isCodecSettingValue = (value: unknown): value is string | string[] | numbe
   value === undefined ||
   (Array.isArray(value) && value.every((item) => typeof item === "string"));
 const BOOLEAN_SETTINGS_FIELDS = [
-  "betaToolsEnabled",
   "detailedViewEnabled",
   "onboardingEnabled",
   "offlineCopyEnabled",
@@ -391,7 +390,6 @@ const readGroupedStoredSettings = (source: Record<string, unknown>): Record<stri
   const applyOutput = isRecord(applySettings.output) ? applySettings.output : undefined;
   const createOutput = isRecord(createSettings.output) ? createSettings.output : undefined;
   return {
-    betaToolsEnabled: commonSettings.betaToolsEnabled,
     detailedViewEnabled: commonSettings.detailedViewEnabled,
     legacyApplyPlayButtonEnabled: commonSettings.applyPlayButtonEnabled,
     emulatorSaveStorageEnabled: commonSettings.emulatorSaveStorageEnabled,
@@ -484,9 +482,6 @@ const restoreStoredPostApplyBehavior = (
 };
 
 const restoreStoredApplySettings = (settings: SettingsState, loadedSettings: Record<string, unknown>) => {
-  const betaToolsEnabled = readStoredField(storedBooleanSchema, loadedSettings.betaToolsEnabled);
-  if (betaToolsEnabled !== undefined) settings.betaToolsEnabled = betaToolsEnabled;
-
   const detailedViewEnabled = readStoredField(storedBooleanSchema, loadedSettings.detailedViewEnabled);
   if (detailedViewEnabled !== undefined) settings.detailedViewEnabled = detailedViewEnabled;
 
@@ -639,7 +634,6 @@ const serializeSettingsForStorage = (source?: SettingsState | null): string | nu
     }
     if (
       fieldKey === "accent" ||
-      fieldKey === "betaToolsEnabled" ||
       fieldKey === "detailedViewEnabled" ||
       fieldKey === "emulatorSaveStorageEnabled" ||
       fieldKey === "keepTestedRomsEnabled" ||

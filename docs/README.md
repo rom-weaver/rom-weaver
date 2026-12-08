@@ -110,7 +110,7 @@ Procedures for specific tasks.
 - [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md)
 - [Edit a game save](how-to/edit-gen3-saves.md)
 - [Create game saves in the browser](how-to/create-game-saves-browser.md)
-- [Settings, beta tools, and offline use](how-to/browser-settings.md)
+- [Settings and offline use](how-to/browser-settings.md)
 - [Use MCP and browser agents](how-to/use-mcp.md)
 
 ### From the terminal

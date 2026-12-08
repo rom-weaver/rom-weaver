@@ -1,4 +1,4 @@
-import { appendCreatorMode, appPathHref, BETA_WORKFLOW_VIEWS, VIEW_TO_ROUTE_SLUG } from "../app-routes.ts";
+import { appendCreatorMode, appPathHref, VIEW_TO_ROUTE_SLUG } from "../app-routes.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { DOC_SOURCES } from "../docs-routing.mjs";
 import { RELATED_LINKS } from "../related-links.ts";
@@ -15,14 +15,6 @@ type RelatedStripProps = {
  * "What's next" strip: up to two tool rows and one guide row. Tool rows switch
  * the app's own tab through `onSelectTab`; task and guide rows are plain links so the
  * document-level soft-navigation listener (see `webapp.ts`) picks them up.
- *
- * Beta tool rows are marked with `data-beta` and hidden by CSS from
- * `data-beta-tools-enabled` on the root element. The markup MUST NOT branch on
- * the beta setting: the prerendered document is one static artifact, while the
- * client's first render reads that setting per user (see the boot script in
- * index.html and readHydrationBetaToolsEnabled in webapp.ts), so a render
- * branch here breaks hydration for everyone whose setting differs from the
- * build's.
  */
 const RelatedStrip = ({ entryKey, onSelectTab }: RelatedStripProps) => {
   const localizer = useUiLocalizer();
@@ -43,7 +35,7 @@ const RelatedStrip = ({ entryKey, onSelectTab }: RelatedStripProps) => {
             </>
           );
           return (
-            <li data-beta={BETA_WORKFLOW_VIEWS.has(tool.view) ? "true" : undefined} key={tool.view}>
+            <li key={tool.view}>
               {tool.entry || tool.mode ? (
                 <a
                   className="related-row related-row-tool"

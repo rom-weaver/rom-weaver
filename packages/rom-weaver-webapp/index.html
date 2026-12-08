@@ -40,8 +40,6 @@
           const common = settings && settings.common ? settings.common : null;
           // Read these fields without a schema-version gate so compatible saved
           // preferences apply before boot; each read checks the field's type.
-          document.documentElement.dataset.betaToolsEnabled =
-            common && common.betaToolsEnabled === true ? "true" : "false";
           document.documentElement.dataset.onboardingEnabled =
             common && common.onboardingEnabled === false ? "false" : "true";
           const storedAccent = common && typeof common.accent === "string" ? common.accent : "";
@@ -57,7 +55,6 @@
         } catch (error) {
           document.documentElement.setAttribute("data-theme", "dark");
           document.documentElement.setAttribute("data-theme-preference", "auto");
-          document.documentElement.dataset.betaToolsEnabled = "false";
           document.documentElement.dataset.onboardingEnabled = "true";
         }
       })();

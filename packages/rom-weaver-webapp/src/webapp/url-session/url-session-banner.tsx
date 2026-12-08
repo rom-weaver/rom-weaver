@@ -14,6 +14,7 @@ function formatMebibytes(bytes: number): string {
 const UrlSessionBanner = ({ state, onRetry }: { state: UrlSessionBootState; onRetry: () => void }) => {
   const localizer = useUiLocalizer();
   const open = state.phase === "fetching" || state.phase === "error";
+  // The status region stays mounted for the Reveal animation, so an idle banner renders nothing for screen readers to announce.
   const progressText =
     state.totalBytes === null
       ? formatMebibytes(state.loadedBytes)
@@ -31,7 +32,7 @@ const UrlSessionBanner = ({ state, onRetry }: { state: UrlSessionBootState; onRe
               {localizer.message("ui.common.retry")}
             </button>
           </>
-        ) : (
+        ) : state.phase === "fetching" ? (
           <>
             <span aria-hidden="true" className="updates-pulse" />
             <span className="updates-text">
@@ -42,7 +43,7 @@ const UrlSessionBanner = ({ state, onRetry }: { state: UrlSessionBootState; onRe
               </span>
             </span>
           </>
-        )}
+        ) : null}
       </div>
     </Reveal>
   );

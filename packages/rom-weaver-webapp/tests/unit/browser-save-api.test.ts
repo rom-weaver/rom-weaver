@@ -1,21 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const stageSource = vi.fn();
+const createWorkerOutput = vi.fn();
+const invokeRomWeaverSaveCreateWorker = vi.fn();
 const invokeRomWeaverSaveIdentifyWorker = vi.fn();
 const invokeRomWeaverSaveListGamesWorker = vi.fn();
 
 vi.mock("../../src/platform/browser/workflow-runtime.ts", () => ({
-  browserRuntime: { workerIo: { stageSource } },
+  browserRuntime: { workerIo: { createWorkerOutput, stageSource } },
+}));
+vi.mock("../../src/storage/vfs/runtime-output.ts", () => ({
+  readRuntimeOutputBlob: vi.fn().mockResolvedValue(new Blob(["save"])),
 }));
 vi.mock("../../src/lib/runtime/wasm-command-runtime.ts", () => ({
-  invokeRomWeaverSaveCreateWorker: vi.fn(),
+  invokeRomWeaverSaveCreateWorker,
   invokeRomWeaverSaveIdentifyWorker,
   invokeRomWeaverSaveInspectWorker: vi.fn(),
   invokeRomWeaverSaveListGamesWorker,
   invokeRomWeaverSaveSetWorker: vi.fn(),
 }));
 
-const { identifySave, listSaveGames } = await import("../../src/platform/browser/browser-save-api.ts");
+const { createSave, identifySave, listSaveGames } = await import("../../src/platform/browser/browser-save-api.ts");
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -33,6 +38,16 @@ describe("browser save API", () => {
     );
     expect(invokeRomWeaverSaveIdentifyWorker.mock.calls[0][0]).not.toHaveProperty("schemaPath");
     expect(cleanupSave).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["super-mario-world-schema", "super-mario-world.sav"],
+    ["pokemon-ruby", "pokemon-ruby.sav"],
+  ])("names the generated save for %s without the catalog suffix", async (game, fileName) => {
+    invokeRomWeaverSaveCreateWorker.mockResolvedValue({ filePath: "/work/out.sav" });
+    createWorkerOutput.mockResolvedValue({ dispose: vi.fn() });
+    const file = await createSave({ game });
+    expect(file.name).toBe(fileName);
   });
 
   it("lists compiled catalog games without staging a source", async () => {

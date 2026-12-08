@@ -52,7 +52,6 @@ type SettingsState = {
   postApplyDownloadBehavior: PostApplyActionBehavior;
   postApplyTestBehavior: PostApplyActionBehavior;
   verifyBootAfterApply: boolean;
-  betaToolsEnabled: boolean;
   emulatorSaveStorageEnabled: boolean;
   keepTestedRomsEnabled: boolean;
   offlineCopyEnabled: boolean;
@@ -172,7 +171,6 @@ const SETTINGS_FIELD_ORDER = [
   "byteUnits",
   "logLevel",
   "detailedViewEnabled",
-  "betaToolsEnabled",
   "emulatorSaveStorageEnabled",
   "keepTestedRomsEnabled",
   "offlineCopyEnabled",
@@ -250,7 +248,6 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
       "detailedViewEnabled",
       "offlineCopyEnabled",
       "onboardingEnabled",
-      "betaToolsEnabled",
     ],
     title: "Webapp",
     titleId: "ui.settings.section.webapp",
@@ -311,15 +308,6 @@ const withPostApplyLabelId = (option: { label: string; value: string }): Setting
 });
 
 const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<K> } = {
-  betaToolsEnabled: {
-    defaultValue: false,
-    id: "settings-beta-tools-enabled",
-    key: "betaToolsEnabled",
-    kind: "checkbox",
-    label: getSettingsLabel("betaToolsEnabled"),
-    labelId: "settings.betaToolsEnabled",
-    layout: "large",
-  },
   byteUnits: {
     defaultValue: "decimal",
     id: "settings-byte-units",

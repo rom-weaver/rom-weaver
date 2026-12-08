@@ -1,4 +1,5 @@
 import { createTiming, formatTiming, type Timing } from "../storage/shared/timing.ts";
+import type { ByteUnitSystem } from "../types/settings.ts";
 import type { JsonObject, JsonValue } from "../types/runtime.ts";
 import { formatBytes } from "./formatting/index.ts";
 
@@ -353,10 +354,10 @@ const isCompressionWriteTelemetryProgress = (progress: WorkflowValue | object | 
   );
 };
 
-const formatByteSize = (value: string | number | null | undefined): string => {
+const formatByteSize = (value: string | number | null | undefined, byteUnitSystem?: ByteUnitSystem): string => {
   const bytes = normalizeByteCount(value);
   if (bytes === null) return "";
-  return formatBytes(bytes, "en");
+  return formatBytes(bytes, "en", byteUnitSystem);
 };
 
 const formatPercentFixed = (value: string | number | null | undefined, digits = 1): string => {

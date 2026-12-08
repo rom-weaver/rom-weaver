@@ -159,7 +159,7 @@ beforeEach(() => {
   });
   inspectSave.mockResolvedValue(documentResult([textField(), moneyField()]));
   previewSaveFields.mockResolvedValue({
-    preview: { changed: true, changes: [{ field: "money" }] },
+    preview: { changed: true, changes: [{ field: "money" }], touched_sections: [0] },
   });
   setSaveFields.mockResolvedValue({
     output: {
@@ -290,7 +290,7 @@ describe("SaveEditor", () => {
           supported_save_sizes: [2048],
         },
         {
-          identity: { id: "super-mario-world-schema", name: "Super Mario World (File 1 schema)" },
+          identity: { id: "super-mario-world-schema", name: "Super Mario World (File 1)" },
           platform: "snes",
           supported_save_sizes: [2048],
         },
@@ -334,7 +334,7 @@ describe("SaveEditor", () => {
     listSaveGames.mockResolvedValueOnce({
       games: [
         {
-          identity: { id: "lonely-schema", name: "Lonely Game (File 1 schema)" },
+          identity: { id: "lonely-schema", name: "Lonely Game (File 1)" },
           platform: "snes",
           supported_save_sizes: [2048],
         },
@@ -559,11 +559,40 @@ describe("SaveEditor", () => {
     inspectSave.mockResolvedValueOnce(
       documentResult([textField(), toggle("options.region_map_zoom", "Region map zoom"), toggle("flags.rtc", "Clock")]),
     );
-    const { container } = render(<SaveEditor onSessionChange={vi.fn()} />);
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ detailedViewEnabled: true }}>
+        <SaveEditor onSessionChange={vi.fn()} />
+      </RomWeaverSettingsProvider>,
+    );
     await chooseFile();
     const ids = [...container.querySelectorAll(".save-editor-toggle-id")].map((node) => node.textContent);
     expect(ids).toEqual(["rtc"]);
     expect(screen.getByRole("checkbox", { name: "Region map zoom" })).toBeTruthy();
+  });
+
+  it("hides a toggle's raw id in Simple mode", async () => {
+    inspectSave.mockResolvedValueOnce(
+      documentResult([
+        textField(),
+        {
+          constraints: { choices: [], max: null, max_length: null, min: null },
+          description: "Clock",
+          editable: true,
+          encoding: null,
+          id: "flags.rtc",
+          kind: "bitfield_boolean",
+          label: "Clock",
+          section_id: 0,
+          step: null,
+          value: { bool: false },
+          warnings: [],
+        },
+      ]),
+    );
+    const { container } = render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    expect(screen.getByRole("checkbox", { name: "Clock" })).toBeTruthy();
+    expect(container.querySelectorAll(".save-editor-toggle-id")).toHaveLength(0);
   });
 
   it("shows a lone yes/no field as a switch and writes the change", async () => {
@@ -608,7 +637,7 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await chooseFile();
     fireEvent.change(screen.getByLabelText("Money"), { target: { value: "1000000" } });
-    expect(screen.getByRole("alert").textContent).toContain("allowed range");
+    expect(screen.getByRole("alert").textContent).toBe("Enter a whole number from 0 to 999999.");
     expect((screen.getByLabelText("Money") as HTMLInputElement).value).toBe("1000000");
     expect(screen.getByRole("slider", { name: "Money slider" }).getAttribute("aria-valuenow")).toBe("5000");
   });
@@ -619,7 +648,7 @@ describe("SaveEditor", () => {
     const money = screen.getByLabelText("Money") as HTMLInputElement;
     for (const text of ["0x10", "1e3", "1.0"]) {
       fireEvent.change(money, { target: { value: text } });
-      expect(screen.getByRole("alert").textContent).toContain("valid integer");
+      expect(screen.getByRole("alert").textContent).toContain("Enter a whole number from 0 to");
     }
     fireEvent.click(screen.getByRole("button", { name: "Reset Money" }));
     expect(screen.queryByRole("alert")).toBeNull();
@@ -681,6 +710,7 @@ describe("SaveEditor", () => {
     expect((screen.getByRole("button", { name: "Preview changes" }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Preview changes" }));
     await waitFor(() => expect(screen.getByText(/1 field change,/)).toBeTruthy());
+    expect(document.querySelector(".save-editor-preview")?.textContent).not.toContain("sections");
     fireEvent.click(screen.getByRole("button", { name: "Reset Name" }));
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("ASH");
     fireEvent.change(screen.getByLabelText("Money"), { target: { value: "7000" } });
@@ -720,6 +750,23 @@ describe("SaveEditor", () => {
     await waitFor(() => expect(setSaveFields).toHaveBeenCalled());
     expect(setSaveFields).toHaveBeenLastCalledWith(expect.objectContaining({ outputName: "mysave.srm" }));
   });
+  it.each([
+    ["mysave.sav", "sav", "mysave.sav"],
+    ["mysave.SAV", "sav", "mysave.sav"],
+    ["mysave.srm", "sav", "mysave.sav"],
+    ["v1.2", "sav", "v1.2.sav"],
+  ])("writes %s once under the %s format, never doubling the extension", async (typed, format, written) => {
+    setSaveFields.mockResolvedValueOnce({ output: writtenOutput() });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
+    fireEvent.change(screen.getByLabelText("Output filename"), { target: { value: typed } });
+    fireEvent.change(screen.getByLabelText("Output format"), { target: { value: format } });
+    fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
+    await waitFor(() => expect(setSaveFields).toHaveBeenCalled());
+    expect(setSaveFields).toHaveBeenLastCalledWith(expect.objectContaining({ outputName: written }));
+  });
+
   it("names the file the step will download in its heading", async () => {
     const { container } = render(<SaveEditor onSessionChange={vi.fn()} />);
     await chooseFile();
@@ -888,7 +935,21 @@ describe("SaveEditor", () => {
     await waitFor(() => expect(screen.getByText(/game could not be identified/)).toBeTruthy());
     expect(screen.getByText(/Container: DeSmuME save \(\.dsv\)/)).toBeTruthy();
     expect(screen.getByText(/Potential format: Flash 64 KiB/)).toBeTruthy();
+    expect(screen.getByText(/Raw save size: 64\.0 KiB/)).toBeTruthy();
   });
+
+  it.each(["mario.state", "mario.state1", "mario.ss0", "mario.ZST"])(
+    "rejects the emulator save state %s without offering a state output",
+    async (name) => {
+      render(<SaveEditor onSessionChange={vi.fn()} />);
+      const input = document.querySelector("input[type=file]");
+      if (!(input instanceof HTMLInputElement)) throw new Error("save input missing");
+      fireEvent.change(input, { target: { files: [new File(["state"], name)] } });
+      await waitFor(() => expect(screen.getByText(/save states aren't supported/i)).toBeTruthy());
+      expect(identifySave).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText("Output format")).toBeNull();
+    },
+  );
 
   it("filters profiles by the normalized wrapped-save size", async () => {
     identifySave.mockResolvedValueOnce({

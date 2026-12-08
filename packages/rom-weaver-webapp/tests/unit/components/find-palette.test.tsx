@@ -61,11 +61,10 @@ const props = {
 const findInput = (container: HTMLElement) => container.querySelector(".find-input") as HTMLInputElement;
 
 describe("Find", () => {
-  it("hides beta tools while the beta-tools setting is off, and ignores the shortcut behind a modal", () => {
+  it("lists every workflow and ignores the shortcut behind a modal", () => {
     const tabs = [
       ...TABS,
       {
-        beta: true,
         group: "roms" as const,
         href: "trim-rom",
         icon: <svg aria-hidden="true" />,
@@ -73,16 +72,12 @@ describe("Find", () => {
         label: "Trim ROM",
       },
     ];
-    const { container, getByRole } = render(
-      <RomWeaverSettingsProvider settings={{ betaToolsEnabled: false }}>
-        <Masthead {...props} tabs={tabs} />
-      </RomWeaverSettingsProvider>,
-    );
+    const { container, getByRole } = render(withSettings(<Masthead {...props} tabs={tabs} />));
     fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
     const labels = Array.from(getByRole("listbox", { name: "Find" }).querySelectorAll(".find-label")).map(
       (label) => label.textContent,
     );
-    expect(labels).not.toContain("Trim ROM");
+    expect(labels).toContain("Trim ROM");
     fireEvent.keyDown(findInput(container), { key: "Escape" });
 
     const dialog = document.createElement("dialog");

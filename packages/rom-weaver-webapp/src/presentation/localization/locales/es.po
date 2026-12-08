@@ -105,6 +105,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -1120,11 +1122,6 @@ msgstr "Comportamiento"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tools.beta"
-msgstr "Beta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.channel.beta"
 msgstr "Compilación beta"
 
@@ -1140,8 +1137,28 @@ msgstr "Binario (KiB, MiB, GiB)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.blank"
+msgstr "En blanco o bloqueado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.rvzBlockSize"
 msgstr "Tamaño de bloque"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.boots"
+msgstr "Arranca"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.hint"
+msgstr "Arranca el resultado en un emulador oculto después de aplicar. Solo se comprueban los sistemas que la pestaña Prueba puede ejecutar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.verifyBootAfterApplyHelp"
+msgstr "Arranca el resultado en un emulador oculto después de aplicar. Solo se comprueban los sistemas que la pestaña Prueba puede ejecutar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1457,6 +1474,11 @@ msgstr "Comprueba la ROM inicial"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr "Revisa tu ROM de partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.checking"
+msgstr "Comprobando el arranque…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2585,6 +2607,11 @@ msgstr "Partida del emulador"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.saveStateUnsupported"
+msgstr "No se admiten los estados guardados del emulador. Exporta en su lugar el guardado de batería (SRAM) de tu emulador."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Partidas del emulador"
 
@@ -2600,11 +2627,6 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "settings.betaToolsEnabled"
-msgstr "Activar herramientas beta (Save Editor)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.hashInvalid"
 msgstr "Introduzca 8 (CRC32), 32 (MD5) o 40 (SHA-1) caracteres hexadecimales, o el nombre de un juego."
 
@@ -2612,6 +2634,11 @@ msgstr "Introduzca 8 (CRC32), 32 (MD5) o 40 (SHA-1) caracteres hexadecimales, o 
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.invalidInteger"
 msgstr "Introduce un entero válido dentro del rango permitido."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.invalidIntegerRange"
+msgstr "Introduce un número entero de {min} a {max}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5590,11 +5617,6 @@ msgstr "Secciones"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.sections"
-msgstr "secciones {sections}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr "Ver las tablas completas"
 
@@ -6080,6 +6102,11 @@ msgstr "El archivo contiene ese índice y los parches. Incluir la ROM original e
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.error"
+msgstr "No se pudo ejecutar la comprobación de arranque: {message}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.console.hiddenOpfs"
 msgstr "La lista de archivos OPFS está oculta."
 
@@ -6112,6 +6139,11 @@ msgstr "La base de datos de trucos no está disponible. {error}"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.unavailableOffline"
 msgstr "La base de datos de trucos no está disponible. El acceso sin conexión empieza después de cargar este sistema una vez. {error}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.timeout"
+msgstr "La comprobación se detuvo tras {seconds} s sin resultado. Ábrelo en la pestaña Prueba para comprobarlo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6167,6 +6199,11 @@ msgstr "La partida editada ya no contiene los datos de juego sin procesar espera
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.outputGone"
 msgstr "La salida de la partida editada ya no está disponible."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.failedToStart"
+msgstr "El emulador no pudo iniciar esta ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6520,6 +6557,11 @@ msgstr "Los hilos, los códecs y el tamaño de bloque RVZ están ocultos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.timedOut"
+msgstr "Tiempo agotado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.titleLookupUnavailable"
 msgstr "Búsqueda de título no disponible"
 
@@ -6807,6 +6849,16 @@ msgstr "Clase de variante"
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.verifiedDuringWeave"
 msgstr "se verifica durante la aplicación"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.label"
+msgstr "Comprobar arranque tras aplicar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.verifyBootAfterApply"
+msgstr "Comprobar arranque tras aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7152,60 +7204,3 @@ msgstr "Códec ZIP"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z y paquetes"
-
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.blank"
-msgstr "En blanco o bloqueado"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.boots"
-msgstr "Arranca"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.checking"
-msgstr "Comprobando el arranque…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.error"
-msgstr "No se pudo ejecutar la comprobación de arranque: {message}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.failedToStart"
-msgstr "El emulador no pudo iniciar esta ROM."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.hint"
-msgstr "Arranca el resultado en un emulador oculto después de aplicar. Solo se comprueban los sistemas que la pestaña Prueba puede ejecutar."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.label"
-msgstr "Comprobar arranque tras aplicar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.timeout"
-msgstr "La comprobación se detuvo tras {seconds} s sin resultado. Ábrelo en la pestaña Prueba para comprobarlo."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.verifyBootAfterApply"
-msgstr "Comprobar arranque tras aplicar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.verifyBootAfterApplyHelp"
-msgstr "Arranca el resultado en un emulador oculto después de aplicar. Solo se comprueban los sistemas que la pestaña Prueba puede ejecutar."
-
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.timedOut"
-msgstr "Tiempo agotado"

@@ -52,7 +52,6 @@ const TABS = [
   },
   { group: "project", href: "/docs", icon: <svg aria-hidden="true" />, id: "docs", label: "Docs" },
   {
-    beta: true,
     group: "roms",
     href: "trim",
     icon: <svg aria-hidden="true" />,
@@ -68,7 +67,6 @@ const TABS = [
     label: "PPF undo",
   },
   {
-    beta: true,
     group: "roms",
     href: "save-editor",
     icon: <svg aria-hidden="true" />,
@@ -286,37 +284,15 @@ describe("Masthead", () => {
     expect(sheet.hidden).toBe(true);
   });
 
-  it("omits beta workflows from both layouts while the setting is off unless currently active", () => {
-    const { container, unmount } = render(
-      <RomWeaverSettingsProvider settings={{ betaToolsEnabled: false }}>
-        <Masthead {...mastheadProps} />
-      </RomWeaverSettingsProvider>,
-    );
+  it("lists every workflow, Save Editor included, in both layouts", () => {
+    const { container } = render(withSettings(<Masthead {...mastheadProps} />));
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
     for (const nav of [".side-nav", ".menu-sheet"]) {
       const labels = rowsOf(container.querySelector(nav));
-      expect(labels).not.toContain("Trim");
-      expect(labels).toContain("PPF undo");
-      expect(labels).not.toContain("Save Editor");
-      expect(labels).toContain("Apply");
-      expect(container.querySelector(`${nav} .nav-row[href="trim"]`)).toBeNull();
-      expect(container.querySelector(`${nav} h1, ${nav} h2, ${nav} h3`)).toBeNull();
+      expect(labels).toContain("Trim");
+      expect(labels).toContain("Save Editor");
+      expect(container.querySelector(`${nav} .nav-beta`)).toBeNull();
     }
-    unmount();
-    const { container: activeBeta } = render(
-      <RomWeaverSettingsProvider settings={{ betaToolsEnabled: false }}>
-        <Masthead {...mastheadProps} currentTab="trim" />
-      </RomWeaverSettingsProvider>,
-    );
-    expect(activeBeta.querySelector('.side-nav .nav-row[href="trim"]')).not.toBeNull();
-  });
-
-  it("wears a BETA chip beside the name it qualifies", () => {
-    const { container } = render(withSettings(<Masthead {...mastheadProps} />));
-    const trim = container.querySelector('.side-nav .nav-row[href="trim"]') as HTMLElement;
-    expect(trim.querySelector(".nav-beta")?.getAttribute("data-label")).toBe("Beta");
-    // The chip follows the label rather than being pushed to the row's edge.
-    expect(trim.querySelector(".nav-row-label")?.nextElementSibling?.classList.contains("nav-beta")).toBe(true);
   });
 
   it("roots the What's new link on every page", () => {
