@@ -7128,4 +7128,3 @@ msgstr "Boots the result in a hidden emulator after Apply. Only systems that the
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.timedOut"
 msgstr "Timed out"
-

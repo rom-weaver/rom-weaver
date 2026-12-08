@@ -7128,4 +7128,3 @@ msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Ge
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.timedOut"
 msgstr "Zeit abgelaufen"
-

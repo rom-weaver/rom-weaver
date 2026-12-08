@@ -7129,4 +7129,3 @@ msgstr "Arranca el resultado en un emulador oculto después de aplicar. Solo se 
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.timedOut"
 msgstr "Tiempo agotado"
-
