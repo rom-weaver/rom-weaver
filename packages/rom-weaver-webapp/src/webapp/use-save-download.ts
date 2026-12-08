@@ -16,8 +16,8 @@ type SaveDownloadInput = {
 
 /**
  * Prepares an edited save for download, packed into a ZIP or 7z when one is chosen.
- * `publish` writes the archive and saves once without a tap. `download` is the separate tap that
- * saves it again, because the tap that wrote the save is too old for an iOS web app's share sheet (#1893).
+ * `publish` writes the archive and saves once without a tap. `download` is a second tap that saves again.
+ * An installed iOS web app needs a fresh tap for its share sheet (#1893).
  */
 export function useSaveDownload({ compression, outputName, saveName }: SaveDownloadInput) {
   const settings = useRomWeaverSettings();

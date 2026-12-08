@@ -53,7 +53,7 @@ export const SaveSourceTabs = ({
   );
 };
 
-/** The game browser; it stays mounted while the drop tab shows so its search and system filter survive a tab switch. */
+/** The game browser stays mounted while the drop tab shows. Its search and system filter survive a tab switch. */
 export const SaveBrowsePanel = ({
   busy,
   error,
@@ -92,7 +92,7 @@ export const BackToResultsButton = ({ onClick }: { onClick: () => void }) => {
   );
 };
 
-/** The pending edits as chips, or a note when nothing is pending, plus the preview summary once it has run. */
+/** Shows pending edits as chips, or a note when none are pending. Adds the preview summary once it has run. */
 export const SaveChangeSummary = ({
   generated,
   pendingChanges,
@@ -189,7 +189,6 @@ export const EmulatorSaveActions = ({
   );
 };
 
-/** Select all / Clear all for a group of flags. */
 export const GroupBulkActions = ({
   allOn,
   busy,
