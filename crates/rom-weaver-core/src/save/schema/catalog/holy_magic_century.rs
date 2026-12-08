@@ -360,7 +360,10 @@ fn game(region: &(&str, &str, &'static str)) -> GameDefinition {
         runtime: runtime::Runtime {
             edit_checks: slots.iter().map(Slot::capacity_check).collect(),
             controller_pak: Some((*serial).into()),
-            controller_pak_slot_size: Some(SLOT_SIZE),
+            controller_pak_slots: Some(runtime::PakSlots {
+                note_size: SLOT_SIZE,
+                skip_other_sizes: true,
+            }),
             save_format: Some(SAVE_FORMAT.into()),
             ..Default::default()
         },
@@ -418,11 +421,7 @@ mod tests {
 
     fn pak_with(image: &[u8]) -> Vec<u8> {
         let empty = pak(&NOTES);
-        let NoteLookup::Found(joined) = ControllerPakNote::find_all(&empty, SERIAL, SLOT_SIZE)
-        else {
-            panic!("the synthetic pak lists the notes");
-        };
-        joined.write(&empty, &image[..2 * SLOT_SIZE]).unwrap()
+        ControllerPakNote::write_all(&slot_notes(&empty), &empty, &image[..2 * SLOT_SIZE]).unwrap()
     }
 
     fn handler() -> SchemaSaveHandler {
@@ -476,10 +475,16 @@ mod tests {
 
     /// The slot notes of a pak joined in note-table order.
     fn joined(pak: &[u8]) -> Vec<u8> {
-        let NoteLookup::Found(notes) = ControllerPakNote::find_all(pak, SERIAL, SLOT_SIZE) else {
-            panic!("the pak lists the notes");
-        };
-        notes.read(pak)
+        slot_notes(pak)
+            .iter()
+            .flat_map(|note| note.read(pak))
+            .collect()
+    }
+
+    fn slot_notes(pak: &[u8]) -> Vec<ControllerPakNote> {
+        let mut notes = ControllerPakNote::find_all(pak, SERIAL).expect("the pak lists the notes");
+        notes.retain(|note| note.len() == SLOT_SIZE);
+        notes
     }
 
     #[test]
