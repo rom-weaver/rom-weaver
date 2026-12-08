@@ -31,8 +31,8 @@ const CARD_PREFIXES: &[&str] = &["tekken-2", "tekken-3"];
 /// Games are enumerated from the registry; these pools only seed the container tables, and the
 /// fuzzer can still mutate any byte.
 const SERIALS: &[&[u8; 4]] = &[
-    b"NETP", b"NETE", b"NETJ", b"NY2P", b"NY2E", b"NV3P", b"NV3E", b"NG5P", b"NG5E", b"NG5J",
-    b"NBCE", b"NBCJ", b"NG6J", b"OTHR",
+    b"NETP", b"NETE", b"NETJ", b"NETF", b"NETD", b"NY2P", b"NY2E", b"NV3P", b"NV3E", b"NG5P",
+    b"NG5E", b"NG5J", b"NGME", b"NGMP", b"NBCE", b"NBCJ", b"OTHR",
 ];
 const SATURN_NAMES: &[&[u8]] = &[b"HOLY_ARK_", b"SFORCE31_", b"SFORCE32_", b"SFORCE33_"];
 
