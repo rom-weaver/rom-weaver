@@ -167,7 +167,8 @@ const PUNCTUATION_ORDER: &[u8] = b" _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
 /// Orders names like upstream `getRegionSaves`, `a.localeCompare(b, "en", { numeric: true })`
 /// (`src/lib/utils/common/saturn/backupRam.ts` in the upstream save-transfer companion), for ASCII: punctuation,
 /// then digits, then letters compared case-insensitively; digit runs compare as numbers. Names
-/// equal that way put lowercase before uppercase at the first differing letter.
+/// equal that way put lowercase before uppercase at the first differing letter, and names that
+/// differ only in leading zeros compare equal, so a stable sort keeps their RAM order as upstream's does.
 fn collation_order(left: &[u8], right: &[u8]) -> Ordering {
     let rank = |byte: u8| -> u16 {
         match PUNCTUATION_ORDER.iter().position(|punct| *punct == byte) {
@@ -176,18 +177,14 @@ fn collation_order(left: &[u8], right: &[u8]) -> Ordering {
             None => 200 + u16::from(byte.to_ascii_lowercase()),
         }
     };
-    natural_cmp_by(left, right, |a, b| rank(a).cmp(&rank(b))).then_with(|| {
-        left.iter()
-            .zip(right)
-            .find(|(a, b)| a != b)
-            .map_or(Ordering::Equal, |(a, _)| {
-                if a.is_ascii_lowercase() {
-                    Ordering::Less
-                } else {
-                    Ordering::Greater
-                }
-            })
-    })
+    let letter_cases = |name: &[u8]| {
+        name.iter()
+            .filter(|byte| byte.is_ascii_alphabetic())
+            .map(u8::is_ascii_uppercase)
+            .collect::<Vec<_>>()
+    };
+    natural_cmp_by(left, right, |a, b| rank(a).cmp(&rank(b)))
+        .then_with(|| letter_cases(left).cmp(&letter_cases(right)))
 }
 
 /// How many files whose `window` bytes fit in the 511 usable blocks, the most slots a game can have.
@@ -513,6 +510,17 @@ mod tests {
         names.reverse();
         names.sort_by(|left, right| collation_order(left.as_bytes(), right.as_bytes()));
         assert_eq!(names, expected);
+        // localeCompare returns 0 both ways for names that differ only in leading zeros.
+        for [left, right] in [["SF3_01", "SF3_1"], ["a01", "a1"]] {
+            assert_eq!(
+                collation_order(left.as_bytes(), right.as_bytes()),
+                Ordering::Equal
+            );
+            assert_eq!(
+                collation_order(right.as_bytes(), left.as_bytes()),
+                Ordering::Equal
+            );
+        }
         assert_eq!(max_files(0x3288), 2);
         assert_eq!(max_files(0x3f98), 1);
         assert_eq!(max_files(0xbdc), 9);
