@@ -645,4 +645,23 @@ mod tests {
             Some(&"nec-pc-engine-cd-turbografx-cd")
         );
     }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn import_platform_aliases_matches_shared_registry_order() {
+        let registry: serde_json::Value =
+            serde_json::from_str(include_str!("platform-names.json")).unwrap();
+        let import_map = registry["importAliases"].as_object().unwrap();
+        assert!(!import_map.is_empty());
+        for (name, values) in import_map {
+            let expected: Vec<String> = values
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect();
+            assert_eq!(import_platform_aliases(name), expected, "{name}");
+        }
+        assert!(import_platform_aliases("definitely-not-a-platform").is_empty());
+    }
 }

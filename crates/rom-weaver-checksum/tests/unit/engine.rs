@@ -1985,3 +1985,131 @@ fn parallel_max_threads_scales_with_length_and_clamps() {
     assert_eq!(parallel_max_threads(48, 16, 4), 3);
     assert_eq!(parallel_max_threads(1_000, 16, 4), 4);
 }
+
+#[test]
+fn direct_byte_and_file_hash_helpers_match_known_vectors() {
+    use crate::{checksum_file_values, crc16_ccitt_bytes, crc32_bytes, md5_bytes, md5_file};
+
+    assert_eq!(crc32_bytes(b"123456789"), 0xcbf4_3926);
+    // Standard CRC-16/CCITT-FALSE check value for ASCII "123456789".
+    assert_eq!(crc16_ccitt_bytes(b""), 0xffff);
+    assert_eq!(crc16_ccitt_bytes(b"123456789"), 0x29b1);
+
+    let expected_md5: [u8; 16] = [
+        0x25, 0xf9, 0xe7, 0x94, 0x32, 0x3b, 0x45, 0x38, 0x85, 0xf5, 0x18, 0x1f, 0x1b, 0x62, 0x4d,
+        0x0b,
+    ];
+    assert_eq!(md5_bytes(b"123456789"), expected_md5);
+
+    let temp = TestDir::new();
+    let file = temp.path().join("sample.bin");
+    fs::write(&file, b"123456789").expect("write fixture");
+    assert_eq!(md5_file(&file).expect("md5_file"), expected_md5);
+
+    let context = checksum_context(temp.path(), ThreadBudget::Fixed(1));
+    let values =
+        checksum_file_values(&file, &["crc32", "md5"], &context).expect("checksum_file_values");
+    assert_eq!(values.get("crc32").map(String::as_str), Some("cbf43926"));
+    assert_eq!(
+        values.get("md5").map(String::as_str),
+        Some("25f9e794323b453885f5181f1b624d0b")
+    );
+}
+
+#[test]
+fn progress_percent_and_tracker_enforce_boundaries() {
+    assert_eq!(
+        ChecksumProgress {
+            processed_bytes: 0,
+            total_bytes: 0,
+        }
+        .percent(),
+        100.0
+    );
+    assert_eq!(
+        ChecksumProgress {
+            processed_bytes: 25,
+            total_bytes: 100,
+        }
+        .percent(),
+        25.0
+    );
+
+    let mut emitted = Vec::new();
+    {
+        let mut push = |p| emitted.push(p);
+        let mut tracker = ChecksumProgressTracker::new(100, &mut push);
+        tracker.advance(0);
+        tracker.advance(1);
+        tracker.advance(0);
+        tracker.finish();
+    }
+    assert_eq!(
+        emitted
+            .iter()
+            .map(|p| p.processed_bytes)
+            .collect::<Vec<_>>(),
+        vec![1, 100]
+    );
+
+    let mut empty_emitted = Vec::new();
+    {
+        let mut push = |p| empty_emitted.push(p);
+        let mut tracker = ChecksumProgressTracker::new(0, &mut push);
+        tracker.advance(10);
+        tracker.finish();
+    }
+    assert!(empty_emitted.is_empty());
+}
+
+#[test]
+fn streaming_checksum_count_context_and_resolved_range_edges() {
+    assert_eq!(
+        StreamingChecksum::requested_algorithm_count(&["crc32".into(), "md5".into()]).unwrap(),
+        2
+    );
+    assert_eq!(
+        StreamingChecksum::requested_algorithm_count(&[]).unwrap(),
+        0
+    );
+
+    let temp = TestDir::new();
+    let seq_ctx = checksum_context(temp.path(), ThreadBudget::Fixed(1));
+    let par_ctx = checksum_context(temp.path(), ThreadBudget::Fixed(2));
+    let mut sync_hasher =
+        StreamingChecksum::new_with_context(&["crc32".into(), "md5".into()], &seq_ctx)
+            .unwrap()
+            .expect("some");
+    sync_hasher.update(b"123456789").unwrap();
+    let (sync_values, sync_timing) = sync_hasher.finalize_timed().unwrap();
+    assert!(!sync_timing.threaded);
+    assert_eq!(
+        sync_values.get("crc32").map(String::as_str),
+        Some("cbf43926")
+    );
+
+    let par_hasher = StreamingChecksum::new_with_context(&["crc32".into(), "md5".into()], &par_ctx)
+        .unwrap()
+        .expect("some");
+    let (_, par_timing) = par_hasher.finalize_timed().unwrap();
+    assert!(par_timing.threaded);
+    assert_eq!(par_timing.workers, 2);
+
+    let single_budget = StreamingChecksum::new_parallel(&["crc32".into(), "md5".into()], 1)
+        .unwrap()
+        .expect("some");
+    assert!(!single_budget.finalize_timed().unwrap().1.threaded);
+    let multi_budget = StreamingChecksum::new_parallel(&["crc32".into(), "md5".into()], 2)
+        .unwrap()
+        .expect("some");
+    assert!(multi_budget.finalize_timed().unwrap().1.threaded);
+
+    let file = temp.path().join("range.bin");
+    fs::write(&file, b"abcdefgh").expect("write fixture");
+    let whole = ResolvedRange::from_request(&file, None, None).unwrap();
+    assert!(!whole.explicit);
+    let with_start = ResolvedRange::from_request(&file, Some(2), None).unwrap();
+    assert!(with_start.explicit);
+    let with_len = ResolvedRange::from_request(&file, Some(0), Some(4)).unwrap();
+    assert!(with_len.explicit);
+}
