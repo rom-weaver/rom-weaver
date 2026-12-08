@@ -47,7 +47,7 @@ The Save Editor changes persistent game data. It does not change emulator save s
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1350 fixed profiles for 101 title groups. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1479 fixed profiles for 110 title groups. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Editable fields
 
@@ -141,13 +141,17 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1372 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1350 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1501 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1479 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
-The 1350 additional profiles require explicit game selection. The original game families retain automatic recognition.
+The 1479 additional profiles require explicit game selection. The original game families retain automatic recognition.
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. A compatible physical format or save size does not make an unrecognized game editable.
 
-Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the 32 KiB pak and writes edits back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected.
+Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the 32 KiB pak and writes edits back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected. Rayman 2, Micro Machines 64 Turbo, Holy Magic Century, and the Mystical Ninja 2 and Blast Corps pak profiles keep each save slot in its own note or note region. Rayman 2 and Micro Machines 64 Turbo use up to three same-serial notes, Holy Magic Century up to sixteen, and a pak with more notes than slots is rejected. Pages outside those notes stay unchanged.
+
+Sega Saturn profiles (Shining Force III scenarios 1 to 3 and Shining the Holy Ark) read one file from internal backup RAM, either a 32 KiB image or a 64 KiB image with the data on odd bytes. The profile names the file by prefix; no match or several matches are rejected. Edits change only that file's data bytes, and every other backup RAM byte stays unchanged. External cartridge RAM and raw emulator hook files are not accepted.
+
+Tekken 2 and Tekken 3 store their payload obfuscated with a chained byte cipher. The editor decodes it before reading fields, verifies the checksum on the decoded bytes, and encodes it again on output.
 
 The built-in definitions use the shared storage, layout, checksum, recovery, and text engines. Game-specific Rust callbacks implement rules that need conditional fields, checked arithmetic, or linked writes. The CLI and browser use the same registry and editing engine.
 
@@ -193,6 +197,6 @@ The Mupen64Plus combined save is the libretro core's `.srm`: EEPROM, four Contro
 
 ## Unsupported data
 
-Pokémon generations after V remain unsupported. Zelda support is limited to A Link to the Past, Link’s Awakening, Oracle of Ages, Oracle of Seasons, Ocarina of Time, and The Minish Cap, within the fields and physical variants listed in the catalog. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
+Pokémon generations after V remain unsupported. Zelda support is limited to A Link to the Past, Link’s Awakening, Oracle of Ages, Oracle of Seasons, Ocarina of Time, Majora’s Mask (Europe and USA FlashRAM, core fields), and The Minish Cap, within the fields and physical variants listed in the catalog. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
 
 A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the battery save instead.
