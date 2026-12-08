@@ -1030,10 +1030,10 @@ describe("page metadata per view", () => {
     }
   });
 
-  it("names the page for a view that has no SEO route of its own", async () => {
+  it("titles the Save Editor from its indexed SEO route", async () => {
     await renderRoot({ currentView: "save-editor" });
 
-    expect(document.title).toBe(withChannelBadge("Save Editor | rom-weaver", CHANNEL_BADGE));
+    expect(document.title).toBe(withChannelBadge(WORKFLOW_SEO_ROUTES["save-editor"].title, CHANNEL_BADGE));
   });
 
   it("titles Trim from its indexed SEO route", async () => {

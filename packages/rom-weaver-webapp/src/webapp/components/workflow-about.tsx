@@ -32,6 +32,7 @@ const WORKFLOW_ABOUT: Partial<Record<AboutRouteKey, AboutCopy>> = {
   patcher: aboutCopy("apply", APPLY_FORMAT_GUIDES),
   playlist: aboutCopy("playlist"),
   "ppf-undo": aboutCopy("ppfUndo"),
+  "save-editor": aboutCopy("saveEditor"),
   test: aboutCopy("test"),
   trim: aboutCopy("trim"),
   weave: aboutCopy("weave"),

@@ -195,6 +195,11 @@ export const WORKFLOW_ROUTE_LASTMOD_SOURCES = Object.freeze({
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
   ],
+  "rom-save-editor": [
+    "src/webapp/components/save-editor.tsx",
+    "src/public/react/workflow-guides.ts",
+    "src/webapp/components/workflow-about.tsx",
+  ],
   "trim-rom": [
     "src/public/react/trim-form.tsx",
     "src/public/react/trim-form-view.tsx",
@@ -300,6 +305,10 @@ const WORKFLOW_MARKDOWN_GUIDES = {
   "ppf-undo": {
     slug: "docs/undo-ppf-browser",
     sections: ["Restore the saved bytes", "Check the restored copy"],
+  },
+  "rom-save-editor": {
+    slug: "docs/edit-gen3-saves",
+    sections: ["Check the input file", "Use the browser", "Test the edited copy"],
   },
   "trim-rom": {
     slug: "docs/trim-roms-browser",

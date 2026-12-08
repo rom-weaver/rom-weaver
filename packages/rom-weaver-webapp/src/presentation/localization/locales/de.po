@@ -105,8 +105,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -607,6 +605,11 @@ msgstr "Über den ROM-Identifizierer"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorTitle"
+msgstr "Über den Spielstand-Editor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.trimTitle"
 msgstr "Über das Kürzen von ROMs"
 
@@ -649,6 +652,11 @@ msgstr "{side}-Prüfung hinzufügen"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.addManuallyBelow"
 msgstr "Füge unten einen Code manuell hinzu."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody2"
+msgstr "Füge einen rohen Spielstand oder eine unterstützte Memory-Card- oder Containerdatei hinzu. Der Editor erkennt das Spiel, sperrt die Bearbeitung, wenn seine Integritätsprüfungen fehlschlagen, und berechnet die Prüfsummen der geänderten Daten neu. Emulator-Speicherstände bearbeitet er nicht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6374,6 +6382,16 @@ msgstr "Sie läuft in diesem Tab in EmulatorJS, damit du den Patch prüfen kanns
 #: src/presentation/localization/messages.ts
 msgid "ui.home.frontendsTitle"
 msgstr "Derselbe Rust-Kern, in einem Tab oder einer Shell."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody1"
+msgstr "Der Spielstand-Editor ändert Eigenschaften in einem unterstützten Spielstand, etwa von Pokémon, Zelda oder Super Mario World, und lädt eine bearbeitete Kopie herunter. Die Originaldatei bleibt unverändert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody3"
+msgstr "Die Seite zur Unterstützung des Spielstand-Editors listet jedes unterstützte Spiel, jedes bearbeitbare Feld und jede Integritätsregel auf. Es wird nichts hochgeladen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

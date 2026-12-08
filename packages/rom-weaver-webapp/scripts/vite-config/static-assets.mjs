@@ -207,9 +207,14 @@ export const writeChannelPages = (
     ),
     WORKFLOW_SEO_ROUTES.playlist,
   );
-  const saveEditorHtml = withRoutePreloadLinks(
-    makeBetaRouteNoindex(withShell("save-editor"), "rom-save-editor", channel, channelLabel),
-    routePreloadLinks.get("save-editor"),
+  const saveEditorHtml = injectLdJson(
+    createWorkflowRouteHtml(
+      withRoutePreloadLinks(withShell("save-editor"), routePreloadLinks.get("save-editor")),
+      WORKFLOW_SEO_ROUTES["save-editor"],
+      channel,
+      channelLabel,
+    ),
+    WORKFLOW_SEO_ROUTES["save-editor"],
   );
   const whatsNewHtml = withRoutePreloadLinks(
     makeBetaRouteNoindex(withShell("whats-new"), "whats-new", channel, channelLabel),
@@ -252,11 +257,11 @@ export const writeChannelPages = (
     ["trim-rom", trimHtml],
     ["ppf-undo", ppfUndoHtml],
     ["create-m3u-playlist", playlistHtml],
+    ["rom-save-editor", saveEditorHtml],
     // What's new needs a document of its own or the host serves 404.html,
     // whose not-found flag hides the route on a direct load or reload. Its
     // content is fetched release notes, so it stays out of the index.
     ["whats-new", whatsNewHtml],
-    ["rom-save-editor", saveEditorHtml],
     // The old /tools/ URL stays reachable; it canonicalizes to /ppf-undo.
     ["tools", makeBetaRouteNoindex(ppfUndoHtml, "ppf-undo")],
   ]) {

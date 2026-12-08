@@ -105,8 +105,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -607,6 +605,11 @@ msgstr "Acerca del identificador de ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorTitle"
+msgstr "Acerca del editor de partidas guardadas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.trimTitle"
 msgstr "Acerca de recortar ROM"
 
@@ -649,6 +652,11 @@ msgstr "Añadir comprobación de {side}"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.addManuallyBelow"
 msgstr "Añade un código manualmente abajo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody2"
+msgstr "Añade una partida guardada sin procesar o un archivo de tarjeta de memoria o contenedor compatible. El editor reconoce el juego, bloquea la edición si fallan sus comprobaciones de integridad y recalcula las sumas de comprobación de los datos que cambias. No edita estados guardados de emuladores."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6374,6 +6382,16 @@ msgstr "La ROM ejecutándose en EmulatorJS en esta pestaña, para que puedas com
 #: src/presentation/localization/messages.ts
 msgid "ui.home.frontendsTitle"
 msgstr "El mismo núcleo de Rust, en una pestaña o en una terminal."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody1"
+msgstr "El editor de partidas guardadas cambia propiedades de una partida guardada compatible, como una de Pokémon, Zelda o Super Mario World, y descarga una copia editada. El archivo original no se modifica."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody3"
+msgstr "La página de compatibilidad del editor de partidas guardadas enumera cada juego compatible, cada campo editable y cada regla de integridad. No se sube nada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

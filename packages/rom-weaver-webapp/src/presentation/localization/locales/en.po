@@ -105,8 +105,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -607,6 +605,11 @@ msgstr "About the ROM identifier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorTitle"
+msgstr "About the Save Editor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.trimTitle"
 msgstr "About trimming ROMs"
 
@@ -649,6 +652,11 @@ msgstr "Add {side} check"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.addManuallyBelow"
 msgstr "Add a code manually below."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody2"
+msgstr "Add a raw save or a supported memory card or container file. The editor recognizes the game, blocks editing when its integrity checks fail, and recalculates the checksums of the data you change. It does not edit emulator save states."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6374,6 +6382,16 @@ msgstr "The ROM running in this tab, so you can check the patch before you save 
 #: src/presentation/localization/messages.ts
 msgid "ui.home.frontendsTitle"
 msgstr "The same Rust core, in a tab or in a shell."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody1"
+msgstr "The Save Editor changes properties in a supported game save, such as a Pokémon, Zelda, or Super Mario World save, and downloads an edited copy. The original file is not changed."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody3"
+msgstr "The Save Editor support page lists every supported game, editable field, and integrity rule. Nothing is uploaded."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
