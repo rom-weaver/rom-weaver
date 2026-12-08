@@ -278,6 +278,9 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.extend(["sonic-advance", "sonic-advance-2", "sonic-advance-3"].map(str::to_owned));
     expected.extend((1..=3).map(|slot| format!("bomberman-64-canonical-eeprom-slot-{slot}")));
     expected.push("blast-corps".into());
+    expected.extend(["europe-usa", "japan"].iter().flat_map(|region| {
+        (1..=4).map(move |slot| format!("blast-corps-controller-pak-{region}-slot-{slot}"))
+    }));
     expected.push("super-smash-bros-canonical-sram".into());
     for block in 1..=15 {
         for (game, regions) in [
@@ -302,6 +305,13 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.extend((1..=4).map(|slot| format!("paper-mario-canonical-flashram-file-{slot}")));
     expected
         .extend((1..=3).map(|slot| format!("zelda-ocarina-of-time-canonical-sram-file-{slot}")));
+    expected
+        .extend((1..=2).map(|file| format!("zelda-majoras-mask-canonical-flashram-file-{file}")));
+    for region in ["europe", "usa"] {
+        expected.extend(
+            (1..=4).map(|slot| format!("castlevania-{region}-canonical-eeprom-slot-{slot}")),
+        );
+    }
     expected.extend(
         [
             "wario-land-4",
@@ -397,6 +407,11 @@ fn registry_lists_every_game_with_format_metadata() {
         ["options", "slot-1", "slot-2", "slot-3"]
             .map(|part| format!("mystical-ninja-2-starring-goemon-canonical-sram-japan-{part}")),
     );
+    expected.extend(["europe", "usa"].iter().flat_map(|region| {
+        ["options", "slot-1", "slot-2", "slot-3"].map(move |part| {
+            format!("mystical-ninja-2-starring-goemon-controller-pak-{region}-{part}")
+        })
+    }));
     expected.extend((1..=4).map(|file| format!("goldeneye-007-canonical-eeprom-file-{file}")));
     expected.extend((1..=3).map(|file| format!("banjo-tooie-canonical-eeprom-file-{file}")));
     expected.extend((1..=3).map(|file| format!("donkey-kong-64-canonical-eeprom-file-{file}")));
@@ -440,8 +455,40 @@ fn registry_lists_every_game_with_format_metadata() {
     }
     expected.extend(tales_of_phantasia_ids());
     expected.extend(
+        ["europe", "usa", "japan", "france", "germany"]
+            .map(|region| format!("holy-magic-century-controller-pak-{region}")),
+    );
+    expected.extend(
         ["europe", "usa", "japan"]
             .map(|region| format!("mystical-ninja-starring-goemon-controller-pak-{region}")),
+    );
+    for block in 1..=15 {
+        for (game, regions) in [
+            ("tekken-2", &["europe", "usa", "japan"][..]),
+            ("tekken-3", &["europe-australia", "usa", "japan"][..]),
+        ] {
+            expected.extend(
+                regions
+                    .iter()
+                    .map(|region| format!("{game}-{region}-block-{block}")),
+            );
+        }
+    }
+    expected.extend(
+        [
+            "shining-force-3-scenario-1",
+            "shining-force-3-scenario-2",
+            "shining-force-3-scenario-3",
+            "shining-the-holy-ark",
+        ]
+        .map(String::from),
+    );
+    expected.extend(
+        ["europe", "usa"]
+            .map(|region| format!("rayman-2-the-great-escape-controller-pak-{region}")),
+    );
+    expected.extend(
+        ["europe", "usa"].map(|region| format!("micro-machines-64-turbo-controller-pak-{region}")),
     );
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {

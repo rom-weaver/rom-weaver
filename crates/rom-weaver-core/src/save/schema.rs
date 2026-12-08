@@ -10,6 +10,8 @@ mod schema_catalog_tests;
 mod tests;
 use controller_pak::{ControllerPakNote, NoteLookup};
 use generation::{Generation, GenerationDefinition};
+use runtime::PakSlots;
+use saturn_backup_ram::{FileLookup, SaturnBackupFile};
 #[cfg(test)]
 #[path = "../../tests/unit/schema_controller_pak.rs"]
 mod controller_pak_tests;
@@ -18,6 +20,8 @@ pub mod rules;
 #[cfg(test)]
 mod rules_tests;
 pub mod runtime;
+mod saturn_backup_ram;
+mod slot_mask;
 #[cfg(test)]
 #[path = "../../tests/unit/schema_snes.rs"]
 mod snes_tests;
@@ -121,7 +125,8 @@ impl SchemaSaveHandler {
         let Some(windowed) = self.game.recognition_window(input) else {
             return unsupported(SaveRecognitionReason::UnsupportedLayout);
         };
-        let input = self.game.unpadded_input(&windowed);
+        let unmasked = self.game.unmasked(&windowed);
+        let input = self.game.unpadded_input(&unmasked);
         if self.game.runtime.recognition.is_some() {
             return self.game.recognize_configured(&input);
         }
@@ -187,7 +192,8 @@ impl SchemaSaveHandler {
         game: &SaveGameIdentity,
     ) -> Result<SaveDocument> {
         self.game.check_identity(game)?;
-        let (windowed, _) = self.game.pak_window(input)?;
+        let (stored, _) = self.game.pak_window(input)?;
+        let windowed = self.game.unmasked(&stored);
         let mut document = self
             .game
             .parse_document(&self.game.unpadded_input(&windowed), game)?;
@@ -202,17 +208,42 @@ impl SchemaSaveHandler {
         edits: &[SaveEdit],
         dry_run: bool,
     ) -> Result<SaveEditResult> {
-        let (windowed, note) = self.game.pak_window(input)?;
+        let (stored, window) = self.game.pak_window(input)?;
+        let windowed = self.game.unmasked(&stored);
         let normalized = self.game.unpadded_input(&windowed);
         let mut result = self.game.apply_edits(&normalized, game, edits, dry_run)?;
         result.document.save_size = input.bytes.len() as u32;
         if let Some(bytes) = &mut result.bytes {
+            if let Some(codec) = &self.game.runtime.codec {
+                codec.encode(bytes);
+            }
             bytes.extend_from_slice(&windowed.bytes[normalized.bytes.len()..]);
-            if let Some(note) = note {
-                *bytes = note.write(&input.bytes, bytes)?;
+            if let Some(mask) = &self.game.runtime.slot_mask {
+                mask.encode(&stored.bytes, bytes);
+            }
+            if let Some(window) = &window {
+                *bytes = window.write(&input.bytes, bytes)?;
             }
         }
         Ok(result)
+    }
+}
+
+/// The container a game's bytes were cut from; it writes the edited bytes back in place.
+enum SaveWindow {
+    Pak(ControllerPakNote),
+    /// The notes of a game that keeps one slot per note; bytes past the notes are not written back.
+    PakSlots(Vec<ControllerPakNote>),
+    Saturn(SaturnBackupFile),
+}
+
+impl SaveWindow {
+    fn write(&self, container: &[u8], edited: &[u8]) -> Result<Vec<u8>> {
+        match self {
+            Self::Pak(note) => note.write(container, edited),
+            Self::PakSlots(notes) => ControllerPakNote::write_all(notes, container, edited),
+            Self::Saturn(file) => file.write(container, edited),
+        }
     }
 }
 
@@ -566,6 +597,14 @@ impl GameSchema {
                         .is_some()
                         .then_some(controller_pak::PAK_SIZE),
                 )
+                .chain(
+                    self.runtime
+                        .saturn_backup_file
+                        .is_some()
+                        .then_some(saturn_backup_ram::SIZES)
+                        .into_iter()
+                        .flatten(),
+                )
                 .map(|size| size as u32)
                 .collect(),
             known_rom_sha1: self.runtime.known_rom_sha1.clone(),
@@ -607,45 +646,154 @@ impl GameSchema {
         self.pak_window(input).ok().map(|(windowed, _)| windowed)
     }
 
-    /// Cuts the game's note out of a Controller Pak input so the schema sees the note alone. Other
-    /// inputs pass through unchanged. The returned note writes the edited bytes back into the pak.
+    /// Cuts the game's note or notes out of a Controller Pak input so the schema sees the save alone.
+    /// Other inputs pass through unchanged. The returned window writes the edited bytes back into the
+    /// pak.
     fn pak_window<'a>(
         &self,
         input: &'a SaveDetectionInput,
-    ) -> Result<(Cow<'a, SaveDetectionInput>, Option<ControllerPakNote>)> {
+    ) -> Result<(Cow<'a, SaveDetectionInput>, Option<SaveWindow>)> {
+        if let Some(name) = &self.runtime.saturn_backup_file {
+            return self.saturn_window(input, name);
+        }
         let Some(serial) = &self.runtime.controller_pak else {
             return Ok((Cow::Borrowed(input), None));
         };
-        match ControllerPakNote::find(&input.bytes, serial) {
-            NoteLookup::NotPak => Ok((Cow::Borrowed(input), None)),
-            NoteLookup::Missing => Err(validation(
-                "save_note_missing",
-                "the Controller Pak has no note for this game",
+        let (bytes, window) = match &self.runtime.controller_pak_slots {
+            None => match ControllerPakNote::find(&input.bytes, serial) {
+                NoteLookup::NotPak => return Ok((Cow::Borrowed(input), None)),
+                NoteLookup::Missing => return Err(missing_note()),
+                NoteLookup::Ambiguous => return Err(extra_notes()),
+                NoteLookup::Found(note) => (note.read(&input.bytes), SaveWindow::Pak(note)),
+            },
+            Some(slots) => {
+                let Some(notes) = ControllerPakNote::find_all(&input.bytes, serial) else {
+                    return Ok((Cow::Borrowed(input), None));
+                };
+                let notes = self.slot_notes(notes, slots)?;
+                let mut bytes: Vec<u8> = notes
+                    .iter()
+                    .flat_map(|note| note.read(&input.bytes))
+                    .collect();
+                bytes.resize(self.save_size, 0);
+                (bytes, SaveWindow::PakSlots(notes))
+            }
+        };
+        trace!(game = %self.id, serial, bytes = bytes.len(), "read Controller Pak notes");
+        let window_input = SaveDetectionInput {
+            bytes,
+            selected_game: input.selected_game.clone(),
+            rom_sha1: input.rom_sha1.clone(),
+        };
+        Ok((Cow::Owned(window_input), Some(window)))
+    }
+
+    /// The notes that are slots of the save: no more than the save holds, none sharing pages, and
+    /// all of the slot length unless the game skips other lengths.
+    fn slot_notes(
+        &self,
+        notes: Vec<ControllerPakNote>,
+        slots: &PakSlots,
+    ) -> Result<Vec<ControllerPakNote>> {
+        if notes.is_empty() {
+            return Err(missing_note());
+        }
+        if notes.len() > self.save_size / slots.note_size {
+            return Err(extra_notes());
+        }
+        let mut kept = Vec::new();
+        for note in notes {
+            if note.len() == slots.note_size {
+                kept.push(note);
+            } else if slots.skip_other_sizes {
+                trace!(game = %self.id, bytes = note.len(), "skipped a note of another length");
+            } else {
+                return Err(validation(
+                    "save_wrong_size",
+                    "a Controller Pak note for this game has an unexpected size",
+                ));
+            }
+        }
+        if kept.is_empty() {
+            return Err(missing_note());
+        }
+        if ControllerPakNote::share_pages(&kept) {
+            return Err(extra_notes());
+        }
+        Ok(kept)
+    }
+
+    /// Cuts the game's file out of a Saturn backup RAM dump. Only backup RAM images are accepted.
+    fn saturn_window<'a>(
+        &self,
+        input: &'a SaveDetectionInput,
+        name: &str,
+    ) -> Result<(Cow<'a, SaveDetectionInput>, Option<SaveWindow>)> {
+        match SaturnBackupFile::find(&input.bytes, name, self.save_size) {
+            FileLookup::NotBackupRam => Err(validation(
+                "save_backup_ram_invalid",
+                "the input is not a Saturn internal backup RAM image",
             )),
-            NoteLookup::Ambiguous => Err(validation(
-                "save_note_ambiguous",
-                "the Controller Pak has several notes for this game",
+            FileLookup::Missing => Err(validation(
+                "save_file_missing",
+                "the backup RAM has no save file for this game",
             )),
-            NoteLookup::Found(note) => {
-                trace!(game = %self.id, serial, pages = note.len() / 0x100, "read a Controller Pak note");
+            FileLookup::Ambiguous => Err(validation(
+                "save_file_ambiguous",
+                "the backup RAM has several save files for this game",
+            )),
+            FileLookup::TooShort => Err(validation(
+                "save_size_invalid",
+                "the backup RAM save file is smaller than the schema",
+            )),
+            FileLookup::Found(file) => {
+                trace!(game = %self.id, name, bytes = file.len(), "read a Saturn backup RAM file");
                 let window = SaveDetectionInput {
-                    bytes: note.read(&input.bytes),
+                    bytes: file.read(&input.bytes),
                     selected_game: input.selected_game.clone(),
                     rom_sha1: input.rom_sha1.clone(),
                 };
-                Ok((Cow::Owned(window), Some(note)))
+                Ok((Cow::Owned(window), Some(SaveWindow::Saturn(file))))
             }
         }
     }
 
+    /// Strips padding outside the game layout, then decodes the game's obfuscated region (if any)
+    /// so every later stage sees plain bytes. `apply` re-encodes the edited result.
     fn unpadded_input<'a>(&self, input: &'a SaveDetectionInput) -> Cow<'a, SaveDetectionInput> {
-        if !self.padded_sizes.contains(&input.bytes.len()) {
+        let padded = self.padded_sizes.contains(&input.bytes.len());
+        if !padded && self.runtime.codec.is_none() {
             return Cow::Borrowed(input);
         }
-        trace!(game = %self.id, size = input.bytes.len(), payload_size = self.save_size,
-            "preserving save padding outside the game layout");
+        if padded {
+            trace!(game = %self.id, size = input.bytes.len(), payload_size = self.save_size,
+                "preserving save padding outside the game layout");
+        }
+        let end = if padded {
+            self.save_size
+        } else {
+            input.bytes.len()
+        };
+        let mut bytes = input.bytes[..end].to_vec();
+        if let Some(codec) = &self.runtime.codec {
+            trace!(game = %self.id, "decoding the obfuscated save region");
+            codec.decode(&mut bytes);
+        }
         Cow::Owned(SaveDetectionInput {
-            bytes: input.bytes[..self.save_size].to_vec(),
+            bytes,
+            selected_game: input.selected_game.clone(),
+            rom_sha1: input.rom_sha1.clone(),
+        })
+    }
+
+    /// The input with the game's slot masking removed, so fields see plain bytes.
+    fn unmasked<'a>(&self, input: &'a SaveDetectionInput) -> Cow<'a, SaveDetectionInput> {
+        let Some(mask) = &self.runtime.slot_mask else {
+            return Cow::Borrowed(input);
+        };
+        trace!(game = %self.id, "removing slot masking");
+        Cow::Owned(SaveDetectionInput {
+            bytes: mask.decode(&input.bytes),
             selected_game: input.selected_game.clone(),
             rom_sha1: input.rom_sha1.clone(),
         })
@@ -1777,6 +1925,20 @@ fn invalid(message: &str) -> RomWeaverError {
 }
 fn invalid_owned(message: String) -> RomWeaverError {
     RomWeaverError::Validation(message)
+}
+
+fn missing_note() -> RomWeaverError {
+    validation(
+        "save_note_missing",
+        "the Controller Pak has no note for this game",
+    )
+}
+
+fn extra_notes() -> RomWeaverError {
+    validation(
+        "save_note_ambiguous",
+        "the Controller Pak has more notes for this game than the schema supports",
+    )
 }
 
 fn validation(code: &'static str, message: &'static str) -> RomWeaverError {

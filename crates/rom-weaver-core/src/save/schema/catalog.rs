@@ -358,6 +358,7 @@ pub(in crate::save) mod builtin_pokemon_gen5;
 pub(in crate::save) mod builtin_super_mario_world;
 pub(in crate::save) mod builtin_zelda_alttp;
 pub(in crate::save) mod capcom_gba_eeprom;
+pub(in crate::save) mod castlevania;
 pub(in crate::save) mod castlevania_aria_of_sorrow;
 pub(in crate::save) mod castlevania_circle_of_the_moon;
 pub(in crate::save) mod castlevania_ds;
@@ -382,6 +383,7 @@ pub(in crate::save) mod game_boy_camera;
 pub(in crate::save) mod golden_sun;
 pub(in crate::save) mod goldeneye_007;
 pub(in crate::save) mod gran_turismo;
+pub(in crate::save) mod holy_magic_century;
 pub(in crate::save) mod kingdom_hearts_chain_of_memories;
 pub(in crate::save) mod kirbys_adventure;
 pub(in crate::save) mod konami_krazy_racers;
@@ -390,6 +392,7 @@ pub(in crate::save) mod lylat_wars;
 pub(in crate::save) mod mario_kart_64;
 pub(in crate::save) mod mario_party;
 pub(in crate::save) mod mario_party_2;
+pub(in crate::save) mod micro_machines_64_turbo;
 pub(in crate::save) mod mission_impossible;
 pub(in crate::save) mod mystic_quest_legend;
 pub(in crate::save) mod mystical_ninja_2_starring_goemon;
@@ -409,10 +412,14 @@ pub(in crate::save) mod ps1_kagero_deception_ii;
 pub(in crate::save) mod ps1_resident_evil;
 pub(in crate::save) mod ps1_silent_hill;
 pub(in crate::save) mod ps1_single_block;
+pub(in crate::save) mod ps1_tekken_obfuscated;
 pub(in crate::save) mod rare_eeprom;
+pub(in crate::save) mod rayman_2_the_great_escape;
 pub(in crate::save) mod rondo_of_blood;
 pub(in crate::save) mod secret_of_mana;
 pub(in crate::save) mod shining_force;
+pub(in crate::save) mod shining_force_3;
+pub(in crate::save) mod shining_the_holy_ark;
 pub(in crate::save) mod snowboarding_1080;
 pub(in crate::save) mod solatorobo_red_the_hunter;
 pub(in crate::save) mod soleil;
@@ -437,6 +444,7 @@ pub(in crate::save) mod warioware_inc;
 pub(in crate::save) mod yoshis_story;
 pub(in crate::save) mod zelda_a_link_to_the_past;
 pub(in crate::save) mod zelda_links_awakening;
+pub(in crate::save) mod zelda_majoras_mask;
 pub(in crate::save) mod zelda_minish_cap;
 pub(in crate::save) mod zelda_ocarina_of_time;
 pub(in crate::save) mod zelda_oracle_of_ages;
@@ -503,10 +511,13 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(sonic_advance_series::schemas());
             games.extend(bomberman_64::schemas());
             games.extend(blast_corps::schemas());
+            games.extend(blast_corps::controller_pak_schemas());
             games.extend(super_smash_bros::schemas());
             games.extend(ps1_single_block::schemas());
             games.extend(paper_mario::schemas());
             games.extend(zelda_ocarina_of_time::schemas());
+            games.extend(zelda_majoras_mask::schemas());
+            games.extend(castlevania::schemas());
             games.extend(wario_land_4::schemas());
             games.extend(konami_krazy_racers::schemas());
             games.extend(warioware_inc::schemas());
@@ -529,6 +540,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(tomb_raider_ii_starring_lara_croft::schemas());
             games.extend(tony_hawk_s_skateboarding::schemas());
             games.extend(mystical_ninja_2_starring_goemon::schemas());
+            games.extend(mystical_ninja_2_starring_goemon::controller_pak_schemas());
             games.extend(goldeneye_007::schemas());
             games.extend(banjo_tooie::schemas());
             games.extend(donkey_kong_64::schemas());
@@ -539,7 +551,13 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_resident_evil::schemas());
             games.extend(ps1_silent_hill::schemas());
             games.extend(tales_of_phantasia::schemas());
+            games.extend(holy_magic_century::schemas());
             games.extend(mystical_ninja_starring_goemon::schemas());
+            games.extend(ps1_tekken_obfuscated::schemas());
+            games.extend(shining_force_3::schemas());
+            games.extend(shining_the_holy_ark::schemas());
+            games.extend(rayman_2_the_great_escape::schemas());
+            games.extend(micro_machines_64_turbo::schemas());
             games
         })
         .clone()
@@ -555,6 +573,64 @@ fn choices(entries: &[(&str, i64)]) -> Vec<FieldChoice> {
             value: *value,
         })
         .collect()
+}
+
+/// A numbered save slot whose fields exist only while the slot holds any non-zero byte.
+#[derive(Clone, Copy)]
+struct OccupiedSlot {
+    base: usize,
+    number: usize,
+    size: usize,
+}
+
+impl OccupiedSlot {
+    fn is_occupied(&self, bytes: &[u8]) -> bool {
+        bytes[self.base..self.base + self.size]
+            .iter()
+            .any(|byte| *byte != 0)
+    }
+
+    fn when_occupied(&self) -> rules::Condition {
+        let slot = *self;
+        rules::Condition::new(move |bytes| Ok(slot.is_occupied(bytes)))
+    }
+
+    fn field(&self, id: &str, label: &str, (offset, storage): (usize, Storage)) -> FieldDefinition {
+        let number = self.number;
+        let mut field = catalog_field(
+            &format!("slot_{number}.{id}"),
+            &format!("Slot {number}: {label}"),
+            self.base + offset,
+            storage,
+        );
+        field.behavior.present_when = Some(self.when_occupied());
+        field
+    }
+
+    fn bit_field(&self, id: &str, label: &str, (offset, bit): (usize, u8)) -> FieldDefinition {
+        self.field(id, label, (offset, Storage::Bit)).bit(bit)
+    }
+
+    /// An unsigned field limited to `0..=max`.
+    fn byte(&self, id: &str, label: &str, offset: usize, max: i64) -> FieldDefinition {
+        self.field(id, label, (offset, Storage::U8)).min(0).max(max)
+    }
+
+    /// A one-byte field limited to the choices' values.
+    fn choice(
+        &self,
+        id: &str,
+        label: &str,
+        offset: usize,
+        entries: &[(&str, i64)],
+    ) -> FieldDefinition {
+        let low = entries.iter().map(|(_, value)| *value).min().unwrap_or(0);
+        let high = entries.iter().map(|(_, value)| *value).max().unwrap_or(0);
+        self.field(id, label, (offset, Storage::U8))
+            .choices(choices(entries))
+            .min(low)
+            .max(high)
+    }
 }
 
 /// Edit check that rejects an edited save when any `(current, maximum)` pair has the current value above the maximum.

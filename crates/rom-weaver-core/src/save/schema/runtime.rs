@@ -1,11 +1,45 @@
 use super::{
     layout::{Layout, Resolved},
     rules::{Check, Store},
+    slot_mask::SlotMask,
     *,
 };
 
+/// Reversible in-place transform of an obfuscated save region. `decode` runs on `region` of the
+/// input before recognition, parsing, and editing; `encode` runs on the edited output. Inputs
+/// too short to hold `region` pass through unchanged, and `encode(decode(x)) == x` MUST hold.
+#[derive(Clone, Debug)]
+pub struct ByteCodec {
+    pub region: std::ops::Range<usize>,
+    pub decode: fn(&mut [u8]),
+    pub encode: fn(&mut [u8]),
+}
+
+impl ByteCodec {
+    pub(super) fn decode(&self, bytes: &mut [u8]) {
+        if let Some(region) = bytes.get_mut(self.region.clone()) {
+            (self.decode)(region);
+        }
+    }
+    pub(super) fn encode(&self, bytes: &mut [u8]) {
+        if let Some(region) = bytes.get_mut(self.region.clone()) {
+            (self.encode)(region);
+        }
+    }
+}
+
+/// The notes of a game that keeps one slot per Controller Pak note.
+#[derive(Clone, Copy, Debug)]
+pub struct PakSlots {
+    /// Length in bytes of every slot note; the save holds `save_size / note_size` slots.
+    pub note_size: usize,
+    /// Skip notes of another length instead of rejecting the pak.
+    pub skip_other_sizes: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Runtime {
+    pub codec: Option<ByteCodec>,
     pub require_selection: bool,
     pub family: Option<String>,
     pub handler_id: Option<String>,
@@ -17,6 +51,14 @@ pub struct Runtime {
     /// Four-byte note serial. When set, a Controller Pak input is read through the note that
     /// carries it; any other input is a raw save.
     pub controller_pak: Option<String>,
+    /// Save file name text. When set, the game is read through the one Saturn internal backup RAM
+    /// file whose name contains it; any other input is rejected.
+    pub saturn_backup_file: Option<String>,
+    /// With `controller_pak`: the game keeps one slot per note. The schema sees the notes joined in
+    /// note-table order, zero-padded to the save size. Without it, exactly one note is the save.
+    pub controller_pak_slots: Option<PakSlots>,
+    /// Byte masking the game applies to each slot before saving.
+    pub slot_mask: Option<SlotMask>,
     pub layout: Option<Layout>,
     pub recognition: Option<Recognition>,
     pub checks: Vec<Check>,
@@ -97,6 +139,20 @@ impl Runtime {
         }
         if self.layout.is_none() && size != save_size {
             return Err(invalid("logical_size requires a layout"));
+        }
+        if let Some(slots) = &self.controller_pak_slots
+            && (self.controller_pak.is_none()
+                || slots.note_size == 0
+                || !save_size.is_multiple_of(slots.note_size))
+        {
+            return Err(invalid(
+                "multi-note Controller Pak saves need a serial and equal slots",
+            ));
+        }
+        if let Some(mask) = &self.slot_mask
+            && (!mask.validate() || !save_size.is_multiple_of(mask.slot_size))
+        {
+            return Err(invalid("a slot mask must fit equal slots of the save"));
         }
         for text in [
             &self.family,
