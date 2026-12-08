@@ -1,5 +1,9 @@
 mod container;
 pub mod formats;
+mod n64_container;
+#[cfg(test)]
+#[path = "../../tests/unit/n64_save_container.rs"]
+mod n64_save_container;
 #[cfg(test)]
 #[path = "../../tests/unit/pokemon_gen1.rs"]
 mod pokemon_gen1;
@@ -30,6 +34,8 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript-types")]
 use ts_rs::TS;
 
+use tracing::{debug, trace};
+
 use crate::{Result, RomWeaverError, ValidationCodeError};
 
 pub use container::{
@@ -38,6 +44,7 @@ pub use container::{
 pub use formats::{
     SaveFormatCandidate, SaveFormatDefinition, all_save_formats, candidate_save_formats,
 };
+use n64_container::{N64Device, N64Layout, N64Window};
 pub use schema::SchemaSaveHandler;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -384,7 +391,15 @@ impl SaveGameRegistry {
 
     pub fn detect(&self, input: &SaveDetectionInput) -> SaveRecognition {
         let (_, input) = normalize_container_input(input);
-        let input = input.as_ref();
+        let recognition = self.detect_raw(input.as_ref());
+        if !recognition.candidates.is_empty() {
+            return recognition;
+        }
+        self.detect_in_n64_windows(input.as_ref())
+            .unwrap_or(recognition)
+    }
+
+    fn detect_raw(&self, input: &SaveDetectionInput) -> SaveRecognition {
         let mut candidates = Vec::new();
         let mut reasons = Vec::new();
         for handler in &self.handlers {
@@ -394,22 +409,50 @@ impl SaveGameRegistry {
                 reasons.extend(values);
             }
         }
-        let outcome = match candidates.as_slice() {
-            [candidate] => SaveRecognitionOutcome::Recognized {
-                candidate: candidate.clone(),
-            },
-            [] => SaveRecognitionOutcome::Unsupported {
-                reasons: reasons.clone(),
-            },
-            candidates => SaveRecognitionOutcome::Ambiguous {
-                candidates: candidates.to_vec(),
-            },
-        };
-        SaveRecognition {
-            outcome,
-            candidates,
-            reasons,
+        summarize_recognition(candidates, reasons)
+    }
+
+    /// Recognition over every window of an N64 multi-device or word-swapped file. `None` when the
+    /// file has no such layout or no window holds a recognized game.
+    fn detect_in_n64_windows(&self, input: &SaveDetectionInput) -> Option<SaveRecognition> {
+        let layout = N64Layout::of(&input.bytes)?;
+        let mut candidates: Vec<SaveGameCandidate> = Vec::new();
+        for window in layout.all_windows() {
+            let window_input = SaveDetectionInput {
+                bytes: window.read(&input.bytes),
+                ..input.clone()
+            };
+            for candidate in self.detect_raw(&window_input).candidates {
+                if !candidates
+                    .iter()
+                    .any(|seen| seen.identity == candidate.identity)
+                {
+                    candidates.push(candidate);
+                }
+            }
         }
+        debug!(
+            layout = layout.display_name(),
+            found = candidates.len(),
+            "detected saves in N64 windows"
+        );
+        (!candidates.is_empty()).then(|| summarize_recognition(candidates, Vec::new()))
+    }
+
+    fn handler_for(
+        &self,
+        game: &SaveGameIdentity,
+    ) -> Result<(&SchemaSaveHandler, SaveGameDefinition)> {
+        self.handlers
+            .iter()
+            .find_map(|handler| {
+                handler
+                    .definitions()
+                    .into_iter()
+                    .find(|definition| definition.identity == *game)
+                    .map(|definition| (handler, definition))
+            })
+            .ok_or_else(|| unsupported_game(&game.id))
     }
 
     pub fn parse(
@@ -418,19 +461,17 @@ impl SaveGameRegistry {
         game: &SaveGameIdentity,
     ) -> Result<SaveDocument> {
         let (container, input) = normalize_container_input(input);
-        let mut document = self
-            .handlers
-            .iter()
-            .find_map(|handler| {
-                handler
-                    .definitions()
-                    .into_iter()
-                    .any(|definition| definition.identity == *game)
-                    .then(|| handler.parse(input.as_ref(), game))
-            })
-            .unwrap_or_else(|| Err(unsupported_game(&game.id)))?;
+        let (handler, definition) = self.handler_for(game)?;
+        let window = select_n64_window(handler, &definition, input.as_ref());
+        let mut document = match &window {
+            Some(selected) => handler.parse(&selected.input, game)?,
+            None => handler.parse(input.as_ref(), game)?,
+        };
         if let Some(container) = container {
             attach_container_warnings(&mut document.warnings, &container);
+        }
+        if let Some(selected) = &window {
+            document.warnings.push(selected.warning());
         }
         Ok(document)
     }
@@ -443,17 +484,18 @@ impl SaveGameRegistry {
         dry_run: bool,
     ) -> Result<SaveEditResult> {
         let (container, input) = normalize_container_input(input);
-        let mut result = self
-            .handlers
-            .iter()
-            .find_map(|handler| {
-                handler
-                    .definitions()
-                    .into_iter()
-                    .any(|definition| definition.identity == *game)
-                    .then(|| handler.apply(input.as_ref(), game, edits, dry_run))
-            })
-            .unwrap_or_else(|| Err(unsupported_game(&game.id)))?;
+        let (handler, definition) = self.handler_for(game)?;
+        let window = select_n64_window(handler, &definition, input.as_ref());
+        let mut result = match &window {
+            Some(selected) => handler.apply(&selected.input, game, edits, dry_run)?,
+            None => handler.apply(input.as_ref(), game, edits, dry_run)?,
+        };
+        if let Some(selected) = &window {
+            result.document.warnings.push(selected.warning());
+            if let Some(bytes) = result.bytes.take() {
+                result.bytes = Some(selected.window.write(&input.bytes, &bytes));
+            }
+        }
         if let Some(container) = container {
             attach_container_warnings(&mut result.document.warnings, &container);
             if let Some(bytes) = result.bytes.take() {
@@ -462,6 +504,99 @@ impl SaveGameRegistry {
         }
         Ok(result)
     }
+}
+
+fn summarize_recognition(
+    candidates: Vec<SaveGameCandidate>,
+    reasons: Vec<SaveRecognitionReason>,
+) -> SaveRecognition {
+    let outcome = match candidates.as_slice() {
+        [candidate] => SaveRecognitionOutcome::Recognized {
+            candidate: candidate.clone(),
+        },
+        [] => SaveRecognitionOutcome::Unsupported {
+            reasons: reasons.clone(),
+        },
+        candidates => SaveRecognitionOutcome::Ambiguous {
+            candidates: candidates.to_vec(),
+        },
+    };
+    SaveRecognition {
+        outcome,
+        candidates,
+        reasons,
+    }
+}
+
+/// The part of an N64 save file a game edits, with that part's bytes as the game's input.
+struct SelectedN64Window {
+    layout: N64Layout,
+    window: N64Window,
+    input: SaveDetectionInput,
+}
+
+impl SelectedN64Window {
+    fn warning(&self) -> String {
+        format!(
+            "the save is inside a {} file; the output keeps every byte outside the edited part",
+            self.layout.display_name()
+        )
+    }
+}
+
+/// The catalog names the platform both ways.
+const N64_PLATFORMS: [&str; 2] = ["n64", "nintendo-64"];
+
+/// The first window of an N64 multi-device or word-swapped file that `handler` recognizes for
+/// `definition`. `None` leaves the input to the handler as it is, including a plain SRAM file the
+/// handler already recognizes.
+fn select_n64_window(
+    handler: &SchemaSaveHandler,
+    definition: &SaveGameDefinition,
+    input: &SaveDetectionInput,
+) -> Option<SelectedN64Window> {
+    if !N64_PLATFORMS.contains(&definition.platform.as_str()) {
+        return None;
+    }
+    let layout = N64Layout::of(&input.bytes)?;
+    let save_size = *definition.supported_save_sizes.first()? as usize;
+    let device = N64Device::of_game(&definition.save_format, save_size)?;
+    let recognized = |candidate: &SaveDetectionInput| {
+        matches!(
+            handler.recognize(candidate).outcome,
+            SaveRecognitionOutcome::Recognized { .. }
+        )
+    };
+    // A game without signatures recognizes any bytes it is told to read, so only a clean parse
+    // shows the bytes are in the right order and place.
+    let usable = |candidate: &SaveDetectionInput| {
+        recognized(candidate) && handler.parse(candidate, &definition.identity).is_ok()
+    };
+    let with_bytes = |bytes: Vec<u8>| SaveDetectionInput {
+        bytes,
+        selected_game: Some(definition.identity.id.clone()),
+        rom_sha1: input.rom_sha1.clone(),
+    };
+    let swappable = layout == N64Layout::SwappableSram;
+    if swappable && usable(&with_bytes(input.bytes.clone())) {
+        trace!(game = %definition.identity.id, "SRAM reads without word swapping");
+        return None;
+    }
+    let tried: Vec<SelectedN64Window> = layout
+        .windows(device)
+        .into_iter()
+        .map(|window| SelectedN64Window {
+            layout,
+            input: with_bytes(window.read(&input.bytes)),
+            window,
+        })
+        .filter(|selected| recognized(&selected.input))
+        .collect();
+    trace!(game = %definition.identity.id, windows = tried.len(), "recognized N64 windows");
+    let clean = tried.iter().position(|selected| usable(&selected.input));
+    // With no clean window, a multi-device file still reports the first window's own error.
+    let chosen = clean.or_else(|| (!swappable && !tried.is_empty()).then_some(0))?;
+    tried.into_iter().nth(chosen)
 }
 
 /// Remove a recognized save container so handlers receive raw save bytes.

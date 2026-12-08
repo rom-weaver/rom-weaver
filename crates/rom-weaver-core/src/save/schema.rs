@@ -8,6 +8,8 @@ pub mod generation;
 mod schema_catalog_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use controller_pak::test_support::pak as test_controller_pak;
 use controller_pak::{ControllerPakNote, NoteLookup};
 use generation::{Generation, GenerationDefinition};
 use runtime::PakSlots;
@@ -40,6 +42,11 @@ use super::{
     SaveRecognitionOutcome, SaveRecognitionReason, SaveSection, SaveValue, validate_save_edits,
 };
 use crate::{Result, RomWeaverError, ValidationCodeError};
+
+/// Whether `bytes` is a Controller Pak image with a valid id page.
+pub(super) fn is_controller_pak(bytes: &[u8]) -> bool {
+    bytes.len() == controller_pak::PAK_SIZE && controller_pak::id_checksum_valid(bytes)
+}
 
 /// CRC-32/ISO-HDLC (init and xorout `0xffffffff`, reflected `0xedb88320`).
 fn crc32(bytes: &[u8]) -> u32 {
