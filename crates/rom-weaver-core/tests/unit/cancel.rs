@@ -45,6 +45,13 @@ impl Drop for TempDir {
 }
 
 #[test]
+fn process_cancellation_token_shares_one_singleton_state() {
+    let first = process_cancellation_token();
+    let second = process_cancellation_token();
+    assert!(Arc::ptr_eq(&first.inner, &second.inner));
+}
+
+#[test]
 fn local_cancellation_and_output_cleanup_have_expected_lifecycles() {
     let _registry = REGISTRY_LOCK
         .lock()

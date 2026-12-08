@@ -158,8 +158,8 @@ impl SelectionPrompter for NoninteractivePrompter {
 #[cfg(test)]
 mod tests {
     use super::{
-        ParsedSelectionInput, ParsedSelectionListInput, parse_selection_input,
-        parse_selection_list_input,
+        NoninteractivePrompter, ParsedSelectionInput, ParsedSelectionListInput, Selection,
+        SelectionList, SelectionPrompter, parse_selection_input, parse_selection_list_input,
     };
 
     #[test]
@@ -242,5 +242,21 @@ mod tests {
             parse_selection_list_input("abc", 4),
             ParsedSelectionListInput::Invalid
         );
+    }
+
+    #[test]
+    fn noninteractive_prompter_always_declines() {
+        let prompter = NoninteractivePrompter;
+        let candidates = [super::PromptCandidate {
+            value: "a".to_string(),
+            label: "A".to_string(),
+            size: None,
+        }];
+        assert_eq!(prompter.select("Choose", &candidates), Selection::Cancelled);
+        assert_eq!(
+            prompter.select_many("Choose", &candidates),
+            SelectionList::Cancelled
+        );
+        assert!(!prompter.confirm("Overwrite output?", &["out.bin".to_string()]));
     }
 }

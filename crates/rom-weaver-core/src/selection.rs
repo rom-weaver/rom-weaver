@@ -165,13 +165,16 @@ fn matches_wildcard_segment_inner(pattern: &[char], candidate: &[char]) -> bool 
 fn match_single_token(pattern: &[char], pattern_index: usize, value: char) -> (bool, usize) {
     match pattern[pattern_index] {
         '?' => (true, pattern_index + 1),
-        '[' => match find_character_class_end(pattern, pattern_index + 1) {
-            Some(class_end) => (
-                character_class_matches(&pattern[pattern_index + 1..class_end], value),
-                class_end + 1,
-            ),
-            None => (value == '[', pattern_index + 1),
-        },
+        '[' => {
+            let class_start = pattern_index + 1;
+            match find_character_class_end(pattern, class_start) {
+                Some(class_end) => (
+                    character_class_matches(&pattern[class_start..class_end], value),
+                    class_end + 1,
+                ),
+                None => (value == '[', class_start),
+            }
+        }
         expected => (value == expected, pattern_index + 1),
     }
 }
@@ -396,5 +399,75 @@ mod tests {
         let mut selections = SelectionMatcher::new(&[format!("{pattern}z")]);
         let candidate = "a".repeat(64);
         assert!(!selections.matches(&candidate));
+    }
+
+    #[test]
+    fn exact_selection_does_not_collapse_internal_empty_segments() {
+        let mut selections = SelectionMatcher::new(&["dir/file.bin".to_string()]);
+        assert!(!selections.matches("dir//file.bin"));
+    }
+
+    #[test]
+    fn glob_matcher_handles_star_edges_and_unterminated_brackets() {
+        let mut trailing_star = SelectionMatcher::new(&["foo*".to_string(), "bar**".to_string()]);
+        assert!(trailing_star.matches("foo"));
+        assert!(trailing_star.matches("foobar"));
+        assert!(trailing_star.matches("bar"));
+
+        let mut literal_star_candidate = SelectionMatcher::new(&["a*c".to_string()]);
+        assert!(literal_star_candidate.matches("a*bc"));
+
+        let mut shorter_pattern = SelectionMatcher::new(&["a?b".to_string()]);
+        assert!(!shorter_pattern.matches("axbc"));
+
+        let mut unterminated = SelectionMatcher::new(&["*a[b".to_string()]);
+        assert!(unterminated.matches("xa[b"));
+        assert!(!unterminated.matches("xaxb"));
+    }
+
+    #[test]
+    fn glob_matcher_handles_character_class_ranges_negation_and_edges() {
+        let mut empty = SelectionMatcher::new(&["*[]".to_string()]);
+        assert!(!empty.matches("x"));
+
+        let mut range = SelectionMatcher::new(&["[b-d]*".to_string()]);
+        assert!(!range.matches("ax"));
+        assert!(range.matches("bx"));
+        assert!(range.matches("cx"));
+        assert!(range.matches("dx"));
+        assert!(!range.matches("ex"));
+        assert!(!range.matches("[x"));
+
+        let mut offset_class = SelectionMatcher::new(&["ab[x]*".to_string()]);
+        assert!(offset_class.matches("abxy"));
+        assert!(!offset_class.matches("abby"));
+        assert!(!offset_class.matches("ab[y"));
+
+        let mut late_range = SelectionMatcher::new(&["*[xyzb-d]".to_string()]);
+        assert!(late_range.matches("px"));
+        assert!(late_range.matches("pc"));
+        assert!(!late_range.matches("pa"));
+
+        let mut non_range_triple = SelectionMatcher::new(&["*[azm]".to_string()]);
+        assert!(non_range_triple.matches("pa"));
+        assert!(non_range_triple.matches("pm"));
+        assert!(!non_range_triple.matches("pb"));
+
+        let mut trailing_dash = SelectionMatcher::new(&["*[a-]".to_string()]);
+        assert!(trailing_dash.matches("pa"));
+        assert!(trailing_dash.matches("p-"));
+        assert!(!trailing_dash.matches("pb"));
+    }
+
+    #[test]
+    fn glob_matcher_handles_negated_character_classes() {
+        let mut negated = SelectionMatcher::new(&["*[!b-d]".to_string()]);
+        assert!(negated.matches("pa"));
+        assert!(negated.matches("p!"));
+        assert!(!negated.matches("pc"));
+        let mut caret_negated = SelectionMatcher::new(&["*[^x]".to_string()]);
+        assert!(!caret_negated.matches("px"));
+        assert!(caret_negated.matches("p^"));
+        assert!(caret_negated.matches("py"));
     }
 }
