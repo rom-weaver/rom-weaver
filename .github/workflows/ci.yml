@@ -371,6 +371,7 @@ jobs:
           node --test
           scripts/markdownlint-no-soft-line-breaks.test.mjs
           scripts/pre-push.test.mjs
+          scripts/quality-deep-plan.test.mjs
           scripts/quality-diff-coverage.test.mjs
           scripts/quality-fuzz.test.mjs
           scripts/quality-kani.test.mjs
@@ -517,6 +518,7 @@ jobs:
         if: matrix.signal == 'mutation'
         env:
           QUALITY_BASE: ${{ needs.changes.outputs.mutation_base || needs.changes.outputs.last_nightly_sha || needs.changes.outputs.pr_base || github.event.before || '' }}
+          QUALITY_MUTATION_JOBS: "1"
         run: |
           if [ -n "$QUALITY_BASE" ] && [ "$QUALITY_BASE" != "0000000000000000000000000000000000000000" ]; then
             mise run quality-mutation diff "$QUALITY_BASE"

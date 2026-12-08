@@ -50,7 +50,12 @@ export function mutationSummary(report) {
   };
 }
 
-export function mutationArgs({ diff, output, list = false, shard }) {
+// Leave 30 minutes of headroom inside the 360-minute CI shard timeout for setup and artifact upload.
+const SUBPROCESS_TIMEOUT_MS = 330 * 60 * 1000;
+
+export function mutationArgs({ diff, output, list = false, shard, jobs = "2" }) {
+  const jobCount = String(jobs);
+  if (!/^[1-9]\d*$/u.test(jobCount)) throw new Error("Mutation jobs must be a positive integer");
   const args = [
     "mutants",
     "--config",
@@ -58,7 +63,7 @@ export function mutationArgs({ diff, output, list = false, shard }) {
     "--output",
     output,
     "--jobs",
-    "2",
+    jobCount,
     "--timeout",
     "120",
     "--build-timeout",
@@ -79,6 +84,7 @@ export function runMutation(
   argv,
   run = spawnSync,
   output = path.resolve(".agent/quality-mutation"),
+  env = process.env,
 ) {
   const [mode = "broad", base = "origin/main"] = argv;
   if (!["broad", "diff", "list"].includes(mode))
@@ -119,17 +125,18 @@ export function runMutation(
       output,
       list: mode === "list",
       shard: mode === "broad" && argv[1] ? argv[1] : undefined,
+      jobs: env.QUALITY_MUTATION_JOBS ?? "2",
     }),
     {
       stdio: "inherit",
       env: {
-        ...process.env,
-        CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "4",
+        ...env,
+        CARGO_BUILD_JOBS: env.CARGO_BUILD_JOBS ?? "4",
         TMPDIR: output,
         TMP: output,
         TEMP: output,
       },
-      timeout: 3 * 60 * 60 * 1000,
+      timeout: SUBPROCESS_TIMEOUT_MS,
     },
   );
   if (result.error || result.signal || result.status === null) {

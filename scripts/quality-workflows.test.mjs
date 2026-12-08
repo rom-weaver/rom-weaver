@@ -122,7 +122,6 @@ test("nightly and deep quality lanes remain bounded and upload artifacts", () =>
     assert.ok(job.steps.some((step) => step.uses?.startsWith("actions/upload-artifact@")));
   }
   assert.deepEqual(deep.jobs.assurance.strategy.matrix.signal, [
-    "mutation",
     "fuzz",
     "sanitizer",
     "miri",
@@ -133,23 +132,25 @@ test("nightly and deep quality lanes remain bounded and upload artifacts", () =>
   assert.deepEqual(deep.on.schedule, [{ cron: "0 8 * * 6" }]);
 });
 
-test("the weekly schedule and a full dispatch run every mutation shard, 20 at a time, in place of the single mutation leg", () => {
+test("deep mutation plans shards dynamically, runs 1 worker per runner, and supports mutation-only dispatches", () => {
+  const plan = deep.jobs["plan-mutation"];
+  assert.ok(plan.steps.some((step) => step.run?.includes("scripts/quality-deep-plan.mjs")));
   const sweep = deep.jobs["mutation-sweep"];
-  assert.deepEqual(
-    sweep.strategy.matrix.shard,
-    Array.from({ length: 64 }, (_, index) => index),
-  );
+  assert.equal(sweep.needs, "plan-mutation");
+  assert.equal(sweep.strategy.matrix.shard, "${{ fromJSON(needs.plan-mutation.outputs.shards) }}");
   assert.equal(sweep.strategy["max-parallel"], 20);
   assert.equal(sweep["timeout-minutes"], 360);
   assert.match(deep.concurrency.group, /sweep/);
-  assert.equal(
-    sweep.if,
-    "github.event_name == 'schedule' || inputs.mutation_shard == 'all'",
-  );
-  const single = deep.jobs.assurance.steps.find((step) => step.id === "mutation");
-  assert.ok(single.if.includes("github.event_name != 'schedule'"));
-  assert.ok(single.if.includes("inputs.mutation_shard != 'all'"));
-  assert.ok(sweep.steps.some((step) => step.run?.includes('quality-mutation broad "${{ matrix.shard }}/64"')));
+  assert.match(deep.concurrency.group, /inputs\.mutation_shard/);
+  const runStep = sweep.steps.find((step) => step.id === "mutation");
+  assert.equal(runStep.env.QUALITY_MUTATION_JOBS, "1");
+  assert.ok(runStep.run.includes('quality-mutation broad "${{ matrix.shard.spec }}"'));
+  assert.ok(sweep.steps.some((step) => step.run?.includes("scripts/quality-summary.mjs")));
+  assert.equal(deep.on.workflow_dispatch.inputs.mutation_only.default, false);
+  assert.ok(deep.jobs.assurance.if.includes("!inputs.mutation_only"));
+  assert.ok(deep.jobs.browser.if.includes("!inputs.mutation_only"));
+  const ciMutation = ci.jobs["quality-analysis"].steps.find((step) => step.id === "mutation");
+  assert.equal(ciMutation.env.QUALITY_MUTATION_JOBS, "1");
 });
 
 test("quality evidence in hidden scratch directories is uploaded", () => {

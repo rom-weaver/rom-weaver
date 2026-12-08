@@ -99,6 +99,33 @@ test("broad mutation sharding is explicit and invalid shards fail", () => {
   assert.throws(() => mutationArgs({ output: "out", shard: "17/16" }), /exceeds/);
 });
 
+test("QUALITY_MUTATION_JOBS overrides cargo-mutants worker count and rejects non-positive values", (context) => {
+  assert.throws(() => mutationArgs({ output: "out", jobs: "0" }), /positive integer/);
+  assert.throws(() => mutationArgs({ output: "out", jobs: "abc" }), /positive integer/);
+  const scratch = path.resolve(".agent/quality-mutation-tests");
+  fs.mkdirSync(scratch, { recursive: true });
+  const output = fs.mkdtempSync(path.join(scratch, "run-"));
+  context.after(() => fs.rmSync(output, { recursive: true, force: true }));
+  let capturedArgs;
+  let capturedOptions;
+  const runner = (_command, args, options) => {
+    capturedArgs = args;
+    capturedOptions = options;
+    fs.mkdirSync(path.join(output, "mutants.out"), { recursive: true });
+    fs.writeFileSync(
+      path.join(output, "mutants.out/outcomes.json"),
+      JSON.stringify({
+        outcomes: [{ scenario: "Baseline", summary: "Success" }, outcome("CaughtMutant")],
+      }),
+    );
+    return { status: 0 };
+  };
+  assert.equal(runMutation(["broad", "1/64"], runner, output, { QUALITY_MUTATION_JOBS: "1" }), 0);
+  const jobsIndex = capturedArgs.indexOf("--jobs");
+  assert.equal(capturedArgs[jobsIndex + 1], "1");
+  assert.equal(capturedOptions.timeout, 330 * 60 * 1000);
+});
+
 for (const result of [
   { status: 7 },
   { status: null, signal: "SIGTERM" },

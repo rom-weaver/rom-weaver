@@ -60,6 +60,7 @@ export const ROOT_LEAF_SCRIPTS = [
   "generate-compressed-disc-sample",
   "markdownlint-no-soft-line-breaks",
   "pre-push",
+  "quality-deep-plan",
   "quality-diff-coverage",
   "quality-fuzz",
   "quality-kani",
