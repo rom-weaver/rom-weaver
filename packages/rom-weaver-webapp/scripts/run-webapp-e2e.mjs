@@ -549,7 +549,7 @@ const expectLegacyRedirect = (source, expected) =>
 const checkLegacyRedirects = (baseUrl) =>
   Promise.all(
     LEGACY_ROUTE_REDIRECTS.flatMap(([legacy, canonical]) =>
-      ["", "/", ".html", "/index.html", ...(legacy === "save-editor" ? [] : [".md"])].map((suffix) => {
+      ["", "/", ".html", "/index.html", ".md"].map((suffix) => {
         const source = new URL(`${legacy}${suffix}?guide=apply&weave=https%3A%2F%2Fexample.com%2Fa.zip`, baseUrl);
         const expected = new URL(`${canonical}${suffix === ".md" ? ".md" : ""}${source.search}`, baseUrl);
         return expectLegacyRedirect(source, expected);

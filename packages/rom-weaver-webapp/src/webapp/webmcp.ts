@@ -33,8 +33,6 @@ const workflowPages = {
   test: "play-rom",
 };
 const routes = [
-  // Save Editor has no indexable SEO route, so it is listed here by hand.
-  { slug: workflowPages["save-editor"], title: "Save Editor", description: "Edit game save files in the browser" },
   ...Object.values(WORKFLOW_SEO_ROUTES).map(({ slug, title, description }) => ({ slug, title, description })),
   ...DOC_SOURCES.map(({ slug, label }) => ({ slug, title: label, description: label })),
 ];
