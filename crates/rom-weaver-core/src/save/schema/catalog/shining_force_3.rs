@@ -151,6 +151,14 @@ fn capacity(scenario: &Scenario) -> Vec<rules::Check> {
 }
 
 fn game((scenario, slot): (&Scenario, usize)) -> GameDefinition {
+    let (id_suffix, name_suffix) = if slot == 0 {
+        (String::new(), String::new())
+    } else {
+        (
+            format!("-slot-{}", slot + 1),
+            format!(", Slot {}", slot + 1),
+        )
+    };
     GameDefinition {
         fields: fields(scenario),
         checksums: vec![ChecksumDefinition {
@@ -171,27 +179,11 @@ fn game((scenario, slot): (&Scenario, usize)) -> GameDefinition {
             ..Default::default()
         },
         ..GameDefinition::new(
-            if slot == 0 {
-                format!("shining-force-3-scenario-{}", scenario.number)
-            } else {
-                format!(
-                    "shining-force-3-scenario-{}-slot-{}",
-                    scenario.number,
-                    slot + 1
-                )
-            },
-            if slot == 0 {
-                format!(
-                    "Shining Force III (Scenario {}, Saturn backup RAM)",
-                    scenario.number
-                )
-            } else {
-                format!(
-                    "Shining Force III (Scenario {}, Saturn backup RAM, Slot {})",
-                    scenario.number,
-                    slot + 1
-                )
-            },
+            format!("shining-force-3-scenario-{}{id_suffix}", scenario.number),
+            format!(
+                "Shining Force III (Scenario {}, Saturn backup RAM{name_suffix})",
+                scenario.number
+            ),
             "saturn".into(),
             scenario.checksum_end,
         )

@@ -108,6 +108,14 @@ fn capacity() -> rules::Check {
 }
 
 fn game(slot: usize) -> GameDefinition {
+    let (id_suffix, name_suffix) = if slot == 0 {
+        (String::new(), String::new())
+    } else {
+        (
+            format!("-slot-{}", slot + 1),
+            format!(", Slot {}", slot + 1),
+        )
+    };
     GameDefinition {
         fields: fields(),
         checksums: vec![ChecksumDefinition {
@@ -124,16 +132,8 @@ fn game(slot: usize) -> GameDefinition {
             ..Default::default()
         },
         ..GameDefinition::new(
-            if slot == 0 {
-                "shining-the-holy-ark".into()
-            } else {
-                format!("shining-the-holy-ark-slot-{}", slot + 1)
-            },
-            if slot == 0 {
-                "Shining the Holy Ark (Saturn backup RAM)".into()
-            } else {
-                format!("Shining the Holy Ark (Saturn backup RAM, Slot {})", slot + 1)
-            },
+            format!("shining-the-holy-ark{id_suffix}"),
+            format!("Shining the Holy Ark (Saturn backup RAM{name_suffix})"),
             "saturn".into(),
             WINDOW_SIZE,
         )
@@ -332,14 +332,15 @@ mod tests {
         }
     }
 
-    /// `count` save files named `HOLY_ARK_{n}`, listed in reverse so the file order differs from the
-    /// name order; file `n` has gold `n * 1000`. The names sort numerically (`_2` before `_10`).
+    /// One save file per name, gold `(position in names + 1) * 1000`. The files sit in the RAM in
+    /// reverse name order (the last name at the lowest block), so reading in block order differs
+    /// from the name order the slots follow.
     fn multi_image(names: &[&'static str], interleave: bool) -> Vec<u8> {
         let files: Vec<TestFile> = names
             .iter()
             .enumerate()
-            .rev()
             .map(|(index, name)| {
+                let position = names.len() - 1 - index;
                 let mut bytes = window();
                 let gold = (index as u32 + 1) * 1000;
                 bytes[GOLD..GOLD + 4].copy_from_slice(&gold.to_be_bytes());
@@ -350,8 +351,8 @@ mod tests {
                 TestFile {
                     name,
                     window: bytes,
-                    first: 1 + index * 100,
-                    data: (index * 100 + 20..index * 100 + 80).collect(),
+                    first: 1 + position * 100,
+                    data: (position * 100 + 20..position * 100 + 80).collect(),
                 }
             })
             .collect();

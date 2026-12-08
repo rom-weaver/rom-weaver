@@ -1,4 +1,6 @@
 use super::*;
+use crate::natural_cmp_by;
+use std::cmp::Ordering;
 
 // Backup RAM directory, file-header, and block-chain rules follow the MIT-licensed Game Tools Collection reader:
 // https://github.com/RyudoSynbios/game-tools-collection/blob/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/utils/common/saturn/backupRam.ts
@@ -159,39 +161,33 @@ impl Entry {
     }
 }
 
-/// Orders names bytewise, except that digit runs compare as numbers (upstream `localeCompare` with
-/// `numeric`).
-fn natural_order(left: &[u8], right: &[u8]) -> std::cmp::Ordering {
-    let (mut left, mut right) = (left, right);
-    while let (Some(a), Some(b)) = (left.first(), right.first()) {
-        if a.is_ascii_digit() && b.is_ascii_digit() {
-            let run = |bytes: &[u8]| {
-                bytes
-                    .iter()
-                    .take_while(|byte| byte.is_ascii_digit())
-                    .count()
-            };
-            let (a_len, b_len) = (run(left), run(right));
-            let trim = |digits: &[u8]| {
-                let zeros = digits.iter().take_while(|byte| **byte == b'0').count();
-                digits[zeros..].to_vec()
-            };
-            let (a_num, b_num) = (trim(&left[..a_len]), trim(&right[..b_len]));
-            let order = a_num
-                .len()
-                .cmp(&b_num.len())
-                .then_with(|| a_num.cmp(&b_num));
-            if order.is_ne() {
-                return order;
-            }
-            (left, right) = (&left[a_len..], &right[b_len..]);
-        } else if a != b {
-            return a.cmp(b);
-        } else {
-            (left, right) = (&left[1..], &right[1..]);
+/// ICU root collation order of ASCII punctuation and symbols, all of which sort before digits.
+const PUNCTUATION_ORDER: &[u8] = b" _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
+
+/// Orders names like upstream `getRegionSaves`, `a.localeCompare(b, "en", { numeric: true })`
+/// (`src/lib/utils/common/saturn/backupRam.ts` in the upstream save-transfer companion), for ASCII: punctuation,
+/// then digits, then letters compared case-insensitively; digit runs compare as numbers. Names
+/// equal that way put lowercase before uppercase at the first differing letter.
+fn collation_order(left: &[u8], right: &[u8]) -> Ordering {
+    let rank = |byte: u8| -> u16 {
+        match PUNCTUATION_ORDER.iter().position(|punct| *punct == byte) {
+            Some(at) => at as u16,
+            None if byte.is_ascii_digit() => 100,
+            None => 200 + u16::from(byte.to_ascii_lowercase()),
         }
-    }
-    left.len().cmp(&right.len())
+    };
+    natural_cmp_by(left, right, |a, b| rank(a).cmp(&rank(b))).then_with(|| {
+        left.iter()
+            .zip(right)
+            .find(|(a, b)| a != b)
+            .map_or(Ordering::Equal, |(a, _)| {
+                if a.is_ascii_lowercase() {
+                    Ordering::Less
+                } else {
+                    Ordering::Greater
+                }
+            })
+    })
 }
 
 /// How many files whose `window` bytes fit in the 511 usable blocks, the most slots a game can have.
@@ -234,7 +230,7 @@ impl SaturnBackupFile {
                     .any(|part| part == name.as_bytes())
             })
             .collect();
-        matches.sort_by(|left, right| natural_order(&left.name, &right.name));
+        matches.sort_by(|left, right| collation_order(&left.name, &right.name));
         if slot >= matches.len() {
             return FileLookup::Missing;
         }
@@ -459,10 +455,42 @@ mod tests {
     }
 
     #[test]
-    fn names_order_numerically_and_capacity_bounds_slots() {
-        use std::cmp::Ordering::{Greater, Less};
-        assert_eq!(natural_order(b"A_2", b"A_10"), Less);
-        assert_eq!(natural_order(b"A_10", b"A_9"), Greater);
+    fn names_order_like_upstream_locale_compare() {
+        // `node -e` over these names with `a.localeCompare(b, "en", { numeric: true })`.
+        let expected = [
+            "_X",
+            "1X",
+            "a",
+            "A",
+            "A 1",
+            "A_2",
+            "A_9",
+            "A_10",
+            "A-1",
+            "A.1",
+            "A1",
+            "ab",
+            "aB",
+            "Ab",
+            "AB",
+            "B",
+            "HOLY_ARK__",
+            "HOLY_ARK_1",
+            "HOLY_ARK_A",
+            "SF3__",
+            "SF3_9",
+            "SF3_10",
+            "SFORCE31_a",
+            "SFORCE31_B",
+            "ZZ@",
+            "ZZ#",
+            "ZZ~",
+            "ZZ$",
+        ];
+        let mut names = expected;
+        names.reverse();
+        names.sort_by(|left, right| collation_order(left.as_bytes(), right.as_bytes()));
+        assert_eq!(names, expected);
         assert_eq!(max_files(0x3288), 2);
         assert_eq!(max_files(0x3f98), 1);
         assert_eq!(max_files(0xbdc), 9);

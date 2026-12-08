@@ -51,8 +51,8 @@ pub struct Runtime {
     /// Four-byte note serial. When set, a Controller Pak input is read through the note that
     /// carries it; any other input is a raw save.
     pub controller_pak: Option<String>,
-    /// Save file name text. When set, the game is read through the one Saturn internal backup RAM
-    /// file whose name contains it; any other input is rejected.
+    /// Save file name text. When set, the game is read through a Saturn internal backup RAM file
+    /// whose name contains it (`saturn_backup_slot` picks which); any other input is rejected.
     pub saturn_backup_file: Option<String>,
     /// With `saturn_backup_file`: which matching file (0-based, ordered by name) the game reads. Each
     /// file is one slot, as upstream treats them.
