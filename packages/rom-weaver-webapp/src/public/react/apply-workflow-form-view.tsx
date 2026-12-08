@@ -271,7 +271,7 @@ const getWeaveSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer
  * ui/patchStack/output/notice/dialog controllers ApplyPatchForm wires up.
  */
 
-/** Full registry support, listed in the 0x01 info popover. */
+/** Full registry support, listed in the step 1 info popover. */
 const getApplySupportedFiles = (localizer: ReturnType<typeof useUiLocalizer>) =>
   [
     { extensions: ROM_FILE_EXTENSIONS, label: localizer.message("ui.apply.fileTypes.roms") },
@@ -650,9 +650,9 @@ function ApplyWorkflowFormView({
       })),
     ) ||
     null;
-  // The per-patch header state in 0x03 decides the cheat guard; neither the
+  // The per-patch header state in step 3 decides the cheat guard; neither the
   // cheat card nor the header select keeps a copy of it. The output header in
-  // 0x04 is applied after the cheats bake, so it never moves a write.
+  // step 4 is applied after the cheats bake, so it never moves a write.
   // The request sends a decided auto resolution as an explicit mode, so the
   // guard reads the same value the controller will send.
   const cheatHeaderStripConflict = getCheatHeaderStripConflict({
@@ -854,7 +854,7 @@ function ApplyWorkflowFormView({
   useEffect(() => {
     if (dropStarted && workflowHasContent) setDropStarted(false);
   }, [dropStarted, workflowHasContent]);
-  // A checksum match fills the bench the way a patches-only weave does: 0x02
+  // A checksum match fills the bench the way a patches-only weave does: step 2
   // already knows which ROM it wants, so the whole run is laid out around it.
   const workflowEmpty = !(workflowHasContent || dropStarted || manualRomLookup);
   usePendingCardMorph(pendingDrops.length, romInputs.length + patches.length);
@@ -864,7 +864,7 @@ function ApplyWorkflowFormView({
   // just when the whole workflow is - so loading only a ROM (or only patches)
   // still shows the other section's prompt instead of a bare
   // header.
-  /* Patches without a ROM leave 0x02 empty and the hero gone, so the search
+  /* Patches without a ROM leave step 2 empty and the hero gone, so the search
      the hero carried follows the gap here as an island: the ROM can still be
      named before it exists. It leaves once a match or a derived check answers. */
   const romNeedsInput = (
@@ -1009,7 +1009,7 @@ function ApplyWorkflowFormView({
             <ApplyDropAfter pendingDrops={pendingDrops} />
             {dropError ? <Notice level="error">{dropError}</Notice> : null}
             {/* Apply keeps the search available without competing with the
-                primary file-drop action. The form moves to 0x02 after a match. */}
+                primary file-drop action. The form moves to step 2 after a match. */}
             {canSearchRom && workflowEmpty ? (
               <RomSearch localizer={localizer} lookup={romLookup} sampleChecksum="46df91ad" />
             ) : null}
@@ -1052,14 +1052,14 @@ function ApplyWorkflowFormView({
       {workflowEmpty && !createPage ? (
         <GhostSteps
           steps={[
-            { num: "0x02", title: localizer.message("ui.step.rom") },
+            { num: "2", title: localizer.message("ui.step.rom") },
             {
-              num: "0x03",
+              num: "3",
               title: localizer.message(weavePage ? "ui.step.patches" : "ui.step.patchesCheats"),
             },
             ...(weavePage
-              ? [{ num: "0x04", title: localizer.message("ui.step.weave") }]
-              : [{ num: "0x04", title: localizer.message("ui.step.apply") }]),
+              ? [{ num: "4", title: localizer.message("ui.step.weave") }]
+              : [{ num: "4", title: localizer.message("ui.step.apply") }]),
           ]}
         />
       ) : (
@@ -1127,7 +1127,7 @@ function ApplyWorkflowFormView({
                 />
               </>
             }
-            num="0x02"
+            num="2"
             title={localizer.message(createPage ? "ui.step.original" : "ui.step.rom")}
             woven={wovenSteps}
           />
@@ -1221,7 +1221,7 @@ function ApplyWorkflowFormView({
               }
               meta={renderApplyTimingMeta(applyDone, localizer, outputState.applyTiming, outputState.compressTiming)}
               notice={outputNotice}
-              num="0x04"
+              num="4"
               secondary={
                 <>
                   {weaveSecondaryJob}
@@ -1235,7 +1235,7 @@ function ApplyWorkflowFormView({
           {createPage && combinedPatch ? (
             <WorkflowOutputStep
               {...combinedPatch.outputProps}
-              num="0x04"
+              num="4"
               title={localizer.message("ui.combinedPatch.title")}
               id="rom-weaver-combined-patch-output"
               notice={

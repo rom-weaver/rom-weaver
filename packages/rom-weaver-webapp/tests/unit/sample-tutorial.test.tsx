@@ -710,7 +710,7 @@ describe("sample tutorial step card", () => {
     STEPS[1] as SampleTutorialStep,
   ];
 
-  it("numbers the step in the beacon and kicker and shows its Try it action", () => {
+  it("numbers the step in the kicker and shows its Try it action", () => {
     render(
       <div className="rw-app">
         <TutorialSection id="tutorial-first" label="First drawer" />
@@ -727,8 +727,7 @@ describe("sample tutorial step card", () => {
       </div>,
     );
 
-    expect(document.querySelector(".sample-tutorial-beacon")?.textContent).toBe("0x01");
-    expect(document.querySelector(".sample-tutorial-kicker")?.textContent).toBe("Practice run, step 1 of 2");
+    expect(document.querySelector(".sample-tutorial-kicker")?.textContent).toBe("Step 1 of 2");
     expect(document.querySelectorAll(".sample-tutorial-pips i")).toHaveLength(2);
     expect(document.querySelector(".sample-tutorial-pips [data-state='current']")).toBe(
       document.querySelector(".sample-tutorial-pips i"),
@@ -900,14 +899,14 @@ describe("sample tutorial step card", () => {
 
     expect(screen.queryByRole("heading", { name: "Choose how much to see" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Second section" })).toBeTruthy();
-    expect(document.querySelector(".sample-tutorial-kicker")?.textContent).toBe("Practice run, step 1 of 1");
+    expect(document.querySelector(".sample-tutorial-kicker")?.textContent).toBe("Step 1 of 1");
   });
 
   it("folds the view explanation into a card's own step", async () => {
     render(viewWorkbench(false, true, mergedViewSteps));
 
     expect(screen.getByRole("heading", { name: "First section" })).toBeTruthy();
-    expect(document.querySelector(".sample-tutorial-kicker")?.textContent).toBe("Practice run, step 1 of 2");
+    expect(document.querySelector(".sample-tutorial-kicker")?.textContent).toBe("Step 1 of 2");
     expect(screen.getByText(/^Check the first section\. You're in Simple view/)).toBeTruthy();
     expect(document.querySelector(".sample-tutorial-compare")).toBeTruthy();
     expect(screen.getByText(/Switch to Detailed/)).toBeTruthy();
@@ -919,7 +918,7 @@ describe("sample tutorial step card", () => {
     render(viewWorkbench(false, false, mergedViewSteps));
 
     expect(screen.getByRole("heading", { name: "First section" })).toBeTruthy();
-    expect(document.querySelector(".sample-tutorial-kicker")?.textContent).toBe("Practice run, step 1 of 2");
+    expect(document.querySelector(".sample-tutorial-kicker")?.textContent).toBe("Step 1 of 2");
     expect(screen.getByText("Check the first section.")).toBeTruthy();
     expect(screen.queryByText(/You're in Simple view/)).toBeNull();
     expect(document.querySelector(".sample-tutorial-compare")).toBeNull();

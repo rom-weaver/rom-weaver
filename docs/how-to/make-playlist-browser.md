@@ -18,7 +18,7 @@ Make playlist lists every disc of a multi-disc game in an `.m3u` file. An emulat
 
 ## Download the playlist and discs as a ZIP
 
-The page has two steps: **0x01 Inputs** and **0x02 Output**. The ZIP holds the playlist and copies of the discs. The discs you picked are not changed.
+The page has two steps: **Inputs** and **Output**. The ZIP holds the playlist and copies of the discs. The discs you picked are not changed.
 
 The ZIP also holds the track files their `.cue` or `.gdi` sheets name. A LibCrypt `.sbi` that shares a disc's name goes in too. Other files in the folder are left out.
 

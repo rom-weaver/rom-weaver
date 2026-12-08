@@ -248,7 +248,7 @@ const TrimOutputAction = ({
           : null
     }
   >
-    {mode === "restore" ? "RESTORE & DOWNLOAD" : "TRIM & DOWNLOAD"}
+    {mode === "restore" ? "Restore & download" : "Trim & download"}
   </OutputRunAction>
 );
 
@@ -1406,7 +1406,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
         />
       </>
     ),
-    num: "0x03",
+    num: "3",
     nameSource: identifiedOutputTitle
       ? {
           identifiedName: identifiedOutputTitle,
@@ -1505,7 +1505,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
       ),
       items: sourceItems,
       notice: sourceNotice,
-      num: "0x02",
+      num: "2",
       title: "ROM",
     },
   });

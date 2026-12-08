@@ -926,8 +926,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   padding: var(--sp-2xs) var(--sp-s);
   font-size: 0.62rem;
   color: var(--ink-4);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 .rw-app .sample-tutorial-start-action {
   display: flex;
@@ -1064,6 +1062,7 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   bottom: calc(var(--dock-h, max(0px, env(safe-area-inset-bottom))) + 18px);
   z-index: 1004;
   display: grid;
+  /* Column 1 is a deliberately empty gutter that sets the copy's line length. */
   grid-template-columns: 48px minmax(0, 1fr);
   gap: var(--sp-l);
   width: min(720px, calc(100vw - 2 * var(--gutter)));
@@ -1143,21 +1142,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   pointer-events: none;
   opacity: 0;
 }
-.rw-app .sample-tutorial-beacon {
-  display: grid;
-  grid-column: 1;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  font-weight: 850;
-  color: var(--thread-text);
-  letter-spacing: -0.04em;
-  background: color-mix(in oklab, var(--thread) 14%, var(--well));
-  border: 1px solid color-mix(in oklab, var(--thread) 72%, var(--seam-strong));
-  border-radius: var(--r-s);
-}
 .rw-app .sample-tutorial-copy-area {
   grid-column: 2;
 }
@@ -1190,11 +1174,9 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   background: var(--thread);
 }
 .rw-app .sample-tutorial-kicker {
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--thread-text);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .rw-app .sample-tutorial-copy h2 {
   margin: 0 0 var(--sp-xs);
@@ -1226,8 +1208,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   font-size: 0.64rem;
   font-style: normal;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .rw-app .sample-tutorial-try b {
   color: var(--thread-text);
@@ -1485,7 +1465,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
      names the current view and what the other one adds. A step with a Try it
      folds its body and practice-file extras behind More, so the card leaves
      the row most of the screen. */
-  .rw-app .sample-tutorial-beacon,
   .rw-app .sample-tutorial-action-label,
   .rw-app .sample-tutorial-action-list,
   .rw-app .sample-tutorial-actions .sample-tutorial-end-hint,
@@ -1572,16 +1551,15 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   height: 16px;
   color: var(--thread-text);
 }
-.rw-app .needs-input .hexref {
+.rw-app .needs-input .stepref {
   font-weight: 700;
   color: var(--thread-text);
-  letter-spacing: 0.04em;
 }
 
 /* ═══ ghost steps ═══
    preview of the stages the bench grows once files land - the empty page
-   shows the whole journey as one "Next:" line: mono thread-accent hex numbers
-   beside ink titles, previewing the real 0x0N headings. Input steps join with
+   shows the whole journey as one "Next:" line: thread-accent step numbers
+   beside ink titles, previewing the real step headings. Input steps join with
    "+", the arrow marks the final step they flow into. Purely decorative;
    shared by every viewport. */
 /* air between the live drop hero above and the upcoming-steps line */
@@ -1618,7 +1596,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   font-size: 0.74rem;
   font-weight: 650;
   color: var(--thread-text);
-  letter-spacing: 0.06em;
 }
 .rw-app .ghost-next .ghost-next-title {
   font-size: 0.76rem;

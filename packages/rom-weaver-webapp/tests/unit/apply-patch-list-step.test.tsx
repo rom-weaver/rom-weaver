@@ -103,7 +103,7 @@ describe("ApplyPatchListStep", () => {
 
     expect(container.querySelector("#rom-weaver-row-patch-stack")).toBeTruthy();
     expect(container.textContent).toContain("Drop a patch here");
-    expect(container.querySelector(".step-num")?.textContent).toBe("0x03");
+    expect(container.querySelector(".step-num")?.textContent).toBe("3");
   });
 
   it("renders patch metadata, verification details, chain warnings, and disabled totals", () => {

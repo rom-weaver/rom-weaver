@@ -66,8 +66,8 @@ const SAVE_SUPPORTED_FILES = [
 ] as const;
 const SAVE_ACCEPT = `${SAVE_SUPPORTED_FILES.flatMap((group) => group.extensions.map((extension) => `.${extension}`)).join(",")},application/octet-stream`;
 const GHOST_STEPS = [
-  { num: "0x02", titleId: "ui.saves.editor.step.fields" },
-  { num: "0x03", titleId: "ui.cheats.write" },
+  { num: "2", titleId: "ui.saves.editor.step.fields" },
+  { num: "3", titleId: "ui.cheats.write" },
 ] as const;
 /* Titles for the id segments the Rust handlers emit; anything else is capitalized. */
 const GROUP_TITLES: Record<string, string> = {
@@ -1153,7 +1153,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         inputId="save-editor-input-picker"
         lead={{ line1: "ui.hero.saveThesis", description: "ui.hero.saveDescription" }}
         multiple={false}
-        num="0x01"
+        num="1"
         onFiles={(files) => {
           const selected = files.at(-1);
           if (selected) selectSource(selected);
@@ -1173,7 +1173,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 ? localizer.message("ui.saves.editor.pending", { count: pendingChanges.length })
                 : undefined
             }
-            num="0x02"
+            num="2"
             title={localizer.message("ui.saves.editor.step.fields")}
             woven={pendingChanges.length > 0}
           >
@@ -1238,7 +1238,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
               </Notice>
             ) : null}
           </StepSection>
-          <StepSection num="0x03" title={localizer.message("ui.cheats.write")} woven={!!output}>
+          <StepSection num="3" title={localizer.message("ui.cheats.write")} woven={!!output}>
             {pendingChanges.length ? (
               <ul aria-live="polite" className="save-editor-ledger">
                 {pendingChanges.map(({ field, next, original }) => (

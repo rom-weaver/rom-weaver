@@ -121,8 +121,6 @@
   display: block;
   font-size: 0.72rem;
   color: var(--ink);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 .rw-app .info-support .mono {
   font-size: 0.72rem;

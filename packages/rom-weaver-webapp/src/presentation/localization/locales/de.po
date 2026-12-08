@@ -701,7 +701,7 @@ msgstr "Füge mehrere Patches hinzu, um sie der Reihe nach anzuwenden, oder füg
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyCheatsDescription"
-msgstr "Füge unterstützte Cheat-Codes zu deinem ROM hinzu und lade das modifizierte Spiel herunter. Die Dateien bleiben auf deinem Gerät."
+msgstr "Füge unterstützte Cheat-Codes zu deinem ROM hinzu und lade das modifizierte Spiel herunter."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -876,7 +876,7 @@ msgstr "Trotz beschädigter Prüfsumme der Patch-Datei anwenden (die ROM wird eb
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyDescription"
-msgstr "Wende BPS-, IPS-, UPS- und xdelta-Patches an. Öffne Archive, wende Patches der Reihe nach an und wähle dein Ausgabeformat. Deine Dateien bleiben auf deinem Gerät."
+msgstr "Wende BPS-, IPS-, UPS- und xdelta-Patches an. Öffne Archive, wende Patches der Reihe nach an und wähle dein Ausgabeformat."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -972,6 +972,11 @@ msgstr "Archivtyp"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.fileTypes.archives"
 msgstr "Archive und Container"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.local"
+msgstr "Archive und komprimierte Disc-Images werden geöffnet, damit du die enthaltenen Dateien auswählen kannst."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1211,7 +1216,7 @@ msgstr "Berechne für jede Datei einen Fingerabdruck, um zu sehen, ob sie übere
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.checksumDescription"
-msgstr "Wähle Prüfsummen für jede Datei. Die automatische Extraktion öffnet Archive und Container. Alles läuft lokal in deinem Browser."
+msgstr "Wähle Prüfsummen für jede Datei. Die automatische Extraktion öffnet Archive und Container."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1621,7 +1626,7 @@ msgstr "Wählen Sie das benötigte Spiel"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.validationMismatchOverride"
-msgstr "Wähle die ROM, für die dieser Patch erstellt wurde, oder aktiviere in Schritt 0x04 „Trotz abweichender Patch- und ROM-Prüfung anwenden“."
+msgstr "Wähle die ROM, für die dieser Patch erstellt wurde, oder aktiviere in Schritt 4 „Trotz abweichender Patch- und ROM-Prüfung anwenden“."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1796,7 +1801,7 @@ msgstr "Komprimiere ISO-, BIN/CUE- oder GDI-Disc-Images zu CHD, einem Format, da
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.compressDescription"
-msgstr "Erstelle ZIP- oder 7z-Archive aus deinen Dateien. Komprimiere kompatible Disc-Abbilder und ROMs zu CHD, RVZ oder Z3DS. Alles läuft lokal in deinem Browser."
+msgstr "Erstelle ZIP- oder 7z-Archive aus deinen Dateien. Komprimiere kompatible Disc-Abbilder und ROMs zu CHD, RVZ oder Z3DS."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2416,7 +2421,7 @@ msgstr "Spielstand zum Bearbeiten hier ablegen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.body"
-msgstr "Lege hier ein ROM und seine Patches ab: einzelne Dateien, einen ganzen Ordner, ein ZIP- oder 7z-Archiv oder ein Weave. Oder wähle Dateien hinzufügen, um sie auszuwählen. rom-weaver erkennt jede Datei und legt sie auf die passende Karte. Nichts verlässt deinen Browser."
+msgstr "Lege hier ein ROM und seine Patches ab: einzelne Dateien, einen Ordner, ein ZIP- oder 7z-Archiv oder ein Weave. rom-weaver legt jede Datei auf die passende Karte."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2521,7 +2526,7 @@ msgstr "Bearbeitet"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.info"
-msgstr "Die Bearbeitung läuft lokal und verändert nie die Datei, die du hinzufügst. Verwende einen rohen Spielstand, keinen Emulator-Savestate. Ein neuer Pokémon-Spielstand braucht als Vorlage einen vom Spiel erstellten Spielstand."
+msgstr "Die Bearbeitung verändert nie die Datei, die du hinzufügst. Verwende einen rohen Spielstand, keinen Emulator-Savestate. Ein neuer Pokémon-Spielstand braucht als Vorlage einen vom Spiel erstellten Spielstand."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2602,11 +2607,6 @@ msgstr "Jeder Befehl kann zeilengetrenntes JSON für Skripte ausgeben."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
 msgstr "Jedes Ergebnis ist eine neue Datei."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.filesStayDescription"
-msgstr "Die Webapp nutzt dieselbe Engine wie die CLI, kompiliert nach WebAssembly und ausgeführt in Worker-Threads. Es gibt keinen Server, an den Daten gesendet werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2767,6 +2767,11 @@ msgstr "Dateien"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.groupFiles"
 msgstr "Dateien"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.filesStayDescription"
+msgstr "Dateien werden auf deinem Gerät gelesen und gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4695,11 +4700,6 @@ msgstr "Anleitungsschritte"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tutorial.step"
-msgstr "Übungsdurchlauf · Schritt {step} von {total}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.start"
 msgstr "Mit Beispieldateien üben"
 
@@ -5770,6 +5770,11 @@ msgstr "Bei {page} bleiben"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.tutorial.step"
+msgstr "Schritt {step} von {total}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.unload"
 msgstr "Stoppen und entladen"
 
@@ -6546,7 +6551,7 @@ msgstr "Mach aus unterstützten Cheats eine Patch-Datei. Beim Anwenden schreibt 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.createCheatsDescription"
-msgstr "Erstelle aus unterstützten Cheat-Codes einen Patch für dein ROM. Die Dateien bleiben auf deinem Gerät."
+msgstr "Erstelle aus unterstützten Cheat-Codes einen Patch für dein ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6606,7 +6611,7 @@ msgstr "Unbekannte Patch-Ausgabe ({patch})"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.loading"
-msgstr "Ein winziges ROM und zwei Patches werden entpackt und geprüft. Nichts verlässt deinen Browser."
+msgstr "Ein winziges ROM und zwei Patches werden entpackt und geprüft."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7027,11 +7032,6 @@ msgstr "Deine Sammlung gehört dir. Das Werkzeug sollte sich so verhalten."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.readyTryIt"
 msgstr "Deine Dateien sind da. Mit Weiter siehst du sie dir an."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.compress.local"
-msgstr "Deine Dateien bleiben in diesem Browser. Archive und komprimierte Disc-Images werden geöffnet, damit du die enthaltenen Dateien auswählen kannst."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -67,7 +67,7 @@ it("offers the optional ROM drop zone beside a checksum match", async () => {
   await searchChecksum(container, "abcd1234");
 
   expect(container.textContent).toContain("Metroid Fusion (USA)");
-  // 0x01 owns every input, so the match turns its add row into the verify path.
+  // Step 1 owns every input, so the match turns its add row into the verify path.
   expect(container.textContent).toContain("Add the ROM to verify it");
   expect(container.textContent).toContain("Optional - the match above stands on its own");
   expect(container.querySelector(".ghost-steps")).toBeNull();
@@ -137,7 +137,7 @@ it("clearing the expectation clears the lookup", async () => {
   expect(container.querySelector(".ghost-steps")).not.toBeNull();
 });
 
-it("keeps the hero while a checksum is typed and moves the search into 0x02 on a match", async () => {
+it("keeps the hero while a checksum is typed and moves the search into step 2 on a match", async () => {
   const { container } = render(<IdentifyForm />);
   expect(container.querySelector(".unified-drop-step--hero")).not.toBeNull();
 

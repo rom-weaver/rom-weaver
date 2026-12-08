@@ -24,10 +24,10 @@ A ZIP or 7z that holds either file works as it is.
 ## Apply the BPS patch
 
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
-2. Drop the ROM and the `.bps` file into **0x01 Inputs**, or choose **Add files**.
+2. Drop the ROM and the `.bps` file into **Inputs**, or choose **Add files**.
 3. Wait for **Checksumming** to finish.
 4. Read the **Checks** line on the patch card. It should show **BPS** and a check mark.
-5. Choose **APPLY & DOWNLOAD** and save the patched ROM.
+5. Choose **Apply & download** and save the patched ROM.
 
 The download is named after the ROM and the patch, such as `game [hack].sfc`. Your original ROM stays unchanged. [Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) covers the filename, ZIP or 7z output, and other options.
 
@@ -47,9 +47,9 @@ Apply compares the patched ROM last, and stops with an error if it differs.
 
 ## If the checks fail
 
-With the wrong ROM, the patch card shows **Checks failed** (**Input checks do not match the ROM**). **APPLY & DOWNLOAD** stays blocked. Open **Checks** on the ROM card, or **Input** under **Checks** on the patch card. Compare your ROM's **Computed** CRC32 with the **Expected** CRC32.
+With the wrong ROM, the patch card shows **Checks failed** (**Input checks do not match the ROM**). **Apply & download** stays blocked. Open **Checks** on the ROM card, or **Input** under **Checks** on the patch card. Compare your ROM's **Computed** CRC32 with the **Expected** CRC32.
 
-The usual causes are the wrong region or revision, or a copy that is already patched. Find the ROM with the expected CRC32 and drop it into **0x01 Inputs**; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
+The usual causes are the wrong region or revision, or a copy that is already patched. Find the ROM with the expected CRC32 and drop it into **Inputs**; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
 
 **Apply anyway despite patch and ROM check mismatch** skips the check. It does not repair the ROM, so the result may not work.
 

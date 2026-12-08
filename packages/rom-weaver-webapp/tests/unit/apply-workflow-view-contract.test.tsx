@@ -266,9 +266,9 @@ describe("apply workflow view - empty bench", () => {
   beforeEach(() => window.history.replaceState(null, "", "/apply-patch"));
   afterEach(() => vi.unstubAllGlobals());
 
-  it("renders only the 0x01 hero", () => {
+  it("renders only the step 1 hero", () => {
     const { container } = renderView({ ui: createEmptyPatcherUiState() });
-    // 0x01 hero with the stable unified-input id
+    // Step 1 hero with the stable unified-input id
     expect(container.querySelector("section.step.is-input.is-empty")).toBeTruthy();
     expect(container.querySelector("#rom-weaver-input-file-unified")).toBeTruthy();
     expect(container.querySelector(".drop.hero .formats")).toBeNull();
@@ -281,7 +281,7 @@ describe("apply workflow view - empty bench", () => {
     expect(document.querySelector(".sample-tutorial-dialog")).toBeNull();
     // The remaining workflow is progressively disclosed after staging begins.
     const numbers = Array.from(container.querySelectorAll(".step-num")).map((el) => el.textContent);
-    expect(numbers).toEqual(["0x01"]);
+    expect(numbers).toEqual(["1"]);
     expect(container.querySelector("#rom-weaver-input-output-file-name")).toBeNull();
   });
 
@@ -382,9 +382,9 @@ describe("apply workflow view - empty bench", () => {
     expect(container.querySelector(".drop.hero")).toBeNull();
     expect(container.querySelector(".ghost-steps")).toBeNull();
     const numbers = Array.from(container.querySelectorAll(".step-num")).map((el) => el.textContent);
-    expect(numbers).toEqual(["0x01", "0x02", "0x03", "0x04"]);
+    expect(numbers).toEqual(["1", "2", "3", "4"]);
     expect(container.querySelector("#rom-weaver-weave-rom-expectation")?.textContent).toContain("Metroid Fusion (USA)");
-    // The search moves into 0x02 as the refine row, keeping what was typed.
+    // The search moves into step 2 as the refine row, keeping what was typed.
     const romStep = container.querySelector("#rom-weaver-row-file-rom") as HTMLElement;
     const refine = romStep.querySelector("#rom-weaver-rom-search-form") as HTMLElement;
     expect(refine.classList.contains("identify-search--compact")).toBe(true);
@@ -464,7 +464,7 @@ describe("apply workflow view - empty bench", () => {
     await vi.waitFor(() => expect(view.container.querySelector("#rom-weaver-weave-rom-expectation")).toBeNull());
   });
 
-  it("keeps the checksum search open in 0x02 while patches wait for a ROM", async () => {
+  it("keeps the checksum search open in step 2 while patches wait for a ROM", async () => {
     lookupExpectedRom.mockResolvedValue({
       matches: [
         {
@@ -2084,7 +2084,7 @@ describe("apply workflow view - weave controls", () => {
     expect(job?.querySelector("#rom-weaver-button-export-weave")).toBeTruthy();
   });
 
-  it("presents Weave as 0x04 with Apply as its optional alternate job", () => {
+  it("presents Weave as step 4 with Apply as its optional alternate job", () => {
     const exported = weaveExport();
     const setOutputCompression = vi.fn();
     const rom = romRow("game.nes");
@@ -2117,7 +2117,7 @@ describe("apply workflow view - weave controls", () => {
 
     const job = container.querySelector("#rom-weaver-weave-job");
     const applyJob = container.querySelector("#rom-weaver-apply-job");
-    expect(job?.querySelector(".step-num")?.textContent).toBe("0x04");
+    expect(job?.querySelector(".step-num")?.textContent).toBe("4");
     expect(job?.querySelector(".step-title")?.textContent).toBe("Weave");
     expect(job?.querySelector("#rom-weaver-input-weave-file-name")).toBeTruthy();
     expect(job?.querySelector("#rom-weaver-weave-export-format")).toBeTruthy();
@@ -2134,17 +2134,17 @@ describe("apply workflow view - weave controls", () => {
     expect(job?.contains(applyJob)).toBe(true);
     expect(applyJob?.querySelector(".cks-head")?.textContent).toContain("Download this ROM");
     expect(applyJob?.querySelector(".cks-head")?.getAttribute("aria-expanded")).toBe("false");
-    expect(container.textContent).not.toContain("0x05");
+    expect(Array.from(container.querySelectorAll(".step-num"), (el) => el.textContent)).not.toContain("5");
     expect(applyJob?.querySelector(".weave-job")?.classList).not.toContain("is-open");
     fireEvent.click(applyJob?.querySelector(".cks-head") as HTMLButtonElement);
     expect(container.querySelectorAll("#rom-weaver-select-output-header")).toHaveLength(1);
     expect(container.querySelectorAll('[id="rom-weaver-select-weave-output-header"]')).toHaveLength(1);
   });
 
-  it("labels Weave as 0x04 in the empty route outline", () => {
+  it("labels Weave as step 4 in the empty route outline", () => {
     const { container } = renderView({ mode: "weave", ui: createEmptyPatcherUiState() });
     const weaveStep = Array.from(container.querySelectorAll(".ghost-next-step")).find(
-      (step) => step.querySelector(".ghost-next-num")?.textContent === "0x04",
+      (step) => step.querySelector(".ghost-next-num")?.textContent === "4",
     );
     expect(weaveStep?.querySelector(".ghost-next-title")?.textContent).toBe("Weave");
   });

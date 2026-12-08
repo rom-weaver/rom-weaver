@@ -502,7 +502,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
           woven={!!done || !!writtenZip}
         />
       ) : (
-        <GhostSteps steps={[{ num: "0x02", title: localizer.message("ui.apply.outputOptions.output") }]} />
+        <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
       )}
       {source ? errorNotice : null}
     </section>

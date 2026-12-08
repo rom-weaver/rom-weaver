@@ -22,15 +22,15 @@ type CreatePatchFormViewModel = {
   dialog?: ReactNode;
   /** True once a create run has produced a downloadable patch. */
   done?: boolean;
-  /** Unified ROM/archive drop zone (step 0x01). */
+  /** Unified ROM/archive drop zone (step 1). */
   dropZone: ComponentProps<typeof UnifiedDropZone>;
-  /** Modified source step (0x03). */
+  /** Modified source (step 3). */
   modifiedStep: ComponentProps<typeof WorkflowRomInputStep>;
   /** The nav's own tab-switch handler, threaded down for the related-links strip. */
   onSelectTab?: (id: string) => void;
-  /** Original source step (0x02). */
+  /** Original source (step 2). */
   originalStep: ComponentProps<typeof WorkflowRomInputStep>;
-  /** Output step (0x04): patch type, filename, compression, run action. */
+  /** Output (step 4): patch type, filename, compression, run action. */
   output: ComponentProps<typeof WorkflowOutputStep>;
   /** No source staged yet - show only the hero. */
   sourcesEmpty: boolean;
@@ -67,9 +67,9 @@ const CreatePatchFormView = ({
       {sourcesEmpty ? (
         <GhostSteps
           steps={[
-            { num: "0x02", title: localizer.message("ui.step.original") },
-            { num: "0x03", title: localizer.message("ui.step.modified") },
-            { num: "0x04", title: localizer.message("ui.step.output") },
+            { num: "2", title: localizer.message("ui.step.original") },
+            { num: "3", title: localizer.message("ui.step.modified") },
+            { num: "4", title: localizer.message("ui.step.output") },
           ]}
         />
       ) : (

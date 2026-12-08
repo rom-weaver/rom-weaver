@@ -587,7 +587,6 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
           guide={WORKFLOW_GUIDES.checksum}
           heroLabel="Drop a file to checksum it"
           heroLabelCoarse="Tap to add a file"
-          info={<p>Checksums are calculated locally. Your files never leave this browser.</p>}
           inputId="checksum-input-picker"
           lead={{
             line1: "ui.hero.checksumThesis",
@@ -608,7 +607,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
               </ul>
             </InfoPopover>
           }
-          num="0x01"
+          num="1"
           title="Input"
           woven={files.length > 0}
         >
@@ -639,7 +638,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
           </div>
         }
         id="checksum-options"
-        num="0x02"
+        num="2"
         title={localizer.message("ui.output.options")}
       >
         <fieldset className="checksum-algos" disabled={calculating || staging}>
@@ -674,7 +673,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
               </ul>
             </InfoPopover>
           }
-          num="0x03"
+          num="3"
           title="Checksums"
           woven={!!compare?.match}
         >

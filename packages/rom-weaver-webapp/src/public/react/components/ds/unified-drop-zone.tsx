@@ -9,7 +9,7 @@ import { HeroDetailsContext } from "./hero-details-context.tsx";
 import { DropZone, InfoPopover, StepSection } from "./layout.tsx";
 
 /**
- * The 0x01 INPUTS step - the single combined drop surface shared by every
+ * The step 1 Inputs section - the single combined drop surface shared by every
  * workflow tab. A hero drop target while the form is empty, shrinking to the
  * compact add-row once files are staged. It traces what it receives and lists
  * every supported format. The caller controls single- or multi-file selection
@@ -52,20 +52,20 @@ type UnifiedDropZoneProps = {
   extraGuides?: readonly WorkflowGuide[];
   /** Onboarding control (the per-page sample link) that leads the empty-state help row. */
   onboarding?: ReactNode;
-  /** Step number/title; the inputs step is 0x01 in every workflow. */
+  /** Step number/title; the inputs step is step 1 in every workflow. */
   num?: string;
   title?: ReactNode;
-  /** Right-aligned control sharing the 0x01 header row. */
+  /** Right-aligned control sharing the step 1 header row. */
   headerExtra?: ReactNode;
   /** Fires at the drop gesture, before files enter routing or staging. */
   onDropStart?: () => void;
   /** Fires from the file input's user activation, before the picker opens. */
   onBrowseStart?: () => void;
   onFiles: (files: File[]) => void;
-  /** Extra content rendered inside the 0x01 step body, below the drop target (e.g. the
+  /** Extra content rendered inside the step 1 body, below the drop target (e.g. the
    * "identifying…" placeholders for dropped archives) so it shares the step's content width. */
   afterDropZone?: ReactNode;
-  /** Status content rendered inside the 0x01 step body, above the drop target. */
+  /** Status content rendered inside the step 1 body, above the drop target. */
   beforeDropZone?: ReactNode;
 };
 
@@ -94,7 +94,7 @@ const UnifiedDropZone = ({
   info,
   lead = { line1: "ui.hero.thesis", description: "ui.hero.applyDescription" },
   multiple = true,
-  num = "0x01",
+  num = "1",
   onBrowseStart,
   onDropStart,
   onFiles,

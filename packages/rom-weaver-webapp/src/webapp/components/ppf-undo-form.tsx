@@ -85,7 +85,7 @@ const StagedInputStep = ({
       </div>
     ) : (
       <NeedsInput onClick={onAddInput}>
-        Waiting for {noun} - click here or the <b className="hexref mono">0x01</b> drop zone above to add one
+        Waiting for {noun} - click here or the <b className="stepref">step 1</b> drop zone above to add one
       </NeedsInput>
     )}
   </StepSection>
@@ -330,9 +330,9 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
       {workflowEmpty ? (
         <GhostSteps
           steps={[
-            { num: "0x02", title: "Patched ROM" },
-            { num: "0x03", title: "PPF patch" },
-            { num: "0x04", title: "Restore" },
+            { num: "2", title: "Patched ROM" },
+            { num: "3", title: "PPF patch" },
+            { num: "4", title: "Restore" },
           ]}
         />
       ) : (
@@ -341,7 +341,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
             file={rom}
             label="patched ROM"
             noun="a patched ROM"
-            num="0x02"
+            num="2"
             onAddInput={() => document.getElementById("ppf-undo-input-picker")?.click()}
             onRemove={() => {
               clearOutput();
@@ -353,7 +353,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
             file={patch}
             label="PPF3"
             noun="a PPF patch"
-            num="0x03"
+            num="3"
             onAddInput={() => document.getElementById("ppf-undo-input-picker")?.click()}
             onRemove={() => {
               clearOutput();
@@ -361,7 +361,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
             }}
             title="PPF patch"
           />
-          <StepSection fault={!!error} num="0x04" title="Restore" woven={!!output}>
+          <StepSection fault={!!error} num="4" title="Restore" woven={!!output}>
             <OutputCard
               fileName={outputName}
               onFileNameChange={(value) => {

@@ -48,7 +48,7 @@ The first patch produces a BIN with SHA-1 `b94e0943f9d487bb1a8961dfdce4494bf83d2
 
 1. In **Apply**, enter `practice-patched` as the output filename, without an extension.
 2. Choose **CHD** in **Output format**.
-3. Choose **APPLY & DOWNLOAD**, wait for completion, and save `practice-patched.chd`.
+3. Choose **Apply & download**, wait for completion, and save `practice-patched.chd`.
 
 Keep the default compression settings. The compressed file's checksum is not the checksum of the BIN inside it.
 

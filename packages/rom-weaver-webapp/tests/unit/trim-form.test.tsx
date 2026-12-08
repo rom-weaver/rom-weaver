@@ -725,7 +725,7 @@ describe("TrimPatchForm", () => {
       paddingTrimmed = true;
       const { container } = await stageRom("game (trimmed).nes");
       await vi.waitFor(() =>
-        expect(container.querySelector("#trim-builder-button-run")?.textContent).toContain("RESTORE & DOWNLOAD"),
+        expect(container.querySelector("#trim-builder-button-run")?.textContent).toContain("Restore & download"),
       );
       expect(modeButton(container, "Restore padding").getAttribute("aria-pressed")).toBe("true");
       const nameField = container.querySelector("#trim-builder-output-file") as HTMLInputElement;
@@ -749,7 +749,7 @@ describe("TrimPatchForm", () => {
       const { container } = await stageRom("game.nes");
       await vi.waitFor(() => expect(modeButton(container, "Trim")).toBeTruthy());
       await act(async () => fireEvent.click(modeButton(container, "Trim")));
-      expect(container.querySelector("#trim-builder-button-run")?.textContent).toContain("TRIM & DOWNLOAD");
+      expect(container.querySelector("#trim-builder-button-run")?.textContent).toContain("Trim & download");
       expect((container.querySelector("#trim-builder-output-file") as HTMLInputElement).value).toBe(
         "Trim Example (USA) (trimmed)",
       );
