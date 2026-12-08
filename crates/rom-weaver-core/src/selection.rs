@@ -457,12 +457,17 @@ mod tests {
         assert!(trailing_dash.matches("pa"));
         assert!(trailing_dash.matches("p-"));
         assert!(!trailing_dash.matches("pb"));
+    }
 
+    #[test]
+    fn glob_matcher_handles_negated_character_classes() {
         let mut negated = SelectionMatcher::new(&["*[!b-d]".to_string()]);
         assert!(negated.matches("pa"));
+        assert!(negated.matches("p!"));
         assert!(!negated.matches("pc"));
         let mut caret_negated = SelectionMatcher::new(&["*[^x]".to_string()]);
         assert!(!caret_negated.matches("px"));
+        assert!(caret_negated.matches("p^"));
         assert!(caret_negated.matches("py"));
     }
 }

@@ -247,9 +247,14 @@ mod tests {
     #[test]
     fn noninteractive_prompter_always_declines() {
         let prompter = NoninteractivePrompter;
-        assert_eq!(prompter.select("Choose", &[]), Selection::Cancelled);
+        let candidates = [super::PromptCandidate {
+            value: "a".to_string(),
+            label: "A".to_string(),
+            size: None,
+        }];
+        assert_eq!(prompter.select("Choose", &candidates), Selection::Cancelled);
         assert_eq!(
-            prompter.select_many("Choose", &[]),
+            prompter.select_many("Choose", &candidates),
             SelectionList::Cancelled
         );
         assert!(!prompter.confirm("Overwrite output?", &["out.bin".to_string()]));
