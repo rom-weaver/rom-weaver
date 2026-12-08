@@ -185,6 +185,14 @@ impl CliApp {
                 Ok(loaded) => loaded,
                 Err(outcome) => return *outcome,
             };
+        let raw_save = if args.raw_save {
+            match registry.raw_save(&input, &identity) {
+                Ok(bytes) => Some(hex_encode(&bytes)),
+                Err(error) => return self.finish(command, save_error_report("inspect", error)),
+            }
+        } else {
+            None
+        };
         self.finish(
             command,
             save_report(
@@ -196,6 +204,7 @@ impl CliApp {
                     "document": document,
                     "raw_offset": rom_weaver_core::save::unwrap_save_container(&input.bytes)
                         .map_or(0, |(container, _)| container.inner_offset()),
+                    "raw_save": raw_save,
                 }})),
             ),
         )
@@ -892,4 +901,8 @@ fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Result<()> {
     result?;
     rom_weaver_core::complete_in_progress_output(path);
     Ok(())
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

@@ -143,53 +143,14 @@ impl SchemaSaveHandler {
         if self.game.runtime.recognition.is_some() {
             return self.game.recognize_configured(&input);
         }
-        if input
-            .selected_game
-            .as_deref()
-            .is_some_and(|id| id != self.game.id)
-        {
-            return unsupported(SaveRecognitionReason::UnsupportedLayout);
+        if let Some(reason) = self.recognition_failure(&input, container_match) {
+            return unsupported(reason);
         }
-        if input.bytes.len() != self.game.save_size {
-            return unsupported(SaveRecognitionReason::WrongSize);
-        }
-        if self.game.signatures.is_empty()
-            && self.game.checksums.is_empty()
-            && !container_match
-            && input.selected_game.as_deref() != Some(self.game.id.as_str())
-        {
-            return unsupported(SaveRecognitionReason::UnsupportedLayout);
-        }
-        let Ok(resolved) = self.game.resolve(&input.bytes, false) else {
-            return unsupported(SaveRecognitionReason::ChecksumMismatch);
-        };
-        let bytes = resolved
-            .as_ref()
-            .map_or(input.bytes.as_slice(), |layout| layout.bytes.as_slice());
-        if !self.game.signatures_valid(bytes) {
-            return unsupported(SaveRecognitionReason::InvalidSignature);
-        }
-        if !self.game.checksums_valid(bytes) || !self.game.mirrors_valid(bytes) {
-            return unsupported(SaveRecognitionReason::ChecksumMismatch);
-        }
-        let mut reasons = Vec::new();
-        if !self.game.checksums.is_empty() {
-            reasons.push(SaveRecognitionReason::ChecksumValid);
-        }
-        if !self.game.signatures.is_empty() {
-            reasons.push(SaveRecognitionReason::SignatureValid);
-        }
-        if container_match && self.game.signatures.is_empty() {
-            reasons.push(SaveRecognitionReason::SignatureValid);
-        }
-        if reasons.is_empty() {
-            reasons.push(SaveRecognitionReason::SelectedGame);
-        }
+        let reasons = self.recognition_reasons(container_match);
+        let is_selected = input.selected_game.as_deref() == Some(self.game.id.as_str());
         let candidate = SaveGameCandidate {
             identity: self.game.identity(),
-            confidence: if container_match
-                || input.selected_game.as_deref() == Some(self.game.id.as_str())
-            {
+            confidence: if container_match || is_selected {
                 SaveRecognitionConfidence::High
             } else {
                 SaveRecognitionConfidence::Medium
@@ -203,6 +164,53 @@ impl SchemaSaveHandler {
             candidates: vec![candidate],
             reasons,
         }
+    }
+
+    /// Why `input` is not this game's save, or `None` when it is.
+    fn recognition_failure(
+        &self,
+        input: &SaveDetectionInput,
+        container_match: bool,
+    ) -> Option<SaveRecognitionReason> {
+        let selected = input.selected_game.as_deref();
+        if selected.is_some_and(|id| id != self.game.id) {
+            return Some(SaveRecognitionReason::UnsupportedLayout);
+        }
+        if input.bytes.len() != self.game.save_size {
+            return Some(SaveRecognitionReason::WrongSize);
+        }
+        let has_declared_evidence =
+            !self.game.signatures.is_empty() || !self.game.checksums.is_empty();
+        if !(has_declared_evidence || container_match || selected.is_some()) {
+            return Some(SaveRecognitionReason::UnsupportedLayout);
+        }
+        let Ok(resolved) = self.game.resolve(&input.bytes, false) else {
+            return Some(SaveRecognitionReason::ChecksumMismatch);
+        };
+        let bytes = resolved
+            .as_ref()
+            .map_or(input.bytes.as_slice(), |layout| layout.bytes.as_slice());
+        if !self.game.signatures_valid(bytes) {
+            return Some(SaveRecognitionReason::InvalidSignature);
+        }
+        if !self.game.checksums_valid(bytes) || !self.game.mirrors_valid(bytes) {
+            return Some(SaveRecognitionReason::ChecksumMismatch);
+        }
+        None
+    }
+
+    fn recognition_reasons(&self, container_match: bool) -> Vec<SaveRecognitionReason> {
+        let mut reasons = Vec::new();
+        if !self.game.checksums.is_empty() {
+            reasons.push(SaveRecognitionReason::ChecksumValid);
+        }
+        if !self.game.signatures.is_empty() || container_match {
+            reasons.push(SaveRecognitionReason::SignatureValid);
+        }
+        if reasons.is_empty() {
+            reasons.push(SaveRecognitionReason::SelectedGame);
+        }
+        reasons
     }
 
     pub fn parse(

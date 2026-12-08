@@ -4118,6 +4118,16 @@ pub struct SaveInspectCommand {
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub rom_sha1: Option<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            help = "Report the game's own save bytes (hex) as raw_save, without any wrapper or other devices"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub raw_save: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

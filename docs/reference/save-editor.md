@@ -143,11 +143,17 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 The application includes every supported game definition in its default registry. The catalog contains 1510 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1488 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
-The 1488 additional profiles require explicit game selection. The original game families retain automatic recognition.
+The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, or PS1 card block:
+
+- Nintendo 64: Blast Corps (Controller Pak), Castlevania, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
+- Sega Saturn: Shining Force III and Shining the Holy Ark.
+- PlayStation: Tekken 2 and Tekken 3.
+
+A file that holds several slots of one game, such as two filled Shining the Holy Ark files or both Majora's Mask files, recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. A compatible physical format or save size does not make an unrecognized game editable.
 
-Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the 32 KiB pak and writes edits back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected.
+Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the pak, whether a 32 KiB pak or any of the four paks of a 128 KiB Mupen64Plus set, and writes edits back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected.
 
 Some games keep each save slot in its own note. Rayman 2 and Micro Machines 64 Turbo use up to three same-serial notes, Blast Corps four, and Holy Magic Century up to sixteen. Rayman 2, Micro Machines 64 Turbo, and Holy Magic Century reject a pak with more notes than slots. Mystical Ninja 2 and Castlevania keep their slots in regions of one note.
 
@@ -189,7 +195,7 @@ An unsupported save still gets a physical format guess from its raw size. The re
 | Game Boy Advance                 | EEPROM 512 B, EEPROM 8 KiB, SRAM 32 KiB, Flash 64 KiB, Flash 128 KiB                                                | None                                                  |
 | Nintendo Entertainment System    | Battery WRAM 8 KiB                                                                                                  | None                                                  |
 | Super Nintendo                   | Battery SRAM 2 KiB, 8 KiB, 32 KiB, 64 KiB, 128 KiB                                                                  | None                                                  |
-| Nintendo 64                      | EEPROM 512 B, EEPROM 2 KiB, SRAM 32 KiB, FlashRAM 128 KiB, Controller Pak 32 KiB, Mupen64Plus combined save 290 KiB | None                                                  |
+| Nintendo 64                      | EEPROM 512 B, EEPROM 2 KiB, SRAM 32 KiB, FlashRAM 128 KiB, Controller Pak 32 KiB, Mupen64Plus Controller Pak set 128 KiB, Mupen64Plus combined save 290 KiB | None                                                  |
 | Nintendo DS                      | 512 B, 8 KiB, 64 KiB, 128 KiB, 256 KiB, 512 KiB, 1 MiB, 8 MiB, 32 MiB                                               | None                                                  |
 | Sega Genesis and Mega Drive      | Cartridge SRAM 8 KiB, 32 KiB, 64 KiB                                                                                | None                                                  |
 | Sega Master System and Game Gear | Cartridge SRAM 8 KiB, 32 KiB                                                                                        | None                                                  |
@@ -197,7 +203,7 @@ An unsupported save still gets a physical format guess from its raw size. The re
 | PC Engine / TurboGrafx-CD         | Backup RAM 2 KiB | `HUBM` at offset 0 |
 | Sega Saturn                      | Internal backup RAM 32 KiB, 64 KiB (16-bit dump)                                                                    | `BackUpRam Format` header, contiguous or on odd bytes |
 
-The Mupen64Plus combined save is the libretro core's `.srm`: EEPROM, four Controller Paks, SRAM, then FlashRAM, 296,960 bytes in total. PSP saves are per-game directories and have no entry.
+The Mupen64Plus Controller Pak set is Mupen64Plus' own `.mpk`: four 32 KiB Controller Paks, 131,072 bytes in total. The Mupen64Plus combined save is the libretro core's `.srm`: EEPROM, four Controller Paks, SRAM, then FlashRAM, 296,960 bytes in total. Both are also opened as saves: a game edits only its own window of the file (its EEPROM, the pak holding its note, SRAM, or FlashRAM, including word-swapped SRAM and FlashRAM), and every other byte of the file stays unchanged. PSP saves are per-game directories and have no entry.
 
 ## Unsupported data
 

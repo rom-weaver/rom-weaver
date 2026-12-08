@@ -180,3 +180,51 @@ fn a_combined_srm_with_word_swapped_sram_is_edited_and_written_back_swapped() {
     let edited = set_gold(&registry, file.clone(), "sram-demo", 0x31);
     assert_eq!(changed(&file, &edited), vec![sram_offset + 0x107]);
 }
+
+#[test]
+fn raw_save_is_the_window_the_game_edits() {
+    let registry = registry();
+    let raw_save = |file: Vec<u8>, id: &str| {
+        registry
+            .raw_save(&input(file, Some(id)), &identity(&registry, id))
+            .unwrap()
+    };
+
+    let mut sram = vec![0u8; 0x8000];
+    sram[0x100..0x104].copy_from_slice(SRAM_SIGNATURE);
+    sram[0x7fff] = 0x42;
+    let sram_offset = 0x800 + 4 * 0x8000;
+    let plain = raw_save(combined_with(sram_offset, &sram), "sram-demo");
+    assert_eq!(plain.len(), 0x8000);
+    assert_eq!(plain, sram);
+
+    let swapped: Vec<u8> = sram
+        .chunks(4)
+        .flat_map(|word| word.iter().rev())
+        .copied()
+        .collect();
+    let from_swapped = raw_save(combined_with(sram_offset, &swapped), "sram-demo");
+    assert_eq!(from_swapped, sram, "the game's byte order, not the file's");
+
+    let eeprom = raw_save(vec![0x5au8; COMBINED], "eeprom-demo");
+    assert_eq!(eeprom, vec![0x5au8; 512]);
+
+    let empty = test_controller_pak(&[]);
+    let used = test_controller_pak(&[(PAK_SERIAL, &[7])]);
+    let mpk = [empty.clone(), empty.clone(), empty, used.clone()].concat();
+    assert_eq!(raw_save(mpk, "pak-demo"), used);
+}
+
+#[test]
+fn raw_save_of_a_file_without_a_window_is_the_whole_file() {
+    let registry = registry();
+    let mut sram = vec![0u8; 0x8000];
+    sram[0x100..0x104].copy_from_slice(SRAM_SIGNATURE);
+    let raw = registry
+        .raw_save(
+            &input(sram.clone(), Some("sram-demo")),
+            &identity(&registry, "sram-demo"),
+        )
+        .unwrap();
+    assert_eq!(raw, sram);
+}

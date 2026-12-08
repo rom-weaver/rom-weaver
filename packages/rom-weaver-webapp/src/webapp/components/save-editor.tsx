@@ -43,6 +43,7 @@ import {
   EmulatorSaveActions,
   GroupBulkActions,
   SaveEditActions,
+  RequestedProfileNotice,
   SaveRunRow,
   SaveBrowsePanel,
   SaveChangeSummary,
@@ -50,6 +51,8 @@ import {
   displayValue,
 } from "./save-editor-parts.tsx";
 import { EMPTY_BROWSE_FILTER, type BrowseFilter } from "./save-game-browser.tsx";
+import { platformLabel, profileFitsSaveSize } from "./save-platform.ts";
+import { useRequestedProfile, useResetSnapshot, undoResetAction } from "./save-editor-state.ts";
 import { SaveNumberField } from "./save-number-field.tsx";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { useSaveDownload, type SaveCompression } from "../use-save-download.ts";
@@ -338,7 +341,6 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [document, setDocument] = useState<SaveDocument | null>(null);
   const [recognition, setRecognition] = useState<SaveRecognition | undefined>();
   const [saveSize, setSaveSize] = useState<number>();
-  const [rawOffset, setRawOffset] = useState(0);
   const [potentialFormat, setPotentialFormat] = useState<string>();
   const [containerName, setContainerName] = useState<string>();
   const [sourceRomSha1, setSourceRomSha1] = useState<string>();
@@ -369,10 +371,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [error, setError] = useState("");
   const [profiles, setProfiles] = useState<SaveGameDefinition[] | null>(null);
   const [selectedProfile, setSelectedProfile] = useState("");
-  /* A game picked in Find & browse that cannot start a fresh save: the next dropped save opens with this profile. */
-  const [requestedProfile, setRequestedProfile] = useState<{ id: string; name: string } | null>(null);
-  /* The values "Reset all" threw away, kept so one click brings them back until the next edit. */
-  const [resetSnapshot, setResetSnapshot] = useState<Record<string, SaveValue> | null>(null);
+  const { clear: clearRequestedProfile, request: requestProfile, requested: requestedProfile } = useRequestedProfile();
+  const { forget: forgetReset, remember: rememberReset, snapshot: resetSnapshot } = useResetSnapshot();
   const outputRef = useRef<PublicOutput | null>(null);
   const handledDropRef = useRef(0);
   const requestRef = useRef(0);
@@ -414,7 +414,6 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setDocument(null);
     setRecognition(undefined);
     setSaveSize(undefined);
-    setRawOffset(0);
     setPotentialFormat(undefined);
     setContainerName(undefined);
     setSourceRomSha1(undefined);
@@ -433,8 +432,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setError("");
     setProfiles(null);
     setSelectedProfile("");
-    setResetSnapshot(null);
-  }, [clearOutput]);
+    forgetReset();
+  }, [clearOutput, forgetReset]);
   useEffect(() => {
     onSessionChange(Boolean(source || document || output || Object.keys(values).length));
   }, [document, onSessionChange, output, source, values]);
@@ -462,12 +461,11 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       if (request !== requestRef.current) return;
       if (!result.document) throw new Error(localizer.message("ui.saves.editor.noDocument"));
       setRecognition(result.recognition);
-      setRawOffset(result.rawOffset ?? 0);
       const nextValues = Object.fromEntries(result.document.fields.map((field) => [field.id, field.value]));
       setDocument(result.document);
       setValues(nextValues);
       setOriginalValues(nextValues);
-      setResetSnapshot(null);
+      forgetReset();
       setPreview(null);
       setSelectedSlot(groupFields(result.document.fields)[0]?.id ?? "");
     } catch (cause) {
@@ -483,7 +481,6 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     clearOutput();
     setDocument(null);
     setRecognition(undefined);
-    setRawOffset(0);
     setValues({});
     setOriginalValues({});
     setErrors({});
@@ -492,7 +489,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setFieldQuery("");
     setGenerated(false);
     setPendingReplacement(false);
-    setResetSnapshot(null);
+    forgetReset();
     setError("");
   };
   const loadProfiles = async () => {
@@ -505,7 +502,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       const result = await listSaveGames(activeRequest.signal);
       if (activeRequest.request !== requestRef.current) return;
       const normalizedSize = saveSize ?? source.size;
-      const matching = (result.games ?? []).filter((game) => game.supported_save_sizes.includes(normalizedSize));
+      const matching = (result.games ?? []).filter((game) => profileFitsSaveSize(game, normalizedSize));
       setProfiles(matching);
       setSelectedProfile(matching.find((game) => game.identity.id === document?.identity.id)?.identity.id ?? "");
     } catch (cause) {
@@ -523,9 +520,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   };
   const identifySelected = async (
     file: File,
-    romSha1: string | undefined,
     activeRequest: ReturnType<typeof startRequest>,
-    requestedGame?: string,
+    { requestedGame, romSha1 }: { requestedGame?: string; romSha1?: string },
   ) => {
     const { request, signal } = activeRequest;
     setBusy(true);
@@ -555,8 +551,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setSource(file);
     setSourceRomSha1(romSha1);
     const activeRequest = startRequest();
-    void identifySelected(file, romSha1, activeRequest, requestedProfile?.id);
-    setRequestedProfile(null);
+    void identifySelected(file, activeRequest, { requestedGame: requestedProfile?.id, romSha1 });
+    clearRequestedProfile();
   };
   selectSourceRef.current = selectSource;
   const generateSave = async (game: string) => {
@@ -598,7 +594,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   };
   const updateField = (field: SaveField, text: string) => {
     const nextError = validateField(field, text);
-    setResetSnapshot(null);
+    forgetReset();
     setErrors((current) => ({ ...current, [field.id]: nextError }));
     if (!nextError) setValues((current) => ({ ...current, [field.id]: saveValueFromText(field.kind, text) }));
     clearOutput();
@@ -617,6 +613,12 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         next: values[field.id] ?? field.value,
         original: originalValues[field.id] ?? field.value,
       })) || [];
+  const undoResetAll = undoResetAction(resetSnapshot, pendingChanges.length, (saved) => {
+    setValues({ ...saved });
+    forgetReset();
+    clearOutput();
+    setPreview(null);
+  });
   const assignments = pendingChanges.map(({ field, next }) => formatAssignment(field, saveValueToText(next)));
   const hasErrors = Object.values(errors).some(Boolean);
   const hasNothingToWrite = !((pendingChanges.length || generated) && document);
@@ -688,12 +690,15 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       const currentOutput = output ?? (assignments.length ? await writeEditedSave(false) : undefined);
       if (assignments.length && !currentOutput) return;
       const saveBlob = currentOutput ? await readRuntimeOutputBlob(currentOutput) : source;
-      const bytes = new Uint8Array(await saveBlob.arrayBuffer());
-      const end = rawOffset + document.save_size;
-      if (rawOffset < 0 || end > bytes.byteLength || !Number.isSafeInteger(end)) {
-        throw new Error(localizer.message("ui.saves.editor.rawDataMissing"));
-      }
-      const rawSave = bytes.subarray(rawOffset, end);
+      const { inspectSave } = await loadSaveApi();
+      const { rawSave } = await inspectSave({
+        fileName: source.name,
+        game: document.identity.id,
+        rawSave: true,
+        romSha1: sourceRomSha1,
+        source: saveBlob,
+      });
+      if (!rawSave) throw new Error(localizer.message("ui.saves.editor.rawDataMissing"));
       if (canTest && testGame?.checksum) {
         await clearPendingTestSave("handoff");
         setEmulatorSavePreview(testGame.checksum, rawSave);
@@ -744,28 +749,21 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     }
   };
   const resetField = (field: SaveField) => {
-    setResetSnapshot(null);
+    forgetReset();
     setValues((current) => ({ ...current, [field.id]: originalValues[field.id] ?? field.value }));
     setErrors((current) => ({ ...current, [field.id]: "" }));
     clearOutput();
     setPreview(null);
   };
   const resetAll = () => {
-    setResetSnapshot({ ...values });
+    rememberReset({ ...values });
     setValues({ ...originalValues });
     setErrors({});
     clearOutput();
     setPreview(null);
   };
-  const undoResetAll = () => {
-    if (!resetSnapshot) return;
-    setValues({ ...resetSnapshot });
-    setResetSnapshot(null);
-    clearOutput();
-    setPreview(null);
-  };
   const openProfileForDrop = (id: string, name: string) => {
-    setRequestedProfile({ id, name });
+    requestProfile({ id, name });
     setSourceMode("drop");
   };
   const chooseEmulatorSave = (record: EmulatorSaveRecord) => {
@@ -1153,7 +1151,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         {document ? (
           <p aria-live="polite" className="save-editor-identity">
             <strong>{document.identity.name}</strong>
-            <span>{document.platform.toUpperCase()}</span>
+            <span>{platformLabel(document.platform)}</span>
             {document.counter ? (
               <span className="mono">
                 {localizer.message("ui.saves.editor.slotIndex", {
@@ -1280,7 +1278,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   );
 
   const showBrowseTab = () => {
-    setRequestedProfile(null);
+    clearRequestedProfile();
     setSourceMode("browse");
     setBrowseOpened(true);
   };
@@ -1318,11 +1316,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
               fileCard
             ) : (
               <>
-                {requestedProfile ? (
-                  <Notice level="info" onDismiss={() => setRequestedProfile(null)}>
-                    {localizer.message("ui.saves.browse.dropFor", { game: requestedProfile.name })}
-                  </Notice>
-                ) : null}
+                <RequestedProfileNotice gameName={requestedProfile?.name} onDismiss={clearRequestedProfile} />
                 <div className="drop-tray save-editor-sources">{sramList}</div>
                 {error ? <Notice level="error">{error}</Notice> : null}
               </>
@@ -1481,7 +1475,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                   hasPending={pendingChanges.length > 0}
                   onPreview={() => void previewChanges()}
                   onResetAll={resetAll}
-                  onUndoReset={resetSnapshot && pendingChanges.length === 0 ? undoResetAll : undefined}
+                  onUndoReset={undoResetAll}
                   romMismatch={romMismatch}
                   showTestStatus={Boolean(onSelectTab && document)}
                   testStatus={testStatus}

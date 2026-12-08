@@ -308,3 +308,14 @@ export const SaveEditActions = ({
     </>
   );
 };
+
+/** Tells the visitor which game the next dropped save opens as, after Find & browse picked one with no fresh save. */
+export const RequestedProfileNotice = ({ gameName, onDismiss }: { gameName?: string; onDismiss: () => void }) => {
+  const localizer = useUiLocalizer();
+  if (!gameName) return null;
+  return (
+    <Notice level="info" onDismiss={onDismiss}>
+      {localizer.message("ui.saves.browse.dropFor", { game: gameName })}
+    </Notice>
+  );
+};

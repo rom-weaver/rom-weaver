@@ -476,6 +476,19 @@ impl SaveGameRegistry {
         Ok(document)
     }
 
+    /// The bytes of `game`'s own save: the wrapper removed, and for an N64 multi-device or
+    /// word-swapped file only the game's window, in the game's byte order.
+    pub fn raw_save(&self, input: &SaveDetectionInput, game: &SaveGameIdentity) -> Result<Vec<u8>> {
+        let (_, input) = normalize_container_input(input);
+        let (handler, definition) = self.handler_for(game)?;
+        let bytes = match select_n64_window(handler, &definition, input.as_ref()) {
+            Some(selected) => selected.input.bytes,
+            None => input.bytes.clone(),
+        };
+        debug!(game = %game.id, size = bytes.len(), "extracted the game's own save bytes");
+        Ok(bytes)
+    }
+
     pub fn apply(
         &self,
         input: &SaveDetectionInput,

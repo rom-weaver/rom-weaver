@@ -155,9 +155,6 @@ pub struct SaveContainer {
     checksum: Option<(Range<usize>, usize)>,
     /// `.psv`/`.vmp` only: offsets of the signature seed and the signature.
     signature: Option<Ps1Signature>,
-    /// `.psv` only: the number of 8 KiB blocks in the single save. `inner` is
-    /// then the save payload and the editor sees a card built around it.
-    psv_blocks: Option<usize>,
     warnings: Vec<String>,
 }
 
@@ -178,13 +175,20 @@ impl SaveContainer {
 
     pub fn inner_bytes(&self) -> Vec<u8> {
         let payload = &self.outer[self.inner.clone()];
-        match self.psv_blocks {
-            Some(_) => psv_card(
+        if self.is_psv() {
+            psv_card(
                 payload,
                 &self.outer[PSV_PRODUCT_OFFSET..][..PSV_PRODUCT_SIZE],
-            ),
-            None => payload.to_vec(),
+            )
+        } else {
+            payload.to_vec()
         }
+    }
+
+    /// A `.psv` holds one save; `inner` is its payload and the editor sees a
+    /// card built around it.
+    fn is_psv(&self) -> bool {
+        self.kind == SaveContainerKind::Ps3Psv
     }
 
     pub fn inner_offset(&self) -> usize {
@@ -192,9 +196,10 @@ impl SaveContainer {
     }
 
     pub fn wrap(&self, inner: &[u8]) -> Result<Vec<u8>> {
-        let expected_size = match self.psv_blocks {
-            Some(_) => MEMORY_CARD_SIZE,
-            None => self.inner.len(),
+        let expected_size = if self.is_psv() {
+            MEMORY_CARD_SIZE
+        } else {
+            self.inner.len()
         };
         if inner.len() != expected_size {
             return Err(RomWeaverError::ValidationCode(
@@ -204,9 +209,10 @@ impl SaveContainer {
                     .with_field("actual_size", inner.len()),
             ));
         }
-        let payload = match self.psv_blocks {
-            Some(_) => &inner[MEMORY_CARD_BLOCK_SIZE..][..self.inner.len()],
-            None => inner,
+        let payload = if self.is_psv() {
+            &inner[MEMORY_CARD_BLOCK_SIZE..][..self.inner.len()]
+        } else {
+            inner
         };
         let mut outer = self.outer.clone();
         outer[self.inner.clone()].copy_from_slice(payload);
@@ -288,7 +294,6 @@ fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
         inner,
         checksum: Some((payload, crc_cursor - 4)),
         signature: None,
-        psv_blocks: None,
         warnings,
     })
 }
@@ -308,7 +313,6 @@ fn parse_gsv(bytes: &[u8]) -> Option<SaveContainer> {
         inner: GSV_HEADER_SIZE..GSV_HEADER_SIZE + GSV_SAVE_SIZE,
         checksum: None,
         signature: None,
-        psv_blocks: None,
         warnings: Vec::new(),
     })
 }
@@ -341,7 +345,6 @@ fn parse_desmume(bytes: &[u8]) -> Option<SaveContainer> {
         inner: 0..footer_start,
         checksum: None,
         signature: None,
-        psv_blocks: None,
         warnings,
     })
 }
@@ -379,7 +382,6 @@ fn parse_fixed_header(
         inner: header_size..bytes.len(),
         checksum: None,
         signature: None,
-        psv_blocks: None,
         warnings: Vec::new(),
     })
 }
@@ -398,12 +400,11 @@ fn parse_psv(bytes: &[u8]) -> Option<SaveContainer> {
     let mut size_cursor = PSV_SAVE_SIZE_OFFSET;
     let declared_size = read_u32(bytes, &mut size_cursor)? as usize;
     let is_whole_blocks = blocks > 0 && payload_len == blocks * MEMORY_CARD_BLOCK_SIZE;
-    if save_type != PSV_SAVE_TYPE_PS1
-        || blocks > 15
-        || !is_whole_blocks
-        || declared_size != payload_len
-        || !bytes[PSV_HEADER_SIZE..].starts_with(b"SC")
-    {
+    let is_ps1_save = save_type == PSV_SAVE_TYPE_PS1;
+    let fits_one_card = blocks <= 15;
+    let sizes_agree = is_whole_blocks && declared_size == payload_len;
+    let has_save_magic = bytes[PSV_HEADER_SIZE..].starts_with(b"SC");
+    if !(is_ps1_save && fits_one_card && sizes_agree && has_save_magic) {
         trace!(save_type, payload_len, declared_size, "not a PS1 .psv save");
         return None;
     }
@@ -417,7 +418,6 @@ fn parse_psv(bytes: &[u8]) -> Option<SaveContainer> {
         inner: PSV_HEADER_SIZE..bytes.len(),
         checksum: None,
         signature: Some(signature),
-        psv_blocks: Some(blocks),
         warnings: signature_warnings(bytes, signature),
     })
 }
@@ -436,7 +436,6 @@ fn parse_vmp(bytes: &[u8]) -> Option<SaveContainer> {
         inner: VMP_HEADER_SIZE..bytes.len(),
         checksum: None,
         signature: Some(signature),
-        psv_blocks: None,
         warnings: signature_warnings(bytes, signature),
     })
 }
@@ -778,6 +777,36 @@ mod tests {
                 edited[MEMORY_CARD_BLOCK_SIZE..][..blocks * MEMORY_CARD_BLOCK_SIZE]
             );
         }
+    }
+
+    #[test]
+    fn psv_raw_save_is_the_synthesized_128_kib_card() {
+        use crate::save::schema::{GameDefinition, SchemaSaveHandler};
+        use crate::save::{SaveDetectionInput, SaveGameRegistry};
+        use std::collections::BTreeMap;
+
+        let game = GameDefinition::new(
+            "ps1-demo".into(),
+            "PS1".into(),
+            "playstation".into(),
+            MEMORY_CARD_SIZE,
+        );
+        let registry = SaveGameRegistry {
+            handlers: Vec::new(),
+        }
+        .with_handler(SchemaSaveHandler::new(game, BTreeMap::new()).unwrap());
+        let identity = registry.definitions().remove(0).identity;
+        let wrapped = psv_fixture(2);
+        let input = SaveDetectionInput {
+            bytes: wrapped.clone(),
+            selected_game: Some("ps1-demo".into()),
+            rom_sha1: None,
+        };
+        let raw = registry.raw_save(&input, &identity).unwrap();
+        let (_, card) = unwrap_save_container(&wrapped).expect("psv");
+        assert_eq!(raw.len(), MEMORY_CARD_SIZE);
+        assert!(wrapped.len() < MEMORY_CARD_SIZE);
+        assert_eq!(raw, card);
     }
 
     #[test]

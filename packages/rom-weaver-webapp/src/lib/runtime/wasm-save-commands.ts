@@ -19,6 +19,7 @@ type RuntimeSaveCommandInput = {
   game?: string;
   inputPath?: string;
   logLevel?: LogLevel | string;
+  rawSave?: boolean;
   romSha1?: string;
   signal?: AbortSignal;
 };
@@ -60,7 +61,8 @@ const runSaveCommand = async (
 };
 
 const invokeRomWeaverSaveIdentifyWorker = (input: RuntimeSaveCommandInput) => runSaveCommand("identify", {}, input);
-const invokeRomWeaverSaveInspectWorker = (input: RuntimeSaveCommandInput) => runSaveCommand("inspect", {}, input);
+const invokeRomWeaverSaveInspectWorker = (input: RuntimeSaveCommandInput) =>
+  runSaveCommand("inspect", input.rawSave ? { raw_save: true } : {}, input);
 const invokeRomWeaverSaveListGamesWorker = (input: RuntimeSaveCommandInput) => runSaveCommand("list-games", {}, input);
 const invokeRomWeaverSaveCreateWorker = async (input: Omit<RuntimeSaveSetInput, "dryRun">) => {
   const result = await runSaveWriteCommand("create", input);

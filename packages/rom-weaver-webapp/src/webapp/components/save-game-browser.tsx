@@ -1,31 +1,12 @@
 import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
+import { canonicalPlatform, platformLabel } from "./save-platform.ts";
 import type { SaveGameDefinition } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 
 type BrowseFilter = { query: string; system: string };
 
 type GameChoice = { fileOneId: string | null; id: string; name: string; platform: string };
-
-/** Display names for the platform ids the save catalog uses; an unlisted id shows in upper case. */
-const PLATFORM_LABELS: Record<string, string> = {
-  "game-boy": "Game Boy",
-  "game-boy-advance": "Game Boy Advance",
-  "game-boy-color": "Game Boy Color",
-  genesis: "Genesis",
-  "master-system": "Master System",
-  "nintendo-64": "Nintendo 64",
-  "nintendo-ds": "Nintendo DS",
-  nes: "NES",
-  "pc-engine-cd": "PC Engine CD",
-  psx: "PlayStation",
-  saturn: "Saturn",
-  snes: "SNES",
-};
-/** The catalog spells some platforms two ways; fold the short id into the long one so a system lists once. */
-const PLATFORM_ALIASES: Record<string, string> = { gba: "game-boy-advance", n64: "nintendo-64", nds: "nintendo-ds" };
-const canonicalPlatform = (platform: string) => PLATFORM_ALIASES[platform] ?? platform;
-const platformLabel = (platform: string) => PLATFORM_LABELS[platform] ?? platform.toUpperCase();
 
 const FILE_ONE_SUFFIX = / \(File 1\)$/;
 
