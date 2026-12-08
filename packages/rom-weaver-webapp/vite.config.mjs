@@ -8,6 +8,7 @@ import { compileLinguiCatalogs } from "./scripts/compile-lingui-catalogs.mjs";
 import { docsVirtualModule } from "./scripts/docs-virtual-module.mjs";
 import { resolveAppBuildInfo } from "./scripts/version.mjs";
 import { writeBrotliSidecars } from "./scripts/vite-config/brotli-sidecars.mjs";
+import { chunkFileNames } from "./scripts/vite-config/chunk-file-names.mjs";
 import { serveChangelogAsset } from "./scripts/vite-config/changelog.mjs";
 import {
   releaseVersionForChannel,
@@ -68,6 +69,7 @@ export default defineConfig(({ command, mode }) => {
       rollupOptions: {
         input: path.resolve(rootDir, "index.html"),
         output: {
+          chunkFileNames,
           // Splitting the workflow forms into route chunks (workflow-routes.tsx)
           // strands their shared leaves in a long tail of sub-kB chunks. Each
           // chunk is its own brotli stream with its own window, so that tail
