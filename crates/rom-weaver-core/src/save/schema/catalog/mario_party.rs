@@ -484,7 +484,7 @@ fn game_mario_party_canonical_eeprom() -> GameDefinition {
         }],
         ..GameDefinition::new(
             "mario-party-canonical-eeprom".into(),
-            "Mario Party (canonical EEPROM)".into(),
+            "Mario Party (EEPROM)".into(),
             "n64".into(),
             2048,
         )

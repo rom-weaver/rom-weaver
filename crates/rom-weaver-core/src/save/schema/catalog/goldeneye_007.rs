@@ -272,7 +272,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             padded_sizes: vec![2048],
             ..GameDefinition::new(
                 format!("goldeneye-007-canonical-eeprom-file-{}", file + 1),
-                format!("GoldenEye 007 (canonical EEPROM, File {})", file + 1),
+                format!("GoldenEye 007 (EEPROM, File {})", file + 1),
                 "nintendo-64".into(),
                 512,
             )

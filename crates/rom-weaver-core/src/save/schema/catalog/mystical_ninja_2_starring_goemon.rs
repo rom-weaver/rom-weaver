@@ -232,13 +232,13 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             None => (
                 vec![catalog_field("sound", "Sound", 9, Storage::U8).choices(choices(&[("Stereo", 0), ("Monaural", 1)]))],
                 "mystical-ninja-2-starring-goemon-canonical-sram-japan-options".to_owned(),
-                "Mystical Ninja 2 Starring Goemon (canonical SRAM, Japan, Options)".to_owned(),
+                "Mystical Ninja 2 Starring Goemon (SRAM, Japan, Options)".to_owned(),
                 "Edits the sound setting in the options record of canonical 32 KiB Japanese cartridge SRAM and repairs its CRC. Slots and the other options bytes are preserved; the language byte is read-only. USA and Europe Controller Pak saves and byte-swapped images are unsupported. Requires a game-made template.",
             ),
             Some(index) => (
                 slot_fields(start),
                 format!("mystical-ninja-2-starring-goemon-canonical-sram-japan-slot-{}", index + 1),
-                format!("Mystical Ninja 2 Starring Goemon (canonical SRAM, Japan, Slot {})", index + 1),
+                format!("Mystical Ninja 2 Starring Goemon (SRAM, Japan, Slot {})", index + 1),
                 "Edits the location, character roster, powers, costumes and per-player stats of one occupied slot in canonical 32 KiB Japanese cartridge SRAM and repairs the slot CRC. Linked unlock bits are written together. Stage, entry pass and flag data are unsupported, as are USA and Europe Controller Pak saves and byte-swapped images. Requires a game-made template.",
             ),
         };

@@ -374,21 +374,21 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 fn game_pokemon_red_schema() -> GameDefinition {
     let mut game = default();
     game.id = "pokemon-red-schema".into();
-    game.name = "Pokémon Red (English schema)".into();
+    game.name = "Pokémon Red (English)".into();
     game
 }
 
 fn game_pokemon_blue_schema() -> GameDefinition {
     let mut game = default();
     game.id = "pokemon-blue-schema".into();
-    game.name = "Pokémon Blue (English schema)".into();
+    game.name = "Pokémon Blue (English)".into();
     game
 }
 
 fn game_pokemon_yellow_schema() -> GameDefinition {
     let mut game = default();
     game.id = "pokemon-yellow-schema".into();
-    game.name = "Pokémon Yellow (English schema)".into();
+    game.name = "Pokémon Yellow (English)".into();
     let mut fields = vec![
         catalog_field("trainer.id", "Trainer ID", 9733, Storage::U16Be)
             .description("Public trainer identifier".into()),

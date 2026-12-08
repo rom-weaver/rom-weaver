@@ -841,21 +841,21 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 fn game_pokemon_gold_schema() -> GameDefinition {
     let mut game = default();
     game.id = "pokemon-gold-schema".into();
-    game.name = "Pokémon Gold (English schema)".into();
+    game.name = "Pokémon Gold (English)".into();
     game
 }
 
 fn game_pokemon_silver_schema() -> GameDefinition {
     let mut game = default();
     game.id = "pokemon-silver-schema".into();
-    game.name = "Pokémon Silver (English schema)".into();
+    game.name = "Pokémon Silver (English)".into();
     game
 }
 
 fn game_pokemon_crystal_schema() -> GameDefinition {
     let mut game = default();
     game.id = "pokemon-crystal-schema".into();
-    game.name = "Pokémon Crystal (English schema)".into();
+    game.name = "Pokémon Crystal (English)".into();
     game.signatures = vec![
         SignatureDefinition {
             offset: 8200,

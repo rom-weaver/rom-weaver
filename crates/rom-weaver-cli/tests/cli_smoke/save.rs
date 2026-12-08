@@ -1672,6 +1672,9 @@ fn save_inspect_reports_integrity_failure_for_a_chosen_game_with_bad_checksums()
     let label = json["label"].as_str().unwrap();
     assert!(label.contains("integrity checks"), "{label}");
     assert!(!label.contains("no editor"), "{label}");
+    assert!(!label.contains("validation failed:"), "{label}");
+    assert!(!label.contains("pokemon-emerald"), "{label}");
+    assert!(label.contains("Pokémon Emerald"), "{label}");
     assert_eq!(fs::read(save.path()).unwrap(), bytes);
 }
 

@@ -350,14 +350,14 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 fn game_super_mario_64_canonical_eeprom_mario_a() -> GameDefinition {
     let mut game = default();
     game.id = "super-mario-64-canonical-eeprom-mario-a".into();
-    game.name = "Super Mario 64 (canonical EEPROM, Mario A)".into();
+    game.name = "Super Mario 64 (EEPROM, Mario A)".into();
     game
 }
 
 fn game_super_mario_64_canonical_eeprom_mario_b() -> GameDefinition {
     let mut game = default();
     game.id = "super-mario-64-canonical-eeprom-mario-b".into();
-    game.name = "Super Mario 64 (canonical EEPROM, Mario B)".into();
+    game.name = "Super Mario 64 (EEPROM, Mario B)".into();
     game.mirrors = backup_records(112);
     game.description = concat!(
         "Edits Mario B in a 512-byte big-endian EEPROM image, optionally ",
@@ -398,7 +398,7 @@ fn game_super_mario_64_canonical_eeprom_mario_b() -> GameDefinition {
 fn game_super_mario_64_canonical_eeprom_mario_c() -> GameDefinition {
     let mut game = default();
     game.id = "super-mario-64-canonical-eeprom-mario-c".into();
-    game.name = "Super Mario 64 (canonical EEPROM, Mario C)".into();
+    game.name = "Super Mario 64 (EEPROM, Mario C)".into();
     game.mirrors = backup_records(224);
     game.description = concat!(
         "Edits Mario C in a 512-byte big-endian EEPROM image, optionally ",
@@ -439,7 +439,7 @@ fn game_super_mario_64_canonical_eeprom_mario_c() -> GameDefinition {
 fn game_super_mario_64_canonical_eeprom_mario_d() -> GameDefinition {
     let mut game = default();
     game.id = "super-mario-64-canonical-eeprom-mario-d".into();
-    game.name = "Super Mario 64 (canonical EEPROM, Mario D)".into();
+    game.name = "Super Mario 64 (EEPROM, Mario D)".into();
     game.mirrors = backup_records(336);
     game.description = concat!(
         "Edits Mario D in a 512-byte big-endian EEPROM image, optionally ",

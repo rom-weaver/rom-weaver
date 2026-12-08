@@ -520,7 +520,7 @@ fn detect_for_edit(
         ))),
         SaveRecognitionOutcome::Unsupported { reasons } => Err(Box::new((
             recognition.clone(),
-            unsupported_save_message(input, reasons),
+            unsupported_save_message(input, reasons, registry),
         ))),
     }
 }
@@ -530,11 +530,19 @@ fn detect_for_edit(
 fn unsupported_save_message(
     input: &SaveDetectionInput,
     reasons: &[SaveRecognitionReason],
+    registry: &SaveGameRegistry,
 ) -> String {
     match &input.selected_game {
-        Some(game) if reasons.contains(&SaveRecognitionReason::ChecksumMismatch) => format!(
-            "validation failed: the save failed its integrity checks (checksum mismatch) for {game}; it may be blank, corrupt, or from another game"
-        ),
+        Some(game) if reasons.contains(&SaveRecognitionReason::ChecksumMismatch) => {
+            let game_name = registry
+                .definitions()
+                .into_iter()
+                .find(|definition| definition.identity.id == *game)
+                .map_or_else(|| game.clone(), |definition| definition.identity.name);
+            format!(
+                "This save failed its integrity checks for {game_name}. It may be blank, corrupt, or from another game."
+            )
+        }
         _ => "unsupported operation: ROMWeaver has no editor for this save".to_string(),
     }
 }

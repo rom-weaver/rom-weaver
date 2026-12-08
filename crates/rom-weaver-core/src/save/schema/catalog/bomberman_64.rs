@@ -42,7 +42,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 section_id: None, warning: None,
             }], save_format: Some("n64_eeprom_512".into()), ..Default::default() },
             ..GameDefinition::new(format!("bomberman-64-canonical-eeprom-slot-{}", slot + 1),
-                format!("Bomberman 64 (canonical EEPROM, Slot {})", slot + 1), "nintendo-64".into(), 512)
+                format!("Bomberman 64 (EEPROM, Slot {})", slot + 1), "nintendo-64".into(), 512)
         }
     }).collect();
     build(games, BTreeMap::new(), true)

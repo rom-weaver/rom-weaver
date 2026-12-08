@@ -803,7 +803,7 @@ fn file_game(slot: usize) -> GameDefinition {
         generation,
         ..GameDefinition::new(
             format!("zelda-a-link-to-the-past-file-{slot}-schema"),
-            format!("The Legend of Zelda: A Link to the Past (File {slot} schema)"),
+            format!("The Legend of Zelda: A Link to the Past (File {slot})"),
             "snes".into(),
             8192,
         )
