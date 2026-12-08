@@ -350,6 +350,17 @@ describe("SaveEditor", () => {
     expect(screen.queryByText("Drop your save for Ruby.")).toBeNull();
   });
 
+  it("shows the inspect error when a browsed profile's drop is rejected", async () => {
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await openBrowse();
+    fireEvent.click(screen.getByRole("button", { name: /Ruby/ }));
+    inspectSave.mockRejectedValueOnce(new Error("The selected slot is empty."));
+    const input = document.querySelector("input[type=file]");
+    if (!(input instanceof HTMLInputElement)) throw new Error("save input missing");
+    fireEvent.change(input, { target: { files: [new File(["save"], "game.sav")] } });
+    expect(await screen.findByText("The selected slot is empty.")).toBeTruthy();
+  });
+
   it("takes Reset all back with Undo reset until the next edit", async () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await chooseFile();
@@ -360,6 +371,19 @@ describe("SaveEditor", () => {
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(original);
     fireEvent.click(screen.getByRole("button", { name: "Undo reset" }));
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("ZZZ");
+    expect(screen.queryByRole("button", { name: "Undo reset" })).toBeNull();
+  });
+
+  it("drops the Undo reset snapshot for good once a field is edited and set back", async () => {
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    const original = (screen.getByLabelText("Name") as HTMLInputElement).value;
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "ZZZ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
+    expect(screen.getByRole("button", { name: "Undo reset" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "AAA" } });
+    expect(screen.queryByRole("button", { name: "Undo reset" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: original } });
     expect(screen.queryByRole("button", { name: "Undo reset" })).toBeNull();
   });
 

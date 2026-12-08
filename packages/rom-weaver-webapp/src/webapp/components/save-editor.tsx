@@ -467,6 +467,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       setDocument(result.document);
       setValues(nextValues);
       setOriginalValues(nextValues);
+      setResetSnapshot(null);
       setPreview(null);
       setSelectedSlot(groupFields(result.document.fields)[0]?.id ?? "");
     } catch (cause) {
@@ -597,6 +598,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   };
   const updateField = (field: SaveField, text: string) => {
     const nextError = validateField(field, text);
+    setResetSnapshot(null);
     setErrors((current) => ({ ...current, [field.id]: nextError }));
     if (!nextError) setValues((current) => ({ ...current, [field.id]: saveValueFromText(field.kind, text) }));
     clearOutput();
@@ -742,6 +744,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     }
   };
   const resetField = (field: SaveField) => {
+    setResetSnapshot(null);
     setValues((current) => ({ ...current, [field.id]: originalValues[field.id] ?? field.value }));
     setErrors((current) => ({ ...current, [field.id]: "" }));
     clearOutput();

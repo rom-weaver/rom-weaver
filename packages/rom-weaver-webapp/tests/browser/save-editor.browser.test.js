@@ -240,6 +240,19 @@ test("Reset all can be undone until the next edit", async () => {
   await expect.element(page.getByRole("button", { name: "Undo reset" })).not.toBeInTheDocument();
 });
 
+test("Undo reset stays gone after a field is edited and set back", async () => {
+  await uploadSave();
+  const money = page.getByLabelText("Money", { exact: true });
+  await money.fill("8000");
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect.element(page.getByRole("button", { name: "Undo reset" })).toBeInTheDocument();
+  await money.fill("5001");
+  await expect.element(page.getByRole("button", { name: "Undo reset" })).not.toBeInTheDocument();
+  await money.fill("5000");
+  await expect.element(money).toHaveValue("5000");
+  await expect.element(page.getByRole("button", { name: "Undo reset" })).not.toBeInTheDocument();
+});
+
 test("a browsed game without fresh-save generation opens the drop flow with its profile", async () => {
   const definition = (id, name) => ({
     identity: { family: "gen3", id, name },
