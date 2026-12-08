@@ -82,9 +82,7 @@ export function mutationArgs({ diff, output, list = false, shard, jobs = "2" }) 
 
 export function runMutation(
   argv,
-  run = spawnSync,
-  output = path.resolve(".agent/quality-mutation"),
-  env = process.env,
+  { run = spawnSync, output = path.resolve(".agent/quality-mutation"), env = process.env } = {},
 ) {
   const [mode = "broad", base = "origin/main"] = argv;
   if (!["broad", "diff", "list"].includes(mode))

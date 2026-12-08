@@ -34,13 +34,14 @@ function parseShardToken(token) {
 }
 
 export function planDeepMutation({ eventName = "", mutationShard = "" } = {}) {
-  const raw = String(mutationShard ?? "").trim();
-  if (eventName === "schedule" || raw === "all") {
+  const raw = String(mutationShard ?? "");
+  // Match GitHub Actions' case-insensitive, untrimmed `inputs.mutation_shard == 'all'` concurrency check.
+  if (eventName === "schedule" || raw.toLowerCase() === "all") {
     return Array.from({ length: DEFAULT_SHARD_COUNT }, (_, index) =>
       formatShard(index, DEFAULT_SHARD_COUNT),
     );
   }
-  const tokens = (raw || `0/${DEFAULT_SHARD_COUNT}`).split(",");
+  const tokens = (raw === "" ? `0/${DEFAULT_SHARD_COUNT}` : raw).split(",");
   const seen = new Set();
   const shards = [];
   for (const part of tokens) {

@@ -49,7 +49,7 @@ test("unviable mutants do not fail an otherwise caught run", (context) => {
     );
     return { status: 0 };
   };
-  assert.equal(runMutation(["broad"], runner, output), 0);
+  assert.equal(runMutation(["broad"], { run: runner, output }), 0);
 });
 test("a diff run whose selected mutants are all unviable fails", (context) => {
   const scratch = path.resolve(".agent/quality-mutation-tests");
@@ -67,7 +67,7 @@ test("a diff run whose selected mutants are all unviable fails", (context) => {
     );
     return { status: 0 };
   };
-  assert.equal(runMutation(["diff", "main"], runner, output), 1);
+  assert.equal(runMutation(["diff", "main"], { run: runner, output }), 1);
 });
 test("unknown/absent outcomes cannot silently count as caught", () => {
   assert.throws(() => mutationSummary({}), /Missing/);
@@ -120,7 +120,14 @@ test("QUALITY_MUTATION_JOBS overrides cargo-mutants worker count and rejects non
     );
     return { status: 0 };
   };
-  assert.equal(runMutation(["broad", "1/64"], runner, output, { QUALITY_MUTATION_JOBS: "1" }), 0);
+  assert.equal(
+    runMutation(["broad", "1/64"], {
+      run: runner,
+      output,
+      env: { QUALITY_MUTATION_JOBS: "1" },
+    }),
+    0,
+  );
   const jobsIndex = capturedArgs.indexOf("--jobs");
   assert.equal(capturedArgs[jobsIndex + 1], "1");
   assert.equal(capturedOptions.timeout, 330 * 60 * 1000);
@@ -145,8 +152,13 @@ for (const result of [
       );
       return result;
     };
-    if (result.status === 7) assert.equal(runMutation(["diff", "main"], runner, output), 7);
-    else assert.throws(() => runMutation(["diff", "main"], runner, output), /subprocess failed/);
+    if (result.status === 7)
+      assert.equal(runMutation(["diff", "main"], { run: runner, output }), 7);
+    else
+      assert.throws(
+        () => runMutation(["diff", "main"], { run: runner, output }),
+        /subprocess failed/,
+      );
   });
 }
 test("stale outcomes are removed before invoking the tool", (context) => {
@@ -159,7 +171,7 @@ test("stale outcomes are removed before invoking the tool", (context) => {
     path.join(output, "mutants.out/outcomes.json"),
     JSON.stringify({ outcomes: [] }),
   );
-  assert.throws(() => runMutation(["broad"], () => ({ status: 1 }), output), /no outcomes/);
+  assert.throws(() => runMutation(["broad"], { run: () => ({ status: 1 }), output }), /no outcomes/);
 });
 
 test("successful diff runs with no selected mutants report no mutation evidence", (context) => {
@@ -172,7 +184,7 @@ test("successful diff runs with no selected mutants report no mutation evidence"
     return { status: 0 };
   };
 
-  assert.equal(runMutation(["diff", "main"], runner, output), 0);
+  assert.equal(runMutation(["diff", "main"], { run: runner, output }), 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output, "summary.json"), "utf8")), {
     caught: 0,
     surviving: 0,
@@ -206,7 +218,7 @@ test("diff runs pin a/ b/ prefixes regardless of user diff config", (context) =>
     return { status: 0 };
   };
 
-  runMutation(["diff", "main"], runner, output);
+  runMutation(["diff", "main"], { run: runner, output });
   const diffArgs = gitCalls.find((args) => args[0] === "diff");
   assert.ok(diffArgs.includes("--src-prefix=a/"));
   assert.ok(diffArgs.includes("--dst-prefix=b/"));
