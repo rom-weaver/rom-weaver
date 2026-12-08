@@ -214,6 +214,9 @@ impl SchemaSaveHandler {
             }
             bytes.extend_from_slice(&windowed.bytes[normalized.bytes.len()..]);
             if let Some(container) = note {
+                if self.game.runtime.controller_pak_slot_size.is_some() {
+                    bytes.truncate(note.len());
+                }
                 *bytes = container.write(&input.bytes, bytes)?;
             }
         }
@@ -647,7 +650,11 @@ impl GameSchema {
         let Some(serial) = &self.runtime.controller_pak else {
             return Ok((Cow::Borrowed(input), None));
         };
-        match ControllerPakNote::find(&input.bytes, serial) {
+        let lookup = match self.runtime.controller_pak_slot_size {
+            Some(slot_size) => ControllerPakNote::find_all(&input.bytes, serial, slot_size),
+            None => ControllerPakNote::find(&input.bytes, serial),
+        };
+        match lookup {
             NoteLookup::NotPak => Ok((Cow::Borrowed(input), None)),
             NoteLookup::Missing => Err(validation(
                 "save_note_missing",
@@ -659,8 +666,12 @@ impl GameSchema {
             )),
             NoteLookup::Found(note) => {
                 trace!(game = %self.id, serial, pages = note.len() / 0x100, "read a Controller Pak note");
+                let mut bytes = note.read(&input.bytes);
+                if self.runtime.controller_pak_slot_size.is_some() && bytes.len() < self.save_size {
+                    bytes.resize(self.save_size, 0);
+                }
                 let window = SaveDetectionInput {
-                    bytes: note.read(&input.bytes),
+                    bytes,
                     selected_game: input.selected_game.clone(),
                     rom_sha1: input.rom_sha1.clone(),
                 };

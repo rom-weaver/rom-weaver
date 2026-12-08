@@ -78,26 +78,64 @@ fn page_chain(pak: &[u8], first: u16) -> Option<Vec<usize>> {
 }
 
 impl ControllerPakNote {
-    pub(super) fn find(bytes: &[u8], serial: &str) -> NoteLookup {
+    /// The page chains of every note in a valid pak that carries `serial`, in note-table order.
+    fn chains(bytes: &[u8], serial: &str) -> Option<Vec<Vec<usize>>> {
         if bytes.len() != PAK_SIZE || !id_checksum_valid(bytes) {
-            return NoteLookup::NotPak;
+            return None;
         }
-        let mut found: Option<Self> = None;
+        let mut chains = Vec::new();
         for entry in 0..NOTE_ENTRIES {
             let offset = NOTE_TABLE + entry * NOTE_ENTRY_SIZE;
             let start = read_u16(bytes, offset + START_PAGE_OFFSET);
             if start == 0 || &bytes[offset..offset + SERIAL_LENGTH] != serial.as_bytes() {
                 continue;
             }
-            let Some(pages) = page_chain(bytes, start) else {
-                trace!(serial, entry, "skipped a note with a broken page chain");
-                continue;
-            };
-            if found.replace(Self { pages }).is_some() {
-                return NoteLookup::Ambiguous;
+            match page_chain(bytes, start) {
+                Some(pages) => chains.push(pages),
+                None => trace!(serial, entry, "skipped a note with a broken page chain"),
             }
         }
-        found.map_or(NoteLookup::Missing, NoteLookup::Found)
+        Some(chains)
+    }
+
+    pub(super) fn find(bytes: &[u8], serial: &str) -> NoteLookup {
+        let Some(mut chains) = Self::chains(bytes, serial) else {
+            return NoteLookup::NotPak;
+        };
+        match chains.len() {
+            0 => NoteLookup::Missing,
+            1 => NoteLookup::Found(Self {
+                pages: chains.remove(0),
+            }),
+            _ => NoteLookup::Ambiguous,
+        }
+    }
+
+    /// Joins every note carrying `serial` whose length is exactly `note_size` bytes, in note-table
+    /// order. Other notes with the serial are skipped, and the lookup is ambiguous when notes share pages.
+    pub(super) fn find_all(bytes: &[u8], serial: &str, note_size: usize) -> NoteLookup {
+        let Some(chains) = Self::chains(bytes, serial) else {
+            return NoteLookup::NotPak;
+        };
+        let mut pages: Vec<usize> = Vec::new();
+        for chain in chains {
+            if chain.len() * PAGE_SIZE != note_size {
+                trace!(
+                    serial,
+                    pages = chain.len(),
+                    "skipped a note of another length"
+                );
+            } else if chain.iter().any(|page| pages.contains(page)) {
+                return NoteLookup::Ambiguous;
+            } else {
+                pages.extend(chain);
+            }
+        }
+        if pages.is_empty() {
+            NoteLookup::Missing
+        } else {
+            NoteLookup::Found(Self { pages })
+        }
     }
 
     pub(super) fn len(&self) -> usize {
