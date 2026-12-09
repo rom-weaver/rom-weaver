@@ -198,8 +198,8 @@ const EMPTY = {
   // The fuzz workspace build check inside `rust-lint`.
   fuzz: false,
   // The `emulator-runtime` job: runtime build inputs and the CLI code that
-  // drives the runtime. It rebuilds the runtime only when no complete
-  // prerelease exists for its inputs.
+  // drives the runtime. It reuses a complete prerelease for its inputs,
+  // except on full native runs, which always build.
   emulator_runtime: false,
   webapp: false,
   // `webapp-browser`. A pull request that changes only published guide
@@ -585,8 +585,8 @@ export function scheduledSelection(result) {
     rust: result.rust,
     rust_lint: result.rust,
     fuzz: result.rust,
-    // The nightly builds the runtime from source, so toolchain drift shows up
-    // before a release pull request does.
+    // The nightly builds from source, so toolchain drift shows up before a
+    // release pull request.
     emulator_runtime: result.rust || result.emulator_runtime,
   };
 }

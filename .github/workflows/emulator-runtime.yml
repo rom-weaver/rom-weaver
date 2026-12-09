@@ -30,11 +30,8 @@ permissions:
   contents: read
 
 jobs:
-  # The runtime depends only on its build scripts and source lock and this
-  # workflow, so a Rust-only change can test against the runtime main published
-  # for the same inputs. Only main publishes
-  # these releases, so a pull request never tests against a runtime that
-  # another pull request built.
+  # The runtime key covers its build scripts, source lock, and this workflow.
+  # A Rust-only change can test against the runtime main published for the same key.
   key:
     name: Runtime key
     runs-on: ubuntu-24.04
@@ -79,8 +76,8 @@ jobs:
           err=$(mktemp)
           if [ "$REUSE" != true ]; then
             :
-          # gh release view reports any failed lookup as "release not found", so
-          # read the published release directly and treat only HTTP 404 as missing.
+          # gh release view reports any failed lookup as "release not found".
+          # Read the release directly and treat only HTTP 404 as missing.
           elif assets=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name' 2>"$err"); then
             cached=true
             for platform in $platforms; do
@@ -135,8 +132,8 @@ jobs:
       - name: Prepare build directories
         run: mkdir -p target/emulator-artifacts target/emulator-build target/emulator-tmp
 
-      # The integration check reads the mGBA test ROMs from the unpacked
-      # sources, so a reused runtime unpacks them from its source archive.
+      # The integration check reads the mGBA test ROMs from the unpacked sources.
+      # A reused runtime must unpack them from its source archive.
       - name: Download published emulator runtime
         if: needs.key.outputs.cached == 'true'
         env:

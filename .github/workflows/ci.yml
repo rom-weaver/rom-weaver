@@ -1766,14 +1766,13 @@ jobs:
       contents: read
     uses: ./.github/workflows/emulator-runtime.yml
     with:
-      # The nightly and the release pull request build from source, so
-      # toolchain drift shows up before a release builds the runtime.
+      # The nightly and the release pull request build from source. Toolchain
+      # drift then shows up before a release.
       reuse: ${{ needs.changes.outputs.full_native != 'true' }}
 
-  # A runtime that main had to build becomes the one later runs with the same
-  # runtime inputs test against. Only main publishes, so a pull request never
-  # tests against a runtime that another pull request built. Releases are
-  # immutable, so the release is created with every asset in one call.
+  # Only main publishes, so pull requests never test against another pull
+  # request's build. Releases are immutable, so the release is created with
+  # every asset in one call.
   emulator-runtime-publish:
     name: Publish CI emulator runtime
     needs: emulator-runtime
@@ -1805,9 +1804,9 @@ jobs:
             echo "::error::No emulator runtime artifacts were downloaded."
             exit 1
           fi
-          # Listing releases fails on any API error, unlike gh release view, and
-          # shows drafts to this job's write token. A cancelled upload leaves a
-          # draft, which the lookup cannot see.
+          # Listing releases fails on any API error, unlike gh release view. It
+          # also shows drafts to this job's write token. A cancelled upload
+          # leaves a draft, which the lookup cannot see.
           states=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '.[] | select(.tag_name == env.TAG) | "\(.draft) \(.assets | length)"')
           if [ "$(printf '%s' "$states" | grep -c .)" -gt 1 ]; then
