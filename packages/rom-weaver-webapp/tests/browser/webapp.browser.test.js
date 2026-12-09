@@ -584,7 +584,7 @@ test("WebappRoot mounts the full workflow shell and stages archive inputs", asyn
   await expect.element(page.getByRole("navigation", { name: "Workflow" }).first()).toBeInTheDocument();
   await expect.poll(() => navRow("Apply")).toBeTruthy();
   await expect.poll(() => navRow("Create")).toBeTruthy();
-  // Beta workflows are named in the nav itself, not filed under an overflow.
+  // Alpha workflows are named in the nav itself, not filed under an overflow.
   await expect.poll(() => navRow("PPF undo")).toBeTruthy();
 
   await romInput.upload(await loadFixtureFile(ONE_ROM_ZIP, "application/zip"));
@@ -610,17 +610,20 @@ test("WebappRoot mounts the full workflow shell and stages archive inputs", asyn
   await expect.element(page.getByText(CRC32_TEXT_REGEX)).toBeInTheDocument();
 });
 
-test("WebappRoot keeps the beta workflows out of the nav while the setting is off", async () => {
+test("WebappRoot keeps the alpha workflows out of the nav while the setting is off", async () => {
   mountWebappRoot();
   // The dock keeps its four workflow slots, then Menu, at every setting.
   await expect
     .poll(() => [...document.querySelectorAll(".dock .dock-tab")].map((tab) => tab.textContent))
     .toEqual(["Apply", "Create", "Identify", "Test", "Menu"]);
   expect(navRow("PPF undo")).toBeTruthy();
-  // Every workflow is always listed.
+  expect(navRow("PPF undo").querySelector(".nav-alpha")).toBeNull();
+  // Trim and Make playlist are regular workflows: always listed, no alpha chip. Save Editor stays gated.
   expect(navRow("Trim")).toBeTruthy();
-  expect(navRow("Save Editor")).toBeTruthy();
+  expect(navRow("Trim").querySelector(".nav-alpha")).toBeNull();
+  expect(navRow("Save Editor")).toBeFalsy();
   expect(navRow("Playlist")).toBeTruthy();
+  expect(navRow("Playlist").querySelector(".nav-alpha")).toBeNull();
   expect(navRow("Identify")).toBeTruthy();
   navRow("Identify").click();
   await expect.poll(() => document.querySelector("#identify-input-picker") !== null).toBe(true);
@@ -773,7 +776,7 @@ const dropOnPage = async (fileName) => {
  */
 test("only one Identify workflow ever consumes a page drop", async () => {
   await page.viewport(1280, 900);
-  mountWebappRoot({ initialView: "identify", settings: getDefaultSettings() });
+  mountWebappRoot({ initialView: "identify", settings: { ...getDefaultSettings(), alphaToolsEnabled: true } });
   await expect.poll(() => document.querySelectorAll("#identify-input-picker").length).toBe(1);
 
   await dropOnPage("first.gba");
@@ -797,18 +800,18 @@ test("enabled PPF undo and Identify are named in the nav on desktop and phone", 
     [390, 844],
   ]) {
     await page.viewport(width, height);
-    mountWebappRoot({ initialView: "identify", settings: getDefaultSettings() });
+    mountWebappRoot({ initialView: "identify", settings: { ...getDefaultSettings(), alphaToolsEnabled: true } });
     const scope = width >= 1000 ? ".side-nav" : ".menu-sheet";
     if (width < 1000) await openMenuSheet();
     await expect.poll(() => navRow("PPF undo", scope)).toBeTruthy();
-    // Each beta tool has its own route and its own named row in both layouts.
+    // Each alpha tool has its own route and its own named row in both layouts.
     await expect.poll(() => navRow("Identify", scope)).toBeTruthy();
     navRow("PPF undo", scope).click();
     // Only ONE Identify form can exist. PPF undo links nowhere near it, so a page
     // drop has exactly one consumer and the two cannot fight over the activity key.
     expect(document.querySelectorAll("#identify-input-picker")).toHaveLength(1);
     expect(document.querySelector("#ppf-undo-identify-input-picker")).toBeNull();
-    // No beta tool takes a dock slot; Identify, not beta, holds one of the four.
+    // No alpha tool takes a dock slot; Identify, not alpha, holds one of the four.
     expect(document.querySelector(`.dock-tab[data-mode="identify"]`)).toBeTruthy();
     expect(document.querySelector(`.dock-tab[data-mode="ppf-undo"]`)).toBeNull();
     expect(getComputedStyle(document.querySelector(".panel-view-toggle")).display).not.toBe("none");
@@ -1802,7 +1805,7 @@ test("the phone header carries the desktop tools, and Menu carries every destina
 test("the Menu sheet stays on screen and scrolls on a short screen", async () => {
   // Five tiles across fit every row at 320x480, so the overflow case needs a shorter screen.
   await page.viewport(320, 400);
-  mountWebappRoot({ settings: getDefaultSettings() });
+  mountWebappRoot({ settings: { ...getDefaultSettings(), alphaToolsEnabled: true } });
 
   const sheet = await openMenuSheet();
   expect(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);

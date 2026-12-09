@@ -112,8 +112,16 @@ const removeCreatorModeFromSearch = (search: string): string =>
     .filter((part) => part !== "mode" && !part.startsWith("mode="))
     .join("&");
 
+/** Views that stay behind the alpha-tools setting. None right now. */
+const ALPHA_WORKFLOW_VIEWS: ReadonlySet<WebappView> = new Set<WebappView>();
+
+/** Generally available views that wear a Beta chip. */
+const BETA_WORKFLOW_VIEWS: ReadonlySet<WebappView> = new Set<WebappView>(["save-editor"]);
+
 export {
   appendCreatorMode,
+  ALPHA_WORKFLOW_VIEWS,
+  BETA_WORKFLOW_VIEWS,
   appPathHref,
   type CreatorMode,
   matchAppRoute,

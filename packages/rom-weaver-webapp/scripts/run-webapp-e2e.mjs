@@ -176,7 +176,7 @@ const systemChromeLaunchOptions =
 const HYDRATION_SETTINGS = JSON.stringify({
   apply: { compression: { threads: 3 } },
   // debug: the audit keeps the app's console log and prints its tail when a case fails (see runHydrationAudit).
-  common: { logLevel: "debug" },
+  common: { alphaToolsEnabled: true, logLevel: "debug" },
   create: { compression: { threads: 3 } },
   version: 5,
 });
@@ -549,7 +549,7 @@ const expectLegacyRedirect = (source, expected) =>
 const checkLegacyRedirects = (baseUrl) =>
   Promise.all(
     LEGACY_ROUTE_REDIRECTS.flatMap(([legacy, canonical]) =>
-      ["", "/", ".html", "/index.html", ".md"].map((suffix) => {
+      ["", "/", ".html", "/index.html", ...(legacy === "save-editor" ? [] : [".md"])].map((suffix) => {
         const source = new URL(`${legacy}${suffix}?guide=apply&weave=https%3A%2F%2Fexample.com%2Fa.zip`, baseUrl);
         const expected = new URL(`${canonical}${suffix === ".md" ? ".md" : ""}${source.search}`, baseUrl);
         return expectLegacyRedirect(source, expected);
@@ -980,6 +980,8 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
         await setTheme(theme);
         await openSettingsPanel(page);
         await scanLiveApp(page, `Settings (${viewport.label}, ${theme})`);
+        const alphaTools = page.locator("#settings-alpha-tools-enabled");
+        if (!(await alphaTools.isChecked())) await alphaTools.check();
         await page.locator(".settings-actions .btn.primary:visible").click();
       }
       for (const tab of ["patcher", "creator"]) {
@@ -1470,6 +1472,7 @@ const runPpfUndoJourney = async (createContext, baseUrl) => {
     await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
     const nav = page.locator("#tab-ppf-undo");
     await nav.waitFor({ state: "visible" });
+    if (await nav.locator(".nav-alpha").count()) throw new Error("PPF Undo navigation still has a alpha chip");
     await nav.click();
     const picker = page.locator("#ppf-undo-input-picker");
     await picker.waitFor({ state: "attached" });

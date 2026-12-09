@@ -119,6 +119,7 @@ const Masthead = ({
 }) => {
   const settings = useRomWeaverSettings();
   const localizer = useUiLocalizer();
+  const alphaToolsEnabled = settings.alphaToolsEnabled !== false;
   /* Keyed by kind AND copy: the same viewport now shows the pair twice - the
      chrome copy and the one inside the navigation - and a key of "theme" alone
      would open both menus from one press. */
@@ -140,14 +141,21 @@ const Masthead = ({
   const findTriggerRef = useRef<HTMLButtonElement | null>(null);
   const navLabel = localizer.message("ui.nav.primary");
 
+  /* The alpha-tools setting is client-only. The prerendered shell and first hydration omit
+     disabled alpha rows, except the current page's own. Enabled rows mount after hydration. */
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const alphaVisible = hydrated && alphaToolsEnabled;
+  // Find honours the alpha-tools setting the way the nav does. It never renders
+  // before hydration, so it can read the setting directly.
   const findSources = useMemo(
     () => ({
       baseHref: homeHref,
       supportHref,
       githubHref,
-      tabs,
+      tabs: tabs.filter((tab) => alphaToolsEnabled || !tab.alpha),
     }),
-    [supportHref, githubHref, homeHref, tabs],
+    [alphaToolsEnabled, supportHref, githubHref, homeHref, tabs],
   );
   const closeFind = useCallback(() => setFindOpen(false), []);
   /* Menu opens for browsing, so the keyboard stays down; the Find shortcut
@@ -336,8 +344,11 @@ const Masthead = ({
   const sections: NavSectionData[] = useMemo(() => {
     const workflowGroup = (group: NavGroup): NavSectionData => ({
       entries: tabs
-        .filter((tab) => tab.group === group)
+        // Keep the current alpha page in the nav while the setting is off.
+        .filter((tab) => tab.group === group && (!tab.alpha || alphaVisible || tab.id === currentTab))
         .map((tab) => ({
+          alpha: tab.alpha,
+          beta: tab.beta,
           current: tab.id === currentTab && (tab.id !== "docs" || docsSlug === "docs"),
           href: tab.href,
           icon: tab.icon,
@@ -443,6 +454,7 @@ const Masthead = ({
     }
     return [project, workflowGroup("patches"), workflowGroup("roms"), workflowGroup("files"), device];
   }, [
+    alphaVisible,
     confirmExternalNavigation,
     currentTab,
     supportHref,
@@ -512,7 +524,8 @@ const Masthead = ({
       content: <DocsNavigation currentSlug={docsSlug} overviewId="tab-docs" />,
     },
   ];
-  const dockTabs = tabs.filter((tab) => tab.dock);
+  // No alpha workflow claims a dock slot, so the dock needs no reveal pass.
+  const dockTabs = tabs.filter((tab) => tab.dock && !tab.alpha);
   const menuLabel = localizer.message("ui.tools.menu");
   const buildTag = version ? (
     <BuildTag
@@ -594,6 +607,7 @@ const Masthead = ({
     <SideNav
       appearance={appearanceTiles("rail", true)}
       idPrefix={idPrefix}
+      localizer={localizer}
       navLabel={navLabel}
       sections={railSections}
     />
@@ -655,7 +669,7 @@ const Masthead = ({
           {currentTab === "docs" ? (
             <aside className="side-rail docs-rail" data-level={railLevel}>
               <div className="rail-level rail-level-docs">
-                <SideNav appearance={null} navLabel={navLabel} sections={docsSections} />
+                <SideNav appearance={null} localizer={localizer} navLabel={navLabel} sections={docsSections} />
               </div>
               <div className="rail-level rail-level-tools">{toolRail("tools-")}</div>
             </aside>

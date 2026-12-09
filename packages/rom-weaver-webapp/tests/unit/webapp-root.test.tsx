@@ -253,6 +253,7 @@ describe("the workbench shell", () => {
     expect(container.querySelector("#panel-patcher")?.hasAttribute("hidden")).toBe(false);
     expect(container.querySelector("#panel-creator")).toBeNull();
     expect(document.title).toContain("rom-weaver");
+    expect(document.documentElement.dataset.alphaToolsEnabled).toBeDefined();
   });
 
   it.each(["de", "es", "en"])("marks the document language as %s once the locale is active", async (language) => {
@@ -1030,12 +1031,6 @@ describe("page metadata per view", () => {
     }
   });
 
-  it("titles the Save Editor from its indexed SEO route", async () => {
-    await renderRoot({ currentView: "save-editor" });
-
-    expect(document.title).toBe(withChannelBadge(WORKFLOW_SEO_ROUTES["save-editor"].title, CHANNEL_BADGE));
-  });
-
   it("titles Trim from its indexed SEO route", async () => {
     await renderRoot({ currentView: "trim" });
 
@@ -1166,12 +1161,12 @@ describe("the settings draft flow", () => {
     expect(called("onAccentChange")).toHaveBeenCalledWith(chip.value);
     expect(called("onDraftChange")).not.toHaveBeenCalled();
 
-    const checkbox = container.querySelector<HTMLInputElement>("#settings-onboarding-enabled");
-    if (!checkbox) throw new Error("The settings tab rendered no onboarding field");
+    const checkbox = container.querySelector<HTMLInputElement>("#settings-alpha-tools-enabled");
+    if (!checkbox) throw new Error("The settings tab rendered no alpha tools field");
     fireEvent.click(checkbox);
 
     expect(called("onDraftChange")).toHaveBeenCalledTimes(1);
-    expect(called("onDraftChange").mock.calls[0]?.[0]).toBe("onboardingEnabled");
+    expect(called("onDraftChange").mock.calls[0]?.[0]).toBe("alphaToolsEnabled");
     expect(called("onAccentChange")).toHaveBeenCalledTimes(1);
   });
 

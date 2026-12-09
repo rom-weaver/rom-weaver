@@ -25,7 +25,7 @@ const OFFLINE_PAGES = [
   { expectedView: "creator", label: "create slashless", path: "create.html" },
   { expectedView: "creator", label: "create directory", path: "create/" },
   { expectedView: "creator", label: "create directory document", path: "create/index.html" },
-  // Every view has a named nav row now, beta ones included, so readiness is
+  // Every view has a named nav row now, alpha ones included, so readiness is
   // the same assertion for all of them.
   { expectedView: "trim", label: "trim directory", path: "trim/" },
   { expectedView: "trim", label: "trim directory document", path: "trim/index.html" },
@@ -218,6 +218,23 @@ const waitForPageReadyInner = async (page, pageCase) => {
   );
 };
 
+const enableAlphaToolsForRouteChecks = async (page) => {
+  await page.evaluate(() => {
+    const key = "rom-weaver-settings";
+    const stored = JSON.parse(localStorage.getItem(key) || "{}");
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        ...stored,
+        common: { ...stored.common, alphaToolsEnabled: true },
+        // Must match SETTINGS_STORAGE_VERSION (src/webapp/settings/settings-schema.ts);
+        // a mismatch makes the app wipe these settings and re-gate the alpha routes.
+        version: 10,
+      }),
+    );
+  });
+};
+
 const assertPageState = (pageCase, response, state, phase) => {
   const expectedStatus = pageCase.expectedStatus ?? 200;
   if (response?.status() !== expectedStatus) {
@@ -329,6 +346,7 @@ try {
     const state = await collectPageState(page);
     assertPageState(pageCase, response, state, "Online");
     onlinePages.push({ path: pageCase.path || "/", state: summarizePageState(state) });
+    if (index === 0) await enableAlphaToolsForRouteChecks(page);
   }
 
   await stopPreview(previewProcess);

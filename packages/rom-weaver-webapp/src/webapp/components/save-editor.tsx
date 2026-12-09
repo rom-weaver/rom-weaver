@@ -1355,7 +1355,12 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
             extensions: group.extensions,
             label: localizer.message(group.labelId),
           }))}
-          title={localizer.message("ui.saves.editor.saveFile")}
+          title={
+            <>
+              {localizer.message("ui.saves.editor.saveFile")}{" "}
+              <span className="save-editor-beta">{localizer.message("ui.tools.beta")}</span>
+            </>
+          }
         />
       ) : null}
       {source ? (

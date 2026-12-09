@@ -2,7 +2,9 @@ import { getAgentWorkflow } from "./agent/workflow-registry.ts";
 import { configureWorkflowControl, executeWorkflowControl, getWorkflowControls } from "./agent/workflow-controls.ts";
 import { createLogger } from "../lib/logging.ts";
 import { ROM_WEAVER_FORMAT_METADATA } from "../wasm/generated/rom-weaver-format-metadata.ts";
+import { ALPHA_WORKFLOW_VIEWS } from "./app-routes.ts";
 import { DOC_SOURCES } from "./docs-routing.mjs";
+import type { WebappView } from "./webapp-state-types.ts";
 import { WORKFLOW_SEO_ROUTES } from "./workflow-seo.mjs";
 
 type Tool = {
@@ -32,7 +34,11 @@ const workflowPages = {
   "save-editor": "rom-save-editor",
   test: "play-rom",
 };
+const alphaWorkflowPages = Object.entries(workflowPages).filter(([view]) =>
+  ALPHA_WORKFLOW_VIEWS.has(view as WebappView),
+);
 const routes = [
+  ...alphaWorkflowPages.map(([, slug]) => ({ slug, title: slug, description: "Alpha browser workflow" })),
   ...Object.values(WORKFLOW_SEO_ROUTES).map(({ slug, title, description }) => ({ slug, title, description })),
   ...DOC_SOURCES.map(({ slug, label }) => ({ slug, title: label, description: label })),
 ];
@@ -46,6 +52,7 @@ const stringArgument = (input: unknown, key: string): string => {
 type WorkflowActions = {
   getState: () => { currentView: string; patcherSession: { pendingDownloadFileName: string | null } };
   confirmAction?: (description: string) => Promise<boolean>;
+  openAlphaWorkflow?: (view: string) => void;
   getRevision?: () => string;
 };
 
@@ -86,6 +93,11 @@ export function installWebMcp(actions?: WorkflowActions) {
       execute: (input) => {
         const slug = stringArgument(input, "slug");
         if (!routes.some((route) => route.slug === slug)) throw new Error("Unknown page slug");
+        const alphaView = alphaWorkflowPages.find(([, route]) => route === slug)?.[0];
+        if (alphaView && actions?.openAlphaWorkflow) {
+          actions.openAlphaWorkflow(alphaView);
+          return { url: location.href };
+        }
         const anchor = document.createElement("a");
         anchor.href = `/${slug}`;
         document.body.append(anchor);
@@ -158,7 +170,7 @@ export function installWebMcp(actions?: WorkflowActions) {
       {
         name: "list_workflows",
         description:
-          "List all eleven browser file workflows. Navigate to a workflow before reading or configuring it. Files must be selected by the user and stay on this device.",
+          "List all eleven browser file workflows, including alpha tools. Navigate to a workflow before reading or configuring it. Files must be selected by the user and stay on this device.",
         inputSchema: { type: "object", properties: {}, additionalProperties: false },
         execute: () =>
           Object.entries(workflowPages).map(([workflow, slug]) => ({

@@ -1,15 +1,18 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+import { ALPHA_WORKFLOW_VIEWS } from "../../../src/webapp/app-routes.ts";
 import { RelatedStrip } from "../../../src/webapp/components/related-strip.tsx";
 
 /**
  * RelatedStrip contract: up to two tool rows plus one guide row, each kind
  * styled distinctly ("Tool" filled/thread-colored, "Guide" outlined), tool
  * rows resolving through the caller's own `onSelectTab` (never a real link),
- * and guide rows as plain `<a href>` links.
+ * guide rows as plain `<a href>` links, and a alpha tool row always present in
+ * the markup, marked `data-alpha` for the CSS gate rather than filtered out -
+ * the prerendered document cannot branch on a per-user setting.
  */
 
 afterEach(cleanup);
@@ -62,5 +65,20 @@ describe("RelatedStrip", () => {
     expect(container.querySelectorAll(".related-row-guide")).toHaveLength(0);
     const labels = [...container.querySelectorAll(".related-row-tool .related-label")].map((el) => el.textContent);
     expect(labels).toEqual(["Trim ROMs"]);
+  });
+
+  it("keeps an alpha-only strip in the markup for the CSS gate to hide", () => {
+    // No view is alpha right now, so mark one for the duration of the test.
+    (ALPHA_WORKFLOW_VIEWS as Set<string>).add("save-editor");
+    onTestFinished(() => (ALPHA_WORKFLOW_VIEWS as Set<string>).delete("save-editor"));
+    const { container } = render(
+      withSettings(<RelatedStrip entryKey="docs/edit-gen3-saves" onSelectTab={vi.fn()} />, {
+        alphaToolsEnabled: false,
+      }),
+    );
+    // The strip stays; `:root[data-alpha-tools-enabled="false"]` hides the row
+    // and, having no unmarked sibling, the whole nav (see result.css).
+    expect(container.querySelector("nav.related-strip")).not.toBeNull();
+    expect(container.querySelectorAll("li:not([data-alpha])")).toHaveLength(0);
   });
 });

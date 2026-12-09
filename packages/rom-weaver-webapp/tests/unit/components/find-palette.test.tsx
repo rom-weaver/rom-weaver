@@ -61,10 +61,11 @@ const props = {
 const findInput = (container: HTMLElement) => container.querySelector(".find-input") as HTMLInputElement;
 
 describe("Find", () => {
-  it("lists every workflow and ignores the shortcut behind a modal", () => {
+  it("hides alpha tools while the alpha-tools setting is off, and ignores the shortcut behind a modal", () => {
     const tabs = [
       ...TABS,
       {
+        alpha: true,
         group: "roms" as const,
         href: "trim-rom",
         icon: <svg aria-hidden="true" />,
@@ -72,12 +73,16 @@ describe("Find", () => {
         label: "Trim ROM",
       },
     ];
-    const { container, getByRole } = render(withSettings(<Masthead {...props} tabs={tabs} />));
+    const { container, getByRole } = render(
+      <RomWeaverSettingsProvider settings={{ alphaToolsEnabled: false }}>
+        <Masthead {...props} tabs={tabs} />
+      </RomWeaverSettingsProvider>,
+    );
     fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
     const labels = Array.from(getByRole("listbox", { name: "Find" }).querySelectorAll(".find-label")).map(
       (label) => label.textContent,
     );
-    expect(labels).toContain("Trim ROM");
+    expect(labels).not.toContain("Trim ROM");
     fireEvent.keyDown(findInput(container), { key: "Escape" });
 
     const dialog = document.createElement("dialog");

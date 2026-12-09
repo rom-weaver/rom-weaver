@@ -52,6 +52,7 @@ type SettingsState = {
   postApplyDownloadBehavior: PostApplyActionBehavior;
   postApplyTestBehavior: PostApplyActionBehavior;
   verifyBootAfterApply: boolean;
+  alphaToolsEnabled: boolean;
   emulatorSaveStorageEnabled: boolean;
   keepTestedRomsEnabled: boolean;
   offlineCopyEnabled: boolean;
@@ -171,6 +172,7 @@ const SETTINGS_FIELD_ORDER = [
   "byteUnits",
   "logLevel",
   "detailedViewEnabled",
+  "alphaToolsEnabled",
   "emulatorSaveStorageEnabled",
   "keepTestedRomsEnabled",
   "offlineCopyEnabled",
@@ -248,6 +250,7 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
       "detailedViewEnabled",
       "offlineCopyEnabled",
       "onboardingEnabled",
+      "alphaToolsEnabled",
     ],
     title: "Webapp",
     titleId: "ui.settings.section.webapp",
@@ -308,6 +311,15 @@ const withPostApplyLabelId = (option: { label: string; value: string }): Setting
 });
 
 const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<K> } = {
+  alphaToolsEnabled: {
+    defaultValue: false,
+    id: "settings-alpha-tools-enabled",
+    key: "alphaToolsEnabled",
+    kind: "checkbox",
+    label: getSettingsLabel("alphaToolsEnabled"),
+    labelId: "settings.alphaToolsEnabled",
+    layout: "large",
+  },
   byteUnits: {
     defaultValue: "decimal",
     id: "settings-byte-units",

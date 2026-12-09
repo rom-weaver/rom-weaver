@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { getDefaultSettings } from "../../../src/webapp/settings/settings-schema.ts";
 import { setThemePreference } from "../../../src/webapp/theme.ts";
-import { matchAppRoute } from "../../../src/webapp/app-routes.ts";
+import { ALPHA_WORKFLOW_VIEWS, matchAppRoute } from "../../../src/webapp/app-routes.ts";
 import { createWebappRootController } from "../../../src/webapp/webapp-controller.ts";
 
 const appBase = vi.hoisted(() => ({ path: "/" }));
@@ -79,23 +79,40 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(window.location.pathname).toBe("/missing");
   });
 
-  it("opens every workflow, Save Editor included, without any setting", () => {
+  it("keeps Identify available while gating alpha workflows", () => {
+    // No view is alpha right now, so gate one for the duration of the test.
+    (ALPHA_WORKFLOW_VIEWS as Set<string>).add("save-editor");
+    onTestFinished(() => (ALPHA_WORKFLOW_VIEWS as Set<string>).delete("save-editor"));
     const controller = createController();
     expect(controller.selectView("identify")).toBe("identify");
     expect(controller.selectView("ppf-undo")).toBe("ppf-undo");
+    expect(controller.selectView("save-editor")).toBe("patcher");
+    expect(controller.getState().currentView).toBe("patcher");
+
+    controller.updateDraftSetting("alphaToolsEnabled", true);
+    expect(controller.saveDraftSettings()).toBe(true);
     expect(controller.selectView("save-editor")).toBe("save-editor");
     expect(controller.getState().currentView).toBe("save-editor");
+    expect(controller.selectView("identify")).toBe("identify");
+    expect(controller.getState().currentView).toBe("identify");
+
+    controller.updateDraftSetting("alphaToolsEnabled", false);
+    expect(controller.saveDraftSettings()).toBe(true);
+    expect(controller.getState().currentView).toBe("identify");
+    expect(controller.selectView("save-editor")).toBe("patcher");
   });
 
-  it("opens Trim", () => {
+  it("opens Trim without alpha tools", () => {
     const controller = createController();
+    expect(controller.getState().settings.alphaToolsEnabled).toBe(false);
     expect(controller.selectView("trim")).toBe("trim");
     expect(controller.getState().currentView).toBe("trim");
     expect(window.location.pathname).toBe("/trim-rom");
   });
 
-  it("opens Make playlist", () => {
+  it("opens Make playlist without alpha tools", () => {
     const controller = createController();
+    expect(controller.getState().settings.alphaToolsEnabled).toBe(false);
     expect(controller.selectView("playlist")).toBe("playlist");
     expect(controller.getState().currentView).toBe("playlist");
     expect(window.location.pathname).toBe("/create-m3u-playlist");
@@ -108,7 +125,7 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(window.location.pathname).toBe("/ppf-undo");
   });
 
-  it("keeps a direct Save Editor route when an unrelated setting changes", () => {
+  it("keeps a direct alpha route when an unrelated setting changes", () => {
     window.history.replaceState({}, "", "/rom-save-editor");
     const controller = createController();
 
@@ -142,6 +159,14 @@ describe("createWebappRootController over the vanilla store", () => {
     window.history.replaceState({}, "", "/identify-rom");
     const controller = createController(storage);
     expect(controller.getState().currentView).toBe("identify");
+    expect(window.location.pathname).toBe("/identify-rom");
+
+    controller.updateDraftSetting("alphaToolsEnabled", true);
+    expect(controller.saveDraftSettings()).toBe(true);
+    window.history.replaceState({}, "", "/identify-rom");
+    const enabledController = createController(storage);
+    expect(enabledController.getState().currentView).toBe("identify");
+    expect(matchAppRoute()).toBe("identify");
     expect(window.location.pathname).toBe("/identify-rom");
   });
 
@@ -231,7 +256,7 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(window.location.hash).toBe("");
   });
 
-  it("routes and tracks the PPF undo workflow", () => {
+  it("routes and tracks the PPF undo workflow without alpha tools", () => {
     const controller = createController();
     expect(controller.selectView("ppf-undo")).toBe("ppf-undo");
     expect(window.location.pathname).toBe("/ppf-undo");
@@ -241,6 +266,8 @@ describe("createWebappRootController over the vanilla store", () => {
 
   it("routes and tracks the Save Editor workflow", () => {
     const controller = createController();
+    controller.updateDraftSetting("alphaToolsEnabled", true);
+    expect(controller.saveDraftSettings()).toBe(true);
     expect(controller.selectView("save-editor")).toBe("save-editor");
     expect(window.location.pathname).toBe("/rom-save-editor");
     controller.setSaveEditorSessionState(true);

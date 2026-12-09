@@ -631,6 +631,27 @@
     background: SelectedItem;
   }
 }
+/* The chip sits with the name it qualifies rather than at the far edge of the
+   row, where it read as a column of its own. */
+.rw-app .nav-alpha,
+.rw-app .nav-beta {
+  flex: none;
+  padding: 1px 6px;
+  margin-inline-start: 7px;
+  font-size: 0.62rem;
+  font-weight: 650;
+  color: var(--thread-text);
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+}
+.rw-app .nav-alpha::before,
+.rw-app .nav-beta::before {
+  content: attr(data-label);
+}
+.rw-app .nav-row[aria-current] .nav-alpha,
+.rw-app .nav-row[aria-current] .nav-beta {
+  color: inherit;
+}
 .rw-app .nav-support,
 .rw-app .nav-support svg {
   color: var(--thread-text);
@@ -1415,6 +1436,34 @@
 }
 .rw-app #menu-sheet .nav-row-short {
   display: block;
+}
+/* A solid tag on the icon's top-right corner: an outline chip there drew its
+   text across the icon's strokes. The ring in the sheet's colour cuts it off
+   the icon. */
+.rw-app #menu-sheet .nav-alpha,
+.rw-app #menu-sheet .nav-beta {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-start: calc(50% + 3px);
+  padding: 1px 4px;
+  margin: 0;
+  font-size: 0.5rem;
+  line-height: 1.2;
+  color: var(--thread-ink);
+  letter-spacing: 0.06em;
+  background: var(--thread);
+  border: 0;
+  box-shadow: 0 0 0 2px var(--plate);
+}
+.rw-app #menu-sheet .nav-row[aria-current="page"] .nav-alpha,
+.rw-app #menu-sheet .nav-row[aria-current="page"] .nav-beta {
+  color: var(--thread-ink);
+}
+@media (forced-colors: active) {
+  .rw-app #menu-sheet .nav-alpha,
+  .rw-app #menu-sheet .nav-beta {
+    border: 1px solid CanvasText;
+  }
 }
 /* A query swaps the nav for Find's results, which stack upward from the box. */
 .rw-app #menu-sheet:has(.find-palette[data-has-query]) .menu-sheet-body {

@@ -10,8 +10,12 @@ import { join } from "./shell-common.tsx";
  * layouts: `group` files it under a heading that carries the noun, so the entry
  * itself only needs the verb. `dock: true` also gives it one of the phone
  * dock's four workflow slots; everything else reaches the phone through Menu.
+ * An `alpha` entry stays behind the alpha-tools setting and wears a chip while it
+ * is on. A `beta` entry is generally available and only wears the chip.
  */
 type WorkflowTab = {
+  alpha?: boolean;
+  beta?: boolean;
   dock?: boolean;
   group: NavGroup;
   href: string;
@@ -33,6 +37,8 @@ const NAV_GROUP_TITLES: Record<NavGroup, MessageId> = {
 
 /** One rendered nav row, shared by the desktop sidebar and the phone menu. */
 type NavEntry = {
+  alpha?: boolean;
+  beta?: boolean;
   className?: string;
   /** `true` marks the page itself; `"location"` marks the section the page belongs to. */
   current?: boolean | "location";
@@ -84,12 +90,14 @@ const NavRow = ({
   entry,
   className,
   idPrefix,
+  localizer,
   onNavigate,
 }: {
   className: string;
   entry: NavEntry;
   /** Prefix for the row ids; set only on sidebar copies. */
   idPrefix?: string;
+  localizer: Localizer;
   onNavigate?: () => void;
 }) => {
   const body = (
@@ -101,6 +109,11 @@ const NavRow = ({
           {entry.shortLabel}
         </span>
       ) : null}
+      {/* The chip's word is generated content: a row named by its full title
+          ("Trim ROM") cannot also contain the chip as visible text (axe
+          label-content-name-mismatch), while unnamed rows still read it. */}
+      {entry.alpha ? <span className="nav-alpha" data-label={localizer.message("ui.tools.alpha")} /> : null}
+      {entry.beta ? <span className="nav-beta" data-label={localizer.message("ui.tools.beta")} /> : null}
       {entry.trailing}
     </>
   );
@@ -159,12 +172,14 @@ const NavRow = ({
 const SideNav = ({
   appearance,
   idPrefix = "tab-",
+  localizer,
   navLabel,
   sections,
 }: {
   appearance: ReactNode;
   /** Prefix for row ids; only the copy the panels are labelled by MAY use `tab-`. */
   idPrefix?: string;
+  localizer: Localizer;
   navLabel: string;
   sections: NavSectionData[];
 }) => (
@@ -174,7 +189,7 @@ const SideNav = ({
         {section.title ? <legend className="nav-group-label">{section.title}</legend> : null}
         {section.entries.map((entry) => (
           <div key={entry.id}>
-            <NavRow className="nav-row" entry={entry} idPrefix={idPrefix} />
+            <NavRow className="nav-row" entry={entry} idPrefix={idPrefix} localizer={localizer} />
           </div>
         ))}
         {section.content}
@@ -303,7 +318,7 @@ const MenuSheet = ({
                 <div className="nav-group-grid">
                   {section.entries.map((entry) => (
                     <div key={entry.id}>
-                      <NavRow className="nav-row" entry={entry} onNavigate={onClose} />
+                      <NavRow className="nav-row" entry={entry} localizer={localizer} onNavigate={onClose} />
                     </div>
                   ))}
                   {section.id === "device" ? appearance : null}

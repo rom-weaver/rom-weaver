@@ -91,6 +91,7 @@ afterEach(async () => {
   mountedRoot = null;
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute("data-accent");
+  document.documentElement.removeAttribute("data-alpha-tools-enabled");
   await setViewport(DEFAULT_VIEWPORT);
 });
 
@@ -947,10 +948,11 @@ describe("webapp surface accessibility", () => {
 // Escape contract. (Theme-independent.)
 describe("webapp keyboard navigation", () => {
   const renderMasthead = async (onSelectTab) => {
+    document.documentElement.dataset.alphaToolsEnabled = "true";
     await renderNode(
       createElement(
         RomWeaverSettingsProvider,
-        { settings: {} },
+        { settings: { alphaToolsEnabled: true } },
         createElement(
           "div",
           { className: "rw-app" },

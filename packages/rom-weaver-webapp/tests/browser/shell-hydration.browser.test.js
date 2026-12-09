@@ -33,7 +33,7 @@ const tabs = [
     label: "Test",
   },
   {
-    beta: true,
+    alpha: true,
     group: "roms",
     href: "trim",
     icon: createElement("svg", { "aria-hidden": true }),
@@ -49,10 +49,10 @@ const tabs = [
   },
 ];
 
-const shell = (serviceWorkerStatus, offlineProgress = null) =>
+const shell = (serviceWorkerStatus, alphaToolsEnabled = false, offlineProgress = null) =>
   createElement(
     RomWeaverSettingsProvider,
-    { settings: {} },
+    { settings: { alphaToolsEnabled } },
     createElement(
       Fragment,
       null,
@@ -116,20 +116,21 @@ test("hydrates parser-resolved runtime nodes in place", async () => {
   expect(consoleError).not.toHaveBeenCalled();
 });
 
-test("hydrates the full navigation in place", async () => {
+test("hydrates the alpha navigation in place when the persisted flag is enabled", async () => {
   const host = document.createElement("div");
   host.innerHTML = renderToString(shell(null));
   document.body.append(host);
+  document.documentElement.dataset.alphaToolsEnabled = "true";
 
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const recoverableErrors = [];
   await act(async () => {
-    root = hydrateRoot(host, shell("off"), {
+    root = hydrateRoot(host, shell("off", true), {
       onRecoverableError: (error) => recoverableErrors.push(error),
     });
   });
 
-  // The nav names every workflow; the dock keeps the
+  // The nav names every workflow, alpha ones included; the dock keeps the
   // fixture's three workflow slots, then Menu. Everything else reaches the phone
   // through that sheet.
   // The sheet itself is empty until it is first opened, so the shell ships one

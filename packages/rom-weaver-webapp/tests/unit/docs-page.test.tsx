@@ -1062,6 +1062,8 @@ Fixture description.
     render(<DocsPage active slug="docs/cli-trim" />);
     expect(document.querySelector(".docs-footer nav.related-strip")).toBeNull();
     expect(screen.getByRole("link", { name: "Trim ROMs" }).getAttribute("href")).toBe("/trim-rom");
+    // Trim left alpha: its tool link is not gated behind the alpha-tools setting.
+    expect(document.querySelector(".docs-tools li")?.getAttribute("data-alpha")).toBeNull();
   });
 
   it("preserves the deployment subpath in tool links", () => {
