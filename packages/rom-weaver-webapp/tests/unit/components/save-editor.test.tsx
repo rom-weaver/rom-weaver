@@ -326,6 +326,13 @@ describe("SaveEditor", () => {
         },
         {
           identity: { id: "super-mario-world-schema", name: "Super Mario World (File 1)" },
+          file: { game: "Super Mario World", number: 1 },
+          platform: "snes",
+          supported_save_sizes: [2048],
+        },
+        {
+          identity: { id: "super-mario-world-file-2-schema", name: "Super Mario World (File 2)" },
+          file: { game: "Super Mario World", number: 2 },
           platform: "snes",
           supported_save_sizes: [2048],
         },
@@ -352,9 +359,9 @@ describe("SaveEditor", () => {
     expect(createSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "super-mario-world" }));
   });
 
-  it("creates the File 1 profile from the card's File 1 only button", async () => {
+  it("creates the File 1 profile from the card's File 1 button", async () => {
     await mockMarioAndZelda();
-    fireEvent.click(screen.getByRole("button", { name: "Super Mario World: File 1 only" }));
+    fireEvent.click(screen.getByRole("button", { name: "Super Mario World: File 1" }));
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
     expect(createSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "super-mario-world-schema" }));
   });
@@ -420,31 +427,35 @@ describe("SaveEditor", () => {
     expect(screen.queryByRole("button", { name: "Undo reset" })).toBeNull();
   });
 
-  it("offers no File 1 button for a game without a File 1 profile", async () => {
+  it("offers one button per file on the game's card and none for a game without file profiles", async () => {
     await mockMarioAndZelda();
-    expect(screen.queryByRole("button", { name: "Zelda: File 1 only" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: /File 1 only/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Super Mario World: File 2" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Zelda: File/ })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /: File \d/ })).toHaveLength(2);
   });
 
-  it("keeps a File 1 profile without an all-files twin under the game's name", async () => {
+  it("shows a game with only file profiles as one card with a button per file", async () => {
     listSaveGames.mockResolvedValueOnce({
-      games: [
-        {
-          identity: { id: "lonely-schema", name: "Lonely Game (File 1)" },
-          platform: "snes",
-          supported_save_sizes: [2048],
-        },
-      ],
-      generationGames: ["lonely-schema"],
+      games: [3, 1, 2].map((number) => ({
+        identity: { id: `lonely-file-${number}`, name: `Lonely Game (EEPROM, File ${number})` },
+        file: { game: "Lonely Game (EEPROM)", number },
+        platform: "nintendo-64",
+        supported_save_sizes: [512],
+      })),
+      generationGames: [],
     });
-    inspectSave.mockResolvedValue(documentResult([textField()]));
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await openBrowse();
-    fireEvent.click(screen.getByRole("button", { name: "Lonely Game SNES" }));
-    expect(document.body.textContent).not.toMatch(/schema/i);
-    expect(screen.queryByRole("button", { name: /File 1 only/ })).toBeNull();
-    await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
-    expect(createSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "lonely-schema" }));
+    expect(screen.getByText("Lonely Game (EEPROM)")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Lonely Game \(EEPROM\): File/ }).map((b) => b.textContent)).toEqual([
+      "File 1",
+      "File 2",
+      "File 3",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Lonely Game (EEPROM): File 2" }));
+    expect(screen.getByText("Drop your save for Lonely Game (EEPROM).")).toBeTruthy();
+    await chooseFile();
+    expect(inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "lonely-file-2" }));
   });
 
   it("shows only editable properties for a fresh save", async () => {

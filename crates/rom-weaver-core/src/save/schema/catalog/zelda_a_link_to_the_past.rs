@@ -807,6 +807,7 @@ fn file_game(slot: usize) -> GameDefinition {
             "snes".into(),
             8192,
         )
+        .file_of("The Legend of Zelda: A Link to the Past", slot)
     }
 }
 

@@ -1622,3 +1622,35 @@ fn single_money_edit_preserves_all_unrelated_fields_and_bytes() {
         }
     }
 }
+
+#[test]
+fn per_file_profiles_report_their_game_and_file_number() {
+    let definitions = SaveGameRegistry::default().definitions();
+    let file_of = |id: &str| {
+        definitions
+            .iter()
+            .find(|definition| definition.identity.id == id)
+            .unwrap_or_else(|| panic!("{id} is not in the catalog"))
+            .file
+            .as_ref()
+            .map(|file| (file.game.as_str(), file.number))
+    };
+    assert_eq!(
+        file_of("super-mario-world-schema"),
+        Some(("Super Mario World", 1))
+    );
+    assert_eq!(
+        file_of("super-mario-world-file-3-schema"),
+        Some(("Super Mario World", 3))
+    );
+    assert_eq!(
+        file_of("paper-mario-canonical-flashram-file-4"),
+        Some(("Paper Mario (FlashRAM)", 4))
+    );
+    assert_eq!(
+        file_of("golden-sun-the-lost-age-file-2"),
+        Some(("Golden Sun: The Lost Age", 2))
+    );
+    assert_eq!(file_of("super-mario-world"), None);
+    assert_eq!(file_of("pokemon-gold"), None);
+}

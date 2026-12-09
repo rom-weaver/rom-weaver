@@ -119,10 +119,10 @@ pub use save::{
     RAW_SAVE_FILE_EXTENSIONS, SaveChangePreview, SaveConfidence, SaveConstraint, SaveContainerKind,
     SaveDetectionInput, SaveDocument, SaveEdit, SaveEditResult, SaveField, SaveFieldChange,
     SaveFieldKind, SaveFieldValue, SaveFormatCandidate, SaveGameCandidate, SaveGameDefinition,
-    SaveGameIdentity, SaveGameRegistry, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState,
-    SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason,
-    SaveSection, SaveValue, SchemaSaveHandler, apply_save_edits, candidate_save_formats,
-    detect_save, parse_save, unwrap_save_container, validate_save_edits,
+    SaveGameFile, SaveGameIdentity, SaveGameRegistry, SaveIntegrity, SaveIntegrityIssue,
+    SaveIntegrityState, SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome,
+    SaveRecognitionReason, SaveSection, SaveValue, SchemaSaveHandler, apply_save_edits,
+    candidate_save_formats, detect_save, parse_save, unwrap_save_container, validate_save_edits,
 };
 pub use selection::{SelectionMatcher, normalize_archive_name};
 pub use suggest::{closest_name, did_you_mean_suffix};

@@ -2911,7 +2911,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.browse.search": msg({ id: "ui.saves.browse.search", message: "Search games" }),
   "ui.saves.browse.system": msg({ id: "ui.saves.browse.system", message: "System" }),
   "ui.saves.browse.allSystems": msg({ id: "ui.saves.browse.allSystems", message: "All systems" }),
-  "ui.saves.generator.fileOneOnly": msg({ id: "ui.saves.generator.fileOneOnly", message: "File 1 only" }),
   "ui.saves.browse.back": msg({ id: "ui.saves.browse.back", message: "Back to results" }),
   "ui.saves.editor.selectAll": msg({ id: "ui.saves.editor.selectAll", message: "Select all" }),
   "ui.saves.editor.clearAll": msg({ id: "ui.saves.editor.clearAll", message: "Clear" }),

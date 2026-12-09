@@ -61,7 +61,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 }] }), save_format: Some("n64_flashram_128k".into()), ..Default::default()
             },
             ..GameDefinition::new(format!("paper-mario-canonical-flashram-file-{}", slot + 1),
-                format!("Paper Mario (FlashRAM, File {})", slot + 1), "nintendo-64".into(), 0x20000)
+                format!("Paper Mario (FlashRAM, File {})", slot + 1), "nintendo-64".into(), 0x20000).file_of("Paper Mario (FlashRAM)", slot + 1)
         }
     }).collect();
     build(games, BTreeMap::new(), true)

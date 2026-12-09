@@ -56,6 +56,16 @@ pub struct SaveGameIdentity {
     pub family: String,
 }
 
+/// One file of a multi-file save, as a profile that edits only that file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+#[serde(rename_all = "snake_case")]
+pub struct SaveGameFile {
+    /// The game's display name, shared by every file profile of that game.
+    pub game: String,
+    pub number: u8,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
 #[serde(rename_all = "snake_case")]
@@ -67,6 +77,7 @@ pub struct SaveGameDefinition {
     pub handler_id: String,
     pub supported_save_sizes: Vec<u32>,
     pub known_rom_sha1: Vec<String>,
+    pub file: Option<SaveGameFile>,
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     pub checksum_sizes: Vec<u16>,

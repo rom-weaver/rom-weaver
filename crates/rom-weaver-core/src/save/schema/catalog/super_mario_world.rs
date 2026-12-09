@@ -200,7 +200,7 @@ fn game_super_mario_world_schema() -> GameDefinition {
  ..GameDefinition::new("super-mario-world-schema".into(),
  "Super Mario World (File 1)".into(),
  "snes".into(),
- 2048) }
+ 2048).file_of("Super Mario World", 1) }
 }
 
 fn template_game(slot: usize) -> GameDefinition {
@@ -236,5 +236,6 @@ fn template_game(slot: usize) -> GameDefinition {
             "snes".into(),
             2048,
         )
+        .file_of("Super Mario World", slot)
     }
 }

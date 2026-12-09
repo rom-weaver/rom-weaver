@@ -32,7 +32,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 }], save_format: Some("n64_eeprom_512".into()), ..Default::default()
             },
             ..GameDefinition::new(format!("banjo-kazooie-canonical-eeprom-file-{}", slot + 1),
-                format!("Banjo-Kazooie (EEPROM, File {})", slot + 1), "nintendo-64".into(), 512)
+                format!("Banjo-Kazooie (EEPROM, File {})", slot + 1), "nintendo-64".into(), 512).file_of("Banjo-Kazooie (EEPROM)", slot + 1)
         }
     }).collect();
     build(games, BTreeMap::new(), true)

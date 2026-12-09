@@ -275,7 +275,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 format!("GoldenEye 007 (EEPROM, File {})", file + 1),
                 "nintendo-64".into(),
                 512,
-            )
+            ).file_of("GoldenEye 007 (EEPROM)", file + 1)
         })
         .collect();
     build(games, BTreeMap::new(), true)

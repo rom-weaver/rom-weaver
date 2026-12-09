@@ -633,9 +633,15 @@ bundle: Array<PlaylistBundleFile>, };
 
 export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand };
 
+export type SaveGameFile = {
+/**
+ * The game's display name, shared by every file profile of that game.
+ */
+game: string, number: number, };
+
 export type SaveGameIdentity = { id: string, name: string, family: string, };
 
-export type SaveGameDefinition = { identity: SaveGameIdentity, platform: string, save_format: string, save_format_name: string, handler_id: string, supported_save_sizes: Array<number>, known_rom_sha1: Array<string>, };
+export type SaveGameDefinition = { identity: SaveGameIdentity, platform: string, save_format: string, save_format_name: string, handler_id: string, supported_save_sizes: Array<number>, known_rom_sha1: Array<string>, file: SaveGameFile | null, };
 
 export type SaveRecognitionConfidence = "low" | "medium" | "high";
 

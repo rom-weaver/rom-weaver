@@ -41,8 +41,8 @@ use rom_weaver_core::{
     PATCH_FILTER_FILE_EXTENSIONS, PatchApplyDirection, PatchEndpointSelection, ProgressEvent,
     RAW_SAVE_FILE_EXTENSIONS, ROM_FILTER_FILE_EXTENSIONS, RomWeaverErrorKind, SaveChangePreview,
     SaveConstraint, SaveContainerKind, SaveDocument, SaveEdit, SaveEditResult, SaveField,
-    SaveFieldChange, SaveFieldKind, SaveGameCandidate, SaveGameDefinition, SaveGameIdentity,
-    SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState, SaveRecognition,
+    SaveFieldChange, SaveFieldKind, SaveGameCandidate, SaveGameDefinition, SaveGameFile,
+    SaveGameIdentity, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState, SaveRecognition,
     SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason, SaveSection,
     SaveValue, ThreadBudget, ThreadExecution, ThreadMode, WorkflowErrorCode,
 };
@@ -272,6 +272,7 @@ fn render_types() -> String {
         export_decl::<PlaylistPlannedDisc>(&config),
         export_decl::<PlaylistDryRunPlan>(&config),
         export_decl::<ToolsCommands>(&config),
+        export_decl::<SaveGameFile>(&config),
         export_decl::<SaveGameIdentity>(&config),
         export_decl::<SaveGameDefinition>(&config),
         export_decl::<SaveRecognitionConfidence>(&config),

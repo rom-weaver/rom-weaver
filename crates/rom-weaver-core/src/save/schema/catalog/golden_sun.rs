@@ -28,7 +28,8 @@ fn game(version: usize, slot: usize) -> GameDefinition {
         format!("{title} — File {}", slot + 1),
         "game-boy-advance".into(),
         0x10000,
-    );
+    )
+    .file_of(title, slot + 1);
     game.description = "Edits gold with its save preview and the current step count in the selected initialized file of a raw 64 KiB Europe/USA/localized-Europe/Japan save. Uses the first matching physical slot tag, validates complete record byte sums, and preserves other files and records. Requires a game-made template; names, party, inventory, and wrappers are omitted.".into();
     let record_size = if version == 0 { 0x1000 } else { 0x3000 };
     game.fields = vec![
