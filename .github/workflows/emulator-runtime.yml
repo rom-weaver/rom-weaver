@@ -307,10 +307,14 @@ jobs:
           cargo test --locked -p rom-weaver-cli --no-default-features
           --lib rom_test
 
-      # Only main and release runs publish these; a pull request's upload
-      # (~680 MB per platform) has no consumer.
+      # Only main-push and release runs publish these; an open pull request's
+      # upload (~680 MB per platform) has no consumer. The release fan-out
+      # arrives on a closed-merged pull_request event, whose ref is the merge
+      # ref rather than main, so gate on the event instead of the ref.
       - name: Upload emulator runtime
-        if: needs.key.outputs.cached != 'true' && github.ref == 'refs/heads/main'
+        if: >-
+          needs.key.outputs.cached != 'true' &&
+          !(github.event_name == 'pull_request' && github.event.action != 'closed')
         uses: actions/upload-artifact@v7
         with:
           name: emulator-runtime-${{ matrix.platform }}
