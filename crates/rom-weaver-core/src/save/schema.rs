@@ -150,6 +150,7 @@ impl SchemaSaveHandler {
         let is_selected = input.selected_game.as_deref() == Some(self.game.id.as_str());
         let candidate = SaveGameCandidate {
             identity: self.game.identity(),
+            platform: self.game.platform.clone(),
             confidence: if container_match || is_selected {
                 SaveRecognitionConfidence::High
             } else {

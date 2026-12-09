@@ -211,6 +211,45 @@ fn parses_and_recognizes_both_generation_two_layouts() {
     }
 }
 
+/// A Japanese Gold or Silver save: the English Crystal main copy layout, with the backup copy at
+/// 0x7209 and its checksum at 0x7F0D instead of 0x1209.
+fn japanese_gold_silver_layout(with_backup: bool) -> Vec<u8> {
+    let mut bytes = fixture(Family::Crystal);
+    bytes[0x1000..0x2000].fill(0);
+    if with_backup {
+        let main = bytes[0x2009..0x2009 + 0xb7a].to_vec();
+        bytes[0x7208] = 99;
+        bytes[0x7209..0x7209 + 0xb7a].copy_from_slice(&main);
+        let sum = checksum(
+            &bytes,
+            &[Span {
+                offset: 0x7209,
+                len: 0xb7a,
+            }],
+        );
+        bytes[0x7f0d..0x7f0f].copy_from_slice(&sum.to_le_bytes());
+    }
+    bytes
+}
+
+#[test]
+fn crystal_does_not_claim_a_japanese_gold_silver_save() {
+    let handler = handler("pokemon-crystal");
+    for (with_backup, recognized) in [(false, true), (true, false)] {
+        let source = SaveDetectionInput {
+            bytes: japanese_gold_silver_layout(with_backup),
+            selected_game: None,
+            rom_sha1: None,
+        };
+        let outcome = handler.recognize(&source).outcome;
+        assert_eq!(
+            matches!(outcome, SaveRecognitionOutcome::Recognized { .. }),
+            recognized,
+            "with Japanese backup: {with_backup}, outcome: {outcome:?}"
+        );
+    }
+}
+
 #[test]
 fn edits_both_copies_and_repairs_each_checksum() {
     for (id, family) in [

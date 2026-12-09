@@ -703,7 +703,9 @@
   min-width: 0;
   padding: 0;
   margin: 0;
-  overflow: hidden;
+  /* clip, not hidden: a hidden box still scrolls when a control's touch halo
+     overhangs it and the control is scrolled into view, nudging every field. */
+  overflow: clip;
   background: var(--plate);
   border: 1px solid var(--seam);
   border-radius: var(--r-m);
@@ -1125,6 +1127,56 @@
 @media (prefers-reduced-motion: no-preference) {
   .rw-app .save-editor-switch::before {
     transition: translate 0.12s ease;
+  }
+}
+.rw-app .save-editor-switch-hit {
+  display: inline-flex;
+  justify-self: start;
+}
+/* A finger gets a 44px-tall halo on the editor's slim controls without changing
+   the layout. The halos grow only vertically, so side-by-side neighbours never
+   overlap. Wrapped game choices sit one small gap apart, so theirs split that
+   gap at its midline instead: a full halo would hand the gap to the lower row.
+   Segment options get none: a wrapped segment's rows touch, so any halo would
+   cover the row above it. */
+@media (pointer: coarse) {
+  .rw-app .save-editor .btn.slim,
+  .rw-app .save-editor .cks-head,
+  .rw-app .save-editor .rm,
+  .rw-app .save-editor-switch-hit,
+  .rw-app .save-editor-toggle {
+    position: relative;
+  }
+  .rw-app .save-editor .btn.slim::after,
+  .rw-app .save-editor .cks-head::after,
+  .rw-app .save-editor-switch-hit::after,
+  .rw-app .save-editor-toggle::after {
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 44px;
+    content: "";
+    translate: 0 -50%;
+  }
+  .rw-app .save-editor .save-editor-candidate-list > .btn.slim.save-editor-candidate::after {
+    height: calc(100% + var(--sp-s));
+  }
+  /* The remove button sits in the card's top corner, against the panel's clipped
+     edge, so its square reaches down and inward instead of centring. */
+  .rw-app .save-editor .rm::after {
+    position: absolute;
+    top: -3px;
+    right: -7px;
+    width: 44px;
+    height: 44px;
+    content: "";
+  }
+  /* A field's Reset sits just above the field's control, so its halo grows
+     upward only, into the field's own top padding. */
+  .rw-app .save-editor .save-editor-field-head .save-editor-reset::after {
+    top: auto;
+    bottom: 0;
+    translate: none;
   }
 }
 .rw-app .save-editor-toggle-mark {
