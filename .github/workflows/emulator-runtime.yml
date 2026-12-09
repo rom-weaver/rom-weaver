@@ -167,7 +167,9 @@ jobs:
         with:
           tools: node rust
           apt-packages: ${{ runner.os == 'Linux' && 'cmake ninja-build pkg-config clang libclang-dev nasm libgl-dev zlib1g-dev' || '' }}
-          cache-save: "false"
+          # No cache-save override: setup-build-env saves only from main, so
+          # later runs restore this job's generation instead of recompiling
+          # the CLI graph from scratch.
 
       - name: Install macOS runtime build tools
         if: runner.os == 'macOS' && needs.key.outputs.cached != 'true'
@@ -188,7 +190,7 @@ jobs:
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         if: runner.os == 'Windows'
         with:
           toolchain: ${{ steps.rust.outputs.version }}
@@ -198,6 +200,23 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+
+      # Like the `rust-windows` job in ci.yml: without this the Windows leg
+      # compiles OpenSSL and the workspace graph from scratch on every run.
+      # rust-cache keys are job-based, so this leg saves and restores its own
+      # generation; main writes it, every other ref only restores.
+      - name: Hash Cargo profiles
+        id: cargo-profile
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/cargo-profile-hash
+
+      - name: Cache cargo artifacts
+        if: runner.os == 'Windows'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: profile-${{ steps.cargo-profile.outputs.hash }}
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # The CLI build compiles OpenSSL too, so a reused runtime still needs this.
       - name: Set up Windows Perl
@@ -288,8 +307,10 @@ jobs:
           cargo test --locked -p rom-weaver-cli --no-default-features
           --lib rom_test
 
+      # Only main and release runs publish these; a pull request's upload
+      # (~680 MB per platform) has no consumer.
       - name: Upload emulator runtime
-        if: needs.key.outputs.cached != 'true'
+        if: needs.key.outputs.cached != 'true' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
           name: emulator-runtime-${{ matrix.platform }}

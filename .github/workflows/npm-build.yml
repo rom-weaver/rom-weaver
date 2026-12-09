@@ -61,6 +61,7 @@ jobs:
   identify-data:
     name: Package identify data
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write
       id-token: write
@@ -150,6 +151,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.platforms) }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -307,6 +309,7 @@ jobs:
     # `native_runner`, not `runner`: this leg executes the built binary, and
     # linux-arm64-musl cross-builds on x64 but can only run on arm64.
     runs-on: ${{ matrix.native_runner }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -347,6 +350,7 @@ jobs:
     name: Package CLI documentation
     needs: platform-build
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: write
       id-token: write
@@ -360,7 +364,7 @@ jobs:
       - id: rust-pin
         uses: ./.github/actions/read-rust-pin
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: ${{ steps.rust-pin.outputs.version }}
 

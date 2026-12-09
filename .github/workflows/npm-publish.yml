@@ -55,6 +55,7 @@ jobs:
     # Publishes the binary it just proved runs here, so the same native host as
     # the dry-run above.
     runs-on: ${{ matrix.native_runner }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -129,6 +130,7 @@ jobs:
   launcher:
     needs: platform
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -158,6 +160,7 @@ jobs:
   alias:
     needs: launcher
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:

@@ -58,7 +58,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 | `pull-request.yml` | PR (open/reopen/sync/edit), PR comment | **Yes** | The required `CLA Signed` and `PR Title Lint` checks |
 | `merge-conflicts.yml` | PR (open/reopen/sync/base change), branch push | No | Posts the `Merge Conflict Check` commit status for open pull requests |
 | `dependabot-auto-merge.yml` | Dependabot PR open/reopen/sync | No | Arm native squash auto-merge for patch and minor updates after required checks pass |
-| `codeql.yml` | nightly (05:27 UTC), release PR, manual | No | Static analysis into the Security tab |
+| `codeql.yml` | nightly (04:23 UTC), release PR, manual | No | Static analysis into the Security tab |
 | `coverage.yml` | weekly Sunday 06:43 UTC, manual | No | Rust + React coverage reports |
 | `parity.yml` | nightly 07:13 UTC, release PR, manual | No | Byte parity against live chdman, dolphin-tool, 7-Zip, and Info-ZIP, with a CLI cached on every build input but the workspace version; then that CLI's command timings against the latest release ([Performance regressions](performance.md#performance-regressions)) |
 | `quality-deep.yml` | weekly Saturday 08:00 UTC (3am EST), manual | No | Full mutation sweep, long fuzzing, sanitizers, Miri, Kani, property checks, and browser lifecycle/resource checks |
@@ -251,7 +251,7 @@ security ── advisories (warn only, always green)
 
   Other Rust changes skip it, except on the nightly. Its matrix uses Ubuntu 24.04, macOS Intel/Apple Silicon, and Windows x64 runners. Each runner builds a no-default-features CLI, installs a runtime archive, and runs the ROM screenshot checks. Windows builds the CLI with MSVC. The required `CI gate` fails when this selected job fails or skips.
 
-  **Runtime reuse.** The runtime key is a hash of `scripts/emulator-runtime/` and `emulator-runtime.yml`. The nightly and the release pull request (`full_native` runs) always build from source, so toolchain drift shows up before a release does. When a prerelease tagged `emulator-runtime-ci-<key>` holds every platform's runtime, checksum, and source archive, each runner downloads its platform's files instead of building them. Otherwise each runner builds pinned RetroArch and all 21 cores. Windows uses MSYS2 UCRT64. Each uploads the runtime, checksum, and source archive for seven days. `release.yml` passes `reuse: false` and always builds from source.
+  **Runtime reuse.** The runtime key is a hash of `scripts/emulator-runtime/` and `emulator-runtime.yml`. The nightly and the release pull request (`full_native` runs) always build from source, so toolchain drift shows up before a release does. When a prerelease tagged `emulator-runtime-ci-<key>` holds every platform's runtime, checksum, and source archive, each runner downloads its platform's files instead of building them. Otherwise each runner builds pinned RetroArch and all 21 cores. Windows uses MSYS2 UCRT64. Each uploads the runtime, checksum, and source archive for seven days; only `main`-ref runs upload, because only they publish. `release.yml` passes `reuse: false` and always builds from source. The CLI build and test steps restore the cargo cache on every platform (the Windows leg caches like `rust-windows`; the other legs save only from `main` through `setup-build-env`), so a reused runtime still pays for the changed crates, not the whole dependency graph again.
 
   After a `main` push that had to build, `emulator-runtime-publish` creates that prerelease from the uploads. Only `main` publishes, so a pull request never tests against a runtime that another pull request built. Releases are immutable, so each new key leaves a permanent prerelease of about 2.7 GiB.
 - **`cli-linux-arm64`** runs the release CLI verification against the `linux-arm64-musl` binary that `cli-platforms` cross-builds, on a native `ubuntu-24.04-arm` runner. It runs only in the `full_native` tier.
@@ -852,6 +852,8 @@ npm trusted publishing likewise uses the workflow's OIDC identity and needs no s
 Permissions are declared per workflow and widened per job rather than granted workflow-wide; `cache-cleanup.yml` starts from `permissions: {}` and takes `contents: read`, `actions: write`, and `pull-requests: read`.
 
 ## Gotchas
+
+- **Third-party actions are pinned by commit SHA, first-party `actions/*` by major tag.** The version stays in a trailing comment (`# v4`) so Dependabot's weekly github-actions group can still propose bumps. `dtolnay/rust-toolchain` is pinned to the `stable` branch head it used to float on (`# stable`); bump it deliberately, since the toolchain version it installs still comes from `.config/mise.toml`.
 
 - **Never set `RUSTFLAGS` in the wasm build job.** Cargo *replaces* configured target flags instead of extending them, silently dropping shared memory, LTO, and exports. The same restriction applies to `wasm-check`: replacing the configured flags checks a different target configuration even when no linking occurs.
 - **`cargo publish --dry-run` exits 0 when a package sets `publish = false`**, so that CI gate becomes a silent no-op rather than an error.

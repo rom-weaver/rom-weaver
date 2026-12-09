@@ -100,7 +100,7 @@ runs:
     - id: rust-pin
       uses: ./.github/actions/read-rust-pin
 
-    - uses: dtolnay/rust-toolchain@stable
+    - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       with:
         toolchain: ${{ steps.rust-pin.outputs.version }}
         targets: ${{ inputs.target }}
@@ -116,7 +116,7 @@ runs:
 
     - name: Cache cargo artifacts
       if: inputs.cache-restore == 'true'
-      uses: Swatinem/rust-cache@v2
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       with:
         shared-key: cli-platform-${{ inputs.package }}-${{ steps.cargo-profile.outputs.hash }}
         cache-on-failure: true
@@ -126,7 +126,7 @@ runs:
     # Native wrappers cannot run inside cross-rs containers.
     - name: Set up Rust compiler cache
       if: inputs.build != 'cross' && inputs.cache-restore == 'true'
-      uses: mozilla-actions/sccache-action@v0.0.11
+      uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
       with:
         version: v0.17.0
 
@@ -158,7 +158,7 @@ runs:
       shell: bash
       run: sudo scripts/install-jwasm.sh
 
-    - uses: taiki-e/install-action@v2
+    - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
       if: inputs.build == 'cross'
       with:
         tool: cross@0.2.5

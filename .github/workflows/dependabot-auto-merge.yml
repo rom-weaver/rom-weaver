@@ -22,6 +22,7 @@ jobs:
     # block above elevates it. Guard on the actor so no other PR is touched.
     if: github.actor == 'dependabot[bot]'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - name: Fetch update metadata
         id: meta

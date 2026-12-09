@@ -157,7 +157,7 @@ jobs:
           echo "building the ${NAME} ${ARCH} image from ${value}"
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -174,7 +174,7 @@ jobs:
       # Which tags the image answers to is decided once, by the manifest list
       # `publish` assembles; these legs are pushed by digest and claim none.
       - id: metadata
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
           tags: type=semver,pattern={{version}},value=${{ steps.policy.outputs.version }}
@@ -243,7 +243,7 @@ jobs:
           ref: ${{ inputs.sha || format('v{0}', inputs.version) }}
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -258,7 +258,7 @@ jobs:
         run: node scripts/ci/docker-tag-policy.mjs
 
       - id: metadata
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
           # Prereleases never move `latest` or series tags. The moving tags follow the deploy channel ladder.
