@@ -174,6 +174,17 @@ const WASM_RUNTIME_SUPPORT = new Set([
   "packages/rom-weaver-webapp/src/webapp/pwa/response-encoded-size.ts",
 ]);
 
+// The runtime build inputs and the CLI code that drives the runtime. Other Rust
+// changes leave the emulator check out; the main-push and full runs keep it.
+const isEmulatorRuntimeInput = (path) =>
+  path.startsWith("scripts/emulator-runtime/") ||
+  path === "scripts/ci/check-emulator-runtime.mjs" ||
+  path === "scripts/ci/emulator-fixtures.json" ||
+  path === ".github/workflows/emulator-runtime.yml" ||
+  /^crates\/rom-weaver-cli\/src\/(?:emulator_runtime|rom_test)(?:\.rs$|\/)/.test(path) ||
+  path === "crates/rom-weaver-cli/src/source_resolution.rs" ||
+  path === "crates/rom-weaver-cli/tests/cli_smoke/emulator.rs";
+
 const EMPTY = {
   rust: false,
   // `rust-lint` alone: a fuzz-target change needs its build check but no
@@ -181,6 +192,9 @@ const EMPTY = {
   rust_lint: false,
   // The fuzz workspace build check inside `rust-lint`.
   fuzz: false,
+  // The `emulator-runtime` job: runtime build inputs and the CLI code that
+  // drives the runtime. It rebuilds the runtime only when its inputs changed.
+  emulator_runtime: false,
   webapp: false,
   // `webapp-browser`. A pull request that changes only published guide
   // Markdown keeps the static checks and Chromium E2E.
@@ -316,6 +330,8 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     ) {
       result.rust = true;
     }
+
+    if (isEmulatorRuntimeInput(path)) result.emulator_runtime = true;
 
     if (
       /^(?:Cargo\.toml|Cargo\.lock|\.config\/deny\.toml|package\.json|package-lock\.json)$/.test(
@@ -475,6 +491,7 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
 
   if (result.full) {
     result.rust = true;
+    result.emulator_runtime = true;
     result.webapp = true;
     result.wasm_runtime = true;
     result.security = true;
@@ -558,7 +575,13 @@ export function coverageTiers(eventName, headRef = undefined) {
 // directory (see `cargo-cache-workspaces` in setup-build-env). Pushes and
 // manual runs already select it through the fail-open `all` path.
 export function scheduledSelection(result) {
-  return { ...EMPTY, rust: result.rust, rust_lint: result.rust, fuzz: result.rust };
+  return {
+    ...EMPTY,
+    rust: result.rust,
+    rust_lint: result.rust,
+    fuzz: result.rust,
+    emulator_runtime: result.emulator_runtime,
+  };
 }
 
 export function formatChanges(result) {

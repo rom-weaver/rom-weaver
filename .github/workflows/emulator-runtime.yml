@@ -8,15 +8,92 @@ on:
         required: false
         default: ""
         type: string
+      reuse:
+        description: >-
+          Test against the runtime published for the same runtime inputs
+          instead of building it.
+        required: false
+        default: true
+        type: boolean
+    outputs:
+      key:
+        description: Hash of the runtime build inputs.
+        value: ${{ jobs.key.outputs.key }}
+      tag:
+        description: Release tag of the reusable runtime for these inputs.
+        value: ${{ jobs.key.outputs.tag }}
+      cached:
+        description: "'true' when the build job tested the published runtime."
+        value: ${{ jobs.key.outputs.cached }}
 
 permissions:
   contents: read
 
 jobs:
+  # The runtime depends only on its build scripts and source lock, this
+  # workflow, and the shared build environment, so a Rust-only change can test
+  # against the runtime main published for the same inputs. Only main publishes
+  # these releases, so a pull request never tests against a runtime that
+  # another pull request built.
+  key:
+    name: Runtime key
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+      tag: ${{ steps.key.outputs.tag }}
+      cached: ${{ steps.lookup.outputs.cached }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+
+      - name: Compute runtime key
+        id: key
+        run: |
+          key=$(
+            {
+              git rev-parse HEAD:scripts/emulator-runtime
+              git rev-parse HEAD:.github/workflows/emulator-runtime.yml
+              git rev-parse HEAD:.github/actions/setup-build-env
+            } | sha256sum | cut -c1-16
+          )
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "tag=emulator-runtime-ci-$key" >> "$GITHUB_OUTPUT"
+
+      - name: Find published runtime
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REUSE: ${{ inputs.reuse }}
+          TAG: ${{ steps.key.outputs.tag }}
+        run: |
+          cached=false
+          if [ "$REUSE" = true ] &&
+            assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null); then
+            cached=true
+            for platform in linux-x64-gnu darwin-x64 darwin-arm64 win32-x64; do
+              for name in \
+                "rom-weaver-emulator-$platform.tar.gz" \
+                "rom-weaver-emulator-$platform.tar.gz.sha256" \
+                "rom-weaver-emulator-sources-$platform.tar.gz"; do
+                printf '%s\n' "$assets" | grep -Fqx "$name" || cached=false
+              done
+            done
+          fi
+          echo "Runtime release $TAG reusable: $cached"
+          echo "cached=$cached" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.platform }}
+    needs: key
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -48,6 +125,35 @@ jobs:
       - name: Prepare build directories
         run: mkdir -p target/emulator-artifacts target/emulator-build target/emulator-tmp
 
+      # The integration check reads the mGBA test ROMs from the unpacked
+      # sources, so a reused runtime unpacks them from its source archive.
+      - name: Download published emulator runtime
+        if: needs.key.outputs.cached == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+          TAG: ${{ needs.key.outputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --dir target/emulator-artifacts \
+            --pattern "rom-weaver-emulator-$PLATFORM.tar.gz" \
+            --pattern "rom-weaver-emulator-$PLATFORM.tar.gz.sha256" \
+            --pattern "rom-weaver-emulator-sources-$PLATFORM.tar.gz"
+          cd target/emulator-artifacts
+          # macOS runners have shasum but no sha256sum.
+          if command -v sha256sum >/dev/null; then
+            sha256sum -c "rom-weaver-emulator-$PLATFORM.tar.gz.sha256"
+          else
+            shasum -a 256 -c "rom-weaver-emulator-$PLATFORM.tar.gz.sha256"
+          fi
+          cd ../..
+          archive=$(jq -r '.cores[] | select(.id == "mgba") | .archive' scripts/emulator-runtime/sources.json)
+          mkdir -p target/emulator-sources target/emulator-build/src/mgba
+          tar -xzf "target/emulator-artifacts/rom-weaver-emulator-sources-$PLATFORM.tar.gz" \
+            -C target/emulator-sources "./archives/$archive"
+          tar -xzf "target/emulator-sources/archives/$archive" \
+            -C target/emulator-build/src/mgba --strip-components=1
+
       - uses: ./.github/actions/setup-build-env
         if: runner.os != 'Windows'
         with:
@@ -56,7 +162,7 @@ jobs:
           cache-save: "false"
 
       - name: Install macOS runtime build tools
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && needs.key.outputs.cached != 'true'
         run: |
           brew install cmake make gnu-tar coreutils nasm
           for package in make gnu-tar coreutils; do
@@ -85,7 +191,8 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Set up Windows runtime build tools
+      # The CLI build compiles OpenSSL too, so a reused runtime still needs this.
+      - name: Set up Windows Perl
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -96,6 +203,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "OPENSSL_SRC_PERL=$perl" >> $env:GITHUB_ENV
 
+      - name: Set up Windows MSYS2 runtime build tools
+        if: runner.os == 'Windows' && needs.key.outputs.cached != 'true'
+        shell: pwsh
+        run: |
           $msys2 = 'C:\msys64'
           $pacman = Join-Path $msys2 'usr\bin\pacman.exe'
           if (-not (Test-Path $pacman)) { throw 'The Windows 2025 runner image does not contain MSYS2.' }
@@ -120,14 +231,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build emulator runtime
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && needs.key.outputs.cached != 'true'
         run: >-
           scripts/emulator-runtime/build.sh
           --output-dir target/emulator-artifacts
           --build-dir target/emulator-build
 
       - name: Build Windows emulator runtime
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.key.outputs.cached != 'true'
         shell: C:\msys64\usr\bin\bash.exe --login -e -o pipefail {0}
         env:
           MSYSTEM: UCRT64
@@ -170,6 +281,7 @@ jobs:
           --lib rom_test
 
       - name: Upload emulator runtime
+        if: needs.key.outputs.cached != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: emulator-runtime-${{ matrix.platform }}

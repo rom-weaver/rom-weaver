@@ -54,6 +54,7 @@ jobs:
     outputs:
       rust: ${{ steps.classify.outputs.rust }}
       rust_lint: ${{ steps.classify.outputs.rust_lint }}
+      emulator_runtime: ${{ steps.classify.outputs.emulator_runtime }}
       fuzz: ${{ steps.classify.outputs.fuzz }}
       webapp: ${{ steps.classify.outputs.webapp }}
       webapp_browser: ${{ steps.classify.outputs.webapp_browser }}
@@ -1760,10 +1761,50 @@ jobs:
   emulator-runtime:
     name: Emulator runtime
     needs: changes
-    if: github.ref_type != 'tag' && needs.changes.outputs.rust == 'true'
+    if: github.ref_type != 'tag' && needs.changes.outputs.emulator_runtime == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/emulator-runtime.yml
+
+  # A runtime that main had to build becomes the one later runs with the same
+  # runtime inputs test against. Only main publishes, so a pull request never
+  # tests against a runtime that another pull request built. Releases are
+  # immutable, so the release is created with every asset in one call.
+  emulator-runtime-publish:
+    name: Publish CI emulator runtime
+    needs: emulator-runtime
+    if: >-
+      needs.emulator-runtime.result == 'success' &&
+      needs.emulator-runtime.outputs.cached != 'true' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Download emulator runtimes
+        uses: actions/download-artifact@v8
+        with:
+          pattern: emulator-runtime-*
+          path: target/emulator-artifacts
+          merge-multiple: true
+
+      - name: Create runtime release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ needs.emulator-runtime.outputs.key }}
+          TAG: ${{ needs.emulator-runtime.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$TAG already exists; a concurrent main run published it."
+            exit 0
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Emulator runtime for CI ($KEY)" \
+            --notes "CI test runtime built from $GITHUB_SHA for runtime key $KEY. Not a rom-weaver release: install a runtime with rom-weaver emulator install, which uses the matching rom-weaver release." \
+            target/emulator-artifacts/*
 
   # Node-only lint and tests; Lighthouse runs in `webapp-lighthouse`.
   webapp-static:
@@ -2199,6 +2240,13 @@ jobs:
           '${{ needs.changes.outputs.rust }}'
           'rust-host=${{ needs.rust-host.result }}'
           'cli-platforms=${{ needs.cli-platforms.result }}'
+
+      - name: Verify emulator runtime
+        if: ${{ !cancelled() }}
+        run: >-
+          node scripts/ci/assert-jobs.mjs
+          '${{ needs.changes.result }}'
+          '${{ needs.changes.outputs.emulator_runtime }}'
           'emulator-runtime=${{ needs.emulator-runtime.result }}'
 
       - name: Verify full native jobs
