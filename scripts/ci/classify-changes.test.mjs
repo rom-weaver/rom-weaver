@@ -119,6 +119,9 @@ test("runtime inputs and the CLI code that drives the runtime select the emulato
     "crates/rom-weaver-cli/src/rom_test.rs",
     "crates/rom-weaver-cli/src/rom_test/input.rs",
     "crates/rom-weaver-cli/src/source_resolution.rs",
+    "packages/rom-weaver-webapp/scripts/first-sample-assets.mjs",
+    "packages/rom-weaver-webapp/vendor/emulatorjs.lock.json",
+    "tests/fixtures/trim/nds-downloadplay.input.nds",
   ]) {
     assert.equal(classify(path).emulator_runtime, "true", path);
   }
@@ -707,7 +710,7 @@ test("the nightly keeps only the Rust and emulator runtime selection", () => {
   );
   assert.equal(rustOnly.rust_lint, true);
   assert.equal(rustOnly.fuzz, true);
-  assert.equal(rustOnly.emulator_runtime, false);
+  assert.equal(rustOnly.emulator_runtime, true);
 });
 
 test("real lifecycle host helper changes select WASM without selecting unrelated UI", () => {

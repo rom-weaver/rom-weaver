@@ -76,8 +76,10 @@ jobs:
             exit 1
           fi
           cached=false
-          if [ "$REUSE" = true ] &&
-            assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null); then
+          err=$(mktemp)
+          if [ "$REUSE" != true ]; then
+            :
+          elif assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>"$err"); then
             cached=true
             for platform in $platforms; do
               for name in \
@@ -87,6 +89,8 @@ jobs:
                 printf '%s\n' "$assets" | grep -Fqx "$name" || cached=false
               done
             done
+          elif ! grep -q 'release not found' "$err"; then
+            echo "::warning::Could not read $TAG, so the runtime is built: $(cat "$err")"
           fi
           echo "Runtime release $TAG reusable: $cached"
           echo "cached=$cached" >> "$GITHUB_OUTPUT"

@@ -181,6 +181,9 @@ const EMULATOR_RUNTIME_FILES = new Set([
   "crates/rom-weaver-cli/src/source_resolution.rs",
   "scripts/ci/check-emulator-runtime.mjs",
   "scripts/ci/emulator-fixtures.json",
+  "packages/rom-weaver-webapp/scripts/first-sample-assets.mjs",
+  "packages/rom-weaver-webapp/vendor/emulatorjs.lock.json",
+  "tests/fixtures/trim/nds-downloadplay.input.nds",
 ]);
 const EMULATOR_RUNTIME_PATTERN =
   /^(?:scripts\/emulator-runtime\/|crates\/rom-weaver-cli\/src\/(?:emulator_runtime|rom_test)(?:\.rs$|\/))/;
@@ -582,7 +585,9 @@ export function scheduledSelection(result) {
     rust: result.rust,
     rust_lint: result.rust,
     fuzz: result.rust,
-    emulator_runtime: result.emulator_runtime,
+    // The nightly builds the runtime from source, so toolchain drift shows up
+    // before a release pull request does.
+    emulator_runtime: result.rust || result.emulator_runtime,
   };
 }
 
