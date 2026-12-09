@@ -1031,6 +1031,12 @@ describe("page metadata per view", () => {
     }
   });
 
+  it("titles the Save Editor from its indexed SEO route", async () => {
+    await renderRoot({ currentView: "save-editor" });
+
+    expect(document.title).toBe(withChannelBadge(WORKFLOW_SEO_ROUTES["save-editor"].title, CHANNEL_BADGE));
+  });
+
   it("titles Trim from its indexed SEO route", async () => {
     await renderRoot({ currentView: "trim" });
 

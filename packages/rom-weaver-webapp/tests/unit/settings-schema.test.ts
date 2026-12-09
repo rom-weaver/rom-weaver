@@ -293,6 +293,17 @@ describe("serializeSettingsForStorage", () => {
     expect(loadSettings(makeStorage(json)).alphaToolsEnabled).toBe(true);
   });
 
+  it("loads stored settings that still carry the removed beta tools key and drops it on the next save", () => {
+    const stored = JSON.stringify({
+      version: SETTINGS_STORAGE_VERSION,
+      common: { betaToolsEnabled: true, byteUnits: "binary" },
+    });
+    const loaded = loadSettings(makeStorage(stored));
+    expect(loaded.byteUnits).toBe("binary");
+    expect(loaded).not.toHaveProperty("betaToolsEnabled");
+    expect(JSON.parse(serializeSettingsForStorage(loaded) as string).common).not.toHaveProperty("betaToolsEnabled");
+  });
+
   it("ignores the obsolete Cheats as a Patch setting", () => {
     const oldSettings = JSON.stringify({
       version: SETTINGS_STORAGE_VERSION,

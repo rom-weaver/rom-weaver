@@ -196,13 +196,7 @@ const createStaticEntries = ({ baseHref, githubHref, localizer, supportHref, tab
     const details = TOOL_FIND_DETAILS[tab.id];
     return {
       action: { type: "view", view: tab.id },
-      hint: details
-        ? message(details.hint)
-        : tab.alpha
-          ? message("ui.tools.alpha")
-          : tab.beta
-            ? message("ui.tools.beta")
-            : "",
+      hint: details ? message(details.hint) : tab.alpha ? message("ui.tools.alpha") : "",
       href: tab.href,
       id: `tool:${tab.id}`,
       keywords: `${tab.label} ${tab.id} ${tab.href} ${details?.keywords ?? ""}`,

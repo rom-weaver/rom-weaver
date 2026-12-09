@@ -126,6 +126,8 @@ describe("createWebappRootController over the vanilla store", () => {
   });
 
   it("keeps a direct alpha route when an unrelated setting changes", () => {
+    (ALPHA_WORKFLOW_VIEWS as Set<string>).add("save-editor");
+    onTestFinished(() => (ALPHA_WORKFLOW_VIEWS as Set<string>).delete("save-editor"));
     window.history.replaceState({}, "", "/rom-save-editor");
     const controller = createController();
 
