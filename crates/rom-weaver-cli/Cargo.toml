@@ -38,6 +38,7 @@ wasm-app = []
 fuzzing = []
 
 [dependencies]
+base16ct = { workspace = true, features = ["alloc"] }
 crc32fast.workspace = true
 flate2.workspace = true
 miniz_oxide.workspace = true

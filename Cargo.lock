@@ -1796,6 +1796,7 @@ dependencies = [
  "aes",
  "assert_cmd",
  "assert_fs",
+ "base16ct",
  "brotli",
  "cbc",
  "clap",

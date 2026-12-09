@@ -187,7 +187,7 @@ impl CliApp {
             };
         let raw_save = if args.raw_save {
             match registry.raw_save(&input, &identity) {
-                Ok(bytes) => Some(hex_encode(&bytes)),
+                Ok(bytes) => Some(base16ct::lower::encode_string(&bytes)),
                 Err(error) => return self.finish(command, save_error_report("inspect", error)),
             }
         } else {
@@ -901,8 +901,4 @@ fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Result<()> {
     result?;
     rom_weaver_core::complete_in_progress_output(path);
     Ok(())
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
