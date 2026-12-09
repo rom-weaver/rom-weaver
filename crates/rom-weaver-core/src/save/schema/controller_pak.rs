@@ -40,7 +40,7 @@ pub(super) fn read_u16(bytes: &[u8], offset: usize) -> u16 {
 
 /// The id page checksum: the sum of the words in `0x20..0x3c`, then that sum again as the high
 /// half and `0xfff2` minus it as the low half. Callers MUST pass a full-size pak.
-fn id_checksum_valid(pak: &[u8]) -> bool {
+pub(super) fn id_checksum_valid(pak: &[u8]) -> bool {
     let sum = pak[ID_CHECKSUM_RANGE]
         .chunks_exact(2)
         .fold(0u16, |sum, word| {
@@ -179,7 +179,7 @@ pub(super) mod test_support {
 
     /// A pak whose note table lists `notes` as (serial, page chain). Each data page is filled with
     /// its own page number, so a misplaced write shows up as a changed fill.
-    pub(in crate::save::schema) fn pak(notes: &[(&str, &[usize])]) -> Vec<u8> {
+    pub(in crate::save) fn pak(notes: &[(&str, &[usize])]) -> Vec<u8> {
         let mut pak = vec![0u8; 0x8000];
         for (index, byte) in pak[0x20..0x3c].iter_mut().enumerate() {
             *byte = index as u8 + 1;

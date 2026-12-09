@@ -24,6 +24,12 @@ const HOLD_DELAY_MS = 450;
 const HOLD_INTERVAL_MS = 70;
 const holdMultiplier = (repeats: number) => (repeats > 24 ? 100 : repeats > 12 ? 10 : 1);
 
+/** Ranges with more steps than this show only the number box; a slider cannot aim at each step. */
+const SLIDER_MAX_STEPS = 1024;
+/** The slider ends, or `null` when the field has no range or too many steps. */
+const sliderEnds = (low: number | null, high: number | null, step: number) =>
+  low !== null && high !== null && (high - low) / step <= SLIDER_MAX_STEPS ? { high, low } : null;
+
 type DragState = { grabbed: boolean; id: number; moved: boolean; offset: number; touch: boolean; x: number; y: number };
 
 /**
@@ -58,6 +64,7 @@ export const SaveNumberField = ({
   const bounded = integer && min !== null && max !== null && max > min;
   /* The highest value the step grid reaches; the slider ends there so its End key and right edge agree. */
   const top = bounded ? snapSaveNumber(max, min, max, step) : null;
+  const slider = sliderEnds(min, top, step);
   const current = parseSaveNumber(text);
   const [draft, setDraft] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
@@ -222,7 +229,7 @@ export const SaveNumberField = ({
   const style = { "--fraction": fraction } as CSSProperties;
   return (
     <div
-      className={join("save-number", bounded && "has-slider", dragging && "is-dragging", error && "is-invalid")}
+      className={join("save-number", slider && "has-slider", dragging && "is-dragging", error && "is-invalid")}
       style={style}
     >
       <div className="save-number-row">
@@ -282,17 +289,17 @@ export const SaveNumberField = ({
           <Plus aria-hidden="true" />
         </button>
       </div>
-      {bounded ? (
+      {slider ? (
         <div className="save-number-strip">
-          <span className="save-number-limit mono">{format(min)}</span>
+          <span className="save-number-limit mono">{format(slider.low)}</span>
           <div
             aria-disabled={disabled || undefined}
             aria-label={localizer.message("ui.saves.editor.slider", { label: field.label })}
             aria-orientation="horizontal"
-            aria-valuemax={top ?? max}
-            aria-valuemin={min}
-            aria-valuenow={current ?? min}
-            aria-valuetext={format(current ?? min)}
+            aria-valuemax={slider.high}
+            aria-valuemin={slider.low}
+            aria-valuenow={current ?? slider.low}
+            aria-valuetext={format(current ?? slider.low)}
             className="save-number-track"
             onKeyDown={onTrackKey}
             onPointerCancel={onTrackEnd}
@@ -308,7 +315,7 @@ export const SaveNumberField = ({
               <b className="save-number-knob" />
             </div>
           </div>
-          <span className="save-number-limit mono">{format(top ?? max)}</span>
+          <span className="save-number-limit mono">{format(slider.high)}</span>
         </div>
       ) : null}
     </div>

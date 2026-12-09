@@ -59,6 +59,23 @@ fn valid(bytes: &[u8], product: &str, first: usize, blocks: usize) -> bool {
     ok
 }
 
+/// Display name for a region slug; ids keep the slug.
+fn region_name(region: &str) -> &str {
+    match region {
+        "usa" => "USA",
+        "europe" => "Europe",
+        "japan" => "Japan",
+        "asia" => "Asia",
+        "germany" => "Germany",
+        "france" => "France",
+        "spain" => "Spain",
+        "italy" => "Italy",
+        "europe-australia" => "Europe/Australia",
+        "japan-international" => "Japan (International)",
+        other => other,
+    }
+}
+
 // Directory fields MUST be checked before treating card blocks as a game payload. `product`
 // MAY extend past the 10-byte product code into the rest of the directory file name.
 // https://github.com/RyudoSynbios/game-tools-collection/blob/6f5d8064050eec83eb4f2a910743c121a70655c9/src/lib/utils/common/playstation/memoryCard.ts
@@ -73,6 +90,7 @@ pub(super) fn definition(
     blocks: usize,
     fields: Vec<FieldDefinition>,
 ) -> GameDefinition {
+    let region_label = region_name(region);
     let check = Check {
         when: None,
         assert: Condition::new(move |bytes| Ok(valid(bytes, product, block, blocks))),
@@ -103,7 +121,7 @@ pub(super) fn definition(
     GameDefinition {
         fields,
         description: format!(
-            "Edits {title} {region} in {location} of a raw 128 KiB PlayStation memory card. Requires a {requirement}; preserves the directory and every other block."
+            "Edits {title} {region_label} in {location} of a raw 128 KiB PlayStation memory card. Requires a {requirement}; preserves the directory and every other block."
         ),
         runtime: runtime::Runtime {
             checks: vec![check.clone()],
@@ -122,7 +140,7 @@ pub(super) fn definition(
         },
         ..GameDefinition::new(
             format!("{id}-{region}-block-{block}"),
-            format!("{title} ({region}, {blocks_title})"),
+            format!("{title} ({region_label}, {blocks_title})"),
             "playstation".into(),
             CARD_SIZE,
         )

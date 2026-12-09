@@ -2596,6 +2596,18 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
         "vgs"
       ],
       "id": "vgs_mem"
+    },
+    {
+      "extensions": [
+        "psv"
+      ],
+      "id": "ps3_psv"
+    },
+    {
+      "extensions": [
+        "vmp"
+      ],
+      "id": "psp_vmp"
     }
   ],
   "raw": [

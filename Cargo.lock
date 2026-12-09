@@ -1796,6 +1796,7 @@ dependencies = [
  "aes",
  "assert_cmd",
  "assert_fs",
+ "base16ct",
  "brotli",
  "cbc",
  "clap",
@@ -1906,6 +1907,7 @@ dependencies = [
 name = "rom-weaver-core"
 version = "0.26.1"
 dependencies = [
+ "aes",
  "assert_fs",
  "bzip2",
  "flate2",

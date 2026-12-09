@@ -22,7 +22,8 @@ type SaveEditorResult = {
   field?: SaveField;
   schema?: unknown;
   saveSize?: number;
-  rawOffset?: number;
+  /** The game's own save bytes, with no wrapper and one device window. Present only when the inspect asked for them. */
+  rawSave?: Uint8Array;
   potentialFormat?: string;
   /** The wrapper around the raw save (GameShark SP, DeSmuME, DexDrive, VGS), when one was found. */
   containerName?: string;
@@ -30,6 +31,13 @@ type SaveEditorResult = {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
+
+const hexToBytes = (hex: string): Uint8Array => {
+  if (hex.length % 2 !== 0 || /[^0-9a-f]/i.test(hex)) throw new Error("Save editor raw_save was not valid hex.");
+  return Uint8Array.from({ length: hex.length / 2 }, (_, index) =>
+    Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16),
+  );
+};
 
 const readSaveValue = (value: unknown): SaveValue | undefined => {
   if (!isRecord(value)) return undefined;
@@ -133,7 +141,7 @@ const parseSaveEditorResult = (details: unknown): SaveEditorResult => {
     ...(field ? { field } : {}),
     ...(value.schema === undefined ? {} : { schema: value.schema }),
     ...(typeof value.save_size === "number" ? { saveSize: value.save_size } : {}),
-    ...(typeof value.raw_offset === "number" ? { rawOffset: value.raw_offset } : {}),
+    ...(typeof value.raw_save === "string" ? { rawSave: hexToBytes(value.raw_save) } : {}),
     ...(typeof value.potential_format === "string" ? { potentialFormat: value.potential_format } : {}),
     ...(isRecord(value.container) && typeof value.container.name === "string"
       ? { containerName: value.container.name }

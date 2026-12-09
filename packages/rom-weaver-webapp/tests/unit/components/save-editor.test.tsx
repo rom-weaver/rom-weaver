@@ -171,7 +171,10 @@ beforeEach(() => {
       outcome: { recognized: {} },
     },
   });
-  inspectSave.mockResolvedValue(documentResult([textField(), moneyField()]));
+  inspectSave.mockResolvedValue({
+    ...documentResult([textField(), moneyField()]),
+    rawSave: new Uint8Array([115, 97, 118, 101]),
+  });
   previewSaveFields.mockResolvedValue({
     preview: { changed: true, changes: [{ field: "money" }], touched_sections: [0] },
   });
@@ -232,8 +235,8 @@ describe("SaveEditor", () => {
     inspectSave.mockResolvedValueOnce({
       ...documentResult([textField()]),
       document: { ...documentResult([textField()]).document, save_size: 4 },
-      rawOffset: 2,
     });
+    inspectSave.mockResolvedValueOnce({ rawSave: new Uint8Array([1, 2, 3, 4]) });
     const onSelectTab = vi.fn();
     render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={onSelectTab} />);
     const input = document.querySelector("input[type=file]");
@@ -247,7 +250,24 @@ describe("SaveEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Test save in ROM" }));
     await waitFor(() => expect(clearPendingTestSave).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(setEmulatorSavePreview).toHaveBeenCalledWith(checksum, new Uint8Array([1, 2, 3, 4])));
+    expect(inspectSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ game: "pokemon-ruby", rawSave: true, source: expect.any(Blob) }),
+    );
     expect(restartCurrentGameWithSave).toHaveBeenCalledWith("rom-1");
+    expect(onSelectTab).toHaveBeenCalledWith("test");
+  });
+  it("stages the game's own save for a file whose save is a window or a synthesized card", async () => {
+    // A .psv or combined N64 .srm differs in length from the save the editor shows.
+    inspectSave.mockResolvedValueOnce({
+      document: { ...documentResult([textField()]).document, save_size: 131072 },
+    });
+    inspectSave.mockResolvedValueOnce({ rawSave: new Uint8Array([7, 8, 9]) });
+    const onSelectTab = vi.fn();
+    render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={onSelectTab} />);
+    await chooseFile("save.psv");
+    fireEvent.click(screen.getByRole("button", { name: "Choose ROM and test" }));
+    await waitFor(() => expect(stagePendingTestSave).toHaveBeenCalledTimes(1));
+    expect(stagePendingTestSave.mock.calls[0][0].data).toEqual(new Uint8Array([7, 8, 9]));
     expect(onSelectTab).toHaveBeenCalledWith("test");
   });
   it("keeps a save ready while the user chooses a ROM on Test", async () => {
@@ -280,7 +300,8 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     expect(listSaveGames).not.toHaveBeenCalled();
     await openBrowse();
-    expect(screen.queryByRole("button", { name: /Ruby/ })).toBeNull();
+    /* Every supported game lists, including ones that cannot start a fresh save. */
+    expect(screen.getByRole("button", { name: /Ruby/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
     await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
     expect(createSave).toHaveBeenCalledWith(expect.objectContaining({ game: "zelda-a-link-to-the-past" }));
@@ -336,6 +357,67 @@ describe("SaveEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Super Mario World: File 1 only" }));
     await waitFor(() => expect(createSave).toHaveBeenCalledTimes(1));
     expect(createSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "super-mario-world-schema" }));
+  });
+
+  it("lists games that cannot start a fresh save and opens the drop flow with their profile", async () => {
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await openBrowse();
+    fireEvent.click(screen.getByRole("button", { name: /Ruby/ }));
+    expect(createSave).not.toHaveBeenCalled();
+    expect(screen.getByText("Drop your save for Ruby.")).toBeTruthy();
+    await chooseFile();
+    expect(inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "pokemon-ruby" }));
+    expect(screen.queryByText("Drop your save for Ruby.")).toBeNull();
+  });
+
+  it("names the PlayStation platform in Find & browse", async () => {
+    listSaveGames.mockResolvedValueOnce({
+      games: [
+        { identity: { id: "tekken-3", name: "Tekken 3" }, platform: "playstation", supported_save_sizes: [131072] },
+      ],
+      generationGames: [],
+    });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await openBrowse();
+    expect(screen.getByRole("button", { name: /Tekken 3/ }).textContent).toContain("PlayStation");
+    expect(screen.queryByText("PLAYSTATION")).toBeNull();
+  });
+
+  it("shows the inspect error when a browsed profile's drop is rejected", async () => {
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await openBrowse();
+    fireEvent.click(screen.getByRole("button", { name: /Ruby/ }));
+    inspectSave.mockRejectedValueOnce(new Error("The selected slot is empty."));
+    const input = document.querySelector("input[type=file]");
+    if (!(input instanceof HTMLInputElement)) throw new Error("save input missing");
+    fireEvent.change(input, { target: { files: [new File(["save"], "game.sav")] } });
+    expect(await screen.findByText("The selected slot is empty.")).toBeTruthy();
+  });
+
+  it("takes Reset all back with Undo reset until the next edit", async () => {
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    const name = screen.getByLabelText("Name") as HTMLInputElement;
+    const original = name.value;
+    fireEvent.change(name, { target: { value: "ZZZ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(original);
+    fireEvent.click(screen.getByRole("button", { name: "Undo reset" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("ZZZ");
+    expect(screen.queryByRole("button", { name: "Undo reset" })).toBeNull();
+  });
+
+  it("drops the Undo reset snapshot for good once a field is edited and set back", async () => {
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    const original = (screen.getByLabelText("Name") as HTMLInputElement).value;
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "ZZZ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
+    expect(screen.getByRole("button", { name: "Undo reset" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "AAA" } });
+    expect(screen.queryByRole("button", { name: "Undo reset" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: original } });
+    expect(screen.queryByRole("button", { name: "Undo reset" })).toBeNull();
   });
 
   it("offers no File 1 button for a game without a File 1 profile", async () => {
@@ -606,7 +688,8 @@ describe("SaveEditor", () => {
     fireEvent.change(screen.getByLabelText("Money"), { target: { value: "1000000" } });
     expect(screen.getByRole("alert").textContent).toBe("Enter a whole number from 0 to 999,999.");
     expect((screen.getByLabelText("Money") as HTMLInputElement).value).toBe("1000000");
-    expect(screen.getByRole("slider", { name: "Money slider" }).getAttribute("aria-valuenow")).toBe("5000");
+    /* 999,999 steps is past the slider limit, so Money is a number box only. */
+    expect(screen.queryByRole("slider", { name: "Money slider" })).toBeNull();
   });
 
   it("rejects hex, exponent and decimal text, and resets an invalid box that was never edited", async () => {
@@ -933,6 +1016,64 @@ describe("SaveEditor", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Game profile" })).toBeTruthy());
     expect(screen.getByRole("option", { name: "Zelda" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Ruby" })).toBeTruthy();
+  });
+
+  it("offers the N64 profiles whose device sits inside a combined .srm", async () => {
+    listSaveGames.mockResolvedValueOnce({
+      games: [
+        {
+          identity: { id: "oot-file-1", name: "Ocarina" },
+          platform: "nintendo-64",
+          save_format: "n64_sram_32k",
+          supported_save_sizes: [32768],
+        },
+        {
+          identity: { id: "pak-game", name: "Pak game" },
+          platform: "n64",
+          save_format: "n64_controller_pak_32k",
+          supported_save_sizes: [32768],
+        },
+        {
+          identity: { id: "gba-game", name: "GBA game" },
+          platform: "gba",
+          save_format: "gba_flash_128k",
+          supported_save_sizes: [32768],
+        },
+        {
+          identity: { id: "odd-n64", name: "Odd N64" },
+          platform: "nintendo-64",
+          save_format: "other",
+          supported_save_sizes: [1234],
+        },
+      ],
+      generationGames: [],
+    });
+    identifySave.mockResolvedValueOnce({
+      recognition: { candidates: [], outcome: { unsupported: {} } },
+      saveSize: 296960,
+    });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    const input = document.querySelector("input[type=file]");
+    if (!(input instanceof HTMLInputElement)) throw new Error("save input missing");
+    fireEvent.change(input, { target: { files: [new File(["combined"], "japan.srm")] } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Choose game profile" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Choose game profile" }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Game profile" })).toBeTruthy());
+    expect(screen.getByRole("option", { name: "Ocarina" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Pak game" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "GBA game" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Odd N64" })).toBeNull();
+  });
+
+  it("names the platform in the document header", async () => {
+    inspectSave.mockResolvedValue({
+      document: { ...documentResult([textField()]).document, platform: "nintendo-64" },
+      rawSave: new Uint8Array([1]),
+    });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    expect(screen.getAllByText("Nintendo 64").length).toBeGreaterThan(0);
+    expect(screen.queryByText("NINTENDO-64")).toBeNull();
   });
 
   it("opens an explicitly selected compiled profile", async () => {

@@ -1,5 +1,8 @@
 use std::ops::Range;
 
+use aes::Aes128;
+use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
+use sha1::{Digest, Sha1};
 use tracing::{debug, trace};
 
 use crate::{Result, RomWeaverError, ValidationCodeError};
@@ -31,6 +34,37 @@ const DEXDRIVE_HEADER_SIZE: usize = 0xF40;
 const VGS_MAGIC: &[u8] = b"VgsM";
 const VGS_HEADER_SIZE: usize = 0x40;
 const MEMORY_CARD_SIZE: usize = 128 * 1024;
+const MEMORY_CARD_BLOCK_SIZE: usize = 0x2000;
+const MEMORY_CARD_FRAME_SIZE: usize = 0x80;
+
+// PS3 `.psv` and PSP `.vmp` PlayStation exports carry a salted HMAC-SHA1
+// signature. The key derivation and the signed ranges follow
+// `generateHash`, `psv_verify`, and `vmp_resign` in bucanero/apollo-ps3
+// (source/psv_resign.c, commit 4d0bb83d2011048a23f652259d241bf6c3395d60,
+// GPL-3.0, see LICENSE-APOLLO-PS3), which credits ps3-psvresigner by
+// @dots_tb with help from the CBPS.
+// Game Tools Collection only reads these files and never re-signs them.
+const PSV_MAGIC: &[u8] = b"\0VSP";
+const PSV_HEADER_SIZE: usize = 0x84;
+const PSV_SEED_OFFSET: usize = 0x08;
+const PSV_SIGNATURE_OFFSET: usize = 0x1c;
+const PSV_SAVE_SIZE_OFFSET: usize = 0x40;
+const PSV_SAVE_TYPE_OFFSET: usize = 0x3c;
+const PSV_SAVE_TYPE_PS1: u32 = 1;
+const PSV_PRODUCT_OFFSET: usize = 0x64;
+const PSV_PRODUCT_SIZE: usize = 0x14;
+const VMP_MAGIC: &[u8] = b"\0PMV";
+const VMP_HEADER_SIZE: usize = 0x80;
+const VMP_SEED_OFFSET: usize = 0x0c;
+const VMP_SIGNATURE_OFFSET: usize = 0x20;
+const PS1_SIGNATURE_SIZE: usize = 0x14;
+const PS1_SIGNATURE_KEY: [u8; 16] = [
+    0xAB, 0x5A, 0xBC, 0x9F, 0xC1, 0xF4, 0x9D, 0xE6, 0xA0, 0x51, 0xDB, 0xAE, 0xFA, 0x51, 0x88, 0x59,
+];
+const PS1_SIGNATURE_IV: [u8; 16] = [
+    0xB3, 0x0F, 0xFE, 0xED, 0xB7, 0xDC, 0x5E, 0xB7, 0x13, 0x3D, 0xA6, 0x0D, 0x1B, 0x6B, 0x2C, 0xDC,
+];
+const HMAC_SHA1_BLOCK_SIZE: usize = 64;
 
 /// Raw (unwrapped) save file extensions (lowercase, no dot) the editor accepts.
 /// Wrapper extensions come from [`SaveContainerKind::file_extensions`].
@@ -53,6 +87,11 @@ pub enum SaveContainerKind {
     /// Connectix Virtual Game Station `.mem`/`.vgs`: a 64-byte header before
     /// a raw PlayStation memory card.
     VirtualGameStation,
+    /// PS3 `.psv`: a signed 0x84-byte header before one PlayStation save. The
+    /// editor shows it as a 128 KiB card holding that save in block 1.
+    Ps3Psv,
+    /// PSP `.vmp`: a signed 0x80-byte header before a raw PlayStation memory card.
+    PspVmp,
 }
 
 impl SaveContainerKind {
@@ -63,16 +102,20 @@ impl SaveContainerKind {
             Self::DesmumeFooter => "desmume_dsv",
             Self::DexDrive => "dexdrive_gme",
             Self::VirtualGameStation => "vgs_mem",
+            Self::Ps3Psv => "ps3_psv",
+            Self::PspVmp => "psp_vmp",
         }
     }
 
     /// Every wrapper kind, in picker order.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::SharkPortSave,
         Self::GameSharkSpSnapshot,
         Self::DesmumeFooter,
         Self::DexDrive,
         Self::VirtualGameStation,
+        Self::Ps3Psv,
+        Self::PspVmp,
     ];
 
     /// File extensions (lowercase, no dot) that name this wrapper.
@@ -83,6 +126,8 @@ impl SaveContainerKind {
             Self::DesmumeFooter => &["dsv"],
             Self::DexDrive => &["gme"],
             Self::VirtualGameStation => &["mem", "vgs"],
+            Self::Ps3Psv => &["psv"],
+            Self::PspVmp => &["vmp"],
         }
     }
 
@@ -93,6 +138,8 @@ impl SaveContainerKind {
             Self::DesmumeFooter => "DeSmuME save (.dsv)",
             Self::DexDrive => "DexDrive memory card (.gme)",
             Self::VirtualGameStation => "Virtual Game Station memory card (.mem)",
+            Self::Ps3Psv => "PS3 PlayStation save (.psv)",
+            Self::PspVmp => "PSP PlayStation memory card (.vmp)",
         }
     }
 }
@@ -108,7 +155,15 @@ pub struct SaveContainer {
     /// SharkPortSave only: the checksum covers this payload range (game info
     /// plus save data) and is stored as a little-endian u32 at this offset.
     checksum: Option<(Range<usize>, usize)>,
+    /// `.psv`/`.vmp` only: offsets of the signature seed and the signature.
+    signature: Option<Ps1Signature>,
     warnings: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Ps1Signature {
+    seed: usize,
+    hash: usize,
 }
 
 impl SaveContainer {
@@ -121,7 +176,21 @@ impl SaveContainer {
     }
 
     pub fn inner_bytes(&self) -> Vec<u8> {
-        self.outer[self.inner.clone()].to_vec()
+        let payload = &self.outer[self.inner.clone()];
+        if self.is_psv() {
+            psv_card(
+                payload,
+                &self.outer[PSV_PRODUCT_OFFSET..][..PSV_PRODUCT_SIZE],
+            )
+        } else {
+            payload.to_vec()
+        }
+    }
+
+    /// A `.psv` holds one save; `inner` is its payload and the editor sees a
+    /// card built around it.
+    fn is_psv(&self) -> bool {
+        self.kind == SaveContainerKind::Ps3Psv
     }
 
     pub fn inner_offset(&self) -> usize {
@@ -129,16 +198,31 @@ impl SaveContainer {
     }
 
     pub fn wrap(&self, inner: &[u8]) -> Result<Vec<u8>> {
-        if inner.len() != self.inner.len() {
+        let expected_size = if self.is_psv() {
+            MEMORY_CARD_SIZE
+        } else {
+            self.inner.len()
+        };
+        if inner.len() != expected_size {
             return Err(RomWeaverError::ValidationCode(
                 ValidationCodeError::new("save_container_size_changed")
                     .with_message("the edited save no longer fits its container")
-                    .with_field("expected_size", self.inner.len())
+                    .with_field("expected_size", expected_size)
                     .with_field("actual_size", inner.len()),
             ));
         }
+        let payload = if self.is_psv() {
+            &inner[MEMORY_CARD_BLOCK_SIZE..][..self.inner.len()]
+        } else {
+            inner
+        };
         let mut outer = self.outer.clone();
-        outer[self.inner.clone()].copy_from_slice(inner);
+        outer[self.inner.clone()].copy_from_slice(payload);
+        if let Some(signature) = self.signature {
+            let hash = ps1_signature(&outer, signature);
+            outer[signature.hash..signature.hash + PS1_SIGNATURE_SIZE].copy_from_slice(&hash);
+            trace!(kind = self.kind.id(), "re-signed PlayStation export");
+        }
         if let Some((payload, offset)) = &self.checksum {
             let crc = shark_port_checksum(&outer[payload.clone()]);
             outer[*offset..*offset + 4].copy_from_slice(&crc.to_le_bytes());
@@ -156,7 +240,9 @@ pub fn unwrap_save_container(bytes: &[u8]) -> Option<(SaveContainer, Vec<u8>)> {
         .or_else(|| parse_gsv(bytes))
         .or_else(|| parse_desmume(bytes))
         .or_else(|| parse_dexdrive(bytes))
-        .or_else(|| parse_vgs(bytes))?;
+        .or_else(|| parse_vgs(bytes))
+        .or_else(|| parse_psv(bytes))
+        .or_else(|| parse_vmp(bytes))?;
     let inner = container.inner_bytes();
     debug!(
         kind = container.kind.display_name(),
@@ -209,6 +295,7 @@ fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
         outer: bytes.to_vec(),
         inner,
         checksum: Some((payload, crc_cursor - 4)),
+        signature: None,
         warnings,
     })
 }
@@ -227,6 +314,7 @@ fn parse_gsv(bytes: &[u8]) -> Option<SaveContainer> {
         outer: bytes.to_vec(),
         inner: GSV_HEADER_SIZE..GSV_HEADER_SIZE + GSV_SAVE_SIZE,
         checksum: None,
+        signature: None,
         warnings: Vec::new(),
     })
 }
@@ -258,6 +346,7 @@ fn parse_desmume(bytes: &[u8]) -> Option<SaveContainer> {
         outer: bytes.to_vec(),
         inner: 0..footer_start,
         checksum: None,
+        signature: None,
         warnings,
     })
 }
@@ -294,8 +383,167 @@ fn parse_fixed_header(
         outer: bytes.to_vec(),
         inner: header_size..bytes.len(),
         checksum: None,
+        signature: None,
         warnings: Vec::new(),
     })
+}
+
+/// A PS3 `.psv` holding one PS1 save. The payload after the header is the
+/// save's 8 KiB blocks. The header holds the size and product code that a
+/// card would keep in its directory.
+fn parse_psv(bytes: &[u8]) -> Option<SaveContainer> {
+    if !bytes.starts_with(PSV_MAGIC) || bytes.len() < PSV_HEADER_SIZE {
+        return None;
+    }
+    let payload_len = bytes.len() - PSV_HEADER_SIZE;
+    let blocks = payload_len / MEMORY_CARD_BLOCK_SIZE;
+    let mut cursor = PSV_SAVE_TYPE_OFFSET;
+    let save_type = read_u32(bytes, &mut cursor)?;
+    let mut size_cursor = PSV_SAVE_SIZE_OFFSET;
+    let declared_size = read_u32(bytes, &mut size_cursor)? as usize;
+    let is_whole_blocks = blocks > 0 && payload_len == blocks * MEMORY_CARD_BLOCK_SIZE;
+    let is_ps1_save = save_type == PSV_SAVE_TYPE_PS1;
+    let fits_one_card = blocks <= 15;
+    let sizes_agree = is_whole_blocks && declared_size == payload_len;
+    let has_save_magic = bytes[PSV_HEADER_SIZE..].starts_with(b"SC");
+    if !(is_ps1_save && fits_one_card && sizes_agree && has_save_magic) {
+        trace!(save_type, payload_len, declared_size, "not a PS1 .psv save");
+        return None;
+    }
+    let signature = Ps1Signature {
+        seed: PSV_SEED_OFFSET,
+        hash: PSV_SIGNATURE_OFFSET,
+    };
+    Some(SaveContainer {
+        kind: SaveContainerKind::Ps3Psv,
+        outer: bytes.to_vec(),
+        inner: PSV_HEADER_SIZE..bytes.len(),
+        checksum: None,
+        signature: Some(signature),
+        warnings: signature_warnings(bytes, signature),
+    })
+}
+
+fn parse_vmp(bytes: &[u8]) -> Option<SaveContainer> {
+    if bytes.len() != VMP_HEADER_SIZE + MEMORY_CARD_SIZE || !bytes.starts_with(VMP_MAGIC) {
+        return None;
+    }
+    let signature = Ps1Signature {
+        seed: VMP_SEED_OFFSET,
+        hash: VMP_SIGNATURE_OFFSET,
+    };
+    Some(SaveContainer {
+        kind: SaveContainerKind::PspVmp,
+        outer: bytes.to_vec(),
+        inner: VMP_HEADER_SIZE..bytes.len(),
+        checksum: None,
+        signature: Some(signature),
+        warnings: signature_warnings(bytes, signature),
+    })
+}
+
+fn signature_warnings(bytes: &[u8], signature: Ps1Signature) -> Vec<String> {
+    let stored = &bytes[signature.hash..signature.hash + PS1_SIGNATURE_SIZE];
+    if stored == ps1_signature(bytes, signature) {
+        return Vec::new();
+    }
+    vec![
+        "the PlayStation export signature does not match its data; the console may reject the \
+         file, and saving re-signs it"
+            .to_string(),
+    ]
+}
+
+/// A 128 KiB card holding the `.psv` payload from block 1. Its directory entry
+/// comes from the header the PS3 would have used. It has no broken sectors,
+/// and every other frame is free.
+fn psv_card(payload: &[u8], product: &[u8]) -> Vec<u8> {
+    let blocks = payload.len() / MEMORY_CARD_BLOCK_SIZE;
+    let mut card = vec![0u8; MEMORY_CARD_SIZE];
+    card[..2].copy_from_slice(b"MC");
+    for frame in 1..16 {
+        let offset = frame * MEMORY_CARD_FRAME_SIZE;
+        let (mode, link) = match frame {
+            1 => (0x51, link_for(blocks, frame)),
+            2..=15 if frame <= blocks => (
+                if frame == blocks { 0x53 } else { 0x52 },
+                link_for(blocks, frame),
+            ),
+            _ => (0xa0, 0xffff),
+        };
+        card[offset] = mode;
+        card[offset + 8..offset + 10].copy_from_slice(&link.to_le_bytes());
+    }
+    card[MEMORY_CARD_FRAME_SIZE + 4..][..4].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+    card[MEMORY_CARD_FRAME_SIZE + 0xa..][..PSV_PRODUCT_SIZE].copy_from_slice(product);
+    for frame in 16..36 {
+        let offset = frame * MEMORY_CARD_FRAME_SIZE;
+        card[offset..offset + 4].fill(0xff);
+        card[offset + 8..offset + 10].fill(0xff);
+    }
+    for frame in 0..36 {
+        let offset = frame * MEMORY_CARD_FRAME_SIZE;
+        let xor = card[offset..offset + MEMORY_CARD_FRAME_SIZE - 1]
+            .iter()
+            .fold(0, |xor, value| xor ^ value);
+        card[offset + MEMORY_CARD_FRAME_SIZE - 1] = xor;
+    }
+    card[MEMORY_CARD_BLOCK_SIZE..][..payload.len()].copy_from_slice(payload);
+    card
+}
+
+/// Directory link of block `block` in a `blocks`-block save: the 0-based index
+/// of the next block, or 0xffff after the last one.
+fn link_for(blocks: usize, block: usize) -> u16 {
+    if block == blocks {
+        0xffff
+    } else {
+        block as u16
+    }
+}
+
+/// Signs `bytes` with the signature field zeroed, using HMAC-SHA1.
+/// The key is a salt derived from the 20-byte seed stored in the header.
+fn ps1_signature(bytes: &[u8], signature: Ps1Signature) -> [u8; PS1_SIGNATURE_SIZE] {
+    let seed = &bytes[signature.seed..signature.seed + PS1_SIGNATURE_SIZE];
+    let cipher = Aes128::new(&PS1_SIGNATURE_KEY.into());
+    let mut decrypted = <[u8; 16]>::try_from(&seed[..16])
+        .expect("seed has 16 bytes")
+        .into();
+    cipher.decrypt_block(&mut decrypted);
+    let mut encrypted = <[u8; 16]>::try_from(&seed[..16])
+        .expect("seed has 16 bytes")
+        .into();
+    cipher.encrypt_block(&mut encrypted);
+
+    let mut key = [0u8; HMAC_SHA1_BLOCK_SIZE];
+    for (index, byte) in decrypted.iter().enumerate() {
+        key[index] = byte ^ PS1_SIGNATURE_IV[index];
+    }
+    let mut tail_mask = [0xffu8; 16];
+    tail_mask[..4].copy_from_slice(&seed[16..20]);
+    for (index, byte) in encrypted.iter().enumerate() {
+        key[16 + index] = byte ^ tail_mask[index];
+    }
+    key[PS1_SIGNATURE_SIZE..].fill(0);
+
+    let mut zeroed = bytes.to_vec();
+    zeroed[signature.hash..signature.hash + PS1_SIGNATURE_SIZE].fill(0);
+    hmac_sha1(&key, &zeroed)
+}
+
+fn hmac_sha1(key: &[u8; HMAC_SHA1_BLOCK_SIZE], message: &[u8]) -> [u8; PS1_SIGNATURE_SIZE] {
+    let inner_pad = key.map(|byte| byte ^ 0x36);
+    let outer_pad = key.map(|byte| byte ^ 0x5c);
+    let inner_hash = Sha1::new()
+        .chain_update(inner_pad)
+        .chain_update(message)
+        .finalize();
+    Sha1::new()
+        .chain_update(outer_pad)
+        .chain_update(inner_hash)
+        .finalize()
+        .into()
 }
 
 fn read_u32(bytes: &[u8], cursor: &mut usize) -> Option<u32> {
@@ -428,5 +676,148 @@ mod tests {
         let wrapped = desmume_fixture(&[0u8; 512]);
         let (container, _) = unwrap_save_container(&wrapped).expect("dsv");
         assert!(container.wrap(&[0u8; 256]).is_err());
+    }
+
+    const VMP_KNOWN_SIGNATURE: [u8; 20] = [
+        0x51, 0xde, 0x97, 0xa9, 0xb9, 0xb1, 0x81, 0x2d, 0x01, 0x64, 0xd4, 0x3b, 0x24, 0xd6, 0x5a,
+        0xe9, 0xbc, 0x78, 0x43, 0x32,
+    ];
+
+    fn vmp_fixture(signed: bool) -> Vec<u8> {
+        let mut bytes = vec![0u8; VMP_HEADER_SIZE + MEMORY_CARD_SIZE];
+        bytes[..4].copy_from_slice(VMP_MAGIC);
+        bytes[4] = 0x80;
+        for (index, byte) in bytes[VMP_SEED_OFFSET..][..PS1_SIGNATURE_SIZE]
+            .iter_mut()
+            .enumerate()
+        {
+            *byte = index as u8;
+        }
+        bytes[VMP_HEADER_SIZE..][..2].copy_from_slice(b"MC");
+        if signed {
+            bytes[VMP_SIGNATURE_OFFSET..][..PS1_SIGNATURE_SIZE]
+                .copy_from_slice(&VMP_KNOWN_SIGNATURE);
+        }
+        bytes
+    }
+
+    fn psv_fixture(blocks: usize) -> Vec<u8> {
+        let payload_len = blocks * MEMORY_CARD_BLOCK_SIZE;
+        let mut bytes = vec![0u8; PSV_HEADER_SIZE + payload_len];
+        bytes[..4].copy_from_slice(PSV_MAGIC);
+        bytes[PSV_SAVE_TYPE_OFFSET..][..4].copy_from_slice(&PSV_SAVE_TYPE_PS1.to_le_bytes());
+        bytes[PSV_SAVE_SIZE_OFFSET..][..4].copy_from_slice(&(payload_len as u32).to_le_bytes());
+        bytes[PSV_PRODUCT_OFFSET..][..PSV_PRODUCT_SIZE].copy_from_slice(b"BASLUS-00213TEKKEN-2");
+        bytes[PSV_HEADER_SIZE..][..2].copy_from_slice(b"SC");
+        bytes
+    }
+
+    #[test]
+    fn vmp_signature_matches_an_independently_computed_hmac() {
+        let wrapped = vmp_fixture(true);
+        let (container, inner) = unwrap_save_container(&wrapped).expect("vmp");
+        assert_eq!(container.kind(), SaveContainerKind::PspVmp);
+        assert!(
+            container.warnings().is_empty(),
+            "{:?}",
+            container.warnings()
+        );
+        assert_eq!(container.wrap(&inner).unwrap(), wrapped);
+    }
+
+    #[test]
+    fn vmp_edit_is_re_signed_and_a_bad_signature_warns() {
+        let wrapped = vmp_fixture(true);
+        let (container, mut inner) = unwrap_save_container(&wrapped).expect("vmp");
+        inner[0x2000] = 0x42;
+        let output = container.wrap(&inner).unwrap();
+        assert_eq!(output[VMP_HEADER_SIZE + 0x2000], 0x42);
+        assert_ne!(
+            output[VMP_SIGNATURE_OFFSET..][..PS1_SIGNATURE_SIZE],
+            VMP_KNOWN_SIGNATURE
+        );
+        let (_, reopened) = unwrap_save_container(&output).expect("re-signed vmp");
+        assert_eq!(reopened, inner);
+        let (resigned, _) = unwrap_save_container(&output).expect("re-signed vmp");
+        assert!(resigned.warnings().is_empty());
+        let (unsigned, _) = unwrap_save_container(&vmp_fixture(false)).expect("vmp");
+        assert!(unsigned.warnings()[0].contains("signature"));
+    }
+
+    #[test]
+    fn psv_shows_a_card_and_writes_only_the_save_blocks_back() {
+        for blocks in [1usize, 3] {
+            let wrapped = psv_fixture(blocks);
+            let (container, card) = unwrap_save_container(&wrapped).expect("psv");
+            assert_eq!(container.kind(), SaveContainerKind::Ps3Psv);
+            assert_eq!(card.len(), MEMORY_CARD_SIZE);
+            assert_eq!(&card[..2], b"MC");
+            assert_eq!(
+                &card[MEMORY_CARD_FRAME_SIZE..][..4],
+                &[0x51, 0, 0, 0],
+                "{blocks} blocks"
+            );
+            assert_eq!(
+                card[MEMORY_CARD_FRAME_SIZE + 0xa..][..20],
+                *b"BASLUS-00213TEKKEN-2"
+            );
+            let last_frame = blocks * MEMORY_CARD_FRAME_SIZE;
+            assert_eq!(card[last_frame + 8..][..2], [0xff, 0xff]);
+            assert_eq!(&card[MEMORY_CARD_BLOCK_SIZE..][..2], b"SC");
+
+            let mut edited = card.clone();
+            edited[MEMORY_CARD_BLOCK_SIZE + 0x100] = 0x7f;
+            edited[MEMORY_CARD_BLOCK_SIZE * (blocks + 1)] = 0x99;
+            let output = container.wrap(&edited).unwrap();
+            assert_eq!(output.len(), wrapped.len());
+            assert_eq!(output[PSV_HEADER_SIZE + 0x100], 0x7f);
+            assert_eq!(output[PSV_HEADER_SIZE..][..2], *b"SC");
+            let (reopened, reopened_card) = unwrap_save_container(&output).expect("re-signed psv");
+            assert!(reopened.warnings().is_empty());
+            assert_eq!(
+                reopened_card[MEMORY_CARD_BLOCK_SIZE..][..blocks * MEMORY_CARD_BLOCK_SIZE],
+                edited[MEMORY_CARD_BLOCK_SIZE..][..blocks * MEMORY_CARD_BLOCK_SIZE]
+            );
+        }
+    }
+
+    #[test]
+    fn psv_raw_save_is_the_synthesized_128_kib_card() {
+        use crate::save::schema::{GameDefinition, SchemaSaveHandler};
+        use crate::save::{SaveDetectionInput, SaveGameRegistry};
+        use std::collections::BTreeMap;
+
+        let game = GameDefinition::new(
+            "ps1-demo".into(),
+            "PS1".into(),
+            "playstation".into(),
+            MEMORY_CARD_SIZE,
+        );
+        let registry = SaveGameRegistry {
+            handlers: Vec::new(),
+        }
+        .with_handler(SchemaSaveHandler::new(game, BTreeMap::new()).unwrap());
+        let identity = registry.definitions().remove(0).identity;
+        let wrapped = psv_fixture(2);
+        let input = SaveDetectionInput {
+            bytes: wrapped.clone(),
+            selected_game: Some("ps1-demo".into()),
+            rom_sha1: None,
+        };
+        let raw = registry.raw_save(&input, &identity).unwrap();
+        let (_, card) = unwrap_save_container(&wrapped).expect("psv");
+        assert_eq!(raw.len(), MEMORY_CARD_SIZE);
+        assert!(wrapped.len() < MEMORY_CARD_SIZE);
+        assert_eq!(raw, card);
+    }
+
+    #[test]
+    fn psv_that_is_not_a_ps1_save_is_not_a_container() {
+        let mut ps2 = psv_fixture(1);
+        ps2[PSV_SAVE_TYPE_OFFSET] = 2;
+        assert!(unwrap_save_container(&ps2).is_none());
+        let mut ragged = psv_fixture(1);
+        ragged.push(0);
+        assert!(unwrap_save_container(&ragged).is_none());
     }
 }

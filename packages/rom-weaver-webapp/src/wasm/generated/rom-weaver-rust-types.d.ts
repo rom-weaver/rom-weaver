@@ -679,7 +679,7 @@ export type SaveCreateCommand = { game?: string, template?: string, assignments?
 
 export type SaveListGamesCommand = Record<symbol, never>;
 
-export type SaveInspectCommand = { input: string, game?: string, rom_sha1?: string, };
+export type SaveInspectCommand = { input: string, game?: string, rom_sha1?: string, raw_save?: boolean, };
 
 export type SaveGetCommand = { input: string, field: string, game?: string, rom_sha1?: string, };
 

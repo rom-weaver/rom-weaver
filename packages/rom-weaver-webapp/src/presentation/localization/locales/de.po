@@ -656,7 +656,7 @@ msgstr "Füge unten einen Code manuell hinzu."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.saveEditorBody2"
-msgstr "Füge einen rohen Spielstand oder eine unterstützte Memory-Card- oder Containerdatei hinzu. Der Editor erkennt das Spiel, sperrt die Bearbeitung, wenn seine Integritätsprüfungen fehlschlagen, und berechnet die Prüfsummen der geänderten Daten neu. Emulator-Speicherstände bearbeitet er nicht."
+msgstr "Füge einen rohen Spielstand oder eine unterstützte Memorycard- oder Containerdatei hinzu. Der Editor erkennt das Spiel, sperrt die Bearbeitung, wenn seine Integritätsprüfungen fehlschlagen, und berechnet die Prüfsummen der geänderten Daten neu. Emulator-Savestates bearbeitet er nicht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1161,12 +1161,12 @@ msgstr "Startet"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.hint"
-msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die der Test-Tab abspielen kann."
+msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die im Test-Tab spielbar sind."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.verifyBootAfterApplyHelp"
-msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die der Test-Tab abspielen kann."
+msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die im Test-Tab spielbar sind."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2616,7 +2616,7 @@ msgstr "Emulator-Spielstand"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.saveStateUnsupported"
-msgstr "Emulator-Speicherstände werden nicht unterstützt. Exportiere stattdessen den Batteriespeicher (SRAM) deines Emulators."
+msgstr "Emulator-Savestates werden nicht unterstützt. Exportiere stattdessen den Batterie-Spielstand (SRAM) des Spiels aus deinem Emulator."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3900,6 +3900,11 @@ msgstr "Keine passenden Spiele."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.dropFor"
+msgstr "Lege deinen Spielstand für {game} ab."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.webappItem1"
 msgstr "Keine Installation, kein Konto. Öffne eine Seite und lege Dateien ab."
 
@@ -4976,7 +4981,7 @@ msgstr "Lies die PPF-Undo-Anleitung"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveGuide"
-msgstr "Lies die Save-Editor-Anleitung"
+msgstr "Lies die Anleitung zum Spielstand-Editor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5292,6 +5297,11 @@ msgstr "{label} zurücksetzen"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.resetAll"
 msgstr "Alle zurücksetzen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.undoReset"
+msgstr "Zurücksetzen rückgängig machen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6111,7 +6121,7 @@ msgstr "Das Archiv enthält diesen Index und die Patch-Dateien. Das Original-ROM
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.error"
-msgstr "Die Startprüfung konnte nicht laufen: {message}"
+msgstr "Die Startprüfung konnte nicht ausgeführt werden: {message}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6391,7 +6401,7 @@ msgstr "Der Spielstand-Editor ändert Eigenschaften in einem unterstützten Spie
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.saveEditorBody3"
-msgstr "Die Seite zur Unterstützung des Spielstand-Editors listet jedes unterstützte Spiel, jedes bearbeitbare Feld und jede Integritätsregel auf. Es wird nichts hochgeladen."
+msgstr "Die Kompatibilitätsseite des Spielstand-Editors listet jedes unterstützte Spiel, jedes bearbeitbare Feld und jede Integritätsregel auf. Es wird nichts hochgeladen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

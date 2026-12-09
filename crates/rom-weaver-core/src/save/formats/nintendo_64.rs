@@ -31,6 +31,11 @@ pub const FORMATS: &[SaveFormatDefinition] = &[
         &[32 * 1024],
     ),
     n64(
+        "n64_mupen64plus_controller_paks",
+        "Mupen64Plus Controller Pak set 128 KiB",
+        &[4 * 0x8000],
+    ),
+    n64(
         "n64_mupen64plus_combined",
         "Mupen64Plus combined save 290 KiB",
         &[MUPEN64PLUS_COMBINED_SIZE],

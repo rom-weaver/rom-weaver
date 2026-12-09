@@ -301,6 +301,14 @@ fn variant_games(variant: Variant) -> impl Iterator<Item = GameDefinition> {
             fields,
             description: description.into(),
             runtime: runtime::Runtime {
+                recognition: Some(runtime::Recognition {
+                    checks: checks.clone(),
+                    reasons: vec![SaveRecognitionReason::ChecksumValid],
+                    confidence: SaveRecognitionConfidence::High,
+                    incomplete_confidence: None,
+                    selected_reason: true,
+                    empty_top_level_reasons: false,
+                }),
                 checks,
                 after_edit: vec![Store {
                     when: None,
@@ -332,7 +340,8 @@ fn options_fields(variant: &Variant) -> Vec<FieldDefinition> {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(variant_games(JAPAN_SRAM).collect(), BTreeMap::new(), true)
+    // The record CRC identifies the game, so an image is recognized unselected.
+    build(variant_games(JAPAN_SRAM).collect(), BTreeMap::new(), false)
 }
 
 /// The USA and Europe Controller Pak notes.
@@ -344,7 +353,8 @@ pub(in crate::save) fn controller_pak_schemas() -> Vec<SchemaSaveHandler> {
             .flat_map(variant_games)
             .collect(),
         BTreeMap::new(),
-        true,
+        // The note serial and record CRC identify the game, so a pak is recognized unselected.
+        false,
     )
 }
 

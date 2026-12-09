@@ -15,6 +15,7 @@ const { browserRuntime } = await import("./workflow-runtime.ts");
 type BrowserSaveInput = {
   fileName?: string;
   game?: string;
+  rawSave?: boolean;
   romSha1?: string;
   signal?: AbortSignal;
   source: BrowserSourceRef | Uint8Array;
@@ -67,6 +68,7 @@ const inspectSave = (input: BrowserSaveInput) =>
     invokeRomWeaverSaveInspectWorker({
       inputPath,
       game: input.game,
+      rawSave: input.rawSave,
       romSha1: input.romSha1,
       signal: input.signal,
     }),

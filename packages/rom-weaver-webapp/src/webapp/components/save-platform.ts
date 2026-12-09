@@ -1,0 +1,39 @@
+import type { SaveGameDefinition } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
+
+/** Display names for the platform ids the save catalog uses. An unlisted id shows in upper case. */
+const PLATFORM_LABELS: Record<string, string> = {
+  "game-boy": "Game Boy",
+  "game-boy-advance": "Game Boy Advance",
+  "game-boy-color": "Game Boy Color",
+  genesis: "Genesis",
+  "master-system": "Master System",
+  "nintendo-64": "Nintendo 64",
+  "nintendo-ds": "Nintendo DS",
+  nes: "NES",
+  "pc-engine-cd": "PC Engine CD",
+  playstation: "PlayStation",
+  saturn: "Saturn",
+  snes: "SNES",
+};
+/** The catalog spells some platforms two ways. Folding the short id into the long one lists a system once. */
+const PLATFORM_ALIASES: Record<string, string> = { gba: "game-boy-advance", n64: "nintendo-64", nds: "nintendo-ds" };
+export const canonicalPlatform = (platform: string) => PLATFORM_ALIASES[platform] ?? platform;
+export const platformLabel = (platform: string) => PLATFORM_LABELS[platform] ?? platform.toUpperCase();
+
+const N64_CONTROLLER_PAK_FORMAT = "n64_controller_pak_32k";
+/** Backup-device sizes a game edits inside a combined libretro `.srm`: EEPROM 512/2048, SRAM, FlashRAM. */
+const N64_COMBINED_DEVICE_SIZES = [512, 2048, 32768, 131072];
+const N64_COMBINED_SRM_SIZE = 296960;
+const N64_PAK_SET_SIZE = 131072;
+
+/** Whether a profile can open a save file of this size.
+ * An N64 combined `.srm` or 4-pak `.mpk` holds each game's device as a window. */
+export const profileFitsSaveSize = (game: SaveGameDefinition, size: number) => {
+  if (game.supported_save_sizes.includes(size)) return true;
+  if (canonicalPlatform(game.platform) !== "nintendo-64") return false;
+  const isPak = game.save_format === N64_CONTROLLER_PAK_FORMAT;
+  if (size === N64_PAK_SET_SIZE) return isPak;
+  return (
+    size === N64_COMBINED_SRM_SIZE && (isPak || N64_COMBINED_DEVICE_SIZES.includes(game.supported_save_sizes[0] ?? 0))
+  );
+};

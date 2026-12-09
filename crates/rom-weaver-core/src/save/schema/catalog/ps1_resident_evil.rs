@@ -159,11 +159,11 @@ mod tests {
             [
                 (
                     "resident-evil-usa-block-1".to_string(),
-                    "Resident Evil (usa, card block 1)".to_string()
+                    "Resident Evil (USA, card block 1)".to_string()
                 ),
                 (
                     "resident-evil-directorscut-usa-block-1".to_string(),
-                    "Resident Evil Director's Cut (usa, card block 1)".to_string()
+                    "Resident Evil Director's Cut (USA, card block 1)".to_string()
                 ),
             ]
         );

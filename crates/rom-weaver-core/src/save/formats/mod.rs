@@ -2,6 +2,7 @@ mod game_boy;
 mod gba;
 mod nes;
 mod nintendo_64;
+pub(super) use nintendo_64::MUPEN64PLUS_COMBINED_SIZE;
 mod nintendo_ds;
 mod pc_engine;
 mod playstation;

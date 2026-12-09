@@ -2616,7 +2616,7 @@ msgstr "Partida del emulador"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.saveStateUnsupported"
-msgstr "No se admiten los estados guardados del emulador. Exporta en su lugar el guardado de batería (SRAM) de tu emulador."
+msgstr "No se admiten los estados guardados del emulador. En su lugar, exporta desde tu emulador la partida guardada en batería (SRAM) del juego."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3900,6 +3900,11 @@ msgstr "Ningún juego coincide."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.dropFor"
+msgstr "Suelta tu partida guardada de {game}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.webappItem1"
 msgstr "Sin instalación ni cuenta. Abre una página y suelta archivos."
 
@@ -4976,7 +4981,7 @@ msgstr "Lee la guía de PPF undo"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveGuide"
-msgstr "Lee la guía de Save Editor"
+msgstr "Lee la guía del editor de partidas guardadas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5292,6 +5297,11 @@ msgstr "Restablecer {label}"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.resetAll"
 msgstr "Restablecer todo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.undoReset"
+msgstr "Deshacer restablecimiento"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

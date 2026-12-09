@@ -583,6 +583,19 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                     copies: layout::Copies::Fixed { candidates }, selection: layout::Selection::FirstValid,
                     write: layout::WritePolicy::Selected, empty: Vec::new(), empty_if_no_signature: false,
                 }] }),
+                // A candidate is valid only with its ZELDA3 signature and checksum.
+                // A valid group is the evidence.
+                recognition: Some(runtime::Recognition {
+                    checks: Vec::new(),
+                    reasons: vec![
+                        SaveRecognitionReason::SignatureValid,
+                        SaveRecognitionReason::ChecksumValid,
+                    ],
+                    confidence: SaveRecognitionConfidence::High,
+                    incomplete_confidence: None,
+                    selected_reason: true,
+                    empty_top_level_reasons: false,
+                }),
                 checks: checks(0),
                 save_format: Some("n64_flashram_128k".into()),
                 ..Default::default()
@@ -595,7 +608,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             )
         }
     });
-    build(games.collect(), BTreeMap::new(), true)
+    // The ZELDA3 signature and checksum identify the game, so a dump is recognized unselected.
+    build(games.collect(), BTreeMap::new(), false)
 }
 
 #[cfg(test)]

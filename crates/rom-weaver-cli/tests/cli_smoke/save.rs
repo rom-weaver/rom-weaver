@@ -486,6 +486,20 @@ fn save_goemon_2_edits_repair_the_slot_crc_and_preserve_other_records() {
         report["details"]["save_editor"]["document"]["integrity"]["state"],
         "valid_with_warnings"
     );
+    // Human output reads the state as words; the JSON above keeps the slug.
+    let human = String::from_utf8(command_stdout(
+        &[
+            "save",
+            "identify",
+            output.path().to_str().unwrap(),
+            "--game",
+            game,
+        ],
+        0,
+    ))
+    .unwrap();
+    assert!(human.contains("Valid with warnings"), "{human}");
+    assert!(!human.contains("valid_with_warnings"), "{human}");
 }
 
 #[test]
@@ -1473,6 +1487,34 @@ fn shark_port_wrap(save: &[u8]) -> Vec<u8> {
     bytes.extend_from_slice(&payload);
     bytes.extend_from_slice(&crc.to_le_bytes());
     bytes
+}
+
+#[test]
+fn save_inspect_raw_save_reports_the_games_own_bytes_without_the_wrapper() {
+    let temp = setup_temp_dir();
+    let path = temp.child("emerald.sps");
+    let save = emerald_fixture();
+    fs::write(path.path(), shark_port_wrap(&save)).expect("sps fixture");
+    let args = |extra: &[&str]| {
+        let mut args = vec![
+            "save",
+            "inspect",
+            path.to_str().unwrap(),
+            "--game",
+            "pokemon-emerald",
+            "--json",
+        ];
+        args.extend_from_slice(extra);
+        run_single_json_event(&args, 0)
+    };
+
+    let without = args(&[]);
+    assert!(without["details"]["save_editor"]["raw_save"].is_null());
+    let with = args(&["--raw-save"]);
+    let hex = with["details"]["save_editor"]["raw_save"].as_str().unwrap();
+    assert_eq!(hex.len(), save.len() * 2);
+    let expected: String = save.iter().map(|byte| format!("{byte:02x}")).collect();
+    assert_eq!(hex, expected);
 }
 
 #[test]

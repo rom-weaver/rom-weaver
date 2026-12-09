@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { profileFitsSaveSize } from "../../src/webapp/components/save-platform.ts";
 import { assertRunJsonSucceeded, readGuestFile, withTempFixture } from "./test-helpers.mjs";
 
 const SIGNATURE = 0x08012025;
@@ -318,4 +319,47 @@ test("the real WASM command path creates and edits Super Mario World SRAM", asyn
     expect(output.slice(0, 143)).toEqual(output.slice(429, 572));
     expect(new Uint8Array(await readGuestFile(opfsHandle, sourcePath))).toEqual(source);
   });
+});
+
+// Synthetic combined N64 .srm: 296,960 zero bytes.
+// Canonical big-endian Ocarina of Time SRAM sits at the SRAM window.
+const COMBINED_SRM_SIZE = 296960;
+const SRAM_WINDOW_OFFSET = 0x20800;
+const buildOotCombinedSrm = () => {
+  const bytes = new Uint8Array(COMBINED_SRM_SIZE);
+  // File 1 is record 0 and its backup record 3.
+  for (const record of [0, 3]) {
+    const base = SRAM_WINDOW_OFFSET + 0x20 + record * 0x1450;
+    bytes.set(new TextEncoder().encode("ZELDAZ"), base + 0x1c);
+    let sum = 0;
+    for (let index = 0; index < 0x1352; index += 2)
+      sum = (sum + ((bytes[base + index] << 8) | bytes[base + index + 1])) & 0xffff;
+    bytes[base + 0x1352] = sum >>> 8;
+    bytes[base + 0x1353] = sum & 0xff;
+  }
+  return bytes;
+};
+const OOT_FILE_1 = "zelda-ocarina-of-time-canonical-sram-file-1";
+
+test("the real WASM command path lists and opens a combined N64 .srm through its SRAM window", async () => {
+  const original = buildOotCombinedSrm();
+  await withTempFixture(
+    async ({ sourcePath, worker }) => {
+      const listed = await worker.runJson({ args: { args: {}, type: "list-games" }, type: "save" });
+      const { games } = assertRunJsonSucceeded(listed, { command: "save-list-games" }).details.save_editor;
+      const offered = games.filter((game) => profileFitsSaveSize(game, original.byteLength));
+      expect(offered.map((game) => game.identity.id)).toContain(OOT_FILE_1);
+      expect(offered.every((game) => game.platform === "nintendo-64" || game.platform === "n64")).toBe(true);
+
+      const inspect = await worker.runJson({
+        args: { args: { game: OOT_FILE_1, input: sourcePath }, type: "inspect" },
+        type: "save",
+      });
+      const event = assertRunJsonSucceeded(inspect, { command: "save-inspect" });
+      const { document } = event.details.save_editor;
+      expect(document.identity.id).toBe(OOT_FILE_1);
+      expect(document.fields.length).toBeGreaterThan(0);
+    },
+    { sourceContents: original, sourceFileName: "japan.srm" },
+  );
 });
