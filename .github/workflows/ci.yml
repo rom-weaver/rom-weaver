@@ -54,6 +54,7 @@ jobs:
     outputs:
       rust: ${{ steps.classify.outputs.rust }}
       rust_lint: ${{ steps.classify.outputs.rust_lint }}
+      emulator_runtime: ${{ steps.classify.outputs.emulator_runtime }}
       fuzz: ${{ steps.classify.outputs.fuzz }}
       webapp: ${{ steps.classify.outputs.webapp }}
       webapp_browser: ${{ steps.classify.outputs.webapp_browser }}
@@ -1760,10 +1761,76 @@ jobs:
   emulator-runtime:
     name: Emulator runtime
     needs: changes
-    if: github.ref_type != 'tag' && needs.changes.outputs.rust == 'true'
+    if: github.ref_type != 'tag' && needs.changes.outputs.emulator_runtime == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/emulator-runtime.yml
+    with:
+      # The nightly and the release pull request build from source. Toolchain
+      # drift then shows up before a release.
+      reuse: ${{ needs.changes.outputs.full_native != 'true' }}
+
+  # Only main publishes, so pull requests never test against another pull
+  # request's build. Releases are immutable, so the release is created with
+  # every asset in one call.
+  emulator-runtime-publish:
+    name: Publish CI emulator runtime
+    needs: emulator-runtime
+    if: >-
+      needs.emulator-runtime.result == 'success' &&
+      needs.emulator-runtime.outputs.cached != 'true' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Download emulator runtimes
+        uses: actions/download-artifact@v8
+        with:
+          pattern: emulator-runtime-*
+          path: target/emulator-artifacts
+          merge-multiple: true
+
+      - name: Create runtime release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ needs.emulator-runtime.outputs.key }}
+          TAG: ${{ needs.emulator-runtime.outputs.tag }}
+        run: |
+          mapfile -t uploads < <(find target/emulator-artifacts -maxdepth 1 -type f | sort)
+          if [ "${#uploads[@]}" -eq 0 ]; then
+            echo "::error::No emulator runtime artifacts were downloaded."
+            exit 1
+          fi
+          # Listing releases fails on any API error, unlike gh release view. It
+          # also shows drafts to this job's write token. A cancelled upload
+          # leaves a draft, which the lookup cannot see.
+          states=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.TAG) | "\(.draft) \(.assets | length)"')
+          if [ "$(printf '%s' "$states" | grep -c .)" -gt 1 ]; then
+            echo "::error::Several releases use $TAG. Delete the drafts, then rerun."
+            exit 1
+          fi
+          if [ -n "$states" ]; then
+            read -r draft count <<<"$states"
+            if [ "$draft" = true ]; then
+              gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+            elif [ "$count" -ge "${#uploads[@]}" ]; then
+              echo "$TAG already exists; a concurrent main run published it."
+              exit 0
+            else
+              # An immutable release's tag can never be reused, so only a new key recovers.
+              echo "::error::$TAG is published with $count of ${#uploads[@]} assets. Change the runtime key, for example by editing emulator-runtime.yml, to publish a new release."
+              exit 1
+            fi
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Emulator runtime for CI ($KEY)" \
+            --notes "CI test runtime built from $GITHUB_SHA for runtime key $KEY. Not a rom-weaver release: install a runtime with rom-weaver emulator install, which uses the matching rom-weaver release." \
+            "${uploads[@]}"
 
   # Node-only lint and tests; Lighthouse runs in `webapp-lighthouse`.
   webapp-static:
@@ -2199,6 +2266,13 @@ jobs:
           '${{ needs.changes.outputs.rust }}'
           'rust-host=${{ needs.rust-host.result }}'
           'cli-platforms=${{ needs.cli-platforms.result }}'
+
+      - name: Verify emulator runtime
+        if: ${{ !cancelled() }}
+        run: >-
+          node scripts/ci/assert-jobs.mjs
+          '${{ needs.changes.result }}'
+          '${{ needs.changes.outputs.emulator_runtime }}'
           'emulator-runtime=${{ needs.emulator-runtime.result }}'
 
       - name: Verify full native jobs

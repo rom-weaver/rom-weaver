@@ -752,6 +752,8 @@ jobs:
     uses: ./.github/workflows/emulator-runtime.yml
     with:
       sha: ${{ needs.release.outputs.sha }}
+      # A release always builds its runtime from source.
+      reuse: false
 
   publish-emulator-runtime:
     name: Publish emulator runtime

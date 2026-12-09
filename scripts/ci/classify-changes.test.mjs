@@ -28,6 +28,7 @@ const REPO_LINT_ONLY = {
   rust: "false",
   rust_lint: "false",
   fuzz: "false",
+  emulator_runtime: "false",
   webapp: "false",
   webapp_browser: "false",
   webkit_e2e: "false",
@@ -58,6 +59,7 @@ test("documentation changes skip compiled stacks", () =>
     rust: "false",
     rust_lint: "false",
     fuzz: "false",
+    emulator_runtime: "false",
     webapp: "false",
     webapp_browser: "false",
     webkit_e2e: "false",
@@ -103,6 +105,38 @@ test("emulator runtime changes select Rust without the webapp", () => {
     const result = classify(path);
     assert.equal(result.rust, "true", path);
     assert.equal(result.webapp, "false", path);
+  }
+});
+test("runtime inputs and the CLI code that drives the runtime select the emulator check", () => {
+  for (const path of [
+    "scripts/emulator-runtime/build.sh",
+    "scripts/emulator-runtime/sources.json",
+    "scripts/ci/check-emulator-runtime.mjs",
+    "scripts/ci/emulator-fixtures.json",
+    ".github/workflows/emulator-runtime.yml",
+    "crates/rom-weaver-cli/src/emulator_runtime.rs",
+    "crates/rom-weaver-cli/src/emulator_runtime/tests.rs",
+    "crates/rom-weaver-cli/src/rom_test.rs",
+    "crates/rom-weaver-cli/src/rom_test/input.rs",
+    "crates/rom-weaver-cli/src/source_resolution.rs",
+    "packages/rom-weaver-webapp/scripts/first-sample-assets.mjs",
+    "packages/rom-weaver-webapp/vendor/emulatorjs.lock.json",
+    "tests/fixtures/trim/nds-downloadplay.input.nds",
+  ]) {
+    assert.equal(classify(path).emulator_runtime, "true", path);
+  }
+});
+test("other Rust changes leave the emulator check out", () => {
+  for (const path of [
+    "crates/rom-weaver-core/src/lib.rs",
+    "crates/rom-weaver-cli/src/cli.rs",
+    "crates/rom-weaver-cli/src/rom_tester.rs",
+    "crates/rom-weaver-cli/tests/cli_smoke/apply.rs",
+    "crates/rom-weaver-cli/tests/cli_smoke/emulator.rs",
+  ]) {
+    const result = classify(path);
+    assert.equal(result.rust, "true", path);
+    assert.equal(result.emulator_runtime, "false", path);
   }
 });
 test("browser runtime changes select the direct WASM browser suite", () => {
@@ -174,6 +208,7 @@ test("Rust test-only changes select nothing but Rust", () => {
         rust: "true",
         rust_lint: "true",
         fuzz: "false",
+        emulator_runtime: "false",
         webapp: "false",
         webapp_browser: "false",
         webkit_e2e: "false",
@@ -377,6 +412,7 @@ test("native package changes build every CLI platform", () => {
         rust: "true",
         rust_lint: "true",
         fuzz: "false",
+        emulator_runtime: "false",
         webapp: "true",
         webapp_browser: "true",
         webkit_e2e: "true",
@@ -407,6 +443,7 @@ test("identify data build scripts select the stacks that run them", () => {
         rust: "true",
         rust_lint: "true",
         fuzz: "false",
+        emulator_runtime: "false",
         webapp: "true",
         webapp_browser: "true",
         webkit_e2e: "true",
@@ -431,6 +468,7 @@ test("dependency and CI changes select their broader checks", () => {
     rust: "true",
     rust_lint: "true",
     fuzz: "false",
+    emulator_runtime: "false",
     webapp: "true",
     webapp_browser: "true",
     webkit_e2e: "true",
@@ -456,6 +494,7 @@ test("dependency and CI changes select their broader checks", () => {
         rust: "true",
         rust_lint: "true",
         fuzz: "true",
+        emulator_runtime: "true",
         webapp: "true",
         webapp_browser: "true",
         webkit_e2e: "true",
@@ -508,6 +547,7 @@ test("CI matrix helpers select their consumers", () => {
     rust: "true",
     rust_lint: "true",
     fuzz: "false",
+    emulator_runtime: "false",
     webapp: "false",
     webapp_browser: "false",
     webkit_e2e: "false",
@@ -526,6 +566,7 @@ test("CI matrix helpers select their consumers", () => {
     rust: "false",
     rust_lint: "false",
     fuzz: "false",
+    emulator_runtime: "false",
     webapp: "true",
     webapp_browser: "true",
     webkit_e2e: "true",
@@ -650,14 +691,13 @@ test("main pushes keep the full matrix but leave full native coverage and nightl
   }
 });
 
-test("the nightly keeps only the Rust selection", () => {
+test("the nightly keeps only the Rust and emulator runtime selection", () => {
   const everything = classifyChanges([], true, "schedule");
   const nightly = scheduledSelection(everything);
-  assert.equal(nightly.rust, true);
-  assert.equal(nightly.rust_lint, true);
-  assert.equal(nightly.fuzz, true);
+  const kept = new Set(["rust", "rust_lint", "fuzz", "emulator_runtime"]);
+  for (const key of kept) assert.equal(nightly[key], true, key);
   for (const [key, value] of Object.entries(nightly))
-    if (key !== "rust" && key !== "rust_lint" && key !== "fuzz") assert.equal(value, false, key);
+    if (!kept.has(key)) assert.equal(value, false, key);
   const docsOnly = scheduledSelection(
     classifyChanges(["docs/development/ci.md"], false, "schedule"),
   );
@@ -670,6 +710,7 @@ test("the nightly keeps only the Rust selection", () => {
   );
   assert.equal(rustOnly.rust_lint, true);
   assert.equal(rustOnly.fuzz, true);
+  assert.equal(rustOnly.emulator_runtime, true);
 });
 
 test("real lifecycle host helper changes select WASM without selecting unrelated UI", () => {

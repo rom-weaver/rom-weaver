@@ -23,6 +23,7 @@ const NON_GATING = new Set([
   "deploy",
   "docker-nightly",
   "docker-prebuilt-nightly",
+  "emulator-runtime-publish",
   "nightly-alert",
   "quality-analysis",
   "save-webapp-bundle",
