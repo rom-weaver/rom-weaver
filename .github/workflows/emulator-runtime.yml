@@ -307,8 +307,9 @@ jobs:
           cargo test --locked -p rom-weaver-cli --no-default-features
           --lib rom_test
 
-      # Only main-push and release runs publish these; an open pull request's
-      # upload (~680 MB per platform) has no consumer. The release fan-out
+      # Only main-push, scheduled, manual and release runs publish these;
+      # an open pull request's upload (~680 MB per platform) has no
+      # consumer. The release fan-out
       # arrives on a closed-merged pull_request event, whose ref is the merge
       # ref rather than main, so gate on the event instead of the ref.
       - name: Upload emulator runtime

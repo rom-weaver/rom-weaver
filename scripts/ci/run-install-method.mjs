@@ -47,9 +47,16 @@ const METHODS = {
       const prefix = mkdtempSync(join(tmpdir(), "rom-weaver-npm-"));
       const npmArgs = ["install", "--global", "--prefix", prefix, "rom-weaver"];
       // npm is a .cmd shim on Windows, which spawn needs a shell to run.
-      if (process.platform === "win32") execFileSync("npm.cmd", npmArgs, { stdio: "inherit", shell: true });
-      else execFileSync("npm", npmArgs, { stdio: "inherit" });
-      const bin = join(prefix, "bin", process.platform === "win32" ? "rom-weaver.cmd" : "rom-weaver");
+      execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", npmArgs, {
+        stdio: "inherit",
+        shell: process.platform === "win32",
+      });
+      // npm links global executables into the prefix itself on Windows,
+      // and into <prefix>/bin everywhere else.
+      const bin =
+        process.platform === "win32"
+          ? join(prefix, "rom-weaver.cmd")
+          : join(prefix, "bin", "rom-weaver");
       execFileSync(bin, ["--version"], { stdio: "inherit", shell: process.platform === "win32" });
     },
   },

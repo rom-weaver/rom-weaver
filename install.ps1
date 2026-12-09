@@ -140,11 +140,14 @@ try {
   $target = Join-Path $installDir 'rom-weaver.exe'
   # Prefer the System32 bsdtar: a GNU tar earlier on PATH reads the `C:` in an
   # absolute --file path as a remote host name and refuses to open it.
-  $tarPath = Join-Path $env:SystemRoot 'System32\tar.exe'
-  if (-not (Test-Path $tarPath)) {
+  $tarPath = $null
+  if ($env:SystemRoot) {
+    $systemTar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (Test-Path $systemTar) { $tarPath = $systemTar }
+  }
+  if (-not $tarPath) {
     $tarCommand = Get-Command tar -ErrorAction SilentlyContinue
     if ($tarCommand) { $tarPath = $tarCommand.Source }
-    else { $tarPath = $null }
   }
   if ($asset.EndsWith('.tar.gz')) {
     # PowerShell 5.1 does not guarantee that tar is installed.

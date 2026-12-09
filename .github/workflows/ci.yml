@@ -1161,7 +1161,7 @@ jobs:
         with:
           name: webapp-generated-assets
           overwrite: true
-          retention-days: 1
+          retention-days: 7
           path: dist/generated-assets
           if-no-files-found: error
 
@@ -1185,7 +1185,7 @@ jobs:
         with:
           name: webapp-stamp-templates
           overwrite: true
-          retention-days: 1
+          retention-days: 7
           path: packages/rom-weaver-webapp/build/channel-stamp
           if-no-files-found: error
 
@@ -1468,7 +1468,7 @@ jobs:
         with:
           name: ci-cli-linux-arm64-musl
           overwrite: true
-          retention-days: 1
+          retention-days: 7
           path: target/${{ matrix.target }}/release/${{ matrix.binary }}
           if-no-files-found: error
 

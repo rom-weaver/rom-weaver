@@ -104,7 +104,24 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
-    directory: /
+    # A root-only entry scans .github/workflows but never the composite
+    # actions under .github/actions, whose third-party pins are SHA-pinned
+    # and still need bumps. One directory per action definition.
+    directories:
+      - /
+      - /.github/actions/attest-retry
+      - /.github/actions/build-cli-platform
+      - /.github/actions/cargo-profile-hash
+      - /.github/actions/deploy-webapp-pages
+      - /.github/actions/docker-build-arch
+      - /.github/actions/docker-manifest
+      - /.github/actions/download-identify-data
+      - /.github/actions/fuzz-cache
+      - /.github/actions/identify-data
+      - /.github/actions/read-rust-pin
+      - /.github/actions/setup-build-env
+      - /.github/actions/wasm-cache
+      - /.github/actions/webapp-build-cache
     commit-message:
       prefix: deps
     schedule:

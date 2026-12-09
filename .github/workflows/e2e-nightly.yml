@@ -52,7 +52,12 @@ jobs:
           ROM_WEAVER_E2E_SKIP_WASM_BUILD: ${{ steps.wasm-cache.outputs.cache-hit == 'true' && '1' || '0' }}
         run: mise run test-e2e-nightly
 
+      # The preview gate rebuilds the production module after the dev
+      # exhaustive run, which alone can exceed the script's 300s startup
+      # budget on a slow or contended runner.
       - name: Verify production service worker and offline isolation
+        env:
+          ROM_WEAVER_VERIFY_STARTUP_TIMEOUT_MS: "900000"
         run: npm --prefix packages/rom-weaver-webapp run verify:sw:no-coop-coep
 
       - name: Upload failure evidence
