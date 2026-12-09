@@ -70,11 +70,16 @@ jobs:
           REUSE: ${{ inputs.reuse }}
           TAG: ${{ steps.key.outputs.tag }}
         run: |
+          platforms=$(jq -r '.platforms[]' scripts/emulator-runtime/sources.json)
+          if [ -z "$platforms" ]; then
+            echo "::error::scripts/emulator-runtime/sources.json lists no platforms."
+            exit 1
+          fi
           cached=false
           if [ "$REUSE" = true ] &&
             assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null); then
             cached=true
-            for platform in $(jq -r '.platforms[]' scripts/emulator-runtime/sources.json); do
+            for platform in $platforms; do
               for name in \
                 "rom-weaver-emulator-$platform.tar.gz" \
                 "rom-weaver-emulator-$platform.tar.gz.sha256" \

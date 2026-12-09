@@ -1800,16 +1800,18 @@ jobs:
           KEY: ${{ needs.emulator-runtime.outputs.key }}
           TAG: ${{ needs.emulator-runtime.outputs.tag }}
         run: |
+          uploads=(target/emulator-artifacts/*)
           # A cancelled upload leaves a draft, which the lookup cannot see.
           if state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq '"\(.isDraft) \(.assets | length)"' 2>/dev/null); then
             read -r draft count <<<"$state"
             if [ "$draft" = true ]; then
               gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
-            elif [ "$count" -ge 12 ]; then
+            elif [ "$count" -ge "${#uploads[@]}" ]; then
               echo "$TAG already exists; a concurrent main run published it."
               exit 0
             else
-              echo "::error::$TAG is published with $count of 12 assets. Releases are immutable: delete it and its tag, then rerun."
+              # An immutable release's tag can never be reused, so only a new key recovers.
+              echo "::error::$TAG is published with $count of ${#uploads[@]} assets. Change the runtime key, for example by editing emulator-runtime.yml, to publish a new release."
               exit 1
             fi
           fi
@@ -1817,7 +1819,7 @@ jobs:
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Emulator runtime for CI ($KEY)" \
             --notes "CI test runtime built from $GITHUB_SHA for runtime key $KEY. Not a rom-weaver release: install a runtime with rom-weaver emulator install, which uses the matching rom-weaver release." \
-            target/emulator-artifacts/*
+            "${uploads[@]}"
 
   # Node-only lint and tests; Lighthouse runs in `webapp-lighthouse`.
   webapp-static:
