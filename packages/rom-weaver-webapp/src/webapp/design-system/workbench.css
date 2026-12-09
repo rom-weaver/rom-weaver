@@ -1127,6 +1127,62 @@
     transition: translate 0.12s ease;
   }
 }
+.rw-app .save-editor-switch-hit {
+  display: inline-flex;
+  flex: none;
+}
+/* A finger gets a 44px-tall halo on the editor's slim controls without changing
+   the layout. The halos grow only vertically, so side-by-side neighbours never
+   overlap. Wrapped game choices sit one small gap apart, so theirs split that
+   gap at its midline instead: a full halo would hand the gap to the lower row. */
+@media (pointer: coarse) {
+  .rw-app .save-editor .btn.slim,
+  .rw-app .save-editor .cks-head,
+  .rw-app .save-editor .rm,
+  .rw-app .save-editor-switch-hit,
+  .rw-app .save-editor-segment-option,
+  .rw-app .save-editor-toggle {
+    position: relative;
+  }
+  .rw-app .save-editor .btn.slim::after,
+  .rw-app .save-editor .cks-head::after,
+  .rw-app .save-editor-segment-option::after,
+  .rw-app .save-editor-switch-hit::after,
+  .rw-app .save-editor-toggle::after {
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 44px;
+    content: "";
+    translate: 0 -50%;
+  }
+  .rw-app .save-editor .save-editor-candidate-list > .btn.slim.save-editor-candidate::after {
+    height: calc(100% + var(--sp-s));
+  }
+  /* The remove button sits in the card's top corner, against the panel's clipped
+     edge, so its square reaches down and inward instead of centring. */
+  .rw-app .save-editor .rm::after {
+    position: absolute;
+    top: -3px;
+    right: -7px;
+    width: 44px;
+    height: 44px;
+    content: "";
+  }
+  /* The halos must reach past the segment's edge, so the end options round their
+     own corners in place of the clip. */
+  .rw-app .save-editor-segment {
+    overflow: visible;
+  }
+  .rw-app .save-editor-segment-option:first-child {
+    border-start-start-radius: calc(var(--r-s) - 1px);
+    border-end-start-radius: calc(var(--r-s) - 1px);
+  }
+  .rw-app .save-editor-segment-option:last-child {
+    border-start-end-radius: calc(var(--r-s) - 1px);
+    border-end-end-radius: calc(var(--r-s) - 1px);
+  }
+}
 .rw-app .save-editor-toggle-mark {
   display: block;
   grid-area: 1 / 1;

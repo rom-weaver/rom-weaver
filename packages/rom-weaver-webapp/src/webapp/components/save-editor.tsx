@@ -1,5 +1,5 @@
 import { RotateCcw, Save, Search } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type InputHTMLAttributes } from "react";
 import {
   clearPendingTestSave,
   listEmulatorSaves,
@@ -224,6 +224,29 @@ const integerFieldError = (field: SaveField, text: string, localizer: Localizer)
   return "";
 };
 
+/** A yes/no field. The text-free label around it carries the touch halo, which an input cannot draw. */
+const SaveSwitch = ({
+  checked,
+  inputProps,
+  onChange,
+}: {
+  checked: boolean;
+  inputProps: Omit<InputHTMLAttributes<HTMLInputElement>, "onChange">;
+  onChange: (checked: boolean) => void;
+}) => (
+  <label className="save-editor-switch-hit">
+    <input
+      {...inputProps}
+      aria-checked={checked}
+      checked={checked}
+      className="save-editor-switch"
+      onChange={(event) => onChange(event.currentTarget.checked)}
+      role="switch"
+      type="checkbox"
+    />
+  </label>
+);
+
 const SaveFieldControl = ({
   field,
   value,
@@ -253,15 +276,7 @@ const SaveFieldControl = ({
   };
   if (field.kind === "boolean") {
     return (
-      <input
-        {...common}
-        aria-checked={text === "true"}
-        checked={text === "true"}
-        className="save-editor-switch"
-        onChange={(event) => onChange(String(event.currentTarget.checked))}
-        role="switch"
-        type="checkbox"
-      />
+      <SaveSwitch checked={text === "true"} inputProps={common} onChange={(checked) => onChange(String(checked))} />
     );
   }
   const choices = field.constraints.choices ?? [];
