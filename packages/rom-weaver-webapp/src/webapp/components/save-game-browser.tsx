@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useLatestRef } from "../../public/react/use-latest-ref.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { canonicalPlatform, platformLabel } from "./save-platform.ts";
 import type { SaveGameDefinition } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
@@ -11,7 +12,7 @@ type GameChoice = { fileOneId: string | null; id: string; name: string; platform
 const FILE_ONE_SUFFIX = / \(File 1\)$/;
 
 /** The lowercase text a search matches is built once per game, not per keystroke. */
-const newChoice = (id: string, name: string, platform: string): GameChoice => ({
+const newChoice = ({ id, name, platform }: { id: string; name: string; platform: string }): GameChoice => ({
   fileOneId: null,
   id,
   name,
@@ -33,7 +34,10 @@ const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
         id: entry.identity.id,
         platform: canonicalPlatform(entry.platform),
       });
-    else choices.push(newChoice(entry.identity.id, entry.identity.name, canonicalPlatform(entry.platform)));
+    else
+      choices.push(
+        newChoice({ id: entry.identity.id, name: entry.identity.name, platform: canonicalPlatform(entry.platform) }),
+      );
   }
   const grouped = choices.map((choice) => {
     const id = fileOne.get(choice.name)?.id ?? null;
@@ -41,7 +45,7 @@ const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
     return { ...choice, fileOneId: id };
   });
   // A File 1 profile with no all-files twin stays reachable under the game's own name.
-  for (const [name, profile] of fileOne) grouped.push(newChoice(profile.id, name, profile.platform));
+  for (const [name, profile] of fileOne) grouped.push(newChoice({ id: profile.id, name, platform: profile.platform }));
   return grouped;
 };
 
@@ -175,15 +179,15 @@ const GameBrowserPanel = ({
     [deferredQuery, games, system],
   );
   // The parent recreates its handlers every render; a stable pickGame keeps the memoized cards from re-rendering.
-  const handlers = useRef({ generationIds, onGenerate, onOpenProfile });
-  useEffect(() => {
-    handlers.current = { generationIds, onGenerate, onOpenProfile };
-  });
-  const pickGame = useCallback((gameId: string, name: string) => {
-    const current = handlers.current;
-    if (current.generationIds.has(gameId)) void current.onGenerate(gameId);
-    else current.onOpenProfile(gameId, name);
-  }, []);
+  const handlers = useLatestRef({ generationIds, onGenerate, onOpenProfile });
+  const pickGame = useCallback(
+    (gameId: string, name: string) => {
+      const current = handlers.current;
+      if (current.generationIds.has(gameId)) void current.onGenerate(gameId);
+      else current.onOpenProfile(gameId, name);
+    },
+    [handlers],
+  );
 
   if (!games?.length) return <BrowserNotice failed={failed} loaded={games !== null} onRetry={onRetry} />;
   return (
