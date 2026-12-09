@@ -45,7 +45,10 @@ const METHODS = {
       // with EACCES when the default prefix's share/man is not user-writable
       // (for example /usr/local on a CI runner), before the binary is linked.
       const prefix = mkdtempSync(join(tmpdir(), "rom-weaver-npm-"));
-      execFileSync("npm", ["install", "--global", "--prefix", prefix, "rom-weaver"], { stdio: "inherit" });
+      const npmArgs = ["install", "--global", "--prefix", prefix, "rom-weaver"];
+      // npm is a .cmd shim on Windows, which spawn needs a shell to run.
+      if (process.platform === "win32") execFileSync("npm.cmd", npmArgs, { stdio: "inherit", shell: true });
+      else execFileSync("npm", npmArgs, { stdio: "inherit" });
       const bin = join(prefix, "bin", process.platform === "win32" ? "rom-weaver.cmd" : "rom-weaver");
       execFileSync(bin, ["--version"], { stdio: "inherit", shell: process.platform === "win32" });
     },
