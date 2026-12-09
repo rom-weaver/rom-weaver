@@ -1,16 +1,17 @@
 # Set up the browser app
 
-Set preferences, enable beta tools, and prepare offline assets in **Settings**.
+Set preferences and prepare offline assets in **Settings**.
 
 <!-- START doctoc -->
 ## Table of contents
 
 - [Change preferences](#change-preferences)
-- [Enable beta tools](#enable-beta-tools)
 - [Prepare for offline use](#prepare-for-offline-use)
 - [Back up saves and manage storage](#back-up-saves-and-manage-storage)
 
 <!-- END doctoc -->
+
+<a id="enable-beta-tools"></a>
 
 ## Change preferences
 
@@ -21,15 +22,6 @@ Settings covers language, byte units, output defaults, compression, and the prac
 On phones, leave Settings with bottom-right **Close**, a right swipe from the left edge, or the browser's back gesture.
 
 Navigation’s separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls apply immediately, as do the Theme and Accent choices inside the Settings dialog. **Optional ROM databases** download or delete immediately. Toggling **Advanced** persists immediately, while edits to the fields it reveals wait for **Save**. Every other setting waits for **Save**.
-
-## Enable beta tools
-
-1. Open **Settings**.
-2. Select **Enable beta tools (Save Editor)**.
-3. Select **Save**.
-4. Open the required tool from the app's navigation.
-
-Only Save Editor needs this setting. Trim, PPF Undo, Make playlist, and cheats in Apply, Create, and Identify do not.
 
 ## Prepare for offline use
 

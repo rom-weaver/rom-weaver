@@ -9,9 +9,7 @@ import { RelatedStrip } from "../../../src/webapp/components/related-strip.tsx";
  * RelatedStrip contract: up to two tool rows plus one guide row, each kind
  * styled distinctly ("Tool" filled/thread-colored, "Guide" outlined), tool
  * rows resolving through the caller's own `onSelectTab` (never a real link),
- * guide rows as plain `<a href>` links, and a beta tool row always present in
- * the markup, marked `data-beta` for the CSS gate rather than filtered out -
- * the prerendered document cannot branch on a per-user setting.
+ * and guide rows as plain `<a href>` links.
  */
 
 afterEach(cleanup);
@@ -64,15 +62,5 @@ describe("RelatedStrip", () => {
     expect(container.querySelectorAll(".related-row-guide")).toHaveLength(0);
     const labels = [...container.querySelectorAll(".related-row-tool .related-label")].map((el) => el.textContent);
     expect(labels).toEqual(["Trim ROMs"]);
-  });
-
-  it("keeps a beta-only strip in the markup for the CSS gate to hide", () => {
-    const { container } = render(
-      withSettings(<RelatedStrip entryKey="docs/edit-gen3-saves" onSelectTab={vi.fn()} />, { betaToolsEnabled: false }),
-    );
-    // The strip stays; `:root[data-beta-tools-enabled="false"]` hides the row
-    // and, having no unmarked sibling, the whole nav (see result.css).
-    expect(container.querySelector("nav.related-strip")).not.toBeNull();
-    expect(container.querySelectorAll("li:not([data-beta])")).toHaveLength(0);
   });
 });

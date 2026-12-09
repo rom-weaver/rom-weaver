@@ -253,7 +253,6 @@ describe("the workbench shell", () => {
     expect(container.querySelector("#panel-patcher")?.hasAttribute("hidden")).toBe(false);
     expect(container.querySelector("#panel-creator")).toBeNull();
     expect(document.title).toContain("rom-weaver");
-    expect(document.documentElement.dataset.betaToolsEnabled).toBeDefined();
   });
 
   it.each(["de", "es", "en"])("marks the document language as %s once the locale is active", async (language) => {
@@ -1031,10 +1030,10 @@ describe("page metadata per view", () => {
     }
   });
 
-  it("names the page for a view that has no SEO route of its own", async () => {
+  it("titles the Save Editor from its indexed SEO route", async () => {
     await renderRoot({ currentView: "save-editor" });
 
-    expect(document.title).toBe(withChannelBadge("Save Editor | rom-weaver", CHANNEL_BADGE));
+    expect(document.title).toBe(withChannelBadge(WORKFLOW_SEO_ROUTES["save-editor"].title, CHANNEL_BADGE));
   });
 
   it("titles Trim from its indexed SEO route", async () => {
@@ -1167,12 +1166,12 @@ describe("the settings draft flow", () => {
     expect(called("onAccentChange")).toHaveBeenCalledWith(chip.value);
     expect(called("onDraftChange")).not.toHaveBeenCalled();
 
-    const checkbox = container.querySelector<HTMLInputElement>("#settings-beta-tools-enabled");
-    if (!checkbox) throw new Error("The settings tab rendered no beta tools field");
+    const checkbox = container.querySelector<HTMLInputElement>("#settings-onboarding-enabled");
+    if (!checkbox) throw new Error("The settings tab rendered no onboarding field");
     fireEvent.click(checkbox);
 
     expect(called("onDraftChange")).toHaveBeenCalledTimes(1);
-    expect(called("onDraftChange").mock.calls[0]?.[0]).toBe("betaToolsEnabled");
+    expect(called("onDraftChange").mock.calls[0]?.[0]).toBe("onboardingEnabled");
     expect(called("onAccentChange")).toHaveBeenCalledTimes(1);
   });
 

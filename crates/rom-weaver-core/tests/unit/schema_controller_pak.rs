@@ -161,3 +161,50 @@ fn recognition_needs_a_selected_pak_note_and_the_definition_lists_the_pak_size()
             .contains(&0x8000)
     );
 }
+
+fn slotted_handler(save_size: usize) -> SchemaSaveHandler {
+    let mut raw = GameDefinition::new(
+        "pak-demo".into(),
+        "Pak demo".into(),
+        "test".into(),
+        save_size,
+    );
+    raw.fields = vec![FieldDefinition::new(
+        "first".into(),
+        "first".into(),
+        0x00,
+        Storage::U8,
+    )];
+    raw.runtime.controller_pak = Some(SERIAL.into());
+    raw.runtime.controller_pak_slots = Some(runtime::PakSlots {
+        note_size: 0x100,
+        skip_other_sizes: false,
+    });
+    SchemaSaveHandler::new(raw, BTreeMap::new()).unwrap()
+}
+
+fn parse_first_field(schema: &SchemaSaveHandler, bytes: Vec<u8>) -> Result<String> {
+    let game = schema.definitions().remove(0).identity;
+    schema
+        .parse(&input(bytes), &game)
+        .map(|document| document.fields[0].id.clone())
+}
+
+#[test]
+fn slotted_notes_fill_the_save_exactly_but_never_exceed_it() {
+    // Two one-page notes fit a 0x200-byte save; a third does not.
+    let two = pak(&[(SERIAL, &[5]), (SERIAL, &[6])]);
+    assert!(parse_first_field(&slotted_handler(0x200), two).is_ok());
+    let three = pak(&[(SERIAL, &[5]), (SERIAL, &[6]), (SERIAL, &[7])]);
+    let error = parse_first_field(&slotted_handler(0x200), three).unwrap_err();
+    assert_eq!(error_code(error), "save_note_ambiguous");
+}
+
+#[test]
+fn slotted_notes_sharing_a_page_are_rejected() {
+    let shared = pak(&[(SERIAL, &[5]), (SERIAL, &[5])]);
+    let error = parse_first_field(&slotted_handler(0x200), shared).unwrap_err();
+    assert_eq!(error_code(error), "save_note_ambiguous");
+    let disjoint = pak(&[(SERIAL, &[5]), (SERIAL, &[6])]);
+    assert!(parse_first_field(&slotted_handler(0x200), disjoint).is_ok());
+}

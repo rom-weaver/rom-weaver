@@ -71,6 +71,12 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
     slug: "create-m3u-playlist",
     title: `Make M3U playlists for multi-disc games | ${SITE_NAME}`,
   }),
+  "save-editor": Object.freeze({
+    description:
+      "Edit supported game saves, including Pokémon, Zelda, and Super Mario World, locally in your browser. Checksums are recalculated on export. No uploads.",
+    slug: "rom-save-editor",
+    title: `Game Save Editor Online: Pokémon, Zelda & more | ${SITE_NAME}`,
+  }),
   test: Object.freeze({
     description:
       "Test a ROM or patched game online with EmulatorJS. Play supported NES, SNES, Game Boy, GBA, N64, DS, and PlayStation games locally. No uploads.",
@@ -117,9 +123,8 @@ const readWorkflowEntryFromPathname = (pathname, basePath = "/") => {
 const activeWorkflowEntry = (view, workflowEntry) =>
   workflowEntry && WORKFLOW_ENTRY_ROUTES[workflowEntry].view === view ? workflowEntry : null;
 
-// Beta tools stay out of WORKFLOW_SEO_ROUTES (no sitemap, no Markdown twin) but still need their own page title.
+// Noindex pages stay out of WORKFLOW_SEO_ROUTES (no sitemap, no Markdown twin) but still need their own page title.
 const BETA_ROUTE_TITLES = Object.freeze({
-  "rom-save-editor": `Save Editor | ${SITE_NAME}`,
   "whats-new": `What's new | ${SITE_NAME}`,
 });
 

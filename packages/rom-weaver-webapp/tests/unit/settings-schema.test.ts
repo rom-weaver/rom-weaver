@@ -57,7 +57,6 @@ describe("getDefaultSettings", () => {
     expect(settings.postApplyDownloadBehavior).toBe("auto-show");
     expect(settings.postApplyTestBehavior).toBe("show");
     expect(settings.requireInputChecksumMatch).toBe(true);
-    expect(settings.betaToolsEnabled).toBe(false);
     expect(settings.detailedViewEnabled).toBe(false);
     expect(settings.offlineCopyEnabled).toBe(true);
     expect(settings.threads).toBe("auto");
@@ -285,23 +284,25 @@ describe("serializeSettingsForStorage", () => {
     expect(loadSettings(makeStorage(json)).byteUnits).toBe("binary");
   });
 
-  it("serializes and loads the beta tools setting under common", () => {
-    const settings = { ...getDefaultSettings(), betaToolsEnabled: true };
-    const json = serializeSettingsForStorage(settings);
-    const parsed = JSON.parse(json as string);
-    expect(parsed.common.betaToolsEnabled).toBe(true);
-    expect(loadSettings(makeStorage(json)).betaToolsEnabled).toBe(true);
+  it("loads stored settings that still carry the removed beta tools key and drops it on the next save", () => {
+    const stored = JSON.stringify({
+      version: SETTINGS_STORAGE_VERSION,
+      common: { betaToolsEnabled: true, byteUnits: "binary" },
+    });
+    const loaded = loadSettings(makeStorage(stored));
+    expect(loaded.byteUnits).toBe("binary");
+    expect(loaded).not.toHaveProperty("betaToolsEnabled");
+    expect(JSON.parse(serializeSettingsForStorage(loaded) as string).common).not.toHaveProperty("betaToolsEnabled");
   });
 
   it("ignores the obsolete Cheats as a Patch setting", () => {
     const oldSettings = JSON.stringify({
       version: SETTINGS_STORAGE_VERSION,
-      common: { betaToolsEnabled: true, cheatsEnabled: true },
+      common: { byteUnits: "binary", cheatsEnabled: true },
     });
     const loaded = loadSettings(makeStorage(oldSettings));
     const serialized = JSON.parse(serializeSettingsForStorage(loaded) as string);
     expect(loaded).not.toHaveProperty("cheatsEnabled");
-    expect(serialized.common.betaToolsEnabled).toBe(true);
     expect(serialized.common).not.toHaveProperty("cheatsEnabled");
   });
 

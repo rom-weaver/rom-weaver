@@ -1369,10 +1369,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "error.WORKER_UNAVAILABLE",
     message: "This browser couldn't start the background task this needs. Reload the page, or try another browser.",
   }),
-  "settings.betaToolsEnabled": msg({
-    id: "settings.betaToolsEnabled",
-    message: "Enable beta tools (Save Editor)",
-  }),
   "settings.accent": msg({ id: "settings.accent", message: "Accent" }),
   "settings.weavePackage": msg({ id: "settings.weavePackage", message: "What a shared weave includes" }),
   "settings.byteUnits": msg({ id: "settings.byteUnits", message: "File size units" }),
@@ -2042,6 +2038,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Download a ZIP of the playlist and the discs, renamed and arranged for your frontend. In Chrome or Edge on a computer you can also save the playlist into the game's folder and rename the discs there. Nothing is uploaded.",
   }),
+  "ui.about.saveEditorTitle": msg({ id: "ui.about.saveEditorTitle", message: "About the Save Editor" }),
+  "ui.about.saveEditorBody1": msg({
+    id: "ui.about.saveEditorBody1",
+    message:
+      "The Save Editor changes properties in a supported game save, such as a Pokémon, Zelda, or Super Mario World save, and downloads an edited copy. The original file is not changed.",
+  }),
+  "ui.about.saveEditorBody2": msg({
+    id: "ui.about.saveEditorBody2",
+    message:
+      "Add a raw save or a supported memory card or container file. The editor recognizes the game, blocks editing when its integrity checks fail, and recalculates the checksums of the data you change. It does not edit emulator save states.",
+  }),
+  "ui.about.saveEditorBody3": msg({
+    id: "ui.about.saveEditorBody3",
+    message:
+      "The Save Editor support page lists every supported game, editable field, and integrity rule. Nothing is uploaded.",
+  }),
   "ui.playlist.openFolder": msg({ id: "ui.playlist.openFolder", message: "Open game folder" }),
   "ui.playlist.gameFolder": msg({ id: "ui.playlist.gameFolder", message: "Game folder" }),
   "ui.playlist.closeFolder": msg({ id: "ui.playlist.closeFolder", message: "Close the folder" }),
@@ -2522,7 +2534,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tools.accent": msg({ id: "ui.tools.accent", message: "Accent" }),
   "ui.tools.app": msg({ id: "ui.tools.app", message: "App" }),
   "ui.tools.appearance": msg({ id: "ui.tools.appearance", message: "Appearance" }),
-  "ui.tools.beta": msg({ id: "ui.tools.beta", message: "Beta" }),
   "ui.tools.github": msg({ id: "ui.tools.github", message: "View source on GitHub" }),
   "ui.tools.githubShort": msg({ id: "ui.tools.githubShort", message: "GitHub" }),
   "ui.tools.language": msg({ id: "ui.tools.language", message: "Language" }),
@@ -3056,7 +3067,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.saves.editor.integrityValid": msg({ id: "ui.saves.editor.integrityValid", message: "valid" }),
   "ui.saves.editor.integrityInvalid": msg({ id: "ui.saves.editor.integrityInvalid", message: "invalid" }),
-  "ui.saves.editor.sections": msg({ id: "ui.saves.editor.sections", message: "sections {sections}" }),
+  "ui.saves.editor.invalidIntegerRange": msg({
+    id: "ui.saves.editor.invalidIntegerRange",
+    message: "Enter a whole number from {min} to {max}.",
+  }),
+  "ui.saves.editor.saveStateUnsupported": msg({
+    id: "ui.saves.editor.saveStateUnsupported",
+    message: "Emulator save states aren't supported. Export the game's battery save (SRAM) from your emulator instead.",
+  }),
   "ui.saves.editor.writeEdited": msg({ id: "ui.saves.editor.writeEdited", message: "Write edited copy" }),
   "ui.saves.editor.downloadEdited": msg({ id: "ui.saves.editor.downloadEdited", message: "Download edited copy" }),
   "ui.saves.editor.testInRom": msg({ id: "ui.saves.editor.testInRom", message: "Test save in ROM" }),

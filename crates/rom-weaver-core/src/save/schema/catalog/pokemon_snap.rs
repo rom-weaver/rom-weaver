@@ -260,7 +260,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 },
                 ..GameDefinition::new(
                     format!("pokemon-snap-canonical-flashram-{}", variant.id),
-                    format!("Pokémon Snap (canonical FlashRAM, {})", variant.name),
+                    format!("Pokémon Snap (FlashRAM, {})", variant.name),
                     "nintendo-64".into(),
                     0x20000,
                 )

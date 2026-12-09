@@ -119,7 +119,6 @@ const Masthead = ({
 }) => {
   const settings = useRomWeaverSettings();
   const localizer = useUiLocalizer();
-  const betaToolsEnabled = settings.betaToolsEnabled !== false;
   /* Keyed by kind AND copy: the same viewport now shows the pair twice - the
      chrome copy and the one inside the navigation - and a key of "theme" alone
      would open both menus from one press. */
@@ -141,21 +140,14 @@ const Masthead = ({
   const findTriggerRef = useRef<HTMLButtonElement | null>(null);
   const navLabel = localizer.message("ui.nav.primary");
 
-  /* The beta-tools setting is client-only. The prerendered shell and first hydration omit
-     disabled beta rows, except the current page's own. Enabled rows mount after hydration. */
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
-  const betaVisible = hydrated && betaToolsEnabled;
-  // Find honours the beta-tools setting the way the nav does. It never renders
-  // before hydration, so it can read the setting directly.
   const findSources = useMemo(
     () => ({
       baseHref: homeHref,
       supportHref,
       githubHref,
-      tabs: tabs.filter((tab) => betaToolsEnabled || !tab.beta),
+      tabs,
     }),
-    [betaToolsEnabled, supportHref, githubHref, homeHref, tabs],
+    [supportHref, githubHref, homeHref, tabs],
   );
   const closeFind = useCallback(() => setFindOpen(false), []);
   /* Menu opens for browsing, so the keyboard stays down; the Find shortcut
@@ -344,10 +336,8 @@ const Masthead = ({
   const sections: NavSectionData[] = useMemo(() => {
     const workflowGroup = (group: NavGroup): NavSectionData => ({
       entries: tabs
-        // Keep the current beta page in the nav while the setting is off.
-        .filter((tab) => tab.group === group && (!tab.beta || betaVisible || tab.id === currentTab))
+        .filter((tab) => tab.group === group)
         .map((tab) => ({
-          beta: tab.beta,
           current: tab.id === currentTab && (tab.id !== "docs" || docsSlug === "docs"),
           href: tab.href,
           icon: tab.icon,
@@ -453,7 +443,6 @@ const Masthead = ({
     }
     return [project, workflowGroup("patches"), workflowGroup("roms"), workflowGroup("files"), device];
   }, [
-    betaVisible,
     confirmExternalNavigation,
     currentTab,
     supportHref,
@@ -523,8 +512,7 @@ const Masthead = ({
       content: <DocsNavigation currentSlug={docsSlug} overviewId="tab-docs" />,
     },
   ];
-  // No beta workflow claims a dock slot, so the dock needs no reveal pass.
-  const dockTabs = tabs.filter((tab) => tab.dock && !tab.beta);
+  const dockTabs = tabs.filter((tab) => tab.dock);
   const menuLabel = localizer.message("ui.tools.menu");
   const buildTag = version ? (
     <BuildTag
@@ -606,7 +594,6 @@ const Masthead = ({
     <SideNav
       appearance={appearanceTiles("rail", true)}
       idPrefix={idPrefix}
-      localizer={localizer}
       navLabel={navLabel}
       sections={railSections}
     />
@@ -668,7 +655,7 @@ const Masthead = ({
           {currentTab === "docs" ? (
             <aside className="side-rail docs-rail" data-level={railLevel}>
               <div className="rail-level rail-level-docs">
-                <SideNav appearance={null} localizer={localizer} navLabel={navLabel} sections={docsSections} />
+                <SideNav appearance={null} navLabel={navLabel} sections={docsSections} />
               </div>
               <div className="rail-level rail-level-tools">{toolRail("tools-")}</div>
             </aside>

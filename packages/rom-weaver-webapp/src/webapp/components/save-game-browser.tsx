@@ -27,11 +27,11 @@ const PLATFORM_ALIASES: Record<string, string> = { gba: "game-boy-advance", n64:
 const canonicalPlatform = (platform: string) => PLATFORM_ALIASES[platform] ?? platform;
 const platformLabel = (platform: string) => PLATFORM_LABELS[platform] ?? platform.toUpperCase();
 
-const FILE_ONE_SUFFIX = / \(File 1 schema\)$/;
+const FILE_ONE_SUFFIX = / \(File 1\)$/;
 
 /**
  * One choice per game. The catalog lists a game's File 1 profile as a separate
- * entry named "<game> (File 1 schema)"; fold it into the game it belongs to so
+ * entry named "<game> (File 1)"; fold it into the game it belongs to so
  * the file scope is a choice after the game, not a second game.
  */
 const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {

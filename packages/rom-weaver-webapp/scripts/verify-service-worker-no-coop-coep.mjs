@@ -218,23 +218,6 @@ const waitForPageReadyInner = async (page, pageCase) => {
   );
 };
 
-const enableBetaToolsForRouteChecks = async (page) => {
-  await page.evaluate(() => {
-    const key = "rom-weaver-settings";
-    const stored = JSON.parse(localStorage.getItem(key) || "{}");
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        ...stored,
-        common: { ...stored.common, betaToolsEnabled: true },
-        // Must match SETTINGS_STORAGE_VERSION (src/webapp/settings/settings-schema.ts);
-        // a mismatch makes the app wipe these settings and re-gate the beta routes.
-        version: 10,
-      }),
-    );
-  });
-};
-
 const assertPageState = (pageCase, response, state, phase) => {
   const expectedStatus = pageCase.expectedStatus ?? 200;
   if (response?.status() !== expectedStatus) {
@@ -346,7 +329,6 @@ try {
     const state = await collectPageState(page);
     assertPageState(pageCase, response, state, "Online");
     onlinePages.push({ path: pageCase.path || "/", state: summarizePageState(state) });
-    if (index === 0) await enableBetaToolsForRouteChecks(page);
   }
 
   await stopPreview(previewProcess);

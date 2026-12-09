@@ -60,7 +60,7 @@ import {
 import { scheduleBrowserRuntimePreload } from "./browser-runtime-preload.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
 import { observePanelHeadFit } from "./panel-head-fit.ts";
-import { appPathHref, BETA_WORKFLOW_VIEWS } from "./app-routes.ts";
+import { appPathHref } from "./app-routes.ts";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { releaseLargeEntriesOnLargeInput } from "./large-input-release.ts";
 import { APP_BUILD_VERSION, APP_VERSION, COMMITS_SINCE_VERSION, DIRTY_HASH } from "./build-version.ts";
@@ -114,7 +114,7 @@ import {
 } from "./workflow-routes.tsx";
 import { activeWorkflowEntry, WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES, withChannelBadge } from "./workflow-seo.mjs";
 
-const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
+const WORKFLOW_TABS: WorkflowTab[] = [
   {
     dock: true,
     group: "patches",
@@ -221,12 +221,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     label: "Docs",
   },
 ];
-
-// Beta tabs come from BETA_WORKFLOW_VIEWS, the set selectView gates on.
-const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
-  ...tab,
-  beta: BETA_WORKFLOW_VIEWS.has(tab.id as WebappView),
-}));
 
 // Keep the trace inspector out of the initial weave, but share its loader so
 // the masthead and idle post-boot preload can fetch the same promise.
@@ -649,9 +643,6 @@ function WebappRoot({
   const threads = state.settings.threads;
   const threadCount = resolveThreads(threads);
   useLayoutEffect(() => notifyGuidedSampleView(state.currentView), [state.currentView]);
-  useLayoutEffect(() => {
-    document.documentElement.dataset.betaToolsEnabled = state.settings.betaToolsEnabled ? "true" : "false";
-  }, [state.settings.betaToolsEnabled]);
   // Hydration reads the served lang as the language the prerender used, so the attribute only follows the
   // active locale once the tree is mounted.
   useLayoutEffect(() => {
@@ -739,7 +730,7 @@ function WebappRoot({
   );
 
   // The settings console draws its own copy of the phone dock: a modal makes the real one inert.
-  const dockTabs = useMemo(() => mastheadTabs.filter((tab) => tab.dock && !tab.beta), [mastheadTabs]);
+  const dockTabs = useMemo(() => mastheadTabs.filter((tab) => tab.dock), [mastheadTabs]);
 
   // The nav's own tab switch. Shared with the related-links strips (workflow
   // results, the docs footer, the not-found page) so every "go here next"

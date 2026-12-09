@@ -605,6 +605,11 @@ msgstr "About the ROM identifier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorTitle"
+msgstr "About the Save Editor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.trimTitle"
 msgstr "About trimming ROMs"
 
@@ -647,6 +652,11 @@ msgstr "Add {side} check"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.addManuallyBelow"
 msgstr "Add a code manually below."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody2"
+msgstr "Add a raw save or a supported memory card or container file. The editor recognizes the game, blocks editing when its integrity checks fail, and recalculates the checksums of the data you change. It does not edit emulator save states."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1120,11 +1130,6 @@ msgstr "Behavior"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tools.beta"
-msgstr "Beta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.channel.beta"
 msgstr "Beta build"
 
@@ -1140,8 +1145,28 @@ msgstr "Binary (KiB, MiB, GiB)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.blank"
+msgstr "Blank or crashed"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.rvzBlockSize"
 msgstr "Block size"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.boots"
+msgstr "Boots"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.hint"
+msgstr "Boots the result in a hidden emulator after Apply. Only systems that the Test tab can play are checked."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.verifyBootAfterApplyHelp"
+msgstr "Boots the result in a hidden emulator after Apply. Only systems that the Test tab can play are checked."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1457,6 +1482,11 @@ msgstr "Check the original ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr "Check your original ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.checking"
+msgstr "Checking boot…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2585,6 +2615,11 @@ msgstr "Emulator save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.saveStateUnsupported"
+msgstr "Emulator save states aren't supported. Export the game's battery save (SRAM) from your emulator instead."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.title"
 msgstr "Emulator saves"
 
@@ -2600,11 +2635,6 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "settings.betaToolsEnabled"
-msgstr "Enable beta tools (Save Editor)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.hashInvalid"
 msgstr "Enter 8 (CRC32), 32 (MD5), or 40 (SHA-1) hex characters, or a game name."
 
@@ -2612,6 +2642,11 @@ msgstr "Enter 8 (CRC32), 32 (MD5), or 40 (SHA-1) hex characters, or a game name.
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.invalidInteger"
 msgstr "Enter a valid integer in the allowed range."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.invalidIntegerRange"
+msgstr "Enter a whole number from {min} to {max}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5590,11 +5625,6 @@ msgstr "Sections"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.sections"
-msgstr "sections {sections}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr "See every format"
 
@@ -6080,6 +6110,11 @@ msgstr "The archive holds that index and the patch files. Including the original
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.error"
+msgstr "The boot check could not run: {message}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.console.hiddenOpfs"
 msgstr "The browser's stored-file list is hidden."
 
@@ -6112,6 +6147,11 @@ msgstr "The cheat database is unavailable. {error}"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.unavailableOffline"
 msgstr "The cheat database is unavailable. Offline access starts after this system loads once. {error}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.timeout"
+msgstr "The check stopped after {seconds} s without a result. Open it in the Test tab to check."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6167,6 +6207,11 @@ msgstr "The edited save no longer contains the expected raw game data."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.outputGone"
 msgstr "The edited save output is no longer available."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.failedToStart"
+msgstr "The emulator could not start this ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6337,6 +6382,16 @@ msgstr "The ROM running in this tab, so you can check the patch before you save 
 #: src/presentation/localization/messages.ts
 msgid "ui.home.frontendsTitle"
 msgstr "The same Rust core, in a tab or in a shell."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody1"
+msgstr "The Save Editor changes properties in a supported game save, such as a Pokémon, Zelda, or Super Mario World save, and downloads an edited copy. The original file is not changed."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorBody3"
+msgstr "The Save Editor support page lists every supported game, editable field, and integrity rule. Nothing is uploaded."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6517,6 +6572,11 @@ msgstr "Threads"
 #: src/presentation/localization/messages.ts
 msgid "ui.console.hiddenSettings"
 msgstr "Threads, codecs and the RVZ block size are hidden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.timedOut"
+msgstr "Timed out"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6807,6 +6867,16 @@ msgstr "Variant class"
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.verifiedDuringWeave"
 msgstr "verified during apply"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.verifyBoot.label"
+msgstr "Verify boot after Apply"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.verifyBootAfterApply"
+msgstr "Verify boot after Apply"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7152,59 +7222,3 @@ msgstr "ZIP codec"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z and weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.blank"
-msgstr "Blank or crashed"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.boots"
-msgstr "Boots"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.checking"
-msgstr "Checking boot…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.error"
-msgstr "The boot check could not run: {message}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.failedToStart"
-msgstr "The emulator could not start this ROM."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.hint"
-msgstr "Boots the result in a hidden emulator after Apply. Only systems that the Test tab can play are checked."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.label"
-msgstr "Verify boot after Apply"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.timeout"
-msgstr "The check stopped after {seconds} s without a result. Open it in the Test tab to check."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.verifyBootAfterApply"
-msgstr "Verify boot after Apply"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.verifyBootAfterApplyHelp"
-msgstr "Boots the result in a hidden emulator after Apply. Only systems that the Test tab can play are checked."
-
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.verifyBoot.timedOut"
-msgstr "Timed out"

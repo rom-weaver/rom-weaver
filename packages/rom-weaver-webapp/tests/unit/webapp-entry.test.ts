@@ -159,7 +159,6 @@ const withListenerTracking = async (load: () => Promise<void>) => {
 };
 
 const loadWebapp = async (options?: {
-  betaTools?: boolean;
   offlineCopy?: boolean;
   notFound?: boolean;
   prerendered?: boolean;
@@ -172,7 +171,6 @@ const loadWebapp = async (options?: {
   document.documentElement.dataset.page = options?.notFound ? "not-found" : "app";
   if (options?.servedView) document.documentElement.dataset.view = options.servedView;
   else delete document.documentElement.dataset.view;
-  document.documentElement.dataset.betaToolsEnabled = options?.betaTools ? "true" : "false";
   document.documentElement.dataset.offlineCopyEnabled = options?.offlineCopy === false ? "false" : "true";
   document.body.innerHTML = `<div id="webapp-root" aria-busy="true">${
     options?.prerendered ? '<div id="shell"></div>' : ""
@@ -255,11 +253,11 @@ describe("boot", () => {
   });
 
   it("hydrates the prerendered shell with the served document's view and settings", async () => {
-    await loadWebapp({ betaTools: true, prerendered: true, url: "/create-rom-patch" });
+    await loadWebapp({ offlineCopy: false, prerendered: true, url: "/create-rom-patch" });
 
     const hydrationProps = mocks.renders[0];
     expect(hydrationProps?.state.currentView).toBe("creator");
-    expect(hydrationProps?.state.settings.betaToolsEnabled).toBe(true);
+    expect(hydrationProps?.state.settings.offlineCopyEnabled).toBe(false);
     expect(hydrationProps?.state.startup).toEqual({ message: "", status: "ready" });
     expect(hydrationProps?.urlSession).toBeNull();
     expect(hydrationProps?.pageUpdate.ready).toBe(false);
@@ -1053,15 +1051,15 @@ describe("routing", () => {
     expect(latest().state.currentView).toBe("creator");
   });
 
-  it("rewrites the address bar when the requested view is unavailable", async () => {
+  it("opens Save Editor from the address bar after a navigation", async () => {
     await loadWebapp();
 
     window.history.pushState({}, "", "/rom-save-editor");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await flush();
 
-    expect(latest().state.currentView).toBe("patcher");
-    expect(window.location.pathname).toBe("/apply-rom-patches");
+    expect(latest().state.currentView).toBe("save-editor");
+    expect(window.location.pathname).toBe("/rom-save-editor");
   });
 
   it("starts the guide named in the address bar after a navigation", async () => {

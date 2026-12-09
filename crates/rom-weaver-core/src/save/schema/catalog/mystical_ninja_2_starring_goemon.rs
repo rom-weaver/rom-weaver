@@ -1,10 +1,11 @@
 use super::rules::{Check, Condition, ReadValue, Scalar, Store};
 use super::*;
-use tracing::trace;
+use tracing::{debug, trace};
 
 // The Japanese cartridge-SRAM layout, linked costume and character writes, and CRC MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd/src/lib/templates/mystical-ninja-2-starring-goemon/saveEditor
-// The USA and Europe versions keep the same records in a Controller Pak note, which has no schema container, so only Japan is exposed.
+// The USA and Europe versions keep the same records in a Controller Pak note: the options record at the start and the slots at 0x100 with a 0x200 stride.
+// https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/mystical-ninja-2-starring-goemon/saveEditor
 const OPTIONS_SIZE: usize = 0x10;
 const SLOT_START: usize = 0x10;
 const SLOT_SIZE: usize = 0x130;
@@ -12,6 +13,12 @@ const SLOTS: usize = 3;
 const PLAYERS: usize = 4;
 const PLAYER_START: usize = 0x7a;
 const PLAYER_SIZE: usize = 0xa;
+const PAK_SLOT_START: usize = 0x100;
+const PAK_SLOT_STRIDE: usize = 0x200;
+/// The last slot ends at 0x630; a note is a whole number of 0x100-byte pages.
+const PAK_NOTE_SIZE: usize = PAK_SLOT_START + 2 * PAK_SLOT_STRIDE + SLOT_SIZE + 0xd0;
+const PAK_PADDED_NOTE_SIZE: usize = 0x800;
+const PAK_SAVE_FORMAT: &str = "n64_controller_pak_32k";
 
 /// CRC-32/BZIP2 (polynomial `0x04c11db7`, init and xorout `0xffffffff`, no reflection) over one
 /// record. The game ignores the record's first eight bytes when computing it; the checksum itself
@@ -39,11 +46,59 @@ pub(super) fn checksum(record: &[u8]) -> u32 {
     !crc
 }
 
-/// Slot `None` is the options record; `Some(index)` is one of the three save slots.
-fn record(slot: Option<usize>) -> (usize, usize) {
-    slot.map_or((0, OPTIONS_SIZE), |index| {
-        (SLOT_START + index * SLOT_SIZE, SLOT_SIZE)
-    })
+/// Where a profile keeps its records and how a Controller Pak note is found.
+struct Variant {
+    id: &'static str,
+    name: &'static str,
+    slot_start: usize,
+    slot_stride: usize,
+    size: usize,
+    padded_size: Option<usize>,
+    serial: Option<&'static str>,
+    save_format: &'static str,
+    languages: &'static [(&'static str, i64)],
+}
+
+const JAPAN_SRAM: Variant = Variant {
+    id: "canonical-sram-japan",
+    name: "SRAM, Japan",
+    slot_start: SLOT_START,
+    slot_stride: SLOT_SIZE,
+    size: 32768,
+    padded_size: None,
+    serial: None,
+    save_format: "n64_sram_32k",
+    languages: &[],
+};
+
+const PAK_USA: Variant = Variant {
+    id: "controller-pak-usa",
+    name: "Controller Pak note, USA",
+    slot_start: PAK_SLOT_START,
+    slot_stride: PAK_SLOT_STRIDE,
+    size: PAK_NOTE_SIZE,
+    padded_size: Some(PAK_PADDED_NOTE_SIZE),
+    serial: Some("NGME"),
+    save_format: PAK_SAVE_FORMAT,
+    languages: &[],
+};
+
+/// Europe is the only region whose options record exposes a language.
+const PAK_EUROPE: Variant = Variant {
+    id: "controller-pak-europe",
+    name: "Controller Pak note, Europe",
+    serial: Some("NGMP"),
+    languages: &[("English", 0), ("French", 1), ("German", 2)],
+    ..PAK_USA
+};
+
+impl Variant {
+    /// Slot `None` is the options record; `Some(index)` is one of the three save slots.
+    fn record(&self, slot: Option<usize>) -> (usize, usize) {
+        slot.map_or((0, OPTIONS_SIZE), |index| {
+            (self.slot_start + index * self.slot_stride, SLOT_SIZE)
+        })
+    }
 }
 
 fn bit_field(id: &str, label: &str, offset: usize, bit: u8) -> FieldDefinition {
@@ -195,9 +250,9 @@ fn slot_fields(base: usize) -> Vec<FieldDefinition> {
     fields
 }
 
-pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let games = std::iter::once(None).chain((0..SLOTS).map(Some)).map(|slot| {
-        let (start, length) = record(slot);
+fn variant_games(variant: Variant) -> impl Iterator<Item = GameDefinition> {
+    std::iter::once(None).chain((0..SLOTS).map(Some)).map(move |slot| {
+        let (start, length) = variant.record(slot);
         let valid = move |bytes: &[u8]| {
             checksum(&bytes[start..start + length])
                 == u32::from_be_bytes(bytes[start + 4..start + 8].try_into().unwrap())
@@ -230,16 +285,16 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         });
         let (fields, id, name, description) = match slot {
             None => (
-                vec![catalog_field("sound", "Sound", 9, Storage::U8).choices(choices(&[("Stereo", 0), ("Monaural", 1)]))],
-                "mystical-ninja-2-starring-goemon-canonical-sram-japan-options".to_owned(),
-                "Mystical Ninja 2 Starring Goemon (canonical SRAM, Japan, Options)".to_owned(),
-                "Edits the sound setting in the options record of canonical 32 KiB Japanese cartridge SRAM and repairs its CRC. Slots and the other options bytes are preserved; the language byte is read-only. USA and Europe Controller Pak saves and byte-swapped images are unsupported. Requires a game-made template.",
+                options_fields(&variant),
+                format!("mystical-ninja-2-starring-goemon-{}-options", variant.id),
+                format!("Mystical Ninja 2 Starring Goemon ({}, Options)", variant.name),
+                "Edits the sound setting, and the language where the region has a choice, in the options record and repairs its CRC. Slots and the other options bytes are preserved. Byte-swapped images are unsupported. Requires a game-made template.",
             ),
             Some(index) => (
                 slot_fields(start),
-                format!("mystical-ninja-2-starring-goemon-canonical-sram-japan-slot-{}", index + 1),
-                format!("Mystical Ninja 2 Starring Goemon (canonical SRAM, Japan, Slot {})", index + 1),
-                "Edits the location, character roster, powers, costumes and per-player stats of one occupied slot in canonical 32 KiB Japanese cartridge SRAM and repairs the slot CRC. Linked unlock bits are written together. Stage, entry pass and flag data are unsupported, as are USA and Europe Controller Pak saves and byte-swapped images. Requires a game-made template.",
+                format!("mystical-ninja-2-starring-goemon-{}-slot-{}", variant.id, index + 1),
+                format!("Mystical Ninja 2 Starring Goemon ({}, Slot {})", variant.name, index + 1),
+                "Edits the location, character roster, powers, costumes and per-player stats of one occupied slot and repairs the slot CRC. Linked unlock bits are written together. Stage, entry pass and flag data are unsupported, as are byte-swapped images. Requires a game-made template.",
             ),
         };
         GameDefinition {
@@ -252,13 +307,45 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                     destination: Scalar { offset: start + 4, storage: Storage::U32Be, mask: None },
                     value: ReadValue::new(move |bytes| Ok(i64::from(checksum(&bytes[start..start + length])))),
                 }],
-                save_format: Some("n64_sram_32k".into()),
+                controller_pak: variant.serial.map(str::to_owned),
+                save_format: Some(variant.save_format.into()),
                 ..Default::default()
             },
-            ..GameDefinition::new(id, name, "nintendo-64".into(), 32768)
+            padded_sizes: variant.padded_size.into_iter().collect(),
+            ..GameDefinition::new(id, name, "nintendo-64".into(), variant.size)
         }
-    });
-    build(games.collect(), BTreeMap::new(), true)
+    })
+}
+
+fn options_fields(variant: &Variant) -> Vec<FieldDefinition> {
+    let mut fields = vec![
+        catalog_field("sound", "Sound", 9, Storage::U8)
+            .choices(choices(&[("Stereo", 0), ("Monaural", 1)])),
+    ];
+    if !variant.languages.is_empty() {
+        fields.push(
+            catalog_field("language", "Language", 8, Storage::U8)
+                .choices(choices(variant.languages)),
+        );
+    }
+    fields
+}
+
+pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
+    build(variant_games(JAPAN_SRAM).collect(), BTreeMap::new(), true)
+}
+
+/// The USA and Europe Controller Pak notes.
+pub(in crate::save) fn controller_pak_schemas() -> Vec<SchemaSaveHandler> {
+    debug!("building Mystical Ninja 2 Controller Pak schemas");
+    build(
+        [PAK_EUROPE, PAK_USA]
+            .into_iter()
+            .flat_map(variant_games)
+            .collect(),
+        BTreeMap::new(),
+        true,
+    )
 }
 
 #[cfg(test)]
@@ -643,5 +730,185 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    // Controller Pak profiles.
+
+    const PAK_SERIALS: [(&str, &str); 2] = [("europe", "NGMP"), ("usa", "NGME")];
+    const PAK_CHAIN: [usize; 7] = [20, 7, 9, 30, 31, 12, 13];
+
+    fn pak_handlers(region: &str) -> Vec<SchemaSaveHandler> {
+        controller_pak_schemas()
+            .into_iter()
+            .filter(|handler| {
+                handler.definitions()[0]
+                    .identity
+                    .id
+                    .contains(&format!("controller-pak-{region}-"))
+            })
+            .collect()
+    }
+
+    fn note_fixture() -> Vec<u8> {
+        let mut note: Vec<u8> = (0..PAK_NOTE_SIZE)
+            .map(|index| (index * 5 + 1) as u8)
+            .collect();
+        for slot in 0..SLOTS {
+            let start = PAK_SLOT_START + slot * PAK_SLOT_STRIDE;
+            note[start + 8] = 1 + slot as u8;
+            note[start + 9] = 2;
+            note[start + 0x10f] &= 0x7f;
+            note[start + 0x112] &= 0x7f;
+            repair(&mut note, start, SLOT_SIZE);
+        }
+        repair(&mut note, 0, OPTIONS_SIZE);
+        note
+    }
+
+    fn pak_with(serial: &str, note: &[u8]) -> Vec<u8> {
+        use crate::save::schema::controller_pak::{
+            ControllerPakNote, NoteLookup, test_support::pak,
+        };
+        let empty = pak(&[(serial, &PAK_CHAIN)]);
+        let NoteLookup::Found(found) = ControllerPakNote::find(&empty, serial) else {
+            panic!("the synthetic pak lists the note");
+        };
+        found.write(&empty, note).unwrap()
+    }
+
+    fn note_of(pak: &[u8], serial: &str) -> Vec<u8> {
+        use crate::save::schema::controller_pak::{ControllerPakNote, NoteLookup};
+        let NoteLookup::Found(found) = ControllerPakNote::find(pak, serial) else {
+            panic!("the pak lists the note");
+        };
+        found.read(pak)
+    }
+
+    #[test]
+    fn pak_profiles_cover_both_regions_with_options_and_three_slots() {
+        let ids: Vec<_> = controller_pak_schemas()
+            .iter()
+            .map(|handler| handler.definitions().remove(0).identity.id)
+            .collect();
+        let expected: Vec<String> = ["europe", "usa"]
+            .iter()
+            .flat_map(|region| {
+                ["options", "slot-1", "slot-2", "slot-3"].map(|part| {
+                    format!("mystical-ninja-2-starring-goemon-controller-pak-{region}-{part}")
+                })
+            })
+            .collect();
+        assert_eq!(ids, expected);
+    }
+
+    #[test]
+    fn pak_slot_edits_round_trip_repair_and_keep_other_pak_bytes() {
+        for (region, serial) in PAK_SERIALS {
+            let handlers = pak_handlers(region);
+            for slot in 0..SLOTS {
+                let base = PAK_SLOT_START + slot * PAK_SLOT_STRIDE;
+                let note = note_fixture();
+                let pak = pak_with(serial, &note);
+                let edits = [
+                    edit("location", SaveValue::Enum("Kappa Road".into())),
+                    edit(
+                        "unlocked_characters",
+                        SaveValue::Enum("Goemon, Ebisumaru, Sasuke and Yae".into()),
+                    ),
+                    edit("costume.yae_swimsuit", SaveValue::Bool(true)),
+                    edit("player_3.coins", SaveValue::U32(999)),
+                ];
+                let output = apply(&handlers[slot + 1], &pak, &edits).unwrap();
+                let mut expected = note.clone();
+                expected[base + 8] = 8;
+                expected[base + 9] = 4;
+                expected[base + 0x10f] |= 0x80;
+                expected[base + 0x112] |= 0x80;
+                expected[base + 0x12a] |= 1;
+                expected[base + 0x32] |= 1 << 3;
+                expected[base + 0x7a + 2 * 0xa + 4..base + 0x7a + 2 * 0xa + 6]
+                    .copy_from_slice(&999u16.to_be_bytes());
+                repair(&mut expected, base, SLOT_SIZE);
+                assert_eq!(note_of(&output, serial), expected, "{region} slot {slot}");
+                assert_eq!(output, pak_with(serial, &expected));
+                assert_eq!(
+                    value(&handlers[slot + 1], &output, "location"),
+                    SaveValue::Enum("Kappa Road".into())
+                );
+                // A raw note image edits the same bytes as the pak does.
+                assert_eq!(apply(&handlers[slot + 1], &note, &edits).unwrap(), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn pak_no_op_edit_is_byte_identical_and_padding_survives() {
+        let handlers = pak_handlers("usa");
+        let note = note_fixture();
+        let pak = pak_with("NGME", &note);
+        let same = [edit("location", SaveValue::Enum("Lost'n Town".into()))];
+        assert_eq!(apply(&handlers[1], &pak, &same).unwrap(), pak);
+        let mut padded = note.clone();
+        padded.resize(PAK_PADDED_NOTE_SIZE, 0xa5);
+        let output = apply(
+            &handlers[1],
+            &padded,
+            &[edit("chain_pipe", SaveValue::Bool(true))],
+        )
+        .unwrap();
+        assert_eq!(output[PAK_NOTE_SIZE..], padded[PAK_NOTE_SIZE..]);
+    }
+
+    #[test]
+    fn pak_options_edit_repairs_the_options_crc_and_only_europe_has_language() {
+        let note = note_fixture();
+        for (region, serial) in PAK_SERIALS {
+            let handlers = pak_handlers(region);
+            let pak = pak_with(serial, &note);
+            let output = apply(
+                &handlers[0],
+                &pak,
+                &[edit("sound", SaveValue::Enum("Monaural".into()))],
+            )
+            .unwrap();
+            let mut expected = note.clone();
+            expected[9] = 1;
+            repair(&mut expected, 0, OPTIONS_SIZE);
+            assert_eq!(note_of(&output, serial), expected);
+            let language = apply(
+                &handlers[0],
+                &pak,
+                &[edit("language", SaveValue::Enum("German".into()))],
+            );
+            if region == "europe" {
+                let mut expected = note.clone();
+                expected[8] = 2;
+                repair(&mut expected, 0, OPTIONS_SIZE);
+                assert_eq!(note_of(&language.unwrap(), serial), expected);
+            } else {
+                assert!(language.is_err(), "usa has no language field");
+            }
+        }
+    }
+
+    #[test]
+    fn pak_rejects_bad_crc_empty_slot_wrong_size_and_missing_note() {
+        let handlers = pak_handlers("usa");
+        let chain = [edit("chain_pipe", SaveValue::Bool(true))];
+        let mut corrupt = note_fixture();
+        corrupt[PAK_SLOT_START + 0x40] ^= 1;
+        assert_eq!(
+            error_code(apply(&handlers[1], &pak_with("NGME", &corrupt), &chain)),
+            "save_checksum_mismatch"
+        );
+        let mut empty = note_fixture();
+        empty[PAK_SLOT_START + 2 * PAK_SLOT_STRIDE..][..SLOT_SIZE].fill(0);
+        assert_eq!(
+            error_code(apply(&handlers[3], &pak_with("NGME", &empty), &chain)),
+            "save_slot_empty"
+        );
+        assert!(apply(&handlers[1], &note_fixture()[..0x600], &chain).is_err());
+        let other = pak_with("NGME", &note_fixture());
+        assert!(apply(&pak_handlers("europe")[1], &other, &chain).is_err());
     }
 }

@@ -206,10 +206,11 @@ test("the sitemap contains each indexable workflow once and excludes beta tools"
     "create-m3u-playlist",
     "play-rom",
     "trim-rom",
+    "rom-save-editor",
   ]) {
     assert.ok(locations.includes(`https://rom-weaver.com/${slug}`), slug);
   }
-  for (const slug of ["rom-save-editor"]) {
+  for (const slug of ["whats-new"]) {
     assert.ok(!locations.includes(`https://rom-weaver.com/${slug}`), slug);
   }
 });
@@ -296,10 +297,7 @@ test("workflow Markdown includes task instructions and limits from the published
 
 test("beta tool pages get their own title, social titles, and channel badge", () => {
   const shell = `${routeShell.replace("</head>", '<meta name="robots" content="index, follow" />\n</head>')}`;
-  for (const [slug, name] of [
-    ["rom-save-editor", "Save Editor"],
-    ["whats-new", "What's new"],
-  ]) {
+  for (const [slug, name] of [["whats-new", "What's new"]]) {
     const prod = makeBetaRouteNoindex(shell, slug, "prod", "Production");
     assert.ok(prod.includes(`<title>${name} | rom-weaver</title>`), `${slug} title`);
     assert.ok(prod.includes(`<meta property="og:title" content="${name} | rom-weaver">`), `${slug} og:title`);

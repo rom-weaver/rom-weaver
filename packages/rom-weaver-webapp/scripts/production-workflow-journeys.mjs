@@ -59,12 +59,6 @@ const requireEqual = (actual, expected, message) =>
 const digest = (algorithm, bytes) => crypto.createHash(algorithm).update(bytes).digest("hex");
 const inputFile = (name, buffer) => ({ name, buffer, mimeType: "application/octet-stream" });
 
-const enableBetaTools = (context) =>
-  context.addInitScript(() => {
-    if (!/^https?:$/.test(location.protocol)) return;
-    localStorage.setItem("rom-weaver-settings", JSON.stringify({ version: 5, common: { betaToolsEnabled: true } }));
-  });
-
 // Recent console lines per page, dumped when a download never starts so CI-only flakes show which
 // app branch swallowed the click.
 const consoleTails = new WeakMap();
@@ -646,7 +640,6 @@ export const runTrimJourney = async (createContext, baseUrl, configureUncompress
 
 export const runSaveEditorJourney = async (createContext, baseUrl) => {
   const context = await createContext({ acceptDownloads: true, ignoreHTTPSErrors: true });
-  await enableBetaTools(context);
   const page = await context.newPage();
   page.setDefaultTimeout(60_000);
   const original = makeSaveJourneyInput();

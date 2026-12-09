@@ -617,13 +617,10 @@ test("WebappRoot keeps the beta workflows out of the nav while the setting is of
     .poll(() => [...document.querySelectorAll(".dock .dock-tab")].map((tab) => tab.textContent))
     .toEqual(["Apply", "Create", "Identify", "Test", "Menu"]);
   expect(navRow("PPF undo")).toBeTruthy();
-  expect(navRow("PPF undo").querySelector(".nav-beta")).toBeNull();
-  // Trim and Make playlist are regular workflows: always listed, no beta chip. Save Editor stays gated.
+  // Every workflow is always listed.
   expect(navRow("Trim")).toBeTruthy();
-  expect(navRow("Trim").querySelector(".nav-beta")).toBeNull();
-  expect(navRow("Save Editor")).toBeFalsy();
+  expect(navRow("Save Editor")).toBeTruthy();
   expect(navRow("Playlist")).toBeTruthy();
-  expect(navRow("Playlist").querySelector(".nav-beta")).toBeNull();
   expect(navRow("Identify")).toBeTruthy();
   navRow("Identify").click();
   await expect.poll(() => document.querySelector("#identify-input-picker") !== null).toBe(true);
@@ -776,7 +773,7 @@ const dropOnPage = async (fileName) => {
  */
 test("only one Identify workflow ever consumes a page drop", async () => {
   await page.viewport(1280, 900);
-  mountWebappRoot({ initialView: "identify", settings: { ...getDefaultSettings(), betaToolsEnabled: true } });
+  mountWebappRoot({ initialView: "identify", settings: getDefaultSettings() });
   await expect.poll(() => document.querySelectorAll("#identify-input-picker").length).toBe(1);
 
   await dropOnPage("first.gba");
@@ -800,7 +797,7 @@ test("enabled PPF undo and Identify are named in the nav on desktop and phone", 
     [390, 844],
   ]) {
     await page.viewport(width, height);
-    mountWebappRoot({ initialView: "identify", settings: { ...getDefaultSettings(), betaToolsEnabled: true } });
+    mountWebappRoot({ initialView: "identify", settings: getDefaultSettings() });
     const scope = width >= 1000 ? ".side-nav" : ".menu-sheet";
     if (width < 1000) await openMenuSheet();
     await expect.poll(() => navRow("PPF undo", scope)).toBeTruthy();
@@ -1805,7 +1802,7 @@ test("the phone header carries the desktop tools, and Menu carries every destina
 test("the Menu sheet stays on screen and scrolls on a short screen", async () => {
   // Five tiles across fit every row at 320x480, so the overflow case needs a shorter screen.
   await page.viewport(320, 400);
-  mountWebappRoot({ settings: { ...getDefaultSettings(), betaToolsEnabled: true } });
+  mountWebappRoot({ settings: getDefaultSettings() });
 
   const sheet = await openMenuSheet();
   expect(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);

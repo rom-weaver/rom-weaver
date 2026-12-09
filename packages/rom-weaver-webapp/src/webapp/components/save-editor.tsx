@@ -24,7 +24,7 @@ import {
 } from "../../lib/runtime/save-editor-result.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import { useUiLocalizer } from "../../public/react/settings-context.tsx";
+import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { join } from "../../public/react/components/ds/cx.ts";
@@ -70,6 +70,7 @@ const saveContainerExtensions = (isGroup: (id: SaveContainerId) => boolean): str
 type SaveContainerId = (typeof SAVE_CONTAINERS)[number]["id"];
 const isGameSharkSpContainer = (id: SaveContainerId): boolean =>
   id === "shark_port_save" || id === "gameshark_sp_snapshot";
+const SAVE_CONTAINER_EXTENSIONS = saveContainerExtensions(() => true);
 const SAVE_SUPPORTED_FILES = [
   { extensions: ROM_WEAVER_SAVE_FILE_EXTENSIONS.raw, labelId: "ui.saves.editor.supported.raw" },
   { extensions: saveContainerExtensions(isGameSharkSpContainer), labelId: "ui.saves.editor.supported.gamesharkSp" },
@@ -125,6 +126,17 @@ const formatAssignment = (field: SaveField, value: string) => `${field.id}=${val
 const saveExtensionOf = (name: string) => /\.([^.]+)$/.exec(name)?.[1] ?? "sav";
 // A wrapped save (.sps/.xps/.gsv) stays wrapped on output, so the edited file
 // keeps the source extension instead of forcing .sav.
+const EMULATOR_SAVE_STATE_EXTENSION = /\.(?:state\d*|st\d|ss\d|zst\d*|sstate)$/i;
+/** Drops a trailing save extension the user typed, so the chosen format is not appended twice. */
+const stripSaveExtension = (name: string, chosenExtension: string): string => {
+  const known = new Set<string>([
+    chosenExtension,
+    ...ROM_WEAVER_SAVE_FILE_EXTENSIONS.raw,
+    ...SAVE_CONTAINER_EXTENSIONS,
+  ]);
+  const typed = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase();
+  return typed && known.has(typed) ? name.slice(0, -(typed.length + 1)) : name;
+};
 const defaultSaveBase = (name: string) => `${name.replace(/\.[^.]+$/, "")}-edited`;
 const loadSaveApi = () => import("../../platform/browser/browser-save-api.ts");
 const titleFor = (segment: string) =>
@@ -185,6 +197,28 @@ const groupFields = (fields: readonly SaveField[]): FieldSlot[] => {
     id: slotId,
     title: slotId.replace(/^slot_(\d+)$/, "File $1"),
   }));
+};
+
+const integerFieldError = (field: SaveField, text: string, localizer: Localizer): string => {
+  const minimum = field.constraints.min ?? (field.kind === "signed_integer" ? -Number.MAX_SAFE_INTEGER : 0);
+  const rangeMessage = () =>
+    field.constraints.max === null || field.constraints.max === undefined
+      ? localizer.message("ui.saves.editor.invalidInteger")
+      : localizer.message("ui.saves.editor.invalidIntegerRange", {
+          max: Number(field.constraints.max).toLocaleString(localizer.locale),
+          min: Number(minimum).toLocaleString(localizer.locale),
+        });
+  if (!text.trim()) return rangeMessage();
+  /* Plain digits only: Number() would also accept `0x10`, `1e3` and `1.0`. */
+  const number = /^-?\d+$/.test(text.trim()) ? Number(text) : Number.NaN;
+  if (
+    !Number.isSafeInteger(number) ||
+    number < minimum ||
+    number > (field.constraints.max ?? Number.MAX_SAFE_INTEGER)
+  ) {
+    return rangeMessage();
+  }
+  return "";
 };
 
 const SaveFieldControl = ({
@@ -297,6 +331,7 @@ const SaveFieldControl = ({
 
 const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps) => {
   const localizer = useUiLocalizer();
+  const detailed = useRomWeaverSettings().detailedViewEnabled === true;
   const { currentGameId, entries } = useEmulatorSession();
   const testGame = entries.find((entry) => entry.id === currentGameId);
   const [source, setSource] = useState<File | null>(null);
@@ -341,9 +376,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const selectSourceRef = useRef<(file: File, romSha1?: string) => void>(() => undefined);
 
   const defaultBase = source ? defaultSaveBase(source.name) : "";
-  const outputName = sanitizeTypedOutputName(outputBase ?? defaultBase) || defaultBase;
   const sourceExtension = source ? saveExtensionOf(source.name) : "sav";
   const extension = outputExtension ?? sourceExtension;
+  const outputName = stripSaveExtension(sanitizeTypedOutputName(outputBase ?? defaultBase), extension) || defaultBase;
   const saveName = `${outputName}.${extension}`;
   const { disposeZip, download, isReady, publish } = useSaveDownload({ compression, outputName, saveName });
 
@@ -505,6 +540,10 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   };
   const selectSource = (file: File, romSha1?: string) => {
     resetEditor();
+    if (EMULATOR_SAVE_STATE_EXTENSION.test(file.name)) {
+      setError(localizer.message("ui.saves.editor.saveStateUnsupported"));
+      return;
+    }
     setSource(file);
     setSourceRomSha1(romSha1);
     const activeRequest = startRequest();
@@ -538,19 +577,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     pageDrop.onConsumed?.();
   }, [pageDrop]);
   const validateField = (field: SaveField, text: string): string => {
-    const numericKind = field.kind === "unsigned_integer" || field.kind === "signed_integer";
-    if (numericKind) {
-      if (!text.trim()) return localizer.message("ui.saves.editor.invalidInteger");
-      /* Plain digits only: Number() would also accept `0x10`, `1e3` and `1.0`. */
-      const number = /^-?\d+$/.test(text.trim()) ? Number(text) : Number.NaN;
-      const minimum = field.constraints.min ?? (field.kind === "signed_integer" ? -Number.MAX_SAFE_INTEGER : 0);
-      if (
-        !Number.isSafeInteger(number) ||
-        number < minimum ||
-        number > (field.constraints.max ?? Number.MAX_SAFE_INTEGER)
-      ) {
-        return localizer.message("ui.saves.editor.invalidInteger");
-      }
+    if (field.kind === "unsigned_integer" || field.kind === "signed_integer") {
+      const integerError = integerFieldError(field, text, localizer);
+      if (integerError) return integerError;
     }
     if (field.constraints.max_length !== null && text.length > field.constraints.max_length)
       return localizer.message("ui.saves.editor.tooLong");
@@ -1033,7 +1062,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         />
         <span aria-hidden="true" className="save-editor-toggle-mark" />
         <span className="save-editor-toggle-label">{field.label}</span>
-        {toggleIdHint(field) ? <span className="save-editor-toggle-id mono">{toggleIdHint(field)}</span> : null}
+        {detailed && toggleIdHint(field) ? (
+          <span className="save-editor-toggle-id mono">{toggleIdHint(field)}</span>
+        ) : null}
       </label>
     );
   };
@@ -1151,7 +1182,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
           <Notice level="warn">
             {localizer.message("ui.saves.editor.unidentified")}{" "}
             {localizer.message(containerName ? "ui.saves.editor.rawSaveSize" : "ui.saves.editor.saveSize")}:{" "}
-            {formatByteSize(saveSize)}
+            {formatByteSize(saveSize, "binary")}
             {containerName ? ` · ${localizer.message("ui.saves.editor.container", { name: containerName })}` : ""}
             {potentialFormat
               ? ` · ${localizer.message("ui.saves.editor.potentialFormat", { name: potentialFormat })}`

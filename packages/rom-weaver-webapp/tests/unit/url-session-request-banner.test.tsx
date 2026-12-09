@@ -66,4 +66,9 @@ describe("UrlSessionBanner", () => {
     const { container } = render(<UrlSessionBanner onRetry={vi.fn()} state={state({ phase: "done" })} />);
     expect((container.querySelector(".reveal") as HTMLElement).hidden).toBe(true);
   });
+
+  it("keeps the live status region empty while no session is loading", () => {
+    render(<UrlSessionBanner onRetry={vi.fn()} state={state({ phase: "done" })} />);
+    expect(screen.getByRole("status", { hidden: true }).textContent).toBe("");
+  });
 });

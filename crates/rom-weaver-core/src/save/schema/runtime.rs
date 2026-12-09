@@ -1,11 +1,45 @@
 use super::{
     layout::{Layout, Resolved},
     rules::{Check, Store},
+    slot_mask::SlotMask,
     *,
 };
 
+/// Reversible in-place transform of an obfuscated save region. `decode` runs on `region` of the
+/// input before recognition, parsing, and editing; `encode` runs on the edited output. Inputs
+/// too short to hold `region` pass through unchanged, and `encode(decode(x)) == x` MUST hold.
+#[derive(Clone, Debug)]
+pub struct ByteCodec {
+    pub region: std::ops::Range<usize>,
+    pub decode: fn(&mut [u8]),
+    pub encode: fn(&mut [u8]),
+}
+
+impl ByteCodec {
+    pub(super) fn decode(&self, bytes: &mut [u8]) {
+        if let Some(region) = bytes.get_mut(self.region.clone()) {
+            (self.decode)(region);
+        }
+    }
+    pub(super) fn encode(&self, bytes: &mut [u8]) {
+        if let Some(region) = bytes.get_mut(self.region.clone()) {
+            (self.encode)(region);
+        }
+    }
+}
+
+/// The notes of a game that keeps one slot per Controller Pak note.
+#[derive(Clone, Copy, Debug)]
+pub struct PakSlots {
+    /// Length in bytes of every slot note; the save holds `save_size / note_size` slots.
+    pub note_size: usize,
+    /// Skip notes of another length instead of rejecting the pak.
+    pub skip_other_sizes: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Runtime {
+    pub codec: Option<ByteCodec>,
     pub require_selection: bool,
     pub family: Option<String>,
     pub handler_id: Option<String>,
@@ -17,6 +51,17 @@ pub struct Runtime {
     /// Four-byte note serial. When set, a Controller Pak input is read through the note that
     /// carries it; any other input is a raw save.
     pub controller_pak: Option<String>,
+    /// Save file name text. When set, the game is read through a Saturn internal backup RAM file
+    /// whose name contains it (`saturn_backup_slot` picks which); any other input is rejected.
+    pub saturn_backup_file: Option<String>,
+    /// With `saturn_backup_file`: which matching file (0-based, ordered by name) the game reads. Each
+    /// file is one slot, as upstream treats them.
+    pub saturn_backup_slot: usize,
+    /// With `controller_pak`: the game keeps one slot per note. The schema sees the notes joined in
+    /// note-table order, zero-padded to the save size. Without it, exactly one note is the save.
+    pub controller_pak_slots: Option<PakSlots>,
+    /// Byte masking the game applies to each slot before saving.
+    pub slot_mask: Option<SlotMask>,
     pub layout: Option<Layout>,
     pub recognition: Option<Recognition>,
     pub checks: Vec<Check>,
@@ -92,12 +137,45 @@ impl Runtime {
         if size == 0 || size > MAX_SAVE_SIZE {
             return Err(invalid("logical_size exceeds the schema limit"));
         }
+        self.validate_layout(save_size, size)?;
+        self.validate_slots(save_size)?;
+        self.validate_metadata()?;
+        self.validate_checks(size)?;
+        self.validate_recognition(size)?;
+        self.validate_known_hashes()?;
+        self.validate_recovery()?;
+        self.validate_effects(size)
+    }
+
+    fn validate_layout(&self, save_size: usize, size: usize) -> Result<()> {
         if let Some(layout) = &self.layout {
             layout.validate(save_size, size)?;
         }
         if self.layout.is_none() && size != save_size {
             return Err(invalid("logical_size requires a layout"));
         }
+        Ok(())
+    }
+
+    fn validate_slots(&self, save_size: usize) -> Result<()> {
+        if let Some(slots) = &self.controller_pak_slots
+            && (self.controller_pak.is_none()
+                || slots.note_size == 0
+                || !save_size.is_multiple_of(slots.note_size))
+        {
+            return Err(invalid(
+                "multi-note Controller Pak saves need a serial and equal slots",
+            ));
+        }
+        if let Some(mask) = &self.slot_mask
+            && (!mask.validate() || !save_size.is_multiple_of(mask.slot_size))
+        {
+            return Err(invalid("a slot mask must fit equal slots of the save"));
+        }
+        Ok(())
+    }
+
+    fn validate_metadata(&self) -> Result<()> {
         for text in [
             &self.family,
             &self.handler_id,
@@ -109,6 +187,10 @@ impl Runtime {
         {
             bounded_text(text, "game metadata")?;
         }
+        Ok(())
+    }
+
+    fn validate_checks(&self, size: usize) -> Result<()> {
         for checks in [&self.checks, &self.document_checks, &self.edit_checks] {
             if checks.len() > MAX_COMPONENTS {
                 return Err(invalid("game checks exceed 4096 entries"));
@@ -117,6 +199,10 @@ impl Runtime {
                 check.validate(size)?;
             }
         }
+        Ok(())
+    }
+
+    fn validate_recognition(&self, size: usize) -> Result<()> {
         if let Some(recognition) = &self.recognition {
             if recognition.checks.len() > MAX_COMPONENTS || recognition.reasons.len() > 16 {
                 return Err(invalid("recognition rules exceed their limits"));
@@ -125,6 +211,10 @@ impl Runtime {
                 check.validate(size)?;
             }
         }
+        Ok(())
+    }
+
+    fn validate_known_hashes(&self) -> Result<()> {
         if self.known_rom_sha1.len() > MAX_COMPONENTS || self.checksum_sizes.len() > MAX_COMPONENTS
         {
             return Err(invalid("game metadata arrays exceed 4096 entries"));
@@ -136,33 +226,42 @@ impl Runtime {
                 ));
             }
         }
-        if let Some(recovery) = &self.recovery {
-            bounded_text(&recovery.no_valid.code, "recovery error code")?;
-            bounded_text(&recovery.no_valid.message, "recovery error message")?;
-            for outcome in [
-                &recovery.incomplete,
-                &recovery.damaged,
-                &recovery.unrecoverable,
-                &recovery.differing,
-            ]
-            .into_iter()
-            .flatten()
+        Ok(())
+    }
+
+    fn validate_recovery(&self) -> Result<()> {
+        let Some(recovery) = &self.recovery else {
+            return Ok(());
+        };
+        bounded_text(&recovery.no_valid.code, "recovery error code")?;
+        bounded_text(&recovery.no_valid.message, "recovery error message")?;
+        for outcome in [
+            &recovery.incomplete,
+            &recovery.damaged,
+            &recovery.unrecoverable,
+            &recovery.differing,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            for error in [&outcome.issue, &outcome.edit_error, &outcome.parse_error]
+                .into_iter()
+                .flatten()
             {
-                for error in [&outcome.issue, &outcome.edit_error, &outcome.parse_error]
-                    .into_iter()
-                    .flatten()
-                {
-                    bounded_text(&error.code, "recovery error code")?;
-                    bounded_text(&error.message, "recovery error message")?;
-                }
-                for text in [&outcome.warning, &outcome.field_warning]
-                    .into_iter()
-                    .flatten()
-                {
-                    bounded_text(text, "recovery warning")?;
-                }
+                bounded_text(&error.code, "recovery error code")?;
+                bounded_text(&error.message, "recovery error message")?;
+            }
+            for text in [&outcome.warning, &outcome.field_warning]
+                .into_iter()
+                .flatten()
+            {
+                bounded_text(text, "recovery warning")?;
             }
         }
+        Ok(())
+    }
+
+    fn validate_effects(&self, size: usize) -> Result<()> {
         if self.before_edit.len() > MAX_COMPONENTS || self.after_edit.len() > MAX_COMPONENTS {
             return Err(invalid("game write effects exceed 4096 entries"));
         }
@@ -291,18 +390,22 @@ impl GameSchema {
         let bytes = resolved
             .as_ref()
             .map_or(input.bytes.as_slice(), |layout| layout.bytes.as_slice());
+        // Checks read the selected copies, so a save without one reports that first.
+        if resolved
+            .as_ref()
+            .is_some_and(|layout| layout.groups.iter().all(|group| group.selected.is_none()))
+        {
+            return Err(self.runtime.recovery.as_ref().map_or_else(
+                || validation("save_integrity_invalid", "the save has no valid copy"),
+                |policy| policy.no_valid.error(),
+            ));
+        }
         for check in &self.runtime.checks {
             check.run(bytes)?;
         }
         let mut output =
             self.parse_flat_document(&self.input(bytes.to_vec()), game, resolved.as_ref())?;
         if let Some(layout) = &resolved {
-            if layout.groups.iter().all(|group| group.selected.is_none()) {
-                return Err(self.runtime.recovery.as_ref().map_or_else(
-                    || validation("save_integrity_invalid", "the save has no valid copy"),
-                    |policy| policy.no_valid.error(),
-                ));
-            }
             output.integrity = SaveIntegrity {
                 state: SaveIntegrityState::Valid,
                 issues: Vec::new(),

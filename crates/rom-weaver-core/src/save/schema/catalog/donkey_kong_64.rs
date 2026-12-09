@@ -274,7 +274,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             },
             ..GameDefinition::new(
                 format!("donkey-kong-64-canonical-eeprom-file-{}", file + 1),
-                format!("Donkey Kong 64 (canonical EEPROM, File {})", file + 1),
+                format!("Donkey Kong 64 (EEPROM, File {})", file + 1),
                 "nintendo-64".into(),
                 2048,
             )

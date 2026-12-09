@@ -79,10 +79,22 @@ fn page_chain(pak: &[u8], first: u16) -> Option<Vec<usize>> {
 
 impl ControllerPakNote {
     pub(super) fn find(bytes: &[u8], serial: &str) -> NoteLookup {
-        if bytes.len() != PAK_SIZE || !id_checksum_valid(bytes) {
+        let Some(mut notes) = Self::find_all(bytes, serial) else {
             return NoteLookup::NotPak;
+        };
+        match notes.len() {
+            0 => NoteLookup::Missing,
+            1 => NoteLookup::Found(notes.remove(0)),
+            _ => NoteLookup::Ambiguous,
         }
-        let mut found: Option<Self> = None;
+    }
+
+    /// Every note carrying the serial in note table order, or `None` when the bytes are not a pak.
+    pub(super) fn find_all(bytes: &[u8], serial: &str) -> Option<Vec<Self>> {
+        if bytes.len() != PAK_SIZE || !id_checksum_valid(bytes) {
+            return None;
+        }
+        let mut found = Vec::new();
         for entry in 0..NOTE_ENTRIES {
             let offset = NOTE_TABLE + entry * NOTE_ENTRY_SIZE;
             let start = read_u16(bytes, offset + START_PAGE_OFFSET);
@@ -93,11 +105,19 @@ impl ControllerPakNote {
                 trace!(serial, entry, "skipped a note with a broken page chain");
                 continue;
             };
-            if found.replace(Self { pages }).is_some() {
-                return NoteLookup::Ambiguous;
-            }
+            found.push(Self { pages });
         }
-        found.map_or(NoteLookup::Missing, NoteLookup::Found)
+        Some(found)
+    }
+
+    /// Whether two of the notes list the same page.
+    pub(super) fn share_pages(notes: &[Self]) -> bool {
+        let mut seen = Vec::new();
+        notes.iter().flat_map(|note| &note.pages).any(|page| {
+            let shared = seen.contains(page);
+            seen.push(*page);
+            shared
+        })
     }
 
     pub(super) fn len(&self) -> usize {
@@ -111,6 +131,24 @@ impl ControllerPakNote {
             .flat_map(|page| &pak[page * PAGE_SIZE..(page + 1) * PAGE_SIZE])
             .copied()
             .collect()
+    }
+
+    /// A copy of `pak` with consecutive slices of `window` written back to `notes` in order.
+    pub(super) fn write_all(notes: &[Self], pak: &[u8], window: &[u8]) -> Result<Vec<u8>> {
+        let mut out = pak.to_vec();
+        let mut start = 0;
+        for note in notes {
+            let end = start + note.len();
+            let part = window.get(start..end).ok_or_else(|| {
+                validation(
+                    "save_note_size_changed",
+                    "the edited notes no longer fit their Controller Pak pages",
+                )
+            })?;
+            out = note.write(&out, part)?;
+            start = end;
+        }
+        Ok(out)
     }
 
     /// A copy of `pak` with `note` written back page by page. Every other byte is unchanged.

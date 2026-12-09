@@ -34,8 +34,9 @@ const MEMORY_CARD_SIZE: usize = 128 * 1024;
 
 /// Raw (unwrapped) save file extensions (lowercase, no dot) the editor accepts.
 /// Wrapper extensions come from [`SaveContainerKind::file_extensions`].
-pub const RAW_SAVE_FILE_EXTENSIONS: &[&str] =
-    &["sav", "srm", "sra", "eep", "fla", "mpk", "mcr", "mcd"];
+pub const RAW_SAVE_FILE_EXTENSIONS: &[&str] = &[
+    "sav", "srm", "sra", "eep", "fla", "mpk", "mcr", "mcd", "bkr",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaveContainerKind {

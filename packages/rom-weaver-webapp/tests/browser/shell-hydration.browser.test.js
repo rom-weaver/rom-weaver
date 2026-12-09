@@ -49,10 +49,10 @@ const tabs = [
   },
 ];
 
-const shell = (serviceWorkerStatus, betaToolsEnabled = false, offlineProgress = null) =>
+const shell = (serviceWorkerStatus, offlineProgress = null) =>
   createElement(
     RomWeaverSettingsProvider,
-    { settings: { betaToolsEnabled } },
+    { settings: {} },
     createElement(
       Fragment,
       null,
@@ -116,21 +116,20 @@ test("hydrates parser-resolved runtime nodes in place", async () => {
   expect(consoleError).not.toHaveBeenCalled();
 });
 
-test("hydrates the beta navigation in place when the persisted flag is enabled", async () => {
+test("hydrates the full navigation in place", async () => {
   const host = document.createElement("div");
   host.innerHTML = renderToString(shell(null));
   document.body.append(host);
-  document.documentElement.dataset.betaToolsEnabled = "true";
 
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const recoverableErrors = [];
   await act(async () => {
-    root = hydrateRoot(host, shell("off", true), {
+    root = hydrateRoot(host, shell("off"), {
       onRecoverableError: (error) => recoverableErrors.push(error),
     });
   });
 
-  // The nav names every workflow, beta ones included; the dock keeps the
+  // The nav names every workflow; the dock keeps the
   // fixture's three workflow slots, then Menu. Everything else reaches the phone
   // through that sheet.
   // The sheet itself is empty until it is first opened, so the shell ships one

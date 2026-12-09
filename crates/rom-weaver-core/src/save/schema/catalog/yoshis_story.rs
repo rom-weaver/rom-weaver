@@ -196,7 +196,7 @@ fn game(region: Region) -> GameDefinition {
         runtime,
         ..GameDefinition::new(
             format!("yoshis-story-canonical-eeprom-{}", region.id()),
-            format!("Yoshi's Story (canonical EEPROM, {})", region.name()),
+            format!("Yoshi's Story (EEPROM, {})", region.name()),
             "n64".into(),
             2048,
         )

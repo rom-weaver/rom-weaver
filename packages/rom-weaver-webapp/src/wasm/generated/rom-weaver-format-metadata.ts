@@ -2606,7 +2606,8 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "fla",
     "mpk",
     "mcr",
-    "mcd"
+    "mcd",
+    "bkr"
   ]
 } as const;
 

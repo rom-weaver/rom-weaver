@@ -229,11 +229,9 @@ describe("the landing route at the app base", () => {
 });
 
 describe("stable Identify routing", () => {
-  it.each(["/identify", "/identify-rom"])("opens %s with beta tools disabled", (path) => {
-    const storage = createStorage();
-    persistExternalSettings(storage, { betaToolsEnabled: false });
+  it.each(["/identify", "/identify-rom"])("opens %s", (path) => {
     window.history.replaceState({}, "", path);
-    const controller = createController({ storage });
+    const controller = createController({ storage: createStorage() });
     expect(controller.getState().currentView).toBe("identify");
   });
 });
@@ -291,9 +289,7 @@ describe("descriptive URL migration", () => {
         }
       }
       window.history.replaceState({}, "", `${prefix}${legacy}?guide=apply#console-storage`);
-      const storage = createStorage();
-      persistExternalSettings(storage, { betaToolsEnabled: true });
-      const controller = createController({ storage });
+      const controller = createController({ storage: createStorage() });
       expect(controller.getState().currentView).toBe(view);
       expect(window.location.pathname).toBe(`${prefix}${canonical}`);
       expect(window.location.search).toBe("?guide=apply");

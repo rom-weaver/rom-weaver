@@ -100,6 +100,7 @@
 /save-editor/ /rom-save-editor 301
 /save-editor.html /rom-save-editor 301
 /save-editor/index.html /rom-save-editor 301
+/save-editor.md /rom-save-editor.md 301
 /checksum /file-checksum 301
 /checksum/ /file-checksum 301
 /checksum.html /file-checksum 301

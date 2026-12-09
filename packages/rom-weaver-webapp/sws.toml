@@ -360,6 +360,11 @@ destination = "/rom-save-editor"
 kind = 301
 
 [[advanced.redirects]]
+source = "/save-editor.md"
+destination = "/rom-save-editor.md"
+kind = 301
+
+[[advanced.redirects]]
 source = "/checksum"
 destination = "/file-checksum"
 kind = 301

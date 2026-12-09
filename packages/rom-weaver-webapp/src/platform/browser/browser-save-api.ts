@@ -75,7 +75,8 @@ const inspectSave = (input: BrowserSaveInput) =>
 const listSaveGames = async (signal?: AbortSignal) => (await invokeRomWeaverSaveListGamesWorker({ signal })).parsed;
 
 const createSave = async (input: { game: string; signal?: AbortSignal }) => {
-  const outputName = `${input.game}.sav`;
+  // "-schema" is a catalog suffix on some game IDs, not part of a name worth showing.
+  const outputName = `${input.game.replace(/-schema$/, "")}.sav`;
   const result = await invokeRomWeaverSaveCreateWorker({
     assignments: [],
     game: input.game,

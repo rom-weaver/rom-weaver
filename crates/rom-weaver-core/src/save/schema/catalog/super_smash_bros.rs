@@ -63,7 +63,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 value: rules::ReadValue::new(|bytes| Ok(i64::from(weighted(bytes)))) }],
             save_format: Some("n64_sram_32k".into()), ..Default::default()
         },
-        ..GameDefinition::new("super-smash-bros-canonical-sram".into(), "Super Smash Bros (canonical SRAM)".into(), "nintendo-64".into(), 32768)
+        ..GameDefinition::new("super-smash-bros-canonical-sram".into(), "Super Smash Bros (SRAM)".into(), "nintendo-64".into(), 32768)
     };
     build(vec![game], BTreeMap::new(), true)
 }

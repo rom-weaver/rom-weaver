@@ -79,7 +79,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             },
             ..GameDefinition::new(
                 format!("banjo-tooie-canonical-eeprom-file-{}", file + 1),
-                format!("Banjo-Tooie (canonical EEPROM, File {})", file + 1),
+                format!("Banjo-Tooie (EEPROM, File {})", file + 1),
                 "nintendo-64".into(),
                 2048,
             )

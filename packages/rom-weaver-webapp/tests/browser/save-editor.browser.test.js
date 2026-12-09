@@ -193,9 +193,9 @@ test("changes a bounded number with the buttons, the slider keys, and typed shor
   await userEvent.keyboard("{Home}");
   await expect.element(money).toHaveValue("0");
   await money.fill("1.5m");
-  await expect.element(page.getByText("Enter a valid integer in the allowed range.")).toBeVisible();
+  await expect.element(page.getByText("Enter a whole number from 0 to 999,999.")).toBeVisible();
   await money.fill("50k");
-  await expect.element(page.getByText("Enter a valid integer in the allowed range.")).not.toBeInTheDocument();
+  await expect.element(page.getByText("Enter a whole number from 0 to 999,999.")).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Preview changes" }).click();
   await expect.poll(() => mocks.previewSaveFields.mock.calls.length).toBe(1);
   expect(mocks.previewSaveFields.mock.calls[0][0].assignments).toEqual(["trainer.money=50000"]);
@@ -207,7 +207,7 @@ test("keeps an invalid typed number on screen and keeps focus on a button that r
   await money.fill("1.5m");
   await userEvent.tab();
   await expect.element(money).toHaveValue("1.5m");
-  await expect.element(page.getByText("Enter a valid integer in the allowed range.")).toBeVisible();
+  await expect.element(page.getByText("Enter a whole number from 0 to 999,999.")).toBeVisible();
   await money.fill("999,998");
   await userEvent.tab();
   await expect.element(money).toHaveValue("999,998");
