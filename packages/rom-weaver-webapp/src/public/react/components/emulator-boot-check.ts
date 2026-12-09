@@ -63,7 +63,7 @@ type BootCheckOptions = {
    * its own, which WebKit would leave suspended. The caller keeps ownership.
    */
   audioContext?: AudioContext | null;
-  /** The BIOS the core starts with, as the Test player passes it. */
+  /** BIOS URL the core starts with. Unset when the core needs none. */
   biosUrl?: string;
   /** SHA-1 of the ROM, used to name the game the way the Test player does. */
   checksum: string;
