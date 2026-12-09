@@ -16,13 +16,9 @@ type RelatedStripProps = {
  * the app's own tab through `onSelectTab`; task and guide rows are plain links so the
  * document-level soft-navigation listener (see `webapp.ts`) picks them up.
  *
- * Alpha tool rows are marked with `data-alpha` and hidden by CSS from
- * `data-alpha-tools-enabled` on the root element. The markup MUST NOT branch on
- * the alpha setting: the prerendered document is one static artifact, while the
- * client's first render reads that setting per user (see the boot script in
- * index.html and readHydrationAlphaToolsEnabled in webapp.ts), so a render
- * branch here breaks hydration for everyone whose setting differs from the
- * build's.
+ * Alpha rows are marked `data-alpha` and hidden by CSS, so the markup MUST NOT
+ * branch on the alpha setting. The prerendered HTML must match every client's
+ * first render (see readHydrationAlphaToolsEnabled in webapp.ts).
  */
 const RelatedStrip = ({ entryKey, onSelectTab }: RelatedStripProps) => {
   const localizer = useUiLocalizer();

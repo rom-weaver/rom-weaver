@@ -10,8 +10,8 @@ import { join } from "./shell-common.tsx";
  * layouts: `group` files it under a heading that carries the noun, so the entry
  * itself only needs the verb. `dock: true` also gives it one of the phone
  * dock's four workflow slots; everything else reaches the phone through Menu.
- * An `alpha` entry stays behind the alpha-tools setting and wears a chip while it
- * is on. A `beta` entry is generally available and only wears the chip.
+ * An `alpha` entry stays behind the alpha-tools setting and shows a chip while it
+ * is on. A `beta` entry is generally available and only shows the chip.
  */
 type WorkflowTab = {
   alpha?: boolean;
@@ -109,9 +109,8 @@ const NavRow = ({
           {entry.shortLabel}
         </span>
       ) : null}
-      {/* The chip's word is generated content: a row named by its full title
-          ("Trim ROM") cannot also contain the chip as visible text (axe
-          label-content-name-mismatch), while unnamed rows still read it. */}
+      {/* The chip's word is generated content. Named rows, such as "Trim ROM",
+          cannot show it as text (axe flags the mismatch). Unnamed rows still read it. */}
       {entry.alpha ? <span className="nav-alpha" data-label={localizer.message("ui.tools.alpha")} /> : null}
       {entry.beta ? <span className="nav-beta" data-label={localizer.message("ui.tools.beta")} /> : null}
       {entry.trailing}

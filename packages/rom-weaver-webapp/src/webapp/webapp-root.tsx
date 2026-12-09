@@ -222,7 +222,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   },
 ];
 
-// Alpha tabs come from ALPHA_WORKFLOW_VIEWS, the set selectView gates on. Beta tabs are open to everyone and only wear a chip.
+// Alpha tabs come from ALPHA_WORKFLOW_VIEWS, the set selectView gates on. Beta tabs are open to everyone and only show a chip.
 const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
   ...tab,
   alpha: ALPHA_WORKFLOW_VIEWS.has(tab.id as WebappView),

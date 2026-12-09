@@ -8,10 +8,8 @@
   margin-block-start: var(--sp-m);
   list-style: none;
 }
-/* Alpha rows ship in the markup on every build and hide from the root
-   attribute the boot script sets, so the prerendered document and a client
-   with either setting hydrate the same tree. A strip whose only rows are
-   hidden takes the whole nav with it. */
+/* Alpha rows ship on every build and hide via the root attribute, so the
+   prerendered HTML matches every client's first render. */
 :root[data-alpha-tools-enabled="false"]
   .rw-app
   :is(.related-strip li[data-alpha="true"], .related-strip:not(:has(li:not([data-alpha="true"])))) {

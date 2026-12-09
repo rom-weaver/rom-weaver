@@ -141,8 +141,8 @@ const Masthead = ({
   const findTriggerRef = useRef<HTMLButtonElement | null>(null);
   const navLabel = localizer.message("ui.nav.primary");
 
-  /* The alpha-tools setting is client-only. The prerendered shell and first hydration omit
-     disabled alpha rows, except the current page's own. Enabled rows mount after hydration. */
+  /* The prerendered shell omits disabled alpha rows, except the current page's own.
+     The setting is client-only, so enabled rows mount after hydration. */
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   const alphaVisible = hydrated && alphaToolsEnabled;

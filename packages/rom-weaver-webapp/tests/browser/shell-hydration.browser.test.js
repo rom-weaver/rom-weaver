@@ -130,7 +130,7 @@ test("hydrates the alpha navigation in place when the persisted flag is enabled"
     });
   });
 
-  // The nav names every workflow, alpha ones included; the dock keeps the
+  // The nav names every workflow, alpha ones included. The dock keeps the
   // fixture's three workflow slots, then Menu. Everything else reaches the phone
   // through that sheet.
   // The sheet itself is empty until it is first opened, so the shell ships one

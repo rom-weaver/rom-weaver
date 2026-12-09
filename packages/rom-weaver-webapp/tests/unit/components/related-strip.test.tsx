@@ -10,9 +10,9 @@ import { RelatedStrip } from "../../../src/webapp/components/related-strip.tsx";
  * RelatedStrip contract: up to two tool rows plus one guide row, each kind
  * styled distinctly ("Tool" filled/thread-colored, "Guide" outlined), tool
  * rows resolving through the caller's own `onSelectTab` (never a real link),
- * guide rows as plain `<a href>` links, and a alpha tool row always present in
- * the markup, marked `data-alpha` for the CSS gate rather than filtered out -
- * the prerendered document cannot branch on a per-user setting.
+ * guide rows as plain `<a href>` links. An alpha tool row is always in the
+ * markup, marked `data-alpha` for the CSS gate. The prerendered document cannot
+ * branch on a per-user setting.
  */
 
 afterEach(cleanup);
@@ -76,8 +76,8 @@ describe("RelatedStrip", () => {
         alphaToolsEnabled: false,
       }),
     );
-    // The strip stays; `:root[data-alpha-tools-enabled="false"]` hides the row
-    // and, having no unmarked sibling, the whole nav (see result.css).
+    // The strip stays. The `:root[data-alpha-tools-enabled="false"]` rule hides the row,
+    // and with no unmarked sibling, the whole nav.
     expect(container.querySelector("nav.related-strip")).not.toBeNull();
     expect(container.querySelectorAll("li:not([data-alpha])")).toHaveLength(0);
   });

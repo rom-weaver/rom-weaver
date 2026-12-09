@@ -178,7 +178,7 @@ const createWebappRootController = (options: ControllerOptions) => {
   // Before the React tree renders, so the accent tokens resolve on first paint.
   applyAccent(settings.accent);
   // A direct route MUST keep its requested view through the first render. The
-  // server emitted that route's shell, while alpha settings only control later
+  // server emitted that route's shell. Alpha settings only control later
   // navigation from the app chrome.
   const initialView = matchAppRoute() || DEFAULT_WORKFLOW_VIEW;
   writeWorkflowViewToPath(initialView, options.initialHistoryMode ?? "replace");

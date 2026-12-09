@@ -631,8 +631,7 @@
     background: SelectedItem;
   }
 }
-/* The chip sits with the name it qualifies rather than at the far edge of the
-   row, where it read as a column of its own. */
+/* The chip sits beside the name it qualifies, not at the row's far edge. */
 .rw-app .nav-alpha,
 .rw-app .nav-beta {
   flex: none;
@@ -1437,9 +1436,8 @@
 .rw-app #menu-sheet .nav-row-short {
   display: block;
 }
-/* A solid tag on the icon's top-right corner: an outline chip there drew its
-   text across the icon's strokes. The ring in the sheet's colour cuts it off
-   the icon. */
+/* A solid tag on the icon's top-right corner, ringed in the sheet's colour to
+   keep its text clear of the icon. */
 .rw-app #menu-sheet .nav-alpha,
 .rw-app #menu-sheet .nav-beta {
   position: absolute;
