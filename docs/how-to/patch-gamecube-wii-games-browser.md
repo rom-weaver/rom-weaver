@@ -42,6 +42,6 @@ A Wii disc can be several gigabytes. It needs free memory and storage; [browser 
 ## Related
 
 - [Apply an xdelta patch](apply-xdelta-patch-browser.md): what an xdelta patch checks.
-- [Compress ISO to RVZ](convert-to-rvz-browser.md): compress a disc without patching it.
+- [Convert ISO to RVZ](convert-to-rvz-browser.md): compress a disc without patching it.
 - [Convert RVZ to ISO](convert-rvz-to-iso-browser.md): unpack an RVZ for another tool.
 - [Apply patches with the CLI](cli-apply.md): the same work from a terminal, without browser limits.
