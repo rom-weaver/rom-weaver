@@ -51,9 +51,11 @@ import {
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
+  emulatorAssetUrl,
+  emulatorBiosUrl,
   hasFdsDiskSignature,
   hasWebgl2,
-  isFdsGame,
+  fdsStartOf,
 } from "./components/emulatorjs.ts";
 import { isSaveFileName } from "./drop-destination.ts";
 import { ROM_FILE_EXTENSIONS } from "./file-classification.ts";
@@ -122,23 +124,12 @@ const progressValue = (progress: ProgressViewModel) => {
 
 const hasActiveUserGesture = () => typeof navigator !== "undefined" && navigator.userActivation?.isActive === true;
 
-const emulatorAssetUrl = (path: string) =>
-  typeof document === "undefined" ? `/${path}` : new URL(path, document.baseURI).href;
-
-// BIOS files a core always starts with. The yabause core loads
-// `saturn_bios.bin` from its system folder, and EmulatorJS names the
-// downloaded BIOS after the URL's last path segment, minus the query.
-// EmulatorJS keeps its IndexedDB copy under the segment with the query
-// and reuses it while the size matches, so the `sha256` parameter makes
-// a changed file replace it. The service worker ignores that parameter.
-const CORE_BIOS_PATHS: Readonly<Record<string, string>> = {
-  segaSaturn: "emulatorjs/bios/saturn_bios.bin?sha256=3df8ca51aea8b43d00a2a606b5ffa858ea5256538b5568c7c7a8e5c95a930e91",
-};
-
-const coreBiosUrl = (core: string) => {
-  const path = CORE_BIOS_PATHS[core];
-  return path ? emulatorAssetUrl(path) : undefined;
-};
+/** The FDS start of the shown game, once its bytes are checked. */
+const currentFdsStart = (
+  game: { fileName?: string; platform?: string } | null | undefined,
+  blob: Blob | null | undefined,
+  fdsBytes: { blob: Blob; isFds: boolean } | null,
+) => (blob && game && fdsBytes?.blob === blob ? fdsStartOf(game, fdsBytes.isFds) : undefined);
 
 type EmulatorTestViewProps = {
   /** False while another workflow tab is shown; the running game pauses until the view returns. */
@@ -239,7 +230,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   );
   const currentGameName = currentIdentity?.gameName;
   const dataUrl = emulatorAssetUrl("emulatorjs/data/");
-  const fdsBiosUrl = emulatorAssetUrl("emulatorjs/bios/disksys.rom");
 
   useEffect(() => {
     // The test view is about to pull EmulatorJS assets; move them to the front
@@ -712,12 +702,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     };
   }, [currentBlob]);
   const fdsChecking = Boolean(currentBlob && fdsBytes?.blob !== currentBlob);
-  const needsFdsBios = Boolean(
-    currentGame && (isFdsGame(currentGame) || (fdsBytes?.blob === currentBlob && fdsBytes?.isFds)),
-  );
-  const invalidFds = Boolean(
-    currentBlob && currentGame && isFdsGame(currentGame) && fdsBytes?.blob === currentBlob && !fdsBytes.isFds,
-  );
+  const fdsStart = currentFdsStart(currentGame, currentBlob, fdsBytes);
+  const invalidFds = fdsStart === "refused";
   const canPlay = Boolean(
     currentGame && currentCore && gameUrl && currentIdentity && !webglBlocked && !fdsChecking && !invalidFds,
   );
@@ -1089,7 +1075,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                         gameId: currentIdentity.gameId,
                         saveId: currentIdentity.saveId,
                         gameLabel: currentGame.fileName,
-                        biosUrl: needsFdsBios ? fdsBiosUrl : coreBiosUrl(currentCore),
+                        biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
                       })}
                       title={`EmulatorJS test for ${currentGame.fileName}`}
                     />
