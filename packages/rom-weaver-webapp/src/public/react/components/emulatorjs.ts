@@ -110,6 +110,17 @@ const isFdsGame = (game: { fileName?: string; platform?: string }): boolean => {
   return !!game.fileName && /\.fds$/i.test(game.fileName.trim());
 };
 
+/**
+ * How a player starts a game: with the bundled FDS BIOS when its bytes hold an
+ * FDS disk, `refused` when only its name or platform says FDS, else `standard`.
+ */
+type FdsStart = "fds-bios" | "refused" | "standard";
+
+const fdsStartOf = (game: { fileName?: string; platform?: string }, hasFdsDisk: boolean): FdsStart => {
+  if (hasFdsDisk) return "fds-bios";
+  return isFdsGame(game) ? "refused" : "standard";
+};
+
 const FDS_DISK_SIGNATURE = Array.from("*NINTENDO-HVC*", (char) => char.charCodeAt(0));
 const FDS_HEADER_BYTES = 16;
 
@@ -166,6 +177,7 @@ export {
   coreReadsChd,
   emulatorAssetUrl,
   emulatorBiosUrl,
+  fdsStartOf,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,

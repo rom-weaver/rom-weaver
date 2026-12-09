@@ -55,7 +55,7 @@ import {
   emulatorBiosUrl,
   hasFdsDiskSignature,
   hasWebgl2,
-  isFdsGame,
+  fdsStartOf,
 } from "./components/emulatorjs.ts";
 import { isSaveFileName } from "./drop-destination.ts";
 import { ROM_FILE_EXTENSIONS } from "./file-classification.ts";
@@ -123,6 +123,13 @@ const progressValue = (progress: ProgressViewModel) => {
 };
 
 const hasActiveUserGesture = () => typeof navigator !== "undefined" && navigator.userActivation?.isActive === true;
+
+/** The FDS start of the shown game, once its bytes are checked. */
+const currentFdsStart = (
+  game: { fileName?: string; platform?: string } | null | undefined,
+  blob: Blob | null | undefined,
+  fdsBytes: { blob: Blob; isFds: boolean } | null,
+) => (blob && game && fdsBytes?.blob === blob ? fdsStartOf(game, fdsBytes.isFds) : undefined);
 
 type EmulatorTestViewProps = {
   /** False while another workflow tab is shown; the running game pauses until the view returns. */
@@ -695,12 +702,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     };
   }, [currentBlob]);
   const fdsChecking = Boolean(currentBlob && fdsBytes?.blob !== currentBlob);
-  const needsFdsBios = Boolean(
-    currentGame && (isFdsGame(currentGame) || (fdsBytes?.blob === currentBlob && fdsBytes?.isFds)),
-  );
-  const invalidFds = Boolean(
-    currentBlob && currentGame && isFdsGame(currentGame) && fdsBytes?.blob === currentBlob && !fdsBytes.isFds,
-  );
+  const fdsStart = currentFdsStart(currentGame, currentBlob, fdsBytes);
+  const invalidFds = fdsStart === "refused";
   const canPlay = Boolean(
     currentGame && currentCore && gameUrl && currentIdentity && !webglBlocked && !fdsChecking && !invalidFds,
   );
@@ -1072,7 +1075,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                         gameId: currentIdentity.gameId,
                         saveId: currentIdentity.saveId,
                         gameLabel: currentGame.fileName,
-                        biosUrl: emulatorBiosUrl(currentCore, needsFdsBios),
+                        biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
                       })}
                       title={`EmulatorJS test for ${currentGame.fileName}`}
                     />

@@ -209,7 +209,7 @@ for (const { fileName, headered } of [
   { fileName: "disk.nes", headered: false },
 ]) {
   test(
-    `Apply with Verify boot on boots a Famicom Disk System image named ${fileName} with the FDS BIOS`,
+    `Apply with Verify boot on starts a Famicom Disk System image named ${fileName} with the FDS BIOS and reports a result`,
     async () => {
       const frame = await applyFdsAndWatch({
         patch: new File([createIpsPatch(64, [0x42])], "disk.ips"),
@@ -268,7 +268,7 @@ test("the boot check names a PlayStation .bin track the way the Test player does
 // A zip output hides the FDS image until the check extracts it, so the
 // extracted ROM MUST get the FDS BIOS too.
 test(
-  "Apply with Verify boot on boots a Famicom Disk System image inside a zip output with the FDS BIOS",
+  "Apply with Verify boot on starts a Famicom Disk System image inside a zip output with the FDS BIOS and reports a result",
   async () => {
     const frame = await applyFdsAndWatch(
       {

@@ -16,7 +16,7 @@ import {
   emulatorBiosUrl,
   hasFdsDiskSignature,
   hasWebgl2,
-  isFdsGame,
+  fdsStartOf,
 } from "./components/emulatorjs.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { setVerifyBootAfterApplyOverride, useVerifyBootAfterApplyValue } from "./use-apply-download-orchestration.ts";
@@ -95,14 +95,15 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
       // An archive output hides the ROM until it is extracted, so the
       // extracted ROM passes the same gates Test applies to it. A headerless
       // FDS image can have any name, so its bytes decide too.
-      const namedFds = isFdsGame({ fileName: loaded.fileName, platform: loaded.platform ?? platform });
-      const fdsBytes = await hasFdsDiskSignature(loaded.blob);
-      // Test refuses a file named as FDS that holds no FDS disk.
-      if (namedFds && !fdsBytes) return null;
+      const fdsStart = fdsStartOf(
+        { fileName: loaded.fileName, platform: loaded.platform ?? platform },
+        await hasFdsDiskSignature(loaded.blob),
+      );
+      if (fdsStart === "refused") return null;
       handedToPlayer = true;
       return runEmulatorBootCheck({
         audioContext,
-        biosUrl: emulatorBiosUrl(core, namedFds || fdsBytes),
+        biosUrl: emulatorBiosUrl(core, fdsStart === "fds-bios"),
         checksum: loaded.checksum,
         core,
         dataUrl: emulatorAssetUrl("emulatorjs/data/"),
