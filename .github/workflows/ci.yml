@@ -1800,16 +1800,22 @@ jobs:
           KEY: ${{ needs.emulator-runtime.outputs.key }}
           TAG: ${{ needs.emulator-runtime.outputs.tag }}
         run: |
-          shopt -s nullglob
-          uploads=(target/emulator-artifacts/*)
+          mapfile -t uploads < <(find target/emulator-artifacts -maxdepth 1 -type f | sort)
           if [ "${#uploads[@]}" -eq 0 ]; then
             echo "::error::No emulator runtime artifacts were downloaded."
             exit 1
           fi
-          err=$(mktemp)
-          # A cancelled upload leaves a draft, which the lookup cannot see.
-          if state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq '"\(.isDraft) \(.assets | length)"' 2>"$err"); then
-            read -r draft count <<<"$state"
+          # Listing releases fails on any API error, unlike gh release view, and
+          # shows drafts to this job's write token. A cancelled upload leaves a
+          # draft, which the lookup cannot see.
+          states=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.TAG) | "\(.draft) \(.assets | length)"')
+          if [ "$(printf '%s' "$states" | grep -c .)" -gt 1 ]; then
+            echo "::error::Several releases use $TAG. Delete the drafts, then rerun."
+            exit 1
+          fi
+          if [ -n "$states" ]; then
+            read -r draft count <<<"$states"
             if [ "$draft" = true ]; then
               gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
             elif [ "$count" -ge "${#uploads[@]}" ]; then
@@ -1820,9 +1826,6 @@ jobs:
               echo "::error::$TAG is published with $count of ${#uploads[@]} assets. Change the runtime key, for example by editing emulator-runtime.yml, to publish a new release."
               exit 1
             fi
-          elif ! grep -q 'release not found' "$err"; then
-            echo "::error::Could not read $TAG: $(cat "$err")"
-            exit 1
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --latest=false \
