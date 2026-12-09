@@ -1765,6 +1765,10 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/emulator-runtime.yml
+    with:
+      # The nightly and the release pull request build from source, so
+      # toolchain drift shows up before a release builds the runtime.
+      reuse: ${{ needs.changes.outputs.full_native != 'true' }}
 
   # A runtime that main had to build becomes the one later runs with the same
   # runtime inputs test against. Only main publishes, so a pull request never
@@ -1796,9 +1800,18 @@ jobs:
           KEY: ${{ needs.emulator-runtime.outputs.key }}
           TAG: ${{ needs.emulator-runtime.outputs.tag }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "$TAG already exists; a concurrent main run published it."
-            exit 0
+          # A cancelled upload leaves a draft, which the lookup cannot see.
+          if state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq '"\(.isDraft) \(.assets | length)"' 2>/dev/null); then
+            read -r draft count <<<"$state"
+            if [ "$draft" = true ]; then
+              gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+            elif [ "$count" -ge 12 ]; then
+              echo "$TAG already exists; a concurrent main run published it."
+              exit 0
+            else
+              echo "::error::$TAG is published with $count of 12 assets. Releases are immutable: delete it and its tag, then rerun."
+              exit 1
+            fi
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --latest=false \

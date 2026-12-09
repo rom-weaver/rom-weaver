@@ -176,14 +176,16 @@ const WASM_RUNTIME_SUPPORT = new Set([
 
 // The runtime build inputs and the CLI code that drives the runtime. Other Rust
 // changes leave the emulator check out; the main-push and full runs keep it.
+const EMULATOR_RUNTIME_FILES = new Set([
+  ".github/workflows/emulator-runtime.yml",
+  "crates/rom-weaver-cli/src/source_resolution.rs",
+  "scripts/ci/check-emulator-runtime.mjs",
+  "scripts/ci/emulator-fixtures.json",
+]);
+const EMULATOR_RUNTIME_PATTERN =
+  /^(?:scripts\/emulator-runtime\/|crates\/rom-weaver-cli\/src\/(?:emulator_runtime|rom_test)(?:\.rs$|\/))/;
 const isEmulatorRuntimeInput = (path) =>
-  path.startsWith("scripts/emulator-runtime/") ||
-  path === "scripts/ci/check-emulator-runtime.mjs" ||
-  path === "scripts/ci/emulator-fixtures.json" ||
-  path === ".github/workflows/emulator-runtime.yml" ||
-  /^crates\/rom-weaver-cli\/src\/(?:emulator_runtime|rom_test)(?:\.rs$|\/)/.test(path) ||
-  path === "crates/rom-weaver-cli/src/source_resolution.rs" ||
-  path === "crates/rom-weaver-cli/tests/cli_smoke/emulator.rs";
+  EMULATOR_RUNTIME_FILES.has(path) || EMULATOR_RUNTIME_PATTERN.test(path);
 
 const EMPTY = {
   rust: false,
@@ -193,7 +195,8 @@ const EMPTY = {
   // The fuzz workspace build check inside `rust-lint`.
   fuzz: false,
   // The `emulator-runtime` job: runtime build inputs and the CLI code that
-  // drives the runtime. It rebuilds the runtime only when its inputs changed.
+  // drives the runtime. It rebuilds the runtime only when no complete
+  // prerelease exists for its inputs.
   emulator_runtime: false,
   webapp: false,
   // `webapp-browser`. A pull request that changes only published guide
@@ -330,8 +333,6 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     ) {
       result.rust = true;
     }
-
-    if (isEmulatorRuntimeInput(path)) result.emulator_runtime = true;
 
     if (
       /^(?:Cargo\.toml|Cargo\.lock|\.config\/deny\.toml|package\.json|package-lock\.json)$/.test(
@@ -489,6 +490,7 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     result.wasm_runtime ||= wasmRuntimeBefore;
   }
 
+  result.emulator_runtime = paths.some(isEmulatorRuntimeInput);
   if (result.full) {
     result.rust = true;
     result.emulator_runtime = true;

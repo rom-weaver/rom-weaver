@@ -119,7 +119,6 @@ test("runtime inputs and the CLI code that drives the runtime select the emulato
     "crates/rom-weaver-cli/src/rom_test.rs",
     "crates/rom-weaver-cli/src/rom_test/input.rs",
     "crates/rom-weaver-cli/src/source_resolution.rs",
-    "crates/rom-weaver-cli/tests/cli_smoke/emulator.rs",
   ]) {
     assert.equal(classify(path).emulator_runtime, "true", path);
   }
@@ -130,6 +129,7 @@ test("other Rust changes leave the emulator check out", () => {
     "crates/rom-weaver-cli/src/cli.rs",
     "crates/rom-weaver-cli/src/rom_tester.rs",
     "crates/rom-weaver-cli/tests/cli_smoke/apply.rs",
+    "crates/rom-weaver-cli/tests/cli_smoke/emulator.rs",
   ]) {
     const result = classify(path);
     assert.equal(result.rust, "true", path);
