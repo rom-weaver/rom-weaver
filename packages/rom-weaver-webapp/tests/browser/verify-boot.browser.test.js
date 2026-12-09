@@ -177,35 +177,73 @@ test(
   CASE_TIMEOUT_MS,
 );
 
-// The FDS core crashes the tab without the BIOS the boot check does not supply, so
-// the check MUST NOT start it, whether the name or only the bytes say FDS.
+/**
+ * Apply an FDS image with Verify boot on and return the hidden player the
+ * check starts. The fceumm core crashes the tab without an FDS BIOS, so the
+ * player MUST start with the bundled one, as Test does.
+ */
+const applyFdsAndWatch = async (files, compression) => {
+  await applyFiles(files, compression);
+  await openOutputOptions();
+  const option = document.getElementById("rom-weaver-checkbox-verify-boot");
+  if (!option.checked) await userEvent.click(option);
+  const watcher = watchBootCheckFrames();
+  try {
+    await clickApply();
+    await expect.poll(() => watcher.frames.length, { timeout: 30_000 }).toBe(1);
+    await expect
+      .poll(() => document.getElementById("rom-weaver-boot-check")?.getAttribute("data-state"), { timeout: 60_000 })
+      .toMatch(/^(boots|blank|timeout)$/);
+  } finally {
+    watcher.stop();
+  }
+  expect(watcher.frames).toHaveLength(1);
+  expect(watcher.frames[0]?.isConnected).toBe(false);
+  return watcher.frames[0];
+};
+
+// Whether the name or only the bytes say FDS, the check starts the image with
+// the bundled FDS BIOS.
 for (const { fileName, headered } of [
   { fileName: "disk.fds", headered: true },
   { fileName: "disk.nes", headered: false },
 ]) {
   test(
-    `Apply with Verify boot on never boots a Famicom Disk System image named ${fileName}`,
+    `Apply with Verify boot on boots a Famicom Disk System image named ${fileName} with the FDS BIOS`,
     async () => {
-      await applyFiles({
+      const frame = await applyFdsAndWatch({
         patch: new File([createIpsPatch(64, [0x42])], "disk.ips"),
         rom: new File([createFdsImage(headered)], fileName),
       });
-      await openOutputOptions();
-      const option = document.getElementById("rom-weaver-checkbox-verify-boot");
-      if (!option.checked) await userEvent.click(option);
-      const watcher = watchBootCheckFrames();
-      try {
-        await clickApply();
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-      } finally {
-        watcher.stop();
-      }
-      expect(document.getElementById("rom-weaver-boot-check")).toBeNull();
-      expect(watcher.frames).toEqual([]);
+      expect(frame.srcdoc).toContain("emulatorjs/bios/disksys.rom");
     },
     CASE_TIMEOUT_MS,
   );
 }
+
+// Test refuses a .fds file that holds no FDS disk, so the check MUST NOT start it.
+test(
+  "Apply with Verify boot on never boots a .fds file without an FDS disk",
+  async () => {
+    await applyFiles({
+      patch: new File([createIpsPatch(64, [0x42])], "disk.ips"),
+      rom: new File([new Uint8Array(65_500)], "disk.fds"),
+    });
+    await openOutputOptions();
+    const option = document.getElementById("rom-weaver-checkbox-verify-boot");
+    if (!option.checked) await userEvent.click(option);
+    const watcher = watchBootCheckFrames();
+    try {
+      await clickApply();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await expect.poll(() => document.getElementById("rom-weaver-boot-check"), { timeout: 30_000 }).toBeNull();
+    } finally {
+      watcher.stop();
+    }
+    expect(watcher.frames).toEqual([]);
+  },
+  CASE_TIMEOUT_MS,
+);
 
 test("the boot check names a PlayStation .bin track the way the Test player does", async () => {
   const checksum = "a".repeat(40);
@@ -228,31 +266,18 @@ test("the boot check names a PlayStation .bin track the way the Test player does
 });
 
 // A zip output hides the FDS image until the check extracts it, so the
-// extracted ROM MUST pass the same gate.
+// extracted ROM MUST get the FDS BIOS too.
 test(
-  "Apply with Verify boot on never boots a Famicom Disk System image inside a zip output",
+  "Apply with Verify boot on boots a Famicom Disk System image inside a zip output with the FDS BIOS",
   async () => {
-    await applyFiles(
+    const frame = await applyFdsAndWatch(
       {
         patch: new File([createIpsPatch(64, [0x42])], "disk.ips"),
         rom: new File([createFdsImage(false)], "disk.nes"),
       },
       "zip",
     );
-    await openOutputOptions();
-    const option = document.getElementById("rom-weaver-checkbox-verify-boot");
-    if (!option.checked) await userEvent.click(option);
-    const watcher = watchBootCheckFrames();
-    try {
-      await clickApply();
-      // The check shows Checking while it extracts the zip, then nothing.
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      await expect.poll(() => document.getElementById("rom-weaver-boot-check"), { timeout: 30_000 }).toBeNull();
-    } finally {
-      watcher.stop();
-    }
-    expect(document.getElementById("rom-weaver-boot-check")).toBeNull();
-    expect(watcher.frames).toEqual([]);
+    expect(frame.srcdoc).toContain("emulatorjs/bios/disksys.rom");
   },
   CASE_TIMEOUT_MS,
 );

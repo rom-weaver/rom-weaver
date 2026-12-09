@@ -11,7 +11,13 @@ import {
 } from "./boot-check-audio.ts";
 import { runEmulatorBootCheck, type BootCheckOutcome } from "./components/emulator-boot-check.ts";
 import { loadEmulatorRom } from "./components/emulator-load-rom.ts";
-import { hasFdsDiskSignature, hasWebgl2, isFdsGame } from "./components/emulatorjs.ts";
+import {
+  emulatorAssetUrl,
+  emulatorBiosUrl,
+  hasFdsDiskSignature,
+  hasWebgl2,
+  isFdsGame,
+} from "./components/emulatorjs.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { setVerifyBootAfterApplyOverride, useVerifyBootAfterApplyValue } from "./use-apply-download-orchestration.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
@@ -28,9 +34,6 @@ type BootCheckResult = Exclude<BootCheckState, { status: "checking" }>;
  * Apply view shows the stored result instead of booting the output again.
  */
 const finishedChecks = new WeakMap<ApplyOutput, BootCheckResult>();
-
-const emulatorDataUrl = () =>
-  typeof document === "undefined" ? "/emulatorjs/data/" : new URL("emulatorjs/data/", document.baseURI).href;
 
 const isAbort = (error: unknown, signal: AbortSignal) =>
   signal.aborted || (error instanceof Error && error.name === "AbortError");
@@ -61,8 +64,8 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
       setState(null);
       return undefined;
     }
-    // The boot check supplies no FDS BIOS, and no core starts without WebGL 2.
-    if (!(core && hasWebgl2()) || isFdsGame({ fileName: output.fileName, platform })) {
+    // No core starts without WebGL 2.
+    if (!(core && hasWebgl2())) {
       releaseBootCheckAudioContext(owner);
       setState(null);
       return undefined;
@@ -87,24 +90,22 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
     const run = async (): Promise<BootCheckResult | null> => {
       const blob = await output.getBlob?.();
       if (!blob) throw new Error(localizerRef.current.message("ui.apply.emulator.unavailableOutput"));
-      // A headerless FDS image can have any name, so its bytes decide too.
-      if (await hasFdsDiskSignature(blob)) return null;
       if (!signal.aborted) setState({ status: "checking" });
       const loaded = await loadEmulatorRom(blob, output.fileName, { signal });
       // An archive output hides the ROM until it is extracted, so the
-      // extracted ROM passes the same gates Test applies to it.
-      if (
-        isFdsGame({ fileName: loaded.fileName, platform: loaded.platform ?? platform }) ||
-        (await hasFdsDiskSignature(loaded.blob))
-      ) {
-        return null;
-      }
+      // extracted ROM passes the same gates Test applies to it. A headerless
+      // FDS image can have any name, so its bytes decide too.
+      const namedFds = isFdsGame({ fileName: loaded.fileName, platform: loaded.platform ?? platform });
+      const fdsBytes = await hasFdsDiskSignature(loaded.blob);
+      // Test refuses a file named as FDS that holds no FDS disk.
+      if (namedFds && !fdsBytes) return null;
       handedToPlayer = true;
       return runEmulatorBootCheck({
         audioContext,
+        biosUrl: emulatorBiosUrl(core, namedFds || fdsBytes),
         checksum: loaded.checksum,
         core,
-        dataUrl: emulatorDataUrl(),
+        dataUrl: emulatorAssetUrl("emulatorjs/data/"),
         fileName: loaded.fileName,
         rom: loaded.blob,
         signal,
@@ -114,7 +115,7 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
     void run()
       .then((result) => {
         if (!result) {
-          logger.debug("Boot check skipped: FDS image", { core, fileName: output.fileName });
+          logger.debug("Boot check skipped: FDS name without an FDS disk", { core, fileName: output.fileName });
           if (!signal.aborted) setState(null);
           return;
         }

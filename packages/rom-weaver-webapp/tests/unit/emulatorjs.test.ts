@@ -10,6 +10,7 @@ import {
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "../../src/public/react/emulator-game-urls.ts";
 import {
   coreReadsChd,
+  emulatorBiosUrl,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   hasFdsDiskSignature,
@@ -98,6 +99,20 @@ const readEmulatorConfig = (system: string) => {
   runInNewContext(script, context);
   return context as { EJS_threads: boolean; EJS_defaultOptions: Record<string, string> };
 };
+
+describe("emulatorBiosUrl", () => {
+  it("starts an FDS game with the bundled FDS BIOS on any core", () => {
+    expect(emulatorBiosUrl("nes", true)).toMatch(/\/emulatorjs\/bios\/disksys\.rom$/);
+  });
+
+  it("starts Saturn with its bundled BIOS", () => {
+    expect(emulatorBiosUrl("segaSaturn", false)).toMatch(/\/emulatorjs\/bios\/saturn_bios\.bin\?sha256=[0-9a-f]{64}$/);
+  });
+
+  it("gives other cores no BIOS", () => {
+    expect(emulatorBiosUrl("nes", false)).toBeUndefined();
+  });
+});
 
 describe("createEmulatorDocument", () => {
   it("hands the core a BIOS only when asked", () => {

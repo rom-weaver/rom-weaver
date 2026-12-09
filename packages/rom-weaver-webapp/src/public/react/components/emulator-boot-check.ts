@@ -63,6 +63,8 @@ type BootCheckOptions = {
    * its own, which WebKit would leave suspended. The caller keeps ownership.
    */
   audioContext?: AudioContext | null;
+  /** The BIOS the core starts with, as the Test player passes it. */
+  biosUrl?: string;
   /** SHA-1 of the ROM, used to name the game the way the Test player does. */
   checksum: string;
   core: string;
@@ -284,6 +286,7 @@ const createHiddenFrame = (): BootCheckFrame => {
  */
 const runEmulatorBootCheck = async ({
   audioContext,
+  biosUrl,
   checksum,
   core,
   dataUrl,
@@ -303,7 +306,7 @@ const runEmulatorBootCheck = async ({
   logger.trace("Boot check started", { core, fileName, minFrames, timeoutMs });
   try {
     iframe.romWeaverAudioContext = audioContext ?? null;
-    iframe.srcdoc = createEmulatorDocument(dataUrl, gameUrl, gameName, core, { gameId, headless: true });
+    iframe.srcdoc = createEmulatorDocument(dataUrl, gameUrl, gameName, core, { biosUrl, gameId, headless: true });
     (host || document.body).append(iframe);
     const emulatorOf = () => (iframe.contentWindow as EmulatorWindow | null)?.EJS_emulator;
     const outcome = await sampleBootFrames({ deadline, decode: decodePng, emulatorOf, minFrames, signal });

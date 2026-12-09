@@ -137,8 +137,35 @@ const hasWebgl2 = () => {
   }
 };
 
+const emulatorAssetUrl = (path: string) =>
+  typeof document === "undefined" ? `/${path}` : new URL(path, document.baseURI).href;
+
+// BIOS files a core always starts with. The yabause core loads
+// `saturn_bios.bin` from its system folder, and EmulatorJS names the
+// downloaded BIOS after the URL's last path segment, minus the query.
+// EmulatorJS keeps its IndexedDB copy under the segment with the query
+// and reuses it while the size matches, so the `sha256` parameter makes
+// a changed file replace it. The service worker ignores that parameter.
+const CORE_BIOS_PATHS: Readonly<Record<string, string>> = {
+  segaSaturn: "emulatorjs/bios/saturn_bios.bin?sha256=3df8ca51aea8b43d00a2a606b5ffa858ea5256538b5568c7c7a8e5c95a930e91",
+};
+
+const FDS_BIOS_PATH = "emulatorjs/bios/disksys.rom";
+
+/**
+ * The BIOS a player starts `core` with: the bundled FreeDiskSysROM for a
+ * Famicom Disk System game, else the core's own BIOS, if it has one. The Test
+ * player and the boot check MUST start a game the same way.
+ */
+const emulatorBiosUrl = (core: string, isFds: boolean): string | undefined => {
+  const path = isFds ? FDS_BIOS_PATH : CORE_BIOS_PATHS[core];
+  return path ? emulatorAssetUrl(path) : undefined;
+};
+
 export {
   coreReadsChd,
+  emulatorAssetUrl,
+  emulatorBiosUrl,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
