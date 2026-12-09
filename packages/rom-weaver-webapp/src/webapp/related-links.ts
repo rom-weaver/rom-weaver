@@ -3,7 +3,7 @@ import type { CreatorMode } from "./app-routes.ts";
 import type { WORKFLOW_ENTRY_ROUTES } from "./workflow-seo.mjs";
 import type { WebappView } from "./webapp-state-types.ts";
 
-/** One tool pointer: a tab to switch to. */
+/** One tool pointer: a tab to switch to. The renderers mark alpha views from ALPHA_WORKFLOW_VIEWS. */
 type RelatedToolLink = {
   entry?: keyof typeof WORKFLOW_ENTRY_ROUTES;
   /** Create mode the link requests with `?mode=`. */

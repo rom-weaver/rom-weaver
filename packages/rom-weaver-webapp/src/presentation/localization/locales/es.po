@@ -810,6 +810,11 @@ msgstr "Todos los sistemas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.tools.alpha"
+msgstr "Alfa"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.playlistBody1"
 msgstr "Una lista .m3u enumera en orden los discos de un juego multidisco. Emuladores como RetroArch la leen para que puedas cambiar de disco."
 
@@ -1127,6 +1132,11 @@ msgstr "Antes de añadir una ROM, Identificar permite buscar por nombre del jueg
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.section.behavior"
 msgstr "Comportamiento"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.tools.beta"
+msgstr "Beta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2520,6 +2530,11 @@ msgstr "Suelta los discos de un juego"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.dropFor"
+msgstr "Suelta tu partida guardada de {game}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.dumpStatus"
 msgstr "Estado del volcado"
 
@@ -2632,6 +2647,11 @@ msgstr "Partidas del emulador y archivos que guarda este navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.detailEmulatorFile"
 msgstr "EmulatorJS: {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsEnabled"
+msgstr "Activar herramientas alfa"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3892,11 +3912,6 @@ msgstr "Todavía ningún juego puede generar una partida nueva."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.noMatch"
 msgstr "Ningún juego coincide."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.dropFor"
-msgstr "Suelta tu partida guardada de {game}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5292,11 +5307,6 @@ msgstr "Restablecer {label}"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.resetAll"
 msgstr "Restablecer todo"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.undoReset"
-msgstr "Deshacer restablecimiento"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6732,6 +6742,11 @@ msgstr "Deshacer parches PPF"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.undoReplacement"
 msgstr "Deshacer reemplazo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.undoReset"
+msgstr "Deshacer restablecimiento"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

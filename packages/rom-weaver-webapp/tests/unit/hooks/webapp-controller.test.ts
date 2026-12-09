@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { getDefaultSettings } from "../../../src/webapp/settings/settings-schema.ts";
 import { setThemePreference } from "../../../src/webapp/theme.ts";
-import { matchAppRoute } from "../../../src/webapp/app-routes.ts";
+import { ALPHA_WORKFLOW_VIEWS, matchAppRoute } from "../../../src/webapp/app-routes.ts";
 import { createWebappRootController } from "../../../src/webapp/webapp-controller.ts";
 
 const appBase = vi.hoisted(() => ({ path: "/" }));
@@ -106,6 +106,43 @@ describe("createWebappRootController over the vanilla store", () => {
     const controller = createController();
     expect(controller.getState().currentView).toBe("ppf-undo");
     expect(window.location.pathname).toBe("/ppf-undo");
+  });
+
+  // No view is alpha right now, so these tests gate Save Editor for their duration.
+  const gateSaveEditorAsAlpha = () => {
+    (ALPHA_WORKFLOW_VIEWS as Set<string>).add("save-editor");
+    onTestFinished(() => (ALPHA_WORKFLOW_VIEWS as Set<string>).delete("save-editor"));
+  };
+
+  it("keeps Identify available while gating alpha workflows", () => {
+    gateSaveEditorAsAlpha();
+    const controller = createController();
+    expect(controller.selectView("identify")).toBe("identify");
+    expect(controller.selectView("save-editor")).toBe("patcher");
+    expect(controller.getState().currentView).toBe("patcher");
+
+    controller.updateDraftSetting("alphaToolsEnabled", true);
+    expect(controller.saveDraftSettings()).toBe(true);
+    expect(controller.selectView("save-editor")).toBe("save-editor");
+    expect(controller.getState().currentView).toBe("save-editor");
+
+    controller.updateDraftSetting("alphaToolsEnabled", false);
+    expect(controller.saveDraftSettings()).toBe(true);
+    expect(controller.getState().currentView).toBe("patcher");
+    expect(controller.selectView("save-editor")).toBe("patcher");
+  });
+
+  it("keeps a direct alpha route when an unrelated setting changes", () => {
+    gateSaveEditorAsAlpha();
+    window.history.replaceState({}, "", "/rom-save-editor");
+    const controller = createController();
+    controller.updateDraftSetting("alphaToolsEnabled", true);
+    expect(controller.saveDraftSettings()).toBe(true);
+
+    controller.setOnboardingEnabled(false);
+
+    expect(controller.getState().currentView).toBe("save-editor");
+    expect(window.location.pathname).toBe("/rom-save-editor");
   });
 
   it("keeps a direct Save Editor route when an unrelated setting changes", () => {

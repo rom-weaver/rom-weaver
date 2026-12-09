@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement, useLayoutEffect } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { GUIDED_SAMPLE_START_EVENT } from "../../src/public/react/guided-sample-start.ts";
 import type { ServiceWorkerCacheState } from "../../src/webapp/pwa/service-worker-cache-state.ts";
 import {
@@ -159,6 +159,7 @@ const withListenerTracking = async (load: () => Promise<void>) => {
 };
 
 const loadWebapp = async (options?: {
+  alphaTools?: boolean;
   offlineCopy?: boolean;
   notFound?: boolean;
   prerendered?: boolean;
@@ -171,6 +172,7 @@ const loadWebapp = async (options?: {
   document.documentElement.dataset.page = options?.notFound ? "not-found" : "app";
   if (options?.servedView) document.documentElement.dataset.view = options.servedView;
   else delete document.documentElement.dataset.view;
+  document.documentElement.dataset.alphaToolsEnabled = options?.alphaTools ? "true" : "false";
   document.documentElement.dataset.offlineCopyEnabled = options?.offlineCopy === false ? "false" : "true";
   document.body.innerHTML = `<div id="webapp-root" aria-busy="true">${
     options?.prerendered ? '<div id="shell"></div>' : ""
@@ -253,11 +255,11 @@ describe("boot", () => {
   });
 
   it("hydrates the prerendered shell with the served document's view and settings", async () => {
-    await loadWebapp({ offlineCopy: false, prerendered: true, url: "/create-rom-patch" });
+    await loadWebapp({ alphaTools: true, prerendered: true, url: "/create-rom-patch" });
 
     const hydrationProps = mocks.renders[0];
     expect(hydrationProps?.state.currentView).toBe("creator");
-    expect(hydrationProps?.state.settings.offlineCopyEnabled).toBe(false);
+    expect(hydrationProps?.state.settings.alphaToolsEnabled).toBe(true);
     expect(hydrationProps?.state.startup).toEqual({ message: "", status: "ready" });
     expect(hydrationProps?.urlSession).toBeNull();
     expect(hydrationProps?.pageUpdate.ready).toBe(false);
@@ -1051,15 +1053,19 @@ describe("routing", () => {
     expect(latest().state.currentView).toBe("creator");
   });
 
-  it("opens Save Editor from the address bar after a navigation", async () => {
+  it("rewrites the address bar when the requested view is unavailable", async () => {
     await loadWebapp();
+    // No view is alpha right now, so gate one for the duration of the test.
+    const { ALPHA_WORKFLOW_VIEWS } = await import("../../src/webapp/app-routes.ts");
+    (ALPHA_WORKFLOW_VIEWS as Set<string>).add("save-editor");
+    onTestFinished(() => (ALPHA_WORKFLOW_VIEWS as Set<string>).delete("save-editor"));
 
     window.history.pushState({}, "", "/rom-save-editor");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await flush();
 
-    expect(latest().state.currentView).toBe("save-editor");
-    expect(window.location.pathname).toBe("/rom-save-editor");
+    expect(latest().state.currentView).toBe("patcher");
+    expect(window.location.pathname).toBe("/apply-rom-patches");
   });
 
   it("starts the guide named in the address bar after a navigation", async () => {

@@ -626,6 +626,17 @@
   gap: var(--sp-m);
   min-width: 0;
 }
+/* The page's own Beta mark, beside the first step's title. */
+.rw-app .save-editor-beta {
+  padding: 1px 8px;
+  margin-inline-start: 4px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  vertical-align: middle;
+  color: var(--thread-text);
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+}
 /* Slot tabs and the property search share one row; the search takes what the tabs leave. */
 .rw-app .save-editor-toolbar {
   display: flex;

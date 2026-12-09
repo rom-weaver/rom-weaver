@@ -77,6 +77,7 @@ describe("SettingsPanel sections", () => {
       "#settings-log-level",
       "#settings-offline-copy-enabled",
       "#settings-onboarding-enabled",
+      "#settings-alpha-tools-enabled",
     ])
       expect(groupFor(id)).toBe(webappGroup);
 

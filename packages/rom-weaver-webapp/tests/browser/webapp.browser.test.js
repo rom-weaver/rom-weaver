@@ -610,17 +610,22 @@ test("WebappRoot mounts the full workflow shell and stages archive inputs", asyn
   await expect.element(page.getByText(CRC32_TEXT_REGEX)).toBeInTheDocument();
 });
 
-test("WebappRoot keeps the beta workflows out of the nav while the setting is off", async () => {
+test("WebappRoot lists every workflow in the nav, with Beta on Save Editor", async () => {
   mountWebappRoot();
   // The dock keeps its four workflow slots, then Menu, at every setting.
   await expect
     .poll(() => [...document.querySelectorAll(".dock .dock-tab")].map((tab) => tab.textContent))
     .toEqual(["Apply", "Create", "Identify", "Test", "Menu"]);
   expect(navRow("PPF undo")).toBeTruthy();
-  // Every workflow is always listed.
+  expect(navRow("PPF undo").querySelector(".nav-alpha")).toBeNull();
+  // Trim and Make playlist are regular workflows: always listed, no chip. Save Editor is listed with a Beta chip.
   expect(navRow("Trim")).toBeTruthy();
+  expect(navRow("Trim").querySelector(".nav-alpha")).toBeNull();
   expect(navRow("Save Editor")).toBeTruthy();
+  expect(navRow("Save Editor").querySelector(".nav-beta")).not.toBeNull();
+  expect(navRow("Save Editor").querySelector(".nav-alpha")).toBeNull();
   expect(navRow("Playlist")).toBeTruthy();
+  expect(navRow("Playlist").querySelector(".nav-alpha")).toBeNull();
   expect(navRow("Identify")).toBeTruthy();
   navRow("Identify").click();
   await expect.poll(() => document.querySelector("#identify-input-picker") !== null).toBe(true);

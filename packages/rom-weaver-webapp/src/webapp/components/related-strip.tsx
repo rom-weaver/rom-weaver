@@ -1,4 +1,4 @@
-import { appendCreatorMode, appPathHref, VIEW_TO_ROUTE_SLUG } from "../app-routes.ts";
+import { appendCreatorMode, appPathHref, ALPHA_WORKFLOW_VIEWS, VIEW_TO_ROUTE_SLUG } from "../app-routes.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { DOC_SOURCES } from "../docs-routing.mjs";
 import { RELATED_LINKS } from "../related-links.ts";
@@ -15,6 +15,10 @@ type RelatedStripProps = {
  * "What's next" strip: up to two tool rows and one guide row. Tool rows switch
  * the app's own tab through `onSelectTab`; task and guide rows are plain links so the
  * document-level soft-navigation listener (see `webapp.ts`) picks them up.
+ *
+ * Alpha rows are marked `data-alpha` and hidden by CSS, so the markup MUST NOT
+ * branch on the alpha setting. The prerendered HTML must match every client's
+ * first render (see readHydrationAlphaToolsEnabled in webapp.ts).
  */
 const RelatedStrip = ({ entryKey, onSelectTab }: RelatedStripProps) => {
   const localizer = useUiLocalizer();
@@ -35,7 +39,7 @@ const RelatedStrip = ({ entryKey, onSelectTab }: RelatedStripProps) => {
             </>
           );
           return (
-            <li key={tool.view}>
+            <li data-alpha={ALPHA_WORKFLOW_VIEWS.has(tool.view) ? "true" : undefined} key={tool.view}>
               {tool.entry || tool.mode ? (
                 <a
                   className="related-row related-row-tool"

@@ -810,6 +810,11 @@ msgstr "All systems"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.tools.alpha"
+msgstr "Alpha"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.playlistBody1"
 msgstr "An .m3u playlist lists the discs of a multi-disc game in order. Emulators such as RetroArch read it so you can change discs."
 
@@ -1127,6 +1132,11 @@ msgstr "Before adding a ROM, Identify can search by game name or checksum. Choos
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.section.behavior"
 msgstr "Behavior"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.tools.beta"
+msgstr "Beta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2520,6 +2530,11 @@ msgstr "Drop the discs of one game"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.dropFor"
+msgstr "Drop your save for {game}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.dumpStatus"
 msgstr "Dump status"
 
@@ -2632,6 +2647,11 @@ msgstr "Emulator saves and the files this browser keeps."
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.detailEmulatorFile"
 msgstr "EmulatorJS: {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsEnabled"
+msgstr "Enable alpha tools"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3892,11 +3912,6 @@ msgstr "No games can generate a fresh save yet."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.noMatch"
 msgstr "No games match."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.dropFor"
-msgstr "Drop your save for {game}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5292,11 +5307,6 @@ msgstr "Reset {label}"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.resetAll"
 msgstr "Reset all"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.undoReset"
-msgstr "Undo reset"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6732,6 +6742,11 @@ msgstr "Undo PPF patches"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.undoReplacement"
 msgstr "Undo replacement"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.undoReset"
+msgstr "Undo reset"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

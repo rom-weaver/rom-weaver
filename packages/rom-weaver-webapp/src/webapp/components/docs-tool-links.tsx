@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { RELATED_LINKS } from "../related-links.ts";
-import { appendCreatorMode, appPathHref, VIEW_TO_ROUTE_SLUG } from "../app-routes.ts";
+import { appendCreatorMode, appPathHref, ALPHA_WORKFLOW_VIEWS, VIEW_TO_ROUTE_SLUG } from "../app-routes.ts";
 import { useAppBaseUrl } from "../use-app-base-url.ts";
 
 const DocsToolLinks = ({ slug }: { slug: string }) => {
@@ -15,7 +15,8 @@ const DocsToolLinks = ({ slug }: { slug: string }) => {
       <span className="related-hint">{label}</span>
       <ul>
         {tools.map((tool) => (
-          <li key={tool.view}>
+          // Keep alpha links in the static markup; CSS follows the boot-time setting.
+          <li data-alpha={ALPHA_WORKFLOW_VIEWS.has(tool.view) ? "true" : undefined} key={tool.view}>
             <a
               className="btn ghost docs-tool"
               href={appendCreatorMode(appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl), tool.mode)}

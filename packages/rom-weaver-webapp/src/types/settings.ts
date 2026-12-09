@@ -39,6 +39,7 @@ type LoggingSettings = {
 };
 
 type CommonSettings = {
+  alphaToolsEnabled?: boolean;
   byteUnits?: ByteUnitSystem;
   defaultCompression?: DefaultCompression;
   emulatorSaveStorageEnabled?: boolean;

@@ -529,6 +529,8 @@ const PRERENDERED_VIEWS = new Set<WebappView>([
 const readHydrationView = (): WebappView =>
   PRERENDERED_VIEWS.has(servedDocumentView) ? servedDocumentView : "patcher";
 
+const readHydrationAlphaToolsEnabled = (): boolean => document.documentElement.dataset.alphaToolsEnabled === "true";
+
 const renderWebappRoot = (): undefined => {
   // Suppress all renders (including reactive ones from the service worker state machine) while the boot
   // gate is closed, so the un-isolated first document stays on the static background until the SW reload.
@@ -562,6 +564,7 @@ const renderWebappRoot = (): undefined => {
   const hydrationSettings = shouldHydrate
     ? {
         ...getDefaultSettings(),
+        alphaToolsEnabled: readHydrationAlphaToolsEnabled(),
         language: document.documentElement.lang || "en",
         // index.html also paints the runtime chip from this flag, so the first client render must agree.
         offlineCopyEnabled: document.documentElement.dataset.offlineCopyEnabled !== "false",
@@ -717,6 +720,9 @@ const disposeWebMcp = installWebMcp({
     return { currentView, patcherSession };
   },
   getRevision: () => JSON.stringify(webappController.getState().settings),
+  openAlphaWorkflow: (view) => {
+    webappController.selectView(view, { allowDisabledAlpha: true });
+  },
   confirmAction: requestAgentApproval,
 });
 if (import.meta.hot) import.meta.hot.dispose(disposeWebMcp);
