@@ -7,46 +7,46 @@ import type { SaveGameDefinition } from "../../wasm/generated/rom-weaver-rust-ty
 
 type BrowseFilter = { query: string; system: string };
 
-type GameChoice = { fileOneId: string | null; id: string; name: string; platform: string; searchText: string };
+type GameFile = { id: string; number: number };
 
-const FILE_ONE_SUFFIX = / \(File 1\)$/;
+/** One browsable game: the profile that edits every file, if any, and one profile per file. */
+type GameChoice = {
+  allFilesId: string | null;
+  files: GameFile[];
+  name: string;
+  platform: string;
+  searchText: string;
+};
 
 /** The lowercase text a search matches is built once per game, not per keystroke. */
-const newChoice = ({ id, name, platform }: { id: string; name: string; platform: string }): GameChoice => ({
-  fileOneId: null,
-  id,
+const newChoice = (name: string, platform: string): GameChoice => ({
+  allFilesId: null,
+  files: [],
   name,
   platform,
   searchText: `${name} ${platformLabel(platform)}`.toLowerCase(),
 });
 
 /**
- * One choice per game. The catalog lists a game's File 1 profile as a separate
- * entry named "<game> (File 1)"; fold it into the game it belongs to so
- * the file scope is a choice after the game, not a second game.
+ * One choice per game. The catalog lists each file of a multi-file save as its own
+ * profile; fold those into their game, together with the game's all-files profile.
  */
 const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
-  const fileOne = new Map<string, { id: string; platform: string }>();
   const choices: GameChoice[] = [];
-  for (const entry of games) {
-    if (FILE_ONE_SUFFIX.test(entry.identity.name))
-      fileOne.set(entry.identity.name.replace(FILE_ONE_SUFFIX, ""), {
-        id: entry.identity.id,
-        platform: canonicalPlatform(entry.platform),
-      });
-    else
-      choices.push(
-        newChoice({ id: entry.identity.id, name: entry.identity.name, platform: canonicalPlatform(entry.platform) }),
-      );
+  const byName = new Map<string, GameChoice>();
+  for (const { file, identity, platform } of games) {
+    const name = file?.game ?? identity.name;
+    let choice = byName.get(name);
+    if (!choice || (!file && choice.allFilesId)) {
+      choice = newChoice(name, canonicalPlatform(platform));
+      byName.set(name, choice);
+      choices.push(choice);
+    }
+    if (file) choice.files.push({ id: identity.id, number: file.number });
+    else choice.allFilesId = identity.id;
   }
-  const grouped = choices.map((choice) => {
-    const id = fileOne.get(choice.name)?.id ?? null;
-    fileOne.delete(choice.name);
-    return { ...choice, fileOneId: id };
-  });
-  // A File 1 profile with no all-files twin stays reachable under the game's own name.
-  for (const [name, profile] of fileOne) grouped.push(newChoice({ id: profile.id, name, platform: profile.platform }));
-  return grouped;
+  for (const choice of choices) choice.files.sort((a, b) => a.number - b.number);
+  return choices;
 };
 
 const filterGames = (games: GameChoice[], system: string, needle: string) =>
@@ -104,33 +104,47 @@ type GameCardProps = { disabled: boolean; game: GameChoice; onPick: (gameId: str
 /** Memoized so a keystroke re-renders only the cards that appear, not every card that stays. */
 const GameCard = memo(({ disabled, game, onPick }: GameCardProps) => {
   const localizer = useUiLocalizer();
+  const title = (
+    <>
+      <span>{game.name}</span>
+      <span className="mono">{platformLabel(game.platform)}</span>
+    </>
+  );
+  const { allFilesId } = game;
   return (
     <div className="save-editor-pick">
-      <button
-        className="save-editor-record"
-        disabled={disabled}
-        onClick={() => onPick(game.id, game.name)}
-        type="button"
-      >
-        <span>{game.name}</span>
-        <span className="mono">{platformLabel(game.platform)}</span>
-      </button>
-      {game.fileOneId ? (
+      {allFilesId ? (
         <button
-          aria-label={`${game.name}: ${localizer.message("ui.saves.generator.fileOneOnly")}`}
-          className="btn slim ghost"
+          className="save-editor-record"
           disabled={disabled}
-          onClick={() => onPick(game.fileOneId as string, game.name)}
+          onClick={() => onPick(allFilesId, game.name)}
           type="button"
         >
-          {localizer.message("ui.saves.generator.fileOneOnly")}
+          {title}
         </button>
-      ) : null}
+      ) : (
+        <div className="save-editor-pick-title">{title}</div>
+      )}
+      {game.files.map((file) => {
+        const label = localizer.message("ui.saves.editor.file", { n: file.number });
+        return (
+          <button
+            aria-label={`${game.name}: ${label}`}
+            className="btn slim ghost"
+            disabled={disabled}
+            key={file.id}
+            onClick={() => onPick(file.id, `${game.name}, ${label}`)}
+            type="button"
+          >
+            {label}
+          </button>
+        );
+      })}
     </div>
   );
 });
 
-/** The matching games as cards; pressing one opens its editor. A game with a File 1 profile gets a second button for it. */
+/** The matching games as cards; pressing one opens its editor. A multi-file game gets one button per file. */
 const GameCardList = ({ disabled, games, onPick }: { games: GameChoice[] } & Omit<GameCardProps, "game">) => {
   const localizer = useUiLocalizer();
   if (!games.length) return null;
@@ -138,7 +152,12 @@ const GameCardList = ({ disabled, games, onPick }: { games: GameChoice[] } & Omi
     <fieldset aria-label={localizer.message("ui.saves.generator.gameLabel")} className="save-editor-records">
       <div className="save-editor-candidate-list">
         {games.map((game) => (
-          <GameCard disabled={disabled} game={game} key={game.id} onPick={onPick} />
+          <GameCard
+            disabled={disabled}
+            game={game}
+            key={game.allFilesId ?? game.files[0]?.id ?? game.name}
+            onPick={onPick}
+          />
         ))}
       </div>
     </fieldset>

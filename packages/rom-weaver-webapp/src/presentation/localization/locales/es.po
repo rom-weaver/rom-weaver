@@ -2820,11 +2820,6 @@ msgstr "Archivo {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.generator.fileOneOnly"
-msgstr "Solo el archivo 1"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "settings.byteUnits"
 msgstr "Unidades de tamaño de archivo"
 

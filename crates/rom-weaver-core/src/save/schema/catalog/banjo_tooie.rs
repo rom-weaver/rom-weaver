@@ -82,7 +82,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 format!("Banjo-Tooie (EEPROM, File {})", file + 1),
                 "nintendo-64".into(),
                 2048,
-            )
+            ).file_of("Banjo-Tooie (EEPROM)", file + 1)
         })
         .collect();
     build(games, BTreeMap::new(), true)

@@ -277,7 +277,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 format!("Donkey Kong 64 (EEPROM, File {})", file + 1),
                 "nintendo-64".into(),
                 2048,
-            )
+            ).file_of("Donkey Kong 64 (EEPROM)", file + 1)
         })
         .collect();
     build(games, BTreeMap::new(), true)

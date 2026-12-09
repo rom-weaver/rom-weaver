@@ -30,7 +30,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 }] }), save_format: Some("n64_sram_32k".into()), ..Default::default()
             },
             ..GameDefinition::new(format!("zelda-ocarina-of-time-canonical-sram-file-{}", slot + 1),
-                format!("The Legend of Zelda: Ocarina of Time (SRAM, File {})", slot + 1), "nintendo-64".into(), 32768)
+                format!("The Legend of Zelda: Ocarina of Time (SRAM, File {})", slot + 1), "nintendo-64".into(), 32768).file_of("The Legend of Zelda: Ocarina of Time (SRAM)", slot + 1)
         }
     }).collect();
     build(games, BTreeMap::new(), true)

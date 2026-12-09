@@ -572,6 +572,7 @@
   align-items: stretch;
 }
 .rw-app .save-editor-candidate,
+.rw-app .save-editor-pick-title,
 .rw-app .save-editor-record {
   display: grid;
   gap: 1px;
@@ -583,6 +584,7 @@
   border-radius: var(--r-s);
 }
 .rw-app .save-editor-candidate .mono,
+.rw-app .save-editor-pick-title .mono,
 .rw-app .save-editor-record .mono {
   font-size: 0.72rem;
   font-weight: 400;

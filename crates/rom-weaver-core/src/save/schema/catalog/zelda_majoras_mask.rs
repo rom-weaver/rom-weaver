@@ -605,7 +605,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 format!("The Legend of Zelda: Majora's Mask (FlashRAM, File {})", slot + 1),
                 "nintendo-64".into(),
                 FLASH_SIZE,
-            )
+            ).file_of("The Legend of Zelda: Majora's Mask (FlashRAM)", slot + 1)
         }
     });
     // The ZELDA3 signature and checksum identify the game, so a dump is recognized unselected.

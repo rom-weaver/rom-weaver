@@ -37,9 +37,10 @@ use tracing::trace;
 
 use super::{
     SaveConstraint, SaveDetectionInput, SaveDocument, SaveEdit, SaveEditResult, SaveField,
-    SaveFieldKind, SaveGameCandidate, SaveGameDefinition, SaveGameIdentity, SaveIntegrity,
-    SaveIntegrityIssue, SaveIntegrityState, SaveRecognition, SaveRecognitionConfidence,
-    SaveRecognitionOutcome, SaveRecognitionReason, SaveSection, SaveValue, validate_save_edits,
+    SaveFieldKind, SaveGameCandidate, SaveGameDefinition, SaveGameFile, SaveGameIdentity,
+    SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState, SaveRecognition,
+    SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason, SaveSection,
+    SaveValue, validate_save_edits,
 };
 use crate::{Result, RomWeaverError, ValidationCodeError};
 
@@ -290,6 +291,8 @@ pub struct GameDefinition {
     pub mirrors: Vec<MirrorDefinition>,
     pub generation: Option<GenerationDefinition>,
     pub runtime: runtime::Runtime,
+    /// Set when this profile edits one file of a multi-file save.
+    pub file: Option<SaveGameFile>,
 }
 
 #[derive(Clone, Debug)]
@@ -422,6 +425,7 @@ struct GameSchema {
     mirrors: Vec<Mirror>,
     generation: Option<Generation>,
     runtime: runtime::Runtime,
+    file: Option<SaveGameFile>,
 }
 
 #[derive(Clone, Debug)]
@@ -584,6 +588,7 @@ impl GameSchema {
             mirrors,
             generation,
             runtime: raw.runtime,
+            file: raw.file,
         })
     }
 
@@ -636,6 +641,7 @@ impl GameSchema {
                 .map(|size| size as u32)
                 .collect(),
             known_rom_sha1: self.runtime.known_rom_sha1.clone(),
+            file: self.file.clone(),
             checksum_sizes: self.runtime.checksum_sizes.clone(),
         }
     }
@@ -1989,7 +1995,19 @@ impl GameDefinition {
             mirrors: Vec::new(),
             generation: None,
             runtime: runtime::Runtime::default(),
+            file: None,
         }
+    }
+
+    pub fn file_of(mut self, game: &str, number: impl TryInto<u8>) -> Self {
+        let Ok(number) = number.try_into() else {
+            panic!("save file numbers fit in a byte");
+        };
+        self.file = Some(SaveGameFile {
+            game: game.into(),
+            number,
+        });
+        self
     }
 }
 impl FieldDefinition {

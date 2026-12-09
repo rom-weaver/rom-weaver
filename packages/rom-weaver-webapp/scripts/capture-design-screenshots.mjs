@@ -122,7 +122,7 @@ const prepareScreenshot = async (page, name) => {
   }
   if (name === "save-editor") {
     await page.getByRole("button", { name: "Find & browse", exact: true }).click();
-    await page.getByRole("button", { name: /^The Legend of Zelda: A Link to the Past(?!: File 1 only)/ }).click();
+    await page.getByRole("button", { name: /^The Legend of Zelda: A Link to the Past(?!: File \d)/ }).click();
     await page.getByRole("searchbox", { name: "Find a property" }).fill("player name");
     await page.getByRole("textbox", { name: "File 1 player name" }).fill("HERO");
     await page.getByRole("button", { name: "Preview changes", exact: true }).click();
