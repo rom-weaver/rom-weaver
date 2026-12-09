@@ -29,9 +29,11 @@ jobs:
         with:
           variant: dev
 
+      # binaryen: the service-worker verify step's preview gate builds the
+      # production module, which needs wasm-opt; the dev build does not.
       - uses: ./.github/actions/setup-build-env
         with:
-          tools: node rust
+          tools: node rust binaryen
           apt-packages: cmake ninja-build pkg-config clang libclang-dev
           rust-targets: wasm32-wasip1-threads
           wasi-sdk: "true"
