@@ -1,6 +1,8 @@
-# Compress ISO or BIN/CUE to CHD online
+# Convert ISO or BIN/CUE to CHD online
 
 Compress ISO or BIN/CUE disc images to CHD locally in your browser. Use this CHD converter without uploads or an account.
+
+<a id="compress-iso-or-bincue-to-chd-online"></a>
 
 <!-- START doctoc -->
 ## Table of contents

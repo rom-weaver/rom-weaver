@@ -1,6 +1,8 @@
-# Compress ISO to RVZ online
+# Convert ISO to RVZ online
 
 Compress a GameCube or Wii ISO to RVZ with local browser compression. Use this RVZ converter without uploads or an account.
+
+<a id="compress-iso-to-rvz-online"></a>
 
 <!-- START doctoc -->
 ## Table of contents
