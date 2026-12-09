@@ -40,7 +40,9 @@ const MEMORY_CARD_FRAME_SIZE: usize = 0x80;
 // PS3 `.psv` and PSP `.vmp` PlayStation exports carry a salted HMAC-SHA1
 // signature. The key derivation and the signed ranges follow
 // `generateHash`, `psv_verify`, and `vmp_resign` in bucanero/apollo-ps3
-// (source/psv_resign.c, commit 4d0bb83d2011048a23f652259d241bf6c3395d60).
+// (source/psv_resign.c, commit 4d0bb83d2011048a23f652259d241bf6c3395d60,
+// GPL-3.0, see LICENSE-APOLLO-PS3), which credits ps3-psvresigner by
+// @dots_tb with help from the CBPS.
 // Game Tools Collection only reads these files and never re-signs them.
 const PSV_MAGIC: &[u8] = b"\0VSP";
 const PSV_HEADER_SIZE: usize = 0x84;
