@@ -328,7 +328,7 @@ impl GameSchema {
         }
         let candidate = SaveGameCandidate {
             identity: self.identity(),
-            platform: self.definition().platform,
+            platform: self.platform.clone(),
             confidence: if incomplete {
                 config.incomplete_confidence.unwrap_or(config.confidence)
             } else {

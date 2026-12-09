@@ -93,10 +93,22 @@ const documentResult = () => ({
 
 const recognized = () => ({
   recognition: {
-    candidates: [{ confidence: "high", identity: { family: "gen3", id: "pokemon-ruby", name: "Ruby" }, reasons: [] }],
+    candidates: [
+      {
+        confidence: "high",
+        identity: { family: "gen3", id: "pokemon-ruby", name: "Ruby" },
+        platform: "game-boy-advance",
+        reasons: [],
+      },
+    ],
     outcome: {
       recognized: {
-        candidate: { confidence: "high", identity: { family: "gen3", id: "pokemon-ruby", name: "Ruby" }, reasons: [] },
+        candidate: {
+          confidence: "high",
+          identity: { family: "gen3", id: "pokemon-ruby", name: "Ruby" },
+          platform: "game-boy-advance",
+          reasons: [],
+        },
       },
     },
     reasons: [],
@@ -359,8 +371,18 @@ test("shows unsupported and ambiguous recognition states", async () => {
   mocks.identifySave.mockResolvedValueOnce({
     recognition: {
       candidates: [
-        { confidence: "medium", identity: { family: "gen3", id: "ruby", name: "Ruby" }, reasons: [] },
-        { confidence: "medium", identity: { family: "gen3", id: "sapphire", name: "Sapphire" }, reasons: [] },
+        {
+          confidence: "medium",
+          identity: { family: "gen3", id: "ruby", name: "Ruby" },
+          platform: "game-boy-advance",
+          reasons: [],
+        },
+        {
+          confidence: "medium",
+          identity: { family: "gen3", id: "sapphire", name: "Sapphire" },
+          platform: "game-boy-advance",
+          reasons: [],
+        },
       ],
       outcome: { ambiguous: { candidates: [] } },
       reasons: [],
