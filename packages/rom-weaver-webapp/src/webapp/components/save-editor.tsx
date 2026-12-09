@@ -1193,7 +1193,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                   type="button"
                 >
                   <span>{candidate.identity.name}</span>
-                  <span className="mono">{candidate.identity.family}</span>
+                  <span className="mono">{platformLabel(candidate.platform)}</span>
                 </button>
               ))}
             </div>

@@ -105,6 +105,8 @@ pub enum SaveRecognitionReason {
 #[serde(rename_all = "snake_case")]
 pub struct SaveGameCandidate {
     pub identity: SaveGameIdentity,
+    /// The game's platform id, as in [`SaveGameDefinition::platform`].
+    pub platform: String,
     pub confidence: SaveRecognitionConfidence,
     pub reasons: Vec<SaveRecognitionReason>,
 }

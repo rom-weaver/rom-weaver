@@ -2118,6 +2118,28 @@ fn game_pokemon_silver() -> GameDefinition {
     game
 }
 
+/// Japanese Gold and Silver put their main copy where English Crystal does, with the same
+/// length and checksum, but keep the backup copy at 0x7209 with its checksum at 0x7F0D.
+/// English Crystal rejects a save holding that valid backup.
+fn is_not_japanese_gold_silver() -> rules::Condition {
+    const BACKUP_SENTINEL: usize = 0x7208;
+    const BACKUP_START: usize = 0x7209;
+    const BACKUP_LENGTH: usize = 2938;
+    const BACKUP_CHECKSUM: usize = 0x7F0D;
+    rules::Condition::new(|bytes| {
+        let (Some(block), Some(stored)) = (
+            bytes.get(BACKUP_START..BACKUP_START + BACKUP_LENGTH),
+            bytes.get(BACKUP_CHECKSUM..BACKUP_CHECKSUM + 2),
+        ) else {
+            return Ok(true);
+        };
+        let sum = block
+            .iter()
+            .fold(0u16, |sum, byte| sum.wrapping_add(u16::from(*byte)));
+        Ok(!(bytes[BACKUP_SENTINEL] == 99 && sum == u16::from_le_bytes([stored[0], stored[1]])))
+    })
+}
+
 fn game_pokemon_crystal() -> GameDefinition {
     let mut game = default();
     game.id = "pokemon-crystal".into();
@@ -2209,7 +2231,7 @@ fn game_pokemon_crystal() -> GameDefinition {
                             ..ChecksumDefinition::new(ChecksumAlgorithm::Add16Le, 11533)
                         }],
                         repairs: vec![],
-                        predicates: vec![],
+                        predicates: vec![is_not_japanese_gold_silver()],
                         sections: vec![layout::FixedSection {
                             id: 0,
                             physical_offset: 8201,
@@ -2245,7 +2267,7 @@ fn game_pokemon_crystal() -> GameDefinition {
                             ..ChecksumDefinition::new(ChecksumAlgorithm::Add16Le, 7949)
                         }],
                         repairs: vec![],
-                        predicates: vec![],
+                        predicates: vec![is_not_japanese_gold_silver()],
                         sections: vec![layout::FixedSection {
                             id: 1,
                             physical_offset: 4617,

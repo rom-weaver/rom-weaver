@@ -961,8 +961,8 @@ describe("SaveEditor", () => {
     identifySave.mockResolvedValueOnce({
       recognition: {
         candidates: [
-          { identity: { family: "a", id: "a", name: "A" } },
-          { identity: { family: "b", id: "b", name: "B" } },
+          { identity: { family: "schema-v1", id: "a", name: "A" }, platform: "saturn" },
+          { identity: { family: "schema-v1", id: "b", name: "B" }, platform: "nintendo-64" },
         ],
         outcome: { ambiguous: {} },
       },
@@ -972,6 +972,9 @@ describe("SaveEditor", () => {
     if (!(input instanceof HTMLInputElement)) throw new Error("save input missing");
     fireEvent.change(input, { target: { files: [new File(["save"], "ambiguous.sav")] } });
     await waitFor(() => expect(screen.getByText("Choose the game format")).toBeTruthy());
+    expect(screen.getByRole("button", { name: "A Saturn" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "B Nintendo 64" })).toBeTruthy();
+    expect(screen.queryByText("schema-v1")).toBeNull();
 
     identifySave.mockResolvedValueOnce({
       containerName: "DeSmuME save (.dsv)",

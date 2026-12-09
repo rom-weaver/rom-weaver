@@ -641,7 +641,11 @@ export type SaveRecognitionConfidence = "low" | "medium" | "high";
 
 export type SaveRecognitionReason = "checksum_valid" | "signature_valid" | "counter_uniform" | "selected_game" | "checksum_mismatch" | "missing_section" | "duplicate_section" | "invalid_signature" | "non_uniform_counter" | "wrong_size" | "unsupported_layout";
 
-export type SaveGameCandidate = { identity: SaveGameIdentity, confidence: SaveRecognitionConfidence, reasons: Array<SaveRecognitionReason>, };
+export type SaveGameCandidate = { identity: SaveGameIdentity,
+/**
+ * The game's platform id, as in [`SaveGameDefinition::platform`].
+ */
+platform: string, confidence: SaveRecognitionConfidence, reasons: Array<SaveRecognitionReason>, };
 
 export type SaveRecognitionOutcome = { "recognized": { candidate: SaveGameCandidate, } } | { "ambiguous": { candidates: Array<SaveGameCandidate>, } } | { "unsupported": { reasons: Array<SaveRecognitionReason>, } };
 
