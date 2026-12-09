@@ -389,7 +389,7 @@ Without `-o` or `--output`, `save set` writes a free sibling name such as `game-
 
 `--game GAME_ID` selects a compatible handler when recognition is ambiguous. An ID that is not in `save list-games` fails with `save_game_unsupported` and names the ID, except in `save identify`, which reports the save as unrecognized. `--rom-sha1 SHA1` supplies a known ROM identity to recognition. The SHA-1 value contains 40 hexadecimal characters.
 
-`save inspect --raw-save` adds `raw_save` to the details: the game's own save bytes as lowercase hex, without any container wrapper and, for a Nintendo 64 combined or Controller Pak set file, only the window the game edits, in the game's own byte order. A `.psv` reports its 128 KiB card.
+`save inspect --raw-save` adds `raw_save` to the details. It holds the game's own save bytes as lowercase hex, with no container wrapper. For a Nintendo 64 combined or Controller Pak set file, it holds only the window the game edits, in the game's byte order. A `.psv` reports its 128 KiB card.
 
 [Save Editor support](save-editor.md) lists the accepted game IDs, input layouts, and fields.
 

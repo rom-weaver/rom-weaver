@@ -88,7 +88,21 @@ The Generation I and II definitions use Rust loops and shared constructors for r
 
 ## Additional save editors
 
-These profiles require a game-made template. Blast Corps (Controller Pak), Castlevania (Nintendo 64), Holy Magic Century, Majora's Mask, Micro Machines 64 Turbo, Mystical Ninja 2, Rayman 2, Shining Force III, Shining the Holy Ark, Tekken 2, and Tekken 3 are recognized without a game selection; every other profile here requires explicit game selection. They expose only the fields listed here. Checksums and structural validation do not establish that a synthetic save or an arbitrary combination of field values is playable.
+These profiles require a game-made template. These games are recognized without a game selection:
+
+- Blast Corps (Controller Pak)
+- Castlevania (Nintendo 64)
+- Holy Magic Century
+- Majora's Mask
+- Micro Machines 64 Turbo
+- Mystical Ninja 2
+- Rayman 2
+- Shining Force III
+- Shining the Holy Ark
+- Tekken 2
+- Tekken 3
+
+Every other profile here requires explicit game selection. They expose only the fields listed here. Checksums and structural validation do not establish that a synthetic save or an arbitrary combination of field values is playable.
 
 | Games | Profiles | Accepted storage | Editable scope |
 | --- | ---: | --- | --- |
@@ -147,9 +161,11 @@ These profiles require a game-made template. Blast Corps (Controller Pak), Castl
 | Azure Dreams | 1 | Raw 8 KiB Game Boy Color save, Europe/USA/Japan | Playtime, adventures, and funds in initialized slots, with save preview copies |
 | Castlevania: Portrait of Ruin | 1 | Raw 64 KiB DS save, Europe/USA/Japan | Gold, difficulty, playtime, and cleared marker in initialized slots, with save preview copies |
 
-Nintendo 64 saves also open from the files emulators write. A Mupen64Plus `.mpk` is four 32 KiB Controller Paks back to back, and a libretro Mupen64Plus-Next `.srm` is EEPROM (0x800), four Controller Paks, SRAM (0x8000) and FlashRAM (0x20000), 296,960 bytes ([`libretro_memory.h`](https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro_memory.h)). A profile reads and writes only its own device's bytes, in the first pak that holds its note; every other byte stays as it was. A 32 KiB `.sra` whose 32-bit words are byte-reversed is read and written back in that order when it is not valid as stored.
+Nintendo 64 saves also open from the files emulators write. A Mupen64Plus `.mpk` is four 32 KiB Controller Paks back to back. A libretro Mupen64Plus-Next `.srm` is 296,960 bytes: EEPROM (0x800), four Controller Paks, SRAM (0x8000), and FlashRAM (0x20000) ([`libretro_memory.h`](https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro_memory.h)). A profile reads and writes only its own device's bytes, in the first pak that holds its note. Every other byte stays as it was. A 32 KiB `.sra` with byte-reversed 32-bit words is read and written back in that order. This applies when it is not valid as stored.
 
-The additional save editors table lists 57 titles and 1219 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects an exact product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile and accepts only five contiguous, ascending blocks; other multi-block saves and PC ports remain unsupported. A PS3 `.psv` export of a single-block save opens through the container layer, like the card wrappers. DexDrive and Virtual Game Station card wrappers, and PS3 `.psv` and PSP `.vmp` exports, are preserved by the existing container layer.
+The additional save editors table lists 57 titles and 1219 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects an exact product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
+
+The existing container layer opens and preserves card wrappers and exports. These are DexDrive and Virtual Game Station card wrappers, and PS3 `.psv` and PSP `.vmp` exports. A PS3 `.psv` export of a single-block save opens like the card wrappers.
 
 Mystical Ninja 2 Starring Goemon covers the Japanese cartridge-SRAM layout from [Game Tools Collection revision `15d71340c3f1717745139c2e0774510cd37dfbdd`](https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd/src/lib/templates/mystical-ninja-2-starring-goemon/saveEditor). This module's Japan profiles cover only that layout. The USA and Europe Controller Pak profiles follow [revision `ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/mystical-ninja-2-starring-goemon/saveEditor); the note sizes (0x700 raw, 0x800 padded) are inferred from the slot layout, and other note sizes are rejected. Mystical Ninja Starring Goemon is covered separately.
 

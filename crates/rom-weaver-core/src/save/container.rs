@@ -386,9 +386,9 @@ fn parse_fixed_header(
     })
 }
 
-/// A PS3 `.psv` holding one PS1 save: the payload after the header is the
-/// save's 8 KiB blocks, and the header holds the directory data (size and
-/// product code) that a card would keep in its directory.
+/// A PS3 `.psv` holding one PS1 save. The payload after the header is the
+/// save's 8 KiB blocks. The header holds the size and product code that a
+/// card would keep in its directory.
 fn parse_psv(bytes: &[u8]) -> Option<SaveContainer> {
     if !bytes.starts_with(PSV_MAGIC) || bytes.len() < PSV_HEADER_SIZE {
         return None;
@@ -452,9 +452,9 @@ fn signature_warnings(bytes: &[u8], signature: Ps1Signature) -> Vec<String> {
     ]
 }
 
-/// A 128 KiB card holding the `.psv` payload from block 1, with the directory
-/// entry the PS3 would have taken from the header, no broken sectors, and every
-/// other frame free.
+/// A 128 KiB card holding the `.psv` payload from block 1. Its directory entry
+/// comes from the header the PS3 would have used. It has no broken sectors,
+/// and every other frame is free.
 fn psv_card(payload: &[u8], product: &[u8]) -> Vec<u8> {
     let blocks = payload.len() / MEMORY_CARD_BLOCK_SIZE;
     let mut card = vec![0u8; MEMORY_CARD_SIZE];
@@ -500,8 +500,8 @@ fn link_for(blocks: usize, block: usize) -> u16 {
     }
 }
 
-/// Signs `bytes` with the signature field zeroed: HMAC-SHA1 keyed by a salt
-/// that is derived from the 20-byte seed stored in the header.
+/// Signs `bytes` with the signature field zeroed, using HMAC-SHA1.
+/// The key is a salt derived from the 20-byte seed stored in the header.
 fn ps1_signature(bytes: &[u8], signature: Ps1Signature) -> [u8; PS1_SIGNATURE_SIZE] {
     let seed = &bytes[signature.seed..signature.seed + PS1_SIGNATURE_SIZE];
     let cipher = Aes128::new(&PS1_SIGNATURE_KEY.into());

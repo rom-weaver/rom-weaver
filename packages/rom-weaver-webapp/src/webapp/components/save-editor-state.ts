@@ -11,14 +11,14 @@ export const useResetSnapshot = () => {
   return { forget, remember: setSnapshot, snapshot };
 };
 
-/** The undo action for a reset: only while the reset values are kept and no edit has been made since. */
+/** The undo action for a reset. It exists only while the reset values are kept and no edit has been made since. */
 export const undoResetAction = (
   snapshot: SaveValues | null,
   pendingCount: number,
   restore: (values: SaveValues) => void,
 ) => (snapshot && pendingCount === 0 ? () => restore(snapshot) : undefined);
 
-/** A game picked in Find & browse that cannot start a fresh save: the next dropped save opens with this profile. */
+/** A game picked in Find & browse that cannot start a fresh save. The next dropped save opens with this profile. */
 export const useRequestedProfile = () => {
   const [requested, setRequested] = useState<RequestedProfile | null>(null);
   const clear = useCallback(() => setRequested(null), []);

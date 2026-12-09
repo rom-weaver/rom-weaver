@@ -203,7 +203,7 @@ test("changes a bounded number with the buttons, the slider keys, and typed shor
   await expect.element(money).toHaveValue("5,001");
   await page.getByRole("button", { name: "Lower Money by 1" }).click();
   await expect.element(money).toHaveValue("5,000");
-  /* Money spans 999,999 steps: too many for a slider a thumb can aim, so only the number box shows. */
+  /* Money spans 999,999 steps. A slider cannot aim at that many, so only the number box shows. */
   expect(page.getByRole("slider", { name: "Money slider" }).elements()).toHaveLength(0);
   const coins = page.getByLabelText("Coins", { exact: true });
   const slider = page.getByRole("slider", { name: "Coins slider" });

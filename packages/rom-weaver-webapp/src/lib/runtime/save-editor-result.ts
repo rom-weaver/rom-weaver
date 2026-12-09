@@ -22,7 +22,7 @@ type SaveEditorResult = {
   field?: SaveField;
   schema?: unknown;
   saveSize?: number;
-  /** The game's own save bytes (no wrapper, one device window), present when the inspect asked for them. */
+  /** The game's own save bytes, with no wrapper and one device window. Present only when the inspect asked for them. */
   rawSave?: Uint8Array;
   potentialFormat?: string;
   /** The wrapper around the raw save (GameShark SP, DeSmuME, DexDrive, VGS), when one was found. */

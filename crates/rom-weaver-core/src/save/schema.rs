@@ -132,8 +132,8 @@ impl SchemaSaveHandler {
         let Some(windowed) = self.game.recognition_window(input) else {
             return unsupported(SaveRecognitionReason::UnsupportedLayout);
         };
-        // An owned window means the Controller Pak note serial or the Saturn backup RAM file name was
-        // found, which names the game by itself; pass-through raw bytes carry no such evidence.
+        // An owned window means a note serial or backup RAM file name was found.
+        // That names the game by itself. Pass-through raw bytes carry no such evidence.
         let container_match = matches!(windowed, Cow::Owned(_))
             && (self.game.runtime.controller_pak.is_some()
                 || self.game.runtime.saturn_backup_file.is_some());

@@ -476,8 +476,8 @@ impl SaveGameRegistry {
         Ok(document)
     }
 
-    /// The bytes of `game`'s own save: the wrapper removed, and for an N64 multi-device or
-    /// word-swapped file only the game's window, in the game's byte order.
+    /// The bytes of `game`'s own save, with the wrapper removed. For an N64 multi-device or
+    /// word-swapped file, only the game's window, in the game's byte order.
     pub fn raw_save(&self, input: &SaveDetectionInput, game: &SaveGameIdentity) -> Result<Vec<u8>> {
         let (_, input) = normalize_container_input(input);
         let (handler, definition) = self.handler_for(game)?;
@@ -557,12 +557,12 @@ impl SelectedN64Window {
     }
 }
 
-/// The catalog names the platform both ways.
+/// The catalog uses both ids for this platform.
 const N64_PLATFORMS: [&str; 2] = ["n64", "nintendo-64"];
 
 /// The first window of an N64 multi-device or word-swapped file that `handler` recognizes for
-/// `definition`. `None` leaves the input to the handler as it is, including a plain SRAM file the
-/// handler already recognizes.
+/// `definition`. `None` leaves the input to the handler as it is.
+/// That includes a plain SRAM file the handler already recognizes.
 fn select_n64_window(
     handler: &SchemaSaveHandler,
     definition: &SaveGameDefinition,
@@ -580,8 +580,8 @@ fn select_n64_window(
             SaveRecognitionOutcome::Recognized { .. }
         )
     };
-    // A game without signatures recognizes any bytes it is told to read, so only a clean parse
-    // shows the bytes are in the right order and place.
+    // A game without signatures recognizes any bytes it is told to read.
+    // Only a clean parse shows the bytes are in the right order and place.
     let usable = |candidate: &SaveDetectionInput| {
         recognized(candidate) && handler.parse(candidate, &definition.identity).is_ok()
     };

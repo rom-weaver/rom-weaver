@@ -583,7 +583,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                     copies: layout::Copies::Fixed { candidates }, selection: layout::Selection::FirstValid,
                     write: layout::WritePolicy::Selected, empty: Vec::new(), empty_if_no_signature: false,
                 }] }),
-                // A candidate is valid only with its ZELDA3 signature and checksum, so a valid group is the evidence.
+                // A candidate is valid only with its ZELDA3 signature and checksum.
+                // A valid group is the evidence.
                 recognition: Some(runtime::Recognition {
                     checks: Vec::new(),
                     reasons: vec![

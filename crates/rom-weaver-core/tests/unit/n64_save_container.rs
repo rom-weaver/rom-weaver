@@ -157,7 +157,8 @@ fn word_swapped_sram_is_edited_and_written_back_swapped() {
     let recognition = registry.detect(&input(swapped.clone(), None));
     assert_eq!(recognition.candidates[0].identity.id, "sram-demo");
     let edited = set_gold(&registry, swapped.clone(), "sram-demo", 0x20);
-    // Logical byte 0x104 is the first byte of a word, so it sits at the word's last position.
+    // Logical byte 0x104 is the first byte of a word.
+    // It sits at the word's last position.
     assert_eq!(changed(&swapped, &edited), vec![0x107]);
     assert_eq!(edited[0x107], 0x20);
 

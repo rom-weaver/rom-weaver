@@ -1,6 +1,6 @@
 import type { SaveGameDefinition } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 
-/** Display names for the platform ids the save catalog uses; an unlisted id shows in upper case. */
+/** Display names for the platform ids the save catalog uses. An unlisted id shows in upper case. */
 const PLATFORM_LABELS: Record<string, string> = {
   "game-boy": "Game Boy",
   "game-boy-advance": "Game Boy Advance",
@@ -15,7 +15,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   saturn: "Saturn",
   snes: "SNES",
 };
-/** The catalog spells some platforms two ways; fold the short id into the long one so a system lists once. */
+/** The catalog spells some platforms two ways. Folding the short id into the long one lists a system once. */
 const PLATFORM_ALIASES: Record<string, string> = { gba: "game-boy-advance", n64: "nintendo-64", nds: "nintendo-ds" };
 export const canonicalPlatform = (platform: string) => PLATFORM_ALIASES[platform] ?? platform;
 export const platformLabel = (platform: string) => PLATFORM_LABELS[platform] ?? platform.toUpperCase();
@@ -26,7 +26,8 @@ const N64_COMBINED_DEVICE_SIZES = [512, 2048, 32768, 131072];
 const N64_COMBINED_SRM_SIZE = 296960;
 const N64_PAK_SET_SIZE = 131072;
 
-/** Whether a profile can open a save file of this size; an N64 combined `.srm` or 4-pak `.mpk` holds each game's device as a window. */
+/** Whether a profile can open a save file of this size.
+ * An N64 combined `.srm` or 4-pak `.mpk` holds each game's device as a window. */
 export const profileFitsSaveSize = (game: SaveGameDefinition, size: number) => {
   if (game.supported_save_sizes.includes(size)) return true;
   if (canonicalPlatform(game.platform) !== "nintendo-64") return false;

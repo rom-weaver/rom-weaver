@@ -321,7 +321,8 @@ test("the real WASM command path creates and edits Super Mario World SRAM", asyn
   });
 });
 
-// Synthetic combined N64 .srm: 296,960 zero bytes with canonical big-endian Ocarina of Time SRAM at the SRAM window.
+// Synthetic combined N64 .srm: 296,960 zero bytes.
+// Canonical big-endian Ocarina of Time SRAM sits at the SRAM window.
 const COMBINED_SRM_SIZE = 296960;
 const SRAM_WINDOW_OFFSET = 0x20800;
 const buildOotCombinedSrm = () => {

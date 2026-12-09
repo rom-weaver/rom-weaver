@@ -257,7 +257,7 @@ describe("SaveEditor", () => {
     expect(onSelectTab).toHaveBeenCalledWith("test");
   });
   it("stages the game's own save for a file whose save is a window or a synthesized card", async () => {
-    // A .psv or a combined N64 .srm is shorter or longer than the save the editor shows.
+    // A .psv or combined N64 .srm differs in length from the save the editor shows.
     inspectSave.mockResolvedValueOnce({
       document: { ...documentResult([textField()]).document, save_size: 131072 },
     });

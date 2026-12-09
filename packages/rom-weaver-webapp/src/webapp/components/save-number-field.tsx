@@ -24,12 +24,9 @@ const HOLD_DELAY_MS = 450;
 const HOLD_INTERVAL_MS = 70;
 const holdMultiplier = (repeats: number) => (repeats > 24 ? 100 : repeats > 12 ? 10 : 1);
 
-/**
- * A range with more steps than this gets only the number box. On a 390 px phone the bar is about 250 px wide, so a
- * 1 px drag over 1,024 steps already moves 4 values; a 0-65,535 bar would move hundreds and cannot be aimed.
- */
+/** Ranges with more steps than this show only the number box; a slider cannot aim at each step. */
 const SLIDER_MAX_STEPS = 1024;
-/** The ends of the slider, or `null` when the field has no range to drag or the range has too many steps. */
+/** The slider ends, or `null` when the field has no range or too many steps. */
 const sliderEnds = (low: number | null, high: number | null, step: number) =>
   low !== null && high !== null && (high - low) / step <= SLIDER_MAX_STEPS ? { high, low } : null;
 

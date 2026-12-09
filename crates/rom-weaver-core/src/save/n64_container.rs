@@ -1,5 +1,5 @@
-//! Nintendo 64 save files that hold more than one backup device, or hold one in a swapped byte order.
-//! A game edits one window of such a file; the window writes the edited bytes back in place.
+//! Nintendo 64 saves with several backup devices, or one in swapped byte order.
+//! A game edits one window of such a file. The window writes the edited bytes back in place.
 
 use std::ops::Range;
 
@@ -8,8 +8,8 @@ use tracing::trace;
 use super::formats::MUPEN64PLUS_COMBINED_SIZE;
 use super::schema::is_controller_pak;
 
-// The libretro Mupen64Plus-Next `.srm` is its `save_memory_data` struct: EEPROM (0x800), four
-// Controller Paks, SRAM, then FlashRAM.
+// The libretro Mupen64Plus-Next `.srm` is its `save_memory_data` struct.
+// It holds EEPROM (0x800), four Controller Paks, SRAM, then FlashRAM.
 // https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro_memory.h
 // Mupen64Plus' own `.mpk` is the four Controller Paks alone (`open_mpk_file` in
 // https://github.com/mupen64plus/mupen64plus-core/blob/master/src/main/main.c).
@@ -36,7 +36,8 @@ pub(super) enum N64Device {
 }
 
 impl N64Device {
-    /// The device from a game's save format and primary save size, or `None` for sizes no device uses.
+    /// The device from a game's save format and primary save size.
+    /// `None` means no device uses that size.
     pub(super) fn of_game(save_format: &str, save_size: usize) -> Option<Self> {
         if save_format == PAK_SAVE_FORMAT {
             return Some(Self::ControllerPak);

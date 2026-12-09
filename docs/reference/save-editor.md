@@ -149,11 +149,11 @@ The original game families retain automatic recognition. These additional famili
 - Sega Saturn: Shining Force III and Shining the Holy Ark.
 - PlayStation: Tekken 2 and Tekken 3.
 
-A file that holds several slots of one game, such as two filled Shining the Holy Ark files or both Majora's Mask files, recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
+A file can hold several slots of one game, such as two filled Shining the Holy Ark files or both Majora's Mask files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. A compatible physical format or save size does not make an unrecognized game editable.
 
-Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the pak, whether a 32 KiB pak or any of the four paks of a 128 KiB Mupen64Plus set, and writes edits back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected.
+Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the pak. The pak can be a 32 KiB pak or any of the four paks of a 128 KiB Mupen64Plus set. Edits go back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected.
 
 Some games keep each save slot in its own note. Rayman 2 and Micro Machines 64 Turbo use up to three same-serial notes, Blast Corps four, and Holy Magic Century up to sixteen. Rayman 2, Micro Machines 64 Turbo, and Holy Magic Century reject a pak with more notes than slots. Mystical Ninja 2 and Castlevania keep their slots in regions of one note.
 
@@ -181,7 +181,9 @@ The editor removes these wrappers before recognition and puts them back on outpu
 | PS3 PlayStation save              | `.psv`         | 132-byte header, one save of 8 KiB blocks                   | Recomputed on output |
 | PSP PlayStation memory card       | `.vmp`         | 128-byte header, 128 KiB raw card                           | Recomputed on output |
 
-A `.psv` opens as a 128 KiB card with the save in block 1, and only the save's blocks go back into the file. The `.psv` and `.vmp` signatures are salted HMAC-SHA1 values that the editor recomputes with the keys the PS3 and PSP use. A signature that does not match produces a warning. A GameShark SP checksum that does not match produces a warning, not a rejection. A DeSmuME footer whose padded size disagrees with the file produces a warning.
+A `.psv` opens as a 128 KiB card with the save in block 1, and only the save's blocks go back into the file. The `.psv` and `.vmp` signatures are salted HMAC-SHA1 values that the editor recomputes with the keys the PS3 and PSP use. A signature that does not match produces a warning.
+
+A GameShark SP checksum that does not match produces a warning, not a rejection. A DeSmuME footer whose padded size disagrees with the file produces a warning.
 
 `save identify` reports the container under `container`, the raw save size under `save_size`, and the file size under `file_size`.
 
@@ -203,7 +205,7 @@ An unsupported save still gets a physical format guess from its raw size. The re
 | PC Engine / TurboGrafx-CD         | Backup RAM 2 KiB | `HUBM` at offset 0 |
 | Sega Saturn                      | Internal backup RAM 32 KiB, 64 KiB (16-bit dump)                                                                    | `BackUpRam Format` header, contiguous or on odd bytes |
 
-The Mupen64Plus Controller Pak set is Mupen64Plus' own `.mpk`: four 32 KiB Controller Paks, 131,072 bytes in total. The Mupen64Plus combined save is the libretro core's `.srm`: EEPROM, four Controller Paks, SRAM, then FlashRAM, 296,960 bytes in total. Both are also opened as saves: a game edits only its own window of the file (its EEPROM, the pak holding its note, SRAM, or FlashRAM, including word-swapped SRAM and FlashRAM), and every other byte of the file stays unchanged. PSP saves are per-game directories and have no entry.
+The Mupen64Plus Controller Pak set is Mupen64Plus' own `.mpk`: four 32 KiB Controller Paks, 131,072 bytes in total. The Mupen64Plus combined save is the libretro core's `.srm`: EEPROM, four Controller Paks, SRAM, then FlashRAM, 296,960 bytes in total. Both are also opened as saves. A game edits only its own window of the file. That window is its EEPROM, the pak holding its note, SRAM, or FlashRAM, including word-swapped SRAM and FlashRAM. Every other byte of the file stays unchanged. PSP saves are per-game directories and have no entry.
 
 ## Unsupported data
 

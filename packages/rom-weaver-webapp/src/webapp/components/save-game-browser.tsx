@@ -140,7 +140,8 @@ const GameCardList = ({
   );
 };
 
-/** Search and system filter over every supported game. The list comes from the wasm worker, so it loads when the tab is first opened. */
+/** Search and system filter over every supported game.
+ * The list comes from the wasm worker. It loads when the tab is first opened. */
 const GameBrowserPanel = ({
   disabled,
   filter,
