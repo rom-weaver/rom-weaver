@@ -1,14 +1,23 @@
 import { Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { canonicalPlatform, platformLabel } from "./save-platform.ts";
 import type { SaveGameDefinition } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 
 type BrowseFilter = { query: string; system: string };
 
-type GameChoice = { fileOneId: string | null; id: string; name: string; platform: string };
+type GameChoice = { fileOneId: string | null; id: string; name: string; platform: string; searchText: string };
 
 const FILE_ONE_SUFFIX = / \(File 1\)$/;
+
+/** The lowercase text a search matches is built once per game, not per keystroke. */
+const newChoice = (id: string, name: string, platform: string): GameChoice => ({
+  fileOneId: null,
+  id,
+  name,
+  platform,
+  searchText: `${name} ${platformLabel(platform)}`.toLowerCase(),
+});
 
 /**
  * One choice per game. The catalog lists a game's File 1 profile as a separate
@@ -24,13 +33,7 @@ const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
         id: entry.identity.id,
         platform: canonicalPlatform(entry.platform),
       });
-    else
-      choices.push({
-        fileOneId: null,
-        id: entry.identity.id,
-        name: entry.identity.name,
-        platform: canonicalPlatform(entry.platform),
-      });
+    else choices.push(newChoice(entry.identity.id, entry.identity.name, canonicalPlatform(entry.platform)));
   }
   const grouped = choices.map((choice) => {
     const id = fileOne.get(choice.name)?.id ?? null;
@@ -38,16 +41,12 @@ const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
     return { ...choice, fileOneId: id };
   });
   // A File 1 profile with no all-files twin stays reachable under the game's own name.
-  for (const [name, profile] of fileOne)
-    grouped.push({ fileOneId: null, id: profile.id, name, platform: profile.platform });
+  for (const [name, profile] of fileOne) grouped.push(newChoice(profile.id, name, profile.platform));
   return grouped;
 };
 
-const matchesQuery = (game: GameChoice, query: string) =>
-  `${game.name} ${platformLabel(game.platform)}`.toLowerCase().includes(query);
-
 const filterGames = (games: GameChoice[], system: string, needle: string) =>
-  games.filter((game) => (!system || game.platform === system) && matchesQuery(game, needle));
+  games.filter((game) => (!system || game.platform === system) && game.searchText.includes(needle));
 
 const BrowserNotice = ({ failed, loaded, onRetry }: { failed: boolean; loaded: boolean; onRetry: () => void }) => {
   const localizer = useUiLocalizer();
@@ -96,44 +95,46 @@ const useSaveGames = (onError: (message: string) => void) => {
   return { failed, games, generationIds };
 };
 
+type GameCardProps = { disabled: boolean; game: GameChoice; onPick: (gameId: string, name: string) => void };
+
+/** Memoized so a keystroke re-renders only the cards that appear, not every card that stays. */
+const GameCard = memo(({ disabled, game, onPick }: GameCardProps) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="save-editor-pick">
+      <button
+        className="save-editor-record"
+        disabled={disabled}
+        onClick={() => onPick(game.id, game.name)}
+        type="button"
+      >
+        <span>{game.name}</span>
+        <span className="mono">{platformLabel(game.platform)}</span>
+      </button>
+      {game.fileOneId ? (
+        <button
+          aria-label={`${game.name}: ${localizer.message("ui.saves.generator.fileOneOnly")}`}
+          className="btn slim ghost"
+          disabled={disabled}
+          onClick={() => onPick(game.fileOneId as string, game.name)}
+          type="button"
+        >
+          {localizer.message("ui.saves.generator.fileOneOnly")}
+        </button>
+      ) : null}
+    </div>
+  );
+});
+
 /** The matching games as cards; pressing one opens its editor. A game with a File 1 profile gets a second button for it. */
-const GameCardList = ({
-  disabled,
-  games,
-  onPick,
-}: {
-  disabled: boolean;
-  games: GameChoice[];
-  onPick: (gameId: string, name: string) => void;
-}) => {
+const GameCardList = ({ disabled, games, onPick }: { games: GameChoice[] } & Omit<GameCardProps, "game">) => {
   const localizer = useUiLocalizer();
   if (!games.length) return null;
   return (
     <fieldset aria-label={localizer.message("ui.saves.generator.gameLabel")} className="save-editor-records">
       <div className="save-editor-candidate-list">
         {games.map((game) => (
-          <div className="save-editor-pick" key={game.id}>
-            <button
-              className="save-editor-record"
-              disabled={disabled}
-              onClick={() => onPick(game.id, game.name)}
-              type="button"
-            >
-              <span>{game.name}</span>
-              <span className="mono">{platformLabel(game.platform)}</span>
-            </button>
-            {game.fileOneId ? (
-              <button
-                aria-label={`${game.name}: ${localizer.message("ui.saves.generator.fileOneOnly")}`}
-                className="btn slim ghost"
-                disabled={disabled}
-                onClick={() => onPick(game.fileOneId as string, game.name)}
-                type="button"
-              >
-                {localizer.message("ui.saves.generator.fileOneOnly")}
-              </button>
-            ) : null}
-          </div>
+          <GameCard disabled={disabled} game={game} key={game.id} onPick={onPick} />
         ))}
       </div>
     </fieldset>
@@ -168,8 +169,21 @@ const GameBrowserPanel = ({
     () => [...new Set((games ?? []).map((game) => game.platform).filter(Boolean))].sort(),
     [games],
   );
-  const needle = query.trim().toLowerCase();
-  const visible = filterGames(games ?? [], system, needle);
+  const deferredQuery = useDeferredValue(query);
+  const visible = useMemo(
+    () => filterGames(games ?? [], system, deferredQuery.trim().toLowerCase()),
+    [deferredQuery, games, system],
+  );
+  // The parent recreates its handlers every render; a stable pickGame keeps the memoized cards from re-rendering.
+  const handlers = useRef({ generationIds, onGenerate, onOpenProfile });
+  useEffect(() => {
+    handlers.current = { generationIds, onGenerate, onOpenProfile };
+  });
+  const pickGame = useCallback((gameId: string, name: string) => {
+    const current = handlers.current;
+    if (current.generationIds.has(gameId)) void current.onGenerate(gameId);
+    else current.onOpenProfile(gameId, name);
+  }, []);
 
   if (!games?.length) return <BrowserNotice failed={failed} loaded={games !== null} onRetry={onRetry} />;
   return (
@@ -200,11 +214,7 @@ const GameBrowserPanel = ({
           ))}
         </select>
       </div>
-      <GameCardList
-        disabled={disabled}
-        games={visible}
-        onPick={(gameId, name) => (generationIds.has(gameId) ? void onGenerate(gameId) : onOpenProfile(gameId, name))}
-      />
+      <GameCardList disabled={disabled} games={visible} onPick={pickGame} />
       <p className="drop-tray-note" role="status">
         {visible.length ? "" : localizer.message("ui.saves.browse.noMatch")}
       </p>
