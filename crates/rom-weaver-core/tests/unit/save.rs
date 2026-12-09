@@ -1654,3 +1654,20 @@ fn per_file_profiles_report_their_game_and_file_number() {
     assert_eq!(file_of("super-mario-world"), None);
     assert_eq!(file_of("pokemon-gold"), None);
 }
+
+#[test]
+fn every_file_named_profile_reports_the_matching_file_number() {
+    for definition in SaveGameRegistry::default().definitions() {
+        let name = definition.identity.name.as_str();
+        let named_number = name
+            .strip_suffix(')')
+            .unwrap_or(name)
+            .rsplit_once("File ")
+            .and_then(|(_, digits)| digits.parse::<u8>().ok());
+        assert_eq!(
+            definition.file.as_ref().map(|file| file.number),
+            named_number,
+            "{name} reports a different file than its name"
+        );
+    }
+}

@@ -33,26 +33,17 @@ const newChoice = (name: string, platform: string): GameChoice => ({
  */
 const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
   const choices: GameChoice[] = [];
-  const byFileGame = new Map<string, GameChoice>();
+  const byName = new Map<string, GameChoice>();
   for (const { file, identity, platform } of games) {
-    if (!file) continue;
-    let choice = byFileGame.get(file.game);
-    if (!choice) {
-      choice = newChoice(file.game, canonicalPlatform(platform));
-      byFileGame.set(file.game, choice);
+    const name = file?.game ?? identity.name;
+    let choice = byName.get(name);
+    if (!choice || (!file && choice.allFilesId)) {
+      choice = newChoice(name, canonicalPlatform(platform));
+      byName.set(name, choice);
       choices.push(choice);
     }
-    choice.files.push({ id: identity.id, number: file.number });
-  }
-  for (const { file, identity, platform } of games) {
-    if (file) continue;
-    const twin = byFileGame.get(identity.name);
-    if (twin && !twin.allFilesId) twin.allFilesId = identity.id;
-    else {
-      const choice = newChoice(identity.name, canonicalPlatform(platform));
-      choice.allFilesId = identity.id;
-      choices.push(choice);
-    }
+    if (file) choice.files.push({ id: identity.id, number: file.number });
+    else choice.allFilesId = identity.id;
   }
   for (const choice of choices) choice.files.sort((a, b) => a.number - b.number);
   return choices;
@@ -142,7 +133,7 @@ const GameCard = memo(({ disabled, game, onPick }: GameCardProps) => {
             className="btn slim ghost"
             disabled={disabled}
             key={file.id}
-            onClick={() => onPick(file.id, game.name)}
+            onClick={() => onPick(file.id, `${game.name}, ${label}`)}
             type="button"
           >
             {label}

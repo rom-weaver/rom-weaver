@@ -453,7 +453,7 @@ describe("SaveEditor", () => {
       "File 3",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Lonely Game (EEPROM): File 2" }));
-    expect(screen.getByText("Drop your save for Lonely Game (EEPROM).")).toBeTruthy();
+    expect(screen.getByText("Drop your save for Lonely Game (EEPROM), File 2.")).toBeTruthy();
     await chooseFile();
     expect(inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "lonely-file-2" }));
   });
