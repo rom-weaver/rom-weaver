@@ -81,8 +81,8 @@ const createStructuredDataLdJson = (route, includeWebsite) => {
 export const injectLdJson = (html, route, includeWebsite = false) =>
   html.replace("</head>", `  ${createStructuredDataLdJson(route, includeWebsite)}\n  </head>`);
 
-// Alpha views and legacy aliases are prerendered but must not be indexed, so strip the shared
-// index directive to noindex and point the canonical at `route.slug`.
+// Alpha views and legacy aliases are prerendered but must not be indexed.
+// Swap the index directive for noindex and point the canonical at `route.slug`.
 export const makeNoindexRoute = (html, route, channel = "prod", channelLabel = "") => {
   const noindexHtml = html
     .replace('<meta name="robots" content="index, follow" />', '<meta name="robots" content="noindex, nofollow" />')

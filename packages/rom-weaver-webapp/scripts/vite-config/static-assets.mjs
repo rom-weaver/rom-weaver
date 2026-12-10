@@ -268,7 +268,6 @@ export const writeChannelPages = (
     // What's new needs a document of its own or the host serves 404.html,
     // whose not-found flag hides the route on a direct load or reload.
     ["whats-new", whatsNewHtml],
-    // Alpha views are prerendered but kept out of the index.
     ...Object.entries(ALPHA_WORKFLOW_ROUTES).map(([view, route]) => [
       route.slug,
       makeNoindexRoute(
