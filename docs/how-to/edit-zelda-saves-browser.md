@@ -1,6 +1,6 @@
 # How to edit Zelda saves online
 
-Edit a Legend of Zelda save, including Oracle of Ages, Oracle of Seasons, and A Link to the Past, with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Download an edited copy with its checksums repaired. Files stay on your device.
+Edit a Legend of Zelda save with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Supported games include Oracle of Ages, Oracle of Seasons, and A Link to the Past. Download an edited copy with its checksums repaired. Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -32,13 +32,13 @@ The Oracle games do not expose item slots, seed counts, names, or location. [Sav
 
 - The game's battery save from your emulator, such as a `.sav`, `.srm`, `.sra`, or `.fla` file. An emulator save state does not work.
 - For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens.
-- Ocarina of Time needs the canonical big-endian byte order. The Minish Cap needs the EEPROM with its eight-byte words reversed. The editor rejects other byte orders.
+- Ocarina of Time needs the canonical big-endian byte order. The Minish Cap needs the EEPROM with its eight-byte words reversed. For those two games, the editor rejects other byte orders.
 
 ## Edit the save
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the save file. A Link to the Past and Majora's Mask open without a game choice.
-3. For the other games, select **Choose game profile**. Pick the game and the slot you saved in, such as **The Legend of Zelda: Oracle of Ages — Slot 1**, then select **Open profile**.
+3. For the other games, select **Choose game profile**. Pick the game and the slot you saved in, such as **The Legend of Zelda: Oracle of Ages — Slot 1**. Then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Change the fields, then select **Preview changes**.
 6. Select **Write edited copy**, then **Download edited copy**.
@@ -47,7 +47,7 @@ Your original file stays unchanged. An empty slot cannot be edited; open the slo
 
 ## Start a new A Link to the Past file
 
-[Create game saves in the browser](create-game-saves-browser.md) generates a fresh A Link to the Past save without a template.
+[Create game saves in the browser](create-game-saves-browser.md) makes a fresh A Link to the Past save. It needs no template.
 
 ## Test the edited save
 

@@ -7,7 +7,7 @@ The Save Editor changes persistent game data. It does not change emulator save s
 
 - [Supported games](#supported-games)
 - [Games by platform](#games-by-platform)
-  - [NES](#nes)
+  - [Nintendo Entertainment System](#nintendo-entertainment-system)
   - [Super Nintendo](#super-nintendo)
   - [Game Boy](#game-boy)
   - [Game Boy Color](#game-boy-color)
@@ -63,9 +63,9 @@ The default registry also includes 1488 fixed profiles for 110 title groups. [Ga
 
 ## Games by platform
 
-Every title in the default registry, as reported by `save list-games`. A profile is one fixed slot, region, player, or storage variant. **Automatic recognition** means the editor recognizes a save without a game selection; paired layouts such as Red and Blue still ask for a choice. Every other title needs a selection with **Choose game profile**.
+Every title in the default registry, as reported by `save list-games`. A profile is one fixed slot, region, player, or storage variant. **Automatic recognition** says whether a save opens without a game selection. A paired layout, such as Red and Blue, asks which of its two games the save is from. A title marked **No** needs **Choose game profile**.
 
-### NES
+### Nintendo Entertainment System
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
@@ -98,8 +98,8 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | --- | ---: | --- |
 | Donkey Kong Land | 1 | No |
 | Game Boy Camera | 1 | No |
-| Pokémon Blue | 2 | Yes |
-| Pokémon Red | 2 | Yes |
+| Pokémon Blue | 2 | Asks: Blue or Red |
+| Pokémon Red | 2 | Asks: Red or Blue |
 | Pokémon Yellow | 2 | Yes |
 | The Legend of Zelda: Link's Awakening | 2 | No |
 | Wario Land: Super Mario Land 3 | 1 | No |
@@ -111,8 +111,8 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Azure Dreams | 1 | No |
 | Game & Watch Gallery 3 | 1 | No |
 | Pokémon Crystal | 2 | Yes |
-| Pokémon Gold | 2 | Yes |
-| Pokémon Silver | 2 | Yes |
+| Pokémon Gold | 2 | Asks: Gold or Silver |
+| Pokémon Silver | 2 | Asks: Silver or Gold |
 | Pokémon Trading Card Game | 1 | No |
 | The Legend of Zelda: Link's Awakening | 2 | No |
 | The Legend of Zelda: Oracle of Ages | 3 | No |
@@ -137,10 +137,10 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Konami Krazy Racers | 1 | No |
 | Kuru Kuru Kururin | 1 | No |
 | Pokémon Emerald | 1 | Yes |
-| Pokémon FireRed | 1 | Yes |
-| Pokémon LeafGreen | 1 | Yes |
-| Pokémon Ruby | 1 | Yes |
-| Pokémon Sapphire | 1 | Yes |
+| Pokémon FireRed | 1 | Asks: FireRed or LeafGreen |
+| Pokémon LeafGreen | 1 | Asks: LeafGreen or FireRed |
+| Pokémon Ruby | 1 | Asks: Ruby or Sapphire |
+| Pokémon Sapphire | 1 | Asks: Sapphire or Ruby |
 | Sonic Advance | 1 | No |
 | Sonic Advance 2 | 1 | No |
 | Sonic Advance 3 | 1 | No |

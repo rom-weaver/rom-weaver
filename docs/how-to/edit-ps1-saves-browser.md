@@ -1,6 +1,6 @@
-# How to edit PS1 memory card saves online
+# How to edit PlayStation (PS1) memory card saves online
 
-Edit a PlayStation game save inside a memory card file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It covers Final Fantasy VII, VIII, IX, and Tactics, Resident Evil, Silent Hill, Castlevania: Symphony of the Night, and more. The edited card downloads as a copy; files stay on your device.
+Edit a PlayStation game save inside a memory card file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It covers Final Fantasy VII, VIII, IX, and Tactics. It also covers Resident Evil, Silent Hill, and Castlevania: Symphony of the Night. The edited card downloads as a copy; files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -29,14 +29,14 @@ Edit a PlayStation game save inside a memory card file with rom-weaver's [Save E
 | Tomb Raider II | Progression, level unlocks and secrets, and options |
 | Gran Turismo | Credits, days, and playtime |
 
-The editor also covers Crash Bandicoot, Grandia, Kagero: Deception II, Rayman, Tales of Phantasia, Tekken, Tekken 2, and Tony Hawk's Skateboarding. [Games by platform](../reference/save-editor.md#playstation) lists all 20. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game except Crash Bandicoot and Tales of Phantasia.
+Other supported games: Crash Bandicoot, Grandia, Kagero: Deception II, Rayman, Tales of Phantasia, Tekken, Tekken 2, and Tony Hawk's Skateboarding. [Games by platform](../reference/save-editor.md#playstation) lists all 20. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game except Crash Bandicoot and Tales of Phantasia.
 
 Chrono Cross is not supported.
 
 ## What do you need?
 
 - The emulator's memory card file: a raw 128 KiB card such as `.mcr`, `.mcd`, or `.srm`. An emulator save state does not work.
-- A DexDrive `.gme`, Virtual Game Station `.mem` or `.vgs`, PS3 `.psv`, or PSP `.vmp` also opens; the edited copy keeps that format.
+- These card files also open, and the edited copy keeps their format: DexDrive `.gme`, Virtual Game Station `.mem` or `.vgs`, PlayStation 3 `.psv`, and PlayStation Portable `.vmp`.
 - The card block that holds your save, from 1 to 15. Your emulator's memory card manager shows it.
 
 ## Edit the save
@@ -57,5 +57,5 @@ Back up the emulator's current card, then replace it with the edited copy. Load 
 ## Related
 
 - [Edit a game save in the browser](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
-- [Save containers](../reference/save-editor.md#save-containers): how the card wrappers and PS3 or PSP exports are kept.
+- [Save containers](../reference/save-editor.md#save-containers): how the card wrappers and PlayStation 3 or Portable exports are kept.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

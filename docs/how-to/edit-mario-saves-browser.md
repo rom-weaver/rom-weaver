@@ -1,6 +1,6 @@
 # How to edit Mario saves online
 
-Edit a Super Mario World, Super Mario 64, Mario Kart, Paper Mario, or Mario Party save with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Download an edited copy with its checksums repaired. Files stay on your device.
+Edit Super Mario World, Super Mario 64, Mario Kart, Paper Mario, or Mario Party saves. Use rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Download an edited copy with its checksums repaired. Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -33,7 +33,7 @@ The [schema catalog](../../data/save-schemas/README.md) lists every field and om
 ## What do you need?
 
 - The game's battery save from your emulator, such as `.srm`, `.sav`, `.eep`, or `.fla`. An emulator save state does not work.
-- For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens. Super Mario 64, Paper Mario, and both Mario Party games need the canonical byte order; a byte-swapped save is rejected.
+- For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens. Super Mario 64, Paper Mario, and both Mario Party games need the canonical byte order. The editor rejects a byte-swapped save.
 
 ## Edit the save
 
@@ -52,7 +52,7 @@ Your original file stays unchanged. Other files in the save stay as they were.
 
 ## Can I edit a ROM hack save?
 
-The editor lists retail games only. A Super Mario World or Super Mario 64 hack save opens only if it passes the retail game's checks. Passing them does not prove the hack stores its data in the same places, so test the edited copy before you rely on it.
+The editor lists retail games only. A Super Mario World or Super Mario 64 hack save opens only if it passes the retail game's checks. Passing them does not prove the hack uses the same data locations. Test the edited copy before you rely on it.
 
 ## Test the edited save
 

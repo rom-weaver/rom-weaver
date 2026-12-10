@@ -1,4 +1,4 @@
-# How to edit GBA saves online
+# How to edit Game Boy Advance (GBA) saves online
 
 Edit a Game Boy Advance save file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It works on supported games, repairs their checksums, and downloads an edited copy. Files stay on your device.
 
@@ -23,9 +23,9 @@ The editor opens 24 Game Boy Advance games, including:
 - Castlevania: Aria of Sorrow, Circle of the Moon, and Harmony of Dissonance.
 - Sonic Advance 1 to 3, Wario Land 4, WarioWare, Inc.: Minigame Mania, and The Legend of Zelda: The Minish Cap.
 
-[Games by platform](../reference/save-editor.md#game-boy-advance) lists all 24. Each game exposes only its listed fields, such as gold and the step count in Golden Sun. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game.
+[Games by platform](../reference/save-editor.md#game-boy-advance) lists all 24. Each game exposes only its listed fields. Golden Sun lists gold and its step count. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game.
 
-A GBA save that matches a supported size is not editable unless its game is in that list.
+A save that matches a supported size is not editable unless its game is listed.
 
 ## What do you need?
 
@@ -45,7 +45,7 @@ Your original file stays unchanged.
 
 ## Read an unsupported result
 
-An unsupported result still lists the save's likely physical format, such as Flash 128 KiB or EEPROM 8 KiB. That guess comes from the file size and does not make the save editable. [Physical save formats](../reference/save-editor.md#physical-save-formats) lists the sizes.
+An unsupported result still lists the likely physical format, such as Flash 128 KiB. That guess comes from the file size and does not make the save editable. [Physical save formats](../reference/save-editor.md#physical-save-formats) lists the sizes.
 
 ## Test the edited save
 

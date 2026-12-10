@@ -1,6 +1,6 @@
 # How to edit Pokémon saves online
 
-Edit a Pokémon save from Generation I to V with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Change trainer details, money, items, badges, and Pokédex flags, then download an edited copy. Files stay on your device.
+Edit a Pokémon save from Generation I to V with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Change trainer details, money, and badges, then download an edited copy. Items and Pokédex flags depend on the generation. Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -29,13 +29,13 @@ Pokémon Trading Card Game and Pokémon Snap have their own profiles; see [Games
 
 - The game's battery save, usually a `.sav` or `.srm` file from your emulator. An emulator save state does not work.
 - For Nintendo DS games, the raw 512 KiB save or a DeSmuME `.dsv`.
-- For Game Boy Advance games, a GameShark SP `.sps`, `.xps`, or `.gsv` export also opens; the edited copy keeps that wrapper.
+- For Game Boy Advance games, a GameShark SP export (`.sps`, `.xps`, or `.gsv`) also opens. The edited copy keeps that wrapper.
 
 ## Edit the save
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the save file.
-3. Choose the game if the editor asks. Red and Blue share one layout, as do Gold and Silver, Ruby and Sapphire, and FireRed and LeafGreen.
+3. Choose the game if the editor asks. Red and Blue share one layout. So do Gold and Silver, Ruby and Sapphire, and FireRed and LeafGreen.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Use **Find a property** to find a field, such as money or a badge.
 6. Change the fields, then select **Preview changes**.
@@ -49,7 +49,7 @@ Load the copy in your emulator, or select **Choose ROM and test** to play it in 
 
 ## Can I edit a ROM hack save?
 
-The editor lists retail games only. A save from a ROM hack opens only if it passes the retail game's recognition and integrity checks. Passing them does not prove the hack stores its data in the same places, so test the edited copy before you rely on it.
+The editor lists retail games only. A hack save opens only if it passes the retail game's checks. Passing them does not prove the hack uses the same data locations. Test the edited copy before you rely on it.
 
 ## Related
 
