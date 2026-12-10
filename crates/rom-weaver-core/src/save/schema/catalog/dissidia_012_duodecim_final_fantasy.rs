@@ -3,8 +3,8 @@ use super::*;
 
 // Layout, fields, and the Japanese offset shifts follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/dissidia-012-duodecim-final-fantasy/saveEditor
-// The PSP `SAVEDATA` file is read after it was decrypted; the file holds no checksum of its own, so a
-// re-encrypting tool must sign it again. Names, characters, items, and unlocks are not exposed.
+// The PlayStation Portable (PSP) `SAVEDATA` file is read after decryption and has no checksum.
+// A re-encrypting tool MUST sign it again. Names, characters, items, and unlocks are not exposed.
 const GAME_NAME: &str = "Dissidia 012 Duodecim Final Fantasy";
 const SIZE: usize = 257_224;
 const JAPAN_SIZE: usize = 268_816;

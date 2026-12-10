@@ -3,10 +3,14 @@ use super::*;
 
 // Layout, fields, and checksum follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/dragon-ball-z-budokai-tenkaichi-2/saveEditor
-// This is the Wii file (`DBZT2`, or `DBZSN` in Japan). The Europe and Japan builds hold extra characters, which move every
-// offset from 0x1f32 on by 0xaa and from 0x28e6 on by two more; upstream tells them apart by two marker bytes, as this port does.
-// Only the Zeni counter is exposed: the other fields use word-swapped bit addressing this port does not translate.
-// The PlayStation 2 saves are a separate port. Nothing in the file names the game, so the caller must pick it.
+// This is the Wii file (`DBZT2`, or `DBZSN` in Japan).
+// The Europe and Japan builds hold extra characters.
+// They move every offset from 0x1f32 on by 0xaa, and from 0x28e6 on by two more.
+// Upstream tells the builds apart by two marker bytes, as this port does.
+// Only the Zeni counter is exposed.
+// The other fields use word-swapped bit addressing this port does not translate.
+// The PlayStation 2 saves are a separate port.
+// Nothing in the file names the game, so the caller MUST pick it.
 const SAVE_SIZE: usize = 0x4000;
 const CHECKSUM_START: usize = 8;
 const ZENI_BASE: usize = 0x283c;

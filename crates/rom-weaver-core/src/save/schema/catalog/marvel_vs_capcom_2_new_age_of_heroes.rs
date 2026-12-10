@@ -3,9 +3,13 @@ use super::*;
 
 // Layout, fields, and checksum follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/marvel-vs-capcom-2-new-age-of-heroes/saveEditor
-// The save is the 2560-byte VMS file `MVLVSCP2_SYS` (Europe, USA) or `MVLVS.C2_SYS` (Japan), read from a VMU image or a
-// `.dci` by the Dreamcast container, which also refreshes the VMS CRC-16. Upstream's character, color, ranking, and option
-// tabs are not exposed. The same word holds Points on a Western save and D-pts. on a Japanese one.
+// The save is a 2560-byte Visual Memory System file (VMS).
+// It is `MVLVSCP2_SYS` (Europe, USA) or `MVLVS.C2_SYS` (Japan).
+// The Dreamcast container reads it from a Visual Memory Unit (VMU) image or a `.dci`.
+// That container also refreshes the VMS CRC-16.
+// Upstream's character, color, ranking, and option tabs are not exposed.
+// The same word holds Points on a Western save and D-pts. on a Japanese one.
+// MvC2 below stands for Marvel vs. Capcom 2.
 const SAVE_SIZE: usize = 0xa00;
 const CHECKSUM_OFFSET: usize = 0x9a4;
 const CHECKSUM_START: usize = 0x280;

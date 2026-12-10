@@ -8,7 +8,7 @@ use crate::save::{
     SaveValue,
 };
 
-/// `(game id, path under tests/saves)`. Dreamcast VMU images are listed too.
+/// `(game id, path under tests/saves)`. Dreamcast Visual Memory Unit (VMU) images are listed too.
 const SAVES: &[(&str, &str)] = &[
     (
         "marvel-vs-capcom-2-new-age-of-heroes",
@@ -197,7 +197,7 @@ const SAVES: &[(&str, &str)] = &[
     ),
 ];
 
-/// Games with no signature in the file, which the caller must select.
+/// Games with no signature in the file, which the caller MUST select.
 const SELECTION_ONLY: &[&str] = &[
     "legend-of-zelda-the-twilight-princess-wii",
     "super-smash-bros-brawl",

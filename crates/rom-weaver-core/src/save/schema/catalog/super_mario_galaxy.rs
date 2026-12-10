@@ -4,9 +4,11 @@ use super::*;
 // Layout, fields, and checksum follow these MIT-licensed sources at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/super-mario-galaxy/saveEditor
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/super-mario-galaxy-2/saveEditor
-// Only the decrypted `GameData.bin` is read; the console-encrypted `data.bin` is not. Upstream finds each
-// section by walking a block table; every retail file has the same table, so this port requires the
-// upstream table and section order and reads fixed offsets. Power Stars, scores, race times, and flags are not exposed.
+// Only the decrypted `GameData.bin` is read; the console-encrypted `data.bin` is not.
+// Upstream finds each section by walking a block table.
+// Every retail file has the same table.
+// This port requires the upstream table and section order, and reads fixed offsets.
+// Power Stars, scores, race times, and flags are not exposed.
 const TABLE_OFFSET: usize = 0x10;
 const TABLE_ENTRY: usize = 0x10;
 const NAME_LENGTH: usize = 12;
@@ -117,8 +119,9 @@ impl Galaxy {
         table_ok && sections_ok && config_ok
     }
 
-    /// Follows the block's real section sizes. A section listed in `alternate_sizes` may also have
-    /// that length; sections after it then start later, and no field here reads them.
+    /// Follows the block's real section sizes.
+    /// A section listed in `alternate_sizes` may also have that length.
+    /// Sections after it start later, and no field here reads them.
     fn walks_sections(&self, bytes: &[u8], block: &Block) -> bool {
         let mut start = block.start + 4;
         for (name, length) in self.sections {

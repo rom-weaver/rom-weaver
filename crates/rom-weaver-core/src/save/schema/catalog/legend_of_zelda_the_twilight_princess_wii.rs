@@ -3,10 +3,13 @@ use super::*;
 
 // Layout, fields, and checksum follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/legend-of-zelda-the-twilight-princess/saveEditor
-// This is the Wii `zeldaTp.dat`: three slots of 0xa94 bytes, as upstream reads it with the 0x4040 GameCube header offset removed.
-// Each slot's 8-byte checksum (a byte sum, then a sum of the complemented bytes) sits right after the slot,
-// in the first bytes of the next one. Only the death count is exposed: upstream's health, rupee, and item
-// edits depend on linked wallet and upgrade values. The GameCube `.gci` is a separate port.
+// This is the Wii `zeldaTp.dat`: three slots of 0xa94 bytes.
+// Upstream reads it with the 0x4040 GameCube header offset removed.
+// Each slot's 8-byte checksum is a byte sum, then a sum of the complemented bytes.
+// It sits right after the slot, in the first bytes of the next one.
+// Only the death count is exposed.
+// Upstream's health, rupee, and item edits depend on linked wallet and upgrade values.
+// The GameCube `.gci` is a separate port.
 const SLOTS: usize = 3;
 const SLOT_SIZE: usize = 0xa94;
 const SAVE_SIZE: usize = 0x4000;
@@ -76,7 +79,7 @@ fn game() -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    // Nothing in the file names the game, so the caller must pick it.
+    // Nothing in the file names the game, so the caller MUST pick it.
     build(vec![game()], BTreeMap::new(), true)
 }
 

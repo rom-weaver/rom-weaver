@@ -1,6 +1,7 @@
-//! Shared runtime for Game Tools Collection ports whose save is one plain file with a signature
-//! and hand-written integrity values. Each [`Sum`] is verified when the file is recognized or
-//! parsed, and rewritten after every edit.
+//! Shared runtime for Game Tools Collection ports whose save is one plain file.
+//! The file has a signature and hand-written integrity values.
+//! Each [`Sum`] is verified when the file is recognized or parsed.
+//! Each [`Sum`] is rewritten after every edit.
 
 use std::sync::Arc;
 
@@ -121,10 +122,11 @@ pub(super) mod test_support {
         test_run(schemas, 0, &input, edits)
     }
 
-    /// Asserts the contract every plain-file port shares: a no-edit round trip is byte-identical,
-    /// every size change, garbage, and a flipped checksum byte are rejected, and each edit changes
-    /// only its field bytes plus the checksum bytes. `checksums` lists each stored value as
-    /// `(offset, length)`.
+    /// Asserts the contract every plain-file port shares.
+    /// A no-edit round trip is byte-identical.
+    /// Every size change, garbage, and a flipped checksum byte are rejected.
+    /// Each edit changes only its field bytes plus the checksum bytes.
+    /// `checksums` lists each stored value as `(offset, length)`.
     pub(in crate::save) fn assert_contract(
         schemas: fn() -> Vec<SchemaSaveHandler>,
         valid: &[u8],
@@ -140,8 +142,8 @@ pub(super) mod test_support {
         });
     }
 
-    /// Like [`assert_contract`] for a file with no signature, where garbage of the right size is
-    /// accepted once the game is selected.
+    /// Like [`assert_contract`] for a file with no signature.
+    /// Garbage of the right size is accepted once the game is selected.
     pub(in crate::save) fn assert_unsigned_contract(
         schemas: fn() -> Vec<SchemaSaveHandler>,
         valid: &[u8],

@@ -3,9 +3,12 @@ use super::*;
 
 // Layout and fields follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/rogue-legacy/saveEditor
-// Only the manor file `RogueLegacyBP.rcdat` is read: it has a fixed size and no checksum. The player file
-// `RogueLegacyPlayer.rcdat` holds a name and an enemy list whose lengths move every later offset, so it is not supported.
-// Equipment choices and blueprint states are not exposed. Nothing in the file names the game, so the caller must pick it.
+// Only the manor file `RogueLegacyBP.rcdat` is read.
+// It has a fixed size and no checksum.
+// The player file `RogueLegacyPlayer.rcdat` holds a name and an enemy list.
+// Their lengths move every later offset, so that file is not supported.
+// Equipment choices and blueprint states are not exposed.
+// Nothing in the file names the game, so the caller MUST pick it.
 const SAVE_SIZE: usize = 268;
 
 /// `(id, label, offset, max)` of the 32-bit manor upgrade levels.

@@ -4,8 +4,10 @@ use super::*;
 // Layout, fields, and checksum follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/super-smash-bros-brawl/saveEditor
 // Only the decrypted files are read: `autosv0.bin` (main data) and `advsv0.bin` (The Subspace Emissary, 51 slots).
-// Upstream refreshes one checksum for `advsv0.bin`; the game keeps a CRC-32 in every slot, so this port repairs all 51.
-// Unlocks, records, trophies, and stickers are not exposed. Neither file names the game, so the caller must pick it.
+// Upstream refreshes one checksum for `advsv0.bin`.
+// The game keeps a CRC-32 in every slot, so this port repairs all 51.
+// Unlocks, records, trophies, and stickers are not exposed.
+// Neither file names the game, so the caller MUST pick it.
 const GAME_NAME: &str = "Super Smash Bros. Brawl";
 const MAIN_SIZE: usize = 0xc680;
 const MAIN_CHECKSUM: usize = 0xc67c;

@@ -1,6 +1,7 @@
 #![no_main]
-//! Fuzzes the save container locators (Controller Pak notes, Saturn backup RAM files, PlayStation
-//! card blocks with the Tekken byte codec, Dreamcast VMU images and `.dci` files) through the public registry API.
+//! Fuzzes the save container locators through the public registry API.
+//! They cover Controller Pak notes, Saturn backup RAM files, and PlayStation card blocks.
+//! They also cover the Tekken byte codec, Dreamcast Visual Memory Unit (VMU) images, and `.dci` files.
 //!
 //! `save_parse` only feeds tiny inputs to generatable schemas, so it never builds a container.
 //! This target builds a structurally valid container skeleton from the fuzz input. The lookup,
@@ -282,8 +283,9 @@ fn card(stream: &mut Stream, id: &str) -> Vec<u8> {
     bytes
 }
 
-/// A 2560-byte MvC2 VMS file: one icon, no eyecatch, 1832 data bytes, and a valid game checksum
-/// unless a data bit breaks it.
+/// A 2560-byte Marvel vs. Capcom 2 Visual Memory System (VMS) file.
+/// It has one icon, no eyecatch, and 1832 data bytes.
+/// Its game checksum is valid unless a data bit breaks it.
 fn vms_file(stream: &mut Stream) -> Vec<u8> {
     let mut file = vec![0u8; VMS_BLOCKS * VMU_BLOCK];
     stream.fill(&mut file[0x80..]);

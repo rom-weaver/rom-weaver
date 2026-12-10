@@ -1,10 +1,11 @@
-//! Dreamcast saves: a 128 KiB VMU image (`.bin`) or a single-file `.dci` export.
+//! Dreamcast saves: a 128 KiB Visual Memory Unit (VMU) image (`.bin`) or a single-file `.dci` export.
 //! The editor sees the one game file inside, in the byte order the game wrote it.
 //!
 //! Layout, the byte swap, and the file CRC follow the MIT-licensed Game Tools Collection helpers at
 //! https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/utils/common/dreamcast
-//! A VMU image is searched for the files named in [`SAVE_FILE_NAMES`]. An image holding none or
-//! several of them is not unwrapped, so a card with two regional copies is not edited blindly.
+//! A VMU image is searched for the files named in [`SAVE_FILE_NAMES`].
+//! An image holding none or several of them is not unwrapped.
+//! A card with two regional copies is not edited blindly.
 
 use super::super::n64_container::swap_words;
 use tracing::{debug, trace};
@@ -164,12 +165,12 @@ impl DreamcastFile {
         file
     }
 
-    /// The meaningful length of a VMS file: header, icons, eyecatch, and data, or `None` when
+    /// The meaningful length of a Visual Memory System file (VMS): header, icons, eyecatch, and data, or `None` when
     /// it does not fit in `file`.
     fn vms_size(&self, file: &[u8]) -> Option<usize> {
         let icons = u16_at(file, 0x40)?;
-        // Upstream reads 0x42, which the VMS header documents as the animation speed; the real
-        // MvC2 files hold 5 at 0x42 and 0 (no eyecatch) at 0x44.
+        // Upstream reads 0x42, the animation speed in the VMS header.
+        // Real Marvel vs. Capcom 2 (MvC2) files hold 5 at 0x42 and 0 (no eyecatch) at 0x44.
         let eyecatch = u16_at(file, 0x44)?;
         // The upstream switch falls through, so type 1 adds every later size too.
         let eyecatch_size = match eyecatch {
@@ -209,8 +210,8 @@ impl DreamcastFile {
     }
 }
 
-/// Header, icons, eyecatch, and data bytes summed in `u32`, so a hostile data size is rejected
-/// the same way on wasm32 as on 64-bit targets.
+/// Header, icons, eyecatch, and data bytes are summed.
+/// Sums use `u32`, so hostile data sizes fail the same on wasm32 and 64-bit.
 fn vms_total(icons: usize, eyecatch_size: usize, data: u32) -> Option<usize> {
     let part = |value: usize| u32::try_from(value).ok();
     let sum = 0x80u32
@@ -273,7 +274,7 @@ mod tests {
     fn the_eyecatch_type_is_read_from_0x44() {
         let mut file = vms_file();
         assert!(size_of_vms(&file).is_some());
-        // Type 1 adds 0x3340 bytes, which no longer fit in the five blocks.
+        // Type 1 adds 0x3940 bytes, more than the five blocks hold.
         file[0x44..0x46].copy_from_slice(&1u16.to_le_bytes());
         assert!(size_of_vms(&file).is_none());
         file[0x44..0x46].fill(0);

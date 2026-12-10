@@ -3,8 +3,8 @@ use super::*;
 
 // Layout and fields follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/half-minute-hero/saveEditor
-// The PSP `SAVEDATA` file is read after it was decrypted; the file holds no checksum of its own, so a
-// re-encrypting tool must sign it again. Names, quests, and unlocks are not exposed.
+// The PlayStation Portable (PSP) `SAVEDATA` file is read after decryption and has no checksum.
+// A re-encrypting tool MUST sign it again. Names, quests, and unlocks are not exposed.
 const SAVE_SIZE: usize = 10568;
 const GOLD: usize = 0xa0;
 const PLAYTIME: usize = 0xa8;
@@ -17,7 +17,8 @@ const PLAYTIME_LIMIT: i64 = (99 * 3600 + 59 * 60 + 59) * 60 + 59;
 const HERO_30_PLAYTIME_LIMIT: i64 = (999 * 3600 + 59 * 60 + 59) * 1000;
 
 fn fields() -> Vec<FieldDefinition> {
-    // The gold counter is 64 bits wide upstream; only the low word is edited and its high word must stay zero.
+    // The gold counter is 64 bits wide upstream.
+    // Only the low word is edited; its high word MUST stay zero.
     let mut gold = catalog_field("gold", "Gold", GOLD, Storage::U32Le).max(99_999_999);
     gold.behavior.editable_when = Some(rules::Condition::new(|bytes| {
         Ok(bytes[GOLD + 4..GOLD + 8] == [0; 4])

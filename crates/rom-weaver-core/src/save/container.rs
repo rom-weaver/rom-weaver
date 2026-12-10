@@ -95,7 +95,7 @@ pub enum SaveContainerKind {
     Ps3Psv,
     /// PSP `.vmp`: a signed 0x80-byte header before a raw PlayStation memory card.
     PspVmp,
-    /// Dreamcast VMU image (`.bin`): the editor sees the one game file in its block chain.
+    /// Dreamcast Visual Memory Unit (VMU) image (`.bin`): the editor sees the one game file in its block chain.
     DreamcastVmu,
     /// Dreamcast `.dci`: a 0x20-byte directory entry before one game file stored with each
     /// 4-byte word reversed.

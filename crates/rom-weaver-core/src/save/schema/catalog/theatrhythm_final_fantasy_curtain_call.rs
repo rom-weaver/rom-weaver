@@ -3,8 +3,10 @@ use super::*;
 
 // Layout and fields follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/theatrhythm-final-fantasy-curtain-call/saveEditor
-// The decrypted `savedata.bk` is read. Upstream defines no checksum for it, so none is written. Profile names, items, and
-// songs are not exposed. Nothing in the file names the game, so the caller must pick it.
+// The decrypted `savedata.bk` is read.
+// Upstream defines no checksum for it, so none is written.
+// Profile names, items, and songs are not exposed.
+// Nothing in the file names the game, so the caller MUST pick it.
 const SLOTS: usize = 2;
 const SLOT_SIZE: usize = 0x3a48;
 const SAVE_SIZE: usize = SLOTS * SLOT_SIZE + 8;
