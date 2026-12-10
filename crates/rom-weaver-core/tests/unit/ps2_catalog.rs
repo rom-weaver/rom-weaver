@@ -5,6 +5,14 @@
 use super::ps2_fixtures::{self, Container};
 use super::*;
 
+/// Games whose whole file is re-encrypted when a checksum changes, so an edit rewrites every byte.
+const ENCRYPTED: &[&str] = &[
+    "soulcalibur-ii-ps2-europe",
+    "soulcalibur-ii-ps2-usa",
+    "soulcalibur-ii-ps2-japan",
+    "soulcalibur-ii-ps2-korea",
+];
+
 /// `(catalog game id, Game Tools Collection template folder)`.
 const GAMES: &[(&str, &str)] = &[
     ("007-agent-under-fire-ps2", "007-agent-under-fire"),
@@ -21,6 +29,18 @@ const GAMES: &[(&str, &str)] = &[
     ("devil-may-cry-ps2-slot-9", "devil-may-cry"),
     ("devil-may-cry-ps2-slot-10", "devil-may-cry"),
     ("devil-may-cry-ps2-system", "devil-may-cry"),
+    ("dot-hack-infection-ps2-europe", "dot-hack-infection"),
+    ("dot-hack-infection-ps2-usa-japan", "dot-hack-infection"),
+    ("dot-hack-mutation-ps2-europe-usa", "dot-hack-mutation"),
+    ("dot-hack-mutation-ps2-japan", "dot-hack-mutation"),
+    ("dot-hack-outbreak-ps2-europe-usa", "dot-hack-outbreak"),
+    ("dot-hack-outbreak-ps2-japan", "dot-hack-outbreak"),
+    ("dot-hack-quarantine-ps2", "dot-hack-quarantine"),
+    ("soulcalibur-ii-ps2-europe", "soulcalibur-ii"),
+    ("soulcalibur-ii-ps2-usa", "soulcalibur-ii"),
+    ("soulcalibur-ii-ps2-japan", "soulcalibur-ii"),
+    ("soulcalibur-ii-ps2-korea", "soulcalibur-ii"),
+    ("timesplitters-2-ps2", "timesplitters-2"),
     ("final-fantasy-x-ps2", "final-fantasy-x"),
     ("grandia-ii-ps2", "grandia-ii"),
     ("kingdom-hearts-ps2", "kingdom-hearts"),
@@ -63,6 +83,23 @@ const GUARDED_BYTES: &[(&str, &[usize])] = &[
     ("devil-may-cry-ps2-slot-9", &[8, 0x10, 0x634, 0x96f]),
     ("devil-may-cry-ps2-slot-10", &[8, 0x10, 0x634, 0x96f]),
     ("devil-may-cry-ps2-system", &[0, 4, 0xb, 0x103]),
+    (
+        "soulcalibur-ii-ps2-europe",
+        &[0, 0x100, 0x1ff5, 0x1ff6, 0x1ff8, 0x1ffc],
+    ),
+    (
+        "soulcalibur-ii-ps2-usa",
+        &[0, 0x100, 0x1ff5, 0x1ff6, 0x1ff8, 0x1ffc],
+    ),
+    (
+        "soulcalibur-ii-ps2-japan",
+        &[0, 0x100, 0x1ff5, 0x1ff6, 0x1ff8, 0x1ffc],
+    ),
+    (
+        "soulcalibur-ii-ps2-korea",
+        &[0, 0x100, 0x1ff5, 0x1ff6, 0x1ff8, 0x1ffc],
+    ),
+    ("timesplitters-2-ps2", &[4, 0x100, 0x20f4f, 0x20f50]),
     ("final-fantasy-x-ps2", &[0x1a, 0x40, 0x3d88, 0x64f3, 0x64f4]),
     ("the-bouncer-ps2", &[0x1470, 0x15df, 0x142c, 0x142f]),
 ];
@@ -150,7 +187,14 @@ fn check_save(id: &str, path: &std::path::Path, every_field: bool) {
         .iter()
         .filter(|field| other_value(field).is_some())
         .collect();
-    assert!(!candidates.is_empty(), "{label}: no editable field");
+    if candidates.is_empty() {
+        let name = path.file_name().unwrap().to_string_lossy();
+        assert!(
+            name.starts_with("deleted"),
+            "{label}: no editable field in a used save"
+        );
+        return;
+    }
     let step = if every_field {
         1
     } else {
@@ -188,7 +232,7 @@ fn check_save(id: &str, path: &std::path::Path, every_field: bool) {
         );
         let (after, edited_inner) = unwrap_save_container_for(&edited, Some(id)).unwrap();
         assert!(
-            changed_bytes(&inner, &edited_inner) <= 16,
+            ENCRYPTED.contains(&id) || changed_bytes(&inner, &edited_inner) <= 16,
             "{label}: {} changed too many bytes",
             field.id
         );
@@ -239,8 +283,7 @@ fn damaged_game_files_are_rejected_in_every_container() {
         let garbage: Vec<u8> = (0..size).map(|index| (index * 31 + 7) as u8).collect();
         for container in Container::ALL {
             let name = row_name(id);
-            let outer =
-                ps2_fixtures::build(container, &[(name, vec![(row_file(id), garbage.clone())])]);
+            let outer = ps2_fixtures::build(container, &[(name, row_files(id, &garbage))]);
             let source = input(outer, id);
             let Ok(document) = registry.parse(&source, &game) else {
                 continue;
@@ -274,16 +317,37 @@ fn row_name(id: &str) -> &'static str {
         .unwrap()
 }
 
-fn row_file(id: &str) -> &'static str {
+/// The game's files for a payload: one file, or the primary file followed by equal-sized joined files.
+fn row_files(id: &str, payload: &[u8]) -> Vec<(&'static str, Vec<u8>)> {
     use crate::save::formats::Ps2FileName;
+    const JOINED_PRIMARY_SIZE: usize = 336;
     let row = crate::save::formats::SAVE_FILES
         .iter()
         .find(|row| row.game == id)
         .unwrap();
-    match row.file {
-        Ps2FileName::Exact(name) => name,
+    let name = |name: &Ps2FileName| match name {
+        Ps2FileName::Exact(name) => *name,
         Ps2FileName::SameAsDirectory => row.directory_prefix,
+    };
+    if row.then.is_empty() {
+        return vec![(name(&row.file), payload.to_vec())];
     }
+    let (primary, rest) = payload.split_at(JOINED_PRIMARY_SIZE);
+    let size = rest.len() / row.then.len();
+    let mut files = vec![(name(&row.file), primary.to_vec())];
+    for (index, file) in row.then.iter().enumerate() {
+        files.push((name(file), rest[index * size..(index + 1) * size].to_vec()));
+    }
+    files
+}
+
+/// The first used .hack slot's stored checksum, and the first and last bytes of its slot file.
+fn dot_hack_guarded(inner: &[u8]) -> Vec<usize> {
+    const SYSTEM: usize = 336;
+    let slot = (0..12).find(|slot| inner[slot * 0x1c] != 0).unwrap();
+    let size = (inner.len() - SYSTEM) / 12;
+    let start = SYSTEM + slot * size;
+    vec![slot * 0x1c + 0x16, start, start + 0x100, start + size - 1]
 }
 
 #[test]
@@ -293,36 +357,55 @@ fn a_bad_checksum_is_rejected_and_never_edited() {
         return;
     };
     let registry = SaveGameRegistry::default();
-    for (id, offsets) in GUARDED_BYTES {
-        let folder = GAMES.iter().find(|(game, _)| game == id).unwrap().1;
+    let hacks = GAMES
+        .iter()
+        .filter(|(id, _)| id.starts_with("dot-hack-"))
+        .map(|(id, _)| (*id, &[][..]));
+    for (id, offsets) in GUARDED_BYTES.iter().copied().chain(hacks) {
+        let folder = GAMES.iter().find(|(game, _)| *game == id).unwrap().1;
         let game = identity(&registry, id);
-        let (container, inner) = ps2_fixtures::real_saves(&saves, folder)
+        let (container, inner, edit) = ps2_fixtures::real_saves(&saves, folder)
             .into_iter()
             .filter(|path| path.extension().is_some_and(|extension| extension == "ps2"))
-            .find_map(|path| unwrap_save_container_for(&std::fs::read(path).unwrap(), Some(id)))
-            .unwrap();
-        for &offset in *offsets {
+            .find_map(|path| {
+                let (container, inner) =
+                    unwrap_save_container_for(&std::fs::read(path).unwrap(), Some(id))?;
+                let valid = input(container.wrap(&inner).unwrap(), id);
+                let edit = registry
+                    .parse(&valid, &game)
+                    .unwrap()
+                    .fields
+                    .iter()
+                    .find_map(|field| {
+                        other_value(field).map(|value| SaveEdit {
+                            field: field.id.clone(),
+                            value,
+                        })
+                    })?;
+                Some((container, inner, edit))
+            })
+            .unwrap_or_else(|| panic!("{id}: no real save with an editable field"));
+        let offsets = if id.starts_with("dot-hack-") {
+            dot_hack_guarded(&inner)
+        } else {
+            offsets.to_vec()
+        };
+        for offset in offsets {
             let mut broken = inner.clone();
             broken[offset] ^= 0x01;
             let source = input(container.wrap(&broken).unwrap(), id);
-            let document = registry.parse(&source, &game).unwrap();
-            assert_ne!(
-                document.integrity.state,
-                SaveIntegrityState::Valid,
-                "{id} {offset:#x}"
-            );
-            let edit = document
-                .fields
-                .iter()
-                .find_map(|field| {
-                    other_value(field).map(|value| SaveEdit {
-                        field: field.id.clone(),
-                        value,
-                    })
-                })
-                .expect("an editable field");
+            // A game with a checksum rule refuses to parse a broken save; one without reports it.
+            if let Ok(document) = registry.parse(&source, &game) {
+                assert_ne!(
+                    document.integrity.state,
+                    SaveIntegrityState::Valid,
+                    "{id} {offset:#x}"
+                );
+            }
             assert!(
-                registry.apply(&source, &game, &[edit], false).is_err(),
+                registry
+                    .apply(&source, &game, std::slice::from_ref(&edit), false)
+                    .is_err(),
                 "{id} {offset:#x} was edited"
             );
         }

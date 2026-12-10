@@ -37,8 +37,6 @@ const PSV_SAVE_TYPE_PS2: u32 = 2;
 const PSV_COUNT_OFFSET: usize = 0x64;
 const PSV_ENTRIES_OFFSET: usize = 0x68;
 const PSV_ENTRY_SIZE: usize = 0x38;
-pub(super) const PSV_SEED_OFFSET: usize = 0x08;
-pub(super) const PSV_SIGNATURE_OFFSET: usize = 0x1c;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Ps2Layout {
@@ -97,13 +95,15 @@ fn select_save(
             .filter(wanted)
             .find(|row| row.matches(&file.directory, &file.name))
     };
-    let mut hits = files
-        .iter()
-        .filter_map(|file| matching(file).map(|row| (file, row)));
-    let (file, row) = hits.next()?;
+    let mut hits = files.iter().filter_map(|file| {
+        let row = matching(file)?;
+        let extents = joined_extents(&files, file, row)?;
+        Some((file, row, extents))
+    });
+    let (file, row, extents) = hits.next()?;
     let others: Vec<&str> = hits
-        .filter(|(_, other)| other.game == row.game)
-        .map(|(other, _)| other.directory.as_str())
+        .filter(|(_, other, _)| other.game == row.game)
+        .map(|(other, _, _)| other.directory.as_str())
         .collect();
     let mut warnings = Vec::new();
     if !others.is_empty() {
@@ -116,10 +116,27 @@ fn select_save(
     debug!(game = row.game, directory = %file.directory, file = %file.name, "selected the PlayStation 2 game save");
     Some(Ps2Save {
         layout,
-        extents: file.extents.clone(),
+        extents,
         ecc,
         warnings,
     })
+}
+
+/// The extents of `file` followed by those of the row's later files in the same directory, or `None`
+/// when one of them is missing.
+fn joined_extents(
+    files: &[ArchiveFile],
+    file: &ArchiveFile,
+    row: &Ps2SaveFile,
+) -> Option<Vec<Range<usize>>> {
+    let mut extents = file.extents.clone();
+    for name in row.then {
+        let next = files.iter().find(|other| {
+            other.directory == file.directory && name.is(&other.name, &file.directory)
+        })?;
+        extents.extend(next.extents.iter().cloned());
+    }
+    Some(extents)
 }
 
 impl Ps2Save {

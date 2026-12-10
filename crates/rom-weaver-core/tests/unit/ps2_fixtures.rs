@@ -239,14 +239,15 @@ fn psv(directory: &(&str, Files)) -> Vec<u8> {
 /// The directory of the real Game Tools Collection saves, from `GTC_SAVES_DIR` or the
 /// repository's scratch checkout. `None` when it is not present.
 pub fn saves_dir() -> Option<PathBuf> {
-    let dir = std::env::var_os("GTC_SAVES_DIR").map_or_else(
-        || {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../../../.cache/agents/scratch/save-expand/gtc/repo/tests/saves")
-        },
-        PathBuf::from,
-    );
-    dir.is_dir().then_some(dir)
+    const DEFAULT: &str = ".cache/agents/scratch/save-expand/gtc/repo/tests/saves";
+    if let Some(dir) = std::env::var_os("GTC_SAVES_DIR") {
+        return Some(PathBuf::from(dir)).filter(|dir| dir.is_dir());
+    }
+    // Linked worktrees sit several levels below the checkout that holds the cache.
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .map(|ancestor| ancestor.join(DEFAULT))
+        .find(|dir| dir.is_dir())
 }
 
 /// Every real PlayStation 2 `.ps2`, `.psu`, and `.psv` save in the Game Tools Collection folder

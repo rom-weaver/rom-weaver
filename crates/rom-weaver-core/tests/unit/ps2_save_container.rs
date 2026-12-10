@@ -204,11 +204,15 @@ fn real_saves_unwrap_and_rewrite_exactly() {
             );
             continue;
         };
-        assert!(
-            found
-                .warnings()
-                .iter()
-                .all(|warning| !warning.contains("signature")),
+        let signature_warnings = found
+            .warnings()
+            .iter()
+            .filter(|warning| warning.contains("signature"))
+            .count();
+        let is_psv = path.extension().is_some_and(|extension| extension == "psv");
+        assert_eq!(
+            signature_warnings,
+            usize::from(is_psv),
             "{}: {:?}",
             path.display(),
             found.warnings()

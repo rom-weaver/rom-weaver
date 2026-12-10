@@ -32,6 +32,22 @@ pub const FORMATS: &[SaveFormatDefinition] = &[
     },
 ];
 
+/// The slot files that follow a .hack system file.
+const DOT_HACK_SLOTS: [Ps2FileName; 12] = [
+    Ps2FileName::Exact("dhdata01"),
+    Ps2FileName::Exact("dhdata02"),
+    Ps2FileName::Exact("dhdata03"),
+    Ps2FileName::Exact("dhdata04"),
+    Ps2FileName::Exact("dhdata05"),
+    Ps2FileName::Exact("dhdata06"),
+    Ps2FileName::Exact("dhdata07"),
+    Ps2FileName::Exact("dhdata08"),
+    Ps2FileName::Exact("dhdata09"),
+    Ps2FileName::Exact("dhdata10"),
+    Ps2FileName::Exact("dhdata11"),
+    Ps2FileName::Exact("dhdata12"),
+];
+
 /// How a game names its save file inside the save directory.
 #[derive(Clone, Copy, Debug)]
 pub enum Ps2FileName {
@@ -47,15 +63,23 @@ pub struct Ps2SaveFile {
     pub game: &'static str,
     pub directory_prefix: &'static str,
     pub file: Ps2FileName,
+    /// Files of the same directory that follow `file` in the game's joined payload, in order.
+    /// A directory without all of them is not the game's save.
+    pub then: &'static [Ps2FileName],
+}
+
+impl Ps2FileName {
+    pub fn is(&self, file: &str, directory: &str) -> bool {
+        match self {
+            Ps2FileName::Exact(name) => file == *name,
+            Ps2FileName::SameAsDirectory => file == directory,
+        }
+    }
 }
 
 impl Ps2SaveFile {
     pub fn matches(&self, directory: &str, file: &str) -> bool {
-        directory.starts_with(self.directory_prefix)
-            && match self.file {
-                Ps2FileName::Exact(name) => file == name,
-                Ps2FileName::SameAsDirectory => file == directory,
-            }
+        directory.starts_with(self.directory_prefix) && self.file.is(file, directory)
     }
 }
 
@@ -117,10 +141,9 @@ pub const SAVE_FILES: &[Ps2SaveFile] = &[
     same_name("kingdom-hearts-ii-ps2", "BESLES-54233-"),
     same_name("kingdom-hearts-ii-ps2", "BESLES-54234-"),
     same_name("kingdom-hearts-ii-ps2", "BESLES-54235-"),
-    // Final Fantasy X: every region's `FF0906NN` directory (Japan: `FF0428NN`); one directory per slot.
+    // Final Fantasy X: every region's `FF0906NN` directory except the original Japanese release, whose real saves store a zero checksum; one directory per slot.
     same_name("final-fantasy-x-ps2", "BESCES-50490FF0906"),
     same_name("final-fantasy-x-ps2", "BASLUS-20312FF0906"),
-    same_name("final-fantasy-x-ps2", "BISLPS-25050FF0428"),
     same_name("final-fantasy-x-ps2", "BISLPS-25088FF0906"),
     same_name("final-fantasy-x-ps2", "BESCES-50491FF0906"),
     same_name("final-fantasy-x-ps2", "BESCES-50492FF0906"),
@@ -340,6 +363,75 @@ pub const SAVE_FILES: &[Ps2SaveFile] = &[
         Ps2FileName::Exact("SaveData-09"),
     ),
     same_name("devil-may-cry-ps2-system", "BISLPM-67502"),
+    // SoulCalibur II (region profiles) and TimeSplitters 2 (options file).
+    same_name("soulcalibur-ii-ps2-europe", "BESLES-51799SC2"),
+    same_name("soulcalibur-ii-ps2-usa", "BASLUS-20643SC2"),
+    same_name("soulcalibur-ii-ps2-japan", "BISLPS-25230SC2"),
+    same_name("soulcalibur-ii-ps2-korea", "BKSCKA-20016SC2"),
+    same_name("timesplitters-2-ps2", "BESLES-50877-TS2-OPT"),
+    same_name("timesplitters-2-ps2", "BASLUS-20314-TS2-OPT"),
+    same_name("timesplitters-2-ps2", "BISLPS-25207-TS2-OPT"),
+    // .hack: the system file, then the twelve slot files.
+    joined(
+        "dot-hack-infection-ps2-europe",
+        "BESLES-52237DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-infection-ps2-usa-japan",
+        "BASLUS-20267DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-infection-ps2-usa-japan",
+        "BISLPS-25121DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-mutation-ps2-europe-usa",
+        "BESLES-52467DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-mutation-ps2-europe-usa",
+        "BASLUS-20562DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-mutation-ps2-japan",
+        "BISLPS-25143DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-outbreak-ps2-europe-usa",
+        "BESLES-52469DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-outbreak-ps2-europe-usa",
+        "BASLUS-20563DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-outbreak-ps2-japan",
+        "BISLPS-25158DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-quarantine-ps2",
+        "BESLES-52468DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-quarantine-ps2",
+        "BASLUS-20564DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
+    joined(
+        "dot-hack-quarantine-ps2",
+        "BISLPS-25202DOTHACK",
+        &DOT_HACK_SLOTS,
+    ),
 ];
 
 const fn same_name(game: &'static str, directory_prefix: &'static str) -> Ps2SaveFile {
@@ -355,5 +447,20 @@ const fn save_file(
         game,
         directory_prefix,
         file,
+        then: &[],
+    }
+}
+
+/// A game whose payload is the directory's own file followed by `then`.
+const fn joined(
+    game: &'static str,
+    directory_prefix: &'static str,
+    then: &'static [Ps2FileName],
+) -> Ps2SaveFile {
+    Ps2SaveFile {
+        game,
+        directory_prefix,
+        file: Ps2FileName::SameAsDirectory,
+        then,
     }
 }

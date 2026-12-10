@@ -224,10 +224,14 @@ Every title in the default registry, as reported by `save list-games`. A profile
 
 ### PlayStation 2
 
-Each profile edits one file of a save and is picked with a game selection. Containers are a memory card (`.ps2`, with or without ECC), `.psu`, and the `.psv` that PS3 and PS2 share. A card, `.psu`, or `.psv` is rewritten in place, with ECC and the `.psv` signature recomputed.
+Each profile edits one file of a save, or for .hack the system file joined with the twelve slot files, and is picked with a game selection. Containers are a memory card (`.ps2`, with or without ECC), `.psu`, and the `.psv` that PS3 and PS2 share. A card, `.psu`, or `.psv` is rewritten in place and a card's ECC is recomputed. A PS2 `.psv` keeps its stored PS3 signature, which this editor cannot recompute, so it warns that an edited file needs re-signing.
 
 | Game | Profiles |
 | --- | ---: |
+| .hack//Infection | 2 |
+| .hack//Mutation | 2 |
+| .hack//Outbreak | 2 |
+| .hack//Quarantine | 1 |
 | 007: Agent Under Fire | 1 |
 | Dead or Alive 2 | 1 |
 | Devil May Cry | 11 |
@@ -238,7 +242,9 @@ Each profile edits one file of a save and is picked with a game selection. Conta
 | Kingdom Hearts | 1 |
 | Kingdom Hearts II | 1 |
 | Shin Megami Tensei: Lucifer's Call | 1 |
+| SoulCalibur II | 4 |
 | The Bouncer | 1 |
+| TimeSplitters 2 | 1 |
 
 ### PlayStation
 
@@ -357,7 +363,7 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1531 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1509 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1543 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1521 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, or PS1 card block:
 

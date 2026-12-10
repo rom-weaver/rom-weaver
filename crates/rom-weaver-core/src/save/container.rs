@@ -462,31 +462,28 @@ fn parse_psv(bytes: &[u8]) -> Option<SaveContainer> {
 }
 
 /// A PlayStation 2 memory card, `.psu`, or `.psv` holding the selected game's save file
-/// (or the first catalog game's, with no selection). A `.psv` keeps the PS3 export signature,
-/// which `wrap` renews.
+/// (or the first catalog game's, with no selection). The PS3 export signature of a `.psv` uses a
+/// PlayStation 2 key this editor does not have, so a `.psv` keeps its stored signature and gets a warning.
 fn parse_ps2(bytes: &[u8], selected_game: Option<&str>) -> Option<SaveContainer> {
     let ps2 = ps2_container::parse(bytes, selected_game)?;
-    let (kind, signature) = match ps2.layout {
-        Ps2Layout::MemoryCard => (SaveContainerKind::Ps2MemoryCard, None),
-        Ps2Layout::Psu => (SaveContainerKind::Ps2Psu, None),
-        Ps2Layout::Psv => (
-            SaveContainerKind::Ps3Psv,
-            Some(Ps1Signature {
-                seed: ps2_container::PSV_SEED_OFFSET,
-                hash: ps2_container::PSV_SIGNATURE_OFFSET,
-            }),
-        ),
+    let kind = match ps2.layout {
+        Ps2Layout::MemoryCard => SaveContainerKind::Ps2MemoryCard,
+        Ps2Layout::Psu => SaveContainerKind::Ps2Psu,
+        Ps2Layout::Psv => SaveContainerKind::Ps3Psv,
     };
     let mut warnings = ps2.warnings.clone();
-    if let Some(signature) = signature {
-        warnings.extend(signature_warnings(bytes, signature));
+    if matches!(ps2.layout, Ps2Layout::Psv) {
+        warnings.push(
+            "the PlayStation 2 .psv export signature is not recomputed; an edited file needs re-signing before a PS3 accepts it"
+                .into(),
+        );
     }
     Some(SaveContainer {
         kind,
         outer: bytes.to_vec(),
         inner: ps2.start()..ps2.start() + ps2.len(),
         checksum: None,
-        signature,
+        signature: None,
         ps2: Some(ps2),
         warnings,
     })
