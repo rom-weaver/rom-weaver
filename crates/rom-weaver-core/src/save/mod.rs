@@ -474,7 +474,7 @@ impl SaveGameRegistry {
         if let Some(recognition) = self.detect_in_ps2_container(input) {
             return recognition;
         }
-        let (_, input) = normalize_container_input(input);
+        let (_, input) = normalize_container_input(input, None);
         let recognition = self.detect_raw(input.as_ref());
         if !recognition.candidates.is_empty() {
             return recognition;
@@ -575,7 +575,7 @@ impl SaveGameRegistry {
         input: &SaveDetectionInput,
         game: &SaveGameIdentity,
     ) -> Result<SaveDocument> {
-        let (container, input) = normalize_container_input(input);
+        let (container, input) = normalize_container_input(input, Some(&game.id));
         let (handler, definition) = self.handler_for(game)?;
         let window = select_n64_window(handler, &definition, input.as_ref());
         let mut document = match &window {
@@ -595,7 +595,7 @@ impl SaveGameRegistry {
     /// The bytes of `game`'s own save, with the wrapper removed. For an N64 multi-device or
     /// word-swapped file, only the game's window, in the game's byte order.
     pub fn raw_save(&self, input: &SaveDetectionInput, game: &SaveGameIdentity) -> Result<Vec<u8>> {
-        let (_, input) = normalize_container_input(input);
+        let (_, input) = normalize_container_input(input, Some(&game.id));
         let (handler, definition) = self.handler_for(game)?;
         let bytes = match select_n64_window(handler, &definition, input.as_ref()) {
             Some(selected) => selected.input.bytes,
@@ -612,7 +612,7 @@ impl SaveGameRegistry {
         edits: &[SaveEdit],
         dry_run: bool,
     ) -> Result<SaveEditResult> {
-        let (container, input) = normalize_container_input(input);
+        let (container, input) = normalize_container_input(input, Some(&game.id));
         let (handler, definition) = self.handler_for(game)?;
         let window = select_n64_window(handler, &definition, input.as_ref());
         let mut result = match &window {
@@ -760,10 +760,15 @@ fn select_n64_window(
 
 /// Remove a recognized save container so handlers receive raw save bytes.
 /// `apply` restores the original wrapper around the edited bytes.
-fn normalize_container_input(
-    input: &SaveDetectionInput,
-) -> (Option<SaveContainer>, Cow<'_, SaveDetectionInput>) {
-    match unwrap_save_container_for(&input.bytes, input.selected_game.as_deref()) {
+///
+/// Without a selected game, `detected` (a game id, with its `@directory` on a PlayStation 2
+/// card) picks which save of the container is read.
+fn normalize_container_input<'a>(
+    input: &'a SaveDetectionInput,
+    detected: Option<&str>,
+) -> (Option<SaveContainer>, Cow<'a, SaveDetectionInput>) {
+    let selection = input.selected_game.as_deref().or(detected);
+    match unwrap_save_container_for(&input.bytes, selection) {
         Some((container, bytes)) => (
             Some(container),
             Cow::Owned(SaveDetectionInput {

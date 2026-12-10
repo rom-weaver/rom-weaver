@@ -294,6 +294,44 @@ fn a_directory_selection_edits_only_that_directory() {
     }
 }
 
+/// A Final Fantasy X save with its checksum stored at 0x64f4 and copied to 0x1a.
+fn ffx_save() -> Vec<u8> {
+    let mut bytes: Vec<u8> = (0..0x64f8usize)
+        .map(|index| (index * 31 + 7) as u8)
+        .collect();
+    for offset in [0x64f4, 0x1a] {
+        bytes[offset..offset + 2].copy_from_slice(&[0xa2, 0x25]);
+    }
+    bytes
+}
+
+#[test]
+fn an_unselected_card_reads_the_directory_detection_chose() {
+    const FIRST: &str = "BASLUS-20312FF090600";
+    const SECOND: &str = "BASLUS-20312FF090601";
+    let valid = ffx_save();
+    let mut damaged = valid.clone();
+    damaged[0x40] ^= 1;
+    let outer = ps2_fixtures::build(
+        Container::CardEcc,
+        &[
+            (FIRST, vec![(FIRST, damaged)]),
+            (SECOND, vec![(SECOND, valid)]),
+        ],
+    );
+    let registry = SaveGameRegistry::default();
+    let input = detection(outer, None);
+    let recognition = registry.detect(&input);
+    let candidate = recognition
+        .candidates
+        .iter()
+        .find(|candidate| candidate.identity.id.ends_with(SECOND))
+        .unwrap_or_else(|| panic!("a candidate for {SECOND}: {recognition:?}"));
+    let document = registry.parse(&input, &candidate.identity).unwrap();
+    assert_eq!(document.identity.id, candidate.identity.id);
+    assert_ne!(document.integrity.state, SaveIntegrityState::Invalid);
+}
+
 #[test]
 fn a_plain_game_id_still_means_the_first_directory() {
     let outer = card_with_two_slot_directories(Container::CardEcc);
