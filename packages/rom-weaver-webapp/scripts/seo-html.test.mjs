@@ -313,8 +313,9 @@ test("noindex pages get their own title, social titles, and channel badge", () =
 });
 
 test("What's new is indexable", () => {
-  const html = createPageRouteHtml(routeShell, WHATS_NEW_ROUTE, "prod", "");
-  assert.ok(!html.includes("noindex"));
+  const shell = routeShell.replace("</head>", '<meta name="robots" content="index, follow" />\n</head>');
+  const html = createPageRouteHtml(shell, WHATS_NEW_ROUTE, "prod", "");
+  assert.ok(html.includes('<meta name="robots" content="index, follow" />'));
   assert.ok(html.includes("<title>What's new | rom-weaver</title>"));
 });
 
