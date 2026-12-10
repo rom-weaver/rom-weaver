@@ -69,7 +69,7 @@ const HMAC_SHA1_BLOCK_SIZE: usize = 64;
 /// Raw (unwrapped) save file extensions (lowercase, no dot) the editor accepts.
 /// Wrapper extensions come from [`SaveContainerKind::file_extensions`].
 pub const RAW_SAVE_FILE_EXTENSIONS: &[&str] = &[
-    "sav", "srm", "sra", "eep", "fla", "mpk", "mcr", "mcd", "bkr",
+    "sav", "srm", "sra", "eep", "fla", "mpk", "mcr", "mcd", "bkr", "gci",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

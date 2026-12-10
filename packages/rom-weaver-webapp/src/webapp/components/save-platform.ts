@@ -5,6 +5,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   "game-boy": "Game Boy",
   "game-boy-advance": "Game Boy Advance",
   "game-boy-color": "Game Boy Color",
+  gamecube: "GameCube",
   genesis: "Genesis",
   "master-system": "Master System",
   "nintendo-64": "Nintendo 64",

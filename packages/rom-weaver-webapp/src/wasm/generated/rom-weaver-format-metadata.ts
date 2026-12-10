@@ -2619,7 +2619,8 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "mpk",
     "mcr",
     "mcd",
-    "bkr"
+    "bkr",
+    "gci"
   ]
 } as const;
 
