@@ -11,7 +11,7 @@ type GameFile = { id: string; number: number };
 
 type GameVariant = { id: string; label: string };
 
-/** One browsable game: the profile that edits every file, if any, and one profile per file. */
+/** One browsable game: the profile that edits every file, if any, and one profile per file or per region and card block. */
 type GameChoice = {
   allFilesId: string | null;
   files: GameFile[];
@@ -108,12 +108,20 @@ const useSaveGames = (onError: (message: string) => void) => {
   return { failed, games, generationIds };
 };
 
-type GameCardProps = { disabled: boolean; game: GameChoice; onPick: (gameId: string, name: string) => void };
+type GameCardProps = {
+  disabled: boolean;
+  game: GameChoice;
+  /** The search text; only variant cards read it, to preselect a matching variant. */
+  needle: string;
+  onPick: (gameId: string, name: string) => void;
+};
 
 /** One select over a game's regions and card blocks, and a button that opens the chosen one. */
-const VariantPicker = ({ disabled, game, onPick }: GameCardProps) => {
+const VariantPicker = ({ disabled, game, needle, onPick }: GameCardProps) => {
   const localizer = useUiLocalizer();
-  const [chosenId, setChosenId] = useState(game.variants[0]?.id ?? "");
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const matching = game.variants.find((variant) => variant.label.toLowerCase().includes(needle));
+  const chosenId = pickedId ?? (matching ?? game.variants[0])?.id ?? "";
   const label = localizer.message("ui.saves.browse.profile");
   return (
     <>
@@ -121,7 +129,7 @@ const VariantPicker = ({ disabled, game, onPick }: GameCardProps) => {
         aria-label={`${game.name}: ${label}`}
         className="select"
         disabled={disabled}
-        onChange={(event) => setChosenId(event.currentTarget.value)}
+        onChange={(event) => setPickedId(event.currentTarget.value)}
         value={chosenId}
       >
         {game.variants.map((variant) => (
@@ -147,7 +155,7 @@ const VariantPicker = ({ disabled, game, onPick }: GameCardProps) => {
 };
 
 /** Memoized so a keystroke re-renders only the cards that appear, not every card that stays. */
-const GameCard = memo(({ disabled, game, onPick }: GameCardProps) => {
+const GameCard = memo(({ disabled, game, needle, onPick }: GameCardProps) => {
   const localizer = useUiLocalizer();
   const title = (
     <>
@@ -185,13 +193,13 @@ const GameCard = memo(({ disabled, game, onPick }: GameCardProps) => {
           </button>
         );
       })}
-      {game.variants.length ? <VariantPicker disabled={disabled} game={game} onPick={onPick} /> : null}
+      {game.variants.length ? <VariantPicker disabled={disabled} game={game} needle={needle} onPick={onPick} /> : null}
     </div>
   );
 });
 
 /** The matching games as cards; pressing one opens its editor. A multi-file game gets one button per file, and a game with regions or card blocks a select and an Open button. */
-const GameCardList = ({ disabled, games, onPick }: { games: GameChoice[] } & Omit<GameCardProps, "game">) => {
+const GameCardList = ({ disabled, games, needle, onPick }: { games: GameChoice[] } & Omit<GameCardProps, "game">) => {
   const localizer = useUiLocalizer();
   if (!games.length) return null;
   return (
@@ -202,6 +210,7 @@ const GameCardList = ({ disabled, games, onPick }: { games: GameChoice[] } & Omi
             disabled={disabled}
             game={game}
             key={game.allFilesId ?? game.files[0]?.id ?? game.variants[0]?.id ?? game.name}
+            needle={game.variants.length ? needle : ""}
             onPick={onPick}
           />
         ))}
@@ -238,11 +247,8 @@ const GameBrowserPanel = ({
     () => [...new Set((games ?? []).map((game) => game.platform).filter(Boolean))].sort(),
     [games],
   );
-  const deferredQuery = useDeferredValue(query);
-  const visible = useMemo(
-    () => filterGames(games ?? [], system, deferredQuery.trim().toLowerCase()),
-    [deferredQuery, games, system],
-  );
+  const needle = useDeferredValue(query).trim().toLowerCase();
+  const visible = useMemo(() => filterGames(games ?? [], system, needle), [games, needle, system]);
   // The parent recreates its handlers every render; a stable pickGame keeps the memoized cards from re-rendering.
   const handlers = useLatestRef({ generationIds, onGenerate, onOpenProfile });
   const pickGame = useCallback(
@@ -283,7 +289,7 @@ const GameBrowserPanel = ({
           ))}
         </select>
       </div>
-      <GameCardList disabled={disabled} games={visible} onPick={pickGame} />
+      <GameCardList disabled={disabled} games={visible} needle={needle} onPick={pickGame} />
       <p className="drop-tray-note" role="status">
         {visible.length ? "" : localizer.message("ui.saves.browse.noMatch")}
       </p>

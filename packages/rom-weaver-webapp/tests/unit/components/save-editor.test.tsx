@@ -460,7 +460,7 @@ describe("SaveEditor", () => {
     expect(inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "ps-game-2" }));
   });
 
-  it("finds a game by a region in its variants", async () => {
+  it("finds a game by a region and preselects the matching variant", async () => {
     listSaveGames.mockResolvedValueOnce({
       games: [
         {
@@ -469,13 +469,21 @@ describe("SaveEditor", () => {
           platform: "playstation",
           supported_save_sizes: [131072],
         },
+        {
+          identity: { id: "ps-game-1", name: "PS Game (Europe, card block 1)" },
+          variant: { game: "PS Game", label: "Europe, card block 1" },
+          platform: "playstation",
+          supported_save_sizes: [131072],
+        },
       ],
       generationGames: [],
     });
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await openBrowse();
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "japan" } });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "europe" } });
     expect(screen.getByText("PS Game")).toBeTruthy();
+    const select = screen.getByRole("combobox", { name: "PS Game: Region and card block" }) as HTMLSelectElement;
+    expect(select.selectedOptions[0]?.textContent).toBe("Europe, card block 1");
   });
 
   it("shows a game with only file profiles as one card with a button per file", async () => {

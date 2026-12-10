@@ -571,6 +571,10 @@
   gap: var(--sp-xs);
   align-items: stretch;
 }
+.rw-app .save-editor-pick .select {
+  flex: 0 1 16rem;
+  min-width: 0;
+}
 .rw-app .save-editor-candidate,
 .rw-app .save-editor-pick-title,
 .rw-app .save-editor-record {
