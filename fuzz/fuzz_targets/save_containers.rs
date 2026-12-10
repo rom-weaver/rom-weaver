@@ -287,6 +287,20 @@ fn ps2(stream: &mut Stream, definition: &SaveGameDefinition) -> Vec<u8> {
     }
 }
 
+/// How the game is selected: by plain id, by `<id>@<directory>` naming the card's directory or a
+/// bogus one, or (PlayStation 2 only) not at all so detection picks the directory.
+fn selection(id: &str, directory: Option<&str>, choice: u8) -> Option<String> {
+    let Some(directory) = directory else {
+        return Some(id.to_string());
+    };
+    match choice % 4 {
+        0 => Some(id.to_string()),
+        1 => Some(format!("{id}@{directory}")),
+        2 => Some(format!("{id}@NO-SUCH-DIRECTORY")),
+        _ => None,
+    }
+}
+
 fn pak_header(stream: &mut Stream, bytes: &mut [u8]) {
     stream.fill(&mut bytes[0x20..0x3c]);
     let sum = bytes[0x20..0x3c].chunks_exact(2).fold(0u16, |sum, word| {
@@ -568,9 +582,6 @@ fn run(registry: &SaveGameRegistry, definition: &SaveGameDefinition, input: Save
         "detect must be deterministic"
     );
     let file_len = input.bytes.len();
-    // A wrapper (a Dreamcast VMU or a PlayStation 2 export) holds the save as a part of the file.
-    let len = unwrap_save_container_for(&input.bytes, input.selected_game.as_deref())
-        .map_or(file_len, |(_, save)| save.len());
     // The selected game is always parsed, even when detection rejects the bytes.
     let mut identities = vec![definition.identity.clone()];
     identities.extend(
@@ -584,6 +595,11 @@ fn run(registry: &SaveGameRegistry, definition: &SaveGameDefinition, input: Save
         let Ok(document) = registry.parse(&input, &identity) else {
             continue;
         };
+        // A wrapper (a Dreamcast VMU or a PlayStation 2 export) holds the save as a part of the
+        // file; without a selection, the identity picks which save of it is read.
+        let selection = input.selected_game.as_deref().unwrap_or(&identity.id);
+        let len = unwrap_save_container_for(&input.bytes, Some(selection))
+            .map_or(file_len, |(_, save)| save.len());
         assert_eq!(document.save_size as usize, len);
         assert!(
             document
@@ -668,6 +684,7 @@ fuzz_target!(|data: &[u8]| {
         at: 2,
         state: seed,
     };
+    let directory = ps2_names(&definition.identity.id).map(|(directory, _)| directory);
     let mut bytes = match kind_of(&definition.identity.id).expect("filtered") {
         Kind::Pak => pak(&mut stream),
         Kind::Saturn => saturn(&mut stream),
@@ -681,9 +698,10 @@ fuzz_target!(|data: &[u8]| {
         let offset = usize::from(u16::from_le_bytes([triple[0], triple[1]])) % bytes.len();
         bytes[offset] ^= triple[2];
     }
+    let selected_game = selection(&definition.identity.id, directory, data[2]);
     let input = SaveDetectionInput {
         bytes,
-        selected_game: Some(definition.identity.id.clone()),
+        selected_game,
         rom_sha1: None,
     };
     run(registry, definition, input);
