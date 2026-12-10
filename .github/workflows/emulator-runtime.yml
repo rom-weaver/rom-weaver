@@ -189,8 +189,9 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # rust-cache restores target/ with the work directories of the last main
-      # run. The runtime build and the integration check refuse non-empty ones,
-      # so clear them after every cache restore.
+      # run. The runtime build refuses a non-empty build directory, and the
+      # integration check refuses an existing scratch directory. Clear them
+      # after every cache restore.
       - name: Reset emulator work directories
         run: |
           rm -rf target/emulator-artifacts target/emulator-build \
