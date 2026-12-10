@@ -28,6 +28,14 @@ fn sum(bytes: &[u8]) -> u32 {
         })
 }
 
+fn low_byte(bytes: &[u8]) -> i64 {
+    i64::from(sum(bytes) & 0xff)
+}
+
+fn next_byte(bytes: &[u8]) -> i64 {
+    i64::from((sum(bytes) >> 8) & 0xff)
+}
+
 fn game(extra_characters: bool) -> GameDefinition {
     let (id, name, zeni) = if extra_characters {
         (
@@ -50,8 +58,8 @@ fn game(extra_characters: bool) -> GameDefinition {
             "Budokai Tenkaichi 2 (Wii)",
             move |bytes| has_extra_characters(bytes) == extra_characters,
             vec![
-                Sum::new(0, Storage::U32Be, |bytes| i64::from(sum(bytes) & 0xff)),
-                Sum::new(4, Storage::U32Be, |bytes| i64::from((sum(bytes) >> 8) & 0xff)),
+                Sum::new(0, Storage::U32Be, low_byte),
+                Sum::new(4, Storage::U32Be, next_byte),
             ],
         ),
         ..GameDefinition::new(id.into(), name.into(), "wii".into(), SAVE_SIZE)
@@ -119,8 +127,11 @@ mod tests {
     #[test]
     fn checksum_matches_a_hand_computed_value() {
         let mut bytes = vec![0u8; SAVE_SIZE];
-        bytes[8..12].copy_from_slice(&[0x01, 0x02, 0x00, 0xff]);
-        // words 0x0102 + 0x00ff = 0x0201
-        assert_eq!(sum(&bytes), 0x0201);
+        bytes[7] = 0xff; // before the range
+        bytes[8..10].copy_from_slice(&[0x01, 0x02]);
+        bytes[SAVE_SIZE - 2..].copy_from_slice(&[0x00, 0x03]); // last word
+        // words 0x0102 + 0x0003 = 0x0105, stored as 0x05 then 0x01
+        assert_eq!(sum(&bytes), 0x0105);
+        assert_eq!((low_byte(&bytes), next_byte(&bytes)), (0x05, 0x01));
     }
 }

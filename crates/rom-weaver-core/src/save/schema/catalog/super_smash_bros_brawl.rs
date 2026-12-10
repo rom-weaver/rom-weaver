@@ -22,6 +22,16 @@ fn checksum(bytes: &[u8], start: usize, end: usize) -> i64 {
     i64::from(crc32(&bytes[start..end]))
 }
 
+/// The main file's CRC-32 covers everything before it.
+fn main_checksum(bytes: &[u8]) -> i64 {
+    checksum(bytes, 0, MAIN_CHECKSUM)
+}
+
+/// A slot's CRC-32 covers the slot up to its own stored value.
+fn slot_checksum(bytes: &[u8], base: usize) -> i64 {
+    checksum(bytes, base, base + SLOT_CHECKSUM)
+}
+
 /// Coins are stored in tenths: the game shows the stored value divided by ten.
 fn coins() -> FieldDefinition {
     let mut field = catalog_field("coins", "Coins", COINS, Storage::U32Be)
@@ -74,20 +84,15 @@ fn main_game() -> GameDefinition {
             "brawl_main",
             "Super Smash Bros. Brawl",
             |_| true,
-            vec![Sum::new(MAIN_CHECKSUM, Storage::U32Be, |bytes| {
-                checksum(bytes, 0, MAIN_CHECKSUM)
-            })],
+            vec![Sum::new(MAIN_CHECKSUM, Storage::U32Be, main_checksum)],
         ),
-        file: Some(SaveGameFile {
-            game: GAME_NAME.into(),
-            number: 1,
-        }),
         ..GameDefinition::new(
             "super-smash-bros-brawl".into(),
             format!("{GAME_NAME} (autosv0.bin, File 1)"),
             "wii".into(),
             MAIN_SIZE,
         )
+        .file_of(GAME_NAME, 1)
     }
 }
 
@@ -114,7 +119,7 @@ fn subspace_game() -> GameDefinition {
         .map(|slot| {
             let base = slot * SLOT_SIZE;
             Sum::new(base + SLOT_CHECKSUM, Storage::U32Be, move |bytes| {
-                checksum(bytes, base, base + SLOT_CHECKSUM)
+                slot_checksum(bytes, base)
             })
         })
         .collect();
@@ -122,16 +127,13 @@ fn subspace_game() -> GameDefinition {
         fields,
         description: "Edits the high score of each used slot in a decrypted Brawl advsv0.bin (The Subspace Emissary) and repairs every slot CRC-32. Progression and playtime are unsupported.".into(),
         runtime: runtime("brawl_subspace", "Super Smash Bros. Brawl Subspace Emissary", |_| true, sums),
-        file: Some(SaveGameFile {
-            game: GAME_NAME.into(),
-            number: 2,
-        }),
         ..GameDefinition::new(
             "super-smash-bros-brawl-subspace-emissary".into(),
             format!("{GAME_NAME} (advsv0.bin, The Subspace Emissary, File 2)"),
             "wii".into(),
             SUBSPACE_SIZE,
         )
+        .file_of(GAME_NAME, 2)
     }
 }
 
@@ -143,6 +145,41 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 mod tests {
     use super::super::checked_file::test_support::assert_contract;
     use super::*;
+
+    #[test]
+    fn checksum_is_the_standard_crc32() {
+        // The CRC-32 catalogue check value.
+        assert_eq!(checksum(b"123456789", 0, 9), 0xcbf4_3926);
+    }
+
+    #[test]
+    fn main_checksum_covers_exactly_the_bytes_before_it() {
+        let mut bytes = vec![0u8; MAIN_SIZE];
+        bytes[0] = 0x11;
+        bytes[MAIN_CHECKSUM - 1] = 0x22;
+        bytes[MAIN_CHECKSUM..].fill(0xee);
+        // `python3 -c 'import zlib;b=bytearray(0xc67c);b[0]=0x11;b[-1]=0x22;print(hex(zlib.crc32(bytes(b))))'`
+        assert_eq!(main_checksum(&bytes), 0x9ce6_0fe3);
+    }
+
+    #[test]
+    fn every_subspace_slot_checksum_covers_exactly_its_slot() {
+        // `python3 -c 'import zlib;b=bytearray(0x4930);b[0]=0x11;b[-1]=0x22;print(hex(zlib.crc32(bytes(b))))'`
+        let mut bytes = vec![0xaau8; SUBSPACE_SIZE];
+        for slot in 0..SLOTS {
+            let base = slot * SLOT_SIZE;
+            bytes[base..base + SLOT_CHECKSUM].fill(0);
+            bytes[base] = 0x11;
+            bytes[base + SLOT_CHECKSUM - 1] = 0x22;
+        }
+        for slot in 0..SLOTS {
+            assert_eq!(
+                slot_checksum(&bytes, slot * SLOT_SIZE),
+                0x6992_9bae,
+                "slot {slot}"
+            );
+        }
+    }
 
     fn main_save() -> Vec<u8> {
         let mut bytes = vec![0u8; MAIN_SIZE];

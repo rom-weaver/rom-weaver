@@ -1,4 +1,4 @@
-use super::checked_file::{Sum, runtime, scalar_fields};
+use super::checked_file::{Sum, runtime};
 use super::*;
 
 // Layout, fields, and checksum follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
@@ -33,6 +33,16 @@ fn checksum(bytes: &[u8]) -> i64 {
         sum_bytes = sum_bytes.wrapping_add(u32::from(low) + u32::from(high));
     }
     i64::from((sum_words & 0xffff) | ((sum_bytes & 0xffff) << 16))
+}
+
+/// Wraps game scalar fields: `(id, label, offset, storage, max)`, each limited to `0..=max`.
+fn scalar_fields(entries: &[(&str, &str, usize, Storage, i64)]) -> Vec<FieldDefinition> {
+    entries
+        .iter()
+        .map(|(id, label, offset, storage, max)| {
+            catalog_field(id, label, *offset, *storage).min(0).max(*max)
+        })
+        .collect()
 }
 
 fn game() -> GameDefinition {
@@ -107,5 +117,18 @@ mod tests {
         bytes[0x282] = 0xff;
         // words: 0x0201 + 0x00ff = 0x0300; byte sums: 3 + 255 = 258 = 0x102
         assert_eq!(checksum(&bytes), 0x0102_0300);
+    }
+
+    #[test]
+    fn checksum_range_and_stored_field_are_fixed() {
+        let mut bytes = vec![0u8; SAVE_SIZE];
+        bytes[0x27f] = 0x55; // before the range
+        bytes[0x280] = 0x01;
+        bytes[0x281] = 0x02;
+        bytes[0x9a3] = 0x07; // last counted byte
+        bytes[0x9a4] = 0xff; // the stored value counts as zero
+        bytes[0x9a8] = 0x66; // after the range
+        // words: 0x0201 + 0x0700 = 0x0901; byte sums: 3 + 7 = 10 = 0xa
+        assert_eq!(checksum(&bytes), 0x000a_0901);
     }
 }

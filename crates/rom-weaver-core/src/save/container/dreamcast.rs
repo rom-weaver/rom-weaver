@@ -6,6 +6,7 @@
 //! A VMU image is searched for the files named in [`SAVE_FILE_NAMES`]. An image holding none or
 //! several of them is not unwrapped, so a card with two regional copies is not edited blindly.
 
+use super::super::n64_container::swap_words;
 use tracing::{debug, trace};
 
 const BLOCK_SIZE: usize = 0x200;
@@ -24,7 +25,7 @@ const FAT_ENTRY_LAST: u16 = 0xfffa;
 const VMS_CRC_OFFSET: usize = 0x46;
 
 /// Directory names of the game files the catalog edits.
-pub(super) const SAVE_FILE_NAMES: &[&[u8; NAME_LENGTH]] = &[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"];
+const SAVE_FILE_NAMES: &[&[u8; NAME_LENGTH]] = &[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"];
 
 /// Where the bytes of one game file live in the outer image.
 #[derive(Clone, Debug)]
@@ -42,12 +43,6 @@ fn u16_at(bytes: &[u8], offset: usize) -> Option<usize> {
 
 fn is_save_name(name: &[u8]) -> bool {
     SAVE_FILE_NAMES.iter().any(|known| known.as_slice() == name)
-}
-
-fn swap_words(bytes: &mut [u8]) {
-    for word in bytes.chunks_exact_mut(4) {
-        word.reverse();
-    }
 }
 
 impl DreamcastFile {
@@ -173,7 +168,9 @@ impl DreamcastFile {
     /// it does not fit in `file`.
     fn vms_size(&self, file: &[u8]) -> Option<usize> {
         let icons = u16_at(file, 0x40)?;
-        let eyecatch = u16_at(file, 0x42)?;
+        // Upstream reads 0x42, which the VMS header documents as the animation speed; the real
+        // MvC2 files hold 5 at 0x42 and 0 (no eyecatch) at 0x44.
+        let eyecatch = u16_at(file, 0x44)?;
         // The upstream switch falls through, so type 1 adds every later size too.
         let eyecatch_size = match eyecatch {
             1 => 0x1f80 + 0x11c0 + 0x800,
@@ -182,9 +179,8 @@ impl DreamcastFile {
             _ => 0,
         };
         let data = file.get(0x48..0x4c)?;
-        let data =
-            usize::try_from(u32::from_le_bytes([data[0], data[1], data[2], data[3]])).ok()?;
-        let size = 0x80 + icons * 0x200 + eyecatch_size + data;
+        let data = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);
+        let size = vms_total(icons, eyecatch_size, data)?;
         (size <= file.len()).then_some(size)
     }
 
@@ -213,6 +209,17 @@ impl DreamcastFile {
     }
 }
 
+/// Header, icons, eyecatch, and data bytes summed in `u32`, so a hostile data size is rejected
+/// the same way on wasm32 as on 64-bit targets.
+fn vms_total(icons: usize, eyecatch_size: usize, data: u32) -> Option<usize> {
+    let part = |value: usize| u32::try_from(value).ok();
+    let sum = 0x80u32
+        .checked_add(part(icons)?.checked_mul(0x200)?)?
+        .checked_add(part(eyecatch_size)?)?
+        .checked_add(data)?;
+    usize::try_from(sum).ok()
+}
+
 /// CRC-16/XMODEM (poly `0x1021`, init 0) over the file with its CRC field zeroed.
 fn vms_crc(bytes: &[u8]) -> u16 {
     bytes.iter().fold(0u16, |mut crc, byte| {
@@ -237,6 +244,42 @@ mod tests {
     const DIRECTORY_BLOCK: usize = 253;
     const FILE_BLOCKS: usize = 5;
     const NAME: &[u8; 12] = b"MVLVSCP2_SYS";
+
+    #[test]
+    fn vms_total_rejects_a_size_that_overflows_32_bits() {
+        assert_eq!(vms_total(1, 0, 1832), Some(0x80 + 0x200 + 1832));
+        assert_eq!(vms_total(1, 0, 0xffff_ff00), None);
+    }
+
+    #[test]
+    fn a_huge_data_size_is_not_unwrapped() {
+        let mut image = dci();
+        assert!(unwrap_save_container(&image).is_some());
+        // The `.dci` payload is word-swapped, so the little-endian size is stored reversed.
+        image[DCI_HEADER_SIZE + 0x48..DCI_HEADER_SIZE + 0x4c]
+            .copy_from_slice(&0xffff_ff00u32.to_be_bytes());
+        assert!(unwrap_save_container(&image).is_none());
+    }
+
+    fn size_of_vms(file: &[u8]) -> Option<usize> {
+        let nowhere = DreamcastFile {
+            pieces: Vec::new(),
+            swapped: false,
+        };
+        nowhere.vms_size(file)
+    }
+
+    #[test]
+    fn the_eyecatch_type_is_read_from_0x44() {
+        let mut file = vms_file();
+        assert!(size_of_vms(&file).is_some());
+        // Type 1 adds 0x3340 bytes, which no longer fit in the five blocks.
+        file[0x44..0x46].copy_from_slice(&1u16.to_le_bytes());
+        assert!(size_of_vms(&file).is_none());
+        file[0x44..0x46].fill(0);
+        file[0x42..0x44].copy_from_slice(&1u16.to_le_bytes());
+        assert!(size_of_vms(&file).is_some());
+    }
 
     /// A VMS file of five blocks: one icon, no eyecatch, and 1832 data bytes, with a valid CRC.
     fn vms_file() -> Vec<u8> {

@@ -10,13 +10,52 @@ const SLOTS: usize = 5;
 const SLOT_SIZE: usize = 0x1d20;
 const CHECKSUM_OFFSET: usize = 8;
 const PLAYTIME: usize = 0x30;
-/// Year, month, day, hour, and minute, each a big-endian word after the playtime.
-const DATE: [(&str, &str, usize, i64, i64); 5] = [
-    ("year", "year saved", 0x34, 2000, 9999),
-    ("month", "month saved", 0x38, 1, 12),
-    ("day", "day saved", 0x3c, 1, 31),
-    ("hour", "hour saved", 0x40, 0, 23),
-    ("minute", "minute saved", 0x44, 0, 59),
+/// One big-endian date word after the playtime, limited to `min..=max`.
+struct DatePart {
+    id: &'static str,
+    label: &'static str,
+    offset: usize,
+    min: i64,
+    max: i64,
+}
+
+/// Year, month, day, hour, and minute.
+const DATE: [DatePart; 5] = [
+    DatePart {
+        id: "year",
+        label: "year saved",
+        offset: 0x34,
+        min: 2000,
+        max: 9999,
+    },
+    DatePart {
+        id: "month",
+        label: "month saved",
+        offset: 0x38,
+        min: 1,
+        max: 12,
+    },
+    DatePart {
+        id: "day",
+        label: "day saved",
+        offset: 0x3c,
+        min: 1,
+        max: 31,
+    },
+    DatePart {
+        id: "hour",
+        label: "hour saved",
+        offset: 0x40,
+        min: 0,
+        max: 23,
+    },
+    DatePart {
+        id: "minute",
+        label: "minute saved",
+        offset: 0x44,
+        min: 0,
+        max: 59,
+    },
 ];
 /// 99 hours, 59 minutes, 59 seconds.
 const PLAYTIME_LIMIT: i64 = 99 * 3600 + 59 * 60 + 59;
@@ -50,16 +89,16 @@ fn fields() -> Vec<FieldDefinition> {
             .min(1)
             .max(PLAYTIME_LIMIT),
         ];
-        for (id, label, offset, min, max) in DATE {
+        for date in &DATE {
             slot_fields.push(
                 catalog_field(
-                    &format!("slot{number}.{id}"),
-                    &format!("Slot {number} {label}"),
-                    base + offset,
+                    &format!("slot{number}.{}", date.id),
+                    &format!("Slot {number} {}", date.label),
+                    base + date.offset,
                     Storage::U32Be,
                 )
-                .min(min)
-                .max(max),
+                .min(date.min)
+                .max(date.max),
             );
         }
         fields.extend(slot_fields.into_iter().map(|mut field| {
@@ -147,5 +186,15 @@ mod tests {
         assert_eq!(checksum(&bytes), 0x8e4c_d708);
         bytes[CHECKSUM_OFFSET] = 0xaa;
         assert_eq!(checksum(&bytes), 0x8e4c_d708);
+    }
+
+    #[test]
+    fn checksum_covers_the_first_and_last_bytes() {
+        // `python3 -c 'import zlib;b=bytearray(0x91c0);b[0]=1;b[-1]=2;print(hex(zlib.crc32(bytes(b))))'`
+        let mut bytes = vec![0u8; SAVE_SIZE];
+        bytes[0] = 1;
+        bytes[SAVE_SIZE - 1] = 2;
+        bytes[CHECKSUM_OFFSET] = 0xaa;
+        assert_eq!(checksum(&bytes), 0xbede_36b6);
     }
 }

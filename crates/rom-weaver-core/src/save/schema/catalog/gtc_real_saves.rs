@@ -3,7 +3,10 @@
 
 use std::path::PathBuf;
 
-use crate::save::{SaveDetectionInput, SaveEdit, SaveFieldKind, SaveGameRegistry, SaveValue};
+use crate::save::{
+    SaveDetectionInput, SaveEdit, SaveField, SaveFieldKind, SaveGameIdentity, SaveGameRegistry,
+    SaveValue,
+};
 
 /// `(game id, path under tests/saves)`. Dreamcast VMU images are listed too.
 const SAVES: &[(&str, &str)] = &[
@@ -213,6 +216,135 @@ fn input(bytes: &[u8], game: &str) -> SaveDetectionInput {
     }
 }
 
+/// A save under test: its registry, selected-game input, and identity.
+struct Subject<'a> {
+    registry: &'a SaveGameRegistry,
+    game: &'a str,
+    path: &'a str,
+    bytes: &'a [u8],
+    selected: SaveDetectionInput,
+    identity: SaveGameIdentity,
+}
+
+/// The value an edit writes: the maximum (or minimum) for a number, the opposite for a flag.
+fn wanted_value(field: &SaveField) -> Option<SaveValue> {
+    match &field.value {
+        SaveValue::U32(current) => {
+            let target = match field.constraints.max {
+                Some(max) if max != i64::from(*current) => max,
+                _ => field.constraints.min.unwrap_or(0),
+            };
+            Some(SaveValue::U32(target as u32))
+        }
+        SaveValue::Bool(current) => Some(SaveValue::Bool(!current)),
+        _ => None,
+    }
+}
+
+fn is_editable_scalar(field: &SaveField) -> bool {
+    field.editable
+        && matches!(
+            field.kind,
+            SaveFieldKind::UnsignedInteger | SaveFieldKind::SignedInteger | SaveFieldKind::Boolean
+        )
+}
+
+impl Subject<'_> {
+    /// Applies one edit, then reparses the output; returns the output and the reparsed field value.
+    fn edit(
+        &self,
+        field: &SaveField,
+        wanted: &SaveValue,
+    ) -> crate::Result<(Vec<u8>, Option<SaveValue>)> {
+        let edit = SaveEdit {
+            field: field.id.clone(),
+            value: wanted.clone(),
+        };
+        let result = self
+            .registry
+            .apply(&self.selected, &self.identity, &[edit], false)?;
+        let out = result
+            .bytes
+            .ok_or_else(|| crate::RomWeaverError::Validation("no output".into()))?;
+        let reparsed = self
+            .registry
+            .parse(&input(&out, self.game), &self.identity)?;
+        let value = reparsed
+            .fields
+            .iter()
+            .find(|f| f.id == field.id)
+            .map(|f| f.value.clone());
+        Ok((out, value))
+    }
+
+    fn check_edit(&self, field: &SaveField, failures: &mut Vec<String>) {
+        let path = self.path;
+        let Some(wanted) = wanted_value(field) else {
+            return;
+        };
+        match self.edit(field, &wanted) {
+            Ok((out, value)) => {
+                if value.as_ref() != Some(&wanted) {
+                    failures.push(format!(
+                        "{path}: {} read back {value:?}, wanted {wanted:?}",
+                        field.id
+                    ));
+                }
+                if out.len() != self.bytes.len() {
+                    failures.push(format!("{path}: {} resized the file", field.id));
+                }
+            }
+            Err(error) => failures.push(format!("{path}: {} edit failed: {error}", field.id)),
+        }
+    }
+
+    fn check_detection(&self, failures: &mut Vec<String>) {
+        let unselected = SaveDetectionInput {
+            selected_game: None,
+            ..input(self.bytes, self.game)
+        };
+        let detected = format!("{:?}", self.registry.detect(&unselected).outcome);
+        if !SELECTION_ONLY.contains(&self.game) && !detected.contains(self.game) {
+            failures.push(format!(
+                "{}: not recognized unselected: {detected}",
+                self.path
+            ));
+        }
+    }
+
+    fn check_no_edit(&self, failures: &mut Vec<String>) {
+        let path = self.path;
+        match self
+            .registry
+            .apply(&self.selected, &self.identity, &[], false)
+        {
+            Ok(result) if result.bytes.as_ref().is_none_or(|out| *out == self.bytes) => {}
+            Ok(_) => failures.push(format!("{path}: no-edit output differs")),
+            Err(error) => failures.push(format!("{path}: no-edit apply failed: {error}")),
+        }
+    }
+
+    fn check(&self, failures: &mut Vec<String>) {
+        self.check_detection(failures);
+        let document = match self.registry.parse(&self.selected, &self.identity) {
+            Ok(document) => document,
+            Err(error) => {
+                failures.push(format!("{}: parse failed: {error}", self.path));
+                return;
+            }
+        };
+        self.check_no_edit(failures);
+        for field in document
+            .fields
+            .iter()
+            .filter(|field| is_editable_scalar(field))
+        {
+            self.check_edit(field, failures);
+        }
+        eprintln!("checked {}: {} fields", self.path, document.fields.len());
+    }
+}
+
 #[test]
 #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
 fn real_saves_load_round_trip_and_repair() {
@@ -228,82 +360,15 @@ fn real_saves_load_round_trip_and_repair() {
             .expect("game is registered")
             .identity
             .clone();
-        let unselected = SaveDetectionInput {
-            selected_game: None,
-            ..input(&bytes, game)
-        };
-        let detected = format!("{:?}", registry.detect(&unselected).outcome);
-        if !SELECTION_ONLY.contains(game) && !detected.contains(game) {
-            failures.push(format!("{path}: not recognized unselected: {detected}"));
+        Subject {
+            registry: &registry,
+            game,
+            path,
+            bytes: &bytes,
+            selected: input(&bytes, game),
+            identity,
         }
-        let selected = input(&bytes, game);
-        let document = match registry.parse(&selected, &identity) {
-            Ok(document) => document,
-            Err(error) => {
-                failures.push(format!("{path}: parse failed: {error}"));
-                continue;
-            }
-        };
-        match registry.apply(&selected, &identity, &[], false) {
-            Ok(result) if result.bytes.as_ref().is_none_or(|out| *out == bytes) => {}
-            Ok(_) => failures.push(format!("{path}: no-edit output differs")),
-            Err(error) => failures.push(format!("{path}: no-edit apply failed: {error}")),
-        }
-        for field in document.fields.iter().filter(|field| {
-            field.editable
-                && matches!(
-                    field.kind,
-                    SaveFieldKind::UnsignedInteger
-                        | SaveFieldKind::SignedInteger
-                        | SaveFieldKind::Boolean
-                )
-        }) {
-            let wanted = match &field.value {
-                SaveValue::U32(current) => {
-                    let target = match field.constraints.max {
-                        Some(max) if max != i64::from(*current) => max,
-                        _ => field.constraints.min.unwrap_or(0),
-                    };
-                    SaveValue::U32(target as u32)
-                }
-                SaveValue::Bool(current) => SaveValue::Bool(!current),
-                _ => continue,
-            };
-            let edit = SaveEdit {
-                field: field.id.clone(),
-                value: wanted.clone(),
-            };
-            let outcome = registry
-                .apply(&selected, &identity, &[edit], false)
-                .and_then(|result| {
-                    let out = result
-                        .bytes
-                        .ok_or_else(|| crate::RomWeaverError::Validation("no output".into()))?;
-                    registry
-                        .parse(&input(&out, game), &identity)
-                        .map(|reparsed| (out, reparsed))
-                });
-            match outcome {
-                Ok((out, reparsed)) => {
-                    let value = reparsed
-                        .fields
-                        .iter()
-                        .find(|f| f.id == field.id)
-                        .map(|f| f.value.clone());
-                    if value.as_ref() != Some(&wanted) {
-                        failures.push(format!(
-                            "{path}: {} read back {value:?}, wanted {wanted:?}",
-                            field.id
-                        ));
-                    }
-                    if out.len() != bytes.len() {
-                        failures.push(format!("{path}: {} resized the file", field.id));
-                    }
-                }
-                Err(error) => failures.push(format!("{path}: {} edit failed: {error}", field.id)),
-            }
-        }
-        eprintln!("checked {path}: {} fields", document.fields.len());
+        .check(&mut failures);
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

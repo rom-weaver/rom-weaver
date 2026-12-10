@@ -1,4 +1,4 @@
-use super::checked_file::{Sum, runtime};
+use super::checked_file::unsigned_runtime;
 use super::*;
 
 // Layout and fields follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
@@ -46,12 +46,7 @@ fn game() -> GameDefinition {
     GameDefinition {
         fields: fields(),
         description: "Edits the Rhythmia and playtime of each used profile in a decrypted Theatrhythm Final Fantasy Curtain Call savedata.bk. Names, items, and songs are unsupported.".into(),
-        runtime: runtime(
-            "theatrhythm",
-            "Theatrhythm Final Fantasy Curtain Call",
-            |_| true,
-            Vec::<Sum>::new(),
-        ),
+        runtime: unsigned_runtime("theatrhythm", "Theatrhythm Final Fantasy Curtain Call"),
         ..GameDefinition::new(
             "theatrhythm-final-fantasy-curtain-call".into(),
             "Theatrhythm Final Fantasy Curtain Call".into(),

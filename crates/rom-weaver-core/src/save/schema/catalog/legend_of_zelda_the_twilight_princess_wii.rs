@@ -117,13 +117,15 @@ mod tests {
     #[test]
     fn slot_checksum_matches_a_hand_computed_value() {
         let mut bytes = vec![0u8; SAVE_SIZE];
+        bytes[7] = 9; // before the range
         bytes[8] = 1;
-        bytes[9] = 2;
-        // high: 1 + 2; low: (!1) + (!2) + (!0 for each of the 2652 zero bytes), modulo 2^32
-        let zeros = (SLOT_SIZE - 10) as u32;
-        let expected_low = (!1u32)
-            .wrapping_add(!2u32)
-            .wrapping_add(zeros.wrapping_mul(u32::MAX));
-        assert_eq!(slot_sums(&bytes, 0), (3, expected_low));
+        bytes[SLOT_SIZE - 1] = 2; // last counted byte
+        bytes[SLOT_SIZE] = 0x77; // after the range
+        // high: 1 + 2 = 3; low: 2^32 - 2, 2^32 - 3, and 2698 times 2^32 - 1, which sum to
+        // -(2 + 3 + 2698) = -2703 modulo 2^32, so 0xffff_f571
+        assert_eq!(slot_sums(&bytes, 0), (3, 0xffff_f571));
+        // The second slot starts one slot later; its header, including the 0x77, is outside the
+        // range, leaving 2700 zero bytes: -2700 modulo 2^32.
+        assert_eq!(slot_sums(&bytes, 1), (0, 0xffff_f574));
     }
 }

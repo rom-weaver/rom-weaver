@@ -43,6 +43,12 @@ impl Sum {
     }
 }
 
+/// A runtime for a file with neither signature nor integrity values: only the caller's choice of
+/// game identifies it.
+pub(super) fn unsigned_runtime(code: &str, label: &str) -> runtime::Runtime {
+    runtime(code, label, |_| true, Vec::new())
+}
+
 /// A runtime that recognizes the file by `signature` and every sum, and refreshes the sums after
 /// an edit. `code` names the failing check and `label` the game in its message.
 pub(super) fn runtime(
@@ -96,16 +102,6 @@ pub(super) fn runtime(
     }
 }
 
-/// Wraps game scalar fields: `(id, label, offset, storage, max)`, each limited to `0..=max`.
-pub(super) fn scalar_fields(entries: &[(&str, &str, usize, Storage, i64)]) -> Vec<FieldDefinition> {
-    entries
-        .iter()
-        .map(|(id, label, offset, storage, max)| {
-            catalog_field(id, label, *offset, *storage).min(0).max(*max)
-        })
-        .collect()
-}
-
 #[cfg(test)]
 pub(super) mod test_support {
     use super::*;
@@ -135,7 +131,13 @@ pub(super) mod test_support {
         checksums: &[(usize, usize)],
         edits: &[(&str, SaveValue, std::ops::Range<usize>)],
     ) {
-        assert_contract_inner(schemas, valid, checksums, edits, true);
+        assert_contract_inner(Contract {
+            schemas,
+            valid,
+            checksums,
+            edits,
+            signed: true,
+        });
     }
 
     /// Like [`assert_contract`] for a file with no signature, where garbage of the right size is
@@ -146,16 +148,31 @@ pub(super) mod test_support {
         checksums: &[(usize, usize)],
         edits: &[(&str, SaveValue, std::ops::Range<usize>)],
     ) {
-        assert_contract_inner(schemas, valid, checksums, edits, false);
+        assert_contract_inner(Contract {
+            schemas,
+            valid,
+            checksums,
+            edits,
+            signed: false,
+        });
     }
 
-    fn assert_contract_inner(
+    struct Contract<'a> {
         schemas: fn() -> Vec<SchemaSaveHandler>,
-        valid: &[u8],
-        checksums: &[(usize, usize)],
-        edits: &[(&str, SaveValue, std::ops::Range<usize>)],
+        valid: &'a [u8],
+        checksums: &'a [(usize, usize)],
+        edits: &'a [(&'a str, SaveValue, std::ops::Range<usize>)],
         signed: bool,
-    ) {
+    }
+
+    fn assert_contract_inner(contract: Contract) {
+        let Contract {
+            schemas,
+            valid,
+            checksums,
+            edits,
+            signed,
+        } = contract;
         assert_eq!(apply(schemas, valid, &[]).expect("no-edit apply"), valid);
         let mut short = valid.to_vec();
         short.pop();

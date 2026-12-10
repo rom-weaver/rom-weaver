@@ -1,4 +1,4 @@
-use super::checked_file::{Sum, runtime};
+use super::checked_file::unsigned_runtime;
 use super::*;
 
 // Layout and fields follow this MIT-licensed source at Game Tools Collection revision ea24938c403e5e6b54a14d701b791f654080faa5:
@@ -71,7 +71,7 @@ fn game() -> GameDefinition {
     GameDefinition {
         fields: fields(),
         description: "Edits the manor upgrade levels, NPC unlocks, and class unlocks of Rogue Legacy's RogueLegacyBP.rcdat. Equipment, blueprints, and the player file are unsupported.".into(),
-        runtime: runtime("rogue_legacy", "Rogue Legacy manor", |_| true, Vec::<Sum>::new()),
+        runtime: unsigned_runtime("rogue_legacy", "Rogue Legacy manor"),
         ..GameDefinition::new(
             "rogue-legacy".into(),
             "Rogue Legacy (manor file)".into(),

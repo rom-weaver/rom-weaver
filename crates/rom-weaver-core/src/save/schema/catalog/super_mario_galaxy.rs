@@ -183,11 +183,16 @@ impl Galaxy {
                 self.id,
                 self.name,
                 move |bytes| self.has_layout(bytes),
-                vec![Sum::new(0, Storage::U32Be, |bytes| checksum(&bytes[4..]))],
+                vec![Sum::new(0, Storage::U32Be, file_checksum)],
             ),
             ..GameDefinition::new(self.id.into(), self.name.into(), "wii".into(), self.size)
         }
     }
+}
+
+/// The checksum stored in the first word covers everything after it.
+fn file_checksum(bytes: &[u8]) -> i64 {
+    checksum(&bytes[4..])
 }
 
 /// Sum of the big-endian words and of their complements, as upstream stores them.
@@ -399,6 +404,10 @@ mod tests {
     fn checksum_matches_a_hand_computed_value() {
         // words 0x0001 and 0x0002: sum 3; complements 0xfffffffe + 0xfffffffd, low half 0xfffb
         assert_eq!(checksum(&[0, 1, 0, 2]), 0x0003_fffb);
+        // The stored word itself is outside the range.
+        assert_eq!(file_checksum(&[9, 9, 9, 9, 0, 1, 0, 2]), 0x0003_fffb);
+        // A trailing odd byte is not part of a word.
+        assert_eq!(file_checksum(&[9, 9, 9, 9, 0, 1, 0, 2, 0x77]), 0x0003_fffb);
     }
 
     #[test]

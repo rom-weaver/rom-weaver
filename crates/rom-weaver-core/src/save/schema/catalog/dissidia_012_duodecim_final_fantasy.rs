@@ -99,11 +99,7 @@ fn game(japan: bool) -> GameDefinition {
             move |bytes| bytes[marker_offset..].starts_with(MARKER),
             Vec::<Sum>::new(),
         ),
-        variant: Some(SaveGameVariant {
-            game: GAME_NAME.into(),
-            label: variant.into(),
-        }),
-        ..GameDefinition::new(id.into(), name, "psp".into(), size)
+        ..GameDefinition::new(id.into(), name, "psp".into(), size).variant_of(GAME_NAME, variant.into())
     }
 }
 
