@@ -192,6 +192,7 @@ pub(super) fn integrity(
         warning: None,
     };
     register_check(game, check);
+    game.runtime.verifies_checksums = true;
     for destination in destinations {
         let checksum = checksum.clone();
         store_checksum(

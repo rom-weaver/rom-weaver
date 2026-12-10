@@ -2147,6 +2147,7 @@ fn game(region: &(&str, &str, &str)) -> GameDefinition {
         fields: slots.iter().flat_map(Slot::fields).collect(),
         description: "Edits the general progress, level flags, best times, and options of each occupied slot in a Controller Pak or a three-slot raw image, and repairs both slot checksums. Slots are the notes of the game in note table order; empty slots show no fields. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
+ verifies_checksums: true,
             checks: slots.iter().flat_map(Slot::checksum_checks).collect(),
             edit_checks: slots.iter().map(Slot::health_check).collect(),
             after_edit: slots.iter().flat_map(Slot::checksum_stores).collect(),

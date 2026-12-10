@@ -58,6 +58,7 @@ pub(super) fn runtime(
     signature: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
     sums: Vec<Sum>,
 ) -> runtime::Runtime {
+    let has_sums = !sums.is_empty();
     let verified = sums.clone();
     let check = Check {
         when: None,
@@ -86,6 +87,7 @@ pub(super) fn runtime(
         })
         .collect();
     runtime::Runtime {
+        verifies_checksums: has_sums,
         recognition: Some(runtime::Recognition {
             checks: vec![check.clone()],
             reasons: vec![
@@ -210,5 +212,51 @@ pub(super) mod test_support {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod integrity_label_tests {
+    use super::*;
+
+    fn integrity_state(runtime: runtime::Runtime, bytes: Vec<u8>) -> SaveDocument {
+        let mut game = GameDefinition::new("demo".into(), "Demo".into(), "test".into(), 4);
+        game.fields = vec![FieldDefinition::new(
+            "value".into(),
+            "Value".into(),
+            0,
+            Storage::U8,
+        )];
+        game.runtime = runtime;
+        let handler = SchemaSaveHandler::new(game, BTreeMap::new()).unwrap();
+        let identity = handler.definitions().remove(0).identity;
+        let input = SaveDetectionInput {
+            bytes,
+            selected_game: Some(identity.id.clone()),
+            rom_sha1: None,
+        };
+        handler.parse(&input, &identity).unwrap()
+    }
+
+    #[test]
+    fn a_verified_sum_reports_valid() {
+        let sum = Sum::new(3, Storage::U8, |bytes| i64::from(bytes[0] + bytes[1]));
+        let document = integrity_state(
+            runtime("demo", "Demo", |_| true, vec![sum]),
+            vec![1, 2, 0, 3],
+        );
+        assert_eq!(document.integrity.state, SaveIntegrityState::Valid);
+        assert!(document.integrity.issues.is_empty());
+        assert!(document.warnings.is_empty());
+    }
+
+    #[test]
+    fn a_plausibility_only_check_still_reports_checksums_absent() {
+        let document = integrity_state(unsigned_runtime("demo", "Demo"), vec![0; 4]);
+        assert_eq!(
+            document.integrity.state,
+            SaveIntegrityState::ValidWithWarnings
+        );
+        assert_eq!(document.integrity.issues[0].code, "checksums_absent");
     }
 }

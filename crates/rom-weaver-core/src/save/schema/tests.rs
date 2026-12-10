@@ -122,23 +122,6 @@ fn document_of(raw: GameDefinition) -> SaveDocument {
 }
 
 #[test]
-fn a_schema_enforcing_checksums_through_checks_reports_valid() {
-    let mut raw = game(vec![field("value", 1, Storage::U8)], 4);
-    raw.runtime.checks = vec![rules::Check {
-        when: None,
-        assert: Condition::new(|_| Ok(true)),
-        code: "demo_checksum".into(),
-        message: "the checksum must match".into(),
-        section_id: None,
-        warning: None,
-    }];
-    let document = document_of(raw);
-    assert_eq!(document.integrity.state, SaveIntegrityState::Valid);
-    assert!(document.integrity.issues.is_empty());
-    assert!(document.warnings.is_empty());
-}
-
-#[test]
 fn a_schema_without_any_checksum_reports_checksums_absent() {
     let document = document_of(game(vec![field("value", 1, Storage::U8)], 4));
     assert_eq!(

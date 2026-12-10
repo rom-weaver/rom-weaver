@@ -225,7 +225,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     build(vec![GameDefinition {
         fields,
         description: "Edits progression, course unlocks, tricks, contest scores, and audio in 32 KiB SRAM. Detects and preserves canonical or byte-swapped word order. Requires a game-made template.".into(),
-        runtime: runtime::Runtime { checks: checks.clone(), after_edit,
+        runtime: runtime::Runtime { verifies_checksums: true, checks: checks.clone(), after_edit,
             layout: Some(layout::Layout { groups: vec![layout::Group {
                 id: "save".into(), logical_offset: 0, logical_length: 0x230,
                 copies: layout::Copies::Fixed { candidates: vec![layout::Candidate {

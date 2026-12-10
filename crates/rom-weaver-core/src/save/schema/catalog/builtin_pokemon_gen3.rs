@@ -1403,6 +1403,7 @@ fn default() -> GameDefinition {
         GameDefinition {
             fields,
             runtime: runtime::Runtime {
+                verifies_checksums: true,
                 family: Some("pokemon-gen3-rs".into()),
                 handler_id: Some("pokemon-gen3".into()),
                 save_format: Some("gba_flash_128k".into()),

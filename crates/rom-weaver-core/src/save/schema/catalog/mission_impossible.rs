@@ -78,7 +78,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         fields,
         description: "Edits audio and display options in normalized 16 Kbit EEPROM. Requires a game-made template.".into(),
         signatures: vec![SignatureDefinition { offset: 0x12, bytes: b"IMF".to_vec() }],
-        runtime: runtime::Runtime { require_selection: true, recognition: Some(runtime::Recognition { checks: checks.clone(), reasons: vec![SaveRecognitionReason::ChecksumValid, SaveRecognitionReason::SignatureValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: false }), checks, after_edit: stores, save_format: Some("n64_eeprom_16k".into()), save_format_name: Some("Nintendo 64 EEPROM 16 Kbit".into()), ..Default::default() },
+        runtime: runtime::Runtime { verifies_checksums: true, require_selection: true, recognition: Some(runtime::Recognition { checks: checks.clone(), reasons: vec![SaveRecognitionReason::ChecksumValid, SaveRecognitionReason::SignatureValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: false }), checks, after_edit: stores, save_format: Some("n64_eeprom_16k".into()), save_format_name: Some("Nintendo 64 EEPROM 16 Kbit".into()), ..Default::default() },
         ..GameDefinition::new("mission-impossible".into(), "Mission: Impossible".into(), "nintendo-64".into(), 2048)
     };
     build(vec![game], BTreeMap::new(), true)

@@ -57,6 +57,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         fields,
         description: "Edits unlocks and arcade score/bonus records in canonical big-endian 32 KiB SRAM. Byte-swapped files and other records are unsupported. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
+ verifies_checksums: true,
             checks: vec![check],
             after_edit: vec![rules::Store { when: None,
                 destination: rules::Scalar { offset: 0x5e8, storage: Storage::U32Be, mask: None },

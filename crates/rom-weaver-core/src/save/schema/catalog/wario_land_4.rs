@@ -91,6 +91,7 @@ fn integrity(
     active: Option<Condition>,
 ) {
     for (target, complemented) in [(offset, false), (offset + 4, true)] {
+        game.runtime.verifies_checksums = true;
         game.runtime.checks.push(Check {
             when: active.clone(),
             assert: Condition::new(move |bytes| {

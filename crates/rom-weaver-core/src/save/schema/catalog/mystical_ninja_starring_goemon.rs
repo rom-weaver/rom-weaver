@@ -688,6 +688,7 @@ fn game(region: &(&str, &str, &str)) -> GameDefinition {
         fields: slots.iter().flat_map(Slot::fields).collect(),
         description: "Edits the location, character roster and powers, items, castles, fortune dolls, and visited places of each occupied slot in a Controller Pak note or a raw note image, and repairs the slot CRC. Empty slots show no fields. The options record and the hidden story flags are unsupported. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
+ verifies_checksums: true,
             checks: slots.iter().map(Slot::crc_check).collect(),
             edit_checks: slots.iter().map(Slot::health_check).collect(),
             after_edit: slots.iter().map(Slot::crc_store).collect(),

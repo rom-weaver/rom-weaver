@@ -65,7 +65,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             fields,
             description: format!("Edits the loss counters and button mapping in profile {}. Names, wins, opponent flags, times, scores, and records are omitted because they use coupled or digit-per-byte write rules.", slot + 1),
             signatures: vec![SignatureDefinition { offset: base + 0x100, bytes: vec![1] }],
-            runtime: runtime::Runtime { recognition: Some(runtime::Recognition { checks: vec![check.clone()], reasons: vec![SaveRecognitionReason::ChecksumValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: true }), checks: vec![check], after_edit: vec![Store { when: None, destination: Scalar { offset: checksum_offset, storage: Storage::U16Le, mask: None }, value: ReadValue::new(move |bytes| Ok(i64::from(checksum(bytes, base)))) }], ..Default::default() },
+            runtime: runtime::Runtime { verifies_checksums: true, recognition: Some(runtime::Recognition { checks: vec![check.clone()], reasons: vec![SaveRecognitionReason::ChecksumValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: true }), checks: vec![check], after_edit: vec![Store { when: None, destination: Scalar { offset: checksum_offset, storage: Storage::U16Le, mask: None }, value: ReadValue::new(move |bytes| Ok(i64::from(checksum(bytes, base)))) }], ..Default::default() },
             ..GameDefinition::new(format!("super-punch-out-slot-{}", slot + 1), format!("Super Punch-Out!! (Profile {})", slot + 1), "snes".into(), 8192)
         }
     }).collect();

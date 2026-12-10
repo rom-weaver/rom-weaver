@@ -123,6 +123,7 @@ pub(super) fn integrity(
         warning: None,
     };
     register_check(game, check);
+    game.runtime.verifies_checksums = true;
     for (index, destination) in scalars.into_iter().enumerate() {
         let compute = compute.clone();
         let offset = destination.offset;

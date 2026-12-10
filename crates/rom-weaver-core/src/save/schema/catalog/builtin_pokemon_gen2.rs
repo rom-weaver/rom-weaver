@@ -1545,6 +1545,7 @@ fn default() -> GameDefinition {
             fields,
             description: "English 32 KiB SRAM layout with primary and backup save copies.".into(),
             runtime: runtime::Runtime {
+                verifies_checksums: true,
                 family: Some("pokemon-gen2-gs".into()),
                 handler_id: Some("pokemon-gen2".into()),
                 save_format: Some("game_boy_sram_32k".into()),

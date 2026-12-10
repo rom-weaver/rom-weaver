@@ -140,7 +140,7 @@ fn definition(size: usize) -> GameDefinition {
     GameDefinition {
         fields,
         description: "Edits all present Shining Force slots in odd-byte Genesis SRAM dumps and repairs each initialized slot checksum. Requires a game-made template.".into(),
-        runtime: runtime::Runtime { logical_size: Some(logical_size), layout: Some(layout::Layout { groups }), recognition: Some(runtime::Recognition { checks: vec![check.clone()], reasons: vec![SaveRecognitionReason::ChecksumValid, SaveRecognitionReason::SignatureValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: false }), checks: vec![check], after_edit: stores, ..Default::default() },
+        runtime: runtime::Runtime { verifies_checksums: true, logical_size: Some(logical_size), layout: Some(layout::Layout { groups }), recognition: Some(runtime::Recognition { checks: vec![check.clone()], reasons: vec![SaveRecognitionReason::ChecksumValid, SaveRecognitionReason::SignatureValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: false }), checks: vec![check], after_edit: stores, ..Default::default() },
         ..GameDefinition::new(format!("shining-force-{size}"), "Shining Force".into(), "genesis".into(), size)
     }
 }

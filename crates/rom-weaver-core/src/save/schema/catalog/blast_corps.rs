@@ -683,6 +683,7 @@ fn slot_game(region: &(&str, &str, &str), slot: usize) -> GameDefinition {
         fields,
         description: "Edits name, money, vehicles, scientists, Time Attack, level medals, and communication points of one slot in a Controller Pak or its four slot notes joined into a raw image; level flag words, progression, rank, points, and checksums are recomputed. Per-level times are unsupported. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
+ verifies_checksums: true,
             require_selection: true,
             recognition: Some(runtime::Recognition {
                 checks: vec![check.clone()],
@@ -764,6 +765,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         fields,
         description: "Edits name, money, vehicles, scientists, Time Attack, level medals, communication points, and clear times in 512-byte EEPROM; progression, rank, points, and clear-time words are recomputed. Controller Pak notes are unsupported. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
+ verifies_checksums: true,
             require_selection: true,
             recognition: Some(runtime::Recognition {
                 checks: vec![check.clone()],

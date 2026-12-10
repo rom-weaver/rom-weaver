@@ -198,6 +198,7 @@ fn definition(size: usize) -> GameDefinition {
         fields: fields(logical_size),
         description: "Edits Sonic 3 and Sonic 3 & Knuckles data in odd-byte Genesis SRAM dumps and repairs the affected checksums. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
+ verifies_checksums: true,
             logical_size: Some(logical_size),
             layout: Some(lane_layout(logical_size)),
             recognition: Some(runtime::Recognition { checks: vec![integrity.clone()], reasons: vec![SaveRecognitionReason::ChecksumValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: true }),

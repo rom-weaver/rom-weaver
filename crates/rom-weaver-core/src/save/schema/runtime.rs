@@ -64,6 +64,9 @@ pub struct Runtime {
     pub slot_mask: Option<SlotMask>,
     pub layout: Option<Layout>,
     pub recognition: Option<Recognition>,
+    /// The checks verify a checksum over save data (not just plausibility). Only the checksum
+    /// helpers and schemas with real checksum rules set it; it decides `checksums_absent`.
+    pub verifies_checksums: bool,
     pub checks: Vec<Check>,
     pub document_checks: Vec<Check>,
     pub edit_checks: Vec<Check>,

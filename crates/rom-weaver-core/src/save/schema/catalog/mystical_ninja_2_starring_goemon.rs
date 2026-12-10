@@ -292,6 +292,7 @@ fn variant_games(variant: Variant) -> impl Iterator<Item = GameDefinition> {
             fields,
             description: description.into(),
             runtime: runtime::Runtime {
+ verifies_checksums: true,
                 recognition: Some(runtime::Recognition {
                     checks: checks.clone(),
                     reasons: vec![SaveRecognitionReason::ChecksumValid],

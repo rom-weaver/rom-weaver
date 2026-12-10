@@ -963,12 +963,10 @@ impl GameSchema {
             .iter()
             .all(|s| bytes[s.offset..s.offset + s.bytes.len()] == s.bytes)
     }
-    /// Whether parsing checks any checksum: declared ones, or schema checks that reject a
-    /// save on parse (their closures are opaque, so every such check counts).
+    /// Whether parsing verifies a checksum: declared ones, or schema checks flagged as real
+    /// checksum checks (plausibility-only checks do not count).
     fn validates_checksums(&self) -> bool {
-        !self.checksums.is_empty()
-            || !self.runtime.checks.is_empty()
-            || !self.runtime.document_checks.is_empty()
+        !self.checksums.is_empty() || self.runtime.verifies_checksums
     }
     fn checksums_valid(&self, bytes: &[u8]) -> bool {
         self.checksums.iter().all(|c| c.valid(bytes))

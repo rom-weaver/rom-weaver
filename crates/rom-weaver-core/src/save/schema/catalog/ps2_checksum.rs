@@ -39,6 +39,7 @@ pub(super) fn stored_checksum(
         when,
     } = checksum;
     let compute = Arc::new(compute);
+    game.runtime.verifies_checksums = true;
     game.runtime.checks.push(Check {
         when: when.clone(),
         assert: Condition::new({

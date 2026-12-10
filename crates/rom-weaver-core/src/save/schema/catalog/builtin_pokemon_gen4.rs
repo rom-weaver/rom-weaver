@@ -553,6 +553,7 @@ fn default() -> GameDefinition {
         GameDefinition {
  fields,
  runtime: runtime::Runtime {
+ verifies_checksums: true,
  family: Some("pokemon-gen4-dppt".into()),
  handler_id: Some("pokemon-gen4".into()),
  save_format: Some("nintendo_ds_512k".into()),

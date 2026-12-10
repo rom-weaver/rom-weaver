@@ -265,6 +265,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         stores.push(store(offset, move |bytes| sparse_sum(bytes, starts)));
     }
     let mut game = GameDefinition { fields, description: "Edits unlocks, Championship clear counts, circuit and machine clears, options, and ranking times with machines in three save slots. Packed player names and the mixed rankings are omitted.".into(), signatures: vec![SignatureDefinition { offset: 4, bytes: vec![0xe8, 0xb4, 0xa6, 0x19] }], ..GameDefinition::new("f-zero-maximum-velocity".into(), "F-Zero: Maximum Velocity".into(), "game-boy-advance".into(), 32768) };
+    game.runtime.verifies_checksums = true;
     game.runtime.checks = checks.clone();
     game.runtime.recognition = Some(runtime::Recognition {
         checks,

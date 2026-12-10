@@ -58,6 +58,7 @@ fn integrity(game: &mut GameDefinition, base: usize) {
         warning: None,
     };
     playstation_card::register_check(game, check);
+    game.runtime.verifies_checksums = true;
     // The 64-bit checksum is written as two independent little-endian words.
     for index in 0..2 {
         playstation_card::store_checksum(

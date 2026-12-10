@@ -54,6 +54,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     });
     for slot in 0..3 {
         let active = rules::Condition::new(move |bytes| Ok(initialized(bytes, slot)));
+        game.runtime.verifies_checksums = true;
         game.runtime.checks.push(rules::Check {
             when: Some(active.clone()),
             assert: rules::Condition::new(move |bytes| {

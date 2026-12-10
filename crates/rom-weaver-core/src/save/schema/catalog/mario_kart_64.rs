@@ -360,7 +360,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             value: ReadValue::new(move |bytes| Ok(i64::from(best_records_checksum(bytes, start)))),
         });
     }
-    let game = GameDefinition {
+    let mut game = GameDefinition {
         fields,
         description: "Edits Mario GP cup trophies, sound mode, and Time Trial records in normalized 16 Kbit EEPROM.".into(),
         runtime: runtime::Runtime { require_selection: true, recognition: Some(runtime::Recognition { checks: checks.clone(), reasons: vec![SaveRecognitionReason::ChecksumValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: false }), checks, after_edit: stores, save_format: Some("n64_eeprom_16k".into()), save_format_name: Some("Nintendo 64 EEPROM 16 Kbit".into()), ..Default::default() },
@@ -374,6 +374,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         }),
         ..GameDefinition::new("mario-kart-64".into(), "Mario Kart 64".into(), "nintendo-64".into(), 2048)
     };
+    game.runtime.verifies_checksums = true;
     build(vec![game], BTreeMap::new(), true)
 }
 
