@@ -412,6 +412,44 @@ test("opens a compiled profile selected by stable game ID", async () => {
   expect(mocks.inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "pokemon-ruby" }));
 });
 
+test("preselects the profile of a directory-selected save", async () => {
+  const loaded = documentResult();
+  loaded.document.identity = { family: "gen3", id: "pokemon-ruby@SLOT-B", name: "Ruby (SLOT-B)" };
+  mocks.inspectSave.mockResolvedValue(loaded);
+  mocks.listSaveGames.mockResolvedValueOnce({
+    games: [
+      { identity: { family: "gen3", id: "pokemon-ruby", name: "Ruby" }, supported_save_sizes: [4] },
+      { identity: { family: "gen3", id: "pokemon-sapphire", name: "Sapphire" }, supported_save_sizes: [4] },
+    ],
+    generationGames: [],
+  });
+  await uploadSave();
+  await page.getByRole("button", { name: "Choose game profile" }).click();
+  await expect.element(page.getByRole("combobox", { name: "Game profile" })).toHaveValue("pokemon-ruby");
+});
+
+test("asks for a slot, not a game, when every candidate is a directory of one game", async () => {
+  const candidate = (directory) => ({
+    confidence: "high",
+    identity: { family: "gen3", id: `pokemon-ruby@${directory}`, name: `Ruby (${directory})` },
+    platform: "playstation-2",
+    reasons: [],
+  });
+  mocks.identifySave.mockResolvedValueOnce({
+    recognition: {
+      candidates: [candidate("SLOT-A"), candidate("SLOT-B")],
+      outcome: { ambiguous: { candidates: [] } },
+      reasons: [],
+    },
+  });
+  await page.getByLabelText("Drop a game save to edit it").upload(new File(["card"], "card.ps2"));
+  await expect.element(page.getByText("This memory card holds 2 saves of this game. Choose one.")).toBeInTheDocument();
+  await expect.element(page.getByText(/share this save layout/)).not.toBeInTheDocument();
+  await page.getByRole("button", { name: /SLOT-B/ }).click();
+  await expect.poll(() => mocks.inspectSave.mock.calls.length).toBe(1);
+  expect(mocks.inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "pokemon-ruby@SLOT-B" }));
+});
+
 test("stays within the mobile page width", async () => {
   await page.viewport(360, 740);
   await uploadSave();
