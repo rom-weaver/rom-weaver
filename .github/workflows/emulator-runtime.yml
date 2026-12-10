@@ -288,8 +288,8 @@ jobs:
           call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
           cargo build --locked -p rom-weaver-cli --no-default-features
 
-      # The scratch dir stays out of target/, which rust-cache restores from
-      # main, because the check refuses to start in an existing directory.
+      # Keep scratch out of target/. rust-cache restores target/ from main,
+      # and the check refuses existing directories.
       - name: Check emulator integration
         run: >-
           node scripts/ci/check-emulator-runtime.mjs
