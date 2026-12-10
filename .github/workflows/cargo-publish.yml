@@ -23,6 +23,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,7 +32,7 @@ jobs:
       - id: rust-pin
         uses: ./.github/actions/read-rust-pin
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: ${{ steps.rust-pin.outputs.version }}
 
@@ -44,7 +45,7 @@ jobs:
         uses: ./.github/actions/identify-data
 
       - id: crates-io-auth
-        uses: rust-lang/crates-io-auth-action@v1
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
 
       - name: Install build dependencies
         env:
@@ -56,7 +57,7 @@ jobs:
         uses: ./.github/actions/cargo-profile-hash
 
       - name: Cache cargo artifacts
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: cargo-publish-${{ steps.cargo-profile.outputs.hash }}
           cache-on-failure: true

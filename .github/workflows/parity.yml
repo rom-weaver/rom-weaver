@@ -62,7 +62,7 @@ jobs:
       # This job builds only the native CLI and a fixture writer - scripts/parity-check.mjs never
       # touches wasm - so the WASI SDK download and the wasm32-wasip1-threads
       # target that used to live here were dead setup and have been dropped.
-      # The mise-pinned toolchain replaces dtolnay/rust-toolchain@stable so
+      # The mise-pinned toolchain replaces the dtolnay rust-toolchain action so
       # parity is measured with the same rustc the rest of CI uses.
       - name: Set up parity tools
         if: steps.cli-cache.outputs.cache-hit != 'true'

@@ -138,12 +138,23 @@ try {
 
   New-Item -ItemType Directory -Path $installDir -Force | Out-Null
   $target = Join-Path $installDir 'rom-weaver.exe'
+  # Prefer the System32 bsdtar: a GNU tar earlier on PATH reads the `C:` in an
+  # absolute --file path as a remote host name and refuses to open it.
+  $tarPath = $null
+  if ($env:SystemRoot) {
+    $systemTar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (Test-Path $systemTar) { $tarPath = $systemTar }
+  }
+  if (-not $tarPath) {
+    $tarCommand = Get-Command tar -ErrorAction SilentlyContinue
+    if ($tarCommand) { $tarPath = $tarCommand.Source }
+  }
   if ($asset.EndsWith('.tar.gz')) {
     # PowerShell 5.1 does not guarantee that tar is installed.
-    if (-not (Get-Command tar -ErrorAction SilentlyContinue)) {
+    if (-not $tarPath) {
       throw "tar is required to extract $asset and ships with Windows 10 1803+; install tar and re-run"
     }
-    & tar --extract --gzip --file $downloadPath --directory $tempDir 'rom-weaver.exe'
+    & $tarPath --extract --gzip --file $downloadPath --directory $tempDir 'rom-weaver.exe'
     if ($LASTEXITCODE -ne 0) { throw "failed to extract $asset" }
     Move-Item -Path (Join-Path $tempDir 'rom-weaver.exe') -Destination $target -Force
   } else {
@@ -186,7 +197,7 @@ try {
       $identifyTar = Join-Path $tempDir 'rom-weaver-identify-data.tar'
       & brotli --decompress --force "--output=$identifyTar" $identifyPath
       if ($LASTEXITCODE -ne 0) { throw "failed to decompress $identifyAsset" }
-      & tar --extract --file $identifyTar --directory $installDir
+      & $tarPath --extract --file $identifyTar --directory $installDir
       if ($LASTEXITCODE -ne 0) { throw "tar cannot extract $identifyAsset" }
       Write-Host "Installed ROM identify data to $(Join-Path $installDir 'share/rom-weaver/identify/v1')"
     }
