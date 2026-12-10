@@ -90,15 +90,12 @@ fn best_record_offset(course: usize, lap: bool) -> usize {
     start + course % 8 * 3 + if lap { 0x18 } else { 0 }
 }
 
-// Fresh image from the game's own reset path.
 // Source: n64decomp/mk64 @ 58cfcb022e10f83bc3b889d7e97508cae6837098, src/save.c:
-//   D_800F2E60 L33 (default time 0x0927c0), func_800B46D0 L58-68 (reset every course, then GP points,
-//   then backup), func_800B4728 L70-89 (six default records, flag byte 0, checksum),
-//   reset_save_data_grand_prix_points_and_sound_mode L91-102 (zero points, stereo),
+//   D_800F2E60 L33, func_800B46D0 L58-68, func_800B4728 L70-89,
+//   reset_save_data_grand_prix_points_and_sound_mode L91-102,
 //   checksum_time_trial_records L104-118, compute_save_data_checksum_1/2 L120-136,
-//   func_800B559C L436-461 (best-record mirrors default, checksum bytes), update_save_data_backup L507-518.
-// Bytes the game never writes keep the blank-EEPROM value 0xff (record bytes 0x13-0x16, best-record
-// bytes 0x30-0x35, and everything from 0x200).
+//   func_800B559C L436-461, update_save_data_backup L507-518.
+// Bytes the game never writes keep the blank-EEPROM value 0xff.
 fn fresh_image() -> Vec<u8> {
     let mut bytes = vec![0xff; 0x200];
     for course in 0..COURSES.len() {
@@ -427,11 +424,21 @@ mod tests {
     fn put_word(bytes: &mut [u8], offset: usize, value: u32) {
         bytes[offset..offset + 3].copy_from_slice(&value.to_le_bytes()[..3]);
     }
-    // GTC tests/saves/mario-kart-64/nintendo-64/usa.eep (MIT, GTC ea24938c403e5e6b54a14d701b791f654080faa5):
-    // a game-made 2 KiB EEPROM whose only played data is a Luigi Raceway record. The europe, japan, and
-    // revision-1 saves in that directory differ from the generated image in exactly the same bytes.
+    // Game Tools Collection ea24938c403e5e6b54a14d701b791f654080faa5, tests/saves/mario-kart-64/nintendo-64/usa.eep (MIT).
+    // This game-made 2 KiB EEPROM has one played record, for Luigi Raceway.
+    // The europe, japan, and revision-1 saves differ from the generated image
+    // only in the per-play bytes listed below.
     const GAME_MADE: &[u8] =
         include_bytes!("../../../../tests/fixtures/saves/mario-kart-64-usa.eep");
+
+    const PLAYED: [std::ops::Range<usize>; 6] = [
+        0..3,     // course 0 time record
+        15..19,   // course 0 lap record
+        23..24,   // course 0 flag
+        392..395, // best-record mirror of the time
+        416..419, // best-record mirror of the lap
+        446..448, // best-record block 1 checksum
+    ];
 
     #[test]
     fn fresh_generation_matches_game_made_save_outside_the_played_record() {
@@ -439,9 +446,8 @@ mod tests {
         let identity = handler.definitions().remove(0).identity;
         let generated = handler.generate(&identity).unwrap();
         assert_eq!(generated.len(), GAME_MADE.len());
-        // Per-play bytes: course 0 time/lap records, flag, checksum, their best-record mirrors, and
-        // the best-record block 1 checksum.
-        let played = [0..3, 15..19, 23..24, 392..395, 416..419, 446..448];
+        // Bytes the game changes during play.
+        let played = PLAYED;
         for (index, (made, fresh)) in GAME_MADE.iter().zip(&generated).enumerate() {
             if !played.iter().any(|range| range.contains(&index)) {
                 assert_eq!(made, fresh, "byte {index:#x}");

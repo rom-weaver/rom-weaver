@@ -254,16 +254,13 @@ fn candidate(file: usize, record: usize) -> layout::Candidate {
     )
 }
 
-// Fresh image from the game's first-boot path (all CRCs invalid, so every record is rebuilt).
 // Source: n64decomp/007 @ c4356466796c697dfd298010b9bed261f9ed8c6a:
-//   src/game/file2.c: fileValidateSaves L478-600 (header rebuilt as flags SAVEFLAGS_SET(FOLDER3, SLOT1,
-//   BOND_CONNERY, FALSE) = 0x42 over 24 bytes, each bad record reset by fileResetSave L94-102, then
-//   fileBuildWriteNewSave L460-474 for folders 1-4), fileWriteSave L77-90 (CRC over bytes 8..0x60),
-//   fileGetSaveFlagDoReset/fileSetSelectedBond/fileSetSaveFoldernum L108-200 (folder bits 0-2, bond
-//   bits 5-6, reset 0x80);
-//   src/bondconstants.h: BLANKSAVEDATA L2138 (flags 0x80, music/sfx 0xff, DEFAULT_OPTIONS), SAVEFLAGS_SET L2136;
-//   src/game/file2.h: DEFAULT_OPTIONS L23 (0x003a); src/game/crc.c fileGenerateCRC L13 (`rare_eeprom::checksum`).
-// Four folders hold the first four records; the fifth keeps the reset flag. Times stay zero.
+//   src/game/file2.c: fileValidateSaves L478-600, fileResetSave L94-102,
+//   fileBuildWriteNewSave L460-474, fileWriteSave L77-90,
+//   fileGetSaveFlagDoReset/fileSetSelectedBond/fileSetSaveFoldernum L108-200;
+//   src/bondconstants.h: BLANKSAVEDATA L2138, SAVEFLAGS_SET L2136;
+//   src/game/file2.h: DEFAULT_OPTIONS L23; src/game/crc.c fileGenerateCRC L13.
+// Four folders hold the first four records. Times stay zero.
 fn fresh_image() -> Vec<u8> {
     let mut bytes = vec![0xff; 512];
     bytes[..FIRST_RECORD].fill(0);
@@ -331,7 +328,7 @@ mod tests {
     use super::rare_eeprom::reference_checksum;
     use super::*;
 
-    // GTC ea24938c403e5e6b54a14d701b791f654080faa5 tests/saves/goldeneye-007/nintendo-64/empty.eep (MIT):
+    // Game Tools Collection ea24938c403e5e6b54a14d701b791f654080faa5, tests/saves/goldeneye-007/nintendo-64/empty.eep (MIT):
     // the game's first-boot EEPROM (2 KiB; bytes 512.. are unwritten 0xff padding).
     const GAME_MADE_EMPTY: &[u8] =
         include_bytes!("../../../../tests/fixtures/saves/goldeneye-007-empty.eep");

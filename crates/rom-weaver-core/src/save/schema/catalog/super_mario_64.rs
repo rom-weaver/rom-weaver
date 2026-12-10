@@ -19,16 +19,12 @@ fn backup_records(file_offset: usize) -> Vec<MirrorDefinition> {
     ]
 }
 
-// Fresh image from the game's own blank-save path.
 // Source: n64decomp/sm64 @ 9921382a68bb0c865e5e45eb594d9c64db59b1af, src/game/save_file.c:
-//   calc_checksum L113-119 and add_save_block_signature L140-146 (16-bit byte sum, magic + sum
-//   in the last four bytes of each block), wipe_main_menu_data L178-188 (coinScoreAges =
-//   0x3FFFFFFF/0x2AAAAAAA/0x15555555, magic 0x4849, written to both copies by
-//   save_main_menu_data L162-175), save_file_erase L271-277 + save_file_do_save L252-269
-//   (zeroed file, magic 0x4441, both copies), save_file_load_all L291-339 (invoked for each
-//   file when neither copy verifies). Erasing the four files runs touch_high_score_ages L216-222
-//   on the options block; the four rotations of the 3/2/1/0 ages return to the initial ages.
-// The image is 512 bytes; the 2 KiB padded form's tail is unwritten EEPROM and stays outside it.
+//   calc_checksum L113-119, add_save_block_signature L140-146, wipe_main_menu_data L178-188,
+//   save_main_menu_data L162-175, save_file_erase L271-277, save_file_do_save L252-269,
+//   save_file_load_all L291-339, touch_high_score_ages L216-222.
+// Erasing all four files returns the options-block high-score ages to their initial values.
+// The image is 512 bytes. Its 2 KiB padded form has unwritten EEPROM after byte 512.
 fn fresh_generation() -> generation::GenerationDefinition {
     let mut patches = Vec::new();
     for file in 0..4usize {
@@ -527,7 +523,7 @@ fn relocate_slot_fields(fields: &mut [FieldDefinition], prefix: &str, base: usiz
 mod tests {
     use super::*;
 
-    // GTC tests/saves/super-mario-64/nintendo-64/empty.eep (MIT, GTC ea24938c403e5e6b54a14d701b791f654080faa5),
+    // Game Tools Collection ea24938c403e5e6b54a14d701b791f654080faa5, tests/saves/super-mario-64/nintendo-64/empty.eep (MIT),
     // a 2 KiB EEPROM from the game's first boot. Bytes 512.. are unwritten EEPROM (0xff), outside the 512-byte payload.
     const EMPTY: &[u8] =
         include_bytes!("../../../../tests/fixtures/saves/super-mario-64-empty.eep");
