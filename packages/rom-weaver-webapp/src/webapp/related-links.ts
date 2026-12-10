@@ -97,6 +97,21 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/edit-gen3-saves": {
     tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
   },
+  "docs/pokemon-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/zelda-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/gba-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/mario-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/ps1-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
   "docs/extract-chd": {
     tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
   },
