@@ -5,12 +5,11 @@
 //! cross-field rules are exposed.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/paper-mario-the-thousand-year-door/saveEditor>
 
-use super::gamecube_card::{self, Groups, Region, SlotField, SlotTable};
+use super::gamecube_card::{self, SlotChecksum, SlotField, SlotGame, SlotTable};
 use super::*;
 
 const SLOTS: usize = 4;
 const STRIDE: usize = 0x4000;
-const CHECKED: std::ops::Range<usize> = 0x12040..0x146a0;
 const CHECKSUM: usize = 0x16038;
 const EMPTY_CHECKSUM: u32 = 1;
 
@@ -86,69 +85,48 @@ fn slot_active(bytes: &[u8], shift: usize) -> bool {
     gamecube_card::be32(bytes, CHECKSUM + shift) != EMPTY_CHECKSUM
 }
 
-fn checksums(bytes: &[u8], shift: usize) -> Vec<u32> {
-    let sum = bytes[CHECKED.start + shift..CHECKED.end + shift]
+fn sum_and_complement(region: &[u8]) -> [u32; 2] {
+    let sum = region
         .iter()
         .map(|byte| u32::from(*byte))
-        .fold(0u32, u32::wrapping_add);
-    vec![sum, !sum]
+        .fold(0, u32::wrapping_add);
+    [sum, !sum]
 }
 
+static GAME: SlotGame = SlotGame {
+    spec: &SPEC,
+    table: SlotTable::ungrouped(SLOT_FIELDS, SLOTS, STRIDE, slot_active),
+    checksums: SlotChecksum {
+        code: "thousand_year_door_checksum",
+        message: "a Thousand-Year Door slot checksum is invalid",
+        checked: 0x12040..0x146a0,
+        checksum: CHECKSUM,
+    },
+    compute: sum_and_complement,
+};
+
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut game = gamecube_card::definition(
-        &SPEC,
-        gamecube_card::slot_fields(&SlotTable {
-            fields: SLOT_FIELDS,
-            slots: SLOTS,
-            stride: STRIDE,
-            groups: Groups::None,
-            active: slot_active,
-        }),
-    );
-    for slot in 0..SLOTS {
-        let shift = slot * STRIDE;
-        gamecube_card::integrity(
-            &mut game,
-            &Region {
-                code: "thousand_year_door_checksum",
-                message: "a Thousand-Year Door slot checksum is invalid",
-                stored: &[
-                    (CHECKSUM + shift, Storage::U32Be),
-                    (CHECKSUM + shift + 4, Storage::U32Be),
-                ],
-            },
-            move |bytes| slot_active(bytes, shift),
-            move |bytes| checksums(bytes, shift),
-        );
-    }
+    let game = gamecube_card::slot_game(&GAME);
     build(vec![game], BTreeMap::new(), false)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::gamecube_card::testing::{FieldCase, Subject, fixture, put, real_save};
+    use super::gamecube_card::testing::{FieldCase, Subject, fix_slots, fixture, put, real_save};
     use super::*;
 
     const ID: &str = "paper-mario-the-thousand-year-door";
 
+    fn reference(region: &[u8]) -> [u32; 2] {
+        let sum = region
+            .iter()
+            .map(|byte| u32::from(*byte))
+            .fold(0, u32::wrapping_add);
+        [sum, 0xffff_ffff - sum]
+    }
+
     fn fix(bytes: &mut [u8]) {
-        for slot in 0..SLOTS {
-            let shift = slot * 0x4000;
-            let stored = u32::from_be_bytes(
-                bytes[0x16038 + shift..0x16038 + shift + 4]
-                    .try_into()
-                    .unwrap(),
-            );
-            if stored == 1 {
-                continue;
-            }
-            let sum = bytes[0x12040 + shift..0x146a0 + shift]
-                .iter()
-                .map(|byte| u32::from(*byte))
-                .fold(0u32, u32::wrapping_add);
-            put(bytes, 0x16038 + shift, 4, sum);
-            put(bytes, 0x1603c + shift, 4, 0xffff_ffff - sum);
-        }
+        fix_slots(bytes, &GAME, reference);
     }
 
     fn subject<'a>(input: &'a [u8], damage: &'a [usize]) -> Subject<'a> {
@@ -204,7 +182,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_load_edit_and_keep_their_checksum() {
         for name in ["europe.gci", "japan.gci", "usa.gci"] {
             let input = real_save(ID, name);
@@ -216,5 +194,21 @@ mod tests {
                 .unwrap();
             subject(&input, &[0x13000 + used * STRIDE]).check_fields(&cases(used), fix);
         }
+    }
+
+    #[test]
+    fn the_sum_and_its_complement_guard_exactly_the_slot_range() {
+        let mut save = gamecube_card::testing::blank(b"G8ME01\xff", SPEC.size);
+        for slot in 1..SLOTS {
+            gamecube_card::testing::put(&mut save, 0x16038 + slot * STRIDE, 4, 1);
+        }
+        // 1 + 2 + 4 = 7, then !7; slots 2 to 4 are empty.
+        for (offset, value) in [(0x12040, 1), (0x13000, 2), (0x1469f, 4)] {
+            save[offset] = value;
+        }
+        gamecube_card::testing::put(&mut save, 0x16038, 4, 7);
+        gamecube_card::testing::put(&mut save, 0x1603c, 4, 0xffff_fff8);
+        gamecube_card::testing::Subject::of(schemas, ID, &save)
+            .assert_guarded_range(0x12040..0x146a0, &[0x1203f]);
     }
 }

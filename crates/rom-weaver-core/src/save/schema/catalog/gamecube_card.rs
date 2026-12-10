@@ -16,14 +16,8 @@ use rules::{Check, Condition, ReadValue, Scalar, Store};
 use std::sync::Arc;
 use tracing::{debug, trace};
 
-pub(super) const HEADER_SIZE: usize = 0x40;
-pub(super) const BLOCK_SIZE: usize = 0x2000;
+pub(super) use crate::save::formats::{BLOCK_SIZE, HEADER_SIZE, directory_entry_fits, file_size};
 pub(super) const PLATFORM: &str = "gamecube";
-
-/// The `.gci` size of a file of `blocks` card blocks.
-pub(super) const fn file_size(blocks: usize) -> usize {
-    HEADER_SIZE + blocks * BLOCK_SIZE
-}
 
 /// What identifies one game's `.gci`.
 pub(super) struct Spec {
@@ -39,11 +33,10 @@ pub(super) struct Spec {
 
 fn directory_entry_valid(bytes: &[u8], spec: &Spec) -> bool {
     let blocks = (spec.size - HEADER_SIZE) / BLOCK_SIZE;
+    let has_game_code = spec.prefixes.iter().any(|prefix| bytes.starts_with(prefix));
     let valid = bytes.len() == spec.size
-        && spec.prefixes.iter().any(|prefix| bytes.starts_with(prefix))
-        && bytes[6] == 0xff
-        && usize::from(u16::from_be_bytes([bytes[0x38], bytes[0x39]])) == blocks
-        && bytes[0x3a..0x3c] == [0xff, 0xff]
+        && has_game_code
+        && directory_entry_fits(bytes, blocks)
         && spec.extra.is_none_or(|extra| extra(bytes));
     trace!(id = spec.id, valid, "checked GameCube directory entry");
     valid
@@ -70,21 +63,7 @@ pub(super) fn definition(spec: &'static Spec, fields: Vec<FieldDefinition>) -> G
     GameDefinition {
         fields,
         description: spec.description.into(),
-        runtime: runtime::Runtime {
-            checks: vec![check.clone()],
-            recognition: Some(runtime::Recognition {
-                checks: vec![check],
-                reasons: vec![
-                    SaveRecognitionReason::SignatureValid,
-                    SaveRecognitionReason::ChecksumValid,
-                ],
-                confidence: SaveRecognitionConfidence::High,
-                incomplete_confidence: None,
-                selected_reason: true,
-                empty_top_level_reasons: false,
-            }),
-            ..Default::default()
-        },
+        runtime: recognized_runtime(check),
         ..GameDefinition::new(
             spec.id.into(),
             spec.title.into(),
@@ -155,6 +134,54 @@ pub(super) fn integrity(
     }
 }
 
+/// Two 32-bit big-endian checksum words per slot over `checked`, a range given for slot 0 and
+/// shifted by the slot stride.
+pub(super) struct SlotChecksum {
+    pub code: &'static str,
+    pub message: &'static str,
+    pub checked: std::ops::Range<usize>,
+    pub checksum: usize,
+}
+
+/// A game of repeated slots: its `.gci` spec, slot fields, and the checksum words of every slot in
+/// use. `compute` maps a slot's checked bytes to its two checksum words.
+pub(super) struct SlotGame {
+    pub spec: &'static Spec,
+    pub table: SlotTable,
+    pub checksums: SlotChecksum,
+    pub compute: fn(&[u8]) -> [u32; 2],
+}
+
+pub(super) fn slot_game(game: &SlotGame) -> GameDefinition {
+    let SlotGame {
+        spec,
+        table,
+        checksums,
+        compute,
+    } = game;
+    let compute = *compute;
+    let mut definition = definition(spec, slot_fields(table));
+    for slot in 0..table.slots {
+        let shift = slot * table.stride;
+        let checked = checksums.checked.start + shift..checksums.checked.end + shift;
+        let active = table.active;
+        integrity(
+            &mut definition,
+            &Region {
+                code: checksums.code,
+                message: checksums.message,
+                stored: &[
+                    (checksums.checksum + shift, Storage::U32Be),
+                    (checksums.checksum + shift + 4, Storage::U32Be),
+                ],
+            },
+            move |bytes| active(bytes, shift),
+            move |bytes| compute(&bytes[checked.clone()]).to_vec(),
+        );
+    }
+    definition
+}
+
 /// Adds a game-specific integrity check to the load, post-edit, and recognition checks.
 pub(super) fn register_check(game: &mut GameDefinition, check: Check) {
     game.runtime.checks.push(check.clone());
@@ -207,6 +234,24 @@ pub(super) struct SlotTable {
     pub stride: usize,
     pub groups: Groups,
     pub active: fn(&[u8], usize) -> bool,
+}
+
+impl SlotTable {
+    /// `slots` slots with no layout groups.
+    pub(super) const fn ungrouped(
+        fields: &'static [SlotField],
+        slots: usize,
+        stride: usize,
+        active: fn(&[u8], usize) -> bool,
+    ) -> Self {
+        Self {
+            fields,
+            slots,
+            stride,
+            groups: Groups::None,
+            active,
+        }
+    }
 }
 
 /// Fields `slot_N.<id>` for every slot of `table`.
@@ -385,6 +430,13 @@ pub(super) mod testing {
         bytes
     }
 
+    /// Like [`fixture`], with every byte after the directory entry zero.
+    pub fn blank(prefix: &[u8], size: usize) -> Vec<u8> {
+        let mut bytes = fixture(prefix, size);
+        bytes[HEADER_SIZE..].fill(0);
+        bytes
+    }
+
     pub fn edit(field: &str, value: u32) -> SaveEdit {
         SaveEdit {
             field: field.into(),
@@ -414,7 +466,46 @@ pub(super) mod testing {
         pub damage: &'a [usize],
     }
 
-    impl Subject<'_> {
+    impl<'a> Subject<'a> {
+        /// A subject with no damage bytes, for checks that only recognize `input`.
+        pub fn of(schemas: fn() -> Vec<SchemaSaveHandler>, id: &'a str, input: &'a [u8]) -> Self {
+            Self {
+                schemas,
+                id,
+                input,
+                damage: &[],
+            }
+        }
+
+        /// The input MUST be recognized; flipping the first or last byte of `range` MUST stop
+        /// that, and flipping any byte of `outside` MUST NOT.
+        pub fn assert_guarded_range(&self, range: std::ops::Range<usize>, outside: &[usize]) {
+            let Self {
+                schemas,
+                id,
+                input: valid,
+                ..
+            } = *self;
+            assert!(recognized(schemas, id, valid), "{id} valid input");
+            let flipped = |index: usize| {
+                let mut bytes = valid.to_vec();
+                bytes[index] ^= 0x55;
+                bytes
+            };
+            for index in [range.start, range.end - 1] {
+                assert!(
+                    !recognized(schemas, id, &flipped(index)),
+                    "{id}: byte {index:#x} is guarded"
+                );
+            }
+            for &index in outside {
+                assert!(
+                    recognized(schemas, id, &flipped(index)),
+                    "{id}: byte {index:#x} is not guarded"
+                );
+            }
+        }
+
         /// Edits each case; the output MUST equal the input with that field written and every
         /// checksum rewritten by `fix`. Re-applying the same edit MUST leave the output
         /// untouched. Resized, garbage, wrong-code, and damaged inputs MUST be rejected.
@@ -467,11 +558,76 @@ pub(super) mod testing {
         }
     }
 
+    /// Rewrites the checksum words of every slot in use, using the independent `reference` for the
+    /// checked bytes.
+    pub fn fix_slots(bytes: &mut [u8], game: &SlotGame, reference: fn(&[u8]) -> [u32; 2]) {
+        let SlotGame {
+            table, checksums, ..
+        } = game;
+        for slot in 0..table.slots {
+            let shift = slot * table.stride;
+            if !(table.active)(bytes, shift) {
+                continue;
+            }
+            let checked = checksums.checked.start + shift..checksums.checked.end + shift;
+            let words = reference(&bytes[checked]);
+            put(bytes, checksums.checksum + shift, 4, words[0]);
+            put(bytes, checksums.checksum + shift + 4, 4, words[1]);
+        }
+    }
+
+    /// The byte sum and the sum of the complemented bytes. The latter is `n * 0xffffffff - sum`
+    /// modulo 2^32, because each complemented byte is `0xffffffff - byte`.
+    pub fn reference_byte_sum_pair(region: &[u8]) -> [u32; 2] {
+        let sum = region
+            .iter()
+            .map(|byte| u32::from(*byte))
+            .fold(0, u32::wrapping_add);
+        let complement = (region.len() as u32)
+            .wrapping_mul(0xffff_ffff)
+            .wrapping_sub(sum);
+        [sum, complement]
+    }
+
+    /// The checksum of 16-bit big-endian word sums, summed as `u32`: the word sum in the high half,
+    /// the sum of the complemented words in the low half.
+    pub fn reference_word_sum_pair(copy: &[u8]) -> u32 {
+        let mut sum = 0u32;
+        let mut complement = 0u32;
+        for pair in copy.chunks(2) {
+            let word = u32::from(pair[0]) << 8 | u32::from(pair[1]);
+            sum += word;
+            complement += 0xffff - word;
+        }
+        (sum & 0xffff) << 16 | (complement & 0xffff)
+    }
+
     /// Reads a real `.gci` from `$GTC_SAVES_DIR/<game>/gamecube/<name>`.
     pub fn real_save(game: &str, name: &str) -> Vec<u8> {
         let root = std::env::var("GTC_SAVES_DIR")
             .expect("GTC_SAVES_DIR must name the Game Tools Collection tests/saves directory");
         std::fs::read(format!("{root}/{game}/gamecube/{name}"))
             .unwrap_or_else(|error| panic!("{game}/{name}: {error}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn byte_sum_pair_known_answer() {
+        // Hand sum of 1, 2, 3 is 6; the complemented bytes 0xfffffffe, 0xfffffffd, 0xfffffffc sum to
+        // 0x2fffffff7, which is 0xfffffff7 modulo 2^32.
+        assert_eq!(byte_sum_pair(&[1, 2, 3]), [6, 0xffff_fff7]);
+        assert_eq!(byte_sum_pair(&[]), [0, 0]);
+    }
+
+    #[test]
+    fn word_sum_pair_known_answer() {
+        // Words 0x0001 and 0x0002 sum to 3; their complements 0xfffe and 0xfffd sum to 0x1fffb.
+        assert_eq!(word_sum_pair(&[0, 1, 0, 2]), 0x0003_fffb);
+        // 0xffe zero words complement to 0xffe * 0xffff, which is 0xf002 modulo 0x10000.
+        assert_eq!(word_sum_pair(&[0; 0x1ffc]), 0x0000_f002);
     }
 }

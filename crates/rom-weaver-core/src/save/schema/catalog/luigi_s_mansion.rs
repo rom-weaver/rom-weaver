@@ -113,26 +113,16 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 
 #[cfg(test)]
 mod tests {
-    use super::gamecube_card::testing::{FieldCase, Subject, apply, edit, fixture, put, real_save};
+    use super::gamecube_card::testing::{
+        FieldCase, Subject, apply, edit, fixture, put, real_save, reference_word_sum_pair,
+    };
     use super::*;
 
     const ID: &str = "luigi-s-mansion";
 
-    /// Reference checksum: words summed as `u32`, complement taken per word, both folded to 16 bits.
-    fn reference_checksum(copy: &[u8]) -> u32 {
-        let mut sum = 0u32;
-        let mut complement = 0u32;
-        for pair in copy.chunks(2) {
-            let word = u32::from(pair[0]) << 8 | u32::from(pair[1]);
-            sum += word;
-            complement += 0xffff - word;
-        }
-        (sum & 0xffff) << 16 | (complement & 0xffff)
-    }
-
     fn fix(bytes: &mut [u8]) {
         for start in [COPY, SECOND_COPY] {
-            let checksum = reference_checksum(&bytes[start..start + 0x1ffc]);
+            let checksum = reference_word_sum_pair(&bytes[start..start + 0x1ffc]);
             put(bytes, start + 0x1ffc, 4, checksum);
         }
     }
@@ -201,7 +191,7 @@ mod tests {
         let output = apply(schemas, ID, &bytes, &[edit("slot_1.money", 77)]).unwrap();
         let mut expected = bytes.clone();
         put(&mut expected, 0x23f4, 4, 77);
-        let checksum = reference_checksum(&expected[COPY..COPY + 0x1ffc]);
+        let checksum = reference_word_sum_pair(&expected[COPY..COPY + 0x1ffc]);
         put(&mut expected, COPY + 0x1ffc, 4, checksum);
         assert_eq!(output, expected);
     }
@@ -215,7 +205,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_load_edit_and_keep_their_checksum() {
         for name in ["europe.gci", "europe-rev1.gci", "japan.gci", "usa.gci"] {
             let bytes = real_save(ID, name);
@@ -247,5 +237,14 @@ mod tests {
             ];
             subject(&bytes).check_fields(&cases, fix);
         }
+    }
+
+    #[test]
+    fn the_word_sum_pair_guards_exactly_the_first_copy() {
+        let mut save = gamecube_card::testing::blank(b"GLME01\xff", SPEC.size);
+        // An all-zero copy: word sum 0, complement sum 0xffe * 0xffff = 0xf002 modulo 0x10000.
+        gamecube_card::testing::put(&mut save, CHECKSUM, 4, 0x0000_f002);
+        gamecube_card::testing::Subject::of(schemas, ID, &save)
+            .assert_guarded_range(COPY..CHECKSUM, &[COPY - 1]);
     }
 }

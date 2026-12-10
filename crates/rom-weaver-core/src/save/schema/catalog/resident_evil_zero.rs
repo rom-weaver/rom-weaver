@@ -180,7 +180,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_load_edit_and_keep_their_checksum() {
         for release in &RELEASES {
             let input = real_save(
@@ -198,5 +198,16 @@ mod tests {
             }
             .check_fields(&cases(release.shift), fix);
         }
+    }
+
+    #[test]
+    fn the_crc_guards_exactly_its_range() {
+        let mut save = gamecube_card::testing::blank(b"GBZP08\xff", EUROPE.size);
+        save[0x40] = 1;
+        save[0x1203b] = 2;
+        // CRC-32/BZIP2 of 0x40 and 0x1203b as the first and last of 0x11ffc bytes (Python).
+        gamecube_card::testing::put(&mut save, CHECKSUM, 4, 0x21ed_add2);
+        gamecube_card::testing::Subject::of(schemas, EUROPE.id, &save)
+            .assert_guarded_range(0x40..CHECKSUM, &[0x3f]);
     }
 }

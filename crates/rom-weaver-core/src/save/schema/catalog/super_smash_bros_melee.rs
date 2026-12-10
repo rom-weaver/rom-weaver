@@ -434,7 +434,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_decode_validate_and_edit() {
         for name in ["europe.gci", "japan.gci", "usa.gci"] {
             let input = real_save(ID, name);
@@ -454,5 +454,34 @@ mod tests {
             expected[start..start + CHECKSUM_SIZE].copy_from_slice(&checksum);
             assert_eq!(decoded(&output), expected, "{name}");
         }
+    }
+
+    #[test]
+    fn the_block_checksum_sums_each_nibble_lane_after_the_header() {
+        let mut block = vec![0u8; BLOCK_SIZE];
+        // Bytes 0..0x10 are the checksum itself and are not summed.
+        block[0] = 0xff;
+        block[0x10] = 1;
+        block[0x11] = 0xff;
+        block[0x20] = 3;
+        block[0x1fff] = 3;
+        // Lane 0 is 0x01 + 1 + 3, lane 1 is 0x23 + 0xff modulo 256, lane 15 is 0x10 + 3.
+        let expected = [
+            0x05, 0x22, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54,
+            0x32, 0x13,
+        ];
+        assert_eq!(block_checksum(&block), expected);
+    }
+
+    #[test]
+    fn the_cipher_encodes_zeros_to_the_hand_derived_stream() {
+        // Byte 0: previous 0, key 0x26, permutation 0 gives 0x52. Byte 1: previous 0x52, key
+        // 0x52 % 13 = 4 -> 0x42, mixed 0x10, permutation 5 gives 0x80. Byte 2: previous 0x80,
+        // key 0x80 % 13 = 11 -> 0xfd, mixed 0x7d, permutation 2 gives 0xcf.
+        let mut block = vec![0u8; BLOCK_SIZE];
+        encode_blocks(&mut block);
+        assert_eq!(block[CHECKSUM_SIZE..CHECKSUM_SIZE + 3], [0x52, 0x80, 0xcf]);
+        decode_blocks(&mut block);
+        assert!(block.iter().all(|byte| *byte == 0));
     }
 }

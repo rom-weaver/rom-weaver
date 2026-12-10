@@ -7,6 +7,25 @@ fn catalog_field(id: &str, label: &str, offset: usize, storage: Storage) -> Fiel
     FieldDefinition::new(id.into(), label.into(), offset, storage)
 }
 
+/// A runtime that rejects any save failing `check`, and recognizes a save by it alone.
+fn recognized_runtime(check: rules::Check) -> runtime::Runtime {
+    runtime::Runtime {
+        checks: vec![check.clone()],
+        recognition: Some(runtime::Recognition {
+            checks: vec![check],
+            reasons: vec![
+                SaveRecognitionReason::SignatureValid,
+                SaveRecognitionReason::ChecksumValid,
+            ],
+            confidence: SaveRecognitionConfidence::High,
+            incomplete_confidence: None,
+            selected_reason: true,
+            empty_top_level_reasons: false,
+        }),
+        ..Default::default()
+    }
+}
+
 fn build(
     games: Vec<GameDefinition>,
     codecs: BTreeMap<String, TextCodec>,

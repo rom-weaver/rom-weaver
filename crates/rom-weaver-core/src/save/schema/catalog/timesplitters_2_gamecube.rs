@@ -118,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_load_edit_and_keep_their_checksum() {
         for name in ["europe.gci", "korea.gci", "usa.gci"] {
             let input = real_save("timesplitters-2", name);
@@ -133,5 +133,17 @@ mod tests {
             }
             .check_fields(&cases(), fix);
         }
+    }
+
+    #[test]
+    fn the_crc_has_the_catalogue_check_value_and_guards_exactly_its_range() {
+        assert_eq!(crc32(b"123456789"), 0xcbf4_3926);
+        let mut save = gamecube_card::testing::blank(b"GTSE4F\xff", SPEC.size);
+        save[0x40] = 1;
+        save[0x27bb] = 2;
+        // CRC-32 of 0x40 and 0x27bb as the first and last of 0x277c bytes (Python zlib.crc32).
+        gamecube_card::testing::put(&mut save, 0x27bc, 4, 0x11f8_d0ec);
+        gamecube_card::testing::Subject::of(schemas, ID, &save)
+            .assert_guarded_range(0x40..0x27bc, &[0x3f]);
     }
 }

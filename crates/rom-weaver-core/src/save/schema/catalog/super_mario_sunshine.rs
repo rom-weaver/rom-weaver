@@ -78,22 +78,12 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 
 #[cfg(test)]
 mod tests {
-    use super::gamecube_card::testing::{FieldCase, Subject, apply, edit, fixture, put, real_save};
+    use super::gamecube_card::testing::{
+        FieldCase, Subject, apply, edit, fixture, put, real_save, reference_word_sum_pair,
+    };
     use super::*;
 
     const ID: &str = "super-mario-sunshine";
-
-    /// Reference checksum: words summed as `u32`, complement taken per word, both folded to 16 bits.
-    fn reference_checksum(copy: &[u8]) -> u32 {
-        let mut sum = 0u32;
-        let mut complement = 0u32;
-        for pair in copy.chunks(2) {
-            let word = u32::from(pair[0]) << 8 | u32::from(pair[1]);
-            sum += word;
-            complement += 0xffff - word;
-        }
-        (sum & 0xffff) << 16 | (complement & 0xffff)
-    }
 
     fn copy_start(slot: usize, copy: usize) -> usize {
         FIRST_COPY + slot * STRIDE + copy * COPY_LENGTH
@@ -103,7 +93,7 @@ mod tests {
         for slot in 0..SLOTS {
             for copy in 0..2 {
                 let start = copy_start(slot, copy);
-                let checksum = reference_checksum(&bytes[start..start + 0x1ffc]);
+                let checksum = reference_word_sum_pair(&bytes[start..start + 0x1ffc]);
                 put(bytes, start + 0x1ffc, 4, checksum);
             }
         }
@@ -170,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_load_edit_and_keep_their_checksum() {
         for name in [
             "europe.gci",
@@ -199,6 +189,24 @@ mod tests {
                 ..subject(&bytes)
             }
             .check_fields(&cases, fix);
+        }
+    }
+
+    #[test]
+    fn the_word_sum_pair_guards_exactly_each_slots_first_copy() {
+        let mut save = gamecube_card::testing::blank(b"GMSE01\xff", SPEC.size);
+        for slot in 0..SLOTS {
+            let checksum = copy_start(slot, 0) + 0x1ffc;
+            // An all-zero copy: word sum 0, complement sum 0xf002.
+            gamecube_card::testing::put(&mut save, checksum, 4, 0x0000_f002);
+        }
+        // Slot 1 in use: word 0x0001 at +6 makes the sum 1 and the complement sum 0xf001.
+        save[copy_start(0, 0) + 7] = 1;
+        gamecube_card::testing::put(&mut save, copy_start(0, 0) + 0x1ffc, 4, 0x0001_f001);
+        for slot in 0..SLOTS {
+            let start = copy_start(slot, 0);
+            gamecube_card::testing::Subject::of(schemas, ID, &save)
+                .assert_guarded_range(start..start + 0x1ffc, &[start - 1]);
         }
     }
 }

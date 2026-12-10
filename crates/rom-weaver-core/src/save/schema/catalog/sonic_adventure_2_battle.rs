@@ -11,7 +11,8 @@ use super::*;
 
 const CHECKSUM: usize = 0x2882;
 const CHECKED: std::ops::Range<usize> = CHECKSUM + 2..0x6030;
-/// Byte 0x11 of the directory entry holds the first letter of the main save's file name.
+/// Directory entry byte 0x11 is the tenth byte of the file name (which starts at 0x08): the first
+/// letter of the main save's name.
 const MAIN_FILE_NAME_INITIAL: usize = 0x11;
 
 static SPEC: gamecube_card::Spec = gamecube_card::Spec {
@@ -112,7 +113,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_load_edit_and_keep_their_checksum() {
         for name in ["main-europe.gci", "main-japan.gci", "main-usa.gci"] {
             let input = real_save(ID, name);
@@ -134,5 +135,18 @@ mod tests {
                 "{name} is a Chao Garden save"
             );
         }
+    }
+
+    #[test]
+    fn the_byte_sum_guards_exactly_its_range() {
+        let mut save = gamecube_card::testing::blank(b"GSNE8P\xff", SPEC.size);
+        save[MAIN_FILE_NAME_INITIAL] = b'S';
+        // 1 + 2 + 4 = 7; the checksum's own bytes (0x00, 0x07) are not summed.
+        for (offset, value) in [(0x2884, 1), (0x4000, 2), (0x602f, 4)] {
+            save[offset] = value;
+        }
+        gamecube_card::testing::put(&mut save, 0x2882, 2, 7);
+        gamecube_card::testing::Subject::of(schemas, ID, &save)
+            .assert_guarded_range(0x2884..0x6030, &[0x6030]);
     }
 }

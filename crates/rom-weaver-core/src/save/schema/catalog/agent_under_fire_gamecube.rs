@@ -150,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_load_edit_and_keep_their_checksum() {
         for name in ["europe.gci", "france.gci", "germany.gci", "usa.gci"] {
             let input = real_save("007-agent-under-fire", name);
@@ -165,5 +165,16 @@ mod tests {
             }
             .check_fields(&cases(), fix);
         }
+    }
+
+    #[test]
+    fn the_signed_table_crc_guards_exactly_its_range() {
+        let mut save = gamecube_card::testing::blank(b"GW7E69\xff", SPEC.size);
+        save[0x48a4] = 1;
+        save[0x48a4 + 0x168f] = 2;
+        // The table CRC of those 0x1690 bytes, folded with JavaScript's signed shifts (Python).
+        gamecube_card::testing::put(&mut save, 0x46, 2, 0x2452);
+        gamecube_card::testing::Subject::of(schemas, ID, &save)
+            .assert_guarded_range(0x48a4..0x48a4 + 0x1690, &[0x48a3]);
     }
 }

@@ -133,7 +133,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_load_edit_and_keep_their_checksum() {
         for name in ["europe.gci", "japan.gci", "usa.gci"] {
             let input = real_save(ID, name);
@@ -150,5 +150,17 @@ mod tests {
             };
             subject.check_fields(&cases(), fix);
         }
+    }
+
+    #[test]
+    fn the_xor_checksum_guards_exactly_its_range() {
+        let mut save = gamecube_card::testing::blank(b"GEAE8P\xff", SPEC.size);
+        // 0x01020304 ^ 0xf0f0f0f0 ^ 0x00000001: the first two words and the last word of the range.
+        gamecube_card::testing::put(&mut save, 0x1480, 4, 0x0102_0304);
+        gamecube_card::testing::put(&mut save, 0x1484, 4, 0xf0f0_f0f0);
+        gamecube_card::testing::put(&mut save, 0x4678, 4, 1);
+        gamecube_card::testing::put(&mut save, 0x467c, 4, 0xf1f2_f3f5);
+        gamecube_card::testing::Subject::of(schemas, ID, &save)
+            .assert_guarded_range(0x1480..0x467c, &[0x147f]);
     }
 }

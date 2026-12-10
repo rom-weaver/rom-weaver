@@ -108,8 +108,8 @@ fn main_checksum(bytes: &[u8]) -> Vec<u32> {
 fn fields(shift: isize) -> Vec<FieldDefinition> {
     let at = |offset: usize| DATA + offset.checked_add_signed(shift).expect("shifted offset");
     vec![
-        catalog_field("gold", "Gold", at(0x283), Storage::U32Le).max(99_999_900),
-        catalog_field("clear_count", "Clear count", at(0x287), Storage::U32Le).max(99_999_999),
+        catalog_field("gold", "Gold", at(0x283), Storage::U32Be).max(99_999_900),
+        catalog_field("clear_count", "Clear count", at(0x287), Storage::U32Be).max(99_999_999),
     ]
 }
 
@@ -221,7 +221,7 @@ mod tests {
                 let output = apply(schemas, id, &input, &[edit(field, value)]).unwrap();
                 let mut expected = plain.clone();
                 let at = DATA + offset.checked_add_signed(release.shift).unwrap();
-                expected[at..at + 4].copy_from_slice(&value.to_le_bytes());
+                expected[at..at + 4].copy_from_slice(&value.to_be_bytes());
                 let key = reference_key(&expected);
                 expected[KEY..KEY + 2].copy_from_slice(&key.to_le_bytes());
                 expected[MAIN..MAIN + 8].copy_from_slice(&reference_main(key));
@@ -249,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_decode_validate_and_edit() {
         for release in &RELEASES {
             let name = format!("{}.gci", release.label.to_lowercase());
@@ -271,11 +271,86 @@ mod tests {
             let output = apply(schemas, id, &input, &[edit("gold", 5000)]).unwrap();
             let mut expected = plain.clone();
             let at = DATA + 0x283usize.checked_add_signed(release.shift).unwrap();
-            expected[at..at + 4].copy_from_slice(&5000u32.to_le_bytes());
+            expected[at..at + 4].copy_from_slice(&5000u32.to_be_bytes());
             let key = reference_key(&expected);
             expected[KEY..KEY + 2].copy_from_slice(&key.to_le_bytes());
             expected[MAIN..MAIN + 8].copy_from_slice(&reference_main(key));
             assert_eq!(decoded(&output), expected, "{name} edit");
         }
+    }
+
+    fn known_plain() -> Vec<u8> {
+        let mut plain = gamecube_card::testing::blank(b"GRSPAF\xff", EUROPE.size);
+        plain[DATA] = 1;
+        plain[DATA + 0x1ff5] = 2;
+        plain[KEY..KEY + 2].copy_from_slice(&0x43dau16.to_le_bytes());
+        plain[MAIN..MAIN + 8].copy_from_slice(&[0x98, 0xd2, 0x76, 0x32, 0x57, 0xb8, 0x39, 0x35]);
+        plain
+    }
+
+    #[test]
+    fn the_key_checksum_has_hand_computed_values() {
+        // Zero data: 0xa2f1 ^ 0xeb7d = 0x498c, rotated left by 3 is 0x4c62.
+        let blank = gamecube_card::testing::blank(b"GRSPAF\xff", EUROPE.size);
+        assert_eq!(key_checksum(&blank), 0x4c62);
+        // Words (1, 0) and (0, 2) add 7 and 14: 0xa2f1 + 21 = 0xa306, ^ 0xeb7d = 0x487b, rotated 0x43da.
+        assert_eq!(key_checksum(&known_plain()), 0x43da);
+    }
+
+    #[test]
+    fn the_main_checksum_xors_bestgame_with_the_key_stream() {
+        // Key 0x43da; 'B' ^ 0xda = 0x98, and the key stream rotates and multiplies from there.
+        assert_eq!(main_checksum(&known_plain()), [0x3276_d298, 0x3539_b857]);
+    }
+
+    #[test]
+    fn the_stream_xor_starts_from_the_key_and_spares_the_last_ten_bytes() {
+        // Key 0x43da seeds xor = 0x487b ^ 0xeb7d = 0xa306, so the first stream byte is 0x06.
+        let mut data = vec![0u8; DATA_LENGTH];
+        data[0x1ff6..0x1ff8].copy_from_slice(&0x43dau16.to_le_bytes());
+        obfuscate(&mut data);
+        assert_eq!(data[..6], [0x06, 0x90, 0xe9, 0x45, 0x2b, 0x6a]);
+        assert_eq!(data[0x1ff6..0x1ff8], [0xda, 0x43]);
+        assert!(data[0x1ff8..].iter().all(|byte| *byte == 0));
+    }
+
+    #[test]
+    fn the_key_checksum_guards_exactly_its_range_and_values_are_big_endian() {
+        let plain = known_plain();
+        let save = stored(&plain);
+        gamecube_card::testing::Subject::of(schemas, EUROPE.id, &save)
+            .assert_guarded_range(DATA..KEY, &[DATA - 1]);
+        // Gold and clear count are stored big endian on GameCube; the checksums stay little endian.
+        let mut edited = plain.clone();
+        edited[DATA + 0x283..DATA + 0x287].copy_from_slice(&[0x00, 0x01, 0x02, 0x03]);
+        edited[DATA + 0x287..DATA + 0x28b].copy_from_slice(&[0x00, 0x00, 0x00, 0x2a]);
+        let key = key_checksum(&edited) as u16;
+        edited[KEY..KEY + 2].copy_from_slice(&key.to_le_bytes());
+        let main = main_checksum(&edited);
+        edited[MAIN..MAIN + 4].copy_from_slice(&main[0].to_le_bytes());
+        edited[MAIN + 4..MAIN + 8].copy_from_slice(&main[1].to_le_bytes());
+        let handler = gamecube_card::testing::handler(schemas, EUROPE.id);
+        let identity = handler.definitions()[0].identity.clone();
+        let document = handler
+            .parse(
+                &SaveDetectionInput {
+                    bytes: stored(&edited),
+                    selected_game: Some(EUROPE.id.into()),
+                    rom_sha1: None,
+                },
+                &identity,
+            )
+            .unwrap();
+        let read = |field: &str| {
+            document
+                .fields
+                .iter()
+                .find(|candidate| candidate.id == field)
+                .unwrap()
+                .value
+                .clone()
+        };
+        assert_eq!(read("gold"), SaveValue::U32(0x0001_0203));
+        assert_eq!(read("clear_count"), SaveValue::U32(42));
     }
 }

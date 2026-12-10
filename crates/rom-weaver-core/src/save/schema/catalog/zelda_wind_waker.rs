@@ -5,14 +5,12 @@
 //! cross-field rules are exposed.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/legend-of-zelda-the-the-wind-waker/saveEditor>
 
-use super::gamecube_card::{self, Groups, Region, SlotField, SlotTable};
+use super::gamecube_card::{self, SlotChecksum, SlotField, SlotGame, SlotTable};
 use super::*;
 
 const SLOTS: usize = 3;
 const STRIDE: usize = 0x770;
 const FIRST_NAME_BYTE: usize = 0x219f;
-const CHECKED_START: usize = 0x2048;
-const CHECKSUM: usize = 0x27b0;
 
 static SPEC: gamecube_card::Spec = gamecube_card::Spec {
     id: "legend-of-zelda-the-wind-waker",
@@ -36,65 +34,34 @@ fn slot_active(bytes: &[u8], shift: usize) -> bool {
     bytes[FIRST_NAME_BYTE + shift] != 0
 }
 
+static GAME: SlotGame = SlotGame {
+    spec: &SPEC,
+    table: SlotTable::ungrouped(SLOT_FIELDS, SLOTS, STRIDE, slot_active),
+    checksums: SlotChecksum {
+        code: "wind_waker_checksum",
+        message: "a Wind Waker slot checksum is invalid",
+        checked: 0x2048..0x27b0,
+        checksum: 0x27b0,
+    },
+    compute: gamecube_card::byte_sum_pair,
+};
+
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut game = gamecube_card::definition(
-        &SPEC,
-        gamecube_card::slot_fields(&SlotTable {
-            fields: SLOT_FIELDS,
-            slots: SLOTS,
-            stride: STRIDE,
-            groups: Groups::None,
-            active: slot_active,
-        }),
-    );
-    for slot in 0..SLOTS {
-        let shift = slot * STRIDE;
-        gamecube_card::integrity(
-            &mut game,
-            &Region {
-                code: "wind_waker_checksum",
-                message: "a Wind Waker slot checksum is invalid",
-                stored: &[
-                    (CHECKSUM + shift, Storage::U32Be),
-                    (CHECKSUM + shift + 4, Storage::U32Be),
-                ],
-            },
-            move |bytes| slot_active(bytes, shift),
-            move |bytes| {
-                gamecube_card::byte_sum_pair(&bytes[CHECKED_START + shift..CHECKSUM + shift])
-                    .to_vec()
-            },
-        );
-    }
+    let game = gamecube_card::slot_game(&GAME);
     build(vec![game], BTreeMap::new(), false)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::gamecube_card::testing::{FieldCase, Subject, fixture, put, real_save};
+    use super::gamecube_card::testing::{
+        FieldCase, Subject, fix_slots, fixture, real_save, reference_byte_sum_pair,
+    };
     use super::*;
 
     const ID: &str = "legend-of-zelda-the-wind-waker";
 
-    /// Rewrites each used slot's checksum from its bytes.
     fn fix(bytes: &mut [u8]) {
-        for slot in 0..SLOTS {
-            let shift = slot * STRIDE;
-            if bytes[FIRST_NAME_BYTE + shift] == 0 {
-                continue;
-            }
-            let region = &bytes[0x2048 + shift..0x27b0 + shift];
-            let sum = region
-                .iter()
-                .map(|byte| u32::from(*byte))
-                .fold(0u32, u32::wrapping_add);
-            // The sum of (0xffffffff - byte) over n bytes is n * 0xffffffff - sum, modulo 2^32.
-            let complement = (region.len() as u32)
-                .wrapping_mul(0xffff_ffff)
-                .wrapping_sub(sum);
-            put(bytes, 0x27b0 + shift, 4, sum);
-            put(bytes, 0x27b0 + shift + 4, 4, complement);
-        }
+        fix_slots(bytes, &GAME, reference_byte_sum_pair);
     }
 
     fn subject(input: &[u8]) -> Subject<'_> {
@@ -137,7 +104,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GTC_SAVES_DIR"]
+    #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
     fn real_saves_load_edit_and_keep_their_checksum() {
         let game = "legend-of-zelda-the-the-wind-waker";
         for name in [
@@ -166,5 +133,18 @@ mod tests {
             }
             .check_fields(&cases, fix);
         }
+    }
+
+    #[test]
+    fn the_sum_pair_guards_exactly_the_slot_range() {
+        let mut save = gamecube_card::testing::blank(b"GZLE01\xff", SPEC.size);
+        // 1 + 2 + 4 = 7; the complement sum is -(length + 7) modulo 2^32. Slots 2 and 3 are empty.
+        for (offset, value) in [(0x2048, 1), (0x219f, 2), (0x27af, 4)] {
+            save[offset] = value;
+        }
+        gamecube_card::testing::put(&mut save, 0x27b0, 4, 7);
+        gamecube_card::testing::put(&mut save, 0x27b0 + 4, 4, 0xfffff891);
+        gamecube_card::testing::Subject::of(schemas, ID, &save)
+            .assert_guarded_range(0x2048..0x27b0, &[0x2047]);
     }
 }

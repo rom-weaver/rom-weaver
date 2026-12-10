@@ -1,5 +1,6 @@
 mod game_boy;
 mod gamecube;
+pub(super) use gamecube::{BLOCK_SIZE, HEADER_SIZE, directory_entry_fits, file_size};
 mod gba;
 mod nes;
 mod nintendo_64;
