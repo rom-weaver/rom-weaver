@@ -23,7 +23,7 @@ The editor opens 24 Game Boy Advance games, including:
 - Castlevania: Aria of Sorrow, Circle of the Moon, and Harmony of Dissonance.
 - Sonic Advance 1 to 3, Wario Land 4, WarioWare, Inc.: Minigame Mania, and The Legend of Zelda: The Minish Cap.
 
-[Games by platform](../reference/save-editor.md#game-boy-advance) lists all 24. Each game exposes only its listed fields, such as gold and playtime in Golden Sun. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game.
+[Games by platform](../reference/save-editor.md#game-boy-advance) lists all 24. Each game exposes only its listed fields, such as gold and the step count in Golden Sun. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game.
 
 A GBA save that matches a supported size is not editable unless its game is in that list.
 
@@ -35,7 +35,7 @@ A GBA save that matches a supported size is not editable unless its game is in t
 ## Edit the save
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the save file. Pokémon saves open without a game choice.
+2. Add the save file. Pokémon Emerald opens without a game choice. Ruby and Sapphire share a layout and ask which game, as do FireRed and LeafGreen.
 3. For other games, select **Choose game profile**, pick the game and file slot, then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Use **Find a property** to find a field, change it, then select **Preview changes**.

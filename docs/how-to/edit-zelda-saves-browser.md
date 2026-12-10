@@ -32,6 +32,7 @@ The Oracle games do not expose item slots, seed counts, names, or location. [Sav
 
 - The game's battery save from your emulator, such as a `.sav`, `.srm`, `.sra`, or `.fla` file. An emulator save state does not work.
 - For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens.
+- Ocarina of Time needs the canonical big-endian byte order. The Minish Cap needs the EEPROM with its eight-byte words reversed. The editor rejects other byte orders.
 
 ## Edit the save
 

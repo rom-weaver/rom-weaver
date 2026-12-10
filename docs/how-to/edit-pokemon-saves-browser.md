@@ -29,7 +29,7 @@ Pokémon Trading Card Game and Pokémon Snap have their own profiles; see [Games
 
 - The game's battery save, usually a `.sav` or `.srm` file from your emulator. An emulator save state does not work.
 - For Nintendo DS games, the raw 512 KiB save or a DeSmuME `.dsv`.
-- A GameShark SP `.sps`, `.xps`, or `.gsv` export also opens; the edited copy keeps that wrapper.
+- For Game Boy Advance games, a GameShark SP `.sps`, `.xps`, or `.gsv` export also opens; the edited copy keeps that wrapper.
 
 ## Edit the save
 

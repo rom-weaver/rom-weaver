@@ -29,7 +29,7 @@ Edit a PlayStation game save inside a memory card file with rom-weaver's [Save E
 | Tomb Raider II | Progression, level unlocks and secrets, and options |
 | Gran Turismo | Credits, days, and playtime |
 
-The editor also covers Crash Bandicoot, Grandia, Kagero: Deception II, Rayman, Tales of Phantasia, Tekken, Tekken 2, and Tony Hawk's Skateboarding. [Games by platform](../reference/save-editor.md#playstation) lists all 20, and the [schema catalog](../../data/save-schemas/README.md) lists the fields for each.
+The editor also covers Crash Bandicoot, Grandia, Kagero: Deception II, Rayman, Tales of Phantasia, Tekken, Tekken 2, and Tony Hawk's Skateboarding. [Games by platform](../reference/save-editor.md#playstation) lists all 20. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game except Crash Bandicoot and Tales of Phantasia.
 
 Chrono Cross is not supported.
 
