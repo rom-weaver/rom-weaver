@@ -56,9 +56,10 @@ fn crc32(bytes: &[u8]) -> u32 {
     crc.sum()
 }
 
-/// CRC-16/CCITT-FALSE (init `0xffff`, poly `0x1021`, no reflection).
-fn crc16_ccitt_false(bytes: impl IntoIterator<Item = u8>) -> u16 {
-    bytes.into_iter().fold(0xffffu16, |mut crc, byte| {
+/// CRC-16 with poly `0x1021` and no reflection, starting from `init`: `0xffff` is
+/// CRC-16/CCITT-FALSE and `0` is CRC-16/XMODEM.
+pub(super) fn crc16_ccitt(init: u16, bytes: impl IntoIterator<Item = u8>) -> u16 {
+    bytes.into_iter().fold(init, |mut crc, byte| {
         crc ^= u16::from(byte) << 8;
         for _ in 0..8 {
             crc = if crc & 0x8000 != 0 {
@@ -1734,7 +1735,7 @@ impl Checksum {
                 })
         });
         if matches!(self.algorithm, ChecksumAlgorithm::Crc16CcittFalseLe) {
-            return crc16_ccitt_false(input).into();
+            return crc16_ccitt(0xffff, input).into();
         }
         if matches!(self.algorithm, ChecksumAlgorithm::Sum8Mod255Complement) {
             return input.fold(0u32, |sum, byte| (sum + u32::from(byte)) % 255) ^ 255;

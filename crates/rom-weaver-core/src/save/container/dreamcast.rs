@@ -8,6 +8,7 @@
 //! A card with two regional copies is not edited blindly.
 
 use super::super::n64_container::swap_words;
+use super::super::schema::crc16_ccitt;
 use tracing::{debug, trace};
 
 const BLOCK_SIZE: usize = 0x200;
@@ -223,17 +224,7 @@ fn vms_total(icons: usize, eyecatch_size: usize, data: u32) -> Option<usize> {
 
 /// CRC-16/XMODEM (poly `0x1021`, init 0) over the file with its CRC field zeroed.
 fn vms_crc(bytes: &[u8]) -> u16 {
-    bytes.iter().fold(0u16, |mut crc, byte| {
-        crc ^= u16::from(*byte) << 8;
-        for _ in 0..8 {
-            crc = if crc & 0x8000 != 0 {
-                (crc << 1) ^ 0x1021
-            } else {
-                crc << 1
-            };
-        }
-        crc
-    })
+    crc16_ccitt(0, bytes.iter().copied())
 }
 
 #[cfg(test)]

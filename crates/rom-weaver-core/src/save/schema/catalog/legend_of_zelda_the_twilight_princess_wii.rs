@@ -18,16 +18,9 @@ const NAME: usize = 0x1bc;
 const DEATH_COUNT: usize = 0x1ba;
 
 /// The byte sum and the sum of complemented bytes of one slot's data, both modulo 2^32.
-fn slot_sums(bytes: &[u8], slot: usize) -> (u32, u32) {
+fn slot_sums(bytes: &[u8], slot: usize) -> [u32; 2] {
     let start = slot * SLOT_SIZE + CHECKSUMMED_FROM;
-    bytes[start..(slot + 1) * SLOT_SIZE]
-        .iter()
-        .fold((0u32, 0u32), |(high, low), byte| {
-            (
-                high.wrapping_add(u32::from(*byte)),
-                low.wrapping_add(!u32::from(*byte)),
-            )
-        })
+    gamecube_card::byte_sum_pair(&bytes[start..(slot + 1) * SLOT_SIZE])
 }
 
 fn sums() -> Vec<Sum> {
@@ -36,10 +29,10 @@ fn sums() -> Vec<Sum> {
             let stored = (slot + 1) * SLOT_SIZE;
             [
                 Sum::new(stored, Storage::U32Be, move |bytes| {
-                    i64::from(slot_sums(bytes, slot).0)
+                    i64::from(slot_sums(bytes, slot)[0])
                 }),
                 Sum::new(stored + 4, Storage::U32Be, move |bytes| {
-                    i64::from(slot_sums(bytes, slot).1)
+                    i64::from(slot_sums(bytes, slot)[1])
                 }),
             ]
         })
@@ -93,7 +86,7 @@ mod tests {
         bytes[SLOT_SIZE + NAME] = b'L';
         bytes[SLOT_SIZE + 0x40] = 0x12;
         for slot in 0..SLOTS {
-            let (high, low) = slot_sums(&bytes, slot);
+            let [high, low] = slot_sums(&bytes, slot);
             let stored = (slot + 1) * SLOT_SIZE;
             bytes[stored..stored + 4].copy_from_slice(&high.to_be_bytes());
             bytes[stored + 4..stored + 8].copy_from_slice(&low.to_be_bytes());
@@ -126,9 +119,9 @@ mod tests {
         bytes[SLOT_SIZE] = 0x77; // after the range
         // high: 1 + 2 = 3; low: 2^32 - 2, 2^32 - 3, and 2698 times 2^32 - 1, which sum to
         // -(2 + 3 + 2698) = -2703 modulo 2^32, so 0xffff_f571
-        assert_eq!(slot_sums(&bytes, 0), (3, 0xffff_f571));
+        assert_eq!(slot_sums(&bytes, 0), [3, 0xffff_f571]);
         // The second slot starts one slot later; its header, including the 0x77, is outside the
         // range, leaving 2700 zero bytes: -2700 modulo 2^32.
-        assert_eq!(slot_sums(&bytes, 1), (0, 0xffff_f574));
+        assert_eq!(slot_sums(&bytes, 1), [0, 0xffff_f574]);
     }
 }

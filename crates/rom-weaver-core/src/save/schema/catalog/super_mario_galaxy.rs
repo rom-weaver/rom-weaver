@@ -195,18 +195,7 @@ impl Galaxy {
 
 /// The checksum stored in the first word covers everything after it.
 fn file_checksum(bytes: &[u8]) -> i64 {
-    checksum(&bytes[4..])
-}
-
-/// Sum of the big-endian words and of their complements, as upstream stores them.
-fn checksum(bytes: &[u8]) -> i64 {
-    let (mut sum, mut complement) = (0u32, 0u32);
-    for word in bytes.chunks_exact(2) {
-        let value = u32::from(u16::from_be_bytes([word[0], word[1]]));
-        sum = sum.wrapping_add(value);
-        complement = complement.wrapping_add(!value);
-    }
-    i64::from((sum << 16) | (complement & 0xffff))
+    i64::from(gamecube_card::word_sum_pair(&bytes[4..]))
 }
 
 fn galaxy_fields(_: &Galaxy, block: &Block) -> Vec<FieldDefinition> {
@@ -350,7 +339,7 @@ mod tests {
             bytes[config..config + 4].copy_from_slice(b"CONF");
             bytes[config + CONF_USED] = (slot == 0) as u8;
         }
-        let sum = checksum(&bytes[4..]) as u32;
+        let sum = gamecube_card::word_sum_pair(&bytes[4..]);
         bytes[..4].copy_from_slice(&sum.to_be_bytes());
         bytes
     }
@@ -406,7 +395,7 @@ mod tests {
     #[test]
     fn checksum_matches_a_hand_computed_value() {
         // words 0x0001 and 0x0002: sum 3; complements 0xfffffffe + 0xfffffffd, low half 0xfffb
-        assert_eq!(checksum(&[0, 1, 0, 2]), 0x0003_fffb);
+        assert_eq!(gamecube_card::word_sum_pair(&[0, 1, 0, 2]), 0x0003_fffb);
         // The stored word itself is outside the range.
         assert_eq!(file_checksum(&[9, 9, 9, 9, 0, 1, 0, 2]), 0x0003_fffb);
         // A trailing odd byte is not part of a word.
@@ -431,7 +420,7 @@ mod tests {
     fn a_moved_section_table_is_not_recognized() {
         let mut bytes = save(&GALAXY);
         bytes[TABLE_OFFSET + NAME_LENGTH + 3] ^= 4;
-        let sum = checksum(&bytes[4..]) as u32;
+        let sum = gamecube_card::word_sum_pair(&bytes[4..]);
         bytes[..4].copy_from_slice(&sum.to_be_bytes());
         assert!(!GALAXY.has_layout(&bytes));
     }
