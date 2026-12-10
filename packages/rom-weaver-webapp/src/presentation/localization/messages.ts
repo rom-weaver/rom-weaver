@@ -2921,6 +2921,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.selectAll": msg({ id: "ui.saves.editor.selectAll", message: "Select all" }),
   "ui.saves.editor.clearAll": msg({ id: "ui.saves.editor.clearAll", message: "Clear" }),
   "ui.saves.browse.retry": msg({ id: "ui.saves.browse.retry", message: "Retry loading games" }),
+  "ui.saves.browse.profile": msg({ id: "ui.saves.browse.profile", message: "Region and card block" }),
+  "ui.saves.browse.open": msg({ id: "ui.saves.browse.open", message: "Open" }),
   "ui.saves.browse.noMatch": msg({ id: "ui.saves.browse.noMatch", message: "No games match." }),
   "ui.saves.browse.dropFor": msg({ id: "ui.saves.browse.dropFor", message: "Drop your save for {game}." }),
   "ui.saves.editor.supported.raw": msg({ id: "ui.saves.editor.supported.raw", message: "Raw game saves" }),

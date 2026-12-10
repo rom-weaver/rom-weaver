@@ -66,6 +66,17 @@ pub struct SaveGameFile {
     pub number: u8,
 }
 
+/// A profile that is one choice among several for the same game, such as a region and card block.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+#[serde(rename_all = "snake_case")]
+pub struct SaveGameVariant {
+    /// The game's display name, shared by every variant of that game.
+    pub game: String,
+    /// What tells this variant apart from the game's others, for example `USA, card block 3`.
+    pub label: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
 #[serde(rename_all = "snake_case")]
@@ -78,6 +89,7 @@ pub struct SaveGameDefinition {
     pub supported_save_sizes: Vec<u32>,
     pub known_rom_sha1: Vec<String>,
     pub file: Option<SaveGameFile>,
+    pub variant: Option<SaveGameVariant>,
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     pub checksum_sizes: Vec<u16>,

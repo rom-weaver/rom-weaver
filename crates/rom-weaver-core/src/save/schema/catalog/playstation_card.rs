@@ -118,6 +118,7 @@ pub(super) fn definition(
             format!("card blocks {block}-{}", block + blocks - 1),
         )
     };
+    let label = format!("{region_label}, {blocks_title}");
     GameDefinition {
         fields,
         description: format!(
@@ -140,10 +141,11 @@ pub(super) fn definition(
         },
         ..GameDefinition::new(
             format!("{id}-{region}-block-{block}"),
-            format!("{title} ({region_label}, {blocks_title})"),
+            format!("{title} ({label})"),
             "playstation".into(),
             CARD_SIZE,
         )
+        .variant_of(title, label)
     }
 }
 

@@ -151,7 +151,7 @@ The original game families retain automatic recognition. These additional famili
 
 A file can hold several slots of one game, such as two filled Shining the Holy Ark files or both Majora's Mask files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
-A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. A compatible physical format or save size does not make an unrecognized game editable.
+A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. The browser shows one card per title; a title with several regions or card blocks lists them in a **Region and card block** select beside an **Open** button. A compatible physical format or save size does not make an unrecognized game editable.
 
 Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the pak. The pak can be a 32 KiB pak or any of the four paks of a 128 KiB Mupen64Plus set. Edits go back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected.
 

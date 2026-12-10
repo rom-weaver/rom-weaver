@@ -38,7 +38,7 @@ use tracing::trace;
 use super::{
     SaveConstraint, SaveDetectionInput, SaveDocument, SaveEdit, SaveEditResult, SaveField,
     SaveFieldKind, SaveGameCandidate, SaveGameDefinition, SaveGameFile, SaveGameIdentity,
-    SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState, SaveRecognition,
+    SaveGameVariant, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState, SaveRecognition,
     SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason, SaveSection,
     SaveValue, validate_save_edits,
 };
@@ -293,6 +293,8 @@ pub struct GameDefinition {
     pub runtime: runtime::Runtime,
     /// Set when this profile edits one file of a multi-file save.
     pub file: Option<SaveGameFile>,
+    /// Set when this profile is one of several choices for the same game.
+    pub variant: Option<SaveGameVariant>,
 }
 
 #[derive(Clone, Debug)]
@@ -426,6 +428,7 @@ struct GameSchema {
     generation: Option<Generation>,
     runtime: runtime::Runtime,
     file: Option<SaveGameFile>,
+    variant: Option<SaveGameVariant>,
 }
 
 #[derive(Clone, Debug)]
@@ -589,6 +592,7 @@ impl GameSchema {
             generation,
             runtime: raw.runtime,
             file: raw.file,
+            variant: raw.variant,
         })
     }
 
@@ -642,6 +646,7 @@ impl GameSchema {
                 .collect(),
             known_rom_sha1: self.runtime.known_rom_sha1.clone(),
             file: self.file.clone(),
+            variant: self.variant.clone(),
             checksum_sizes: self.runtime.checksum_sizes.clone(),
         }
     }
@@ -1996,7 +2001,16 @@ impl GameDefinition {
             generation: None,
             runtime: runtime::Runtime::default(),
             file: None,
+            variant: None,
         }
+    }
+
+    pub fn variant_of(mut self, game: &str, label: String) -> Self {
+        self.variant = Some(SaveGameVariant {
+            game: game.into(),
+            label,
+        });
+        self
     }
 
     pub fn file_of(mut self, game: &str, number: impl TryInto<u8>) -> Self {

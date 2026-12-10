@@ -42,9 +42,9 @@ use rom_weaver_core::{
     RAW_SAVE_FILE_EXTENSIONS, ROM_FILTER_FILE_EXTENSIONS, RomWeaverErrorKind, SaveChangePreview,
     SaveConstraint, SaveContainerKind, SaveDocument, SaveEdit, SaveEditResult, SaveField,
     SaveFieldChange, SaveFieldKind, SaveGameCandidate, SaveGameDefinition, SaveGameFile,
-    SaveGameIdentity, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState, SaveRecognition,
-    SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason, SaveSection,
-    SaveValue, ThreadBudget, ThreadExecution, ThreadMode, WorkflowErrorCode,
+    SaveGameIdentity, SaveGameVariant, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState,
+    SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason,
+    SaveSection, SaveValue, ThreadBudget, ThreadExecution, ThreadMode, WorkflowErrorCode,
 };
 use rom_weaver_patches::PatchRegistry;
 use serde_json::{Map, Value, json};
@@ -273,6 +273,7 @@ fn render_types() -> String {
         export_decl::<PlaylistDryRunPlan>(&config),
         export_decl::<ToolsCommands>(&config),
         export_decl::<SaveGameFile>(&config),
+        export_decl::<SaveGameVariant>(&config),
         export_decl::<SaveGameIdentity>(&config),
         export_decl::<SaveGameDefinition>(&config),
         export_decl::<SaveRecognitionConfidence>(&config),

@@ -3910,6 +3910,16 @@ msgstr "Noch kein Spiel kann einen neuen Spielstand erzeugen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.open"
+msgstr "Öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.profile"
+msgstr "Region und Speicherblock"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.noMatch"
 msgstr "Keine passenden Spiele."
 

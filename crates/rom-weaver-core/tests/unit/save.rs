@@ -1671,3 +1671,22 @@ fn every_file_named_profile_reports_the_matching_file_number() {
         );
     }
 }
+
+#[test]
+fn every_playstation_profile_reports_its_game_and_region_block_label() {
+    for definition in SaveGameRegistry::default().definitions() {
+        if definition.platform != "playstation" {
+            continue;
+        }
+        let name = definition.identity.name.as_str();
+        let variant = definition
+            .variant
+            .as_ref()
+            .unwrap_or_else(|| panic!("{name} has no variant"));
+        assert_eq!(
+            name,
+            format!("{} ({})", variant.game, variant.label),
+            "variant of {name} does not rebuild its name"
+        );
+    }
+}

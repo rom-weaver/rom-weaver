@@ -9,10 +9,13 @@ type BrowseFilter = { query: string; system: string };
 
 type GameFile = { id: string; number: number };
 
-/** One browsable game: the profile that edits every file, if any, and one profile per file. */
+type GameVariant = { id: string; label: string };
+
+/** One browsable game: the profile that edits every file, if any, and one profile per file or per region and card block. */
 type GameChoice = {
   allFilesId: string | null;
   files: GameFile[];
+  variants: GameVariant[];
   name: string;
   platform: string;
   searchText: string;
@@ -22,20 +25,22 @@ type GameChoice = {
 const newChoice = (name: string, platform: string): GameChoice => ({
   allFilesId: null,
   files: [],
+  variants: [],
   name,
   platform,
   searchText: `${name} ${platformLabel(platform)}`.toLowerCase(),
 });
 
 /**
- * One choice per game. The catalog lists each file of a multi-file save as its own
- * profile; fold those into their game, together with the game's all-files profile.
+ * One choice per game. The catalog lists each file of a multi-file save, and each region
+ * and card block of a memory-card game, as its own profile; fold those into their game,
+ * together with the game's all-files profile.
  */
 const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
   const choices: GameChoice[] = [];
   const byName = new Map<string, GameChoice>();
-  for (const { file, identity, platform } of games) {
-    const name = file?.game ?? identity.name;
+  for (const { file, identity, platform, variant } of games) {
+    const name = file?.game ?? variant?.game ?? identity.name;
     let choice = byName.get(name);
     if (!choice || (!file && choice.allFilesId)) {
       choice = newChoice(name, canonicalPlatform(platform));
@@ -43,9 +48,13 @@ const groupGames = (games: SaveGameDefinition[]): GameChoice[] => {
       choices.push(choice);
     }
     if (file) choice.files.push({ id: identity.id, number: file.number });
+    else if (variant) choice.variants.push({ id: identity.id, label: variant.label });
     else choice.allFilesId = identity.id;
   }
-  for (const choice of choices) choice.files.sort((a, b) => a.number - b.number);
+  for (const choice of choices) {
+    choice.files.sort((a, b) => a.number - b.number);
+    choice.searchText = [choice.searchText, ...choice.variants.map((variant) => variant.label.toLowerCase())].join(" ");
+  }
   return choices;
 };
 
@@ -99,10 +108,54 @@ const useSaveGames = (onError: (message: string) => void) => {
   return { failed, games, generationIds };
 };
 
-type GameCardProps = { disabled: boolean; game: GameChoice; onPick: (gameId: string, name: string) => void };
+type GameCardProps = {
+  disabled: boolean;
+  game: GameChoice;
+  /** The search text; only variant cards read it, to preselect a matching variant. */
+  needle: string;
+  onPick: (gameId: string, name: string) => void;
+};
+
+/** One select over a game's regions and card blocks, and a button that opens the chosen one. */
+const VariantPicker = ({ disabled, game, needle, onPick }: GameCardProps) => {
+  const localizer = useUiLocalizer();
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const matching = game.variants.find((variant) => variant.label.toLowerCase().includes(needle));
+  const chosenId = pickedId ?? (matching ?? game.variants[0])?.id ?? "";
+  const label = localizer.message("ui.saves.browse.profile");
+  return (
+    <>
+      <select
+        aria-label={`${game.name}: ${label}`}
+        className="select"
+        disabled={disabled}
+        onChange={(event) => setPickedId(event.currentTarget.value)}
+        value={chosenId}
+      >
+        {game.variants.map((variant) => (
+          <option key={variant.id} value={variant.id}>
+            {variant.label}
+          </option>
+        ))}
+      </select>
+      <button
+        aria-label={`${game.name}: ${localizer.message("ui.saves.browse.open")}`}
+        className="btn slim ghost"
+        disabled={disabled}
+        onClick={() => {
+          const chosen = game.variants.find((variant) => variant.id === chosenId);
+          if (chosen) onPick(chosen.id, `${game.name}, ${chosen.label}`);
+        }}
+        type="button"
+      >
+        {localizer.message("ui.saves.browse.open")}
+      </button>
+    </>
+  );
+};
 
 /** Memoized so a keystroke re-renders only the cards that appear, not every card that stays. */
-const GameCard = memo(({ disabled, game, onPick }: GameCardProps) => {
+const GameCard = memo(({ disabled, game, needle, onPick }: GameCardProps) => {
   const localizer = useUiLocalizer();
   const title = (
     <>
@@ -140,12 +193,13 @@ const GameCard = memo(({ disabled, game, onPick }: GameCardProps) => {
           </button>
         );
       })}
+      {game.variants.length ? <VariantPicker disabled={disabled} game={game} needle={needle} onPick={onPick} /> : null}
     </div>
   );
 });
 
-/** The matching games as cards; pressing one opens its editor. A multi-file game gets one button per file. */
-const GameCardList = ({ disabled, games, onPick }: { games: GameChoice[] } & Omit<GameCardProps, "game">) => {
+/** The matching games as cards; pressing one opens its editor. A multi-file game gets one button per file, and a game with regions or card blocks a select and an Open button. */
+const GameCardList = ({ disabled, games, needle, onPick }: { games: GameChoice[] } & Omit<GameCardProps, "game">) => {
   const localizer = useUiLocalizer();
   if (!games.length) return null;
   return (
@@ -155,7 +209,8 @@ const GameCardList = ({ disabled, games, onPick }: { games: GameChoice[] } & Omi
           <GameCard
             disabled={disabled}
             game={game}
-            key={game.allFilesId ?? game.files[0]?.id ?? game.name}
+            key={game.allFilesId ?? game.files[0]?.id ?? game.variants[0]?.id ?? game.name}
+            needle={game.variants.length ? needle : ""}
             onPick={onPick}
           />
         ))}
@@ -192,11 +247,8 @@ const GameBrowserPanel = ({
     () => [...new Set((games ?? []).map((game) => game.platform).filter(Boolean))].sort(),
     [games],
   );
-  const deferredQuery = useDeferredValue(query);
-  const visible = useMemo(
-    () => filterGames(games ?? [], system, deferredQuery.trim().toLowerCase()),
-    [deferredQuery, games, system],
-  );
+  const needle = useDeferredValue(query).trim().toLowerCase();
+  const visible = useMemo(() => filterGames(games ?? [], system, needle), [games, needle, system]);
   // The parent recreates its handlers every render; a stable pickGame keeps the memoized cards from re-rendering.
   const handlers = useLatestRef({ generationIds, onGenerate, onOpenProfile });
   const pickGame = useCallback(
@@ -237,7 +289,7 @@ const GameBrowserPanel = ({
           ))}
         </select>
       </div>
-      <GameCardList disabled={disabled} games={visible} onPick={pickGame} />
+      <GameCardList disabled={disabled} games={visible} needle={needle} onPick={pickGame} />
       <p className="drop-tray-note" role="status">
         {visible.length ? "" : localizer.message("ui.saves.browse.noMatch")}
       </p>
