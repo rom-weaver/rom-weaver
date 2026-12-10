@@ -576,3 +576,33 @@ fn real_saves_unwrap_and_rewrite_exactly() {
         assert_eq!(again.wrap(&inner).unwrap(), outer, "{}", path.display());
     }
 }
+
+#[test]
+fn files_sharing_one_long_chain_are_rejected_without_collecting_their_extents() {
+    const SHARED: usize = 600 * 1024;
+    const SHARING_FILES: usize = 40;
+    let mut files = vec![("Savegame", vec![0u8; SHARED])];
+    files.extend((0..SHARING_FILES).map(|_| ("Savegame", vec![0u8; 16])));
+    let mut card = ps2_fixtures::build(Container::CardRaw, &[(DIRECTORY, files)]);
+    let honest_entries = |card: &[u8]| -> Vec<usize> {
+        (0..card.len() / 512)
+            .map(|page| page * 512)
+            .filter(|&offset| {
+                card[offset..offset + 2] == 0x8497u16.to_le_bytes()
+                    && card[offset + 0x40..].starts_with(b"Savegame\0")
+            })
+            .collect()
+    };
+    assert!(ps2_container::parse(&card, Some(GAME)).is_some());
+    let entries = honest_entries(&card);
+    assert_eq!(entries.len(), SHARING_FILES + 1);
+    let shared_start: [u8; 4] = card[entries[0] + 0x10..entries[0] + 0x14]
+        .try_into()
+        .unwrap();
+    for &offset in &entries[1..] {
+        card[offset + 4..offset + 8].copy_from_slice(&(SHARED as u32).to_le_bytes());
+        card[offset + 0x10..offset + 0x14].copy_from_slice(&shared_start);
+    }
+    assert!(ps2_container::parse(&card, Some(GAME)).is_none());
+    assert!(ps2_container::games_in(&card).is_empty());
+}

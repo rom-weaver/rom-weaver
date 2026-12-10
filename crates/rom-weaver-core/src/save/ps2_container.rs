@@ -375,6 +375,9 @@ fn read_memory_card(bytes: &[u8]) -> Option<(bool, Vec<ArchiveFile>)> {
     // Only the first indirect FAT cluster is read; it covers 256 FAT clusters.
     let fat = Fat::read(&card, ifc, alloc_end)?;
     let mut files = Vec::new();
+    // Every cluster belongs to one file on a valid card, so the files together cannot have
+    // more pages than the card; a crafted card whose files share one chain exceeds this.
+    let mut unclaimed_pages = clusters * PAGES_PER_CLUSTER;
     for top in read_directory(&card, &fat, root, None)? {
         if top.mode & ENTRY_DIRECTORY == 0 {
             continue;
@@ -384,6 +387,7 @@ fn read_memory_card(bytes: &[u8]) -> Option<(bool, Vec<ArchiveFile>)> {
                 continue;
             }
             let extents = file_extents(&card, &fat, entry.start_cluster, entry.length)?;
+            unclaimed_pages = unclaimed_pages.checked_sub(extents.len())?;
             files.push(ArchiveFile {
                 directory: top.name.clone(),
                 name: entry.name,
