@@ -1,0 +1,455 @@
+//! Dreamcast saves: a 128 KiB Visual Memory Unit (VMU) image (`.bin`) or a single-file `.dci` export.
+//! The editor sees the one game file inside, in the byte order the game wrote it.
+//!
+//! Layout, the byte swap, and the file CRC follow the MIT-licensed Game Tools Collection helpers at
+//! https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/utils/common/dreamcast
+//! A VMU image is searched for the files named in [`SAVE_FILE_NAMES`].
+//! An image holding none or several of them is not unwrapped.
+//! A card with two regional copies is not edited blindly.
+
+use super::super::n64_container::swap_words;
+use tracing::{debug, trace};
+
+const BLOCK_SIZE: usize = 0x200;
+const VMU_SIZE: usize = 0x100 * BLOCK_SIZE;
+const ROOT_BLOCK: usize = 0xff;
+const ROOT_MAGIC_LENGTH: usize = 16;
+const ROOT_MAGIC: u8 = 0x55;
+const DATA_FILE_TYPE: u8 = 0x33;
+const GAME_FILE_TYPE: u8 = 0xcc;
+const DCI_HEADER_SIZE: usize = 0x20;
+const DIRECTORY_ENTRY_SIZE: usize = 0x20;
+const NAME_OFFSET: usize = 4;
+const NAME_LENGTH: usize = 12;
+const DCI_BLOCKS_OFFSET: usize = 0x18;
+const FAT_ENTRY_LAST: u16 = 0xfffa;
+const VMS_CRC_OFFSET: usize = 0x46;
+
+/// Directory names of the game files the catalog edits.
+const SAVE_FILE_NAMES: &[&[u8; NAME_LENGTH]] = &[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"];
+
+/// Where the bytes of one game file live in the outer image.
+#[derive(Clone, Debug)]
+pub(super) struct DreamcastFile {
+    /// Physical `(offset, length)` pieces in file order.
+    pieces: Vec<(usize, usize)>,
+    /// A `.dci` stores every 4-byte word reversed.
+    swapped: bool,
+}
+
+fn u16_at(bytes: &[u8], offset: usize) -> Option<usize> {
+    let pair = bytes.get(offset..offset + 2)?;
+    Some(usize::from(u16::from_le_bytes([pair[0], pair[1]])))
+}
+
+fn is_save_name(name: &[u8]) -> bool {
+    SAVE_FILE_NAMES.iter().any(|known| known.as_slice() == name)
+}
+
+impl DreamcastFile {
+    pub(super) fn parse(bytes: &[u8]) -> Option<Self> {
+        let parsed = if bytes.len() == VMU_SIZE {
+            Self::parse_vmu(bytes)
+        } else {
+            Self::parse_dci(bytes)
+        };
+        if let Some(file) = &parsed {
+            debug!(
+                swapped = file.swapped,
+                size = file.len(),
+                "found a Dreamcast game file"
+            );
+        }
+        parsed
+    }
+
+    fn parse_dci(bytes: &[u8]) -> Option<Self> {
+        let payload = bytes.len().checked_sub(DCI_HEADER_SIZE)?;
+        let kind = *bytes.first()?;
+        let known_kind = matches!(kind, DATA_FILE_TYPE | GAME_FILE_TYPE);
+        let name = bytes.get(NAME_OFFSET..NAME_OFFSET + NAME_LENGTH)?;
+        let blocks = u16_at(bytes, DCI_BLOCKS_OFFSET)?;
+        let shaped = payload > 0 && payload % BLOCK_SIZE == 0 && blocks * BLOCK_SIZE == payload;
+        trace!(kind, blocks, payload, "inspected a DCI header");
+        let file = Self {
+            pieces: vec![(DCI_HEADER_SIZE, payload)],
+            swapped: true,
+        };
+        (known_kind && is_save_name(name) && shaped && file.vms_size(&file.read(bytes)).is_some())
+            .then_some(file)
+    }
+
+    fn parse_vmu(bytes: &[u8]) -> Option<Self> {
+        let root = &bytes[ROOT_BLOCK * BLOCK_SIZE..][..BLOCK_SIZE];
+        if root[..ROOT_MAGIC_LENGTH]
+            .iter()
+            .any(|byte| *byte != ROOT_MAGIC)
+        {
+            return None;
+        }
+        let fat_block = u16_at(root, 0x46)?;
+        let directory_block = u16_at(root, 0x4a)?;
+        let directory_blocks = u16_at(root, 0x4c)?;
+        if fat_block >= 0x100 || directory_block >= 0x100 || directory_blocks > directory_block + 1
+        {
+            return None;
+        }
+        let mut found = None;
+        for block in (directory_block + 1 - directory_blocks..=directory_block).rev() {
+            for entry in
+                bytes[block * BLOCK_SIZE..][..BLOCK_SIZE].chunks_exact(DIRECTORY_ENTRY_SIZE)
+            {
+                let name = &entry[NAME_OFFSET..NAME_OFFSET + NAME_LENGTH];
+                if entry[0] != DATA_FILE_TYPE || !is_save_name(name) {
+                    continue;
+                }
+                if found
+                    .replace(Self::vmu_chain(bytes, fat_block, entry)?)
+                    .is_some()
+                {
+                    debug!("the VMU holds several Dreamcast game files");
+                    return None;
+                }
+            }
+        }
+        let file = found?;
+        file.vms_size(&file.read(bytes))?;
+        Some(file)
+    }
+
+    /// Follows a directory entry's block chain through the file allocation table.
+    fn vmu_chain(bytes: &[u8], fat_block: usize, entry: &[u8]) -> Option<Self> {
+        let start = u16_at(entry, 2)?;
+        let count = u16_at(entry, DCI_BLOCKS_OFFSET)?;
+        let mut blocks = vec![start];
+        while blocks.len() < count {
+            let last = *blocks.last()?;
+            let next = u16_at(bytes, fat_block * BLOCK_SIZE + last * 2)?;
+            blocks.push(next);
+        }
+        let last = *blocks.last()?;
+        let mut unique = blocks.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        let ends = u16_at(bytes, fat_block * BLOCK_SIZE + last * 2)? == usize::from(FAT_ENTRY_LAST);
+        // Blocks 0..=199 hold data; the rest are the system, FAT, and directory blocks.
+        if count == 0 || unique.len() != blocks.len() || blocks.iter().any(|b| *b >= 200) || !ends {
+            return None;
+        }
+        Some(Self {
+            pieces: blocks
+                .into_iter()
+                .map(|block| (block * BLOCK_SIZE, BLOCK_SIZE))
+                .collect(),
+            swapped: false,
+        })
+    }
+
+    pub(super) fn len(&self) -> usize {
+        self.pieces.iter().map(|(_, length)| length).sum()
+    }
+
+    pub(super) fn first_offset(&self) -> usize {
+        self.pieces.first().map_or(0, |(offset, _)| *offset)
+    }
+
+    pub(super) fn read(&self, outer: &[u8]) -> Vec<u8> {
+        let mut file: Vec<u8> = self
+            .pieces
+            .iter()
+            .flat_map(|(offset, length)| outer[*offset..*offset + length].iter().copied())
+            .collect();
+        if self.swapped {
+            swap_words(&mut file);
+        }
+        file
+    }
+
+    /// The meaningful length of a Visual Memory System file (VMS): header, icons, eyecatch, and data, or `None` when
+    /// it does not fit in `file`.
+    fn vms_size(&self, file: &[u8]) -> Option<usize> {
+        let icons = u16_at(file, 0x40)?;
+        // Upstream reads 0x42, the animation speed in the VMS header.
+        // Real Marvel vs. Capcom 2 (MvC2) files hold 5 at 0x42 and 0 (no eyecatch) at 0x44.
+        let eyecatch = u16_at(file, 0x44)?;
+        // The upstream switch falls through, so type 1 adds every later size too.
+        let eyecatch_size = match eyecatch {
+            1 => 0x1f80 + 0x11c0 + 0x800,
+            2 => 0x11c0 + 0x800,
+            3 => 0x800,
+            _ => 0,
+        };
+        let data = file.get(0x48..0x4c)?;
+        let data = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);
+        let size = vms_total(icons, eyecatch_size, data)?;
+        (size <= file.len()).then_some(size)
+    }
+
+    /// Splices the edited file into a copy of `outer`. A changed file gets its VMS CRC refreshed;
+    /// an unchanged one leaves `outer` as it was.
+    pub(super) fn write(&self, outer: &[u8], edited: &[u8]) -> Option<Vec<u8>> {
+        if edited == self.read(outer) {
+            return Some(outer.to_vec());
+        }
+        let mut file = edited.to_vec();
+        let size = self.vms_size(&file)?;
+        file[VMS_CRC_OFFSET..VMS_CRC_OFFSET + 2].fill(0);
+        let crc = vms_crc(&file[..size]);
+        file[VMS_CRC_OFFSET..VMS_CRC_OFFSET + 2].copy_from_slice(&crc.to_le_bytes());
+        trace!(crc, "refreshed the VMS file CRC");
+        if self.swapped {
+            swap_words(&mut file);
+        }
+        let mut result = outer.to_vec();
+        let mut cursor = 0;
+        for (offset, length) in &self.pieces {
+            result[*offset..*offset + length].copy_from_slice(&file[cursor..cursor + length]);
+            cursor += length;
+        }
+        Some(result)
+    }
+}
+
+/// Header, icons, eyecatch, and data bytes are summed.
+/// Sums use `u32`, so hostile data sizes fail the same on wasm32 and 64-bit.
+fn vms_total(icons: usize, eyecatch_size: usize, data: u32) -> Option<usize> {
+    let part = |value: usize| u32::try_from(value).ok();
+    let sum = 0x80u32
+        .checked_add(part(icons)?.checked_mul(0x200)?)?
+        .checked_add(part(eyecatch_size)?)?
+        .checked_add(data)?;
+    usize::try_from(sum).ok()
+}
+
+/// CRC-16/XMODEM (poly `0x1021`, init 0) over the file with its CRC field zeroed.
+fn vms_crc(bytes: &[u8]) -> u16 {
+    bytes.iter().fold(0u16, |mut crc, byte| {
+        crc ^= u16::from(*byte) << 8;
+        for _ in 0..8 {
+            crc = if crc & 0x8000 != 0 {
+                (crc << 1) ^ 0x1021
+            } else {
+                crc << 1
+            };
+        }
+        crc
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{SaveContainerKind, unwrap_save_container};
+    use super::*;
+
+    const FAT_BLOCK: usize = 254;
+    const DIRECTORY_BLOCK: usize = 253;
+    const FILE_BLOCKS: usize = 5;
+    const NAME: &[u8; 12] = b"MVLVSCP2_SYS";
+
+    #[test]
+    fn vms_total_rejects_a_size_that_overflows_32_bits() {
+        assert_eq!(vms_total(1, 0, 1832), Some(0x80 + 0x200 + 1832));
+        assert_eq!(vms_total(1, 0, 0xffff_ff00), None);
+    }
+
+    #[test]
+    fn a_huge_data_size_is_not_unwrapped() {
+        let mut image = dci();
+        assert!(unwrap_save_container(&image).is_some());
+        // The `.dci` payload is word-swapped, so the little-endian size is stored reversed.
+        image[DCI_HEADER_SIZE + 0x48..DCI_HEADER_SIZE + 0x4c]
+            .copy_from_slice(&0xffff_ff00u32.to_be_bytes());
+        assert!(unwrap_save_container(&image).is_none());
+    }
+
+    fn size_of_vms(file: &[u8]) -> Option<usize> {
+        let nowhere = DreamcastFile {
+            pieces: Vec::new(),
+            swapped: false,
+        };
+        nowhere.vms_size(file)
+    }
+
+    #[test]
+    fn the_eyecatch_type_is_read_from_0x44() {
+        let mut file = vms_file();
+        assert!(size_of_vms(&file).is_some());
+        // Type 1 adds 0x3940 bytes, more than the five blocks hold.
+        file[0x44..0x46].copy_from_slice(&1u16.to_le_bytes());
+        assert!(size_of_vms(&file).is_none());
+        file[0x44..0x46].fill(0);
+        file[0x42..0x44].copy_from_slice(&1u16.to_le_bytes());
+        assert!(size_of_vms(&file).is_some());
+    }
+
+    /// A VMS file of five blocks: one icon, no eyecatch, and 1832 data bytes, with a valid CRC.
+    fn vms_file() -> Vec<u8> {
+        let mut file = vec![0u8; FILE_BLOCKS * BLOCK_SIZE];
+        file[..13].copy_from_slice(b"MVS.C2_SYSTEM");
+        file[0x40..0x42].copy_from_slice(&1u16.to_le_bytes());
+        file[0x48..0x4c].copy_from_slice(&1832u32.to_le_bytes());
+        file[0x280] = 0x11;
+        file[0x9a7] = 0x22;
+        file[VMS_CRC_OFFSET..VMS_CRC_OFFSET + 2].copy_from_slice(&0x1234u16.to_le_bytes());
+        let size = 0x80 + 0x200 + 1832;
+        let mut zeroed = file[..size].to_vec();
+        zeroed[VMS_CRC_OFFSET..VMS_CRC_OFFSET + 2].fill(0);
+        let crc = vms_crc(&zeroed);
+        file[VMS_CRC_OFFSET..VMS_CRC_OFFSET + 2].copy_from_slice(&crc.to_le_bytes());
+        file
+    }
+
+    /// A VMU image whose directory lists each `(name, first block)` with a block chain running downward.
+    fn vmu(files: &[(&[u8; 12], usize)]) -> Vec<u8> {
+        let mut image = vec![0u8; VMU_SIZE];
+        let root = ROOT_BLOCK * BLOCK_SIZE;
+        image[root..root + 16].fill(ROOT_MAGIC);
+        for (offset, value) in [
+            (0x46, FAT_BLOCK),
+            (0x48, 1),
+            (0x4a, DIRECTORY_BLOCK),
+            (0x4c, 13),
+        ] {
+            image[root + offset..root + offset + 2].copy_from_slice(&(value as u16).to_le_bytes());
+        }
+        for (index, (name, first)) in files.iter().enumerate() {
+            let entry = DIRECTORY_BLOCK * BLOCK_SIZE + index * DIRECTORY_ENTRY_SIZE;
+            image[entry] = DATA_FILE_TYPE;
+            image[entry + 2..entry + 4].copy_from_slice(&(*first as u16).to_le_bytes());
+            image[entry + NAME_OFFSET..entry + NAME_OFFSET + NAME_LENGTH].copy_from_slice(*name);
+            image[entry + DCI_BLOCKS_OFFSET..entry + DCI_BLOCKS_OFFSET + 2]
+                .copy_from_slice(&(FILE_BLOCKS as u16).to_le_bytes());
+            let file = vms_file();
+            for part in 0..FILE_BLOCKS {
+                let block = first - part;
+                image[block * BLOCK_SIZE..(block + 1) * BLOCK_SIZE]
+                    .copy_from_slice(&file[part * BLOCK_SIZE..(part + 1) * BLOCK_SIZE]);
+                let next = if part + 1 == FILE_BLOCKS {
+                    FAT_ENTRY_LAST
+                } else {
+                    (block - 1) as u16
+                };
+                let fat = FAT_BLOCK * BLOCK_SIZE + block * 2;
+                image[fat..fat + 2].copy_from_slice(&next.to_le_bytes());
+            }
+        }
+        image
+    }
+
+    fn dci() -> Vec<u8> {
+        let mut bytes = vec![0u8; DCI_HEADER_SIZE];
+        bytes[0] = DATA_FILE_TYPE;
+        bytes[NAME_OFFSET..NAME_OFFSET + NAME_LENGTH].copy_from_slice(NAME);
+        bytes[DCI_BLOCKS_OFFSET..DCI_BLOCKS_OFFSET + 2]
+            .copy_from_slice(&(FILE_BLOCKS as u16).to_le_bytes());
+        let mut payload = vms_file();
+        swap_words(&mut payload);
+        bytes.extend(payload);
+        bytes
+    }
+
+    #[test]
+    fn vmu_unwraps_to_the_chained_file_and_an_unchanged_save_keeps_every_byte() {
+        let image = vmu(&[(NAME, 199)]);
+        let (container, inner) = unwrap_save_container(&image).expect("vmu");
+        assert_eq!(container.kind(), SaveContainerKind::DreamcastVmu);
+        assert_eq!(inner, vms_file());
+        assert_eq!(container.wrap(&inner).unwrap(), image);
+    }
+
+    #[test]
+    fn dci_unwraps_to_the_word_swapped_file_and_an_unchanged_save_keeps_every_byte() {
+        let image = dci();
+        let (container, inner) = unwrap_save_container(&image).expect("dci");
+        assert_eq!(container.kind(), SaveContainerKind::DreamcastDci);
+        assert_eq!(inner, vms_file());
+        assert_eq!(container.wrap(&inner).unwrap(), image);
+    }
+
+    #[test]
+    fn an_edit_refreshes_the_vms_crc_and_touches_only_the_file_blocks() {
+        let image = vmu(&[(NAME, 199)]);
+        let (container, mut inner) = unwrap_save_container(&image).expect("vmu");
+        inner[0x300] = 0x99;
+        let out = container.wrap(&inner).unwrap();
+        let (_, written) = unwrap_save_container(&out).expect("still a vmu");
+        assert_eq!(written[0x300], 0x99);
+        let mut zeroed = written[..0x80 + 0x200 + 1832].to_vec();
+        let stored = u16::from_le_bytes([zeroed[0x46], zeroed[0x47]]);
+        zeroed[0x46..0x48].fill(0);
+        assert_eq!(stored, vms_crc(&zeroed));
+        assert_ne!(
+            stored,
+            u16::from_le_bytes([vms_file()[0x46], vms_file()[0x47]])
+        );
+        let file_range = 195 * BLOCK_SIZE..200 * BLOCK_SIZE;
+        for (index, (before, after)) in image.iter().zip(&out).enumerate() {
+            assert!(
+                before == after || file_range.contains(&index),
+                "byte {index:#x} changed"
+            );
+        }
+    }
+
+    #[test]
+    fn a_dci_edit_swaps_back_and_refreshes_the_crc() {
+        let image = dci();
+        let (container, mut inner) = unwrap_save_container(&image).expect("dci");
+        inner[0x300] = 0x99;
+        let out = container.wrap(&inner).unwrap();
+        assert_eq!(out[..DCI_HEADER_SIZE], image[..DCI_HEADER_SIZE]);
+        let (_, written) = unwrap_save_container(&out).expect("still a dci");
+        assert_eq!(written[0x300], 0x99);
+        assert_ne!(written[0x46..0x48], inner[0x46..0x48]);
+    }
+
+    #[test]
+    fn malformed_images_are_not_containers() {
+        let good = vmu(&[(NAME, 199)]);
+        let mut wrong_magic = good.clone();
+        wrong_magic[ROOT_BLOCK * BLOCK_SIZE] = 0;
+        let mut broken_chain = good.clone();
+        broken_chain[FAT_BLOCK * BLOCK_SIZE + 198 * 2] = 0x40;
+        let mut open_chain = good.clone();
+        let last = FAT_BLOCK * BLOCK_SIZE + 195 * 2;
+        open_chain[last..last + 2].copy_from_slice(&0xfffcu16.to_le_bytes());
+        let mut other_name = good.clone();
+        other_name[DIRECTORY_BLOCK * BLOCK_SIZE + NAME_OFFSET] = b'X';
+        let mut short_dci = dci();
+        short_dci.truncate(DCI_HEADER_SIZE + BLOCK_SIZE);
+        let mut wrong_blocks = dci();
+        wrong_blocks[DCI_BLOCKS_OFFSET] = 6;
+        let mut other_type = dci();
+        other_type[0] = 0x44;
+        for (label, bytes) in [
+            ("magic", wrong_magic),
+            ("chain", broken_chain),
+            ("open chain", open_chain),
+            ("name", other_name),
+            ("short dci", short_dci),
+            ("block count", wrong_blocks),
+            ("type", other_type),
+            ("garbage", vec![0x5a; VMU_SIZE]),
+            ("empty", Vec::new()),
+        ] {
+            assert!(unwrap_save_container(&bytes).is_none(), "{label}");
+        }
+    }
+
+    #[test]
+    fn two_matching_files_are_ambiguous() {
+        let image = vmu(&[(NAME, 199), (b"MVLVS.C2_SYS", 150)]);
+        assert!(unwrap_save_container(&image).is_none());
+    }
+
+    #[test]
+    fn a_file_header_that_overruns_its_blocks_is_not_a_container() {
+        let mut image = dci();
+        image[DCI_HEADER_SIZE..DCI_HEADER_SIZE + 4].fill(0);
+        let mut payload = vms_file();
+        payload[0x48..0x4c].copy_from_slice(&60_000u32.to_le_bytes());
+        swap_words(&mut payload);
+        image[DCI_HEADER_SIZE..].copy_from_slice(&payload);
+        assert!(unwrap_save_container(&image).is_none());
+    }
+}

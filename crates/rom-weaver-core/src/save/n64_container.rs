@@ -147,7 +147,7 @@ fn pak_windows(offset: usize) -> Vec<N64Window> {
         .collect()
 }
 
-fn swap_words(bytes: &mut [u8]) {
+pub(super) fn swap_words(bytes: &mut [u8]) {
     bytes.chunks_exact_mut(WORD).for_each(<[u8]>::reverse);
 }
 

@@ -509,6 +509,25 @@ fn registry_lists_every_game_with_format_metadata() {
         ]
         .map(String::from),
     );
+    expected.extend(
+        [
+            "marvel-vs-capcom-2-new-age-of-heroes",
+            "super-mario-galaxy",
+            "super-mario-galaxy-2",
+            "dragon-ball-z-budokai-tenkaichi-2-wii-usa",
+            "dragon-ball-z-budokai-tenkaichi-2-wii-europe-japan",
+            "rogue-legacy",
+            "half-minute-hero",
+            "dissidia-012-duodecim-final-fantasy",
+            "dissidia-012-duodecim-final-fantasy-japan",
+            "theatrhythm-final-fantasy-curtain-call",
+            "super-smash-bros-brawl",
+            "super-smash-bros-brawl-subspace-emissary",
+            "muramasa-the-demon-blade",
+            "legend-of-zelda-the-twilight-princess-wii",
+        ]
+        .map(String::from),
+    );
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {
         definition.platform == "gba"

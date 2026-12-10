@@ -2608,6 +2608,18 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
         "vmp"
       ],
       "id": "psp_vmp"
+    },
+    {
+      "extensions": [
+        "bin"
+      ],
+      "id": "dreamcast_vmu"
+    },
+    {
+      "extensions": [
+        "dci"
+      ],
+      "id": "dreamcast_dci"
     }
   ],
   "raw": [
@@ -2620,7 +2632,10 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "mcr",
     "mcd",
     "bkr",
-    "gci"
+    "gci",
+    "dat",
+    "bk",
+    "rcdat"
   ]
 } as const;
 

@@ -1,6 +1,7 @@
 #![no_main]
-//! Fuzzes the save container locators (Controller Pak notes, Saturn backup RAM files, PlayStation
-//! card blocks with the Tekken byte codec) through the public registry API.
+//! Fuzzes the save container locators through the public registry API.
+//! They cover Controller Pak notes, Saturn backup RAM files, and PlayStation card blocks.
+//! They also cover the Tekken byte codec, Dreamcast Visual Memory Unit (VMU) images, and `.dci` files.
 //!
 //! `save_parse` only feeds tiny inputs to generatable schemas, so it never builds a container.
 //! This target builds a structurally valid container skeleton from the fuzz input. The lookup,
@@ -8,6 +9,7 @@
 use libfuzzer_sys::fuzz_target;
 use rom_weaver_core::save::{
     SaveDetectionInput, SaveEdit, SaveGameDefinition, SaveGameRegistry, SaveValue,
+    unwrap_save_container,
 };
 use std::sync::OnceLock;
 
@@ -15,6 +17,9 @@ const PAK_SIZE: usize = 0x8000;
 const CARD_SIZE: usize = 0x20000;
 const CARD_BLOCK: usize = 0x2000;
 const SATURN_BLOCK: usize = 0x40;
+const VMU_BLOCK: usize = 0x200;
+const VMU_BLOCKS: usize = 0x100;
+const VMS_BLOCKS: usize = 5;
 const SATURN_BLOCKS: usize = 0x8000 / SATURN_BLOCK;
 
 /// Game id prefixes whose containers this target shapes bytes for.
@@ -29,6 +34,8 @@ const PAK_PREFIXES: &[&str] = &[
 ];
 const SATURN_PREFIXES: &[&str] = &["shining-"];
 const CARD_PREFIXES: &[&str] = &["tekken-2", "tekken-3"];
+const DREAMCAST_PREFIXES: &[&str] = &["marvel-vs-capcom-2"];
+const DREAMCAST_NAMES: &[&[u8; 12]] = &[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"];
 /// Note serials, Saturn file name prefixes and card product codes the catalog games look up.
 /// Games are enumerated from the registry; these pools only seed the container tables, and the
 /// fuzzer can still mutate any byte.
@@ -42,6 +49,7 @@ enum Kind {
     Pak,
     Saturn,
     Card,
+    Dreamcast,
 }
 
 /// Reads fuzz bytes in order, then a xorshift sequence seeded from them, so short inputs still
@@ -86,6 +94,8 @@ fn kind_of(id: &str) -> Option<Kind> {
         Some(Kind::Saturn)
     } else if starts(CARD_PREFIXES) {
         Some(Kind::Card)
+    } else if starts(DREAMCAST_PREFIXES) {
+        Some(Kind::Dreamcast)
     } else {
         None
     }
@@ -273,6 +283,72 @@ fn card(stream: &mut Stream, id: &str) -> Vec<u8> {
     bytes
 }
 
+/// A 2560-byte Marvel vs. Capcom 2 Visual Memory System (VMS) file.
+/// It has one icon, no eyecatch, and 1832 data bytes.
+/// Its game checksum is valid unless a data bit breaks it.
+fn vms_file(stream: &mut Stream) -> Vec<u8> {
+    let mut file = vec![0u8; VMS_BLOCKS * VMU_BLOCK];
+    stream.fill(&mut file[0x80..]);
+    file[..0x40].fill(0);
+    file[..13].copy_from_slice(b"MVS.C2_SYSTEM");
+    file[0x40..0x42].copy_from_slice(&1u16.to_le_bytes());
+    file[0x42..0x48].fill(0);
+    file[0x48..0x4c].copy_from_slice(&1832u32.to_le_bytes());
+    if stream.byte() % 8 != 0 {
+        file[0x9a4..0x9a8].fill(0);
+        let (mut words, mut sum) = (0u32, 0u32);
+        for pair in file[0x280..0x9a8].chunks_exact(2) {
+            words = words.wrapping_add(u32::from(u16::from_le_bytes([pair[0], pair[1]])));
+            sum = sum.wrapping_add(u32::from(pair[0]) + u32::from(pair[1]));
+        }
+        let checksum = (words & 0xffff) | ((sum & 0xffff) << 16);
+        file[0x9a4..0x9a8].copy_from_slice(&checksum.to_le_bytes());
+    }
+    file
+}
+
+/// A VMU image holding the file in a descending block chain, or a word-swapped `.dci` export.
+fn dreamcast(stream: &mut Stream) -> Vec<u8> {
+    let name = DREAMCAST_NAMES[usize::from(stream.byte()) % DREAMCAST_NAMES.len()];
+    let file = vms_file(stream);
+    if stream.byte() & 1 == 0 {
+        let mut bytes = vec![0u8; 0x20];
+        bytes[0] = 0x33;
+        bytes[4..16].copy_from_slice(name);
+        bytes[0x18..0x1a].copy_from_slice(&(VMS_BLOCKS as u16).to_le_bytes());
+        bytes.extend(
+            file.chunks_exact(4)
+                .flat_map(|word| word.iter().rev().copied()),
+        );
+        return bytes;
+    }
+    let mut image = vec![0u8; VMU_BLOCKS * VMU_BLOCK];
+    let root = 0xff * VMU_BLOCK;
+    image[root..root + 16].fill(0x55);
+    for (offset, value) in [(0x46, 254u16), (0x48, 1), (0x4a, 253), (0x4c, 13)] {
+        image[root + offset..root + offset + 2].copy_from_slice(&value.to_le_bytes());
+    }
+    let first = 100 + usize::from(stream.byte()) % 100;
+    let entry = 253 * VMU_BLOCK + usize::from(stream.byte() % 16) * 0x20;
+    image[entry] = 0x33;
+    image[entry + 2..entry + 4].copy_from_slice(&(first as u16).to_le_bytes());
+    image[entry + 4..entry + 16].copy_from_slice(name);
+    image[entry + 0x18..entry + 0x1a].copy_from_slice(&(VMS_BLOCKS as u16).to_le_bytes());
+    for part in 0..VMS_BLOCKS {
+        let block = first - part;
+        image[block * VMU_BLOCK..(block + 1) * VMU_BLOCK]
+            .copy_from_slice(&file[part * VMU_BLOCK..(part + 1) * VMU_BLOCK]);
+        let next = if part + 1 == VMS_BLOCKS {
+            0xfffau16
+        } else {
+            (block - 1) as u16
+        };
+        let fat = 254 * VMU_BLOCK + block * 2;
+        image[fat..fat + 2].copy_from_slice(&next.to_le_bytes());
+    }
+    image
+}
+
 fn no_op_edits(document: &rom_weaver_core::save::SaveDocument) -> Vec<SaveEdit> {
     document
         .fields
@@ -306,6 +382,8 @@ fn run(registry: &SaveGameRegistry, definition: &SaveGameDefinition, input: Save
         "detect must be deterministic"
     );
     let len = input.bytes.len();
+    // A document describes the file inside a recognized container (a Dreamcast VMU holds a 2560-byte file).
+    let document_len = unwrap_save_container(&input.bytes).map_or(len, |(_, inner)| inner.len());
     // The selected game is always parsed, even when detection rejects the bytes.
     let mut identities = vec![definition.identity.clone()];
     identities.extend(
@@ -319,18 +397,18 @@ fn run(registry: &SaveGameRegistry, definition: &SaveGameDefinition, input: Save
         let Ok(document) = registry.parse(&input, &identity) else {
             continue;
         };
-        assert_eq!(document.save_size as usize, len);
+        assert_eq!(document.save_size as usize, document_len);
         assert!(
             document
                 .sections
                 .iter()
-                .all(|section| (section.physical_offset as usize) < len)
+                .all(|section| (section.physical_offset as usize) < document_len)
         );
         assert!(
             document
                 .fields
                 .iter()
-                .all(|field| field.offset as usize <= len)
+                .all(|field| field.offset as usize <= document_len)
         );
         let noop = no_op_edits(&document);
         if let Ok(result) = registry.apply(&input, &identity, &noop, false) {
@@ -391,6 +469,7 @@ fuzz_target!(|data: &[u8]| {
         Kind::Pak => pak(&mut stream),
         Kind::Saturn => saturn(&mut stream),
         Kind::Card => card(&mut stream, &definition.identity.id),
+        Kind::Dreamcast => dreamcast(&mut stream),
     };
     // Mutate the skeleton with the remaining bytes as (offset, xor) triples.
     let rest = data.get(stream.at.min(data.len())..).unwrap_or(&[]);

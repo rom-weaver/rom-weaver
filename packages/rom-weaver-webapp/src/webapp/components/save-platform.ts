@@ -6,15 +6,20 @@ const PLATFORM_LABELS: Record<string, string> = {
   "game-boy-advance": "Game Boy Advance",
   "game-boy-color": "Game Boy Color",
   gamecube: "GameCube",
+  dreamcast: "Dreamcast",
   genesis: "Genesis",
   "master-system": "Master System",
+  "nintendo-3ds": "Nintendo 3DS",
   "nintendo-64": "Nintendo 64",
   "nintendo-ds": "Nintendo DS",
   nes: "NES",
   "pc-engine-cd": "PC Engine CD",
   playstation: "PlayStation",
+  psp: "PlayStation Portable",
   saturn: "Saturn",
   snes: "SNES",
+  steam: "Steam",
+  wii: "Wii",
 };
 /** The catalog spells some platforms two ways. Folding the short id into the long one lists a system once. */
 const PLATFORM_ALIASES: Record<string, string> = { gba: "game-boy-advance", n64: "nintendo-64", nds: "nintendo-ds" };
