@@ -333,6 +333,52 @@ fn an_unselected_card_reads_the_directory_detection_chose() {
 }
 
 #[test]
+fn an_unselected_apply_and_raw_save_use_the_directory_detection_chose() {
+    const FIRST: &str = "BASLUS-20312FF090600";
+    const SECOND: &str = "BASLUS-20312FF090601";
+    let valid = ffx_save();
+    let mut damaged = valid.clone();
+    damaged[0x40] ^= 1;
+    let outer = ps2_fixtures::build(
+        Container::CardEcc,
+        &[
+            (FIRST, vec![(FIRST, damaged.clone())]),
+            (SECOND, vec![(SECOND, valid.clone())]),
+        ],
+    );
+    let registry = SaveGameRegistry::default();
+    let input = detection(outer, None);
+    let recognition = registry.detect(&input);
+    let game = recognition
+        .candidates
+        .iter()
+        .find(|candidate| candidate.identity.id.ends_with(SECOND))
+        .unwrap_or_else(|| panic!("a candidate for {SECOND}: {recognition:?}"))
+        .identity
+        .clone();
+    assert_eq!(registry.raw_save(&input, &game).unwrap(), valid);
+    let edit = SaveEdit {
+        field: "gil".into(),
+        value: SaveValue::U32(1234),
+    };
+    let output = registry
+        .apply(&input, &game, &[edit], false)
+        .unwrap()
+        .bytes
+        .expect("edited card");
+    let (_, first) =
+        unwrap_save_container_for(&output, Some(&format!("{}@{FIRST}", game_id(&game)))).unwrap();
+    let (_, second) =
+        unwrap_save_container_for(&output, Some(&format!("{}@{SECOND}", game_id(&game)))).unwrap();
+    assert_eq!(first, damaged);
+    assert_ne!(second, valid);
+}
+
+fn game_id(game: &SaveGameIdentity) -> &str {
+    split_game_selection(&game.id).0
+}
+
+#[test]
 fn a_plain_game_id_still_means_the_first_directory() {
     let outer = card_with_two_slot_directories(Container::CardEcc);
     let registry = SaveGameRegistry::default();
