@@ -119,16 +119,22 @@ const outcomeKind = (recognition?: SaveRecognition): "recognized" | "ambiguous" 
 // A directory-selected save is named "<game id>@<directory>"; the profile list uses the bare game id.
 const gameIdOf = (identityId?: string): string | undefined => identityId?.split("@", 1)[0];
 
-// Every candidate is a slot directory of one game on a memory card.
-const isSlotChoice = (candidates: SaveCandidate[]): boolean =>
-  candidates.every((candidate) => candidate.identity.id.includes("@")) &&
-  new Set(candidates.map((candidate) => gameIdOf(candidate.identity.id))).size === 1;
+// A PS2 card lists one candidate per save file on it, so several candidates are saves on one card.
+const MEMORY_CARD_CONTAINERS = new Set(["ps2_memory_card"]);
 
-const candidateHint = (candidates: SaveCandidate[], localizer: Localizer): string =>
-  localizer.messageCount(
-    isSlotChoice(candidates) ? "ui.saves.editor.chooseSlotHint" : "ui.saves.editor.chooseFormatHint",
-    candidates.length,
-  );
+// A directory-selected save is "<game id>@<directory>", which only a memory card produces.
+const isMemoryCardChoice = (candidates: SaveCandidate[], containerKind?: string): boolean =>
+  (containerKind !== undefined && MEMORY_CARD_CONTAINERS.has(containerKind)) ||
+  candidates.every((candidate) => candidate.identity.id.includes("@"));
+
+const candidateHintId = (candidates: SaveCandidate[], containerKind?: string): MessageId => {
+  if (!isMemoryCardChoice(candidates, containerKind)) return "ui.saves.editor.chooseFormatHint";
+  const games = new Set(candidates.map((candidate) => gameIdOf(candidate.identity.id)));
+  return games.size === 1 ? "ui.saves.editor.chooseSlotHint" : "ui.saves.editor.chooseCardHint";
+};
+
+const candidateHint = (candidates: SaveCandidate[], containerKind: string | undefined, localizer: Localizer): string =>
+  localizer.messageCount(candidateHintId(candidates, containerKind), candidates.length);
 
 const candidateFromRecognition = (recognition?: SaveRecognition): SaveCandidate | undefined => {
   const outcome = recognition?.outcome;
@@ -372,6 +378,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [saveSize, setSaveSize] = useState<number>();
   const [potentialFormat, setPotentialFormat] = useState<string>();
   const [containerName, setContainerName] = useState<string>();
+  const [containerKind, setContainerKind] = useState<string>();
   const [sourceRomSha1, setSourceRomSha1] = useState<string>();
   const [values, setValues] = useState<Record<string, SaveValue>>({});
   const [originalValues, setOriginalValues] = useState<Record<string, SaveValue>>({});
@@ -445,6 +452,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setSaveSize(undefined);
     setPotentialFormat(undefined);
     setContainerName(undefined);
+    setContainerKind(undefined);
     setSourceRomSha1(undefined);
     setValues({});
     setOriginalValues({});
@@ -564,6 +572,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       setSaveSize(result.saveSize);
       setPotentialFormat(result.potentialFormat);
       setContainerName(result.containerName);
+      setContainerKind(result.containerKind);
       const game = requestedGame ?? candidateFromRecognition(result.recognition)?.identity.id;
       if (game) await inspectSelected(file, game, romSha1, activeRequest);
     } catch (cause) {
@@ -1205,7 +1214,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
           <div aria-live="polite" className="save-editor-candidates">
             <p className="save-editor-candidates-lead">
               <strong>{localizer.message("ui.saves.editor.chooseFormat")}</strong>
-              <span>{candidateHint(recognition?.candidates ?? [], localizer)}</span>
+              <span>{candidateHint(recognition?.candidates ?? [], containerKind, localizer)}</span>
             </p>
             <div className="save-editor-candidate-list">
               {(recognition?.candidates || []).map((candidate) => (

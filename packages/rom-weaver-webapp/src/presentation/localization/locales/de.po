@@ -205,6 +205,11 @@ msgstr "Diese Speicherkarte enthält {count} Spielstände dieses Spiels. Wähle 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseCardHint"
+msgstr "Diese Speicherkarte enthält {count} Spielstände. Wähle einen aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.gameCount"
 msgstr "{count, plural, one {# Spiel} other {# Spiele}}"
 

@@ -205,6 +205,11 @@ msgstr "Esta tarjeta de memoria contiene {count} partidas de este juego. Elige u
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseCardHint"
+msgstr "Esta tarjeta de memoria contiene {count} partidas. Elige una."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.gameCount"
 msgstr "{count, plural, one {# juego} other {# juegos}}"
 
