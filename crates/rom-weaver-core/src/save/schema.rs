@@ -897,7 +897,7 @@ impl GameSchema {
         }
         let state = if !issues.is_empty() {
             SaveIntegrityState::Invalid
-        } else if self.checksums.is_empty() {
+        } else if !self.validates_checksums() {
             issues.push(issue(
                 "checksums_absent",
                 "this schema defines no checksums",
@@ -951,7 +951,7 @@ impl GameSchema {
             save_format_name: self.name.clone(),
             handler_id: "schema-v1".into(),
             save_size: self.save_size as u32,
-            warnings: if self.checksums.is_empty() {
+            warnings: if !self.validates_checksums() {
                 vec!["the schema defines no checksums".into()]
             } else {
                 Vec::new()
@@ -962,6 +962,13 @@ impl GameSchema {
         self.signatures
             .iter()
             .all(|s| bytes[s.offset..s.offset + s.bytes.len()] == s.bytes)
+    }
+    /// Whether parsing checks any checksum: declared ones, or schema checks that reject a
+    /// save on parse (their closures are opaque, so every such check counts).
+    fn validates_checksums(&self) -> bool {
+        !self.checksums.is_empty()
+            || !self.runtime.checks.is_empty()
+            || !self.runtime.document_checks.is_empty()
     }
     fn checksums_valid(&self, bytes: &[u8]) -> bool {
         self.checksums.iter().all(|c| c.valid(bytes))

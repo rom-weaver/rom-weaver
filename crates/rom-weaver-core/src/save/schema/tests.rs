@@ -110,6 +110,45 @@ fn gapped_masks_are_limited_to_enum_fields_and_keep_other_bits() {
     );
 }
 
+fn document_of(raw: GameDefinition) -> SaveDocument {
+    let handler = handler(raw);
+    let identity = identity(&handler);
+    let input = SaveDetectionInput {
+        bytes: vec![0; 4],
+        selected_game: Some(identity.id.clone()),
+        rom_sha1: None,
+    };
+    handler.parse(&input, &identity).unwrap()
+}
+
+#[test]
+fn a_schema_enforcing_checksums_through_checks_reports_valid() {
+    let mut raw = game(vec![field("value", 1, Storage::U8)], 4);
+    raw.runtime.checks = vec![rules::Check {
+        when: None,
+        assert: Condition::new(|_| Ok(true)),
+        code: "demo_checksum".into(),
+        message: "the checksum must match".into(),
+        section_id: None,
+        warning: None,
+    }];
+    let document = document_of(raw);
+    assert_eq!(document.integrity.state, SaveIntegrityState::Valid);
+    assert!(document.integrity.issues.is_empty());
+    assert!(document.warnings.is_empty());
+}
+
+#[test]
+fn a_schema_without_any_checksum_reports_checksums_absent() {
+    let document = document_of(game(vec![field("value", 1, Storage::U8)], 4));
+    assert_eq!(
+        document.integrity.state,
+        SaveIntegrityState::ValidWithWarnings
+    );
+    assert_eq!(document.integrity.issues[0].code, "checksums_absent");
+    assert_eq!(document.warnings.len(), 1);
+}
+
 #[test]
 fn configured_recognition_and_checks_use_the_unpadded_payload() {
     let mut raw = game(vec![field("value", 1, Storage::U8)], 4);
