@@ -311,9 +311,17 @@ Procedure: [Edit a game save in the browser](../how-to/edit-gen3-saves.md).
 
 ## Save generation
 
-Fresh generation is available for Super Mario World and The Legend of Zelda: A Link to the Past.
+Some profiles of Super Mario World, The Legend of Zelda: A Link to the Past, Super Mario 64, Mario Kart 64, and GoldenEye 007 support fresh generation.
 
-The repository schema catalog also limits fresh generation to the File 1 profiles for those two titles. Every other catalog profile requires a template.
+The catalog has fresh generation for these profiles:
+
+- File 1 of Super Mario World
+- File 1 of A Link to the Past
+- Super Mario 64 Mario A
+- Mario Kart 64
+- GoldenEye 007 File 1
+
+Every other catalog profile requires a template.
 
 Each of the two titles has two generation choices that write identical bytes. The browser shows one card per game, with one button per file of a multi-file save (**File 1**, **File 2**, and so on). A game that has only per-file profiles shows its name and those buttons:
 

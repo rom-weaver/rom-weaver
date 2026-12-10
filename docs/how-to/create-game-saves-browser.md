@@ -1,6 +1,6 @@
 # Create game saves in the browser
 
-Create a Super Mario World or Zelda save, edit its properties, and download a copy. For Pokémon, [edit a save made by the game](edit-gen3-saves.md).
+Create a fresh save, edit its properties, and download a copy. Fresh saves are available for some profiles; see the [save editor reference](../reference/save-editor.md). For Pokémon, [edit a save made by the game](edit-gen3-saves.md).
 
 <!-- START doctoc -->
 ## Table of contents

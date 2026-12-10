@@ -528,8 +528,11 @@ fn registry_requires_a_game_made_template_for_pokemon_creation() {
         [
             "zelda-a-link-to-the-past",
             "super-mario-world",
+            "super-mario-64-canonical-eeprom-mario-a",
             "super-mario-world-schema",
-            "zelda-a-link-to-the-past-file-1-schema"
+            "zelda-a-link-to-the-past-file-1-schema",
+            "mario-kart-64",
+            "goldeneye-007-canonical-eeprom-file-1"
         ]
     );
     assert_eq!(

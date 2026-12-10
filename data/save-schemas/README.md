@@ -26,7 +26,7 @@ The default registry includes 1510 profiles: the original seven game-family defi
 | `pokemon_generation_ii.rs` | 3 | 3 | 1,806 | Template only |
 | `secret_of_mana.rs` | 1 | 4 | 52 | Template only |
 | `solatorobo_red_the_hunter.rs` | 1 | 1 | 16 | Template only |
-| `super_mario_64.rs` | 1 | 4 | 180 | Template only |
+| `super_mario_64.rs` | 1 | 4 | 180 | Mario A fresh; other profiles template |
 | `super_mario_kart.rs` | 1 | 1 | 364 | Template only |
 | `super_mario_rpg.rs` | 1 | 4 | 68 | Template only |
 | `super_mario_world.rs` | 1 | 3 | 699 | File 1 fresh; all profiles template |
@@ -45,7 +45,7 @@ The default registry includes 1510 profiles: the original seven game-family defi
 | `f_zero_x.rs` | 1 | 1 | 874 | Template only |
 | `final_fantasy_vi.rs` | 1 | 3 | 993 | Template only |
 | `lylat_wars.rs` | 1 | 1 | 601 | Template only |
-| `mario_kart_64.rs` | 1 | 1 | 209 | Template only |
+| `mario_kart_64.rs` | 1 | 1 | 209 | Fresh |
 | `mission_impossible.rs` | 1 | 1 | 24 | Template only |
 | `mystic_quest_legend.rs` | 1 | 3 | 486 | Template only |
 | `pokemon_trading_card_game.rs` | 1 | 1 | 506 | Template only |
@@ -62,7 +62,7 @@ The default registry includes 1510 profiles: the original seven game-family defi
 | `wario_land_ii.rs` | 1 | 1 | 208 | Template only |
 | `yoshis_story.rs` | 1 | 3 | 39 | Template only |
 | `zelda_links_awakening.rs` | 1 | 4 | 288 | Template only |
-| **Total** | **51** | **118** | **16,544** | **2 fresh profiles** |
+| **Total** | **51** | **118** | **16,544** | **4 fresh profiles** |
 
 Fresh creation uses a verified initializer. Template creation starts from an existing valid save and preserves bytes outside the requested edits and integrity repairs. A profile without an initializer cannot create a fresh save.
 
