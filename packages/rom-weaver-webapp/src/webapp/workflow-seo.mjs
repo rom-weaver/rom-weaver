@@ -123,9 +123,18 @@ const readWorkflowEntryFromPathname = (pathname, basePath = "/") => {
 const activeWorkflowEntry = (view, workflowEntry) =>
   workflowEntry && WORKFLOW_ENTRY_ROUTES[workflowEntry].view === view ? workflowEntry : null;
 
-// Noindex pages stay out of WORKFLOW_SEO_ROUTES (no sitemap, no Markdown twin) but still need their own page title.
-const BETA_ROUTE_TITLES = Object.freeze({
-  "whats-new": `What's new | ${SITE_NAME}`,
+/**
+ * Alpha views keyed by view id. Each gets a prerendered page marked noindex, so it MUST stay out of
+ * WORKFLOW_SEO_ROUTES (no sitemap, no Markdown twin). app-routes.ts derives ALPHA_WORKFLOW_VIEWS from the keys.
+ * @type {Readonly<Record<string, { slug: string, title: string }>>}
+ */
+const ALPHA_WORKFLOW_ROUTES = Object.freeze({});
+
+// An indexed page of its own, outside WORKFLOW_SEO_ROUTES: its content is fetched release notes, so it has no Markdown twin.
+const WHATS_NEW_ROUTE = Object.freeze({
+  description: "Release notes for rom-weaver: what changed in each version of the browser app and command-line tool.",
+  slug: "whats-new",
+  title: `What's new | ${SITE_NAME}`,
 });
 
 /**
@@ -162,7 +171,8 @@ export {
   activeWorkflowEntry,
   WORKFLOW_ENTRY_ROUTES,
   readWorkflowEntryFromPathname,
-  BETA_ROUTE_TITLES,
+  ALPHA_WORKFLOW_ROUTES,
+  WHATS_NEW_ROUTE,
   withChannelBadge,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,

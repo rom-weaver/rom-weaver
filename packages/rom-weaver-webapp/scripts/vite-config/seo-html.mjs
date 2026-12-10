@@ -7,9 +7,9 @@ import { replaceBetween, replaceMetaContent } from "../../src/webapp/escape-html
 import { ROOT_BASE_TAG } from "../../src/webapp/pwa/document-base.mjs";
 import { DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
 import {
-  BETA_ROUTE_TITLES,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
+  WHATS_NEW_ROUTE,
   WORKFLOW_SEO_ROUTES,
   WORKFLOW_ENTRY_ROUTES,
   withChannelBadge,
@@ -22,7 +22,7 @@ export const createRobotsSource = (channel) =>
 
 const TITLE_PATTERN = /(<title>)[^<]*(<\/title>)/;
 
-export const createWorkflowRouteHtml = (html, route, channel, channelLabel) => {
+export const createPageRouteHtml = (html, route, channel, channelLabel) => {
   const title = channel === "prod" ? route.title : withChannelBadge(route.title, channelLabel);
   const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
   let routeHtml = replaceBetween(html, TITLE_PATTERN, title).replace(
@@ -39,11 +39,14 @@ export const createWorkflowRouteHtml = (html, route, channel, channelLabel) => {
   ]) {
     routeHtml = replaceMetaContent(routeHtml, attribute, name, content);
   }
-  return routeHtml.replace(
+  return routeHtml;
+};
+
+export const createWorkflowRouteHtml = (html, route, channel, channelLabel) =>
+  createPageRouteHtml(html, route, channel, channelLabel).replace(
     "</head>",
     `  <link rel="alternate" type="text/markdown" href="/${route.slug || "index"}.md" />\n</head>`,
   );
-};
 
 // Describe both the site name and free browser tool in one graph.
 // Only the home entities carry alternateName, which keeps legacy spellings discoverable.
@@ -78,23 +81,21 @@ const createStructuredDataLdJson = (route, includeWebsite) => {
 export const injectLdJson = (html, route, includeWebsite = false) =>
   html.replace("</head>", `  ${createStructuredDataLdJson(route, includeWebsite)}\n  </head>`);
 
-// The Save Editor and What's new tabs navigate in
-// production but must not be indexed, so strip the shared index directive to
-// noindex and point their canonical at themselves.
-export const makeBetaRouteNoindex = (html, slug, channel = "prod", channelLabel = "") => {
-  let betaHtml = html
+// Alpha views and legacy aliases are prerendered but must not be indexed, so strip the shared
+// index directive to noindex and point the canonical at the page itself.
+export const makeNoindexRoute = (html, route, channel = "prod", channelLabel = "") => {
+  const noindexHtml = html
     .replace('<meta name="robots" content="index, follow" />', '<meta name="robots" content="noindex, nofollow" />')
-    .replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/, `$1https://rom-weaver.com/${slug}$2`);
-  const baseTitle = BETA_ROUTE_TITLES[slug];
-  if (!baseTitle) return betaHtml;
-  const title = channel === "prod" ? baseTitle : withChannelBadge(baseTitle, channelLabel);
-  betaHtml = replaceBetween(betaHtml, TITLE_PATTERN, title);
+    .replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/, `$1https://rom-weaver.com/${route.slug}$2`);
+  if (!route.title) return noindexHtml;
+  const title = channel === "prod" ? route.title : withChannelBadge(route.title, channelLabel);
+  let titledHtml = replaceBetween(noindexHtml, TITLE_PATTERN, title);
   for (const [attribute, name] of [
     ["property", "og:title"],
     ["name", "twitter:title"],
   ])
-    betaHtml = replaceMetaContent(betaHtml, attribute, name, title);
-  return betaHtml;
+    titledHtml = replaceMetaContent(titledHtml, attribute, name, title);
+  return titledHtml;
 };
 
 export const createNotFoundHtml = (html, channel, channelLabel) => {
@@ -251,6 +252,7 @@ ${[...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES
     return `  <url><loc>https://rom-weaver.com/${route.slug}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`;
   })
   .join("\n")}
+  <url><loc>https://rom-weaver.com/${WHATS_NEW_ROUTE.slug}</loc></url>
 ${DOC_SOURCES.map((source) => {
   const lastmod = docLastmods.get(source.slug);
   return `  <url><loc>https://rom-weaver.com/${source.slug}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`;

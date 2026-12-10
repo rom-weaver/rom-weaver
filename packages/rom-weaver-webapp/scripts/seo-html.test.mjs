@@ -7,6 +7,8 @@ import { test } from "node:test";
 import { MARKDOWN_ROUTES } from "../functions/markdown-routes.js";
 import { DOC_SOURCES } from "../src/webapp/docs-routing.mjs";
 import {
+  ALPHA_WORKFLOW_ROUTES,
+  WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
   readWorkflowEntryFromPathname,
   WORKFLOW_SEO_ROUTES,
@@ -17,12 +19,13 @@ import { rootDir } from "./vite-config/paths.mjs";
 import { redirectSourcePaths } from "./vite-config/root-static-assets.mjs";
 import {
   createNotFoundHtml,
+  createPageRouteHtml,
   createRobotsSource,
   createSitemapSource,
   createWorkflowRouteHtml,
   createWorkflowMarkdown,
   injectLdJson,
-  makeBetaRouteNoindex,
+  makeNoindexRoute,
   WORKFLOW_ROUTE_LASTMOD_SOURCES,
 } from "./vite-config/seo-html.mjs";
 
@@ -210,8 +213,9 @@ test("the sitemap contains each indexable workflow once and excludes beta tools"
   ]) {
     assert.ok(locations.includes(`https://rom-weaver.com/${slug}`), slug);
   }
-  for (const slug of ["whats-new"]) {
-    assert.ok(!locations.includes(`https://rom-weaver.com/${slug}`), slug);
+  assert.ok(locations.includes("https://rom-weaver.com/whats-new"));
+  for (const route of Object.values(ALPHA_WORKFLOW_ROUTES)) {
+    assert.ok(!locations.includes(`https://rom-weaver.com/${route.slug}`), route.slug);
   }
 });
 
@@ -295,17 +299,23 @@ test("workflow Markdown includes task instructions and limits from the published
   );
 });
 
-test("beta tool pages get their own title, social titles, and channel badge", () => {
+test("noindex pages get their own title, social titles, and channel badge", () => {
   const shell = `${routeShell.replace("</head>", '<meta name="robots" content="index, follow" />\n</head>')}`;
-  for (const [slug, name] of [["whats-new", "What's new"]]) {
-    const prod = makeBetaRouteNoindex(shell, slug, "prod", "Production");
-    assert.ok(prod.includes(`<title>${name} | rom-weaver</title>`), `${slug} title`);
-    assert.ok(prod.includes(`<meta property="og:title" content="${name} | rom-weaver">`), `${slug} og:title`);
-    assert.ok(prod.includes(`<meta name="twitter:title" content="${name} | rom-weaver">`), `${slug} twitter:title`);
-    assert.ok(prod.includes('content="noindex, nofollow"'), `${slug} noindex`);
-    const beta = makeBetaRouteNoindex(shell, slug, "beta", "Beta");
-    assert.ok(beta.includes(`<title>${name} | rom-weaver Beta</title>`), `${slug} beta title`);
-  }
+  const route = { slug: "alpha-tool", title: "Alpha tool | rom-weaver" };
+  const prod = makeNoindexRoute(shell, route, "prod", "Production");
+  assert.ok(prod.includes("<title>Alpha tool | rom-weaver</title>"), "title");
+  assert.ok(prod.includes('<meta property="og:title" content="Alpha tool | rom-weaver">'), "og:title");
+  assert.ok(prod.includes('<meta name="twitter:title" content="Alpha tool | rom-weaver">'), "twitter:title");
+  assert.ok(prod.includes('content="noindex, nofollow"'), "noindex");
+  assert.ok(prod.includes('href="https://rom-weaver.com/alpha-tool"'), "self canonical");
+  const beta = makeNoindexRoute(shell, route, "beta", "Beta");
+  assert.ok(beta.includes("<title>Alpha tool | rom-weaver Beta</title>"), "beta title");
+});
+
+test("What's new is indexable", () => {
+  const html = createPageRouteHtml(routeShell, WHATS_NEW_ROUTE, "prod", "");
+  assert.ok(!html.includes("noindex"));
+  assert.ok(html.includes("<title>What's new | rom-weaver</title>"));
 });
 
 test("channel labels with HTML and replacement characters reach titles literally", () => {
@@ -323,7 +333,11 @@ test("channel labels with HTML and replacement characters reach titles literally
       createWorkflowRouteHtml(shell, WORKFLOW_SEO_ROUTES.home, "beta", label),
       `rom-weaver ${label}: Online ROM Patcher & ROM Toolkit`,
     ],
-    ["beta tool", makeBetaRouteNoindex(shell, "whats-new", "beta", label), `What's new | rom-weaver ${label}`],
+    [
+      "noindex",
+      makeNoindexRoute(shell, { slug: "alpha-tool", title: "Alpha tool | rom-weaver" }, "beta", label),
+      `Alpha tool | rom-weaver ${label}`,
+    ],
     ["404", createNotFoundHtml(shell, "beta", label), `Page not found | rom-weaver ${label}`],
   ]) {
     const nodes = [...documentNodes(parseDocument(html))];

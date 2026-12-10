@@ -1,6 +1,7 @@
 import { APP_BASE_PATH } from "./app-base.ts";
 import { readRoutePath } from "./app-route-path.mjs";
 import { readDocsSlugFromPathname } from "./docs-routing.mjs";
+import { ALPHA_WORKFLOW_ROUTES } from "./workflow-seo.mjs";
 import type { WebappView } from "./webapp-state-types.ts";
 
 const VIEW_TO_ROUTE_SLUG: Record<WebappView, string> = {
@@ -113,7 +114,7 @@ const removeCreatorModeFromSearch = (search: string): string =>
     .join("&");
 
 /** Views that stay behind the alpha-tools setting. None right now. */
-const ALPHA_WORKFLOW_VIEWS: ReadonlySet<WebappView> = new Set<WebappView>();
+const ALPHA_WORKFLOW_VIEWS: ReadonlySet<WebappView> = new Set(Object.keys(ALPHA_WORKFLOW_ROUTES) as WebappView[]);
 
 /** Generally available views that wear a Beta chip. */
 const BETA_WORKFLOW_VIEWS: ReadonlySet<WebappView> = new Set<WebappView>(["save-editor"]);

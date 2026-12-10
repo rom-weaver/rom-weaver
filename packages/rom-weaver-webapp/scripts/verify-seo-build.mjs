@@ -24,6 +24,7 @@ import {
 } from "./vite-config/channel.mjs";
 import { matchPagesHeaders, parsePagesHeaders } from "./pages-headers.mjs";
 import {
+  ALPHA_WORKFLOW_ROUTES,
   LEGACY_WORKFLOW_ROUTES,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
@@ -806,13 +807,11 @@ for (const [slug, title] of [["whats-new", "What's new | rom-weaver"]]) {
   assertIncludes(html, `property="og:title" content="${title}`, `${slug} og:title`);
   assertIncludes(html, `name="twitter:title" content="${title}`, `${slug} twitter:title`);
 }
-for (const beta of ["whats-new"]) {
-  assertIncludes(read(`${beta}/index.html`), 'name="robots" content="noindex, nofollow"', `${beta} noindex`);
-  assertIncludes(
-    read(`${beta}/index.html`),
-    `rel="canonical" href="https://rom-weaver.com/${beta}"`,
-    `${beta} self canonical`,
-  );
+assertIncludes(read("whats-new/index.html"), 'name="robots" content="index, follow"', "whats-new is indexable");
+for (const route of Object.values(ALPHA_WORKFLOW_ROUTES)) {
+  const html = read(`${route.slug}/index.html`);
+  assertIncludes(html, 'name="robots" content="noindex, nofollow"', `${route.slug} noindex`);
+  assertIncludes(html, `rel="canonical" href="https://rom-weaver.com/${route.slug}"`, `${route.slug} self canonical`);
 }
 for (const [route, panel] of Object.entries({
   "apply-rom-patches": "panel-patcher",
