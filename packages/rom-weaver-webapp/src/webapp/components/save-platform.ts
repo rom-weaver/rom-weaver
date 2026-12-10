@@ -12,6 +12,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   nes: "NES",
   "pc-engine-cd": "PC Engine CD",
   playstation: "PlayStation",
+  "playstation-2": "PlayStation 2",
   saturn: "Saturn",
   snes: "SNES",
 };

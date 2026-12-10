@@ -17,6 +17,7 @@ The Save Editor changes persistent game data. It does not change emulator save s
   - [Sega Genesis](#sega-genesis)
   - [Sega Saturn](#sega-saturn)
   - [PC Engine CD](#pc-engine-cd)
+  - [PlayStation 2](#playstation-2)
   - [PlayStation](#playstation)
 - [Editable fields](#editable-fields)
 - [Read-only fields](#read-only-fields)
@@ -221,6 +222,24 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | --- | ---: | --- |
 | Castlevania: Rondo of Blood | 1 | No |
 
+### PlayStation 2
+
+Each profile edits one file of a save and is picked with a game selection. Containers are a memory card (`.ps2`, with or without ECC), `.psu`, and the `.psv` that PS3 and PS2 share. A card, `.psu`, or `.psv` is rewritten in place, with ECC and the `.psv` signature recomputed.
+
+| Game | Profiles |
+| --- | ---: |
+| 007: Agent Under Fire | 1 |
+| Dead or Alive 2 | 1 |
+| Devil May Cry | 11 |
+| Dragon Ball Z: Budokai Tenkaichi 2 | 1 |
+| Dragon Quest: Journey of the Cursed King | 1 |
+| Final Fantasy X | 1 |
+| Grandia II | 1 |
+| Kingdom Hearts | 1 |
+| Kingdom Hearts II | 1 |
+| Shin Megami Tensei: Lucifer's Call | 1 |
+| The Bouncer | 1 |
+
 ### PlayStation
 
 | Game | Profiles | Automatic recognition |
@@ -338,7 +357,7 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1510 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1488 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1531 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1509 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, or PS1 card block:
 
@@ -377,6 +396,8 @@ The editor removes these wrappers before recognition and puts them back on outpu
 | Virtual Game Station memory card  | `.mem`, `.vgs` | 64-byte header, 128 KiB raw card                            | None                 |
 | PS3 PlayStation save              | `.psv`         | 132-byte header, one save of 8 KiB blocks                   | Recomputed on output |
 | PSP PlayStation memory card       | `.vmp`         | 128-byte header, 128 KiB raw card                           | Recomputed on output |
+| PS2 memory card                   | `.ps2`         | 8 MiB card, with or without ECC                             | ECC recomputed       |
+| PS2 PowerSave                     | `.psu`         | 512-byte entry headers, one save                            | None                 |
 
 A `.psv` opens as a 128 KiB card with the save in block 1, and only the save's blocks go back into the file. The `.psv` and `.vmp` signatures are salted HMAC-SHA1 values that the editor recomputes with the keys the PS3 and PSP use. A signature that does not match produces a warning.
 

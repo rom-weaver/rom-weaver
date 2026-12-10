@@ -2608,6 +2608,18 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
         "vmp"
       ],
       "id": "psp_vmp"
+    },
+    {
+      "extensions": [
+        "ps2"
+      ],
+      "id": "ps2_memory_card"
+    },
+    {
+      "extensions": [
+        "psu"
+      ],
+      "id": "ps2_psu"
     }
   ],
   "raw": [

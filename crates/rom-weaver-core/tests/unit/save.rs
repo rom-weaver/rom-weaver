@@ -488,6 +488,32 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.extend(
         ["europe", "usa"].map(|region| format!("micro-machines-64-turbo-controller-pak-{region}")),
     );
+    expected.extend(
+        [
+            "007-agent-under-fire-ps2",
+            "dead-or-alive-2-ps2",
+            "devil-may-cry-ps2-slot-1",
+            "devil-may-cry-ps2-slot-2",
+            "devil-may-cry-ps2-slot-3",
+            "devil-may-cry-ps2-slot-4",
+            "devil-may-cry-ps2-slot-5",
+            "devil-may-cry-ps2-slot-6",
+            "devil-may-cry-ps2-slot-7",
+            "devil-may-cry-ps2-slot-8",
+            "devil-may-cry-ps2-slot-9",
+            "devil-may-cry-ps2-slot-10",
+            "devil-may-cry-ps2-system",
+            "dragon-ball-z-budokai-tenkaichi-2-ps2",
+            "dragon-quest-the-journey-of-the-cursed-king-ps2",
+            "final-fantasy-x-ps2",
+            "grandia-ii-ps2",
+            "kingdom-hearts-ps2",
+            "kingdom-hearts-ii-ps2",
+            "shin-megami-tensei-lucifer-s-call-ps2",
+            "the-bouncer-ps2",
+        ]
+        .map(String::from),
+    );
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {
         definition.platform == "gba"

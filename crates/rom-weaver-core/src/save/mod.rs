@@ -19,6 +19,16 @@ mod pokemon_gen4;
 #[cfg(test)]
 #[path = "../../tests/unit/pokemon_gen5.rs"]
 mod pokemon_gen5;
+#[cfg(test)]
+#[path = "../../tests/unit/ps2_catalog.rs"]
+mod ps2_catalog;
+mod ps2_container;
+#[cfg(test)]
+#[path = "../../tests/unit/ps2_fixtures.rs"]
+mod ps2_fixtures;
+#[cfg(test)]
+#[path = "../../tests/unit/ps2_save_container.rs"]
+mod ps2_save_container;
 pub mod schema;
 #[cfg(test)]
 #[path = "../../tests/unit/super_mario_world.rs"]
@@ -40,6 +50,7 @@ use crate::{Result, RomWeaverError, ValidationCodeError};
 
 pub use container::{
     RAW_SAVE_FILE_EXTENSIONS, SaveContainer, SaveContainerKind, unwrap_save_container,
+    unwrap_save_container_for,
 };
 pub use formats::{
     SaveFormatCandidate, SaveFormatDefinition, all_save_formats, candidate_save_formats,
@@ -642,7 +653,7 @@ fn select_n64_window(
 fn normalize_container_input(
     input: &SaveDetectionInput,
 ) -> (Option<SaveContainer>, Cow<'_, SaveDetectionInput>) {
-    match unwrap_save_container(&input.bytes) {
+    match unwrap_save_container_for(&input.bytes, input.selected_game.as_deref()) {
         Some((container, bytes)) => (
             Some(container),
             Cow::Owned(SaveDetectionInput {
