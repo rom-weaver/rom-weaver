@@ -7,6 +7,9 @@ use tracing::{debug, trace};
 
 use crate::{Result, RomWeaverError, ValidationCodeError};
 
+mod dreamcast;
+use dreamcast::DreamcastFile;
+
 // SharkPortSave (.sps) and GameShark SP snapshot (.gsv) layouts follow VBA-M's
 // CPUReadGSASnapshot / CPUWriteGSASnapshot / CPUReadGSASPSnapshot:
 // https://github.com/visualboyadvance-m/visualboyadvance-m/blob/master/src/core/gba/gba.cpp
@@ -69,7 +72,7 @@ const HMAC_SHA1_BLOCK_SIZE: usize = 64;
 /// Raw (unwrapped) save file extensions (lowercase, no dot) the editor accepts.
 /// Wrapper extensions come from [`SaveContainerKind::file_extensions`].
 pub const RAW_SAVE_FILE_EXTENSIONS: &[&str] = &[
-    "sav", "srm", "sra", "eep", "fla", "mpk", "mcr", "mcd", "bkr",
+    "sav", "srm", "sra", "eep", "fla", "mpk", "mcr", "mcd", "bkr", "dat", "bk", "rcdat",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,6 +95,11 @@ pub enum SaveContainerKind {
     Ps3Psv,
     /// PSP `.vmp`: a signed 0x80-byte header before a raw PlayStation memory card.
     PspVmp,
+    /// Dreamcast VMU image (`.bin`): the editor sees the one game file in its block chain.
+    DreamcastVmu,
+    /// Dreamcast `.dci`: a 0x20-byte directory entry before one game file stored with each
+    /// 4-byte word reversed.
+    DreamcastDci,
 }
 
 impl SaveContainerKind {
@@ -104,11 +112,13 @@ impl SaveContainerKind {
             Self::VirtualGameStation => "vgs_mem",
             Self::Ps3Psv => "ps3_psv",
             Self::PspVmp => "psp_vmp",
+            Self::DreamcastVmu => "dreamcast_vmu",
+            Self::DreamcastDci => "dreamcast_dci",
         }
     }
 
     /// Every wrapper kind, in picker order.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::SharkPortSave,
         Self::GameSharkSpSnapshot,
         Self::DesmumeFooter,
@@ -116,6 +126,8 @@ impl SaveContainerKind {
         Self::VirtualGameStation,
         Self::Ps3Psv,
         Self::PspVmp,
+        Self::DreamcastVmu,
+        Self::DreamcastDci,
     ];
 
     /// File extensions (lowercase, no dot) that name this wrapper.
@@ -128,6 +140,8 @@ impl SaveContainerKind {
             Self::VirtualGameStation => &["mem", "vgs"],
             Self::Ps3Psv => &["psv"],
             Self::PspVmp => &["vmp"],
+            Self::DreamcastVmu => &["bin"],
+            Self::DreamcastDci => &["dci"],
         }
     }
 
@@ -140,6 +154,8 @@ impl SaveContainerKind {
             Self::VirtualGameStation => "Virtual Game Station memory card (.mem)",
             Self::Ps3Psv => "PS3 PlayStation save (.psv)",
             Self::PspVmp => "PSP PlayStation memory card (.vmp)",
+            Self::DreamcastVmu => "Dreamcast VMU image (.bin)",
+            Self::DreamcastDci => "Dreamcast save (.dci)",
         }
     }
 }
@@ -157,6 +173,8 @@ pub struct SaveContainer {
     checksum: Option<(Range<usize>, usize)>,
     /// `.psv`/`.vmp` only: offsets of the signature seed and the signature.
     signature: Option<Ps1Signature>,
+    /// Dreamcast only: where the game file lives in `outer`.
+    dreamcast: Option<DreamcastFile>,
     warnings: Vec<String>,
 }
 
@@ -176,6 +194,9 @@ impl SaveContainer {
     }
 
     pub fn inner_bytes(&self) -> Vec<u8> {
+        if let Some(file) = &self.dreamcast {
+            return file.read(&self.outer);
+        }
         let payload = &self.outer[self.inner.clone()];
         if self.is_psv() {
             psv_card(
@@ -211,6 +232,15 @@ impl SaveContainer {
                     .with_field("actual_size", inner.len()),
             ));
         }
+        if let Some(file) = &self.dreamcast {
+            return file.write(&self.outer, inner).ok_or_else(|| {
+                RomWeaverError::ValidationCode(
+                    ValidationCodeError::new("save_container_size_changed").with_message(
+                        "the edited Dreamcast file header no longer describes its data",
+                    ),
+                )
+            });
+        }
         let payload = if self.is_psv() {
             &inner[MEMORY_CARD_BLOCK_SIZE..][..self.inner.len()]
         } else {
@@ -242,7 +272,8 @@ pub fn unwrap_save_container(bytes: &[u8]) -> Option<(SaveContainer, Vec<u8>)> {
         .or_else(|| parse_dexdrive(bytes))
         .or_else(|| parse_vgs(bytes))
         .or_else(|| parse_psv(bytes))
-        .or_else(|| parse_vmp(bytes))?;
+        .or_else(|| parse_vmp(bytes))
+        .or_else(|| parse_dreamcast(bytes))?;
     let inner = container.inner_bytes();
     debug!(
         kind = container.kind.display_name(),
@@ -296,6 +327,7 @@ fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
         inner,
         checksum: Some((payload, crc_cursor - 4)),
         signature: None,
+        dreamcast: None,
         warnings,
     })
 }
@@ -315,6 +347,7 @@ fn parse_gsv(bytes: &[u8]) -> Option<SaveContainer> {
         inner: GSV_HEADER_SIZE..GSV_HEADER_SIZE + GSV_SAVE_SIZE,
         checksum: None,
         signature: None,
+        dreamcast: None,
         warnings: Vec::new(),
     })
 }
@@ -347,6 +380,7 @@ fn parse_desmume(bytes: &[u8]) -> Option<SaveContainer> {
         inner: 0..footer_start,
         checksum: None,
         signature: None,
+        dreamcast: None,
         warnings,
     })
 }
@@ -384,6 +418,7 @@ fn parse_fixed_header(
         inner: header_size..bytes.len(),
         checksum: None,
         signature: None,
+        dreamcast: None,
         warnings: Vec::new(),
     })
 }
@@ -420,6 +455,7 @@ fn parse_psv(bytes: &[u8]) -> Option<SaveContainer> {
         inner: PSV_HEADER_SIZE..bytes.len(),
         checksum: None,
         signature: Some(signature),
+        dreamcast: None,
         warnings: signature_warnings(bytes, signature),
     })
 }
@@ -438,7 +474,27 @@ fn parse_vmp(bytes: &[u8]) -> Option<SaveContainer> {
         inner: VMP_HEADER_SIZE..bytes.len(),
         checksum: None,
         signature: Some(signature),
+        dreamcast: None,
         warnings: signature_warnings(bytes, signature),
+    })
+}
+
+fn parse_dreamcast(bytes: &[u8]) -> Option<SaveContainer> {
+    let file = DreamcastFile::parse(bytes)?;
+    let start = file.first_offset();
+    let kind = if bytes.len() == MEMORY_CARD_SIZE {
+        SaveContainerKind::DreamcastVmu
+    } else {
+        SaveContainerKind::DreamcastDci
+    };
+    Some(SaveContainer {
+        kind,
+        outer: bytes.to_vec(),
+        inner: start..start + file.len(),
+        checksum: None,
+        signature: None,
+        dreamcast: Some(file),
+        warnings: Vec::new(),
     })
 }
 
