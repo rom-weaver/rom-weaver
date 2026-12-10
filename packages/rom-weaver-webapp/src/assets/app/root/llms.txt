@@ -104,6 +104,11 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [PBP emulator verification](https://rom-weaver.com/docs/emulator-pbp-verification): Legal homebrew fixtures and real-core browser boot evidence.
 - [Format specifications and references](https://rom-weaver.com/docs/references): Format specifications and upstream reference implementations.
 - [Edit a game save in the browser](https://rom-weaver.com/docs/edit-gen3-saves): Inspect a supported game save, preview changes, download a copy, and test it with a matching ROM.
+- [Edit Pokémon saves](https://rom-weaver.com/docs/pokemon-save-editor): Browser steps to edit a Generation I to V Pokémon save: trainer details, money, and badges; items and Pokédex flags vary by generation.
+- [Edit Zelda saves](https://rom-weaver.com/docs/zelda-save-editor): Browser steps for A Link to the Past, Link's Awakening, Oracle of Ages and Seasons, Minish Cap, Ocarina of Time, and Majora's Mask saves.
+- [Edit GBA saves](https://rom-weaver.com/docs/gba-save-editor): Browser steps to edit a supported Game Boy Advance save, and what an unsupported result means.
+- [Edit Mario saves](https://rom-weaver.com/docs/mario-save-editor): Browser steps for Super Mario World, Super Mario 64, Mario Kart, Paper Mario, Mario Party, and Super Mario RPG saves.
+- [Edit PS1 memory card saves](https://rom-weaver.com/docs/ps1-save-editor): Browser steps to edit a game save inside a PlayStation memory card, including Final Fantasy VII to IX and Resident Evil.
 - [Create game saves in the browser](https://rom-weaver.com/docs/create-game-saves-browser): Generate fresh Super Mario World or Zelda saves and edit their properties before download.
 - [Create game saves with the CLI](https://rom-weaver.com/docs/create-game-saves-cli): Generate fresh saves or validated copies from existing save templates.
 - [Save Editor development](https://rom-weaver.com/docs/game-save-development): Shared save handler architecture, integrity boundary, and contributor flow.

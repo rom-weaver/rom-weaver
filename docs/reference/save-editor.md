@@ -6,6 +6,18 @@ The Save Editor changes persistent game data. It does not change emulator save s
 ## Table of contents
 
 - [Supported games](#supported-games)
+- [Games by platform](#games-by-platform)
+  - [Nintendo Entertainment System](#nintendo-entertainment-system)
+  - [Super Nintendo](#super-nintendo)
+  - [Game Boy](#game-boy)
+  - [Game Boy Color](#game-boy-color)
+  - [Game Boy Advance](#game-boy-advance)
+  - [Nintendo 64](#nintendo-64)
+  - [Nintendo DS](#nintendo-ds)
+  - [Sega Genesis](#sega-genesis)
+  - [Sega Saturn](#sega-saturn)
+  - [PC Engine CD](#pc-engine-cd)
+  - [PlayStation](#playstation)
 - [Editable fields](#editable-fields)
 - [Read-only fields](#read-only-fields)
 - [Recognition](#recognition)
@@ -47,7 +59,192 @@ The Save Editor changes persistent game data. It does not change emulator save s
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1488 fixed profiles for 110 title groups. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1488 fixed profiles for 110 title groups. [Games by platform](#games-by-platform) lists every title. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+
+## Games by platform
+
+Every title in the default registry, as reported by `save list-games`. A profile is one fixed slot, region, player, or storage variant. **Automatic recognition** says whether a save opens without a game selection. A paired layout, such as Red and Blue, asks which of its two games the save is from. A title marked **No** needs **Choose game profile**.
+
+### Nintendo Entertainment System
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Final Fantasy | 1 | No |
+| Kirby's Adventure | 9 | No |
+
+### Super Nintendo
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| ActRaiser | 3 | No |
+| Chrono Trigger | 3 | No |
+| Donkey Kong Country | 6 | No |
+| Donkey Kong Country 2: Diddy's Kong Quest | 3 | No |
+| Donkey Kong Country 3: Dixie Kong's Double Trouble! | 3 | No |
+| F-Zero | 1 | No |
+| Final Fantasy VI | 3 | No |
+| Mystic Quest Legend | 3 | No |
+| Secret of Mana | 4 | No |
+| Super Mario Kart | 1 | No |
+| Super Mario RPG: Legend of the Seven Stars | 4 | No |
+| Super Mario World | 4 | Yes |
+| Super Metroid | 6 | No |
+| Super Punch-Out!! | 8 | No |
+| The Legend of Zelda: A Link to the Past | 4 | Yes |
+
+### Game Boy
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Donkey Kong Land | 1 | No |
+| Game Boy Camera | 1 | No |
+| Pokémon Blue | 2 | Asks: Blue or Red |
+| Pokémon Red | 2 | Asks: Red or Blue |
+| Pokémon Yellow | 2 | Yes |
+| The Legend of Zelda: Link's Awakening | 2 | No |
+| Wario Land: Super Mario Land 3 | 1 | No |
+
+### Game Boy Color
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Azure Dreams | 1 | No |
+| Game & Watch Gallery 3 | 1 | No |
+| Pokémon Crystal | 2 | Yes |
+| Pokémon Gold | 2 | Asks: Gold or Silver |
+| Pokémon Silver | 2 | Asks: Silver or Gold |
+| Pokémon Trading Card Game | 1 | No |
+| The Legend of Zelda: Link's Awakening | 2 | No |
+| The Legend of Zelda: Oracle of Ages | 3 | No |
+| The Legend of Zelda: Oracle of Seasons | 3 | No |
+| Wario Land 3 | 1 | No |
+| Wario Land II | 1 | No |
+
+### Game Boy Advance
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Advance Wars | 1 | No |
+| Castlevania: Aria of Sorrow | 1 | No |
+| Castlevania: Circle of the Moon | 1 | No |
+| Castlevania: Harmony of Dissonance | 1 | No |
+| F-Zero: Maximum Velocity | 1 | No |
+| Final Fight One | 1 | No |
+| Fire Emblem: The Blazing Blade | 1 | No |
+| Golden Sun | 3 | No |
+| Golden Sun: The Lost Age | 3 | No |
+| Kingdom Hearts: Chain of Memories | 1 | No |
+| Konami Krazy Racers | 1 | No |
+| Kuru Kuru Kururin | 1 | No |
+| Pokémon Emerald | 1 | Yes |
+| Pokémon FireRed | 1 | Asks: FireRed or LeafGreen |
+| Pokémon LeafGreen | 1 | Asks: LeafGreen or FireRed |
+| Pokémon Ruby | 1 | Asks: Ruby or Sapphire |
+| Pokémon Sapphire | 1 | Asks: Sapphire or Ruby |
+| Sonic Advance | 1 | No |
+| Sonic Advance 2 | 1 | No |
+| Sonic Advance 3 | 1 | No |
+| Super Street Fighter II Turbo Revival | 1 | No |
+| The Legend of Zelda: The Minish Cap | 1 | No |
+| Wario Land 4 | 1 | No |
+| WarioWare, Inc.: Minigame Mania | 1 | No |
+
+### Nintendo 64
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| 1080° Snowboarding | 1 | No |
+| Banjo-Kazooie | 3 | No |
+| Banjo-Tooie | 3 | No |
+| Blast Corps | 9 | Yes |
+| Bomberman 64 | 3 | No |
+| Castlevania | 8 | Yes |
+| Diddy Kong Racing | 1 | No |
+| Donkey Kong 64 | 3 | No |
+| F-Zero X | 1 | No |
+| GoldenEye 007 | 4 | No |
+| Holy Magic Century | 5 | Yes |
+| Lylat Wars / Star Fox 64 | 1 | No |
+| Mario Kart 64 | 1 | No |
+| Mario Party | 1 | No |
+| Mario Party 2 | 1 | No |
+| Micro Machines 64 Turbo | 2 | Yes |
+| Mission: Impossible | 1 | No |
+| Mystical Ninja 2 Starring Goemon | 12 | Yes |
+| Mystical Ninja Starring Goemon | 3 | No |
+| Paper Mario | 4 | No |
+| Pokémon Snap | 2 | No |
+| Rayman 2: The Great Escape | 2 | Yes |
+| Super Mario 64 | 4 | No |
+| Super Smash Bros | 1 | No |
+| The Legend of Zelda: Majora's Mask | 2 | Yes |
+| The Legend of Zelda: Ocarina of Time | 3 | No |
+| Yoshi's Story | 3 | No |
+
+### Nintendo DS
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Castlevania: Dawn of Sorrow | 1 | No |
+| Castlevania: Order of Ecclesia | 1 | No |
+| Castlevania: Portrait of Ruin | 1 | No |
+| Pokémon Black | 1 | Yes |
+| Pokémon Black 2 | 1 | Yes |
+| Pokémon Diamond | 1 | Yes |
+| Pokémon HeartGold | 1 | Yes |
+| Pokémon Pearl | 1 | Yes |
+| Pokémon Platinum | 1 | Yes |
+| Pokémon SoulSilver | 1 | Yes |
+| Pokémon White | 1 | Yes |
+| Pokémon White 2 | 1 | Yes |
+| Solatorobo: Red the Hunter | 1 | No |
+| Sonic Rush | 1 | No |
+
+### Sega Genesis
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Shining Force | 3 | No |
+| Soleil | 5 | No |
+| Sonic 3 | 3 | No |
+
+### Sega Saturn
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Shining Force III | 4 | Yes |
+| Shining the Holy Ark | 9 | Yes |
+
+### PC Engine CD
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Castlevania: Rondo of Blood | 1 | No |
+
+### PlayStation
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Castlevania: Symphony of the Night | 60 | No |
+| Crash Bandicoot | 135 | No |
+| CTR: Crash Team Racing | 45 | No |
+| Final Fantasy IX | 105 | No |
+| Final Fantasy Tactics | 30 | No |
+| Final Fantasy VII | 105 | No |
+| Final Fantasy VIII | 105 | No |
+| Gran Turismo | 33 | No |
+| Grandia | 75 | No |
+| Kagero: Deception II | 45 | No |
+| Rayman | 45 | No |
+| Resident Evil | 75 | No |
+| Resident Evil Director's Cut | 75 | No |
+| Silent Hill | 45 | No |
+| Tales of Phantasia | 15 | No |
+| Tekken | 45 | No |
+| Tekken 2 | 45 | Yes |
+| Tekken 3 | 45 | Yes |
+| Tomb Raider II Starring Lara Croft | 90 | No |
+| Tony Hawk's Skateboarding | 45 | No |
 
 ## Editable fields
 

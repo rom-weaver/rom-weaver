@@ -1,0 +1,65 @@
+# How to edit Mario saves online
+
+Edit Super Mario World, Super Mario 64, Mario Kart, Paper Mario, or Mario Party saves. Use rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Download an edited copy with its checksums repaired. Files stay on your device.
+
+<!-- START doctoc -->
+## Table of contents
+
+- [Which games work?](#which-games-work)
+- [What do you need?](#what-do-you-need)
+- [Edit the save](#edit-the-save)
+- [Start a new Super Mario World file](#start-a-new-super-mario-world-file)
+- [Can I edit a ROM hack save?](#can-i-edit-a-rom-hack-save)
+- [Test the edited save](#test-the-edited-save)
+- [Related](#related)
+
+<!-- END doctoc -->
+
+## Which games work?
+
+| Game | Platform | Save file | Edits |
+| --- | --- | --- | --- |
+| Super Mario World | Super Nintendo | 2 KiB SRAM | Level and event flags, submaps, player positions, Switch Palaces, and exit count for each file |
+| Super Mario Kart | Super Nintendo | 2 KiB SRAM | Grand Prix trophies and time trial records |
+| Super Mario RPG | Super Nintendo | 32 KiB SRAM | Scalar fields of one slot; party stats, inventory, and equipment are omitted |
+| Super Mario 64 | Nintendo 64 | 512 B EEPROM, or padded to 2 KiB | One Mario file (A to D) |
+| Mario Kart 64 | Nintendo 64 | 2 KiB EEPROM | Mario GP cup trophies, sound mode, and Time Trial records |
+| Paper Mario | Nintendo 64 | 128 KiB FlashRAM | Coins, Star Pieces, and Star Points |
+| Mario Party, Mario Party 2 | Nintendo 64 | 2 KiB EEPROM | Progression, board records, and minigame records |
+| Wario Land: Super Mario Land 3 | Game Boy | 8 KiB SRAM | Gold, lives, and hearts as raw stored values in three slots |
+
+The [schema catalog](../../data/save-schemas/README.md) lists every field and omission for each game.
+
+## What do you need?
+
+- The game's battery save from your emulator, such as `.srm`, `.sav`, `.eep`, or `.fla`. An emulator save state does not work.
+- For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens. Super Mario 64, Paper Mario, and both Mario Party games need the canonical byte order. The editor rejects a byte-swapped save.
+
+## Edit the save
+
+1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
+2. Add the save file. Super Mario World opens without a game choice.
+3. For the other games, select **Choose game profile**. Pick the game and file, such as **Super Mario 64 (EEPROM, Mario A)**, then select **Open profile**.
+4. Check the integrity result. If checks block editing, restore a known-good backup.
+5. Change the fields, then select **Preview changes**.
+6. Select **Write edited copy**, then **Download edited copy**.
+
+Your original file stays unchanged. Other files in the save stay as they were.
+
+## Start a new Super Mario World file
+
+[Create game saves in the browser](create-game-saves-browser.md) generates a fresh Super Mario World save at Yoshi's House without a template.
+
+## Can I edit a ROM hack save?
+
+The editor lists retail games only. A Super Mario World or Super Mario 64 hack save opens only if it passes the retail game's checks. Passing them does not prove the hack uses the same data locations. Test the edited copy before you rely on it.
+
+## Test the edited save
+
+Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-gen3-saves.md#test-the-edited-copy) covers both.
+
+## Related
+
+- [Edit a game save in the browser](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [Games by platform](../reference/save-editor.md#games-by-platform): every supported game and its profiles.
+- [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.
