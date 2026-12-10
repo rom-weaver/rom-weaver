@@ -73,23 +73,55 @@ pub(super) fn parse(bytes: &[u8], selected_game: Option<&str>) -> Option<Ps2Save
     select_save(layout, ecc, files, selected_game)
 }
 
-/// The catalog games that have a complete save file in a PlayStation 2 container, in file order.
-pub(super) fn games_in(bytes: &[u8]) -> Vec<&'static str> {
+/// Splits a game selection into the game id and the optional `@<directory>` suffix naming one
+/// slot directory of a memory card.
+pub(super) fn split_selection(selection: &str) -> (&str, Option<&str>) {
+    match selection.split_once('@') {
+        Some((game, directory)) => (game, Some(directory)),
+        None => (selection, None),
+    }
+}
+
+/// The catalog games that have a complete save file in a PlayStation 2 container, each with the
+/// directories holding one, in file order.
+pub(super) fn games_in(bytes: &[u8]) -> Vec<(&'static str, Vec<String>)> {
     let Some((_, _, files)) = read_container(bytes) else {
         return Vec::new();
     };
-    let mut games: Vec<&'static str> = Vec::new();
+    let mut games: Vec<(&'static str, Vec<String>)> = Vec::new();
     for file in &files {
         let rows = SAVE_FILES
             .iter()
-            .filter(|row| row.matches(&file.directory, &file.name));
+            .filter(|row| row.matches(&file.directory, &file.name))
+            .filter(|row| joined_extents(&files, file, row).is_some());
         for row in rows {
-            if !games.contains(&row.game) && joined_extents(&files, file, row).is_some() {
-                games.push(row.game);
+            let position = games.iter().position(|(game, _)| *game == row.game);
+            let (_, directories) = match position {
+                Some(index) => &mut games[index],
+                None => {
+                    games.push((row.game, Vec::new()));
+                    games.last_mut().expect("just pushed")
+                }
+            };
+            if !directories.contains(&file.directory) {
+                directories.push(file.directory.clone());
             }
         }
     }
     games
+}
+
+/// The directories of a memory card holding a complete save of `game`, or `None` when the bytes
+/// are not a memory card.
+pub(super) fn card_directories(bytes: &[u8], game: &str) -> Option<Vec<String>> {
+    if !is_memory_card(bytes) {
+        return None;
+    }
+    let directories = games_in(bytes)
+        .into_iter()
+        .find(|(candidate, _)| *candidate == game)
+        .map(|(_, directories)| directories);
+    Some(directories.unwrap_or_default())
 }
 
 fn read_container(bytes: &[u8]) -> Option<(Ps2Layout, bool, Vec<ArchiveFile>)> {
@@ -111,6 +143,10 @@ fn select_save(
     files: Vec<ArchiveFile>,
     selected_game: Option<&str>,
 ) -> Option<Ps2Save> {
+    let (selected_game, selected_directory) = selected_game.map_or((None, None), |selection| {
+        let (game, directory) = split_selection(selection);
+        (Some(game), directory)
+    });
     let wanted = |row: &&Ps2SaveFile| selected_game.is_none_or(|game| row.game == game);
     let matching = |file: &ArchiveFile| {
         SAVE_FILES
@@ -119,6 +155,9 @@ fn select_save(
             .find(|row| row.matches(&file.directory, &file.name))
     };
     let mut hits = files.iter().filter_map(|file| {
+        if selected_directory.is_some_and(|directory| file.directory != directory) {
+            return None;
+        }
         let row = matching(file)?;
         let extents = joined_extents(&files, file, row)?;
         Some((file, row, extents))
@@ -131,9 +170,10 @@ fn select_save(
     let mut warnings = Vec::new();
     if !others.is_empty() {
         warnings.push(format!(
-            "the file holds {} other saves of this game; only \"{}\" is edited and the others are untouched",
+            "the file holds {} other saves of this game; only \"{}\" is edited and the others are untouched (select \"{}@<directory>\" to edit another)",
             others.len(),
-            file.directory
+            file.directory,
+            row.game
         ));
     }
     debug!(game = row.game, directory = %file.directory, file = %file.name, "selected the PlayStation 2 game save");

@@ -428,7 +428,49 @@ impl SaveGameRegistry {
         Err(unsupported_game(game_id))
     }
 
+    /// Fails with `save_game_unsupported` for an unknown game, and with
+    /// `save_game_directory_invalid` when a `<game>@<directory>` selection does not name a
+    /// directory of a PlayStation 2 memory card that holds a save of that game.
+    pub fn ensure_selection(&self, input: &SaveDetectionInput) -> Result<()> {
+        let Some(selection) = input.selected_game.as_deref() else {
+            return Ok(());
+        };
+        let (game, directory) = split_game_selection(selection);
+        self.ensure_game_known(game)?;
+        let Some(directory) = directory else {
+            return Ok(());
+        };
+        let available = ps2_container::card_directories(&input.bytes, game);
+        match available {
+            Some(directories) if directories.iter().any(|name| name == directory) => Ok(()),
+            Some(directories) => Err(directory_invalid(
+                selection,
+                format!(
+                    "the memory card has no save of this game in directory \"{directory}\"; available directories: {}",
+                    directories.join(", ")
+                ),
+            )),
+            None => Err(directory_invalid(
+                selection,
+                "a directory can only be selected on a PlayStation 2 memory card".to_string(),
+            )),
+        }
+    }
+
+    /// A selection with a directory labels its candidates with that directory, so a later
+    /// `parse` or `apply` on the candidate edits the same directory.
     pub fn detect(&self, input: &SaveDetectionInput) -> SaveRecognition {
+        let recognition = self.detect_selection(input);
+        let Some(selection) = input.selected_game.as_deref() else {
+            return recognition;
+        };
+        match split_game_selection(selection).1 {
+            Some(directory) => relabel_for_directory(recognition, selection, directory),
+            None => recognition,
+        }
+    }
+
+    fn detect_selection(&self, input: &SaveDetectionInput) -> SaveRecognition {
         if let Some(recognition) = self.detect_in_ps2_container(input) {
             return recognition;
         }
@@ -449,12 +491,21 @@ impl SaveGameRegistry {
             return None;
         }
         let mut candidates: Vec<SaveGameCandidate> = Vec::new();
-        for game in ps2_container::games_in(&input.bytes) {
-            let selected = SaveDetectionInput {
-                selected_game: Some(game.to_string()),
-                ..input.clone()
+        for (game, directories) in ps2_container::games_in(&input.bytes) {
+            let selections = match directories.as_slice() {
+                [_] => vec![game.to_string()],
+                _ => directories
+                    .iter()
+                    .map(|directory| format!("{game}@{directory}"))
+                    .collect(),
             };
-            candidates.extend(self.detect(&selected).candidates);
+            for selection in selections {
+                let selected = SaveDetectionInput {
+                    selected_game: Some(selection),
+                    ..input.clone()
+                };
+                candidates.extend(self.detect(&selected).candidates);
+            }
         }
         debug!(
             found = candidates.len(),
@@ -513,7 +564,7 @@ impl SaveGameRegistry {
                 handler
                     .definitions()
                     .into_iter()
-                    .find(|definition| definition.identity == *game)
+                    .find(|definition| definition.identity.id == split_game_selection(&game.id).0)
                     .map(|definition| (handler, definition))
             })
             .ok_or_else(|| unsupported_game(&game.id))
@@ -528,9 +579,10 @@ impl SaveGameRegistry {
         let (handler, definition) = self.handler_for(game)?;
         let window = select_n64_window(handler, &definition, input.as_ref());
         let mut document = match &window {
-            Some(selected) => handler.parse(&selected.input, game)?,
-            None => handler.parse(input.as_ref(), game)?,
+            Some(selected) => handler.parse(&selected.input, &definition.identity)?,
+            None => handler.parse(input.as_ref(), &definition.identity)?,
         };
+        document.identity = game.clone();
         if let Some(container) = container {
             attach_container_warnings(&mut document.warnings, &container);
         }
@@ -564,9 +616,12 @@ impl SaveGameRegistry {
         let (handler, definition) = self.handler_for(game)?;
         let window = select_n64_window(handler, &definition, input.as_ref());
         let mut result = match &window {
-            Some(selected) => handler.apply(&selected.input, game, edits, dry_run)?,
-            None => handler.apply(input.as_ref(), game, edits, dry_run)?,
+            Some(selected) => {
+                handler.apply(&selected.input, &definition.identity, edits, dry_run)?
+            }
+            None => handler.apply(input.as_ref(), &definition.identity, edits, dry_run)?,
         };
+        result.document.identity = game.clone();
         if let Some(selected) = &window {
             result.document.warnings.push(selected.warning());
             if let Some(bytes) = result.bytes.take() {
@@ -581,6 +636,33 @@ impl SaveGameRegistry {
         }
         Ok(result)
     }
+}
+
+/// Splits a game selection into the game id and the optional `@<directory>` suffix that picks one
+/// slot directory of a PlayStation 2 memory card.
+pub fn split_game_selection(selection: &str) -> (&str, Option<&str>) {
+    ps2_container::split_selection(selection)
+}
+
+fn relabel_for_directory(
+    recognition: SaveRecognition,
+    selection: &str,
+    directory: &str,
+) -> SaveRecognition {
+    let (candidates, reasons) = match recognition.outcome {
+        SaveRecognitionOutcome::Recognized { candidate } => (vec![candidate], Vec::new()),
+        SaveRecognitionOutcome::Ambiguous { candidates } => (candidates, Vec::new()),
+        SaveRecognitionOutcome::Unsupported { reasons } => (Vec::new(), reasons),
+    };
+    let relabeled = candidates
+        .into_iter()
+        .map(|mut candidate| {
+            candidate.identity.id = selection.to_string();
+            candidate.identity.name = format!("{} ({directory})", candidate.identity.name);
+            candidate
+        })
+        .collect();
+    summarize_recognition(relabeled, reasons)
 }
 
 fn summarize_recognition(
@@ -686,7 +768,10 @@ fn normalize_container_input(
             Some(container),
             Cow::Owned(SaveDetectionInput {
                 bytes,
-                selected_game: input.selected_game.clone(),
+                selected_game: input
+                    .selected_game
+                    .as_deref()
+                    .map(|selection| split_game_selection(selection).0.to_string()),
                 rom_sha1: input.rom_sha1.clone(),
             }),
         ),
@@ -831,6 +916,14 @@ fn unsupported_game(game_id: &str) -> RomWeaverError {
                 "the selected save game is unsupported; run `rom-weaver save list-games` to see the game ids",
             )
             .with_field("game", game_id),
+    )
+}
+
+fn directory_invalid(selection: &str, message: String) -> RomWeaverError {
+    RomWeaverError::ValidationCode(
+        ValidationCodeError::new("save_game_directory_invalid")
+            .with_message(message)
+            .with_field("game", selection),
     )
 }
 

@@ -243,6 +243,133 @@ fn a_second_save_of_the_game_is_reported_and_left_alone() {
     assert_eq!(after.wrap(&inner).unwrap(), outer);
 }
 
+const SECOND_DIRECTORY: &str = "BASLUS-20265B";
+
+fn card_with_two_slot_directories(container: Container) -> Vec<u8> {
+    let mut second = save_bytes();
+    second[0x1000] = 0x5a;
+    ps2_fixtures::build(
+        container,
+        &[
+            (DIRECTORY, files(&save_bytes())),
+            (SECOND_DIRECTORY, files(&second)),
+        ],
+    )
+}
+
+fn detection(bytes: Vec<u8>, selection: Option<&str>) -> SaveDetectionInput {
+    SaveDetectionInput {
+        bytes,
+        selected_game: selection.map(str::to_string),
+        rom_sha1: None,
+    }
+}
+
+#[test]
+fn a_directory_selection_edits_only_that_directory() {
+    let registry = SaveGameRegistry::default();
+    for container in [Container::CardEcc, Container::CardRaw] {
+        let outer = card_with_two_slot_directories(container);
+        let selection = format!("{GAME}@{SECOND_DIRECTORY}");
+        let input = detection(outer.clone(), Some(&selection));
+        registry.ensure_selection(&input).expect("known directory");
+        let recognition = registry.detect(&input);
+        let [candidate] = recognition.candidates.as_slice() else {
+            panic!("one candidate expected: {recognition:?}");
+        };
+        assert_eq!(candidate.identity.id, selection, "{container:?}");
+        let document = registry.parse(&input, &candidate.identity).unwrap();
+        assert_eq!(document.identity.id, selection, "{container:?}");
+        let (found, inner) = unwrap_save_container_for(&outer, Some(&selection)).unwrap();
+        assert_eq!(inner[0x1000], 0x5a, "{container:?}");
+        let mut edited = inner.clone();
+        edited[0x20] ^= 1;
+        let output = found.wrap(&edited).unwrap();
+        // The first directory still reads back unchanged and the second one carries the edit.
+        let (_, first) = unwrap_save_container_for(&output, Some(GAME)).unwrap();
+        assert_eq!(first, save_bytes(), "{container:?}");
+        let (_, second) = unwrap_save_container_for(&output, Some(&selection)).unwrap();
+        assert_eq!(second, edited, "{container:?}");
+        assert_eq!(found.wrap(&inner).unwrap(), outer, "{container:?}");
+    }
+}
+
+#[test]
+fn a_plain_game_id_still_means_the_first_directory() {
+    let outer = card_with_two_slot_directories(Container::CardEcc);
+    let registry = SaveGameRegistry::default();
+    registry
+        .ensure_selection(&detection(outer.clone(), Some(GAME)))
+        .unwrap();
+    let (_, inner) = unwrap_save_container_for(&outer, Some(GAME)).unwrap();
+    assert_eq!(inner, save_bytes());
+}
+
+#[test]
+fn a_bad_directory_selection_is_an_error_naming_the_available_directories() {
+    let registry = SaveGameRegistry::default();
+    let card = card_with_two_slot_directories(Container::CardEcc);
+    let other_game_directory = "BESLES-50498G02";
+    let card_with_other_game = ps2_fixtures::build(
+        Container::CardEcc,
+        &[
+            (DIRECTORY, files(&save_bytes())),
+            (
+                other_game_directory,
+                vec![(other_game_directory, other_save())],
+            ),
+        ],
+    );
+    let cases = [
+        (
+            card.clone(),
+            format!("{GAME}@NOPE"),
+            format!("available directories: {DIRECTORY}, {SECOND_DIRECTORY}"),
+        ),
+        (
+            card_with_other_game,
+            format!("{GAME}@{other_game_directory}"),
+            format!("available directories: {DIRECTORY}"),
+        ),
+        (
+            synthetic(Container::Psu, &save_bytes()),
+            format!("{GAME}@{DIRECTORY}"),
+            "only be selected on a PlayStation 2 memory card".to_string(),
+        ),
+        (card, "not-a-game@x".to_string(), "unsupported".to_string()),
+    ];
+    for (bytes, selection, expected) in cases {
+        let error = registry
+            .ensure_selection(&detection(bytes, Some(&selection)))
+            .unwrap_err();
+        assert!(
+            matches!(error, RomWeaverError::ValidationCode(_)),
+            "{error:?}"
+        );
+        let message = error.to_string();
+        assert!(message.contains(&expected), "{selection}: {message}");
+    }
+}
+
+#[test]
+fn an_unselected_card_lists_one_candidate_per_slot_directory() {
+    let outer = card_with_two_slot_directories(Container::CardEcc);
+    let recognition = detect_save(&detection(outer, None));
+    let mut found: Vec<&str> = recognition
+        .candidates
+        .iter()
+        .map(|candidate| candidate.identity.id.as_str())
+        .collect();
+    found.sort_unstable();
+    assert_eq!(
+        found,
+        [
+            format!("{GAME}@{DIRECTORY}"),
+            format!("{GAME}@{SECOND_DIRECTORY}")
+        ]
+    );
+}
+
 #[test]
 fn damaged_containers_are_not_unwrapped() {
     let card = synthetic(Container::CardEcc, &save_bytes());
