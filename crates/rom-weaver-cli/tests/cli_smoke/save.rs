@@ -1,5 +1,10 @@
 use super::shared::*;
 
+#[allow(dead_code)] // quality-reason: the shared builder also serves tests that read real saves
+#[path = "../../../rom-weaver-core/tests/unit/ps2_fixtures.rs"]
+mod ps2_fixtures;
+use rom_weaver_core::SaveContainerKind;
+
 const SIGNATURE: u32 = 0x0801_2025;
 
 fn checksum(data: &[u8]) -> u16 {
@@ -1809,4 +1814,43 @@ fn save_export_schema_requires_the_save_operand_as_a_usage_error() {
         .expect("usage line")
         .to_string();
     assert!(usage.contains("<SAVE>"), "{usage}");
+}
+
+/// A card whose first catalog file is a garbage Grandia save, followed by a valid Final Fantasy X save.
+fn card_with_garbage_before_ffx() -> Vec<u8> {
+    const GARBAGE: &str = "BESLES-50498G02";
+    const FFX: &str = "BASLUS-20312FF090601";
+    let mut valid: Vec<u8> = (0..0x64f8usize)
+        .map(|index| (index * 31 + 7) as u8)
+        .collect();
+    for offset in [0x64f4, 0x1a] {
+        valid[offset..offset + 2].copy_from_slice(&[0xa2, 0x25]);
+    }
+    ps2_fixtures::build(
+        ps2_fixtures::Container::CardRaw,
+        &[
+            (GARBAGE, vec![(GARBAGE, vec![0x5a; 3000])]),
+            (FFX, vec![(FFX, valid)]),
+        ],
+    )
+}
+
+#[test]
+fn unselected_save_commands_read_the_directory_detection_chose() {
+    let temp = setup_temp_dir();
+    let path = temp.child("ffx.ps2");
+    fs::write(path.path(), card_with_garbage_before_ffx()).expect("card fixture");
+    let path = path.to_str().unwrap();
+    let inspect = |extra: &[&str]| {
+        let mut args = vec!["save", "inspect", path, "--json"];
+        args.extend_from_slice(extra);
+        run_single_json_event(&args, 0)["details"]["save_editor"]["raw_offset"].clone()
+    };
+    let unselected = inspect(&[]);
+    let selected = inspect(&["--game", "final-fantasy-x-ps2"]);
+    assert_eq!(unselected, selected);
+    let identify = run_single_json_event(&["save", "identify", path, "--json"], 0);
+    let details = &identify["details"]["save_editor"];
+    assert_eq!(details["container"]["kind"], "ps2_memory_card");
+    assert_eq!(details["save_size"], 0x64f8);
 }

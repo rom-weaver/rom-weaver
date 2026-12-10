@@ -118,7 +118,10 @@ impl CliApp {
         // wrapper such as a GameShark SP export or a DeSmuME .dsv.
         let container = rom_weaver_core::unwrap_save_container_for(
             &input.bytes,
-            input.selected_game.as_deref(),
+            input
+                .selected_game
+                .as_deref()
+                .or_else(|| recognized_identity(&recognition).map(|identity| identity.id.as_str())),
         );
         let raw_bytes = container
             .as_ref()
@@ -211,7 +214,7 @@ impl CliApp {
                 Some(json!({ SAVE_DETAILS_KEY: {
                     "recognition": recognition,
                     "document": document,
-                    "raw_offset": rom_weaver_core::save::unwrap_save_container_for(&input.bytes, input.selected_game.as_deref())
+                    "raw_offset": rom_weaver_core::save::unwrap_save_container_for(&input.bytes, input.selected_game.as_deref().or(Some(identity.id.as_str())))
                         .map_or(0, |(container, _)| container.inner_offset()),
                     "raw_save": raw_save,
                 }})),
