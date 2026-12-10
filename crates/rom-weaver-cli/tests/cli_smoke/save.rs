@@ -709,6 +709,39 @@ fn save_identify_supports_stable_json_and_human_output() {
 }
 
 #[test]
+fn save_identify_reports_an_unknown_game_as_unrecognized_while_inspect_fails() {
+    let temp = setup_temp_dir();
+    let save = write_fixture(&temp);
+    let json = run_single_json_event(
+        &[
+            "save",
+            "identify",
+            save.to_str().unwrap(),
+            "--game",
+            "no-such-game",
+            "--json",
+        ],
+        2,
+    );
+    assert_eq!(json["status"], "unsupported");
+    assert_eq!(json["error"]["code"], "operation.unsupported");
+    let details = &json["details"]["save_editor"];
+    assert!(details["document"].is_null(), "{details}");
+    let inspect = run_single_json_event(
+        &[
+            "save",
+            "inspect",
+            save.to_str().unwrap(),
+            "--game",
+            "no-such-game",
+            "--json",
+        ],
+        1,
+    );
+    assert_eq!(inspect["status"], "failed");
+}
+
+#[test]
 fn save_inspect_get_and_export_schema_share_generic_fields() {
     let temp = setup_temp_dir();
     let save = write_fixture(&temp);

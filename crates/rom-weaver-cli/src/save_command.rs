@@ -105,7 +105,10 @@ impl CliApp {
             Ok(input) => input,
             Err(report) => return self.finish(command, *report),
         };
-        if let Err(error) = registry.ensure_selection(&input) {
+        // An unknown game id is not an error here: the save is reported as unrecognized.
+        if let Err(error) = registry.ensure_selection(&input)
+            && error.code() != Some("save_game_unsupported")
+        {
             return self.finish(command, save_error_report("validate", error));
         }
         let recognition = registry.detect(&input);
