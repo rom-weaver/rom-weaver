@@ -213,8 +213,15 @@ fn ps2_psv(directory: &str, file: &str, data: &[u8]) -> Vec<u8> {
     bytes
 }
 
-/// An 8 MiB memory card without ECC holding one directory with one file.
-fn ps2_card(directory: &str, file: &str, data: &[u8]) -> Vec<u8> {
+/// One directory of a card with the single file it holds.
+struct Ps2CardSave<'a> {
+    directory: &'a str,
+    file: &'a str,
+    data: &'a [u8],
+}
+
+/// An 8 MiB memory card without ECC holding one directory, each with one file.
+fn ps2_card(saves: &[Ps2CardSave]) -> Vec<u8> {
     const CLUSTERS: usize = 8192;
     const CLUSTER_SIZE: usize = 0x400;
     const ALLOC_OFFSET: usize = 41;
@@ -238,8 +245,8 @@ fn ps2_card(directory: &str, file: &str, data: &[u8]) -> Vec<u8> {
         let slot = IFC_CLUSTER * CLUSTER_SIZE + index * 4;
         bytes[slot..slot + 4].copy_from_slice(&((FAT_FIRST + index) as u32).to_le_bytes());
     }
-    // Allocatable clusters in order: the root directory (two entries per cluster), the save
-    // directory, then the file.
+    // Allocatable clusters in order: the root directory (two entries per cluster), then each save
+    // directory followed by its file.
     let mut fat = vec![0x7fff_ffffu32; CLUSTERS];
     let mut next = 0;
     let mut chain = |count: usize| {
@@ -254,24 +261,32 @@ fn ps2_card(directory: &str, file: &str, data: &[u8]) -> Vec<u8> {
         next += count;
         start
     };
-    let root_start = chain(2);
-    let directory_start = chain(2);
-    let file_start = chain(data.len().div_ceil(CLUSTER_SIZE));
+    let root_entries = 2 + saves.len();
+    let root_start = chain(root_entries.div_ceil(2));
+    let placed: Vec<(usize, usize)> = saves
+        .iter()
+        .map(|save| (chain(2), chain(save.data.len().div_ceil(CLUSTER_SIZE))))
+        .collect();
     for (index, entry) in fat.iter().enumerate() {
         let offset = (FAT_FIRST + index / 256) * CLUSTER_SIZE + index % 256 * 4;
         bytes[offset..offset + 4].copy_from_slice(&entry.to_le_bytes());
     }
     let cluster = |index: usize| (ALLOC_OFFSET + index) * CLUSTER_SIZE;
-    let mut root = ps2_entry(0x8427, 3, 0, ".");
+    let mut root = ps2_entry(0x8427, root_entries, 0, ".");
     root.extend(ps2_entry(0xa426, 0, 0, ".."));
-    root.extend(ps2_entry(0x8427, 3, directory_start, directory));
+    for (save, (directory_start, _)) in saves.iter().zip(&placed) {
+        root.extend(ps2_entry(0x8427, 3, *directory_start, save.directory));
+    }
     bytes[cluster(root_start)..cluster(root_start) + root.len()].copy_from_slice(&root);
-    let mut listing = ps2_entry(0x8427, 0, 0, ".");
-    listing.extend(ps2_entry(0xa426, 0, 0, ".."));
-    listing.extend(ps2_entry(0x8497, data.len(), file_start, file));
-    bytes[cluster(directory_start)..cluster(directory_start) + listing.len()]
-        .copy_from_slice(&listing);
-    bytes[cluster(file_start)..cluster(file_start) + data.len()].copy_from_slice(data);
+    for (save, (directory_start, file_start)) in saves.iter().zip(&placed) {
+        let mut listing = ps2_entry(0x8427, 0, 0, ".");
+        listing.extend(ps2_entry(0xa426, 0, 0, ".."));
+        listing.extend(ps2_entry(0x8497, save.data.len(), *file_start, save.file));
+        bytes[cluster(*directory_start)..cluster(*directory_start) + listing.len()]
+            .copy_from_slice(&listing);
+        bytes[cluster(*file_start)..cluster(*file_start) + save.data.len()]
+            .copy_from_slice(save.data);
+    }
     bytes
 }
 
@@ -281,22 +296,43 @@ fn ps2(stream: &mut Stream, definition: &SaveGameDefinition) -> Vec<u8> {
     let mut data = vec![0u8; size];
     stream.fill(&mut data);
     match stream.byte() {
-        choice if choice % PS2_CARD_ONE_IN == 0 => ps2_card(directory, file, &data),
+        choice if choice % PS2_CARD_ONE_IN == 0 => {
+            let first = Ps2CardSave {
+                directory,
+                file,
+                data: &data,
+            };
+            if stream.byte() % 2 == 0 {
+                return ps2_card(&[first]);
+            }
+            // A second directory of the same game, so `<id>@<directory>` and unselected
+            // detection can resolve to a file that is not first on the card.
+            let second_directory = format!("{directory}B");
+            let mut second_data = vec![0u8; size];
+            stream.fill(&mut second_data);
+            let second = Ps2CardSave {
+                directory: &second_directory,
+                file,
+                data: &second_data,
+            };
+            ps2_card(&[first, second])
+        }
         choice if choice % 2 == 1 => ps2_psv(directory, file, &data),
         _ => ps2_psu(directory, file, &data),
     }
 }
 
-/// How the game is selected: by plain id, by `<id>@<directory>` naming the card's directory or a
-/// bogus one, or (PlayStation 2 only) not at all so detection picks the directory.
+/// How the game is selected: by plain id, by `<id>@<directory>` naming the card's first or second
+/// directory or a bogus one, or (PlayStation 2 only) not at all so detection picks the directory.
 fn selection(id: &str, directory: Option<&str>, choice: u8) -> Option<String> {
     let Some(directory) = directory else {
         return Some(id.to_string());
     };
-    match choice % 4 {
+    match choice % 5 {
         0 => Some(id.to_string()),
         1 => Some(format!("{id}@{directory}")),
         2 => Some(format!("{id}@NO-SUCH-DIRECTORY")),
+        3 => Some(format!("{id}@{directory}B")),
         _ => None,
     }
 }
