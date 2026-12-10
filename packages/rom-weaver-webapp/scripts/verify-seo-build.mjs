@@ -807,7 +807,11 @@ for (const [slug, title] of [["whats-new", "What's new | rom-weaver"]]) {
   assertIncludes(html, `property="og:title" content="${title}`, `${slug} og:title`);
   assertIncludes(html, `name="twitter:title" content="${title}`, `${slug} twitter:title`);
 }
-assertIncludes(read("whats-new/index.html"), 'name="robots" content="index, follow"', "whats-new is indexable");
+assertIncludes(
+  read("whats-new/index.html"),
+  `name="robots" content="${production ? "index, follow" : "noindex, nofollow"}"`,
+  "whats-new robots",
+);
 for (const route of Object.values(ALPHA_WORKFLOW_ROUTES)) {
   const html = read(`${route.slug}/index.html`);
   assertIncludes(html, 'name="robots" content="noindex, nofollow"', `${route.slug} noindex`);
