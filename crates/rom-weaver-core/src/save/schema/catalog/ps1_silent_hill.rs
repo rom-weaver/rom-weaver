@@ -61,6 +61,7 @@ fn integrity(game: &mut GameDefinition, base: usize) {
         warning: None,
     };
     playstation_card::register_check(game, check);
+    game.runtime.verifies_checksums = true;
     playstation_card::store_checksum(
         game,
         base + PREVIEW_CHECKSUM,

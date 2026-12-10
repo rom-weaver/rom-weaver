@@ -27,6 +27,8 @@ type SaveEditorResult = {
   potentialFormat?: string;
   /** The wrapper around the raw save (GameShark SP, DeSmuME, DexDrive, VGS), when one was found. */
   containerName?: string;
+  /** The wrapper's stable id, such as `ps2_memory_card`. */
+  containerKind?: string;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -109,6 +111,15 @@ const readSaveEditorDetails = (details: unknown): Record<string, unknown> | null
   return isRecord(value) ? value : null;
 };
 
+/** The wrapper's display name and stable id, when the result names a container. */
+const containerFields = (container: unknown): Pick<SaveEditorResult, "containerName" | "containerKind"> => {
+  if (!isRecord(container)) return {};
+  return {
+    ...(typeof container.name === "string" ? { containerName: container.name } : {}),
+    ...(typeof container.kind === "string" ? { containerKind: container.kind } : {}),
+  };
+};
+
 const parseSaveEditorResult = (details: unknown): SaveEditorResult => {
   const value = readSaveEditorDetails(details);
   if (!value) throw new Error("Save editor result was missing details.save_editor");
@@ -143,9 +154,7 @@ const parseSaveEditorResult = (details: unknown): SaveEditorResult => {
     ...(typeof value.save_size === "number" ? { saveSize: value.save_size } : {}),
     ...(typeof value.raw_save === "string" ? { rawSave: hexToBytes(value.raw_save) } : {}),
     ...(typeof value.potential_format === "string" ? { potentialFormat: value.potential_format } : {}),
-    ...(isRecord(value.container) && typeof value.container.name === "string"
-      ? { containerName: value.container.name }
-      : {}),
+    ...containerFields(value.container),
   };
 };
 

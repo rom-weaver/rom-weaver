@@ -23,6 +23,8 @@ rom-weaver save identify game.sav
 
 If recognition is ambiguous, select the game you played with `--game`. For Generation III, the accepted IDs are `pokemon-ruby`, `pokemon-sapphire`, `pokemon-emerald`, `pokemon-firered`, and `pokemon-leafgreen`.
 
+A PlayStation 2 memory card can hold one save per slot directory for the same game. `save identify` then lists one candidate per directory, as `GAME_ID@DIRECTORY` (for example `kingdom-hearts-ps2@BESCES-50968-97`). Pass that value to `--game` to edit that directory; a plain `GAME_ID` edits the first directory. An unknown directory is an error that lists the available ones.
+
 Inspect the active slot, integrity results, and fields:
 
 ```bash

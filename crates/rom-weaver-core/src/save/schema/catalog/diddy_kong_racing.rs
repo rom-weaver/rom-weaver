@@ -859,7 +859,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         },
         value: ReadValue::new(|bytes| Ok(i64::from(options_checksum(bytes)))),
     });
-    let game = GameDefinition {
+    let mut game = GameDefinition {
         fields,
         description:
             "Edits Adventure slots, progression, options, and records in normalized 16 Kbit EEPROM. Requires a game-made template."
@@ -887,6 +887,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             2048,
         )
     };
+    game.runtime.verifies_checksums = true;
     build(vec![game], BTreeMap::new(), true)
 }
 

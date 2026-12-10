@@ -56,13 +56,29 @@ fn crc32(bytes: &[u8]) -> u32 {
     crc.sum()
 }
 
-/// CRC-16/CCITT-FALSE (init `0xffff`, poly `0x1021`, no reflection).
-fn crc16_ccitt_false(bytes: impl IntoIterator<Item = u8>) -> u16 {
-    bytes.into_iter().fold(0xffffu16, |mut crc, byte| {
+/// CRC-16 with poly `0x1021` and no reflection, starting from `init`: `0xffff` is
+/// CRC-16/CCITT-FALSE and `0` is CRC-16/XMODEM.
+pub(super) fn crc16_ccitt(init: u16, bytes: impl IntoIterator<Item = u8>) -> u16 {
+    bytes.into_iter().fold(init, |mut crc, byte| {
         crc ^= u16::from(byte) << 8;
         for _ in 0..8 {
             crc = if crc & 0x8000 != 0 {
                 (crc << 1) ^ 0x1021
+            } else {
+                crc << 1
+            };
+        }
+        crc
+    })
+}
+
+/// CRC-32/BZIP2 (init and xorout `0xffffffff`, poly `0x04c11db7`, no reflection).
+fn crc32_bzip2(bytes: impl IntoIterator<Item = u8>) -> u32 {
+    !bytes.into_iter().fold(0xffff_ffffu32, |mut crc, byte| {
+        crc ^= u32::from(byte) << 24;
+        for _ in 0..8 {
+            crc = if crc & 0x8000_0000 != 0 {
+                (crc << 1) ^ 0x04c1_1db7
             } else {
                 crc << 1
             };
@@ -882,7 +898,7 @@ impl GameSchema {
         }
         let state = if !issues.is_empty() {
             SaveIntegrityState::Invalid
-        } else if self.checksums.is_empty() {
+        } else if !self.validates_checksums() {
             issues.push(issue(
                 "checksums_absent",
                 "this schema defines no checksums",
@@ -936,7 +952,7 @@ impl GameSchema {
             save_format_name: self.name.clone(),
             handler_id: "schema-v1".into(),
             save_size: self.save_size as u32,
-            warnings: if self.checksums.is_empty() {
+            warnings: if !self.validates_checksums() {
                 vec!["the schema defines no checksums".into()]
             } else {
                 Vec::new()
@@ -947,6 +963,11 @@ impl GameSchema {
         self.signatures
             .iter()
             .all(|s| bytes[s.offset..s.offset + s.bytes.len()] == s.bytes)
+    }
+    /// Whether parsing verifies a checksum: declared ones, or schema checks flagged as real
+    /// checksum checks (plausibility-only checks do not count).
+    fn validates_checksums(&self) -> bool {
+        !self.checksums.is_empty() || self.runtime.verifies_checksums
     }
     fn checksums_valid(&self, bytes: &[u8]) -> bool {
         self.checksums.iter().all(|c| c.valid(bytes))
@@ -1714,7 +1735,7 @@ impl Checksum {
                 })
         });
         if matches!(self.algorithm, ChecksumAlgorithm::Crc16CcittFalseLe) {
-            return crc16_ccitt_false(input).into();
+            return crc16_ccitt(0xffff, input).into();
         }
         if matches!(self.algorithm, ChecksumAlgorithm::Sum8Mod255Complement) {
             return input.fold(0u32, |sum, byte| (sum + u32::from(byte)) % 255) ^ 255;

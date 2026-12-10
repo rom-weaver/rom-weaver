@@ -1,6 +1,6 @@
 # Create game saves with the CLI
 
-Use `save create` to write a fresh Super Mario World or Zelda save or a copy of an existing save template. Use a game-made template for Pokémon. The command validates the save structure before it writes the output.
+Use `save create` to write a fresh save or a copy of an existing save template. Fresh saves are available for some profiles; see the [save editor reference](../reference/save-editor.md). Use a game-made template for Pokémon. The command validates the save structure before it writes the output.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -30,7 +30,7 @@ Inspect the generated file:
 rom-weaver save inspect link.srm
 ```
 
-The file contains one `LINK` slot with three hearts and no acquired equipment. The other two slots are empty. Fresh generation is unavailable for games that have no verified initializer.
+The file contains one `LINK` slot with three hearts and no acquired equipment. The other two slots are empty. Fresh generation is unavailable for games that have no verified initializer. The other fresh IDs are `super-mario-64-canonical-eeprom-mario-a`, `mario-kart-64`, and `goldeneye-007-canonical-eeprom-file-1`.
 
 Create a fresh Super Mario World file with its checked initial overworld state:
 

@@ -200,6 +200,16 @@ msgstr "{count, plural, one {# Spiel verwendet} other {# Spiele teilen sich}} di
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseSlotHint"
+msgstr "Diese Speicherkarte enthält {count} Spielstände dieses Spiels. Wähle einen aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseCardHint"
+msgstr "Diese Speicherkarte enthält {count} Spielstände. Wähle einen aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.gameCount"
 msgstr "{count, plural, one {# Spiel} other {# Spiele}}"
 

@@ -3015,6 +3015,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "{count, plural, one {# game shares} other {# games share}} this save layout, so the file alone cannot tell which one wrote it.",
   }),
+  "ui.saves.editor.chooseSlotHint": msg({
+    id: "ui.saves.editor.chooseSlotHint",
+    message: "This memory card holds {count} saves of this game. Choose one.",
+  }),
+  "ui.saves.editor.chooseCardHint": msg({
+    id: "ui.saves.editor.chooseCardHint",
+    message: "This memory card holds {count} saves. Choose one.",
+  }),
   "ui.saves.editor.unidentified": msg({
     id: "ui.saves.editor.unidentified",
     message: "The game could not be identified.",

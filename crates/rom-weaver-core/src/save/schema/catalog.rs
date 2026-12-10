@@ -7,6 +7,25 @@ fn catalog_field(id: &str, label: &str, offset: usize, storage: Storage) -> Fiel
     FieldDefinition::new(id.into(), label.into(), offset, storage)
 }
 
+/// A runtime that rejects any save failing `check`, and recognizes a save by it alone.
+fn recognized_runtime(check: rules::Check) -> runtime::Runtime {
+    runtime::Runtime {
+        checks: vec![check.clone()],
+        recognition: Some(runtime::Recognition {
+            checks: vec![check],
+            reasons: vec![
+                SaveRecognitionReason::SignatureValid,
+                SaveRecognitionReason::ChecksumValid,
+            ],
+            confidence: SaveRecognitionConfidence::High,
+            incomplete_confidence: None,
+            selected_reason: true,
+            empty_top_level_reasons: false,
+        }),
+        ..Default::default()
+    }
+}
+
 fn build(
     games: Vec<GameDefinition>,
     codecs: BTreeMap<String, TextCodec>,
@@ -345,6 +364,7 @@ fn read_at(bytes: &[u8], offset: i64, storage: Storage) -> Result<i64> {
 
 pub(in crate::save) mod actraiser;
 pub(in crate::save) mod advance_wars;
+pub(in crate::save) mod agent_under_fire_gamecube;
 pub(in crate::save) mod azure_dreams;
 pub(in crate::save) mod banjo_kazooie;
 pub(in crate::save) mod banjo_tooie;
@@ -363,15 +383,18 @@ pub(in crate::save) mod castlevania_aria_of_sorrow;
 pub(in crate::save) mod castlevania_circle_of_the_moon;
 pub(in crate::save) mod castlevania_ds;
 pub(in crate::save) mod castlevania_harmony_of_dissonance;
+mod checked_file;
 pub(in crate::save) mod chrono_trigger;
 pub(in crate::save) mod crash_bandicoot;
 pub(in crate::save) mod ctr_crash_team_racing;
 pub(in crate::save) mod diddy_kong_racing;
+pub(in crate::save) mod dissidia_012_duodecim_final_fantasy;
 pub(in crate::save) mod donkey_kong_64;
 pub(in crate::save) mod donkey_kong_country;
 pub(in crate::save) mod donkey_kong_country_2_diddy_s_kong_quest;
 pub(in crate::save) mod donkey_kong_country_3_dixie_kong_s_double_trouble;
 pub(in crate::save) mod donkey_kong_land;
+pub(in crate::save) mod dragon_ball_z_budokai_tenkaichi_2_wii;
 pub(in crate::save) mod f_zero;
 pub(in crate::save) mod f_zero_maximum_velocity;
 pub(in crate::save) mod f_zero_x;
@@ -380,24 +403,33 @@ pub(in crate::save) mod final_fantasy_vi;
 pub(in crate::save) mod fire_emblem_the_blazing_blade;
 pub(in crate::save) mod game_and_watch_gallery_3;
 pub(in crate::save) mod game_boy_camera;
+pub(in crate::save) mod gamecube_card;
 pub(in crate::save) mod golden_sun;
 pub(in crate::save) mod goldeneye_007;
 pub(in crate::save) mod gran_turismo;
+#[cfg(test)]
+mod gtc_real_saves;
+pub(in crate::save) mod half_minute_hero;
 pub(in crate::save) mod holy_magic_century;
 pub(in crate::save) mod kingdom_hearts_chain_of_memories;
 pub(in crate::save) mod kirbys_adventure;
 pub(in crate::save) mod konami_krazy_racers;
 pub(in crate::save) mod kurukuru_kururin;
+pub(in crate::save) mod legend_of_zelda_the_twilight_princess_wii;
+pub(in crate::save) mod luigi_s_mansion;
 pub(in crate::save) mod lylat_wars;
 pub(in crate::save) mod mario_kart_64;
 pub(in crate::save) mod mario_party;
 pub(in crate::save) mod mario_party_2;
+pub(in crate::save) mod marvel_vs_capcom_2_new_age_of_heroes;
 pub(in crate::save) mod micro_machines_64_turbo;
 pub(in crate::save) mod mission_impossible;
+pub(in crate::save) mod muramasa_the_demon_blade;
 pub(in crate::save) mod mystic_quest_legend;
 pub(in crate::save) mod mystical_ninja_2_starring_goemon;
 pub(in crate::save) mod mystical_ninja_starring_goemon;
 pub(in crate::save) mod paper_mario;
+pub(in crate::save) mod paper_mario_the_thousand_year_door;
 pub(in crate::save) mod playstation_card;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
@@ -413,27 +445,55 @@ pub(in crate::save) mod ps1_resident_evil;
 pub(in crate::save) mod ps1_silent_hill;
 pub(in crate::save) mod ps1_single_block;
 pub(in crate::save) mod ps1_tekken_obfuscated;
+pub(in crate::save) mod ps2_007_agent_under_fire;
+mod ps2_checksum;
+pub(in crate::save) mod ps2_dead_or_alive_2;
+pub(in crate::save) mod ps2_devil_may_cry;
+pub(in crate::save) mod ps2_dot_hack;
+pub(in crate::save) mod ps2_dragon_ball_z_budokai_tenkaichi_2;
+pub(in crate::save) mod ps2_dragon_quest_the_journey_of_the_cursed_king;
+pub(in crate::save) mod ps2_final_fantasy_x;
+pub(in crate::save) mod ps2_grandia_ii;
+pub(in crate::save) mod ps2_kingdom_hearts;
+pub(in crate::save) mod ps2_kingdom_hearts_ii;
+pub(in crate::save) mod ps2_shin_megami_tensei_lucifer_s_call;
+pub(in crate::save) mod ps2_soulcalibur_ii;
+pub(in crate::save) mod ps2_the_bouncer;
+pub(in crate::save) mod ps2_timesplitters_2;
 pub(in crate::save) mod rare_eeprom;
 pub(in crate::save) mod rayman_2_the_great_escape;
+pub(in crate::save) mod resident_evil_zero;
+pub(in crate::save) mod rogue_legacy;
 pub(in crate::save) mod rondo_of_blood;
 pub(in crate::save) mod secret_of_mana;
 pub(in crate::save) mod shining_force;
 pub(in crate::save) mod shining_force_3;
 pub(in crate::save) mod shining_the_holy_ark;
+pub(in crate::save) mod skies_of_arcadia_legends;
 pub(in crate::save) mod snowboarding_1080;
 pub(in crate::save) mod solatorobo_red_the_hunter;
 pub(in crate::save) mod soleil;
 pub(in crate::save) mod sonic_3;
 pub(in crate::save) mod sonic_advance_series;
+pub(in crate::save) mod sonic_adventure_2_battle;
 pub(in crate::save) mod sonic_rush;
+mod soulcalibur_ii_cipher;
+pub(in crate::save) mod soulcalibur_ii_gamecube;
 pub(in crate::save) mod super_mario_64;
+pub(in crate::save) mod super_mario_galaxy;
 pub(in crate::save) mod super_mario_kart;
 pub(in crate::save) mod super_mario_rpg;
+pub(in crate::save) mod super_mario_sunshine;
 pub(in crate::save) mod super_mario_world;
 pub(in crate::save) mod super_metroid;
 pub(in crate::save) mod super_punch_out;
 pub(in crate::save) mod super_smash_bros;
+pub(in crate::save) mod super_smash_bros_brawl;
+pub(in crate::save) mod super_smash_bros_melee;
 pub(in crate::save) mod tales_of_phantasia;
+pub(in crate::save) mod theatrhythm_final_fantasy_curtain_call;
+mod timesplitters_2_counters;
+pub(in crate::save) mod timesplitters_2_gamecube;
 pub(in crate::save) mod tomb_raider_ii_starring_lara_croft;
 pub(in crate::save) mod tony_hawk_s_skateboarding;
 pub(in crate::save) mod wario_land_3;
@@ -449,6 +509,8 @@ pub(in crate::save) mod zelda_minish_cap;
 pub(in crate::save) mod zelda_ocarina_of_time;
 pub(in crate::save) mod zelda_oracle_of_ages;
 pub(in crate::save) mod zelda_oracle_of_seasons;
+pub(in crate::save) mod zelda_twilight_princess_gamecube;
+pub(in crate::save) mod zelda_wind_waker;
 pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
     static CATALOG: std::sync::OnceLock<Vec<SchemaSaveHandler>> = std::sync::OnceLock::new();
     CATALOG
@@ -558,6 +620,42 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(shining_the_holy_ark::schemas());
             games.extend(rayman_2_the_great_escape::schemas());
             games.extend(micro_machines_64_turbo::schemas());
+            games.extend(skies_of_arcadia_legends::schemas());
+            games.extend(zelda_wind_waker::schemas());
+            games.extend(luigi_s_mansion::schemas());
+            games.extend(super_mario_sunshine::schemas());
+            games.extend(resident_evil_zero::schemas());
+            games.extend(sonic_adventure_2_battle::schemas());
+            games.extend(soulcalibur_ii_gamecube::schemas());
+            games.extend(timesplitters_2_gamecube::schemas());
+            games.extend(super_smash_bros_melee::schemas());
+            games.extend(agent_under_fire_gamecube::schemas());
+            games.extend(zelda_twilight_princess_gamecube::schemas());
+            games.extend(paper_mario_the_thousand_year_door::schemas());
+            games.extend(marvel_vs_capcom_2_new_age_of_heroes::schemas());
+            games.extend(super_mario_galaxy::schemas());
+            games.extend(dragon_ball_z_budokai_tenkaichi_2_wii::schemas());
+            games.extend(rogue_legacy::schemas());
+            games.extend(half_minute_hero::schemas());
+            games.extend(dissidia_012_duodecim_final_fantasy::schemas());
+            games.extend(theatrhythm_final_fantasy_curtain_call::schemas());
+            games.extend(super_smash_bros_brawl::schemas());
+            games.extend(muramasa_the_demon_blade::schemas());
+            games.extend(legend_of_zelda_the_twilight_princess_wii::schemas());
+            games.extend(ps2_007_agent_under_fire::schemas());
+            games.extend(ps2_dead_or_alive_2::schemas());
+            games.extend(ps2_devil_may_cry::schemas());
+            games.extend(ps2_dot_hack::schemas());
+            games.extend(ps2_dragon_ball_z_budokai_tenkaichi_2::schemas());
+            games.extend(ps2_dragon_quest_the_journey_of_the_cursed_king::schemas());
+            games.extend(ps2_final_fantasy_x::schemas());
+            games.extend(ps2_grandia_ii::schemas());
+            games.extend(ps2_kingdom_hearts::schemas());
+            games.extend(ps2_kingdom_hearts_ii::schemas());
+            games.extend(ps2_shin_megami_tensei_lucifer_s_call::schemas());
+            games.extend(ps2_soulcalibur_ii::schemas());
+            games.extend(ps2_the_bouncer::schemas());
+            games.extend(ps2_timesplitters_2::schemas());
             games
         })
         .clone()

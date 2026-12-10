@@ -12,7 +12,7 @@ ActRaiser, Chrono Trigger, Donkey Kong Country, Donkey Kong Country 2: Diddy's K
 
 Sonic 3, Shining Force, and Soleil also use Game Tools Collection revision [`8fb075e7c130da9e72c3c46ec8efa447a252ad88`](https://github.com/RyudoSynbios/game-tools-collection/tree/8fb075e7c130da9e72c3c46ec8efa447a252ad88). Sonic 3 checksum and block rules follow [jcfields/sonic3-save-editor](https://gitlab.com/jcfields/sonic3-save-editor/-/blob/8b740b670ff8e46f7c35ff8fac98169efccfe3b9/save%20format.md).
 
-All profiles in these modules require explicit selection and a game-made template. Their definitions expose only the fields whose write and integrity rules are implemented. Omitted game data is not editable.
+All profiles in these modules require explicit selection. Fresh-capable: Super Mario 64 Mario A, Mario Kart 64, and GoldenEye 007 File 1. Every other profile also needs a game-made template. Their definitions expose only the fields whose write and integrity rules are implemented. Omitted game data is not editable.
 
 The Castlevania GBA, 1080° Snowboarding, Wario Land II, Yoshi's Story, and Link's Awakening modules also use revision `75ce8f848b628f202c50daa75d95dda58eb1f3a5`. Their module comments and the [source catalog](../../../../../../data/save-schemas/README.md) identify the layouts and write rules.
 
@@ -49,3 +49,5 @@ Holy Magic Century, Rayman 2, and Micro Machines 64 Turbo use revision [`ea24938
 The Mystical Ninja 2 USA and Europe and Blast Corps Controller Pak profiles use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates) of the same source. The Mystical Ninja 2 note sizes are inferred from the slot layout. Blast Corps exposes the general and level fields and rewrites the level flag words on medal edits; the per-level pak times are not ported.
 
 Gex 64 is not included because its fields are password-encoded.
+
+The GameCube, PlayStation 2, Dreamcast, Wii, PSP, Nintendo 3DS, and PC modules use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory, and the [source catalog](../../../../../../data/save-schemas/README.md#gamecube-playstation-2-and-other-platform-profiles) lists the modules, profile counts, and accepted storage. These profiles require explicit selection or container recognition and a game-made template.

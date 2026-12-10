@@ -71,6 +71,7 @@ fn game() -> GameDefinition {
         warning: None,
     });
     // The system checksum covers a single slot identifier byte that no editable field touches.
+    game.runtime.verifies_checksums = true;
     game.runtime.checks.push(rules::Check {
         when: None,
         assert: rules::Condition::new(|bytes| {
@@ -93,6 +94,7 @@ fn game() -> GameDefinition {
 
 fn slot_rules(game: &mut GameDefinition, slot: usize) {
     let active = rules::Condition::new(move |bytes| Ok(slot_active(bytes, slot)));
+    game.runtime.verifies_checksums = true;
     game.runtime.checks.push(rules::Check {
         when: Some(active.clone()),
         assert: rules::Condition::new(move |bytes| {

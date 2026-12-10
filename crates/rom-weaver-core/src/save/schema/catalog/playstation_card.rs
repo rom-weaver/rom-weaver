@@ -124,21 +124,7 @@ pub(super) fn definition(
         description: format!(
             "Edits {title} {region_label} in {location} of a raw 128 KiB PlayStation memory card. Requires a {requirement}; preserves the directory and every other block."
         ),
-        runtime: runtime::Runtime {
-            checks: vec![check.clone()],
-            recognition: Some(runtime::Recognition {
-                checks: vec![check],
-                reasons: vec![
-                    SaveRecognitionReason::SignatureValid,
-                    SaveRecognitionReason::ChecksumValid,
-                ],
-                confidence: SaveRecognitionConfidence::High,
-                incomplete_confidence: None,
-                selected_reason: true,
-                empty_top_level_reasons: false,
-            }),
-            ..Default::default()
-        },
+        runtime: recognized_runtime(check),
         ..GameDefinition::new(
             format!("{id}-{region}-block-{block}"),
             format!("{title} ({label})"),
@@ -206,6 +192,7 @@ pub(super) fn integrity(
         warning: None,
     };
     register_check(game, check);
+    game.runtime.verifies_checksums = true;
     for destination in destinations {
         let checksum = checksum.clone();
         store_checksum(

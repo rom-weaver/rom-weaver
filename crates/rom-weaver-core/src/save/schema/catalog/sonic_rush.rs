@@ -72,6 +72,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             empty_if_no_signature: false,
         }],
     });
+    game.runtime.verifies_checksums = true;
     game.runtime.checks.push(rules::Check {
         when: None,
         assert: rules::Condition::new(|bytes| {

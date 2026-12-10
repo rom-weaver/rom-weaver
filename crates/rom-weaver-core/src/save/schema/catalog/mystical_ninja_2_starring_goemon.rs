@@ -24,26 +24,17 @@ const PAK_SAVE_FORMAT: &str = "n64_controller_pak_32k";
 /// record. The game ignores the record's first eight bytes when computing it; the checksum itself
 /// is stored in bytes 4..8.
 pub(super) fn checksum(record: &[u8]) -> u32 {
-    let crc = record
-        .iter()
-        .enumerate()
-        .fold(0xffff_ffffu32, |mut crc, (index, byte)| {
-            crc ^= u32::from(if index < 8 { 0 } else { *byte }) << 24;
-            for _ in 0..8 {
-                crc = if crc & 0x8000_0000 != 0 {
-                    (crc << 1) ^ 0x04c1_1db7
-                } else {
-                    crc << 1
-                };
-            }
-            crc
-        });
+    let crc = crc32_bzip2(
+        record
+            .iter()
+            .enumerate()
+            .map(|(index, byte)| if index < 8 { 0 } else { *byte }),
+    );
     trace!(
         length = record.len(),
-        crc = !crc,
-        "computed Mystical Ninja record CRC"
+        crc, "computed Mystical Ninja record CRC"
     );
-    !crc
+    crc
 }
 
 /// Where a profile keeps its records and how a Controller Pak note is found.
@@ -301,6 +292,7 @@ fn variant_games(variant: Variant) -> impl Iterator<Item = GameDefinition> {
             fields,
             description: description.into(),
             runtime: runtime::Runtime {
+ verifies_checksums: true,
                 recognition: Some(runtime::Recognition {
                     checks: checks.clone(),
                     reasons: vec![SaveRecognitionReason::ChecksumValid],

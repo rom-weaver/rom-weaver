@@ -1,4 +1,6 @@
 mod game_boy;
+mod gamecube;
+pub(super) use gamecube::{BLOCK_SIZE, HEADER_SIZE, directory_entry_fits, file_size};
 mod gba;
 mod nes;
 mod nintendo_64;
@@ -6,6 +8,7 @@ pub(super) use nintendo_64::MUPEN64PLUS_COMBINED_SIZE;
 mod nintendo_ds;
 mod pc_engine;
 mod playstation;
+mod playstation2;
 mod saturn;
 mod sega;
 mod snes;
@@ -16,6 +19,10 @@ use tracing::trace;
 pub use game_boy::GAME_BOY_SRAM_32K;
 pub use gba::GBA_FLASH_128K;
 pub use nintendo_ds::NINTENDO_DS_512K;
+pub use playstation2::{
+    MEMORY_CARD_ECC_SIZE, MEMORY_CARD_MAGIC, MEMORY_CARD_RAW_SIZE, Ps2FileName, Ps2SaveFile,
+    SAVE_FILES,
+};
 pub use snes::SNES_SRAM_8K;
 
 /// One physical save layout an emulator or dumper writes to disk. `signature`
@@ -80,7 +87,9 @@ pub const ALL_SAVE_FORMATS: &[&[SaveFormatDefinition]] = &[
     nintendo_ds::FORMATS,
     sega::FORMATS,
     playstation::FORMATS,
+    playstation2::FORMATS,
     saturn::FORMATS,
+    gamecube::FORMATS,
     pc_engine::FORMATS,
 ];
 

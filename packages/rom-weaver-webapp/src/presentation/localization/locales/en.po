@@ -200,6 +200,16 @@ msgstr "{count, plural, one {# game shares} other {# games share}} this save lay
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseSlotHint"
+msgstr "This memory card holds {count} saves of this game. Choose one."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseCardHint"
+msgstr "This memory card holds {count} saves. Choose one."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.gameCount"
 msgstr "{count, plural, one {# game} other {# games}}"
 

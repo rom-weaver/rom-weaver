@@ -14,10 +14,17 @@ The Save Editor changes persistent game data. It does not change emulator save s
   - [Game Boy Advance](#game-boy-advance)
   - [Nintendo 64](#nintendo-64)
   - [Nintendo DS](#nintendo-ds)
+  - [Nintendo GameCube](#nintendo-gamecube)
+  - [Nintendo Wii](#nintendo-wii)
+  - [Nintendo 3DS](#nintendo-3ds)
   - [Sega Genesis](#sega-genesis)
   - [Sega Saturn](#sega-saturn)
+  - [Sega Dreamcast](#sega-dreamcast)
   - [PC Engine CD](#pc-engine-cd)
+  - [PlayStation 2](#playstation-2)
   - [PlayStation](#playstation)
+  - [PlayStation Portable](#playstation-portable)
+  - [PC (Steam)](#pc-steam)
 - [Editable fields](#editable-fields)
 - [Read-only fields](#read-only-fields)
 - [Recognition](#recognition)
@@ -59,7 +66,7 @@ The Save Editor changes persistent game data. It does not change emulator save s
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1488 fixed profiles for 110 title groups. [Games by platform](#games-by-platform) lists every title. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1551 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -200,6 +207,40 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Solatorobo: Red the Hunter | 1 | No |
 | Sonic Rush | 1 | No |
 
+### Nintendo GameCube
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| 007: Agent Under Fire (GameCube) | 1 | Yes |
+| Luigi's Mansion | 1 | Yes |
+| Paper Mario: The Thousand-Year Door | 1 | Yes |
+| Resident Evil Zero | 3 | Yes |
+| Skies of Arcadia Legends | 1 | Yes |
+| Sonic Adventure 2: Battle | 1 | Yes |
+| SoulCalibur II (GameCube) | 3 | Yes |
+| Super Mario Sunshine | 1 | Yes |
+| Super Smash Bros. Melee | 1 | Yes |
+| The Legend of Zelda: The Wind Waker | 1 | Yes |
+| The Legend of Zelda: Twilight Princess (GameCube) | 1 | Yes |
+| TimeSplitters 2 (GameCube) | 1 | Yes |
+
+### Nintendo Wii
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Dragon Ball Z: Budokai Tenkaichi 2 (Wii) | 2 | No |
+| Muramasa: The Demon Blade | 1 | Yes |
+| Super Mario Galaxy | 1 | Yes |
+| Super Mario Galaxy 2 | 1 | Yes |
+| Super Smash Bros. Brawl | 2 | No |
+| The Legend of Zelda: Twilight Princess (Wii) | 1 | No |
+
+### Nintendo 3DS
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Theatrhythm Final Fantasy Curtain Call | 1 | No |
+
 ### Sega Genesis
 
 | Game | Profiles | Automatic recognition |
@@ -215,11 +256,43 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Shining Force III | 4 | Yes |
 | Shining the Holy Ark | 9 | Yes |
 
+### Sega Dreamcast
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Marvel vs. Capcom 2: New Age of Heroes | 1 | Yes |
+
 ### PC Engine CD
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
 | Castlevania: Rondo of Blood | 1 | No |
+
+### PlayStation 2
+
+Each profile edits one file of a save. For .hack, it edits the system file joined with the twelve slot files. Containers are a memory card (`.ps2`, with or without ECC error-correction codes), `.psu`, and a PS2 `.psv`. A card, `.psu`, or `.psv` is rewritten in place. A card's ECC is recomputed. A PS2 `.psv` keeps its stored signature, which this editor cannot recompute. An edited file therefore needs re-signing, and the editor warns about it.
+
+An unselected container lists every catalog game that has a complete save in it. A single match opens without a choice. A card that holds one game in several slot directories lists one candidate per directory, as `GAME_ID@DIRECTORY`. `--game GAME_ID@DIRECTORY` selects that directory. A plain `GAME_ID` selects the first. An unknown directory is an error that lists the available ones.
+
+| Game | Profiles |
+| --- | ---: |
+| .hack//Infection | 2 |
+| .hack//Mutation | 2 |
+| .hack//Outbreak | 2 |
+| .hack//Quarantine | 1 |
+| 007: Agent Under Fire | 1 |
+| Dead or Alive 2 | 1 |
+| Devil May Cry | 11 |
+| Dragon Ball Z: Budokai Tenkaichi 2 | 1 |
+| Dragon Quest: Journey of the Cursed King | 1 |
+| Final Fantasy X | 1 |
+| Grandia II | 1 |
+| Kingdom Hearts | 1 |
+| Kingdom Hearts II | 1 |
+| Shin Megami Tensei: Lucifer's Call | 1 |
+| SoulCalibur II | 4 |
+| The Bouncer | 1 |
+| TimeSplitters 2 | 1 |
 
 ### PlayStation
 
@@ -245,6 +318,19 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Tekken 3 | 45 | Yes |
 | Tomb Raider II Starring Lara Croft | 90 | No |
 | Tony Hawk's Skateboarding | 45 | No |
+
+### PlayStation Portable
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Dissidia 012 Duodecim Final Fantasy | 2 | Yes |
+| Half-Minute Hero | 1 | Yes |
+
+### PC (Steam)
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Rogue Legacy (manor file) | 1 | No |
 
 ## Editable fields
 
@@ -298,10 +384,11 @@ Generation IV uses the block layout and stored game version after both save-bloc
 - Generation I checks its complemented byte checksum, packed-decimal values, and inventory markers. Edits preserve the box storage and other bytes outside the edited fields and checksum.
 - Generation II checks primary and backup additive checksums. Edits need both copies to pass.
 - Generation III checks all 14 sections. It changes only the active slot and each affected section checksum.
-- Generation IV checks redundant copies, block footers, counters, signatures, sizes, and CRC-16 values.
+- Generation IV checks redundant copies, block footers, counters, signatures, sizes, and CRC-16 (cyclic redundancy check) checksums.
 - Generation V repairs each changed block checksum, its table entry, and the checksum table itself. Other bytes, including backup storage, stay unchanged. Invalid primary checksums block editing.
 - Super Mario World rewrites both copies of each edited file and preserves unedited files. One valid copy can repair its damaged twin.
 - Zelda checks three primary files and their duplicate copies. It rewrites both copies only for an edited file.
+- A schema that verifies a game checksum reports integrity `valid`. A schema with no game checksum reports a `checksums_absent` warning.
 
 Every write starts from a copy. The handler reparses the result before it returns the edited bytes.
 
@@ -311,11 +398,27 @@ Procedure: [Edit a game save in the browser](../how-to/edit-gen3-saves.md).
 
 ## Save generation
 
-Fresh generation is available for Super Mario World and The Legend of Zelda: A Link to the Past.
+Some profiles support fresh generation. They belong to these games:
 
-The repository schema catalog also limits fresh generation to the File 1 profiles for those two titles. Every other catalog profile requires a template.
+- Super Mario World
+- The Legend of Zelda: A Link to the Past
+- Super Mario 64
+- Mario Kart 64
+- GoldenEye 007
 
-Each of the two titles has two generation choices that write identical bytes. The browser shows one card per game, with one button per file of a multi-file save (**File 1**, **File 2**, and so on). A game that has only per-file profiles shows its name and those buttons:
+The catalog has fresh generation for these profiles:
+
+- Super Mario World (original definition)
+- File 1 of Super Mario World
+- A Link to the Past (original definition)
+- File 1 of A Link to the Past
+- Super Mario 64 Mario A
+- Mario Kart 64
+- GoldenEye 007 File 1
+
+Every other catalog profile requires a template.
+
+Super Mario World and A Link to the Past each have two generation choices that write identical bytes. The browser shows one card per game, with one button per file of a multi-file save (**File 1**, **File 2**, and so on). A game that has only per-file profiles shows its name and those buttons:
 
 | Browser choice | Game ID                                                              | Editable properties                                                                                                      |
 | -------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -338,13 +441,15 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1510 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1488 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1573 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1551 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, or PS1 card block:
 
 - Nintendo 64: Blast Corps (Controller Pak), Castlevania, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
 - Sega Saturn: Shining Force III and Shining the Holy Ark.
 - PlayStation: Tekken 2 and Tekken 3.
+
+GameCube, PSP, and Dreamcast titles marked **Yes** in [Games by platform](#games-by-platform) are recognized unselected. So are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Theatrhythm Curtain Call and Rogue Legacy have no signature and need a game selection.
 
 A file can hold several slots of one game, such as two filled Shining the Holy Ark files or both Majora's Mask files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
@@ -376,7 +481,12 @@ The editor removes these wrappers before recognition and puts them back on outpu
 | DexDrive memory card              | `.gme`         | 3904-byte header, 128 KiB raw card                          | None                 |
 | Virtual Game Station memory card  | `.mem`, `.vgs` | 64-byte header, 128 KiB raw card                            | None                 |
 | PS3 PlayStation save              | `.psv`         | 132-byte header, one save of 8 KiB blocks                   | Recomputed on output |
+| Dreamcast VMU (Visual Memory Unit) | `.bin`, `.dci` | 128 KiB VMU image, or a single-file export with reversed words | File CRC checksum recomputed |
+| GameCube card file                | `.gci`         | 0x40-byte directory entry, then 0x2000-byte blocks          | None                 |
 | PSP PlayStation memory card       | `.vmp`         | 128-byte header, 128 KiB raw card                           | Recomputed on output |
+| PS2 memory card                   | `.ps2`         | 8 MiB card, with or without ECC                             | ECC recomputed       |
+| PS2 PowerSave                     | `.psu`         | 512-byte entry headers, one save                            | None                 |
+| PS2 save export                   | `.psv`         | One PS2 save, saved type 2                                  | Not recomputed; warns |
 
 A `.psv` opens as a 128 KiB card with the save in block 1, and only the save's blocks go back into the file. The `.psv` and `.vmp` signatures are salted HMAC-SHA1 values that the editor recomputes with the keys the PS3 and PSP use. A signature that does not match produces a warning.
 
@@ -399,6 +509,8 @@ An unsupported save still gets a physical format guess from its raw size. The re
 | Sega Genesis and Mega Drive      | Cartridge SRAM 8 KiB, 32 KiB, 64 KiB                                                                                | None                                                  |
 | Sega Master System and Game Gear | Cartridge SRAM 8 KiB, 32 KiB                                                                                        | None                                                  |
 | Sony PlayStation                 | Memory card 128 KiB                                                                                                 | `MC` at offset 0                                      |
+| Sony PlayStation 2               | Memory card 8 MiB, 8 MiB with ECC                                                                                   | `Sony PS2 Memory Card Format ` at offset 0             |
+| Nintendo GameCube                | Memory card file (`.gci`) of 2, 3, 4, 7, 9, 11, 12, or 17 blocks                                                    | Alphanumeric game code and a valid directory entry    |
 | PC Engine / TurboGrafx-CD         | Backup RAM 2 KiB | `HUBM` at offset 0 |
 | Sega Saturn                      | Internal backup RAM 32 KiB, 64 KiB (16-bit dump)                                                                    | `BackUpRam Format` header, contiguous or on odd bytes |
 
@@ -406,6 +518,15 @@ The Mupen64Plus Controller Pak set is Mupen64Plus' own `.mpk`: four 32 KiB Contr
 
 ## Unsupported data
 
-Pokémon generations after V remain unsupported. Zelda support is limited to A Link to the Past, Link’s Awakening, Oracle of Ages, Oracle of Seasons, Ocarina of Time, Majora’s Mask (Europe and USA FlashRAM, core fields), and The Minish Cap, within the fields and physical variants listed in the catalog. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
+Pokémon generations after V remain unsupported. These saves have no editor:
+
+- variable-length or serialized PC formats (Bloodstained, Octopath Traveler, and similar)
+- Final Fantasy VII Remake and Rebirth (over 8 MiB)
+- the Rogue Legacy player file
+- raw GameCube card images
+- Fire Emblem: Path of Radiance
+- the Sonic Adventure 2: Battle Chao file
+
+Zelda support is limited to A Link to the Past, Link’s Awakening, Oracle of Ages, Oracle of Seasons, Ocarina of Time, Majora’s Mask (Europe and USA FlashRAM, core fields), and The Minish Cap, within the fields and physical variants listed in the catalog. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
 
 A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the battery save instead.

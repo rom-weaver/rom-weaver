@@ -68,6 +68,7 @@ fn game() -> GameDefinition {
         section_id: None,
         warning: None,
     });
+    game.runtime.verifies_checksums = true;
     game.runtime.checks.push(rules::Check {
         when: None,
         assert: rules::Condition::new(|bytes| {
@@ -106,6 +107,7 @@ fn game() -> GameDefinition {
 fn slot_rules(game: &mut GameDefinition, slot: usize) {
     let valid = rules::Condition::new(move |bytes| Ok(slot_valid(bytes, slot)));
     let offset = checksum_offset(slot);
+    game.runtime.verifies_checksums = true;
     game.runtime.checks.push(rules::Check {
         when: Some(valid.clone()),
         assert: rules::Condition::new(move |bytes| {

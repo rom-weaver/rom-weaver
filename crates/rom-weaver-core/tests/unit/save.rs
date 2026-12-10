@@ -488,6 +488,84 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.extend(
         ["europe", "usa"].map(|region| format!("micro-machines-64-turbo-controller-pak-{region}")),
     );
+    expected.extend(
+        [
+            "skies-of-arcadia-legends",
+            "legend-of-zelda-the-wind-waker",
+            "luigi-s-mansion",
+            "super-mario-sunshine",
+            "resident-evil-zero-europe",
+            "resident-evil-zero-usa",
+            "resident-evil-zero-japan",
+            "sonic-adventure-2-battle",
+            "soulcalibur-ii-gamecube-europe",
+            "soulcalibur-ii-gamecube-usa",
+            "soulcalibur-ii-gamecube-japan",
+            "timesplitters-2-gamecube",
+            "super-smash-bros-melee",
+            "007-agent-under-fire-gamecube",
+            "legend-of-zelda-the-twilight-princess-gamecube",
+            "paper-mario-the-thousand-year-door",
+        ]
+        .map(String::from),
+    );
+    expected.extend(
+        [
+            "marvel-vs-capcom-2-new-age-of-heroes",
+            "super-mario-galaxy",
+            "super-mario-galaxy-2",
+            "dragon-ball-z-budokai-tenkaichi-2-wii-usa",
+            "dragon-ball-z-budokai-tenkaichi-2-wii-europe-japan",
+            "rogue-legacy",
+            "half-minute-hero",
+            "dissidia-012-duodecim-final-fantasy",
+            "dissidia-012-duodecim-final-fantasy-japan",
+            "theatrhythm-final-fantasy-curtain-call",
+            "super-smash-bros-brawl",
+            "super-smash-bros-brawl-subspace-emissary",
+            "muramasa-the-demon-blade",
+            "legend-of-zelda-the-twilight-princess-wii",
+        ]
+        .map(String::from),
+    );
+    expected.extend(
+        [
+            "007-agent-under-fire-ps2",
+            "dead-or-alive-2-ps2",
+            "devil-may-cry-ps2-slot-1",
+            "devil-may-cry-ps2-slot-2",
+            "devil-may-cry-ps2-slot-3",
+            "devil-may-cry-ps2-slot-4",
+            "devil-may-cry-ps2-slot-5",
+            "devil-may-cry-ps2-slot-6",
+            "devil-may-cry-ps2-slot-7",
+            "devil-may-cry-ps2-slot-8",
+            "devil-may-cry-ps2-slot-9",
+            "devil-may-cry-ps2-slot-10",
+            "devil-may-cry-ps2-system",
+            "dot-hack-infection-ps2-europe",
+            "dot-hack-infection-ps2-usa-japan",
+            "dot-hack-mutation-ps2-europe-usa",
+            "dot-hack-mutation-ps2-japan",
+            "dot-hack-outbreak-ps2-europe-usa",
+            "dot-hack-outbreak-ps2-japan",
+            "dot-hack-quarantine-ps2",
+            "dragon-ball-z-budokai-tenkaichi-2-ps2",
+            "dragon-quest-the-journey-of-the-cursed-king-ps2",
+            "final-fantasy-x-ps2",
+            "grandia-ii-ps2",
+            "kingdom-hearts-ps2",
+            "kingdom-hearts-ii-ps2",
+            "shin-megami-tensei-lucifer-s-call-ps2",
+            "soulcalibur-ii-ps2-europe",
+            "soulcalibur-ii-ps2-usa",
+            "soulcalibur-ii-ps2-japan",
+            "soulcalibur-ii-ps2-korea",
+            "the-bouncer-ps2",
+            "timesplitters-2-ps2",
+        ]
+        .map(String::from),
+    );
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {
         definition.platform == "gba"
@@ -528,8 +606,11 @@ fn registry_requires_a_game_made_template_for_pokemon_creation() {
         [
             "zelda-a-link-to-the-past",
             "super-mario-world",
+            "super-mario-64-canonical-eeprom-mario-a",
             "super-mario-world-schema",
-            "zelda-a-link-to-the-past-file-1-schema"
+            "zelda-a-link-to-the-past-file-1-schema",
+            "mario-kart-64",
+            "goldeneye-007-canonical-eeprom-file-1"
         ]
     );
     assert_eq!(

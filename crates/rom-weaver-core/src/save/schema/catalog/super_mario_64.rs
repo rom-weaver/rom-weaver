@@ -19,6 +19,38 @@ fn backup_records(file_offset: usize) -> Vec<MirrorDefinition> {
     ]
 }
 
+// Source: n64decomp/sm64 @ 9921382a68bb0c865e5e45eb594d9c64db59b1af, src/game/save_file.c:
+//   calc_checksum L113-119, add_save_block_signature L140-146, wipe_main_menu_data L178-188,
+//   save_main_menu_data L162-175, save_file_erase L271-277, save_file_do_save L252-269,
+//   save_file_load_all L291-339, touch_high_score_ages L216-222.
+// Erasing all four files returns the options-block high-score ages to their initial values.
+// The image is 512 bytes. Its 2 KiB padded form has unwritten EEPROM after byte 512.
+fn fresh_generation() -> generation::GenerationDefinition {
+    let mut patches = Vec::new();
+    for file in 0..4usize {
+        for copy in 0..2usize {
+            patches.push(generation::InitialPatch {
+                offset: file * 112 + copy * 56 + 52,
+                bytes: vec![0x44, 0x41, 0x00, 0x85],
+            });
+        }
+    }
+    for copy in 0..2usize {
+        patches.push(generation::InitialPatch {
+            offset: 448 + copy * 32,
+            bytes: vec![
+                0x3f, 0xff, 0xff, 0xff, 0x2a, 0xaa, 0xaa, 0xaa, 0x15, 0x55, 0x55, 0x55, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x48, 0x49, 0x07, 0x09,
+            ],
+        });
+    }
+    generation::GenerationDefinition {
+        fill: 0,
+        patches,
+        values: BTreeMap::new(),
+    }
+}
+
 fn default() -> GameDefinition {
     {
         let fields = vec![
@@ -351,6 +383,7 @@ fn game_super_mario_64_canonical_eeprom_mario_a() -> GameDefinition {
     let mut game = default();
     game.id = "super-mario-64-canonical-eeprom-mario-a".into();
     game.name = "Super Mario 64 (EEPROM, Mario A)".into();
+    game.generation = Some(fresh_generation());
     game
 }
 
@@ -483,5 +516,55 @@ fn relocate_slot_fields(fields: &mut [FieldDefinition], prefix: &str, base: usiz
             field.id = format!("{prefix}.{suffix}");
             field.offset += base;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Game Tools Collection ea24938c403e5e6b54a14d701b791f654080faa5, tests/saves/super-mario-64/nintendo-64/empty.eep (MIT),
+    // a 2 KiB EEPROM from the game's first boot. Bytes 512.. are unwritten EEPROM (0xff), outside the 512-byte payload.
+    const EMPTY: &[u8] =
+        include_bytes!("../../../../tests/fixtures/saves/super-mario-64-empty.eep");
+
+    #[test]
+    fn fresh_generation_matches_game_made_empty_eeprom() {
+        let handler = schemas().remove(0);
+        let identity = handler.definitions().remove(0).identity;
+        let generated = handler.generate(&identity).unwrap();
+        assert_eq!(EMPTY.len(), 2048);
+        assert_eq!(generated.len(), 512);
+        assert_eq!(generated, EMPTY[..512]);
+        assert!(EMPTY[512..].iter().all(|byte| *byte == 0xff));
+        let input = SaveDetectionInput {
+            bytes: generated.clone(),
+            selected_game: Some(identity.id.clone()),
+            rom_sha1: None,
+        };
+        handler.parse(&input, &identity).unwrap();
+        let edits = [SaveEdit {
+            field: "mario_a.course_flags_01".into(),
+            value: SaveValue::U32(0x7f),
+        }];
+        let edited = handler
+            .apply(&input, &identity, &edits, false)
+            .unwrap()
+            .bytes
+            .unwrap();
+        assert_eq!(edited[12], 0x7f);
+        assert_eq!(edited[56 + 12], 0x7f);
+        assert_eq!(edited[54..56], [0x01, 0x04]);
+        let reparsed = SaveDetectionInput {
+            bytes: edited,
+            ..input
+        };
+        let document = handler.parse(&reparsed, &identity).unwrap();
+        assert!(
+            document
+                .fields
+                .iter()
+                .any(|f| f.id == "mario_a.course_flags_01" && f.value == SaveValue::U32(0x7f))
+        );
     }
 }

@@ -1,6 +1,7 @@
 #![no_main]
-//! Fuzzes the save container locators (Controller Pak notes, Saturn backup RAM files, PlayStation
-//! card blocks with the Tekken byte codec) through the public registry API.
+//! Fuzzes the save container locators through the public registry API.
+//! They cover Controller Pak notes, Saturn backup RAM files, and PlayStation card blocks.
+//! They also cover the Tekken byte codec, Dreamcast Visual Memory Unit (VMU) images, `.dci` files, and PlayStation 2 `.psu`, `.psv`, and memory card files.
 //!
 //! `save_parse` only feeds tiny inputs to generatable schemas, so it never builds a container.
 //! This target builds a structurally valid container skeleton from the fuzz input. The lookup,
@@ -8,13 +9,18 @@
 use libfuzzer_sys::fuzz_target;
 use rom_weaver_core::save::{
     SaveDetectionInput, SaveEdit, SaveGameDefinition, SaveGameRegistry, SaveValue,
+    unwrap_save_container_for,
 };
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const PAK_SIZE: usize = 0x8000;
 const CARD_SIZE: usize = 0x20000;
 const CARD_BLOCK: usize = 0x2000;
 const SATURN_BLOCK: usize = 0x40;
+const VMU_BLOCK: usize = 0x200;
+const VMU_BLOCKS: usize = 0x100;
+const VMS_BLOCKS: usize = 5;
 const SATURN_BLOCKS: usize = 0x8000 / SATURN_BLOCK;
 
 /// Game id prefixes whose containers this target shapes bytes for.
@@ -29,6 +35,66 @@ const PAK_PREFIXES: &[&str] = &[
 ];
 const SATURN_PREFIXES: &[&str] = &["shining-"];
 const CARD_PREFIXES: &[&str] = &["tekken-2", "tekken-3"];
+const DREAMCAST_PREFIXES: &[&str] = &["marvel-vs-capcom-2"];
+const DREAMCAST_NAMES: &[&[u8; 12]] = &[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"];
+/// PlayStation 2 game id prefixes with the save directory and file the container lookup finds.
+const PS2_SAVES: &[(&str, &str, &str)] = &[
+    ("007-agent-under-fire-ps2", "BASLUS-20265", "Savegame"),
+    ("dead-or-alive-2-ps2", "BASLUS-20071", "BASLUS-20071"),
+    ("the-bouncer-ps2", "BASLUS-20069", "BASLUS-20069"),
+    ("devil-may-cry-ps2-slot-1", "BASLUS-20216", "SaveData-00"),
+    ("devil-may-cry-ps2-system", "BASLUS-20216", "BASLUS-20216"),
+    ("grandia-ii-ps2", "BASLUS-20194G00", "BASLUS-20194G00"),
+    ("kingdom-hearts-ps2", "BASLUS-20370-00", "BASLUS-20370-00"),
+    ("kingdom-hearts-ii-ps2", "BASLUS-21005-0", "BASLUS-21005-0"),
+    (
+        "final-fantasy-x-ps2",
+        "BASLUS-20312FF090600",
+        "BASLUS-20312FF090600",
+    ),
+    (
+        "soulcalibur-ii-ps2-europe",
+        "BESLES-51799SC2",
+        "BESLES-51799SC2",
+    ),
+    (
+        "soulcalibur-ii-ps2-usa",
+        "BASLUS-20643SC2",
+        "BASLUS-20643SC2",
+    ),
+    (
+        "soulcalibur-ii-ps2-japan",
+        "BISLPS-25230SC2",
+        "BISLPS-25230SC2",
+    ),
+    (
+        "soulcalibur-ii-ps2-korea",
+        "BKSCKA-20016SC2",
+        "BKSCKA-20016SC2",
+    ),
+    (
+        "timesplitters-2-ps2",
+        "BASLUS-20314-TS2-OPT",
+        "BASLUS-20314-TS2-OPT",
+    ),
+    (
+        "dragon-ball-z-budokai-tenkaichi-2-ps2",
+        "BASLUS-21441DBZT2",
+        "BASLUS-21441DBZT2",
+    ),
+    (
+        "dragon-quest-the-journey-of-the-cursed-king-ps2",
+        "BASLUS-21207dq8_0",
+        "BASLUS-21207dq8_0",
+    ),
+    (
+        "shin-megami-tensei-lucifer-s-call-ps2",
+        "BASLUS-20911",
+        "BASLUS-20911",
+    ),
+];
+/// One in this many PlayStation 2 inputs is a full-size memory card; the rest are small exports.
+const PS2_CARD_ONE_IN: u8 = 16;
 /// Note serials, Saturn file name prefixes and card product codes the catalog games look up.
 /// Games are enumerated from the registry; these pools only seed the container tables, and the
 /// fuzzer can still mutate any byte.
@@ -42,6 +108,8 @@ enum Kind {
     Pak,
     Saturn,
     Card,
+    Dreamcast,
+    Ps2,
 }
 
 /// Reads fuzz bytes in order, then a xorshift sequence seeded from them, so short inputs still
@@ -86,8 +154,186 @@ fn kind_of(id: &str) -> Option<Kind> {
         Some(Kind::Saturn)
     } else if starts(CARD_PREFIXES) {
         Some(Kind::Card)
+    } else if starts(DREAMCAST_PREFIXES) {
+        Some(Kind::Dreamcast)
+    } else if ps2_names(id).is_some() {
+        Some(Kind::Ps2)
     } else {
         None
+    }
+}
+
+fn ps2_names(id: &str) -> Option<(&'static str, &'static str)> {
+    PS2_SAVES
+        .iter()
+        .find(|(prefix, _, _)| id.starts_with(prefix))
+        .map(|(_, directory, file)| (*directory, *file))
+}
+
+/// A 512-byte directory entry page: mode, length, start cluster, and name.
+fn ps2_entry(mode: u16, length: usize, start: usize, name: &str) -> Vec<u8> {
+    let mut page = vec![0u8; 0x200];
+    page[..2].copy_from_slice(&mode.to_le_bytes());
+    page[4..8].copy_from_slice(&(length as u32).to_le_bytes());
+    page[0x10..0x14].copy_from_slice(&(start as u32).to_le_bytes());
+    page[0x40..0x40 + name.len()].copy_from_slice(name.as_bytes());
+    page
+}
+
+fn ps2_psu(directory: &str, file: &str, data: &[u8]) -> Vec<u8> {
+    let mut bytes = ps2_entry(0x8427, 3, 0, directory);
+    bytes.extend(ps2_entry(0x8427, 0, 0, "."));
+    bytes.extend(ps2_entry(0x8427, 0, 0, ".."));
+    // File data starts 1 KiB aligned, so a zero page may precede the entry.
+    if !(bytes.len() + 0x200).is_multiple_of(0x400) {
+        bytes.extend([0u8; 0x200]);
+    }
+    bytes.extend(ps2_entry(0x8497, data.len(), 0, file));
+    bytes.extend(data);
+    bytes.resize(bytes.len().div_ceil(0x200) * 0x200, 0);
+    bytes
+}
+
+fn ps2_psv(directory: &str, file: &str, data: &[u8]) -> Vec<u8> {
+    let entry = |mode: u16, length: usize, name: &str| {
+        let mut bytes = vec![0u8; 0x38];
+        bytes[0x10..0x14].copy_from_slice(&(length as u32).to_le_bytes());
+        bytes[0x14..0x16].copy_from_slice(&mode.to_le_bytes());
+        bytes[0x18..0x18 + name.len()].copy_from_slice(name.as_bytes());
+        bytes
+    };
+    let mut bytes = vec![0u8; 0x68];
+    bytes[..4].copy_from_slice(b"\0VSP");
+    bytes[0x3c..0x40].copy_from_slice(&2u32.to_le_bytes());
+    bytes[0x64..0x68].copy_from_slice(&1u32.to_le_bytes());
+    bytes.extend(entry(0x8427, 3, directory));
+    bytes.extend(entry(0x8497, data.len(), file));
+    bytes.extend(((bytes.len() + 4) as u32).to_le_bytes());
+    bytes.extend(data);
+    bytes
+}
+
+/// One directory of a card with the single file it holds.
+struct Ps2CardSave<'a> {
+    directory: &'a str,
+    file: &'a str,
+    data: &'a [u8],
+}
+
+/// An 8 MiB memory card without ECC holding one directory, each with one file.
+fn ps2_card(saves: &[Ps2CardSave]) -> Vec<u8> {
+    const CLUSTERS: usize = 8192;
+    const CLUSTER_SIZE: usize = 0x400;
+    const ALLOC_OFFSET: usize = 41;
+    const IFC_CLUSTER: usize = 8;
+    const FAT_FIRST: usize = 9;
+    const END: u32 = 0xffff_ffff;
+    let mut bytes = vec![0u8; CLUSTERS * CLUSTER_SIZE];
+    let mut superblock = vec![0u8; 0x200];
+    superblock[..28].copy_from_slice(b"Sony PS2 Memory Card Format ");
+    superblock[0x28..0x2a].copy_from_slice(&512u16.to_le_bytes());
+    superblock[0x2a..0x2c].copy_from_slice(&2u16.to_le_bytes());
+    superblock[0x2c..0x2e].copy_from_slice(&16u16.to_le_bytes());
+    superblock[0x30..0x34].copy_from_slice(&(CLUSTERS as u32).to_le_bytes());
+    superblock[0x34..0x38].copy_from_slice(&(ALLOC_OFFSET as u32).to_le_bytes());
+    superblock[0x38..0x3c].copy_from_slice(&8135u32.to_le_bytes());
+    superblock[0x50..0x54].copy_from_slice(&(IFC_CLUSTER as u32).to_le_bytes());
+    superblock[0x150] = 2;
+    superblock[0x151] = 0x2a;
+    bytes[..0x200].copy_from_slice(&superblock);
+    for index in 0..CLUSTERS / 256 {
+        let slot = IFC_CLUSTER * CLUSTER_SIZE + index * 4;
+        bytes[slot..slot + 4].copy_from_slice(&((FAT_FIRST + index) as u32).to_le_bytes());
+    }
+    // Allocatable clusters in order: the root directory (two entries per cluster), then each save
+    // directory followed by its file.
+    let mut fat = vec![0x7fff_ffffu32; CLUSTERS];
+    let mut next = 0;
+    let mut chain = |count: usize| {
+        let start = next;
+        for step in 0..count {
+            fat[start + step] = if step + 1 == count {
+                END
+            } else {
+                0x8000_0000 | (start + step + 1) as u32
+            };
+        }
+        next += count;
+        start
+    };
+    let root_entries = 2 + saves.len();
+    let root_start = chain(root_entries.div_ceil(2));
+    let placed: Vec<(usize, usize)> = saves
+        .iter()
+        .map(|save| (chain(2), chain(save.data.len().div_ceil(CLUSTER_SIZE))))
+        .collect();
+    for (index, entry) in fat.iter().enumerate() {
+        let offset = (FAT_FIRST + index / 256) * CLUSTER_SIZE + index % 256 * 4;
+        bytes[offset..offset + 4].copy_from_slice(&entry.to_le_bytes());
+    }
+    let cluster = |index: usize| (ALLOC_OFFSET + index) * CLUSTER_SIZE;
+    let mut root = ps2_entry(0x8427, root_entries, 0, ".");
+    root.extend(ps2_entry(0xa426, 0, 0, ".."));
+    for (save, (directory_start, _)) in saves.iter().zip(&placed) {
+        root.extend(ps2_entry(0x8427, 3, *directory_start, save.directory));
+    }
+    bytes[cluster(root_start)..cluster(root_start) + root.len()].copy_from_slice(&root);
+    for (save, (directory_start, file_start)) in saves.iter().zip(&placed) {
+        let mut listing = ps2_entry(0x8427, 0, 0, ".");
+        listing.extend(ps2_entry(0xa426, 0, 0, ".."));
+        listing.extend(ps2_entry(0x8497, save.data.len(), *file_start, save.file));
+        bytes[cluster(*directory_start)..cluster(*directory_start) + listing.len()]
+            .copy_from_slice(&listing);
+        bytes[cluster(*file_start)..cluster(*file_start) + save.data.len()]
+            .copy_from_slice(save.data);
+    }
+    bytes
+}
+
+fn ps2(stream: &mut Stream, definition: &SaveGameDefinition) -> Vec<u8> {
+    let (directory, file) = ps2_names(&definition.identity.id).expect("filtered");
+    let size = definition.supported_save_sizes[0] as usize;
+    let mut data = vec![0u8; size];
+    stream.fill(&mut data);
+    match stream.byte() {
+        choice if choice % PS2_CARD_ONE_IN == 0 => {
+            let first = Ps2CardSave {
+                directory,
+                file,
+                data: &data,
+            };
+            if stream.byte() % 2 == 0 {
+                return ps2_card(&[first]);
+            }
+            // A second directory of the same game, so `<id>@<directory>` and unselected
+            // detection can resolve to a file that is not first on the card.
+            let second_directory = format!("{directory}B");
+            let mut second_data = vec![0u8; size];
+            stream.fill(&mut second_data);
+            let second = Ps2CardSave {
+                directory: &second_directory,
+                file,
+                data: &second_data,
+            };
+            ps2_card(&[first, second])
+        }
+        choice if choice % 2 == 1 => ps2_psv(directory, file, &data),
+        _ => ps2_psu(directory, file, &data),
+    }
+}
+
+/// How the game is selected: by plain id, by `<id>@<directory>` naming the card's first or second
+/// directory or a bogus one, or (PlayStation 2 only) not at all so detection picks the directory.
+fn selection(id: &str, directory: Option<&str>, choice: u8) -> Option<String> {
+    let Some(directory) = directory else {
+        return Some(id.to_string());
+    };
+    match choice % 5 {
+        0 => Some(id.to_string()),
+        1 => Some(format!("{id}@{directory}")),
+        2 => Some(format!("{id}@NO-SUCH-DIRECTORY")),
+        3 => Some(format!("{id}@{directory}B")),
+        _ => None,
     }
 }
 
@@ -273,6 +519,72 @@ fn card(stream: &mut Stream, id: &str) -> Vec<u8> {
     bytes
 }
 
+/// A 2560-byte Marvel vs. Capcom 2 Visual Memory System (VMS) file.
+/// It has one icon, no eyecatch, and 1832 data bytes.
+/// Its game checksum is valid unless a data bit breaks it.
+fn vms_file(stream: &mut Stream) -> Vec<u8> {
+    let mut file = vec![0u8; VMS_BLOCKS * VMU_BLOCK];
+    stream.fill(&mut file[0x80..]);
+    file[..0x40].fill(0);
+    file[..13].copy_from_slice(b"MVS.C2_SYSTEM");
+    file[0x40..0x42].copy_from_slice(&1u16.to_le_bytes());
+    file[0x42..0x48].fill(0);
+    file[0x48..0x4c].copy_from_slice(&1832u32.to_le_bytes());
+    if stream.byte() % 8 != 0 {
+        file[0x9a4..0x9a8].fill(0);
+        let (mut words, mut sum) = (0u32, 0u32);
+        for pair in file[0x280..0x9a8].chunks_exact(2) {
+            words = words.wrapping_add(u32::from(u16::from_le_bytes([pair[0], pair[1]])));
+            sum = sum.wrapping_add(u32::from(pair[0]) + u32::from(pair[1]));
+        }
+        let checksum = (words & 0xffff) | ((sum & 0xffff) << 16);
+        file[0x9a4..0x9a8].copy_from_slice(&checksum.to_le_bytes());
+    }
+    file
+}
+
+/// A VMU image holding the file in a descending block chain, or a word-swapped `.dci` export.
+fn dreamcast(stream: &mut Stream) -> Vec<u8> {
+    let name = DREAMCAST_NAMES[usize::from(stream.byte()) % DREAMCAST_NAMES.len()];
+    let file = vms_file(stream);
+    if stream.byte() & 1 == 0 {
+        let mut bytes = vec![0u8; 0x20];
+        bytes[0] = 0x33;
+        bytes[4..16].copy_from_slice(name);
+        bytes[0x18..0x1a].copy_from_slice(&(VMS_BLOCKS as u16).to_le_bytes());
+        bytes.extend(
+            file.chunks_exact(4)
+                .flat_map(|word| word.iter().rev().copied()),
+        );
+        return bytes;
+    }
+    let mut image = vec![0u8; VMU_BLOCKS * VMU_BLOCK];
+    let root = 0xff * VMU_BLOCK;
+    image[root..root + 16].fill(0x55);
+    for (offset, value) in [(0x46, 254u16), (0x48, 1), (0x4a, 253), (0x4c, 13)] {
+        image[root + offset..root + offset + 2].copy_from_slice(&value.to_le_bytes());
+    }
+    let first = 100 + usize::from(stream.byte()) % 100;
+    let entry = 253 * VMU_BLOCK + usize::from(stream.byte() % 16) * 0x20;
+    image[entry] = 0x33;
+    image[entry + 2..entry + 4].copy_from_slice(&(first as u16).to_le_bytes());
+    image[entry + 4..entry + 16].copy_from_slice(name);
+    image[entry + 0x18..entry + 0x1a].copy_from_slice(&(VMS_BLOCKS as u16).to_le_bytes());
+    for part in 0..VMS_BLOCKS {
+        let block = first - part;
+        image[block * VMU_BLOCK..(block + 1) * VMU_BLOCK]
+            .copy_from_slice(&file[part * VMU_BLOCK..(part + 1) * VMU_BLOCK]);
+        let next = if part + 1 == VMS_BLOCKS {
+            0xfffau16
+        } else {
+            (block - 1) as u16
+        };
+        let fat = 254 * VMU_BLOCK + block * 2;
+        image[fat..fat + 2].copy_from_slice(&next.to_le_bytes());
+    }
+    image
+}
+
 fn no_op_edits(document: &rom_weaver_core::save::SaveDocument) -> Vec<SaveEdit> {
     document
         .fields
@@ -305,7 +617,7 @@ fn run(registry: &SaveGameRegistry, definition: &SaveGameDefinition, input: Save
         registry.detect(&input),
         "detect must be deterministic"
     );
-    let len = input.bytes.len();
+    let file_len = input.bytes.len();
     // The selected game is always parsed, even when detection rejects the bytes.
     let mut identities = vec![definition.identity.clone()];
     identities.extend(
@@ -319,6 +631,11 @@ fn run(registry: &SaveGameRegistry, definition: &SaveGameDefinition, input: Save
         let Ok(document) = registry.parse(&input, &identity) else {
             continue;
         };
+        // A wrapper (a Dreamcast VMU or a PlayStation 2 export) holds the save as a part of the
+        // file; without a selection, the identity picks which save of it is read.
+        let selection = input.selected_game.as_deref().unwrap_or(&identity.id);
+        let len = unwrap_save_container_for(&input.bytes, Some(selection))
+            .map_or(file_len, |(_, save)| save.len());
         assert_eq!(document.save_size as usize, len);
         assert!(
             document
@@ -349,13 +666,24 @@ fn run(registry: &SaveGameRegistry, definition: &SaveGameDefinition, input: Save
         {
             assert_eq!(
                 bytes.len(),
-                len,
+                file_len,
                 "edit changed the length for {}",
                 identity.id
             );
         }
     }
 }
+
+unsafe extern "C" {
+    /// Provided by the sanitizer runtime that `cargo fuzz` links in.
+    fn __sanitizer_purge_allocator();
+}
+
+/// Inputs between allocator purges. AddressSanitizer (ASan) keeps freed memory in its quarantine.
+/// That memory counts toward the fuzzer's 1 GiB resident set size (RSS) limit. Purging releases
+/// it, so a PlayStation 2 card or large save cannot exceed the limit.
+const PURGE_EVERY: usize = 16;
+static EXECS: AtomicUsize = AtomicUsize::new(0);
 
 static CATALOG: OnceLock<(SaveGameRegistry, Vec<SaveGameDefinition>)> = OnceLock::new();
 
@@ -373,6 +701,10 @@ fuzz_target!(|data: &[u8]| {
             .collect();
         (registry, definitions)
     });
+    if EXECS.fetch_add(1, Ordering::Relaxed) % PURGE_EVERY == 0 {
+        // SAFETY: the sanitizer runtime has no preconditions for this call.
+        unsafe { __sanitizer_purge_allocator() };
+    }
     assert!(
         !definitions.is_empty(),
         "no container save games are registered"
@@ -387,10 +719,13 @@ fuzz_target!(|data: &[u8]| {
         at: 2,
         state: seed,
     };
+    let directory = ps2_names(&definition.identity.id).map(|(directory, _)| directory);
     let mut bytes = match kind_of(&definition.identity.id).expect("filtered") {
         Kind::Pak => pak(&mut stream),
         Kind::Saturn => saturn(&mut stream),
         Kind::Card => card(&mut stream, &definition.identity.id),
+        Kind::Dreamcast => dreamcast(&mut stream),
+        Kind::Ps2 => ps2(&mut stream, definition),
     };
     // Mutate the skeleton with the remaining bytes as (offset, xor) triples.
     let rest = data.get(stream.at.min(data.len())..).unwrap_or(&[]);
@@ -398,9 +733,10 @@ fuzz_target!(|data: &[u8]| {
         let offset = usize::from(u16::from_le_bytes([triple[0], triple[1]])) % bytes.len();
         bytes[offset] ^= triple[2];
     }
+    let selected_game = selection(&definition.identity.id, directory, data[2]);
     let input = SaveDetectionInput {
         bytes,
-        selected_game: Some(definition.identity.id.clone()),
+        selected_game,
         rom_sha1: None,
     };
     run(registry, definition, input);

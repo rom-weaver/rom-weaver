@@ -131,6 +131,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             empty_if_no_signature: false,
         });
     }
+    game.runtime.verifies_checksums = true;
     game.runtime.layout = Some(layout::Layout { groups });
     let failure = runtime::Failure {
         code: "save_checksum".into(),

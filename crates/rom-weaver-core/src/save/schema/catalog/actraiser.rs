@@ -341,6 +341,7 @@ fn game(id: &str, region: &str, shift: usize) -> GameDefinition {
             "Edits Master HP, level, MP, lives, magic, items, Angel HP and SP, area progression, scores, and options for {region}. Level edits update the regional next-level experience value; equipped magic, area progression, and Death Heim edits update their linked flag bytes. Angel HP and SP cannot exceed their stored maximums. Scores are absent when any score byte is not decimal. Names and city statistics are omitted. Select the save's region explicitly."
         ),
         runtime: runtime::Runtime {
+            verifies_checksums: true,
             recognition: Some(runtime::Recognition {
                 checks: vec![check.clone()],
                 reasons: vec![SaveRecognitionReason::ChecksumValid],

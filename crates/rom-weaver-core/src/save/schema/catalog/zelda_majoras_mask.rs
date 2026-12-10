@@ -577,6 +577,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             fields: fields(0),
             description: "Edits core progress, equipment, quantities, items, masks, bottles, songs and owl statues in one file of 128 KiB Europe/USA FlashRAM, canonical or with each 32-bit word reversed as real dumps store it. Prefers the owl save area when it holds a valid file, otherwise the main save area, and repairs that copy's checksum. Other files and unexposed event flags remain unchanged. Japanese and GameCube saves are unsupported. Requires a game-made template.".into(),
             runtime: runtime::Runtime {
+ verifies_checksums: true,
                 logical_size: Some(LOGICAL_SIZE),
                 layout: Some(layout::Layout { groups: vec![layout::Group {
                     id: "file".into(), logical_offset: 0, logical_length: LOGICAL_SIZE,

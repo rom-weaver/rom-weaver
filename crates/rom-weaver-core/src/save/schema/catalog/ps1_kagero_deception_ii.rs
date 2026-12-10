@@ -62,6 +62,7 @@ fn integrity(game: &mut GameDefinition, base: usize) {
         warning: None,
     };
     playstation_card::register_check(game, check);
+    game.runtime.verifies_checksums = true;
     for frame in 0..FRAMES {
         let start = base + PAYLOAD + frame * FRAME_SIZE;
         playstation_card::store_checksum(

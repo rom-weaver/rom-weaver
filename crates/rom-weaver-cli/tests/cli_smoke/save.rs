@@ -1,5 +1,10 @@
 use super::shared::*;
 
+#[allow(dead_code)] // quality-reason: the shared builder also serves tests that read real saves
+#[path = "../../../rom-weaver-core/tests/unit/ps2_fixtures.rs"]
+mod ps2_fixtures;
+use rom_weaver_core::SaveContainerKind;
+
 const SIGNATURE: u32 = 0x0801_2025;
 
 fn checksum(data: &[u8]) -> u16 {
@@ -194,9 +199,7 @@ fn save_set_repairs_rondo_bcd_and_preserves_other_bram_records() {
     assert_eq!(fs::read(source.path()).unwrap(), original);
 }
 
-#[test]
-fn save_set_preserves_ps1_card_wrappers_and_other_blocks() {
-    let temp = setup_temp_dir();
+fn rayman_ps1_card() -> Vec<u8> {
     let mut card = vec![0xa5; 0x20000];
     card[..0x80].fill(0);
     card[..2].copy_from_slice(b"MC");
@@ -211,6 +214,13 @@ fn save_set_preserves_ps1_card_wrappers_and_other_blocks() {
     card[0x6000..0x8000].fill(0);
     card[0x6000..0x6004].copy_from_slice(&[b'S', b'C', 0x11, 1]);
     card[0x6200] = 1;
+    card
+}
+
+#[test]
+fn save_set_preserves_ps1_card_wrappers_and_other_blocks() {
+    let temp = setup_temp_dir();
+    let card = rayman_ps1_card();
     for (name, magic, header_size) in [
         ("raw.mcr", b"".as_slice(), 0),
         ("dexdrive.gme", b"123-456-STD".as_slice(), 0xf40),
@@ -481,10 +491,9 @@ fn save_goemon_2_edits_repair_the_slot_crc_and_preserve_other_records() {
         ],
         0,
     );
-    // The CRC is a closure rule, so the schema reports no declarative checksums.
     assert_eq!(
         report["details"]["save_editor"]["document"]["integrity"]["state"],
-        "valid_with_warnings"
+        "valid"
     );
     // Human output reads the state as words; the JSON above keeps the slug.
     let human = String::from_utf8(command_stdout(
@@ -498,8 +507,39 @@ fn save_goemon_2_edits_repair_the_slot_crc_and_preserve_other_records() {
         0,
     ))
     .unwrap();
-    assert!(human.contains("Valid with warnings"), "{human}");
+    assert!(human.contains("Valid"), "{human}");
+    assert!(!human.contains("Valid with warnings"), "{human}");
     assert!(!human.contains("valid_with_warnings"), "{human}");
+}
+
+#[test]
+fn save_set_prints_wrapper_warnings_in_text_mode() {
+    let temp = setup_temp_dir();
+    let source = temp.child("card.mem");
+    let output = temp.child("edited.mem");
+    let mut wrapped = vec![0x5a; 0x40];
+    wrapped[..4].copy_from_slice(b"VgsM");
+    wrapped.extend(rayman_ps1_card());
+    fs::write(source.path(), wrapped).unwrap();
+    let result = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args([
+            "save",
+            "set",
+            source.to_str().unwrap(),
+            "lives=99",
+            "--game",
+            "rayman-usa-block-3",
+            "--output",
+            output.to_str().unwrap(),
+        ])
+        .assert()
+        .code(0);
+    let stderr = String::from_utf8_lossy(&result.get_output().stderr).into_owned();
+    assert!(
+        stderr.contains("warning: the save is inside a "),
+        "{stderr}"
+    );
 }
 
 #[test]
@@ -671,6 +711,39 @@ fn save_identify_supports_stable_json_and_human_output() {
     .unwrap();
     assert!(human.contains("Pokémon Emerald"));
     assert!(human.contains("Active save slot"));
+}
+
+#[test]
+fn save_identify_reports_an_unknown_game_as_unrecognized_while_inspect_fails() {
+    let temp = setup_temp_dir();
+    let save = write_fixture(&temp);
+    let json = run_single_json_event(
+        &[
+            "save",
+            "identify",
+            save.to_str().unwrap(),
+            "--game",
+            "no-such-game",
+            "--json",
+        ],
+        2,
+    );
+    assert_eq!(json["status"], "unsupported");
+    assert_eq!(json["error"]["code"], "operation.unsupported");
+    let details = &json["details"]["save_editor"];
+    assert!(details["document"].is_null(), "{details}");
+    let inspect = run_single_json_event(
+        &[
+            "save",
+            "inspect",
+            save.to_str().unwrap(),
+            "--game",
+            "no-such-game",
+            "--json",
+        ],
+        1,
+    );
+    assert_eq!(inspect["status"], "failed");
 }
 
 #[test]
@@ -1741,4 +1814,43 @@ fn save_export_schema_requires_the_save_operand_as_a_usage_error() {
         .expect("usage line")
         .to_string();
     assert!(usage.contains("<SAVE>"), "{usage}");
+}
+
+/// A card whose first catalog file is a garbage Grandia save, followed by a valid Final Fantasy X save.
+fn card_with_garbage_before_ffx() -> Vec<u8> {
+    const GARBAGE: &str = "BESLES-50498G02";
+    const FFX: &str = "BASLUS-20312FF090601";
+    let mut valid: Vec<u8> = (0..0x64f8usize)
+        .map(|index| (index * 31 + 7) as u8)
+        .collect();
+    for offset in [0x64f4, 0x1a] {
+        valid[offset..offset + 2].copy_from_slice(&[0xa2, 0x25]);
+    }
+    ps2_fixtures::build(
+        ps2_fixtures::Container::CardRaw,
+        &[
+            (GARBAGE, vec![(GARBAGE, vec![0x5a; 3000])]),
+            (FFX, vec![(FFX, valid)]),
+        ],
+    )
+}
+
+#[test]
+fn unselected_save_commands_read_the_directory_detection_chose() {
+    let temp = setup_temp_dir();
+    let path = temp.child("ffx.ps2");
+    fs::write(path.path(), card_with_garbage_before_ffx()).expect("card fixture");
+    let path = path.to_str().unwrap();
+    let inspect = |extra: &[&str]| {
+        let mut args = vec!["save", "inspect", path, "--json"];
+        args.extend_from_slice(extra);
+        run_single_json_event(&args, 0)["details"]["save_editor"]["raw_offset"].clone()
+    };
+    let unselected = inspect(&[]);
+    let selected = inspect(&["--game", "final-fantasy-x-ps2"]);
+    assert_eq!(unselected, selected);
+    let identify = run_single_json_event(&["save", "identify", path, "--json"], 0);
+    let details = &identify["details"]["save_editor"];
+    assert_eq!(details["container"]["kind"], "ps2_memory_card");
+    assert_eq!(details["save_size"], 0x64f8);
 }

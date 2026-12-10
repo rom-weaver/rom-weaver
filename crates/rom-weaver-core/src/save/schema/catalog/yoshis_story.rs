@@ -141,6 +141,7 @@ fn game(region: Region) -> GameDefinition {
         warning: None,
     };
     let runtime = runtime::Runtime {
+        verifies_checksums: true,
         checks: vec![checksum_check.clone()],
         after_edit: vec![Store {
             when: None,

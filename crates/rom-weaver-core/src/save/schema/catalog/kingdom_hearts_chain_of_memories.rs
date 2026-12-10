@@ -70,6 +70,7 @@ fn integrity(
     checksum: usize,
     when: Option<rules::Condition>,
 ) {
+    game.runtime.verifies_checksums = true;
     game.runtime.checks.push(rules::Check {
         when: when.clone(),
         assert: rules::Condition::new(move |bytes| {
