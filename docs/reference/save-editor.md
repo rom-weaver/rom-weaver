@@ -228,12 +228,12 @@ Every title in the default registry, as reported by `save list-games`. A profile
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
-| Dragon Ball Z: Budokai Tenkaichi 2 (Wii) | 2 | Yes |
+| Dragon Ball Z: Budokai Tenkaichi 2 (Wii) | 2 | No |
 | Muramasa: The Demon Blade | 1 | Yes |
 | Super Mario Galaxy | 1 | Yes |
 | Super Mario Galaxy 2 | 1 | Yes |
-| Super Smash Bros. Brawl | 2 | Yes |
-| The Legend of Zelda: Twilight Princess (Wii) | 1 | Yes |
+| Super Smash Bros. Brawl | 2 | No |
+| The Legend of Zelda: Twilight Princess (Wii) | 1 | No |
 
 ### Nintendo 3DS
 
@@ -270,9 +270,9 @@ Every title in the default registry, as reported by `save list-games`. A profile
 
 ### PlayStation 2
 
-Each profile edits one file of a save, or for .hack the system file joined with the twelve slot files. Containers are a memory card (`.ps2`, with or without ECC), `.psu`, and a PS2 `.psv`. A card, `.psu`, or `.psv` is rewritten in place and a card's ECC is recomputed. A PS2 `.psv` keeps its stored signature, which this editor cannot recompute, so it warns that an edited file needs re-signing.
+Each profile edits one file of a save. For .hack, it edits the system file joined with the twelve slot files. Containers are a memory card (`.ps2`, with or without ECC error-correction codes), `.psu`, and a PS2 `.psv`. A card, `.psu`, or `.psv` is rewritten in place. A card's ECC is recomputed. A PS2 `.psv` keeps its stored signature, which this editor cannot recompute. An edited file therefore needs re-signing, and the editor warns about it.
 
-An unselected container lists every catalog game that has a complete save in it, and a single match opens without a choice. A card that holds one game in several slot directories lists one candidate per directory, as `GAME_ID@DIRECTORY`. `--game GAME_ID@DIRECTORY` selects that directory, and a plain `GAME_ID` selects the first. An unknown directory is an error that lists the available ones.
+An unselected container lists every catalog game that has a complete save in it. A single match opens without a choice. A card that holds one game in several slot directories lists one candidate per directory, as `GAME_ID@DIRECTORY`. `--game GAME_ID@DIRECTORY` selects that directory. A plain `GAME_ID` selects the first. An unknown directory is an error that lists the available ones.
 
 | Game | Profiles |
 | --- | ---: |
@@ -384,7 +384,7 @@ Generation IV uses the block layout and stored game version after both save-bloc
 - Generation I checks its complemented byte checksum, packed-decimal values, and inventory markers. Edits preserve the box storage and other bytes outside the edited fields and checksum.
 - Generation II checks primary and backup additive checksums. Edits need both copies to pass.
 - Generation III checks all 14 sections. It changes only the active slot and each affected section checksum.
-- Generation IV checks redundant copies, block footers, counters, signatures, sizes, and CRC-16 values.
+- Generation IV checks redundant copies, block footers, counters, signatures, sizes, and CRC-16 (cyclic redundancy check) checksums.
 - Generation V repairs each changed block checksum, its table entry, and the checksum table itself. Other bytes, including backup storage, stay unchanged. Invalid primary checksums block editing.
 - Super Mario World rewrites both copies of each edited file and preserves unedited files. One valid copy can repair its damaged twin.
 - Zelda checks three primary files and their duplicate copies. It rewrites both copies only for an edited file.
@@ -402,7 +402,9 @@ Some profiles of Super Mario World, The Legend of Zelda: A Link to the Past, Sup
 
 The catalog has fresh generation for these profiles:
 
+- Super Mario World (original definition)
 - File 1 of Super Mario World
+- A Link to the Past (original definition)
 - File 1 of A Link to the Past
 - Super Mario 64 Mario A
 - Mario Kart 64
@@ -410,7 +412,7 @@ The catalog has fresh generation for these profiles:
 
 Every other catalog profile requires a template.
 
-Each of the two titles has two generation choices that write identical bytes. The browser shows one card per game, with one button per file of a multi-file save (**File 1**, **File 2**, and so on). A game that has only per-file profiles shows its name and those buttons:
+Super Mario World and A Link to the Past each have two generation choices that write identical bytes. The browser shows one card per game, with one button per file of a multi-file save (**File 1**, **File 2**, and so on). A game that has only per-file profiles shows its name and those buttons:
 
 | Browser choice | Game ID                                                              | Editable properties                                                                                                      |
 | -------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -441,7 +443,7 @@ The original game families retain automatic recognition. These additional famili
 - Sega Saturn: Shining Force III and Shining the Holy Ark.
 - PlayStation: Tekken 2 and Tekken 3.
 
-The GameCube, Wii, PSP, and Dreamcast titles in [Games by platform](#games-by-platform) marked **Yes** are also recognized unselected, by game and maker code or by signature and checksums. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Theatrhythm Curtain Call and Rogue Legacy have no signature and need a game selection.
+The GameCube, PSP, and Dreamcast titles in [Games by platform](#games-by-platform) marked **Yes** are also recognized unselected, as are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Theatrhythm Curtain Call and Rogue Legacy have no signature and need a game selection.
 
 A file can hold several slots of one game, such as two filled Shining the Holy Ark files or both Majora's Mask files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
@@ -473,7 +475,7 @@ The editor removes these wrappers before recognition and puts them back on outpu
 | DexDrive memory card              | `.gme`         | 3904-byte header, 128 KiB raw card                          | None                 |
 | Virtual Game Station memory card  | `.mem`, `.vgs` | 64-byte header, 128 KiB raw card                            | None                 |
 | PS3 PlayStation save              | `.psv`         | 132-byte header, one save of 8 KiB blocks                   | Recomputed on output |
-| Dreamcast VMU                     | `.bin`, `.dci` | 128 KiB VMU image, or a single-file export with reversed words | File CRC recomputed |
+| Dreamcast VMU (Visual Memory Unit) | `.bin`, `.dci` | 128 KiB VMU image, or a single-file export with reversed words | File CRC checksum recomputed |
 | GameCube card file                | `.gci`         | 0x40-byte directory entry, then 0x2000-byte blocks          | None                 |
 | PSP PlayStation memory card       | `.vmp`         | 128-byte header, 128 KiB raw card                           | Recomputed on output |
 | PS2 memory card                   | `.ps2`         | 8 MiB card, with or without ECC                             | ECC recomputed       |
