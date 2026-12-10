@@ -234,13 +234,37 @@ fn a_second_save_of_the_game_is_reported_and_left_alone() {
     );
     let (found, inner) = unwrap_save_container_for(&outer, Some(GAME)).unwrap();
     assert_eq!(inner, save_bytes());
-    assert_eq!(found.warnings().len(), 1);
+    assert_eq!(
+        found.warnings(),
+        [format!(
+            "the file holds 1 other save of this game; only \"{DIRECTORY}\" is edited and the other is untouched (select \"{GAME}@<directory>\" to edit another)"
+        )]
+    );
     let mut edited = inner.clone();
     edited[0x20] ^= 1;
     let output = found.wrap(&edited).unwrap();
     // Putting the original bytes back restores the whole card, so the second save never changed.
     let (after, _) = unwrap_save_container_for(&output, Some(GAME)).unwrap();
     assert_eq!(after.wrap(&inner).unwrap(), outer);
+}
+
+#[test]
+fn two_other_saves_are_reported_in_the_plural() {
+    let outer = ps2_fixtures::build(
+        Container::CardEcc,
+        &[
+            (DIRECTORY, files(&save_bytes())),
+            ("BASLUS-20265B", files(&other_save())),
+            ("BASLUS-20265C", files(&other_save())),
+        ],
+    );
+    let (found, _) = unwrap_save_container_for(&outer, Some(GAME)).unwrap();
+    assert_eq!(
+        found.warnings(),
+        [format!(
+            "the file holds 2 other saves of this game; only \"{DIRECTORY}\" is edited and the others are untouched (select \"{GAME}@<directory>\" to edit another)"
+        )]
+    );
 }
 
 const SECOND_DIRECTORY: &str = "BASLUS-20265B";

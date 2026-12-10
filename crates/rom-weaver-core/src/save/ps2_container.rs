@@ -169,9 +169,13 @@ fn select_save(
         .collect();
     let mut warnings = Vec::new();
     if !others.is_empty() {
-        let noun = if others.len() == 1 { "save" } else { "saves" };
+        let (noun, untouched) = if others.len() == 1 {
+            ("save", "the other is untouched")
+        } else {
+            ("saves", "the others are untouched")
+        };
         warnings.push(format!(
-            "the file holds {} other {noun} of this game; only \"{}\" is edited and the others are untouched (select \"{}@<directory>\" to edit another)",
+            "the file holds {} other {noun} of this game; only \"{}\" is edited and {untouched} (select \"{}@<directory>\" to edit another)",
             others.len(),
             file.directory,
             row.game
