@@ -1,6 +1,7 @@
 //! Every PlayStation 2 catalog game against the real Game Tools Collection saves
 //! (revision ea24938c403e5e6b54a14d701b791f654080faa5) in each container, plus damaged
-//! inputs. The real-save tests return early when the external save set is absent.
+//! inputs. The real-save tests are ignored; run them with `GTC_SAVES_DIR` set to the collection's
+//! `tests/saves` directory and `--include-ignored`.
 
 use super::ps2_fixtures::{self, Container};
 use super::*;
@@ -247,11 +248,9 @@ fn check_save(id: &str, path: &std::path::Path, every_field: bool) {
 }
 
 #[test]
+#[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
 fn real_saves_load_edit_and_round_trip() {
-    let Some(saves) = ps2_fixtures::saves_dir() else {
-        // quality-reason: the Game Tools Collection saves are an external fixture set kept outside the repository.
-        return;
-    };
+    let saves = ps2_fixtures::saves_dir();
     for (id, folder) in GAMES {
         let mut loaded = 0;
         let mut seen_kinds = Vec::new();
@@ -351,11 +350,9 @@ fn dot_hack_guarded(inner: &[u8]) -> Vec<usize> {
 }
 
 #[test]
+#[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
 fn a_bad_checksum_is_rejected_and_never_edited() {
-    let Some(saves) = ps2_fixtures::saves_dir() else {
-        // quality-reason: the Game Tools Collection saves are an external fixture set kept outside the repository.
-        return;
-    };
+    let saves = ps2_fixtures::saves_dir();
     let registry = SaveGameRegistry::default();
     let hacks = GAMES
         .iter()

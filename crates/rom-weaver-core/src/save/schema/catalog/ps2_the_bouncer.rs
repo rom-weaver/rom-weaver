@@ -1,4 +1,4 @@
-use super::ps2_checksum::{at, stored_checksum};
+use super::ps2_checksum::{StoredChecksum, at, stored_checksum};
 use super::rules::Condition;
 use super::*;
 
@@ -16,7 +16,6 @@ const SLOT_SIZE: usize = 0x400;
 const SAVE_SIZE: usize = SLOTS * SLOT_SIZE;
 const CHECKSUM_OFFSET: usize = 0x2c;
 const CHECKSUM_END: usize = 0x1e0;
-const POLYNOMIAL: u32 = 0x04c1_1db7;
 const CHARACTERS: [(&str, &str, usize); 3] = [
     ("sion", "Sion Barzahd", 0x148),
     ("volt", "Volt Krueger", 0x150),
@@ -105,32 +104,15 @@ const UNLOCKED: [(&str, &str, usize, u8); 25] = [
     ("costume_msf_kou", "Costume: MSF Kou", 0x103, 4),
 ];
 
-fn crc_table() -> [u32; 256] {
-    let mut table = [0u32; 256];
-    for (index, entry) in table.iter_mut().enumerate() {
-        let mut value = (index as u32) << 24;
-        for _ in 0..8 {
-            value = if value & 0x8000_0000 != 0 {
-                (value << 1) ^ POLYNOMIAL
-            } else {
-                value << 1
-            };
-        }
-        *entry = value;
-    }
-    table
-}
-
 fn slot_checksum(slot: &[u8]) -> u32 {
-    let table = crc_table();
-    let mut crc = 0xffff_ffffu32;
-    for (offset, byte) in slot[..CHECKSUM_END].iter().enumerate() {
-        if !(CHECKSUM_OFFSET..CHECKSUM_OFFSET + 4).contains(&offset) {
-            let index = (u32::from(*byte) ^ (crc >> 24)) & 0xff;
-            crc = (crc << 8) ^ table[index as usize];
-        }
-    }
-    !crc
+    let stored = CHECKSUM_OFFSET..CHECKSUM_OFFSET + 4;
+    crc32_bzip2(
+        slot[..CHECKSUM_END]
+            .iter()
+            .enumerate()
+            .filter(|(offset, _)| !stored.contains(offset))
+            .map(|(_, byte)| *byte),
+    )
 }
 
 fn slot_in_use(base: usize) -> Condition {
@@ -187,9 +169,11 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         game.fields.extend(fields);
         stored_checksum(
             &mut game,
-            format!("The Bouncer slot {number} checksum is invalid"),
-            Some(in_use),
-            at(base + CHECKSUM_OFFSET, Storage::U32Le),
+            StoredChecksum::new(
+                format!("The Bouncer slot {number} checksum is invalid"),
+                at(base + CHECKSUM_OFFSET, Storage::U32Le),
+            )
+            .when(in_use),
             move |bytes| i64::from(slot_checksum(&bytes[base..base + SLOT_SIZE])),
         );
     }

@@ -1,4 +1,4 @@
-use super::ps2_checksum::{at, stored_checksum};
+use super::ps2_checksum::{StoredChecksum, at, stored_checksum};
 use super::rules::Condition;
 use super::*;
 
@@ -68,9 +68,10 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     }
     stored_checksum(
         &mut game,
-        "the TimeSplitters 2 checksum is invalid".into(),
-        None,
-        at(CHECKSUM_OFFSET, Storage::U32Le),
+        StoredChecksum::new(
+            "the TimeSplitters 2 checksum is invalid",
+            at(CHECKSUM_OFFSET, Storage::U32Le),
+        ),
         |bytes| i64::from(crc32(&bytes[CHECKSUM_START..CHECKSUM_OFFSET])),
     );
     build(vec![game], BTreeMap::new(), true)

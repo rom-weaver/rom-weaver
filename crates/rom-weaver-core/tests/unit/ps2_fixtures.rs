@@ -49,65 +49,96 @@ const ALLOC_OFFSET: usize = 41;
 const IFC_CLUSTER: usize = 8;
 const FAT_FIRST: usize = 9;
 
-fn card(ecc: bool, directories: &[(&str, Files)]) -> Vec<u8> {
-    let raw_page = 512 + if ecc { 16 } else { 0 };
-    let mut bytes = vec![0u8; CLUSTERS * 2 * raw_page];
-    let mut fat = vec![0x7fff_ffffu32; CLUSTERS];
-    let mut next_cluster = 0usize;
-    let mut allocate = |clusters: usize, fat: &mut Vec<u32>| {
-        let start = next_cluster;
+/// A page of an allocatable cluster: the cluster, the page within it, and the 512 data bytes.
+type ClusterPage = (usize, usize, Vec<u8>);
+
+/// The FAT and the pages of the root directory, the save directories, and their files.
+#[derive(Default)]
+struct Layout {
+    fat: Vec<u32>,
+    next_cluster: usize,
+    pages: Vec<ClusterPage>,
+}
+
+impl Layout {
+    fn new() -> Self {
+        Self {
+            fat: vec![0x7fff_ffff; CLUSTERS],
+            ..Self::default()
+        }
+    }
+
+    /// Chains `clusters` clusters in the FAT and returns the first.
+    fn allocate(&mut self, clusters: usize) -> usize {
+        let start = self.next_cluster;
         for offset in 0..clusters {
-            fat[start + offset] = if offset + 1 == clusters {
+            self.fat[start + offset] = if offset + 1 == clusters {
                 0xffff_ffff
             } else {
                 0x8000_0000 | (start + offset + 1) as u32
             };
         }
-        next_cluster += clusters;
+        self.next_cluster += clusters;
         start
-    };
-    let mut pages: Vec<(usize, usize, Vec<u8>)> = Vec::new();
+    }
+
+    /// Puts each page of `pages` into consecutive pages of the chain starting at `start`.
+    fn place(&mut self, start: usize, pages: Vec<Vec<u8>>) {
+        for (index, page) in pages.into_iter().enumerate() {
+            self.pages.push((start + index / 2, index % 2, page));
+        }
+    }
+
+    fn add_file(&mut self, file: &str, data: &[u8]) -> Vec<u8> {
+        let data_start = self.allocate(data.len().div_ceil(1024));
+        let pages = data
+            .chunks(512)
+            .map(|chunk| {
+                let mut page = chunk.to_vec();
+                page.resize(512, 0);
+                page
+            })
+            .collect();
+        self.place(data_start, pages);
+        entry_page(0x8497, data.len(), data_start, file)
+    }
+
+    /// Adds the directory's files and its own entry pages, and returns its root entry.
+    fn add_directory(&mut self, name: &str, files: &Files) -> Vec<u8> {
+        let entries = 2 + files.len();
+        let start = self.allocate(entries.div_ceil(2));
+        let mut pages = dot_entries();
+        for (file, data) in files {
+            pages.push(self.add_file(file, data));
+        }
+        self.place(start, pages);
+        entry_page(0x8427, entries, start, name)
+    }
+}
+
+fn dot_entries() -> Vec<Vec<u8>> {
+    vec![
+        entry_page(0x8427, 0, 0, "."),
+        entry_page(0xa426, 0, 0, ".."),
+    ]
+}
+
+fn layout(directories: &[(&str, Files)]) -> Layout {
+    let mut layout = Layout::new();
     let root_entries = 2 + directories.len();
-    let root = allocate(root_entries.div_ceil(2), &mut fat);
+    let root = layout.allocate(root_entries.div_ceil(2));
     let mut root_pages = vec![
         entry_page(0x8427, root_entries, 0, "."),
         entry_page(0xa426, 0, 0, ".."),
     ];
     for (name, files) in directories {
-        let entries = 2 + files.len();
-        let start = allocate(entries.div_ceil(2), &mut fat);
-        root_pages.push(entry_page(0x8427, entries, start, name));
-        let mut dir_pages = vec![
-            entry_page(0x8427, 0, 0, "."),
-            entry_page(0xa426, 0, 0, ".."),
-        ];
-        for (file, data) in files {
-            let data_start = allocate(data.len().div_ceil(1024), &mut fat);
-            dir_pages.push(entry_page(0x8497, data.len(), data_start, file));
-            for (index, chunk) in data.chunks(512).enumerate() {
-                let mut page = chunk.to_vec();
-                page.resize(512, 0);
-                pages.push((data_start + index / 2, index % 2, page));
-            }
-        }
-        for (index, page) in dir_pages.into_iter().enumerate() {
-            pages.push((start + index / 2, index % 2, page));
-        }
+        root_pages.push(layout.add_directory(name, files));
     }
-    for (index, page) in root_pages.into_iter().enumerate() {
-        pages.push((root + index / 2, index % 2, page));
-    }
-    let put = |bytes: &mut Vec<u8>, cluster: usize, page: usize, data: &[u8]| {
-        let offset = (cluster * 2 + page) * raw_page;
-        bytes[offset..offset + 512].copy_from_slice(data);
-        if ecc {
-            let trailer = ecc_trailer(data);
-            bytes[offset + 512..offset + 528].copy_from_slice(&trailer);
-        }
-    };
-    for (cluster, page, data) in pages {
-        put(&mut bytes, ALLOC_OFFSET + cluster, page, &data);
-    }
+    layout.place(root, root_pages);
+    layout
+}
+
+fn superblock(ecc: bool) -> Vec<u8> {
     let mut superblock = vec![0u8; 512];
     superblock[..28].copy_from_slice(b"Sony PS2 Memory Card Format ");
     superblock[0x28..0x2a].copy_from_slice(&512u16.to_le_bytes());
@@ -119,32 +150,50 @@ fn card(ecc: bool, directories: &[(&str, Files)]) -> Vec<u8> {
     superblock[0x50..0x54].copy_from_slice(&(IFC_CLUSTER as u32).to_le_bytes());
     superblock[0x150] = 2;
     superblock[0x151] = 0x2a | u8::from(ecc);
-    put(&mut bytes, 0, 0, &superblock);
+    superblock
+}
+
+/// The two pages of the indirect FAT cluster: the FAT clusters' numbers, 128 per page.
+fn indirect_fat() -> [Vec<u8>; 2] {
+    let mut pages = [vec![0u8; 512], vec![0u8; 512]];
+    for index in 0..CLUSTERS / 256 {
+        let page = &mut pages[index / 128];
+        let slot = index % 128 * 4;
+        page[slot..slot + 4].copy_from_slice(&((FAT_FIRST + index) as u32).to_le_bytes());
+    }
+    pages
+}
+
+fn card(ecc: bool, directories: &[(&str, Files)]) -> Vec<u8> {
+    let raw_page = 512 + if ecc { 16 } else { 0 };
+    let mut bytes = vec![0u8; CLUSTERS * 2 * raw_page];
+    let put = |bytes: &mut Vec<u8>, cluster: usize, page: usize, data: &[u8]| {
+        let offset = (cluster * 2 + page) * raw_page;
+        bytes[offset..offset + 512].copy_from_slice(data);
+        if ecc {
+            bytes[offset + 512..offset + 528].copy_from_slice(&ecc_trailer(data));
+        }
+    };
+    let layout = layout(directories);
+    for (cluster, page, data) in &layout.pages {
+        put(&mut bytes, ALLOC_OFFSET + cluster, *page, data);
+    }
+    put(&mut bytes, 0, 0, &superblock(ecc));
+    let [first, second] = indirect_fat();
+    put(&mut bytes, IFC_CLUSTER, 0, &first);
+    put(&mut bytes, IFC_CLUSTER, 1, &second);
     let fat_clusters = CLUSTERS / 256;
-    let mut ifc = vec![0u8; 512];
-    for index in 0..fat_clusters.min(128) {
-        ifc[index * 4..index * 4 + 4].copy_from_slice(&((FAT_FIRST + index) as u32).to_le_bytes());
-    }
-    let mut ifc_second = vec![0u8; 512];
-    for index in 128..fat_clusters {
-        ifc_second[(index - 128) * 4..(index - 128) * 4 + 4]
-            .copy_from_slice(&((FAT_FIRST + index) as u32).to_le_bytes());
-    }
-    put(&mut bytes, IFC_CLUSTER, 0, &ifc);
-    put(&mut bytes, IFC_CLUSTER, 1, &ifc_second);
-    for (index, entry) in fat.iter().enumerate() {
+    for (index, entry) in layout.fat.iter().enumerate() {
         let cluster = FAT_FIRST + index / 256;
         let within = index % 256;
         let offset = (cluster * 2 + within / 128) * raw_page + within % 128 * 4;
         bytes[offset..offset + 4].copy_from_slice(&entry.to_le_bytes());
     }
     if ecc {
-        for cluster in FAT_FIRST..FAT_FIRST + fat_clusters {
-            for page in 0..2 {
-                let offset = (cluster * 2 + page) * raw_page;
-                let trailer = ecc_trailer(&bytes[offset..offset + 512]);
-                bytes[offset + 512..offset + 528].copy_from_slice(&trailer);
-            }
+        for page in FAT_FIRST * 2..(FAT_FIRST + fat_clusters) * 2 {
+            let offset = page * raw_page;
+            let trailer = ecc_trailer(&bytes[offset..offset + 512]);
+            bytes[offset + 512..offset + 528].copy_from_slice(&trailer);
         }
     }
     bytes
@@ -236,18 +285,11 @@ fn psv(directory: &(&str, Files)) -> Vec<u8> {
     header
 }
 
-/// The directory of the real Game Tools Collection saves, from `GTC_SAVES_DIR` or the
-/// repository's scratch checkout. `None` when it is not present.
-pub fn saves_dir() -> Option<PathBuf> {
-    const DEFAULT: &str = ".cache/agents/scratch/save-expand/gtc/repo/tests/saves";
-    if let Some(dir) = std::env::var_os("GTC_SAVES_DIR") {
-        return Some(PathBuf::from(dir)).filter(|dir| dir.is_dir());
-    }
-    // Linked worktrees sit several levels below the checkout that holds the cache.
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .map(|ancestor| ancestor.join(DEFAULT))
-        .find(|dir| dir.is_dir())
+/// The directory of the real Game Tools Collection saves, named by `GTC_SAVES_DIR`.
+pub fn saves_dir() -> PathBuf {
+    let dir = std::env::var_os("GTC_SAVES_DIR")
+        .expect("GTC_SAVES_DIR must name the Game Tools Collection tests/saves directory");
+    PathBuf::from(dir)
 }
 
 /// Every real PlayStation 2 `.ps2`, `.psu`, and `.psv` save in the Game Tools Collection folder

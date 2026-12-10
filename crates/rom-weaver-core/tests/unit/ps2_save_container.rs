@@ -1,6 +1,6 @@
 //! PlayStation 2 save containers: memory card images (with and without ECC), `.psu`, and
 //! PS2 `.psv`. Synthetic fixtures run everywhere; real Game Tools Collection saves
-//! (revision ea24938c403e5e6b54a14d701b791f654080faa5) are read from `ps2_fixtures::saves_dir`.
+//! (revision ea24938c403e5e6b54a14d701b791f654080faa5) are read from `GTC_SAVES_DIR` by the ignored tests.
 
 use super::ps2_fixtures::{self, Container};
 use super::*;
@@ -70,13 +70,13 @@ fn a_card_edit_changes_only_the_file_pages_and_their_ecc() {
         let changed: Vec<usize> = (0..outer.len())
             .filter(|&i| outer[i] != edited[i])
             .collect();
-        let page = changed[0] / 528 * 528;
-        let allowed = page..page
-            + if container == Container::CardEcc {
-                528
-            } else {
-                512
-            };
+        let stride = if container == Container::CardEcc {
+            528
+        } else {
+            512
+        };
+        let page = changed[0] / stride * stride;
+        let allowed = page..page + stride;
         assert!(
             changed.iter().all(|index| allowed.contains(index)),
             "{container:?}"
@@ -85,6 +85,86 @@ fn a_card_edit_changes_only_the_file_pages_and_their_ecc() {
         let (again, _) = unwrap_save_container_for(&edited, Some(GAME)).unwrap();
         inner[0x1000] ^= 0xff;
         assert_eq!(again.wrap(&inner).unwrap(), outer, "{container:?}");
+    }
+}
+
+/// Page 0 of the real memory card `007-agent-under-fire/playstation-2/usa.ps2` from the Game Tools
+/// Collection (revision ea24938c403e5e6b54a14d701b791f654080faa5): the card's superblock.
+const REAL_PAGE: &str = concat!(
+    "536f6e7920505332204d656d6f7279204361726420466f726d617420312e322e",
+    "302e30000000000000020200100000ff0020000029000000c71f000000000000",
+    "ff030000fe030000000000000000000008000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "00000000000000000000000000000000ffffffffffffffffffffffffffffffff",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "ffffffffffffffffffffffffffffffff022b0000000400000001000008000000",
+    "ffffffff000000000000000000000000411f00000000000000000000ffffffff",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+);
+const REAL_PAGE_TRAILER: [u8; 16] = [
+    0x07, 0x34, 0x4b, 0x77, 0x7f, 0x7f, 0x25, 0x71, 0x0e, 0x77, 0x7f, 0x7f, 0, 0, 0, 0,
+];
+
+/// A page that is zero except for `byte` at `offset`.
+fn sparse_page(offset: usize, byte: u8) -> Vec<u8> {
+    let mut page = vec![0u8; 512];
+    page[offset] = byte;
+    page
+}
+
+/// An ECC trailer: the three bytes of each of the four chunks, then four zero bytes.
+fn trailer(chunks: [[u8; 3]; 4]) -> [u8; 16] {
+    let mut bytes = [0u8; 16];
+    for (index, chunk) in chunks.iter().enumerate() {
+        bytes[index * 3..index * 3 + 3].copy_from_slice(chunk);
+    }
+    bytes
+}
+
+/// Known pages and their stored ECC trailers. The sparse pages were worked out by hand: a lone
+/// byte of odd parity at index `i` of a chunk flips the column parity by the parity of its bits
+/// under the masks `0x55 0x33 0x0f 0x00 0xaa 0xcc 0xf0` and both line parities by `i`, so `0x01` at
+/// index 0 gives column 0x70 and `0x80` at index 127 gives column 0x07. The last page is real.
+#[test]
+fn a_changed_card_page_gets_the_ecc_trailer_of_known_pages() {
+    const EMPTY: [u8; 3] = [0x77, 0x7f, 0x7f];
+    let hex = |text: &str| -> Vec<u8> {
+        (0..text.len())
+            .step_by(2)
+            .map(|index| u8::from_str_radix(&text[index..index + 2], 16).unwrap())
+            .collect()
+    };
+    let vectors = [
+        (vec![0u8; 512], trailer([EMPTY; 4])),
+        (
+            sparse_page(0, 0x01),
+            trailer([[0x70, 0x00, 0x7f], EMPTY, EMPTY, EMPTY]),
+        ),
+        (
+            sparse_page(511, 0x80),
+            trailer([EMPTY, EMPTY, EMPTY, [0x07, 0x7f, 0x00]]),
+        ),
+        (hex(REAL_PAGE), REAL_PAGE_TRAILER),
+    ];
+    let outer = synthetic(Container::CardEcc, &save_bytes());
+    let (found, inner) = unwrap_save_container_for(&outer, Some(GAME)).unwrap();
+    let page_start = outer
+        .windows(12)
+        .position(|window| window == b"Version 1.07")
+        .unwrap();
+    for (page, expected) in vectors {
+        let mut edited = inner.clone();
+        edited[..512].copy_from_slice(&page);
+        let output = found.wrap(&edited).unwrap();
+        assert_eq!(output[page_start..page_start + 512], page[..]);
+        assert_eq!(output[page_start + 512..page_start + 528], expected);
     }
 }
 
@@ -117,6 +197,35 @@ fn the_selected_game_picks_its_own_directory() {
 }
 
 #[test]
+fn an_unselected_card_offers_the_save_of_every_catalog_game_on_it() {
+    const KINGDOM_HEARTS: &str = "kingdom-hearts-ps2";
+    const KINGDOM_HEARTS_DIRECTORY: &str = "BASLUS-20370-00";
+    let mut slot = vec![0u8; 93_184];
+    slot[0] = 4;
+    let kingdom_hearts = (
+        KINGDOM_HEARTS_DIRECTORY,
+        vec![(KINGDOM_HEARTS_DIRECTORY, slot)],
+    );
+    // The first catalog file on the card belongs to Kingdom Hearts, not to 007.
+    let outer = ps2_fixtures::build(
+        Container::CardEcc,
+        &[kingdom_hearts, (DIRECTORY, files(&save_bytes()))],
+    );
+    let recognition = detect_save(&SaveDetectionInput {
+        bytes: outer,
+        selected_game: None,
+        rom_sha1: None,
+    });
+    let mut found: Vec<&str> = recognition
+        .candidates
+        .iter()
+        .map(|candidate| candidate.identity.id.as_str())
+        .collect();
+    found.sort_unstable();
+    assert_eq!(found, [GAME, KINGDOM_HEARTS]);
+}
+
+#[test]
 fn a_second_save_of_the_game_is_reported_and_left_alone() {
     let second = ("BASLUS-20265B", files(&other_save()));
     let outer = ps2_fixtures::build(
@@ -141,6 +250,10 @@ fn damaged_containers_are_not_unwrapped() {
     bad_geometry[0x28] = 1;
     let mut bad_flags = card.clone();
     bad_flags[0x151] &= !1;
+    // 0x100 + 0xffffff00 is 2^32: a 32-bit usize sum wraps to 0 and passes the bounds check.
+    let mut wrapping_allocation = card.clone();
+    wrapping_allocation[0x34..0x38].copy_from_slice(&0x100u32.to_le_bytes());
+    wrapping_allocation[0x38..0x3c].copy_from_slice(&0xffff_ff00u32.to_le_bytes());
     let mut loop_in_fat = card.clone();
     let fat = ps2_fixtures::fat_entry_offset(&card, 2);
     loop_in_fat[fat..fat + 4].copy_from_slice(&0x8000_0002u32.to_le_bytes());
@@ -151,11 +264,12 @@ fn damaged_containers_are_not_unwrapped() {
     let mut bad_psv_offset = psv.clone();
     bad_psv_offset[0x68 + 0x38 + 0x38..0x68 + 0x38 + 0x38 + 4]
         .copy_from_slice(&u32::MAX.to_le_bytes());
-    let cases: [(&str, Vec<u8>); 10] = [
+    let cases: [(&str, Vec<u8>); 11] = [
         ("empty", Vec::new()),
         ("card truncated", card[..card.len() - 1].to_vec()),
         ("card geometry", bad_geometry),
         ("card ECC flag", bad_flags),
+        ("card allocation range wraps", wrapping_allocation),
         ("card FAT loop", loop_in_fat),
         ("card garbage", vec![0x5a; card.len()]),
         ("psu oversized file", huge_psu),
@@ -187,11 +301,9 @@ fn wrong_size_files_are_rejected_by_the_game() {
 }
 
 #[test]
+#[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
 fn real_saves_unwrap_and_rewrite_exactly() {
-    let Some(saves) = ps2_fixtures::saves_dir() else {
-        // quality-reason: the Game Tools Collection saves are an external fixture set kept outside the repository.
-        return;
-    };
+    let saves = ps2_fixtures::saves_dir();
     let paths = ps2_fixtures::real_saves(&saves, "007-agent-under-fire");
     assert!(!paths.is_empty());
     for path in paths {

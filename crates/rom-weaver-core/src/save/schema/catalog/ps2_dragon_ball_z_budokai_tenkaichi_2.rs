@@ -1,4 +1,4 @@
-use super::ps2_checksum::{at, stored_checksum};
+use super::ps2_checksum::{StoredChecksum, at, stored_checksum};
 use super::*;
 
 // Fields and the checksum MUST follow this MIT-licensed source (Game Tools Collection revision
@@ -181,9 +181,10 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     for (word, offset) in [(0, 0), (1, 4)] {
         stored_checksum(
             &mut game,
-            "the Budokai Tenkaichi 2 checksum is invalid".into(),
-            None,
-            at(offset, Storage::U32Le),
+            StoredChecksum::new(
+                "the Budokai Tenkaichi 2 checksum is invalid",
+                at(offset, Storage::U32Le),
+            ),
             move |bytes| i64::from(checksum_words(bytes)[word]),
         );
     }

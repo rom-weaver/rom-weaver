@@ -64,22 +64,45 @@ struct ArchiveFile {
 }
 
 pub(super) fn parse(bytes: &[u8], selected_game: Option<&str>) -> Option<Ps2Save> {
-    let (layout, ecc, files) = if is_memory_card(bytes) {
-        let (ecc, files) = read_memory_card(bytes)?;
-        (Ps2Layout::MemoryCard, ecc, files)
-    } else if is_psu(bytes) {
-        (Ps2Layout::Psu, false, read_psu(bytes))
-    } else if is_ps2_psv(bytes) {
-        (Ps2Layout::Psv, false, read_psv(bytes)?)
-    } else {
-        return None;
-    };
+    let (layout, ecc, files) = read_container(bytes)?;
     debug!(
         ?layout,
         files = files.len(),
         "read a PlayStation 2 save container"
     );
     select_save(layout, ecc, files, selected_game)
+}
+
+/// The catalog games that have a complete save file in a PlayStation 2 container, in file order.
+pub(super) fn games_in(bytes: &[u8]) -> Vec<&'static str> {
+    let Some((_, _, files)) = read_container(bytes) else {
+        return Vec::new();
+    };
+    let mut games: Vec<&'static str> = Vec::new();
+    for file in &files {
+        let rows = SAVE_FILES
+            .iter()
+            .filter(|row| row.matches(&file.directory, &file.name));
+        for row in rows {
+            if !games.contains(&row.game) && joined_extents(&files, file, row).is_some() {
+                games.push(row.game);
+            }
+        }
+    }
+    games
+}
+
+fn read_container(bytes: &[u8]) -> Option<(Ps2Layout, bool, Vec<ArchiveFile>)> {
+    if is_memory_card(bytes) {
+        let (ecc, files) = read_memory_card(bytes)?;
+        Some((Ps2Layout::MemoryCard, ecc, files))
+    } else if is_psu(bytes) {
+        Some((Ps2Layout::Psu, false, read_psu(bytes)))
+    } else if is_ps2_psv(bytes) {
+        Some((Ps2Layout::Psv, false, read_psv(bytes)?))
+    } else {
+        None
+    }
 }
 
 fn select_save(
@@ -301,7 +324,7 @@ fn read_memory_card(bytes: &[u8]) -> Option<(bool, Vec<ArchiveFile>)> {
     let ifc = u32_at(bytes, 0x50)? as usize;
     let root = u32_at(bytes, 0x3c)? as usize;
     let alloc_end = u32_at(bytes, 0x38)? as usize;
-    if card.alloc_offset + alloc_end > clusters {
+    if card.alloc_offset.checked_add(alloc_end)? > clusters {
         return None;
     }
     // Only the first indirect FAT cluster is read; it covers 256 FAT clusters.

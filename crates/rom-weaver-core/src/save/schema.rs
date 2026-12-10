@@ -71,6 +71,21 @@ fn crc16_ccitt_false(bytes: impl IntoIterator<Item = u8>) -> u16 {
     })
 }
 
+/// CRC-32/BZIP2 (init and xorout `0xffffffff`, poly `0x04c11db7`, no reflection).
+fn crc32_bzip2(bytes: impl IntoIterator<Item = u8>) -> u32 {
+    !bytes.into_iter().fold(0xffff_ffffu32, |mut crc, byte| {
+        crc ^= u32::from(byte) << 24;
+        for _ in 0..8 {
+            crc = if crc & 0x8000_0000 != 0 {
+                (crc << 1) ^ 0x04c1_1db7
+            } else {
+                crc << 1
+            };
+        }
+        crc
+    })
+}
+
 const MAX_FIELDS: usize = 4096;
 const MAX_COMPONENTS: usize = 4096;
 const MAX_INTEGRITY_BYTES: usize = 64 * 1024 * 1024;

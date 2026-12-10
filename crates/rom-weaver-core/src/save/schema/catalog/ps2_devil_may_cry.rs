@@ -1,4 +1,4 @@
-use super::ps2_checksum::{at, stored_checksum};
+use super::ps2_checksum::{StoredChecksum, at, stored_checksum};
 use super::*;
 
 // Fields and both checksums MUST follow this MIT-licensed source (Game Tools Collection revision
@@ -98,9 +98,10 @@ fn slot(number: usize) -> GameDefinition {
     );
     stored_checksum(
         &mut game,
-        "a Devil May Cry slot checksum is invalid".into(),
-        None,
-        at(8, Storage::U32Le),
+        StoredChecksum::new(
+            "a Devil May Cry slot checksum is invalid",
+            at(8, Storage::U32Le),
+        ),
         |bytes| byte_sum(bytes, 0x10, SLOT_SIZE),
     );
     game
@@ -125,9 +126,10 @@ fn system() -> GameDefinition {
     }
     stored_checksum(
         &mut game,
-        "the Devil May Cry system checksum is invalid".into(),
-        None,
-        at(0, Storage::U32Le),
+        StoredChecksum::new(
+            "the Devil May Cry system checksum is invalid",
+            at(0, Storage::U32Le),
+        ),
         |bytes| byte_sum(bytes, 4, SYSTEM_SIZE),
     );
     game

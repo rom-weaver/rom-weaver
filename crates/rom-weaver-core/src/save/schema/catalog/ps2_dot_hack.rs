@@ -1,4 +1,4 @@
-use super::ps2_checksum::{at, stored_checksum};
+use super::ps2_checksum::{StoredChecksum, at, stored_checksum};
 use super::rules::Condition;
 use super::*;
 
@@ -180,9 +180,11 @@ fn edition(edition: &Edition) -> GameDefinition {
         let slot_start = SYSTEM_SIZE + slot * slot_size;
         stored_checksum(
             &mut game,
-            format!("the slot {} checksum is invalid", slot + 1),
-            Some(slot_in_use(slot)),
-            at(slot * ENTRY_SIZE + CHECKSUM_IN_ENTRY, Storage::U16Le),
+            StoredChecksum::new(
+                format!("the slot {} checksum is invalid", slot + 1),
+                at(slot * ENTRY_SIZE + CHECKSUM_IN_ENTRY, Storage::U16Le),
+            )
+            .when(slot_in_use(slot)),
             move |bytes| {
                 let sum: u32 = bytes[slot_start..slot_start + slot_size]
                     .iter()

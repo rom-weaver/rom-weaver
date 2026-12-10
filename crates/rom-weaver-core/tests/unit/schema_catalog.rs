@@ -109,4 +109,6 @@ fn shared_crc_helpers_match_check_values() {
     assert_eq!(super::crc32(b""), 0);
     assert_eq!(super::crc16_ccitt_false(*b"123456789"), 0x29b1);
     assert_eq!(super::crc16_ccitt_false([]), 0xffff);
+    assert_eq!(super::crc32_bzip2(*b"123456789"), 0xfc89_1918);
+    assert_eq!(super::crc32_bzip2([]), 0);
 }

@@ -390,6 +390,8 @@ impl CliApp {
                 "output": output,
             }})),
         );
+        // The terminal shows `details.warnings`; the editor shows the same document warnings.
+        Self::append_report_warnings(&mut report, report_result.document.warnings.clone());
         if args.dry_run
             && let Some(details) = report.details.as_mut().and_then(Value::as_object_mut)
         {
