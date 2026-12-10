@@ -129,38 +129,8 @@ jobs:
         with:
           ref: ${{ inputs.sha || github.sha }}
 
-      - name: Prepare build directories
-        run: mkdir -p target/emulator-artifacts target/emulator-build target/emulator-tmp
-
-      # The integration check reads the mGBA test ROMs from the unpacked sources.
-      # A reused runtime must unpack them from its source archive.
-      - name: Download published emulator runtime
-        if: needs.key.outputs.cached == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PLATFORM: ${{ matrix.platform }}
-          TAG: ${{ needs.key.outputs.tag }}
-        run: |
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --dir target/emulator-artifacts \
-            --pattern "rom-weaver-emulator-$PLATFORM.tar.gz" \
-            --pattern "rom-weaver-emulator-$PLATFORM.tar.gz.sha256" \
-            --pattern "rom-weaver-emulator-sources-$PLATFORM.tar.gz"
-          cd target/emulator-artifacts
-          # macOS runners have shasum but no sha256sum.
-          if command -v sha256sum >/dev/null; then
-            sha256sum -c "rom-weaver-emulator-$PLATFORM.tar.gz.sha256"
-          else
-            shasum -a 256 -c "rom-weaver-emulator-$PLATFORM.tar.gz.sha256"
-          fi
-          cd ../..
-          # Windows jq writes CRLF, and Git Bash keeps the carriage return.
-          archive=$(jq -r '.cores[] | select(.id == "mgba") | .archive' scripts/emulator-runtime/sources.json | tr -d '\r')
-          mkdir -p target/emulator-sources target/emulator-build/src/mgba
-          tar -xzf "target/emulator-artifacts/rom-weaver-emulator-sources-$PLATFORM.tar.gz" \
-            -C target/emulator-sources "./archives/$archive"
-          tar -xzf "target/emulator-sources/archives/$archive" \
-            -C target/emulator-build/src/mgba --strip-components=1
+      - name: Prepare temp directory
+        run: mkdir -p target/emulator-tmp
 
       - uses: ./.github/actions/setup-build-env
         if: runner.os != 'Windows'
@@ -217,6 +187,46 @@ jobs:
           key: profile-${{ steps.cargo-profile.outputs.hash }}
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # rust-cache restores target/ with the work directories of the last main
+      # run. The runtime build refuses a non-empty build directory, and the
+      # integration check refuses an existing scratch directory. Clear them
+      # after every cache restore.
+      - name: Reset emulator work directories
+        run: |
+          rm -rf target/emulator-artifacts target/emulator-build \
+            target/emulator-sources target/emulator-check
+          mkdir -p target/emulator-artifacts target/emulator-build
+
+      # The integration check reads the mGBA test ROMs from the unpacked sources.
+      # A reused runtime must unpack them from its source archive.
+      - name: Download published emulator runtime
+        if: needs.key.outputs.cached == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+          TAG: ${{ needs.key.outputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --dir target/emulator-artifacts \
+            --pattern "rom-weaver-emulator-$PLATFORM.tar.gz" \
+            --pattern "rom-weaver-emulator-$PLATFORM.tar.gz.sha256" \
+            --pattern "rom-weaver-emulator-sources-$PLATFORM.tar.gz"
+          cd target/emulator-artifacts
+          # macOS runners have shasum but no sha256sum.
+          if command -v sha256sum >/dev/null; then
+            sha256sum -c "rom-weaver-emulator-$PLATFORM.tar.gz.sha256"
+          else
+            shasum -a 256 -c "rom-weaver-emulator-$PLATFORM.tar.gz.sha256"
+          fi
+          cd ../..
+          # Windows jq writes CRLF, and Git Bash keeps the carriage return.
+          archive=$(jq -r '.cores[] | select(.id == "mgba") | .archive' scripts/emulator-runtime/sources.json | tr -d '\r')
+          mkdir -p target/emulator-sources target/emulator-build/src/mgba
+          tar -xzf "target/emulator-artifacts/rom-weaver-emulator-sources-$PLATFORM.tar.gz" \
+            -C target/emulator-sources "./archives/$archive"
+          tar -xzf "target/emulator-sources/archives/$archive" \
+            -C target/emulator-build/src/mgba --strip-components=1
 
       # The CLI build compiles OpenSSL too, so a reused runtime still needs this.
       - name: Set up Windows Perl
