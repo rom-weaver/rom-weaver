@@ -8,8 +8,8 @@ pub const fn file_size(blocks: usize) -> usize {
     HEADER_SIZE + blocks * BLOCK_SIZE
 }
 
-/// Whether the directory entry of a `.gci` of exactly `file_size(blocks)` bytes is well formed: 0xff
-/// at offset 6, then the block count at 0x38 (big endian) followed by 0xffff.
+/// Whether the directory entry of a `.gci` of exactly `file_size(blocks)` bytes is well formed.
+/// It needs 0xff at offset 6, then the big-endian block count at 0x38, then 0xffff.
 /// <https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Core/HW/GCMemcard/GCMemcard.h>
 pub fn directory_entry_fits(bytes: &[u8], blocks: usize) -> bool {
     let has_padding_byte = bytes[6] == 0xff;

@@ -1,6 +1,7 @@
 //! Skies of Arcadia Legends (GameCube `.gci`, Europe, USA, and Japan).
 //!
-//! Fields and the XOR checksum follow the pinned layout; the save keeps no other integrity data.
+//! Fields and the XOR checksum follow the pinned layout.
+//! The save keeps no other integrity data.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/skies-of-arcadia-legends/saveEditor>
 
 use super::gamecube_card::{self, Region};
@@ -155,7 +156,8 @@ mod tests {
     #[test]
     fn the_xor_checksum_guards_exactly_its_range() {
         let mut save = gamecube_card::testing::blank(b"GEAE8P\xff", SPEC.size);
-        // 0x01020304 ^ 0xf0f0f0f0 ^ 0x00000001: the first two words and the last word of the range.
+        // 0x01020304 ^ 0xf0f0f0f0 ^ 0x00000001.
+        // These are the first two words and the last word of the range.
         gamecube_card::testing::put(&mut save, 0x1480, 4, 0x0102_0304);
         gamecube_card::testing::put(&mut save, 0x1484, 4, 0xf0f0_f0f0);
         gamecube_card::testing::put(&mut save, 0x4678, 4, 1);

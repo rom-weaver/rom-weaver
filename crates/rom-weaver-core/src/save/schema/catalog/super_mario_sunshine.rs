@@ -1,8 +1,5 @@
 //! Super Mario Sunshine (GameCube `.gci`, Europe, USA/Canada/Korea, and Japan).
 //!
-//! Each of three slots has two 0x2000-byte copies. A copy starts with a save counter and ends in
-//! a checksum of 16-bit word sums; the copy with the higher counter is current. A slot is in use
-//! while the word at offset 4 is nonzero. Only fields without cross-field rules are exposed.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/super-mario-sunshine/saveEditor>
 
 use super::gamecube_card::{self, Groups, Region, SlotField, SlotTable};
@@ -10,6 +7,11 @@ use super::*;
 
 const SLOTS: usize = 3;
 const STRIDE: usize = 0x4000;
+/// Each slot has two 0x2000-byte copies.
+/// This is where the first copy of slot 0 starts.
+/// A copy starts with a save counter.
+/// It ends in a checksum of 16-bit word sums.
+/// The copy with the higher counter is current.
 const FIRST_COPY: usize = 0x2040;
 const COPY_LENGTH: usize = gamecube_card::BLOCK_SIZE;
 
@@ -22,6 +24,7 @@ static SPEC: gamecube_card::Spec = gamecube_card::Spec {
     extra: None,
 };
 
+/// Fields without cross-field rules.
 const SLOT_FIELDS: &[SlotField] = &[SlotField {
     id: "lives",
     label: "lives",
@@ -31,6 +34,7 @@ const SLOT_FIELDS: &[SlotField] = &[SlotField {
     max: 99,
 }];
 
+/// A slot is in use while the word at offset 4 is nonzero.
 fn slot_active(bytes: &[u8], shift: usize) -> bool {
     gamecube_card::be32(bytes, FIRST_COPY + shift + 4) != 0
 }
@@ -99,7 +103,8 @@ mod tests {
         }
     }
 
-    /// Every slot in use; slot 1 and 2 keep their newer copy first and second respectively.
+    /// Every slot in use.
+    /// Slot 1 keeps its newer copy first and slot 2 keeps it second.
     fn input() -> Vec<u8> {
         let mut input = fixture(b"GMSE01\xff", SPEC.size);
         for (slot, counters) in [(0, (9, 3)), (1, (3, 9)), (2, (5, 5))] {
@@ -135,8 +140,8 @@ mod tests {
             lives(1, 1, "slot_2.lives", 0),
             lives(2, 0, "slot_3.lives", 12),
         ];
-        // Slot 1 damage list covers both copies of slot 1 only, so check the other slots with the
-        // rest of the cases through their own subject.
+        // The slot 1 damage list covers both copies of slot 1 only.
+        // Check the other slots through their own subject.
         subject(&bytes).check_fields(&cases[..1], fix);
         Subject {
             damage: &[copy_start(1, 0) + 0x100, copy_start(1, 1) + 0x100],
@@ -197,10 +202,11 @@ mod tests {
         let mut save = gamecube_card::testing::blank(b"GMSE01\xff", SPEC.size);
         for slot in 0..SLOTS {
             let checksum = copy_start(slot, 0) + 0x1ffc;
-            // An all-zero copy: word sum 0, complement sum 0xf002.
+            // An all-zero copy has word sum 0 and complement sum 0xf002.
             gamecube_card::testing::put(&mut save, checksum, 4, 0x0000_f002);
         }
-        // Slot 1 in use: word 0x0001 at +6 makes the sum 1 and the complement sum 0xf001.
+        // Slot 1 in use: word 0x0001 at +6 makes the sum 1.
+        // The complement sum is then 0xf001.
         save[copy_start(0, 0) + 7] = 1;
         gamecube_card::testing::put(&mut save, copy_start(0, 0) + 0x1ffc, 4, 0x0001_f001);
         for slot in 0..SLOTS {

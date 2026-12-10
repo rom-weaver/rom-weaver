@@ -1,8 +1,5 @@
 //! Luigi's Mansion (GameCube `.gci`, Europe, USA, and Japan).
 //!
-//! The file holds two 0x2000-byte copies of three slots. Each copy starts with a save counter and
-//! ends in a checksum of 16-bit word sums; the copy with the higher counter is current. A slot is
-//! in use while bit 0 of its flag byte is set. Only fields without cross-field rules are exposed.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/luigi-s-mansion/saveEditor>
 
 use super::gamecube_card::{self, Groups, Region, SlotField, SlotTable};
@@ -10,9 +7,13 @@ use super::*;
 
 const SLOTS: usize = 3;
 const STRIDE: usize = 0x3b0;
+/// Start of the first of two 0x2000-byte copies.
+/// The copy with the higher save counter is current.
 const COPY: usize = 0x2040;
 const SECOND_COPY: usize = COPY + gamecube_card::BLOCK_SIZE;
+/// Each copy ends in a checksum of 16-bit word sums.
 const CHECKSUM: usize = COPY + gamecube_card::BLOCK_SIZE - 4;
+/// Flag byte of slot 0; a slot is in use while bit 0 is set.
 const SLOT_FLAGS: usize = 0x204d;
 const GROUP: &str = "copy";
 
@@ -25,6 +26,7 @@ static SPEC: gamecube_card::Spec = gamecube_card::Spec {
     extra: None,
 };
 
+/// Fields without cross-field rules.
 const SLOT_FIELDS: &[SlotField] = &[
     SlotField {
         id: "new_game_plus",
@@ -242,7 +244,8 @@ mod tests {
     #[test]
     fn the_word_sum_pair_guards_exactly_the_first_copy() {
         let mut save = gamecube_card::testing::blank(b"GLME01\xff", SPEC.size);
-        // An all-zero copy: word sum 0, complement sum 0xffe * 0xffff = 0xf002 modulo 0x10000.
+        // An all-zero copy has word sum 0.
+        // Its complement sum is 0xffe * 0xffff, which is 0xf002 modulo 0x10000.
         gamecube_card::testing::put(&mut save, CHECKSUM, 4, 0x0000_f002);
         gamecube_card::testing::Subject::of(schemas, ID, &save)
             .assert_guarded_range(COPY..CHECKSUM, &[COPY - 1]);

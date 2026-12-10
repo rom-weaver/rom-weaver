@@ -1,21 +1,21 @@
 //! Resident Evil Zero (GameCube `.gci`, Europe, USA, and Japan).
 //!
-//! One CRC-32/BZIP2 checksum (polynomial 0x04c11db7, initial value and final xor 0xffffffff, most
-//! significant bit first) covers 0x40..0x1203c and sits at 0x1203c. Field offsets move by a
-//! per-release shift, so each release is its own profile. Only fields without cross-field rules
-//! are exposed.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/resident-evil-zero/saveEditor>
 
 use super::gamecube_card::{self, Region};
 use super::*;
 
 const CHECKED_START: usize = 0x40;
+/// One CRC-32/BZIP2 checksum sits here and covers `CHECKED_START..CHECKSUM`.
+/// Its polynomial is 0x04c11db7, with initial value and final xor 0xffffffff.
+/// It is computed most significant bit first.
 const CHECKSUM: usize = 0x1203c;
 const TITLE: &str = "Resident Evil Zero";
 
 struct Release {
     label: &'static str,
     /// Bytes below the offsets of the Europe layout.
+    /// Each release is its own profile because field offsets move by this shift.
     shift: usize,
     spec: &'static gamecube_card::Spec,
 }
@@ -205,7 +205,8 @@ mod tests {
         let mut save = gamecube_card::testing::blank(b"GBZP08\xff", EUROPE.size);
         save[0x40] = 1;
         save[0x1203b] = 2;
-        // CRC-32/BZIP2 of 0x40 and 0x1203b as the first and last of 0x11ffc bytes (Python).
+        // This is CRC-32/BZIP2 of 0x11ffc bytes, computed in Python.
+        // Byte 0x40 is the first of them and 0x1203b the last.
         gamecube_card::testing::put(&mut save, CHECKSUM, 4, 0x21ed_add2);
         gamecube_card::testing::Subject::of(schemas, EUROPE.id, &save)
             .assert_guarded_range(0x40..CHECKSUM, &[0x3f]);

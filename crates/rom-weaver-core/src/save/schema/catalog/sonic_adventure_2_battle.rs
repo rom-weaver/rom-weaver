@@ -1,18 +1,19 @@
 //! Sonic Adventure 2: Battle, main save (GameCube `.gci`, Europe, USA, and Japan).
 //!
-//! The main save stores a 16-bit big-endian byte sum of 0x2884..0x6030 at 0x2882. The upstream
-//! template starts its range at the checksum itself; the stored value matches the sum without
-//! those two bytes on every real save, so the checksum bytes are excluded. The Chao Garden file
-//! is a different save and is not covered. Only fields without cross-field rules are exposed.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/sonic-adventure-2-battle/saveEditor>
 
 use super::gamecube_card::{self, Region};
 use super::*;
 
+/// The main save stores a 16-bit big-endian byte sum of `CHECKED` here.
 const CHECKSUM: usize = 0x2882;
+/// The upstream template starts its range at the checksum itself.
+/// The stored value matches the sum without those two bytes on every real save.
+/// So the checksum bytes are excluded.
 const CHECKED: std::ops::Range<usize> = CHECKSUM + 2..0x6030;
-/// Directory entry byte 0x11 is the tenth byte of the file name (which starts at 0x08): the first
-/// letter of the main save's name.
+/// Directory entry byte 0x11 holds the first letter of the main save's name.
+/// It is the tenth byte of the file name, which starts at 0x08.
+/// The Chao Garden file is a different save and is not covered.
 const MAIN_FILE_NAME_INITIAL: usize = 0x11;
 
 static SPEC: gamecube_card::Spec = gamecube_card::Spec {
@@ -141,7 +142,8 @@ mod tests {
     fn the_byte_sum_guards_exactly_its_range() {
         let mut save = gamecube_card::testing::blank(b"GSNE8P\xff", SPEC.size);
         save[MAIN_FILE_NAME_INITIAL] = b'S';
-        // 1 + 2 + 4 = 7; the checksum's own bytes (0x00, 0x07) are not summed.
+        // The sum is 1 + 2 + 4 = 7.
+        // The checksum's own bytes (0x00, 0x07) are not summed.
         for (offset, value) in [(0x2884, 1), (0x4000, 2), (0x602f, 4)] {
             save[offset] = value;
         }

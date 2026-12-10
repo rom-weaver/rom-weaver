@@ -1,15 +1,7 @@
 //! Shared helpers for GameCube memory card saves exported as `.gci`.
 //!
-//! A `.gci` is the 0x40-byte directory entry of one card file followed by that file's blocks of
-//! 0x2000 bytes. Directory entry layout (see Dolphin `GCMemcard` and libogc `card.h`): game code
-//! (4), maker code (2), 0xff, banner flags, file name (32), modification time, image offset, icon
-//! format, animation speed, permissions, copy counter, first block, block count (u16 big endian
-//! at 0x38), 0xffff, comment address. A profile is recognized by its game code and maker code,
-//! the block count that matches the file size, and the game's own checksum.
-//!
-//! Game layouts and checksums are adapted from Game Tools Collection revision
-//! `ea24938c403e5e6b54a14d701b791f654080faa5`; each title module pins its own `saveEditor`
-//! directory.
+//! Layouts and checksums are adapted from [Game Tools Collection](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5).
+//! Each title module pins its own `saveEditor` directory.
 
 use super::*;
 use rules::{Check, Condition, ReadValue, Scalar, Store};
@@ -19,7 +11,18 @@ use tracing::{debug, trace};
 pub(super) use crate::save::formats::{BLOCK_SIZE, HEADER_SIZE, directory_entry_fits, file_size};
 pub(super) const PLATFORM: &str = "gamecube";
 
-/// What identifies one game's `.gci`.
+/// What identifies one game's `.gci`: its directory entry, its size, and the game's own checksum.
+///
+/// A `.gci` is a 0x40-byte directory entry, then the file's 0x2000-byte blocks.
+/// The entry layout follows [Dolphin `GCMemcard.h`](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Core/HW/GCMemcard/GCMemcard.h)
+/// and [libogc `card.h`](https://github.com/devkitPro/libogc/blob/master/gc/ogc/card.h).
+/// Its fields are the game code (4), maker code (2), 0xff, banner flags, and name.
+/// The name takes 32 bytes.
+/// Then come the modification time, image offset, icon format, animation speed, and permissions.
+/// Then come the copy counter, first block, and block count (u16 big endian at 0x38).
+/// It ends with 0xffff and the comment address.
+/// A profile is recognized by its game and maker code.
+/// Its block count must also match the file size.
 pub(super) struct Spec {
     pub id: &'static str,
     pub title: &'static str,
@@ -80,8 +83,9 @@ pub(super) struct Region<'a> {
     pub stored: &'a [(usize, Storage)],
 }
 
-/// Rejects a save whose `active` region disagrees with `compute`, and rewrites that region's
-/// checksum words after every edit. Inactive regions stay untouched.
+/// Rejects a save whose `active` region disagrees with `compute`.
+/// It also rewrites that region's checksum words after every edit.
+/// Inactive regions stay untouched.
 pub(super) fn integrity(
     game: &mut GameDefinition,
     region: &Region,
@@ -134,8 +138,8 @@ pub(super) fn integrity(
     }
 }
 
-/// Two 32-bit big-endian checksum words per slot over `checked`, a range given for slot 0 and
-/// shifted by the slot stride.
+/// Two 32-bit big-endian checksum words per slot over `checked`.
+/// The range is given for slot 0 and shifted by the slot stride.
 pub(super) struct SlotChecksum {
     pub code: &'static str,
     pub message: &'static str,
@@ -143,8 +147,8 @@ pub(super) struct SlotChecksum {
     pub checksum: usize,
 }
 
-/// A game of repeated slots: its `.gci` spec, slot fields, and the checksum words of every slot in
-/// use. `compute` maps a slot's checked bytes to its two checksum words.
+/// A game of repeated slots: its `.gci` spec, slot fields, and per-slot checksum words.
+/// `compute` maps a slot's checked bytes to its two checksum words.
 pub(super) struct SlotGame {
     pub spec: &'static Spec,
     pub table: SlotTable,
@@ -226,8 +230,8 @@ pub(super) enum Groups {
     PerSlot(&'static str),
 }
 
-/// `slots` slots `stride` bytes apart that share one field table. A slot is shown and editable
-/// while `active(bytes, shift)` holds for its byte `shift` from slot 0.
+/// `slots` slots `stride` bytes apart that share one field table.
+/// A slot is shown and editable while `active(bytes, shift)` holds for its byte `shift`.
 pub(super) struct SlotTable {
     pub fields: &'static [SlotField],
     pub slots: usize,
@@ -289,8 +293,8 @@ fn word_sum_copy_valid(save: &[u8], start: usize) -> bool {
     word_sum_pair(&save[start..end]) == be32(save, end)
 }
 
-/// Rejects a save whose group at `logical_start` has no valid copy: such a group shows its first
-/// copy unchanged, so that copy's checksum fails.
+/// Rejects a save whose group at `logical_start` has no valid copy.
+/// Such a group shows its first copy unchanged, so that copy's checksum fails.
 pub(super) fn require_valid_copy(game: &mut GameDefinition, logical_start: usize, message: &str) {
     register_check(
         game,
@@ -305,9 +309,10 @@ pub(super) fn require_valid_copy(game: &mut GameDefinition, logical_start: usize
     );
 }
 
-/// A layout group over redundant 0x2000-byte copies that each start with a big-endian save counter
-/// and end in a [`word_sum_pair`] checksum. The newest valid copy shows at `logical_start`, so
-/// fields address the copy that sits first in the file.
+/// A layout group over redundant 0x2000-byte copies.
+/// Each copy starts with a big-endian save counter and ends in a [`word_sum_pair`] checksum.
+/// The newest valid copy shows at `logical_start`.
+/// So fields address the copy that sits first in the file.
 pub(super) fn word_sum_copies(
     id: &str,
     logical_start: usize,
@@ -355,7 +360,7 @@ pub(super) fn word_sum_pair(bytes: &[u8]) -> u32 {
     (sum << 16) | (complement & 0xffff)
 }
 
-/// The byte sum and the sum of the complemented bytes, as two 32-bit words.
+/// Sums the bytes and the complemented bytes, each modulo 2^32.
 pub(super) fn byte_sum_pair(bytes: &[u8]) -> [u32; 2] {
     bytes.iter().fold([0u32; 2], |[sum, complement], byte| {
         [
@@ -416,7 +421,8 @@ pub(super) mod testing {
         )
     }
 
-    /// A `.gci` of `size` bytes with a valid directory entry for `prefix` and patterned contents.
+    /// A `.gci` of `size` bytes with a valid directory entry for `prefix`.
+    /// The contents are patterned.
     pub fn fixture(prefix: &[u8], size: usize) -> Vec<u8> {
         let mut bytes: Vec<u8> = (0..size)
             .map(|index| ((index * 13 + (index >> 8) * 5 + 7) & 0xff) as u8)
@@ -456,8 +462,8 @@ pub(super) mod testing {
         bytes[offset..offset + width].copy_from_slice(&value.to_be_bytes()[4 - width..]);
     }
 
-    /// The save under test: its handler constructor, game id, bytes, and byte indexes that, flipped
-    /// together, break every valid checksum-guarded copy.
+    /// The save under test: its handler constructor, game id, and bytes.
+    /// `damage` lists byte indexes that, flipped together, break every valid checksum-guarded copy.
     #[derive(Clone, Copy)]
     pub struct Subject<'a> {
         pub schemas: fn() -> Vec<SchemaSaveHandler>,
@@ -477,8 +483,9 @@ pub(super) mod testing {
             }
         }
 
-        /// The input MUST be recognized; flipping the first or last byte of `range` MUST stop
-        /// that, and flipping any byte of `outside` MUST NOT.
+        /// The input MUST be recognized.
+        /// Flipping the first or last byte of `range` MUST stop that.
+        /// Flipping any byte of `outside` MUST NOT.
         pub fn assert_guarded_range(&self, range: std::ops::Range<usize>, outside: &[usize]) {
             let Self {
                 schemas,
@@ -506,9 +513,8 @@ pub(super) mod testing {
             }
         }
 
-        /// Edits each case; the output MUST equal the input with that field written and every
-        /// checksum rewritten by `fix`. Re-applying the same edit MUST leave the output
-        /// untouched. Resized, garbage, wrong-code, and damaged inputs MUST be rejected.
+        /// Each edit MUST write its field, fix checksums, and be idempotent.
+        /// Resized, garbage, wrong-code, and damaged inputs MUST be rejected.
         pub fn check_fields(&self, cases: &[FieldCase], fix: impl Fn(&mut [u8])) {
             let Self {
                 schemas,
@@ -558,8 +564,8 @@ pub(super) mod testing {
         }
     }
 
-    /// Rewrites the checksum words of every slot in use, using the independent `reference` for the
-    /// checked bytes.
+    /// Rewrites the checksum words of every slot in use.
+    /// It uses the independent `reference` for the checked bytes.
     pub fn fix_slots(bytes: &mut [u8], game: &SlotGame, reference: fn(&[u8]) -> [u32; 2]) {
         let SlotGame {
             table, checksums, ..
@@ -576,8 +582,9 @@ pub(super) mod testing {
         }
     }
 
-    /// The byte sum and the sum of the complemented bytes. The latter is `n * 0xffffffff - sum`
-    /// modulo 2^32, because each complemented byte is `0xffffffff - byte`.
+    /// A closed-form reference for [`byte_sum_pair`].
+    /// The sum of the complemented bytes is `n * 0xffffffff - sum` modulo 2^32.
+    /// That holds because each complemented byte is `0xffffffff - byte`.
     pub fn reference_byte_sum_pair(region: &[u8]) -> [u32; 2] {
         let sum = region
             .iter()
@@ -589,8 +596,9 @@ pub(super) mod testing {
         [sum, complement]
     }
 
-    /// The checksum of 16-bit big-endian word sums, summed as `u32`: the word sum in the high half,
-    /// the sum of the complemented words in the low half.
+    /// The checksum of 16-bit big-endian word sums, summed as `u32`.
+    /// The word sum is in the high half.
+    /// The complemented-word sum is in the low half.
     pub fn reference_word_sum_pair(copy: &[u8]) -> u32 {
         let mut sum = 0u32;
         let mut complement = 0u32;
@@ -617,17 +625,20 @@ mod tests {
 
     #[test]
     fn byte_sum_pair_known_answer() {
-        // Hand sum of 1, 2, 3 is 6; the complemented bytes 0xfffffffe, 0xfffffffd, 0xfffffffc sum to
-        // 0x2fffffff7, which is 0xfffffff7 modulo 2^32.
+        // Hand sum of 1, 2, 3 is 6.
+        // The complemented bytes 0xfffffffe, 0xfffffffd, 0xfffffffc sum to 0x2fffffff7.
+        // That is 0xfffffff7 modulo 2^32.
         assert_eq!(byte_sum_pair(&[1, 2, 3]), [6, 0xffff_fff7]);
         assert_eq!(byte_sum_pair(&[]), [0, 0]);
     }
 
     #[test]
     fn word_sum_pair_known_answer() {
-        // Words 0x0001 and 0x0002 sum to 3; their complements 0xfffe and 0xfffd sum to 0x1fffb.
+        // Words 0x0001 and 0x0002 sum to 3.
+        // Their complements 0xfffe and 0xfffd sum to 0x1fffb.
         assert_eq!(word_sum_pair(&[0, 1, 0, 2]), 0x0003_fffb);
-        // 0xffe zero words complement to 0xffe * 0xffff, which is 0xf002 modulo 0x10000.
+        // 0xffe zero words complement to 0xffe * 0xffff.
+        // That is 0xf002 modulo 0x10000.
         assert_eq!(word_sum_pair(&[0; 0x1ffc]), 0x0000_f002);
     }
 }

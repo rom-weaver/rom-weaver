@@ -1,15 +1,15 @@
 //! TimeSplitters 2 (GameCube `.gci`, Europe, USA, and Korea).
 //!
-//! A CRC-32 (ISO-HDLC) over 0x40..0x27bc is stored big endian at 0x27bc. The profile starts at
-//! 0x668 and its integers are big endian. Only profile counters without cross-field rules are
-//! exposed. The PlayStation 2 release is separate.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/timesplitters-2/saveEditor>
 
 use super::gamecube_card::{self, Region};
 use super::*;
 
 const CHECKED_START: usize = 0x40;
+/// A CRC-32 (ISO-HDLC) over `CHECKED_START..CHECKSUM` is stored big endian here.
 const CHECKSUM: usize = 0x27bc;
+/// The profile starts here and its integers are big endian.
+/// The PlayStation 2 release is separate.
 const PROFILE: usize = 0x668;
 
 static SPEC: gamecube_card::Spec = gamecube_card::Spec {
@@ -21,6 +21,7 @@ static SPEC: gamecube_card::Spec = gamecube_card::Spec {
     extra: None,
 };
 
+/// Profile counters without cross-field rules.
 const COUNTERS: &[(&str, &str, usize)] = &[
     ("total_games", "Total games", 0x18f4),
     ("total_kills", "Total kills", 0x1904),
@@ -141,7 +142,8 @@ mod tests {
         let mut save = gamecube_card::testing::blank(b"GTSE4F\xff", SPEC.size);
         save[0x40] = 1;
         save[0x27bb] = 2;
-        // CRC-32 of 0x40 and 0x27bb as the first and last of 0x277c bytes (Python zlib.crc32).
+        // This is the CRC-32 of 0x277c bytes, computed with Python zlib.crc32.
+        // Byte 0x40 is the first of them and 0x27bb the last.
         gamecube_card::testing::put(&mut save, 0x27bc, 4, 0x11f8_d0ec);
         gamecube_card::testing::Subject::of(schemas, ID, &save)
             .assert_guarded_range(0x40..0x27bc, &[0x3f]);

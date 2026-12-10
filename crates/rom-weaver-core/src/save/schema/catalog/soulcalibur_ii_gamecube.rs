@@ -1,18 +1,19 @@
 //! SoulCalibur II (GameCube `.gci`, Europe, USA, and Japan).
 //!
-//! The 0x2000-byte save at 0x4040 is obfuscated with a stream xor whose key comes from the
-//! little-endian word at +0x1ff6, which the stream leaves untouched, so one routine both decodes
-//! and encodes. A 16-bit key checksum sits at +0x1ff6 and a 64-bit value derived from it at
-//! +0x1ff8. Field offsets move by a per-release shift, so each release is its own profile. Only
-//! fields without cross-field rules are exposed. The PlayStation 2 release is separate.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/soulcalibur-ii/saveEditor>
 
 use super::gamecube_card::{self, Region};
 use super::*;
 
+/// Start of the 0x2000-byte save, which is obfuscated with a stream xor.
+/// The PlayStation 2 release is separate.
 const DATA: usize = 0x4040;
 const DATA_LENGTH: usize = 0x2000;
+/// A 16-bit key checksum sits here as a little-endian word.
+/// The stream xor takes its key from this word and leaves it untouched.
+/// So one routine both decodes and encodes.
 const KEY: usize = DATA + 0x1ff6;
+/// A 64-bit value derived from the key sits here.
 const MAIN: usize = DATA + 0x1ff8;
 const TITLE: &str = "SoulCalibur II (GameCube)";
 const DESCRIPTION: &str = "Edits gold and the clear count in a GameCube .gci save and repairs its key and main checksums.";
@@ -20,6 +21,7 @@ const DESCRIPTION: &str = "Edits gold and the clear count in a GameCube .gci sav
 struct Release {
     label: &'static str,
     /// Bytes added to the Europe offsets.
+    /// Each release is its own profile because field offsets move by this shift.
     shift: isize,
     spec: &'static gamecube_card::Spec,
 }
@@ -67,8 +69,9 @@ const RELEASES: [Release; 3] = [
     },
 ];
 
-/// Applies the stream xor to `data` in place. The final ten bytes, which hold the key and the main
-/// checksum, stay as they are.
+/// Applies the stream xor to `data` in place.
+/// The final ten bytes hold the key and the main checksum.
+/// They stay as they are.
 fn obfuscate(data: &mut [u8]) {
     let key = u16::from_le_bytes([data[0x1ff6], data[0x1ff7]]);
     let mut xor = ((key >> 3) | ((key & 0x7) << 13)) ^ 0xeb7d;
@@ -91,8 +94,7 @@ fn key_checksum(bytes: &[u8]) -> u32 {
     u32::from(sum.rotate_left(3))
 }
 
-/// The two little-endian words of the main checksum: `BESTGAME` xor-ed with a key stream that
-/// starts at the key word.
+/// The two little-endian words of the main checksum: `BESTGAME` xor-ed with a key stream.
 fn main_checksum(bytes: &[u8]) -> Vec<u32> {
     let mut xor = u16::from_le_bytes([bytes[KEY], bytes[KEY + 1]]);
     let mut words = [0u32; 2];
@@ -293,19 +295,22 @@ mod tests {
         // Zero data: 0xa2f1 ^ 0xeb7d = 0x498c, rotated left by 3 is 0x4c62.
         let blank = gamecube_card::testing::blank(b"GRSPAF\xff", EUROPE.size);
         assert_eq!(key_checksum(&blank), 0x4c62);
-        // Words (1, 0) and (0, 2) add 7 and 14: 0xa2f1 + 21 = 0xa306, ^ 0xeb7d = 0x487b, rotated 0x43da.
+        // Words (1, 0) and (0, 2) add 7 and 14.
+        // So 0xa2f1 + 21 = 0xa306, ^ 0xeb7d = 0x487b, rotated 0x43da.
         assert_eq!(key_checksum(&known_plain()), 0x43da);
     }
 
     #[test]
     fn the_main_checksum_xors_bestgame_with_the_key_stream() {
-        // Key 0x43da; 'B' ^ 0xda = 0x98, and the key stream rotates and multiplies from there.
+        // With key 0x43da, 'B' ^ 0xda = 0x98.
+        // The key stream rotates and multiplies from there.
         assert_eq!(main_checksum(&known_plain()), [0x3276_d298, 0x3539_b857]);
     }
 
     #[test]
     fn the_stream_xor_starts_from_the_key_and_spares_the_last_ten_bytes() {
-        // Key 0x43da seeds xor = 0x487b ^ 0xeb7d = 0xa306, so the first stream byte is 0x06.
+        // Key 0x43da seeds xor = 0x487b ^ 0xeb7d = 0xa306.
+        // So the first stream byte is 0x06.
         let mut data = vec![0u8; DATA_LENGTH];
         data[0x1ff6..0x1ff8].copy_from_slice(&0x43dau16.to_le_bytes());
         obfuscate(&mut data);
@@ -320,7 +325,8 @@ mod tests {
         let save = stored(&plain);
         gamecube_card::testing::Subject::of(schemas, EUROPE.id, &save)
             .assert_guarded_range(DATA..KEY, &[DATA - 1]);
-        // Gold and clear count are stored big endian on GameCube; the checksums stay little endian.
+        // Gold and clear count are stored big endian on GameCube.
+        // The checksums stay little endian.
         let mut edited = plain.clone();
         edited[DATA + 0x283..DATA + 0x287].copy_from_slice(&[0x00, 0x01, 0x02, 0x03]);
         edited[DATA + 0x287..DATA + 0x28b].copy_from_slice(&[0x00, 0x00, 0x00, 0x2a]);

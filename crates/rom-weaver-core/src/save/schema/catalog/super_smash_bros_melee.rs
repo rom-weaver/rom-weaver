@@ -1,19 +1,20 @@
 //! Super Smash Bros. Melee (GameCube `.gci`, Europe, USA, and Japan).
 //!
-//! Every 0x2000-byte block after the first (starting at 0x2040) keeps a 16-byte checksum, then
-//! 0x1ff0 bytes scrambled by a byte-chained cipher: each byte is bit-permuted by the previous
-//! stored byte modulo 7 and xor-ed with that byte and a table entry. The block whose 16-bit
-//! marker at +0x10 is 1, last in the file, is the live save. Only plain counters are exposed.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/super-smash-bros-melee/saveEditor>
 
 use super::gamecube_card::{self, BLOCK_SIZE, Region};
 use super::*;
 use rules::Condition;
 
+/// Every 0x2000-byte block from here on keeps a 16-byte checksum, then 0x1ff0 scrambled bytes.
+/// A byte-chained cipher scrambles them.
+/// It bit-permutes each byte by the previous stored byte modulo 7.
+/// It then xors the result with that byte and a table entry.
 const FIRST_BLOCK: usize = 0x2040;
 const SAVE_SIZE: usize = gamecube_card::file_size(11);
 const BLOCKS: usize = (SAVE_SIZE - FIRST_BLOCK) / BLOCK_SIZE;
 const CHECKSUM_SIZE: usize = 0x10;
+/// The last block whose 16-bit marker at this offset is 1 is the live save.
 const MARKER: usize = 0x10;
 const CHECKSUM_SEED: [u8; 16] = [
     0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10,
@@ -169,8 +170,7 @@ fn encode_blocks(region: &mut [u8]) {
     }
 }
 
-/// The block checksum: 16 running byte sums, one per low nibble of the byte offset, as the
-/// first 16 bytes of the block.
+/// The block checksum: 16 running byte sums, one per low nibble of the byte offset.
 fn block_checksum(block: &[u8]) -> [u8; CHECKSUM_SIZE] {
     let mut sums = CHECKSUM_SEED;
     for (index, byte) in block.iter().enumerate().skip(CHECKSUM_SIZE) {
@@ -193,7 +193,7 @@ fn block_valid(save: &[u8], index: usize) -> bool {
     block[..CHECKSUM_SIZE] == block_checksum(block)
 }
 
-/// A block is the live save when it is the last block carrying the live marker and its checksum holds.
+/// The live save is the last live-marked block whose checksum holds.
 fn live_candidate(index: usize) -> layout::Candidate {
     layout::Candidate {
         spans: vec![layout::Span {
@@ -316,7 +316,8 @@ mod tests {
         stored
     }
 
-    /// A decoded save whose blocks 2 and 6 carry the live marker, with every checksum set.
+    /// A decoded save with every checksum set.
+    /// Blocks 2 and 6 carry the live marker.
     fn plain_input() -> Vec<u8> {
         let mut plain = fixture(b"GALE01\xff", SAVE_SIZE);
         for index in 0..BLOCKS {
@@ -465,7 +466,9 @@ mod tests {
         block[0x11] = 0xff;
         block[0x20] = 3;
         block[0x1fff] = 3;
-        // Lane 0 is 0x01 + 1 + 3, lane 1 is 0x23 + 0xff modulo 256, lane 15 is 0x10 + 3.
+        // Lane 0 is 0x01 + 1 + 3.
+        // Lane 1 is 0x23 + 0xff modulo 256.
+        // Lane 15 is 0x10 + 3.
         let expected = [
             0x05, 0x22, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54,
             0x32, 0x13,
@@ -475,9 +478,11 @@ mod tests {
 
     #[test]
     fn the_cipher_encodes_zeros_to_the_hand_derived_stream() {
-        // Byte 0: previous 0, key 0x26, permutation 0 gives 0x52. Byte 1: previous 0x52, key
-        // 0x52 % 13 = 4 -> 0x42, mixed 0x10, permutation 5 gives 0x80. Byte 2: previous 0x80,
-        // key 0x80 % 13 = 11 -> 0xfd, mixed 0x7d, permutation 2 gives 0xcf.
+        // Byte 0: previous 0, key 0x26, permutation 0 gives 0x52.
+        // Byte 1: previous 0x52, key 0x52 % 13 = 4 -> 0x42, mixed 0x10.
+        // Permutation 5 gives 0x80.
+        // Byte 2: previous 0x80, key 0x80 % 13 = 11 -> 0xfd, mixed 0x7d.
+        // Permutation 2 gives 0xcf.
         let mut block = vec![0u8; BLOCK_SIZE];
         encode_blocks(&mut block);
         assert_eq!(block[CHECKSUM_SIZE..CHECKSUM_SIZE + 3], [0x52, 0x80, 0xcf]);

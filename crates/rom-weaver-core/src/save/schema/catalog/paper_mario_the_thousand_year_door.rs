@@ -1,16 +1,16 @@
 //! Paper Mario: The Thousand-Year Door (GameCube `.gci`, Europe, USA, and Japan).
 //!
-//! Four slots 0x4000 bytes apart each carry two 32-bit checksums over 0x2660 bytes: the byte
-//! sum, then its complement. An empty slot stores a first checksum of 1. Only fields without
-//! cross-field rules are exposed.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/paper-mario-the-thousand-year-door/saveEditor>
 
 use super::gamecube_card::{self, SlotChecksum, SlotField, SlotGame, SlotTable};
 use super::*;
 
 const SLOTS: usize = 4;
+/// Slots sit 0x4000 bytes apart.
 const STRIDE: usize = 0x4000;
+/// Each slot carries two 32-bit checksums over 0x2660 bytes: the byte sum, then its complement.
 const CHECKSUM: usize = 0x16038;
+/// An empty slot stores this as its first checksum.
 const EMPTY_CHECKSUM: u32 = 1;
 
 static SPEC: gamecube_card::Spec = gamecube_card::Spec {
@@ -22,6 +22,7 @@ static SPEC: gamecube_card::Spec = gamecube_card::Spec {
     extra: None,
 };
 
+/// Fields without cross-field rules.
 const SLOT_FIELDS: &[SlotField] = &[
     SlotField {
         id: "coins",
@@ -202,7 +203,8 @@ mod tests {
         for slot in 1..SLOTS {
             gamecube_card::testing::put(&mut save, 0x16038 + slot * STRIDE, 4, 1);
         }
-        // 1 + 2 + 4 = 7, then !7; slots 2 to 4 are empty.
+        // The sum is 1 + 2 + 4 = 7, then !7.
+        // Slots 2 to 4 are empty.
         for (offset, value) in [(0x12040, 1), (0x13000, 2), (0x1469f, 4)] {
             save[offset] = value;
         }

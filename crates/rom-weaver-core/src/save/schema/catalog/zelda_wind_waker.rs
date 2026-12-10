@@ -1,15 +1,15 @@
 //! The Legend of Zelda: The Wind Waker (GameCube `.gci`, Europe, USA/Canada/Korea, and Japan).
 //!
-//! Three slots of 0x770 bytes each end in a 64-bit checksum: the byte sum, then the sum of the
-//! complemented bytes. A slot is empty while its first name byte is zero. Only fields without
-//! cross-field rules are exposed.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/legend-of-zelda-the-the-wind-waker/saveEditor>
 
 use super::gamecube_card::{self, SlotChecksum, SlotField, SlotGame, SlotTable};
 use super::*;
 
 const SLOTS: usize = 3;
+/// Each slot is 0x770 bytes and ends in a 64-bit checksum.
+/// The checksum is the byte sum, then the sum of the complemented bytes.
 const STRIDE: usize = 0x770;
+/// A slot is empty while its first name byte is zero.
 const FIRST_NAME_BYTE: usize = 0x219f;
 
 static SPEC: gamecube_card::Spec = gamecube_card::Spec {
@@ -21,6 +21,7 @@ static SPEC: gamecube_card::Spec = gamecube_card::Spec {
     extra: None,
 };
 
+/// Fields without cross-field rules.
 const SLOT_FIELDS: &[SlotField] = &[SlotField {
     id: "death_count",
     label: "death count",
@@ -138,7 +139,9 @@ mod tests {
     #[test]
     fn the_sum_pair_guards_exactly_the_slot_range() {
         let mut save = gamecube_card::testing::blank(b"GZLE01\xff", SPEC.size);
-        // 1 + 2 + 4 = 7; the complement sum is -(length + 7) modulo 2^32. Slots 2 and 3 are empty.
+        // The sum is 1 + 2 + 4 = 7.
+        // The complement sum is -(length + 7) modulo 2^32.
+        // Slots 2 and 3 are empty.
         for (offset, value) in [(0x2048, 1), (0x219f, 2), (0x27af, 4)] {
             save[offset] = value;
         }

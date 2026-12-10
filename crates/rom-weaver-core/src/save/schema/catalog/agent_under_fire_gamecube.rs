@@ -1,14 +1,15 @@
 //! 007: Agent Under Fire (GameCube `.gci`, Europe, USA, France, and Germany).
 //!
-//! The 16-bit checksum at 0x46 covers 0x1690 bytes from 0x48a4 using a table-driven CRC that the
-//! upstream template runs on signed 32-bit integers: shifts are arithmetic and the result is
-//! shifted right by 3 before it is truncated. The signed arithmetic is part of the stored value.
-//! Only fields without cross-field rules are exposed; the PlayStation 2 release is separate.
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/007-agent-under-fire/saveEditor>
 
 use super::gamecube_card::{self, Region};
 use super::*;
 
+/// The 16-bit checksum covers `CHECKED_LENGTH` bytes from `DATA`.
+/// It uses a table-driven CRC that the upstream template runs on signed 32-bit integers.
+/// Shifts are arithmetic, and the result is shifted right by 3 before it is truncated.
+/// The signed arithmetic is part of the stored value.
+/// The PlayStation 2 release is separate.
 const CHECKSUM: usize = 0x46;
 const DATA: usize = 0x48a4;
 const CHECKED_LENGTH: usize = 0x1690;
@@ -98,8 +99,8 @@ mod tests {
 
     const ID: &str = "007-agent-under-fire-gamecube";
 
-    /// Reference checksum: the same table CRC on `i64` values that model JavaScript's signed
-    /// 32-bit operators explicitly.
+    /// Reference checksum: the same table CRC on `i64` values.
+    /// They model JavaScript's signed 32-bit operators explicitly.
     fn reference_checksum(bytes: &[u8]) -> u32 {
         let signed = |value: i64| i64::from(value as i32);
         let mut crc = signed(0xffff_ffff);
