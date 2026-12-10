@@ -434,6 +434,50 @@ describe("SaveEditor", () => {
     expect(screen.getAllByRole("button", { name: /: File \d/ })).toHaveLength(2);
   });
 
+  it("shows a game's regions and card blocks as one card with a select and an Open button", async () => {
+    listSaveGames.mockResolvedValueOnce({
+      games: ["USA, card block 1", "Europe, card block 1", "USA, card block 2"].map((label, index) => ({
+        identity: { id: `ps-game-${index}`, name: `PS Game (${label})` },
+        variant: { game: "PS Game", label },
+        platform: "playstation",
+        supported_save_sizes: [131072],
+      })),
+      generationGames: [],
+    });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await openBrowse();
+    expect(screen.getAllByText("PS Game")).toHaveLength(1);
+    const select = screen.getByRole("combobox", { name: "PS Game: Region and card block" }) as HTMLSelectElement;
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+      "USA, card block 1",
+      "Europe, card block 1",
+      "USA, card block 2",
+    ]);
+    fireEvent.change(select, { target: { value: "ps-game-2" } });
+    fireEvent.click(screen.getByRole("button", { name: "PS Game: Open" }));
+    expect(screen.getByText("Drop your save for PS Game, USA, card block 2.")).toBeTruthy();
+    await chooseFile();
+    expect(inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "ps-game-2" }));
+  });
+
+  it("finds a game by a region in its variants", async () => {
+    listSaveGames.mockResolvedValueOnce({
+      games: [
+        {
+          identity: { id: "ps-game-0", name: "PS Game (Japan, card block 1)" },
+          variant: { game: "PS Game", label: "Japan, card block 1" },
+          platform: "playstation",
+          supported_save_sizes: [131072],
+        },
+      ],
+      generationGames: [],
+    });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await openBrowse();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "japan" } });
+    expect(screen.getByText("PS Game")).toBeTruthy();
+  });
+
   it("shows a game with only file profiles as one card with a button per file", async () => {
     listSaveGames.mockResolvedValueOnce({
       games: [3, 1, 2].map((number) => ({

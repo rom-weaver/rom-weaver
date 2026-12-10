@@ -639,9 +639,19 @@ export type SaveGameFile = {
  */
 game: string, number: number, };
 
+export type SaveGameVariant = {
+/**
+ * The game's display name, shared by every variant of that game.
+ */
+game: string,
+/**
+ * What tells this variant apart from the game's others, for example `USA, card block 3`.
+ */
+label: string, };
+
 export type SaveGameIdentity = { id: string, name: string, family: string, };
 
-export type SaveGameDefinition = { identity: SaveGameIdentity, platform: string, save_format: string, save_format_name: string, handler_id: string, supported_save_sizes: Array<number>, known_rom_sha1: Array<string>, file: SaveGameFile | null, };
+export type SaveGameDefinition = { identity: SaveGameIdentity, platform: string, save_format: string, save_format_name: string, handler_id: string, supported_save_sizes: Array<number>, known_rom_sha1: Array<string>, file: SaveGameFile | null, variant: SaveGameVariant | null, };
 
 export type SaveRecognitionConfidence = "low" | "medium" | "high";
 

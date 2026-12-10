@@ -270,6 +270,9 @@ fn profile(region: &str, product: &'static str, block: usize, frames: usize) -> 
     );
     game.id = format!("{}-icons-{frames}", game.id);
     game.name = format!("{}, {frames} icon frames)", game.name.trim_end_matches(')'));
+    if let Some(variant) = &mut game.variant {
+        variant.label = format!("{}, {frames} icon frames", variant.label);
+    }
     playstation_card::register_check(&mut game, icon_frames_check(base, frames));
     preview_stores(&mut game, base, data);
     playstation_card::integrity(

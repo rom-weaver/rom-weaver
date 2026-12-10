@@ -144,6 +144,7 @@ pub(super) fn definition(
             "playstation".into(),
             CARD_SIZE,
         )
+        .variant_of(title, format!("{region_label}, {blocks_title}"))
     }
 }
 

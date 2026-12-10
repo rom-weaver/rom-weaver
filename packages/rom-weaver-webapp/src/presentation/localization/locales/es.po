@@ -3910,6 +3910,16 @@ msgstr "Todavía ningún juego puede generar una partida nueva."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.open"
+msgstr "Abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.profile"
+msgstr "Región y bloque de la tarjeta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.noMatch"
 msgstr "Ningún juego coincide."
 
