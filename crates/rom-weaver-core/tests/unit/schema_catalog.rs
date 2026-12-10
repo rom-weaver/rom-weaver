@@ -7,7 +7,7 @@ fn every_catalog_pack_loads_and_builtins_match_the_default_registry() {
     let registry = SaveGameRegistry::default();
     let mut ids = HashSet::new();
     let handlers = super::catalog::all();
-    assert_eq!(handlers.len(), 1540);
+    assert_eq!(handlers.len(), 1573);
     for handler in handlers {
         let definition = super::SchemaSaveHandler::definitions(&handler)
             .into_iter()
@@ -109,4 +109,6 @@ fn shared_crc_helpers_match_check_values() {
     assert_eq!(super::crc32(b""), 0);
     assert_eq!(super::crc16_ccitt_false(*b"123456789"), 0x29b1);
     assert_eq!(super::crc16_ccitt_false([]), 0xffff);
+    assert_eq!(super::crc32_bzip2(*b"123456789"), 0xfc89_1918);
+    assert_eq!(super::crc32_bzip2([]), 0);
 }

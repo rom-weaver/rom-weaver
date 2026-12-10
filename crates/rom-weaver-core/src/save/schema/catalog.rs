@@ -445,6 +445,21 @@ pub(in crate::save) mod ps1_resident_evil;
 pub(in crate::save) mod ps1_silent_hill;
 pub(in crate::save) mod ps1_single_block;
 pub(in crate::save) mod ps1_tekken_obfuscated;
+pub(in crate::save) mod ps2_007_agent_under_fire;
+mod ps2_checksum;
+pub(in crate::save) mod ps2_dead_or_alive_2;
+pub(in crate::save) mod ps2_devil_may_cry;
+pub(in crate::save) mod ps2_dot_hack;
+pub(in crate::save) mod ps2_dragon_ball_z_budokai_tenkaichi_2;
+pub(in crate::save) mod ps2_dragon_quest_the_journey_of_the_cursed_king;
+pub(in crate::save) mod ps2_final_fantasy_x;
+pub(in crate::save) mod ps2_grandia_ii;
+pub(in crate::save) mod ps2_kingdom_hearts;
+pub(in crate::save) mod ps2_kingdom_hearts_ii;
+pub(in crate::save) mod ps2_shin_megami_tensei_lucifer_s_call;
+pub(in crate::save) mod ps2_soulcalibur_ii;
+pub(in crate::save) mod ps2_the_bouncer;
+pub(in crate::save) mod ps2_timesplitters_2;
 pub(in crate::save) mod rare_eeprom;
 pub(in crate::save) mod rayman_2_the_great_escape;
 pub(in crate::save) mod resident_evil_zero;
@@ -625,6 +640,20 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(super_smash_bros_brawl::schemas());
             games.extend(muramasa_the_demon_blade::schemas());
             games.extend(legend_of_zelda_the_twilight_princess_wii::schemas());
+            games.extend(ps2_007_agent_under_fire::schemas());
+            games.extend(ps2_dead_or_alive_2::schemas());
+            games.extend(ps2_devil_may_cry::schemas());
+            games.extend(ps2_dot_hack::schemas());
+            games.extend(ps2_dragon_ball_z_budokai_tenkaichi_2::schemas());
+            games.extend(ps2_dragon_quest_the_journey_of_the_cursed_king::schemas());
+            games.extend(ps2_final_fantasy_x::schemas());
+            games.extend(ps2_grandia_ii::schemas());
+            games.extend(ps2_kingdom_hearts::schemas());
+            games.extend(ps2_kingdom_hearts_ii::schemas());
+            games.extend(ps2_shin_megami_tensei_lucifer_s_call::schemas());
+            games.extend(ps2_soulcalibur_ii::schemas());
+            games.extend(ps2_the_bouncer::schemas());
+            games.extend(ps2_timesplitters_2::schemas());
             games
         })
         .clone()

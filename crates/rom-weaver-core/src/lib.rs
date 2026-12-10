@@ -123,7 +123,7 @@ pub use save::{
     SaveIntegrityIssue, SaveIntegrityState, SaveRecognition, SaveRecognitionConfidence,
     SaveRecognitionOutcome, SaveRecognitionReason, SaveSection, SaveValue, SchemaSaveHandler,
     apply_save_edits, candidate_save_formats, detect_save, parse_save, unwrap_save_container,
-    validate_save_edits,
+    unwrap_save_container_for, validate_save_edits,
 };
 pub use selection::{SelectionMatcher, normalize_archive_name};
 pub use suggest::{closest_name, did_you_mean_suffix};

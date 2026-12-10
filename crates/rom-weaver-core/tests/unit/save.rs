@@ -528,6 +528,44 @@ fn registry_lists_every_game_with_format_metadata() {
         ]
         .map(String::from),
     );
+    expected.extend(
+        [
+            "007-agent-under-fire-ps2",
+            "dead-or-alive-2-ps2",
+            "devil-may-cry-ps2-slot-1",
+            "devil-may-cry-ps2-slot-2",
+            "devil-may-cry-ps2-slot-3",
+            "devil-may-cry-ps2-slot-4",
+            "devil-may-cry-ps2-slot-5",
+            "devil-may-cry-ps2-slot-6",
+            "devil-may-cry-ps2-slot-7",
+            "devil-may-cry-ps2-slot-8",
+            "devil-may-cry-ps2-slot-9",
+            "devil-may-cry-ps2-slot-10",
+            "devil-may-cry-ps2-system",
+            "dot-hack-infection-ps2-europe",
+            "dot-hack-infection-ps2-usa-japan",
+            "dot-hack-mutation-ps2-europe-usa",
+            "dot-hack-mutation-ps2-japan",
+            "dot-hack-outbreak-ps2-europe-usa",
+            "dot-hack-outbreak-ps2-japan",
+            "dot-hack-quarantine-ps2",
+            "dragon-ball-z-budokai-tenkaichi-2-ps2",
+            "dragon-quest-the-journey-of-the-cursed-king-ps2",
+            "final-fantasy-x-ps2",
+            "grandia-ii-ps2",
+            "kingdom-hearts-ps2",
+            "kingdom-hearts-ii-ps2",
+            "shin-megami-tensei-lucifer-s-call-ps2",
+            "soulcalibur-ii-ps2-europe",
+            "soulcalibur-ii-ps2-usa",
+            "soulcalibur-ii-ps2-japan",
+            "soulcalibur-ii-ps2-korea",
+            "the-bouncer-ps2",
+            "timesplitters-2-ps2",
+        ]
+        .map(String::from),
+    );
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {
         definition.platform == "gba"

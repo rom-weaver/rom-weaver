@@ -194,9 +194,7 @@ fn save_set_repairs_rondo_bcd_and_preserves_other_bram_records() {
     assert_eq!(fs::read(source.path()).unwrap(), original);
 }
 
-#[test]
-fn save_set_preserves_ps1_card_wrappers_and_other_blocks() {
-    let temp = setup_temp_dir();
+fn rayman_ps1_card() -> Vec<u8> {
     let mut card = vec![0xa5; 0x20000];
     card[..0x80].fill(0);
     card[..2].copy_from_slice(b"MC");
@@ -211,6 +209,13 @@ fn save_set_preserves_ps1_card_wrappers_and_other_blocks() {
     card[0x6000..0x8000].fill(0);
     card[0x6000..0x6004].copy_from_slice(&[b'S', b'C', 0x11, 1]);
     card[0x6200] = 1;
+    card
+}
+
+#[test]
+fn save_set_preserves_ps1_card_wrappers_and_other_blocks() {
+    let temp = setup_temp_dir();
+    let card = rayman_ps1_card();
     for (name, magic, header_size) in [
         ("raw.mcr", b"".as_slice(), 0),
         ("dexdrive.gme", b"123-456-STD".as_slice(), 0xf40),
@@ -500,6 +505,36 @@ fn save_goemon_2_edits_repair_the_slot_crc_and_preserve_other_records() {
     .unwrap();
     assert!(human.contains("Valid with warnings"), "{human}");
     assert!(!human.contains("valid_with_warnings"), "{human}");
+}
+
+#[test]
+fn save_set_prints_wrapper_warnings_in_text_mode() {
+    let temp = setup_temp_dir();
+    let source = temp.child("card.mem");
+    let output = temp.child("edited.mem");
+    let mut wrapped = vec![0x5a; 0x40];
+    wrapped[..4].copy_from_slice(b"VgsM");
+    wrapped.extend(rayman_ps1_card());
+    fs::write(source.path(), wrapped).unwrap();
+    let result = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args([
+            "save",
+            "set",
+            source.to_str().unwrap(),
+            "lives=99",
+            "--game",
+            "rayman-usa-block-3",
+            "--output",
+            output.to_str().unwrap(),
+        ])
+        .assert()
+        .code(0);
+    let stderr = String::from_utf8_lossy(&result.get_output().stderr).into_owned();
+    assert!(
+        stderr.contains("warning: the save is inside a "),
+        "{stderr}"
+    );
 }
 
 #[test]

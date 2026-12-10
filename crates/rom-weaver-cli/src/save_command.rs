@@ -110,7 +110,10 @@ impl CliApp {
             .and_then(|identity| registry.parse(&input, identity).ok());
         // Report the raw save, not the outer file, when the save is inside a
         // wrapper such as a GameShark SP export or a DeSmuME .dsv.
-        let container = rom_weaver_core::unwrap_save_container(&input.bytes);
+        let container = rom_weaver_core::unwrap_save_container_for(
+            &input.bytes,
+            input.selected_game.as_deref(),
+        );
         let raw_bytes = container
             .as_ref()
             .map_or(input.bytes.as_slice(), |(_, inner)| inner.as_slice());
@@ -202,7 +205,7 @@ impl CliApp {
                 Some(json!({ SAVE_DETAILS_KEY: {
                     "recognition": recognition,
                     "document": document,
-                    "raw_offset": rom_weaver_core::save::unwrap_save_container(&input.bytes)
+                    "raw_offset": rom_weaver_core::save::unwrap_save_container_for(&input.bytes, input.selected_game.as_deref())
                         .map_or(0, |(container, _)| container.inner_offset()),
                     "raw_save": raw_save,
                 }})),
@@ -387,6 +390,8 @@ impl CliApp {
                 "output": output,
             }})),
         );
+        // The terminal shows `details.warnings`; the editor shows the same document warnings.
+        Self::append_report_warnings(&mut report, report_result.document.warnings.clone());
         if args.dry_run
             && let Some(details) = report.details.as_mut().and_then(Value::as_object_mut)
         {

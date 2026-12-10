@@ -2620,6 +2620,18 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
         "dci"
       ],
       "id": "dreamcast_dci"
+    },
+    {
+      "extensions": [
+        "ps2"
+      ],
+      "id": "ps2_memory_card"
+    },
+    {
+      "extensions": [
+        "psu"
+      ],
+      "id": "ps2_psu"
     }
   ],
   "raw": [

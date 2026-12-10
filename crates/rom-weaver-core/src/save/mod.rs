@@ -19,6 +19,19 @@ mod pokemon_gen4;
 #[cfg(test)]
 #[path = "../../tests/unit/pokemon_gen5.rs"]
 mod pokemon_gen5;
+#[cfg(test)]
+#[path = "../../tests/unit/ps2_catalog.rs"]
+mod ps2_catalog;
+#[cfg(test)]
+#[path = "../../tests/unit/ps2_checksums.rs"]
+mod ps2_checksums;
+mod ps2_container;
+#[cfg(test)]
+#[path = "../../tests/unit/ps2_fixtures.rs"]
+mod ps2_fixtures;
+#[cfg(test)]
+#[path = "../../tests/unit/ps2_save_container.rs"]
+mod ps2_save_container;
 pub mod schema;
 #[cfg(test)]
 #[path = "../../tests/unit/super_mario_world.rs"]
@@ -40,6 +53,7 @@ use crate::{Result, RomWeaverError, ValidationCodeError};
 
 pub use container::{
     RAW_SAVE_FILE_EXTENSIONS, SaveContainer, SaveContainerKind, unwrap_save_container,
+    unwrap_save_container_for,
 };
 pub use formats::{
     SaveFormatCandidate, SaveFormatDefinition, all_save_formats, candidate_save_formats,
@@ -415,6 +429,9 @@ impl SaveGameRegistry {
     }
 
     pub fn detect(&self, input: &SaveDetectionInput) -> SaveRecognition {
+        if let Some(recognition) = self.detect_in_ps2_container(input) {
+            return recognition;
+        }
         let (_, input) = normalize_container_input(input);
         let recognition = self.detect_raw(input.as_ref());
         if !recognition.candidates.is_empty() {
@@ -422,6 +439,28 @@ impl SaveGameRegistry {
         }
         self.detect_in_n64_windows(input.as_ref())
             .unwrap_or(recognition)
+    }
+
+    /// Recognition over the saves of every catalog game in a PlayStation 2 container, so each one
+    /// is a candidate. `None` when a game is selected, the input is no such container, or no game's
+    /// save is recognized.
+    fn detect_in_ps2_container(&self, input: &SaveDetectionInput) -> Option<SaveRecognition> {
+        if input.selected_game.is_some() {
+            return None;
+        }
+        let mut candidates: Vec<SaveGameCandidate> = Vec::new();
+        for game in ps2_container::games_in(&input.bytes) {
+            let selected = SaveDetectionInput {
+                selected_game: Some(game.to_string()),
+                ..input.clone()
+            };
+            candidates.extend(self.detect(&selected).candidates);
+        }
+        debug!(
+            found = candidates.len(),
+            "detected saves in a PlayStation 2 container"
+        );
+        (!candidates.is_empty()).then(|| summarize_recognition(candidates, Vec::new()))
     }
 
     fn detect_raw(&self, input: &SaveDetectionInput) -> SaveRecognition {
@@ -642,7 +681,7 @@ fn select_n64_window(
 fn normalize_container_input(
     input: &SaveDetectionInput,
 ) -> (Option<SaveContainer>, Cow<'_, SaveDetectionInput>) {
-    match unwrap_save_container(&input.bytes) {
+    match unwrap_save_container_for(&input.bytes, input.selected_game.as_deref()) {
         Some((container, bytes)) => (
             Some(container),
             Cow::Owned(SaveDetectionInput {
