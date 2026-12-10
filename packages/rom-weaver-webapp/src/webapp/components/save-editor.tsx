@@ -519,7 +519,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       const normalizedSize = saveSize ?? source.size;
       const matching = (result.games ?? []).filter((game) => profileFitsSaveSize(game, normalizedSize));
       setProfiles(matching);
-      setSelectedProfile(matching.find((game) => game.identity.id === document?.identity.id)?.identity.id ?? "");
+      // A directory-selected load names its game as "<id>@<directory>"; profiles list the bare id.
+      const loadedGameId = document?.identity.id.split("@", 1)[0];
+      setSelectedProfile(matching.find((game) => game.identity.id === loadedGameId)?.identity.id ?? "");
     } catch (cause) {
       if (activeRequest.request === requestRef.current)
         setError(cause instanceof Error ? cause.message : String(cause));
