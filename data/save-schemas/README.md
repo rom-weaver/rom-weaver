@@ -82,6 +82,7 @@ The Generation I and II definitions use Rust loops and shared constructors for r
 - [Additional save editors](#additional-save-editors)
 - [Sources and attribution](#sources-and-attribution)
 - [Additional handheld and Nintendo 64 profiles](#additional-handheld-and-nintendo-64-profiles)
+- [GameCube, PlayStation 2, and other platform profiles](#gamecube-playstation-2-and-other-platform-profiles)
 
 <!-- END doctoc -->
 
@@ -294,3 +295,25 @@ The source directories contain each game's `template.ts` layout and `utils.ts` w
 - [Link's Awakening](https://github.com/RyudoSynbios/game-tools-collection/tree/75ce8f848b628f202c50daa75d95dda58eb1f3a5/src/lib/templates/legend-of-zelda-the-link-s-awakening/saveEditor)
 
 Link's Awakening stores no checksum in these layouts. Its write path also follows [LADX-Disassembly `SaveGameToFile`](https://github.com/zladx/LADX-Disassembly/blob/2a5c2c0d6df93a54df81ae9e1fe28b5c2fd60d03/src/code/bank1.asm) and [SRAM definitions](https://github.com/zladx/LADX-Disassembly/blob/2a5c2c0d6df93a54df81ae9e1fe28b5c2fd60d03/src/constants/memory/sram.asm).
+
+## GameCube, PlayStation 2, and other platform profiles
+
+These 63 profiles cover 12 GameCube titles (16 profiles), 17 PlayStation 2 titles (33 profiles), and 11 titles on Dreamcast, Wii, PSP, Nintendo 3DS, and PC (14 profiles). Every profile requires a game-made template; none has a fresh initializer. All layouts and checksum rules are adapted from Game Tools Collection (copyright 2024 RyudoSynbios, MIT License) revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory.
+
+| Platform | Modules | Titles | Profiles | Accepted storage |
+| --- | --- | ---: | ---: | --- |
+| GameCube | `gamecube_card.rs` (shared runtime), `luigi_s_mansion.rs`, `super_mario_sunshine.rs`, `resident_evil_zero.rs`, `sonic_adventure_2_battle.rs`, `soulcalibur_ii_gamecube.rs`, `timesplitters_2_gamecube.rs`, `super_smash_bros_melee.rs`, `agent_under_fire_gamecube.rs`, `zelda_twilight_princess_gamecube.rs`, `paper_mario_the_thousand_year_door.rs`, `skies_of_arcadia_legends.rs`, `zelda_wind_waker.rs` | 12 | 16 | One `.gci` card file; not a raw card image |
+| PlayStation 2 | `ps2_checksum.rs` (shared checksums), `ps2_dot_hack.rs`, `ps2_007_agent_under_fire.rs`, `ps2_dead_or_alive_2.rs`, `ps2_devil_may_cry.rs`, `ps2_dragon_ball_z_budokai_tenkaichi_2.rs`, `ps2_dragon_quest_the_journey_of_the_cursed_king.rs`, `ps2_final_fantasy_x.rs`, `ps2_grandia_ii.rs`, `ps2_kingdom_hearts.rs`, `ps2_kingdom_hearts_ii.rs`, `ps2_shin_megami_tensei_lucifer_s_call.rs`, `ps2_soulcalibur_ii.rs`, `ps2_the_bouncer.rs`, `ps2_timesplitters_2.rs` | 17 | 33 | One save file from an 8 MiB `.ps2` card (with or without ECC), a `.psu`, or a PS2 `.psv` |
+| Dreamcast | `marvel_vs_capcom_2_new_age_of_heroes.rs` | 1 | 1 | The game file of a 128 KiB VMU `.bin` or a `.dci` |
+| Wii | `super_mario_galaxy.rs` (two titles), `super_smash_bros_brawl.rs`, `muramasa_the_demon_blade.rs`, `legend_of_zelda_the_twilight_princess_wii.rs`, `dragon_ball_z_budokai_tenkaichi_2_wii.rs` | 6 | 8 | One plain save file |
+| PSP | `half_minute_hero.rs`, `dissidia_012_duodecim_final_fantasy.rs` | 2 | 3 | One plain save file |
+| Nintendo 3DS | `theatrhythm_final_fantasy_curtain_call.rs` | 1 | 1 | One plain save file |
+| PC (Steam) | `rogue_legacy.rs` (manor file) | 1 | 1 | One plain save file |
+
+Shared code: `checked_file.rs` serves the Wii, PSP, Dreamcast, 3DS, and PC modules, and `soulcalibur_ii_cipher.rs` and `timesplitters_2_counters.rs` serve both platforms of those two games.
+
+The GameCube profiles recognize a `.gci` by its game and maker code. The Wii, PSP, and Dreamcast profiles recognize a file by its signature and checksums, except that the Brawl and Twilight Princess (Wii) layouts have no signature. Rogue Legacy and Theatrhythm Curtain Call have neither, so they need a game selection. On a PS2 card, `.psu`, or `.psv` the editor offers each catalog game that has a complete save; a game with several slot directories lists one candidate per directory, as `GAME_ID@DIRECTORY`.
+
+A PS2 `.psv` keeps its stored signature. The editor cannot recompute it, so an edit warns that the file needs re-signing. A schema that verifies a checksum reports its integrity as valid; one with no game checksum warns `checksums_absent`.
+
+Not supported: variable-length or serialized PC saves (Bloodstained, Octopath Traveler, and similar), Final Fantasy VII Remake and Rebirth (over 8 MiB), the Rogue Legacy player file, raw GameCube card images, Fire Emblem: Path of Radiance, and the Sonic Adventure 2: Battle Chao file.

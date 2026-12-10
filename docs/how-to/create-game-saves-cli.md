@@ -30,7 +30,7 @@ Inspect the generated file:
 rom-weaver save inspect link.srm
 ```
 
-The file contains one `LINK` slot with three hearts and no acquired equipment. The other two slots are empty. Fresh generation is unavailable for games that have no verified initializer.
+The file contains one `LINK` slot with three hearts and no acquired equipment. The other two slots are empty. Fresh generation is unavailable for games that have no verified initializer. The other fresh IDs are `super-mario-64-canonical-eeprom-mario-a`, `mario-kart-64`, and `goldeneye-007-canonical-eeprom-file-1`.
 
 Create a fresh Super Mario World file with its checked initial overworld state:
 

@@ -21,7 +21,7 @@ Create a fresh save, edit its properties, and download a copy. Fresh saves are a
 
 A new Zelda save has one file named `LINK`, three hearts, and two empty slots. Change **File 1 player name** to rename it.
 
-A new Super Mario World save has one file at Yoshi's House and two empty slots.
+A new Super Mario World save has one file at Yoshi's House and two empty slots. Super Mario 64, Mario Kart 64, and GoldenEye 007 also have cards that open a fresh save.
 
 The card and its **File 1** button write the same bytes. For Zelda, the card offers named choices such as equipment. **File 1** offers raw numeric codes instead. For Super Mario World both open the same properties. [The reference](../reference/save-editor.md#save-generation) has the details.
 
