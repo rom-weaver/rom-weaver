@@ -488,6 +488,27 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.extend(
         ["europe", "usa"].map(|region| format!("micro-machines-64-turbo-controller-pak-{region}")),
     );
+    expected.extend(
+        [
+            "skies-of-arcadia-legends",
+            "legend-of-zelda-the-wind-waker",
+            "luigi-s-mansion",
+            "super-mario-sunshine",
+            "resident-evil-zero-europe",
+            "resident-evil-zero-usa",
+            "resident-evil-zero-japan",
+            "sonic-adventure-2-battle",
+            "soulcalibur-ii-gamecube-europe",
+            "soulcalibur-ii-gamecube-usa",
+            "soulcalibur-ii-gamecube-japan",
+            "timesplitters-2-gamecube",
+            "super-smash-bros-melee",
+            "007-agent-under-fire-gamecube",
+            "legend-of-zelda-the-twilight-princess-gamecube",
+            "paper-mario-the-thousand-year-door",
+        ]
+        .map(String::from),
+    );
     assert_eq!(ids, expected);
     assert!(definitions[3..8].iter().all(|definition| {
         definition.platform == "gba"

@@ -1,4 +1,5 @@
 mod game_boy;
+mod gamecube;
 mod gba;
 mod nes;
 mod nintendo_64;
@@ -81,6 +82,7 @@ pub const ALL_SAVE_FORMATS: &[&[SaveFormatDefinition]] = &[
     sega::FORMATS,
     playstation::FORMATS,
     saturn::FORMATS,
+    gamecube::FORMATS,
     pc_engine::FORMATS,
 ];
 
