@@ -64,7 +64,7 @@ The default registry includes 1573 profiles: the original seven game-family defi
 | `zelda_links_awakening.rs` | 1 | 4 | 288 | Template only |
 | **Total** | **51** | **118** | **16,544** | **4 fresh profiles** |
 
-Fresh creation uses a verified initializer. Template creation starts from an existing valid save and preserves bytes outside the requested edits and integrity repairs. A profile without an initializer cannot create a fresh save.
+The default registry has 7 fresh profiles: the 4 in these modules, the two original Super Mario World and A Link to the Past definitions, and GoldenEye 007 File 1. Fresh creation uses a verified initializer. Template creation starts from an existing valid save and preserves bytes outside the requested edits and integrity repairs. A profile without an initializer cannot create a fresh save.
 
 The A Link to the Past profiles require a valid primary file. They accept a stale backup and replace it from the repaired primary after an edit. They do not recover a damaged primary from its backup. The Super Mario World profiles require matching primary and backup files.
 
