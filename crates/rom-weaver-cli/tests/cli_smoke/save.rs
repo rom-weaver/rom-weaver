@@ -486,10 +486,9 @@ fn save_goemon_2_edits_repair_the_slot_crc_and_preserve_other_records() {
         ],
         0,
     );
-    // The CRC is a closure rule, so the schema reports no declarative checksums.
     assert_eq!(
         report["details"]["save_editor"]["document"]["integrity"]["state"],
-        "valid_with_warnings"
+        "valid"
     );
     // Human output reads the state as words; the JSON above keeps the slug.
     let human = String::from_utf8(command_stdout(
@@ -503,7 +502,8 @@ fn save_goemon_2_edits_repair_the_slot_crc_and_preserve_other_records() {
         0,
     ))
     .unwrap();
-    assert!(human.contains("Valid with warnings"), "{human}");
+    assert!(human.contains("Valid"), "{human}");
+    assert!(!human.contains("Valid with warnings"), "{human}");
     assert!(!human.contains("valid_with_warnings"), "{human}");
 }
 
