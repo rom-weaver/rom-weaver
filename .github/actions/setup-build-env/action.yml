@@ -180,7 +180,7 @@ runs:
       run: node scripts/ci/select-mise-tools.mjs
 
     - name: Install mise-pinned tools
-      uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4
+      uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       with:
         # Since 2026.10.14, mise fails installs on tool options a backend does
         # not read; bump deliberately after checking .config/mise.toml loads.
