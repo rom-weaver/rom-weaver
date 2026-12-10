@@ -3,18 +3,14 @@
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/soulcalibur-ii/saveEditor>
 
 use super::gamecube_card::{self, Region};
+use super::soulcalibur_ii_cipher as cipher;
 use super::*;
 
 /// Start of the 0x2000-byte save, which is obfuscated with a stream xor.
 /// The PlayStation 2 release is separate.
 const DATA: usize = 0x4040;
-const DATA_LENGTH: usize = 0x2000;
-/// A 16-bit key checksum sits here as a little-endian word.
-/// The stream xor takes its key from this word and leaves it untouched.
-/// So one routine both decodes and encodes.
-const KEY: usize = DATA + 0x1ff6;
-/// A 64-bit value derived from the key sits here.
-const MAIN: usize = DATA + 0x1ff8;
+const KEY: usize = DATA + cipher::KEY;
+const MAIN: usize = DATA + cipher::MAIN;
 const TITLE: &str = "SoulCalibur II (GameCube)";
 const DESCRIPTION: &str = "Edits gold and the clear count in a GameCube .gci save and repairs its key and main checksums.";
 
@@ -69,44 +65,6 @@ const RELEASES: [Release; 3] = [
     },
 ];
 
-/// Applies the stream xor to `data` in place.
-/// The final ten bytes hold the key and the main checksum.
-/// They stay as they are.
-fn obfuscate(data: &mut [u8]) {
-    let key = u16::from_le_bytes([data[0x1ff6], data[0x1ff7]]);
-    let mut xor = ((key >> 3) | ((key & 0x7) << 13)) ^ 0xeb7d;
-    for byte in &mut data[..DATA_LENGTH - 0xa] {
-        *byte ^= xor as u8;
-        xor = ((xor >> 1) | ((xor & 1) << 15))
-            .wrapping_mul(5)
-            .wrapping_add(1);
-    }
-}
-
-fn key_checksum(bytes: &[u8]) -> u32 {
-    let sum = bytes[DATA..KEY]
-        .chunks_exact(2)
-        .fold(0xa2f1u16, |sum, pair| {
-            sum.wrapping_add(u16::from(pair[0]) * 7)
-                .wrapping_add(u16::from(pair[1]) * 7)
-        })
-        ^ 0xeb7d;
-    u32::from(sum.rotate_left(3))
-}
-
-/// The two little-endian words of the main checksum: `BESTGAME` xor-ed with a key stream.
-fn main_checksum(bytes: &[u8]) -> Vec<u32> {
-    let mut xor = u16::from_le_bytes([bytes[KEY], bytes[KEY + 1]]);
-    let mut words = [0u32; 2];
-    for (index, letter) in b"BESTGAME".iter().enumerate() {
-        words[index / 4] |= u32::from(*letter ^ xor as u8) << ((index % 4) * 8);
-        xor = ((xor >> 5) | ((xor & 0x1f) << 11))
-            .wrapping_mul(5)
-            .wrapping_add(1);
-    }
-    words.to_vec()
-}
-
 fn fields(shift: isize) -> Vec<FieldDefinition> {
     let at = |offset: usize| DATA + offset.checked_add_signed(shift).expect("shifted offset");
     vec![
@@ -122,9 +80,9 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             let mut game = gamecube_card::definition(release.spec, fields(release.shift))
                 .variant_of(TITLE, release.label.into());
             game.runtime.codec = Some(runtime::ByteCodec {
-                region: DATA..DATA + DATA_LENGTH,
-                decode: obfuscate,
-                encode: obfuscate,
+                region: DATA..DATA + cipher::SAVE_SIZE,
+                decode: cipher::obfuscate,
+                encode: cipher::obfuscate,
             });
             gamecube_card::integrity(
                 &mut game,
@@ -134,7 +92,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                     stored: &[(KEY, Storage::U16Le)],
                 },
                 |_| true,
-                |bytes| vec![key_checksum(bytes)],
+                |bytes| vec![u32::from(cipher::key_checksum(&bytes[DATA..]))],
             );
             gamecube_card::integrity(
                 &mut game,
@@ -144,7 +102,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                     stored: &[(MAIN, Storage::U32Le), (MAIN + 4, Storage::U32Le)],
                 },
                 |_| true,
-                main_checksum,
+                |bytes| cipher::main_checksum(&bytes[DATA..]).to_vec(),
             );
             game
         })
@@ -191,13 +149,13 @@ mod tests {
 
     fn stored(plain: &[u8]) -> Vec<u8> {
         let mut stored = plain.to_vec();
-        obfuscate(&mut stored[DATA..DATA + DATA_LENGTH]);
+        cipher::obfuscate(&mut stored[DATA..DATA + cipher::SAVE_SIZE]);
         stored
     }
 
     fn decoded(stored: &[u8]) -> Vec<u8> {
         let mut plain = stored.to_vec();
-        obfuscate(&mut plain[DATA..DATA + DATA_LENGTH]);
+        cipher::obfuscate(&mut plain[DATA..DATA + cipher::SAVE_SIZE]);
         plain
     }
 
@@ -291,35 +249,6 @@ mod tests {
     }
 
     #[test]
-    fn the_key_checksum_has_hand_computed_values() {
-        // Zero data: 0xa2f1 ^ 0xeb7d = 0x498c, rotated left by 3 is 0x4c62.
-        let blank = gamecube_card::testing::blank(b"GRSPAF\xff", EUROPE.size);
-        assert_eq!(key_checksum(&blank), 0x4c62);
-        // Words (1, 0) and (0, 2) add 7 and 14.
-        // So 0xa2f1 + 21 = 0xa306, ^ 0xeb7d = 0x487b, rotated 0x43da.
-        assert_eq!(key_checksum(&known_plain()), 0x43da);
-    }
-
-    #[test]
-    fn the_main_checksum_xors_bestgame_with_the_key_stream() {
-        // With key 0x43da, 'B' ^ 0xda = 0x98.
-        // The key stream rotates and multiplies from there.
-        assert_eq!(main_checksum(&known_plain()), [0x3276_d298, 0x3539_b857]);
-    }
-
-    #[test]
-    fn the_stream_xor_starts_from_the_key_and_spares_the_last_ten_bytes() {
-        // Key 0x43da seeds xor = 0x487b ^ 0xeb7d = 0xa306.
-        // So the first stream byte is 0x06.
-        let mut data = vec![0u8; DATA_LENGTH];
-        data[0x1ff6..0x1ff8].copy_from_slice(&0x43dau16.to_le_bytes());
-        obfuscate(&mut data);
-        assert_eq!(data[..6], [0x06, 0x90, 0xe9, 0x45, 0x2b, 0x6a]);
-        assert_eq!(data[0x1ff6..0x1ff8], [0xda, 0x43]);
-        assert!(data[0x1ff8..].iter().all(|byte| *byte == 0));
-    }
-
-    #[test]
     fn the_key_checksum_guards_exactly_its_range_and_values_are_big_endian() {
         let plain = known_plain();
         let save = stored(&plain);
@@ -330,9 +259,9 @@ mod tests {
         let mut edited = plain.clone();
         edited[DATA + 0x283..DATA + 0x287].copy_from_slice(&[0x00, 0x01, 0x02, 0x03]);
         edited[DATA + 0x287..DATA + 0x28b].copy_from_slice(&[0x00, 0x00, 0x00, 0x2a]);
-        let key = key_checksum(&edited) as u16;
+        let key = cipher::key_checksum(&edited[DATA..]);
         edited[KEY..KEY + 2].copy_from_slice(&key.to_le_bytes());
-        let main = main_checksum(&edited);
+        let main = cipher::main_checksum(&edited[DATA..]);
         edited[MAIN..MAIN + 4].copy_from_slice(&main[0].to_le_bytes());
         edited[MAIN + 4..MAIN + 8].copy_from_slice(&main[1].to_le_bytes());
         let handler = gamecube_card::testing::handler(schemas, EUROPE.id);

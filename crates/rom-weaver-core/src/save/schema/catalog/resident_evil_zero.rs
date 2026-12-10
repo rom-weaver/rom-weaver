@@ -65,21 +65,6 @@ const RELEASES: [Release; 3] = [
     },
 ];
 
-fn crc32_bzip2(bytes: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for byte in bytes {
-        crc ^= u32::from(*byte) << 24;
-        for _ in 0..8 {
-            crc = if crc & 0x8000_0000 != 0 {
-                (crc << 1) ^ 0x04c1_1db7
-            } else {
-                crc << 1
-            };
-        }
-    }
-    !crc
-}
-
 fn fields(shift: usize) -> Vec<FieldDefinition> {
     vec![
         catalog_field(
@@ -124,7 +109,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                     stored: &[(CHECKSUM, Storage::U32Be)],
                 },
                 |_| true,
-                |bytes| vec![crc32_bzip2(&bytes[CHECKED_START..CHECKSUM])],
+                |bytes| vec![crc32_bzip2(bytes[CHECKED_START..CHECKSUM].iter().copied())],
             );
             game
         })
@@ -141,11 +126,11 @@ mod tests {
 
     #[test]
     fn crc32_bzip2_matches_its_published_check_value() {
-        assert_eq!(crc32_bzip2(b"123456789"), 0xfc89_1918);
+        assert_eq!(crc32_bzip2(*b"123456789"), 0xfc89_1918);
     }
 
     fn fix(bytes: &mut [u8]) {
-        let checksum = crc32_bzip2(&bytes[0x40..0x1203c]);
+        let checksum = crc32_bzip2(bytes[0x40..0x1203c].iter().copied());
         put(bytes, 0x1203c, 4, checksum);
     }
 
