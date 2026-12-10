@@ -1,6 +1,6 @@
 # Create game saves with the CLI
 
-Use `save create` to write a fresh Super Mario World or Zelda save or a copy of an existing save template. Use a game-made template for Pokémon. The command validates the save structure before it writes the output.
+Use `save create` to write a fresh Super Mario World, Zelda, Super Mario 64 (Mario A), Mario Kart 64, or GoldenEye 007 (File 1) save or a copy of an existing save template. Use a game-made template for Pokémon. The command validates the save structure before it writes the output.
 
 <!-- START doctoc -->
 ## Table of contents

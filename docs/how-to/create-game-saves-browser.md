@@ -1,6 +1,6 @@
 # Create game saves in the browser
 
-Create a Super Mario World or Zelda save, edit its properties, and download a copy. For Pokémon, [edit a save made by the game](edit-gen3-saves.md).
+Create a fresh Super Mario World, Zelda, Super Mario 64 (Mario A), Mario Kart 64, or GoldenEye 007 (File 1) save, edit its properties, and download a copy. For Pokémon, [edit a save made by the game](edit-gen3-saves.md).
 
 <!-- START doctoc -->
 ## Table of contents

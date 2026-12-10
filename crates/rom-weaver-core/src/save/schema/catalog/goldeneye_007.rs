@@ -294,7 +294,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let games = (0..FILES)
         .map(|file| GameDefinition {
             fields: fields(),
-            description: "Edits mission times, cheats, and options in one occupied file of a canonical 512-byte EEPROM or a copy padded to 2 KiB. Selects the live record for the file with a valid checksum that the game loads, preferring a later copy only when it holds the next save generation, and rejects the file when every copy is damaged; preserves the other records, the EEPROM header, and any trailing padding. Byte-swapped images are unsupported. ".into(),
+            description: format!("Edits mission times, cheats, and options in one occupied file of a canonical 512-byte EEPROM or a copy padded to 2 KiB. Selects the live record for the file with a valid checksum that the game loads, preferring a later copy only when it holds the next save generation, and rejects the file when every copy is damaged; preserves the other records, the EEPROM header, and any trailing padding. Byte-swapped images are unsupported.{}", if file == 0 { "" } else { " Requires a game-made template." }),
             runtime: runtime::Runtime {
                 logical_size: Some(RECORD_SIZE),
                 layout: Some(single_file_layout(
