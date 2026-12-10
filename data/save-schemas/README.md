@@ -64,7 +64,13 @@ The default registry includes 1573 profiles: the original seven game-family defi
 | `zelda_links_awakening.rs` | 1 | 4 | 288 | Template only |
 | **Total** | **51** | **118** | **16,544** | **4 fresh profiles** |
 
-The default registry has 7 fresh profiles: the 4 in these modules, the two original Super Mario World and A Link to the Past definitions, and GoldenEye 007 File 1. Fresh creation uses a verified initializer. Template creation starts from an existing valid save and preserves bytes outside the requested edits and integrity repairs. A profile without an initializer cannot create a fresh save.
+The default registry has 7 fresh profiles:
+
+- the 4 in these modules
+- the two original Super Mario World and A Link to the Past definitions
+- GoldenEye 007 File 1
+
+Fresh creation uses a verified initializer. Template creation starts from an existing valid save and preserves bytes outside the requested edits and integrity repairs. A profile without an initializer cannot create a fresh save.
 
 The A Link to the Past profiles require a valid primary file. They accept a stale backup and replace it from the repaired primary after an edit. They do not recover a damaged primary from its backup. The Super Mario World profiles require matching primary and backup files.
 
@@ -298,7 +304,13 @@ Link's Awakening stores no checksum in these layouts. Its write path also follow
 
 ## GameCube, PlayStation 2, and other platform profiles
 
-These 63 profiles cover 12 GameCube titles (16 profiles), 17 PlayStation 2 titles (33 profiles), and 11 titles on Dreamcast, Wii, PSP, Nintendo 3DS, and PC (14 profiles). Every profile requires a game-made template; none has a fresh initializer. All layouts and checksum rules are adapted from Game Tools Collection (copyright 2024 RyudoSynbios, MIT License) revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory.
+These 63 profiles cover:
+
+- 12 GameCube titles (16 profiles)
+- 17 PlayStation 2 titles (33 profiles)
+- 11 titles on Dreamcast, Wii, PlayStation Portable (PSP), Nintendo 3DS, and PC (14 profiles)
+
+Every profile requires a game-made template; none has a fresh initializer. All layouts and checksum rules are adapted from Game Tools Collection (copyright 2024 RyudoSynbios, MIT License) revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory.
 
 | Platform | Modules | Titles | Profiles | Accepted storage |
 | --- | --- | ---: | ---: | --- |
@@ -312,8 +324,15 @@ These 63 profiles cover 12 GameCube titles (16 profiles), 17 PlayStation 2 title
 
 Shared code: `checked_file.rs` serves the Wii, PSP, Dreamcast, 3DS, and PC modules, and `soulcalibur_ii_cipher.rs` and `timesplitters_2_counters.rs` serve both platforms of those two games.
 
-The GameCube profiles recognize a `.gci` by its game and maker code. The Wii, PSP, and Dreamcast profiles recognize a file by its signature and checksums, except that the Brawl and Twilight Princess (Wii) layouts have no signature. Rogue Legacy and Theatrhythm Curtain Call have neither, so they need a game selection. On a PS2 card, `.psu`, or `.psv` the editor offers each catalog game that has a complete save; a game with several slot directories lists one candidate per directory, as `GAME_ID@DIRECTORY`.
+The GameCube profiles recognize a `.gci` by its game and maker code. The Wii, PSP, and Dreamcast profiles recognize a file by its signature and checksums. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) have no signature. Rogue Legacy and Theatrhythm Curtain Call have neither, so they need a game selection. On a PS2 card, `.psu`, or `.psv` the editor offers each catalog game that has a complete save; a game with several slot directories lists one candidate per directory, as `GAME_ID@DIRECTORY`.
 
 A PS2 `.psv` keeps its stored signature. The editor cannot recompute it, so an edit warns that the file needs re-signing. A schema that verifies a checksum reports its integrity as valid; one with no game checksum warns `checksums_absent`.
 
-Not supported: variable-length or serialized PC saves (Bloodstained, Octopath Traveler, and similar), Final Fantasy VII Remake and Rebirth (over 8 MiB), the Rogue Legacy player file, raw GameCube card images, Fire Emblem: Path of Radiance, and the Sonic Adventure 2: Battle Chao file.
+Not supported:
+
+- variable-length or serialized PC saves (Bloodstained, Octopath Traveler, and similar)
+- Final Fantasy VII Remake and Rebirth (over 8 MiB)
+- the Rogue Legacy player file
+- raw GameCube card images
+- Fire Emblem: Path of Radiance
+- the Sonic Adventure 2: Battle Chao file

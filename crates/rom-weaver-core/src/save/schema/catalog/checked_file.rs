@@ -10,7 +10,7 @@ use super::*;
 
 type Compute = Arc<dyn Fn(&[u8]) -> i64 + Send + Sync>;
 
-/// One stored integrity value: `compute` over the file must equal the `storage` value at `offset`.
+/// One stored integrity value: `compute` over the file MUST equal the `storage` value at `offset`.
 #[derive(Clone)]
 pub(super) struct Sum {
     pub offset: usize,

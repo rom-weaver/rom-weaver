@@ -6,9 +6,9 @@ use super::*;
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/final-fantasy-x/saveEditor
 // The edited file is one slot's file, named like its save directory (`BESCES-50490FF0906NN` and the
 // other regions' `...FF0906NN`); the container layer extracts the first one on
-// the card. The checksum is a CRC over 0x40..0x64f8 with the four stored bytes at 0x64f4 counted as zero (initial
-// 0xffff, shift left by 8 and xor the table entry of `byte ^ (crc >> 8)`, then invert), stored at 0x64f4 and
-// copied to 0x1a. The HD Remaster and the original Japanese release (`BISLPS-25050FF0428NN`, whose real saves store a zero checksum) are skipped.
+// the card. The checksum is a CRC over 0x40..0x64f8. The four stored bytes at 0x64f4 count as
+// zero. It starts at 0xffff. Per byte it shifts left by 8 and xors the table entry of
+// `byte ^ (crc >> 8)`. It is then inverted, stored at 0x64f4, and copied to 0x1a. The HD Remaster and the original Japanese release (`BISLPS-25050FF0428NN`, whose real saves store a zero checksum) are skipped.
 // Characters, equipment, and sphere grids are not exposed.
 const SAVE_SIZE: usize = 0x64f8;
 const CRC_START: usize = 0x40;

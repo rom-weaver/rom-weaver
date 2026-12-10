@@ -498,8 +498,8 @@ fn parse_psv(bytes: &[u8]) -> Option<SaveContainer> {
 }
 
 /// A PlayStation 2 memory card, `.psu`, or `.psv` holding the selected game's save file
-/// (or the first catalog game's, with no selection). The PS3 export signature of a `.psv` uses a
-/// PlayStation 2 key this editor does not have, so a `.psv` keeps its stored signature and gets a warning.
+/// (or the first catalog game's, with no selection). A `.psv` keeps its stored signature and gets
+/// a warning. The signature uses a PlayStation 2 key this editor does not have.
 fn parse_ps2(bytes: &[u8], selected_game: Option<&str>) -> Option<SaveContainer> {
     let ps2 = ps2_container::parse(bytes, selected_game)?;
     let kind = match ps2.layout {

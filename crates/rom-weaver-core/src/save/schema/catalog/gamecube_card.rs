@@ -22,7 +22,7 @@ pub(super) const PLATFORM: &str = "gamecube";
 /// Then come the copy counter, first block, and block count (u16 big endian at 0x38).
 /// It ends with 0xffff and the comment address.
 /// A profile is recognized by its game and maker code.
-/// Its block count must also match the file size.
+/// Its block count MUST also match the file size.
 pub(super) struct Spec {
     pub id: &'static str,
     pub title: &'static str,

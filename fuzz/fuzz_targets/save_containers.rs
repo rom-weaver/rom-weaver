@@ -679,10 +679,9 @@ unsafe extern "C" {
     fn __sanitizer_purge_allocator();
 }
 
-/// Inputs between allocator purges. Building the catalog and running an input allocate hundreds
-/// of megabytes of short-lived data that ASan keeps in its quarantine and free lists, which counts
-/// against the fuzzer's 1 GiB RSS limit; handing it back keeps a PlayStation 2 card or a large save
-/// from tipping a run over it.
+/// Inputs between allocator purges. AddressSanitizer (ASan) keeps freed memory in its quarantine.
+/// That memory counts toward the fuzzer's 1 GiB resident set size (RSS) limit. Purging releases
+/// it, so a PlayStation 2 card or large save cannot exceed the limit.
 const PURGE_EVERY: usize = 16;
 static EXECS: AtomicUsize = AtomicUsize::new(0);
 

@@ -565,7 +565,7 @@ fn real_saves_unwrap_and_rewrite_exactly() {
             found.warnings()
         );
         assert_eq!(found.wrap(&inner).unwrap(), outer, "{}", path.display());
-        // Flip one byte in every page, then flip it back: the ECC of every page must return
+        // Flip one byte in every page, then flip it back: the ECC of every page MUST return
         // to the value the real card stores.
         let mut flipped = inner.clone();
         for index in (0..flipped.len()).step_by(512) {

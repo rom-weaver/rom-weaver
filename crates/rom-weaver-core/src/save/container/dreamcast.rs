@@ -166,8 +166,8 @@ impl DreamcastFile {
         file
     }
 
-    /// The meaningful length of a Visual Memory System file (VMS): header, icons, eyecatch, and data, or `None` when
-    /// it does not fit in `file`.
+    /// The meaningful length of a Visual Memory System (VMS) file: header, icons, eyecatch, and
+    /// data. Returns `None` when it does not fit in `file`.
     fn vms_size(&self, file: &[u8]) -> Option<usize> {
         let icons = u16_at(file, 0x40)?;
         // Upstream reads 0x42, the animation speed in the VMS header.

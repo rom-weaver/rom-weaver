@@ -387,7 +387,7 @@ Native `checksum --digest --algo ALGO` prints only the primary checksum in lower
 
 Without `-o` or `--output`, `save set` writes a free sibling name such as `game-edited.sav`. It adds a number when that name exists. An explicit output path must not exist unless `--force` is present. The output path must not name the source file.
 
-`--game GAME_ID` selects a compatible handler when recognition is ambiguous. On a PlayStation 2 memory card, `GAME_ID@DIRECTORY` selects one slot directory; a plain `GAME_ID` selects the first directory, and an unknown directory fails with an error that lists the available ones. An ID that is not in `save list-games` fails with `save_game_unsupported` and names the ID, except in `save identify`, which reports the save as unrecognized. `--rom-sha1 SHA1` supplies a known ROM identity to recognition. The SHA-1 value contains 40 hexadecimal characters.
+`--game GAME_ID` selects a compatible handler when recognition is ambiguous. On a PlayStation 2 memory card, `GAME_ID@DIRECTORY` selects one slot directory. A plain `GAME_ID` selects the first. An unknown directory fails and lists the available ones. An ID that is not in `save list-games` fails with `save_game_unsupported` and names the ID, except in `save identify`, which reports the save as unrecognized. `--rom-sha1 SHA1` supplies a known ROM identity to recognition. The SHA-1 value contains 40 hexadecimal characters.
 
 `save inspect --raw-save` adds `raw_save` to the details. It holds the game's own save bytes as lowercase hex, with no container wrapper. For a Nintendo 64 combined or Controller Pak set file, it holds only the window the game edits, in the game's byte order. A `.psv` reports its 128 KiB card.
 

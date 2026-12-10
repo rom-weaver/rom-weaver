@@ -398,7 +398,13 @@ Procedure: [Edit a game save in the browser](../how-to/edit-gen3-saves.md).
 
 ## Save generation
 
-Some profiles of Super Mario World, The Legend of Zelda: A Link to the Past, Super Mario 64, Mario Kart 64, and GoldenEye 007 support fresh generation.
+Some profiles support fresh generation. They belong to these games:
+
+- Super Mario World
+- The Legend of Zelda: A Link to the Past
+- Super Mario 64
+- Mario Kart 64
+- GoldenEye 007
 
 The catalog has fresh generation for these profiles:
 
@@ -443,7 +449,7 @@ The original game families retain automatic recognition. These additional famili
 - Sega Saturn: Shining Force III and Shining the Holy Ark.
 - PlayStation: Tekken 2 and Tekken 3.
 
-The GameCube, PSP, and Dreamcast titles in [Games by platform](#games-by-platform) marked **Yes** are also recognized unselected, as are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Theatrhythm Curtain Call and Rogue Legacy have no signature and need a game selection.
+GameCube, PSP, and Dreamcast titles marked **Yes** in [Games by platform](#games-by-platform) are recognized unselected. So are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Theatrhythm Curtain Call and Rogue Legacy have no signature and need a game selection.
 
 A file can hold several slots of one game, such as two filled Shining the Holy Ark files or both Majora's Mask files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
@@ -512,6 +518,15 @@ The Mupen64Plus Controller Pak set is Mupen64Plus' own `.mpk`: four 32 KiB Contr
 
 ## Unsupported data
 
-Pokémon generations after V remain unsupported. These saves have no editor: variable-length or serialized PC formats (Bloodstained, Octopath Traveler, and similar), Final Fantasy VII Remake and Rebirth (over 8 MiB), the Rogue Legacy player file, raw GameCube card images, Fire Emblem: Path of Radiance, and the Sonic Adventure 2: Battle Chao file. Zelda support is limited to A Link to the Past, Link’s Awakening, Oracle of Ages, Oracle of Seasons, Ocarina of Time, Majora’s Mask (Europe and USA FlashRAM, core fields), and The Minish Cap, within the fields and physical variants listed in the catalog. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
+Pokémon generations after V remain unsupported. These saves have no editor:
+
+- variable-length or serialized PC formats (Bloodstained, Octopath Traveler, and similar)
+- Final Fantasy VII Remake and Rebirth (over 8 MiB)
+- the Rogue Legacy player file
+- raw GameCube card images
+- Fire Emblem: Path of Radiance
+- the Sonic Adventure 2: Battle Chao file
+
+Zelda support is limited to A Link to the Past, Link’s Awakening, Oracle of Ages, Oracle of Seasons, Ocarina of Time, Majora’s Mask (Europe and USA FlashRAM, core fields), and The Minish Cap, within the fields and physical variants listed in the catalog. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
 
 A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the battery save instead.
