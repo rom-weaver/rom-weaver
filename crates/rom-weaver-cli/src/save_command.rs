@@ -105,6 +105,9 @@ impl CliApp {
             Ok(input) => input,
             Err(report) => return self.finish(command, *report),
         };
+        if let Err(error) = registry.ensure_selection(&input) {
+            return self.finish(command, save_error_report("validate", error));
+        }
         let recognition = registry.detect(&input);
         let document = recognized_identity(&recognition)
             .and_then(|identity| registry.parse(&input, identity).ok());
@@ -222,9 +225,7 @@ impl CliApp {
         registry: &SaveGameRegistry,
     ) -> std::result::Result<(SaveRecognition, SaveGameIdentity, SaveDocument), Box<AppRunOutcome>>
     {
-        if let Some(game) = &input.selected_game
-            && let Err(error) = registry.ensure_game_known(game)
-        {
+        if let Err(error) = registry.ensure_selection(input) {
             return Err(Box::new(
                 self.finish(command, save_error_report("validate", error)),
             ));
@@ -551,7 +552,9 @@ fn unsupported_save_message(
             let game_name = registry
                 .definitions()
                 .into_iter()
-                .find(|definition| definition.identity.id == *game)
+                .find(|definition| {
+                    definition.identity.id == rom_weaver_core::save::split_game_selection(game).0
+                })
                 .map_or_else(|| game.clone(), |definition| definition.identity.name);
             format!(
                 "This save failed its integrity checks for {game_name}. It may be blank, corrupt, or from another game."
