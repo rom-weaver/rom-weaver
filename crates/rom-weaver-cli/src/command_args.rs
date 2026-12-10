@@ -4072,7 +4072,7 @@ pub struct SaveIdentifyCommand {
         arg(
             long,
             value_name = "GAME_ID",
-            help = "Force a game id instead of detecting one"
+            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -4103,7 +4103,7 @@ pub struct SaveInspectCommand {
         arg(
             long,
             value_name = "GAME_ID",
-            help = "Force a game id instead of detecting one"
+            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -4149,7 +4149,7 @@ pub struct SaveGetCommand {
         arg(
             long,
             value_name = "GAME_ID",
-            help = "Force a game id instead of detecting one"
+            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -4201,7 +4201,7 @@ pub struct SaveSetCommand {
         arg(
             long,
             value_name = "GAME_ID",
-            help = "Force a game id instead of detecting one"
+            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -4255,7 +4255,7 @@ pub struct SaveExportSchemaCommand {
         arg(
             long,
             value_name = "GAME_ID",
-            help = "Force a game id instead of detecting one"
+            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
