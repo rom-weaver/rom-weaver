@@ -112,3 +112,47 @@ fn shared_crc_helpers_match_check_values() {
     assert_eq!(super::crc32_bzip2(*b"123456789"), 0xfc89_1918);
     assert_eq!(super::crc32_bzip2([]), 0);
 }
+
+/// One schema per checksum helper or per-schema checksum rule, then every known schema without a
+/// checksum. Flag-level: the flag decides `checksums_absent` for every save the schema reads.
+#[test]
+fn the_checksum_flag_is_set_exactly_on_schemas_that_verify_one() {
+    const VERIFIED: &[&str] = &[
+        "luigi-s-mansion",
+        "gran-turismo-usa-block-1",
+        "the-bouncer-ps2",
+        "final-fantasy-x-ps2",
+        "mario-kart-64",
+        "diddy-kong-racing",
+        "wario-land-4",
+        "zelda-the-minish-cap",
+        "blast-corps",
+    ];
+    const UNVERIFIED: &[&str] = &[
+        "rogue-legacy",
+        "theatrhythm-final-fantasy-curtain-call",
+        "half-minute-hero",
+        "dissidia-012-duodecim-final-fantasy",
+        "zelda-links-awakening-gb-international",
+        "castlevania-harmony-of-dissonance",
+        "holy-magic-century-controller-pak-usa",
+        "resident-evil-usa-block-1",
+        "tekken-usa-block-1",
+        "kingdom-hearts-ps2",
+    ];
+    let flags: std::collections::HashMap<String, bool> = super::catalog::all()
+        .iter()
+        .map(|handler| {
+            let id = super::SchemaSaveHandler::definitions(handler)
+                .remove(0)
+                .identity
+                .id;
+            (id, handler.game.validates_checksums())
+        })
+        .collect();
+    for (ids, expected) in [(VERIFIED, true), (UNVERIFIED, false)] {
+        for id in ids {
+            assert_eq!(flags.get(*id), Some(&expected), "{id}");
+        }
+    }
+}
