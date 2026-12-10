@@ -10,7 +10,13 @@ import {
 } from "../../src/webapp/api-catalog.mjs";
 import { createDocsRouteHtml, DOC_ROUTES, docSourcePath, withDocsBase } from "../../src/webapp/docs-pages.mjs";
 import { DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
-import { LEGACY_WORKFLOW_ROUTES, WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES } from "../../src/webapp/workflow-seo.mjs";
+import {
+  ALPHA_WORKFLOW_ROUTES,
+  LEGACY_WORKFLOW_ROUTES,
+  WHATS_NEW_ROUTE,
+  WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_SEO_ROUTES,
+} from "../../src/webapp/workflow-seo.mjs";
 import { copyEmulatorJsAssets } from "./emulatorjs.mjs";
 import { rootDir } from "./paths.mjs";
 import { injectPrerenderedShell, PRERENDER_MOUNT_POINT } from "./prerender-shell.mjs";
@@ -28,7 +34,8 @@ import {
   createWorkflowRouteHtml,
   createWorkflowMarkdown,
   injectLdJson,
-  makeBetaRouteNoindex,
+  makeNoindexRoute,
+  createPageRouteHtml,
   readDocLastmods,
 } from "./seo-html.mjs";
 
@@ -217,7 +224,7 @@ export const writeChannelPages = (
     WORKFLOW_SEO_ROUTES["save-editor"],
   );
   const whatsNewHtml = withRoutePreloadLinks(
-    makeBetaRouteNoindex(withShell("whats-new"), "whats-new", channel, channelLabel),
+    createPageRouteHtml(withShell("whats-new"), WHATS_NEW_ROUTE, channel, channelLabel),
     routePreloadLinks.get("whats-new"),
   );
   const docLastmods = readDocLastmods();
@@ -259,11 +266,19 @@ export const writeChannelPages = (
     ["create-m3u-playlist", playlistHtml],
     ["rom-save-editor", saveEditorHtml],
     // What's new needs a document of its own or the host serves 404.html,
-    // whose not-found flag hides the route on a direct load or reload. Its
-    // content is fetched release notes, so it stays out of the index.
+    // whose not-found flag hides the route on a direct load or reload.
     ["whats-new", whatsNewHtml],
+    ...Object.entries(ALPHA_WORKFLOW_ROUTES).map(([view, route]) => [
+      route.slug,
+      makeNoindexRoute(
+        withRoutePreloadLinks(withShell(view), routePreloadLinks.get(view)),
+        route,
+        channel,
+        channelLabel,
+      ),
+    ]),
     // The old /tools/ URL stays reachable; it canonicalizes to /ppf-undo.
-    ["tools", makeBetaRouteNoindex(ppfUndoHtml, "ppf-undo")],
+    ["tools", makeNoindexRoute(ppfUndoHtml, { slug: "ppf-undo" })],
   ]) {
     const routeDir = path.join(distDir, slug);
     fs.mkdirSync(routeDir, { recursive: true });
