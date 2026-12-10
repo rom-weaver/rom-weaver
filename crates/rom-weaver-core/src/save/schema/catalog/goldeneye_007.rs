@@ -1,6 +1,7 @@
 use super::rare_eeprom;
 use super::rules::{Condition, ReadValue, Scalar, Store};
 use super::*;
+use tracing::debug;
 
 // Record selection, mission-time packing, and checksum rules:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd/src/lib/templates/goldeneye-007/saveEditor
@@ -253,11 +254,47 @@ fn candidate(file: usize, record: usize) -> layout::Candidate {
     )
 }
 
+// Fresh image from the game's first-boot path (all CRCs invalid, so every record is rebuilt).
+// Source: n64decomp/007 @ c4356466796c697dfd298010b9bed261f9ed8c6a:
+//   src/game/file2.c: fileValidateSaves L478-600 (header rebuilt as flags SAVEFLAGS_SET(FOLDER3, SLOT1,
+//   BOND_CONNERY, FALSE) = 0x42 over 24 bytes, each bad record reset by fileResetSave L94-102, then
+//   fileBuildWriteNewSave L460-474 for folders 1-4), fileWriteSave L77-90 (CRC over bytes 8..0x60),
+//   fileGetSaveFlagDoReset/fileSetSelectedBond/fileSetSaveFoldernum L108-200 (folder bits 0-2, bond
+//   bits 5-6, reset 0x80);
+//   src/bondconstants.h: BLANKSAVEDATA L2138 (flags 0x80, music/sfx 0xff, DEFAULT_OPTIONS), SAVEFLAGS_SET L2136;
+//   src/game/file2.h: DEFAULT_OPTIONS L23 (0x003a); src/game/crc.c fileGenerateCRC L13 (`rare_eeprom::checksum`).
+// Four folders hold the first four records; the fifth keeps the reset flag. Times stay zero.
+fn fresh_image() -> Vec<u8> {
+    let mut bytes = vec![0xff; 512];
+    bytes[..FIRST_RECORD].fill(0);
+    bytes[8] = 0x42;
+    seal(&mut bytes, 0, 8..FIRST_RECORD);
+    for record in 0..RECORDS {
+        let base = FIRST_RECORD + record * RECORD_SIZE;
+        bytes[base..base + RECORD_SIZE].fill(0);
+        // Folders 1-4 are built in order; the leftover record keeps BLANKSAVEDATA's reset flag.
+        bytes[base + 8] = match record {
+            0..=3 => record as u8 | (record as u8) << 5,
+            _ => 0x80,
+        };
+        bytes[base + 0xa..base + 0xe].copy_from_slice(&[0xff, 0xff, 0x00, 0x3a]);
+        seal(&mut bytes, base, 8..RECORD_SIZE);
+    }
+    debug!("built GoldenEye 007 fresh save image");
+    bytes
+}
+
+fn seal(bytes: &mut [u8], base: usize, data: std::ops::Range<usize>) {
+    let [high, low] = rare_eeprom::checksum(&bytes[base + data.start..base + data.end]);
+    bytes[base..base + 4].copy_from_slice(&high.to_be_bytes());
+    bytes[base + 4..base + 8].copy_from_slice(&low.to_be_bytes());
+}
+
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let games = (0..FILES)
         .map(|file| GameDefinition {
             fields: fields(),
-            description: "Edits mission times, cheats, and options in one occupied file of a canonical 512-byte EEPROM or a copy padded to 2 KiB. Selects the live record for the file with a valid checksum that the game loads, preferring a later copy only when it holds the next save generation, and rejects the file when every copy is damaged; preserves the other records, the EEPROM header, and any trailing padding. Byte-swapped images are unsupported. Requires a game-made template.".into(),
+            description: "Edits mission times, cheats, and options in one occupied file of a canonical 512-byte EEPROM or a copy padded to 2 KiB. Selects the live record for the file with a valid checksum that the game loads, preferring a later copy only when it holds the next save generation, and rejects the file when every copy is damaged; preserves the other records, the EEPROM header, and any trailing padding. Byte-swapped images are unsupported. ".into(),
             runtime: runtime::Runtime {
                 logical_size: Some(RECORD_SIZE),
                 layout: Some(single_file_layout(
@@ -270,6 +307,14 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 ..Default::default()
             },
             padded_sizes: vec![2048],
+            generation: (file == 0).then(|| generation::GenerationDefinition {
+                fill: 0xff,
+                patches: vec![generation::InitialPatch {
+                    offset: 0,
+                    bytes: fresh_image(),
+                }],
+                values: BTreeMap::new(),
+            }),
             ..GameDefinition::new(
                 format!("goldeneye-007-canonical-eeprom-file-{}", file + 1),
                 format!("GoldenEye 007 (EEPROM, File {})", file + 1),
@@ -285,6 +330,59 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 mod tests {
     use super::rare_eeprom::reference_checksum;
     use super::*;
+
+    // GTC ea24938c403e5e6b54a14d701b791f654080faa5 tests/saves/goldeneye-007/nintendo-64/empty.eep (MIT):
+    // the game's first-boot EEPROM (2 KiB; bytes 512.. are unwritten 0xff padding).
+    const GAME_MADE_EMPTY: &[u8] =
+        include_bytes!("../../../../tests/fixtures/saves/goldeneye-007-empty.eep");
+
+    #[test]
+    fn fresh_generation_matches_game_made_first_boot_eeprom() {
+        let handler = schemas().remove(0);
+        let identity = handler.definitions().remove(0).identity;
+        let generated = handler.generate(&identity).unwrap();
+        assert_eq!(generated, GAME_MADE_EMPTY[..512]);
+        assert!(GAME_MADE_EMPTY[512..].iter().all(|byte| *byte == 0xff));
+        let input = SaveDetectionInput {
+            bytes: generated,
+            selected_game: Some(identity.id.clone()),
+            rom_sha1: None,
+        };
+        let edited = handler
+            .apply(
+                &input,
+                &identity,
+                &[SaveEdit {
+                    field: "agent.dam_seconds".into(),
+                    value: SaveValue::U32(100),
+                }],
+                false,
+            )
+            .unwrap()
+            .bytes
+            .unwrap();
+        for record in 0..RECORDS {
+            let base = FIRST_RECORD + record * RECORD_SIZE;
+            let [high, low] = reference_checksum(&edited[base + 8..base + RECORD_SIZE]);
+            assert_eq!(edited[base..base + 4], high.to_be_bytes());
+            assert_eq!(edited[base + 4..base + 8], low.to_be_bytes());
+        }
+        assert_ne!(
+            edited[FIRST_RECORD..FIRST_RECORD + RECORD_SIZE],
+            input.bytes[FIRST_RECORD..FIRST_RECORD + RECORD_SIZE]
+        );
+        let reparsed = SaveDetectionInput {
+            bytes: edited,
+            ..input
+        };
+        let document = handler.parse(&reparsed, &identity).unwrap();
+        assert!(
+            document
+                .fields
+                .iter()
+                .any(|f| f.id == "agent.dam_seconds" && f.value == SaveValue::U32(100))
+        );
+    }
 
     // Save-index bytes per record: file 2, a deleted copy of file 4, file 1, file 4, file 3.
     const TAGS: [u8; RECORDS] = [0x01, 0x83, 0x00, 0x03, 0x02];

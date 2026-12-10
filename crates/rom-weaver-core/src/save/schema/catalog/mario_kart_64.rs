@@ -90,6 +90,44 @@ fn best_record_offset(course: usize, lap: bool) -> usize {
     start + course % 8 * 3 + if lap { 0x18 } else { 0 }
 }
 
+// Fresh image from the game's own reset path.
+// Source: n64decomp/mk64 @ 58cfcb022e10f83bc3b889d7e97508cae6837098, src/save.c:
+//   D_800F2E60 L33 (default time 0x0927c0), func_800B46D0 L58-68 (reset every course, then GP points,
+//   then backup), func_800B4728 L70-89 (six default records, flag byte 0, checksum),
+//   reset_save_data_grand_prix_points_and_sound_mode L91-102 (zero points, stereo),
+//   checksum_time_trial_records L104-118, compute_save_data_checksum_1/2 L120-136,
+//   func_800B559C L436-461 (best-record mirrors default, checksum bytes), update_save_data_backup L507-518.
+// Bytes the game never writes keep the blank-EEPROM value 0xff (record bytes 0x13-0x16, best-record
+// bytes 0x30-0x35, and everything from 0x200).
+fn fresh_image() -> Vec<u8> {
+    let mut bytes = vec![0xff; 0x200];
+    for course in 0..COURSES.len() {
+        let base = course * TIME_TRIAL_SIZE;
+        for slot in 0..6 {
+            put_default_time(&mut bytes, base + slot * 3);
+        }
+        bytes[base + 0x12] = 0;
+        bytes[base + 0x17] = time_trial_checksum(&bytes, base);
+    }
+    bytes[0x180..0x185].fill(0);
+    let checksum = gp_checksum(&bytes).to_be_bytes();
+    bytes[0x186..0x188].copy_from_slice(&checksum);
+    for (start, offset) in BEST_RECORD_BLOCKS {
+        for index in 0..16 {
+            put_default_time(&mut bytes, start + index * 3);
+        }
+        let checksum = best_records_checksum(&bytes, start).to_be_bytes();
+        bytes[offset..offset + 2].copy_from_slice(&checksum);
+    }
+    bytes.copy_within(0x180..0x188, 0x1f8);
+    debug!("built Mario Kart 64 fresh save image");
+    bytes
+}
+
+fn put_default_time(bytes: &mut [u8], offset: usize) {
+    bytes[offset..offset + 3].copy_from_slice(&UNCLEARED.to_le_bytes()[..3]);
+}
+
 fn checksum_check(code: &str, message: &str, assert: Condition) -> Check {
     Check {
         when: None,
@@ -327,8 +365,16 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     }
     let game = GameDefinition {
         fields,
-        description: "Edits Mario GP cup trophies, sound mode, and Time Trial records in normalized 16 Kbit EEPROM. Requires a game-made template.".into(),
+        description: "Edits Mario GP cup trophies, sound mode, and Time Trial records in normalized 16 Kbit EEPROM.".into(),
         runtime: runtime::Runtime { require_selection: true, recognition: Some(runtime::Recognition { checks: checks.clone(), reasons: vec![SaveRecognitionReason::ChecksumValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: false }), checks, after_edit: stores, save_format: Some("n64_eeprom_16k".into()), save_format_name: Some("Nintendo 64 EEPROM 16 Kbit".into()), ..Default::default() },
+        generation: Some(generation::GenerationDefinition {
+            fill: 0xff,
+            patches: vec![generation::InitialPatch {
+                offset: 0,
+                bytes: fresh_image(),
+            }],
+            values: BTreeMap::new(),
+        }),
         ..GameDefinition::new("mario-kart-64".into(), "Mario Kart 64".into(), "nintendo-64".into(), 2048)
     };
     build(vec![game], BTreeMap::new(), true)
@@ -381,6 +427,50 @@ mod tests {
     fn put_word(bytes: &mut [u8], offset: usize, value: u32) {
         bytes[offset..offset + 3].copy_from_slice(&value.to_le_bytes()[..3]);
     }
+    // GTC tests/saves/mario-kart-64/nintendo-64/usa.eep (MIT, GTC ea24938c403e5e6b54a14d701b791f654080faa5):
+    // a game-made 2 KiB EEPROM whose only played data is a Luigi Raceway record. The europe, japan, and
+    // revision-1 saves in that directory differ from the generated image in exactly the same bytes.
+    const GAME_MADE: &[u8] =
+        include_bytes!("../../../../tests/fixtures/saves/mario-kart-64-usa.eep");
+
+    #[test]
+    fn fresh_generation_matches_game_made_save_outside_the_played_record() {
+        let handler = schemas().remove(0);
+        let identity = handler.definitions().remove(0).identity;
+        let generated = handler.generate(&identity).unwrap();
+        assert_eq!(generated.len(), GAME_MADE.len());
+        // Per-play bytes: course 0 time/lap records, flag, checksum, their best-record mirrors, and
+        // the best-record block 1 checksum.
+        let played = [0..3, 15..19, 23..24, 392..395, 416..419, 446..448];
+        for (index, (made, fresh)) in GAME_MADE.iter().zip(&generated).enumerate() {
+            if !played.iter().any(|range| range.contains(&index)) {
+                assert_eq!(made, fresh, "byte {index:#x}");
+            }
+        }
+        assert_valid_checksums(&generated);
+        let input = SaveDetectionInput {
+            bytes: generated.clone(),
+            selected_game: Some(identity.id.clone()),
+            rom_sha1: None,
+        };
+        let edited = handler
+            .apply(
+                &input,
+                &identity,
+                &[edit("class_1.special_cup", SaveValue::U32(3))],
+                false,
+            )
+            .unwrap()
+            .bytes
+            .unwrap();
+        assert_valid_checksums(&edited);
+        let reparsed = SaveDetectionInput {
+            bytes: edited,
+            ..input
+        };
+        assert_eq!(parsed(&reparsed, "class_1.special_cup"), SaveValue::U32(3));
+    }
+
     fn input() -> SaveDetectionInput {
         let mut bytes = vec![0x42; 2048];
         // Course 1 holds two records, course 9 holds none, the rest are uncleared.
