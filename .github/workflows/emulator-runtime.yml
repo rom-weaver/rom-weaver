@@ -131,9 +131,12 @@ jobs:
           - platform: linux-x64-gnu
             runner: ubuntu-24.04
             binary: rom-weaver
+          # Builds on Apple Silicon under Rosetta, where the build sees an Intel Mac.
           - platform: darwin-x64
-            runner: macos-15-intel
+            runner: macos-15
             binary: rom-weaver
+            rosetta: true
+            cargo-target: x86_64-apple-darwin
           - platform: darwin-arm64
             runner: macos-15
             binary: rom-weaver
@@ -160,17 +163,73 @@ jobs:
         with:
           tools: node rust
           apt-packages: ${{ runner.os == 'Linux' && 'cmake ninja-build pkg-config clang libclang-dev nasm libgl-dev zlib1g-dev' || '' }}
+          rust-targets: ${{ matrix.cargo-target }}
           # No cache-save override: setup-build-env saves only from main, so
           # later runs restore this job's generation instead of recompiling
           # the CLI graph from scratch.
 
+      - name: Install Rosetta
+        if: matrix.rosetta
+        run: |
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            sudo softwareupdate --install-rosetta --agree-to-license
+          fi
+
       - name: Install macOS runtime build tools
-        if: runner.os == 'macOS' && needs.key.outputs.cached != 'true'
+        if: runner.os == 'macOS' && !matrix.rosetta && needs.key.outputs.cached != 'true'
         run: |
           brew install cmake make gnu-tar coreutils nasm
           for package in make gnu-tar coreutils; do
             echo "$(brew --prefix "$package")/libexec/gnubin" >> "$GITHUB_PATH"
           done
+
+      # A universal program, such as clang or uname, runs as arm64 when an arm64
+      # program starts it. So every tool that starts compilers or reports the
+      # machine MUST be x86_64 or universal. Homebrew no longer bottles Intel
+      # builds: make is built from Homebrew's checked source download, and CMake
+      # is Kitware's universal build.
+      - name: Install Intel runtime build tools
+        if: matrix.rosetta && needs.key.outputs.cached != 'true'
+        env:
+          CMAKE_VERSION: 4.5.1
+          CMAKE_SHA256: e1fb288543e4eb2a410e385ecebc64323bda51f0205782f2b094ccd5d572ca2d
+        run: |
+          brew install coreutils gnu-tar nasm
+          tools=$RUNNER_TEMP/intel-tools
+          mkdir -p "$tools/bin" "$tools/cmake" "$tools/make-source"
+
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/cmake.tar.gz" \
+            "https://github.com/Kitware/CMake/releases/download/v$CMAKE_VERSION/cmake-$CMAKE_VERSION-macos-universal.tar.gz"
+          echo "$CMAKE_SHA256  $RUNNER_TEMP/cmake.tar.gz" | shasum -a 256 -c
+          tar -xzf "$RUNNER_TEMP/cmake.tar.gz" -C "$tools/cmake" --strip-components=1
+          ln -s "$tools/cmake/CMake.app/Contents/bin/cmake" "$tools/bin/cmake"
+
+          brew fetch --build-from-source make
+          tar -xf "$(brew --cache --build-from-source make)" \
+            -C "$tools/make-source" --strip-components=1
+          (
+            cd "$tools/make-source"
+            arch -x86_64 /bin/sh ./configure --prefix="$tools" --disable-nls
+            arch -x86_64 /usr/bin/make install
+          )
+          ln -s make "$tools/bin/gmake"
+
+          # The arm64 GNU tools start no compilers, except these.
+          for dir in "$(brew --prefix coreutils)/libexec/gnubin" \
+            "$(brew --prefix gnu-tar)/libexec/gnubin"; do
+            for tool in "$dir"/*; do
+              case ${tool##*/} in
+                arch|chroot|env|nice|nohup|stdbuf|timeout|uname) ;;
+                *) ln -s "$tool" "$tools/bin/" ;;
+              esac
+            done
+          done
+          prefix=$(brew --prefix)
+          ln -s "$prefix/bin/gtar" "$prefix/bin/gsha256sum" "$prefix/bin/nasm" "$tools/bin/"
+          for tool in cmake make; do
+            lipo "$tools/bin/$tool" -verify_arch x86_64
+          done
+          echo "INTEL_TOOLS=$tools/bin" >> "$GITHUB_ENV"
 
       - name: Read pinned Windows Rust version
         if: runner.os == 'Windows'
@@ -188,10 +247,12 @@ jobs:
         with:
           toolchain: ${{ steps.rust.outputs.version }}
 
+      # Under Rosetta, x64 Node starts the build's tools as x86_64.
       - uses: actions/setup-node@v7
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' || matrix.rosetta
         with:
           node-version: 24
+          architecture: ${{ matrix.rosetta && 'x64' || '' }}
           package-manager-cache: false
 
       # Like the `rust-windows` job in ci.yml: without this the Windows leg
@@ -291,11 +352,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build emulator runtime
-        if: runner.os != 'Windows' && needs.key.outputs.cached != 'true'
+        if: runner.os != 'Windows' && !matrix.rosetta && needs.key.outputs.cached != 'true'
         run: >-
           scripts/emulator-runtime/build.sh
           --output-dir target/emulator-artifacts
           --build-dir target/emulator-build
+
+      # PATH holds only the Intel tools, x64 Node, and the system's universal
+      # tools, as on an Intel Mac.
+      - name: Build emulator runtime under Rosetta
+        if: matrix.rosetta && needs.key.outputs.cached != 'true'
+        env:
+          CMAKE_APPLE_SILICON_PROCESSOR: x86_64
+        run: |
+          test "$(node -p process.arch)" = x64
+          PATH="$INTEL_TOOLS:$(dirname "$(command -v node)"):/usr/bin:/bin:/usr/sbin:/sbin" \
+            /usr/bin/arch -x86_64 /bin/sh scripts/emulator-runtime/build.sh \
+            --output-dir target/emulator-artifacts \
+            --build-dir target/emulator-build
 
       - name: Build Windows emulator runtime
         if: runner.os == 'Windows' && needs.key.outputs.cached != 'true'
@@ -311,7 +385,9 @@ jobs:
 
       - name: Build integration CLI
         if: runner.os != 'Windows'
-        run: cargo build --locked -p rom-weaver-cli --no-default-features
+        run: >-
+          cargo build --locked -p rom-weaver-cli --no-default-features
+          ${{ matrix.cargo-target && format('--target {0}', matrix.cargo-target) }}
 
       - name: Build Windows integration CLI
         if: runner.os == 'Windows'
@@ -324,7 +400,7 @@ jobs:
       - name: Check emulator integration
         run: >-
           node scripts/ci/check-emulator-runtime.mjs
-          --cli target/debug/${{ matrix.binary }}
+          --cli target/${{ matrix.cargo-target && format('{0}/', matrix.cargo-target) }}debug/${{ matrix.binary }}
           --archive target/emulator-artifacts/rom-weaver-emulator-${{ matrix.platform }}.tar.gz
           --scratch target/emulator-check
           --source-dir target/emulator-build/src
@@ -332,6 +408,7 @@ jobs:
       - name: Test emulator installation
         run: >-
           cargo test --locked -p rom-weaver-cli --no-default-features
+          ${{ matrix.cargo-target && format('--target {0}', matrix.cargo-target) }}
           --lib emulator_runtime
 
       - name: Test Windows process cleanup
