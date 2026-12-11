@@ -1,18 +1,31 @@
 # Changelog
 
-## [0.28.0](https://github.com/rom-weaver/rom-weaver/compare/v0.27.0...v0.28.0) (2026-12-11)
+## [0.28.0](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.28.0) (2026-12-11)
 
+### Highlights
+
+#### New features
+
+* Compute RetroAchievements hashes for ROMs and disc images across 22 consoles, from `checksum`, `identify`, and `ingest` reports ([#2002](https://github.com/rom-weaver/rom-weaver/issues/2002))
+* Compress now points Xbox disc images to Trim when you ask for XISO output, with a "Trim to XISO instead" button in the webapp ([#2001](https://github.com/rom-weaver/rom-weaver/issues/2001))
+
+<details>
+<summary>All changes</summary>
+
+[Compare v0.27.0...v0.28.0](https://github.com/rom-weaver/rom-weaver/compare/v0.27.0...v0.28.0)
 
 ### Features
 
 * **checksum:** add RetroAchievements hash support ([#2002](https://github.com/rom-weaver/rom-weaver/issues/2002)) ([0db94a3](https://github.com/rom-weaver/rom-weaver/commit/0db94a3f62a7c76d894ef0927feeeac7bb1f870b))
 * **compress:** suggest trim when XISO output is requested ([#2001](https://github.com/rom-weaver/rom-weaver/issues/2001)) ([2a78371](https://github.com/rom-weaver/rom-weaver/commit/2a78371d6b53f3652ce4cd7653bdcbe03ae87bdf))
 
-
-### Internal
+<details>
+<summary>Internal</summary>
 
 * cache offline-copy pages at the edge ([#2005](https://github.com/rom-weaver/rom-weaver/issues/2005)) ([7ee0c60](https://github.com/rom-weaver/rom-weaver/commit/7ee0c6052c085576a65c2bd81fdd21c2cc6e3748))
 * speed up releases and release pull request CI ([#2003](https://github.com/rom-weaver/rom-weaver/issues/2003)) ([5a8f3e0](https://github.com/rom-weaver/rom-weaver/commit/5a8f3e0428f90220070415e671fa010dc258cd6f))
+</details>
+</details>
 
 ## [0.27.0](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.27.0) (2026-12-11)
 
