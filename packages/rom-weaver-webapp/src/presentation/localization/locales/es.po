@@ -200,16 +200,6 @@ msgstr "{count, plural, one {# juego usa} other {# juegos comparten}} este forma
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.chooseSlotHint"
-msgstr "Esta tarjeta de memoria contiene {count} partidas de este juego. Elige una."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.chooseCardHint"
-msgstr "Esta tarjeta de memoria contiene {count} partidas. Elige una."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.gameCount"
 msgstr "{count, plural, one {# juego} other {# juegos}}"
 
@@ -1877,6 +1867,11 @@ msgstr "Comprimir"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolCompress"
 msgstr "Comprimir y convertir ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.xisoTrimNotice"
+msgstr "Comprimir no puede escribir imágenes XISO, pero Trim puede reconstruir esta imagen de disco de Xbox como XISO."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3920,16 +3915,6 @@ msgstr "Todavía ningún juego puede generar una partida nueva."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.open"
-msgstr "Abrir"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.profile"
-msgstr "Región y bloque de la tarjeta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.noMatch"
 msgstr "Ningún juego coincide."
 
@@ -4196,6 +4181,11 @@ msgstr "Solo se guardan las ROMs probadas con la opción activada. Desactivarla 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.open"
+msgstr "Abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.open"
 msgstr "Abrir"
 
 #. js-lingui-explicit-id
@@ -5107,6 +5097,11 @@ msgstr "Actualizar partidas del emulador"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.region"
 msgstr "Región"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.profile"
+msgstr "Región y bloque de la tarjeta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6550,6 +6545,16 @@ msgstr "Este es el juego sin cambios. El parche que crees registrará cada byte 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseSlotHint"
+msgstr "Esta tarjeta de memoria contiene {count} partidas de este juego. Elige una."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseCardHint"
+msgstr "Esta tarjeta de memoria contiene {count} partidas. Elige una."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.title"
 msgstr "Esta página no se cargó"
 
@@ -6687,6 +6692,11 @@ msgstr "Recortar ROMs"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolTrim"
 msgstr "Recortar ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.xisoTrimAction"
+msgstr "Usar Trim para crear el XISO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

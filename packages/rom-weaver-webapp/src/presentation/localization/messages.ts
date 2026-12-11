@@ -28,6 +28,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.compress.local",
     message: "Archives and compressed disc images open so you can choose the files inside.",
   }),
+  "ui.compress.xisoTrimNotice": msg({
+    id: "ui.compress.xisoTrimNotice",
+    message: "Compress cannot write XISO images, but Trim can rebuild this Xbox disc image as an XISO.",
+  }),
+  "ui.compress.xisoTrimAction": msg({ id: "ui.compress.xisoTrimAction", message: "Trim to XISO instead" }),
   "ui.compress.keepPacked": msg({ id: "ui.compress.keepPacked", message: "Keep packed" }),
   "ui.compress.reading": msg({ id: "ui.compress.reading", message: "Reading" }),
   "ui.compress.opening": msg({ id: "ui.compress.opening", message: "Extracting" }),

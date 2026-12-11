@@ -200,16 +200,6 @@ msgstr "{count, plural, one {# Spiel verwendet} other {# Spiele teilen sich}} di
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.chooseSlotHint"
-msgstr "Diese Speicherkarte enthält {count} Spielstände dieses Spiels. Wähle einen aus."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.chooseCardHint"
-msgstr "Diese Speicherkarte enthält {count} Spielstände. Wähle einen aus."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.gameCount"
 msgstr "{count, plural, one {# Spiel} other {# Spiele}}"
 
@@ -1877,6 +1867,11 @@ msgstr "Komprimieren"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolCompress"
 msgstr "ROMs komprimieren und konvertieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.xisoTrimNotice"
+msgstr "Komprimieren kann keine XISO-Images schreiben, aber Trim kann dieses Xbox-Disc-Image als XISO neu aufbauen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3920,16 +3915,6 @@ msgstr "Noch kein Spiel kann einen neuen Spielstand erzeugen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.open"
-msgstr "Öffnen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.profile"
-msgstr "Region und Speicherblock"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.noMatch"
 msgstr "Keine passenden Spiele."
 
@@ -4196,6 +4181,11 @@ msgstr "Bei aktivierter Einstellung werden getestete ROMs gespeichert. Ausschalt
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.open"
+msgstr "Öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.open"
 msgstr "Öffnen"
 
 #. js-lingui-explicit-id
@@ -5107,6 +5097,11 @@ msgstr "Emulator-Spielstände aktualisieren"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.region"
 msgstr "Region"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.profile"
+msgstr "Region und Speicherblock"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6550,6 +6545,16 @@ msgstr "Das ist das unveränderte Spiel. Der Patch, den du erstellst, hält jede
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseSlotHint"
+msgstr "Diese Speicherkarte enthält {count} Spielstände dieses Spiels. Wähle einen aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseCardHint"
+msgstr "Diese Speicherkarte enthält {count} Spielstände. Wähle einen aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.title"
 msgstr "Diese Seite wurde nicht geladen"
 
@@ -6687,6 +6692,11 @@ msgstr "ROMs trimmen"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolTrim"
 msgstr "ROMs kürzen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.xisoTrimAction"
+msgstr "Stattdessen mit Trim zu XISO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

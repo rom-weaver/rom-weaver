@@ -77,6 +77,14 @@ describe("CompressForm", () => {
     unmount();
   });
 
+  it("does not offer Trim for a source that is not an Xbox image", async () => {
+    const { unmount } = render(<CompressForm onUseFilesInTrim={vi.fn()} />);
+    addFiles([new File(["rom"], "game.sfc")]);
+    await ready();
+    expect(screen.queryByRole("button", { name: "Trim to XISO instead" })).toBeNull();
+    unmount();
+  });
+
   it("reports a finished run once, and not again for saving its output", async () => {
     service.compressFiles.mockResolvedValue(makeOutput());
     const finished = vi.fn();

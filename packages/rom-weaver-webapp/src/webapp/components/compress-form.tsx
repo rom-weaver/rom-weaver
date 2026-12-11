@@ -37,6 +37,7 @@ import {
   validateCompressInputs,
 } from "../compress-service.ts";
 import { useCompressArchiveInputs } from "./compress-archive-inputs.tsx";
+import { TrimToXisoNotice } from "./compress-trim-notice.tsx";
 
 // The localized wording for an input the chosen container cannot hold.
 const CONTAINER_REJECTION_MESSAGES = {
@@ -44,7 +45,12 @@ const CONTAINER_REJECTION_MESSAGES = {
   z3ds: "ui.compress.z3dsNeeds3ds",
 } as const;
 
-type CompressFormProps = { pageDrop?: PageFileDrop | null; onSessionChange?: (active: boolean) => void };
+type CompressFormProps = {
+  pageDrop?: PageFileDrop | null;
+  onSessionChange?: (active: boolean) => void;
+  /** Hands the staged files to the Trim page; Compress cannot write an XISO, Trim can. */
+  onUseFilesInTrim?: (files: File[]) => void;
+};
 type CompressionFormat = ReturnType<typeof getCompressFormats>[number];
 /** `validated` is the one probe of `files`; the run reuses it instead of probing again. */
 type InputInfo = {
@@ -71,7 +77,7 @@ const disposeOutput = (output: PublicOutput | null) => {
   void output?.dispose().catch((cause: unknown) => logger.warn("Output cleanup failed", { cause }));
 };
 
-const CompressForm = ({ pageDrop, onSessionChange }: CompressFormProps) => {
+const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressFormProps) => {
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
   const [stagedFiles, setStagedFiles] = useState<Array<{ file: File; id: number; sourceName?: string }>>([]);
@@ -419,6 +425,13 @@ const CompressForm = ({ pageDrop, onSessionChange }: CompressFormProps) => {
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
       )}
+      <TrimToXisoNotice
+        files={files}
+        onUseFilesInTrim={onUseFilesInTrim}
+        platform={source?.metadata?.platform}
+        sourceName={stagedFiles[0]?.sourceName}
+        staging={staging}
+      />
       {error ? (
         <Notice level="error" onDismiss={() => setError("")} onRetry={() => void run()}>
           {error}

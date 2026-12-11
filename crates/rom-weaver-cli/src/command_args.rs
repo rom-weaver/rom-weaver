@@ -28,6 +28,26 @@ filter_accessors!(PatchValidateCommand);
 filter_accessors!(WeaveParseCommand);
 
 impl TrimCommand {
+    /// Builds the `trim` run that `compress` offers to rebuild `source` as an XISO.
+    /// Takes the output, dry-run, force, and threads from `compress`; other options are fixed.
+    pub fn rebuild_xiso(compress: &CompressCommand, source: &Path) -> Self {
+        Self {
+            input: vec![source.to_path_buf()],
+            output: Some(compress.output.clone()),
+            extension: None,
+            in_place: false,
+            dry_run: compress.dry_run,
+            revert: false,
+            recursive: true,
+            filter: default_rom_filter_kinds(),
+            rom_filter: true,
+            no_extract: false,
+            revert_marker: false,
+            force: compress.force,
+            threads: compress.threads,
+        }
+    }
+
     /// `--filter rom` (the default) and the older no-value `--no-filter` both
     /// feed one answer: whether archive entries are narrowed to ROM-looking
     /// names.
