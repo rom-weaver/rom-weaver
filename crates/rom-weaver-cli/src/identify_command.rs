@@ -1938,8 +1938,8 @@ fn identify_input_report(
 }
 
 /// Hashes a headerless cartridge image for the one platform its database matches share.
-/// Returns the hash and that platform, or `None` when the matches disagree, have no rule, or the
-/// identified payload (`payload_size`) is not the file on disk, as with an archive entry.
+/// Returns the hash and platform, or `None` when the matches disagree or have no rule.
+/// Archive entries get `None`, because their payload (`payload_size`) is not the file on disk.
 fn ra_hash_from_matched_platform(
     input: &Path,
     payload_size: Option<u64>,

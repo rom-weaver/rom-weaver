@@ -50,8 +50,8 @@ macro_rules! algorithm_table {
     };
 }
 
-/// RetroAchievements hash id. It depends on the detected platform, so it is outside
-/// `ALGORITHM_TABLE` and only `checksum --algo` accepts it.
+/// RetroAchievements hash id. It depends on the detected platform.
+/// It sits outside `ALGORITHM_TABLE`, and only `checksum --algo` accepts it.
 pub const RA_ALGORITHM: &str = "ra";
 
 algorithm_table![

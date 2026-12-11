@@ -71,9 +71,8 @@ impl DiscSectorSource for FileDisc {
     }
 }
 
-/// How many leading bytes of a cartridge image are worth capturing for `platform`, or `None`
-/// when the platform has no cartridge hash rule. A rule that needs the whole image gets one byte
-/// over [`MAX_RA_CARTRIDGE_BYTES`] so [`ra_hash_cartridge_bytes`] can tell the image is too large.
+/// Leading bytes to capture for `platform`, or `None` with no cartridge rule.
+/// NDS gets one byte over [`MAX_RA_CARTRIDGE_BYTES`], so [`ra_hash_cartridge_bytes`] can detect oversize.
 pub fn ra_cartridge_capture_bytes(platform: &str) -> Option<usize> {
     if !has_cartridge_rule(platform) {
         return None;
@@ -81,8 +80,8 @@ pub fn ra_cartridge_capture_bytes(platform: &str) -> Option<usize> {
     Some(cartridge_hash_prefix_bytes(platform).unwrap_or(MAX_RA_CARTRIDGE_BYTES as usize + 1))
 }
 
-/// RetroAchievements hash (32 lowercase hex) of the decoded file at `path` for a
-/// detected `platform`, or `None` when the platform or image is not supported.
+/// RetroAchievements hash (32 lowercase hex) of the decoded file at `path`, for a detected
+/// `platform`. Returns `None` when the platform or image is unsupported.
 pub fn ra_hash_for(
     platform: &str,
     disc_format: Option<DiscFormat>,
@@ -126,9 +125,9 @@ fn hash_nds_file(path: &Path) -> io::Result<Option<String>> {
     failure.map_or(Ok(hash), Err)
 }
 
-/// RetroAchievements hash of an in-memory cartridge image for a detected `platform`, or `None`
-/// when the platform or image is unsupported, or its rule needs the whole image and that exceeds
-/// [`MAX_RA_CARTRIDGE_BYTES`].
+/// RetroAchievements hash of an in-memory cartridge image for a detected `platform`.
+/// Returns `None` when the platform or image is unsupported.
+/// Also `None` for a whole-image rule over [`MAX_RA_CARTRIDGE_BYTES`].
 pub fn ra_hash_cartridge_bytes(platform: &str, data: &[u8]) -> Option<String> {
     if cartridge_hash_prefix_bytes(platform).is_none() && data.len() as u64 > MAX_RA_CARTRIDGE_BYTES
     {

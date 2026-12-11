@@ -85,7 +85,7 @@ fn md5_hex(parts: &[&[u8]]) -> String {
 #[test]
 fn ps1_hashes_boot_name_and_header_declared_exe_size() {
     // The executable spans three sectors. Its size field (4096) plus the 2048-byte header
-    // covers all of them, though the directory length says one sector.
+    // covers all of them. The directory length still says one sector.
     let mut exe = pattern(3 * SECTOR, 3);
     exe[..8].copy_from_slice(b"PS-X EXE");
     exe[28..32].copy_from_slice(&4096u32.to_le_bytes());
@@ -219,7 +219,7 @@ fn dreamcast_gd_rom_track_resolves_absolute_extents() {
 
 #[test]
 fn dreamcast_gd_rom_track_larger_than_the_bias_still_resolves_absolute_extents() {
-    // A real track-3 image holds more sectors than the bias, so the biased root lands inside it.
+    // A real track-3 image holds more sectors than the bias. The biased root lands inside it.
     let gd_bias = 45_000;
     let mut disc = MemoryDisc::new(46_000);
     disc.write(16, 0, &[1]);
@@ -326,7 +326,7 @@ fn unsupported_or_unrecognized_discs_return_none() {
 
 const FILE_CAP: u64 = 64 * 1024 * 1024;
 const MIB: u64 = 1024 * 1024;
-/// Hashing a 64 MiB file takes about 64 streaming reads; a loop that never ends trips this.
+/// Caps the reads one test hash may make.
 const READ_BUDGET: u32 = 200;
 
 /// A disc of `total` sectors whose unlisted sectors hold a deterministic non-zero pattern.

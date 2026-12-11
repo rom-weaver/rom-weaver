@@ -65,8 +65,8 @@ pub fn has_cartridge_rule(platform: &str) -> bool {
     cartridge_rule(platform).is_some()
 }
 
-/// How many leading image bytes the rule for `platform` can hash, or `None` when its
-/// result depends on the whole image (NDS follows offsets) or the platform has no rule.
+/// Leading bytes the rule hashes for `platform`. Returns `None` for NDS, which reads by
+/// offset, and for platforms with no rule.
 #[must_use]
 pub fn cartridge_hash_prefix_bytes(platform: &str) -> Option<usize> {
     match cartridge_rule(platform)? {
@@ -83,8 +83,8 @@ pub fn cartridge_hash_prefix_bytes(platform: &str) -> Option<usize> {
 
 /// Compute the RetroAchievements hash of a cartridge image for `platform`.
 ///
-/// Returns `None` when the platform has no cartridge rule or the data is not a
-/// valid image for it, such as a bad N64 byte order or a truncated NDS header.
+/// Returns `None` when the platform has no cartridge rule. Returns `None` for invalid data.
+/// Examples: a bad N64 byte order, a truncated NDS header.
 #[must_use]
 pub fn ra_hash_cartridge(platform: &str, data: &[u8]) -> Option<String> {
     let Some(rule) = cartridge_rule(platform) else {

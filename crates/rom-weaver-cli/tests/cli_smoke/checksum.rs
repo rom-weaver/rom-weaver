@@ -2221,7 +2221,7 @@ fn checksum_ra_warning_names_the_hash_rule_for_a_supported_disc_that_fails() {
     assert!(!warnings.contains("no disc hash rule"), "{warnings}");
 }
 
-/// `ra` is computed only by `checksum --algo`; every other command must reject it with
+/// `ra` is computed only by `checksum --algo`. Every other command must reject it with
 /// the standard unsupported-algorithm error.
 #[test]
 fn commands_other_than_checksum_reject_the_ra_algorithm() {

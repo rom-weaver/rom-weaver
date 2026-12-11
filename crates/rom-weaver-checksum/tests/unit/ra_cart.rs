@@ -1,7 +1,6 @@
 use super::*;
 
-// Expected values were computed with Python hashlib over the byte ranges
-// rcheevos hashes, not with this implementation.
+// Expected values come from Python hashlib, not this code, over the byte ranges rcheevos hashes.
 const BODY_MD5: &str = "239c55b0c6dcac81344234ca75b93e54";
 const N64_Z64_MD5: &str = "0b528c3a82ffdcf836800f61e7990bf2";
 const NDS_MD5: &str = "234653c0537d8a635142630fe5c5e45a";

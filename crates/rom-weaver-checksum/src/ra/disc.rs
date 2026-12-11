@@ -58,8 +58,8 @@ pub fn has_disc_rule(platform: &str) -> bool {
     )
 }
 
-/// The RetroAchievements hash (lowercase 32-hex MD5) of a disc, or `None` for an
-/// unsupported platform or a disc that does not carry the data rcheevos hashes.
+/// The RetroAchievements hash of a disc, as lowercase 32-hex MD5. Returns `None` for an
+/// unsupported platform or a disc without the data rcheevos hashes.
 /// Wii is unsupported because its game data is encrypted.
 pub fn ra_hash_disc(platform: &str, source: &dyn DiscSectorSource) -> Option<String> {
     if !has_disc_rule(platform) {
@@ -200,15 +200,16 @@ fn hash_dreamcast(source: &dyn DiscSectorSource) -> Option<Md5> {
     Some(hasher)
 }
 
-/// A GD-ROM track-3 image whose ISO 9660 extents are absolute disc LBAs, so
-/// they sit [`DREAMCAST_GD_START_LBA`] past the start of the track file.
+/// A GD-ROM track-3 image has absolute disc LBAs in its ISO 9660 extents.
+/// They sit [`DREAMCAST_GD_START_LBA`] past the track file start.
 struct GdRomExtents<'a> {
     inner: &'a dyn DiscSectorSource,
     bias: u64,
 }
 
 impl<'a> GdRomExtents<'a> {
-    /// The bias applies when the root extent is not a directory at its own LBA but the biased LBA holds data.
+    /// The bias applies when the root extent is not a directory at its own LBA.
+    /// The biased LBA must hold data.
     fn detect(inner: &'a dyn DiscSectorSource) -> Self {
         let root_lba = inner
             .read_sectors(PVD_LBA, 1)

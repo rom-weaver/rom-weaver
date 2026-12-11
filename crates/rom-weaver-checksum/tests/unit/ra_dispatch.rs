@@ -58,8 +58,8 @@ fn boot_executable() -> Vec<u8> {
     (0..SECTOR).map(|i| (i % 249) as u8).collect()
 }
 
-/// Cooked PS1-style sectors: SYSTEM.CNF at LBA 22, the boot executable at LBA 23, and a root
-/// directory at LBA 20 whose recorded length is `root_len`.
+/// Cooked PS1-style sectors. SYSTEM.CNF is at LBA 22, the boot executable at LBA 23.
+/// The root directory at LBA 20 records length `root_len`.
 fn ps1_sectors(root_len: u32) -> Vec<(usize, Vec<u8>)> {
     let mut pvd = vec![0_u8; SECTOR];
     pvd[0] = 1;

@@ -584,7 +584,7 @@ enum RaCapture {
     Off,
 }
 
-/// Passes a stream through while capturing its identity prefix and the leading bytes the
+/// Passes a stream through. Captures its identity prefix and the leading bytes the
 /// cartridge RetroAchievements hash needs. A streamed disc gets an identity but no hash,
 /// because disc hashing needs a seekable file.
 struct RomCapture<'a, R: Read + ?Sized> {

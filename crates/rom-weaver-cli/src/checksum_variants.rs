@@ -196,8 +196,8 @@ impl CliApp {
         }
     }
 
-    /// Warns with the cause when `ra` was requested but the report holds no `ra` checksum and
-    /// no caller already gave a more specific cause.
+    /// Warns with the cause when `ra` was requested but the report has no `ra` checksum.
+    /// Skips the warning when a more specific cause is already set.
     pub(super) fn warn_when_ra_missing(
         report: &mut OperationReport,
         algorithms: &[String],
