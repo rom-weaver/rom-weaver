@@ -1,6 +1,7 @@
 import { Download, FileArchive } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
+import { isXboxSource } from "../../lib/compression/disc-image-policy.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
 import { getLiteralFileNameExtension, getOutputExtensions } from "../../lib/output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
@@ -44,7 +45,12 @@ const CONTAINER_REJECTION_MESSAGES = {
   z3ds: "ui.compress.z3dsNeeds3ds",
 } as const;
 
-type CompressFormProps = { pageDrop?: PageFileDrop | null; onSessionChange?: (active: boolean) => void };
+type CompressFormProps = {
+  pageDrop?: PageFileDrop | null;
+  onSessionChange?: (active: boolean) => void;
+  /** Hands the staged files to the Trim page; Compress cannot write an XISO, Trim can. */
+  onUseFilesInTrim?: (files: File[]) => void;
+};
 type CompressionFormat = ReturnType<typeof getCompressFormats>[number];
 /** `validated` is the one probe of `files`; the run reuses it instead of probing again. */
 type InputInfo = {
@@ -71,7 +77,7 @@ const disposeOutput = (output: PublicOutput | null) => {
   void output?.dispose().catch((cause: unknown) => logger.warn("Output cleanup failed", { cause }));
 };
 
-const CompressForm = ({ pageDrop, onSessionChange }: CompressFormProps) => {
+const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressFormProps) => {
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
   const [stagedFiles, setStagedFiles] = useState<Array<{ file: File; id: number; sourceName?: string }>>([]);
@@ -116,6 +122,14 @@ const CompressForm = ({ pageDrop, onSessionChange }: CompressFormProps) => {
   const generatedName = getFileNameWithoutExtension(stagedFiles[0]?.sourceName || files[0]?.name || "archive");
   const name = outputName || generatedName;
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+
+  // Compress cannot write an XISO, but Trim rebuilds one from an Xbox disc image.
+  const sourcePlatform = source?.metadata?.platform;
+  const offerTrimToXiso =
+    !!onUseFilesInTrim &&
+    files.length === 1 &&
+    !staging &&
+    isXboxSource(typeof sourcePlatform === "string" ? sourcePlatform : undefined, files[0]?.name);
 
   const clearOutput = useCallback(() => {
     disposeOutput(outputRef.current);
@@ -419,6 +433,14 @@ const CompressForm = ({ pageDrop, onSessionChange }: CompressFormProps) => {
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
       )}
+      {offerTrimToXiso ? (
+        <Notice level="info">
+          {localizer.message("ui.compress.xisoTrimNotice")}{" "}
+          <button className="btn" onClick={() => onUseFilesInTrim?.(files)} type="button">
+            {localizer.message("ui.compress.xisoTrimAction")}
+          </button>
+        </Notice>
+      ) : null}
       {error ? (
         <Notice level="error" onDismiss={() => setError("")} onRetry={() => void run()}>
           {error}

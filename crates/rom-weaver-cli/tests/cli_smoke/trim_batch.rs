@@ -681,6 +681,65 @@ fn trim_xiso_rebuilds_and_warns_irreversible() {
 }
 
 #[test]
+fn compress_to_xiso_from_xdvdfs_input_runs_trim_with_yes() {
+    let temp = setup_temp_dir();
+    let source_tree = temp.child("xiso-source");
+    fs::create_dir_all(source_tree.path()).expect("source tree root");
+    let source = temp.child("source.iso");
+    write_xiso_fixture_from_directory(source_tree.path(), source.path());
+    let output = temp.child("out.xiso");
+
+    let stdout = command_stdout(
+        &[
+            "compress",
+            "--input",
+            source.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--yes",
+            "--json",
+        ],
+        0,
+    );
+
+    let terminal = parse_single_json_line(&stdout);
+    assert_eq!(terminal["command"], "trim");
+    assert_eq!(terminal["status"], "succeeded");
+    assert_eq!(terminal["details"]["output_format"], "xiso");
+    assert!(output.path().is_file());
+}
+
+#[test]
+fn compress_to_xiso_from_xdvdfs_input_without_yes_suggests_trim_and_writes_nothing() {
+    let temp = setup_temp_dir();
+    let source_tree = temp.child("xiso-source");
+    fs::create_dir_all(source_tree.path()).expect("source tree root");
+    let source = temp.child("source.iso");
+    write_xiso_fixture_from_directory(source_tree.path(), source.path());
+    let output = temp.child("out.xiso");
+
+    let stdout = command_stdout(
+        &[
+            "compress",
+            "--input",
+            source.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--json",
+        ],
+        1,
+    );
+
+    let terminal = parse_single_json_line(&stdout);
+    assert_eq!(terminal["command"], "compress");
+    assert_eq!(terminal["status"], "failed");
+    let text = terminal.to_string();
+    assert!(text.contains("`trim` can write the XISO"), "{text}");
+    assert!(text.contains("--yes"), "{text}");
+    assert!(!output.path().exists());
+}
+
+#[test]
 fn trim_xiso_revert_is_rejected() {
     let temp = setup_temp_dir();
     let source_tree = temp.child("xiso-source");

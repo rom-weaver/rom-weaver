@@ -96,6 +96,17 @@ impl CliApp {
             None => None,
         };
 
+        if let Some(outcome) = self.suggest_trim_for_xiso(
+            &input,
+            &output,
+            requested_format.as_deref(),
+            dry_run,
+            force,
+            threads,
+        ) {
+            return outcome;
+        }
+
         let context = self.context(threads);
         let probe_threads = context.single_thread_execution();
         if rvz_block_size.is_some() {
@@ -228,6 +239,84 @@ impl CliApp {
             ));
         }
         None
+    }
+
+    /// `compress` cannot write an XISO, but `trim` rebuilds one from an XDVDFS image. When the
+    /// requested output is XISO and the single input already is one, offer to run `trim` with
+    /// the same output. Returns `None` to continue with the normal `compress` path (which then
+    /// reports that XISO is extract-only), including when the prompt is declined.
+    fn suggest_trim_for_xiso(
+        &self,
+        input: &[PathBuf],
+        output: &Path,
+        requested_format: Option<&str>,
+        dry_run: bool,
+        force: bool,
+        threads: ThreadBudget,
+    ) -> Option<AppRunOutcome> {
+        let [source] = input else {
+            return None;
+        };
+        let resolution = self
+            .resolve_container_output_format(requested_format, output, "--format", "")
+            .ok()?;
+        let handler = self.containers.find_by_name(&resolution.format)?;
+        if !handler.descriptor().matches_name("xiso") || handler.capabilities().create {
+            return None;
+        }
+        if self.trim_eligible_kind_for_path(source) != Some(TrimInputKind::Xiso) {
+            return None;
+        }
+        trace!(
+            source = %source.display(),
+            output = %output.display(),
+            dry_run,
+            assume_yes = self.assume_yes,
+            interactive = self.interactive_selection_enabled,
+            "compress to XISO requested for an XDVDFS image; suggesting trim"
+        );
+        let message = format!(
+            "compress cannot write XISO, but `{}` is already an XDVDFS image, so `trim` can write the XISO to `{}`",
+            source.display(),
+            output.display()
+        );
+        if !dry_run && !self.assume_yes {
+            if !self.interactive_selection_enabled {
+                return Some(self.finish(
+                    "compress",
+                    OperationReport::failed(
+                        OperationFamily::Container,
+                        Some("xiso".to_string()),
+                        "validate",
+                        format!(
+                            "{message}; pass --yes to run trim instead, rerun in an interactive terminal, or run `rom-weaver trim -i <input> -o <output>`"
+                        ),
+                        None,
+                    ),
+                ));
+            }
+            if !self
+                .prompter
+                .confirm(&format!("{message}. Run trim instead?"), &[])
+            {
+                return None;
+            }
+        }
+        Some(self.run_trim(TrimCommand {
+            input: vec![source.clone()],
+            output: Some(output.to_path_buf()),
+            extension: None,
+            in_place: false,
+            dry_run,
+            revert: false,
+            recursive: true,
+            filter: vec![FilterKind::Rom],
+            rom_filter: true,
+            no_extract: false,
+            revert_marker: false,
+            force,
+            threads,
+        }))
     }
 
     /// Resolves the output format, codec, level, and create-capable handler for `compress`.

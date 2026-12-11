@@ -200,16 +200,6 @@ msgstr "{count, plural, one {# game shares} other {# games share}} this save lay
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.chooseSlotHint"
-msgstr "This memory card holds {count} saves of this game. Choose one."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.chooseCardHint"
-msgstr "This memory card holds {count} saves. Choose one."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.gameCount"
 msgstr "{count, plural, one {# game} other {# games}}"
 
@@ -1877,6 +1867,11 @@ msgstr "Compress"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolCompress"
 msgstr "Compress and convert ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.xisoTrimNotice"
+msgstr "Compress cannot write XISO images, but Trim can rebuild this Xbox disc image as an XISO."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3920,16 +3915,6 @@ msgstr "No games can generate a fresh save yet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.open"
-msgstr "Open"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.profile"
-msgstr "Region and card block"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.noMatch"
 msgstr "No games match."
 
@@ -4196,6 +4181,11 @@ msgstr "Only tested ROMs are kept when the setting is on. Turning it off keeps e
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.open"
+msgstr "Open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.open"
 msgstr "Open"
 
 #. js-lingui-explicit-id
@@ -5107,6 +5097,11 @@ msgstr "Refresh emulator saves"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.region"
 msgstr "Region"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.profile"
+msgstr "Region and card block"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6550,6 +6545,16 @@ msgstr "This is the unchanged game. The patch you make records every byte that d
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseSlotHint"
+msgstr "This memory card holds {count} saves of this game. Choose one."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseCardHint"
+msgstr "This memory card holds {count} saves. Choose one."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.title"
 msgstr "This page didn’t load"
 
@@ -6687,6 +6692,11 @@ msgstr "Trim ROMs"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolTrim"
 msgstr "Trim ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.xisoTrimAction"
+msgstr "Trim to XISO instead"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

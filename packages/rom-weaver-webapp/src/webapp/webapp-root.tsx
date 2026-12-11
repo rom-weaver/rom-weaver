@@ -1213,6 +1213,7 @@ function WebappRoot({
                     "compress",
                     <CompressRouteForm
                       onSessionChange={actions.onCompressSessionChange}
+                      onUseFilesInTrim={(files) => deliverDrop("trim", files)}
                       pageDrop={pageDropFor("compress")}
                     />,
                   )}
