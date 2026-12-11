@@ -35,7 +35,7 @@ Files stay on your device. No uploads, accounts, or telemetry. Works offline aft
 <!-- apply-video:start -->
 Apply two sample patches, test the result in the browser, and download it as 7z.
 
-<https://github.com/user-attachments/assets/b6bc5a13-f82a-4913-90d5-7e7882014086>
+<https://github.com/user-attachments/assets/af20014e-a681-43a5-94cb-0241b815dd6f>
 <!-- apply-video:end -->
 
 <details>
