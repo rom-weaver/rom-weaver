@@ -4,18 +4,18 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 
 type TrimToXisoNoticeProps = {
   files: File[];
-  /** Engine platform verdict for the staged source, when identification has landed. */
+  /** Engine platform verdict for the staged source, once identification finishes. */
   platform: unknown;
   /**
-   * Name of the `.xiso` an entry was opened from. Only a file that opened as XDVDFS has one, so a
-   * `.xiso` name alone never offers Trim.
+   * Name of the `.xiso` an entry was opened from. Only a file that opened as XDVDFS has one.
+   * A `.xiso` name alone never offers Trim.
    */
   sourceName?: string;
   staging: boolean;
   onUseFilesInTrim?: (files: File[]) => void;
 };
 
-/** Compress cannot write an XISO but Trim rebuilds one, so an Xbox source offers the hand-off. */
+/** Compress cannot write an XISO; Trim can rebuild one for an Xbox source. */
 const TrimToXisoNotice = ({ files, platform, sourceName, staging, onUseFilesInTrim }: TrimToXisoNoticeProps) => {
   const localizer = useUiLocalizer();
   if (!onUseFilesInTrim || staging || files.length !== 1) return null;

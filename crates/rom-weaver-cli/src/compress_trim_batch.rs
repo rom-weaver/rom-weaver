@@ -1668,7 +1668,7 @@ fn ensure_compress_preserves_inputs(inputs: &[PathBuf], output: &Path, format: &
     Ok(())
 }
 
-/// Whether `path` is an XDVDFS image, judged by content so a misnamed or unreadable file is not one.
+/// Whether `path` is an XDVDFS image, judged by content. Misnamed or unreadable files are not.
 fn is_xdvdfs_image(path: &Path) -> bool {
     File::open(path).is_ok_and(|file| XdvdfsOffsetWrapper::new(BufReader::new(file)).is_ok())
 }

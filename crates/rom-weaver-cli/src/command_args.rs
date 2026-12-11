@@ -28,8 +28,8 @@ filter_accessors!(PatchValidateCommand);
 filter_accessors!(WeaveParseCommand);
 
 impl TrimCommand {
-    /// The `trim` run that `compress` offers for an XISO output: it rebuilds `source` into the
-    /// compress `output`, with trim's own defaults for everything else.
+    /// Builds the `trim` run that `compress` offers to rebuild `source` as an XISO.
+    /// Takes the output, dry-run, force, and threads from `compress`; other options are fixed.
     pub fn rebuild_xiso(compress: &CompressCommand, source: &Path) -> Self {
         Self {
             input: vec![source.to_path_buf()],
