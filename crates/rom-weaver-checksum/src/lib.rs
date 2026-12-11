@@ -20,7 +20,8 @@ pub(crate) mod trace_capture;
 
 pub use engine::*;
 pub use ra_dispatch::{
-    MAX_RA_CARTRIDGE_BYTES, ra_cartridge_capture_bytes, ra_hash_cartridge_bytes, ra_hash_for,
+    MAX_RA_CARTRIDGE_BYTES, has_disc_rule, ra_cartridge_capture_bytes, ra_hash_cartridge_bytes,
+    ra_hash_for,
 };
 pub use rom_identity::{
     DETECT_PREFIX_BYTES, DiscFormat, IdentityPrefix, RomIdentity, detect_rom_identity,

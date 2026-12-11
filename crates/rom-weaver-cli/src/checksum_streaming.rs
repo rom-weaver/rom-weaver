@@ -445,13 +445,7 @@ impl CliApp {
         let extension = Path::new(file_name)
             .extension()
             .map(|ext| format!(".{}", ext.to_string_lossy()));
-        let mut capture = RomCapture::new(
-            reader,
-            extension,
-            algorithms
-                .iter()
-                .any(|name| name == rom_weaver_checksum::RA_ALGORITHM),
-        );
+        let mut capture = RomCapture::new(reader, extension, Self::is_ra_requested(&algorithms));
         let mut values = checksum_reader_values_with_progress(
             &mut capture,
             &algorithms,

@@ -213,11 +213,11 @@ fn prefix_rules_hash_the_first_64_mib_of_an_oversized_image() {
         .collect();
     assert_eq!(
         ra_hash_for(platform::GBA, None, &path).expect("hash"),
-        Some(expected)
+        Some(expected.clone())
     );
     assert_eq!(
         ra_hash_for(platform::SNES, None, &path).expect("hash"),
-        None
+        Some(expected)
     );
 }
 
@@ -263,8 +263,9 @@ fn capture_bytes_cover_the_prefix_or_one_past_the_whole_image_cap() {
         ra_cartridge_capture_bytes(platform::ATARI_7800),
         Some(prefix)
     );
+    assert_eq!(ra_cartridge_capture_bytes(platform::SNES), Some(prefix));
     assert_eq!(
-        ra_cartridge_capture_bytes(platform::SNES),
+        ra_cartridge_capture_bytes(platform::NDS),
         Some(MAX_RA_CARTRIDGE_BYTES as usize + 1)
     );
     assert_eq!(ra_cartridge_capture_bytes(platform::PS1), None);
@@ -274,11 +275,12 @@ fn capture_bytes_cover_the_prefix_or_one_past_the_whole_image_cap() {
 fn whole_image_rules_reject_one_byte_past_the_cap_and_prefix_rules_do_not() {
     let zeros = vec![0_u8; MAX_RA_CARTRIDGE_BYTES as usize + 1];
     let at_cap = &zeros[..MAX_RA_CARTRIDGE_BYTES as usize];
+    assert!(ra_hash_cartridge_bytes(platform::NDS, at_cap).is_some());
+    assert_eq!(ra_hash_cartridge_bytes(platform::NDS, &zeros), None);
     assert_eq!(
-        ra_hash_cartridge_bytes(platform::SNES, at_cap).as_deref(),
+        ra_hash_cartridge_bytes(platform::SNES, &zeros).as_deref(),
         Some(ZEROS_64_MIB_MD5)
     );
-    assert_eq!(ra_hash_cartridge_bytes(platform::SNES, &zeros), None);
     assert_eq!(
         ra_hash_cartridge_bytes(platform::GBA, &zeros).as_deref(),
         Some(ZEROS_64_MIB_MD5)

@@ -2168,7 +2168,7 @@ fn checksum_ra_warning_names_the_real_cause_for_disc_images() {
     write_gzip_fixture(iso.path(), gzip.path());
     let cases = [
         (gzip.path(), "a streamed disc image cannot be hashed"),
-        (iso.path(), "did not match its RetroAchievements hash rule"),
+        (iso.path(), "no disc hash rule"),
     ];
     for (input, cause) in cases {
         let json = parse_single_json_line(&command_stdout(
@@ -2195,6 +2195,30 @@ fn checksum_ra_warning_names_the_real_cause_for_disc_images() {
             "{warnings}"
         );
     }
+}
+
+#[test]
+fn checksum_ra_warning_names_the_hash_rule_for_a_supported_disc_that_fails() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("game.iso");
+    fs::write(iso.path(), build_test_gamecube_iso(0x4000)).expect("disc fixture");
+    let json = parse_single_json_line(&command_stdout(
+        &[
+            "checksum",
+            "--input",
+            iso.path().to_str().expect("path"),
+            "--algo",
+            "ra,crc32",
+            "--json",
+        ],
+        0,
+    ));
+    let warnings = json["details"]["warnings"].to_string();
+    assert!(
+        warnings.contains("did not match its RetroAchievements hash rule"),
+        "{json}"
+    );
+    assert!(!warnings.contains("no disc hash rule"), "{warnings}");
 }
 
 /// `ra` is computed only by `checksum --algo`; every other command must reject it with

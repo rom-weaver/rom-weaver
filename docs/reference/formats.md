@@ -228,6 +228,10 @@ The hash therefore covers the bytes from the end of the header to 64 MiB.
 
 The `identify` command also hashes a headerless cartridge image when every database match names the same platform. It then adds a warning that the platform came from the database and not from the file.
 
+It skips this fallback when the identified payload is not the file on disk, such as an archive.
+
+NDS images are hashed by offset reads, so rom-weaver never reads them whole.
+
 Checksums can target source bytes, selected container payloads, or byte ranges (`--start`/`--length`). Known header and byte-order compatibility transforms appear as `checksum_variants`, including raw, headerless, repaired-header, and N64 byte orders. `--no-trim-fix` disables automatic trim-boundary variants.
 
 ## Trim support

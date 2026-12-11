@@ -42,10 +42,30 @@ struct Extent {
     len: u32,
 }
 
+/// Whether [`ra_hash_disc`] has a rule for `platform`.
+#[must_use]
+pub fn has_disc_rule(platform: &str) -> bool {
+    matches!(
+        platform,
+        platform::PS1
+            | platform::PS2
+            | platform::PSP
+            | platform::SATURN
+            | platform::SEGA_CD
+            | platform::DREAMCAST
+            | platform::PCE_CD
+            | platform::GAMECUBE
+    )
+}
+
 /// The RetroAchievements hash (lowercase 32-hex MD5) of a disc, or `None` for an
 /// unsupported platform or a disc that does not carry the data rcheevos hashes.
 /// Wii is unsupported because its game data is encrypted.
 pub fn ra_hash_disc(platform: &str, source: &dyn DiscSectorSource) -> Option<String> {
+    if !has_disc_rule(platform) {
+        trace!(platform, "no RetroAchievements disc hash for platform");
+        return None;
+    }
     let hasher = match platform {
         platform::PS1 => hash_playstation(source, "BOOT", b"cdrom:", true),
         platform::PS2 => hash_playstation(source, "BOOT2", b"cdrom0:", false),
@@ -54,10 +74,7 @@ pub fn ra_hash_disc(platform: &str, source: &dyn DiscSectorSource) -> Option<Str
         platform::DREAMCAST => hash_dreamcast(source),
         platform::PCE_CD => hash_pce_cd(source),
         platform::GAMECUBE => hash_gamecube(source),
-        _ => {
-            trace!(platform, "no RetroAchievements disc hash for platform");
-            None
-        }
+        _ => None,
     };
     let hex = hex_encode(&hasher?.finalize());
     debug!(platform, hash = %hex, "computed RetroAchievements disc hash");

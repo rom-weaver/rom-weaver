@@ -66,15 +66,18 @@ pub fn has_cartridge_rule(platform: &str) -> bool {
 }
 
 /// How many leading image bytes the rule for `platform` can hash, or `None` when its
-/// result depends on the whole image (SNES and PC Engine test the length, NDS follows offsets)
-/// or the platform has no rule.
+/// result depends on the whole image (NDS follows offsets) or the platform has no rule.
 #[must_use]
 pub fn cartridge_hash_prefix_bytes(platform: &str) -> Option<usize> {
     match cartridge_rule(platform)? {
-        CartRule::Snes | CartRule::Pce | CartRule::Nds => None,
-        CartRule::Nes | CartRule::Lynx | CartRule::Atari7800 | CartRule::Plain | CartRule::N64 => {
-            Some(MAX_HASH_BYTES)
-        }
+        CartRule::Nds => None,
+        CartRule::Nes
+        | CartRule::Snes
+        | CartRule::Lynx
+        | CartRule::Atari7800
+        | CartRule::Pce
+        | CartRule::Plain
+        | CartRule::N64 => Some(MAX_HASH_BYTES),
     }
 }
 
@@ -97,11 +100,11 @@ pub fn ra_hash_cartridge(platform: &str, data: &[u8]) -> Option<String> {
                 && (data.starts_with(b"NES\x1a") || data.starts_with(b"FDS\x1a")),
         ),
         CartRule::Snes => {
-            let calc = data.len() / SNES_BANK_LEN * SNES_BANK_LEN;
+            let calc = buffer.len() / SNES_BANK_LEN * SNES_BANK_LEN;
             strip_if(
                 buffer,
                 SNES_HEADER_LEN,
-                data.len() - calc == SNES_HEADER_LEN,
+                buffer.len() - calc == SNES_HEADER_LEN,
             )
         }
         CartRule::Lynx => strip_if(
@@ -114,7 +117,7 @@ pub fn ra_hash_cartridge(platform: &str, data: &[u8]) -> Option<String> {
             A7800_HEADER_LEN,
             data.len() > A7800_HEADER_LEN && data.get(1..10) == Some(b"ATARI7800".as_slice()),
         ),
-        CartRule::Pce => strip_if(buffer, PCE_HEADER_LEN, data.len() & PCE_HEADER_LEN != 0),
+        CartRule::Pce => strip_if(buffer, PCE_HEADER_LEN, buffer.len() & PCE_HEADER_LEN != 0),
         CartRule::Plain => buffer,
         CartRule::N64 => return hash_n64(data),
         CartRule::Nds => return hash_nds_bytes(data),

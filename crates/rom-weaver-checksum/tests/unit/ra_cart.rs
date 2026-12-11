@@ -324,3 +324,15 @@ fn headered_nes_hash_ends_at_the_64_mib_file_buffer() {
         Some(EXPECTED)
     );
 }
+
+#[test]
+fn snes_header_test_uses_the_64_mib_capped_buffer() {
+    const MIB64: usize = 64 * 1024 * 1024;
+    // rcheevos tests the capped buffer: 64 MiB is bank-aligned, so no header is stripped.
+    let image = vec![0_u8; MIB64 + 512];
+    assert_eq!(
+        ra_hash_cartridge(platform::SNES, &image).as_deref(),
+        Some("7f614da9329cd3aebf59b91aadc30bf0")
+    );
+    assert_eq!(cartridge_hash_prefix_bytes(platform::SNES), Some(MIB64));
+}

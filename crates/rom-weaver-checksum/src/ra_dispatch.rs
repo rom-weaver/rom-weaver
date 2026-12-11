@@ -9,6 +9,7 @@ use std::{
 use rom_weaver_core::Result;
 use tracing::trace;
 
+pub use crate::ra::disc::has_disc_rule;
 use crate::{
     platform_detection::DiscSectorSource,
     ra::{

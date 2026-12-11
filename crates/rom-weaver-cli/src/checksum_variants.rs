@@ -170,9 +170,7 @@ impl CliApp {
         ra_hash: Option<&str>,
     ) {
         if let Some(hash) = ra_hash
-            && algorithms
-                .iter()
-                .any(|algorithm| algorithm == rom_weaver_checksum::RA_ALGORITHM)
+            && Self::is_ra_requested(algorithms)
         {
             checksums.insert(
                 rom_weaver_checksum::RA_ALGORITHM.to_string(),
@@ -181,7 +179,7 @@ impl CliApp {
         }
     }
 
-    fn is_ra_requested(algorithms: &[String]) -> bool {
+    pub(super) fn is_ra_requested(algorithms: &[String]) -> bool {
         algorithms
             .iter()
             .any(|algorithm| algorithm == rom_weaver_checksum::RA_ALGORITHM)
@@ -244,6 +242,9 @@ impl CliApp {
                 format!(
                     "{platform} has no cartridge hash rule and the file was not read as a disc image"
                 )
+            }
+            (false, Some(platform)) if is_disc && !rom_weaver_checksum::has_disc_rule(platform) => {
+                format!("{platform} has no disc hash rule")
             }
             (false, Some(platform)) => {
                 format!("the {platform} image did not match its RetroAchievements hash rule")
