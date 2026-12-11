@@ -9,9 +9,13 @@ const DOMAINS = new Set(["rom-weaver.com", "beta.rom-weaver.com", "nightly.rom-w
 
 export function pageUrls(domain) {
   if (!DOMAINS.has(domain)) throw new Error(`Refusing to purge unsupported domain: ${domain}`);
-  return [...new Set(MARKDOWN_ROUTES.flatMap(({ path, markdownPath }) => [path, markdownPath]))].map(
-    (path) => `https://${domain}${path}`,
-  );
+  // Trailing-slash URLs are cached by the precache rule.
+  const paths = MARKDOWN_ROUTES.flatMap(({ path, markdownPath }) => [
+    path,
+    markdownPath,
+    ...(path === "/" ? [] : [`${path}/`]),
+  ]);
+  return [...new Set(paths)].map((path) => `https://${domain}${path}`);
 }
 
 export async function purgePagesCache({ zoneId, token, domain, fetchImpl = globalThis.fetch, sleep = setTimeout }) {

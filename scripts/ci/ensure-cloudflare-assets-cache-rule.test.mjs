@@ -6,6 +6,8 @@ import {
   CACHE_RULE_EXPRESSION,
   cacheRule,
   pageCacheRule,
+  precacheCacheRule,
+  PRECACHE_CACHE_RULE_EXPRESSION,
   PAGE_CACHE_RULE_EXPRESSION,
   ensureCacheRule,
 } from "./ensure-cloudflare-assets-cache-rule.mjs";
@@ -30,7 +32,7 @@ test("does not cache asset errors and replaces the old rule", async () => {
 
   assert.equal(await ensureCacheRule({ zoneId: "zone", token: "token", fetchImpl }), "installed");
   assert.equal(requests[1].options.method, "PUT");
-  assert.deepEqual(JSON.parse(requests[1].options.body).rules, [cacheRule(), pageCacheRule()]);
+  assert.deepEqual(JSON.parse(requests[1].options.body).rules, [cacheRule(), pageCacheRule(), precacheCacheRule()]);
   assert.deepEqual(cacheRule().action_parameters.edge_ttl.status_code_ttl, [
     { status_code_range: { from: 300, to: 599 }, value: -1 },
   ]);
@@ -42,7 +44,7 @@ test("retries a transient HTML server error before reading the rules", async () 
   const fetchImpl = async () => {
     calls += 1;
     if (calls === 1) return new Response("upstream unavailable", { status: 500 });
-    return Response.json({ success: true, result: { rules: [cacheRule(), pageCacheRule()] } });
+    return Response.json({ success: true, result: { rules: [cacheRule(), pageCacheRule(), precacheCacheRule()] } });
   };
   assert.equal(
     await ensureCacheRule({
@@ -126,7 +128,7 @@ test("retries even when the failed response body has already errored", async () 
       });
       return new Response(body, { status: 503 });
     }
-    return Response.json({ success: true, result: { rules: [cacheRule(), pageCacheRule()] } });
+    return Response.json({ success: true, result: { rules: [cacheRule(), pageCacheRule(), precacheCacheRule()] } });
   };
   assert.equal(await ensureCacheRule({ zoneId: "zone", token: "token", fetchImpl, sleep: async () => {} }), "exists");
   assert.equal(calls, 2);
@@ -146,6 +148,40 @@ test("page rule caches only published negotiated pages with raw Accept variants"
   assert.ok(PAGE_CACHE_RULE_EXPRESSION.length <= 4096);
 });
 
+test("precache rule caches only header-marked directory pages and keeps origin no-cache for browsers", () => {
+  const { action_parameters: params } = precacheCacheRule();
+  assert.ok(PRECACHE_CACHE_RULE_EXPRESSION.includes('ends_with(http.request.uri.path, "/")'));
+  assert.ok(PRECACHE_CACHE_RULE_EXPRESSION.includes('any(http.request.headers["x-rom-weaver-precache"][*] eq "1")'));
+  assert.deepEqual(params.edge_ttl, {
+    mode: "override_origin",
+    default: 3600,
+    status_code_ttl: [{ status_code_range: { from: 300, to: 599 }, value: -1 }],
+  });
+  assert.deepEqual(params.browser_ttl, { mode: "respect_origin" });
+  assert.deepEqual(params.vary, {
+    default: { action: "bypass" },
+    headers: {
+      "x-rom-weaver-precache": { action: "passthrough" },
+      accept: { action: "passthrough" },
+      "accept-encoding": { action: "normalize" },
+    },
+  });
+});
+
+test("reinstalls when the precache rule is missing", async () => {
+  const requests = [];
+  const result = await ensureCacheRule({
+    zoneId: "zone",
+    token: "token",
+    fetchImpl: async (_url, options = {}) => {
+      requests.push(options.method);
+      return Response.json({ success: true, result: { rules: [cacheRule(), pageCacheRule()] } });
+    },
+  });
+  assert.equal(result, "installed");
+  assert.deepEqual(requests, [undefined, "PUT"]);
+});
+
 test("preserves unrelated rules and skips absent zone configuration", async () => {
   assert.equal(await ensureCacheRule({ fetchImpl: () => assert.fail("unexpected fetch") }), "skipped");
   const unrelated = { description: "owner rule", action: "set_cache_settings" };
@@ -154,7 +190,7 @@ test("preserves unrelated rules and skips absent zone configuration", async () =
     token: "token",
     fetchImpl: async (_url, options) => {
       if (options.method === "PUT") {
-        assert.deepEqual(JSON.parse(options.body).rules, [unrelated, cacheRule(), pageCacheRule()]);
+        assert.deepEqual(JSON.parse(options.body).rules, [unrelated, cacheRule(), pageCacheRule(), precacheCacheRule()]);
         return Response.json({ success: true });
       }
       return Response.json({ success: true, result: { rules: [unrelated, cacheRule()] } });

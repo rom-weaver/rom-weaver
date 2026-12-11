@@ -2,20 +2,61 @@
 
 import process from "node:process";
 import { MARKDOWN_ROUTES } from "../../packages/rom-weaver-webapp/functions/markdown-routes.js";
+import { PRECACHE_REQUEST_HEADER } from "../../packages/rom-weaver-webapp/src/webapp/pwa/precache-request-header.mjs";
 import { setTimeout } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
+const HOST_CLAUSE = '(http.host in {"rom-weaver.com" "beta.rom-weaver.com" "nightly.rom-weaver.com"})';
+const PRECACHE_HEADER = PRECACHE_REQUEST_HEADER.toLowerCase();
+// Error and redirect responses MUST NOT be cached.
+const UNCACHED_ERROR_TTL = [{ status_code_range: { from: 300, to: 599 }, value: -1 }];
+
 export const CACHE_RULE_DESCRIPTION = "rom-weaver: cache immutable /assets (managed by ci.yml)";
 export const CACHE_RULE_EXPRESSION =
-  '(http.host in {"rom-weaver.com" "beta.rom-weaver.com" "nightly.rom-weaver.com"}) and starts_with(http.request.uri.path, "/assets/")';
+  `${HOST_CLAUSE} and starts_with(http.request.uri.path, "/assets/")`;
 
 export const PAGE_CACHE_RULE_DESCRIPTION = "rom-weaver: cache negotiated pages (managed by ci.yml)";
-export const PAGE_CACHE_RULE_EXPRESSION = `(http.host in {"rom-weaver.com" "beta.rom-weaver.com" "nightly.rom-weaver.com"}) and http.request.uri.path in {${MARKDOWN_ROUTES.map(
+export const PAGE_CACHE_RULE_EXPRESSION = `${HOST_CLAUSE} and http.request.uri.path in {${MARKDOWN_ROUTES.map(
   ({ path }) => path,
 )
   .map((path) => JSON.stringify(path))
   .join(" ")}}`;
+
+export const PRECACHE_CACHE_RULE_DESCRIPTION = "rom-weaver: cache offline-copy directory pages (managed by ci.yml)";
+export const PRECACHE_CACHE_RULE_EXPRESSION =
+  `${HOST_CLAUSE} and ends_with(http.request.uri.path, "/") and any(http.request.headers["${PRECACHE_HEADER}"][*] eq "1")`;
+
+export function precacheCacheRule() {
+  return {
+    description: PRECACHE_CACHE_RULE_DESCRIPTION,
+    expression: PRECACHE_CACHE_RULE_EXPRESSION,
+    action: "set_cache_settings",
+    action_parameters: {
+      cache: true,
+      // The origin answers "no-cache", so the edge time to live (TTL) MUST override it.
+      edge_ttl: {
+        mode: "override_origin",
+        default: 3600,
+        status_code_ttl: UNCACHED_ERROR_TTL,
+      },
+      // The service worker MUST still receive the origin's "no-cache".
+      browser_ttl: { mode: "respect_origin" },
+      // Unlisted Vary headers fall back to "bypass". The root page also matches the page rule and
+      // varies on Accept, so this rule MUST keep it passed through.
+      // https://developers.cloudflare.com/cache/concepts/vary/
+      vary: {
+        default: { action: "bypass" },
+        headers: {
+          [PRECACHE_HEADER]: { action: "passthrough" },
+          accept: { action: "passthrough" },
+          "accept-encoding": { action: "normalize" },
+        },
+      },
+    },
+    enabled: true,
+  };
+}
 
 export function pageCacheRule() {
   return {
@@ -26,7 +67,7 @@ export function pageCacheRule() {
       cache: true,
       edge_ttl: {
         mode: "respect_origin",
-        status_code_ttl: [{ status_code_range: { from: 300, to: 599 }, value: -1 }],
+        status_code_ttl: UNCACHED_ERROR_TTL,
       },
       // Browsers MUST revalidate stable page URLs because zone purges cannot clear browser caches.
       // https://developers.cloudflare.com/cache/how-to/cache-rules/settings/#browser-ttl
@@ -51,7 +92,7 @@ export function cacheRule() {
       cache: true,
       edge_ttl: {
         mode: "respect_origin",
-        status_code_ttl: [{ status_code_range: { from: 300, to: 599 }, value: -1 }],
+        status_code_ttl: UNCACHED_ERROR_TTL,
       },
     },
     enabled: true,
@@ -80,7 +121,7 @@ export async function ensureCacheRule({ zoneId, token, fetchImpl = globalThis.fe
     throw new Error(`Cloudflare cache ruleset read was not successful\n${JSON.stringify(body, null, 2)}`);
   const rules = body.result?.rules || [];
   if (
-    [cacheRule(), pageCacheRule()].every((desired) =>
+    [cacheRule(), pageCacheRule(), precacheCacheRule()].every((desired) =>
       rules.some(
         (rule) =>
           rule.description === desired.description &&
@@ -97,9 +138,15 @@ export async function ensureCacheRule({ zoneId, token, fetchImpl = globalThis.fe
 
 async function installRule(api, headers, rules, fetchImpl) {
   const merged = [
-    ...rules.filter((rule) => ![CACHE_RULE_DESCRIPTION, PAGE_CACHE_RULE_DESCRIPTION].includes(rule.description)),
+    ...rules.filter(
+      (rule) =>
+        ![CACHE_RULE_DESCRIPTION, PAGE_CACHE_RULE_DESCRIPTION, PRECACHE_CACHE_RULE_DESCRIPTION].includes(
+          rule.description,
+        ),
+    ),
     cacheRule(),
     pageCacheRule(),
+    precacheCacheRule(),
   ];
   const response = await fetchImpl(api, {
     method: "PUT",

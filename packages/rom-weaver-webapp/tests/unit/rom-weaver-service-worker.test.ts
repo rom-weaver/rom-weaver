@@ -778,7 +778,7 @@ describe("service worker bootstrap", () => {
       transferredBytes: 0,
       transferBytesIncomplete: false,
     });
-    harness.fetchStub.handlers.set(`${APP_ORIGIN}/docs/`, () => new Response("docs"));
+    harness.fetchStub.handlers.set(`${APP_ORIGIN}/docs/?__WB_REVISION__=docs`, () => new Response("docs"));
     await routed(harness, requireRoute(2), new Request(`${APP_ORIGIN}/docs/index.html`));
     await expect(harness.warmupConfig.precacheState()).resolves.toEqual({
       cachedBytes: 20,
@@ -789,7 +789,7 @@ describe("service worker bootstrap", () => {
       transferredBytes: 20,
       transferBytesIncomplete: false,
     });
-    harness.fetchStub.handlers.delete(`${APP_ORIGIN}/docs/`);
+    harness.fetchStub.handlers.delete(`${APP_ORIGIN}/docs/?__WB_REVISION__=docs`);
     const response = await routed(harness, harness.networkFirstRoute, asDocumentRequest(`${APP_ORIGIN}/docs`));
     expect(await response.text()).toBe("docs");
   });

@@ -645,7 +645,9 @@ describe("deferred precache", () => {
       download,
     });
     await queue.runNextBatch();
-    const guideCall = download.mock.calls.find(([request]) => request.url === `${SCOPE}app/docs/guide/`);
+    const guideCall = download.mock.calls.find(
+      ([request]) => request.url === `${SCOPE}app/docs/guide/?__WB_REVISION__=guide-v1`,
+    );
     const assetCall = download.mock.calls.find(([request]) => request.url === `${SCOPE}app/assets/chunk.js`);
     expect(guideCall?.[0].headers.get("X-Rom-Weaver-Precache")).toBe("1");
     expect(assetCall?.[0].headers.get("X-Rom-Weaver-Precache")).toBeNull();
@@ -657,6 +659,18 @@ describe("deferred precache", () => {
     ]);
     await queue.serve("docs/guide/index.html");
     expect(download).toHaveBeenCalledTimes(2);
+  });
+
+  it("fetches the root document without a revision query", async () => {
+    const download = vi.fn(async (_request: Request) => new Response("root"));
+    const queue = createDeferredPrecache({
+      cacheName: CACHE_NAME,
+      entries: [{ url: "index.html", revision: "root-v1", sizeBytes: 4 }],
+      scope: `${SCOPE}app/`,
+      download,
+    });
+    await queue.runNextBatch();
+    expect(download.mock.calls.map(([request]) => request.url)).toEqual([`${SCOPE}app/`]);
   });
 
   it.each(["br", "identity"])("resumes completed original files over HTTP %s after restart", async (encoding) => {
