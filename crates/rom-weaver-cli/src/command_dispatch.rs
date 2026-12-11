@@ -119,6 +119,7 @@ impl CliApp {
             Commands::Save(SaveCommands::Set(_)) => "save-set",
             Commands::Save(SaveCommands::ExportSchema(_)) => "save-export-schema",
             Commands::Tools(ToolsCommands::PpfUndo(_)) => "tools-ppf-undo",
+            Commands::Tools(ToolsCommands::Msu1(_)) => "tools-msu1",
             Commands::PlanExtractBatch(_) => "plan-extract-batch",
         }
     }

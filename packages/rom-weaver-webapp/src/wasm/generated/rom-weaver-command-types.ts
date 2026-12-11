@@ -131,7 +131,8 @@ export function assertKnownRomWeaverSaveCommandType(
 }
 
 export const KNOWN_TOOLS_COMMAND_TYPES = [
-  "ppf-undo"
+  "ppf-undo",
+  "msu1"
 ] as const;
 
 export type KnownRomWeaverToolsCommandType = typeof KNOWN_TOOLS_COMMAND_TYPES[number];

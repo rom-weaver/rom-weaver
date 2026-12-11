@@ -690,6 +690,20 @@ impl CliApp {
         if let Some(report) = self.patch_apply_input_failure(&args) {
             return self.finish("patch-apply", report);
         }
+        let mut args = args;
+        let msu1_pack = match Self::read_apply_msu1_pack(&mut args) {
+            Ok(pack) => pack,
+            Err(error) => {
+                let report = OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "validate",
+                    error,
+                    None,
+                );
+                return self.finish("patch-apply", report);
+            }
+        };
         if args.dry_run {
             let command = Commands::Patch(PatchCommands::Apply(Box::new(args.clone())));
             if let Some(outcome) = self.plan_dry_run(&command) {
@@ -701,7 +715,8 @@ impl CliApp {
             {
                 return outcome;
             }
-            let report = self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
+            let force = args.force;
+            let mut report = self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
                 args,
                 weave_resolution: None,
                 original_input,
@@ -710,6 +725,15 @@ impl CliApp {
                 emit_steps: None,
                 applied_cheats: &mut Vec::new(),
             });
+            if let Some(pack) = msu1_pack.filter(|_| report.status == OperationStatus::Succeeded) {
+                let rom = report
+                    .details
+                    .as_ref()
+                    .and_then(|details| details.get("output"))
+                    .and_then(Value::as_str)
+                    .map(PathBuf::from);
+                report = Self::plan_msu1_pack_beside_output(report, &pack, rom.as_deref(), force);
+            }
             return self.finish("patch-apply", report);
         }
         let rom_filter = args.rom_filter();
@@ -748,7 +772,6 @@ impl CliApp {
         );
         // The weave context owns the temp namespace for weave-extracted
         // archive members, so it must outlive the whole apply.
-        let mut args = args;
         let original_input = args.input.clone();
         let local_weave = args.bundle.as_ref().filter(|path| path.exists()).cloned();
         let weave_context = self.context(args.threads);
@@ -781,6 +804,7 @@ impl CliApp {
             return outcome;
         }
         let emit_bundle = args.emit_bundle.clone();
+        let force = args.force;
         let mut emit_steps = weave_resolution
             .as_ref()
             .map(|resolution| resolution.steps.clone())
@@ -837,6 +861,14 @@ impl CliApp {
         Self::append_report_warnings(&mut report, weave_warnings);
         // A failed sidecar MUST preserve the completed ROM and report its warning
         // before the terminal result is emitted.
+        if let Some(pack) = msu1_pack.filter(|_| report.status == OperationStatus::Succeeded) {
+            let rom = final_output.clone().or_else(|| {
+                Self::emitted_file_detail_paths(report.details.as_ref())
+                    .into_iter()
+                    .next()
+            });
+            report = self.copy_msu1_pack_beside_output(report, &pack, rom.as_deref(), force);
+        }
         if let (Some(emit_path), Some(mut inputs)) = (emit_bundle, emit_inputs)
             && report.status == OperationStatus::Succeeded
         {

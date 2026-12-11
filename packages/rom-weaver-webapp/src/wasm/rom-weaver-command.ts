@@ -128,6 +128,7 @@ export function createRomWeaverCommand<TType extends RomWeaverCommandLabel>(
     case "bundle-create":
     case "weave-create":
     case "tools-ppf-undo":
+    case "tools-msu1":
     case "save-identify":
     case "save-create":
     case "save-list-games":
@@ -292,8 +293,12 @@ export function collectRomWeaverRunInputPaths(
       collectRomWeaverWeaveInputPaths(paths, command.args);
       break;
     case "tools":
+      if (command.args.type === "msu1") {
+        pushPathValues(paths, command.args.args.input);
+      } else {
+        pushPathValue(paths, command.args.args.patch);
+      }
       pushPathValue(paths, command.args.args.rom);
-      pushPathValue(paths, command.args.args.patch);
       break;
     case "save":
       if (command.args.type === "create") {

@@ -550,6 +550,58 @@ export type PatchCommands = { "type": "apply", "args": PatchApplyCommand } | { "
 
 export type PpfUndoCommand = { rom: string, patch: string, output: string, target?: string, select?: Array<string>, patch_select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, no_compress?: boolean, compress_format?: string, compress_codec?: Array<string>, compress_level?: CompressionLevelProfile, threads?: ThreadBudget, force?: boolean, };
 
+export type Msu1Command = { input: Array<string>, rom?: string, name?: string, output?: string, force?: boolean, };
+
+export type Msu1TrackProblem = "truncated" | "no_signature";
+
+export type Msu1PlannedFile = {
+/**
+ * The pack file to copy.
+ */
+source: string,
+/**
+ * Its new file name in the output folder.
+ */
+name: string,
+/**
+ * The track number; absent for the `.msu` data file.
+ */
+track?: number | null,
+/**
+ * Why the track will not play; absent when its header is valid.
+ */
+problem?: Msu1TrackProblem | null, };
+
+export type Msu1PackPlan = {
+/**
+ * The name the renamed pack follows: the ROM's file name without its extension.
+ */
+name: string,
+/**
+ * The name the pack had.
+ */
+pack_name: string,
+/**
+ * The folder the renamed copies go in.
+ */
+output: string,
+/**
+ * The data file first, when there is one, then the tracks by number.
+ */
+files: Array<Msu1PlannedFile>, has_data_file: boolean,
+/**
+ * Numbers from 1 to the highest track that have no file.
+ */
+missing_tracks: Array<number>,
+/**
+ * Numbers of the tracks that will not play.
+ */
+bad_tracks: Array<number>,
+/**
+ * Input files that are not part of the pack.
+ */
+ignored: Array<string>, };
+
 export type PlaylistLayout = "flat" | "folder" | "m3u-folder" | "disc-folders";
 
 export type PlaylistCommand = {
@@ -631,7 +683,7 @@ renames: Array<PlaylistRename>,
  */
 bundle: Array<PlaylistBundleFile>, };
 
-export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand };
+export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand } | { "type": "msu1", "args": Msu1Command };
 
 export type SaveGameFile = {
 /**

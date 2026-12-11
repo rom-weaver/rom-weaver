@@ -13,6 +13,7 @@ Apply one patch or an ordered chain in the terminal, handle headers and byte ord
 - [Apply a patch made for a headerless ROM](#apply-a-patch-made-for-a-headerless-rom)
 - [Apply an N64 patch regardless of byte order](#apply-an-n64-patch-regardless-of-byte-order)
 - [Validate a patch chain](#validate-a-patch-chain)
+- [Bring an MSU-1 audio pack along](#bring-an-msu-1-audio-pack-along)
 - [Undo a PPF patch](#undo-a-ppf-patch)
 - [Where next](#where-next)
 
@@ -165,6 +166,22 @@ rom-weaver patch validate \
 Patches default to automatic checksum inference. Pass `--default-patch-basis base` for patches made from the original ROM, or `previous` for a dependent chain.
 
 Pass `--independent` to check each patch separately and report every verdict. The command exits `1` if any patch fails. Use `--expect-in ALGO=HEX` to check the ROM itself.
+
+## Bring an MSU-1 audio pack along
+
+An MSU-1 pack plays only when its files follow the ROM's name. Pass the pack folder with `--msu1`, and the pack is copied beside the patched ROM as `Game (Hack).msu`, `Game (Hack)-1.pcm`, and so on:
+
+```sh
+rom-weaver patch apply -i "Game.sfc" --patch hack.bps -o "Game (Hack).sfc" --msu1 "Game MSU-1 pack/"
+```
+
+To rename a pack for a ROM you already have:
+
+```sh
+rom-weaver tools msu1 -i "Game MSU-1 pack/" --rom "Game (Hack).sfc"
+```
+
+Both report missing track numbers and tracks without the `MSU1` signature as warnings. [`tools msu1`](../reference/cli.md#tools) lists the flags and checks.
 
 ## Undo a PPF patch
 

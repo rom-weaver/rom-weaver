@@ -95,7 +95,7 @@ pub(super) fn render_success(
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
         "extract" | "compress" | "playlist" | "patch-apply" | "bundle-create"
-        | "tools-ppf-undo" => {
+        | "tools-ppf-undo" | "tools-msu1" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {

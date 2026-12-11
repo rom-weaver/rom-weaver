@@ -121,6 +121,7 @@ fn apply_command(input: &Path, patches: Vec<PathBuf>) -> PatchApplyCommand {
         cheat_positions: Vec::new(),
         cheat_selection: Default::default(),
         emit_bundle: None,
+        msu1: Vec::new(),
         tui: false,
         threads: ThreadBudget::Fixed(1),
         force: false,
