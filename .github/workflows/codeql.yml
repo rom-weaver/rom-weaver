@@ -5,10 +5,6 @@ name: CodeQL
 
 on:
   workflow_dispatch:
-  # Release pull requests get the nightly analysis before anything ships. Every other pull
-  # request skips it; the head-ref prefix MUST match scripts/ci/release-pr.mjs.
-  pull_request:
-    types: [opened, synchronize, reopened]
   schedule:
     # 04:23 UTC daily, off the hour to dodge scheduler congestion, and clear of
     # the 05:41 CI nightly so the two do not compete for the 20-job cap.
@@ -17,14 +13,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: codeql-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   analyze:
     name: Analyze ${{ matrix.language }}
-    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--branches--main--components--')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:

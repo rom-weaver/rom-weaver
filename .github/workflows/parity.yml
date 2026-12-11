@@ -6,10 +6,6 @@ name: Nightly parity and performance
 
 on:
   workflow_dispatch:
-  # Release pull requests get the nightly checks before anything ships. Every other pull request
-  # skips both jobs; the head-ref prefix MUST match scripts/ci/release-pr.mjs.
-  pull_request:
-    types: [opened, synchronize, reopened]
   schedule:
     # 07:13 UTC nightly (off the top of the hour to dodge scheduler congestion).
     - cron: "13 7 * * *"
@@ -18,17 +14,8 @@ on:
 permissions:
   contents: read
 
-# A release pull request branch is pushed several times in one Release run, and every push starts
-# this workflow. Only the newest commit's result matters, so a push cancels the run for the one
-# it replaces. The group keys on the pull request ref, so a fork branch with the same name never
-# shares it. Scheduled and manual runs get their own group and are never cancelled.
-concurrency:
-  group: parity-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   parity:
-    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--branches--main--components--')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -39,8 +26,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The key ignores the workspace's own version, which every release pull request bumps, so a
-      # release reuses the CLI that main's nightly built from the same sources. The restored binary
+      # The key ignores the workspace's own version, which every release bumps, so the first
+      # nightly after a release reuses the CLI built from the same sources. The restored binary
       # therefore reports the previous version: nothing below compares a version string. See
       # scripts/ci/parity-cli-key.mjs.
       - name: Compute native CLI cache key
@@ -185,9 +172,7 @@ jobs:
     name: Performance vs latest release
     needs: parity
     # Runs after a parity mismatch too; only a missing CLI artifact stops it.
-    if: >-
-      !cancelled() &&
-      (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--branches--main--components--'))
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:

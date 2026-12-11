@@ -31,26 +31,10 @@ const EVENTS = [
 ];
 
 test("every workflow copy of the release branch prefix matches release-pr.mjs", () => {
-  for (const name of ["release.yml", "codeql.yml", "parity.yml", "ci.yml"]) {
+  for (const name of ["release.yml", "ci.yml"]) {
     const copies = read(name).match(/release-please--branches--[\w-]*/gu) ?? [];
     assert.ok(copies.length > 0, `${name} tests the release branch prefix`);
     for (const copy of copies) assert.equal(copy, RELEASE_PR_BRANCH_PREFIX, name);
-  }
-});
-
-test("nightly-only workflows also run on release pull requests and skip the rest", () => {
-  const parity = workflow("parity.yml");
-  const codeql = workflow("codeql.yml");
-  for (const [name, wf, job] of [
-    ["parity", parity, "parity"],
-    ["perf", parity, "perf"],
-    ["codeql", codeql, "analyze"],
-  ]) {
-    assert.deepEqual(wf.on.pull_request.types, ["opened", "synchronize", "reopened"], name);
-    assert.ok(wf.on.schedule, `${name} keeps its schedule`);
-    for (const [event, headRef, expected] of EVENTS) {
-      assert.equal(evaluate(wf.jobs[job].if, event, headRef), expected, `${name} ${event} ${headRef}`);
-    }
   }
 });
 
@@ -77,15 +61,6 @@ test("the perf job times the parity CLI against the latest release", () => {
   const compare = jobs.perf.steps.find((s) => s.run?.includes("scripts/bench-compare.py"));
   assert.ok(compare.run.includes("--threshold 1.10"));
   assert.ok(compare.run.includes("set -euo pipefail"), "tee keeps the comparison's exit status");
-});
-
-test("pushes to a release branch cancel the runs of the commit they replace", () => {
-  const codeql = workflow("codeql.yml").concurrency;
-  assert.equal(codeql["cancel-in-progress"], true);
-  const parity = workflow("parity.yml").concurrency;
-  // Pull request runs share one group per branch; every other event gets a group of its own run.
-  assert.equal(parity.group, "parity-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}");
-  assert.equal(parity["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}");
 });
 
 test("the Release job pushes the release branch once, after every commit it makes", () => {
