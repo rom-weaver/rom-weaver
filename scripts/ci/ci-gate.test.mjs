@@ -12,8 +12,8 @@ const expression = (value) =>
     .replace(/^\$\{\{\s*/u, "")
     .replace(/\s*\}\}$/u, "");
 
-// Publishers and deploys are deliberately non-gating, `wasm-attest` only signs the module for
-// the release to reuse (an unsigned one is rebuilt from source), `quality-analysis` is
+// Publishers and deploys are deliberately non-gating, `wasm-attest` and the release attest jobs
+// only sign what the release reuses (an unsigned one is rebuilt from source), `quality-analysis` is
 // advisory, the advisory scan reports warnings only, and `nightly-alert` reports on the gate
 // rather than feeding it. `save-webapp-bundle` saves what the gate passed.
 // `wait-webapp-bundle` runs only for tags, which have no gate.
@@ -23,6 +23,7 @@ const NON_GATING = new Set([
   "deploy",
   "docker-nightly",
   "docker-prebuilt-nightly",
+  "emulator-runtime-attest",
   "emulator-runtime-publish",
   "nightly-alert",
   "quality-analysis",

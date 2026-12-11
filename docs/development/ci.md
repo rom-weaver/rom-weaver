@@ -33,6 +33,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
   - [`scripts/ci/npm-publish-package.mjs`](#scriptscinpm-publish-packagemjs)
 - [Release fan-out](#release-fan-out)
   - [The release reuses the release pull request's CLI binaries](#the-release-reuses-the-release-pull-requests-cli-binaries)
+  - [The release reuses the release pull request's emulator runtimes](#the-release-reuses-the-release-pull-requests-emulator-runtimes)
   - [Containers reuse what the fan-out already built](#containers-reuse-what-the-fan-out-already-built)
   - [The container build runs before the gates, the push waits for them](#the-container-build-runs-before-the-gates-the-push-waits-for-them)
   - [Multi-arch images](#multi-arch-images)
@@ -171,6 +172,7 @@ security ── advisories (warn only, always green)
 | `cli-platforms` | Builds and smoke-tests the native release targets | `CI gate` |
 | `cli-linux-arm64` | Runs the cross-built arm64 musl binary on a native arm64 runner | `CI gate` |
 | `cli-release-attest` | Attests the release pull request's CLI binaries so `release.yml` can verify and reuse them | not required |
+| `emulator-runtime-attest` | Attests the release pull request's emulator runtimes so `release.yml` can verify and reuse them | not required |
 | `quality-fast`, `quality-reference` | Nightly architecture, verification, and pinned-reference checks | `CI gate` (nightly and release PR) |
 | `quality-analysis` | Mutation and fuzz signals on nightly and manual runs | not required (advisory) |
 | `security` | `cargo deny advisories` and `npm audit` | not required (warn only) |
@@ -251,7 +253,7 @@ security ── advisories (warn only, always green)
 
   Other Rust changes skip it, except on the nightly. Its matrix uses Ubuntu 24.04, macOS Intel/Apple Silicon, and Windows x64 runners. Each runner builds a no-default-features CLI, installs a runtime archive, and runs the ROM screenshot checks. Windows builds the CLI with MSVC. The required `CI gate` fails when this selected job fails or skips.
 
-  **Runtime reuse.** The runtime key is a hash of `scripts/emulator-runtime/` and `emulator-runtime.yml`. The nightly and the release pull request (`full_native` runs) always build from source, so toolchain drift shows up before a release does. When a prerelease tagged `emulator-runtime-ci-<key>` holds every platform's runtime, checksum, and source archive, each runner downloads its platform's files instead of building them. Otherwise each runner builds pinned RetroArch and all 21 cores. Windows uses MSYS2 UCRT64. Each uploads the runtime, checksum, and source archive for seven days; open pull requests skip the upload because nothing publishes from them (the release fan-out arrives on a closed-merged pull-request event and still uploads). `release.yml` passes `reuse: false` and always builds from source. The CLI build and test steps restore the cargo cache on every platform (the Windows leg caches like `rust-windows`; the other legs save only from `main` through `setup-build-env`), so a reused runtime still pays for the changed crates, not the whole dependency graph again.
+  **Runtime reuse.** The runtime key is a hash of `scripts/emulator-runtime/` and `emulator-runtime.yml`. The nightly and the release pull request (`full_native` runs) always build from source, so toolchain drift shows up before a release does. When a prerelease tagged `emulator-runtime-ci-<key>` holds every platform's runtime, checksum, and source archive, each runner downloads its platform's files instead of building them. Otherwise each runner builds pinned RetroArch and all 21 cores. Windows uses MSYS2 UCRT64. Each uploads the runtime, checksum, and source archive for seven days; other open pull requests skip the upload because nothing publishes from them (the release fan-out arrives on a closed-merged pull-request event and still uploads). The release pull request uploads for 14 days, with a `build.json` naming the commit it built, so [the release can reuse them](#the-release-reuses-the-release-pull-requests-emulator-runtimes). `release.yml` passes `reuse: false`, so a release that cannot reuse them builds from source. The CLI build and test steps restore the cargo cache on every platform (the Windows leg caches like `rust-windows`; the other legs save only from `main` through `setup-build-env`), so a reused runtime still pays for the changed crates, not the whole dependency graph again.
 
   After a `main` push that had to build, `emulator-runtime-publish` creates that prerelease from the uploads. Only `main` publishes, so a pull request never tests against a runtime that another pull request built. Releases are immutable, so each new key leaves a permanent prerelease of about 2.7 GiB.
 - **`cli-linux-arm64`** runs the release CLI verification against the `linux-arm64-musl` binary that `cli-platforms` cross-builds, on a native `ubuntu-24.04-arm` runner. It runs only in the `full_native` tier.
@@ -647,6 +649,7 @@ The script imports nothing outside Node, so the dry-run and publish jobs install
 | --- | --- |
 | `semver-plan`, `semver-check` | nothing - `semver-plan` lists the published crates (and skips the check when every bump allows breaking changes) and `semver-check` runs one leg per crate, gating the publish on no accidental breaking API change |
 | `cargo-publish-dry-run` | nothing - gates npm and draft publication on crates.io accepting Cargo metadata |
+| `emulator-runtime-reuse`, `emulator-runtime` | nothing - verify the release pull request's four runtimes, or build them from source when any does not verify |
 | `publish-emulator-runtime` | Linux, macOS Intel/Apple Silicon, and Windows x64 runtimes, SHA-256 sidecars, and corresponding source archives on the draft release |
 | `static-webapp` | `rom-weaver-webapp.zip` on the draft release + signed build provenance |
 | `npm-build` | nothing registry-facing - builds and dry-runs the 9 platform packages, attaches the identify data and CLI documentation to the draft; runs beside `semver-check` |
@@ -681,6 +684,16 @@ In the release, the `release` job records `artifact_pr`: the merged release pull
 `build.json` is unsigned, so nothing else comes from the artifact: `scripts/prepare-npm-platform-package.mjs` stages the package from the release checkout around the verified binary, adding the license files, third-party notices, and the identify tree the leg builds itself, exactly as a built leg does. The leg then uploads the same `npm-platform-<package>` and container-binary artifacts as a built leg, so nothing downstream changes. The dry-run still executes the staged binary on each target's oldest supported OS.
 
 What the attestations now claim: the CI attestation says `ci.yml` built the binary on the release pull request's merge commit; the `platform` job's attestation of `rom-weaver-<package>.tar.gz` says `release.yml` packaged that archive from the release commit. For a reused binary the compile happened in the first, and the job summary of the `Build <package>` leg names the CI run and commit. The tree equality is what ties the two commits together, and the npm `--provenance` statement is unchanged (it describes the publish run). A built leg claims everything from `release.yml` as before.
+
+### The release reuses the release pull request's emulator runtimes
+
+Building the four runtimes takes 17 to 38 minutes per platform, and the `darwin-x64` leg can wait over an hour for an Intel Mac runner. The release pull request's CI run already builds them from source and runs the integration check on each, so the release ships those instead when it can prove they are the same build. It follows the CLI binary reuse above:
+
+- On the same release pull request condition as `cli-platforms`, `ci.yml` passes `release-pr` to `emulator-runtime.yml`. Each leg then uploads `emulator-runtime-<platform>` for 14 days with a `build.json` that names the merge commit it built, and reports the upload's id. `emulator-runtime-attest` attests exactly those uploads, in a job that runs no build code (best effort, outside the gate).
+- In the release, `emulator-runtime-reuse` finds the run with the same lookup as the CLI (`scripts/ci/resolve-emulator-runtime-run.mjs`, which shares `findReleaseRun` in `scripts/ci/release-pr-run.mjs`) and downloads every platform's upload by id. It accepts them only when each holds exactly the runtime, its checksum, the source archive, and `build.json`; the runtime matches its checksum; the commit `build.json` names has the release commit's tree; and `gh attestation verify` accepts both archives with the policy the CLI binaries use. It then outputs the artifact ids, `emulator-runtime` is skipped, and `publish-emulator-runtime` downloads those ids from the CI run.
+- Any failure (no run, a missing or expired upload, a failed check) leaves the ids empty with a warning, and `emulator-runtime` builds all four from source as before.
+
+The release pull request's legs restore the same caches the release's own build did, so a reused runtime is built the way a release-built one is.
 
 ### Containers reuse what the fan-out already built
 
@@ -802,7 +815,7 @@ Immutable releases separately make GitHub attest every release automatically, wi
 
 This replaced the `.sha256` sidecars that used to ship beside the main release assets. They were written by the job that wrote the binary, so they proved the download was intact and nothing about where it came from. The attestation covers both: it ties the asset to a workflow run and commit, and altered bytes hash to something it does not cover.
 
-The optional emulator runtime is the one exception. Its online installer must verify the archive before extraction, so each platform's draft assets include `rom-weaver-emulator-PLATFORM.tar.gz.sha256`. The same job attaches `rom-weaver-emulator-sources-PLATFORM.tar.gz`, which contains that runtime's pinned upstream sources and build materials. All four runtime builds and smoke checks must succeed before `publish-release`, so a failure leaves a deletable draft.
+The optional emulator runtime is the one exception. Its online installer must verify the archive before extraction, so each platform's draft assets include `rom-weaver-emulator-PLATFORM.tar.gz.sha256`. The same job attaches `rom-weaver-emulator-sources-PLATFORM.tar.gz`, which contains that runtime's pinned upstream sources and build materials. All four runtimes must be built and smoke-checked, by the release pull request's CI run or by the release itself, before `publish-release`, so a failure leaves a deletable draft.
 
 Attestations live in the repository's attestation store, not in the release's asset list. That is why adding them does not interact with [immutable releases](#draft-first-releases): nothing is attached to the draft, and the step is safe on a rerun and after the release is published.
 
