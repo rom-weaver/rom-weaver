@@ -300,9 +300,10 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      # `cli-assets` runs for about four minutes beside these nine dry-runs (25 to 122 seconds each),
-      # so three at a time cost no wall time and keep the nine from stacking on the end of main's
-      # CI second wave.
+      # `cli-assets` compiles the CLI for five to seven minutes from the start of this workflow,
+      # longer than the builds and these nine dry-runs (25 to 122 seconds each) together, so three
+      # at a time cost no wall time and keep the nine from stacking on the end of main's CI second
+      # wave.
       max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.platforms) }}
@@ -346,9 +347,10 @@ jobs:
         shell: bash
         run: node scripts/ci/npm-publish-package.mjs --dry-run packages/rom-weaver-cli-platforms/${{ matrix.package }}
 
+  # Builds from its own checkout and reads nothing the platform builds make, so it starts with
+  # them: it is the longest job in this workflow.
   cli-assets:
     name: Package CLI documentation
-    needs: platform-build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
