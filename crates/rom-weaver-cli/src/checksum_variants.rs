@@ -124,11 +124,13 @@ impl CliApp {
             };
         }
 
-        let primary_checksums = rows
+        let mut primary_checksums = rows
             .iter()
             .find(|row| row.id == "raw")
             .map(|row| row.checksums.clone())
             .unwrap_or_default();
+        let ra_hash = Self::ra_hash_for_identity(&rom_identity, &request.source);
+        Self::insert_ra_checksum(&mut primary_checksums, &algorithms, ra_hash.as_deref());
         let rows_json = rows.iter().map(VariantRow::to_json).collect::<Vec<_>>();
 
         let mut report = OperationReport::succeeded(
@@ -147,10 +149,90 @@ impl CliApp {
             "size": file_len,
         });
         if let Some(map) = details.as_object_mut() {
-            rom_identity.write_into(map);
+            Self::write_identity_details(map, &rom_identity, ra_hash);
         }
         report.details = Some(details);
         Ok(report)
+    }
+
+    /// Adds the `ra` checksum row when `ra` was requested and a hash was computed.
+    pub(super) fn insert_ra_checksum(
+        checksums: &mut BTreeMap<String, String>,
+        algorithms: &[String],
+        ra_hash: Option<&str>,
+    ) {
+        if let Some(hash) = ra_hash
+            && algorithms
+                .iter()
+                .any(|algorithm| algorithm == rom_weaver_checksum::RA_ALGORITHM)
+        {
+            checksums.insert(
+                rom_weaver_checksum::RA_ALGORITHM.to_string(),
+                hash.to_string(),
+            );
+        }
+    }
+
+    /// Warns with the cause when `ra` was requested but the report holds no `ra` checksum.
+    pub(super) fn warn_when_ra_missing(
+        report: &mut OperationReport,
+        algorithms: &[String],
+        is_ranged: bool,
+    ) {
+        let requested = algorithms
+            .iter()
+            .any(|algorithm| algorithm == rom_weaver_checksum::RA_ALGORITHM);
+        let details = report.details.as_ref().and_then(Value::as_object);
+        let produced = details
+            .and_then(|map| map.get("checksums"))
+            .and_then(|checksums| checksums.get(rom_weaver_checksum::RA_ALGORITHM))
+            .is_some();
+        if !requested || produced || report.status != OperationStatus::Succeeded {
+            return;
+        }
+        let platform = details
+            .and_then(|map| map.get("platform"))
+            .and_then(Value::as_str);
+        let cause = match (is_ranged, platform) {
+            (true, _) => {
+                "RetroAchievements hashes a whole image, not a --start/--length range".to_string()
+            }
+            (false, None) => {
+                "no RetroAchievements platform was detected for this input".to_string()
+            }
+            (false, Some(platform)) => {
+                format!("no RetroAchievements hash rule applies to this {platform} input")
+            }
+        };
+        Self::append_report_warnings(report, [format!("ra was not computed: {cause}")]);
+    }
+
+    /// Writes the detected platform fields and `ra_hash` into a checksum report's details.
+    pub(super) fn write_identity_details(
+        details: &mut serde_json::Map<String, Value>,
+        identity: &rom_weaver_checksum::RomIdentity,
+        ra_hash: Option<String>,
+    ) {
+        identity.write_into(details);
+        if let Some(ra_hash) = ra_hash {
+            details.insert("ra_hash".to_string(), Value::from(ra_hash));
+        }
+    }
+
+    /// RetroAchievements hash for the detected platform. A failure only drops the
+    /// optional field, never the checksum report.
+    fn ra_hash_for_identity(
+        identity: &rom_weaver_checksum::RomIdentity,
+        source: &Path,
+    ) -> Option<String> {
+        let platform = identity.platform?;
+        match rom_weaver_checksum::ra_hash_for(platform, identity.disc_format, source) {
+            Ok(hash) => hash,
+            Err(error) => {
+                warn!(source = %source.display(), %error, "ra hash failed");
+                None
+            }
+        }
     }
 
     pub(super) fn attach_checksum_details(

@@ -50,6 +50,10 @@ macro_rules! algorithm_table {
     };
 }
 
+/// RetroAchievements hash id. It depends on the detected platform, so it is outside
+/// `ALGORITHM_TABLE` and only `checksum --algo` accepts it.
+pub const RA_ALGORITHM: &str = "ra";
+
 algorithm_table![
     ("crc32", 8, "CRC32"),
     ("md5", 32, "MD5"),

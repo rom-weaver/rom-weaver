@@ -442,8 +442,21 @@ impl CliApp {
             .collect::<Vec<_>>();
         let checksum_algorithm_count = algorithms.len();
         let mut size = 0;
-        let values =
-            checksum_reader_values_with_progress(reader, &algorithms, context, &mut |progress| {
+        let extension = Path::new(file_name)
+            .extension()
+            .map(|ext| format!(".{}", ext.to_string_lossy()));
+        let mut capture = RomCapture::new(
+            reader,
+            extension,
+            algorithms
+                .iter()
+                .any(|name| name == rom_weaver_checksum::RA_ALGORITHM),
+        );
+        let mut values = checksum_reader_values_with_progress(
+            &mut capture,
+            &algorithms,
+            context,
+            &mut |progress| {
                 size = progress.processed_bytes;
                 self.emit_running(
                     OperationLabel {
@@ -456,7 +469,10 @@ impl CliApp {
                     Some(progress.percent()),
                     thread_execution.clone(),
                 );
-            })?;
+            },
+        )?;
+        let (rom_identity, ra_hash) = capture.identify_and_hash();
+        Self::insert_ra_checksum(&mut values.values, &algorithms, ra_hash.as_deref());
         let mut label = Self::render_streamed_checksum_label(&algorithms, &values.values);
         label.push_str(&format!("; {source_label}"));
         let mut report = Self::attach_checksum_details(
@@ -473,7 +489,9 @@ impl CliApp {
         let mut details = operation_report_details(&mut report);
         details.insert("size".to_string(), json!(size));
         details.insert("file_name".to_string(), json!(file_name));
+        Self::write_identity_details(&mut details, &rom_identity, ra_hash);
         report.details = Some(Value::Object(details));
+        Self::warn_when_ra_missing(&mut report, &algorithms, false);
         Ok(report)
     }
 
@@ -552,5 +570,88 @@ impl CliApp {
         } else {
             ordered.join(" ")
         }
+    }
+}
+
+/// How much of a stream [`RomCapture`] keeps for the cartridge RetroAchievements hash.
+enum RaCapture {
+    /// The platform is not known yet, so everything is kept (at most the identity prefix).
+    Pending,
+    /// Keep at most this many leading bytes.
+    Limit(usize),
+    /// No hash is possible or wanted, so nothing is kept.
+    Off,
+}
+
+/// Passes a stream through while capturing its identity prefix and the leading bytes the
+/// cartridge RetroAchievements hash needs. A streamed disc gets an identity but no hash,
+/// because disc hashing needs a seekable file.
+struct RomCapture<'a, R: Read + ?Sized> {
+    inner: &'a mut R,
+    identity: rom_weaver_checksum::IdentityPrefix,
+    extension: Option<String>,
+    bytes: Vec<u8>,
+    capture: RaCapture,
+}
+
+impl<'a, R: Read + ?Sized> RomCapture<'a, R> {
+    fn new(inner: &'a mut R, extension: Option<String>, wants_ra: bool) -> Self {
+        Self {
+            inner,
+            identity: rom_weaver_checksum::IdentityPrefix::new(),
+            extension,
+            bytes: Vec::new(),
+            capture: if wants_ra {
+                RaCapture::Pending
+            } else {
+                RaCapture::Off
+            },
+        }
+    }
+
+    /// Picks the capture limit from the platform detected in the identity prefix.
+    fn decide_capture(&self) -> RaCapture {
+        let identity = self.identity.detect(self.extension.as_deref());
+        if identity.disc_format.is_some() {
+            return RaCapture::Off;
+        }
+        match identity.platform {
+            None => RaCapture::Off,
+            Some(platform) => rom_weaver_checksum::ra_cartridge_capture_bytes(platform)
+                .map_or(RaCapture::Off, RaCapture::Limit),
+        }
+    }
+
+    /// Detects the platform from the captured prefix and hashes cartridge images.
+    fn identify_and_hash(self) -> (rom_weaver_checksum::RomIdentity, Option<String>) {
+        let identity = self.identity.detect(self.extension.as_deref());
+        let hash = match (identity.platform, &self.capture) {
+            (Some(platform), RaCapture::Pending | RaCapture::Limit(_))
+                if identity.disc_format.is_none() =>
+            {
+                rom_weaver_checksum::ra_hash_cartridge_bytes(platform, &self.bytes)
+            }
+            _ => None,
+        };
+        (identity, hash)
+    }
+}
+
+impl<R: Read + ?Sized> Read for RomCapture<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.inner.read(buf)?;
+        self.identity.push(&buf[..read]);
+        if matches!(self.capture, RaCapture::Pending) && self.identity.is_full() {
+            self.capture = self.decide_capture();
+        }
+        match self.capture {
+            RaCapture::Pending => self.bytes.extend_from_slice(&buf[..read]),
+            RaCapture::Limit(limit) => {
+                let room = limit.saturating_sub(self.bytes.len());
+                self.bytes.extend_from_slice(&buf[..read.min(room)]);
+            }
+            RaCapture::Off => self.bytes = Vec::new(),
+        }
+        Ok(read)
     }
 }

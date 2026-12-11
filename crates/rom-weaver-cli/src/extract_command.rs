@@ -100,6 +100,22 @@ impl CliApp {
         } else {
             (checksum, false)
         };
+        if let Some(ra) = checksum_algorithms.iter().find(|algorithm| {
+            algorithm
+                .trim()
+                .eq_ignore_ascii_case(rom_weaver_checksum::RA_ALGORITHM)
+        }) {
+            return self.finish(
+                "extract",
+                OperationReport::failed(
+                    OperationFamily::Container,
+                    None,
+                    "validate",
+                    unsupported_checksum_algorithm_message(ra),
+                    None,
+                ),
+            );
+        }
         let context = self
             .context(threads)
             .with_extract_checksum_algorithms(checksum_algorithms)

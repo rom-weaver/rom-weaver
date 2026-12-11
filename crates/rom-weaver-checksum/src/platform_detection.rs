@@ -99,11 +99,11 @@ pub fn platform_candidates_for_rom_header(header: KnownRomHeader) -> Vec<Platfor
 }
 
 /// 2048-byte logical (Mode-1 / Mode-2 Form-1 user-data) sector size.
-const SECTOR_BYTES: usize = 2048;
+pub(crate) const SECTOR_BYTES: usize = 2048;
 /// ISO 9660 Primary Volume Descriptor location.
-const PVD_LBA: u64 = 16;
+pub(crate) const PVD_LBA: u64 = 16;
 /// GameCube disc magic (`0xC2339F3D`, big-endian) at byte offset 0x1C.
-const GAMECUBE_MAGIC: u32 = 0xC233_9F3D;
+pub(crate) const GAMECUBE_MAGIC: u32 = 0xC233_9F3D;
 /// Wii disc magic (`0x5D1C9EA3`, big-endian) at byte offset 0x18.
 const WII_MAGIC: u32 = 0x5D1C_9EA3;
 
@@ -245,10 +245,10 @@ fn detect_iso9660_platform_entry(source: &dyn DiscSectorSource) -> Option<(&'sta
     None
 }
 
-struct DirEntry {
-    name: Vec<u8>,
-    lba: u64,
-    len: u32,
+pub(crate) struct DirEntry {
+    pub(crate) name: Vec<u8>,
+    pub(crate) lba: u64,
+    pub(crate) len: u32,
 }
 
 impl DirEntry {
@@ -258,7 +258,11 @@ impl DirEntry {
 }
 
 /// Parse the directory records in a directory's extent.
-fn read_directory(source: &dyn DiscSectorSource, lba: u64, len: u32) -> Option<Vec<DirEntry>> {
+pub(crate) fn read_directory(
+    source: &dyn DiscSectorSource,
+    lba: u64,
+    len: u32,
+) -> Option<Vec<DirEntry>> {
     let sectors = len.div_ceil(SECTOR_BYTES as u32).max(1);
     let buffer = source.read_sectors(lba, sectors).ok()?;
     let mut entries = Vec::new();
@@ -291,12 +295,12 @@ fn read_directory(source: &dyn DiscSectorSource, lba: u64, len: u32) -> Option<V
     Some(entries)
 }
 
-fn read_le32(bytes: &[u8], offset: usize) -> Option<u32> {
+pub(crate) fn read_le32(bytes: &[u8], offset: usize) -> Option<u32> {
     let slice = bytes.get(offset..offset + 4)?;
     Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
-fn read_be32(bytes: &[u8], offset: usize) -> Option<u32> {
+pub(crate) fn read_be32(bytes: &[u8], offset: usize) -> Option<u32> {
     let slice = bytes.get(offset..offset + 4)?;
     Some(u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }

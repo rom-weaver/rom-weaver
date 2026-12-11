@@ -114,6 +114,10 @@ pub struct IngestRomAsset {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub disc_format: Option<String>,
+    /// RetroAchievements hash, present when the platform is detected and supported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub ra_hash: Option<String>,
     /// Recommended rom-specific compression container (`chd`/`rvz`/`z3ds`) derived from the
     /// detected `platform`/`disc_format` by the shared Rust recommender. `None` when no
     /// rom-specific format applies (the host then falls back to its own extension heuristics).
@@ -1087,6 +1091,7 @@ impl CliApp {
                 disc_format: identity
                     .disc_format
                     .map(|medium| medium.label().to_string()),
+                ra_hash: None,
                 recommended_format: None,
                 chd_create_mode: None,
                 disc_group_id: Some(group_id.clone()),
@@ -1116,6 +1121,7 @@ impl CliApp {
             identification: None,
             platform: None,
             disc_format: None,
+            ra_hash: None,
             recommended_format: None,
             chd_create_mode: None,
             disc_group_id: Some(group_id),
@@ -1199,6 +1205,7 @@ impl CliApp {
             disc_format: identity
                 .disc_format
                 .map(|medium| medium.label().to_string()),
+            ra_hash: None,
             recommended_format: recommended_format.map(str::to_string),
             chd_create_mode: chd_create_mode.map(str::to_string),
             disc_group_id: None,
@@ -1439,6 +1446,7 @@ impl CliApp {
                     .get("disc_format")
                     .and_then(Value::as_str)
                     .map(str::to_string),
+                ra_hash: None,
                 recommended_format: None,
                 chd_create_mode: None,
                 disc_group_id: map
@@ -1884,6 +1892,10 @@ impl CliApp {
                     .and_then(Value::as_str)
                     .map(str::to_string);
             }
+            asset.ra_hash = details
+                .get("ra_hash")
+                .and_then(Value::as_str)
+                .map(str::to_string);
             if asset.disc_format.is_none() {
                 asset.disc_format = details
                     .get("disc_format")

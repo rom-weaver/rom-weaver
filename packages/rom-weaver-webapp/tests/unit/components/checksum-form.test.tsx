@@ -210,6 +210,18 @@ describe("ChecksumForm", () => {
     expect(screen.getByText(/contains only the digits 0-9/)).toBeTruthy();
   });
 
+  it("reports a pasted 32-digit miss as an MD5 mismatch and offers no RetroAchievements row", async () => {
+    workflow.setInput.mockResolvedValue(readyInput({ crc32: CRC32, md5: "a".repeat(32) }));
+    render(<ChecksumForm />);
+    addRom();
+    await screen.findAllByText(CRC32);
+
+    fireEvent.change(screen.getByLabelText("Compare with an expected checksum"), { target: { value: "e".repeat(32) } });
+
+    expect(screen.getByText(/No computed checksum matches\. This is not the expected file/)).toBeTruthy();
+    expect(screen.queryByLabelText("RetroAchievements")).toBeNull();
+  });
+
   it("names the variant a pasted checksum matches", async () => {
     workflow.setInput.mockResolvedValue({
       ...readyInput({ crc32: CRC32, md5: "m".repeat(32), sha1: "s".repeat(40) }),

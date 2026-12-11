@@ -6,6 +6,8 @@ pub mod identify_pack_types;
 pub mod identify_pack_v1;
 pub mod platform_detection;
 mod platform_name;
+mod ra;
+mod ra_dispatch;
 pub mod rom_headers;
 pub mod rom_identity;
 mod variants;
@@ -17,6 +19,9 @@ mod variants;
 pub(crate) mod trace_capture;
 
 pub use engine::*;
+pub use ra_dispatch::{
+    MAX_RA_CARTRIDGE_BYTES, ra_cartridge_capture_bytes, ra_hash_cartridge_bytes, ra_hash_for,
+};
 pub use rom_identity::{
     DETECT_PREFIX_BYTES, DiscFormat, IdentityPrefix, RomIdentity, detect_rom_identity,
     detect_rom_identity_for_path,

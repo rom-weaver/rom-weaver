@@ -2058,3 +2058,142 @@ fn checksum_select_reaches_inside_a_dcp() {
         checksum_value(temp.child("IP.BIN").path(), "sha1")
     );
 }
+
+#[test]
+fn checksum_reports_retroachievements_hash_without_the_ines_header() {
+    let temp = setup_temp_dir();
+    let mut rom = b"NES\x1a\x01\x00".to_vec();
+    rom.extend([0_u8; 10]);
+    rom.extend((0..=255_u8).cycle().take(16 * 1024));
+    fs::write(temp.child("sample.nes").path(), &rom).expect("fixture");
+
+    let output = command_stdout(
+        &[
+            "checksum",
+            "--input",
+            temp.child("sample.nes").path().to_str().expect("path"),
+            "--algo",
+            "ra,crc32",
+            "--json",
+        ],
+        0,
+    );
+
+    let json = parse_single_json_line(&output);
+    // MD5 of the 16 KiB payload after the 16-byte iNES header, computed with Python hashlib.
+    let expected = "3df67097cee5e4cea36e0f941c134ffc";
+    assert_eq!(json["details"]["checksums"]["ra"], expected, "{json}");
+    assert_eq!(json["details"]["ra_hash"], expected, "{json}");
+}
+
+#[test]
+fn checksum_streamed_gzip_reports_ra_hash_for_ines_payload() {
+    let temp = setup_temp_dir();
+    let mut rom = b"NES\x1a\x01\x00".to_vec();
+    rom.resize(16, 0);
+    rom.extend((0..16_384).map(|index| (index % 251) as u8));
+    fs::write(temp.child("game.nes").path(), &rom).expect("rom fixture");
+    let compressed = temp.child("game.nes.gz");
+    write_gzip_fixture(temp.child("game.nes").path(), compressed.path());
+
+    let output = command_stdout(
+        &[
+            "checksum",
+            "--input",
+            compressed.path().to_str().expect("path"),
+            "--algo",
+            "ra,crc32",
+            "--jsonl",
+        ],
+        0,
+    );
+    let events = parse_json_lines(&output);
+    let json = events.last().expect("terminal event");
+
+    // md5 of the payload after the 16-byte iNES header, from python3 hashlib.
+    let expected = "e7b11e9c017496ec667c7bf8909d0e2d";
+    assert_eq!(json["details"]["checksums"]["ra"], expected, "{json}");
+    assert_eq!(json["details"]["ra_hash"], expected, "{json}");
+    assert!(json["details"]["checksums"]["crc32"].is_string(), "{json}");
+}
+
+#[test]
+fn checksum_warns_with_the_cause_when_ra_is_requested_but_not_produced() {
+    let temp = setup_temp_dir();
+    let mut rom = b"NES\x1a\x01\x00".to_vec();
+    rom.resize(16, 0);
+    rom.extend((0..16_384).map(|index| (index % 251) as u8));
+    fs::write(temp.child("sample.nes").path(), &rom).expect("rom fixture");
+    fs::write(temp.child("notes.txt").path(), b"plain text, no platform").expect("text fixture");
+    let rom_path = temp.child("sample.nes");
+    let text_path = temp.child("notes.txt");
+    let cases = [
+        (
+            rom_path.path().to_str().expect("path"),
+            vec!["--start", "16"],
+            "not a --start/--length range",
+        ),
+        (
+            text_path.path().to_str().expect("path"),
+            vec![],
+            "no RetroAchievements platform was detected",
+        ),
+    ];
+    for (input, extra, cause) in cases {
+        let mut args = vec!["checksum", "--input", input, "--algo", "ra,crc32", "--json"];
+        args.extend(extra);
+        let json = parse_single_json_line(&command_stdout(&args, 0));
+        assert!(json["details"]["checksums"]["ra"].is_null(), "{json}");
+        let warnings = json["details"]["warnings"].to_string();
+        assert!(warnings.contains("ra was not computed"), "{warnings}");
+        assert!(warnings.contains(cause), "{warnings}");
+    }
+}
+
+/// `ra` is computed only by `checksum --algo`; every other command must reject it with
+/// the standard unsupported-algorithm error.
+#[test]
+fn commands_other_than_checksum_reject_the_ra_algorithm() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("sample.nes");
+    fs::write(rom.path(), b"NES\x1a\x01\x00\x00\x00").expect("fixture");
+    let rom = rom.path().to_str().expect("path");
+    let ra_hex = "0123456789abcdef0123456789abcdef";
+    let expect = format!("ra={ra_hex}");
+    let cases: [&[&str]; 7] = [
+        &[
+            "patch",
+            "apply",
+            "--input",
+            rom,
+            "--patch",
+            rom,
+            "--expect-in",
+            &expect,
+        ],
+        &[
+            "patch",
+            "apply",
+            "--input",
+            rom,
+            "--patch",
+            rom,
+            "--expect-out",
+            &expect,
+        ],
+        &["extract", "--input", rom, "--checksum", "ra"],
+        &["extract", "--input", rom, "--checksum-rom", "ra"],
+        &["ingest", "--input", rom, "--checksum", "ra"],
+        &["weave", "create", "--input", rom, "--checksum", "ra"],
+        &["checksum", "--input", rom, "--algo", "not-an-algo"],
+    ];
+    for args in cases {
+        let output = command_output_with_env(args, &[], 2);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("unsupported checksum algorithm") || stderr.contains("invalid value"),
+            "{args:?}: {stderr}"
+        );
+        assert!(!stderr.contains(" or ra"), "{args:?}: {stderr}");
+    }
+}
