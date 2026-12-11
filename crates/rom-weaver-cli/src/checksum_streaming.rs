@@ -491,6 +491,13 @@ impl CliApp {
         details.insert("file_name".to_string(), json!(file_name));
         Self::write_identity_details(&mut details, &rom_identity, ra_hash);
         report.details = Some(Value::Object(details));
+        if rom_identity.disc_format.is_some() {
+            Self::warn_ra_not_computed(
+                &mut report,
+                &algorithms,
+                "a streamed disc image cannot be hashed because disc hashing needs a seekable file",
+            );
+        }
         Self::warn_when_ra_missing(&mut report, &algorithms, false);
         Ok(report)
     }

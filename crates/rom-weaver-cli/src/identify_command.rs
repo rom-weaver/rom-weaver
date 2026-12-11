@@ -1891,7 +1891,7 @@ fn identify_input_report(
     let mut warnings = Vec::new();
     let ra_hash = match ra_hash {
         None if detected_platform.is_none() && !is_disc => {
-            ra_hash_from_matched_platform(input, &matches).map(|(hash, platform)| {
+            ra_hash_from_matched_platform(input, raw_size, &matches).map(|(hash, platform)| {
                 warnings.push(format!(
                     "ra_hash was computed for {platform} because the database matched it, not because the file carries a platform signature"
                 ));
@@ -1938,13 +1938,19 @@ fn identify_input_report(
 }
 
 /// Hashes a headerless cartridge image for the one platform its database matches share.
-/// Returns the hash and that platform, or `None` when the matches disagree or have no rule.
+/// Returns the hash and that platform, or `None` when the matches disagree, have no rule, or the
+/// identified payload (`payload_size`) is not the file on disk, as with an archive entry.
 fn ra_hash_from_matched_platform(
     input: &Path,
+    payload_size: Option<u64>,
     matches: &[IdentifyTitleMatch],
 ) -> Option<(String, String)> {
     let platform = matches.first()?.platform.as_str();
     if matches.iter().any(|found| found.platform != platform) {
+        return None;
+    }
+    let on_disk_size = fs::metadata(input).ok().map(|metadata| metadata.len());
+    if payload_size.is_none() || payload_size != on_disk_size {
         return None;
     }
     match rom_weaver_checksum::ra_hash_for(platform, None, input) {

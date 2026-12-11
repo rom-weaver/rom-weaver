@@ -305,3 +305,22 @@ fn nds_needs_both_supercard_markers_to_skip_a_header() {
         Some("0b0aebf6b1f9cffe818d0b060bc60a5e")
     );
 }
+
+#[test]
+fn headered_nes_hash_ends_at_the_64_mib_file_buffer() {
+    const MIB64: usize = 64 * 1024 * 1024;
+    // MD5 of MIB64 - 16 zero bytes (Python hashlib): rcheevos hashes buf[16..64 MiB].
+    const EXPECTED: &str = "a7c1d95c223911f64cc2cc4ce0b750ae";
+    let mut image = vec![0_u8; MIB64 + 100];
+    image[..4].copy_from_slice(b"NES\x1a");
+    image[MIB64 + 8] = 0xff;
+    assert_eq!(
+        ra_hash_cartridge(platform::NES, &image).as_deref(),
+        Some(EXPECTED)
+    );
+    assert_eq!(cartridge_hash_prefix_bytes(platform::NES), Some(MIB64));
+    assert_eq!(
+        ra_hash_cartridge(platform::NES, &image[..MIB64]).as_deref(),
+        Some(EXPECTED)
+    );
+}

@@ -214,7 +214,17 @@ The `checksum` command also accepts `--algo ra`, the [RetroAchievements](https:/
 
 The hash depends on the detected platform. It is never a default algorithm.
 
-A report carries an `ra_hash` field when the platform is detected and has a hash rule. The `checksum` command writes it for every input it reads as a file, whether or not `ra` was requested. It omits `ra_hash` when `--start` or `--length` is set. It omits `ra_hash` for a streamed input, such as a gzip file, unless `--algo` includes `ra`. It never writes `ra_hash` for a streamed disc image, because disc hashing needs a seekable file. Cartridge images are hashed in memory, up to 512 MiB when the rule needs the whole image. Rules that hash only leading bytes read at most 64 MiB.
+A report carries an `ra_hash` field when the platform is detected and has a hash rule. The `checksum` command writes it for every input it reads as a file, whether or not `ra` was requested. It omits `ra_hash` when `--start` or `--length` is set. It omits `ra_hash` for a streamed input, such as a gzip file, unless `--algo` includes `ra`. It never writes `ra_hash` for a streamed disc image, because disc hashing needs a seekable file. Cartridge images are hashed in memory.
+
+A rule that needs the whole image skips images over 512 MiB.
+
+SNES, PC Engine, and Nintendo DS rules need the whole image.
+
+The other cartridge rules read only the first 64 MiB of the file.
+
+They strip any header from that 64 MiB buffer before hashing.
+
+The hash therefore covers the bytes from the end of the header to 64 MiB.
 
 The `identify` command also hashes a headerless cartridge image when every database match names the same platform. It then adds a warning that the platform came from the database and not from the file.
 

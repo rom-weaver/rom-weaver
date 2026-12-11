@@ -73,7 +73,7 @@ pub fn cartridge_hash_prefix_bytes(platform: &str) -> Option<usize> {
     match cartridge_rule(platform)? {
         CartRule::Snes | CartRule::Pce | CartRule::Nds => None,
         CartRule::Nes | CartRule::Lynx | CartRule::Atari7800 | CartRule::Plain | CartRule::N64 => {
-            Some(MAX_HASH_BYTES + A7800_HEADER_LEN)
+            Some(MAX_HASH_BYTES)
         }
     }
 }
@@ -88,39 +88,43 @@ pub fn ra_hash_cartridge(platform: &str, data: &[u8]) -> Option<String> {
         trace!(platform, "no RetroAchievements cartridge hash rule");
         return None;
     };
+    let buffer = data.get(..MAX_HASH_BYTES).unwrap_or(data);
     let hashed = match rule {
         CartRule::Nes => strip_if(
-            data,
+            buffer,
             NES_HEADER_LEN,
             data.len() > NES_HEADER_LEN
                 && (data.starts_with(b"NES\x1a") || data.starts_with(b"FDS\x1a")),
         ),
         CartRule::Snes => {
             let calc = data.len() / SNES_BANK_LEN * SNES_BANK_LEN;
-            strip_if(data, SNES_HEADER_LEN, data.len() - calc == SNES_HEADER_LEN)
+            strip_if(
+                buffer,
+                SNES_HEADER_LEN,
+                data.len() - calc == SNES_HEADER_LEN,
+            )
         }
         CartRule::Lynx => strip_if(
-            data,
+            buffer,
             LYNX_HEADER_LEN,
             data.len() > LYNX_HEADER_LEN && data.starts_with(b"LYNX\0"),
         ),
         CartRule::Atari7800 => strip_if(
-            data,
+            buffer,
             A7800_HEADER_LEN,
             data.len() > A7800_HEADER_LEN && data.get(1..10) == Some(b"ATARI7800".as_slice()),
         ),
-        CartRule::Pce => strip_if(data, PCE_HEADER_LEN, data.len() & PCE_HEADER_LEN != 0),
-        CartRule::Plain => data,
+        CartRule::Pce => strip_if(buffer, PCE_HEADER_LEN, data.len() & PCE_HEADER_LEN != 0),
+        CartRule::Plain => buffer,
         CartRule::N64 => return hash_n64(data),
         CartRule::Nds => return hash_nds_bytes(data),
     };
-    let capped = hashed.get(..MAX_HASH_BYTES).unwrap_or(hashed);
     debug!(
         platform,
-        bytes = capped.len(),
+        bytes = hashed.len(),
         "RetroAchievements cartridge hash"
     );
-    Some(hex_encode(&Md5::digest(capped)))
+    Some(hex_encode(&Md5::digest(hashed)))
 }
 
 fn strip_if(data: &[u8], header_len: usize, has_header: bool) -> &[u8] {

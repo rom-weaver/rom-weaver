@@ -257,7 +257,7 @@ const ZEROS_64_MIB_MD5: &str = "7f614da9329cd3aebf59b91aadc30bf0";
 
 #[test]
 fn capture_bytes_cover_the_prefix_or_one_past_the_whole_image_cap() {
-    let prefix = 64 * 1024 * 1024 + 128;
+    let prefix = 64 * 1024 * 1024;
     assert_eq!(ra_cartridge_capture_bytes(platform::GBA), Some(prefix));
     assert_eq!(
         ra_cartridge_capture_bytes(platform::ATARI_7800),

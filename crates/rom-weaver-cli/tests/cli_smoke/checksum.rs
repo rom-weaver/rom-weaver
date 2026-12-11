@@ -2150,6 +2150,53 @@ fn checksum_warns_with_the_cause_when_ra_is_requested_but_not_produced() {
     }
 }
 
+/// A minimal Xbox XISO image: the volume descriptor magic at both ends of sector 32.
+fn xbox_disc_image_bytes() -> Vec<u8> {
+    let magic = b"MICROSOFT*XBOX*MEDIA";
+    let mut image = vec![0_u8; 0x10800 + 2048];
+    image[0x10000..0x10014].copy_from_slice(magic);
+    image[0x107EC..0x10800].copy_from_slice(magic);
+    image
+}
+
+#[test]
+fn checksum_ra_warning_names_the_real_cause_for_disc_images() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("game.iso");
+    fs::write(iso.path(), xbox_disc_image_bytes()).expect("disc fixture");
+    let gzip = temp.child("game.bin.gz");
+    write_gzip_fixture(iso.path(), gzip.path());
+    let cases = [
+        (gzip.path(), "a streamed disc image cannot be hashed"),
+        (iso.path(), "did not match its RetroAchievements hash rule"),
+    ];
+    for (input, cause) in cases {
+        let json = parse_single_json_line(&command_stdout(
+            &[
+                "checksum",
+                "--input",
+                input.to_str().expect("path"),
+                "--algo",
+                "ra,crc32",
+                "--json",
+            ],
+            0,
+        ));
+        assert_eq!(json["details"]["disc_format"], "DVD", "{json}");
+        let warnings = json["details"]["warnings"].to_string();
+        assert!(warnings.contains(cause), "{warnings}");
+        assert!(
+            !warnings.contains("no RetroAchievements hash rule"),
+            "{warnings}"
+        );
+        assert_eq!(
+            json["details"]["warnings"].as_array().map(Vec::len),
+            Some(1),
+            "{warnings}"
+        );
+    }
+}
+
 /// `ra` is computed only by `checksum --algo`; every other command must reject it with
 /// the standard unsupported-algorithm error.
 #[test]
