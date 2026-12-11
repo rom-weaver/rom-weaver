@@ -1785,8 +1785,8 @@ jobs:
       release-pr: ${{ needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main' }}
 
   # Signs the runtimes `emulator-runtime` uploaded on the release pull request, as
-  # `cli-release-attest` does for the CLI binaries, so the release can reuse them instead of
-  # building all four again. Best effort for the same reason: without it the release builds them.
+  # `cli-release-attest` does for the CLI binaries. Best effort: without a signature the release
+  # builds the runtimes itself.
   emulator-runtime-attest:
     name: Attest release emulator runtimes
     runs-on: ubuntu-24.04
@@ -2255,8 +2255,8 @@ jobs:
     name: CI gate
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # The attest jobs are listed only so the gate finishes after them, and no step checks them: the
-    # release starts when its pull request merges and reuses only a completed run.
+    # The release starts on merge and reuses only a completed run. The attest jobs are listed so
+    # the gate finishes after them; no step checks them.
     needs:
       [
         changes,

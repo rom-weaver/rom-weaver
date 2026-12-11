@@ -288,10 +288,8 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      # `cli-assets` compiles the CLI for five to seven minutes from the start of this workflow,
-      # longer than the builds and these nine dry-runs (25 to 122 seconds each) together, so three
-      # at a time cost no wall time and keep the nine from stacking on the end of main's CI second
-      # wave.
+      # Three at a time keeps the dry-runs from stacking on the end of main's CI second wave.
+      # `cli-assets` runs longer than the builds and dry-runs together, so the limit costs no wall time.
       max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.platforms) }}

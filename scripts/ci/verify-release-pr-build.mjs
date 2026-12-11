@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 
-// Checks files that the release pull request's CI run built before a release ships them, and prints
-// the commit they were built from. build.json is not signed, so its commit counts only once that
-// commit has the release's tree and every file's attestation names it, the pull request's merge
-// ref, ci.yml as the signer, and a GitHub-hosted runner. Exits non-zero with the reason otherwise.
+// Checks files the release pull request's CI run built, and prints the commit they came from.
+// build.json is unsigned, so that commit counts only when:
+//   - it has the release's tree;
+//   - each file's attestation names it, the pull request's merge ref, and ci.yml as signer, on a
+//     GitHub-hosted runner.
+// Exits non-zero with the reason otherwise.
 //
 // Usage: verify-release-pr-build.mjs --pr <number> --tree <release tree> --build-json <path> <file>...
 // Env: GITHUB_REPOSITORY, GITHUB_SERVER_URL, GH_TOKEN

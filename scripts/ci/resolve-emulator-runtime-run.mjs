@@ -4,10 +4,9 @@
 // run's `emulator-runtime-<platform>` upload for every platform in sources.json. Prints `run-id` and
 // `artifact-ids` (comma-separated, in sources.json order), both empty unless every platform has one.
 //
-// This only looks up where the runtimes might be. The release still refuses them unless every
-// archive's attestation and recorded commit pin it to that pull request and the release tree
-// (release.yml), and then builds from source. So every failure here MUST print empty outputs
-// instead of failing the release.
+// This only finds candidates. The release still checks each archive's attestation and commit
+// (release.yml), and builds from source when a check fails. So every failure here MUST print empty
+// outputs instead of failing the release.
 //
 // Required env: GITHUB_REPOSITORY
 // Optional env: GH_TOKEN, ARTIFACT_SHA (the release pull request's head commit), ARTIFACT_PR (its

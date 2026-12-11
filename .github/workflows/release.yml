@@ -745,9 +745,8 @@ jobs:
       cache-save: false
       build-parallel: ${{ needs.semver-plan.outputs.skipped == 'true' && 5 || 3 }}
 
-  # The release pull request's CI built and tested the four runtimes from this tree, so the release
-  # ships those instead of building them again. It outputs their artifact ids only when every
-  # archive verifies; otherwise `emulator-runtime` builds them from source.
+  # The release pull request's CI built and tested the four runtimes from this tree. This job outputs
+  # their artifact ids only when every archive verifies; otherwise `emulator-runtime` builds them.
   emulator-runtime-reuse:
     name: Reuse release pull request emulator runtimes
     needs: release
