@@ -417,6 +417,17 @@ fn patch_apply_msu1_copies_the_pack_beside_the_output() {
             .all(|name| !name.starts_with("Planned"))
     );
 
+    // A weave dry run with an -o file plans the copy beside it.
+    let weave = temp.path().join("hack.weave.json");
+    fs::write(&weave, b"{}").expect("weave fixture");
+    let json = apply(
+        &out.join("Woven.sfc"),
+        &pack,
+        0,
+        &["--dry-run", "--weave", path_str(&weave)],
+    );
+    assert_eq!(json["details"]["msu1"]["name"], "Woven", "{json}");
+
     // An archive output names the pack after the ROM inside it.
     let json = apply(
         &out.join("Zipped.sfc.zip"),

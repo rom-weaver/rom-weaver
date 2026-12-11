@@ -464,9 +464,21 @@ fn apply_output_target(rom: Option<&Path>) -> Result<Msu1Target> {
     Msu1Target::beside_rom(rom)
 }
 
-pub(super) fn apply_msu1_warning(error: &RomWeaverError) -> String {
+fn apply_msu1_warning(error: &RomWeaverError) -> String {
     debug!(%error, "apply succeeded but --msu1 failed");
     format!("apply succeeded but --msu1 failed: {error}")
+}
+
+/// Plan the copy `patch apply --dry-run --msu1` makes beside `rom`, or the warning that
+/// replaces it when the pack cannot go there.
+pub(super) fn plan_apply_msu1_copy(
+    pack: &Msu1Pack,
+    rom: Option<&Path>,
+    force: bool,
+) -> std::result::Result<Msu1PackPlan, String> {
+    apply_output_target(rom)
+        .and_then(|target| plan_checked_pack(pack, &target, force))
+        .map_err(|error| apply_msu1_warning(&error))
 }
 
 /// Add `plan` and its warnings to an apply's report details.
@@ -541,8 +553,6 @@ impl CliApp {
         Ok(Self::attach_emitted_files_details(report, written, None))
     }
 
-    /// Copy `pack` beside the ROM `patch apply --msu1` wrote, and add it to the apply's report.
-    /// A failed copy keeps the ROM and becomes a warning.
     /// After a successful apply, copy `pack` beside the ROM it wrote: `final_output`, else its
     /// first emitted file. A failed copy keeps the ROM and adds a warning.
     pub(super) fn copy_msu1_pack_beside_output(
@@ -593,12 +603,10 @@ impl CliApp {
             .and_then(|details| details.get("output"))
             .and_then(Value::as_str)
             .map(PathBuf::from);
-        let planned = apply_output_target(rom.as_deref())
-            .and_then(|target| plan_checked_pack(&pack, &target, force));
-        let plan = match planned {
+        let plan = match plan_apply_msu1_copy(&pack, rom.as_deref(), force) {
             Ok(plan) => plan,
-            Err(error) => {
-                Self::append_report_warnings(&mut report, [apply_msu1_warning(&error)]);
+            Err(warning) => {
+                Self::append_report_warnings(&mut report, [warning]);
                 return report;
             }
         };

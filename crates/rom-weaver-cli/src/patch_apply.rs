@@ -676,9 +676,9 @@ impl CliApp {
         })
     }
 
-    /// Plan an apply without writing: the shared planner for weave and other indirect forms,
+    /// Answer `patch apply --dry-run`: the shared planner for weave and other indirect forms,
     /// else the resolved plain plan plus the copy `--msu1` would make beside its output.
-    fn run_plain_patch_apply_dry_run(
+    fn plan_or_preview_patch_apply(
         &self,
         args: PatchApplyCommand,
         msu1_pack: Option<super::msu1::Msu1Pack>,
@@ -736,7 +736,7 @@ impl CliApp {
             }
         };
         if args.dry_run {
-            return self.run_plain_patch_apply_dry_run(args, msu1_pack);
+            return self.plan_or_preview_patch_apply(args, msu1_pack);
         }
         let rom_filter = args.rom_filter();
         let patch_filter = args.patch_filter();

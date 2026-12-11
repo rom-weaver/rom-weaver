@@ -125,9 +125,7 @@ impl CliApp {
                 "weave contents, archive members, and remote sources are not resolved during dry run"
                     .to_string(),
             ],
-            read_only: false,
-            command_details: None,
-            warnings: Vec::new(),
+            ..PlanReportOptions::default()
         };
         if let Err(error) = Self::plan_apply_msu1_dry_run(args, &mut options) {
             let report = OperationReport::failed_with_error(
@@ -148,8 +146,8 @@ impl CliApp {
     }
 
     /// Add the `--msu1` copies to an apply plan. A pack that cannot be read fails the plan, as
-    /// it fails the apply; one that cannot be copied is a warning. A weave picks the output
-    /// name, which a dry run does not resolve, so a weave apply only notes the copy.
+    /// it fails the apply; one that cannot be copied is a warning. Without an `-o` file, the
+    /// output name is not resolved here, so the plan only notes the copy.
     fn plan_apply_msu1_dry_run(
         args: &PatchApplyCommand,
         options: &mut PlanReportOptions,
@@ -157,16 +155,14 @@ impl CliApp {
         let Some(pack) = Self::read_apply_msu1_pack(&args.msu1)? else {
             return Ok(());
         };
-        let Some(rom) = args.output.as_deref().filter(|_| args.bundle.is_none()) else {
+        let Some(rom) = args.output.as_deref().filter(|path| !path.is_dir()) else {
             options.notes.push(
-                "--msu1 copies the pack beside the weave's output, which dry run does not resolve"
+                "--msu1 copies the pack beside the output file, which dry run does not resolve without an -o file"
                     .to_string(),
             );
             return Ok(());
         };
-        let planned = super::msu1::Msu1Target::beside_rom(rom)
-            .and_then(|target| super::msu1::plan_checked_pack(&pack, &target, args.force));
-        match planned {
+        match super::msu1::plan_apply_msu1_copy(&pack, Some(rom), args.force) {
             Ok(plan) => {
                 options.writes.extend(
                     plan.target_paths()
@@ -176,9 +172,7 @@ impl CliApp {
                 options.warnings.extend(plan.warnings());
                 options.command_details = Some(("msu1", json!(plan)));
             }
-            Err(error) => options
-                .warnings
-                .push(super::msu1::apply_msu1_warning(&error)),
+            Err(warning) => options.warnings.push(warning),
         }
         Ok(())
     }
