@@ -1,7 +1,33 @@
 # Changelog
 
-## [0.27.0](https://github.com/rom-weaver/rom-weaver/compare/v0.26.1...v0.27.0) (2026-12-11)
+## [0.27.0](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.27.0) (2026-12-11)
 
+### Highlights
+
+#### New features
+
+* Edit saves across GameCube, PlayStation 2, Wii, PSP, Dreamcast, Nintendo 3DS, and PC in Save Editor (still in beta) ([#1997](https://github.com/rom-weaver/rom-weaver/issues/1997))
+* Start fresh saves for Super Mario 64, Mario Kart 64, and GoldenEye 007 in Save Editor (still in beta) ([#1997](https://github.com/rom-weaver/rom-weaver/issues/1997))
+* Check whether a patched game boots with Verify boot after Apply, including Famicom Disk System and Saturn games (#942, #1964)
+* Test whether ROMs boot from the command line on Linux x64, macOS, and Windows x64 ([#911](https://github.com/rom-weaver/rom-weaver/issues/911))
+* Edit saves for more Nintendo 64, PlayStation, and Saturn games in Save Editor (still in beta) (#1942, #1943, #1953)
+* Open PS3 .psv exports, PSP .vmp cards, and combined Nintendo 64 emulator saves in Save Editor (still in beta) ([#1957](https://github.com/rom-weaver/rom-weaver/issues/1957))
+
+#### Improvements
+
+* Find games by system or name and pick the file, region, or card block in Save Editor (still in beta) (#1941, #1957, #1969, #1975)
+* Choose which save to edit when a PlayStation 2 card holds multiple saves for the same game in Save Editor (still in beta) ([#1997](https://github.com/rom-weaver/rom-weaver/issues/1997))
+* Undo Reset all until your next edit in Save Editor (still in beta) ([#1957](https://github.com/rom-weaver/rom-weaver/issues/1957))
+* Download edited saves as ZIP or 7z archives from Save Editor (still in beta) ([#1941](https://github.com/rom-weaver/rom-weaver/issues/1941))
+
+#### Fixes
+
+* Japanese Pokémon Gold and Silver saves no longer open as Crystal in Save Editor (still in beta) ([#1961](https://github.com/rom-weaver/rom-weaver/issues/1961))
+
+<details>
+<summary>All changes</summary>
+
+[Compare v0.26.1...v0.27.0](https://github.com/rom-weaver/rom-weaver/compare/v0.26.1...v0.27.0)
 
 ### Features
 
@@ -16,12 +42,10 @@
 * **webapp:** mark Save Editor beta, add alpha-tools setting ([#1968](https://github.com/rom-weaver/rom-weaver/issues/1968)) ([ac92ca9](https://github.com/rom-weaver/rom-weaver/commit/ac92ca9cb8c42d9fa674569583228c89bb61bab0))
 * **webapp:** verify that an Apply result boots ([#942](https://github.com/rom-weaver/rom-weaver/issues/942)) ([f7e9e23](https://github.com/rom-weaver/rom-weaver/commit/f7e9e237ce27f89fdfd2840aeec304dd77c66ee2))
 
-
 ### User Experience
 
 * **webapp:** index What's new, keep alpha views and /tools/ noindex ([#1976](https://github.com/rom-weaver/rom-weaver/issues/1976)) ([71f14e4](https://github.com/rom-weaver/rom-weaver/commit/71f14e42cac1ffc71a70743bd9939ef493c0eb08))
 * **webapp:** trim repeated privacy copy and decorative caps ([#1952](https://github.com/rom-weaver/rom-weaver/issues/1952)) ([4104720](https://github.com/rom-weaver/rom-weaver/commit/410472068811f6e7a591704415bf2d47dc8eb52a))
-
 
 ### Bug Fixes
 
@@ -29,11 +53,9 @@
 * **save:** stop calling Japanese Gold and Silver saves Crystal, and enlarge touch targets ([#1961](https://github.com/rom-weaver/rom-weaver/issues/1961)) ([00a8c5b](https://github.com/rom-weaver/rom-weaver/commit/00a8c5b6e10b934818943dba60a0b9bc0f1e5dc6))
 * **webapp:** boot-check FDS and BIOS games like Test ([#1964](https://github.com/rom-weaver/rom-weaver/issues/1964)) ([c961f0d](https://github.com/rom-weaver/rom-weaver/commit/c961f0d77f0e1e5bc376d99420a16848a49d04ba))
 
-
 ### Performance Improvements
 
 * **webapp:** keep game browsing responsive in the save editor ([#1967](https://github.com/rom-weaver/rom-weaver/issues/1967)) ([bb4b4d3](https://github.com/rom-weaver/rom-weaver/commit/bb4b4d37df8c38e040475f635b7fc8074eeed42d))
-
 
 ### Documentation
 
@@ -43,7 +65,6 @@
 * restore the comparison page intro ([#1960](https://github.com/rom-weaver/rom-weaver/issues/1960)) ([d68a5c4](https://github.com/rom-weaver/rom-weaver/commit/d68a5c48597d208394eddffe67126c60e9a0cfdc))
 * retitle disc guides for convert searches ([#1959](https://github.com/rom-weaver/rom-weaver/issues/1959)) ([b138fa5](https://github.com/rom-weaver/rom-weaver/commit/b138fa5b6e9c240ce6ebed14da0e090f773b5dae))
 * use GitHub-hosted CI badges ([#1962](https://github.com/rom-weaver/rom-weaver/issues/1962)) ([1199e89](https://github.com/rom-weaver/rom-weaver/commit/1199e894f22c89b908fc89912cff359bdf51bdd5))
-
 
 ### Dependencies
 
@@ -59,8 +80,8 @@
 * bump the rust-dependencies group with 5 updates ([#1972](https://github.com/rom-weaver/rom-weaver/issues/1972)) ([9b795d1](https://github.com/rom-weaver/rom-weaver/commit/9b795d1e1af9f3dd92b3bbd06a0599b45735d7b9))
 * bump the rust-dependencies group with 6 updates ([#1950](https://github.com/rom-weaver/rom-weaver/issues/1950)) ([cd9e290](https://github.com/rom-weaver/rom-weaver/commit/cd9e2908a21f094bffc89e1f9614204b07b6dfa2))
 
-
-### Internal
+<details>
+<summary>Internal</summary>
 
 * cache emulator CLI builds, pin actions, bound jobs ([#1966](https://github.com/rom-weaver/rom-weaver/issues/1966)) ([18abe07](https://github.com/rom-weaver/rom-weaver/commit/18abe07ca7c2130806a0f4cc5fbb8ebc4a3bf6b4))
 * **checksum:** kill surviving mutants and remove dead guards ([#1955](https://github.com/rom-weaver/rom-weaver/issues/1955)) ([1193bad](https://github.com/rom-weaver/rom-weaver/commit/1193badc798dedee863920ebe8d0340fbb0cf0d3))
@@ -70,6 +91,8 @@
 * **quality:** run the full mutation sweep every week ([#1940](https://github.com/rom-weaver/rom-weaver/issues/1940)) ([71f4322](https://github.com/rom-weaver/rom-weaver/commit/71f43227297b908163179018c79ea6721d031931))
 * **quality:** stabilize mutation sweep shards and subset dispatches ([#1954](https://github.com/rom-weaver/rom-weaver/issues/1954)) ([6dfd75f](https://github.com/rom-weaver/rom-weaver/commit/6dfd75f3ec72759ce98ed08cffb796b6e3babc12))
 * reuse the emulator runtime when its inputs are unchanged ([#1965](https://github.com/rom-weaver/rom-weaver/issues/1965)) ([6cbe614](https://github.com/rom-weaver/rom-weaver/commit/6cbe6143037fdc7d4b65a92c4d40eaaf17c178ed))
+</details>
+</details>
 
 ## [0.26.1](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.26.1) (2026-12-04)
 
