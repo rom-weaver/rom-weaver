@@ -1,0 +1,463 @@
+use super::shared::*;
+
+/// A valid MSU-1 track: the signature, a zero loop point, then `samples` bytes of audio.
+fn track(samples: &[u8]) -> Vec<u8> {
+    let mut bytes = b"MSU1\0\0\0\0".to_vec();
+    bytes.extend_from_slice(samples);
+    bytes
+}
+
+fn write_files(dir: &Path, files: &[(&str, Vec<u8>)]) {
+    fs::create_dir_all(dir).expect("pack folder");
+    for (name, bytes) in files {
+        fs::write(dir.join(name), bytes).expect("pack fixture");
+    }
+}
+
+fn path_str(path: &Path) -> &str {
+    path.to_str().expect("utf-8 path")
+}
+
+fn sorted_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .expect("list folder")
+        .map(|entry| {
+            entry
+                .expect("entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn tools_msu1_copies_the_pack_under_the_rom_name_and_reports_problems() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("Old Pack");
+    write_files(
+        &pack,
+        &[
+            ("Old Game.msu", b"data".to_vec()),
+            ("Old Game-1.pcm", track(b"one")),
+            ("Old Game-2.pcm", track(b"two")),
+            ("Old Game-04.pcm", track(b"four")),
+            ("Old Game-6.pcm", b"RIFF0000WAVE".to_vec()),
+            ("Old Game-7.pcm", b"MSU1".to_vec()),
+            ("other-3.pcm", track(b"other")),
+            (
+                "Old Game-65536.pcm",
+                track(b"past the 16-bit track register"),
+            ),
+            ("readme.txt", b"notes".to_vec()),
+        ],
+    );
+    let out = temp.path().join("roms");
+    fs::create_dir_all(&out).expect("rom folder");
+    let rom = out.join("New Game (v1.2).sfc");
+    fs::write(&rom, b"rom").expect("rom fixture");
+
+    let json = run_single_json_event(
+        &[
+            "tools",
+            "msu1",
+            "-i",
+            path_str(&pack),
+            "--rom",
+            path_str(&rom),
+            "--json",
+        ],
+        0,
+    );
+
+    assert_eq!(json["command"], "tools-msu1", "{json}");
+    assert_eq!(json["status"], "succeeded", "{json}");
+    let plan = &json["details"]["msu1"];
+    assert_eq!(plan["pack_name"], "Old Game");
+    assert_eq!(plan["missing_tracks"], serde_json::json!([3, 5]));
+    assert_eq!(plan["bad_tracks"], serde_json::json!([6, 7]));
+    let warnings = json["warnings"].to_string();
+    for expected in [
+        "no file for track(s) 3, 5",
+        "track 6",
+        "MSU1 signature",
+        "track 7",
+        "8-byte",
+        "other-3.pcm",
+        "Old Game-65536.pcm",
+    ] {
+        assert!(warnings.contains(expected), "{expected} not in {warnings}");
+    }
+    assert!(!warnings.contains("readme.txt"), "{warnings}");
+    assert_eq!(
+        sorted_names(&out),
+        [
+            "New Game (v1.2)-1.pcm",
+            "New Game (v1.2)-2.pcm",
+            "New Game (v1.2)-4.pcm",
+            "New Game (v1.2)-6.pcm",
+            "New Game (v1.2)-7.pcm",
+            "New Game (v1.2).msu",
+            "New Game (v1.2).sfc",
+        ]
+    );
+    assert_eq!(
+        fs::read(out.join("New Game (v1.2)-4.pcm")).expect("renamed track"),
+        track(b"four")
+    );
+    assert_eq!(
+        fs::read(out.join("New Game (v1.2).msu")).expect("data"),
+        b"data"
+    );
+    assert!(
+        pack.join("Old Game-04.pcm").is_file(),
+        "the source pack stays"
+    );
+}
+
+#[test]
+fn tools_msu1_names_a_pack_without_a_data_file_from_its_tracks() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(
+        &pack,
+        &[("Old-1.pcm", track(b"a")), ("Old-2.pcm", track(b"b"))],
+    );
+    let out = temp.path().join("out");
+
+    let json = run_single_json_event(
+        &[
+            "tools",
+            "msu1",
+            "-i",
+            path_str(&pack.join("Old-1.pcm")),
+            "-i",
+            path_str(&pack.join("Old-2.pcm")),
+            "--name",
+            "Hack",
+            "-o",
+            path_str(&out),
+            "--json",
+        ],
+        0,
+    );
+
+    assert_eq!(json["details"]["msu1"]["has_data_file"], false, "{json}");
+    assert!(
+        json["warnings"].to_string().contains("no .msu data file"),
+        "{json}"
+    );
+    assert_eq!(sorted_names(&out), ["Hack-1.pcm", "Hack-2.pcm"]);
+}
+
+#[test]
+fn tools_msu1_refuses_packs_it_cannot_name() {
+    let cases = [
+        (
+            "no pack",
+            vec![("readme.txt", b"x".to_vec())],
+            "found no MSU-1 pack files",
+        ),
+        (
+            "two data files",
+            vec![("a.msu", Vec::new()), ("b.msu", Vec::new())],
+            "more than one MSU-1 data file",
+        ),
+        (
+            "two packs of tracks",
+            vec![("a-1.pcm", track(b"a")), ("b-1.pcm", track(b"b"))],
+            "more than one MSU-1 pack",
+        ),
+        (
+            "one track twice",
+            vec![
+                ("g.msu", Vec::new()),
+                ("g-1.pcm", track(b"a")),
+                ("g-01.pcm", track(b"b")),
+            ],
+            "track 1 has two files",
+        ),
+    ];
+    for (case, files, message) in cases {
+        let temp = setup_temp_dir();
+        let pack = temp.path().join("pack");
+        write_files(&pack, &files);
+        let out = temp.path().join("out");
+        let json = run_single_json_event(
+            &[
+                "tools",
+                "msu1",
+                "-i",
+                path_str(&pack),
+                "--name",
+                "Hack",
+                "-o",
+                path_str(&out),
+                "--json",
+            ],
+            1,
+        );
+        assert_eq!(json["status"], "failed", "{case}: {json}");
+        assert!(
+            json["label"].to_string().contains(message),
+            "{case}: {json}"
+        );
+        assert!(!out.exists(), "{case}: nothing is written");
+    }
+}
+
+#[test]
+fn tools_msu1_refuses_to_replace_a_file_unless_forced() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(
+        &pack,
+        &[
+            ("g.msu", Vec::new()),
+            ("g-1.pcm", track(b"new1")),
+            ("g-2.pcm", track(b"new2")),
+        ],
+    );
+    let out = temp.path().join("out");
+    write_files(&out, &[("Hack-2.pcm", b"keep".to_vec())]);
+    let mut args = vec![
+        "tools",
+        "msu1",
+        "-i",
+        path_str(&pack),
+        "--name",
+        "Hack",
+        "-o",
+        path_str(&out),
+        "--json",
+    ];
+
+    let json = run_single_json_event(&args, 1);
+    assert!(
+        json["label"].to_string().contains("refusing to overwrite"),
+        "{json}"
+    );
+    assert_eq!(
+        sorted_names(&out),
+        ["Hack-2.pcm"],
+        "a refused run copies nothing"
+    );
+    assert_eq!(fs::read(out.join("Hack-2.pcm")).expect("kept"), b"keep");
+
+    args.push("--force");
+    run_single_json_event(&args, 0);
+    assert_eq!(
+        fs::read(out.join("Hack-2.pcm")).expect("replaced"),
+        track(b"new2")
+    );
+}
+
+#[test]
+fn tools_msu1_leaves_a_pack_that_already_follows_the_rom() {
+    let temp = setup_temp_dir();
+    let folder = temp.path().join("roms");
+    write_files(
+        &folder,
+        &[
+            ("Hack.sfc", b"rom".to_vec()),
+            ("Hack.msu", Vec::new()),
+            ("Hack-1.pcm", track(b"a")),
+        ],
+    );
+
+    let json = run_single_json_event(
+        &[
+            "tools",
+            "msu1",
+            "-i",
+            path_str(&folder),
+            "--rom",
+            path_str(&folder.join("Hack.sfc")),
+            "--json",
+        ],
+        0,
+    );
+
+    assert_eq!(json["status"], "succeeded", "{json}");
+    assert_eq!(
+        sorted_names(&folder),
+        ["Hack-1.pcm", "Hack.msu", "Hack.sfc"]
+    );
+    assert_eq!(
+        fs::read(folder.join("Hack-1.pcm")).expect("track"),
+        track(b"a")
+    );
+}
+
+#[test]
+fn tools_msu1_dry_run_plans_the_copy_and_writes_nothing() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(
+        &pack,
+        &[
+            ("g.msu", Vec::new()),
+            ("g-1.pcm", track(b"a")),
+            ("g-3.pcm", b"bad!".to_vec()),
+        ],
+    );
+    let out = temp.path().join("out");
+
+    let json = run_single_json_event(
+        &[
+            "tools",
+            "msu1",
+            "-i",
+            path_str(&pack),
+            "--name",
+            "Hack",
+            "-o",
+            path_str(&out),
+            "--dry-run",
+            "--json",
+        ],
+        0,
+    );
+
+    assert_eq!(json["details"]["dry_run"], true, "{json}");
+    assert_eq!(
+        json["details"]["msu1"]["missing_tracks"],
+        serde_json::json!([2])
+    );
+    assert_eq!(
+        json["details"]["msu1"]["bad_tracks"],
+        serde_json::json!([3])
+    );
+    let writes = json["details"]["writes"].to_string();
+    assert!(
+        writes.contains("Hack.msu") && writes.contains("Hack-3.pcm"),
+        "{writes}"
+    );
+    assert!(json["warnings"].to_string().contains("track 3"), "{json}");
+    assert!(!out.exists(), "a dry run writes nothing");
+}
+
+#[test]
+fn patch_apply_msu1_copies_the_pack_beside_the_output() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(
+        &pack,
+        &[("Base.msu", Vec::new()), ("Base-1.pcm", track(b"a"))],
+    );
+    let rom = temp.path().join("base.sfc");
+    fs::write(&rom, vec![0_u8; 0x8000]).expect("rom fixture");
+    let patch = temp.path().join("hack.ips");
+    fs::write(
+        &patch,
+        build_ips_patch(
+            vec![TestIpsRecord::Literal {
+                offset: 16,
+                data: vec![1],
+            }],
+            None,
+        ),
+    )
+    .expect("patch fixture");
+    let out = temp.path().join("out");
+    fs::create_dir_all(&out).expect("output folder");
+    let apply = |output: &Path, pack: &Path, expected_code: i32, extra: &[&str]| {
+        let mut args = vec![
+            "patch",
+            "apply",
+            "-i",
+            path_str(&rom),
+            "--patch",
+            path_str(&patch),
+            "-o",
+            path_str(output),
+            "--msu1",
+            path_str(pack),
+            "--jsonl",
+        ];
+        args.extend_from_slice(extra);
+        // A dry run emits no running progress, which `run_single_json_event` asserts on.
+        run_json_events(&args, expected_code)
+            .pop()
+            .expect("terminal event")
+    };
+
+    let json = apply(&out.join("My Hack.sfc"), &pack, 0, &["--dry-run"]);
+    let writes = json["details"]["writes"].to_string();
+    assert!(
+        writes.contains("My Hack.msu") && writes.contains("My Hack-1.pcm"),
+        "{json}"
+    );
+    assert!(sorted_names(&out).is_empty(), "a dry run writes nothing");
+
+    let json = apply(&out.join("My Hack.sfc"), &pack, 0, &[]);
+    assert_eq!(json["status"], "succeeded", "{json}");
+    assert_eq!(json["details"]["msu1"]["name"], "My Hack", "{json}");
+    assert_eq!(
+        sorted_names(&out),
+        ["My Hack-1.pcm", "My Hack.msu", "My Hack.sfc"]
+    );
+    let emitted = json["details"]["emitted_files"].to_string();
+    assert!(emitted.contains("My Hack-1.pcm"), "{emitted}");
+
+    // A weave-style plan goes through the shared planner, which still plans the copy.
+    let emit = out.join("hack.weave.json");
+    let json = apply(
+        &out.join("Planned.sfc"),
+        &pack,
+        0,
+        &["--dry-run", "--emit-weave", path_str(&emit)],
+    );
+    assert_eq!(json["details"]["msu1"]["name"], "Planned", "{json}");
+    assert!(
+        sorted_names(&out)
+            .iter()
+            .all(|name| !name.starts_with("Planned"))
+    );
+
+    // A weave dry run with an -o file plans the copy beside it.
+    let weave = temp.path().join("hack.weave.json");
+    fs::write(&weave, b"{}").expect("weave fixture");
+    let json = apply(
+        &out.join("Woven.sfc"),
+        &pack,
+        0,
+        &["--dry-run", "--weave", path_str(&weave)],
+    );
+    assert_eq!(json["details"]["msu1"]["name"], "Woven", "{json}");
+
+    // An archive output names the pack after the ROM inside it.
+    let json = apply(
+        &out.join("Zipped.sfc.zip"),
+        &pack,
+        0,
+        &["--compress-format", "zip"],
+    );
+    assert_eq!(json["details"]["msu1"]["name"], "Zipped", "{json}");
+    assert!(out.join("Zipped.msu").exists() && out.join("Zipped-1.pcm").exists());
+
+    // A pack that cannot be copied keeps the patched ROM and warns.
+    fs::write(out.join("Taken.msu"), b"someone else's").expect("existing data file");
+    let json = apply(&out.join("Taken.sfc"), &pack, 0, &[]);
+    assert_eq!(json["status"], "succeeded", "{json}");
+    assert!(
+        json.to_string()
+            .contains("apply succeeded but --msu1 failed"),
+        "{json}"
+    );
+    assert!(out.join("Taken.sfc").exists());
+    assert!(!out.join("Taken-1.pcm").exists());
+    assert_eq!(
+        fs::read(out.join("Taken.msu")).expect("data"),
+        b"someone else's"
+    );
+
+    let json = apply(&out.join("Other.sfc"), &temp.path().join("missing"), 1, &[]);
+    assert!(json["label"].to_string().contains("--msu1"), "{json}");
+    assert!(
+        !out.join("Other.sfc").exists(),
+        "a bad pack stops the apply first"
+    );
+}

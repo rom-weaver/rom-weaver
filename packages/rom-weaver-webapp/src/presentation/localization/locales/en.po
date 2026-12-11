@@ -240,6 +240,11 @@ msgstr "{count, plural, one {Renamed # file and saved {fileName} in {folder}} ot
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.summary"
+msgstr "{count} {count, plural, one {track} other {tracks}} from {pack}, renamed to {name}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerFormats"
 msgstr "{count} archive and disc formats"
 
@@ -1670,6 +1675,16 @@ msgstr "Choose one ROM to patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.chooseFiles"
+msgstr "Choose pack files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.chooseFolder"
+msgstr "Choose pack folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.cheats.body"
 msgstr "Choose Patches & cheats above the file picker to build from ordered changes. Modified ROM is the default; switching modes keeps your inputs."
 
@@ -2380,6 +2395,11 @@ msgstr "Download {file}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.downloadAgain"
+msgstr "Download {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.downloadRom"
 msgstr "Download {format} ROM weave"
 
@@ -2442,6 +2462,11 @@ msgstr "Download patch"
 #: src/presentation/localization/messages.ts
 msgid "ui.secondary.downloadRom"
 msgstr "Download patched ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.download"
+msgstr "Download renamed pack"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2655,6 +2680,11 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.description"
+msgstr "Emulators find an MSU-1 pack only when its files follow the ROM's name. Pick the pack, and its .msu and .pcm files are renamed to {name} and saved in a ZIP."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsEnabled"
 msgstr "Enable alpha tools"
 
@@ -2672,6 +2702,11 @@ msgstr "Enter a valid integer in the allowed range."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.invalidIntegerRange"
 msgstr "Enter a whole number from {min} to {max}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.needsName"
+msgstr "Enter an output file name to name the pack after."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5050,6 +5085,11 @@ msgstr "Reading the disc sheets…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.reading"
+msgstr "Reading the pack…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.reading"
 msgstr "Reading the save…"
 
@@ -5227,6 +5267,11 @@ msgstr "Removing offline copy…"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.rename"
 msgstr "Rename"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.title"
+msgstr "Rename an MSU-1 audio pack"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6335,6 +6380,11 @@ msgstr "The output has not been created yet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.noDataFile"
+msgstr "The pack has no .msu file. Most emulators turn MSU-1 on only when {file} is beside the ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightApplied"
 msgstr "The patch applies, but it has no checksum to compare."
 
@@ -6652,6 +6702,16 @@ msgstr "track"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.track"
 msgstr "Track"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.badTracks"
+msgstr "Tracks that will not play, without the MSU1 signature or cut short: {tracks}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.missingTracks"
+msgstr "Tracks with no file: {tracks}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7162,6 +7222,11 @@ msgstr "Write supported codes into the ROM so they work in any emulator."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.writes"
 msgstr "writes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.working"
+msgstr "Writing ZIP…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

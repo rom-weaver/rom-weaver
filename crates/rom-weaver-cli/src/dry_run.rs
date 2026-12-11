@@ -13,6 +13,7 @@ struct PlanReportOptions {
     read_only: bool,
     /// An extra `details` entry keyed by the command name.
     command_details: Option<(&'static str, Value)>,
+    warnings: Vec<String>,
 }
 
 impl CliApp {
@@ -66,6 +67,7 @@ impl CliApp {
                 Some(self.plan_weave_parse_dry_run(args))
             }
             Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
+            Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
@@ -116,17 +118,63 @@ impl CliApp {
         if let Some(weave) = &args.emit_bundle {
             writes.push(weave.display().to_string());
         }
-        self.plan_succeeded_with_downloads(
-            command,
-            OperationFamily::Patch,
-            "dry run: would resolve the patch weave or source; nothing written",
+        let mut options = PlanReportOptions {
             writes,
             downloads,
-            vec![
+            notes: vec![
                 "weave contents, archive members, and remote sources are not resolved during dry run"
                     .to_string(),
             ],
+            ..PlanReportOptions::default()
+        };
+        if let Err(error) = Self::plan_apply_msu1_dry_run(args, &mut options) {
+            let report = OperationReport::failed_with_error(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                error,
+                None,
+            );
+            return self.finish(command, report);
+        }
+        self.plan_report(
+            command,
+            OperationFamily::Patch,
+            "dry run: would resolve the patch weave or source; nothing written",
+            options,
         )
+    }
+
+    /// Add the `--msu1` copies to an apply plan. A pack that cannot be read fails the plan, as
+    /// it fails the apply; one that cannot be copied is a warning. Without an `-o` file, the
+    /// output name is not resolved here, so the plan only notes the copy.
+    fn plan_apply_msu1_dry_run(
+        args: &PatchApplyCommand,
+        options: &mut PlanReportOptions,
+    ) -> Result<()> {
+        let Some(pack) = Self::read_apply_msu1_pack(&args.msu1)? else {
+            return Ok(());
+        };
+        let Some(rom) = args.output.as_deref().filter(|path| !path.is_dir()) else {
+            options.notes.push(
+                "--msu1 copies the pack beside the output file, which dry run does not resolve without an -o file"
+                    .to_string(),
+            );
+            return Ok(());
+        };
+        match super::msu1::plan_apply_msu1_copy(&pack, Some(rom), args.force) {
+            Ok(plan) => {
+                options.writes.extend(
+                    plan.target_paths()
+                        .iter()
+                        .map(|path| path.display().to_string()),
+                );
+                options.warnings.extend(plan.warnings());
+                options.command_details = Some(("msu1", json!(plan)));
+            }
+            Err(warning) => options.warnings.push(warning),
+        }
+        Ok(())
     }
 
     fn plan_extract_dry_run(&self, args: &ExtractCommand) -> AppRunOutcome {
@@ -182,6 +230,31 @@ impl CliApp {
                 )
             }
             Err(error) => self.finish(command, super::playlist::playlist_failure(error)),
+        }
+    }
+
+    fn plan_msu1_dry_run(&self, args: &Msu1Command) -> AppRunOutcome {
+        let planned = super::msu1::read_pack(&args.input).and_then(|pack| {
+            let target = super::msu1::Msu1Target::from_args(args)?;
+            super::msu1::plan_checked_pack(&pack, &target, args.force)
+        });
+        match planned {
+            Ok(plan) => self.plan_report(
+                super::msu1::MSU1_COMMAND,
+                OperationFamily::Command,
+                "dry run: would copy the MSU-1 pack under its new names; nothing written",
+                PlanReportOptions {
+                    writes: plan
+                        .target_paths()
+                        .iter()
+                        .map(|path| path.display().to_string())
+                        .collect(),
+                    warnings: plan.warnings(),
+                    command_details: Some(("msu1", json!(plan))),
+                    ..PlanReportOptions::default()
+                },
+            ),
+            Err(error) => self.finish(super::msu1::MSU1_COMMAND, super::msu1::msu1_failure(error)),
         }
     }
 
@@ -628,6 +701,7 @@ impl CliApp {
                 notes,
                 read_only,
                 command_details: None,
+                warnings: Vec::new(),
             },
         )
     }
@@ -645,6 +719,7 @@ impl CliApp {
             notes,
             read_only,
             command_details,
+            warnings,
         } = options;
         let mut report =
             OperationReport::succeeded(family, None, "plan", label.to_string(), Some(100.0), None);
@@ -661,6 +736,7 @@ impl CliApp {
             object.insert(key.to_string(), value);
         }
         report.details = Some(details);
+        Self::append_report_warnings(&mut report, warnings);
         self.finish(command, report)
     }
 }

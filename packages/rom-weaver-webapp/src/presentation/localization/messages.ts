@@ -564,6 +564,32 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.combinedPatch.needsRom",
     message: "Add one original ROM to create a combined patch.",
   }),
+  "ui.msu1.title": msg({ id: "ui.msu1.title", message: "Rename an MSU-1 audio pack" }),
+  "ui.msu1.description": msg({
+    id: "ui.msu1.description",
+    message:
+      "Emulators find an MSU-1 pack only when its files follow the ROM's name. Pick the pack, and its .msu and .pcm files are renamed to {name} and saved in a ZIP.",
+  }),
+  "ui.msu1.chooseFolder": msg({ id: "ui.msu1.chooseFolder", message: "Choose pack folder" }),
+  "ui.msu1.chooseFiles": msg({ id: "ui.msu1.chooseFiles", message: "Choose pack files" }),
+  "ui.msu1.needsName": msg({ id: "ui.msu1.needsName", message: "Enter an output file name to name the pack after." }),
+  "ui.msu1.reading": msg({ id: "ui.msu1.reading", message: "Reading the pack…" }),
+  "ui.msu1.summary": msg({
+    id: "ui.msu1.summary",
+    message: "{count} {count, plural, one {track} other {tracks}} from {pack}, renamed to {name}.",
+  }),
+  "ui.msu1.noDataFile": msg({
+    id: "ui.msu1.noDataFile",
+    message: "The pack has no .msu file. Most emulators turn MSU-1 on only when {file} is beside the ROM.",
+  }),
+  "ui.msu1.missingTracks": msg({ id: "ui.msu1.missingTracks", message: "Tracks with no file: {tracks}." }),
+  "ui.msu1.badTracks": msg({
+    id: "ui.msu1.badTracks",
+    message: "Tracks that will not play, without the MSU1 signature or cut short: {tracks}.",
+  }),
+  "ui.msu1.download": msg({ id: "ui.msu1.download", message: "Download renamed pack" }),
+  "ui.msu1.working": msg({ id: "ui.msu1.working", message: "Writing ZIP…" }),
+  "ui.msu1.downloadAgain": msg({ id: "ui.msu1.downloadAgain", message: "Download {fileName}" }),
   "ui.combinedPatch.romChoice.title": msg({ id: "ui.combinedPatch.romChoice.title", message: "Use this ROM as" }),
   "ui.combinedPatch.romChoice.subtitle": msg({
     id: "ui.combinedPatch.romChoice.subtitle",

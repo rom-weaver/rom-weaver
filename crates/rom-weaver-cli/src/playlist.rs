@@ -147,7 +147,7 @@ fn sheet_track_path(
     matches.next().is_none().then(|| staged.clone())
 }
 
-fn file_name_of(path: &Path) -> String {
+pub(super) fn file_name_of(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
