@@ -135,6 +135,10 @@ platform?: string | null,
  */
 disc_format?: string | null,
 /**
+ * RetroAchievements hash, present when the platform is detected and supported.
+ */
+ra_hash?: string | null,
+/**
  * Recommended rom-specific compression container (`chd`/`rvz`/`z3ds`) derived from the
  * detected `platform`/`disc_format` by the shared Rust recommender. `None` when no
  * rom-specific format applies (the host then falls back to its own extension heuristics).
@@ -442,7 +446,11 @@ missing_components?: Array<string>,
  */
 unexpected_components?: Array<string>, };
 
-export type IdentifyResult = { status: IdentifyStatus, input: string, detected_platform?: string | null, checksums: { [key in string]: string }, checksum_variants: Array<JsonValue>, matches: Array<IdentifyTitleMatch>,
+export type IdentifyResult = { status: IdentifyStatus, input: string, detected_platform?: string | null, checksums: { [key in string]: string },
+/**
+ * RetroAchievements hash, present when the platform is detected and supported.
+ */
+ra_hash?: string | null, checksum_variants: Array<JsonValue>, matches: Array<IdentifyTitleMatch>,
 /**
  * Match quality of a set-aware artifact-pack match.
  */

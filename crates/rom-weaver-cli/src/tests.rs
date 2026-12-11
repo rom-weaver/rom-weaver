@@ -659,6 +659,54 @@ fn find_emitted_file(root: &Path, name: &str) -> PathBuf {
     panic!("expected to find `{name}` under `{}`", root.display());
 }
 
+/// Library and wasm callers skip clap, so the extract command itself MUST reject `ra`.
+#[test]
+fn extract_rejects_the_ra_checksum_without_clap() {
+    std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(extract_rejects_the_ra_checksum_body)
+        .expect("spawn extract test thread")
+        .join()
+        .expect("extract test thread");
+}
+
+fn extract_rejects_the_ra_checksum_body() {
+    let app = test_app_with_prompt(Vec::new());
+    let nonce = REPAIR_TEST_FILE_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("rw-extract-ra-{}-{nonce}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create fixture dir");
+    let rom = dir.join("sample.nes");
+    std::fs::write(&rom, b"NES\x1a\x01\x00\x00\x00").expect("rom fixture");
+    let archive = dir.join("sample.zip");
+    compress_zip_fixture(&app, &[rom], &archive);
+    for (index, (checksum, checksum_rom)) in [
+        (vec!["crc32"], vec![]),
+        (vec!["ra"], vec![]),
+        (vec![], vec!["RA"]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let outcome = app.run(Commands::Extract(ExtractCommand {
+            input: archive.clone(),
+            select: Vec::new(),
+            filter: Vec::new(),
+            output: dir.join(format!("out{index}")),
+            split_bin: false,
+            no_ignore: false,
+            no_nested_extract: false,
+            force: false,
+            checksum: checksum.iter().map(ToString::to_string).collect(),
+            checksum_rom: checksum_rom.iter().map(ToString::to_string).collect(),
+            probe: false,
+            threads: ThreadBudget::Fixed(1),
+        }));
+        let rejects_ra = index != 0;
+        assert_eq!(outcome.exit_code != 0, rejects_ra, "case {index}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn nested_extract_auto_extracts_all_branches_without_prompting() {
     // The libarchive zip compress/extract paths are stack-heavy; run on a generous stack like the

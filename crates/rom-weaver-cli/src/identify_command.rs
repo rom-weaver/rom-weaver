@@ -199,6 +199,10 @@ pub struct IdentifyResult {
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub detected_platform: Option<String>,
     pub checksums: BTreeMap<String, String>,
+    /// RetroAchievements hash, present when the platform is detected and supported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub ra_hash: Option<String>,
     pub checksum_variants: Vec<Value>,
     pub matches: Vec<IdentifyTitleMatch>,
     /// Match quality of a set-aware artifact-pack match.
@@ -1222,6 +1226,7 @@ impl CliApp {
             status: lookup.status,
             input,
             detected_platform: None,
+            ra_hash: None,
             checksums,
             checksum_variants,
             matches: lookup.matches,
@@ -1341,6 +1346,7 @@ impl CliApp {
             status,
             input: query.to_string(),
             detected_platform: None,
+            ra_hash: None,
             checksums: BTreeMap::new(),
             checksum_variants: Vec::new(),
             matches,
@@ -1700,6 +1706,7 @@ struct IdentifyHashedInput {
     checksums: BTreeMap<String, String>,
     checksum_variants: Vec<Value>,
     detected_platform: Option<String>,
+    ra_hash: Option<String>,
     is_disc: bool,
     raw_size: Option<u64>,
 }
@@ -1722,12 +1729,17 @@ impl IdentifyHashedInput {
             .get("platform")
             .and_then(Value::as_str)
             .map(str::to_string);
+        let ra_hash = details
+            .get("ra_hash")
+            .and_then(Value::as_str)
+            .map(str::to_string);
         let is_disc = details.get("disc_format").is_some();
         let raw_size = details.get("size").and_then(Value::as_u64);
         Self {
             checksums,
             checksum_variants,
             detected_platform,
+            ra_hash,
             is_disc,
             raw_size,
         }
@@ -1799,6 +1811,7 @@ fn identify_input_report(
         checksums,
         checksum_variants,
         detected_platform,
+        ra_hash,
         is_disc,
         raw_size,
     } = hashed;
@@ -1875,12 +1888,25 @@ fn identify_input_report(
             .as_ref()
             .map(|entry| entry.canonical_platform.clone())
     });
+    let mut warnings = Vec::new();
+    let ra_hash = match ra_hash {
+        None if detected_platform.is_none() && !is_disc => {
+            ra_hash_from_matched_platform(input, raw_size, &matches).map(|(hash, platform)| {
+                warnings.push(format!(
+                    "ra_hash was computed for {platform} because the database matched it, not because the file carries a platform signature"
+                ));
+                hash
+            })
+        }
+        other => other,
+    };
 
     let result = IdentifyResult {
         status,
         input: input.to_string_lossy().into_owned(),
         detected_platform,
         checksums,
+        ra_hash,
         checksum_variants,
         matches,
         quality,
@@ -1907,7 +1933,33 @@ fn identify_input_report(
         }
         .into_value(),
     );
+    CliApp::append_report_warnings(&mut report, warnings);
     report
+}
+
+/// Hashes a headerless cartridge image for the one platform its database matches share.
+/// Returns the hash and platform, or `None` when the matches disagree or have no rule.
+/// Archive entries get `None`, because their payload (`payload_size`) is not the file on disk.
+fn ra_hash_from_matched_platform(
+    input: &Path,
+    payload_size: Option<u64>,
+    matches: &[IdentifyTitleMatch],
+) -> Option<(String, String)> {
+    let platform = matches.first()?.platform.as_str();
+    if matches.iter().any(|found| found.platform != platform) {
+        return None;
+    }
+    let on_disk_size = fs::metadata(input).ok().map(|metadata| metadata.len());
+    if payload_size.is_none() || payload_size != on_disk_size {
+        return None;
+    }
+    match rom_weaver_checksum::ra_hash_for(platform, None, input) {
+        Ok(hash) => hash.map(|hash| (hash, platform.to_string())),
+        Err(error) => {
+            warn!(input = %input.display(), %error, "ra hash failed");
+            None
+        }
+    }
 }
 
 fn checksum_map(value: Option<&Value>) -> BTreeMap<String, String> {

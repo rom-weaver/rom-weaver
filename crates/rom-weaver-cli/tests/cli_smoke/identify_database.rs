@@ -1640,3 +1640,90 @@ fn database_install_group_rejects_unknown_groups_before_downloading() {
     assert!(text.contains("optional-computers"), "{report}");
     assert!(!text.contains("download"), "{report}");
 }
+
+#[test]
+fn identify_hashes_a_headerless_rom_for_the_platform_its_database_match_names() {
+    let temp = setup_temp_dir();
+    let payload: Vec<u8> = (0..=255_u8).cycle().take(16 * 1024).collect();
+    fs::write(temp.child("game.bin").path(), &payload).expect("ROM fixture");
+    let crc = format!("{:08x}", crc32_of(&payload));
+    let pack = pack_v1(
+        "Nintendo Entertainment System",
+        "nointro-single-image-v1",
+        &[(
+            "Headerless Game",
+            vec![component_json(
+                0,
+                payload.len() as u64,
+                Some(&crc),
+                true,
+                true,
+            )],
+        )],
+    );
+    fs::write(temp.child("nes.pack").path(), pack).expect("pack fixture");
+
+    let output = command_stdout(
+        &[
+            "identify",
+            "--input",
+            temp.child("game.bin").path().to_str().expect("ROM path"),
+            "--database",
+            temp.child("nes.pack").path().to_str().expect("pack"),
+            "--json",
+        ],
+        0,
+    );
+    let json = parse_single_json_line(&output);
+
+    assert_eq!(json["details"]["identify"]["status"], "matched", "{json}");
+    // MD5 of the 16 KiB payload, computed with Python hashlib.
+    assert_eq!(
+        json["details"]["identify"]["ra_hash"], "3df67097cee5e4cea36e0f941c134ffc",
+        "{json}"
+    );
+    let warnings = json["details"]["warnings"].to_string();
+    assert!(warnings.contains("database matched"), "{json}");
+}
+
+#[test]
+fn identify_does_not_report_the_archive_hash_for_a_headerless_rom_inside_a_zip() {
+    let temp = setup_temp_dir();
+    let payload: Vec<u8> = (0..=255_u8).cycle().take(16 * 1024).collect();
+    let zip = store_zip(&[("game.nes", &payload)]);
+    fs::write(temp.child("game.zip").path(), &zip).expect("zip fixture");
+    let crc = format!("{:08x}", crc32_of(&payload));
+    let pack = pack_v1(
+        "Nintendo Entertainment System",
+        "nointro-single-image-v1",
+        &[(
+            "Headerless Game",
+            vec![component_json(
+                0,
+                payload.len() as u64,
+                Some(&crc),
+                true,
+                true,
+            )],
+        )],
+    );
+    fs::write(temp.child("nes.pack").path(), pack).expect("pack fixture");
+
+    let output = command_stdout(
+        &[
+            "identify",
+            "--input",
+            temp.child("game.zip").path().to_str().expect("zip path"),
+            "--database",
+            temp.child("nes.pack").path().to_str().expect("pack"),
+            "--json",
+        ],
+        0,
+    );
+    let json = parse_single_json_line(&output);
+
+    assert_eq!(json["details"]["identify"]["status"], "matched", "{json}");
+    assert!(json["details"]["identify"]["ra_hash"].is_null(), "{json}");
+    let warnings = json["details"]["warnings"].to_string();
+    assert!(!warnings.contains("database matched"), "{json}");
+}

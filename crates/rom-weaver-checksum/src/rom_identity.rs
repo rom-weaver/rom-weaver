@@ -22,9 +22,9 @@ const CD_SYNC: [u8; 12] = [
     0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00,
 ];
 /// Raw CD sector size (sync + header + user data + EDC/ECC).
-const RAW_SECTOR_BYTES: usize = 2352;
+pub(crate) const RAW_SECTOR_BYTES: usize = 2352;
 /// Logical (user-data) sector size.
-const USER_SECTOR_BYTES: usize = 2048;
+pub(crate) const USER_SECTOR_BYTES: usize = 2048;
 /// Largest 2048-byte-sector image that still fits a CD (450,000 sectors); larger is DVD.
 const CD_ISO_MAX_BYTES: u64 = 450_000 * 2048;
 /// PlayStation family split for a PVD-only identity (SYSTEM.CNF beyond the prefix): cooked
@@ -79,6 +79,36 @@ impl RomIdentity {
                 "disc_format".to_string(),
                 serde_json::Value::from(disc_format.label()),
             );
+        }
+    }
+}
+
+/// Where each 2048-byte user-data sector sits in a disc image, read from the image start.
+#[derive(Clone, Copy)]
+pub(crate) struct SectorFraming {
+    pub(crate) frame: usize,
+    pub(crate) data_offset: usize,
+    pub(crate) cd_raw: bool,
+}
+
+impl SectorFraming {
+    /// Raw CD images start with a sync pattern; anything else is plain 2048-byte sectors.
+    /// `start` is the image's first bytes (at least 16 for the mode byte to count).
+    pub(crate) fn detect(start: &[u8]) -> Self {
+        if !start.starts_with(&CD_SYNC) {
+            return Self {
+                frame: USER_SECTOR_BYTES,
+                data_offset: 0,
+                cd_raw: false,
+            };
+        }
+        // Mode byte lives at raw offset 15; Mode 2 user data starts after an
+        // 8-byte subheader (offset 24), Mode 1 directly after the header (16).
+        let data_offset = if start.get(15) == Some(&0x02) { 24 } else { 16 };
+        Self {
+            frame: RAW_SECTOR_BYTES,
+            data_offset,
+            cd_raw: true,
         }
     }
 }
@@ -257,19 +287,11 @@ fn detect_disc_identity(
     total_len: u64,
     extension: Option<&str>,
 ) -> Option<RomIdentity> {
-    let cd_raw = prefix.len() >= CD_SYNC.len() && prefix[..CD_SYNC.len()] == CD_SYNC;
-    let (frame, data_offset) = if cd_raw {
-        // Mode byte lives at raw offset 15; Mode 2 user data starts after an
-        // 8-byte subheader (offset 24), Mode 1 directly after the header (16).
-        let data_offset = if prefix.get(15) == Some(&0x02) {
-            24
-        } else {
-            16
-        };
-        (RAW_SECTOR_BYTES, data_offset)
-    } else {
-        (USER_SECTOR_BYTES, 0)
-    };
+    let SectorFraming {
+        frame,
+        data_offset,
+        cd_raw,
+    } = SectorFraming::detect(prefix);
     let source = PrefixDisc {
         bytes: prefix,
         frame,

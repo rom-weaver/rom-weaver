@@ -173,6 +173,7 @@ impl CliApp {
         let invalid = algo.iter().find(|algo| {
             !supported_algorithms()
                 .iter()
+                .chain([&rom_weaver_checksum::RA_ALGORITHM])
                 .any(|supported| supported.eq_ignore_ascii_case(algo))
         })?;
         Some(OperationReport::failed(
@@ -367,6 +368,7 @@ impl CliApp {
             // the range/plain path needs this separate prefix read.
             Self::attach_rom_identity_details(&mut report, &request.source);
         }
+        Self::warn_when_ra_missing(&mut report, &request.algorithms, !variants_enabled);
         if report.status == OperationStatus::Succeeded {
             let mut details = operation_report_details(&mut report);
             details.insert(

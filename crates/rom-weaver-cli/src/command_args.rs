@@ -270,6 +270,17 @@ fn checksum_algorithm_parser() -> clap::builder::PossibleValuesParser {
     clap::builder::PossibleValuesParser::new(supported_algorithms())
 }
 
+/// Like [`checksum_algorithm_parser`], plus `ra`: only `checksum --algo` computes it.
+#[cfg(not(target_arch = "wasm32"))]
+fn checksum_command_algorithm_parser() -> clap::builder::PossibleValuesParser {
+    clap::builder::PossibleValuesParser::new(
+        supported_algorithms()
+            .iter()
+            .copied()
+            .chain([rom_weaver_checksum::RA_ALGORITHM]),
+    )
+}
+
 /// Systems `--cheat-system` names. `sg1000` and `psx` decode code snapshots but
 /// have no cheat database shard; a command that needs the database reports that
 /// at run time, so a weave with code snapshots still applies.
@@ -583,7 +594,7 @@ pub struct ChecksumCommand {
             value_name = "ALGO",
             value_delimiter = ',',
             ignore_case = true,
-            value_parser = checksum_algorithm_parser(),
+            value_parser = checksum_command_algorithm_parser(),
             help = CHECKSUM_ALGO_HELP
         )
     )]

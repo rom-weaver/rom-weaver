@@ -1,6 +1,7 @@
 use super::*;
 
 const CHECKSUM_VARIANT_CHUNK_SIZE: usize = 1024 * 1024;
+const RA_NOT_COMPUTED: &str = "ra was not computed: ";
 
 impl CliApp {
     /// Thread plan reported for hashing a `file_len`-byte file through the variant engine: one
@@ -124,11 +125,13 @@ impl CliApp {
             };
         }
 
-        let primary_checksums = rows
+        let mut primary_checksums = rows
             .iter()
             .find(|row| row.id == "raw")
             .map(|row| row.checksums.clone())
             .unwrap_or_default();
+        let (ra_hash, ra_failure) = Self::ra_hash_for_identity(&rom_identity, &request.source);
+        Self::insert_ra_checksum(&mut primary_checksums, &algorithms, ra_hash.as_deref());
         let rows_json = rows.iter().map(VariantRow::to_json).collect::<Vec<_>>();
 
         let mut report = OperationReport::succeeded(
@@ -147,10 +150,137 @@ impl CliApp {
             "size": file_len,
         });
         if let Some(map) = details.as_object_mut() {
-            rom_identity.write_into(map);
+            Self::write_identity_details(map, &rom_identity, ra_hash);
         }
         report.details = Some(details);
+        if let Some(error) = ra_failure {
+            Self::warn_ra_not_computed(
+                &mut report,
+                &algorithms,
+                &format!("the image could not be hashed ({error})"),
+            );
+        }
         Ok(report)
+    }
+
+    /// Adds the `ra` checksum row when `ra` was requested and a hash was computed.
+    pub(super) fn insert_ra_checksum(
+        checksums: &mut BTreeMap<String, String>,
+        algorithms: &[String],
+        ra_hash: Option<&str>,
+    ) {
+        if let Some(hash) = ra_hash
+            && Self::is_ra_requested(algorithms)
+        {
+            checksums.insert(
+                rom_weaver_checksum::RA_ALGORITHM.to_string(),
+                hash.to_string(),
+            );
+        }
+    }
+
+    pub(super) fn is_ra_requested(algorithms: &[String]) -> bool {
+        algorithms
+            .iter()
+            .any(|algorithm| algorithm == rom_weaver_checksum::RA_ALGORITHM)
+    }
+
+    /// Adds the `ra was not computed` warning with a cause the caller knows, when `ra` was requested.
+    pub(super) fn warn_ra_not_computed(
+        report: &mut OperationReport,
+        algorithms: &[String],
+        cause: &str,
+    ) {
+        if Self::is_ra_requested(algorithms) {
+            Self::append_report_warnings(report, [format!("{RA_NOT_COMPUTED}{cause}")]);
+        }
+    }
+
+    /// Warns with the cause when `ra` was requested but the report has no `ra` checksum.
+    /// Skips the warning when a more specific cause is already set.
+    pub(super) fn warn_when_ra_missing(
+        report: &mut OperationReport,
+        algorithms: &[String],
+        is_ranged: bool,
+    ) {
+        let details = report.details.as_ref().and_then(Value::as_object);
+        let produced = details
+            .and_then(|map| map.get("checksums"))
+            .and_then(|checksums| checksums.get(rom_weaver_checksum::RA_ALGORITHM))
+            .is_some();
+        let already_explained = details
+            .and_then(|map| map.get("warnings"))
+            .and_then(Value::as_array)
+            .is_some_and(|warnings| {
+                warnings
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .any(|warning| warning.starts_with(RA_NOT_COMPUTED))
+            });
+        if !Self::is_ra_requested(algorithms)
+            || produced
+            || already_explained
+            || report.status != OperationStatus::Succeeded
+        {
+            return;
+        }
+        let platform = details
+            .and_then(|map| map.get("platform"))
+            .and_then(Value::as_str);
+        let is_disc = details.is_some_and(|map| map.contains_key("disc_format"));
+        let cause = match (is_ranged, platform) {
+            (true, _) => {
+                "RetroAchievements hashes a whole image, not a --start/--length range".to_string()
+            }
+            (false, None) => {
+                "no RetroAchievements platform was detected for this input".to_string()
+            }
+            (false, Some(platform))
+                if !is_disc
+                    && rom_weaver_checksum::ra_cartridge_capture_bytes(platform).is_none() =>
+            {
+                format!(
+                    "{platform} has no cartridge hash rule and the file was not read as a disc image"
+                )
+            }
+            (false, Some(platform)) if is_disc && !rom_weaver_checksum::has_disc_rule(platform) => {
+                format!("{platform} has no disc hash rule")
+            }
+            (false, Some(platform)) => {
+                format!("the {platform} image did not match its RetroAchievements hash rule")
+            }
+        };
+        Self::warn_ra_not_computed(report, algorithms, &cause);
+    }
+
+    /// Writes the detected platform fields and `ra_hash` into a checksum report's details.
+    pub(super) fn write_identity_details(
+        details: &mut serde_json::Map<String, Value>,
+        identity: &rom_weaver_checksum::RomIdentity,
+        ra_hash: Option<String>,
+    ) {
+        identity.write_into(details);
+        if let Some(ra_hash) = ra_hash {
+            details.insert("ra_hash".to_string(), Value::from(ra_hash));
+        }
+    }
+
+    /// RetroAchievements hash for the detected platform, plus the error text when hashing failed.
+    /// A failure only drops the optional field, never the checksum report.
+    fn ra_hash_for_identity(
+        identity: &rom_weaver_checksum::RomIdentity,
+        source: &Path,
+    ) -> (Option<String>, Option<String>) {
+        let Some(platform) = identity.platform else {
+            return (None, None);
+        };
+        match rom_weaver_checksum::ra_hash_for(platform, identity.disc_format, source) {
+            Ok(hash) => (hash, None),
+            Err(error) => {
+                warn!(source = %source.display(), %error, "ra hash failed");
+                (None, Some(error.to_string()))
+            }
+        }
     }
 
     pub(super) fn attach_checksum_details(
