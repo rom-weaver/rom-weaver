@@ -1,7 +1,6 @@
 import { Download, FileArchive } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
-import { isXboxSource } from "../../lib/compression/disc-image-policy.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
 import { getLiteralFileNameExtension, getOutputExtensions } from "../../lib/output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
@@ -38,6 +37,7 @@ import {
   validateCompressInputs,
 } from "../compress-service.ts";
 import { useCompressArchiveInputs } from "./compress-archive-inputs.tsx";
+import { TrimToXisoNotice } from "./compress-trim-notice.tsx";
 
 // The localized wording for an input the chosen container cannot hold.
 const CONTAINER_REJECTION_MESSAGES = {
@@ -122,14 +122,6 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
   const generatedName = getFileNameWithoutExtension(stagedFiles[0]?.sourceName || files[0]?.name || "archive");
   const name = outputName || generatedName;
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
-
-  // Compress cannot write an XISO, but Trim rebuilds one from an Xbox disc image.
-  const sourcePlatform = source?.metadata?.platform;
-  const offerTrimToXiso =
-    !!onUseFilesInTrim &&
-    files.length === 1 &&
-    !staging &&
-    isXboxSource(typeof sourcePlatform === "string" ? sourcePlatform : undefined, files[0]?.name);
 
   const clearOutput = useCallback(() => {
     disposeOutput(outputRef.current);
@@ -433,14 +425,13 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
       )}
-      {offerTrimToXiso ? (
-        <Notice level="info">
-          {localizer.message("ui.compress.xisoTrimNotice")}{" "}
-          <button className="btn" onClick={() => onUseFilesInTrim?.(files)} type="button">
-            {localizer.message("ui.compress.xisoTrimAction")}
-          </button>
-        </Notice>
-      ) : null}
+      <TrimToXisoNotice
+        files={files}
+        onUseFilesInTrim={onUseFilesInTrim}
+        platform={source?.metadata?.platform}
+        sourceName={stagedFiles[0]?.sourceName}
+        staging={staging}
+      />
       {error ? (
         <Notice level="error" onDismiss={() => setError("")} onRetry={() => void run()}>
           {error}

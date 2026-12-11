@@ -54,6 +54,13 @@ struct TrimSummary {
 
 impl CliApp {
     pub(super) fn run_compress(&self, args: CompressCommand) -> AppRunOutcome {
+        match self.suggest_trim_for_xiso(&args) {
+            Some(outcome) => outcome,
+            None => self.run_compress_command(args),
+        }
+    }
+
+    fn run_compress_command(&self, args: CompressCommand) -> AppRunOutcome {
         trace!(
             input_count = args.input.len(),
             output = %args.output.display(),
@@ -95,17 +102,6 @@ impl CliApp {
             }
             None => None,
         };
-
-        if let Some(outcome) = self.suggest_trim_for_xiso(
-            &input,
-            &output,
-            requested_format.as_deref(),
-            dry_run,
-            force,
-            threads,
-        ) {
-            return outcome;
-        }
 
         let context = self.context(threads);
         let probe_threads = context.single_thread_execution();
@@ -241,36 +237,27 @@ impl CliApp {
         None
     }
 
-    /// `compress` cannot write an XISO, but `trim` rebuilds one from an XDVDFS image. When the
-    /// requested output is XISO and the single input already is one, offer to run `trim` with
-    /// the same output. Returns `None` to continue with the normal `compress` path (which then
-    /// reports that XISO is extract-only), including when the prompt is declined.
-    fn suggest_trim_for_xiso(
-        &self,
-        input: &[PathBuf],
-        output: &Path,
-        requested_format: Option<&str>,
-        dry_run: bool,
-        force: bool,
-        threads: ThreadBudget,
-    ) -> Option<AppRunOutcome> {
-        let [source] = input else {
+    /// `compress` cannot write an XISO, so offer `trim` for one XDVDFS input with XISO output.
+    /// Returns `None` when it does not apply or the prompt is declined.
+    fn suggest_trim_for_xiso(&self, args: &CompressCommand) -> Option<AppRunOutcome> {
+        let [source] = args.input.as_slice() else {
             return None;
         };
+        let requested_format = args.format.as_deref().map(str::trim);
         let resolution = self
-            .resolve_container_output_format(requested_format, output, "--format", "")
+            .resolve_container_output_format(requested_format, &args.output, "--format", "")
             .ok()?;
         let handler = self.containers.find_by_name(&resolution.format)?;
         if !handler.descriptor().matches_name("xiso") || handler.capabilities().create {
             return None;
         }
-        if self.trim_eligible_kind_for_path(source) != Some(TrimInputKind::Xiso) {
+        if !is_xdvdfs_image(source) {
             return None;
         }
         trace!(
             source = %source.display(),
-            output = %output.display(),
-            dry_run,
+            output = %args.output.display(),
+            dry_run = args.dry_run,
             assume_yes = self.assume_yes,
             interactive = self.interactive_selection_enabled,
             "compress to XISO requested for an XDVDFS image; suggesting trim"
@@ -278,9 +265,9 @@ impl CliApp {
         let message = format!(
             "compress cannot write XISO, but `{}` is already an XDVDFS image, so `trim` can write the XISO to `{}`",
             source.display(),
-            output.display()
+            args.output.display()
         );
-        if !dry_run && !self.assume_yes {
+        if !args.dry_run && !self.assume_yes {
             if !self.interactive_selection_enabled {
                 return Some(self.finish(
                     "compress",
@@ -302,21 +289,7 @@ impl CliApp {
                 return None;
             }
         }
-        Some(self.run_trim(TrimCommand {
-            input: vec![source.clone()],
-            output: Some(output.to_path_buf()),
-            extension: None,
-            in_place: false,
-            dry_run,
-            revert: false,
-            recursive: true,
-            filter: vec![FilterKind::Rom],
-            rom_filter: true,
-            no_extract: false,
-            revert_marker: false,
-            force,
-            threads,
-        }))
+        Some(self.run_trim(TrimCommand::rebuild_xiso(args, source)))
     }
 
     /// Resolves the output format, codec, level, and create-capable handler for `compress`.
@@ -1693,6 +1666,11 @@ fn ensure_compress_preserves_inputs(inputs: &[PathBuf], output: &Path, format: &
         }
     }
     Ok(())
+}
+
+/// Whether `path` is an XDVDFS image, judged by content so a misnamed or unreadable file is not one.
+fn is_xdvdfs_image(path: &Path) -> bool {
+    File::open(path).is_ok_and(|file| XdvdfsOffsetWrapper::new(BufReader::new(file)).is_ok())
 }
 
 #[cfg(test)]

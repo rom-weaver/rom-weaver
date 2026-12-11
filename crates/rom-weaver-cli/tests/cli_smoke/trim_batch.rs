@@ -740,6 +740,30 @@ fn compress_to_xiso_from_xdvdfs_input_without_yes_suggests_trim_and_writes_nothi
 }
 
 #[test]
+fn compress_to_xiso_from_a_missing_or_non_xdvdfs_input_keeps_the_normal_error() {
+    let temp = setup_temp_dir();
+    let fake = temp.child("fake.xiso");
+    fs::write(fake.path(), b"not an xdvdfs image").expect("fake xiso");
+    for source in [temp.child("missing.xiso"), fake] {
+        let output = temp.child("out.xiso");
+        let stdout = command_stdout(
+            &[
+                "compress",
+                "--input",
+                source.path().to_str().expect("path"),
+                "--output",
+                output.path().to_str().expect("path"),
+                "--json",
+            ],
+            1,
+        );
+        let text = parse_single_json_line(&stdout).to_string();
+        assert!(!text.contains("already an XDVDFS image"), "{text}");
+        assert!(!output.path().exists());
+    }
+}
+
+#[test]
 fn trim_xiso_revert_is_rejected() {
     let temp = setup_temp_dir();
     let source_tree = temp.child("xiso-source");
