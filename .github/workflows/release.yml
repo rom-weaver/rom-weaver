@@ -792,8 +792,6 @@ jobs:
           github-token: ${{ github.token }}
           path: target/emulator-reuse
 
-      # Like the CLI binary reuse in npm-build.yml: build.json is not signed, so its commit counts
-      # only once its tree matches the release's and both archives' attestations name it.
       - name: Verify the release pull request's emulator runtimes
         id: verify
         if: steps.download.outcome == 'success'
@@ -805,35 +803,21 @@ jobs:
         run: |
           set -uo pipefail
           tree=$(git rev-parse 'HEAD^{tree}')
-          ref="refs/pull/$ARTIFACT_PR/merge"
           verify() {
             local platform=$1
             local dir="target/emulator-reuse/emulator-runtime-$platform"
             local runtime="rom-weaver-emulator-$platform.tar.gz"
             local sources="rom-weaver-emulator-sources-$platform.tar.gz"
-            local expected actual source source_tree archive
+            local expected actual
             # publish-emulator-runtime attaches every archive in the upload to the release.
             expected=$(printf '%s\n' build.json "$runtime" "$runtime.sha256" "$sources" | LC_ALL=C sort)
-            actual=$(find "$dir" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort) || return 1
+            actual=$(find "$dir" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort) || { echo "$platform: no upload"; return 1; }
             [[ "$actual" == "$expected" ]] || { echo "$platform: the upload holds ${actual//$'\n'/ }"; return 1; }
-            (cd "$dir" && sha256sum --check --strict --quiet "$runtime.sha256") || return 1
-            source=$(jq -r '.sourceSha // ""' "$dir/build.json") || return 1
-            [[ "$source" =~ ^[0-9a-f]{40}$ ]] || { echo "$platform: build.json names no commit"; return 1; }
-            source_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$source" --jq .tree.sha) || return 1
-            [[ "$source_tree" == "$tree" ]] || { echo "$platform: commit $source has tree $source_tree, not $tree"; return 1; }
-            for archive in "$runtime" "$sources"; do
-              gh attestation verify "$dir/$archive" \
-                --repo "$GITHUB_REPOSITORY" \
-                --cert-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/ci.yml@$ref" \
-                --cert-oidc-issuer https://token.actions.githubusercontent.com \
-                --source-ref "$ref" \
-                --source-digest "$source" \
-                --signer-digest "$source" \
-                --deny-self-hosted-runners || return 1
-            done
+            (cd "$dir" && sha256sum --check --strict --quiet "$runtime.sha256") || { echo "$platform: the runtime does not match its checksum"; return 1; }
+            node scripts/ci/verify-release-pr-build.mjs --pr "$ARTIFACT_PR" --tree "$tree" --build-json "$dir/build.json" \
+              "$dir/$runtime" "$dir/$sources" > /dev/null || { echo "$platform: the archives' commit or attestations did not verify"; return 1; }
           }
           reuse() {
-            [[ "$ARTIFACT_PR" =~ ^[1-9][0-9]*$ ]] || { echo "no release pull request number"; return 1; }
             local platforms platform
             platforms=$(jq -r '.platforms[]' scripts/emulator-runtime/sources.json) || return 1
             [[ -n "$platforms" ]] || { echo "sources.json lists no platforms"; return 1; }

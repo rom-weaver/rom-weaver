@@ -3,6 +3,8 @@
 // Finds the release pull request's CI run, whose artifacts the release reuses once they verify.
 
 import { execFileSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
+import process from "node:process";
 
 import { RELEASE_PR_BRANCH_PREFIX } from "./release-pr.mjs";
 
@@ -48,4 +50,26 @@ export function findReleaseRun({ repository, sha, pullRequest, runGh = gh }) {
   if (!run) return { reason: `no successful release pull request CI run for ${sha}` };
   const artifacts = JSON.parse(runGh(["api", `repos/${repository}/actions/runs/${run.id}/artifacts?per_page=100`])).artifacts ?? [];
   return { run, artifacts: new Map(artifacts.filter((artifact) => !artifact.expired).map((artifact) => [artifact.name, artifact])) };
+}
+
+const oneLine = (text) => text.replace(/[\r\n]+/gu, " ");
+
+// Runs a reuse `lookup` and writes `outputs(result)` to GITHUB_OUTPUT (stdout without one). A lookup
+// that throws warns and writes `fallback(reason)` instead: the release then builds from source,
+// which MUST never fail it.
+export function writeReuseLookup({ env, label, lookup, fallback, outputs }) {
+  let result;
+  try {
+    result = lookup();
+  } catch (error) {
+    result = fallback(`lookup failed: ${error.message}`);
+    // A lookup that always fails (a missing permission, an API change) would otherwise turn reuse
+    // off for good without anyone noticing.
+    process.stdout.write(`::warning title=${label} reuse lookup failed::${oneLine(error.message)}\n`);
+  }
+  process.stdout.write(`${label} reuse: ${oneLine(result.reason)}\n`);
+  const lines = outputs(result);
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, lines);
+  else process.stdout.write(lines);
+  return result;
 }

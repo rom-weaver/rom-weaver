@@ -53,9 +53,14 @@ const assertedGroups = () =>
       };
     });
 
+// The release starts when its pull request merges and reuses only a completed CI run, so the gate
+// also waits for the jobs that sign what it reuses. Checking them would let a signing outage block
+// merges.
+const WAITED_FOR = new Set(["cli-release-attest", "emulator-runtime-attest", "wasm-attest"]);
+
 test("the gate waits for every gating job and checks each one", () => {
   const gating = Object.keys(ci.jobs).filter((name) => !NON_GATING.has(name));
-  assert.deepEqual([...gate.needs].sort(), gating.sort());
+  assert.deepEqual([...gate.needs].sort(), [...gating, ...WAITED_FOR].sort());
   const checked = new Set(
     gate.steps.flatMap((step) =>
       [
@@ -63,7 +68,7 @@ test("the gate waits for every gating job and checks each one", () => {
       ].map(([, job]) => job),
     ),
   );
-  for (const job of gate.needs) assert.ok(checked.has(job), `${job} is not asserted by the gate`);
+  for (const job of gate.needs) assert.equal(checked.has(job), !WAITED_FOR.has(job), `${job} is checked by the gate: ${checked.has(job)}`);
 });
 
 test("each asserted group shares its selection flags with the jobs' own conditions", () => {

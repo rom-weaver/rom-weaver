@@ -2255,6 +2255,8 @@ jobs:
     name: CI gate
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # The attest jobs are listed only so the gate finishes after them, and no step checks them: the
+    # release starts when its pull request merges and reuses only a completed run.
     needs:
       [
         changes,
@@ -2277,6 +2279,9 @@ jobs:
         webapp-wasm-browser,
         webapp-e2e,
         webapp-webkit-e2e,
+        wasm-attest,
+        cli-release-attest,
+        emulator-runtime-attest,
       ]
     if: ${{ !cancelled() && github.ref_type != 'tag' }}
     steps:

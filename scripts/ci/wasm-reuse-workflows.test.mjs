@@ -99,8 +99,8 @@ test("the signing job attests the manifest of the downloaded artifact, then publ
   assert.ok(names.indexOf(sign.name) < names.indexOf(upload.name), "the artifact exists only once signed");
 });
 
-test("the signing job is not a gate input: a missing signature only costs the release a rebuild", () => {
-  assert.ok(!ci.jobs.gate.needs.includes("wasm-attest"));
+test("the gate never checks the signing job: a missing signature only costs the release a rebuild", () => {
+  assert.ok(!JSON.stringify(ci.jobs.gate.steps).includes("needs.wasm-attest."));
 });
 
 const releaseJob = release.jobs.release;

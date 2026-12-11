@@ -13,19 +13,20 @@
 // Optional env: GH_TOKEN, ARTIFACT_SHA (the release pull request's head commit), ARTIFACT_PR (its
 // number; without one nothing is reused), GITHUB_OUTPUT
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
-import { findReleaseRun } from "./release-pr-run.mjs";
+import { findReleaseRun, writeReuseLookup } from "./release-pr-run.mjs";
 
 const SOURCES = new URL("../emulator-runtime/sources.json", import.meta.url);
 
 /** Name of the artifact emulator-runtime.yml uploads for a platform's runtime. */
 export const runtimeArtifactName = (platform) => `emulator-runtime-${platform}`;
 
+const none = (reason) => ({ runId: "", artifactIds: "", reason });
+
 export function planRuntimeReuse({ repository, sha, pullRequest, platforms, runGh }) {
-  const none = (reason) => ({ runId: "", artifactIds: "", reason });
   const found = findReleaseRun({ repository, sha, pullRequest, runGh });
   if (!found.run) return none(found.reason);
   const { run, artifacts } = found;
@@ -39,20 +40,13 @@ export function planRuntimeReuse({ repository, sha, pullRequest, platforms, runG
 }
 
 export function main(env = process.env, runGh, platforms = JSON.parse(readFileSync(SOURCES, "utf8")).platforms) {
-  let result;
-  try {
-    result = planRuntimeReuse({ repository: env.GITHUB_REPOSITORY, sha: env.ARTIFACT_SHA, pullRequest: env.ARTIFACT_PR, platforms, runGh });
-  } catch (error) {
-    result = { runId: "", artifactIds: "", reason: `lookup failed: ${error.message}` };
-    // A lookup that always fails (a missing permission, an API change) would otherwise turn reuse
-    // off for good without anyone noticing.
-    process.stdout.write(`::warning title=Emulator runtime reuse lookup failed::${error.message.replace(/[\r\n]+/gu, " ")}\n`);
-  }
-  process.stdout.write(`Emulator runtime reuse: ${result.reason}\n`);
-  const lines = `run-id=${result.runId}\nartifact-ids=${result.artifactIds}\n`;
-  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, lines);
-  else process.stdout.write(lines);
-  return result;
+  return writeReuseLookup({
+    env,
+    label: "Emulator runtime",
+    lookup: () => planRuntimeReuse({ repository: env.GITHUB_REPOSITORY, sha: env.ARTIFACT_SHA, pullRequest: env.ARTIFACT_PR, platforms, runGh }),
+    fallback: none,
+    outputs: (result) => `run-id=${result.runId}\nartifact-ids=${result.artifactIds}\n`,
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

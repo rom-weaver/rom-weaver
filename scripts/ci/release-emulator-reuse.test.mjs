@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import process from "node:process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
 import { makeTempDir } from "../test-temp-dirs.mjs";
@@ -167,6 +168,7 @@ function runVerifyStep({ platforms = ["linux-x64-gnu", "win32-x64"], tree = TREE
   const root = makeTempDir("rom-weaver-runtime-verify-");
   mkdirSync(join(root, "scripts", "emulator-runtime"), { recursive: true });
   writeFileSync(join(root, "scripts", "emulator-runtime", "sources.json"), JSON.stringify({ platforms }));
+  cpSync(fileURLToPath(new URL(".", import.meta.url)), join(root, "scripts", "ci"), { recursive: true });
   for (const platform of platforms) {
     const dir = join(root, "target", "emulator-reuse", runtimeArtifactName(platform));
     mkdirSync(dir, { recursive: true });
@@ -209,8 +211,8 @@ test("the release reuses runtimes pinned to the release pull request and its tre
     assert.equal(
       call.split(" ").slice(4).join(" "),
       `--repo ${REPOSITORY} --cert-identity https://github.com/${REPOSITORY}/.github/workflows/ci.yml@refs/pull/${PR}/merge ` +
-        `--cert-oidc-issuer https://token.actions.githubusercontent.com --source-ref refs/pull/${PR}/merge ` +
-        `--source-digest ${SOURCE} --signer-digest ${SOURCE} --deny-self-hosted-runners`,
+        `--source-ref refs/pull/${PR}/merge --source-digest ${SOURCE} --deny-self-hosted-runners --limit 1000 ` +
+        `--cert-oidc-issuer https://token.actions.githubusercontent.com --signer-digest ${SOURCE}`,
     );
   assert.ok(result.calls.includes(`gh api repos/${REPOSITORY}/git/commits/${SOURCE} --jq .tree.sha`), result.calls.join("\n"));
 });

@@ -12,16 +12,17 @@
 // Optional env: GH_TOKEN, ARTIFACT_SHA (the release pull request's head commit), ARTIFACT_PR (its
 // number; without one nothing is reused), GITHUB_OUTPUT
 
-import { appendFileSync } from "node:fs";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
 import { artifactName } from "./cli-release-binary.mjs";
-import { findReleaseRun } from "./release-pr-run.mjs";
+import { findReleaseRun, writeReuseLookup } from "./release-pr-run.mjs";
+
+const unmarked = (matrix, reason) => ({ matrix: matrix.map((platform) => ({ ...platform, ci_run_id: "" })), reason });
 
 export function planReuse({ repository, sha, pullRequest, matrix, runGh }) {
   const found = findReleaseRun({ repository, sha, pullRequest, runGh });
-  if (!found.run) return { matrix: matrix.map((platform) => ({ ...platform, ci_run_id: "" })), reason: found.reason };
+  if (!found.run) return unmarked(matrix, found.reason);
   const { run, artifacts } = found;
   const marked = matrix.map((platform) => ({ ...platform, ci_run_id: artifacts.has(artifactName(platform.package)) ? String(run.id) : "" }));
   const count = marked.filter((platform) => platform.ci_run_id).length;
@@ -30,20 +31,13 @@ export function planReuse({ repository, sha, pullRequest, matrix, runGh }) {
 
 export function main(env = process.env, runGh) {
   const matrix = JSON.parse(env.MATRIX);
-  let result;
-  try {
-    result = planReuse({ repository: env.GITHUB_REPOSITORY, sha: env.ARTIFACT_SHA, pullRequest: env.ARTIFACT_PR, matrix, runGh });
-  } catch (error) {
-    result = { matrix: matrix.map((platform) => ({ ...platform, ci_run_id: "" })), reason: `lookup failed: ${error.message}` };
-    // A lookup that always fails (a missing permission, an API change) would otherwise turn reuse
-    // off for good without anyone noticing.
-    process.stdout.write(`::warning title=CLI binary reuse lookup failed::${error.message.replace(/[\r\n]+/gu, " ")}\n`);
-  }
-  process.stdout.write(`CLI binary reuse: ${result.reason}\n`);
-  const line = `matrix=${JSON.stringify(result.matrix)}\n`;
-  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, line);
-  else process.stdout.write(line);
-  return result;
+  return writeReuseLookup({
+    env,
+    label: "CLI binary",
+    lookup: () => planReuse({ repository: env.GITHUB_REPOSITORY, sha: env.ARTIFACT_SHA, pullRequest: env.ARTIFACT_PR, matrix, runGh }),
+    fallback: (reason) => unmarked(matrix, reason),
+    outputs: (result) => `matrix=${JSON.stringify(result.matrix)}\n`,
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
