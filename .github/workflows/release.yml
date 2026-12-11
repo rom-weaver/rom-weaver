@@ -745,29 +745,116 @@ jobs:
       cache-save: false
       build-parallel: ${{ needs.semver-plan.outputs.skipped == 'true' && 5 || 3 }}
 
-  emulator-runtime:
-    name: Build emulator runtime
+  # The release pull request's CI built and tested the four runtimes from this tree. This job outputs
+  # their artifact ids only when every archive verifies; otherwise `emulator-runtime` builds them.
+  emulator-runtime-reuse:
+    name: Reuse release pull request emulator runtimes
     needs: release
     if: >-
       !cancelled() &&
       needs.release.result == 'success' &&
       needs.release.outputs.release_created == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+      pull-requests: read
+    outputs:
+      run-id: ${{ steps.verify.outputs.run-id }}
+      artifact-ids: ${{ steps.verify.outputs.artifact-ids }}
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+          persist-credentials: false
+
+      - name: Find the release pull request's emulator runtimes
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_SHA: ${{ needs.release.outputs.artifact_sha }}
+          ARTIFACT_PR: ${{ needs.release.outputs.artifact_pr }}
+        run: node scripts/ci/resolve-emulator-runtime-run.mjs
+
+      - name: Download the release pull request's emulator runtimes
+        id: download
+        if: steps.find.outputs.artifact-ids != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ steps.find.outputs.artifact-ids }}
+          run-id: ${{ steps.find.outputs.run-id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: target/emulator-reuse
+
+      - name: Verify the release pull request's emulator runtimes
+        id: verify
+        if: steps.download.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_PR: ${{ needs.release.outputs.artifact_pr }}
+          RUN_ID: ${{ steps.find.outputs.run-id }}
+          ARTIFACT_IDS: ${{ steps.find.outputs.artifact-ids }}
+        run: |
+          set -uo pipefail
+          tree=$(git rev-parse 'HEAD^{tree}')
+          verify() {
+            local platform=$1
+            local dir="target/emulator-reuse/emulator-runtime-$platform"
+            local runtime="rom-weaver-emulator-$platform.tar.gz"
+            local sources="rom-weaver-emulator-sources-$platform.tar.gz"
+            local expected actual
+            # publish-emulator-runtime attaches every archive in the upload to the release.
+            expected=$(printf '%s\n' build.json "$runtime" "$runtime.sha256" "$sources" | LC_ALL=C sort)
+            actual=$(find "$dir" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort) || { echo "$platform: no upload"; return 1; }
+            [[ "$actual" == "$expected" ]] || { echo "$platform: the upload holds ${actual//$'\n'/ }"; return 1; }
+            (cd "$dir" && sha256sum --check --strict --quiet "$runtime.sha256") || { echo "$platform: the runtime does not match its checksum"; return 1; }
+            node scripts/ci/verify-release-pr-build.mjs --pr "$ARTIFACT_PR" --tree "$tree" --build-json "$dir/build.json" \
+              "$dir/$runtime" "$dir/$sources" > /dev/null || { echo "$platform: the archives' commit or attestations did not verify"; return 1; }
+          }
+          reuse() {
+            local platforms platform
+            platforms=$(jq -r '.platforms[]' scripts/emulator-runtime/sources.json) || return 1
+            [[ -n "$platforms" ]] || { echo "sources.json lists no platforms"; return 1; }
+            for platform in $platforms; do
+              verify "$platform" || return 1
+            done
+          }
+          if reuse; then
+            echo "run-id=$RUN_ID" >> "$GITHUB_OUTPUT"
+            echo "artifact-ids=$ARTIFACT_IDS" >> "$GITHUB_OUTPUT"
+            echo "- Emulator runtimes: reused the ones built by [CI run $RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::The release pull request's emulator runtimes did not verify for tree $tree; building from source"
+          fi
+
+  emulator-runtime:
+    name: Build emulator runtime
+    needs: [release, emulator-runtime-reuse]
+    if: >-
+      !cancelled() &&
+      needs.release.result == 'success' &&
+      needs.release.outputs.release_created == 'true' &&
+      needs.emulator-runtime-reuse.outputs.artifact-ids == ''
     permissions:
       contents: read
     uses: ./.github/workflows/emulator-runtime.yml
     with:
       sha: ${{ needs.release.outputs.sha }}
-      # A release always builds its runtime from source.
       reuse: false
 
   publish-emulator-runtime:
     name: Publish emulator runtime
-    needs: [release, emulator-runtime]
+    needs: [release, emulator-runtime-reuse, emulator-runtime]
     if: >-
       !cancelled() &&
       needs.release.result == 'success' &&
-      needs.emulator-runtime.result == 'success' &&
-      needs.release.outputs.release_created == 'true'
+      needs.release.outputs.release_created == 'true' &&
+      (needs.emulator-runtime-reuse.outputs.artifact-ids != '' || needs.emulator-runtime.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -782,7 +869,20 @@ jobs:
         with:
           ref: ${{ needs.release.outputs.sha }}
 
+      # By the ids `emulator-runtime-reuse` verified: a replaced upload gets a new id.
+      - name: Download the reused emulator runtime
+        if: needs.emulator-runtime-reuse.outputs.artifact-ids != ''
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.emulator-runtime-reuse.outputs.artifact-ids }}
+          run-id: ${{ needs.emulator-runtime-reuse.outputs.run-id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: target/emulator-release
+          merge-multiple: true
+
       - name: Download emulator runtime
+        if: needs.emulator-runtime-reuse.outputs.artifact-ids == ''
         uses: actions/download-artifact@v8
         with:
           pattern: emulator-runtime-*

@@ -213,22 +213,10 @@ jobs:
           tree=$(git rev-parse 'HEAD^{tree}')
           package_dir="packages/rom-weaver-cli-platforms/$PACKAGE"
           reuse() {
-            [[ "$ARTIFACT_PR" =~ ^[1-9][0-9]*$ ]] || { echo "no release pull request number"; return 1; }
             node scripts/ci/cli-release-binary.mjs verify \
               --package "$PACKAGE" --target "$TARGET" --binary "$BINARY" --tree "$tree" --dir "$CI_BINARY" || return 1
-            source=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).sourceSha' "$CI_BINARY/build.json") || return 1
-            [[ "$source" =~ ^[0-9a-f]{40}$ ]] || { echo "build.json names no commit"; return 1; }
-            source_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$source" --jq .tree.sha) || return 1
-            [[ "$source_tree" == "$tree" ]] || { echo "commit $source has tree $source_tree, not $tree"; return 1; }
-            ref="refs/pull/$ARTIFACT_PR/merge"
-            gh attestation verify "$CI_BINARY/package/bin/$BINARY" \
-              --repo "$GITHUB_REPOSITORY" \
-              --cert-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/ci.yml@$ref" \
-              --cert-oidc-issuer https://token.actions.githubusercontent.com \
-              --source-ref "$ref" \
-              --source-digest "$source" \
-              --signer-digest "$source" \
-              --deny-self-hosted-runners || return 1
+            source=$(node scripts/ci/verify-release-pr-build.mjs --pr "$ARTIFACT_PR" --tree "$tree" \
+              --build-json "$CI_BINARY/build.json" "$CI_BINARY/package/bin/$BINARY") || return 1
             node scripts/prepare-npm-platform-package.mjs "$PACKAGE" "$CI_BINARY/package/bin/$BINARY"
           }
           if reuse; then
@@ -300,9 +288,8 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      # `cli-assets` runs for about four minutes beside these nine dry-runs (25 to 122 seconds each),
-      # so three at a time cost no wall time and keep the nine from stacking on the end of main's
-      # CI second wave.
+      # Three at a time keeps the dry-runs from stacking on the end of main's CI second wave.
+      # `cli-assets` runs longer than the builds and dry-runs together, so the limit costs no wall time.
       max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.platforms) }}
@@ -346,9 +333,10 @@ jobs:
         shell: bash
         run: node scripts/ci/npm-publish-package.mjs --dry-run packages/rom-weaver-cli-platforms/${{ matrix.package }}
 
+  # Builds from its own checkout and reads nothing the platform builds make, so it starts with
+  # them: it is the longest job in this workflow.
   cli-assets:
     name: Package CLI documentation
-    needs: platform-build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

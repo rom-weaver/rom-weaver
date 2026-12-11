@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
 import { elf } from "./binary-fixtures.mjs";
@@ -161,23 +162,11 @@ test("the release builds from source unless the CI binary is pinned to the relea
   assert.equal(reuse.env.ARTIFACT_PR, "${{ inputs.artifact-pr }}");
   const order = [
     "cli-release-binary.mjs verify",
-    'gh api "repos/$GITHUB_REPOSITORY/git/commits/$source" --jq .tree.sha',
-    "gh attestation verify",
+    'scripts/ci/verify-release-pr-build.mjs --pr "$ARTIFACT_PR" --tree "$tree"',
     "scripts/prepare-npm-platform-package.mjs",
   ];
   for (let index = 1; index < order.length; index += 1)
     assert.ok(reuse.run.indexOf(order[index - 1]) < reuse.run.indexOf(order[index]), `${order[index - 1]} before ${order[index]}`);
-  for (const required of [
-    '--cert-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/ci.yml@$ref"',
-    "--cert-oidc-issuer https://token.actions.githubusercontent.com",
-    '--source-ref "$ref"',
-    '--source-digest "$source"',
-    '--signer-digest "$source"',
-    "--deny-self-hosted-runners",
-    'ref="refs/pull/$ARTIFACT_PR/merge"',
-  ])
-    assert.ok(reuse.run.includes(required), required);
-  assert.ok(!reuse.run.includes("--signer-workflow"), "a signer-workflow prefix accepts any ref");
   assert.ok(!reuse.run.includes("cli-release-binary.mjs install"), "only the binary comes from the artifact");
   const compile = steps.find((step) => step.uses === "./.github/actions/build-cli-platform");
   assert.equal(compile.if, "steps.reuse.outputs.reused != 'true'");
@@ -223,9 +212,8 @@ function runReuseStep({ attestExit = 0, tree = TREE, apiTree = TREE, pr = "1661"
     pack({ root: join(root, "ci"), name, target: "x86_64-unknown-linux-gnu", binary: "rom-weaver", tree: TREE, sourceSha: SOURCE, repository: REPOSITORY, runId: "7", runAttempt: "1", out: artifact });
 
     const releaseRoot = join(root, "release");
-    mkdirSync(join(releaseRoot, "scripts", "ci"), { recursive: true });
-    for (const file of ["cli-release-binary.mjs", "binary-target.mjs"])
-      copyFileSync(new URL(`./${file}`, import.meta.url), join(releaseRoot, "scripts", "ci", file));
+    mkdirSync(join(releaseRoot, "scripts"), { recursive: true });
+    cpSync(fileURLToPath(new URL(".", import.meta.url)), join(releaseRoot, "scripts", "ci"), { recursive: true });
     const log = join(root, "calls.log");
     writeFileSync(
       join(releaseRoot, "scripts", "prepare-npm-platform-package.mjs"),
@@ -283,8 +271,8 @@ test("the reuse step stages a binary pinned to the release pull request and its 
     attestation,
     `gh attestation verify ${attestation.split(" ")[3]} --repo ${REPOSITORY} ` +
       `--cert-identity https://github.com/${REPOSITORY}/.github/workflows/ci.yml@refs/pull/1661/merge ` +
-      "--cert-oidc-issuer https://token.actions.githubusercontent.com --source-ref refs/pull/1661/merge " +
-      `--source-digest ${SOURCE} --signer-digest ${SOURCE} --deny-self-hosted-runners`,
+      `--source-ref refs/pull/1661/merge --source-digest ${SOURCE} --deny-self-hosted-runners --limit 1000 ` +
+      `--cert-oidc-issuer https://token.actions.githubusercontent.com --signer-digest ${SOURCE}`,
   );
   assert.ok(result.calls.some((call) => /^prepare linux-x64-gnu \S+\/package\/bin\/rom-weaver$/u.test(call)), result.calls.join("\n"));
 });

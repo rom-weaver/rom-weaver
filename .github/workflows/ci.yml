@@ -1782,6 +1782,63 @@ jobs:
       # The nightly and the release pull request build from source. Toolchain
       # drift then shows up before a release.
       reuse: ${{ needs.changes.outputs.full_native != 'true' }}
+      release-pr: ${{ needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main' }}
+
+  # Signs the runtimes `emulator-runtime` uploaded on the release pull request, as
+  # `cli-release-attest` does for the CLI binaries. Best effort: without a signature the release
+  # builds the runtimes itself.
+  emulator-runtime-attest:
+    name: Attest release emulator runtimes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: [changes, emulator-runtime]
+    if: >-
+      needs.emulator-runtime.result == 'success' &&
+      needs.changes.outputs.release_pr == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.base_ref == 'main'
+    continue-on-error: true
+    permissions:
+      contents: read
+      attestations: write
+      artifact-metadata: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/actions
+            scripts/emulator-runtime
+          persist-credentials: false
+
+      # Exactly the uploads each leg reported, never a name pattern, as in `cli-release-attest`.
+      - name: Select the release runtimes
+        id: runtimes
+        shell: bash
+        env:
+          ARTIFACTS: ${{ toJSON(needs.emulator-runtime.outputs) }}
+        run: |
+          set -euo pipefail
+          # Empty `artifact-ids` would download every artifact in the run, so no platform is an error.
+          ids=$(jq -r --argjson artifacts "$ARTIFACTS" '
+            .platforms
+            | if length == 0 then error("no platforms") else . end
+            | [.[] | ($artifacts["artifact-" + .] // "") as $id
+              | if ($id | test("^[1-9][0-9]*$")) then $id else error("no artifact id for \(.)") end]
+            | join(",")' scripts/emulator-runtime/sources.json)
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+
+      - name: Download the release runtimes
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ steps.runtimes.outputs.ids }}
+          path: release-runtimes
+
+      - name: Attest the release runtimes
+        uses: ./.github/actions/attest-retry
+        with:
+          subject-path: release-runtimes/**/*.tar.gz
 
   # Only main publishes, so pull requests never test against another pull
   # request's build. Releases are immutable, so the release is created with
@@ -2198,6 +2255,8 @@ jobs:
     name: CI gate
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # The release starts on merge and reuses only a completed run. The attest jobs are listed so
+    # the gate finishes after them; no step checks them.
     needs:
       [
         changes,
@@ -2220,6 +2279,9 @@ jobs:
         webapp-wasm-browser,
         webapp-e2e,
         webapp-webkit-e2e,
+        wasm-attest,
+        cli-release-attest,
+        emulator-runtime-attest,
       ]
     if: ${{ !cancelled() && github.ref_type != 'tag' }}
     steps:

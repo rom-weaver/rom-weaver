@@ -15,6 +15,13 @@ on:
         required: false
         default: true
         type: boolean
+      release-pr:
+        description: >-
+          The caller is this repository's release pull request into main. Upload what it builds,
+          with the commit it was built from, for the release to reuse.
+        required: false
+        default: false
+        type: boolean
     outputs:
       key:
         description: Hash of the runtime build inputs.
@@ -25,6 +32,16 @@ on:
       cached:
         description: "'true' when the build job tested the published runtime."
         value: ${{ jobs.key.outputs.cached }}
+      # The id of each platform's upload on a release pull request run, for ci.yml to attest.
+      # The names MUST cover scripts/emulator-runtime/sources.json.
+      artifact-darwin-arm64:
+        value: ${{ jobs.build.outputs.artifact-darwin-arm64 }}
+      artifact-darwin-x64:
+        value: ${{ jobs.build.outputs.artifact-darwin-x64 }}
+      artifact-linux-x64-gnu:
+        value: ${{ jobs.build.outputs.artifact-linux-x64-gnu }}
+      artifact-win32-x64:
+        value: ${{ jobs.build.outputs.artifact-win32-x64 }}
 
 permissions:
   contents: read
@@ -101,6 +118,12 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+    # Each leg sets only its own platform's output; GitHub keeps the last value per name.
+    outputs:
+      artifact-darwin-arm64: ${{ steps.runtime-id.outputs.artifact-darwin-arm64 }}
+      artifact-darwin-x64: ${{ steps.runtime-id.outputs.artifact-darwin-x64 }}
+      artifact-linux-x64-gnu: ${{ steps.runtime-id.outputs.artifact-linux-x64-gnu }}
+      artifact-win32-x64: ${{ steps.runtime-id.outputs.artifact-win32-x64 }}
     strategy:
       fail-fast: false
       matrix:
@@ -317,21 +340,40 @@ jobs:
           cargo test --locked -p rom-weaver-cli --no-default-features
           --lib rom_test
 
-      # Only main-push, scheduled, manual and release runs publish these;
-      # an open pull request's upload (~680 MB per platform) has no
-      # consumer. The release fan-out
+      # The release checks this commit's tree and the archives' attestations, which name it, before
+      # it reuses them. Only the release pull request's upload carries it.
+      - name: Record the runtime's source commit
+        if: inputs.release-pr && needs.key.outputs.cached != 'true'
+        run: >-
+          printf '{"sourceSha":"%s"}\n' "$(git rev-parse HEAD)"
+          > target/emulator-artifacts/build.json
+
+      # Only main-push, scheduled, manual and release runs publish these, and
+      # the release reuses the release pull request's; another open pull
+      # request's upload (~680 MB per platform) has no consumer. The release fan-out
       # arrives on a closed-merged pull_request event, whose ref is the merge
       # ref rather than main, so gate on the event instead of the ref.
       - name: Upload emulator runtime
+        id: runtime-upload
         if: >-
           needs.key.outputs.cached != 'true' &&
-          !(github.event_name == 'pull_request' && github.event.action != 'closed')
+          (inputs.release-pr || !(github.event_name == 'pull_request' && github.event.action != 'closed'))
         uses: actions/upload-artifact@v7
         with:
           name: emulator-runtime-${{ matrix.platform }}
           path: |
             target/emulator-artifacts/*.tar.gz
             target/emulator-artifacts/*.sha256
+            target/emulator-artifacts/build.json
           if-no-files-found: error
           overwrite: true
-          retention-days: 7
+          # A release pull request can wait days for its merge; the release reuses its upload.
+          retention-days: ${{ inputs.release-pr && 14 || 7 }}
+
+      - name: Record the runtime upload
+        id: runtime-id
+        if: inputs.release-pr && steps.runtime-upload.outputs.artifact-id != ''
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARTIFACT_ID: ${{ steps.runtime-upload.outputs.artifact-id }}
+        run: echo "artifact-$PLATFORM=$ARTIFACT_ID" >> "$GITHUB_OUTPUT"

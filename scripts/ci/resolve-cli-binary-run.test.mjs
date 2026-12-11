@@ -6,8 +6,9 @@ import process from "node:process";
 import test from "node:test";
 
 import { artifactName } from "./cli-release-binary.mjs";
-import { isReleasePull, latestReleaseRun, main, planReuse } from "./resolve-cli-binary-run.mjs";
+import { main, planReuse } from "./resolve-cli-binary-run.mjs";
 import { RELEASE_PR_BRANCH_PREFIX } from "./release-pr.mjs";
+import { isReleasePull, latestReleaseRun } from "./release-pr-run.mjs";
 
 const REPOSITORY = "rom-weaver/rom-weaver";
 const SHA = "a".repeat(40);
