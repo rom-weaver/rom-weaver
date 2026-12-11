@@ -1888,6 +1888,18 @@ fn identify_input_report(
             .as_ref()
             .map(|entry| entry.canonical_platform.clone())
     });
+    let mut warnings = Vec::new();
+    let ra_hash = match ra_hash {
+        None if detected_platform.is_none() && !is_disc => {
+            ra_hash_from_matched_platform(input, &matches).map(|(hash, platform)| {
+                warnings.push(format!(
+                    "ra_hash was computed for {platform} because the database matched it, not because the file carries a platform signature"
+                ));
+                hash
+            })
+        }
+        other => other,
+    };
 
     let result = IdentifyResult {
         status,
@@ -1921,7 +1933,27 @@ fn identify_input_report(
         }
         .into_value(),
     );
+    CliApp::append_report_warnings(&mut report, warnings);
     report
+}
+
+/// Hashes a headerless cartridge image for the one platform its database matches share.
+/// Returns the hash and that platform, or `None` when the matches disagree or have no rule.
+fn ra_hash_from_matched_platform(
+    input: &Path,
+    matches: &[IdentifyTitleMatch],
+) -> Option<(String, String)> {
+    let platform = matches.first()?.platform.as_str();
+    if matches.iter().any(|found| found.platform != platform) {
+        return None;
+    }
+    match rom_weaver_checksum::ra_hash_for(platform, None, input) {
+        Ok(hash) => hash.map(|hash| (hash, platform.to_string())),
+        Err(error) => {
+            warn!(input = %input.display(), %error, "ra hash failed");
+            None
+        }
+    }
 }
 
 fn checksum_map(value: Option<&Value>) -> BTreeMap<String, String> {
