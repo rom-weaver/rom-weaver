@@ -380,6 +380,11 @@ describe("collectRomWeaverRunInputPaths", () => {
         asCommand({ args: { args: { patch: "/p.ppf", rom: "/rom.iso" }, type: "ppf-undo" }, type: "tools" }),
       ),
     ).toEqual(["/rom.iso", "/p.ppf"]);
+    expect(
+      collectRomWeaverRunInputPaths(
+        asCommand({ args: { args: { input: ["/g.msu", "/g-1.pcm"], rom: "/rom.sfc" }, type: "msu1" }, type: "tools" }),
+      ),
+    ).toEqual(["/rom.sfc", "/g.msu", "/g-1.pcm"]);
   });
 
   it("reads no paths from a pure planning command", () => {

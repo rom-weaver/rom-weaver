@@ -47,6 +47,10 @@ fn tools_msu1_copies_the_pack_under_the_rom_name_and_reports_problems() {
             ("Old Game-6.pcm", b"RIFF0000WAVE".to_vec()),
             ("Old Game-7.pcm", b"MSU1".to_vec()),
             ("other-3.pcm", track(b"other")),
+            (
+                "Old Game-65536.pcm",
+                track(b"past the 16-bit track register"),
+            ),
             ("readme.txt", b"notes".to_vec()),
         ],
     );
@@ -82,6 +86,7 @@ fn tools_msu1_copies_the_pack_under_the_rom_name_and_reports_problems() {
         "track 7",
         "8-byte",
         "other-3.pcm",
+        "Old Game-65536.pcm",
     ] {
         assert!(warnings.contains(expected), "{expected} not in {warnings}");
     }
@@ -250,6 +255,43 @@ fn tools_msu1_refuses_to_replace_a_file_unless_forced() {
 }
 
 #[test]
+fn tools_msu1_leaves_a_pack_that_already_follows_the_rom() {
+    let temp = setup_temp_dir();
+    let folder = temp.path().join("roms");
+    write_files(
+        &folder,
+        &[
+            ("Hack.sfc", b"rom".to_vec()),
+            ("Hack.msu", Vec::new()),
+            ("Hack-1.pcm", track(b"a")),
+        ],
+    );
+
+    let json = run_single_json_event(
+        &[
+            "tools",
+            "msu1",
+            "-i",
+            path_str(&folder),
+            "--rom",
+            path_str(&folder.join("Hack.sfc")),
+            "--json",
+        ],
+        0,
+    );
+
+    assert_eq!(json["status"], "succeeded", "{json}");
+    assert_eq!(
+        sorted_names(&folder),
+        ["Hack-1.pcm", "Hack.msu", "Hack.sfc"]
+    );
+    assert_eq!(
+        fs::read(folder.join("Hack-1.pcm")).expect("track"),
+        track(b"a")
+    );
+}
+
+#[test]
 fn tools_msu1_dry_run_plans_the_copy_and_writes_nothing() {
     let temp = setup_temp_dir();
     let pack = temp.path().join("pack");
@@ -321,26 +363,36 @@ fn patch_apply_msu1_copies_the_pack_beside_the_output() {
     .expect("patch fixture");
     let out = temp.path().join("out");
     fs::create_dir_all(&out).expect("output folder");
-    let apply = |output: &Path, pack: &Path, expected_code: i32| {
-        run_single_json_event(
-            &[
-                "patch",
-                "apply",
-                "-i",
-                path_str(&rom),
-                "--patch",
-                path_str(&patch),
-                "-o",
-                path_str(output),
-                "--msu1",
-                path_str(pack),
-                "--jsonl",
-            ],
-            expected_code,
-        )
+    let apply = |output: &Path, pack: &Path, expected_code: i32, extra: &[&str]| {
+        let mut args = vec![
+            "patch",
+            "apply",
+            "-i",
+            path_str(&rom),
+            "--patch",
+            path_str(&patch),
+            "-o",
+            path_str(output),
+            "--msu1",
+            path_str(pack),
+            "--jsonl",
+        ];
+        args.extend_from_slice(extra);
+        // A dry run emits no running progress, which `run_single_json_event` asserts on.
+        run_json_events(&args, expected_code)
+            .pop()
+            .expect("terminal event")
     };
 
-    let json = apply(&out.join("My Hack.sfc"), &pack, 0);
+    let json = apply(&out.join("My Hack.sfc"), &pack, 0, &["--dry-run"]);
+    let writes = json["details"]["writes"].to_string();
+    assert!(
+        writes.contains("My Hack.msu") && writes.contains("My Hack-1.pcm"),
+        "{json}"
+    );
+    assert!(sorted_names(&out).is_empty(), "a dry run writes nothing");
+
+    let json = apply(&out.join("My Hack.sfc"), &pack, 0, &[]);
     assert_eq!(json["status"], "succeeded", "{json}");
     assert_eq!(json["details"]["msu1"]["name"], "My Hack", "{json}");
     assert_eq!(
@@ -350,7 +402,7 @@ fn patch_apply_msu1_copies_the_pack_beside_the_output() {
     let emitted = json["details"]["emitted_files"].to_string();
     assert!(emitted.contains("My Hack-1.pcm"), "{emitted}");
 
-    let json = apply(&out.join("Other.sfc"), &temp.path().join("missing"), 1);
+    let json = apply(&out.join("Other.sfc"), &temp.path().join("missing"), 1, &[]);
     assert!(json["label"].to_string().contains("--msu1"), "{json}");
     assert!(
         !out.join("Other.sfc").exists(),

@@ -200,16 +200,6 @@ msgstr "{count, plural, one {# Spiel verwendet} other {# Spiele teilen sich}} di
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.chooseSlotHint"
-msgstr "Diese Speicherkarte enthält {count} Spielstände dieses Spiels. Wähle einen aus."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.chooseCardHint"
-msgstr "Diese Speicherkarte enthält {count} Spielstände. Wähle einen aus."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.gameCount"
 msgstr "{count, plural, one {# Spiel} other {# Spiele}}"
 
@@ -247,6 +237,11 @@ msgstr "{count, plural, one {# Datei in {page} öffnen} other {# Dateien in {pag
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.doneRenamed"
 msgstr "{count, plural, one {# Datei umbenannt und {fileName} in {folder} gespeichert} other {# Dateien umbenannt und {fileName} in {folder} gespeichert}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.summary"
+msgstr "{count} {count, plural, one {Titel} other {Titel}} aus {pack}, umbenannt in {name}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1680,6 +1675,16 @@ msgstr "Ein ROM zum Patchen auswählen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.chooseFiles"
+msgstr "Paketdateien wählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.chooseFolder"
+msgstr "Paketordner wählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.cheats.body"
 msgstr "Wähle über der Dateiauswahl Patches & Cheats, um geordnete Änderungen zu kombinieren. Geänderte ROM ist die Voreinstellung; beim Wechsel bleiben deine Eingaben erhalten."
 
@@ -2385,6 +2390,11 @@ msgstr "{file} herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.downloadAgain"
+msgstr "{fileName} herunterladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.downloadRom"
 msgstr "{format}-ROM-Weave herunterladen"
 
@@ -2447,6 +2457,11 @@ msgstr "Patch herunterladen"
 #: src/presentation/localization/messages.ts
 msgid "ui.secondary.downloadRom"
 msgstr "Gepatchte ROM herunterladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.download"
+msgstr "Umbenanntes Paket herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2660,6 +2675,11 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.description"
+msgstr "Emulatoren finden ein MSU-1-Paket nur, wenn seine Dateien dem Namen der ROM folgen. Wähle das Paket aus, dann landen seine .msu- und .pcm-Dateien umbenannt in {name} in einer ZIP-Datei."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsEnabled"
 msgstr "Alpha-Tools aktivieren"
 
@@ -2677,6 +2697,11 @@ msgstr "Gib eine gültige ganze Zahl im erlaubten Bereich ein."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.invalidIntegerRange"
 msgstr "Gib eine ganze Zahl von {min} bis {max} ein."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.needsName"
+msgstr "Gib einen Ausgabedateinamen ein, nach dem das Paket benannt wird."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3920,16 +3945,6 @@ msgstr "Noch kein Spiel kann einen neuen Spielstand erzeugen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.open"
-msgstr "Öffnen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.browse.profile"
-msgstr "Region und Speicherblock"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.noMatch"
 msgstr "Keine passenden Spiele."
 
@@ -4196,6 +4211,11 @@ msgstr "Bei aktivierter Einstellung werden getestete ROMs gespeichert. Ausschalt
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.open"
+msgstr "Öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.open"
 msgstr "Öffnen"
 
 #. js-lingui-explicit-id
@@ -5060,6 +5080,11 @@ msgstr "Disc-Sheets werden gelesen …"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.reading"
+msgstr "Paket wird gelesen…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.reading"
 msgstr "Spielstand wird gelesen…"
 
@@ -5107,6 +5132,11 @@ msgstr "Emulator-Spielstände aktualisieren"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.region"
 msgstr "Region"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.browse.profile"
+msgstr "Region und Speicherblock"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5232,6 +5262,11 @@ msgstr "Offline-Kopie wird entfernt…"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.rename"
 msgstr "Umbenennen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.title"
+msgstr "MSU-1-Audiopaket umbenennen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6340,6 +6375,11 @@ msgstr "Die Ausgabe wurde noch nicht erstellt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.noDataFile"
+msgstr "Das Paket hat keine .msu-Datei. Die meisten Emulatoren schalten MSU-1 nur ein, wenn {file} neben der ROM liegt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightApplied"
 msgstr "Der Patch lässt sich anwenden, hat aber keine Prüfsumme zum Vergleichen."
 
@@ -6550,6 +6590,16 @@ msgstr "Das ist das unveränderte Spiel. Der Patch, den du erstellst, hält jede
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseSlotHint"
+msgstr "Diese Speicherkarte enthält {count} Spielstände dieses Spiels. Wähle einen aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.chooseCardHint"
+msgstr "Diese Speicherkarte enthält {count} Spielstände. Wähle einen aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.title"
 msgstr "Diese Seite wurde nicht geladen"
 
@@ -6647,6 +6697,16 @@ msgstr "Track"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.track"
 msgstr "Track"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.badTracks"
+msgstr "Titel, die nicht abspielen, ohne MSU1-Signatur oder abgeschnitten: {tracks}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.missingTracks"
+msgstr "Titel ohne Datei: {tracks}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7152,6 +7212,11 @@ msgstr "Schreibe unterstützte Codes ins ROM, damit sie in jedem Emulator funkti
 #: src/presentation/localization/messages.ts
 msgid "ui.home.writes"
 msgstr "schreibt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.working"
+msgstr "ZIP wird geschrieben…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

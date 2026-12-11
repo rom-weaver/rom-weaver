@@ -33,6 +33,7 @@ import {
 import { skipSourceIdentification } from "../../lib/input/input-identification-policy.ts";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
 import { WorkflowOutputStep } from "./components/ds/workflow-output-step.tsx";
+import { Msu1PackJob, getMsu1PackName } from "./apply-msu1-pack-job.tsx";
 import { OutputCard, type OutputCardProps } from "./components/ds/output-card.tsx";
 import { WorkflowRomInputStep } from "./components/ds/workflow-rom-input-step.tsx";
 import {
@@ -920,6 +921,15 @@ function ApplyWorkflowFormView({
       />
     ) : null;
 
+  // MSU-1 audio packs exist only for Super Nintendo games.
+  const msu1SecondaryJob =
+    emulatorCore === "snes" ? (
+      <Msu1PackJob
+        disabled={outputDisabled}
+        romName={getMsu1PackName(outputState.pendingDownloadFileName || outputState.displayFileName)}
+      />
+    ) : null;
+
   const applyOutputProps: OutputCardProps = {
     action: renderOutputAction,
     compress: buildOutputCompressionPanel({
@@ -1228,6 +1238,7 @@ function ApplyWorkflowFormView({
                 <>
                   {weaveSecondaryJob}
                   {combinedSecondaryJob}
+                  {msu1SecondaryJob}
                 </>
               }
               title={localizer.message("ui.step.apply")}

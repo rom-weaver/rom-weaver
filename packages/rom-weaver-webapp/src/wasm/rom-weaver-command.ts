@@ -293,12 +293,9 @@ export function collectRomWeaverRunInputPaths(
       collectRomWeaverWeaveInputPaths(paths, command.args);
       break;
     case "tools":
-      if (command.args.type === "msu1") {
-        pushPathValues(paths, command.args.args.input);
-      } else {
-        pushPathValue(paths, command.args.args.patch);
-      }
       pushPathValue(paths, command.args.args.rom);
+      if (command.args.type === "msu1") pushPathValues(paths, command.args.args.input);
+      else pushPathValue(paths, command.args.args.patch);
       break;
     case "save":
       if (command.args.type === "create") {
