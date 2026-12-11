@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { MARKDOWN_ROUTES } from "../../packages/rom-weaver-webapp/functions/markdown-routes.js";
 import { pageUrls, purgePagesCache } from "./purge-cloudflare-pages-cache.mjs";
 
-test("purges every published HTML and markdown URL, without assets or header variants", async () => {
+test("purges every published HTML and markdown URL, with directory forms, without assets or header variants", async () => {
   const requests = [];
   const waits = [];
   const result = await purgePagesCache({
@@ -24,6 +24,7 @@ test("purges every published HTML and markdown URL, without assets or header var
   for (const { path, markdownPath } of MARKDOWN_ROUTES) {
     assert.ok(files.includes(`https://rom-weaver.com${path}`));
     assert.ok(files.includes(`https://rom-weaver.com${markdownPath}`));
+    assert.equal(files.includes(`https://rom-weaver.com${path}/`), path !== "/");
   }
   for (const { url, options } of requests) {
     assert.equal(url, "https://api.cloudflare.com/client/v4/zones/zone/purge_cache");
