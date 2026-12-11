@@ -38,15 +38,10 @@ const isNumberArray = (value: unknown) => Array.isArray(value) && value.every((e
 const parseMsu1Plan = (value: unknown): Msu1PackPlan => {
   const plan = asRecord(value);
   const files = Array.isArray(plan?.files) ? plan.files.map(asRecord) : null;
-  if (!(
-    plan &&
-    typeof plan.name === "string" &&
-    typeof plan.pack_name === "string" &&
-    typeof plan.has_data_file === "boolean" &&
-    isNumberArray(plan.missing_tracks) &&
-    isNumberArray(plan.bad_tracks) &&
-    files?.every(isPlannedFile)
-  )) {
+  const hasNames = typeof plan?.name === "string" && typeof plan.pack_name === "string";
+  const hasTrackLists = isNumberArray(plan?.missing_tracks) && isNumberArray(plan?.bad_tracks);
+  const hasFiles = typeof plan?.has_data_file === "boolean" && files?.every(isPlannedFile);
+  if (!(plan && hasNames && hasTrackLists && hasFiles)) {
     throw new Error("The MSU-1 pack plan is missing or malformed.");
   }
   return plan as unknown as Msu1PackPlan;

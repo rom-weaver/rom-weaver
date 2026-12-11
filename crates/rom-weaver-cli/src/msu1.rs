@@ -141,9 +141,14 @@ pub(super) struct Msu1Target {
 }
 
 impl Msu1Target {
-    /// Follow `rom`: its file name without the extension, in its folder.
+    /// Follow `rom`: its file name without the extension, in its folder. A
+    /// `.zip`, `.zipx`, or `.7z` output is named after the ROM entry inside it.
     pub(super) fn beside_rom(rom: &Path) -> Result<Self> {
-        let name = rom
+        let file_name = rom
+            .file_name()
+            .map(|name| CliApp::strip_archive_extension(&name.to_string_lossy()))
+            .unwrap_or_default();
+        let name = Path::new(&file_name)
             .file_stem()
             .map(|stem| stem.to_string_lossy().into_owned())
             .filter(|stem| !stem.is_empty())
@@ -155,7 +160,7 @@ impl Msu1Target {
             })?;
         Ok(Self {
             name,
-            output: parent_folder(rom),
+            output: weave_apply::parent_dir(rom),
         })
     }
 
@@ -175,23 +180,11 @@ impl Msu1Target {
             (Some(output), _, _) => output.clone(),
             (None, Some(target), _) => target.output,
             (None, None, Some(input)) if input.is_dir() => input.clone(),
-            (None, None, Some(input)) => parent_folder(input),
+            (None, None, Some(input)) => weave_apply::parent_dir(input),
             (None, None, None) => PathBuf::from("."),
         };
         Ok(Self { name, output })
     }
-}
-
-fn parent_folder(path: &Path) -> PathBuf {
-    path.parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
-}
-
-fn file_name_of(path: &Path) -> String {
-    path.file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default()
 }
 
 /// The stem of `<stem>.<extension>`, matching the extension in any case.
@@ -201,7 +194,7 @@ fn stem_with_extension<'a>(file_name: &'a str, extension: &str) -> Option<&'a st
 }
 
 fn looks_like_pack_file(path: &str) -> bool {
-    let name = file_name_of(Path::new(path));
+    let name = playlist::file_name_of(Path::new(path));
     stem_with_extension(&name, DATA_EXTENSION).is_some()
         || stem_with_extension(&name, TRACK_EXTENSION).is_some()
 }
@@ -235,13 +228,11 @@ fn check_track_header(path: &Path) -> Result<Option<Msu1TrackProblem>> {
 }
 
 fn check_pack_name(name: &str) -> Result<()> {
-    let trimmed = name.trim();
-    let is_unusable = trimmed.is_empty()
-        || trimmed == "."
-        || trimmed == ".."
-        || name.contains(['/', '\\'])
-        || name.chars().any(char::is_control);
-    if is_unusable {
+    let is_blank = matches!(name.trim(), "" | "." | "..");
+    let has_unsafe_char = name
+        .chars()
+        .any(|ch| ch == '/' || ch == '\\' || ch.is_control());
+    if is_blank || has_unsafe_char {
         return Err(RomWeaverError::Validation(format!(
             "`{name}` cannot name an MSU-1 pack; use a name without folder separators"
         )));
@@ -271,7 +262,10 @@ fn expand_inputs(inputs: &[PathBuf]) -> Result<Vec<PathBuf>> {
             }
         }
         entries.sort_by(|left, right| {
-            rom_weaver_core::natural_cmp_ignore_case(&file_name_of(left), &file_name_of(right))
+            rom_weaver_core::natural_cmp_ignore_case(
+                &playlist::file_name_of(left),
+                &playlist::file_name_of(right),
+            )
         });
         trace!(folder = %input.display(), files = entries.len(), "listed MSU-1 pack folder");
         files.extend(entries);
@@ -337,7 +331,7 @@ pub(super) fn read_pack(inputs: &[PathBuf]) -> Result<Msu1Pack> {
     let mut tracks = Vec::new();
     let mut ignored = Vec::new();
     for path in expand_inputs(inputs)? {
-        let file_name = file_name_of(&path);
+        let file_name = playlist::file_name_of(&path);
         if let Some(pack) = stem_with_extension(&file_name, DATA_EXTENSION) {
             data_files.push((path.clone(), pack.to_string()));
         } else if let Some((pack, number)) = parse_track_name(&file_name) {
@@ -470,7 +464,7 @@ fn apply_output_target(rom: Option<&Path>) -> Result<Msu1Target> {
     Msu1Target::beside_rom(rom)
 }
 
-fn apply_msu1_warning(error: &RomWeaverError) -> String {
+pub(super) fn apply_msu1_warning(error: &RomWeaverError) -> String {
     debug!(%error, "apply succeeded but --msu1 failed");
     format!("apply succeeded but --msu1 failed: {error}")
 }
@@ -486,12 +480,11 @@ fn record_msu1_plan(report: &mut OperationReport, plan: &Msu1PackPlan) {
 impl CliApp {
     /// Read the pack `patch apply --msu1` names before the apply writes anything, so a missing
     /// or mixed-up pack stops the run instead of surfacing after the ROM is written.
-    pub(super) fn read_apply_msu1_pack(args: &mut PatchApplyCommand) -> Result<Option<Msu1Pack>> {
-        let inputs = std::mem::take(&mut args.msu1);
+    pub(super) fn read_apply_msu1_pack(inputs: &[PathBuf]) -> Result<Option<Msu1Pack>> {
         if inputs.is_empty() {
             return Ok(None);
         }
-        read_pack(&inputs)
+        read_pack(inputs)
             .map(Some)
             .map_err(|error| error.with_context("--msu1", None))
     }
@@ -550,15 +543,25 @@ impl CliApp {
 
     /// Copy `pack` beside the ROM `patch apply --msu1` wrote, and add it to the apply's report.
     /// A failed copy keeps the ROM and becomes a warning.
+    /// After a successful apply, copy `pack` beside the ROM it wrote: `final_output`, else its
+    /// first emitted file. A failed copy keeps the ROM and adds a warning.
     pub(super) fn copy_msu1_pack_beside_output(
         &self,
         mut report: OperationReport,
-        pack: &Msu1Pack,
-        rom: Option<&Path>,
+        pack: Option<Msu1Pack>,
+        final_output: Option<&Path>,
         force: bool,
     ) -> OperationReport {
-        let copied = apply_output_target(rom).and_then(|target| {
-            let plan = plan_checked_pack(pack, &target, force)?;
+        let Some(pack) = pack.filter(|_| report.status == OperationStatus::Succeeded) else {
+            return report;
+        };
+        let rom = final_output.map(Path::to_path_buf).or_else(|| {
+            Self::emitted_file_detail_paths(report.details.as_ref())
+                .into_iter()
+                .next()
+        });
+        let copied = apply_output_target(rom.as_deref()).and_then(|target| {
+            let plan = plan_checked_pack(&pack, &target, force)?;
             let written = copy_pack_files(&plan, force)?;
             Ok((plan, written))
         });
@@ -578,12 +581,20 @@ impl CliApp {
     /// Add the copy `patch apply --dry-run --msu1` would make beside `rom` to its plan.
     pub(super) fn plan_msu1_pack_beside_output(
         mut report: OperationReport,
-        pack: &Msu1Pack,
-        rom: Option<&Path>,
+        pack: Option<Msu1Pack>,
         force: bool,
     ) -> OperationReport {
-        let planned =
-            apply_output_target(rom).and_then(|target| plan_checked_pack(pack, &target, force));
+        let Some(pack) = pack.filter(|_| report.status == OperationStatus::Succeeded) else {
+            return report;
+        };
+        let rom = report
+            .details
+            .as_ref()
+            .and_then(|details| details.get("output"))
+            .and_then(Value::as_str)
+            .map(PathBuf::from);
+        let planned = apply_output_target(rom.as_deref())
+            .and_then(|target| plan_checked_pack(&pack, &target, force));
         let plan = match planned {
             Ok(plan) => plan,
             Err(error) => {

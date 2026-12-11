@@ -563,7 +563,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.msu1.description": msg({
     id: "ui.msu1.description",
     message:
-      "Emulators find an MSU-1 pack only when its files follow the ROM's name. Pick the pack, and its .msu and .pcm files go into a ZIP renamed to {name}.",
+      "Emulators find an MSU-1 pack only when its files follow the ROM's name. Pick the pack, and its .msu and .pcm files are renamed to {name} and saved in a ZIP.",
   }),
   "ui.msu1.chooseFolder": msg({ id: "ui.msu1.chooseFolder", message: "Choose pack folder" }),
   "ui.msu1.chooseFiles": msg({ id: "ui.msu1.chooseFiles", message: "Choose pack files" }),

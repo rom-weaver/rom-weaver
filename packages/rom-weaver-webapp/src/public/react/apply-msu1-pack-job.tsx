@@ -155,8 +155,19 @@ const PlanStatus = ({ state }: { state: PlanState }) => {
   );
 };
 
+type Msu1SecondaryJobProps = {
+  /** The EmulatorJS core of the output ROM; MSU-1 packs exist only for Super Nintendo games. */
+  emulatorCore: string | undefined;
+  outputFileName: string;
+  disabled: boolean;
+};
+
+/** The Apply step's MSU-1 job, shown only for Super Nintendo output. */
+export const Msu1SecondaryJob = ({ emulatorCore, outputFileName, disabled }: Msu1SecondaryJobProps) =>
+  emulatorCore === "snes" ? <Msu1PackJob disabled={disabled} romName={getMsu1PackName(outputFileName)} /> : null;
+
 /** The optional Apply job that renames an MSU-1 audio pack to follow the output ROM. */
-export const Msu1PackJob = ({ romName, disabled }: Msu1PackJobProps) => {
+const Msu1PackJob = ({ romName, disabled }: Msu1PackJobProps) => {
   const localizer = useUiLocalizer();
   const [files, setFiles] = useState<File[]>([]);
   const [zipError, setZipError] = useState<string | null>(null);

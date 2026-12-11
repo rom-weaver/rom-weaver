@@ -118,17 +118,69 @@ impl CliApp {
         if let Some(weave) = &args.emit_bundle {
             writes.push(weave.display().to_string());
         }
-        self.plan_succeeded_with_downloads(
-            command,
-            OperationFamily::Patch,
-            "dry run: would resolve the patch weave or source; nothing written",
+        let mut options = PlanReportOptions {
             writes,
             downloads,
-            vec![
+            notes: vec![
                 "weave contents, archive members, and remote sources are not resolved during dry run"
                     .to_string(),
             ],
+            read_only: false,
+            command_details: None,
+            warnings: Vec::new(),
+        };
+        if let Err(error) = Self::plan_apply_msu1_dry_run(args, &mut options) {
+            let report = OperationReport::failed_with_error(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                error,
+                None,
+            );
+            return self.finish(command, report);
+        }
+        self.plan_report(
+            command,
+            OperationFamily::Patch,
+            "dry run: would resolve the patch weave or source; nothing written",
+            options,
         )
+    }
+
+    /// Add the `--msu1` copies to an apply plan. A pack that cannot be read fails the plan, as
+    /// it fails the apply; one that cannot be copied is a warning. A weave picks the output
+    /// name, which a dry run does not resolve, so a weave apply only notes the copy.
+    fn plan_apply_msu1_dry_run(
+        args: &PatchApplyCommand,
+        options: &mut PlanReportOptions,
+    ) -> Result<()> {
+        let Some(pack) = Self::read_apply_msu1_pack(&args.msu1)? else {
+            return Ok(());
+        };
+        let Some(rom) = args.output.as_deref().filter(|_| args.bundle.is_none()) else {
+            options.notes.push(
+                "--msu1 copies the pack beside the weave's output, which dry run does not resolve"
+                    .to_string(),
+            );
+            return Ok(());
+        };
+        let planned = super::msu1::Msu1Target::beside_rom(rom)
+            .and_then(|target| super::msu1::plan_checked_pack(&pack, &target, args.force));
+        match planned {
+            Ok(plan) => {
+                options.writes.extend(
+                    plan.target_paths()
+                        .iter()
+                        .map(|path| path.display().to_string()),
+                );
+                options.warnings.extend(plan.warnings());
+                options.command_details = Some(("msu1", json!(plan)));
+            }
+            Err(error) => options
+                .warnings
+                .push(super::msu1::apply_msu1_warning(&error)),
+        }
+        Ok(())
     }
 
     fn plan_extract_dry_run(&self, args: &ExtractCommand) -> AppRunOutcome {

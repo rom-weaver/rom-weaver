@@ -1415,6 +1415,17 @@ fn binary_patch_output_rejects_ambiguous_formats_and_side_effects() {
             "weave.json",
         ],
         vec![
+            "patch",
+            "apply",
+            "--input",
+            "missing",
+            "-o",
+            "-",
+            "--no-compress",
+            "--msu1",
+            "pack",
+        ],
+        vec![
             "weave",
             "--input",
             "missing",

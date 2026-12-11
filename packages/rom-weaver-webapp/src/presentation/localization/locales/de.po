@@ -2676,7 +2676,7 @@ msgstr "EmulatorJS: {name}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.description"
-msgstr "Emulatoren finden ein MSU-1-Paket nur, wenn seine Dateien dem Namen der ROM folgen. Wähle das Paket aus, dann landen seine .msu- und .pcm-Dateien umbenannt in {name} in einer ZIP-Datei."
+msgstr "Emulatoren finden ein MSU-1-Paket nur, wenn seine Dateien dem Namen der ROM folgen. Wähle das Paket aus, dann werden seine .msu- und .pcm-Dateien in {name} umbenannt und als ZIP-Datei gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

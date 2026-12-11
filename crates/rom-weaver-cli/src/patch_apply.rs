@@ -676,6 +676,37 @@ impl CliApp {
         })
     }
 
+    /// Plan an apply without writing: the shared planner for weave and other indirect forms,
+    /// else the resolved plain plan plus the copy `--msu1` would make beside its output.
+    fn run_plain_patch_apply_dry_run(
+        &self,
+        args: PatchApplyCommand,
+        msu1_pack: Option<super::msu1::Msu1Pack>,
+    ) -> AppRunOutcome {
+        let command = Commands::Patch(PatchCommands::Apply(Box::new(args.clone())));
+        if let Some(outcome) = self.plan_dry_run(&command) {
+            return outcome;
+        }
+        let original_input = args.input.clone();
+        if let Some(outcome) =
+            self.validate_patch_apply_output_preflight(&args, None, &original_input, None)
+        {
+            return outcome;
+        }
+        let force = args.force;
+        let report = self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
+            args,
+            weave_resolution: None,
+            original_input,
+            local_weave: None,
+            final_output: &mut None,
+            emit_steps: None,
+            applied_cheats: &mut Vec::new(),
+        });
+        let report = Self::plan_msu1_pack_beside_output(report, msu1_pack, force);
+        self.finish("patch-apply", report)
+    }
+
     pub(super) fn run_patch_apply(&self, args: PatchApplyCommand) -> AppRunOutcome {
         if args.input == Path::new("-") {
             let report = OperationReport::failed(
@@ -691,7 +722,7 @@ impl CliApp {
             return self.finish("patch-apply", report);
         }
         let mut args = args;
-        let msu1_pack = match Self::read_apply_msu1_pack(&mut args) {
+        let msu1_pack = match Self::read_apply_msu1_pack(&args.msu1) {
             Ok(pack) => pack,
             Err(error) => {
                 let report = OperationReport::failed_with_error(
@@ -705,36 +736,7 @@ impl CliApp {
             }
         };
         if args.dry_run {
-            let command = Commands::Patch(PatchCommands::Apply(Box::new(args.clone())));
-            if let Some(outcome) = self.plan_dry_run(&command) {
-                return outcome;
-            }
-            let original_input = args.input.clone();
-            if let Some(outcome) =
-                self.validate_patch_apply_output_preflight(&args, None, &original_input, None)
-            {
-                return outcome;
-            }
-            let force = args.force;
-            let mut report = self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
-                args,
-                weave_resolution: None,
-                original_input,
-                local_weave: None,
-                final_output: &mut None,
-                emit_steps: None,
-                applied_cheats: &mut Vec::new(),
-            });
-            if let Some(pack) = msu1_pack.filter(|_| report.status == OperationStatus::Succeeded) {
-                let rom = report
-                    .details
-                    .as_ref()
-                    .and_then(|details| details.get("output"))
-                    .and_then(Value::as_str)
-                    .map(PathBuf::from);
-                report = Self::plan_msu1_pack_beside_output(report, &pack, rom.as_deref(), force);
-            }
-            return self.finish("patch-apply", report);
+            return self.run_plain_patch_apply_dry_run(args, msu1_pack);
         }
         let rom_filter = args.rom_filter();
         let patch_filter = args.patch_filter();
@@ -861,14 +863,8 @@ impl CliApp {
         Self::append_report_warnings(&mut report, weave_warnings);
         // A failed sidecar MUST preserve the completed ROM and report its warning
         // before the terminal result is emitted.
-        if let Some(pack) = msu1_pack.filter(|_| report.status == OperationStatus::Succeeded) {
-            let rom = final_output.clone().or_else(|| {
-                Self::emitted_file_detail_paths(report.details.as_ref())
-                    .into_iter()
-                    .next()
-            });
-            report = self.copy_msu1_pack_beside_output(report, &pack, rom.as_deref(), force);
-        }
+        report =
+            self.copy_msu1_pack_beside_output(report, msu1_pack, final_output.as_deref(), force);
         if let (Some(emit_path), Some(mut inputs)) = (emit_bundle, emit_inputs)
             && report.status == OperationStatus::Succeeded
         {

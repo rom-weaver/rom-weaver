@@ -402,6 +402,47 @@ fn patch_apply_msu1_copies_the_pack_beside_the_output() {
     let emitted = json["details"]["emitted_files"].to_string();
     assert!(emitted.contains("My Hack-1.pcm"), "{emitted}");
 
+    // A weave-style plan goes through the shared planner, which still plans the copy.
+    let emit = out.join("hack.weave.json");
+    let json = apply(
+        &out.join("Planned.sfc"),
+        &pack,
+        0,
+        &["--dry-run", "--emit-weave", path_str(&emit)],
+    );
+    assert_eq!(json["details"]["msu1"]["name"], "Planned", "{json}");
+    assert!(
+        sorted_names(&out)
+            .iter()
+            .all(|name| !name.starts_with("Planned"))
+    );
+
+    // An archive output names the pack after the ROM inside it.
+    let json = apply(
+        &out.join("Zipped.sfc.zip"),
+        &pack,
+        0,
+        &["--compress-format", "zip"],
+    );
+    assert_eq!(json["details"]["msu1"]["name"], "Zipped", "{json}");
+    assert!(out.join("Zipped.msu").exists() && out.join("Zipped-1.pcm").exists());
+
+    // A pack that cannot be copied keeps the patched ROM and warns.
+    fs::write(out.join("Taken.msu"), b"someone else's").expect("existing data file");
+    let json = apply(&out.join("Taken.sfc"), &pack, 0, &[]);
+    assert_eq!(json["status"], "succeeded", "{json}");
+    assert!(
+        json.to_string()
+            .contains("apply succeeded but --msu1 failed"),
+        "{json}"
+    );
+    assert!(out.join("Taken.sfc").exists());
+    assert!(!out.join("Taken-1.pcm").exists());
+    assert_eq!(
+        fs::read(out.join("Taken.msu")).expect("data"),
+        b"someone else's"
+    );
+
     let json = apply(&out.join("Other.sfc"), &temp.path().join("missing"), 1, &[]);
     assert!(json["label"].to_string().contains("--msu1"), "{json}");
     assert!(
