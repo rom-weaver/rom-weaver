@@ -1570,6 +1570,11 @@ msgstr "Prüfsummen-Anleitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.sourceInfo.noMatch"
+msgstr "Prüfsumme stimmt nicht überein"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.checksumming"
 msgstr "Prüfsummen werden berechnet"
 
@@ -3930,16 +3935,6 @@ msgstr "Keine Zeile passt zu „{q}“"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identifyDrawer.unidentified"
-msgstr "Kein Treffer"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.sourceInfo.noMatch"
-msgstr "Keine Übereinstimmung"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.noMatchTitle"
 msgstr "Kein Treffer."
 
@@ -5377,6 +5372,11 @@ msgstr "ROM-Datenbank: {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerHandling"
 msgstr "ROM-Header-Behandlung vor dem Patchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identifyDrawer.unidentified"
+msgstr "ROM nicht erkannt"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
