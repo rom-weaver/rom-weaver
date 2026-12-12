@@ -214,10 +214,11 @@ jobs:
           )
           ln -s make "$tools/bin/gmake"
 
-          # The arm64 GNU tools start no compilers, except these.
+          # Both packages include a man directory link.
           for dir in "$(brew --prefix coreutils)/libexec/gnubin" \
             "$(brew --prefix gnu-tar)/libexec/gnubin"; do
             for tool in "$dir"/*; do
+              [[ -f "$tool" && -x "$tool" ]] || continue
               case ${tool##*/} in
                 arch|chroot|env|nice|nohup|stdbuf|timeout|uname) ;;
                 *) ln -s "$tool" "$tools/bin/" ;;
