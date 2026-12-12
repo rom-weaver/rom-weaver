@@ -6530,6 +6530,11 @@ msgstr "Esta versión, novedades y licencias."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.cdHelp"
+msgstr "Este CHD contiene un CD. Sus pistas son archivos BIN, y la hoja CUE describe su orden. Los emuladores necesitan esa hoja y todas las pistas, por eso un CD no es un único ISO. Selecciona el CUE y todas las pistas, y descarga el ZIP. Descomprímelos juntos y abre el CUE en tu emulador."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "La validación de la suma de comprobación falló."
 
