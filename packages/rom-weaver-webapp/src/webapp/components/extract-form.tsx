@@ -8,11 +8,13 @@ import { Modal } from "../../public/react/components/ds/modal.tsx";
 import { releaseLargeEntries } from "../../public/react/emulator-session-store.ts";
 import { SelectionCheckList, type SelectionItem, SelectionTree } from "../../public/react/components/ds/selection.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
-import { EXTRACT_FORMAT_GUIDES, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import type { ProgressEvent, PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getEngineError } from "../../lib/errors.ts";
+import type { Localizer } from "../../presentation/localization/index.ts";
+import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { useKeptZip } from "../use-kept-zip.ts";
 
@@ -22,8 +24,8 @@ type ProgressState = { label: string; percent: number | null };
 const EXTRACT_ACTIVITY_KEY = "extract";
 
 // Extract opens one archive per run, so extra files are named instead of silently dropped.
-const skippedNotice = (used: File, skipped: string[]): string =>
-  `Extract opens one archive per run: only ${used.name} was used; ${skipped.join(", ")} ${skipped.length === 1 ? "was" : "were"} skipped.`;
+const skippedNotice = (localizer: Localizer, used: File, skipped: string[]): string =>
+  localizer.messageCount("ui.extract.skipped", skipped.length, { skipped: skipped.join(", "), used: used.name });
 const outputPath = (output: PublicOutput): string => output.relativePath || output.fileName;
 const isChd = (file: File): boolean => /\.chd$/i.test(file.name);
 const isNfsPart = (file: File): boolean => /^hif_\d{6}\.nfs$/i.test(file.name);
@@ -35,21 +37,18 @@ const isWbfsContinuation = (file: File, stem: string): boolean =>
 const binCount = (entries: { filename: string }[]): number =>
   entries.filter((entry) => /\.bin$/i.test(entry.filename)).length;
 const zipName = (file: File): string => `${file.name.replace(/\.[^.]+$/, "") || "extracted"}.zip`;
-const wbfsSizeMessage = (file: File, actual: number, expected: number): string =>
-  actual < expected
-    ? `${file.name} is shorter than its WBFS header says. If it is split, add it together with every .wbf1, .wbf2, ... part; otherwise the file is incomplete.`
-    : `${file.name} and its parts are longer than its WBFS header says. Remove any .wbf part that does not belong to this set.`;
+const wbfsSizeMessage = (localizer: Localizer, file: File, actual: number, expected: number): string =>
+  localizer.message(actual < expected ? "ui.extract.wbfsShort" : "ui.extract.wbfsLong", { name: file.name });
 // The runtime names the file by its internal storage path, so the engine's coded failures get a message that
 // names the user's file. A WBFS size mismatch carries the sizes of the last (split-aware) attempt.
-const errorMessage = (cause: unknown, file?: File): string => {
+const errorMessage = (localizer: Localizer, cause: unknown, file?: File): string => {
   const message = cause instanceof Error ? cause.message : String(cause);
   if (!file) return message;
   const engine = getEngineError(cause);
-  if (engine?.code === "extract.no_container")
-    return `${file.name} is not an archive or disc image that Extract can open.`;
+  if (engine?.code === "extract.no_container") return localizer.message("ui.extract.noContainer", { name: file.name });
   const { actual, expected } = engine?.fields ?? {};
   if (engine?.code === "wbfs.size_mismatch" && typeof actual === "number" && typeof expected === "number")
-    return wbfsSizeMessage(file, actual, expected);
+    return wbfsSizeMessage(localizer, file, actual, expected);
   return message;
 };
 
@@ -101,6 +100,7 @@ const toSelectionItem = (output: PublicOutput): SelectionItem => {
 };
 
 const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
+  const localizer = useUiLocalizer();
   const [source, setSource] = useState<File | null>(null);
   const [companionFiles, setCompanionFiles] = useState<File[]>([]);
   const [outputs, setOutputs] = useState<PublicOutput[]>([]);
@@ -137,8 +137,8 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
       releaseLargeEntries({ announce: true });
       setBusy(true);
       setError("");
-      const label = `Extracting ${file.name}…`;
-      const nestedLabel = `Checking for archives inside ${file.name}…`;
+      const label = localizer.message("ui.extract.extracting", { name: file.name });
+      const nestedLabel = localizer.message("ui.extract.nested", { name: file.name });
       setProgress({ label, percent: null });
       try {
         const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
@@ -157,7 +157,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
             },
           },
         });
-        if (!result) throw new Error("Extraction is not available in this browser.");
+        if (!result) throw new Error(localizer.message("ui.extract.unavailable"));
         if (runId !== runIdRef.current) {
           await Promise.all(result.outputs.map((output) => output.dispose()));
           return;
@@ -165,7 +165,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
         outputRef.current = result.outputs;
         setOutputs(result.outputs);
       } catch (cause) {
-        if (!abort.signal.aborted && runId === runIdRef.current) setError(errorMessage(cause, file));
+        if (!abort.signal.aborted && runId === runIdRef.current) setError(errorMessage(localizer, cause, file));
       } finally {
         if (runId === runIdRef.current) {
           abortRef.current = null;
@@ -174,7 +174,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
         }
       }
     },
-    [clearOutputs],
+    [clearOutputs, localizer],
   );
 
   // A multi-track CD CHD can extract as one BIN or as one BIN per track, so ask before extracting it.
@@ -190,18 +190,18 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
       releaseLargeEntries({ announce: true });
       setBusy(true);
       setError("");
-      setProgress({ label: `Reading the tracks in ${file.name}…`, percent: null });
+      setProgress({ label: localizer.message("ui.extract.readingTracks", { name: file.name }), percent: null });
       let askSplit = false;
       try {
         const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
         const probe = browserRuntime.compression.probe;
-        if (!probe) throw new Error("Reading files is not available in this browser.");
+        if (!probe) throw new Error(localizer.message("ui.extract.readUnavailable"));
         const normal = await probe({ source: file, options: { signal: abort.signal } });
         const split = await probe({ source: file, options: { chdSplitBin: true, signal: abort.signal } });
         if (runId !== runIdRef.current) return;
         askSplit = binCount(split.entries) > 1 && binCount(split.entries) > binCount(normal.entries);
       } catch (cause) {
-        if (!abort.signal.aborted && runId === runIdRef.current) setError(errorMessage(cause, file));
+        if (!abort.signal.aborted && runId === runIdRef.current) setError(errorMessage(localizer, cause, file));
         return;
       } finally {
         if (runId === runIdRef.current) {
@@ -213,7 +213,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
       if (askSplit) setSplitPrompt(file);
       else await extract(file, false);
     },
-    [extract],
+    [extract, localizer],
   );
 
   const stageFiles = useCallback(
@@ -237,7 +237,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
         companions = files.filter((entry) => entry !== file && (isNfsPart(entry) || isNfsKey(entry)));
       else if (wbfs && stem) companions = files.filter((entry) => isWbfsContinuation(entry, stem));
       if (downloadBusy) {
-        setError("Wait for the download to finish, then add the file again.");
+        setError(localizer.message("ui.extract.waitForDownload"));
         return;
       }
       runIdRef.current += 1;
@@ -250,7 +250,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
       setSkipped(files.filter((extra) => extra !== file && !companions.includes(extra)).map((extra) => extra.name));
       void startExtract(file, companions);
     },
-    [clearOutputs, downloadBusy, startExtract],
+    [clearOutputs, downloadBusy, localizer, startExtract],
   );
 
   useEffect(() => {
@@ -278,7 +278,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
 
   const cancelSplitPrompt = () => {
     setSplitPrompt(null);
-    setError("Extraction cancelled. Choose Extract again to pick a track layout.");
+    setError(localizer.message("ui.extract.cancelled"));
   };
 
   // One file downloads as itself; several download together as one uncompressed ZIP.
@@ -296,7 +296,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
         await single.saveAs({ fileName: single.fileName, interactive: true });
         return;
       }
-      const label = `Creating ${zipName(source)}…`;
+      const label = localizer.message("ui.extract.creatingZip", { name: zipName(source) });
       setZipProgress({ label, percent: null });
       await writeZip({
         fileName: zipName(source),
@@ -316,15 +316,15 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
               zipCodec: "store",
             },
           });
-          if (!result) throw new Error("ZIP downloads are not available in this browser.");
+          if (!result) throw new Error(localizer.message("ui.extract.zipUnavailable"));
           const archive = "output" in result ? result.output : result;
-          if (!archive) throw new Error("The ZIP file was not created.");
+          if (!archive) throw new Error(localizer.message("ui.extract.zipNotCreated"));
           setZipProgress(null);
           return archive;
         },
       });
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(errorMessage(localizer, cause));
     } finally {
       setZipProgress(null);
       setDownloadBusy(false);
@@ -338,7 +338,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
     try {
       await saveKeptZip(writtenZip, zipName(source));
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(errorMessage(localizer, cause));
     } finally {
       setDownloadBusy(false);
     }
@@ -394,19 +394,14 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
   return (
     <section className="panel extract-tool" id="extract-container">
       <UnifiedDropZone
-        addLabel="Replace the file"
+        addLabel={localizer.message("ui.extract.replaceFile")}
         big={!source}
         disabled={busy || downloadBusy}
-        extraGuides={EXTRACT_FORMAT_GUIDES}
+        extraGuides={localizeGuides(EXTRACT_FORMAT_GUIDES, localizer.locale)}
         guide={WORKFLOW_GUIDES.extract}
-        heroLabel="Drop an archive or disc image to extract it"
-        heroLabelCoarse="Tap to add an archive or disc image"
-        info={
-          <p>
-            For NFS, select the hif_*.nfs parts and htk.bin together. For a split WBFS, select the .wbfs and every
-            .wbf1, .wbf2, ... part together.
-          </p>
-        }
+        heroLabel={localizer.message("ui.extract.drop")}
+        heroLabelCoarse={localizer.message("ui.extract.tap")}
+        info={<p>{localizer.message("ui.extract.local")}</p>}
         inputId="extract-input-picker"
         lead={{
           line1: "ui.hero.extractThesis",
@@ -414,20 +409,20 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
         }}
         multiple
         onFiles={stageFiles}
-        title="Archive"
+        title={localizer.message("ui.extract.archive")}
       />
       {source ? (
         <StepSection
           meta={
             outputs.length ? (
               <>
-                <span className="rb mono">{outputs.length === 1 ? "1 file" : `${outputs.length} files`}</span>
+                <span className="rb mono">{localizer.messageCount("ui.extract.fileCount", outputs.length)}</span>
                 <span className="rb mono">{formatByteSize(totalBytes)}</span>
               </>
             ) : undefined
           }
           num="2"
-          title="Files"
+          title={localizer.message("ui.file.files")}
           woven={outputs.length > 0}
         >
           {progress ? (
@@ -440,10 +435,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
           ) : null}
           {outputs.length ? (
             <>
-              <p className="pdesc">
-                Select the files to download. Several files download together as one ZIP. The files stay in this browser
-                until you add another file or leave this page.
-              </p>
+              <p className="pdesc">{localizer.message("ui.extract.selectFiles")}</p>
               {zipProgress ? (
                 <InlineProgress
                   label={zipProgress.label}
@@ -457,18 +449,18 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
                 items={outputs.map(toSelectionItem)}
                 onSelectionChange={choose}
                 onSubmit={(ids) => void download(ids)}
-                submitLabel={(count) => (count === 1 ? "Download 1 file" : `Download ${count} files as ZIP`)}
+                submitLabel={(count) => localizer.messageCount("ui.extract.downloadFiles", count)}
               />
               {writtenZip ? (
                 <>
-                  <p className="pdesc">{`${zipName(source)} is ready. If it did not download, select the download button.`}</p>
+                  <p className="pdesc">{localizer.message("ui.extract.zipReady", { name: zipName(source) })}</p>
                   <RunButton
                     disabled={downloadBusy}
                     icon={<Archive aria-hidden="true" />}
                     id="extract-download-zip"
                     onClick={() => void downloadZip()}
                   >
-                    {`Download ${zipName(source)}`}
+                    {localizer.message("ui.extract.downloadZip", { name: zipName(source) })}
                   </RunButton>
                 </>
               ) : null}
@@ -479,16 +471,16 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
               icon={<RotateCcw aria-hidden="true" />}
               onClick={() => void startExtract(source, companionFiles)}
             >
-              Extract again
+              {localizer.message("ui.extract.again")}
             </RunButton>
           ) : null}
         </StepSection>
       ) : (
-        <GhostSteps steps={[{ num: "2", title: "Files" }]} />
+        <GhostSteps steps={[{ num: "2", title: localizer.message("ui.file.files") }]} />
       )}
       {source && skipped.length ? (
         <Notice level="warn" onDismiss={() => setSkipped([])}>
-          {skippedNotice(source, skipped)}
+          {skippedNotice(localizer, source, skipped)}
         </Notice>
       ) : null}
       {error ? (
@@ -503,17 +495,22 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
       <Modal
         onClose={cancelSplitPrompt}
         open={!!splitPrompt}
-        subtitle="This CHD holds a CD with more than one track. Choose how to write the tracks."
+        subtitle={localizer.message("ui.extract.splitSubtitle")}
         title={splitPrompt?.name}
         variant="select-modal"
       >
         <SelectionTree
           items={[
-            { id: "merged", name: "One BIN file", note: "All tracks in a single BIN file", selectable: true },
+            {
+              id: "merged",
+              name: localizer.message("ui.extract.mergedBin"),
+              note: localizer.message("ui.extract.mergedBinNote"),
+              selectable: true,
+            },
             {
               id: "split",
-              name: "One BIN file per track",
-              note: "A separate BIN file for each track",
+              name: localizer.message("ui.extract.splitBin"),
+              note: localizer.message("ui.extract.splitBinNote"),
               selectable: true,
             },
           ]}

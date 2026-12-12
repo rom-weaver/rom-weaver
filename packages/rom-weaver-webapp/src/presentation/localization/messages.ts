@@ -47,6 +47,86 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Z3DS only stores Nintendo 3DS files, and {name} is not one. Choose another output format.",
   }),
   "ui.compress.run": msg({ id: "ui.compress.run", message: "Compress" }),
+  "ui.extract.archive": msg({ id: "ui.extract.archive", message: "Archive" }),
+  "ui.extract.replaceFile": msg({ id: "ui.extract.replaceFile", message: "Replace the file" }),
+  "ui.extract.drop": msg({ id: "ui.extract.drop", message: "Drop an archive or disc image to extract it" }),
+  "ui.extract.tap": msg({ id: "ui.extract.tap", message: "Tap to add an archive or disc image" }),
+  "ui.extract.local": msg({
+    id: "ui.extract.local",
+    message:
+      "For NFS, select the hif_*.nfs parts and htk.bin together. For a split WBFS, select the .wbfs and every .wbf1, .wbf2, ... part together.",
+  }),
+  "ui.extract.skipped": msg({
+    id: "ui.extract.skipped",
+    message:
+      "Extract opens one archive per run: only {used} was used; {skipped} {count, plural, one {was} other {were}} skipped.",
+  }),
+  "ui.extract.extracting": msg({ id: "ui.extract.extracting", message: "Extracting {name}…" }),
+  "ui.extract.nested": msg({ id: "ui.extract.nested", message: "Checking for archives inside {name}…" }),
+  "ui.extract.readingTracks": msg({ id: "ui.extract.readingTracks", message: "Reading the tracks in {name}…" }),
+  "ui.extract.creatingZip": msg({ id: "ui.extract.creatingZip", message: "Creating {name}…" }),
+  "ui.extract.unavailable": msg({
+    id: "ui.extract.unavailable",
+    message: "Extraction is not available in this browser.",
+  }),
+  "ui.extract.readUnavailable": msg({
+    id: "ui.extract.readUnavailable",
+    message: "Reading files is not available in this browser.",
+  }),
+  "ui.extract.zipUnavailable": msg({
+    id: "ui.extract.zipUnavailable",
+    message: "ZIP downloads are not available in this browser.",
+  }),
+  "ui.extract.zipNotCreated": msg({ id: "ui.extract.zipNotCreated", message: "The ZIP file was not created." }),
+  "ui.extract.waitForDownload": msg({
+    id: "ui.extract.waitForDownload",
+    message: "Wait for the download to finish, then add the file again.",
+  }),
+  "ui.extract.cancelled": msg({
+    id: "ui.extract.cancelled",
+    message: "Extraction cancelled. Choose Extract again to pick a track layout.",
+  }),
+  "ui.extract.noContainer": msg({
+    id: "ui.extract.noContainer",
+    message: "{name} is not an archive or disc image that Extract can open.",
+  }),
+  "ui.extract.wbfsShort": msg({
+    id: "ui.extract.wbfsShort",
+    message:
+      "{name} is shorter than its WBFS header says. If it is split, add it together with every .wbf1, .wbf2, ... part; otherwise the file is incomplete.",
+  }),
+  "ui.extract.wbfsLong": msg({
+    id: "ui.extract.wbfsLong",
+    message:
+      "{name} and its parts are longer than its WBFS header says. Remove any .wbf part that does not belong to this set.",
+  }),
+  "ui.extract.fileCount": msg({
+    id: "ui.extract.fileCount",
+    message: "{count, plural, one {# file} other {# files}}",
+  }),
+  "ui.extract.selectFiles": msg({
+    id: "ui.extract.selectFiles",
+    message:
+      "Select the files to download. Several files download together as one ZIP. The files stay in this browser until you add another file or leave this page.",
+  }),
+  "ui.extract.downloadFiles": msg({
+    id: "ui.extract.downloadFiles",
+    message: "{count, plural, one {Download # file} other {Download # files as ZIP}}",
+  }),
+  "ui.extract.zipReady": msg({
+    id: "ui.extract.zipReady",
+    message: "{name} is ready. If it did not download, select the download button.",
+  }),
+  "ui.extract.downloadZip": msg({ id: "ui.extract.downloadZip", message: "Download {name}" }),
+  "ui.extract.again": msg({ id: "ui.extract.again", message: "Extract again" }),
+  "ui.extract.splitSubtitle": msg({
+    id: "ui.extract.splitSubtitle",
+    message: "This CHD holds a CD with more than one track. Choose how to write the tracks.",
+  }),
+  "ui.extract.mergedBin": msg({ id: "ui.extract.mergedBin", message: "One BIN file" }),
+  "ui.extract.mergedBinNote": msg({ id: "ui.extract.mergedBinNote", message: "All tracks in a single BIN file" }),
+  "ui.extract.splitBin": msg({ id: "ui.extract.splitBin", message: "One BIN file per track" }),
+  "ui.extract.splitBinNote": msg({ id: "ui.extract.splitBinNote", message: "A separate BIN file for each track" }),
   "ui.drop.inputHandling": msg({ id: "ui.drop.inputHandling", message: "How files are opened" }),
   "ui.drop.inputs": msg({ id: "ui.drop.inputs", message: "Inputs" }),
   "ui.identifyDrawer.archiveMember": msg({ id: "ui.identifyDrawer.archiveMember", message: "Archive member" }),

@@ -15,9 +15,13 @@ declare module "virtual:rom-weaver-docs" {
     description: string;
     /** `false` when the source is not tracked in git, so GitHub has no file to edit. */
     editable?: false;
+    /** For a translation, the slug of the English guide it translates. */
+    englishSlug?: string;
     /** Shelf this guide sits on, from the folder it lives in under `docs/`. */
     group: string;
     label: string;
+    /** BCP 47 language of a translation; absent for the English original. */
+    locale?: string;
     sections: readonly DocSection[];
     slug: string;
     source: string;
