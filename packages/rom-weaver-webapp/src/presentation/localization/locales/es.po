@@ -1570,6 +1570,11 @@ msgstr "Guía de sumas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.sourceInfo.noMatch"
+msgstr "La suma de comprobación no coincide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.checksumming"
 msgstr "Calculando sumas de verificación"
 
@@ -3930,16 +3935,6 @@ msgstr "Ninguna línea coincide con «{q}»"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identifyDrawer.unidentified"
-msgstr "Sin coincidencia"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.sourceInfo.noMatch"
-msgstr "No coincide"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.noMatchTitle"
 msgstr "Sin coincidencia."
 
@@ -5377,6 +5372,11 @@ msgstr "Base de datos ROM: {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerHandling"
 msgstr "Gestión de la cabecera de la ROM antes de aplicar el parche"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identifyDrawer.unidentified"
+msgstr "ROM no identificada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

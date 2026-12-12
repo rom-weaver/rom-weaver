@@ -1570,6 +1570,11 @@ msgstr "Checksum guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.sourceInfo.noMatch"
+msgstr "Checksum mismatch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.checksumming"
 msgstr "Checksumming"
 
@@ -3930,16 +3935,6 @@ msgstr "No lines match “{q}”"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identifyDrawer.unidentified"
-msgstr "No match"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.sourceInfo.noMatch"
-msgstr "No match"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.noMatchTitle"
 msgstr "No match."
 
@@ -5377,6 +5372,11 @@ msgstr "ROM database: {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerHandling"
 msgstr "ROM header handling before patching"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identifyDrawer.unidentified"
+msgstr "ROM not identified"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -950,7 +950,7 @@ test("the phone dock lands inside the first phone screen with an empty bench", a
   // bottom edge, so it is always on screen - what has to hold is that the hero
   // does not grow behind it.
   //
-  // Only viewports tall enough to clear the hero's 300px min-height are checked.
+  // Only viewports tall enough to clear the hero's 260px min-height are checked.
   // Below roughly 575px of svh that floor wins over the budget on purpose - a
   // hero sized to the leftover space there would be too small to aim at - and
   // the page is meant to scroll.
@@ -1730,30 +1730,28 @@ test("Support and its Find result open the support dialog with three new-tab lin
   await closeDialog();
 });
 
-test("the phone header carries the desktop tools, and Menu carries every destination", async () => {
+test("the phone header carries only status and Settings, and Menu carries every destination", async () => {
   await page.viewport(390, 844);
   mountWebappRoot();
 
   await expect.poll(() => document.querySelector(".shell-head-tools")).toBeTruthy();
-  // The footer is gone; the phone header carries the same tools as the desktop top bar.
+  // The footer is gone; project links, theme and accent live in the Menu sheet.
   expect(document.querySelector(".site-footer")).toBeNull();
   const tiles = [...document.querySelectorAll(".shell-head-tools .tool")];
   expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
-    "View source on GitHub",
-    "Support the project",
     document.querySelector(".desktop-runtime .sub-status").getAttribute("aria-label"),
-    "Theme: Match system",
-    "Accent: Madder",
     "Settings",
   ]);
-  expect(document.querySelector('.shell-head-tools [aria-label="Docs"]')).toBeNull();
   for (const tile of tiles) expect(getComputedStyle(tile).display).not.toBe("none");
-  for (const [label, href] of [
-    ["View source on GitHub", "https://github.com/rom-weaver/rom-weaver/"],
-    ["Support the project", "/docs/support"],
-  ]) {
-    expect(tiles.find((tile) => tile.getAttribute("aria-label") === label).getAttribute("href")).toBe(href);
-  }
+  for (const tile of tiles) expect(tile.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+
+  await page.viewport(1280, 900);
+});
+
+test("the phone Menu carries every destination, the project links, and the appearance tools", async () => {
+  await page.viewport(390, 844);
+  mountWebappRoot();
+  await expect.poll(() => document.querySelector(".shell-head-tools")).toBeTruthy();
 
   await openMenuSheet();
   for (const name of [
@@ -1768,10 +1766,7 @@ test("the phone header carries the desktop tools, and Menu carries every destina
   ]) {
     expect(navRow(name, ".menu-sheet")).toBeTruthy();
   }
-  // Theme and accent stay in the header.
-  for (const name of ["Theme", "Accent"]) {
-    expect(navRow(name, ".menu-sheet")).toBeFalsy();
-  }
+  for (const name of ["Theme", "Accent"]) expect(navRow(name, ".menu-sheet")).toBeTruthy();
   expect(document.querySelector(".phone-runtime .sub-status-text").textContent).toBe(
     document.querySelector(".desktop-runtime .sub-status-text").textContent,
   );
@@ -1788,7 +1783,7 @@ test("the phone header carries the desktop tools, and Menu carries every destina
     expect(getComputedStyle(row).color).toBe(neutral);
   }
 
-  document.querySelector(".shell-head-tools .accent-tool").click();
+  document.querySelector(".menu-sheet .accent-tool").click();
   await expect.element(page.getByRole("radiogroup", { name: "Accent" })).toBeInTheDocument();
 
   const buildTag = document.querySelector(".build-tag");

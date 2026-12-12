@@ -96,7 +96,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.identifyDrawer.standard": msg({ id: "ui.identifyDrawer.standard", message: "Standard" }),
   "ui.identifyDrawer.system": msg({ id: "ui.identifyDrawer.system", message: "System" }),
   "ui.identifyDrawer.unexpected": msg({ id: "ui.identifyDrawer.unexpected", message: "Unexpected" }),
-  "ui.identifyDrawer.unidentified": msg({ id: "ui.identifyDrawer.unidentified", message: "No match" }),
+  "ui.identifyDrawer.unidentified": msg({ id: "ui.identifyDrawer.unidentified", message: "ROM not identified" }),
   "ui.identifyDrawer.unsupported": msg({
     id: "ui.identifyDrawer.unsupported",
     message: "The identification data does not support this input.",
@@ -194,7 +194,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Hide {count} more {count, plural, one {variant} other {variants}}",
   }),
   "ui.sourceInfo.identifyData": msg({ id: "ui.sourceInfo.identifyData", message: "identify data" }),
-  "ui.sourceInfo.noMatch": msg({ id: "ui.sourceInfo.noMatch", message: "No match" }),
+  "ui.sourceInfo.noMatch": msg({ id: "ui.sourceInfo.noMatch", message: "Checksum mismatch" }),
   "ui.sourceInfo.overlap": msg({ id: "ui.sourceInfo.overlap", message: "OVERLAP" }),
   "ui.sourceInfo.showVariants": msg({
     id: "ui.sourceInfo.showVariants",

@@ -66,7 +66,7 @@ describe("RomInputPanels view detail", () => {
       </RomWeaverSettingsProvider>,
     );
     expect(container.querySelector(".cks-head")?.textContent).toContain("Title lookup unavailable");
-    expect(container.querySelector(".cks-head")?.textContent).not.toContain("No match");
+    expect(container.querySelector(".cks-head")?.textContent).not.toContain("ROM not identified");
   });
 
   it("shows a structured identification condition and its hint in simple view", () => {
@@ -81,11 +81,24 @@ describe("RomInputPanels view detail", () => {
     );
     const checks = container.querySelector(".cks-head")?.textContent || "";
     expect(checks).toContain("Database required");
-    expect(checks).not.toContain("No match");
+    expect(checks).not.toContain("ROM not identified");
     expect(container.querySelector(".identify-drawer-condition")?.textContent).toContain(
       "needs the Sony PlayStation database",
     );
     expect(container.querySelector(".identify-drawer")).toBeNull();
+  });
+
+  it("keeps the Checks drawer open in simple view while it carries an identification hint", () => {
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ detailedViewEnabled: false }}>
+        <RomInputPanels
+          identification={databaseRequiredIdentification}
+          info={{ bytes: 4, checksums: { crc32: "1234abcd" }, openFollowsView: true }}
+          platformTag="PSX"
+        />
+      </RomWeaverSettingsProvider>,
+    );
+    expect(container.querySelector(".cks")?.classList.contains("is-open")).toBe(true);
   });
 
   it("hides the prior identification condition while a new lookup is pending", () => {
@@ -103,5 +116,27 @@ describe("RomInputPanels view detail", () => {
     expect(checks).toContain("Identifying");
     expect(checks).not.toContain("Database required");
     expect(container.querySelector(".identify-drawer-condition")).toBeNull();
+  });
+
+  it("opens the Checks drawer in detailed view only, unless the reader chose", () => {
+    const open = (detailedViewEnabled: boolean, expanded?: boolean) => {
+      const { container } = render(
+        <RomWeaverSettingsProvider settings={{ detailedViewEnabled }}>
+          <RomInputPanels
+            info={{
+              bytes: 4,
+              checksums: { crc32: "1234abcd" },
+              ...(expanded === undefined ? {} : { open: expanded }),
+              openFollowsView: true,
+            }}
+          />
+        </RomWeaverSettingsProvider>,
+      );
+      return container.querySelector(".cks")?.classList.contains("is-open");
+    };
+    expect(open(false)).toBe(false);
+    expect(open(true)).toBe(true);
+    expect(open(false, true)).toBe(true);
+    expect(open(true, false)).toBe(false);
   });
 });

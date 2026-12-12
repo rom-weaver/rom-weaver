@@ -875,14 +875,6 @@
   gap: 0;
   align-items: center;
 }
-.rw-app .phone-project-tools {
-  display: contents;
-}
-.rw-app .shell-head-tools > .tool-separator {
-  align-self: center;
-  block-size: 24px;
-  background: var(--seam-strong);
-}
 /* Project links stay left of the separator; browser status and controls stay
    together on its right in both layouts. */
 .rw-app .tool-separator {
@@ -1578,34 +1570,8 @@
     display: block;
   }
   @media (max-width: 449px) {
-    .rw-app .shell-head-tools {
-      gap: 0;
-    }
     .rw-app .brand-word {
       font-size: 1.2rem;
-    }
-    .rw-app .shell-head-tools > .tool-separator {
-      margin-inline: 2px;
-    }
-  }
-  @media (max-width: 599px) {
-    .rw-app .shell-head-tools .tool {
-      width: 32px;
-      height: 44px;
-    }
-  }
-  @media (max-width: 449px) {
-    .rw-app .shell-head-tools .tool {
-      width: 28px;
-    }
-  }
-  @media (min-width: 400px) and (max-width: 599px) {
-    .rw-app .shell-head-tools {
-      gap: 2px;
-    }
-    .rw-app .shell-head-tools .tool {
-      width: 32px;
-      height: 40px;
     }
   }
   @media (max-width: 389px) {
@@ -1618,9 +1584,6 @@
     }
     .rw-app .brand-mark {
       width: 32px;
-    }
-    .rw-app .shell-head-tools .tool {
-      width: 28px;
     }
   }
   @media (max-width: 359px) {
@@ -1635,9 +1598,6 @@
     }
     .rw-app .brand-word {
       font-size: 1.08rem;
-    }
-    .rw-app .shell-head-tools .tool {
-      width: 24px;
     }
   }
   /* The trailing pair would paint its tooltip past the window edge and give
