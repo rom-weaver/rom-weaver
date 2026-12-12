@@ -243,8 +243,9 @@ export const renderRomInputRow = (
           // Also while staging: the weave already declares these, so they reserve their own group
           // (and read) before the hashes land instead of appearing with them.
           ...(expected ? { expected } : {}),
-          onToggle: () => ui.toggleRomInputChecksums?.(romInput.id),
+          onToggle: (open: boolean) => ui.toggleRomInputChecksums?.(romInput.id, open),
           open: staging ? true : romInput.info.checksumsExpanded,
+          openFollowsView: true,
           pending: staging ? pendingGroups : undefined,
           timing: staging ? undefined : checksumTimingLabel(romInput.info.checksumTiming, localizer),
           trim: staging ? undefined : romInput.info.romProbe?.trim,

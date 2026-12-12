@@ -21,7 +21,6 @@ const createRomInputRow = (
   id: partial.id,
   info: {
     archiveName: "",
-    checksumsExpanded: true,
     checksumTiming: "",
     crc32: "",
     fileName: "",

@@ -45,7 +45,9 @@ type RomInputInfoState = {
   romProbe?: ChecksumRomProbe;
   romType?: RomTypeTag;
   validationPhase: string;
-  checksumsExpanded: boolean;
+  /** The reader's own choice for the ROM Checks drawer; unset follows the view mode
+   * (collapsed in Simple, expanded in Detailed). */
+  checksumsExpanded?: boolean | undefined;
   checksumTiming: string;
 };
 
