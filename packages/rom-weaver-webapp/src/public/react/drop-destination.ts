@@ -208,6 +208,7 @@ type ConversionDestination = "compress" | "extract";
 const COMPRESSED_DISC_NAME = /\.(?:chd|rvz)$/i;
 const ISO_NAME = /\.iso$/i;
 const CUE_NAME = /\.cue$/i;
+const DISC_FILE_NAME = /\.(?:bin|cue|gdi|iso)$/i;
 
 /** Whether every track a cue sheet names was dropped with it and nothing else came along. */
 const isCompleteCueDisc = async (files: readonly File[], readText: (file: File) => Promise<string>) => {
@@ -263,6 +264,10 @@ const planRoutedDrop = async (
   const hasDestination = destinations.length > 0;
   if (guideDestination && conversion === guideDestination) {
     return { conversion, entries, hasDestination, openView: guideDestination };
+  }
+  // Disc files that are not yet a whole disc still open Compress there, which says what is missing.
+  if (guideDestination === "compress" && files.length > 0 && files.every((file) => DISC_FILE_NAME.test(file.name))) {
+    return { conversion, entries, hasDestination: true, openView: guideDestination };
   }
   const isUsableOnly =
     only &&

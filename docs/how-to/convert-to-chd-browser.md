@@ -15,11 +15,11 @@ Compress ISO or BIN/CUE disc images to CHD locally in your browser. Use this CHD
 
 ## Add the disc
 
-1. Open [Compress](https://rom-weaver.com/compress-files).
+1. Open [Compress](https://rom-weaver.com/compress-files?output=chd).
 2. Add the `.iso`, or add the `.cue` or `.gdi` sheet with every referenced track file.
 3. Keep only that disc's files in **Inputs**.
 
-On this page, **Choose an ISO or CUE/BIN disc** or a drop opens Compress with an ISO, or a cue sheet and every track it names.
+On this page, choosing or dropping an ISO, or a cue sheet with every track it names, opens Compress. **CHD** is selected once the files can make one. The same holds when you open Compress from this page's links. A different **Output** choice of yours is kept. A single `.bin` also opens Compress, which asks for its `.cue` sheet and every other track. **CHD** is selected once they are all added.
 
 Add a DVD-style ISO alone. For a CD, if `disc.cue` names `track01.bin` and `track02.bin`, add all three, including audio tracks. Keep filenames unchanged: the cue sheet names and orders them. Renaming BIN to ISO does not convert sectors. With a single `.iso`, **CHD** appears in **Output** only when the file's size is a whole number of 2048- or 2352-byte sectors. With a single `.bin`, it also needs the [content check](../reference/formats.md#container-and-compression-formats) that marks a CD image. A cartridge `.bin` of a sector-aligned size gets only **ZIP** and **7z**. With a cue sheet, **CHD** is missing if you add a second sheet, an extra file the sheet does not name, or tracks with the same base name. An unaligned GameCube or Wii `.iso` (such as a trimmed disc) still offers **RVZ**, which skips size checks. Other unaligned `.iso` files offer only **ZIP** and **7z**.
 

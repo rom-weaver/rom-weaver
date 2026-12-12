@@ -405,6 +405,11 @@ msgstr "Dass ein Spiel startet, beweist nicht, dass es genau die ROM ist, die ei
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.addCueSheet"
+msgstr "Eine einzelne .bin ist nur ein Track einer Disc. Füge das .cue-Sheet und alle genannten Tracks hinzu. Dann wird {format} ausgewählt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.identifyBody2"
 msgstr "Ein Treffer zeigt den erfassten Spielnamen, die Region und die Revision, sodass du erkennst, ob du die Version hast, die ein Patch oder eine Anleitung verlangt."
 

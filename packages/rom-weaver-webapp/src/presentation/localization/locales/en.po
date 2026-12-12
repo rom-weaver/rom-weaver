@@ -405,6 +405,11 @@ msgstr "A game that starts is not proof that it is the exact ROM a patch needs; 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.addCueSheet"
+msgstr "A lone .bin is one track of a disc. Add its .cue sheet and every track it names. {format} is selected once they are all in."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.identifyBody2"
 msgstr "A match shows the recorded game name, region, and revision, so you can tell whether you have the release a patch or guide asks for."
 

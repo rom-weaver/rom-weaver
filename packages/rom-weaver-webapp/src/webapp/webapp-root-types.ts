@@ -1,4 +1,4 @@
-import type { CreatorMode } from "./app-routes.ts";
+import type { CreatorMode, RequestedOutput } from "./app-routes.ts";
 import type { WORKFLOW_ENTRY_ROUTES } from "./workflow-seo.mjs";
 import type { PageUpdateState } from "./page-update-state.ts";
 import type { GuidedSample } from "../public/react/guided-sample-start.ts";
@@ -36,6 +36,8 @@ type WebappRootProps = {
   workflowEntry?: keyof typeof WORKFLOW_ENTRY_ROUTES | null;
   /** A `?mode=` request for Create; switching to another tab drops it from the URL. */
   creatorMode?: CreatorMode | null;
+  /** A `?output=` request for Compress; held until the reader leaves Compress. */
+  requestedOutput?: RequestedOutput | null;
   /** Render the normal app chrome with a not-found workbench. */
   notFound?: boolean;
   state: {
