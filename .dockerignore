@@ -50,6 +50,8 @@ docs/*
 !docs/tutorials/**
 !docs/how-to
 !docs/how-to/**
+!docs/pt-br
+!docs/pt-br/**
 !docs/explanation
 !docs/explanation/**
 !docs/hosting
