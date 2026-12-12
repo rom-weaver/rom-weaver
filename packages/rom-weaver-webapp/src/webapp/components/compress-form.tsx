@@ -169,23 +169,23 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   }, [files]);
 
   useEffect(() => {
-    if (requestedFormat) setWantedFormat(requestedFormat);
+    setWantedFormat(requestedFormat ?? null);
   }, [requestedFormat]);
 
   useEffect(() => {
-    if (!wantedFormat || inputInfo?.files !== files || needsSheet) return;
+    if (!wantedFormat || opening || inputInfo?.files !== files || needsSheet) return;
     if (!inputInfo.formats.some((value) => value === wantedFormat)) return;
     setSelectedFormat(wantedFormat);
     setWantedFormat(null);
-  }, [files, inputInfo, needsSheet, wantedFormat]);
+  }, [files, inputInfo, needsSheet, opening, wantedFormat]);
 
   useEffect(() => {
     if (!pageDrop || pageDrop.id === handledDropRef.current) return;
     handledDropRef.current = pageDrop.id;
-    if (pageDrop.requestedFormat) setWantedFormat(pageDrop.requestedFormat);
+    if (pageDrop.requestedFormat && !disabled) setWantedFormat(pageDrop.requestedFormat);
     stageFiles(pageDrop.files);
     pageDrop.onConsumed?.();
-  }, [pageDrop, stageFiles]);
+  }, [disabled, pageDrop, stageFiles]);
 
   useEffect(() => {
     onSessionChange?.(files.length > 0 || opening || !!output);

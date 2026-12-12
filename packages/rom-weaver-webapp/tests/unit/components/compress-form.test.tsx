@@ -223,6 +223,14 @@ describe("CompressForm", () => {
       expect(formatSelect().value).toBe("zip");
     });
 
+    it("forgets a link request when it goes away, so a later ordinary entry keeps the default", async () => {
+      const { rerender } = render(<CompressForm requestedFormat="chd" />);
+      rerender(<CompressForm />);
+      addFiles([new File([new Uint8Array(2048)], "disc.iso")]);
+      await ready();
+      expect(formatSelect().value).toBe("zip");
+    });
+
     it("keeps the default for an ordinary Compress entry", async () => {
       render(<CompressForm pageDrop={{ id: 1, files: [new File([new Uint8Array(2048)], "disc.iso")] }} />);
       await ready();
@@ -233,21 +241,21 @@ describe("CompressForm", () => {
       const track = new File([new Uint8Array(2352)], "track01.bin");
       render(<CompressForm pageDrop={{ id: 1, files: [track], requestedFormat: "chd" }} />);
       await ready();
-      expect(await screen.findByText(/Add its matching \.cue sheet/)).toBeTruthy();
+      expect(await screen.findByText(/Add its \.cue sheet/)).toBeTruthy();
       expect(formatSelect().value).toBe("zip");
       addFiles([cue("track01.bin")]);
       await ready();
       await waitFor(() => expect(formatSelect().value).toBe("chd"));
-      expect(screen.queryByText(/Add its matching \.cue sheet/)).toBeNull();
+      expect(screen.queryByText(/Add its \.cue sheet/)).toBeNull();
     });
 
     it("stops waiting for the cue sheet once the reader picks a format", async () => {
       const track = new File([new Uint8Array(2352)], "track01.bin");
       render(<CompressForm pageDrop={{ id: 1, files: [track], requestedFormat: "chd" }} />);
       await ready();
-      await screen.findByText(/Add its matching \.cue sheet/);
+      await screen.findByText(/Add its \.cue sheet/);
       fireEvent.change(formatSelect(), { target: { value: "7z" } });
-      expect(screen.queryByText(/Add its matching \.cue sheet/)).toBeNull();
+      expect(screen.queryByText(/Add its \.cue sheet/)).toBeNull();
       addFiles([cue("track01.bin")]);
       await ready();
       expect(formatSelect().value).toBe("7z");

@@ -228,7 +228,9 @@ describe("planRoutedDrop", () => {
     expect((await planRoutedDrop([file("t1.bin")], "compress")).openView).toBe("compress");
     expect((await planRoutedDrop([file("t1.bin")])).openView).not.toBe("compress");
     expect((await planRoutedDrop([file("t1.bin")], "extract")).openView).not.toBe("compress");
-    expect((await planRoutedDrop([file("t1.bin"), file("t2.bin")], "compress")).openView).not.toBe("compress");
+    expect((await planRoutedDrop([file("T1.BIN"), file("t2.bin")], "compress")).openView).toBe("compress");
+    expect((await planRoutedDrop([file("disc.cue")], "compress")).openView).toBe("compress");
+    expect((await planRoutedDrop([file("t1.bin"), file("a.sfc")], "compress")).openView).not.toBe("compress");
   });
 
   it("still opens a lone ordinary ROM's only destination directly", async () => {

@@ -996,6 +996,12 @@ Fixture description.
     expect(onSelectTab).toHaveBeenCalledWith("trim");
   });
 
+  it("keeps the CHD request on the footer's Compress row of the Convert to CHD guide", () => {
+    render(<DocsPage active onSelectTab={vi.fn()} slug="docs/convert-to-chd" />);
+    const footerTool = document.querySelector(".docs-footer .related-row-tool");
+    expect(footerTool?.getAttribute("href")).toBe("/compress-files?output=chd");
+  });
+
   it.each([
     ["docs/apply-rom-patches", "patcher", "/apply-rom-patches", "Apply ROM patches"],
     ["docs/create-rom-patches", "creator", "/create-rom-patch?mode=rom", "Create ROM patches"],

@@ -406,7 +406,7 @@ msgstr "A game that starts is not proof that it is the exact ROM a patch needs; 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.addCueSheet"
-msgstr "A lone .bin is one track of a disc. Add its matching .cue sheet and every other track file it names, and {format} is selected once the sheet is in."
+msgstr "A lone .bin is one track of a disc. Add its .cue sheet and every track it names. {format} is selected once they are all in."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

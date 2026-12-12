@@ -715,7 +715,7 @@ const renderWebappRoot = (): undefined => {
     workflowEntry: readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH),
     // The prerendered shell cannot know the query; the render after hydration applies it.
     creatorMode: shouldHydrate ? null : pendingCreatorMode,
-    requestedOutput: shouldHydrate ? null : pendingRequestedOutput,
+    requestedOutput: shouldHydrate || pageResetKey > 0 ? null : pendingRequestedOutput,
     notFound: isNotFoundPage,
     pageUpdate: getPageUpdateState({ ready: !shouldHydrate && isPageUpdateReady() }),
     serviceWorkerCache,

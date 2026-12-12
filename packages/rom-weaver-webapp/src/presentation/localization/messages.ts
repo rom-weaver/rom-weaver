@@ -40,7 +40,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.compress.addCueSheet": msg({
     id: "ui.compress.addCueSheet",
     message:
-      "A lone .bin is one track of a disc. Add its matching .cue sheet and every other track file it names, and {format} is selected once the sheet is in.",
+      "A lone .bin is one track of a disc. Add its .cue sheet and every track it names. {format} is selected once they are all in.",
   }),
   "ui.compress.running": msg({ id: "ui.compress.running", message: "Compressing files…" }),
   "ui.compress.rvzNeedsDisc": msg({

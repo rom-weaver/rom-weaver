@@ -105,13 +105,15 @@ const readCreatorModeFromSearch = (search: string): CreatorMode | null => {
 const appendCreatorMode = (href: string, mode: CreatorMode | undefined): string =>
   mode ? `${href}?mode=${mode}` : href;
 
-/** Drops `mode` from a raw query string; URLSearchParams would re-encode the other values. */
-const removeCreatorModeFromSearch = (search: string): string =>
+/** Drops one key from a raw query string; URLSearchParams would re-encode the other values. */
+const removeQueryKey = (search: string, key: string): string =>
   search
     .replace(/^\?/u, "")
     .split("&")
-    .filter((part) => part !== "mode" && !part.startsWith("mode="))
+    .filter((part) => part !== key && !part.startsWith(`${key}=`))
     .join("&");
+
+const removeCreatorModeFromSearch = (search: string): string => removeQueryKey(search, "mode");
 
 type RequestedOutput = "chd";
 
@@ -120,15 +122,9 @@ const readRequestedOutputFromSearch = (search: string): RequestedOutput | null =
   new URLSearchParams(search).get("output") === "chd" ? "chd" : null;
 
 const appendRequestedOutput = (href: string, output: RequestedOutput | undefined): string =>
-  output ? `${href}?output=${output}` : href;
+  output ? `${href}${href.includes("?") ? "&" : "?"}output=${output}` : href;
 
-/** Drops `output` from a raw query string; URLSearchParams would re-encode the other values. */
-const removeRequestedOutputFromSearch = (search: string): string =>
-  search
-    .replace(/^\?/u, "")
-    .split("&")
-    .filter((part) => part !== "output" && !part.startsWith("output="))
-    .join("&");
+const removeRequestedOutputFromSearch = (search: string): string => removeQueryKey(search, "output");
 
 /** Views that stay behind the alpha-tools setting. None right now. */
 const ALPHA_WORKFLOW_VIEWS: ReadonlySet<WebappView> = new Set(Object.keys(ALPHA_WORKFLOW_ROUTES) as WebappView[]);

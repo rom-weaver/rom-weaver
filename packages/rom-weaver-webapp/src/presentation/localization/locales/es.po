@@ -406,7 +406,7 @@ msgstr "Que un juego arranque no demuestra que sea la ROM exacta que necesita un
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.addCueSheet"
-msgstr "Un .bin suelto es una sola pista de un disco. Añade su hoja .cue y todos los demás archivos de pista que nombra, y se seleccionará {format}."
+msgstr "Un .bin suelto es una sola pista de un disco. Añade su hoja .cue y todas las pistas que nombra. Entonces se seleccionará {format}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

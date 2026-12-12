@@ -406,7 +406,7 @@ msgstr "Dass ein Spiel startet, beweist nicht, dass es genau die ROM ist, die ei
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.addCueSheet"
-msgstr "Eine einzelne .bin ist nur ein Track einer Disc. Füge das passende .cue-Sheet und alle weiteren Track-Dateien hinzu, die es nennt; danach wird {format} ausgewählt."
+msgstr "Eine einzelne .bin ist nur ein Track einer Disc. Füge das .cue-Sheet und alle genannten Tracks hinzu. Dann wird {format} ausgewählt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -46,7 +46,7 @@ const RelatedStrip = ({ entryKey, onSelectTab }: RelatedStripProps) => {
           );
           return (
             <li data-alpha={ALPHA_WORKFLOW_VIEWS.has(tool.view) ? "true" : undefined} key={tool.view}>
-              {tool.entry || tool.mode ? (
+              {tool.entry || tool.mode || tool.output ? (
                 <a
                   className="related-row related-row-tool"
                   href={appendRequestedOutput(
