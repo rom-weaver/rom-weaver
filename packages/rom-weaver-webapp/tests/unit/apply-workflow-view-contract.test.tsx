@@ -262,6 +262,27 @@ describe("checksum mismatch recovery", () => {
   });
 });
 
+describe("ROM checks drawer default", () => {
+  const drawerOpen = (detailedViewEnabled: boolean) => {
+    const ui = createEmptyPatcherUiState();
+    const row = romRow("game.bin");
+    delete (row.info as { checksumsExpanded?: boolean }).checksumsExpanded;
+    ui.romInputs = [row];
+    const { container } = renderView({
+      patches: [patchItem("fix.ips")],
+      settings: { detailedViewEnabled },
+      ui,
+    });
+    const romChecks = container.querySelector(".cks:not(.extract-d, .patch-checks, .optsblock)");
+    return romChecks?.classList.contains("is-open");
+  };
+
+  it("follows the view until the reader toggles it", () => {
+    expect(drawerOpen(false)).toBe(false);
+    expect(drawerOpen(true)).toBe(true);
+  });
+});
+
 describe("apply workflow view - empty bench", () => {
   beforeEach(() => window.history.replaceState(null, "", "/apply-patch"));
   afterEach(() => vi.unstubAllGlobals());
