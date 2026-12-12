@@ -25,6 +25,9 @@ import {
   matchAppRoute,
   readAppBaseUrl,
   readCreatorModeFromSearch,
+  readRequestedOutputFromSearch,
+  removeRequestedOutputFromSearch,
+  type RequestedOutput,
   removeCreatorModeFromSearch,
 } from "./app-routes.ts";
 import { readWorkflowEntryFromPathname } from "./workflow-seo.mjs";
@@ -294,6 +297,25 @@ const dropCreatorModeFromUrl = () => {
   window.history.replaceState(window.history.state, "", url);
 };
 takeCreatorModeFromUrl();
+
+// `?output=chd` on a Compress URL follows the same one-shot rule as `?mode=`: it is held until the
+// reader leaves Compress and leaves the address bar once a render hands it to the root.
+let pendingRequestedOutput: RequestedOutput | null = null;
+let requestedOutputInUrl = false;
+const takeRequestedOutputFromUrl = () => {
+  const output = readRequestedOutputFromSearch(window.location.search);
+  if (!output || matchAppRoute() !== "compress") return;
+  pendingRequestedOutput = output;
+  requestedOutputInUrl = true;
+};
+const dropRequestedOutputFromUrl = () => {
+  if (!requestedOutputInUrl) return;
+  requestedOutputInUrl = false;
+  const url = new URL(window.location.href);
+  url.search = removeRequestedOutputFromSearch(url.search);
+  window.history.replaceState(window.history.state, "", url);
+};
+takeRequestedOutputFromUrl();
 // The view the served document was prerendered as. Dev serves unstamped documents, which follow the route.
 const servedDocumentView: WebappView =
   (document.documentElement.dataset.view as WebappView | undefined) ?? matchAppRoute() ?? "home";
@@ -561,6 +583,8 @@ const renderWebappRoot = (): undefined => {
   const state = webappController.getState();
   if (state.currentView !== "creator") pendingCreatorMode = null;
   if (!shouldHydrate) dropCreatorModeFromUrl();
+  if (state.currentView !== "compress") pendingRequestedOutput = null;
+  if (!shouldHydrate) dropRequestedOutputFromUrl();
   const hydrationSettings = shouldHydrate
     ? {
         ...getDefaultSettings(),
@@ -691,6 +715,7 @@ const renderWebappRoot = (): undefined => {
     workflowEntry: readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH),
     // The prerendered shell cannot know the query; the render after hydration applies it.
     creatorMode: shouldHydrate ? null : pendingCreatorMode,
+    requestedOutput: shouldHydrate ? null : pendingRequestedOutput,
     notFound: isNotFoundPage,
     pageUpdate: getPageUpdateState({ ready: !shouldHydrate && isPageUpdateReady() }),
     serviceWorkerCache,
@@ -806,6 +831,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
     event.preventDefault();
     window.history.pushState(window.history.state, "", url);
     takeCreatorModeFromUrl();
+    takeRequestedOutputFromUrl();
     syncRouteFromUrl(() => {
       if (url.hash) {
         const target = document.getElementById(decodeURIComponent(url.hash.slice(1)));

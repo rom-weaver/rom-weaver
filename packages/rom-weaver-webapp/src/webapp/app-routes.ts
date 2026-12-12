@@ -113,6 +113,23 @@ const removeCreatorModeFromSearch = (search: string): string =>
     .filter((part) => part !== "mode" && !part.startsWith("mode="))
     .join("&");
 
+type RequestedOutput = "chd";
+
+/** `?output=chd` asks Compress to select CHD once the added files can make one. */
+const readRequestedOutputFromSearch = (search: string): RequestedOutput | null =>
+  new URLSearchParams(search).get("output") === "chd" ? "chd" : null;
+
+const appendRequestedOutput = (href: string, output: RequestedOutput | undefined): string =>
+  output ? `${href}?output=${output}` : href;
+
+/** Drops `output` from a raw query string; URLSearchParams would re-encode the other values. */
+const removeRequestedOutputFromSearch = (search: string): string =>
+  search
+    .replace(/^\?/u, "")
+    .split("&")
+    .filter((part) => part !== "output" && !part.startsWith("output="))
+    .join("&");
+
 /** Views that stay behind the alpha-tools setting. None right now. */
 const ALPHA_WORKFLOW_VIEWS: ReadonlySet<WebappView> = new Set(Object.keys(ALPHA_WORKFLOW_ROUTES) as WebappView[]);
 
@@ -121,6 +138,10 @@ const BETA_WORKFLOW_VIEWS: ReadonlySet<WebappView> = new Set<WebappView>(["save-
 
 export {
   appendCreatorMode,
+  appendRequestedOutput,
+  readRequestedOutputFromSearch,
+  removeRequestedOutputFromSearch,
+  type RequestedOutput,
   ALPHA_WORKFLOW_VIEWS,
   BETA_WORKFLOW_VIEWS,
   appPathHref,

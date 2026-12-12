@@ -16,6 +16,8 @@ type PageFileDrop = {
   onConsumed?: () => void;
   files: File[];
   id: number;
+  /** The container the drop asks Compress to select once its files can make one. */
+  requestedFormat?: string;
 };
 type StartupState = {
   status: "loading" | "ready" | "error";

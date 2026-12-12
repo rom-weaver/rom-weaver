@@ -405,6 +405,11 @@ msgstr "Que un juego arranque no demuestra que sea la ROM exacta que necesita un
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.addCueSheet"
+msgstr "Un .bin suelto es una sola pista de un disco. Añade su hoja .cue y todos los demás archivos de pista que nombra, y se seleccionará {format}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.identifyBody2"
 msgstr "Una coincidencia muestra el nombre del juego, la región y la revisión registrados, para que sepas si tienes la versión que pide un parche o una guía."
 

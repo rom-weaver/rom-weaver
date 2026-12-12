@@ -37,6 +37,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.compress.reading": msg({ id: "ui.compress.reading", message: "Reading" }),
   "ui.compress.opening": msg({ id: "ui.compress.opening", message: "Extracting" }),
   "ui.compress.removeFile": msg({ id: "ui.compress.removeFile", message: "Remove {name}" }),
+  "ui.compress.addCueSheet": msg({
+    id: "ui.compress.addCueSheet",
+    message:
+      "A lone .bin is one track of a disc. Add its matching .cue sheet and every other track file it names, and {format} is selected once the sheet is in.",
+  }),
   "ui.compress.running": msg({ id: "ui.compress.running", message: "Compressing files…" }),
   "ui.compress.rvzNeedsDisc": msg({
     id: "ui.compress.rvzNeedsDisc",

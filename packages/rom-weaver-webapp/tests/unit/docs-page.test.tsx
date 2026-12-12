@@ -1003,7 +1003,7 @@ Fixture description.
     ["docs/identify-roms-browser", "identify", "/identify-rom", "Identify ROMs"],
     ["docs/search-rom-checksums", "identify", "/identify-rom", "Identify ROMs"],
     ["docs/checksum-roms-browser", "checksum", "/file-checksum", "Calculate ROM checksums"],
-    ["docs/convert-to-chd", "compress", "/compress-files", "Compress and convert ROMs"],
+    ["docs/convert-to-chd", "compress", "/compress-files?output=chd", "Compress and convert ROMs"],
     ["docs/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
     ["docs/test-roms", "test", "/play-rom", "Test ROMs"],
     ["docs/trim-roms-browser", "trim", "/trim-rom", "Trim ROMs"],

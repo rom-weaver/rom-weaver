@@ -961,6 +961,19 @@ describe("routing", () => {
     expect(latest().creatorMode).toBeNull();
   });
 
+  it("hands a requested output to the root once and takes it out of the address bar", async () => {
+    await loadWebapp({ url: "/compress-files?output=chd" });
+
+    expect(latest().requestedOutput).toBe("chd");
+    expect(window.location.search).toBe("");
+
+    latest().actions.onSelectView("patcher");
+    await flush();
+    latest().actions.onSelectView("compress");
+    await flush();
+    expect(latest().requestedOutput).toBeNull();
+  });
+
   it("keeps a Create mode in the address bar while the boot gate holds rendering", async () => {
     mocks.bootGated = true;
     try {

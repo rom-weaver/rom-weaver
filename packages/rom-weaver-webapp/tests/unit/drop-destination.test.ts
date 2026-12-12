@@ -224,6 +224,13 @@ describe("planRoutedDrop", () => {
     expect(routed).toMatchObject({ conversion: "extract", openView: null });
   });
 
+  it("opens Compress for a lone .bin track dropped on the Compress guide only", async () => {
+    expect((await planRoutedDrop([file("t1.bin")], "compress")).openView).toBe("compress");
+    expect((await planRoutedDrop([file("t1.bin")])).openView).not.toBe("compress");
+    expect((await planRoutedDrop([file("t1.bin")], "extract")).openView).not.toBe("compress");
+    expect((await planRoutedDrop([file("t1.bin"), file("t2.bin")], "compress")).openView).not.toBe("compress");
+  });
+
   it("still opens a lone ordinary ROM's only destination directly", async () => {
     const routed = await planRoutedDrop([file("a.sfc"), file("b.sfc"), file("c.sfc")]);
     expect(routed).toMatchObject({ conversion: null, openView: "creator" });

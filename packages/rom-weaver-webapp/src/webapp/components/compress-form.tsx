@@ -48,6 +48,8 @@ const CONTAINER_REJECTION_MESSAGES = {
 type CompressFormProps = {
   pageDrop?: PageFileDrop | null;
   onSessionChange?: (active: boolean) => void;
+  /** The container to select once the added files can make one; a manual choice cancels it. */
+  requestedFormat?: string;
   /** Hands the staged files to the Trim page; Compress cannot write an XISO, Trim can. */
   onUseFilesInTrim?: (files: File[]) => void;
 };
@@ -60,6 +62,8 @@ type InputInfo = {
   validated: ValidatedCompressInput | null;
 };
 const logger = createLogger("compress-form");
+const BIN_NAME = /\.bin$/i;
+const SHEET_NAME = /\.(?:cue|gdi)$/i;
 let browserRuntimeLoad: Promise<WorkflowRuntime> | undefined;
 // Staging shares one dynamic import of the runtime across file sets.
 const loadBrowserRuntime = (): Promise<WorkflowRuntime> => {
@@ -77,7 +81,7 @@ const disposeOutput = (output: PublicOutput | null) => {
   void output?.dispose().catch((cause: unknown) => logger.warn("Output cleanup failed", { cause }));
 };
 
-const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressFormProps) => {
+const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFormat }: CompressFormProps) => {
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
   const [stagedFiles, setStagedFiles] = useState<Array<{ file: File; id: number; sourceName?: string }>>([]);
@@ -85,6 +89,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
   const nextFileId = useRef(0);
   const [inputInfo, setInputInfo] = useState<InputInfo | null>(null);
   const [selectedFormat, setSelectedFormat] = useState<string>("");
+  const [wantedFormat, setWantedFormat] = useState<string | null>(requestedFormat ?? null);
   const [outputName, setOutputName] = useState("");
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [output, setOutput] = useState<PublicOutput | null>(null);
@@ -123,6 +128,10 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
   const name = outputName || generatedName;
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
 
+  // A lone track names no sheet, so the disc layout is unknown until its cue or gdi arrives.
+  const needsSheet =
+    files.some((file) => BIN_NAME.test(file.name)) && !files.some((file) => SHEET_NAME.test(file.name));
+
   const clearOutput = useCallback(() => {
     disposeOutput(outputRef.current);
     outputRef.current = null;
@@ -160,8 +169,20 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
   }, [files]);
 
   useEffect(() => {
+    if (requestedFormat) setWantedFormat(requestedFormat);
+  }, [requestedFormat]);
+
+  useEffect(() => {
+    if (!wantedFormat || inputInfo?.files !== files || needsSheet) return;
+    if (!inputInfo.formats.some((value) => value === wantedFormat)) return;
+    setSelectedFormat(wantedFormat);
+    setWantedFormat(null);
+  }, [files, inputInfo, needsSheet, wantedFormat]);
+
+  useEffect(() => {
     if (!pageDrop || pageDrop.id === handledDropRef.current) return;
     handledDropRef.current = pageDrop.id;
+    if (pageDrop.requestedFormat) setWantedFormat(pageDrop.requestedFormat);
     stageFiles(pageDrop.files);
     pageDrop.onConsumed?.();
   }, [pageDrop, stageFiles]);
@@ -417,6 +438,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
           }}
           onFormatChange={(value) => {
             clearOutput();
+            setWantedFormat(null);
             setSelectedFormat(value);
           }}
           title={localizer.message("ui.apply.outputOptions.output")}
@@ -432,6 +454,11 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
         sourceName={stagedFiles[0]?.sourceName}
         staging={staging}
       />
+      {wantedFormat && needsSheet && !staging ? (
+        <Notice level="info">
+          {localizer.message("ui.compress.addCueSheet", { format: wantedFormat.toUpperCase() })}
+        </Notice>
+      ) : null}
       {error ? (
         <Notice level="error" onDismiss={() => setError("")} onRetry={() => void run()}>
           {error}
