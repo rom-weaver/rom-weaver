@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { createFirstSampleAssets } from "../../packages/rom-weaver-webapp/scripts/first-sample-assets.mjs";
 import { platformConfig } from "../emulator-runtime/platform.mjs";
+import { describeBinary, readHeader } from "./binary-target.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -59,6 +60,19 @@ const digest = sha256(fs.readFileSync(archive));
 run(["emulator", "install", "--archive", archive, "--sha256", digest]);
 const installed = run(["emulator", "info"]);
 assert.equal(installed.details.platform, hostPlatform);
+// The runs below start only some cores, so check every runtime binary's architecture here.
+const cliBinary = describeBinary(readHeader(cli));
+assert.ok(cliBinary?.arch, `${cli} is not a recognized executable`);
+const runtimeDirectory = installed.details.runtime_dir;
+const manifest = JSON.parse(fs.readFileSync(path.join(runtimeDirectory, "manifest.json"), "utf8"));
+for (const relative of [manifest.retroarch.path, ...manifest.cores.map((core) => core.path)]) {
+  const binary = describeBinary(readHeader(path.join(runtimeDirectory, relative)));
+  assert.deepEqual(
+    [binary?.format, binary?.arch],
+    [cliBinary.format, cliBinary.arch],
+    `${relative} is built for the CLI's platform`,
+  );
+}
 const catalog = JSON.parse(
   fs.readFileSync(new URL("../emulator-runtime/sources.json", import.meta.url), "utf8"),
 );

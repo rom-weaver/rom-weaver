@@ -44,7 +44,7 @@ On macOS, use Xcode command-line tools and Homebrew's `cmake`, `make`, `gnu-tar`
 
 On Windows, build in an MSYS2 UCRT64 shell with GCC, CMake, Node, Python, NASM, and GNU make, tar, and coreutils. The result runs as a native Windows executable. Users do not need MSYS2 to install or run it.
 
-The build selects the current host architecture. It does not cross-compile runtime packages.
+The build selects the current host architecture. It does not cross-compile runtime packages directly. To build `darwin-x64` on Apple Silicon, run the build under Rosetta (`arch -x86_64 /bin/sh scripts/emulator-runtime/build.sh ...`), with x86_64 Node, x86_64 GNU make, universal CMake, and compiler wrappers that invoke native arm64 `clang -arch x86_64` first on `PATH`. An arm64 tool starts universal programs such as `uname` as arm64, while running `clang` natively avoids Rosetta compiler overhead. `emulator-runtime.yml` sets up this `PATH` for CI.
 
 ```sh
 root=$HOME/.cache/rom-weaver-emulator
