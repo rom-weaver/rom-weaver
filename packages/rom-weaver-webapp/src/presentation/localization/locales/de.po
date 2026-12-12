@@ -1955,6 +1955,11 @@ msgstr "Steuert, ob die gepatchte Ausgabe den Kopier-Header des ROMs enthält."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.convertAnother"
+msgstr "Weitere Disc konvertieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.compressBody2"
 msgstr "Wandle GameCube- und Wii-ISO-Images in RVZ um, das komprimierte Format von Dolphin, und verpacke Nintendo-3DS-ROMs als Z3DS. ZIP und 7z eignen sich für beliebige Dateien."
 

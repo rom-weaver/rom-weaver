@@ -1955,6 +1955,11 @@ msgstr "Controla si la salida parcheada conserva el encabezado de copiadora de l
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.convertAnother"
+msgstr "Convertir otro disco"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.compressBody2"
 msgstr "Convierte imágenes ISO de GameCube y Wii a RVZ, el formato comprimido que usa Dolphin, y empaqueta ROM de Nintendo 3DS como Z3DS. ZIP y 7z sirven para cualquier conjunto de archivos."
 

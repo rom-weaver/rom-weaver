@@ -54,6 +54,8 @@ ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc imag
 
 The format picker offers outputs that match the selected inputs. Renaming a filename extension does not convert its contents.
 
+After downloading a CHD or RVZ, select **Convert another disc**. Choose the next ISO or the CUE sheet and all its tracks together. Compress replaces the previous files and keeps compatible output settings. Cancelling the picker keeps the previous download available.
+
 Compress does not apply patches. Use [Apply](apply-rom-patches.md) when you need to change ROM contents.
 
 Only formats marked **Create** in the [container table](../reference/formats.md#container-and-compression-formats) can be output containers. A supported input is not necessarily a supported output.
