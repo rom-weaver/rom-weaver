@@ -16,7 +16,7 @@ import { sanitizeTypedOutputName } from "../lib/path-utils.ts";
 import { isAmbiguousDiscImageExtension, isLikelyDiscImageSize } from "../lib/compression/disc-image-policy.ts";
 import { ROM_SPECIFIC_DECOMPRESSION_INPUT_EXTENSIONS } from "../lib/compression/rom-specific-format-support.ts";
 import { createLogger } from "../lib/logging.ts";
-import { replaceCueFileReferences } from "../workers/protocol/cue-file-utils.ts";
+import { MAX_SHEET_BYTES, replaceCueFileReferences } from "../workers/protocol/cue-file-utils.ts";
 import { isArchiveFileName } from "../public/react/file-classification.ts";
 import type { WorkflowRuntime } from "../types/workflow-runtime-adapter.ts";
 import type {
@@ -267,8 +267,6 @@ const disposeOpenedOutputs = async (outputs: PublicOutput[]) => {
 // Each `File` is the disk-backed snapshot of its stored copy, so it is never read into memory. Entries
 // keep their base name so CUE references still match; entries that share a base name in different
 // folders take their folder path instead, or every compress run rejects them as duplicates.
-const MAX_SHEET_REWRITE_BYTES = 1024 * 1024;
-
 const resolveSheetReference = (cuePath: string, reference: string): string => {
   const folder = cuePath.split("/").slice(0, -1);
   const parts: string[] = [];
@@ -299,7 +297,7 @@ const rewriteSheetReferences = async (
   cuePath: string,
   resolveName: (path: string) => string | undefined,
 ): Promise<File> => {
-  if (cue.size > MAX_SHEET_REWRITE_BYTES) return cue;
+  if (cue.size > MAX_SHEET_BYTES) return cue;
   const text = decodeBytes(new Uint8Array(await cue.arrayBuffer()));
   let changed = false;
   const replaceReferences = /\.gdi$/i.test(cue.name) ? replaceGdiFileReferences : replaceCueFileReferences;

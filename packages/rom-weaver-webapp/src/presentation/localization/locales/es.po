@@ -1580,6 +1580,11 @@ msgstr "Calculando sumas de verificación…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseCompressedDisc"
+msgstr "Elegir un archivo CHD o RVZ"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.choose.game"
 msgstr "Elige un juego arriba."
 
@@ -1617,6 +1622,11 @@ msgstr "Elige una partida compatible para inspeccionar sus campos."
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.choose.system"
 msgstr "Elige un sistema arriba."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseDiscImage"
+msgstr "Elegir un disco ISO o CUE/BIN"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1955,8 +1965,18 @@ msgstr "Controla si la salida parcheada conserva el encabezado de copiadora de l
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.routeConvert"
+msgstr "Convertir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.compressBody2"
 msgstr "Convierte imágenes ISO de GameCube y Wii a RVZ, el formato comprimido que usa Dolphin, y empaqueta ROM de Nintendo 3DS como Z3DS. ZIP y 7z sirven para cualquier conjunto de archivos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.routeDiscBody"
+msgstr "Conviértelo o úsalo tal como está."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4232,6 +4252,16 @@ msgstr "Abrir carpeta del juego"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.openTest"
 msgstr "Abrir en la pestaña Prueba"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertCompress"
+msgstr "Ábrelo en Comprimir para escribir otro formato de disco."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertExtract"
+msgstr "Ábrelo en Extraer para descomprimirlo en archivos de disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7030,6 +7060,11 @@ msgstr "Paquete"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.routeDiscTitle"
+msgstr "¿Qué quieres hacer con este disco?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeRomTitle"
 msgstr "¿Qué quieres hacer con esta ROM?"
 
@@ -7197,6 +7232,11 @@ msgstr "Añadiste más de una ROM y además parches. Cada página usa solo una p
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchBody"
 msgstr "Añadiste ROMs sin ningún parche."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.convertPickHint"
+msgstr "También puedes soltarlo en esta página. Tu archivo se queda en tu dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

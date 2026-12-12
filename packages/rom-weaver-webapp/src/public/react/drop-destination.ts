@@ -1,5 +1,6 @@
 import { createLogger } from "../../lib/logging.ts";
 import { listDroppedArchiveEntryNames } from "../../lib/input/input-preparation-archive.ts";
+import { MAX_SHEET_BYTES, parseCueFile } from "../../workers/protocol/cue-file-utils.ts";
 import {
   classifyArchiveBucket,
   isArchiveFileName,
@@ -201,14 +202,88 @@ const readDropEntries = (
     }),
   );
 
+/** The tool that converts a dropped disc: Extract unpacks CHD/RVZ, Compress writes ISO or CUE/BIN discs. */
+type ConversionDestination = "compress" | "extract";
+
+const COMPRESSED_DISC_NAME = /\.(?:chd|rvz)$/i;
+const ISO_NAME = /\.iso$/i;
+const CUE_NAME = /\.cue$/i;
+
+/** Whether every track a cue sheet names was dropped with it and nothing else came along. */
+const isCompleteCueDisc = async (files: readonly File[], readText: (file: File) => Promise<string>) => {
+  const sheets = files.filter((file) => CUE_NAME.test(file.name));
+  const [sheet] = sheets;
+  if (!sheet || sheets.length !== 1 || sheet.size > MAX_SHEET_BYTES) return false;
+  const referenced = new Set(
+    parseCueFile(await readText(sheet)).files.map((entry) => baseName(entry.name).toLowerCase()),
+  );
+  const dropped = new Set(files.filter((file) => file !== sheet).map((file) => baseName(file.name).toLowerCase()));
+  return referenced.size > 0 && referenced.size === dropped.size && [...referenced].every((name) => dropped.has(name));
+};
+
+/**
+ * Where a drop converts: one CHD or RVZ goes to Extract, which opens a single file, and one ISO or one cue sheet with exactly
+ * its tracks goes to Compress. Anything else, including a cue missing a track, is not a conversion.
+ */
+const planConversionDestination = async (
+  files: readonly File[],
+  readText: (file: File) => Promise<string> = (file) => file.text(),
+): Promise<ConversionDestination | null> => {
+  let destination: ConversionDestination | null = null;
+  if (files.length === 0) destination = null;
+  else if (files.length === 1 && files[0] && COMPRESSED_DISC_NAME.test(files[0].name)) destination = "extract";
+  else if (files.length === 1 && files[0] && ISO_NAME.test(files[0].name)) destination = "compress";
+  else if (await isCompleteCueDisc(files, readText).catch(() => false)) destination = "compress";
+  logger.trace("planned conversion destination", { destination, names: files.map((file) => file.name) });
+  return destination;
+};
+
+type RoutedDrop = {
+  conversion: ConversionDestination | null;
+  entries: DropEntry[];
+  /** Whether any workflow can take the files; false leaves nothing to offer. */
+  hasDestination: boolean;
+  /** The workflow to open without asking, when the files leave no question. */
+  openView: DropDestination | ConversionDestination | null;
+};
+
+/**
+ * Decides a landing-page or guide drop: `guideDestination` is the tool the guide it landed on
+ * converts for, and files that convert there open it without asking. Any other disc conversion adds
+ * a Convert choice, so it is never opened directly.
+ */
+const planRoutedDrop = async (
+  files: readonly File[],
+  guideDestination?: ConversionDestination,
+): Promise<RoutedDrop> => {
+  const entries = await readDropEntries(files);
+  const conversion = await planConversionDestination(files);
+  const { destinations } = planDropDestinations(countDropEntries(entries));
+  const [only] = destinations;
+  const hasDestination = destinations.length > 0;
+  if (guideDestination && conversion === guideDestination) {
+    return { conversion, entries, hasDestination, openView: guideDestination };
+  }
+  const isUsableOnly =
+    only &&
+    !conversion &&
+    destinations.length === 1 &&
+    entries.every((entry) => isUsableDropFile(only, entry.name, entry.archiveBucket));
+  return { conversion, entries, hasDestination, openView: isUsableOnly ? only : null };
+};
+
 export {
   classifyDropEntry,
   countDropEntries,
+  planConversionDestination,
+  planRoutedDrop,
+  type ConversionDestination,
   isEmulatorSaveExportName,
   isSaveFileName,
   isUsableDropFile,
   planDropDestinations,
   planDropRedirect,
   readDropEntries,
+  type DropCounts,
   type DropEntry,
 };

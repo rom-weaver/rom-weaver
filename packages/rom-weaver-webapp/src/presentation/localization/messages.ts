@@ -1619,7 +1619,18 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.patchesNeedApplyTitle": msg({ id: "ui.drop.patchesNeedApplyTitle", message: "Patches belong in Apply" }),
   "ui.drop.romsMakePatchBody": msg({ id: "ui.drop.romsMakePatchBody", message: "You added ROMs and no patch." }),
   "ui.drop.romsMakePatchTitle": msg({ id: "ui.drop.romsMakePatchTitle", message: "Make a patch from these ROMs?" }),
+  "ui.drop.noteConvertCompress": msg({
+    id: "ui.drop.noteConvertCompress",
+    message: "Open it in Compress to write another disc format.",
+  }),
+  "ui.drop.noteConvertExtract": msg({
+    id: "ui.drop.noteConvertExtract",
+    message: "Open it in Extract to unpack it into disc files.",
+  }),
+  "ui.drop.routeConvert": msg({ id: "ui.drop.routeConvert", message: "Convert" }),
   "ui.drop.routeCreate": msg({ id: "ui.drop.routeCreate", message: "Create Patch" }),
+  "ui.drop.routeDiscBody": msg({ id: "ui.drop.routeDiscBody", message: "Convert it, or use it as it is." }),
+  "ui.drop.routeDiscTitle": msg({ id: "ui.drop.routeDiscTitle", message: "What do you want to do with this disc?" }),
   "ui.drop.routeMixedBody": msg({
     id: "ui.drop.routeMixedBody",
     message: "You added more than one ROM, plus patches. Each page uses only some of them.",
@@ -2344,6 +2355,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.related.applyTool": msg({ id: "ui.related.applyTool", message: "Apply tool" }),
   "ui.docs.tools": msg({ id: "ui.docs.tools", message: "Tools for this guide" }),
+  "ui.docs.chooseCompressedDisc": msg({ id: "ui.docs.chooseCompressedDisc", message: "Choose a CHD or RVZ file" }),
+  "ui.docs.chooseDiscImage": msg({ id: "ui.docs.chooseDiscImage", message: "Choose an ISO or CUE/BIN disc" }),
+  "ui.docs.convertPickHint": msg({
+    id: "ui.docs.convertPickHint",
+    message: "You can also drop it on this page. Your file stays on your device.",
+  }),
   "ui.docs.toolApplyCheats": msg({
     id: "ui.docs.toolApplyCheats",
     message: "Apply cheat codes",

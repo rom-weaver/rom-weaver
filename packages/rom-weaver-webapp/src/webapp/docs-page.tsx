@@ -7,6 +7,7 @@ import { createLogger } from "../lib/logging.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
 import { RelatedStrip } from "./components/related-strip.tsx";
 import { DocsToolLinks } from "./components/docs-tool-links.tsx";
+import { DocsConvertPicker } from "./components/docs-convert-picker.tsx";
 import { useRomWeaverAssetBaseUrl } from "../public/react/settings-context.tsx";
 import { createDocsSeoMetadata, groupDocRoutes, readDocsSlugFromPathname } from "./docs-routing.mjs";
 import { APP_BASE_PATH } from "./app-base.ts";
@@ -474,10 +475,12 @@ const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: strin
 
 const DocsPage = ({
   active,
+  onConvertFiles,
   onSelectTab,
   slug,
 }: {
   active: boolean;
+  onConvertFiles?: (files: File[]) => Promise<void>;
   onSelectTab?: (id: string) => void;
   slug: string;
 }) => {
@@ -624,6 +627,7 @@ const DocsPage = ({
             {html.includes("</h1>") ? (
               <>
                 <DocsMarkdown html={html.slice(0, html.indexOf("</h1>") + 5)} />
+                <DocsConvertPicker onFiles={onConvertFiles} slug={route.slug} />
                 <DocsToolLinks slug={route.slug} />
                 <DocsMarkdown html={html.slice(html.indexOf("</h1>") + 5)} />
               </>
