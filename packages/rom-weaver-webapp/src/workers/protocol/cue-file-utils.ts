@@ -119,4 +119,7 @@ const declareRawCueTracks = (cueText: string, isRawFile: (fileName: string) => b
     .join("\n");
 };
 
-export { declareRawCueTracks, parseCueFile, replaceCueFileReferences, replaceCuePatchFileName };
+/** Sheets larger than this are never parsed or rewritten; real cue sheets are a few KiB. */
+const MAX_SHEET_BYTES = 1024 * 1024;
+
+export { declareRawCueTracks, MAX_SHEET_BYTES, parseCueFile, replaceCueFileReferences, replaceCuePatchFileName };

@@ -25,6 +25,7 @@ type WorkflowRouteProps = {
   compress: CompressFormProps;
   docs: {
     active: boolean;
+    onConvertFiles?: (files: File[]) => Promise<void>;
     onSelectTab?: (id: string) => void;
     slug: string;
   };
