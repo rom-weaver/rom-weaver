@@ -191,13 +191,7 @@ describe("Masthead", () => {
 
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
 
-    // Theme and accent stay in the phone header instead.
-    const appearance = ["Theme", "Accent"];
-    expect(rowsOf(sheet).toSorted()).toEqual(
-      rowsOf(container.querySelector(".side-nav"))
-        .filter((row) => !appearance.includes(row))
-        .toSorted(),
-    );
+    expect(rowsOf(sheet).toSorted()).toEqual(rowsOf(container.querySelector(".side-nav")).toSorted());
     expect(Array.from(sheet.querySelectorAll(".nav-group-label")).map((heading) => heading.textContent)).toEqual([
       "Patches",
       "ROMs",
@@ -265,10 +259,10 @@ describe("Masthead", () => {
 
   it("spends Escape on the sheet when the open popover is the chrome's, not the sheet's", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
-    // Keyboard activation fires click with no pointerdown, so the brand-row
+    // Keyboard activation fires click with no pointerdown, so the top-bar
     // popover is still mounted when the sheet opens over it. It is inert behind
     // the sheet, so it MUST NOT claim the press the sheet is waiting for.
-    fireEvent.click(container.querySelector('.shell-head-tools .tool[aria-label^="Theme"]') as HTMLButtonElement);
+    fireEvent.click(container.querySelector('.topbar-tools .tool[aria-label^="Theme"]') as HTMLButtonElement);
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
     const sheet = container.querySelector(".menu-sheet") as HTMLElement;
     expect(sheet.hidden).toBe(false);
@@ -363,7 +357,7 @@ describe("Masthead", () => {
     expect(container.querySelector(".guide-nav")).not.toBeNull();
   });
 
-  it("puts project links before the separator and device controls after it", () => {
+  it("puts project links before the separator and device controls after it on the top bar, and only status and Settings in the phone header", () => {
     const onOpenSettings = vi.fn();
     const { container } = render(withSettings(<Masthead {...mastheadProps} onOpenSettings={onOpenSettings} />));
     const names = (scope: string) =>
@@ -377,9 +371,9 @@ describe("Masthead", () => {
       "Settings",
     ];
     expect(names(".topbar-tools")).toEqual(expected);
-    expect(names(".shell-head-tools")).toEqual(expected);
-    for (const scope of [".topbar-tools", ".shell-head-tools"]) {
-      const tools = container.querySelector(scope) as HTMLElement;
+    expect(names(".shell-head-tools")).toEqual(["Installing offline copy", "Settings"]);
+    {
+      const tools = container.querySelector(".topbar-tools") as HTMLElement;
       const separator = tools.querySelector(".tool-separator");
       const previous = separator?.previousElementSibling;
       const previousTools = previous?.matches(".tool")
@@ -444,12 +438,12 @@ describe("Masthead", () => {
     });
     // One shared name would make the pickers one radio group and leave only one
     // of them able to show a choice.
-    // Desktop top bar, sidebar and phone header each carry one; the Menu sheet no longer does.
+    // Desktop top bar, sidebar and Menu sheet each carry one; the phone header does not.
     expect(names.length).toBe(3);
     expect(new Set(names).size).toBe(3);
   });
 
-  it("puts theme and accent under Controls in the sidebar, and none in the phone Menu sheet", () => {
+  it("puts theme and accent under Controls in the sidebar and in the phone Menu sheet, and none in the phone header", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
     expect(container.querySelector(".nav-appearance")).toBeNull();
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
@@ -464,9 +458,8 @@ describe("Masthead", () => {
       "Theme",
       "Accent",
     ]);
-    // The phone header keeps its own theme and accent tools.
-    expect(container.querySelector(".menu-sheet .accent-tool")).toBeNull();
-    expect(container.querySelector(".shell-head-tools .accent-tool")).not.toBeNull();
+    expect(container.querySelector(".menu-sheet .accent-tool")).not.toBeNull();
+    expect(container.querySelector(".shell-head-tools .accent-tool")).toBeNull();
     expect(container.querySelector(".menu-sheet .sub-status")).toBeNull();
     expect(container.querySelector(".phone-runtime .sub-status-text")?.textContent).toBe(
       container.querySelector(".desktop-runtime .sub-status-text")?.textContent,
@@ -480,22 +473,35 @@ describe("Masthead", () => {
     const app = Array.from(container.querySelectorAll("#menu-sheet .nav-group")).find(
       (group) => group.querySelector(".nav-group-label")?.textContent === "App",
     );
-    expect(rowsOf(app ?? null)).toEqual(["Settings", "Offline app", "Saves & storage", "Logs", "About"]);
-    fireEvent.click(Array.from(app?.querySelectorAll<HTMLElement>(".nav-row") ?? []).at(-1) as HTMLElement);
+    expect(rowsOf(app ?? null)).toEqual([
+      "Settings",
+      "Offline app",
+      "Saves & storage",
+      "Logs",
+      "About",
+      "Theme",
+      "Accent",
+    ]);
+    fireEvent.click(
+      Array.from(app?.querySelectorAll<HTMLElement>(".nav-row") ?? []).find(
+        (row) => row.textContent === "About",
+      ) as HTMLElement,
+    );
     expect(onOpenAbout).toHaveBeenCalledTimes(1);
   });
 
-  it("commits an appearance choice from the phone header copy too", () => {
+  it("commits an appearance choice from the phone Menu sheet copy too", () => {
     const onAccentChange = vi.fn();
     const { container } = render(withSettings(<Masthead {...mastheadProps} onAccentChange={onAccentChange} />));
     // A press inside the copy the phone layout shows must not count as an
     // outside press: that closed the popover on pointerdown, so the click
     // never reached the choice and nothing was ever committed.
-    const tile = container.querySelector(".shell-head-tools .accent-tool") as HTMLButtonElement;
+    fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
+    const tile = container.querySelector(".menu-sheet .accent-tool") as HTMLButtonElement;
     fireEvent.click(tile);
-    const swatch = container.querySelectorAll<HTMLInputElement>(".shell-head-tools .accent-tray input")[1];
+    const swatch = container.querySelectorAll<HTMLInputElement>(".menu-sheet .accent-tray input")[1];
     fireEvent.pointerDown(swatch as HTMLInputElement);
-    expect(container.querySelector(".shell-head-tools .accent-tray")).toBeTruthy();
+    expect(container.querySelector(".menu-sheet .accent-tray")).toBeTruthy();
     fireEvent.click(swatch as HTMLInputElement);
     expect(onAccentChange).toHaveBeenCalledWith("woad");
   });

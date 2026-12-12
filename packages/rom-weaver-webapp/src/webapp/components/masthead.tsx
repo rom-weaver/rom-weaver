@@ -655,12 +655,10 @@ const Masthead = ({
                 </span>
                 {previewVersionStatus ? <span className="title-build-row">{buildFacts}</span> : null}
               </span>
-              {/* The phone carries the same tools, in the same order, as the desktop top bar. */}
+              {/* The phone header keeps only the status and Settings; project links, theme and
+                  accent live in the menu sheet, where each has room for a real touch target. */}
               <div className="shell-head-tools">
-                <span className="phone-project-tools">{projectTiles}</span>
-                <span aria-hidden="true" className="tool-separator" />
                 <span className="phone-runtime header-runtime">{headerStatus}</span>
-                {appearanceTiles("phone")}
                 {settingsTile}
               </div>
             </div>
@@ -747,7 +745,7 @@ const Masthead = ({
       {/* The parser-time resolver runs here, after the identity slots exist. */}
       <span className="shell-identity" hidden />
       <MenuSheet
-        appearance={null}
+        appearance={appearanceTiles("sheet", true)}
         localizer={localizer}
         onClose={closeMenu}
         open={menuOpen}

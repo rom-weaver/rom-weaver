@@ -816,6 +816,22 @@
   position: absolute;
   inset-inline-end: 10px;
 }
+/* On a phone the sample link drops under the field, so the field keeps its
+   whole width for the placeholder. */
+@media (max-width: 720px), (max-width: 860px) and (max-height: 520px) {
+  .rw-app .identify-search-row {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .rw-app .identify-search-input {
+    box-sizing: border-box;
+    flex-basis: 100%;
+  }
+  .rw-app .identify-search-sample {
+    position: static;
+  }
+}
 .rw-app .identify-search-error {
   flex-basis: 100%;
   margin: 0;
