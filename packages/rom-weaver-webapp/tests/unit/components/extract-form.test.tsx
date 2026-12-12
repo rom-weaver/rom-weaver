@@ -365,4 +365,36 @@ describe("ExtractForm", () => {
       expect.objectContaining({ options: expect.objectContaining({ chdSplitBin: true }) }),
     );
   });
+
+  it("explains CD downloads for a CHD that extracts to a CUE and BIN tracks, and drops the help on replacement", async () => {
+    runtime.extract.mockResolvedValueOnce({ outputs: [output("disc.cue"), output("disc (Track 1).bin")] });
+    runtime.probe.mockResolvedValue({ entries: [{ filename: "disc.bin" }] });
+    render(<ExtractForm />);
+
+    addFile(new File(["chd"], "disc.chd"));
+    const help = await screen.findByText(/This CHD contains a CD/);
+    expect(help.textContent).toMatch(/BIN files.*CUE sheet.*not a single ISO/);
+    expect(help.textContent).toMatch(/Select the CUE and all tracks, then download the ZIP/);
+    expect(help.textContent).toMatch(/Unzip them together and open the CUE in your emulator/);
+    expect(screen.getByRole("button", { name: "Download 2 files as ZIP" })).toBeTruthy();
+
+    runtime.extract.mockResolvedValueOnce({ outputs: [output("game.iso")] });
+    addFile(new File(["7z"], "game.7z"), "Replace the file");
+    expect(await screen.findByText("game.iso")).toBeTruthy();
+    expect(screen.queryByText(/This CHD contains a CD/)).toBeNull();
+  });
+
+  it.each([
+    ["DVD ISO from a CHD", "dvd.chd", "dvd.iso", ["dvd.iso"]],
+    ["GDI from a CHD", "disc.chd", "disc.gdi", ["disc.gdi", "track03.bin"]],
+    ["archive holding a CUE and BIN", "game.zip", "disc.cue", ["disc.cue", "disc.bin"]],
+  ])("shows no CD help for %s", async (_name, fileName, firstOutput, files) => {
+    runtime.extract.mockResolvedValue({ outputs: files.map((file) => output(file)) });
+    runtime.probe.mockResolvedValue({ entries: [{ filename: "x.bin" }] });
+    render(<ExtractForm />);
+
+    addFile(new File(["x"], fileName));
+    expect(await screen.findByText(firstOutput)).toBeTruthy();
+    expect(screen.queryByText(/This CHD contains a CD/)).toBeNull();
+  });
 });

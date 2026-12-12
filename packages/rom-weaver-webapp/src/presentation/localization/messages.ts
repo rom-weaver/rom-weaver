@@ -484,6 +484,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Cannot test {platform} with EmulatorJS",
   }),
   "ui.apply.files": msg({ id: "ui.apply.files", message: "Files" }),
+  "ui.extract.cdHelp": msg({
+    id: "ui.extract.cdHelp",
+    message:
+      "This CHD contains a CD. Its tracks are BIN files, and the CUE sheet describes their order. Emulators need that sheet and every track, so a CD is not a single ISO. Select the CUE and all tracks, then download the ZIP. Unzip them together and open the CUE in your emulator.",
+  }),
   "ui.apply.header.autoKeep": msg({ id: "ui.apply.header.autoKeep", message: "auto (keep)" }),
   "ui.apply.header.autoRetain": msg({
     id: "ui.apply.header.autoRetain",

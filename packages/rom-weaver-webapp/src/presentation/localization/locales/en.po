@@ -6530,6 +6530,11 @@ msgstr "This build, what's new, and licenses."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.cdHelp"
+msgstr "This CHD contains a CD. Its tracks are BIN files, and the CUE sheet describes their order. Emulators need that sheet and every track, so a CD is not a single ISO. Select the CUE and all tracks, then download the ZIP. Unzip them together and open the CUE in your emulator."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "This file's checksum doesn't match the expected one. Check that you chose the right ROM."
 

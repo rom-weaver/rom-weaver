@@ -6530,6 +6530,11 @@ msgstr "Dieser Build, Neuigkeiten und Lizenzen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.cdHelp"
+msgstr "Diese CHD enthält eine CD. Ihre Tracks sind BIN-Dateien, und die CUE-Datei beschreibt ihre Reihenfolge. Emulatoren brauchen diese Datei und jeden Track, deshalb ist eine CD kein einzelnes ISO. Wähle die CUE-Datei und alle Tracks aus und lade dann das ZIP herunter. Entpacke sie zusammen und öffne die CUE-Datei in deinem Emulator."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "Die Prüfsummen-Validierung ist fehlgeschlagen."
 
