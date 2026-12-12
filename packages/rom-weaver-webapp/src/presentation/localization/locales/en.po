@@ -365,6 +365,11 @@ msgstr "{page} won't use this file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.selection.count"
+msgstr "{selected} of {total} selected"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.identified"
 msgstr "{title}: {platform}"
 
@@ -672,6 +677,11 @@ msgstr "Accent"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.addCheckLabel"
 msgstr "Add"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.selection.addSelected"
+msgstr "Add {count} selected"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1787,6 +1797,11 @@ msgstr "Choose your original ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.clearAll"
 msgstr "Clear"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.selection.clearAll"
+msgstr "Clear all"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5787,6 +5802,11 @@ msgstr "See what’s new"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr "See what’s supported"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.selection.selectAll"
+msgstr "Select all"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
