@@ -269,6 +269,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.selection.count"
+msgstr "{selected} de {total} selecionados"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.identified"
 msgstr ""
 
@@ -576,6 +581,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.addCheckLabel"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.selection.addSelected"
+msgstr "Adicionar {count} selecionados"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1694,6 +1704,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.selection.clearAll"
+msgstr "Limpar seleção"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.clearExpectedRom"
 msgstr ""
 
@@ -1730,7 +1745,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.codec"
-msgstr ""
+msgstr "Codec"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1820,7 +1835,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolCompress"
-msgstr ""
+msgstr "Compactar e converter ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1870,7 +1885,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.compressionProfile"
-msgstr ""
+msgstr "Nível de compactação"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2755,7 +2770,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolExtract"
-msgstr ""
+msgstr "Extrair e converter ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3030,7 +3045,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.related.kindGuide"
-msgstr ""
+msgstr "Guia"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4285,7 +4300,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.related.hintGuide"
-msgstr ""
+msgstr "Abre o guia"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4385,7 +4400,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.outputOptions.output"
-msgstr ""
+msgstr "Saída"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5125,7 +5140,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.related.heading"
-msgstr ""
+msgstr "Relacionados"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5694,6 +5709,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.selection.selectAll"
+msgstr "Selecionar tudo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.selectAll"
 msgstr ""
 
@@ -6050,7 +6070,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.related.hintTool"
-msgstr ""
+msgstr "Troca de aba"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6675,12 +6695,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.related.kindTool"
-msgstr ""
+msgstr "Ferramenta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.tools"
-msgstr ""
+msgstr "Ferramentas para este guia"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
