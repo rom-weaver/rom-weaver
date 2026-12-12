@@ -100,6 +100,7 @@ Procedures for specific tasks.
 - [Decompress RVZ to ISO](how-to/convert-rvz-to-iso-browser.md)
 - [Decompress CHD to ISO, BIN/CUE, or GDI](how-to/extract-chd-browser.md)
 - [Compress ISO or BIN/CUE to CHD](how-to/convert-to-chd-browser.md)
+- Em português (Brasil): [CHD para ISO, BIN/CUE ou GDI](pt-br/how-to/extract-chd-browser.md), [ISO ou BIN/CUE para CHD](pt-br/how-to/convert-to-chd-browser.md) e [RVZ para ISO](pt-br/how-to/convert-rvz-to-iso-browser.md)
 - [Compress GameCube or Wii ISO to RVZ](how-to/convert-to-rvz-browser.md)
 - [Compress 3DS ROMs to Z3DS or ZCCI](how-to/convert-to-z3ds-browser.md)
 - [Decompress Z3DS or ZCCI to CCI](how-to/extract-z3ds-browser.md)

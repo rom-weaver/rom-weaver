@@ -115,6 +115,15 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/extract-chd": {
     tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
   },
+  "docs/pt-br/extract-chd": {
+    tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
+  },
+  "docs/pt-br/convert-to-chd": {
+    tools: [{ labelId: "ui.docs.toolCompress", view: "compress" }],
+  },
+  "docs/pt-br/convert-rvz-to-iso": {
+    tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
+  },
   "docs/extract-files-browser": {
     tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
   },

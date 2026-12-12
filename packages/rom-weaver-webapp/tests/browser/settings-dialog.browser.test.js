@@ -128,7 +128,7 @@ for (const [role, label] of [
 }
 
 for (const width of [320, 1280]) {
-  for (const language of ["en", "de", "es"]) {
+  for (const language of ["en", "de", "es", "pt-br"]) {
     test(`Settings toggle targets do not overlap adjacent help at ${width}px in ${language}`, async () => {
       await page.viewport(width, 900);
       await preloadCatalog(language);

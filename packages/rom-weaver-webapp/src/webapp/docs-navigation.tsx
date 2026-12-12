@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Monitor, Terminal } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { appPathHref } from "./app-routes.ts";
-import { DOC_SOURCES, docGroupTitle, groupDocNavigationRoutes } from "./docs-routing.mjs";
+import { DOC_SOURCES, ENGLISH_DOC_SOURCES, docGroupTitle, groupDocNavigationRoutes } from "./docs-routing.mjs";
 import { preloadDocsRouteHtml } from "./workflow-routes.tsx";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { useDocShelfState, type DocShelfState } from "./use-doc-shelf-state.ts";
@@ -11,7 +11,7 @@ type DocShelf = (typeof DOC_SHELVES)[number];
 type DocNavRoute = DocShelf["routes"][number];
 
 const DOC_SHELVES = groupDocNavigationRoutes(
-  DOC_SOURCES.map((source) => ({ ...source, group: source.group ?? docGroupTitle(source.file) })),
+  ENGLISH_DOC_SOURCES.map((source) => ({ ...source, group: source.group ?? docGroupTitle(source.file) })),
 );
 /** Shelves about running or building the project rather than using it. */
 const PROJECT_SHELF_TITLES = new Set(["Hosting", "Development", "Legal"]);
@@ -31,8 +31,12 @@ const warmDocsHtml = (slug: string) => {
   void preloadDocsRouteHtml(slug).catch(() => undefined);
 };
 
-const findDocNavRoute = (slug: string) => DOC_SHELVES.flatMap((shelf) => shelf.routes).find((r) => r.slug === slug);
-const docShelfFor = (slug: string) => DOC_SHELVES.find((shelf) => shelf.routes.some((route) => route.slug === slug));
+/** A translation is shelved, and audience-switched, with the English guide it translates. */
+const englishSlugFor = (slug: string) => DOC_SOURCES.find((source) => source.slug === slug)?.englishSlug ?? slug;
+const findDocNavRoute = (slug: string) =>
+  DOC_SHELVES.flatMap((shelf) => shelf.routes).find((r) => r.slug === englishSlugFor(slug));
+const docShelfFor = (slug: string) =>
+  DOC_SHELVES.find((shelf) => shelf.routes.some((route) => route.slug === englishSlugFor(slug)));
 const routesForAudience = (shelf: DocShelf, audience: DocsAudience) =>
   shelf.routes.filter((route) => !route.audience || route.audience === audience);
 /** The "(browser)" or "(CLI)" suffix says nothing when the switch already names that audience. */
