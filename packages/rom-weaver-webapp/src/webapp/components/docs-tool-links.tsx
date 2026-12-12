@@ -1,4 +1,6 @@
 import { ArrowRight } from "lucide-react";
+import { Fragment } from "react";
+import { resolveGuidedSampleHref } from "../../public/react/guided-sample-start.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { RELATED_LINKS } from "../related-links.ts";
 import { appendCreatorMode, appPathHref, ALPHA_WORKFLOW_VIEWS, VIEW_TO_ROUTE_SLUG } from "../app-routes.ts";
@@ -14,18 +16,37 @@ const DocsToolLinks = ({ slug }: { slug: string }) => {
     <nav aria-label={label} className="related-strip docs-tools">
       <span className="related-hint">{label}</span>
       <ul>
-        {tools.map((tool) => (
+        {tools.map((tool) => {
           // Keep alpha links in the static markup; CSS follows the boot-time setting.
-          <li data-alpha={ALPHA_WORKFLOW_VIEWS.has(tool.view) ? "true" : undefined} key={tool.view}>
-            <a
-              className="btn ghost docs-tool"
-              href={appendCreatorMode(appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl), tool.mode)}
-            >
-              {localizer.message(tool.labelId)}
-              <ArrowRight aria-hidden="true" size={14} />
-            </a>
-          </li>
-        ))}
+          const alpha = ALPHA_WORKFLOW_VIEWS.has(tool.view) ? "true" : undefined;
+          return (
+            <Fragment key={tool.view}>
+              <li data-alpha={alpha}>
+                <a
+                  className="btn ghost docs-tool"
+                  href={appendCreatorMode(
+                    appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl),
+                    tool.mode,
+                  )}
+                >
+                  {localizer.message(tool.labelId)}
+                  <ArrowRight aria-hidden="true" size={14} />
+                </a>
+              </li>
+              {tool.sample ? (
+                <li data-alpha={alpha}>
+                  <a
+                    className="btn ghost docs-tool docs-tool-sample"
+                    href={resolveGuidedSampleHref(appBaseUrl, tool.sample.guide)}
+                  >
+                    {localizer.message(tool.sample.labelId)}
+                    <ArrowRight aria-hidden="true" size={14} />
+                  </a>
+                </li>
+              ) : null}
+            </Fragment>
+          );
+        })}
       </ul>
     </nav>
   );

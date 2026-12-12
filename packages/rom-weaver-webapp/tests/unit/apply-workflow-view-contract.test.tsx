@@ -306,12 +306,14 @@ describe("apply workflow view - empty bench", () => {
     expect(chip.textContent).toBe(mode === "apply" ? "Patch a practice ROM" : "Share practice patches as a weave");
     fireEvent.click(chip);
     const actions = container.querySelectorAll(".sample-tutorial-start-action");
-    expect(actions).toHaveLength(mode === "apply" ? 5 : 4);
+    expect(actions).toHaveLength(mode === "apply" ? 6 : 4);
     expect(actions[0].getAttribute("href")).toBe(href);
     expect(actions[0].textContent).toContain(label);
     if (mode === "apply") {
       expect(actions[1].getAttribute("href")).toBe("/apply-rom-patches?guide=apply-cheats");
       expect(actions[1].textContent).toContain("Apply cheats to a ROM");
+      expect(actions[2].getAttribute("href")).toBe("/apply-rom-patches?guide=apply-sample");
+      expect(actions[2].textContent).toContain("Try with sample files");
     }
     expect(container.querySelector(".sample-tutorial-start-guide")?.getAttribute("href")).toBe(docsHref);
     expect(container.querySelector(".sample-tutorial-start-guide")?.textContent).toContain(docsLabel);
@@ -646,6 +648,44 @@ describe("apply workflow view - empty bench", () => {
 
     act(() => notifyGuidedSampleView("docs"));
     expect(document.querySelector(".sample-tutorial-dialog")).toBeNull();
+  });
+
+  it("stages the practice files from the instant sample URL without opening the walkthrough", async () => {
+    window.history.replaceState(null, "", "/apply-rom-patches?guide=apply-sample");
+    const onUnifiedDrop = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        blob: () => Promise.resolve(new Blob(["sample"], { type: "application/zip" })),
+        ok: true,
+      }),
+    );
+
+    renderView({ onUnifiedDrop, ui: createEmptyPatcherUiState() });
+
+    await vi.waitFor(() => expect(onUnifiedDrop).toHaveBeenCalledOnce());
+    expect(onUnifiedDrop.mock.calls[0]?.[0]?.[0]?.name).toBe("first-weave.zip");
+    expect(document.querySelector(".sample-tutorial-dialog")).toBeNull();
+    expect(window.location.search).toBe("");
+  });
+
+  it("keeps the reader's files when the instant sample is requested over them", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const onUnifiedDrop = vi.fn();
+    renderView({
+      onUnifiedDrop,
+      pendingDrops: [{ extracting: false, id: "own-drop", kind: "rom", name: "mine.gba" }],
+      ui: createEmptyPatcherUiState(),
+    });
+
+    act(() => requestGuidedSampleStart("apply-sample"));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(onUnifiedDrop).not.toHaveBeenCalled();
+    expect(document.querySelector(".sample-tutorial-dialog")?.textContent).toContain(
+      "Your files are still on the bench",
+    );
   });
 
   it("starts the weave tutorial and selects a patch-only ZIP from a guided Weave URL", async () => {

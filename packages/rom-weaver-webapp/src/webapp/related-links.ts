@@ -1,3 +1,4 @@
+import type { GuidedSample } from "../public/react/guided-sample-start.ts";
 import type { MessageId } from "../presentation/localization/catalog.ts";
 import type { CreatorMode } from "./app-routes.ts";
 import type { WORKFLOW_ENTRY_ROUTES } from "./workflow-seo.mjs";
@@ -10,6 +11,8 @@ type RelatedToolLink = {
   mode?: CreatorMode;
   hintId?: MessageId;
   labelId: MessageId;
+  /** A second link beside the tool that opens it with the practice files staged. */
+  sample?: { guide: GuidedSample; labelId: MessageId };
   view: WebappView;
 };
 
@@ -53,7 +56,13 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
   "docs/apply-rom-patches": {
-    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+    tools: [
+      {
+        labelId: "ui.docs.toolApply",
+        sample: { guide: "apply-sample", labelId: "ui.docs.trySample" },
+        view: "patcher",
+      },
+    ],
   },
   "docs/cli-trim": {
     tools: [{ labelId: "ui.docs.toolTrim", view: "trim" }],

@@ -671,6 +671,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "A patch only works on the exact ROM it was made for, so this card lists the ROM's checksums. The practice ROM, hello-world.nes, is a tiny homebrew game made for this guide.",
   }),
   "ui.apply.tutorial.rom.title": msg({ id: "ui.apply.tutorial.rom.title", message: "Check your original ROM" }),
+  "ui.apply.tutorial.sampleBusy": msg({
+    id: "ui.apply.tutorial.sampleBusy",
+    message: "Your files are still on the bench. Remove them first to load the sample files.",
+  }),
   "ui.apply.tutorial.sampleLoadFailed": msg({
     id: "ui.apply.tutorial.sampleLoadFailed",
     message: "Couldn't load the practice files. Check your connection and try again.",
@@ -2368,6 +2372,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.hero.createCheatsDescription",
     message: "Turn supported cheat codes into a patch for your ROM.",
   }),
+  "ui.docs.trySample": msg({ id: "ui.docs.trySample", message: "Try with sample files" }),
   "ui.docs.toolApply": msg({ id: "ui.docs.toolApply", message: "Apply ROM patches" }),
   "ui.docs.toolCreate": msg({ id: "ui.docs.toolCreate", message: "Create ROM patches" }),
   "ui.docs.toolWeave": msg({ id: "ui.docs.toolWeave", message: "Weave ROM patches" }),
