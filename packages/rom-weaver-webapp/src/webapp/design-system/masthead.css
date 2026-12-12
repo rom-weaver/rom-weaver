@@ -875,11 +875,6 @@
   gap: 0;
   align-items: center;
 }
-.rw-app .shell-head-tools > .tool-separator {
-  align-self: center;
-  block-size: 24px;
-  background: var(--seam-strong);
-}
 /* Project links stay left of the separator; browser status and controls stay
    together on its right in both layouts. */
 .rw-app .tool-separator {
@@ -1575,14 +1570,8 @@
     display: block;
   }
   @media (max-width: 449px) {
-    .rw-app .shell-head-tools {
-      gap: 0;
-    }
     .rw-app .brand-word {
       font-size: 1.2rem;
-    }
-    .rw-app .shell-head-tools > .tool-separator {
-      margin-inline: 2px;
     }
   }
   @media (max-width: 389px) {

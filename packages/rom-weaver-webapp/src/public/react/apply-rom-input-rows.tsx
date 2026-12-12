@@ -244,7 +244,7 @@ export const renderRomInputRow = (
           // (and read) before the hashes land instead of appearing with them.
           ...(expected ? { expected } : {}),
           onToggle: (open: boolean) => ui.toggleRomInputChecksums?.(romInput.id, open),
-          open: staging ? true : romInput.info.checksumsExpanded,
+          open: romInput.info.checksumsExpanded,
           openFollowsView: true,
           pending: staging ? pendingGroups : undefined,
           timing: staging ? undefined : checksumTimingLabel(romInput.info.checksumTiming, localizer),

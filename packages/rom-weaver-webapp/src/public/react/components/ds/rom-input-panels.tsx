@@ -102,7 +102,8 @@ const RomInputPanels = ({
       return <DiscTracksPanel integrated lead={checksLead} summary={summary} timing={info.timing} tracks={tracks} />;
     if (showInfo) {
       const { openFollowsView, ...sourceInfo } = info;
-      const open = sourceInfo.open ?? (openFollowsView ? detailedViewEnabled : undefined);
+      const openByView = detailedViewEnabled || conditionNote !== null;
+      const open = sourceInfo.open ?? (openFollowsView ? openByView : undefined);
       return (
         <SourceInfoList
           {...sourceInfo}

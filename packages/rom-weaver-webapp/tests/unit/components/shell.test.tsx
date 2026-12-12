@@ -270,6 +270,19 @@ describe("Masthead", () => {
     expect(sheet.hidden).toBe(true);
   });
 
+  it("spends Escape on the sheet's own popover before closing the sheet", () => {
+    const { container } = render(withSettings(<Masthead {...mastheadProps} />));
+    fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
+    const sheet = container.querySelector(".menu-sheet") as HTMLElement;
+    fireEvent.click(sheet.querySelector('.tool[aria-label^="Theme"]') as HTMLButtonElement);
+    expect(sheet.querySelector('[role="menuitemradio"]')).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(sheet.querySelector('[role="menuitemradio"]')).toBeNull();
+    expect(sheet.hidden).toBe(false);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(sheet.hidden).toBe(true);
+  });
+
   it("closes the Menu sheet when a row inside it routes", () => {
     const onSelectTab = vi.fn();
     const { container } = render(withSettings(<Masthead {...mastheadProps} onSelectTab={onSelectTab} />));
@@ -372,21 +385,19 @@ describe("Masthead", () => {
     ];
     expect(names(".topbar-tools")).toEqual(expected);
     expect(names(".shell-head-tools")).toEqual(["Installing offline copy", "Settings"]);
-    {
-      const tools = container.querySelector(".topbar-tools") as HTMLElement;
-      const separator = tools.querySelector(".tool-separator");
-      const previous = separator?.previousElementSibling;
-      const previousTools = previous?.matches(".tool")
-        ? [previous]
-        : Array.from(previous?.querySelectorAll(".tool") ?? []);
-      const previousTool = previousTools.at(-1);
-      expect(previousTool?.getAttribute("aria-label")).toBe("Support the project");
-      expect(separator?.nextElementSibling?.querySelector(".tool")?.getAttribute("aria-label")).toBe(
-        "Installing offline copy",
-      );
-      const docs = tools.querySelector('[aria-label="Docs"]');
-      expect(docs).toBeNull();
-    }
+    const tools = container.querySelector(".topbar-tools") as HTMLElement;
+    const separator = tools.querySelector(".tool-separator");
+    const previous = separator?.previousElementSibling;
+    const previousTools = previous?.matches(".tool")
+      ? [previous]
+      : Array.from(previous?.querySelectorAll(".tool") ?? []);
+    const previousTool = previousTools.at(-1);
+    expect(previousTool?.getAttribute("aria-label")).toBe("Support the project");
+    expect(separator?.nextElementSibling?.querySelector(".tool")?.getAttribute("aria-label")).toBe(
+      "Installing offline copy",
+    );
+    const docs = tools.querySelector('[aria-label="Docs"]');
+    expect(docs).toBeNull();
     fireEvent.click(container.querySelector('.topbar-tools .tool[aria-label="Settings"]') as HTMLButtonElement);
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
     // Find belongs to the top bar, and no destination is listed twice there.

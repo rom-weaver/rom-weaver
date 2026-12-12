@@ -46,6 +46,8 @@ import {
 const newsMark = (hasNews: boolean, localizer: Localizer, name: string) =>
   hasNews ? { mark: <NewsDot />, title: localizer.message("ui.update.newSinceLastVisit", { name }) } : undefined;
 
+const isSheetTool = (tool: string | null) => tool === "theme:sheet" || tool === "accent:sheet";
+
 const Masthead = ({
   channelBadge,
   commitsSinceVersion,
@@ -766,7 +768,7 @@ const Masthead = ({
           ...sections.filter((section) => section.id === "project"),
           ...sections.filter((section) => section.id === "device"),
         ]}
-        toolOpen={false}
+        toolOpen={isSheetTool(openTool)}
         triggerRef={menuTriggerRef}
       />
       {/* A real button, so the backdrop is dismissable by keyboard too and

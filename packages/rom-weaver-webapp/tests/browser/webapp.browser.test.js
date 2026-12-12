@@ -950,7 +950,7 @@ test("the phone dock lands inside the first phone screen with an empty bench", a
   // bottom edge, so it is always on screen - what has to hold is that the hero
   // does not grow behind it.
   //
-  // Only viewports tall enough to clear the hero's 300px min-height are checked.
+  // Only viewports tall enough to clear the hero's 260px min-height are checked.
   // Below roughly 575px of svh that floor wins over the budget on purpose - a
   // hero sized to the leftover space there would be too small to aim at - and
   // the page is meant to scroll.
@@ -1745,6 +1745,14 @@ test("the phone header carries only status and Settings, and Menu carries every 
   for (const tile of tiles) expect(getComputedStyle(tile).display).not.toBe("none");
   for (const tile of tiles) expect(tile.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
 
+  await page.viewport(1280, 900);
+});
+
+test("the phone Menu carries every destination, the project links, and the appearance tools", async () => {
+  await page.viewport(390, 844);
+  mountWebappRoot();
+  await expect.poll(() => document.querySelector(".shell-head-tools")).toBeTruthy();
+
   await openMenuSheet();
   for (const name of [
     "Home",
@@ -1758,9 +1766,7 @@ test("the phone header carries only status and Settings, and Menu carries every 
   ]) {
     expect(navRow(name, ".menu-sheet")).toBeTruthy();
   }
-  for (const name of ["Theme", "Accent"]) {
-    expect(navRow(name, ".menu-sheet")).toBeTruthy();
-  }
+  for (const name of ["Theme", "Accent"]) expect(navRow(name, ".menu-sheet")).toBeTruthy();
   expect(document.querySelector(".phone-runtime .sub-status-text").textContent).toBe(
     document.querySelector(".desktop-runtime .sub-status-text").textContent,
   );

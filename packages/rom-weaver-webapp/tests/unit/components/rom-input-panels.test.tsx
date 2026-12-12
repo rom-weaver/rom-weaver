@@ -88,6 +88,19 @@ describe("RomInputPanels view detail", () => {
     expect(container.querySelector(".identify-drawer")).toBeNull();
   });
 
+  it("keeps the Checks drawer open in simple view while it carries an identification hint", () => {
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ detailedViewEnabled: false }}>
+        <RomInputPanels
+          identification={databaseRequiredIdentification}
+          info={{ bytes: 4, checksums: { crc32: "1234abcd" }, openFollowsView: true }}
+          platformTag="PSX"
+        />
+      </RomWeaverSettingsProvider>,
+    );
+    expect(container.querySelector(".cks")?.classList.contains("is-open")).toBe(true);
+  });
+
   it("hides the prior identification condition while a new lookup is pending", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ detailedViewEnabled: false }}>
