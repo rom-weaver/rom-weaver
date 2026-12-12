@@ -183,11 +183,12 @@ jobs:
             echo "$(brew --prefix "$package")/libexec/gnubin" >> "$GITHUB_PATH"
           done
 
-      # A universal program, such as clang or uname, runs as arm64 when an arm64
-      # program starts it. So every tool that starts compilers or reports the
-      # machine MUST be x86_64 or universal. Homebrew no longer bottles Intel
-      # builds: make is built from Homebrew's checked source download, and CMake
-      # is Kitware's universal build.
+      # A universal program, such as uname, runs as arm64 when an arm64 program
+      # starts it. So every tool that runs build probes or reports the machine
+      # MUST be x86_64 or universal, while compiler wrappers run native arm64
+      # clang targeting x86_64 so compilation does not run under Rosetta.
+      # Homebrew no longer bottles Intel builds: make is built from Homebrew's
+      # checked source download, and CMake is Kitware's universal build.
       - name: Install Intel runtime build tools
         if: matrix.rosetta && needs.key.outputs.cached != 'true'
         env:
@@ -197,6 +198,16 @@ jobs:
           brew install coreutils gnu-tar nasm
           tools=$RUNNER_TEMP/intel-tools
           mkdir -p "$tools/bin" "$tools/cmake" "$tools/make-source"
+
+          for compiler in cc clang gcc c++ clang++ g++; do
+            case $compiler in
+              *++) target=/usr/bin/clang++ ;;
+              *) target=/usr/bin/clang ;;
+            esac
+            printf '#!/bin/sh\nexec /usr/bin/arch -arm64 %s -arch x86_64 "$@"\n' "$target" \
+              >"$tools/bin/$compiler"
+            chmod 0755 "$tools/bin/$compiler"
+          done
 
           curl --fail --location --retry 3 --output "$RUNNER_TEMP/cmake.tar.gz" \
             "https://github.com/Kitware/CMake/releases/download/v$CMAKE_VERSION/cmake-$CMAKE_VERSION-macos-universal.tar.gz"
@@ -209,8 +220,8 @@ jobs:
             -C "$tools/make-source" --strip-components=1
           (
             cd "$tools/make-source"
-            arch -x86_64 /bin/sh ./configure --prefix="$tools" --disable-nls
-            arch -x86_64 /usr/bin/make install
+            PATH="$tools/bin:$PATH" arch -x86_64 /bin/sh ./configure --prefix="$tools" --disable-nls
+            PATH="$tools/bin:$PATH" arch -x86_64 /usr/bin/make -j"$(sysctl -n hw.ncpu)" install
           )
           ln -s make "$tools/bin/gmake"
 
@@ -230,6 +241,9 @@ jobs:
           for tool in cmake make; do
             lipo "$tools/bin/$tool" -verify_arch x86_64
           done
+          printf 'int x;\n' | "$tools/bin/clang" -x c -c - -o "$RUNNER_TEMP/probe.o"
+          lipo "$RUNNER_TEMP/probe.o" -verify_arch x86_64
+          rm -f "$RUNNER_TEMP/probe.o"
           echo "INTEL_TOOLS=$tools/bin" >> "$GITHUB_ENV"
 
       - name: Read pinned Windows Rust version
