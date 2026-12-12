@@ -1033,6 +1033,19 @@ Fixture description.
     }
   });
 
+  it("offers the sample files link right after the Apply link on the patching guide only", () => {
+    const { rerender } = render(<DocsPage active slug="docs/apply-rom-patches" />);
+    const links = [...document.querySelectorAll(".docs-tools a")];
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/apply-rom-patches",
+      "/apply-rom-patches?guide=apply-sample",
+    ]);
+    expect(links.map((link) => link.textContent)).toEqual(["Apply ROM patches", "Try with sample files"]);
+
+    rerender(<DocsPage active slug="docs/apply-bps-patch" />);
+    expect(screen.queryByRole("link", { name: "Try with sample files" })).toBeNull();
+  });
+
   it("points both cheat guide shortcuts and footer links to task pages", () => {
     render(<DocsPage active onSelectTab={vi.fn()} slug="docs/use-cheats" />);
     for (const selector of [".docs-tools", ".docs-footer .related-strip"]) {

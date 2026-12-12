@@ -84,6 +84,11 @@ import { SectionNotice } from "./apply-section-notice.tsx";
 import { FIRST_WEAVE_ASSET, usePendingCardMorph, ApplyDropAfter, ApplySampleStart } from "./apply-drop-after.tsx";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
+import { clearGuidedSampleQuery } from "./guided-sample-start.ts";
+
+/** Whether the bench holds files of the reader's own, staged or still staging. */
+const benchHoldsFiles = (romCount: number, patchCount: number, dropCount: number, staging: boolean) =>
+  romCount + patchCount + dropCount > 0 || staging;
 
 /** What the steps before any files need from the form: whether the bench is
     ready to tour, whether the Identify search is on the page, and the practice
@@ -351,6 +356,8 @@ const useGuidedSampleLoader = (input: {
   assetBaseUrl: string | undefined;
   mode: "apply" | "weave" | "create";
   createCheatSampleRequestId?: number;
+  /** Whether the bench already holds the reader's files, which a sample MUST NOT join or replace. */
+  hasInputs: boolean;
   onDrop: (files: File[]) => void;
   onStartWeave: () => void;
   onPracticeCheatSampleChange?: (active: boolean) => void;
@@ -371,7 +378,7 @@ const useGuidedSampleLoader = (input: {
     },
     [],
   );
-  const loadFirstWeave = async (guide: "apply" | "apply-cheats" | "weave") => {
+  const loadFirstWeave = async (guide: "apply" | "apply-cheats" | "apply-sample" | "weave") => {
     const generation = ++loadGenerationRef.current;
     setSampleLoading(true);
     setSampleError("");
@@ -412,6 +419,20 @@ const useGuidedSampleLoader = (input: {
   const loadApplyPractice = () => {
     void loadFirstWeave("apply");
   };
+  // The instant sample stages the practice files without opening the walkthrough
+  // or applying anything. A bench holding the reader's files keeps them: the
+  // walkthrough opens with the reason instead.
+  const startApplySampleNow = () => {
+    clearGuidedSampleQuery();
+    if (input.hasInputs) {
+      loadGenerationRef.current += 1;
+      setSampleLoading(false);
+      setSampleError(localizer.message("ui.apply.tutorial.sampleBusy"));
+      setSampleTutorial("apply");
+      return;
+    }
+    void loadFirstWeave("apply-sample");
+  };
   const startApplyCheatsSample = () => {
     setSampleTutorial("apply-cheats");
     void loadFirstWeave("apply-cheats");
@@ -432,6 +453,7 @@ const useGuidedSampleLoader = (input: {
   }, [input.createCheatSampleRequestId]);
   useGuidedSampleStart("apply", startApplySample, closeSampleTutorial, input.mode === "apply");
   useGuidedSampleStart("apply-cheats", startApplyCheatsSample, closeSampleTutorial, input.mode === "apply");
+  useGuidedSampleStart("apply-sample", startApplySampleNow, closeSampleTutorial, input.mode === "apply");
   useGuidedSampleStart("weave", startWeaveSample, closeSampleTutorial, input.mode === "weave");
   return {
     closeSampleTutorial,
@@ -441,6 +463,7 @@ const useGuidedSampleLoader = (input: {
     sampleTutorial,
     startApplyCheatsSample,
     startApplySample,
+    startApplySampleNow,
     startWeaveSample,
   };
 };
@@ -817,11 +840,13 @@ function ApplyWorkflowFormView({
     sampleTutorial,
     startApplyCheatsSample,
     startApplySample,
+    startApplySampleNow,
     startWeaveSample,
   } = useGuidedSampleLoader({
     assetBaseUrl,
     mode,
     createCheatSampleRequestId,
+    hasInputs: benchHoldsFiles(romInputs.length, patches.length, stagedDrops.length, inputsStaging),
     onDrop: onPracticeDrop || handleUnifiedDrop,
     onPracticeCheatSampleChange,
     onStartWeave: () => weaveTools?.setWeavePackage("patches"),
@@ -1043,6 +1068,7 @@ function ApplyWorkflowFormView({
               downloadHref={resolveAssetUrl(assetBaseUrl, FIRST_WEAVE_ASSET)}
               onLoadApplySample={startApplySample}
               onLoadApplyCheatsSample={startApplyCheatsSample}
+              onLoadApplySampleNow={startApplySampleNow}
               onLoadWeaveSample={startWeaveSample}
               sampleError={sampleError}
               sampleLoading={sampleLoading}

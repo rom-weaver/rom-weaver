@@ -6720,6 +6720,11 @@ msgstr "Try it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.trySample"
+msgstr "Try with sample files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionAll"
 msgstr "Turn all on"
 
@@ -7232,6 +7237,11 @@ msgstr "Your collection is yours. The tool should act like it."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.readyTryIt"
 msgstr "Your files are in. Continue to look at them."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.sampleBusy"
+msgstr "Your files are still on the bench. Remove them first to load the sample files."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

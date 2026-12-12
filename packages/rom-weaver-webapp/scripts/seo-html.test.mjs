@@ -108,6 +108,7 @@ test("every workflow lastmod source path exists on disk and covers every indexed
 
 test("public workflow descriptions advertise standard cheat capabilities", () => {
   assert.ok(WORKFLOW_SEO_ROUTES.patcher.description.includes("Add supported cheat codes"));
+  assert.ok(WORKFLOW_SEO_ROUTES.patcher.description.includes("Try sample files"));
   assert.ok(WORKFLOW_SEO_ROUTES.creator.description.includes("from modified ROMs or supported cheat codes"));
   assert.ok(WORKFLOW_SEO_ROUTES.identify.description.includes("inspect known cheat codes"));
   for (const route of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {

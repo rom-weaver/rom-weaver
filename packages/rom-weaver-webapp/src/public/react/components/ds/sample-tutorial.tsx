@@ -513,6 +513,7 @@ const SampleTutorialStart = ({
   downloadName,
   error,
   guideHref,
+  instantSample,
   label,
   loading,
   onStart,
@@ -530,6 +531,8 @@ const SampleTutorialStart = ({
   downloadName: string;
   error: string;
   guideHref: string;
+  /** Stages the practice files at once, with no walkthrough. */
+  instantSample?: { href: string; label: string; onStart: () => void };
   label: string;
   loading: boolean;
   onStart: () => void;
@@ -650,6 +653,27 @@ const SampleTutorialStart = ({
                 <SecondaryIcon />
               </span>
               {loading ? localizer.message("ui.tutorial.loading") : secondaryLabel}
+            </a>
+          ) : null}
+          {instantSample ? (
+            <a
+              aria-busy={loading}
+              aria-disabled={loading || undefined}
+              className="sample-tutorial-start-action sample-tutorial-start-instant"
+              href={instantSample.href}
+              onClick={(event) => {
+                if (!isPlainLeftClick(event)) return;
+                event.preventDefault();
+                if (!loading) {
+                  setOpen(false);
+                  instantSample.onStart();
+                }
+              }}
+            >
+              <span aria-hidden="true" className="sample-tutorial-start-action-icon">
+                <Upload />
+              </span>
+              {loading ? localizer.message("ui.tutorial.loading") : instantSample.label}
             </a>
           ) : null}
           {documentation ? (

@@ -1152,7 +1152,10 @@ test.each([
   const secondaryHref = secondaryHrefs[initialView] || null;
   await expect
     .poll(() => document.querySelectorAll(".sample-tutorial-start-action").length)
-    .toBe(secondaryHref ? 5 : 4);
+    .toBe(secondaryHref ? (initialView === "patcher" ? 6 : 5) : 4);
+  expect(document.querySelector(".sample-tutorial-start-instant")?.getAttribute("href") ?? null).toBe(
+    initialView === "patcher" ? "/apply-rom-patches?guide=apply-sample" : null,
+  );
   expect(document.querySelector(".sample-tutorial-start-primary")?.getAttribute("href")).toBe(guideHref);
   expect(document.querySelector(".sample-tutorial-start-secondary")?.getAttribute("href") ?? null).toBe(secondaryHref);
   expect(document.querySelector(".sample-tutorial-start-guide")?.pathname).toBe(docsPath);

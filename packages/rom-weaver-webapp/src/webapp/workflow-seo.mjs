@@ -49,7 +49,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   patcher: Object.freeze({
     description:
-      "Apply BPS, IPS, UPS, xdelta, and PPF ROM patches online, including ZIP, 7z, or RAR archives. Add supported cheat codes locally. No uploads.",
+      "Apply BPS, IPS, UPS, xdelta, and PPF ROM patches online from ZIP, 7z, or RAR archives. Add supported cheat codes locally. Try sample files. No uploads.",
     slug: "apply-rom-patches",
     title: `ROM Patcher Online: BPS, IPS, UPS, xdelta & PPF | ${SITE_NAME}`,
   }),
