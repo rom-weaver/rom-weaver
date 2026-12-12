@@ -19,9 +19,9 @@ vi.mock("../../../src/webapp/compress-service.ts", async (importOriginal) => ({
 }));
 vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: {} }));
 
-const makeOutput = () => ({
+const makeOutput = (fileName = "release.zip") => ({
   dispose: vi.fn(async () => undefined),
-  fileName: "release.zip",
+  fileName,
   saveAs: vi.fn(async () => undefined),
   size: 100,
 });
@@ -191,6 +191,86 @@ describe("CompressForm", () => {
     await ready();
     expect((screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement).value).toBe("zip");
     expect(screen.queryByRole("option", { name: ".chd" })).toBeNull();
+  });
+
+  describe("convert another disc", () => {
+    const pickNext = (files: File[]) => {
+      const input = document.querySelector<HTMLInputElement>('#compress-container input[type="file"][hidden]');
+      if (!input) throw new Error("Convert another disc picker is missing");
+      fireEvent.change(input, { target: { files } });
+    };
+    const convertFirstDisc = async (output: ReturnType<typeof makeOutput>, typedName?: string) => {
+      service.compressFiles.mockResolvedValueOnce(output);
+      addFiles([new File([new Uint8Array(2048)], "first.iso")]);
+      await ready();
+      fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value: "chd" } });
+      if (typedName !== undefined) {
+        fireEvent.change(screen.getByRole("textbox", { name: "Output filename (no extension)" }), {
+          target: { value: typedName },
+        });
+      }
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      await screen.findByRole("button", { name: /Download/ });
+    };
+
+    it("replaces the staged files, name and output with the next disc and keeps the format", async () => {
+      const first = makeOutput("custom.chd");
+      render(<CompressForm />);
+      await convertFirstDisc(first, "custom");
+
+      pickNext([new File([new Uint8Array(2048)], "second.iso")]);
+      await waitFor(() => expect(first.dispose).toHaveBeenCalledOnce());
+      await ready();
+      expect(screen.queryByRole("button", { name: "Remove first.iso" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Remove second.iso" })).toBeTruthy();
+      expect((screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement).value).toBe("chd");
+      expect((screen.getByRole("textbox", { name: "Output filename (no extension)" }) as HTMLInputElement).value).toBe(
+        "second",
+      );
+      expect(screen.queryByRole("button", { name: "Convert another disc" })).toBeNull();
+
+      const second = makeOutput("second.chd");
+      service.compressFiles.mockResolvedValueOnce(second);
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      await screen.findByRole("button", { name: /Download second.chd/ });
+      expect(service.compressFiles.mock.calls.at(-1)?.[0]).toEqual([expect.objectContaining({ name: "second.iso" })]);
+      expect(first.dispose).toHaveBeenCalledOnce();
+      expect(second.dispose).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Remove second.iso" }));
+      await waitFor(() => expect(second.dispose).toHaveBeenCalledOnce());
+      expect(first.dispose).toHaveBeenCalledOnce();
+    });
+
+    it("accepts a multi-file disc set in one pick", async () => {
+      render(<CompressForm />);
+      await convertFirstDisc(makeOutput());
+      pickNext([new File(["FILE"], "game.cue"), new File([new Uint8Array(2048)], "game.bin")]);
+      await screen.findByRole("button", { name: "Remove game.cue" });
+      expect(screen.getByRole("button", { name: "Remove game.bin" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Remove first.iso" })).toBeNull();
+    });
+
+    it("keeps the download when the chooser is cancelled", async () => {
+      const output = makeOutput("first.chd");
+      render(<CompressForm />);
+      await convertFirstDisc(output);
+      fireEvent.click(screen.getByRole("button", { name: "Convert another disc" }));
+      pickNext([]);
+      expect(screen.getByRole("button", { name: /Download/ })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Remove first.iso" })).toBeTruthy();
+      expect(output.dispose).not.toHaveBeenCalled();
+    });
+
+    it("is not offered after a non-disc conversion", async () => {
+      service.compressFiles.mockResolvedValue(makeOutput());
+      render(<CompressForm />);
+      addFiles([new File(["rom"], "game.sfc")]);
+      await ready();
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      await screen.findByRole("button", { name: /Download/ });
+      expect(screen.queryByRole("button", { name: "Convert another disc" })).toBeNull();
+    });
   });
 
   describe("opened archives", () => {
