@@ -65,6 +65,17 @@ describe("HomePage", () => {
     expect(offline?.parentElement?.textContent).toContain("separate downloads");
   });
 
+  it("asks what file the visitor has before explaining what rom-weaver is", () => {
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <HomePage baseUrl="https://example.com/tools/" />
+      </RomWeaverSettingsProvider>,
+    );
+    const routes = container.querySelector(".home-routes") as Element;
+    const about = container.querySelector(".home-about") as Element;
+    expect(routes.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("builds sub-path-safe workflow links and includes the public workflow copy", async () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
