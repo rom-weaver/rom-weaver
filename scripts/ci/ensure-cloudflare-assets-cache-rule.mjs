@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import process from "node:process";
+import { DISCOVERY_ROUTES } from "../../packages/rom-weaver-webapp/functions/discovery-routes.js";
 import { MARKDOWN_ROUTES } from "../../packages/rom-weaver-webapp/functions/markdown-routes.js";
 import { PRECACHE_REQUEST_HEADER } from "../../packages/rom-weaver-webapp/src/webapp/pwa/precache-request-header.mjs";
 import { setTimeout } from "node:timers/promises";
@@ -11,17 +12,17 @@ const HOST_CLAUSE = '(http.host in {"rom-weaver.com" "beta.rom-weaver.com" "nigh
 const PRECACHE_HEADER = PRECACHE_REQUEST_HEADER.toLowerCase();
 // Error and redirect responses MUST NOT be cached.
 const UNCACHED_ERROR_TTL = [{ status_code_range: { from: 300, to: 599 }, value: -1 }];
+const pathIn = (routes) => `http.request.uri.path in {${routes.map(({ path }) => JSON.stringify(path)).join(" ")}}`;
 
 export const CACHE_RULE_DESCRIPTION = "rom-weaver: cache immutable /assets (managed by ci.yml)";
 export const CACHE_RULE_EXPRESSION =
   `${HOST_CLAUSE} and starts_with(http.request.uri.path, "/assets/")`;
 
 export const PAGE_CACHE_RULE_DESCRIPTION = "rom-weaver: cache negotiated pages (managed by ci.yml)";
-export const PAGE_CACHE_RULE_EXPRESSION = `${HOST_CLAUSE} and http.request.uri.path in {${MARKDOWN_ROUTES.map(
-  ({ path }) => path,
-)
-  .map((path) => JSON.stringify(path))
-  .join(" ")}}`;
+export const PAGE_CACHE_RULE_EXPRESSION = `${HOST_CLAUSE} and ${pathIn(MARKDOWN_ROUTES)}`;
+
+export const DISCOVERY_CACHE_RULE_DESCRIPTION = "rom-weaver: cache MCP discovery documents (managed by ci.yml)";
+export const DISCOVERY_CACHE_RULE_EXPRESSION = `${HOST_CLAUSE} and ${pathIn(DISCOVERY_ROUTES)}`;
 
 export const PRECACHE_CACHE_RULE_DESCRIPTION = "rom-weaver: cache offline-copy directory pages (managed by ci.yml)";
 export const PRECACHE_CACHE_RULE_EXPRESSION =
@@ -99,6 +100,26 @@ export function cacheRule() {
   };
 }
 
+export function discoveryCacheRule() {
+  return {
+    description: DISCOVERY_CACHE_RULE_DESCRIPTION,
+    expression: DISCOVERY_CACHE_RULE_EXPRESSION,
+    action: "set_cache_settings",
+    action_parameters: {
+      cache: true,
+      edge_ttl: {
+        mode: "respect_origin",
+        status_code_ttl: UNCACHED_ERROR_TTL,
+      },
+      // The zone's Browser Cache TTL setting MUST NOT extend the documents' one-hour max-age.
+      browser_ttl: { mode: "respect_origin" },
+    },
+    enabled: true,
+  };
+}
+
+const managedRules = () => [cacheRule(), pageCacheRule(), precacheCacheRule(), discoveryCacheRule()];
+
 export async function ensureCacheRule({ zoneId, token, fetchImpl = globalThis.fetch, sleep = setTimeout }) {
   if (!zoneId) return "skipped";
   const api = `https://api.cloudflare.com/client/v4/zones/${zoneId}/rulesets/phases/http_request_cache_settings/entrypoint`;
@@ -121,7 +142,7 @@ export async function ensureCacheRule({ zoneId, token, fetchImpl = globalThis.fe
     throw new Error(`Cloudflare cache ruleset read was not successful\n${JSON.stringify(body, null, 2)}`);
   const rules = body.result?.rules || [];
   if (
-    [cacheRule(), pageCacheRule(), precacheCacheRule()].every((desired) =>
+    managedRules().every((desired) =>
       rules.some(
         (rule) =>
           rule.description === desired.description &&
@@ -137,17 +158,9 @@ export async function ensureCacheRule({ zoneId, token, fetchImpl = globalThis.fe
 }
 
 async function installRule(api, headers, rules, fetchImpl) {
-  const merged = [
-    ...rules.filter(
-      (rule) =>
-        ![CACHE_RULE_DESCRIPTION, PAGE_CACHE_RULE_DESCRIPTION, PRECACHE_CACHE_RULE_DESCRIPTION].includes(
-          rule.description,
-        ),
-    ),
-    cacheRule(),
-    pageCacheRule(),
-    precacheCacheRule(),
-  ];
+  const managed = managedRules();
+  const managedDescriptions = managed.map(({ description }) => description);
+  const merged = [...rules.filter((rule) => !managedDescriptions.includes(rule.description)), ...managed];
   const response = await fetchImpl(api, {
     method: "PUT",
     headers: { ...headers, "Content-Type": "application/json" },
