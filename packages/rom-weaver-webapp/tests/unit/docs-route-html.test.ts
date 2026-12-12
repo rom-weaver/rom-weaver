@@ -51,6 +51,33 @@ describe("createDocsRouteHtml", () => {
     expect(html).toContain('type="text/markdown" href="docs/faq.md"');
   });
 
+  it("links a guide and its pt-BR translation with hreflang from both pages", () => {
+    const expected = [
+      '<link rel="alternate" hreflang="en" href="https://rom-weaver.com/docs/extract-chd" />',
+      '<link rel="alternate" hreflang="pt-BR" href="https://rom-weaver.com/docs/pt-br/extract-chd" />',
+      '<link rel="alternate" hreflang="x-default" href="https://rom-weaver.com/docs/extract-chd" />',
+    ];
+    for (const slug of ["docs/extract-chd", "docs/pt-br/extract-chd"]) {
+      const html = createDocsRouteHtml(SHELL, route({ slug }), "prod", "");
+      for (const link of expected) expect(html).toContain(link);
+    }
+    expect(createDocsRouteHtml(SHELL, route(), "prod", "")).not.toContain("hreflang");
+  });
+
+  it("publishes each pt-BR guide as its own page with a Portuguese title", () => {
+    const portuguese = DOC_ROUTES.filter((doc) => doc.locale === "pt-BR");
+    expect(portuguese.map((doc) => doc.slug)).toEqual([
+      "docs/pt-br/extract-chd",
+      "docs/pt-br/convert-to-chd",
+      "docs/pt-br/convert-rvz-to-iso",
+    ]);
+    expect(portuguese.map((doc) => doc.title)).toEqual([
+      "Converter CHD em ISO, BIN/CUE ou GDI online",
+      "Converter ISO ou BIN/CUE em CHD online",
+      "Converter RVZ em ISO online",
+    ]);
+  });
+
   it("dates the page only when its last change is known", () => {
     const dated = createDocsRouteHtml(SHELL, route(), "prod", "", "2026-10-01T12:00:00.000Z");
     expect(findGraphEntity(dated, "TechArticle").dateModified).toBe("2026-10-01T12:00:00.000Z");

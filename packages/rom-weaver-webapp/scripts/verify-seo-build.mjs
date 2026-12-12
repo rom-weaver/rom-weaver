@@ -716,8 +716,25 @@ for (const route of DOC_ROUTES) {
     );
     return attributes.get("aria-current") === "page" && attributes.get("href") === `/${route.slug}`;
   });
-  if (currentGuideLinks.length !== 1)
-    throw new Error(`${route.slug} has ${currentGuideLinks.length} current guide links; expected 1`);
+  // A translation is not on the navigation tree: its English guide is, and it links across by language.
+  const expectedGuideLinks = route.locale ? 0 : 1;
+  if (currentGuideLinks.length !== expectedGuideLinks)
+    throw new Error(
+      `${route.slug} has ${currentGuideLinks.length} current guide links; expected ${expectedGuideLinks}`,
+    );
+  if (route.locale) {
+    assertIncludes(
+      docsHtml,
+      `hreflang="${route.locale}" href="https://rom-weaver.com/${route.slug}"`,
+      `${route.slug} hreflang`,
+    );
+    assertIncludes(
+      docsHtml,
+      `hreflang="x-default" href="https://rom-weaver.com/${route.englishSlug}"`,
+      `${route.slug} x-default`,
+    );
+    assertIncludes(docsHtml, `lang="${route.locale}"`, `${route.slug} article language`);
+  }
   assertIncludes(
     docsHtml,
     '<button aria-expanded="false" aria-label="Theme: Match system" class="tool theme-tool"',

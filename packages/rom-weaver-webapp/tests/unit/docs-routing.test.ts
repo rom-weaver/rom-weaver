@@ -5,6 +5,8 @@ import {
   createDocsSeoMetadata,
   DOC_SOURCES,
   docGroupTitle,
+  docLanguageAlternates,
+  ENGLISH_DOC_SOURCES,
   groupDocNavigationRoutes,
   groupDocRoutes,
   isLegalDocRoute,
@@ -83,7 +85,7 @@ describe("groupDocRoutes", () => {
 });
 
 describe("groupDocNavigationRoutes", () => {
-  const sourceRoutes = DOC_SOURCES.map((source) => ({
+  const sourceRoutes = ENGLISH_DOC_SOURCES.map((source) => ({
     ...source,
     group: source.group ?? docGroupTitle(source.file),
   }));
@@ -144,7 +146,7 @@ describe("groupDocNavigationRoutes", () => {
   });
 
   it("preserves every published slug exactly once", () => {
-    const sourceSlugs = DOC_SOURCES.map((source) => source.slug);
+    const sourceSlugs = ENGLISH_DOC_SOURCES.map((source) => source.slug);
     const navigationSlugs = shelves.flatMap((shelf) => shelf.routes.map((route) => route.slug));
     expect(navigationSlugs).toHaveLength(sourceSlugs.length);
     expect(new Set(navigationSlugs)).toEqual(new Set(sourceSlugs));
@@ -166,6 +168,42 @@ describe("groupDocNavigationRoutes", () => {
     expect(groupDocNavigationRoutes(customRoutes)).toEqual([
       { title: "Reference", routes: [{ group: "Reference", slug: "docs/custom", marker: 1 }] },
     ]);
+  });
+});
+
+describe("pt-BR conversion guides", () => {
+  const translations = DOC_SOURCES.filter((source) => source.locale === "pt-BR");
+  const englishGuides = ["docs/extract-chd", "docs/convert-to-chd", "docs/convert-rvz-to-iso"];
+
+  it("translates the three conversion guides under docs/pt-br/", () => {
+    expect(translations.map((source) => source.englishSlug)).toEqual(englishGuides);
+    expect(translations.map((source) => source.slug)).toEqual(
+      englishGuides.map((slug) => slug.replace("docs/", "docs/pt-br/")),
+    );
+  });
+
+  it("keeps translations out of the English-only list and resolves them as direct visits", () => {
+    expect(ENGLISH_DOC_SOURCES.some((source) => source.locale)).toBe(false);
+    expect(readDocsSlugFromPathname("/docs/pt-br/extract-chd")).toBe("docs/pt-br/extract-chd");
+    expect(readDocsSlugFromPathname("/docs/extract-chd")).toBe("docs/extract-chd");
+  });
+
+  it("links each guide and its translation both ways, with the English page as x-default", () => {
+    const expected = [
+      { hreflang: "en", slug: "docs/extract-chd" },
+      { hreflang: "pt-BR", slug: "docs/pt-br/extract-chd" },
+    ];
+    expect(docLanguageAlternates("docs/extract-chd")).toEqual(expected);
+    expect(docLanguageAlternates("docs/pt-br/extract-chd")).toEqual(expected);
+    expect(docLanguageAlternates("docs/faq")).toEqual([]);
+  });
+
+  it("canonicalizes a translation to itself, leaving the English canonical unchanged", () => {
+    const route = { description: "d", slug: "docs/pt-br/extract-chd", title: "t" };
+    expect(createDocsSeoMetadata(route).canonicalUrl).toBe(`${SITE_ORIGIN}/docs/pt-br/extract-chd`);
+    expect(createDocsSeoMetadata({ ...route, slug: "docs/extract-chd" }).canonicalUrl).toBe(
+      `${SITE_ORIGIN}/docs/extract-chd`,
+    );
   });
 });
 
