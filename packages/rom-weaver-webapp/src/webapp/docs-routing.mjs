@@ -41,8 +41,9 @@ const siteSamplePath = (repositoryPath) => (SITE_SAMPLE_PATHS.includes(repositor
  * }} DocSource
  *
  * A guide with a `locale` is a translation of the English guide at `englishSlug`.
- * Translations are published, prerendered, and listed in the sitemap, but stay out
- * of the English-only shelves, search, reading order, and agent tool lists.
+ * Translations are published, prerendered, and listed in the sitemap, search,
+ * `llms.txt`, and the MCP docs list, but stay out of the English-only shelves
+ * and reading order.
  */
 
 /** @type {readonly DocSource[]} */

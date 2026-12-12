@@ -2,8 +2,6 @@
 
 Extraia uma imagem de disco RVZ de GameCube ou Wii para ISO localmente no navegador. Use este conversor de RVZ para ISO sem enviar o seu disco.
 
-<a id="converter-rvz-em-iso-online"></a>
-
 <!-- START doctoc -->
 ## Table of contents
 

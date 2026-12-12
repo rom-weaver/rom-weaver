@@ -2,8 +2,6 @@
 
 Compacte imagens de disco ISO ou BIN/CUE em CHD localmente no navegador. Use este conversor de CHD sem envios de arquivos e sem criar conta.
 
-<a id="converter-iso-ou-bincue-em-chd-online"></a>
-
 <!-- START doctoc -->
 ## Table of contents
 
@@ -35,7 +33,7 @@ O seletor de saída oferece CHD apenas para entradas de disco compatíveis. Troc
 
 Se o CHD não estiver disponível, remova os arquivos que não fazem parte do disco e confira se todas as trilhas do CUE estão presentes. O Compactar aceita um disco por vez.
 
-Para uma imagem dentro de um ZIP ou 7z, adicione o arquivo compactado ao Compactar. Selecione a ISO ou o conjunto CUE/BIN completo e depois **Adicionar N arquivos**.
+Para uma imagem dentro de um ZIP ou 7z, adicione o arquivo compactado ao Compactar. Selecione a ISO ou o conjunto CUE/BIN completo e depois **Add N files**.
 
 ## Conferir a compatibilidade e o armazenamento
 
