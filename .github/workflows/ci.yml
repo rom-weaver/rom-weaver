@@ -2631,7 +2631,9 @@ jobs:
       # Assets are content-hashed and immutable; negotiated pages have a
       # one-hour TTL and Vary Accept. respect_origin keeps the function's Cache-Control
       # authoritative. The offline copy's directory fetches are the exception:
-      # they cache for one hour. Zone rules only exist on the custom domains - pages.dev
+      # they cache for one hour. The Model Context Protocol (MCP) discovery
+      # documents cache for their one-hour max-age. Zone rules only exist on
+      # the custom domains - pages.dev
       # previews stay per-request, which is fine (preview traffic is internal).
       #
       # The rule covers all custom domains, but this runs only on the nightly
