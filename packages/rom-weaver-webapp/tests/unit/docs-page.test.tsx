@@ -8,7 +8,7 @@ import { Masthead } from "../../src/webapp/components/shell.tsx";
 import { preloadWorkflowRoute } from "../../src/webapp/workflow-routes.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { DocsNavigation } from "../../src/webapp/docs-navigation.tsx";
-import { SITE_ORIGIN, DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
+import { SITE_ORIGIN, ENGLISH_DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
 import { navigatorWith } from "./navigator-test-utils.ts";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 
@@ -61,7 +61,9 @@ const routeFor = (slug: string) => {
   return route;
 };
 
-const shelfTitles = [...new Set(DOC_ROUTES.map((route) => route.group))];
+// Translations are reached from their English guide, not listed on shelves or the hub.
+const ENGLISH_DOC_ROUTES = DOC_ROUTES.filter((route) => !route.locale);
+const shelfTitles = [...new Set(ENGLISH_DOC_ROUTES.map((route) => route.group))];
 const navShelfTitles = [
   "Walkthroughs",
   "Patching & weaves",
@@ -80,8 +82,8 @@ const navShelfTitles = [
 ];
 /** The rail lists one audience's task guides at a time, plus every shared page. */
 const routesForAudience = (audience: "browser" | "cli") =>
-  DOC_SOURCES.filter((source) => !source.audience || source.audience === audience);
-const defaultShelfTitle = DOC_ROUTES[0]?.group;
+  ENGLISH_DOC_SOURCES.filter((source) => !source.audience || source.audience === audience);
+const defaultShelfTitle = ENGLISH_DOC_ROUTES[0]?.group;
 const shelfFor = (shelves: HTMLDetailsElement[], title: string) =>
   shelves.find((shelf) => shelf.querySelector(".guide-shelf-title, .docs-index-title")?.textContent === title);
 
@@ -850,16 +852,40 @@ Fixture description.
   });
 
   it("ends a guide with the steps either side of it, and the way back up", () => {
-    const index = DOC_ROUTES.findIndex((route) => route.slug === "docs/apply-rom-patches");
+    const index = ENGLISH_DOC_ROUTES.findIndex((route) => route.slug === "docs/apply-rom-patches");
     render(<DocsPage active slug="docs/apply-rom-patches" />);
 
     const onward = document.querySelector(".docs-onward");
     const steps = Array.from(onward?.querySelectorAll<HTMLAnchorElement>(".docs-step") ?? []);
     expect(steps.map((step) => step.getAttribute("href"))).toEqual([
-      `/${DOC_ROUTES[index - 1]?.slug}`,
-      `/${DOC_ROUTES[index + 1]?.slug}`,
+      `/${ENGLISH_DOC_ROUTES[index - 1]?.slug}`,
+      `/${ENGLISH_DOC_ROUTES[index + 1]?.slug}`,
     ]);
     expect(onward?.querySelector(".docs-to-top")).toBeTruthy();
+  });
+
+  it("links an English guide to its Portuguese translation and back, marking the article language", () => {
+    const english = render(<DocsPage active slug="docs/extract-chd" />);
+    const toPortuguese = english.getByRole("link", { name: "Português (Brasil)" });
+    expect(toPortuguese.getAttribute("href")).toBe("/docs/pt-br/extract-chd");
+    expect(toPortuguese.getAttribute("hreflang")).toBe("pt-BR");
+    expect(document.querySelector(".docs-article")?.hasAttribute("lang")).toBe(false);
+    english.unmount();
+
+    const portuguese = render(<DocsPage active slug="docs/pt-br/extract-chd" />);
+    expect(document.querySelector(".docs-article")?.getAttribute("lang")).toBe("pt-BR");
+    expect(portuguese.getByRole("heading", { level: 1 }).textContent).toContain("Converter CHD em ISO");
+    expect(portuguese.getByRole("link", { name: "English" }).getAttribute("href")).toBe("/docs/extract-chd");
+    expect(document.title).toContain("Converter CHD em ISO");
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(
+      "https://rom-weaver.com/docs/pt-br/extract-chd",
+    );
+    expect(portuguese.container.querySelector(".docs-onward .docs-step")).toBeNull();
+  });
+
+  it("offers no language links on a guide without a translation", () => {
+    const view = render(<DocsPage active slug="docs/faq" />);
+    expect(view.queryByRole("navigation", { name: "Languages" })).toBeNull();
   });
 
   it("moves focus to the main landmark when a pager link is followed", async () => {
@@ -902,7 +928,7 @@ Fixture description.
     const onward = document.querySelector(".docs-onward");
     expect(onward?.firstElementChild?.className).toBe("docs-step-gap");
     const steps = Array.from(onward?.querySelectorAll<HTMLAnchorElement>(".docs-step") ?? []);
-    expect(steps.map((step) => step.getAttribute("href"))).toEqual([`/${DOC_ROUTES[1]?.slug}`]);
+    expect(steps.map((step) => step.getAttribute("href"))).toEqual([`/${ENGLISH_DOC_ROUTES[1]?.slug}`]);
   });
 
   it("tracks the reading position as the reader scrolls", () => {
@@ -964,7 +990,7 @@ Fixture description.
     fireEvent.click(cliShelf?.querySelector("summary") as HTMLElement);
     expect(cliShelf?.open).toBe(true);
     // Everything but the hub itself, so the landing page never links to itself.
-    expect(index?.querySelectorAll("a")).toHaveLength(DOC_ROUTES.length - 1);
+    expect(index?.querySelectorAll("a")).toHaveLength(ENGLISH_DOC_ROUTES.length - 1);
     // Every card carries its own page's opening sentence, matched by the page it
     // links to rather than by position - the index order is not this test's point,
     // and asserting on "the first card" let a page ship someone else's blurb.

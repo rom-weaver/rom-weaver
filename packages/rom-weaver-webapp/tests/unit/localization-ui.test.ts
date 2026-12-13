@@ -77,6 +77,18 @@ describe("ui catalog", () => {
     }
   });
 
+  it("translates the conversion journey for pt-br and leaves other chrome in English", () => {
+    const en = createLocalizer("en");
+    const pt = createLocalizer("pt-br");
+    expect(pt.message("ui.compress.run")).toBe("Compactar");
+    expect(pt.message("ui.extract.again")).toBe("Extrair novamente");
+    expect(pt.messageCount("ui.extract.downloadFiles", 1)).toBe("Baixar 1 arquivo");
+    expect(pt.messageCount("ui.extract.downloadFiles", 3)).toBe("Baixar 3 arquivos como ZIP");
+    expect(pt.message("ui.errorRecovery.memory")).toMatch(/^Feche outras abas/);
+    // Outside the conversion journey nothing is translated yet, so it reads as English rather than a raw id.
+    expect(pt.message("ui.step.apply")).toBe(en.message("ui.step.apply"));
+  });
+
   it("translates the chrome for es/de instead of echoing English", () => {
     const en = createLocalizer("en");
     const es = createLocalizer("es");
@@ -154,7 +166,12 @@ describe("LOCALE_OPTIONS", () => {
 
   it("leads with the default locale and names each language in its own words", () => {
     expect(LOCALE_OPTIONS[0]?.value).toBe("en");
-    expect(LOCALE_OPTIONS.map((locale) => locale.label)).toEqual(["English", "Deutsch", "Español"]);
+    expect(LOCALE_OPTIONS.map((locale) => locale.label)).toEqual([
+      "English",
+      "Deutsch",
+      "Español",
+      "Português (Brasil)",
+    ]);
   });
 
   it("is the settings language field's option list", () => {

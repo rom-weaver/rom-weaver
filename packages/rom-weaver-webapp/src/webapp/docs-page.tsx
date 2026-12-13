@@ -8,7 +8,13 @@ import { CHANNEL_BADGE } from "./build-channel.ts";
 import { RelatedStrip } from "./components/related-strip.tsx";
 import { DocsToolLinks } from "./components/docs-tool-links.tsx";
 import { useRomWeaverAssetBaseUrl } from "../public/react/settings-context.tsx";
-import { createDocsSeoMetadata, groupDocRoutes, readDocsSlugFromPathname } from "./docs-routing.mjs";
+import {
+  createDocsSeoMetadata,
+  DOC_LANGUAGE_NAMES,
+  docLanguageAlternates,
+  groupDocRoutes,
+  readDocsSlugFromPathname,
+} from "./docs-routing.mjs";
 import { APP_BASE_PATH } from "./app-base.ts";
 import { appPathHref } from "./app-routes.ts";
 import { findSearchToken } from "./docs-search.mjs";
@@ -26,8 +32,10 @@ type DocRoute = (typeof DOC_ROUTES)[number];
 
 const logger = createLogger("docs-page");
 
+/** Translations are reached from their English guide, so shelves and reading order list only the originals. */
+const ENGLISH_DOC_ROUTES = DOC_ROUTES.filter((route) => !route.locale);
 /** Shelves are fixed at build time; the route table never changes at runtime. */
-const DOC_SHELVES = groupDocRoutes(DOC_ROUTES);
+const DOC_SHELVES = groupDocRoutes(ENGLISH_DOC_ROUTES);
 /** The landing route: an index of the guides rather than one of them. */
 const HUB_SLUG = "docs";
 const GITHUB_BASE_URL = GITHUB_URL.replace(/\/$/, "");
@@ -245,6 +253,29 @@ const SectionRail = ({
   );
 };
 
+/** Links to the same guide in its other languages; renders nothing for a guide with no translation. */
+const DocsLanguageLinks = ({ slug }: { slug: string }) => {
+  const appBaseUrl = useAppBaseUrl();
+  const others = docLanguageAlternates(slug).filter((alternate) => alternate.slug !== slug);
+  if (others.length === 0) return null;
+  return (
+    <nav aria-label="Languages" className="docs-crumb">
+      {others.map((alternate) => (
+        <a
+          href={appPathHref(alternate.slug, appBaseUrl)}
+          hrefLang={alternate.hreflang}
+          key={alternate.slug}
+          lang={alternate.hreflang}
+          onFocus={() => warmDocsHtml(alternate.slug)}
+          onPointerEnter={() => warmDocsHtml(alternate.slug)}
+        >
+          {DOC_LANGUAGE_NAMES[alternate.hreflang as keyof typeof DOC_LANGUAGE_NAMES] ?? alternate.hreflang}
+        </a>
+      ))}
+    </nav>
+  );
+};
+
 /** Every page and its opening sentence, grouped by audience and kept in route order. */
 const DocsIndex = ({
   currentSlug,
@@ -320,8 +351,8 @@ const DocsFaqPreview = () => {
 
 /** Reading order is route order, which is the order the shelves themselves list. */
 const docsNeighbour = (slug: string, step: -1 | 1) => {
-  const index = DOC_ROUTES.findIndex((entry) => entry.slug === slug);
-  return index < 0 ? undefined : DOC_ROUTES[index + step];
+  const index = ENGLISH_DOC_ROUTES.findIndex((entry) => entry.slug === slug);
+  return index < 0 ? undefined : ENGLISH_DOC_ROUTES[index + step];
 };
 
 /** One end-of-guide step: the direction it goes, and the page it lands on. */
@@ -611,11 +642,13 @@ const DocsPage = ({
               <span>{docShelfFor(route.slug)?.title}</span>
             </nav>
           )}
+          <DocsLanguageLinks slug={route.slug} />
           {/* Keyed on the route so a guide switch remounts the article and
               replays its entrance - that animation IS the page transition. */}
           <article
             className="docs-article"
             key={route.slug}
+            lang={route.locale}
             data-markdown-source={route.source}
             data-page-turn={pageTurned ? "true" : undefined}
           >
