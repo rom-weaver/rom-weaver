@@ -372,7 +372,7 @@ impl Msu1Pack {
         self.data_file.iter().chain(self.tracks.values())
     }
 
-    /// Data file and numbered tracks, with their original names and paths valid for this pack's lifetime.
+    /// Yields `(path, original_name)` for each pack file; staged paths exist until `self` drops.
     pub(super) fn materialized_files(&self) -> impl Iterator<Item = (&Path, &str)> {
         self.pack_files()
             .map(|file| (file.path.as_path(), file.name.as_str()))
@@ -420,8 +420,7 @@ pub(super) fn read_pack(inputs: &[PathBuf]) -> Result<Msu1Pack> {
     })
 }
 
-/// Plan copying `pack` to `<name>.msu` and `<name>-N.pcm` in the target folder, checking each
-/// track's audio layout.
+/// Plan copying `pack` to `<name>.msu` and `<name>-N.pcm` and check each track.
 fn plan_pack(pack: &Msu1Pack, target: &Msu1Target) -> Result<Msu1PackPlan> {
     let name = &target.name;
     check_pack_name(name)?;

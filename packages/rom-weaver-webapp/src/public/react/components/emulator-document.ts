@@ -463,9 +463,8 @@ const createEmulatorDocument = (
   const coreDefaults = Object.entries(CORE_DEFAULT_OPTIONS[core] ?? {})
     .map(([key, value]) => `, ${key}: ${toScriptString(value)}`)
     .join("");
-  // Snes9x looks for MSU-1 files next to /<gameName>. EmulatorJS 4.2.3 writes external
-  // URL responses as ArrayBuffers, which MEMFS treats as empty. A Blob from this
-  // frame makes its downloader return a Uint8Array that MEMFS can write.
+  // EmulatorJS 4.2.3 writes external URL responses as ArrayBuffers, which MEMFS treats as empty.
+  // Passing a same-frame Blob makes it return a Uint8Array that MEMFS writes.
   const externalFiles =
     core === "snes" && options.msu1Files
       ? `      EJS_externalFiles = Object.fromEntries(Object.entries(JSON.parse(${toScriptString(JSON.stringify(options.msu1Files))})).map(([path, url]) => {

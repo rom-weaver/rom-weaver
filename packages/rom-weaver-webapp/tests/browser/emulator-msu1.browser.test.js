@@ -47,7 +47,7 @@ test("Test ROM plays loose and archived MSU-1 files in Snes9x and drops them on 
   const stem = firstPlayer.EJS_gameName;
   expect(Object.keys(firstPlayer.EJS_externalFiles)).toEqual([`/${stem}.msu`, `/${stem}-1.pcm`]);
   expect([...firstPlayer.EJS_emulator.gameManager.FS.readFile(`/${stem}.msu`)]).toEqual([...msu1TestData]);
-  // The ROM reaches green only after reading the expected MSU data byte and starting PCM track 1.
+  // Green means the ROM read the MSU data byte and started track 1.
   await expect.poll(backdrop).toBe("green");
 
   fireEvent.click(screen.getByRole("button", { name: "Remove MSU-1 pack" }));

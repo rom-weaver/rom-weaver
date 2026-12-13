@@ -648,7 +648,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   );
   const stageOrApplyDroppedSave = useCallback(
     (save: File) => {
-      // A save dropped alone plays in the game already loaded when it fits; otherwise it waits for the next ROM.
       void (async () => {
         try {
           if (await applySaveToCurrentGame(save)) return;
