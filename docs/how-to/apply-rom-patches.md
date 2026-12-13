@@ -27,6 +27,7 @@ Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.
 - [Add cheats to the patch order](#add-cheats-to-the-patch-order)
 - [Choose the output and apply](#choose-the-output-and-apply)
 - [Download one combined patch](#download-one-combined-patch)
+- [Rename an MSU-1 audio pack](#rename-an-msu-1-audio-pack)
 - [Open a weave](#open-a-weave)
 - [If the ROM does not match](#if-the-rom-does-not-match)
 - [Use the result safely](#use-the-result-safely)
@@ -190,6 +191,10 @@ If **Apply & download** is disabled, wait for checksumming and resolve the nearb
 Expand **Download a combined patch**, set its filename and format, then choose **Create patch & download**. It reproduces the enabled patches and ROM cheats in order when applied to your Original ROM. Use one ROM file; multi-file ROMs are unsupported.
 
 [Create](create-rom-patches.md#build-from-patches-and-cheats) also supports this workflow.
+
+## Rename an MSU-1 audio pack
+
+An MSU-1 audio pack plays only when its `.msu` and `.pcm` files follow the ROM's name. For a Super Nintendo ROM, open **Rename an MSU-1 audio pack** under the Apply step. Use **Choose pack folder** or **Choose pack files**. The drawer names the pack after the output file name and lists any track numbers with no file and any track that lacks the `MSU1` signature. **Download renamed pack** saves a ZIP of the renamed files; unzip it beside the patched ROM. The CLI equivalent is in [Apply patches from the CLI](cli-apply.md#bring-an-msu-1-audio-pack-along).
 
 <a id="open-a-bundle"></a>
 

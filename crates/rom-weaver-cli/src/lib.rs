@@ -501,6 +501,26 @@ PPF3 format. Without it there is nothing to reverse from."
         )
     )]
     PpfUndo(PpfUndoCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Rename an MSU-1 audio pack to match a ROM, and check its tracks",
+            long_about = "\
+Copy an MSU-1 audio pack under the names a ROM needs, and check each track.
+
+Emulators and flash carts load a pack only when its files follow the ROM's
+name: `Game.sfc` needs `Game.msu` and `Game-1.pcm`, `Game-2.pcm`, and so on.
+Pass the pack folder, or its files, with --input, and the ROM with --rom. The
+copies go beside the ROM, or in --output; the original files stay as they are.
+
+  rom-weaver tools msu1 --input 'Pack/' --rom 'Game (Hack).sfc'
+
+Each .pcm track must start with the MSU1 signature. Tracks without it, gaps in
+the track numbers, and a missing .msu data file are reported as warnings.
+`patch apply --msu1 PACK` does the same for the ROM it writes."
+        )
+    )]
+    Msu1(Msu1Command),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1717,6 +1737,10 @@ mod identify_database;
 #[path = "playlist.rs"]
 mod playlist;
 
+#[path = "msu1.rs"]
+mod msu1;
+pub use msu1::{Msu1PackPlan, Msu1PlannedFile, Msu1TrackProblem};
+
 #[path = "ingest_command.rs"]
 mod ingest_command;
 pub use ingest_command::{IngestKind, IngestResult, IngestRomAsset, PatchDescriptor};
@@ -1848,7 +1872,7 @@ pub use command_args::{
     CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,
     IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
     IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
-    IdentifySubcommands, IngestCommand, PATCH_APPLY_ABOUT, PATCH_APPLY_AFTER_HELP,
+    IdentifySubcommands, IngestCommand, Msu1Command, PATCH_APPLY_ABOUT, PATCH_APPLY_AFTER_HELP,
     PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
     PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, SaveCreateCommand,
     SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand,

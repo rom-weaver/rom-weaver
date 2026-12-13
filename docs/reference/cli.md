@@ -73,6 +73,7 @@ Every rom-weaver command and global flag, the archive-selection options, the pat
 | `save create` | Write a fresh supported save or a checked copy of an existing template. |
 | `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game. |
 | `tools ppf-undo` | Undo a PPF3 patch, using the undo data stored inside it. |
+| `tools msu1` | Rename an MSU-1 audio pack to match a ROM, and check its tracks. |
 | `setup` | Install the offline identify and cheat databases. |
 | `completions` | Print a tab-completion script for your shell. |
 | `man` | Print one generated manpage or install all generated manpages. |
@@ -168,7 +169,7 @@ Native `extract` and `compress` accept `-` as an input path or as `--output`. Na
 | `compress --output -` | Requires an explicit `--format`. Writes the completed compressed file to stdout. Existing format and codec restrictions apply. |
 | `extract --output -` | Writes exactly one final regular file. Nested extraction retains its normal behavior. Zero or multiple final files are an error; `--select` can narrow the selection. CUE/GDI sheets require companion files and cannot be streamed. |
 | `patch create --output -` | Requires `--format`. Conflicts with `--plan` and `--checksum-name`. Writes the completed patch. |
-| `patch apply --output -` | Requires `--no-compress` for raw bytes or `--compress-format` for compressed output. Conflicts with `--tui` and `--emit-weave`. Requires one final regular file; disc sheets with companion files cannot be streamed. |
+| `patch apply --output -` | Requires `--no-compress` for raw bytes or `--compress-format` for compressed output. Conflicts with `--tui`, `--emit-weave`, and `--msu1`. Requires one final regular file; disc sheets with companion files cannot be streamed. |
 | `trim --output -` | Requires exactly one trim-eligible source. Conflicts with `--in-place` and `--extension`. Writes the trimmed or restored file. |
 | `save set --output -` | Writes the edited save, or the original bytes when the validated edits make no change. |
 | `tools ppf-undo --output -` | Requires `--no-compress` for raw bytes or `--compress-format` for compressed output. Requires one final regular file; a raw disc sheet with companion tracks cannot be streamed. |
@@ -509,6 +510,7 @@ A named producer must be selected and precede its consumer. Member selection app
 
 - `--code` bakes a supported device code into the ROM, as if it were a patch. [Device codes](#device-codes) lists its companion flags and limits.
 - `--emit-weave PATH` also writes a `rom-weaver-weave.json` recording the run: the ROM's checksums, the patches in order, and the result. It runs the same code as `weave create`, so the file is byte-identical to the equivalent `weave create` call. It carries no per-patch names or authors; for those use `weave create`, `weave create --from`, or `--tui`.
+- `--msu1 PACK` also copies an MSU-1 audio pack beside the output, renamed to match it, as [`tools msu1`](#tools) does. `PACK` is the pack folder or one of its files; repeat the flag for each file. A pack that `tools msu1` would refuse stops the command before patching. A copy that fails after the ROM is written keeps the ROM and reports a warning. `--force` also replaces existing pack files. A dry run adds the planned copies to its plan. Without an `-o` file, a `--weave` dry run only notes them, since it does not resolve the output name. `--msu1` cannot be used with `-o -`.
 - `--tui` collects each patch's name, version, author, and optional state. It also collects an output name, applies patches, and writes the weave. It records `--output-header` and each patch’s `--patch-header` mode. It needs a terminal and explicit `--patch` files. Re-opening a weave (`--weave` or a canonical weave input filename) is rejected before patching. Cheat settings (`--code` and `--cheat`), `--repair-checksum`, and a non-`auto` `--n64-byte-order` are rejected before patching because the recipe cannot record them; these runs require omitting `--tui`. `--force` permits replacing both the patched ROM and recipe. The recipe destination must differ from the input and every patch. It must also differ from the patched output, including inferred filenames and appended compression extensions. If recipe creation fails after patching succeeds, the command fails and reports the kept output.
 
 ### Device codes
@@ -630,6 +632,27 @@ For disc sheets, `--target` selects a track when ambiguous. Raw `.cue`/`.gdi` ou
 Compression flags and aliases follow [Apply's output policy](#output-and-compression). `.bin` requires `--no-compress` or an explicit format; extension/format disagreement warns. `--threads` controls extraction and compression.
 
 Procedures: [Undo PPF in the browser](../how-to/undo-ppf-browser.md) and [Undo PPF from the CLI](../how-to/cli-apply.md#undo-a-ppf-patch).
+
+`tools msu1` copies an MSU-1 audio pack under the names a ROM needs: `<name>.msu` for the data file and `<name>-N.pcm` for each track, where `<name>` is the ROM's file name without its extension. For a ROM in a `.zip`, `.zipx`, or `.7z` file, `<name>` drops both extensions, so `Game (Hack).sfc.zip` gives `Game (Hack)`. The source files stay as they are.
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input PATH` | Required, repeatable. The pack folder (its files, not subfolders) or individual `.msu` and `.pcm` files. |
+| `--rom ROM` | The ROM the pack follows. Sets the name and the default output folder. |
+| `--name NAME` | The name to use instead of the `--rom` name. One of `--rom` and `--name` is required. |
+| `-o`, `--output DIR` | The folder for the copies. Defaults to the `--rom` folder, else the pack folder. |
+| `--force` | Replace files that already have the new names. Without it, an existing file stops the command before it copies anything. |
+
+The pack takes its old name from its `.msu` file, else from the name all its `-N.pcm` tracks share. Track numbers are decimal from 0 to 65535; leading zeros are dropped, so `Game-01.pcm` becomes `<name>-1.pcm`. Extensions match in any case and are written in lowercase. Other files are skipped and listed under `ignored`. The command fails when the inputs hold no pack, more than one `.msu` file, tracks of more than one pack without a `.msu` file, or two files for one track number.
+
+Each problem below is a warning; the pack is still copied:
+
+- No `.msu` data file. Most emulators turn MSU-1 on only when it exists.
+- Missing tracks: numbers from 1 to the highest track with no file.
+- A track shorter than the 8-byte header, or one that does not start with the `MSU1` signature.
+- A `.msu` or `.pcm` file that does not belong to the pack.
+
+The JSON result holds the plan under `details.msu1`: `name`, `pack_name`, `output`, `files` (each with `source`, `name`, and for tracks `track` and any `problem`, `truncated` or `no_signature`), `has_data_file`, `missing_tracks`, `bad_tracks`, and `ignored`. A dry run reports the same plan and writes nothing.
 
 ## Playlist
 

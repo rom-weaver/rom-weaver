@@ -31,6 +31,7 @@ impl CliApp {
     pub(super) fn run_tools(&self, command: ToolsCommands) -> AppRunOutcome {
         match command {
             ToolsCommands::PpfUndo(args) => self.run_ppf_undo(args),
+            ToolsCommands::Msu1(args) => self.run_msu1(args),
         }
     }
 

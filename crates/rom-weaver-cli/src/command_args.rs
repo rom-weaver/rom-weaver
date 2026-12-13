@@ -1809,6 +1809,18 @@ output is written back in the order the input arrived in."
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            long = "msu1",
+            value_name = "PACK",
+            help_heading = "Basic",
+            help = "Also copy this MSU-1 audio pack (its folder, or its .msu and .pcm files) beside the output, renamed to match it. Repeat for each file"
+        )
+    )]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub msu1: Vec<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
             long = "tui",
             help_heading = "Diagnostics/authoring",
             help = "Ask for each patch's name, version, and author, then apply and write a weave. Needs a terminal"
@@ -3596,6 +3608,67 @@ Without :level, a codec follows the --compress-level profile."
         arg(
             long = "force",
             help = "Overwrite the output if it already exists (without this, the command stops instead)"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub force: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+pub struct Msu1Command {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "PATH",
+            required = true,
+            help = "The MSU-1 pack: its folder, or its .msu and .pcm files. Repeat for each file"
+        )
+    )]
+    pub input: Vec<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "ROM",
+            help = "The ROM the pack follows. The pack takes its name without the extension and goes in its folder"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub rom: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "NAME",
+            help = "The name the pack takes, such as `Game (Hack)` for `Game (Hack).sfc`. Defaults to the --rom name"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub name: Option<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short,
+            long,
+            value_name = "DIR",
+            help = "The folder to copy the renamed pack into. Defaults to the --rom folder, else the pack's"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub output: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "force",
+            help = "Replace files that already have the new names (without this, the command stops instead)"
         )
     )]
     #[serde(default)]

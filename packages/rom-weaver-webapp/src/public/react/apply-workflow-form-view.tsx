@@ -33,6 +33,7 @@ import {
 import { skipSourceIdentification } from "../../lib/input/input-identification-policy.ts";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
 import { WorkflowOutputStep } from "./components/ds/workflow-output-step.tsx";
+import { Msu1SecondaryJob } from "./apply-msu1-pack-job.tsx";
 import { OutputCard, type OutputCardProps } from "./components/ds/output-card.tsx";
 import { WorkflowRomInputStep } from "./components/ds/workflow-rom-input-step.tsx";
 import {
@@ -1228,6 +1229,11 @@ function ApplyWorkflowFormView({
                 <>
                   {weaveSecondaryJob}
                   {combinedSecondaryJob}
+                  <Msu1SecondaryJob
+                    disabled={outputDisabled}
+                    emulatorCore={emulatorCore}
+                    outputFileName={outputState.pendingDownloadFileName || outputState.displayFileName}
+                  />
                 </>
               }
               title={localizer.message("ui.step.apply")}

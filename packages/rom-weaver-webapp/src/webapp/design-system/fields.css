@@ -314,6 +314,11 @@
 .rw-app .opts-extra-fields > .weave-job-fields {
   grid-column: 1 / -1;
 }
+.rw-app .msu1-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+}
 .rw-app .weave-rom-option {
   align-self: end;
 }
