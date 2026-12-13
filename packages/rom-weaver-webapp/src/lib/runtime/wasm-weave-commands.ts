@@ -146,6 +146,7 @@ const invokeRomWeaverWeaveCreateWorker = async (
   input: {
     weavePath?: string;
     weaveRomPath?: string;
+    msu1Paths?: string[];
     knownInputPaths?: string[];
     logLevel?: LogLevel | string;
     noWeaveRom?: boolean;
@@ -195,6 +196,7 @@ const invokeRomWeaverWeaveCreateWorker = async (
   const command = createRomWeaverCommand("weave-create", {
     output: outputPath,
     patch: patchPaths,
+    ...(input.msu1Paths?.length ? { msu1: input.msu1Paths } : {}),
     ...(romPath ? { rom: romPath } : {}),
     ...(input.romMember ? { rom_member: input.romMember } : {}),
     ...(weavePath ? { weave: weavePath } : {}),

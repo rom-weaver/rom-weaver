@@ -560,7 +560,7 @@ export type PpfUndoCommand = { rom: string, patch: string, output: string, targe
 
 export type Msu1Command = { input: Array<string>, rom?: string, name?: string, output?: string, force?: boolean, };
 
-export type Msu1TrackProblem = "truncated" | "no_signature";
+export type Msu1TrackProblem = "truncated" | "no_signature" | "no_samples" | "partial_frame" | "invalid_loop_point";
 
 export type Msu1PlannedFile = {
 /**
@@ -576,7 +576,7 @@ name: string,
  */
 track?: number | null,
 /**
- * Why the track will not play; absent when its header is valid.
+ * The track's header or audio layout problem, when found.
  */
 problem?: Msu1TrackProblem | null, };
 
@@ -602,7 +602,7 @@ files: Array<Msu1PlannedFile>, has_data_file: boolean,
  */
 missing_tracks: Array<number>,
 /**
- * Numbers of the tracks that will not play.
+ * Numbers of tracks with a header or audio layout problem.
  */
 bad_tracks: Array<number>,
 /**
@@ -956,7 +956,11 @@ patches: Array<WeavePatchEntry>,
  * Cheat selections baked into the ROM after the patch chain, in selection
  * order. Optional: a weave without it is a plain patch recipe.
  */
-cheats?: Array<WeaveCheatEntry>, output?: WeaveOutput, };
+cheats?: Array<WeaveCheatEntry>,
+/**
+ * Regular MSU-1 data and audio members carried in the weave archive.
+ */
+msu1?: Array<string>, output?: WeaveOutput, };
 
 export type WeaveSourceKind = "json" | "compressed-json" | "archive";
 
@@ -998,6 +1002,10 @@ rom_source?: WeaveSourceRef | null,
  */
 patch_sources: Array<WeavePatchSource>,
 /**
+ * Index-aligned with `weave.msu1`.
+ */
+msu1_sources?: Array<WeaveSourceRef>,
+/**
  * `weave.rom` checks with any `checksRef` resolved against `checkStates`.
  */
 rom_checks?: WeaveChecks | null,
@@ -1037,7 +1045,7 @@ patch_target?: Array<WeavePatchInput | null>, default_patch_basis?: PatchBasisMo
  * Cheat selections to record in the weave. The wasm/JSON boundary sets
  * this directly; the native CLI fills it from `--cheat`/`--cht`.
  */
-cheats?: Array<WeaveCheatEntry>, output: string, weave?: string,
+cheats?: Array<WeaveCheatEntry>, output: string, weave?: string, msu1?: Array<string>,
 /**
  * Optional packaged ROM payload. Checks are still calculated from `rom`.
  */

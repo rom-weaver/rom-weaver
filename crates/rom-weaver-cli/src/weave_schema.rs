@@ -55,6 +55,10 @@ pub struct RomWeaverWeave {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub cheats: Vec<WeaveCheatEntry>,
+    /// Regular MSU-1 data and audio members carried in the weave archive.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub msu1: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub output: Option<WeaveOutput>,

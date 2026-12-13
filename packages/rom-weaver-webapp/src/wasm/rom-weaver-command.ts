@@ -467,6 +467,7 @@ function collectRomWeaverWeaveInputPaths(paths: Set<string>, command: RomWeaverW
           : (command.args as Record<string, unknown>).bundle_rom,
       );
       pushPathValues(paths, command.args.patch);
+      pushPathValues(paths, command.args.msu1);
       return;
     default:
       assertNever(command);

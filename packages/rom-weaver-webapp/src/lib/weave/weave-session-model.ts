@@ -73,6 +73,7 @@ type WeaveApplySessionEntry = WeavePlanEntry & { fileName: string };
 /** The plan after acquisition, as handed to the apply form. */
 type WeaveApplySession = Omit<WeaveApplySessionPlan, "entries" | "romAcquisition"> & {
   romFileName?: string;
+  msu1Files?: File[];
   entries: WeaveApplySessionEntry[];
 };
 

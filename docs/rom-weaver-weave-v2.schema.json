@@ -30,6 +30,12 @@
       "type": "array",
       "items": { "$ref": "#/$defs/cheat" }
     },
+    "msu1": {
+      "description": "Relative archive paths to the MSU-1 .msu data and numbered .pcm audio files. Applying the weave copies the pack beside the patched ROM with the ROM's name.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[^/\\\\:][^:]*\\.[mM][sS][uU]$|^[^/\\\\:][^:]*\\.[pP][cC][mM]$" }
+    },
     "output": { "description": "Defaults for the final patched output.", "$ref": "#/$defs/output" }
   },
   "anyOf": [

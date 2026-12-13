@@ -130,6 +130,7 @@ const embeddedChecks = (item: PatchStackItemState | undefined, side: "in" | "out
 };
 
 type UseWeaveExportOptions = {
+  msu1Files?: File[];
   getCheats?: () => readonly WeaveCheatSelection[];
   sourcesRevision?: string;
   /** Live session sources, read at export time. */
@@ -349,6 +350,7 @@ const preparePackagedRom = async ({
 };
 
 const useWeaveExport = ({
+  msu1Files,
   getCheats,
   sourcesRevision,
   getSessionSources,
@@ -371,6 +373,8 @@ const useWeaveExport = ({
   const [error, setError] = useState("");
   const [format, setFormat] = useState(resolvedInitialFormat);
   const [weaveRom, setWeaveRom] = useState(initialWeaveRom);
+  const [includedPack, setIncludedPack] = useState<File[]>();
+  const exportedPack = includedPack === msu1Files ? includedPack : undefined;
   const [progress, setProgress] = useState<WeaveExportProgress | null>(null);
   const [downloadableOutput, setDownloadableOutput] = useState<PublicOutput | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -503,6 +507,7 @@ const useWeaveExport = ({
       const { result, weaveOutput, archiveOutput } = await exportCreate({
         ...(weaveFileName ? { weaveFileName } : {}),
         ...(packagedRom ? { weaveRom: packagedRom } : {}),
+        ...(exportedPack ? { msu1Files: exportedPack } : {}),
         ...(exportName.trim() ? { outputName: exportName.trim() } : {}),
         ...(Object.keys(romChecksums).length ? { romChecksums: formatChecks(romChecksums) } : {}),
         ...(typeof romSize === "number" ? { romSize } : {}),
@@ -547,6 +552,7 @@ const useWeaveExport = ({
     }
   }, [
     getCheats,
+    exportedPack,
     weaveRom,
     disabledPatchIds,
     format,
@@ -574,6 +580,12 @@ const useWeaveExport = ({
     setDownloadableOutput(null);
     disposeWeaveOutput(output);
   }, []);
+  useEffect(() => {
+    if (includedPack && includedPack !== msu1Files) {
+      setIncludedPack(undefined);
+      clearDownloadable();
+    }
+  }, [includedPack, msu1Files, clearDownloadable]);
   useEffect(() => {
     if (sourcesRevisionRef.current !== sourcesRevision) clearDownloadable();
     sourcesRevisionRef.current = sourcesRevision;
@@ -611,6 +623,15 @@ const useWeaveExport = ({
   );
 
   return {
+    msu1: msu1Files?.length
+      ? {
+          included: !!exportedPack,
+          setIncluded: (include: boolean) => {
+            clearDownloadable();
+            setIncludedPack(include ? msu1Files : undefined);
+          },
+        }
+      : undefined,
     weaveRom,
     blockedReason,
     busy,

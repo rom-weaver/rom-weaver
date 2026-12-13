@@ -648,11 +648,23 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.combinedPatch.needsRom",
     message: "Add one original ROM to create a combined patch.",
   }),
+  "ui.test.msu1.add": msg({ id: "ui.test.msu1.add", message: "Add MSU-1 pack" }),
+  "ui.test.msu1.replace": msg({ id: "ui.test.msu1.replace", message: "Replace MSU-1 pack" }),
+  "ui.test.msu1.remove": msg({ id: "ui.test.msu1.remove", message: "Remove MSU-1 pack" }),
+  "ui.test.msu1.loading": msg({ id: "ui.test.msu1.loading", message: "Preparing MSU-1 pack…" }),
+  "ui.test.msu1.attached": msg({ id: "ui.test.msu1.attached", message: "MSU-1 pack attached" }),
+  "ui.test.msu1.failed": msg({ id: "ui.test.msu1.failed", message: "Could not attach the MSU-1 pack." }),
+  "ui.test.msu1.readFailed": msg({ id: "ui.test.msu1.readFailed", message: "The MSU-1 pack could not be read." }),
+  "ui.test.msu1.snesRequired": msg({
+    id: "ui.test.msu1.snesRequired",
+    message: "Load a Super Nintendo ROM to play an MSU-1 pack.",
+  }),
+  "ui.weaveExport.includeMsu1": msg({ id: "ui.weaveExport.includeMsu1", message: "Include the selected MSU-1 pack" }),
   "ui.msu1.title": msg({ id: "ui.msu1.title", message: "Rename an MSU-1 audio pack" }),
   "ui.msu1.description": msg({
     id: "ui.msu1.description",
     message:
-      "Emulators find an MSU-1 pack only when its files follow the ROM's name. Pick the pack, and its .msu and .pcm files are renamed to {name} and saved in a ZIP.",
+      "Choose a folder, a ZIP or .msu1 archive, or individual .msu and .pcm files. Download the pack named for {name}, test it with the ROM or include it in a weave.",
   }),
   "ui.msu1.chooseFolder": msg({ id: "ui.msu1.chooseFolder", message: "Choose pack folder" }),
   "ui.msu1.chooseFiles": msg({ id: "ui.msu1.chooseFiles", message: "Choose pack files" }),
@@ -669,7 +681,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.msu1.missingTracks": msg({ id: "ui.msu1.missingTracks", message: "Tracks with no file: {tracks}." }),
   "ui.msu1.badTracks": msg({
     id: "ui.msu1.badTracks",
-    message: "Tracks that will not play, without the MSU1 signature or cut short: {tracks}.",
+    message: "Check the header, audio frames or loop point of tracks {tracks}.",
   }),
   "ui.msu1.download": msg({ id: "ui.msu1.download", message: "Download renamed pack" }),
   "ui.msu1.working": msg({ id: "ui.msu1.working", message: "Writing ZIP…" }),

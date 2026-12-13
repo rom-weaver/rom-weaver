@@ -1,5 +1,5 @@
 import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
-import { ArrowLeft, Maximize, Minimize, Save, X } from "lucide-react";
+import { ArrowLeft, Maximize, Minimize, Music, Save, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   createProgressViewModel,
@@ -24,9 +24,12 @@ import {
   addEntry,
   dismissClosedGameNotice,
   disposeEntry,
+  finishMsu1Pack,
   prepareEntry,
   releaseLargeEntries,
+  removeMsu1Pack,
   restartCurrentGameWithSave,
+  setMsu1Files,
   useClosedGameName,
   useEmulatorSession,
   type EmulatorSessionEntry,
@@ -77,6 +80,7 @@ import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
 
 const WEBGL2_ERROR = "EmulatorJS testing requires a browser with WebGL 2.";
 const TEST_SAMPLE_ASSET = "hello-world.nes";
+const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
 
 const getTestSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer>): readonly SampleTutorialStep[] => [
   {
@@ -145,6 +149,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const msu1InputRef = useRef<HTMLInputElement>(null);
   const loadAbortControllerRef = useRef<AbortController | null>(null);
   const lastPickedRomRef = useRef<File | undefined>(undefined);
   const sampleAbortControllerRef = useRef<AbortController | null>(null);
@@ -187,6 +192,26 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     [currentGame],
   );
   const saveId = currentIdentity?.saveId;
+  const pendingMsu1Files = currentGame?.pendingMsu1Files;
+  const msu1Pack = currentGame?.msu1Pack;
+  useEffect(() => {
+    if (!(currentGameId && pendingMsu1Files && saveId)) return;
+    const abort = new AbortController();
+    void (async () => {
+      try {
+        const { planBrowserMsu1Pack } = await import("../../platform/browser/browser-msu1-api.ts");
+        const pack = await planBrowserMsu1Pack({ files: pendingMsu1Files, name: saveId, signal: abort.signal });
+        if (abort.signal.aborted || !finishMsu1Pack(currentGameId, pendingMsu1Files, pack)) await pack.dispose();
+      } catch (reason) {
+        if (abort.signal.aborted || !finishMsu1Pack(currentGameId, pendingMsu1Files)) return;
+        setError({
+          ...errorFields(reason, localizer.message("ui.test.msu1.readFailed")),
+          summary: localizer.message("ui.test.msu1.failed"),
+        });
+      }
+    })();
+    return () => abort.abort();
+  }, [currentGameId, localizer, pendingMsu1Files, saveId]);
   useEffect(() => {
     setKeepNotice("");
     if (!currentGame?.originalFile || currentGame.source !== "local" || !saveId) return;
@@ -343,20 +368,39 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   } else if (saveLoadStatus === "failed") {
     saveLoadMessage = "EmulatorJS could not load the save bytes. Try a save made by this game.";
   }
-  const [gameUrlState, setGameUrlState] = useState<{ url: string; revision: number } | null>(null);
+  const [gameUrlState, setGameUrlState] = useState<{
+    blob: Blob;
+    msu1Files?: Record<string, string>;
+    pack: typeof msu1Pack;
+    revision: number;
+    url: string;
+  } | null>(null);
   useEffect(() => {
-    if (!currentBlob || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+    if (pendingMsu1Files || !currentBlob || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
       setGameUrlState(null);
       return undefined;
     }
+    const sidecars = msu1Pack?.plan.files.map(({ name }, index) => {
+      const source = msu1Pack.sources[index];
+      if (!source) throw new Error(`The planned MSU-1 file ${name} is missing its source.`);
+      return { name, source };
+    });
     const url = createEmulatorGameUrl(currentBlob);
-    setGameUrlState({ revision: savePreviewRevision, url });
+    const msu1Files =
+      sidecars && Object.fromEntries(sidecars.map(({ name, source }) => [`/${name}`, createEmulatorGameUrl(source)]));
+    setGameUrlState({ blob: currentBlob, msu1Files, pack: msu1Pack, revision: savePreviewRevision, url });
     return () => {
-      setGameUrlState(null);
       revokeEmulatorGameUrl(url);
+      for (const source of Object.values(msu1Files ?? {})) revokeEmulatorGameUrl(source);
     };
-  }, [currentBlob, savePreviewRevision]);
-  const gameUrl = gameUrlState?.revision === savePreviewRevision ? gameUrlState.url : null;
+  }, [currentBlob, msu1Pack, pendingMsu1Files, savePreviewRevision]);
+  const gameUrl =
+    !pendingMsu1Files &&
+    gameUrlState?.blob === currentBlob &&
+    gameUrlState.pack === msu1Pack &&
+    gameUrlState.revision === savePreviewRevision
+      ? gameUrlState.url
+      : null;
 
   useEffect(() => {
     if (!currentGame || currentGame.blob || !currentGame.artifact) return;
@@ -420,7 +464,13 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   }, []);
 
   const handleFiles = useCallback(
-    async (files: File[], prepareAudio = true, save?: File, keepHeldSave = false): Promise<boolean> => {
+    async (
+      files: File[],
+      prepareAudio = true,
+      save?: File,
+      keepHeldSave = false,
+      msu1Files?: File[],
+    ): Promise<boolean> => {
       const file = files[0];
       if (!file || busy) return false;
       lastPickedRomRef.current = playbackDisposersRef.current.has(file) ? undefined : file;
@@ -478,6 +528,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           });
           return false;
         }
+        if (msu1Files?.length && core !== "snes") {
+          setError({
+            detail: localizer.message("ui.test.msu1.snesRequired"),
+            summary: localizer.message("ui.test.msu1.failed"),
+          });
+        }
         const entry = {
           blob: loaded.blob,
           checksum: loaded.checksum,
@@ -485,6 +541,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           fileName: loaded.fileName,
           id: createLocalEntryId(loaded.fileName),
           platform: loaded.platform,
+          ...(core === "snes" && msu1Files?.length ? { pendingMsu1Files: msu1Files } : {}),
           sizeBytes: loaded.blob.size,
           ...(loaded.expandedSizeBytes === undefined ? {} : { expandedSizeBytes: loaded.expandedSizeBytes }),
           source: "local" as const,
@@ -568,7 +625,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         }
       }
     },
-    [busy, currentGameId],
+    [busy, currentGameId, localizer],
   );
   // A drop can carry a ROM and its battery save together; the save rides along with the ROM.
   // A save dropped alone waits for the next ROM, like a save the Save editor hands over. It survives a
@@ -593,7 +650,10 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     (files: File[]) => {
       const saves = files.filter((file) => isSaveFileName(file.name));
       const [save] = saves;
-      const roms = files.filter((file) => !isSaveFileName(file.name));
+      const hasSnesRom = files.some((file) => getEmulatorJsCore(undefined, file.name) === "snes");
+      const isPackInput = (file: File) => isMsu1Sidecar(file) || (hasSnesRom && /\.zip$/i.test(file.name));
+      const msu1Files = files.filter(isPackInput);
+      const roms = files.filter((file) => !(isSaveFileName(file.name) || isPackInput(file)));
       setIgnoredSaves(
         save && saves.length > 1 ? { names: saves.slice(1).map((file) => file.name), used: save.name } : undefined,
       );
@@ -614,9 +674,21 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         })();
         return;
       }
-      void handleFiles(roms, true, save);
+      if (!roms.length && msu1Files.length) {
+        if (currentGame?.core === "snes") {
+          setError(null);
+          setMsu1Files(currentGame.id, msu1Files);
+        } else {
+          setError({
+            detail: localizer.message("ui.test.msu1.snesRequired"),
+            summary: localizer.message("ui.test.msu1.failed"),
+          });
+        }
+        return;
+      }
+      void handleFiles(roms, true, save, false, msu1Files);
     },
-    [applySaveToCurrentGame, handleFiles],
+    [applySaveToCurrentGame, currentGame, handleFiles, localizer],
   );
   const handledPageDropIdRef = useRef<number | null>(null);
   usePageDropForwarder(pageDrop, handleDroppedFiles, handledPageDropIdRef);
@@ -848,7 +920,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         />
       ) : null}
       <UnifiedDropZone
-        accept={getFileInputAcceptAttributes().unifiedRom}
+        accept={`${getFileInputAcceptAttributes().unifiedRom},.msu,.pcm,.msu1`}
         addLabel="Choose another ROM"
         afterDropZone={
           <>
@@ -1044,6 +1116,57 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                   </div>
                 </div>
               ) : null}
+              {currentGame?.core === "snes" ? (
+                <>
+                  <div className="step-head-buttons">
+                    <input
+                      accept=".msu,.pcm,.zip,.msu1"
+                      hidden
+                      multiple
+                      onChange={(event) => {
+                        const files = Array.from(event.currentTarget.files ?? []);
+                        event.currentTarget.value = "";
+                        if (!files.length) return;
+                        setError(null);
+                        setMsu1Files(currentGame.id, files);
+                      }}
+                      ref={msu1InputRef}
+                      type="file"
+                    />
+                    <button
+                      className="btn ghost slim"
+                      disabled={busy || preparing}
+                      onClick={() => msu1InputRef.current?.click()}
+                      type="button"
+                    >
+                      <Music aria-hidden="true" />
+                      {localizer.message(msu1Pack ? "ui.test.msu1.replace" : "ui.test.msu1.add")}
+                    </button>
+                    {msu1Pack || pendingMsu1Files ? (
+                      <button className="btn ghost slim" onClick={() => removeMsu1Pack(currentGame.id)} type="button">
+                        {localizer.message("ui.test.msu1.remove")}
+                      </button>
+                    ) : null}
+                  </div>
+                  {pendingMsu1Files ? (
+                    <p role="status">{localizer.message("ui.test.msu1.loading")}</p>
+                  ) : msu1Pack ? (
+                    <>
+                      <p role="status">{localizer.message("ui.test.msu1.attached")}</p>
+                      {msu1Pack.plan.has_data_file ? null : (
+                        <Notice level="warn">
+                          {localizer.message("ui.msu1.noDataFile", { file: `${msu1Pack.plan.pack_name}.msu` })}
+                        </Notice>
+                      )}
+                      {msu1Pack.plan.bad_tracks.length ? (
+                        <Notice level="warn">
+                          {localizer.message("ui.msu1.badTracks", { tracks: msu1Pack.plan.bad_tracks.join(", ") })}
+                        </Notice>
+                      ) : null}
+                    </>
+                  ) : null}
+                </>
+              ) : null}
               {currentGame?.savePreviewRevision ? (
                 <p
                   className={join(
@@ -1076,6 +1199,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                         saveId: currentIdentity.saveId,
                         gameLabel: currentGame.fileName,
                         biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
+                        msu1Files: gameUrlState?.msu1Files,
                       })}
                       title={`EmulatorJS test for ${currentGame.fileName}`}
                     />

@@ -584,6 +584,7 @@ SOLID output accepts `--solid-system`, `--solid-game`, and `--solid-hack` for it
 | `--patch-input-check`, `--patch-output-check` | Expected checks around the preceding patch. The earlier spellings `--patch-expect-in` and `--patch-expect-out` still work but are hidden from `--help`. |
 | `--assume-in` | Supplied ROM checksums used without reading the file to verify them. |
 | `--weave ARCHIVE`, `--weave-rom ROM`, `--no-weave-rom` | Archive packaging, the file packed as the ROM, and exclusion of ROM bytes. `--weave-rom` and `--no-weave-rom` conflict. |
+| `--msu1 PATH` | Packs MSU-1 audio into the `--weave` archive. Accepts a folder, `.zip` or `.msu1` archive, or repeated paths to individual `.msu` and `.pcm` files. |
 | `--schema-ref URL` | Adds a `$schema` URL; omitted by default. |
 | `--from FILE`, `--from -` | Reads a specification from a file or stdin. File paths resolve against the spec directory, or the current directory for stdin. Explicit CLI values override the spec: `--patch` replaces the spec's patch chain and `--cheat` replaces its `cheats` array, in both cases wholesale. |
 | `--cheat ID_OR_DESCRIPTION` | Records a cheat selection in the weave's `cheats` array. Needs `--input`. Takes the same selection flags as `patch apply`. |
@@ -591,6 +592,8 @@ SOLID output accepts `--solid-system`, `--solid-game`, and `--solid-hack` for it
 Patch metadata options bind to the preceding `--patch`; options before the first patch bind to that first patch. Metadata can be omitted independently for each patch. `--from` preserves an existing `$schema`.
 
 For `weave create --from`, a ROM entry needs a local `path` or a `url`; a URL-only ROM supplies `--rom-url`. Patch entries need local paths unless explicit CLI patches replace the spec chain. Checks-only ROM entries are rejected by `--from`, but remain valid in weaves read by `weave parse` and `patch apply`.
+
+Version 2 weaves can record an MSU-1 pack in the optional top-level `msu1` array. Each path names a regular `.msu` or `.pcm` member of the weave archive. `weave parse --output DIR` extracts those members. `patch apply` copies the pack beside the patched ROM under the ROM's output name. An explicit `patch apply --msu1 PATH` replaces the whole bundled pack.
 
 <a id="bundle-cheats"></a>
 

@@ -1812,7 +1812,7 @@ output is written back in the order the input arrived in."
             long = "msu1",
             value_name = "PACK",
             help_heading = "Basic",
-            help = "Also copy this MSU-1 audio pack (its folder, or its .msu and .pcm files) beside the output, renamed to match it. Repeat for each file"
+            help = "Also copy this MSU-1 audio pack (folder, ZIP, .msu1 archive or .msu and .pcm files) beside the output, renamed to match it. Repeat for each file"
         )
     )]
     #[serde(skip)]
@@ -3061,6 +3061,18 @@ Record one input ROM rule for every patch. An individual --patch-basis overrides
     #[cfg_attr(feature = "typescript-types", ts(rename = "weave"))]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub bundle: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "PATH",
+            requires = "bundle",
+            help = "Pack MSU-1 files into --weave. Pass a folder, .zip or .msu1 archive, or repeat for individual .msu and .pcm files"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub msu1: Vec<PathBuf>,
     /// Optional packaged ROM payload. Checks are still calculated from `rom`.
     #[cfg_attr(
         not(target_arch = "wasm32"),
@@ -3626,7 +3638,7 @@ pub struct Msu1Command {
             long = "input",
             value_name = "PATH",
             required = true,
-            help = "The MSU-1 pack: its folder, or its .msu and .pcm files. Repeat for each file"
+            help = "Pass an MSU-1 folder, ZIP, .msu1 archive or .msu and .pcm files. Repeat for each file"
         )
     )]
     pub input: Vec<PathBuf>,

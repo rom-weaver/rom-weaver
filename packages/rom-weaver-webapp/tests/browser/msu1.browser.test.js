@@ -11,9 +11,10 @@ describe("planBrowserMsu1Pack", () => {
     const { plan, sources } = await planBrowserMsu1Pack({
       files: [
         file("Old Game.msu", "data"),
-        file("Old Game-1.pcm", track([1])),
-        file("Old Game-03.pcm", track([3])),
+        file("Old Game-1.pcm", track([1, 0, 0, 0])),
+        file("Old Game-03.pcm", track([3, 0, 0, 0])),
         file("Old Game-4.pcm", "RIFF0000WAVE"),
+        file("Old Game-5.pcm", track([5])),
         file("readme.txt", "notes"),
       ],
       name: "New Game (v1.2)",
@@ -24,9 +25,10 @@ describe("planBrowserMsu1Pack", () => {
       ["Old Game-1.pcm", "New Game (v1.2)-1.pcm"],
       ["Old Game-03.pcm", "New Game (v1.2)-3.pcm"],
       ["Old Game-4.pcm", "New Game (v1.2)-4.pcm"],
+      ["Old Game-5.pcm", "New Game (v1.2)-5.pcm"],
     ]);
     expect(plan.missing_tracks).toEqual([2]);
-    expect(plan.bad_tracks).toEqual([4]);
+    expect(plan.bad_tracks).toEqual([4, 5]);
     expect(sources.map((source) => source.name)).toEqual(plan.files.map((entry) => entry.source));
   });
 

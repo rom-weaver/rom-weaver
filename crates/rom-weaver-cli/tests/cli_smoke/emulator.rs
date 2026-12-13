@@ -244,6 +244,47 @@ printf '\211PNG\015\012\032\0120000IHDR00000000000000000000IEND' > "$shot"
 "#;
 
 #[test]
+fn test_stages_only_the_matching_snes_pack_and_accepts_an_explicit_replacement() {
+    let temp = TempDir::new().unwrap();
+    let runtime = runtime(
+        &temp,
+        &format!(
+            r#"{CAPTURE}
+for rom in "$@"; do :; done
+base=$(dirname "$rom")
+test -f "$base/My Game-1.pcm"
+test ! -e "$base/My Game-2.pcm"
+test ! -e "$base/Other-2.pcm"
+cat "$base/My Game.msu"
+"#
+        ),
+    );
+    add_core(&runtime, "snes9x", &["sfc"], &[]);
+    let rom = temp.path().join("My Game.sfc");
+    let pack = temp.path().join("replacement");
+    fs::create_dir(&pack).unwrap();
+    fs::write(&rom, [0u8; 32768]).unwrap();
+    let track = b"MSU1\0\0\0\0\x01\0\x02\0";
+    fs::write(rom.with_extension("msu"), "original").unwrap();
+    fs::write(temp.path().join("My Game-01.pcm"), track).unwrap();
+    fs::write(temp.path().join("Other-2.pcm"), track).unwrap();
+    fs::write(pack.join("New.msu"), "replacement").unwrap();
+    fs::write(pack.join("New-1.pcm"), track).unwrap();
+    assert_eq!(run(&runtime, &rom, &[], 0)["details"]["stdout"], "original");
+    let args = ["--msu1", pack.to_str().unwrap()];
+    assert_eq!(
+        run(&runtime, &rom, &args, 0)["details"]["stdout"],
+        "replacement"
+    );
+    assert!(
+        run(&runtime, &nes(&temp), &args, 1)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("SNES")
+    );
+}
+
+#[test]
 fn multiple_cores_select_by_extension_or_explicit_id() {
     let temp = TempDir::new().unwrap();
     let runtime = runtime(&temp, CAPTURE);
