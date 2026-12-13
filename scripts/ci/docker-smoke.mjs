@@ -402,6 +402,10 @@ async function checkBrowser(origins) {
       await page
         .locator('#rom-weaver-list-patch-stack [data-file-name="patch.ips"]')
         .waitFor({ state: "visible", timeout: 60_000 });
+      // The ROM's Checks panel starts collapsed, so open it before looking for the hash.
+      const checksHead = page.locator("#rom-weaver-list-input-stack .cks > .cks-head").first();
+      await checksHead.waitFor({ state: "visible", timeout: 60_000 });
+      if ((await checksHead.getAttribute("aria-expanded")) !== "true") await checksHead.click();
       await page
         .locator("#rom-weaver-list-input-stack")
         .getByText(/^758d6336$/i)
