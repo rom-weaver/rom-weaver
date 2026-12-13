@@ -13,8 +13,8 @@ import { rootDir } from "./paths.mjs";
 // Every webapp bundle carries quality-11 brotli sidecars for immutable assets
 // where q11 saves at least 2%, for Docker and self-hosters to serve as static
 // siblings. Cloudflare Pages ignores them and compresses per request.
-// Already-compressed formats (woff2, png, zip) fail the savings bar. Mutable
-// root files (such as index.html, the service worker, and changelog.json) get none.
+// Already-compressed formats (woff2, png, zip) fail the savings bar. This writer
+// skips mutable root files (such as index.html, the service worker, and changelog.json).
 const SIDECAR_MIN_SAVINGS = 0.02;
 const PAGES_ROUTES_MAX_INCLUDES = 100;
 

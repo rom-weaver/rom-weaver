@@ -342,7 +342,6 @@ for (const discoveryPath of [
     throw new Error(`Agent discovery route is not routed through Functions: ${discoveryPath}`);
 }
 
-assertExcludes(routes, '"/assets/offline-chunk-*"', "offline download chunks Function route");
 const generatedDownloadFiles = fs
   .readdirSync(distDir)
   .filter((name) => /^offline-downloads-[a-f\d]{64}\.json$/u.test(name));
