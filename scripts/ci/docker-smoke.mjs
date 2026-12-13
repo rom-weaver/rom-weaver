@@ -405,7 +405,8 @@ async function checkBrowser(origins) {
       await page
         .locator("#rom-weaver-list-input-stack")
         .getByText(/^758d6336$/i)
-        .waitFor({ state: "visible", timeout: 60_000 });
+        // The simple view keeps the Checks drawer that holds the checksum closed.
+        .waitFor({ state: "attached", timeout: 60_000 });
       await page
         // A passed preflight shows the "Ready to apply" check mark and no chip.
         .locator('#rom-weaver-list-patch-stack button[title="Ready to apply"]')
