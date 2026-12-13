@@ -3,7 +3,8 @@ import path from "node:path";
 import { brotliCompressBuffer } from "../../../../scripts/wasm/brotli-compress.mjs";
 
 // The install weighs each file by its download size, not its stored size.
-// Cloudflare compresses compressible content types on the fly and sends the rest raw.
+// Cloudflare serves the app wasm's `.br` sidecar as-is, compresses other compressible
+// content types on the fly, and sends the rest raw.
 //
 // Every extension the offline install fetches that is not already compressed MUST be listed here.
 // Extensionless files (NOTICE, LICENSE) count as text; `_headers` types them (headers.mjs).
@@ -30,9 +31,13 @@ const isCompressedOnTheFly = (filePath) => {
 
 const memo = new Map();
 
-/** Bytes a client downloads for `filePath` in production, never above the raw size. */
+const isAppWasm = (filePath) => /^rom-weaver-app-[\w-]+\.wasm$/u.test(path.basename(filePath));
+
+/** Bytes a client downloads for `filePath` in production, never above the raw size. The app wasm's `.br` sidecar MUST already be written. */
 export const expectedTransferBytes = (filePath) => {
   const rawSize = fs.statSync(filePath).size;
+  const sidecar = `${filePath}.br`;
+  if (isAppWasm(filePath) && fs.existsSync(sidecar)) return Math.min(rawSize, fs.statSync(sidecar).size);
   if (!isCompressedOnTheFly(filePath) || rawSize === 0) return rawSize;
   const { mtimeMs } = fs.statSync(filePath);
   const key = `${filePath}:${rawSize}:${mtimeMs}`;

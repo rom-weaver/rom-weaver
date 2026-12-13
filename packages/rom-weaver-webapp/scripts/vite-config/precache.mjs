@@ -27,6 +27,7 @@ const preparePrecacheEntries = (distDir) => (entries) => {
     ...entry,
     install: initial.has(entry.url),
     sizeBytes: entry.size,
+    // The wasm sidecar exists by now: the sidecar plugin runs before the channel stamp that injects.
     transferSizeBytes: expectedTransferBytes(path.join(distDir, entry.url)),
   }));
   return { manifest };

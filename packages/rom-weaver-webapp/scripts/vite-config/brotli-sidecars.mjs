@@ -12,7 +12,8 @@ import { rootDir } from "./paths.mjs";
 
 // Every webapp bundle carries quality-11 brotli sidecars for immutable assets
 // where q11 saves at least 2%, for Docker and self-hosters to serve as static
-// siblings. Cloudflare Pages ignores them and compresses per request.
+// siblings. On Cloudflare Pages a Function serves the wasm sidecar; every other
+// asset is static and compressed per request.
 // Already-compressed formats (woff2, png, zip) fail the savings bar. This writer
 // skips mutable root files (such as index.html, the service worker, and changelog.json).
 const SIDECAR_MIN_SAVINGS = 0.02;
@@ -80,8 +81,10 @@ export const writeBrotliSidecars = () => {
         if (sidecar.byteLength > sourceSize * (1 - SIDECAR_MIN_SAVINGS)) continue;
         fs.writeFileSync(`${assetPath}.br`, sidecar);
       }
-      // /assets/* MUST stay out of this list: a listed route invokes a Pages Function per request.
+      // A listed route invokes a Pages Function per request, so the wasm MUST stay the only
+      // asset here: Cloudflare's own compression costs it about 1 MB more per cold load.
       const include = [
+        `/assets/${wasmNames[0]}`,
         "/",
         "/docs",
         "/docs/*",

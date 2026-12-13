@@ -17,6 +17,16 @@ test("expectedTransferBytes: a .br sidecar does not replace the on-the-fly estim
   assert.ok(withoutSidecar > 1);
 });
 
+test("expectedTransferBytes: the app wasm's .br sidecar size wins, capped at the raw size", () => {
+  const dir = makeTempDir("transfer-size-wasm-");
+  writeFileSync(path.join(dir, "rom-weaver-app-Ab_1-2.wasm"), text);
+  writeFileSync(path.join(dir, "rom-weaver-app-Ab_1-2.wasm.br"), Buffer.alloc(123));
+  assert.equal(expectedTransferBytes(path.join(dir, "rom-weaver-app-Ab_1-2.wasm")), 123);
+  writeFileSync(path.join(dir, "rom-weaver-app-big.wasm"), "x");
+  writeFileSync(path.join(dir, "rom-weaver-app-big.wasm.br"), Buffer.alloc(5000));
+  assert.equal(expectedTransferBytes(path.join(dir, "rom-weaver-app-big.wasm")), 1);
+});
+
 test("expectedTransferBytes: compressible types are estimated with brotli", () => {
   const dir = makeTempDir("transfer-size-text-");
   for (const name of ["data.json", "NOTICE", "core.wasm", "page.html"]) {
