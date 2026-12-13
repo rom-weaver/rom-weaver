@@ -181,7 +181,7 @@ To rename a pack for a ROM you already have:
 rom-weaver tools msu1 -i "Game MSU-1 pack/" --rom "Game (Hack).sfc"
 ```
 
-Both report missing track numbers and tracks without the `MSU1` signature as warnings. [`tools msu1`](../reference/cli.md#tools) lists the flags and checks.
+Both report missing track numbers and tracks with invalid headers, empty audio, partial stereo frames, or out-of-range loop points as warnings. [`tools msu1`](../reference/cli.md#tools) lists the flags and checks.
 
 ## Undo a PPF patch
 

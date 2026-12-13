@@ -646,6 +646,39 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     },
     [busy],
   );
+  const stageOrApplyDroppedSave = useCallback(
+    (save: File) => {
+      // A save dropped alone plays in the game already loaded when it fits; otherwise it waits for the next ROM.
+      void (async () => {
+        try {
+          if (await applySaveToCurrentGame(save)) return;
+          const staged = await stagePendingTestSave({ data: save, fileName: save.name, slot: "dropped" });
+          pendingReadRevisionRef.current += 1;
+          setPendingSave(staged);
+        } catch (reason) {
+          setError({
+            ...errorFields(reason, "The save could not be loaded."),
+            summary: `Could not load ${save.name}.`,
+          });
+        }
+      })();
+    },
+    [applySaveToCurrentGame],
+  );
+  const attachDroppedMsu1 = useCallback(
+    (msu1Files: File[]) => {
+      if (currentGame?.core === "snes") {
+        setError(null);
+        setMsu1Files(currentGame.id, msu1Files);
+        return;
+      }
+      setError({
+        detail: localizer.message("ui.test.msu1.snesRequired"),
+        summary: localizer.message("ui.test.msu1.failed"),
+      });
+    },
+    [currentGame, localizer],
+  );
   const handleDroppedFiles = useCallback(
     (files: File[]) => {
       const saves = files.filter((file) => isSaveFileName(file.name));
@@ -657,38 +690,14 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       setIgnoredSaves(
         save && saves.length > 1 ? { names: saves.slice(1).map((file) => file.name), used: save.name } : undefined,
       );
-      if (save && !roms.length) {
-        // A save dropped alone plays in the game already loaded when it fits; otherwise it waits for the next ROM.
-        void (async () => {
-          try {
-            if (await applySaveToCurrentGame(save)) return;
-            const staged = await stagePendingTestSave({ data: save, fileName: save.name, slot: "dropped" });
-            pendingReadRevisionRef.current += 1;
-            setPendingSave(staged);
-          } catch (reason) {
-            setError({
-              ...errorFields(reason, "The save could not be loaded."),
-              summary: `Could not load ${save.name}.`,
-            });
-          }
-        })();
-        return;
-      }
-      if (!roms.length && msu1Files.length) {
-        if (currentGame?.core === "snes") {
-          setError(null);
-          setMsu1Files(currentGame.id, msu1Files);
-        } else {
-          setError({
-            detail: localizer.message("ui.test.msu1.snesRequired"),
-            summary: localizer.message("ui.test.msu1.failed"),
-          });
-        }
+      if (!roms.length && (save || msu1Files.length)) {
+        if (save) stageOrApplyDroppedSave(save);
+        if (msu1Files.length) attachDroppedMsu1(msu1Files);
         return;
       }
       void handleFiles(roms, true, save, false, msu1Files);
     },
-    [applySaveToCurrentGame, currentGame, handleFiles, localizer],
+    [attachDroppedMsu1, handleFiles, stageOrApplyDroppedSave],
   );
   const handledPageDropIdRef = useRef<number | null>(null);
   usePageDropForwarder(pageDrop, handleDroppedFiles, handledPageDropIdRef);
@@ -1018,7 +1027,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         info={<p>Choosing another ROM stops and replaces the current game.</p>}
         inputId="emulator-test-file-input"
         lead={{ line1: "ui.hero.testThesis", description: "ui.hero.testDescription" }}
-        multiple={false}
+        multiple={true}
         onBrowseStart={() => prepareEmulatorAudioContext()}
         onDropStart={() => prepareEmulatorAudioContext()}
         onFiles={handleDroppedFiles}
