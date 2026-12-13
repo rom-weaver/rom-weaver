@@ -27,7 +27,7 @@ const preparePrecacheEntries = (distDir) => (entries) => {
     ...entry,
     install: initial.has(entry.url),
     sizeBytes: entry.size,
-    // Brotli sidecars exist by now: the sidecar plugin runs before the channel stamp that injects.
+    // The wasm sidecar exists by now: the sidecar plugin runs before the channel stamp that injects.
     transferSizeBytes: expectedTransferBytes(path.join(distDir, entry.url)),
   }));
   return { manifest };

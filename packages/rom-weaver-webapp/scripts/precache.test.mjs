@@ -37,7 +37,8 @@ test("injectPrecacheManifest: entries and the size file carry the transfer size 
   const text = Buffer.from("rom-weaver ".repeat(2000));
   writeFileSync(path.join(distDir, "index.html"), text);
   writeFileSync(path.join(distDir, "assets", "index.js"), text);
-  writeFileSync(path.join(distDir, "assets", "index.js.br"), Buffer.alloc(77));
+  // A Docker-only sidecar MUST NOT stand in for the size Cloudflare sends.
+  writeFileSync(path.join(distDir, "assets", "index.js.br"), Buffer.alloc(1));
   writeFileSync(path.join(distDir, "assets", "module.wasm"), Buffer.alloc(300));
   const swSrc = path.join(distDir, "sw-template.js");
   writeFileSync(swSrc, "self.__WB_MANIFEST;\n");
@@ -46,11 +47,12 @@ test("injectPrecacheManifest: entries and the size file carry the transfer size 
   await injectPrecacheManifest({ distDir, swDest, swSrc });
 
   const sizes = JSON.parse(readFileSync(path.join(distDir, "precache-sizes.json"), "utf8"));
-  assert.deepEqual(sizes["assets/index.js"], { sizeBytes: text.length, transferSizeBytes: 77 });
   assert.equal(sizes["index.html"].sizeBytes, text.length);
-  assert.ok(sizes["index.html"].transferSizeBytes < text.length / 10);
+  const compressedTextBytes = sizes["index.html"].transferSizeBytes;
+  assert.ok(compressedTextBytes > 1 && compressedTextBytes < text.length / 10);
+  assert.deepEqual(sizes["assets/index.js"], { sizeBytes: text.length, transferSizeBytes: compressedTextBytes });
   assert.deepEqual(sizes["assets/module.wasm"].sizeBytes, 300);
   assert.ok(sizes["assets/module.wasm"].transferSizeBytes < 300);
   const injected = readFileSync(swDest, "utf8");
-  assert.match(injected, /transferSizeBytes:\s*77\b|"transferSizeBytes":\s*77\b/u);
+  assert.match(injected, new RegExp(`"?transferSizeBytes"?:\\s*${compressedTextBytes}\\b`, "u"));
 });

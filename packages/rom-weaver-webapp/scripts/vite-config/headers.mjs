@@ -81,8 +81,14 @@ export const writeCloudflareHeaders = (distDir, channel) => {
   // search results. The Markdown rules above carry their noindex, which keeps
   // _headers within Pages' 100-rule cap; one wildcard covers the schemas.
   const noindexHeaders = channel === "prod" ? "\n/*.schema.json\n  X-Robots-Tag: noindex\n" : "";
+  // Cloudflare compresses by content type and skips application/octet-stream, the type it
+  // gives these identify files; application/x-protobuf is the binary type on its list.
+  // https://developers.cloudflare.com/speed/optimization/content/compression/
+  const identifyBinaryHeaders = ["/assets/*.pack", "/assets/*.bin"]
+    .map((pattern) => `${pattern}\n  Content-Type: application/x-protobuf\n`)
+    .join("\n");
   fs.writeFileSync(
     outputPath,
-    `/*\n${headerLines}\n  ! Link\n\n/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable\n\n${licenseHeaders}\n${installerContentType}\n${homeDiscoveryHeaders}\n${apiCatalogHeaders}${authMarkdownHeaders}${markdownHeaders}${noindexHeaders}`,
+    `/*\n${headerLines}\n  ! Link\n\n/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable\n\n${identifyBinaryHeaders}\n${licenseHeaders}\n${installerContentType}\n${homeDiscoveryHeaders}\n${apiCatalogHeaders}${authMarkdownHeaders}${markdownHeaders}${noindexHeaders}`,
   );
 };
