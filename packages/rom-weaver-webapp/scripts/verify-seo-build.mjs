@@ -23,6 +23,7 @@ import {
   resolveSiteOrigin,
 } from "./vite-config/channel.mjs";
 import { matchPagesHeaders, parsePagesHeaders } from "./pages-headers.mjs";
+import { isAppWasm } from "./vite-config/transfer-size.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
   LEGACY_WORKFLOW_ROUTES,
@@ -305,12 +306,11 @@ assertExcludes(headers, "/rom-weaver-service-worker.js\n  ! Cache-Control", "ser
 // Cloudflare leaves application/octet-stream uncompressed.
 for (const pattern of ["/assets/*.pack", "/assets/*.bin"])
   assertIncludes(headers, `${pattern}\n  Content-Type: application/x-protobuf\n`, "compressible identify content type");
-const routes = read("_routes.json");
+const functionRoutes = JSON.parse(read("_routes.json"));
 // A routed asset invokes a Pages Function on every request, so only the wasm may be listed.
-const assetRoutes = JSON.parse(routes).include.filter((route) => route.startsWith("/assets/"));
-if (!(assetRoutes.length === 1 && /^\/assets\/rom-weaver-app-[\w-]+\.wasm$/u.test(assetRoutes[0])))
+const assetRoutes = functionRoutes.include.filter((route) => route.startsWith("/assets/"));
+if (!(assetRoutes.length === 1 && isAppWasm(assetRoutes[0])))
   throw new Error(`_routes.json must route only the app wasm under /assets/, found: ${JSON.stringify(assetRoutes)}`);
-const functionRoutes = JSON.parse(routes);
 const matchesFunctionRoute = (pathname, patterns) =>
   patterns.some((pattern) =>
     new RegExp(

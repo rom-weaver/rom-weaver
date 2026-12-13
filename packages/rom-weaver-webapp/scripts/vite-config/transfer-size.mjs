@@ -31,7 +31,8 @@ const isCompressedOnTheFly = (filePath) => {
 
 const memo = new Map();
 
-const isAppWasm = (filePath) => /^rom-weaver-app-[\w-]+\.wasm$/u.test(path.basename(filePath));
+/** Whether `filePath` names the hashed app wasm asset. */
+export const isAppWasm = (filePath) => /^rom-weaver-app-[\w-]+\.wasm$/u.test(path.basename(filePath));
 
 /** Bytes a client downloads for `filePath` in production, never above the raw size. The app wasm's `.br` sidecar MUST already be written. */
 export const expectedTransferBytes = (filePath) => {
