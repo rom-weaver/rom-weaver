@@ -37,7 +37,7 @@ import {
   validateCompressInputs,
 } from "../compress-service.ts";
 import { useCompressArchiveInputs } from "./compress-archive-inputs.tsx";
-import { ConvertAnotherButton } from "./compress-convert-another.tsx";
+import { ConvertAnotherButton, createConvertAnother } from "./compress-convert-another.tsx";
 import { TrimToXisoNotice } from "./compress-trim-notice.tsx";
 
 // The localized wording for an input the chosen container cannot hold.
@@ -45,8 +45,6 @@ const CONTAINER_REJECTION_MESSAGES = {
   rvz: "ui.compress.rvzNeedsDisc",
   z3ds: "ui.compress.z3dsNeeds3ds",
 } as const;
-
-const DISC_OUTPUT_FORMATS: readonly string[] = ["chd", "rvz"];
 
 type CompressFormProps = {
   pageDrop?: PageFileDrop | null;
@@ -124,7 +122,6 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
   // Entries from an opened archive are named after the archive rather than whichever entry came first.
   const generatedName = getFileNameWithoutExtension(stagedFiles[0]?.sourceName || files[0]?.name || "archive");
   const name = outputName || generatedName;
-  const canConvertAnother = !!output && DISC_OUTPUT_FORMATS.includes(format);
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
 
   const clearOutput = useCallback(() => {
@@ -144,13 +141,15 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
     [addStaged, clearOutput, disabled, nextId, openArchive],
   );
 
-  const convertAnother = (chosen: File[]) => {
-    for (const archive of pendingArchives) cancelOpening(archive.id);
-    for (const { id } of stagedFiles) releaseArchiveEntry(id);
-    setStagedFiles([]);
-    setOutputName("");
-    stageFiles(chosen);
-  };
+  const convertAnother = createConvertAnother({
+    cancelOpening,
+    pendingArchives,
+    releaseArchiveEntry,
+    setOutputName,
+    setStagedFiles,
+    stageFiles,
+    stagedFiles,
+  });
 
   useEffect(() => {
     let current = true;
@@ -431,7 +430,9 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
             clearOutput();
             setSelectedFormat(value);
           }}
-          secondary={canConvertAnother ? <ConvertAnotherButton disabled={disabled} onFiles={convertAnother} /> : null}
+          secondary={
+            <ConvertAnotherButton disabled={disabled} format={format} hasOutput={!!output} onFiles={convertAnother} />
+          }
           title={localizer.message("ui.apply.outputOptions.output")}
           woven={!!output}
         />
