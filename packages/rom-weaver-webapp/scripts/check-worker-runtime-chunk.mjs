@@ -117,8 +117,8 @@ export function reportWorkerRuntimeChunk(distDir = DIST_DIR) {
   return failures;
 }
 
-// `writeBrotliSidecars` (scripts/vite-config/brotli-sidecars.mjs) writes `.br` siblings that Pages and
-// self-hosters serve. Nothing else notices when a change to its candidate filter stops emitting them,
+// `writeBrotliSidecars` (scripts/vite-config/brotli-sidecars.mjs) writes `.br` siblings that the Docker
+// image and self-hosters serve. Nothing else notices when a change to its candidate filter stops emitting them,
 // so the build would stay green and the assets would fall back to the host's own compression. This
 // check is deliberately stricter than the writer, as an alarm: it expects one for every JS, CSS, and
 // WASM asset of 1 KiB or more, so a second `.wasm` asset needs an exemption here.

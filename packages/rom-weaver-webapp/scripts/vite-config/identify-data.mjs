@@ -35,8 +35,8 @@ export const identifyDataSources = Object.fromEntries(
     }),
 );
 const identifyPackGroups = resolveIdentifyPackGroups(identifyDataIndex);
-// Production serves the prebuilt `.br` as the download.
-// The install weighs the file by `brotliBytes`.
+// The install weighs the file by `brotliBytes`, the prebuilt quality-11 size. Cloudflare
+// compresses per request at a lower quality, so the real download is about 10% larger.
 // The raw size caps it and stands in when it is missing.
 const identifyTransferSizeBytes = (system) =>
   Math.min(system.rawBytes || 0, system.brotliBytes ?? (system.rawBytes || 0));

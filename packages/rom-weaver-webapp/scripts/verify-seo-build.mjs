@@ -302,8 +302,12 @@ assertExcludes(headers, "/assets/identify-index", "identify manifest cache rule"
 // own that unset Cache-Control only to restate the same value left the deployed
 // response with no Cache-Control at all, so Pages filled in its own browser TTL.
 assertExcludes(headers, "/rom-weaver-service-worker.js\n  ! Cache-Control", "service worker cache rule");
-assertIncludes(read("_routes.json"), '"/assets/identify-*"', "identify assets Function route");
+// Cloudflare leaves application/octet-stream uncompressed.
+for (const pattern of ["/assets/*.pack", "/assets/*.bin"])
+  assertIncludes(headers, `${pattern}\n  Content-Type: application/x-protobuf\n`, "compressible identify content type");
 const routes = read("_routes.json");
+// A routed asset would invoke a Pages Function on every request.
+assertExcludes(routes, '"/assets/', "asset Function route");
 const functionRoutes = JSON.parse(routes);
 const matchesFunctionRoute = (pathname, patterns) =>
   patterns.some((pattern) =>

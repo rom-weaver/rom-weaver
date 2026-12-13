@@ -2625,11 +2625,11 @@ jobs:
           STATUS_CONTEXT: Webapp Deploy / ${{ matrix.target.channel }}
         run: node scripts/ci/deployment-status.mjs
 
-      # Every sidecar-backed /assets/* request invokes the Pages Function, so
-      # a zone Cache Rule makes the edge cache those responses and the
-      # function run roughly once per URL per PoP instead of per request.
-      # Assets are content-hashed and immutable; negotiated pages have a
-      # one-hour TTL and Vary Accept. respect_origin keeps the function's Cache-Control
+      # Every negotiated page request invokes a Pages Function, so a zone
+      # Cache Rule makes the edge cache those responses and the function run
+      # roughly once per URL per PoP instead of per request. Assets are
+      # static, content-hashed and immutable; negotiated pages have a
+      # one-hour TTL and Vary Accept. respect_origin keeps the origin's Cache-Control
       # authoritative. The offline copy's directory fetches are the exception:
       # they cache for one hour. The Model Context Protocol (MCP) discovery
       # documents cache for their one-hour max-age. Zone rules only exist on
