@@ -40,7 +40,7 @@ const passedWithoutChip = (index) =>
   chipText(index) === "" &&
   !!document
     .querySelectorAll("#rom-weaver-list-patch-stack .card.patch")
-    [index]?.querySelector('button[title="Ready to apply"]');
+    [index]?.querySelector('button[title^="Ready to apply"]');
 
 const dropFixtures = async (paths) => {
   await expect.poll(() => document.getElementById("rom-weaver-input-file-unified")).not.toBeNull();
@@ -130,7 +130,7 @@ test("checksumless patches distinguish a successful preflight from a verified id
 
   // A successful preflight is a verified check even when its patch carries no source checksum.
   const passedChecks = () =>
-    document.querySelectorAll('#rom-weaver-list-patch-stack button[title="Ready to apply"]').length;
+    document.querySelectorAll('#rom-weaver-list-patch-stack button[title^="Ready to apply"]').length;
   await expect.poll(passedChecks, { timeout: 60000 }).toBe(2);
   // No checksum was compared, so the check mark shows with no chip.
   await expect.poll(() => passedWithoutChip(1), { timeout: 60000 }).toBe(true);

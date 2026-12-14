@@ -46,7 +46,7 @@ test.each(fixtures.flatMap((fixture) => ["forward", "reverse"].map((direction) =
       }),
     );
     await expect
-      .poll(() => document.querySelector('#rom-weaver-list-patch-stack button[title="Ready to apply"]'), {
+      .poll(() => document.querySelector('#rom-weaver-list-patch-stack button[title^="Ready to apply"]'), {
         timeout: 60000,
       })
       .not.toBeNull();
