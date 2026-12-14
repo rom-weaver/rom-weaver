@@ -1442,7 +1442,7 @@
   inset-block-start: 21px;
   inset-inline-start: calc(50% + 4px);
 }
-/* A solid tag on the icon's top-right corner, ringed in the sheet's colour to
+/* A solid tag on the tile's top-right corner, ringed in the sheet's colour to
    keep its text clear of the icon. */
 .rw-app #menu-sheet .nav-alpha,
 .rw-app #menu-sheet .nav-beta {

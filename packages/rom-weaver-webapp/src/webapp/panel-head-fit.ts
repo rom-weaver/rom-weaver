@@ -40,7 +40,7 @@ const readTabsEnd = (panel: HTMLElement): number | null => {
 
 /**
  * Sheds labels one level at a time until the head clears what `readEnd`
- * measures. Reports whether it cleared; a null end has nothing to clear.
+ * measures. Reports whether it cleared.
  */
 const shedLabelsUntilClear = (head: HTMLElement, readEnd: () => number | null): boolean => {
   let level = 0;
