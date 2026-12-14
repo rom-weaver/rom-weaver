@@ -1,4 +1,5 @@
 use super::*;
+use crate::ecm::{ECM_MAGIC, EcmDecoder, ecm_decoded_size};
 use crate::extract_support::{ExtractHasher, emit_extract_identity, emit_variant_plan};
 use tracing::{debug, trace};
 
@@ -9,6 +10,8 @@ pub(crate) enum StreamCompression {
     Xz,
     Zstd,
     Lz4,
+    /// ECM CD images, decoded natively rather than through libarchive.
+    Ecm,
 }
 
 pub(crate) struct StreamContainerHandler {
@@ -53,19 +56,21 @@ impl StreamContainerHandler {
         }
     }
 
-    fn libarchive_read_filter(&self) -> LibarchiveReadFilter {
+    /// The libarchive filter that decodes this stream, or `None` for ECM.
+    fn libarchive_read_filter(&self) -> Option<LibarchiveReadFilter> {
         match self.compression {
-            StreamCompression::Gzip => LibarchiveReadFilter::Gzip,
-            StreamCompression::Bzip2 => LibarchiveReadFilter::Bzip2,
-            StreamCompression::Xz => LibarchiveReadFilter::Xz,
-            StreamCompression::Zstd => LibarchiveReadFilter::Zstd,
-            StreamCompression::Lz4 => LibarchiveReadFilter::Lz4,
+            StreamCompression::Gzip => Some(LibarchiveReadFilter::Gzip),
+            StreamCompression::Bzip2 => Some(LibarchiveReadFilter::Bzip2),
+            StreamCompression::Xz => Some(LibarchiveReadFilter::Xz),
+            StreamCompression::Zstd => Some(LibarchiveReadFilter::Zstd),
+            StreamCompression::Lz4 => Some(LibarchiveReadFilter::Lz4),
+            StreamCompression::Ecm => None,
         }
     }
 
     fn extract_thread_capability(&self) -> ThreadCapability {
         match self.compression {
-            StreamCompression::Lz4 => ThreadCapability::single_threaded(),
+            StreamCompression::Lz4 | StreamCompression::Ecm => ThreadCapability::single_threaded(),
             StreamCompression::Gzip
             | StreamCompression::Bzip2
             | StreamCompression::Xz
@@ -73,7 +78,7 @@ impl StreamContainerHandler {
         }
     }
 
-    fn extract_with_libarchive(
+    fn extract_payload(
         &self,
         source: &Path,
         output_path: &Path,
@@ -98,8 +103,18 @@ impl StreamContainerHandler {
             format!("extracting `{}`", format_name),
             Some(execution),
         );
-        let mut archive =
-            libarchive_open_read_stream(source, format_name, self.libarchive_read_filter())?;
+        let Some(filter) = self.libarchive_read_filter() else {
+            let mut decoder = EcmDecoder::new(open_buffered(source)?)?;
+            let (output_file, created_output) = open_payload_output(output_path, overwrite)?;
+            let result = copy_payload(output_file, output_path, format_name, context, |buffer| {
+                decoder.read_decoded(buffer)
+            });
+            if result.is_err() && created_output {
+                let _ = fs::remove_file(output_path);
+            }
+            return result;
+        };
+        let mut archive = libarchive_open_read_stream(source, format_name, filter)?;
         let mut created_output = false;
         let result = (|| -> Result<(u64, Option<ExtractedFileChecksum>)> {
             if !archive.next_header(&format!(
@@ -109,63 +124,12 @@ impl StreamContainerHandler {
                     "{format_name} extract found no compressed payload entries"
                 )));
             }
-
-            if let Some(parent) = output_path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let output_file = if overwrite {
-                match fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(output_path)
-                {
-                    Ok(file) => {
-                        created_output = true;
-                        file
-                    }
-                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                        create_extract_output_file(output_path, true)?
-                    }
-                    Err(error) => {
-                        return Err(RomWeaverError::io_path(
-                            rom_weaver_core::IoOp::Create,
-                            output_path,
-                            error,
-                        ));
-                    }
-                }
-            } else {
-                let file = create_extract_output_file(output_path, false)?;
-                created_output = true;
-                file
-            };
-            let mut output = BufWriter::new(output_file);
-            let mut hasher = ExtractHasher::new(context, None, output_path, 1)?;
-            let mut copied = 0_u64;
-            let mut buffer = vec![0_u8; LIBARCHIVE_EXTRACT_IO_BUFFER_BYTES];
-            loop {
-                context.cancel().check()?;
-                let read = archive.read_data(
-                    &mut buffer,
-                    &format!("{format_name} extract failed while reading payload"),
-                )?;
-                if read == 0 {
-                    break;
-                }
-                output.write_all(&buffer[..read])?;
-                hasher.update(&buffer[..read])?;
-                if let Some(identity) = hasher.take_ready_identity(output_path) {
-                    emit_extract_identity(context, format_name, &identity);
-                }
-                if let Some(plan) = hasher.take_ready_variant_plan() {
-                    emit_variant_plan(context, format_name, output_path, &plan);
-                }
-                copied = copied.saturating_add(read as u64);
-                trace!(format = format_name, copied, "stream extract progress");
-            }
-            output.flush()?;
-            drop(output);
-            Ok((copied, hasher.finish(output_path)?))
+            let (output_file, created) = open_payload_output(output_path, overwrite)?;
+            created_output = created;
+            let read_message = format!("{format_name} extract failed while reading payload");
+            copy_payload(output_file, output_path, format_name, context, |buffer| {
+                archive.read_data(buffer, &read_message)
+            })
         })();
 
         let result = match (result, libarchive_close_read_stream(archive, format_name)) {
@@ -220,8 +184,74 @@ impl StreamContainerHandler {
             StreamCompression::Xz => file_starts_with(source, &XZ_SIGNATURE),
             StreamCompression::Zstd => file_starts_with(source, &ZSTD_SIGNATURE),
             StreamCompression::Lz4 => lz4_signature_matches(source),
+            StreamCompression::Ecm => file_starts_with(source, &ECM_MAGIC),
         }
     }
+}
+
+fn open_buffered(source: &Path) -> Result<BufReader<File>> {
+    File::open(source)
+        .map(BufReader::new)
+        .map_err(|error| RomWeaverError::io_path(rom_weaver_core::IoOp::Open, source, error))
+}
+
+/// Open the extracted payload's output file, returning whether this call created it.
+fn open_payload_output(output_path: &Path, overwrite: bool) -> Result<(File, bool)> {
+    if let Some(parent) = output_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    if !overwrite {
+        return Ok((create_extract_output_file(output_path, false)?, true));
+    }
+    match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(output_path)
+    {
+        Ok(file) => Ok((file, true)),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            Ok((create_extract_output_file(output_path, true)?, false))
+        }
+        Err(error) => Err(RomWeaverError::io_path(
+            rom_weaver_core::IoOp::Create,
+            output_path,
+            error,
+        )),
+    }
+}
+
+/// Write the chunks `read_chunk` yields into `output_file` while hashing them, until it returns 0.
+fn copy_payload(
+    output_file: File,
+    output_path: &Path,
+    format_name: &str,
+    context: &OperationContext,
+    mut read_chunk: impl FnMut(&mut [u8]) -> Result<usize>,
+) -> Result<(u64, Option<ExtractedFileChecksum>)> {
+    let mut output = BufWriter::new(output_file);
+    let mut hasher = ExtractHasher::new(context, None, output_path, 1)?;
+    let mut copied = 0_u64;
+    let mut buffer = vec![0_u8; LIBARCHIVE_EXTRACT_IO_BUFFER_BYTES];
+    loop {
+        context.cancel().check()?;
+        let read = read_chunk(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        output.write_all(&buffer[..read])?;
+        hasher.update(&buffer[..read])?;
+        if let Some(identity) = hasher.take_ready_identity(output_path) {
+            emit_extract_identity(context, format_name, &identity);
+        }
+        if let Some(plan) = hasher.take_ready_variant_plan() {
+            emit_variant_plan(context, format_name, output_path, &plan);
+        }
+        copied = copied.saturating_add(read as u64);
+        trace!(format = format_name, copied, "stream extract progress");
+    }
+    output.flush()?;
+    drop(output);
+    Ok((copied, hasher.finish(output_path)?))
 }
 
 /// Mirror libarchive's lz4 bidder: skip leading skippable frames (also zstd's skippable magic,
@@ -276,11 +306,12 @@ impl ContainerHandlerOperations for StreamContainerHandler {
         _context: &OperationContext,
     ) -> Result<OperationReport> {
         let compressed_bytes = fs::metadata(&request.source)?.len();
-        let logical_bytes = probe_stream_with_libarchive(
-            &request.source,
-            self.descriptor.name,
-            self.libarchive_read_filter(),
-        )?;
+        let logical_bytes = match self.libarchive_read_filter() {
+            Some(filter) => {
+                probe_stream_with_libarchive(&request.source, self.descriptor.name, filter)?
+            }
+            None => ecm_decoded_size(&mut open_buffered(&request.source)?)?,
+        };
         trace!(
             format = self.descriptor.name,
             compression = ?self.compression,
@@ -322,13 +353,19 @@ impl ContainerHandlerOperations for StreamContainerHandler {
         if max_len == 0 || !entries.contains(&name) {
             return Ok(BTreeMap::new());
         }
-        let prefix = crate::libarchive::with_raw_stream_reader(
-            &request.source,
-            self.descriptor.name,
-            self.libarchive_read_filter(),
-            64 * 1024,
-            |reader| Ok(rom_weaver_core::read_up_to(reader, max_len)?),
-        )?;
+        let prefix = match self.libarchive_read_filter() {
+            Some(filter) => crate::libarchive::with_raw_stream_reader(
+                &request.source,
+                self.descriptor.name,
+                filter,
+                64 * 1024,
+                |reader| Ok(rom_weaver_core::read_up_to(reader, max_len)?),
+            )?,
+            None => {
+                let decoder = EcmDecoder::new(open_buffered(&request.source)?)?;
+                rom_weaver_core::read_up_to(decoder, max_len)?
+            }
+        };
         trace!(
             format = self.descriptor.name,
             entry = %name,
@@ -376,7 +413,7 @@ impl ContainerHandlerOperations for StreamContainerHandler {
                 request.source.display()
             )));
         }
-        let (written, checksum) = self.extract_with_libarchive(
+        let (written, checksum) = self.extract_payload(
             &request.source,
             &output_path,
             request.overwrite,
