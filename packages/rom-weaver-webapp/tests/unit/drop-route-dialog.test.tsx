@@ -2,13 +2,17 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
-import type { DropEntry } from "../../src/public/react/drop-destination.ts";
+import type { ConversionDestination, DropEntry } from "../../src/public/react/drop-destination.ts";
 import { DropRouteDialog } from "../../src/webapp/components/drop-route-dialog.tsx";
 import type { WebappView } from "../../src/webapp/webapp-state-types.ts";
 
 const files = (...names: string[]) => names.map((name) => new File(["x"], name));
 
-const renderDialog = (from: WebappView, dropped: File[], entries?: DropEntry[]) => {
+const renderDialog = (
+  from: WebappView,
+  dropped: File[],
+  { conversion, entries }: { conversion?: ConversionDestination; entries?: DropEntry[] } = {},
+) => {
   const delivered: { files: string[]; view: WebappView }[] = [];
   render(
     <RomWeaverSettingsProvider settings={{ language: "en" }}>
@@ -16,7 +20,7 @@ const renderDialog = (from: WebappView, dropped: File[], entries?: DropEntry[]) 
         labelFor={(view) => (view === "trim" ? "Trim ROM" : view)}
         onCancel={() => undefined}
         onDeliver={(view, chosen) => delivered.push({ files: chosen.map((file) => file.name), view })}
-        request={{ entries, files: dropped, from, id: 1 }}
+        request={{ conversion, entries, files: dropped, from, id: 1 }}
       />
     </RomWeaverSettingsProvider>,
   );
@@ -28,13 +32,30 @@ describe("DropRouteDialog", () => {
     ["Apply Patches", "patcher"],
     ["Weave Patches", "weave"],
   ])("delivers a packaged weave to %s", (label, view) => {
-    const delivered = renderDialog("home", files("release.zip"), [
-      { name: "release.zip", archiveBucket: "patch", weave: true },
-    ]);
+    const delivered = renderDialog("home", files("release.zip"), {
+      entries: [{ name: "release.zip", archiveBucket: "patch", weave: true }],
+    });
     expect(screen.getByText("What do you want to do with this weave?")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Test ROM/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
     expect(delivered).toEqual([{ files: ["release.zip"], view }]);
+  });
+
+  it.each([
+    ["game.chd", "extract"],
+    ["game.iso", "compress"],
+  ] as const)("offers Convert beside the usual choices for %s and sends it to %s", (name, view) => {
+    const delivered = renderDialog("home", files(name), { conversion: view });
+    expect(screen.getByText("What do you want to do with this disc?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Apply Patches / })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Test ROM / })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Convert / }));
+    expect(delivered).toEqual([{ files: [name], view }]);
+  });
+
+  it("offers no Convert choice for an ordinary ROM", () => {
+    renderDialog("home", files("game.sfc"));
+    expect(screen.queryByRole("button", { name: /^Convert/ })).toBeNull();
   });
 
   it("delivers every file when the picked page can use them all", () => {
