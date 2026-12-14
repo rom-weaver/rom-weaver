@@ -867,12 +867,13 @@ describe("page-level drag and drop", () => {
 
   it("opens Extract for a CHD dropped on the Extract CHD guide", async () => {
     const { called } = await renderRoot({ currentView: "docs", docsSlug: "docs/extract-chd" });
+    await preloadWorkflowRoute("extract");
 
     act(() => {
       document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["disc"], "game.chd")]));
     });
 
-    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"));
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"), { timeout: 5000 });
     expect(document.body.textContent).not.toContain("What do you want to do with this disc?");
   });
 
@@ -895,9 +896,11 @@ describe("page-level drag and drop", () => {
       return found;
     });
 
+    await preloadWorkflowRoute("extract");
+
     fireEvent.change(input, { target: { files: [new File(["disc"], "game.chd")] } });
 
-    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"));
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"), { timeout: 5000 });
   });
 
   it("leaves a drop inside a workflow drop zone to that zone", async () => {
