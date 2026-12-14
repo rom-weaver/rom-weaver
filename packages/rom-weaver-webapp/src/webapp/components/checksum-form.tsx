@@ -51,8 +51,9 @@ import {
 const logger = createLogger("checksum-form");
 
 /* Every algorithm the checksum engine supports (`rom-weaver formats`), with the
-   hex length its digest has. Staging always computes the standard subset. */
-const CHECKSUM_ALGORITHMS = ROM_WEAVER_CHECKSUM_ALGORITHMS;
+   hex length its digest has, plus the RetroAchievements hash (`--algo ra`), which
+   only a detected console with a hash rule produces. Staging always computes the standard subset. */
+const CHECKSUM_ALGORITHMS = [...ROM_WEAVER_CHECKSUM_ALGORITHMS, { hexLength: 32, id: "ra", label: "RA" }] as const;
 const DEFAULT_ALGORITHMS: string[] = [...ROM_WEAVER_STANDARD_CHECKSUM_ALGORITHMS];
 
 type ChecksumFormProps = { pageDrop?: PageFileDrop | null };
@@ -60,6 +61,10 @@ type ChecksumSet = { checksums: Record<string, string>; id: string; label: strin
 type ChecksumMatch = { algorithm: string; setId: string };
 /** `match` is the first matching set; `matches` lists every set (file or variant) that equals the pasted value. */
 type CompareResult = { match?: ChecksumMatch; matches?: ChecksumMatch[]; uncomputed: string[] } | null;
+
+// A requested algorithm with no value yet, unlike one the runtime reported it could not produce.
+const isPending = (file: ChecksumWorkflowFile, algorithm: string) =>
+  !(file.checksums[algorithm] || file.uncomputedAlgorithms?.includes(algorithm));
 
 const normalizeChecksumInput = (raw: string) => raw.trim().toLowerCase().replace(/^0x/, "");
 
@@ -79,7 +84,17 @@ const getChecksumSets = (file: ChecksumWorkflowFile, fileLabel: string): Checksu
 /* Compare one pasted digest against every computed set. Its length names the
    candidate algorithms; only switched-on ones match, since only they show a row.
    `uncomputed` lists the candidates still switched off or pending. */
-const compareChecksum = (expected: string, sets: ChecksumSet[], algorithms: string[]): CompareResult => {
+const compareChecksum = ({
+  algorithms,
+  expected,
+  pending,
+  sets,
+}: {
+  algorithms: string[];
+  expected: string;
+  pending: string[];
+  sets: ChecksumSet[];
+}): CompareResult => {
   if (!expected) return null;
   const candidates = CHECKSUM_ALGORITHMS.filter((algorithm) => algorithm.hexLength === expected.length);
   const matches = sets.flatMap((set) => {
@@ -89,7 +104,7 @@ const compareChecksum = (expected: string, sets: ChecksumSet[], algorithms: stri
   const [match] = matches;
   if (match) return { match, matches, uncomputed: [] };
   const uncomputed = candidates
-    .filter((entry) => !algorithms.includes(entry.id) || sets.some((set) => !set.checksums[entry.id]))
+    .filter((entry) => !algorithms.includes(entry.id) || pending.includes(entry.id))
     .map((entry) => entry.label);
   return { uncomputed };
 };
@@ -304,7 +319,7 @@ const ChecksumSourceEntry = ({
     () => (input?.status === "ready" ? input.files.map((file) => ({ ...file, id: `${sourceId}:${file.id}` })) : []),
     [input, sourceId],
   );
-  const missing = algorithms.filter((algorithm) => !files.length || files.some((file) => !file.checksums[algorithm]));
+  const missing = algorithms.filter((algorithm) => !files.length || files.some((file) => isPending(file, algorithm)));
 
   const calculate = async () => {
     const workflow = workflowRef.current;
@@ -488,7 +503,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
     (algorithm) =>
       sources.length > 0 &&
       (entries.length < sources.length ||
-        entries.some((entry) => !entry.files.length || entry.files.some((file) => !file.checksums[algorithm]))),
+        entries.some((entry) => !entry.files.length || entry.files.some((file) => isPending(file, algorithm)))),
   );
   const sourceWarning = entries.some((entry) => hasSourceQueueWarning(entry.input));
 
@@ -513,7 +528,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
   const expectedInvalid = !!expected && !/^[0-9a-f]+$/.test(expected);
   const multiFile = files.length > 1;
   const sets = files.flatMap((file) => getChecksumSets(file, multiFile ? file.fileName : ""));
-  const compare = expectedInvalid ? null : compareChecksum(expected, sets, algorithms);
+  const compare = expectedInvalid ? null : compareChecksum({ algorithms, expected, pending: missing, sets });
   const allMatchedSets = sets.filter((set) => compare?.matches?.some((entry) => entry.setId === set.id));
   // A file whose own bytes match is named once, not again for each variant that shares those bytes.
   const matchedSets = allMatchedSets.filter(
@@ -670,6 +685,10 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
                 <li>Switch on an algorithm, then calculate it. Click a value to copy it.</li>
                 <li>Paste an expected checksum to compare it with every computed value.</li>
                 <li>Headerless and other variants appear when the ROM has a known header or byte order.</li>
+                <li>
+                  RA is the RetroAchievements hash. It needs a console that rom-weaver detects and RetroAchievements
+                  supports.
+                </li>
               </ul>
             </InfoPopover>
           }

@@ -287,6 +287,49 @@ describe("ChecksumForm", () => {
     expect(screen.queryByText("pick.zip")).toBeNull();
   });
 
+  it("shows the RetroAchievements hash and explains when it cannot be computed", async () => {
+    const staged = readyInput({ crc32: CRC32, md5: "m".repeat(32), sha1: "s".repeat(40) });
+    const raHash = "3df67097cee5e4cea36e0f941c134ffc";
+    workflow.calculate.mockResolvedValue({
+      ...staged,
+      files: [{ ...staged.files[0], checksums: { ...staged.files[0].checksums, ra: raHash } }],
+    });
+    render(<ChecksumForm />);
+    addRom();
+    await screen.findAllByText(CRC32);
+
+    fireEvent.click(screen.getByLabelText("RA"));
+    fireEvent.click(await screen.findByRole("button", { name: "Calculate RA" }));
+
+    await waitFor(() => expect(workflow.calculate).toHaveBeenCalledWith(["crc32", "md5", "sha1", "ra"]));
+    expect(await screen.findByText(raHash)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Compare with an expected checksum"), { target: { value: raHash } });
+    expect(screen.getByText(/^Match:/)).toBeTruthy();
+  });
+
+  it("treats an RA hash the runtime could not compute as done, not pending", async () => {
+    const staged = readyInput({ crc32: CRC32, md5: "m".repeat(32), sha1: "s".repeat(40) });
+    const warning = "ra was not computed: no RetroAchievements platform was detected for this input";
+    workflow.calculate.mockResolvedValue({
+      ...staged,
+      files: [{ ...staged.files[0], uncomputedAlgorithms: ["ra"] }],
+      warnings: [{ message: warning, role: "input" }],
+    });
+    render(<ChecksumForm />);
+    addRom();
+    await screen.findAllByText(CRC32);
+
+    fireEvent.click(screen.getByLabelText("RA"));
+    fireEvent.click(await screen.findByRole("button", { name: "Calculate RA" }));
+
+    expect(await screen.findByText(warning)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Calculate/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Compare with an expected checksum"), {
+      target: { value: "e".repeat(32) },
+    });
+    expect(screen.queryByText(/Calculate RA/)).toBeNull();
+  });
+
   it("does not match a checksum whose algorithm is switched off", async () => {
     render(<ChecksumForm />);
     addRom();

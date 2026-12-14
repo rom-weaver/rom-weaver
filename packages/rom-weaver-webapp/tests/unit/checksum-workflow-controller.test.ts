@@ -64,6 +64,19 @@ describe("ChecksumWorkflowController", () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
+  it("reports an algorithm the runtime could not produce once, with its warning", async () => {
+    const { controller, run } = setup();
+    const warning = "ra was not computed: no RetroAchievements platform was detected for this input";
+    run.mockResolvedValue({ ...result, warnings: [warning] });
+    await controller.setInput(source, { algorithms: ["crc32", "ra"] });
+    expect(controller.getInput()).toMatchObject({
+      files: [{ uncomputedAlgorithms: ["ra"] }],
+      warnings: [{ message: warning, role: "input" }],
+    });
+    await controller.calculate(["crc32", "ra"]);
+    expect(run).toHaveBeenCalledOnce();
+  });
+
   it("keeps checksums from one resolved archive member together", async () => {
     const { controller, run } = setup();
     await controller.setInput(source);

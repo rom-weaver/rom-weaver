@@ -210,7 +210,7 @@ An explicit `codec:level` value overrides the global profile.
 
 Supported algorithms are `crc32`, `md5`, `sha1`, `sha256`, `blake3`, `crc32c`, `crc16`, and `adler32`.
 
-The `checksum` command also accepts `--algo ra`, the [RetroAchievements](https://retroachievements.org) hash. No other command accepts it.
+The `checksum` command also accepts `--algo ra`, the [RetroAchievements](https://retroachievements.org) hash. No other command accepts it. The browser Checksum page lists it as **RA**.
 
 The hash depends on the detected platform. It is never a default algorithm.
 

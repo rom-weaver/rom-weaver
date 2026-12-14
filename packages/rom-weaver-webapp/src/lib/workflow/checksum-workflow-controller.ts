@@ -21,6 +21,8 @@ type ChecksumWorkflowFile = {
   size: number;
   /** Lowercase hex digest per algorithm; an algorithm the runtime could not produce is absent. */
   checksums: Record<string, string>;
+  /** Requested algorithms the runtime could not produce for this input, such as `ra` without a detected console. */
+  uncomputedAlgorithms?: string[];
   checksumVariants?: ChecksumVariant[];
   trackNumber?: number;
 };
@@ -128,7 +130,9 @@ class ChecksumWorkflowController<TSource> extends BaseWorkflowController<
     const input = this.input;
     if (!input || this.source === undefined) return;
     const known = input.files[0];
-    const missing = algorithms.filter((algorithm) => !known?.checksums[algorithm]);
+    const missing = algorithms.filter(
+      (algorithm) => !(known?.checksums[algorithm] || known?.uncomputedAlgorithms?.includes(algorithm)),
+    );
     if (!missing.length) return;
     if (!this.runtime.checksum) throw new RomWeaverError("INVALID_INPUT", "The checksum runtime is unavailable");
     this.trace("checksum.calculate.start", {
@@ -136,9 +140,10 @@ class ChecksumWorkflowController<TSource> extends BaseWorkflowController<
       autoExtract: this.autoExtract,
       fileName: input.fileName,
     });
+    const requested = [...new Set([...Object.keys(known?.checksums || {}), ...algorithms])];
     const result = await this.runtime.checksum
       .run({
-        algorithms: [...new Set([...Object.keys(known?.checksums || {}), ...algorithms])],
+        algorithms: requested,
         autoExtract: this.autoExtract,
         fileName: getSourceFileName(this.source, "input.bin"),
         logLevel: this.settings.logging?.level,
@@ -168,8 +173,10 @@ class ChecksumWorkflowController<TSource> extends BaseWorkflowController<
         fileName: result.fileName,
         id: "input",
         size: result.size,
+        uncomputedAlgorithms: requested.filter((algorithm) => !result.checksums[algorithm]),
       },
     ];
+    input.warnings = (result.warnings || []).map((message) => ({ message, role: "input" }));
     input.fileName = result.fileName;
     input.size = result.size;
     input.status = "ready";
