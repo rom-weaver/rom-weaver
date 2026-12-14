@@ -229,9 +229,9 @@ fn open_buffered(source: &Path) -> Result<BufReader<File>> {
         .map_err(|error| RomWeaverError::io_path(rom_weaver_core::IoOp::Open, source, error))
 }
 
-/// Open the extracted payload's output file, returning whether this call created it.
-/// The file a stream payload is written to. With overwrite, an existing output is replaced
-/// through [`StagedOutput`] only once the payload decodes, so a failed extract keeps it.
+/// The file a stream payload is written to. With overwrite, [`StagedOutput`] writes a sibling
+/// and renames it over an existing output only once the payload decodes, so a failed extract
+/// keeps that output. When it must write in place, a failed extract leaves the output truncated.
 struct PayloadOutput {
     path: PathBuf,
     is_created: bool,
@@ -239,6 +239,7 @@ struct PayloadOutput {
 }
 
 impl PayloadOutput {
+    /// Create the output file, or with overwrite the file that will replace an existing one.
     fn open(output_path: &Path, overwrite: bool) -> Result<(Self, File)> {
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;

@@ -1,6 +1,6 @@
 //! Decoder for ECM (Error Code Modeler) CD images, the format of Neill Corlett's `ecm`/`unecm`
-//! tools. ECM drops the sync, header, EDC, and ECC bytes that can be recomputed from a sector's
-//! user data, and stores everything else verbatim.
+//! tools. ECM drops the parts of each sector that can be recomputed (sync, mode byte, EDC, and
+//! ECC) and stores the rest.
 //!
 //! Layout: the magic `ECM\0`, then records of one type (raw bytes, mode 1, mode 2 form 1, or
 //! mode 2 form 2 sectors) with a repeat count, an end marker, and the EDC of the whole decoded
