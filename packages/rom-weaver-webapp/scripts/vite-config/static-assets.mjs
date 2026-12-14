@@ -169,6 +169,15 @@ export const writeChannelPages = (
     ),
     WORKFLOW_SEO_ROUTES.compress,
   );
+  const convertHtml = injectLdJson(
+    createWorkflowRouteHtml(
+      withRoutePreloadLinks(withShell("convert"), routePreloadLinks.get("convert")),
+      WORKFLOW_SEO_ROUTES.convert,
+      channel,
+      channelLabel,
+    ),
+    WORKFLOW_SEO_ROUTES.convert,
+  );
   const identifyHtml = injectLdJson(
     createWorkflowRouteHtml(
       withRoutePreloadLinks(withShell("identify"), routePreloadLinks.get("identify")),
@@ -258,6 +267,7 @@ export const writeChannelPages = (
     ["create-rom-patch", createHtml],
     ["file-checksum", checksumHtml],
     ["compress-files", compressHtml],
+    ["convert-files", convertHtml],
     ["extract-files", extractHtml],
     ["identify-rom", identifyHtml],
     ["play-rom", testHtml],

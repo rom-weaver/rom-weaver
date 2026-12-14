@@ -17,7 +17,8 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Weave ROM patches](https://rom-weaver.com/weave-rom-patches): Build and share multi-patch weave recipes with order, metadata, and expected ROM checksums.
 - [Undo PPF patches](https://rom-weaver.com/ppf-undo): Restore bytes recorded inside a PPF3 patch with undo data locally in your browser.
 - [Compress files](https://rom-weaver.com/compress-files): Compress ISO or BIN/CUE to CHD, GameCube and Wii ISO to RVZ, and Nintendo 3DS ROMs to Z3DS; create ZIP or 7z archives.
-- [Extract files](https://rom-weaver.com/extract-files): Decompress Z3DS, ZCCI, ZCXI, ZCIA, Z3DSX, CHD, RVZ, and supported archives locally in the browser.
+- [Convert files](https://rom-weaver.com/convert-files): Convert a ROM or disc image in one step: compress ISO or BIN/CUE to CHD, GameCube and Wii ISO to RVZ, and 3DS ROMs to Z3DS, or turn CHD, RVZ, Z3DS, and archives back into raw files.
+- [Extract files](https://rom-weaver.com/extract-files):Decompress Z3DS, ZCCI, ZCXI, ZCIA, Z3DSX, CHD, RVZ, and supported archives locally in the browser.
 - [Checksum a file](https://rom-weaver.com/file-checksum): Calculate CRC32, MD5, SHA-1, SHA-256, and other checksums of any file, with optional archive extraction, and compare them with an expected value.
 - [Identify a ROM](https://rom-weaver.com/identify-rom): Identify a ROM file or search an existing CRC32, MD5, or SHA-1 checksum locally. Look up recorded games, regions, revisions, and dump names.
 - [Play and test ROMs online](https://rom-weaver.com/play-rom): Play supported ROMs and test patched games locally with the browser emulator. Gameplay testing does not verify file checksums.
@@ -32,7 +33,8 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Search ROM checksums](https://rom-weaver.com/docs/search-rom-checksums): Look up a CRC32, MD5, or SHA-1 hash without adding a ROM file, or search releases by game name.
 - [Checksum files in the browser](https://rom-weaver.com/docs/checksum-roms-browser): Calculate and compare any file's checksums locally.
 - [Extract files in the browser](https://rom-weaver.com/docs/extract-files-browser): Take files out of an archive or disc image and download them singly or as one ZIP.
-- [Compress files in the browser](https://rom-weaver.com/docs/convert-roms-browser): Package files or compress compatible disc images without applying a patch.
+- [Convert ROMs and disc images in the browser](https://rom-weaver.com/docs/convert-files-browser): Convert a ROM or disc image in one step on the Convert page, compressing a raw file or extracting a compressed one, without uploads.
+- [Compress files in the browser](https://rom-weaver.com/docs/convert-roms-browser):Package files or compress compatible disc images without applying a patch.
 - [Extract and decompress RVZ to ISO](https://rom-weaver.com/docs/convert-rvz-to-iso): Convert a GameCube or Wii RVZ disc image to ISO on your device.
 - [Compress ISO or BIN/CUE to CHD](https://rom-weaver.com/docs/convert-to-chd): Create a CHD from a supported disc image without applying a patch.
 - [CHD to ISO converter](https://rom-weaver.com/docs/extract-chd): Convert DVD CHDs to ISO, CD CHDs to BIN/CUE, and Dreamcast GD-ROM CHDs to GDI and tracks.

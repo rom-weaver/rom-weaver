@@ -1,0 +1,85 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ConvertForm } from "../../../src/webapp/components/convert-form.tsx";
+
+const runtime = vi.hoisted(() => ({ create: vi.fn(), extract: vi.fn(), probe: vi.fn() }));
+const service = vi.hoisted(() => ({ compressFiles: vi.fn() }));
+vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: { compression: runtime } }));
+vi.mock("../../../src/webapp/compress-service.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/webapp/compress-service.ts")>()),
+  compressFiles: service.compressFiles,
+}));
+
+const output = (fileName: string) => ({
+  dispose: vi.fn(async () => undefined),
+  fileName,
+  path: `/ops/1/${fileName}`,
+  prepareDownload: vi.fn(async () => undefined),
+  relativePath: fileName,
+  saveAs: vi.fn(async () => undefined),
+  size: 4,
+});
+const addFiles = (files: File[]) => {
+  const picker = document.getElementById("convert-input-picker");
+  if (!picker) throw new Error("Convert file picker is missing");
+  fireEvent.change(picker, { target: { files } });
+};
+const runButton = () => screen.getByRole("button", { name: "Convert" }) as HTMLButtonElement;
+const ready = () => waitFor(() => expect(runButton().disabled).toBe(false));
+const chooseFormat = (value: string) =>
+  fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value } });
+
+describe("ConvertForm", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("extracts a compressed file instead of compressing it, under a typed name", async () => {
+    const extracted = output("game.iso");
+    runtime.extract.mockResolvedValue({ outputs: [extracted] });
+    const { unmount } = render(<ConvertForm />);
+    addFiles([new File(["rvz"], "game.rvz")]);
+    await ready();
+    fireEvent.change(screen.getByRole("textbox", { name: "Output filename (no extension)" }), {
+      target: { value: "mine" },
+    });
+    fireEvent.click(runButton());
+    fireEvent.click(await screen.findByRole("button", { name: /Download mine\.iso/ }));
+
+    await waitFor(() => expect(extracted.saveAs).toHaveBeenCalledWith({ fileName: "mine.iso", interactive: true }));
+    expect(runtime.extract).toHaveBeenCalledWith(
+      expect.objectContaining({ extractAll: true, source: expect.objectContaining({ name: "game.rvz" }) }),
+    );
+    expect(service.compressFiles).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("compresses a raw file to the chosen format, and a format change discards the output", async () => {
+    const compressed = output("release.7z");
+    service.compressFiles.mockResolvedValue(compressed);
+    const onSessionChange = vi.fn();
+    const { unmount } = render(<ConvertForm onSessionChange={onSessionChange} />);
+    addFiles([new File(["rom"], "game.sfc")]);
+    await ready();
+    chooseFormat("7z");
+    fireEvent.change(screen.getByRole("textbox", { name: "Output filename (no extension)" }), {
+      target: { value: "release" },
+    });
+    fireEvent.click(runButton());
+    await screen.findByRole("button", { name: /Download release\.7z/ });
+
+    expect(service.compressFiles).toHaveBeenCalledWith(
+      [expect.objectContaining({ name: "game.sfc" })],
+      expect.objectContaining({ output: expect.objectContaining({ compression: "7z", outputName: "release" }) }),
+      expect.anything(),
+      // The staging probe rides along so the run does not probe the file again.
+      expect.objectContaining({ files: [expect.objectContaining({ name: "game.sfc" })] }),
+    );
+    expect(runtime.extract).not.toHaveBeenCalled();
+    expect(onSessionChange).toHaveBeenLastCalledWith(true);
+
+    chooseFormat("zip");
+    await waitFor(() => expect(compressed.dispose).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
+    unmount();
+  });
+});

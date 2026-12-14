@@ -5,7 +5,6 @@ import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
 import { getLiteralFileNameExtension, getOutputExtensions } from "../../lib/output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
-import { createLogger } from "../../lib/logging.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
@@ -23,30 +22,21 @@ import {
   allowsDefaultCompressionSpecial,
   getDefaultCompressionArchive,
   getDefaultCompressionMode,
-  toApplyWorkflowSettings,
   useRomWeaverSettings,
   useUiLocalizer,
 } from "../../public/react/settings-context.tsx";
-import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
-import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
 import {
-  compressFiles,
-  ContainerInputRejectedError,
   type CompressSource,
   getCompressFormats,
   getDefaultCompressFormat,
   isOpenableCompressInput,
+  loadBrowserRuntime,
   type ValidatedCompressInput,
   validateCompressInputs,
 } from "../compress-service.ts";
+import { useCompressRun } from "../use-compress-run.ts";
 import { useCompressArchiveInputs } from "./compress-archive-inputs.tsx";
 import { TrimToXisoNotice } from "./compress-trim-notice.tsx";
-
-// The localized wording for an input the chosen container cannot hold.
-const CONTAINER_REJECTION_MESSAGES = {
-  rvz: "ui.compress.rvzNeedsDisc",
-  z3ds: "ui.compress.z3dsNeeds3ds",
-} as const;
 
 type CompressFormProps = {
   pageDrop?: PageFileDrop | null;
@@ -64,25 +54,8 @@ type InputInfo = {
   source: CompressSource | null;
   validated: ValidatedCompressInput | null;
 };
-const logger = createLogger("compress-form");
 const BIN_NAME = /\.bin$/i;
 const SHEET_NAME = /\.(?:cue|gdi)$/i;
-let browserRuntimeLoad: Promise<WorkflowRuntime> | undefined;
-// Staging shares one dynamic import of the runtime across file sets.
-const loadBrowserRuntime = (): Promise<WorkflowRuntime> => {
-  browserRuntimeLoad ??= import("../../platform/browser/workflow-runtime.ts").then(
-    (module) => module.browserRuntime,
-    (cause: unknown) => {
-      browserRuntimeLoad = undefined;
-      throw cause;
-    },
-  );
-  return browserRuntimeLoad;
-};
-
-const disposeOutput = (output: PublicOutput | null) => {
-  void output?.dispose().catch((cause: unknown) => logger.warn("Output cleanup failed", { cause }));
-};
 
 const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFormat }: CompressFormProps) => {
   const localizer = useUiLocalizer();
@@ -95,14 +68,8 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const [wantedFormat, setWantedFormat] = useState<string | null>(requestedFormat ?? null);
   const [outputName, setOutputName] = useState("");
   const [overrides, setOverrides] = useState<Record<string, string>>({});
-  const [output, setOutput] = useState<PublicOutput | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [downloadBusy, setDownloadBusy] = useState(false);
-  const [progress, setProgress] = useState<{ label: string; percent: number | null } | null>(null);
-  const [error, setError] = useState("");
-  const outputRef = useRef<PublicOutput | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const runIdRef = useRef(0);
+  const compressRun = useCompressRun(localizer);
+  const { busy, clearOutput, download, downloadBusy, error, output, progress, setError } = compressRun;
   const handledDropRef = useRef(0);
   const nextId = useCallback(() => ++nextFileId.current, []);
   const addStaged = useCallback((entries: Array<{ file: File; id: number; sourceName?: string }>) => {
@@ -143,12 +110,6 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const needsSheet =
     files.some((file) => BIN_NAME.test(file.name)) && !files.some((file) => SHEET_NAME.test(file.name));
 
-  const clearOutput = useCallback(() => {
-    disposeOutput(outputRef.current);
-    outputRef.current = null;
-    setOutput(null);
-  }, []);
-
   const stageFiles = useCallback(
     (added: File[]) => {
       if (!added.length || disabled) return;
@@ -157,7 +118,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
       addStaged(added.filter((file) => !isOpenableCompressInput(file)).map((file) => ({ file, id: nextId() })));
       for (const file of added.filter(isOpenableCompressInput)) void openArchive(file);
     },
-    [addStaged, clearOutput, disabled, nextId, openArchive],
+    [addStaged, clearOutput, disabled, nextId, openArchive, setError],
   );
 
   useEffect(() => {
@@ -177,7 +138,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
     return () => {
       current = false;
     };
-  }, [files]);
+  }, [files, setError]);
 
   useEffect(() => {
     setWantedFormat(requestedFormat ?? null);
@@ -212,88 +173,17 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
     setWorkbenchActivity("compress-form", { saving: downloadBusy && !busy, state });
   }, [busy, downloadBusy, error, files.length, output, staging]);
 
-  useEffect(
-    () => () => {
-      runIdRef.current += 1;
-      abortRef.current?.abort();
-      disposeOutput(outputRef.current);
-      setWorkbenchActivity("compress-form", { state: "idle" });
-    },
-    [],
-  );
+  useEffect(() => () => setWorkbenchActivity("compress-form", { state: "idle" }), []);
 
   const run = async () => {
     if (disabled || staging || !files.length) return;
-    const runId = ++runIdRef.current;
-    const abort = new AbortController();
-    abortRef.current = abort;
-    clearOutput();
-    setBusy(true);
-    setProgress(null);
-    setError("");
-    try {
-      const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
-      const options = toApplyWorkflowSettings(activeSettings);
-      const result = await compressFiles(
-        files,
-        {
-          ...options,
-          output: {
-            ...options.output,
-            compression: format,
-            outputName: sanitizeTypedOutputName(name) || generatedName,
-          },
-          signal: abort.signal,
-          onLog: options.logging?.sink,
-          onProgress: (event) => {
-            if (runId !== runIdRef.current || abort.signal.aborted) return;
-            setProgress((previous) => ({
-              label: event.label || previous?.label || "",
-              percent: typeof event.percent === "number" ? event.percent : (previous?.percent ?? null),
-            }));
-          },
-        },
-        browserRuntime,
-        inputInfo?.validated ?? undefined,
-      );
-      if (abort.signal.aborted || runId !== runIdRef.current) {
-        await result.dispose();
-        return;
-      }
-      outputRef.current = result;
-      setOutput(result);
-    } catch (cause) {
-      if (!abort.signal.aborted && runId === runIdRef.current) {
-        setError(
-          cause instanceof ContainerInputRejectedError
-            ? localizer.message(CONTAINER_REJECTION_MESSAGES[cause.format], { name: cause.fileName })
-            : cause instanceof Error
-              ? cause.message
-              : String(cause),
-        );
-      }
-    } finally {
-      if (runId === runIdRef.current) {
-        abortRef.current = null;
-        setBusy(false);
-        setProgress(null);
-      }
-    }
-  };
-
-  const download = async () => {
-    if (!output || disabled) return;
-    const runId = runIdRef.current;
-    setDownloadBusy(true);
-    setError("");
-    try {
-      // The output MUST stay alive after saveAs returns while the browser reads the download.
-      await output.saveAs({ fileName: output.fileName, interactive: true });
-    } catch (cause) {
-      if (runId === runIdRef.current) setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      if (runId === runIdRef.current) setDownloadBusy(false);
-    }
+    await compressRun.run({
+      files,
+      format,
+      outputName: sanitizeTypedOutputName(name) || generatedName,
+      settings: activeSettings,
+      validated: inputInfo?.validated ?? undefined,
+    });
   };
 
   useAgentWorkflow("compress", {
@@ -329,7 +219,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         description: "Cancel the active compression or archive opening.",
         enabled: busy || opening,
         execute: () => {
-          if (busy) abortRef.current?.abort();
+          if (busy) compressRun.cancel();
           for (const archive of pendingArchives) cancelOpening(archive.id);
         },
       },
@@ -417,7 +307,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
                       label: progress?.label || localizer.message("ui.compress.running"),
                       percent: progress?.percent ?? null,
                       value: typeof progress?.percent === "number" ? `${Math.round(progress.percent)}%` : "",
-                      onCancel: () => abortRef.current?.abort(),
+                      onCancel: compressRun.cancel,
                     }
                   : undefined
               }

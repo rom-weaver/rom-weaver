@@ -25,6 +25,7 @@ const workflowPages = {
   creator: "create-rom-patch",
   weave: "weave-rom-patches",
   compress: "compress-files",
+  convert: "convert-files",
   extract: "extract-files",
   checksum: "file-checksum",
   identify: "identify-rom",

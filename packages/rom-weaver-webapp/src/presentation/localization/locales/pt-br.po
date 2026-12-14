@@ -494,6 +494,26 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody1"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody2"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody3"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.createTitle"
 msgstr ""
 
@@ -1899,6 +1919,46 @@ msgstr "Compactar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.convertThesis"
+msgstr "Converta ROMs e imagens de disco em uma etapa."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertDescription"
+msgstr "Compacte ISO, BIN/CUE ou GDI em CHD, ISO de GameCube ou Wii em RVZ e ROMs de 3DS em Z3DS. Transforme CHD, RVZ, Z3DS e arquivos compactados de volta em arquivos brutos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.drop"
+msgstr "Solte uma ROM ou uma imagem de disco para convertê-la"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.tap"
+msgstr "Toque para adicionar uma ROM ou uma imagem de disco a converter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.local"
+msgstr "Arquivos brutos são compactados no formato escolhido. Arquivos compactados e pacotes são extraídos para arquivos brutos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.raw"
+msgstr "Bruto / extraído"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.running"
+msgstr "Convertendo…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.run"
+msgstr "Converter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
 msgstr ""
 
@@ -1916,6 +1976,11 @@ msgstr "Compactar e converter ROMs"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.toolConvert"
+msgstr "Converter ROMs e imagens de disco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

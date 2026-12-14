@@ -415,6 +415,56 @@ destination = "/compress-files.md"
 kind = 301
 
 [[advanced.redirects]]
+source = "/convert"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert/"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert.html"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert/index.html"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert.md"
+destination = "/convert-files.md"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert-rom"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert-rom/"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert-rom.html"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert-rom/index.html"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert-rom.md"
+destination = "/convert-files.md"
+kind = 301
+
+[[advanced.redirects]]
 source = "/extract"
 destination = "/extract-files"
 kind = 301

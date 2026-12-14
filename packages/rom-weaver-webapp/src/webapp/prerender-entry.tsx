@@ -52,6 +52,7 @@ const createPrerenderActions = (): WebappRootProps["actions"] => ({
   onPpfUndoSessionChange: noop,
   onPlaylistSessionChange: noop,
   onCompressSessionChange: noop,
+  onConvertSessionChange: noop,
   onSaveEditorSessionChange: noop,
   onTrimOutputFormatChange: noop,
   onTrimSettingsChange: noop,

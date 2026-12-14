@@ -433,6 +433,7 @@ const getNavigationGuardState = () => {
     ppfUndoActive: state.ppfUndoSession.active,
     playlistActive: state.playlistSession.active,
     compressActive: state.compressSession.active,
+    convertActive: state.convertSession.active,
     saveEditorActive: state.saveEditorSession.active,
     trimState: {
       outputName: state.trimSession.outputName,
@@ -531,6 +532,7 @@ const PRERENDERED_VIEWS = new Set<WebappView>([
   "weave",
   "checksum",
   "compress",
+  "convert",
   "creator",
   "docs",
   "home",
@@ -700,6 +702,7 @@ const renderWebappRoot = (): undefined => {
       onPpfUndoSessionChange: (active) => queueMicrotask(() => webappController.setPpfUndoSessionState(active)),
       onPlaylistSessionChange: (active) => queueMicrotask(() => webappController.setPlaylistSessionState(active)),
       onCompressSessionChange: (active) => queueMicrotask(() => webappController.setCompressSessionState(active)),
+      onConvertSessionChange: (active) => queueMicrotask(() => webappController.setConvertSessionState(active)),
       onSaveEditorSessionChange: (active) => queueMicrotask(() => webappController.setSaveEditorSessionState(active)),
       onTrimOutputFormatChange: (format) => webappController.setTrimOutputFormat(format),
       onTrimSettingsChange: (settings) => webappController.setTrimSettingsState(settings),

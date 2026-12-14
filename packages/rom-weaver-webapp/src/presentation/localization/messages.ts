@@ -52,6 +52,21 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Z3DS only stores Nintendo 3DS files, and {name} is not one. Choose another output format.",
   }),
   "ui.compress.run": msg({ id: "ui.compress.run", message: "Compress" }),
+  "ui.hero.convertThesis": msg({ id: "ui.hero.convertThesis", message: "Convert ROMs and disc images in one step." }),
+  "ui.hero.convertDescription": msg({
+    id: "ui.hero.convertDescription",
+    message:
+      "Compress ISO, BIN/CUE, or GDI to CHD, GameCube or Wii ISO to RVZ, and 3DS ROMs to Z3DS. Turn CHD, RVZ, Z3DS, and archives back into raw files.",
+  }),
+  "ui.convert.drop": msg({ id: "ui.convert.drop", message: "Drop a ROM or disc image to convert it" }),
+  "ui.convert.tap": msg({ id: "ui.convert.tap", message: "Tap to add a ROM or disc image to convert" }),
+  "ui.convert.local": msg({
+    id: "ui.convert.local",
+    message: "Raw files compress to the format you pick. Compressed files and archives extract to raw files.",
+  }),
+  "ui.convert.raw": msg({ id: "ui.convert.raw", message: "Raw / extracted" }),
+  "ui.convert.running": msg({ id: "ui.convert.running", message: "Converting…" }),
+  "ui.convert.run": msg({ id: "ui.convert.run", message: "Convert" }),
   "ui.selection.selectAll": msg({ id: "ui.selection.selectAll", message: "Select all" }),
   "ui.selection.clearAll": msg({ id: "ui.selection.clearAll", message: "Clear all" }),
   "ui.selection.count": msg({ id: "ui.selection.count", message: "{selected} of {total} selected" }),
@@ -2162,6 +2177,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "Checksum can hash the files inside an archive too. To find out which game a checksum belongs to, use Identify.",
   }),
   "ui.about.compressTitle": msg({ id: "ui.about.compressTitle", message: "About compressing ROMs and disc images" }),
+  "ui.about.convertTitle": msg({ id: "ui.about.convertTitle", message: "About converting ROMs and disc images" }),
+  "ui.about.convertBody1": msg({
+    id: "ui.about.convertBody1",
+    message:
+      "Convert raw ROMs and disc images to CHD, RVZ, Z3DS, ZIP, or 7z, or unpack compressed containers back to raw files in one step.",
+  }),
+  "ui.about.convertBody2": msg({
+    id: "ui.about.convertBody2",
+    message:
+      "Drop a raw ISO, BIN/CUE, GDI, or 3DS file to pick a compressed target format, or drop a CHD, RVZ, Z3DS, WBFS, or archive to extract its raw payload.",
+  }),
+  "ui.about.convertBody3": msg({
+    id: "ui.about.convertBody3",
+    message:
+      "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract.",
+  }),
   "ui.about.compressBody1": msg({
     id: "ui.about.compressBody1",
     message:
@@ -2594,6 +2625,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.docs.toolWeave": msg({ id: "ui.docs.toolWeave", message: "Weave ROM patches" }),
   "ui.docs.toolChecksum": msg({ id: "ui.docs.toolChecksum", message: "Calculate ROM checksums" }),
   "ui.docs.toolCompress": msg({ id: "ui.docs.toolCompress", message: "Compress and convert ROMs" }),
+  "ui.docs.toolConvert": msg({ id: "ui.docs.toolConvert", message: "Convert ROMs and disc images" }),
   "ui.docs.toolExtract": msg({ id: "ui.docs.toolExtract", message: "Extract and convert ROMs" }),
   "ui.docs.toolIdentify": msg({ id: "ui.docs.toolIdentify", message: "Identify ROMs" }),
   "ui.docs.toolTest": msg({ id: "ui.docs.toolTest", message: "Play ROMs" }),

@@ -285,6 +285,8 @@ describe("descriptive URL migration", () => {
     ["save-editor", "rom-save-editor", "save-editor"],
     ["checksum", "file-checksum", "checksum"],
     ["compress", "compress-files", "compress"],
+    ["convert", "convert-files", "convert"],
+    ["convert-rom", "convert-files", "convert"],
     ["extract", "extract-files", "extract"],
     ["test-rom", "play-rom", "test"],
   ] as const)("preserves %s aliases and selects %s canonically", (legacy, canonical, view) => {

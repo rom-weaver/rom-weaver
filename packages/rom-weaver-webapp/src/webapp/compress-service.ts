@@ -20,6 +20,7 @@ import { ROM_SPECIFIC_DECOMPRESSION_INPUT_EXTENSIONS } from "../lib/compression/
 import { createLogger } from "../lib/logging.ts";
 import { MAX_SHEET_BYTES, replaceCueFileReferences } from "../workers/protocol/cue-file-utils.ts";
 import { isArchiveFileName } from "../public/react/file-classification.ts";
+import type { Localizer } from "../presentation/localization/index.ts";
 import type { WorkflowRuntime } from "../types/workflow-runtime-adapter.ts";
 import type {
   ApplyWorkflowOptions,
@@ -83,6 +84,32 @@ class ContainerInputRejectedError extends Error {
     this.format = format;
   }
 }
+
+// The localized wording for an input the chosen container cannot hold.
+const CONTAINER_REJECTION_MESSAGES = {
+  rvz: "ui.compress.rvzNeedsDisc",
+  z3ds: "ui.compress.z3dsNeeds3ds",
+} as const;
+
+/** The message a form shows for a failed compress run, naming the file a content-only container refused. */
+const compressErrorMessage = (localizer: Localizer, cause: unknown): string => {
+  if (cause instanceof ContainerInputRejectedError)
+    return localizer.message(CONTAINER_REJECTION_MESSAGES[cause.format], { name: cause.fileName });
+  return cause instanceof Error ? cause.message : String(cause);
+};
+
+let browserRuntimeLoad: Promise<WorkflowRuntime> | undefined;
+/** Loads the browser runtime once for every form that stages or runs compression; a failed load is retried. */
+const loadBrowserRuntime = (): Promise<WorkflowRuntime> => {
+  browserRuntimeLoad ??= import("../platform/browser/workflow-runtime.ts").then(
+    (module) => module.browserRuntime,
+    (cause: unknown) => {
+      browserRuntimeLoad = undefined;
+      throw cause;
+    },
+  );
+  return browserRuntimeLoad;
+};
 
 const assertFiles = (files: File[]) => {
   if (files.length === 0) throw new Error("Select at least one file to compress");
@@ -556,6 +583,7 @@ const compressFiles = async (
 export type { CompressSource, ListedCompressEntry, OpenedCompressEntry, ValidatedCompressInput };
 export {
   ContainerInputRejectedError,
+  compressErrorMessage,
   compressFiles,
   disposeOpenedOutputs,
   getCompressFormats,
@@ -563,5 +591,6 @@ export {
   extractCompressEntries,
   isOpenableCompressInput,
   listCompressInput,
+  loadBrowserRuntime,
   validateCompressInputs,
 };
