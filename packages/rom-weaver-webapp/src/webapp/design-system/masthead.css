@@ -439,8 +439,9 @@
   border: 0;
 }
 .rw-app .guide-group-label {
-  padding: 0;
-  margin: var(--sp-l) 8px var(--sp-xs);
+  /* A legend ignores its own top margin, so the gap above is padding. */
+  padding: var(--sp-l) 0 0;
+  margin: 0 8px var(--sp-xs);
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--ink-3);
