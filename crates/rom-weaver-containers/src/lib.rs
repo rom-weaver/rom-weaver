@@ -15,9 +15,11 @@ use std::{
 
 mod archive_entries;
 mod archive_formats;
+pub mod cd_sector;
 pub mod chd;
 pub mod chd_rs;
 mod constants;
+mod ecm;
 mod extract_support;
 mod formats;
 pub mod libarchive;

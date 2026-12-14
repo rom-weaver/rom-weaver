@@ -742,6 +742,7 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".zst",
     ".lz4",
     ".cso",
+    ".ecm",
     ".ciso",
     ".pbp",
     ".gcz",
@@ -843,6 +844,7 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".chd",
     ".cso",
     ".ciso",
+    ".ecm",
     ".pbp",
     ".gcz",
     ".wbfs",
@@ -1199,6 +1201,28 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
     ],
     "magic": [],
     "name": "lz4"
+  },
+  {
+    "aliases": [],
+    "capabilities": {
+      "create": false,
+      "createThreads": {
+        "maxThreads": 1,
+        "parallel": false
+      },
+      "extract": true,
+      "extractThreads": {
+        "maxThreads": 1,
+        "parallel": false
+      },
+      "probeDetails": true
+    },
+    "defaultOutput": null,
+    "extensions": [
+      ".ecm"
+    ],
+    "magic": [],
+    "name": "ecm"
   },
   {
     "aliases": [

@@ -99,6 +99,12 @@ pub(crate) const LZ4: FormatDescriptor = FormatDescriptor {
     aliases: &[],
     extensions: &[".lz4"],
 };
+pub(crate) const ECM: FormatDescriptor = FormatDescriptor {
+    family: OperationFamily::Container,
+    name: "ecm",
+    aliases: &[],
+    extensions: &[".ecm"],
+};
 pub(crate) const CSO: FormatDescriptor = FormatDescriptor {
     family: OperationFamily::Container,
     name: "cso",
@@ -556,6 +562,15 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
         },
         default_output: None,
         handler: ContainerHandlerKind::Stream(StreamCompression::Lz4),
+    },
+    ContainerFormatRegistration {
+        descriptor: &ECM,
+        capabilities: RegisteredContainerCapabilities {
+            extract_threads: SINGLE_THREADED,
+            ..EXTRACT_ONLY_PARALLEL
+        },
+        default_output: None,
+        handler: ContainerHandlerKind::Stream(StreamCompression::Ecm),
     },
     ContainerFormatRegistration {
         descriptor: &CSO,
