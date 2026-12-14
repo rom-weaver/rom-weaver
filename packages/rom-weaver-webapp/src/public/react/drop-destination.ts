@@ -202,7 +202,7 @@ const readDropEntries = (
     }),
   );
 
-/** The tool that converts a dropped disc: Extract unpacks CHD/RVZ, Compress writes ISO or CUE/BIN discs. */
+/** The tool that converts a dropped disc: Extract unpacks CHD/RVZ, Compress takes an ISO or CUE/BIN disc. */
 type ConversionDestination = "compress" | "extract";
 
 const COMPRESSED_DISC_NAME = /\.(?:chd|rvz)$/i;
@@ -222,8 +222,8 @@ const isCompleteCueDisc = async (files: readonly File[], readText: (file: File) 
 };
 
 /**
- * Where a drop converts: one CHD or RVZ goes to Extract, which opens a single file, and one ISO or one cue sheet with exactly
- * its tracks goes to Compress. Anything else, including a cue missing a track, is not a conversion.
+ * A single CHD or RVZ file goes to Extract. A single ISO, or a cue sheet with exactly its tracks, goes to
+ * Compress. Anything else, including a cue missing a track, is not a conversion.
  */
 const planConversionDestination = async (
   files: readonly File[],
@@ -248,9 +248,9 @@ type RoutedDrop = {
 };
 
 /**
- * Decides a landing-page or guide drop: `guideDestination` is the tool the guide it landed on
- * converts for, and files that convert there open it without asking. Any other disc conversion adds
- * a Convert choice, so it is never opened directly.
+ * Decides a landing-page or guide drop. `guideDestination` is the tool that guide converts for.
+ * Files that convert there open it without asking. Any other disc conversion adds a Convert choice,
+ * so it is never opened directly.
  */
 const planRoutedDrop = async (
   files: readonly File[],

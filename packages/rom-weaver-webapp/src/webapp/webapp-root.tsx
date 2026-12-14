@@ -814,7 +814,7 @@ function WebappRoot({
     },
     [actions, enqueuePageDrop, notFound],
   );
-  // Opens the workflow a drop belongs to, or asks where it should go when the files leave a question.
+  // Opens the drop's workflow, or asks the visitor where to send it when unclear.
   const routeDroppedFiles = useCallback(
     async ({
       files,

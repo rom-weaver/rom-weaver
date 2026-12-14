@@ -119,7 +119,7 @@ const declareRawCueTracks = (cueText: string, isRawFile: (fileName: string) => b
     .join("\n");
 };
 
-/** Drop routing and the compress rewrite skip sheets larger than this; real cue sheets are a few KiB. */
+/** Drop routing and the compress rewrite skip sheets larger than this. */
 const MAX_SHEET_BYTES = 1024 * 1024;
 
 export { declareRawCueTracks, MAX_SHEET_BYTES, parseCueFile, replaceCueFileReferences, replaceCuePatchFileName };
