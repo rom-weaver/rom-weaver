@@ -185,3 +185,11 @@
   transform: none;
   animation: none;
 }
+/* A phone has no shortcut key to show, and the long hint ends in an ellipsis
+   instead of being cut mid-word. */
+.rw-app .find-palette.is-embedded .find-key {
+  display: none;
+}
+.rw-app .find-palette.is-embedded .find-input {
+  text-overflow: ellipsis;
+}

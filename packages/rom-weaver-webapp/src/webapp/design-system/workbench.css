@@ -33,8 +33,10 @@
   .rw-app .workbench:has(.simple-hero.is-empty) {
     padding-block-end: 2px;
   }
+  /* The tight top keeps the footer in the first viewport; the bottom still
+     clears the fixed dock. */
   .rw-app .workbench:has(.simple-hero.is-empty) + .page-footer {
-    padding-block: 6px;
+    padding-block: 6px var(--sp-l);
   }
 }
 
@@ -293,6 +295,12 @@
      only looked centred because the button happened to be the same height, and
      stopped once it was not. */
   font-size: clamp(0.9rem, 1.1vw + 0.55rem, 1.06rem);
+}
+/* Save Editor's source tabs sit above its first step, so the head rides the
+   tab row (the seg buttons are 44px tall) instead of the step heading below. */
+.rw-app .panel.workflow:has(.save-editor-source-tabs) > .workflow-panel-head {
+  inset-block-start: 0;
+  block-size: 44px;
 }
 /* Heading actions use text-only styling to match the section titles. */
 .rw-app .reset-btn,
