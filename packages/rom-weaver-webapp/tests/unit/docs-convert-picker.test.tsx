@@ -17,6 +17,8 @@ describe("DocsConvertPicker", () => {
     ["docs/extract-chd", ".chd,.rvz", "Choose a CHD or RVZ file"],
     ["docs/convert-rvz-to-iso", ".chd,.rvz", "Choose a CHD or RVZ file"],
     ["docs/convert-to-chd", ".iso,.cue,.bin", "Choose an ISO or CUE/BIN disc"],
+    ["docs/convert-to-rvz", ".iso", "Choose an ISO file"],
+    ["docs/extract-z3ds", ".z3ds,.zcci,.zcxi,.zcia,.z3dsx", "Choose a Z3DS file"],
   ])("offers a labelled picker on %s", (slug, accept, label) => {
     const { container } = renderPicker(slug);
     expect(container.querySelector("label")?.textContent).toContain(label);

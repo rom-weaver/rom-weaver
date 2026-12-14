@@ -10,6 +10,7 @@ import {
   planRoutedDrop,
   readDropEntries,
 } from "../../src/public/react/drop-destination.ts";
+import { GUIDE_CONVERSIONS, guideFilesFor } from "../../src/webapp/guide-conversion.ts";
 
 const counts = (...names: string[]) => countDropEntries(names.map((name) => ({ name })));
 const plan = (...names: string[]) => planDropDestinations(counts(...names));
@@ -222,6 +223,22 @@ describe("planRoutedDrop", () => {
   it("asks on the landing page for a disc that could also be patched or played", async () => {
     const routed = await planRoutedDrop([file("game.chd")]);
     expect(routed).toMatchObject({ conversion: "extract", openView: null });
+  });
+
+  it("opens a name-matched guide's tool for files that fit, and only for those", async () => {
+    const trim = guideFilesFor(GUIDE_CONVERSIONS["docs/trim-roms-browser"]);
+    expect((await planRoutedDrop([file("game.nds")], "trim", trim)).openView).toBe("trim");
+    expect((await planRoutedDrop([file("game.nds"), file("other.gba")], "trim", trim)).openView).not.toBe("trim");
+    expect((await planRoutedDrop([file("fix.ips")], "trim", trim)).openView).not.toBe("trim");
+    const identify = guideFilesFor(GUIDE_CONVERSIONS["docs/identify-roms-browser"]);
+    expect((await planRoutedDrop([file("a.sfc"), file("b.zip")], "identify", identify)).openView).toBe("identify");
+    expect((await planRoutedDrop([file("notes.txt")], "identify", identify)).openView).not.toBe("identify");
+  });
+
+  it("keeps an ISO guide for Compress from taking a cue sheet", async () => {
+    const rvz = guideFilesFor(GUIDE_CONVERSIONS["docs/convert-to-rvz"]);
+    expect((await planRoutedDrop([file("game.iso")], "compress", rvz)).openView).toBe("compress");
+    expect((await planRoutedDrop([file("game.cue")], "compress", rvz)).openView).not.toBe("compress");
   });
 
   it("still opens a lone ordinary ROM's only destination directly", async () => {

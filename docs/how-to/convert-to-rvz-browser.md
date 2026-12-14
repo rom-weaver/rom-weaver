@@ -16,7 +16,7 @@ Compress a GameCube or Wii ISO to RVZ with local browser compression. Use this R
 ## Add the ISO
 
 1. Open [Compress](https://rom-weaver.com/compress-files).
-2. Add one GameCube or Wii `.iso` file to **Inputs**.
+2. Add one GameCube or Wii `.iso` file to **Inputs**, or choose it with **Choose an ISO file** on this page, or drop it here to open Compress with it.
 3. Remove other files before choosing the output format.
 
 Use a valid GameCube or Wii disc image. Renaming another console's image to `.iso` does not make it compatible with RVZ.
