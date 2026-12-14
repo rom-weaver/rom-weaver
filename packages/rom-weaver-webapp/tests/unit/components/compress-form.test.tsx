@@ -193,6 +193,28 @@ describe("CompressForm", () => {
     expect(screen.queryByRole("option", { name: ".chd" })).toBeNull();
   });
 
+  it.each([
+    {
+      label: "CUE/BIN disc",
+      files: [
+        new File(['FILE "track01.bin" BINARY\n  TRACK 01 MODE1/2352\n'], "disc.cue"),
+        new File([new Uint8Array(2352)], "track01.bin"),
+      ],
+      expected: "chd",
+    },
+    { label: "game.3ds", files: [new File([new Uint8Array(64)], "game.3ds")], expected: "z3ds" },
+    { label: "game.gcm", files: [new File([new Uint8Array(2048)], "game.gcm")], expected: "rvz" },
+  ])("auto-selects $expected for $label and keeps a manual override", async ({ files, expected }) => {
+    const { unmount } = render(<CompressForm />);
+    addFiles(files);
+    await ready();
+    const select = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+    expect(select.value).toBe(expected);
+    fireEvent.change(select, { target: { value: "zip" } });
+    expect(select.value).toBe("zip");
+    unmount();
+  });
+
   describe("opened archives", () => {
     type Opened = { file: File; output: { dispose: ReturnType<typeof vi.fn>; size: number }; path: string };
     // Lists the given entries and extracts only what the form asks for, recording every stored copy.

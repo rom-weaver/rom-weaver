@@ -19,6 +19,7 @@ import { buildCompressPanel } from "../../public/react/compress-options.ts";
 import { createOutputOptions } from "../../public/react/output-view-model.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import {
+  allowsDefaultCompressionSpecial,
   getDefaultCompressionArchive,
   getDefaultCompressionMode,
   toApplyWorkflowSettings,
@@ -32,6 +33,7 @@ import {
   ContainerInputRejectedError,
   type CompressSource,
   getCompressFormats,
+  getDefaultCompressFormat,
   isOpenableCompressInput,
   type ValidatedCompressInput,
   validateCompressInputs,
@@ -112,9 +114,17 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
   const disabled = busy || downloadBusy;
   const activeSettings = { ...settings, ...overrides };
   const formats = inputInfo?.files === files ? inputInfo.formats : [];
-  const archiveDefault = getDefaultCompressionArchive(getDefaultCompressionMode(settings));
+  const defaultCompressionMode = getDefaultCompressionMode(settings);
+  const archiveDefault = getDefaultCompressionArchive(defaultCompressionMode);
   const fallbackFormat = archiveDefault === "7z" ? "7z" : "zip";
-  const format = formats.find((value) => value === selectedFormat) || fallbackFormat;
+  const defaultFormat =
+    inputInfo?.files === files && inputInfo.validated
+      ? getDefaultCompressFormat(inputInfo.validated, {
+          allowSpecial: allowsDefaultCompressionSpecial(defaultCompressionMode),
+          fallback: fallbackFormat,
+        })
+      : fallbackFormat;
+  const format = formats.find((value) => value === selectedFormat) || defaultFormat;
   const source = inputInfo?.files === files ? inputInfo.source : null;
   const formatOptions = createOutputOptions(formats, source);
   const panel = buildCompressPanel(format, activeSettings, source);
