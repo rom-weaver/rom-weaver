@@ -31,6 +31,37 @@ const readTitleEnd = (panel: HTMLElement, head: HTMLElement): number | null => {
   return end;
 };
 
+/** Right edge of the last source tab, when the panel has tabs above its first step. */
+const readTabsEnd = (panel: HTMLElement): number | null => {
+  const tabs = [...panel.querySelectorAll<HTMLElement>(".save-editor-source-tabs .seg-btn")];
+  return tabs.at(-1)?.getBoundingClientRect().right ?? null;
+};
+
+/**
+ * Source tabs share the head's row. Labels shed first; when even the bare
+ * controls would cover a tab, the head drops to the step title's row instead.
+ */
+const fitHeadToTabs = (panel: HTMLElement, head: HTMLElement) => {
+  delete head.dataset.below;
+  head.style.removeProperty("--head-below-shift");
+  const tabsEnd = readTabsEnd(panel);
+  if (tabsEnd === null) return;
+  let level = 0;
+  head.dataset.fit = "0";
+  while (level < MAX_FIT_LEVEL && head.getBoundingClientRect().left < tabsEnd + TITLE_CLEARANCE_PX) {
+    level += 1;
+    head.dataset.fit = String(level);
+  }
+  if (head.getBoundingClientRect().left >= tabsEnd + TITLE_CLEARANCE_PX) return;
+  head.dataset.below = "";
+  head.dataset.fit = "0";
+  const stepHead = panel.querySelector<HTMLElement>(".workflow-body .step > .step-head");
+  if (stepHead) {
+    const shift = stepHead.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    head.style.setProperty("--head-below-shift", `${Math.max(0, Math.round(shift))}px`);
+  }
+};
+
 /** Step heads whose title this head has shortened, so a refit can restore them. */
 const crowdedStepHeads = new WeakMap<HTMLElement, HTMLElement>();
 
@@ -41,6 +72,8 @@ const crowdedStepHeads = new WeakMap<HTMLElement, HTMLElement>();
  * panel has nothing to measure and keeps its last state.
  */
 const fitPanelHead = (panel: HTMLElement, head: HTMLElement) => {
+  if (!head.getBoundingClientRect().width) return;
+  fitHeadToTabs(panel, head);
   if (readTitleEnd(panel, head) === null) return;
   const crowded = crowdedStepHeads.get(head);
   if (crowded) {

@@ -1430,28 +1430,16 @@
 .rw-app #menu-sheet .nav-row-short {
   display: block;
 }
-/* Theme and Accent are tiles in the sheet's grid, so they stack icon over label
-   like every other tile instead of keeping the This Device row's two columns. */
+/* Theme and Accent are grid tiles, so they stack icon over label like the others. */
 .rw-app #menu-sheet .nav-tool-anchor .tool.nav-tool {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  align-items: center;
-  justify-content: center;
-  min-block-size: 50px;
-  padding: 6px 0;
-  font-size: 0.66rem;
-  text-align: center;
 }
 .rw-app #menu-sheet .nav-tool-anchor .tool.nav-tool svg {
   inline-size: 24px;
   block-size: 24px;
 }
-.rw-app #menu-sheet .nav-tool-anchor .nav-row-label {
-  line-height: 1.15;
-}
 .rw-app #menu-sheet .nav-tool-anchor .accent-tool-dot {
-  inset-block-start: calc(50% - 4px);
+  inset-block-start: 21px;
   inset-inline-start: calc(50% + 4px);
 }
 /* A solid tag on the icon's top-right corner, ringed in the sheet's colour to
