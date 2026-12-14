@@ -106,6 +106,7 @@ const baseState = () => {
 
 const renderRoot = async ({
   currentView = "patcher" as WebappRootProps["state"]["currentView"],
+  docsSlug,
   workflowEntry,
   notFound = false,
   serviceWorkerStatus = null as WebappRootProps["serviceWorkerCache"]["serviceWorkerStatus"],
@@ -115,6 +116,7 @@ const renderRoot = async ({
   updateReady = false,
 }: {
   currentView?: WebappRootProps["state"]["currentView"];
+  docsSlug?: WebappRootProps["docsSlug"];
   workflowEntry?: WebappRootProps["workflowEntry"];
   notFound?: boolean;
   serviceWorkerStatus?: WebappRootProps["serviceWorkerCache"]["serviceWorkerStatus"];
@@ -131,6 +133,7 @@ const renderRoot = async ({
   const root = (confirmationDialog = createEmptyConfirmationDialogState(), view = currentView) => (
     <WebappRoot
       actions={actions}
+      docsSlug={docsSlug}
       workflowEntry={workflowEntry}
       confirmationDialog={confirmationDialog}
       notFound={notFound}
@@ -860,6 +863,41 @@ describe("page-level drag and drop", () => {
 
     expect(dropped.defaultPrevented).toBe(true);
     await waitFor(() => expect(container.querySelector("#column")?.className).not.toContain("rw-page-dragging"));
+  });
+
+  it("opens Extract for a CHD dropped on the Extract CHD guide", async () => {
+    const { called } = await renderRoot({ currentView: "docs", docsSlug: "docs/extract-chd" });
+
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["disc"], "game.chd")]));
+    });
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"));
+    expect(document.body.textContent).not.toContain("What do you want to do with this disc?");
+  });
+
+  it("asks where a CHD dropped on a page without a conversion guide goes", async () => {
+    const { called } = await renderRoot({ currentView: "docs", docsSlug: "docs/faq" });
+
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["disc"], "game.chd")]));
+    });
+
+    await waitFor(() => expect(document.body.textContent).toContain("What do you want to do with this disc?"));
+    expect(called("onSelectView")).not.toHaveBeenCalledWith("extract");
+  });
+
+  it("opens Extract for a CHD chosen with the Extract CHD guide picker", async () => {
+    const { called, container } = await renderRoot({ currentView: "docs", docsSlug: "docs/extract-chd" });
+    const input = await waitFor(() => {
+      const found = container.querySelector<HTMLInputElement>(".docs-convert-pick input[type=file]");
+      if (!found) throw new Error("The guide rendered no picker");
+      return found;
+    });
+
+    fireEvent.change(input, { target: { files: [new File(["disc"], "game.chd")] } });
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"));
   });
 
   it("leaves a drop inside a workflow drop zone to that zone", async () => {

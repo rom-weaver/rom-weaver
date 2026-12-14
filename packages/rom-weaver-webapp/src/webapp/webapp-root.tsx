@@ -814,6 +814,49 @@ function WebappRoot({
     },
     [actions, enqueuePageDrop, notFound],
   );
+  // Opens the workflow a drop belongs to, or asks where it should go when the files leave a question.
+  const routeDroppedFiles = useCallback(
+    async ({
+      files,
+      from,
+      generation,
+      guideDestination,
+      routeVeil,
+    }: {
+      files: File[];
+      from: WebappView;
+      generation: number;
+      guideDestination?: ConversionDestination;
+      routeVeil: typeof showDropRouting;
+    }) => {
+      const routed = await planRoutedDrop(files, guideDestination);
+      if (generation !== routingGenerationRef.current) return;
+      if (routed.openView) {
+        const view = routed.openView;
+        routeVeil({ phase: "opening", view });
+        await preloadWorkflowRoute(view).catch(() => undefined);
+        if (generation !== routingGenerationRef.current) return;
+        routeVeil({ phase: "opening", view }, DROP_ROUTING_HOLD_MS);
+        await deliverDrop(view, files);
+        return;
+      }
+      routeVeil(null);
+      if (!routed.hasDestination) return;
+      pageDropIdRef.current += 1;
+      setDropRoute({
+        chooseDestination: true,
+        conversion: routed.conversion ?? undefined,
+        entries: routed.entries,
+        files,
+        from,
+        id: pageDropIdRef.current,
+      });
+      await new Promise<void>((resolve) => {
+        routeChoiceRef.current = resolve;
+      });
+    },
+    [deliverDrop],
+  );
   const routeFiles = useCallback(
     (selected: File[] | Promise<File[]>, directView?: WebappView, guideDestination?: ConversionDestination) => {
       const from = currentViewRef.current;
@@ -849,31 +892,7 @@ function WebappRoot({
               await enqueuePageDrop(directView, files);
               return;
             }
-            const routed = await planRoutedDrop(files, guideDestination);
-            if (generation !== routingGenerationRef.current) return;
-            if (routed.openView) {
-              const view = routed.openView;
-              routeVeil({ phase: "opening", view });
-              await preloadWorkflowRoute(view).catch(() => undefined);
-              if (generation !== routingGenerationRef.current) return;
-              routeVeil({ phase: "opening", view }, DROP_ROUTING_HOLD_MS);
-              await deliverDrop(view, files);
-              return;
-            }
-            routeVeil(null);
-            if (!routed.hasDestination) return;
-            pageDropIdRef.current += 1;
-            setDropRoute({
-              chooseDestination: true,
-              conversion: routed.conversion ?? undefined,
-              entries: routed.entries,
-              files,
-              from,
-              id: pageDropIdRef.current,
-            });
-            await new Promise<void>((resolve) => {
-              routeChoiceRef.current = resolve;
-            });
+            await routeDroppedFiles({ files, from, generation, guideDestination, routeVeil });
           } finally {
             if (backups.length && generation === routingGenerationRef.current) {
               logger.debug("importing dropped save backups", { names: backups.map((file) => file.name) });
@@ -890,7 +909,7 @@ function WebappRoot({
       routingQueueRef.current = delivery;
       return delivery;
     },
-    [deliverDrop, enqueuePageDrop, openStorageTab, showDropRouting],
+    [enqueuePageDrop, openStorageTab, routeDroppedFiles, showDropRouting],
   );
   const routeGuideFiles = useCallback(
     (files: File[]) => routeFiles(files, undefined, GUIDE_CONVERSIONS[docsSlug]?.destination),
