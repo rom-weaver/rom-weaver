@@ -532,7 +532,14 @@ type WorkflowRuntimeChecksum = {
     onLog?: (log: WorkflowRuntimeLog) => void;
     onProgress?: (progress: WorkflowRuntimeProgress) => void;
     signal?: AbortSignal;
-  }) => Promise<{ checksums: Record<string, string>; variants?: ChecksumVariant[]; size: number; fileName: string }>;
+  }) => Promise<{
+    checksums: Record<string, string>;
+    variants?: ChecksumVariant[];
+    size: number;
+    fileName: string;
+    /** Run warnings, such as why a requested algorithm produced no checksum. */
+    warnings?: string[];
+  }>;
 };
 
 type WorkflowRuntimeIngest = {

@@ -28,7 +28,7 @@ use rom_weaver_app::{
 use rom_weaver_checksum::identify_catalog::{
     CARTRIDGE_EXTENSION_PACK_SLUGS, NINTENDO_3DS_PACK_SLUG, PLATFORM_SIBLING_PACK_SLUGS,
 };
-use rom_weaver_checksum::{ALGORITHM_TABLE, STANDARD_ALGORITHMS};
+use rom_weaver_checksum::{ALGORITHM_TABLE, RA_ALGORITHM, STANDARD_ALGORITHMS};
 use rom_weaver_containers::chd::CHD_CREATE_MODES;
 use rom_weaver_containers::{
     ArchiveExtensionAlias, ArchiveFormatMetadata, ContainerDefaultOutputMetadata,
@@ -365,7 +365,7 @@ fn export_decl<T: TS>(config: &ts_rs::Config) -> String {
 
 fn render_metadata() -> String {
     format!(
-        "{METADATA_HEADER}{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n",
+        "{METADATA_HEADER}{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n",
         render_ts_const(
             "ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY",
             create_patch_format_policy_value()
@@ -391,6 +391,10 @@ fn render_metadata() -> String {
         render_ts_const(
             "ROM_WEAVER_CHECKSUM_ALGORITHMS",
             checksum_algorithms_value()
+        ),
+        render_ts_const(
+            "ROM_WEAVER_RA_CHECKSUM_ALGORITHM",
+            ra_checksum_algorithm_value()
         ),
         render_ts_const(
             "ROM_WEAVER_STANDARD_CHECKSUM_ALGORITHMS",
@@ -749,6 +753,20 @@ fn checksum_algorithms_value() -> Value {
             })
             .collect(),
     )
+}
+
+/// The RetroAchievements hash: an MD5 digest that only `checksum --algo ra` computes, so it is
+/// not in the algorithm table.
+fn ra_checksum_algorithm_value() -> Value {
+    let md5 = ALGORITHM_TABLE
+        .iter()
+        .find(|info| info.id == "md5")
+        .expect("md5 is in the checksum algorithm table");
+    json!({
+        "id": RA_ALGORITHM,
+        "hexLength": md5.hex_len,
+        "label": RA_ALGORITHM.to_uppercase(),
+    })
 }
 
 fn z3ds_subtypes_value() -> Value {

@@ -286,3 +286,156 @@ fn whole_image_rules_reject_one_byte_past_the_cap_and_prefix_rules_do_not() {
         Some(ZEROS_64_MIB_MD5)
     );
 }
+
+/// One file the reference rcheevos `rc_hash_generate_from_file` hashed.
+struct RcheevosCase {
+    name: &'static str,
+    platform: &'static str,
+    disc_format: Option<DiscFormat>,
+    /// rcheevos `RC_CONSOLE_*` id for the platform.
+    console_id: u32,
+    write: fn(&PathBuf),
+    /// Printed by the rcheevos binary `scripts/ra-hash-oracle/build.mjs` builds, for the file `write` creates.
+    rcheevos_hash: &'static str,
+}
+
+fn cartridge_body(len: usize) -> Vec<u8> {
+    (0..len).map(|i| ((i * 13 + 5) & 0xff) as u8).collect()
+}
+
+fn write_headered(path: &PathBuf, header: &[u8], header_len: usize, body_len: usize) {
+    let mut image = header.to_vec();
+    image.resize(header_len, 0x55);
+    image.extend(cartridge_body(body_len));
+    std::fs::write(path, image).expect("write cartridge");
+}
+
+/// Like [write_raw], but each frame header carries its BCD minute:second:frame address, as on a
+/// real disc. rcheevos locates sectors by that address; this crate ignores it.
+fn write_raw_addressed(path: &PathBuf, sectors: &[(usize, Vec<u8>)], mode: u8) {
+    const LEAD_IN_FRAMES: usize = 150;
+    let bcd = |value: usize| (((value / 10) << 4) | (value % 10)) as u8;
+    write_raw(path, sectors, mode);
+    let mut image = std::fs::read(path).expect("read raw image");
+    for (lba, frame) in image.chunks_mut(RAW_SECTOR).enumerate() {
+        let address = lba + LEAD_IN_FRAMES;
+        frame[12] = bcd(address / (60 * 75));
+        frame[13] = bcd(address / 75 % 60);
+        frame[14] = bcd(address % 75);
+    }
+    std::fs::write(path, image).expect("write raw image");
+}
+
+fn write_sega_first_sector(path: &PathBuf, magic: &[u8]) {
+    let mut sector = cartridge_body(SECTOR);
+    sector[..magic.len()].copy_from_slice(magic);
+    write_cooked(path, &[(0, sector)], (4 * SECTOR) as u64);
+}
+
+const RCHEEVOS_CASES: &[RcheevosCase] = &[
+    RcheevosCase {
+        name: "nes.nes",
+        platform: platform::NES,
+        disc_format: None,
+        console_id: 7,
+        write: |path| write_headered(path, b"NES\x1a\x01\x01", 16, 0x4000),
+        rcheevos_hash: "3c67374f7fcd7301e6cdd047c8779b0c",
+    },
+    RcheevosCase {
+        name: "snes-copier.smc",
+        platform: platform::SNES,
+        disc_format: None,
+        console_id: 3,
+        write: |path| write_headered(path, &[], 512, 0x8000),
+        rcheevos_hash: "50c815e4a499e5e44964781ed8ea3ab2",
+    },
+    RcheevosCase {
+        name: "n64-byteswapped.v64",
+        platform: platform::N64,
+        disc_format: None,
+        console_id: 2,
+        write: |path| write_headered(path, &[0x37, 0x80, 0x40, 0x12], 4, 0x2000 - 4),
+        rcheevos_hash: "64cb78c4eb78e7156ff48df33b2f014c",
+    },
+    RcheevosCase {
+        name: "lynx.lnx",
+        platform: platform::LYNX,
+        disc_format: None,
+        console_id: 13,
+        write: |path| write_headered(path, b"LYNX", 64, 0x1000),
+        rcheevos_hash: "31913c9258b88009c7387956f2d8c015",
+    },
+    RcheevosCase {
+        name: "atari7800.a78",
+        platform: platform::ATARI_7800,
+        disc_format: None,
+        console_id: 51,
+        write: |path| write_headered(path, b"\x01ATARI7800", 128, 0x1000),
+        rcheevos_hash: "b346b353275aa47f73ae02f465b654db",
+    },
+    RcheevosCase {
+        name: "ps1-cooked.iso",
+        platform: platform::PS1,
+        disc_format: Some(DiscFormat::Cd),
+        console_id: 12,
+        write: |path| write_cooked(path, &ps1_sectors(SECTOR as u32), (24 * SECTOR) as u64),
+        rcheevos_hash: "d2ce80d09f5778dd58bf269b813260c1",
+    },
+    RcheevosCase {
+        name: "ps1-raw-mode2.bin",
+        platform: platform::PS1,
+        disc_format: Some(DiscFormat::Cd),
+        console_id: 12,
+        write: |path| write_raw_addressed(path, &ps1_sectors(SECTOR as u32), 2),
+        rcheevos_hash: "d2ce80d09f5778dd58bf269b813260c1",
+    },
+    RcheevosCase {
+        name: "sega-cd.iso",
+        platform: platform::SEGA_CD,
+        disc_format: Some(DiscFormat::Cd),
+        console_id: 9,
+        write: |path| write_sega_first_sector(path, b"SEGADISCSYSTEM  "),
+        rcheevos_hash: "3167cf2ccb949a609a90750540b1bd93",
+    },
+    RcheevosCase {
+        name: "saturn.iso",
+        platform: platform::SATURN,
+        disc_format: Some(DiscFormat::Cd),
+        console_id: 39,
+        write: |path| write_sega_first_sector(path, b"SEGA SEGASATURN "),
+        rcheevos_hash: "f1094025cae075dc64a6e0aac9b3e50b",
+    },
+];
+
+/// Pins each hash to what rcheevos printed for the same file. With `ROM_WEAVER_RC_HASH` set to the
+/// binary `scripts/ra-hash-oracle/build.mjs` prints, it also runs rcheevos on each file.
+#[test]
+fn hashes_match_the_rcheevos_reference_implementation() {
+    let oracle = std::env::var_os("ROM_WEAVER_RC_HASH");
+    let dir = ScratchDir::new();
+    for case in RCHEEVOS_CASES {
+        let path = dir.path(case.name);
+        (case.write)(&path);
+        let ours = ra_hash_for(case.platform, case.disc_format, &path).expect("hash");
+        if let Some(oracle) = &oracle {
+            let output = std::process::Command::new(oracle)
+                .arg(case.console_id.to_string())
+                .arg(&path)
+                .output()
+                .expect("run rc_hash oracle");
+            assert!(
+                output.status.success(),
+                "{}: rcheevos failed: {output:?}",
+                case.name
+            );
+            let reference = String::from_utf8(output.stdout).expect("utf-8 hash");
+            assert_eq!(
+                ours.as_deref(),
+                Some(reference.trim()),
+                "{} vs live rcheevos",
+                case.name
+            );
+        }
+        assert_eq!(ours.as_deref(), Some(case.rcheevos_hash), "{}", case.name);
+    }
+}

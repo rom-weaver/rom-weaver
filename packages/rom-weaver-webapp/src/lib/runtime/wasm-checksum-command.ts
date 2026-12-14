@@ -6,7 +6,12 @@ import {
 } from "../../workers/rom-weaver/rom-weaver-run-events.ts";
 import { toThreadBudget } from "./compression-thread-budget.ts";
 import { emitRuntimeTrace, toRomWeaverOptions } from "./run-options.ts";
-import { ensureRomWeaverSuccess, normalizeEmittedFileChecksums, parseChecksumVariants } from "./run-result-parsing.ts";
+import {
+  ensureRomWeaverSuccess,
+  getRunResultWarnings,
+  normalizeEmittedFileChecksums,
+  parseChecksumVariants,
+} from "./run-result-parsing.ts";
 import { runRomWeaverJson, relaySimpleProgress } from "./wasm-command-shared.ts";
 
 type ChecksumInput = Omit<Parameters<NonNullable<WorkflowRuntime["checksum"]>["run"]>[0], "source" | "fileName"> & {
@@ -46,6 +51,7 @@ const invokeRomWeaverChecksumWorker = async (input: ChecksumInput) => {
     checksums: normalizeEmittedFileChecksums(record.checksums) || {},
     variants: parseChecksumVariants(record),
     size,
+    warnings: getRunResultWarnings(result),
   };
 };
 

@@ -35,6 +35,8 @@ Each added file gets its own result card, and a new drop replaces the earlier fi
 
 With **Auto extract** checked, an archive can ask you to select its file again. Each calculation covers every file on the page.
 
+Select **RA** for the [RetroAchievements](https://retroachievements.org) hash. It needs a console that rom-weaver detects and RetroAchievements supports. If the file has no RetroAchievements hash, a notice says why.
+
 To stop a calculation, cancel it from the progress bar. The previous results stay available.
 
 The [checksum support table](../reference/formats.md#checksum-support) lists every algorithm.
@@ -54,6 +56,6 @@ The [checksum support table](../reference/formats.md#checksum-support) lists eve
 
 A match names the algorithm. For ROMs with known headers or byte orders, a match can also name a transformed variant.
 
-An 8-character or 64-character value can belong to several algorithms. If another algorithm is needed, select it and calculate it.
+An 8-, 32-, or 64-character value can belong to several algorithms. A 32-character value can be an MD5 or RA hash. If another algorithm is needed, select it and calculate it.
 
 If no checksum matches, check that you selected the correct file and extraction setting.

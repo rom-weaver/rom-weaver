@@ -2343,6 +2343,12 @@ export const ROM_WEAVER_CHECKSUM_ALGORITHMS = [
   }
 ] as const;
 
+export const ROM_WEAVER_RA_CHECKSUM_ALGORITHM = {
+  "hexLength": 32,
+  "id": "ra",
+  "label": "RA"
+} as const;
+
 export const ROM_WEAVER_STANDARD_CHECKSUM_ALGORITHMS = [
   "crc32",
   "md5",
