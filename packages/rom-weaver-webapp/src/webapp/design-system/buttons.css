@@ -117,9 +117,11 @@
    room. */
 .rw-app .btn.run {
   width: 100%;
+  max-width: 32rem;
   height: auto;
   min-height: 46px;
   padding-block: 6px;
+  margin-inline: auto;
   font-size: 0.95rem;
   font-weight: 700;
   scroll-margin-block-end: calc(var(--dock-h, 0px) + var(--sp-l));

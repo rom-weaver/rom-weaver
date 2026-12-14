@@ -121,9 +121,6 @@
   font-weight: 800;
   line-height: 1;
   color: var(--ink-2);
-  text-decoration: underline dotted;
-  text-decoration-color: var(--ink-4);
-  text-underline-offset: 3px;
 }
 .rw-app .phandle-input {
   width: var(--ctrl-h);
@@ -815,6 +812,11 @@
 .rw-app .identify-search-sample {
   position: absolute;
   inset-inline-end: 10px;
+}
+/* One orange-dot prompt per hero: the practice-ROM link below the drop zone
+   keeps the knot, so this sibling reads as a plain helper link. */
+.rw-app .identify-search-sample .sample-tutorial-start-knot {
+  display: none;
 }
 /* On a phone the sample link drops under the field, so the field keeps its
    whole width for the placeholder. */

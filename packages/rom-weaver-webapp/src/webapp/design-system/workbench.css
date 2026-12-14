@@ -359,18 +359,15 @@
   color: var(--fault);
 }
 .rw-app .panel-threads-btn {
-  text-decoration: underline dotted;
-  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
-  text-underline-offset: 2px;
-  transition: text-decoration-color 0.18s;
+  transition: color 0.18s;
 }
 @media (hover: hover) {
   .rw-app .panel-threads-btn:hover {
-    text-decoration-color: currentColor;
+    color: var(--thread-text);
   }
 }
 .rw-app .panel-threads-btn:active {
-  text-decoration-color: currentColor;
+  color: var(--thread-text);
 }
 .rw-app .panel-view-toggle input[type="checkbox"]:checked + span {
   color: var(--thread-text);

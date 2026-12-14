@@ -149,9 +149,11 @@ export const PreflightSuccess = ({ basis }: { basis: PreflightBasis }) => {
       icon={appliedOnly ? <CircleDashed aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
       panelClassName="dry-apply-pop"
       portalPanel
-      title={localizer.message("ui.patch.preflightPassed")}
+      title={localizer.message(appliedOnly ? "ui.patch.preflightPassedUncompared" : "ui.patch.preflightPassed")}
     >
-      <strong>{localizer.message("ui.patch.preflightPassed")}</strong>
+      <strong>
+        {localizer.message(appliedOnly ? "ui.patch.preflightPassedUncompared" : "ui.patch.preflightPassed")}
+      </strong>
       <p>{localizer.message(PREFLIGHT_BASIS_MESSAGES[basis])}</p>
       <p>{localizer.message("ui.patch.preflightOutputPending")}</p>
     </InfoToggle>
