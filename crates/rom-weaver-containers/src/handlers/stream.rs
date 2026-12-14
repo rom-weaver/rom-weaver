@@ -107,10 +107,10 @@ impl StreamContainerHandler {
         let Some(filter) = self.libarchive_read_filter() else {
             let mut decoder = EcmDecoder::new(open_buffered(source)?)?;
             let (output, output_file) = PayloadOutput::open(output_path, request.overwrite)?;
-            let result = self.copy_payload(output_file, output_path, context, |buffer| {
+            let result = self.copy_payload(&output, output_file, context, |buffer| {
                 decoder.read_decoded(buffer)
             });
-            return output.finish(result);
+            return output.finish(result, context);
         };
         let mut archive = libarchive_open_read_stream(source, format_name, filter)?;
         let mut output = None;
@@ -123,11 +123,12 @@ impl StreamContainerHandler {
                 )));
             }
             let (opened, output_file) = PayloadOutput::open(output_path, request.overwrite)?;
-            output = Some(opened);
             let read_message = format!("{format_name} extract failed while reading payload");
-            self.copy_payload(output_file, output_path, context, |buffer| {
+            let copied = self.copy_payload(&opened, output_file, context, |buffer| {
                 archive.read_data(buffer, &read_message)
-            })
+            });
+            output = Some(opened);
+            copied
         })();
 
         let result = match (result, libarchive_close_read_stream(archive, format_name)) {
@@ -136,7 +137,7 @@ impl StreamContainerHandler {
             (Ok(_), Err(error)) => Err(error),
         };
         match output {
-            Some(output) => output.finish(result),
+            Some(output) => output.finish(result, context),
             None => result,
         }
     }
@@ -145,13 +146,14 @@ impl StreamContainerHandler {
     /// returns 0.
     fn copy_payload(
         &self,
+        output: &PayloadOutput,
         output_file: File,
-        output_path: &Path,
         context: &OperationContext,
         mut read_chunk: impl FnMut(&mut [u8]) -> Result<usize>,
     ) -> Result<(u64, Option<ExtractedFileChecksum>)> {
         let format_name = self.descriptor.name;
-        let mut output = BufWriter::new(output_file);
+        let output_path = output.target.as_path();
+        let mut writer = BufWriter::new(output_file);
         let mut hasher = ExtractHasher::new(context, None, output_path, 1)?;
         let mut copied = 0_u64;
         let mut buffer = vec![0_u8; LIBARCHIVE_EXTRACT_IO_BUFFER_BYTES];
@@ -161,7 +163,7 @@ impl StreamContainerHandler {
             if read == 0 {
                 break;
             }
-            output.write_all(&buffer[..read])?;
+            writer.write_all(&buffer[..read])?;
             hasher.update(&buffer[..read])?;
             if let Some(identity) = hasher.take_ready_identity(output_path) {
                 emit_extract_identity(context, format_name, &identity);
@@ -172,9 +174,15 @@ impl StreamContainerHandler {
             copied = copied.saturating_add(read as u64);
             trace!(format = format_name, copied, "stream extract progress");
         }
-        output.flush()?;
-        drop(output);
-        Ok((copied, hasher.finish(output_path)?))
+        writer.flush()?;
+        drop(writer);
+        // PBP identity is read back from disk, so hash the file just written, not the one a
+        // staged output will replace.
+        let mut checksum = hasher.finish(&output.write_path)?;
+        if let Some(checksum) = checksum.as_mut() {
+            checksum.path = output.target.clone();
+        }
+        Ok((copied, checksum))
     }
 
     fn output_name(&self, source: &Path) -> String {
@@ -233,7 +241,8 @@ fn open_buffered(source: &Path) -> Result<BufReader<File>> {
 /// and renames it over an existing output only once the payload decodes, so a failed extract
 /// keeps that output. When it must write in place, a failed extract leaves the output truncated.
 struct PayloadOutput {
-    path: PathBuf,
+    target: PathBuf,
+    write_path: PathBuf,
     is_created: bool,
     replacement: Option<StagedOutput>,
 }
@@ -247,33 +256,35 @@ impl PayloadOutput {
         if !overwrite {
             let file = create_extract_output_file(output_path, false)?;
             let output = Self {
-                path: output_path.to_path_buf(),
+                target: output_path.to_path_buf(),
+                write_path: output_path.to_path_buf(),
                 is_created: true,
                 replacement: None,
             };
             return Ok((output, file));
         }
         let replacement = StagedOutput::new(output_path)?;
-        let path = replacement.path().to_path_buf();
+        let write_path = replacement.path().to_path_buf();
         let (file, is_created) = match fs::OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(&path)
+            .open(&write_path)
         {
             Ok(file) => (file, true),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                (create_extract_output_file(&path, true)?, false)
+                (create_extract_output_file(&write_path, true)?, false)
             }
             Err(error) => {
                 return Err(RomWeaverError::io_path(
                     rom_weaver_core::IoOp::Create,
-                    &path,
+                    &write_path,
                     error,
                 ));
             }
         };
         let output = Self {
-            path,
+            target: output_path.to_path_buf(),
+            write_path,
             is_created,
             replacement: Some(replacement),
         };
@@ -281,13 +292,14 @@ impl PayloadOutput {
     }
 
     /// Move the output into place after a successful extract, or remove the file this
-    /// extract created after a failed one.
-    fn finish<T>(self, result: Result<T>) -> Result<T> {
+    /// extract created after a failed or cancelled one.
+    fn finish<T>(self, result: Result<T>, context: &OperationContext) -> Result<T> {
+        let result = result.and_then(|value| context.cancel().check().map(|()| value));
         let value = match result {
             Ok(value) => value,
             Err(error) => {
                 if self.is_created {
-                    let _ = fs::remove_file(&self.path);
+                    let _ = fs::remove_file(&self.write_path);
                 }
                 return Err(error);
             }

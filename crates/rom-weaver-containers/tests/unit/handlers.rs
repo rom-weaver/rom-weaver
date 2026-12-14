@@ -1592,6 +1592,106 @@ mod tests {
         let _ = fs::remove_dir_all(temp_dir);
     }
 
+    fn gzip_bytes(payload: &[u8]) -> Vec<u8> {
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), DeflateCompression::new(6));
+        encoder.write_all(payload).expect("gz encode payload");
+        encoder.finish().expect("gz finish")
+    }
+
+    fn forced_extract_request(
+        source: PathBuf,
+        out_dir: &Path,
+    ) -> rom_weaver_core::ContainerExtractRequest {
+        rom_weaver_core::ContainerExtractRequest {
+            source,
+            out_dir: out_dir.to_path_buf(),
+            selections: Vec::new(),
+            kind_filter: rom_weaver_core::ArchiveEntryKindFilter::default(),
+            containing_archive: None,
+            split_bin: false,
+            ignore_common_files: false,
+            overwrite: true,
+            parent: None,
+        }
+    }
+
+    #[test]
+    fn forced_gz_extract_that_fails_keeps_the_existing_output() {
+        let temp_dir = temp_dir_path("gz-forced-extract-failure");
+        fs::create_dir_all(&temp_dir).expect("temp dir");
+        let payload_path = temp_dir.join("payload.bin");
+        write_xorshift_fixture(&payload_path, 256 * 1024, 0x9E37_79B9);
+        let mut archive = gzip_bytes(&fs::read(&payload_path).expect("read payload fixture"));
+        // Corrupt the deflate data past the probe prefix, so the failure comes mid-copy.
+        let middle = archive.len() / 2;
+        archive[middle] ^= 0xFF;
+        let archive_path = temp_dir.join("payload.bin.gz");
+        fs::write(&archive_path, archive).expect("write gz fixture");
+        let out_dir = temp_dir.join("out");
+        fs::create_dir_all(&out_dir).expect("out dir");
+        fs::write(out_dir.join("payload.bin"), b"existing").expect("seed existing output");
+
+        let registry = ContainerRegistry::new();
+        let handler = registry.find_by_name("gz").expect("gz handler");
+        handler
+            .extract(
+                &forced_extract_request(archive_path, &out_dir),
+                &test_context(&temp_dir, 4),
+            )
+            .expect_err("corrupt gz stream must fail");
+
+        let kept: Vec<_> = fs::read_dir(&out_dir)
+            .expect("list output dir")
+            .map(|entry| entry.expect("output entry").file_name())
+            .collect();
+        assert_eq!(kept, ["payload.bin"]);
+        assert_eq!(
+            fs::read(out_dir.join("payload.bin")).expect("read existing output"),
+            b"existing"
+        );
+
+        let _ = fs::remove_dir_all(temp_dir);
+    }
+
+    /// PBP identity is read back from the written file, which must be the new payload and not
+    /// the output it replaces.
+    #[test]
+    fn forced_gz_extract_reports_the_identity_of_the_new_payload() {
+        let temp_dir = temp_dir_path("gz-forced-extract-identity");
+        fs::create_dir_all(&temp_dir).expect("temp dir");
+        // A PSP EBOOT with an empty DATA.PSAR.
+        let pbp = psar_less_pbp(0x30, 0x30);
+        let archive_path = temp_dir.join("game.pbp.gz");
+        fs::write(&archive_path, gzip_bytes(&pbp)).expect("write gz fixture");
+        let out_dir = temp_dir.join("out");
+        fs::create_dir_all(&out_dir).expect("out dir");
+        fs::write(out_dir.join("game.pbp"), b"existing").expect("seed existing output");
+
+        let registry = ContainerRegistry::new();
+        let handler = registry.find_by_name("gz").expect("gz handler");
+        let context =
+            test_context(&temp_dir, 2).with_extract_checksum_algorithms(vec!["sha1".to_string()]);
+        let report = handler
+            .extract(&forced_extract_request(archive_path, &out_dir), &context)
+            .expect("extract gz stream");
+
+        let expected = rom_weaver_checksum::detect_rom_identity_for_path(&out_dir.join("game.pbp"))
+            .platform
+            .expect("the fixture is a recognised PBP");
+        let reported = report
+            .details
+            .as_ref()
+            .and_then(|details| details.get("emitted_files"))
+            .and_then(|files| files.as_array())
+            .and_then(|files| files.first())
+            .and_then(|file| file.get("platform"))
+            .and_then(|platform| platform.as_str())
+            .map(str::to_string);
+        assert_eq!(reported.as_deref(), Some(expected));
+
+        let _ = fs::remove_dir_all(temp_dir);
+    }
+
     /// An extension-less wrapper (`dump`) extracts to a payload named `dump`; with the output
     /// directory equal to the source directory that path is the source itself, and opening it for
     /// writing would truncate the file being decompressed.

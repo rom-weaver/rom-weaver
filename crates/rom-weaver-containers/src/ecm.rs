@@ -1,6 +1,6 @@
 //! Decoder for ECM (Error Code Modeler) CD images, the format of Neill Corlett's `ecm`/`unecm`
-//! tools. ECM drops the parts of each sector that can be recomputed (sync, mode byte, EDC, and
-//! ECC) and stores the rest.
+//! tools. ECM drops the parts of each sector that can be recomputed (sync, mode byte, duplicate
+//! subheader, EDC, and ECC) and stores the rest.
 //!
 //! Layout: the magic `ECM\0`, then records of one type (raw bytes, mode 1, mode 2 form 1, or
 //! mode 2 form 2 sectors) with a repeat count, an end marker, and the EDC of the whole decoded
@@ -194,22 +194,9 @@ impl<R: Read> EcmDecoder<R> {
         })
     }
 
-    /// Fill `buffer` with decoded bytes. Returns less than its length only at the end of the
-    /// image, and 0 once the end marker and a matching checksum have been read.
+    /// Decode into `buffer` up to the end of the current sector or raw run, returning 0 only
+    /// after the end marker and a matching checksum.
     pub(crate) fn read_decoded(&mut self, buffer: &mut [u8]) -> Result<usize> {
-        let mut filled = 0;
-        while filled < buffer.len() {
-            let read = self.read_next(&mut buffer[filled..])?;
-            if read == 0 {
-                break;
-            }
-            filled += read;
-        }
-        Ok(filled)
-    }
-
-    /// Decode into `buffer` up to the end of the current sector or raw run.
-    fn read_next(&mut self, buffer: &mut [u8]) -> Result<usize> {
         if buffer.is_empty() {
             return Ok(0);
         }
