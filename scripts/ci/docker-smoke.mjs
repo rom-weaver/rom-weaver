@@ -409,7 +409,7 @@ async function checkBrowser(origins) {
         .waitFor({ state: "attached", timeout: 60_000 });
       await page
         // A passed preflight shows the "Ready to apply" check mark and no chip.
-        .locator('#rom-weaver-list-patch-stack button[title="Ready to apply"]')
+        .locator('#rom-weaver-list-patch-stack button[title^="Ready to apply"]')
         .first()
         .waitFor({ state: "visible", timeout: 60_000 });
       let download;
