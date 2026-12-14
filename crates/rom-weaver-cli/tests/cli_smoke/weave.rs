@@ -6931,3 +6931,273 @@ fn weave_create_failure_names_the_output_path() {
         "the failure must name the create and the path: {message}"
     );
 }
+
+#[test]
+fn weave_msu1_pack_round_trips_and_explicit_pack_overrides() {
+    let temp = setup_temp_dir();
+    let rom = write_weave_rom(&temp, "base.sfc");
+    let patch = write_min_ips(&temp, "fix.ips");
+    let folder = temp.path().join("sound");
+    fs::create_dir(&folder).expect("MSU-1 folder");
+    let data = folder.join("Joué.MSU");
+    let track = folder.join("joué-01.pcm");
+    let audio = b"MSU1\0\0\0\0\x12\x34\x56\x78";
+    fs::write(&data, b"MSU-1 data").expect("MSU-1 data");
+    fs::write(&track, audio).expect("MSU-1 track");
+    let packed_audio = folder.join("source pack.zip");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            data.to_str().expect("path"),
+            "--input",
+            track.to_str().expect("path"),
+            "--output",
+            packed_audio.to_str().expect("path"),
+        ],
+        0,
+    );
+    let msu1_archive = folder.join("source pack.msu1");
+    fs::copy(&packed_audio, &msu1_archive).expect("native archive");
+    let override_data = temp.path().join("override.msu");
+    fs::write(&override_data, b"override").expect("override data");
+
+    for (case, sources) in [
+        ("loose", vec![&data, &track]),
+        ("folder", vec![&folder]),
+        ("zip", vec![&packed_audio]),
+        ("msu1-archive", vec![&msu1_archive]),
+    ] {
+        let archive = temp.path().join(format!("{case}.zip"));
+        let manifest = temp.path().join(format!("{case}.json"));
+        let unpack = temp.path().join(format!("{case}-unpack"));
+        let output = temp.path().join(format!("{case}-patched.sfc"));
+        let mut args = vec![
+            "weave",
+            "create",
+            "--input",
+            rom.to_str().expect("path"),
+            "--patch",
+            patch.to_str().expect("path"),
+            "--output",
+            manifest.to_str().expect("path"),
+            "--weave",
+            archive.to_str().expect("path"),
+        ];
+        for source in sources {
+            args.extend(["--msu1", source.to_str().expect("path")]);
+        }
+        command_stdout(&args, 0);
+        let events = run_json_events(
+            &[
+                "weave",
+                "parse",
+                "--input",
+                archive.to_str().expect("path"),
+                "--output",
+                unpack.to_str().expect("path"),
+                "--jsonl",
+            ],
+            0,
+        );
+        let parsed = &events.last().expect("result")["details"]["weave"];
+        assert_eq!(
+            parsed["weave"]["msu1"],
+            json!(["msu1/Joué.MSU", "msu1/joué-01.pcm"])
+        );
+        assert_eq!(
+            fs::read(unpack.join("msu1/Joué.MSU")).expect("data"),
+            b"MSU-1 data"
+        );
+        assert_eq!(
+            fs::read(unpack.join("msu1/joué-01.pcm")).expect("track"),
+            audio
+        );
+        assert_eq!(
+            parsed["msu1_sources"][0]["extracted_path"],
+            unpack
+                .join("msu1/Joué.MSU")
+                .to_string_lossy()
+                .replace('\\', "/")
+        );
+        assert_eq!(
+            parsed["msu1_sources"][1]["extracted_path"],
+            unpack
+                .join("msu1/joué-01.pcm")
+                .to_string_lossy()
+                .replace('\\', "/")
+        );
+
+        command_stdout(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                archive.to_str().expect("path"),
+                "--output",
+                output.to_str().expect("path"),
+                "--no-compress",
+            ],
+            0,
+        );
+        assert_eq!(
+            fs::read(&output).expect("patched ROM"),
+            patched_rom_bytes(&[(0, 0xAA)])
+        );
+        assert_eq!(
+            fs::read(output.with_extension("msu")).expect("data"),
+            b"MSU-1 data"
+        );
+        assert_eq!(
+            fs::read(output.with_file_name(format!("{case}-patched-1.pcm"))).expect("track"),
+            audio
+        );
+
+        let explicit_output = output.with_file_name(format!("{case}-override.sfc"));
+        command_stdout(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                rom.to_str().expect("path"),
+                "--weave",
+                archive.to_str().expect("path"),
+                "--output",
+                explicit_output.to_str().expect("path"),
+                "--msu1",
+                override_data.to_str().expect("path"),
+                "--no-compress",
+            ],
+            0,
+        );
+        assert_eq!(
+            fs::read(explicit_output.with_extension("msu")).expect("override"),
+            b"override"
+        );
+        assert!(
+            !output
+                .with_file_name(format!("{case}-override-1.pcm"))
+                .exists()
+        );
+    }
+}
+
+#[test]
+fn weave_msu1_rejects_unsafe_missing_and_ambiguous_members_before_writing() {
+    let temp = setup_temp_dir();
+    let patch = write_min_ips(&temp, "fix.ips");
+    let rom = write_weave_rom(&temp, "game.sfc");
+    let data = temp.path().join("data.msu");
+    fs::write(&data, b"data").expect("fixture");
+    let manifest = temp.path().join("manifest.json");
+    let unpack = temp.path().join("unpack");
+    let output = temp.path().join("patched.sfc");
+
+    for (case, member, copies, error) in [
+        ("escape", "../outside.msu", 0, "relative paths"),
+        (
+            "missing",
+            "msu1/data.msu",
+            0,
+            "missing from the weave archive",
+        ),
+        (
+            "ambiguous",
+            "msu1/data.msu",
+            2,
+            "more than one archive file",
+        ),
+    ] {
+        let archive = temp.path().join(format!("{case}.tar.gz"));
+        fs::write(
+            &manifest,
+            json!({
+                "version": 2,
+                "patchBasis": "auto",
+                "rom": { "path": "game.sfc" },
+                "patches": [{ "path": "fix.ips" }],
+                "msu1": [member]
+            })
+            .to_string(),
+        )
+        .expect("manifest");
+        let mut entries = vec![
+            (manifest.as_path(), "rom-weaver-weave.json"),
+            (rom.as_path(), "game.sfc"),
+            (patch.as_path(), "fix.ips"),
+        ];
+        for _ in 0..copies {
+            entries.push((data.as_path(), member));
+        }
+        write_tar_gz_fixture(&entries, &archive);
+        for command in [
+            vec!["weave", "parse", "--output", unpack.to_str().expect("path")],
+            vec!["patch", "apply", "--output", output.to_str().expect("path")],
+        ] {
+            let mut args = command;
+            args.extend(["--input", archive.to_str().expect("path"), "--jsonl"]);
+            let events = run_json_events(&args, 1);
+            let result = events.last().expect("result");
+            assert!(
+                result["label"].as_str().expect("message").contains(error),
+                "{result}"
+            );
+            assert!(!unpack.exists());
+            assert!(!output.exists());
+        }
+        assert!(!temp.path().join("outside.msu").exists());
+        if case == "missing" {
+            let override_output = temp.path().join("override.sfc");
+            command_stdout(
+                &[
+                    "patch",
+                    "apply",
+                    "--no-compress",
+                    "--input",
+                    rom.to_str().expect("path"),
+                    "--weave",
+                    archive.to_str().expect("path"),
+                    "--msu1",
+                    data.to_str().expect("path"),
+                    "--output",
+                    override_output.to_str().expect("path"),
+                ],
+                0,
+            );
+            assert_eq!(
+                fs::read(override_output.with_extension("msu")).expect("override"),
+                b"data"
+            );
+        }
+    }
+}
+
+#[test]
+fn weave_create_msu1_dry_run_checks_the_pack_and_leaves_outputs_absent() {
+    let temp = setup_temp_dir();
+    write_min_ips(&temp, "fix.ips");
+    fs::write(temp.path().join("music.msu"), b"pack").expect("data");
+    fs::write(temp.path().join("unrelated.txt"), b"not a pack").expect("invalid input");
+    for (source, succeeds) in [("music.msu", true), ("unrelated.txt", false)] {
+        let result = weave_create_test_command(&temp)
+            .args([
+                "weave",
+                "create",
+                "--dry-run",
+                "--jsonl",
+                "--patch",
+                "fix.ips",
+                "--output",
+                "recipe.json",
+                "--weave",
+                "recipe.zip",
+                "--msu1",
+                source,
+            ])
+            .output()
+            .expect("dry run");
+        assert_eq!(result.status.success(), succeeds, "{result:?}");
+        assert!(!temp.path().join("recipe.json").exists());
+        assert!(!temp.path().join("recipe.zip").exists());
+    }
+}

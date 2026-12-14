@@ -1,6 +1,6 @@
 //! Shared dry-run planning for commands that do not have a command-specific
-//! planner. Plans read only the input metadata needed to reject obvious bad
-//! requests. They never create output directories, temp files, or downloads.
+//! planner. Plans validate inputs without publishing output files or downloading
+//! remote sources.
 
 use super::*;
 
@@ -340,6 +340,16 @@ impl CliApp {
                 self.plan_readable_file(command, OperationFamily::Command, bundle_rom)
         {
             return outcome;
+        }
+        if let Err(error) = Self::read_apply_msu1_pack(&args.msu1) {
+            let report = OperationReport::failed_with_error(
+                OperationFamily::Command,
+                None,
+                "validate",
+                error,
+                None,
+            );
+            return self.finish(command, report);
         }
         let mut writes = vec![args.output.display().to_string()];
         if let Some(weave) = &args.bundle {

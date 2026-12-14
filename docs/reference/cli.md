@@ -510,7 +510,7 @@ A named producer must be selected and precede its consumer. Member selection app
 
 - `--code` bakes a supported device code into the ROM, as if it were a patch. [Device codes](#device-codes) lists its companion flags and limits.
 - `--emit-weave PATH` also writes a `rom-weaver-weave.json` recording the run: the ROM's checksums, the patches in order, and the result. It runs the same code as `weave create`, so the file is byte-identical to the equivalent `weave create` call. It carries no per-patch names or authors; for those use `weave create`, `weave create --from`, or `--tui`.
-- `--msu1 PACK` also copies an MSU-1 audio pack beside the output, renamed to match it, as [`tools msu1`](#tools) does. `PACK` is the pack folder or one of its files; repeat the flag for each file. A pack that `tools msu1` would refuse stops the command before patching. A copy that fails after the ROM is written keeps the ROM and reports a warning. `--force` also replaces existing pack files. A dry run adds the planned copies to its plan. Without an `-o` file, a `--weave` dry run only notes them, since it does not resolve the output name. `--msu1` cannot be used with `-o -`.
+- `--msu1 PACK` also copies an MSU-1 audio pack beside the output, renamed to match it, as [`tools msu1`](#tools) does. `PACK` is a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat the flag for each file. A pack that `tools msu1` would refuse stops the command before patching. A copy that fails after the ROM is written keeps the ROM and reports a warning. `--force` also replaces existing pack files. A dry run adds the planned copies to its plan. Without an `-o` file, a `--weave` dry run only notes them, since it does not resolve the output name. `--msu1` cannot be used with `-o -`.
 - `--tui` collects each patch's name, version, author, and optional state. It also collects an output name, applies patches, and writes the weave. It records `--output-header` and each patch’s `--patch-header` mode. It needs a terminal and explicit `--patch` files. Re-opening a weave (`--weave` or a canonical weave input filename) is rejected before patching. Cheat settings (`--code` and `--cheat`), `--repair-checksum`, and a non-`auto` `--n64-byte-order` are rejected before patching because the recipe cannot record them; these runs require omitting `--tui`. `--force` permits replacing both the patched ROM and recipe. The recipe destination must differ from the input and every patch. It must also differ from the patched output, including inferred filenames and appended compression extensions. If recipe creation fails after patching succeeds, the command fails and reports the kept output.
 
 ### Device codes
@@ -584,6 +584,7 @@ SOLID output accepts `--solid-system`, `--solid-game`, and `--solid-hack` for it
 | `--patch-input-check`, `--patch-output-check` | Expected checks around the preceding patch. The earlier spellings `--patch-expect-in` and `--patch-expect-out` still work but are hidden from `--help`. |
 | `--assume-in` | Supplied ROM checksums used without reading the file to verify them. |
 | `--weave ARCHIVE`, `--weave-rom ROM`, `--no-weave-rom` | Archive packaging, the file packed as the ROM, and exclusion of ROM bytes. `--weave-rom` and `--no-weave-rom` conflict. |
+| `--msu1 PATH` | Packs MSU-1 audio into the `--weave` archive. Accepts a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat for each file. |
 | `--schema-ref URL` | Adds a `$schema` URL; omitted by default. |
 | `--from FILE`, `--from -` | Reads a specification from a file or stdin. File paths resolve against the spec directory, or the current directory for stdin. Explicit CLI values override the spec: `--patch` replaces the spec's patch chain and `--cheat` replaces its `cheats` array, in both cases wholesale. |
 | `--cheat ID_OR_DESCRIPTION` | Records a cheat selection in the weave's `cheats` array. Needs `--input`. Takes the same selection flags as `patch apply`. |
@@ -591,6 +592,10 @@ SOLID output accepts `--solid-system`, `--solid-game`, and `--solid-hack` for it
 Patch metadata options bind to the preceding `--patch`; options before the first patch bind to that first patch. Metadata can be omitted independently for each patch. `--from` preserves an existing `$schema`.
 
 For `weave create --from`, a ROM entry needs a local `path` or a `url`; a URL-only ROM supplies `--rom-url`. Patch entries need local paths unless explicit CLI patches replace the spec chain. Checks-only ROM entries are rejected by `--from`, but remain valid in weaves read by `weave parse` and `patch apply`.
+
+Version 2 weaves can record an MSU-1 pack in the optional top-level `msu1` array. Each path names a regular `.msu` or `.pcm` member of the weave archive.
+
+`weave parse --output DIR` extracts those members. `patch apply` copies the pack beside the patched ROM under the ROM's output name. An explicit `patch apply --msu1 PATH` replaces the whole bundled pack.
 
 <a id="bundle-cheats"></a>
 
@@ -637,7 +642,7 @@ Procedures: [Undo PPF in the browser](../how-to/undo-ppf-browser.md) and [Undo P
 
 | Flag | Meaning |
 | --- | --- |
-| `-i`, `--input PATH` | Required, repeatable. The pack folder (its files, not subfolders) or individual `.msu` and `.pcm` files. |
+| `-i`, `--input PATH` | Required, repeatable. Pass a pack folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Subfolders inside a pack folder are skipped. |
 | `--rom ROM` | The ROM the pack follows. Sets the name and the default output folder. |
 | `--name NAME` | The name to use instead of the `--rom` name. One of `--rom` and `--name` is required. |
 | `-o`, `--output DIR` | The folder for the copies. Defaults to the `--rom` folder, else the pack folder. |
@@ -649,10 +654,11 @@ Each problem below is a warning; the pack is still copied:
 
 - No `.msu` data file. Most emulators turn MSU-1 on only when it exists.
 - Missing tracks: numbers from 1 to the highest track with no file.
-- A track shorter than the 8-byte header, or one that does not start with the `MSU1` signature.
+- A track with a bad header: shorter than 8 bytes or missing the `MSU1` signature.
+- A track with no audio samples, a partial stereo frame, or an out-of-range loop point.
 - A `.msu` or `.pcm` file that does not belong to the pack.
 
-The JSON result holds the plan under `details.msu1`: `name`, `pack_name`, `output`, `files` (each with `source`, `name`, and for tracks `track` and any `problem`, `truncated` or `no_signature`), `has_data_file`, `missing_tracks`, `bad_tracks`, and `ignored`. A dry run reports the same plan and writes nothing.
+`details.msu1` holds `name`, `pack_name`, `output`, `files`, `has_data_file`, `missing_tracks`, `bad_tracks`, and `ignored`. Each `files` entry has `source` and `name`, plus `track` and any `problem` for tracks. A `problem` is `truncated`, `no_signature`, `no_samples`, `partial_frame`, or `invalid_loop_point`. A dry run reports the same plan and writes nothing.
 
 ## Playlist
 

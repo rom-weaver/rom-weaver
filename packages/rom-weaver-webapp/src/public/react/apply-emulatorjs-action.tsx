@@ -7,6 +7,7 @@ import {
   prepareEntry,
   releaseLargeEntries,
   setCurrentGame,
+  setMsu1Files,
 } from "./emulator-session-store.ts";
 import { prepareEmulatorAudioContext, requestEmulatorStartFromUserAction } from "./emulator-audio-context.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
@@ -17,6 +18,7 @@ import { useUiLocalizer } from "./settings-context.tsx";
 export const EmulatorJsAction = ({
   core,
   fileName,
+  msu1Files,
   onSelectView,
   output,
   platform,
@@ -24,6 +26,7 @@ export const EmulatorJsAction = ({
 }: {
   core: string | undefined;
   fileName?: string;
+  msu1Files?: File[];
   onSelectView?: (view: "test") => void;
   output?: BrowserApplyResult["output"] | null;
   platform?: string;
@@ -63,6 +66,7 @@ export const EmulatorJsAction = ({
           fileName: retained.fileName,
         });
         prepareEmulatorAudioContext(gameName);
+        if (core === "snes" && msu1Files?.length) setMsu1Files(retained.id, msu1Files);
         setCurrentGame(retained.id);
         requestEmulatorStartFromUserAction(gameName);
         onSelectView?.("test");
@@ -80,6 +84,7 @@ export const EmulatorJsAction = ({
         fileName: renameRomToOutput(output.fileName, loaded.fileName),
         id: output.id,
         platform,
+        ...(core === "snes" && msu1Files?.length ? { pendingMsu1Files: msu1Files } : {}),
         sizeBytes: loaded.blob.size,
         ...(loaded.expandedSizeBytes === undefined ? {} : { expandedSizeBytes: loaded.expandedSizeBytes }),
         source: "apply" as const,

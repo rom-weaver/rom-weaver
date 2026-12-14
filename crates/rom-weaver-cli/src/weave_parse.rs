@@ -106,6 +106,22 @@ fn validate_weave(weave: &mut RomWeaverWeave) -> Result<()> {
             "weave defines no patches and no cheats",
         ));
     }
+    if weave.version == 1 && !weave.msu1.is_empty() {
+        return Err(weave_validation(
+            "bundle.msu1.unsupported",
+            "version 1 weaves cannot declare MSU-1 members",
+        ));
+    }
+    let mut msu1_members = BTreeSet::new();
+    for member in &mut weave.msu1 {
+        *member = weave_msu1_member_path(member)?;
+        if !msu1_members.insert(member.to_ascii_lowercase()) {
+            return Err(weave_validation(
+                "bundle.msu1.duplicate",
+                "MSU-1 member paths must be unique",
+            ));
+        }
+    }
     let mut check_states = BTreeSet::new();
     for (index, state) in weave.check_states.iter_mut().enumerate() {
         let id = state.id.trim();
@@ -321,6 +337,20 @@ pub(super) fn normalized_member_path(value: &str, entry: &str) -> Result<String>
         .filter(|part| !part.is_empty() && *part != ".")
         .collect::<Vec<_>>()
         .join("/"))
+}
+
+pub(super) fn weave_msu1_member_path(value: &str) -> Result<String> {
+    let path = normalized_member_path(value, "msu1")?;
+    let extension = Path::new(&path).extension().and_then(|ext| ext.to_str());
+    let is_pack_file = extension
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("msu") || ext.eq_ignore_ascii_case("pcm"));
+    if path.contains(':') || path.chars().any(char::is_control) || !is_pack_file {
+        return Err(weave_validation(
+            "bundle.msu1.path",
+            "MSU-1 members must be safe relative paths to .msu or .pcm files",
+        ));
+    }
+    Ok(path)
 }
 
 /// Exactly one of `url` / `path` must carry a non-empty value.
@@ -817,6 +847,7 @@ mod tests {
                 code_kind: None,
                 optional: true,
             }],
+            msu1: vec!["msu1/Game.msu".to_owned(), "msu1/Game-1.pcm".to_owned()],
             output: Some(WeaveOutput {
                 name: Some("out.sfc".to_owned()),
                 header: Some(PatchApplyOutputHeaderMode::Auto),

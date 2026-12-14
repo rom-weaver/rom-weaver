@@ -1844,6 +1844,13 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const practiceCheatCatalog = practiceCheatSample ? getPracticeCheatCatalog(cheatRom?.checksums) : {};
 
   const runInput = getRunInput();
+  const currentRom = runInput.inputs[0];
+  const [pack, setPack] = useState<{ rom: typeof currentRom; session: typeof activeWeaveSession; files: File[] }>();
+  const packMatches = pack && pack.rom === currentRom && pack.session === activeWeaveSession;
+  const msu1Files = packMatches ? pack.files : activeWeaveSession?.msu1Files;
+  useEffect(() => {
+    if (pack && !packMatches) setPack(undefined);
+  }, [pack, packMatches]);
   const combinedRevision = JSON.stringify({
     inputs: getBinarySourceListStableIds(runInput.inputs),
     patches: getBinarySourceListStableIds(runInput.patches),
@@ -1862,6 +1869,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     (runInput.patches.some((_patch, index) => !disabledPatchIds.has(getPatchIds()[index] || "")) || cheatsOn);
   const { weaveExport, changeWeavePackage } = useApplyWeaveExport({
     weaveValidationError,
+    msu1Files,
     getCheats: () =>
       selectedCheatsRef.current.flatMap((entry, index) =>
         cheatDelivery(entry) === "rom"
@@ -2171,6 +2179,10 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         cheatsPresent={cheatsPresent}
         onPracticeCheatSampleChange={setPracticeCheatSample}
         emulatorOutput={completedOutput}
+        msu1={{
+          files: msu1Files ?? [],
+          onFiles: (files) => setPack({ files, rom: currentRom, session: activeWeaveSession }),
+        }}
         weaveExport={weaveExport}
         weaveMetaById={weaveMetaById}
         weaveSessionMatches={weaveSessionMatches}

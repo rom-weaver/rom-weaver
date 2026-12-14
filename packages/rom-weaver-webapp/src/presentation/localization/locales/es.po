@@ -2766,7 +2766,7 @@ msgstr "EmulatorJS: {name}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.description"
-msgstr "Los emuladores encuentran un paquete MSU-1 solo cuando sus archivos siguen el nombre de la ROM. Elige el paquete y sus archivos .msu y .pcm se renombran como {name} y se guardan en un ZIP."
+msgstr "Elige una carpeta, un archivo ZIP o .msu1 o archivos .msu y .pcm sueltos. Descarga el paquete para {name}, pruébalo con la ROM o inclúyelo en un tejido."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6866,7 +6866,7 @@ msgstr "Pista"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.badTracks"
-msgstr "Pistas que no sonarán, sin la firma MSU1 o cortadas: {tracks}."
+msgstr "Revisa la cabecera, las muestras o el punto de bucle de las pistas {tracks}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7507,3 +7507,48 @@ msgstr "Las descargas en ZIP no están disponibles en este navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z y paquetes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.add"
+msgstr "Añadir paquete MSU-1"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.replace"
+msgstr "Reemplazar paquete MSU-1"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.remove"
+msgstr "Quitar paquete MSU-1"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.loading"
+msgstr "Preparando el paquete MSU-1…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.attached"
+msgstr "Paquete MSU-1 añadido"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.failed"
+msgstr "No se pudo añadir el paquete MSU-1."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.readFailed"
+msgstr "No se pudo leer el paquete MSU-1."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.snesRequired"
+msgstr "Carga una ROM de Super Nintendo para reproducir un paquete MSU-1."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.weaveExport.includeMsu1"
+msgstr "Incluir el paquete MSU-1 seleccionado"

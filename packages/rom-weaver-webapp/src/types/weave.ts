@@ -71,6 +71,7 @@ type ParsedWeaveOutput = {
 };
 
 type ParsedWeave = {
+  msu1?: string[];
   checkStates?: ParsedWeaveCheckState[];
   /** The weave records cheat selections that this app does not apply; `output.checks` may describe cheated bytes. */
   recordsCheats?: boolean;
@@ -94,6 +95,7 @@ type ParsedWeaveParseResult = {
   sourceKind: WeaveSourceKind;
   archiveMember?: string;
   romSource?: ParsedWeaveSourceRef;
+  msu1Sources?: ParsedWeaveSourceRef[];
   /** Index-aligned with `weave.patches`. */
   patchSources: ParsedWeavePatchSource[];
   warnings: string[];

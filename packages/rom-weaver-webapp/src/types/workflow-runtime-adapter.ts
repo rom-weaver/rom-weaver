@@ -624,6 +624,7 @@ type WorkflowRuntimeWeave = {
     rom?: { source: unknown; fileName?: string };
     /** Optional packaged ROM payload; checks still come from the logical `rom`. */
     weaveRom?: { source: unknown; fileName?: string };
+    msu1Files?: File[];
     patches: Array<{
       source: unknown;
       fileName?: string;

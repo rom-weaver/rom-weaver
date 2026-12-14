@@ -4,27 +4,30 @@
 //! Emulators and flash carts load the pack only when `<game>` is the ROM's file name without its
 //! extension. Each track starts with the `MSU1` signature and a 4-byte loop point.
 //!
-//! Planning reads only each track's header, so the browser runs it as a dry run over its picked
-//! files and gets the same names and problems as the native CLI.
+//! Planning checks each track's header and file length without decoding the samples.
 
 use std::collections::BTreeMap;
-use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use super::*;
-use rom_weaver_core::{IoOp, IoResultExt};
+use rom_weaver_core::{IoOp, IoResultExt, TempPathAllocator, read_up_to};
+
+#[path = "msu1/archive.rs"]
+mod archive;
 
 const MSU1_FORMAT: &str = "msu1";
 pub(super) const MSU1_COMMAND: &str = "tools-msu1";
 const MSU1_TRACK_SIGNATURE: &[u8; 4] = b"MSU1";
 /// The signature plus the 4-byte loop point.
-const MSU1_TRACK_HEADER_LEN: u64 = 8;
+const MSU1_TRACK_HEADER_LEN: usize = 8;
+/// One 16-bit sample for each stereo channel.
+const MSU1_FRAME_BYTES: u64 = 4;
 /// The MSU-1 track register is 16 bits wide.
 const MSU1_HIGHEST_TRACK: u32 = 0xFFFF;
 const DATA_EXTENSION: &str = "msu";
 const TRACK_EXTENSION: &str = "pcm";
 
-/// Why a track will not play.
+/// A problem with a track's header or audio layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
 #[serde(rename_all = "snake_case")]
@@ -34,13 +37,22 @@ pub enum Msu1TrackProblem {
     Truncated,
     /// Does not start with the `MSU1` signature.
     NoSignature,
+    /// No stereo frames follow the header.
+    NoSamples,
+    /// Fewer than four bytes remain at the end of the audio.
+    PartialFrame,
+    /// The loop frame is outside the audio.
+    InvalidLoopPoint,
 }
 
 impl Msu1TrackProblem {
     fn describe(self) -> &'static str {
         match self {
-            Self::Truncated => "is shorter than the 8-byte MSU-1 track header",
-            Self::NoSignature => "does not start with the MSU1 signature",
+            Self::Truncated => "is shorter than the 8-byte MSU-1 track header and will not play",
+            Self::NoSignature => "does not start with the MSU1 signature and will not play",
+            Self::NoSamples => "contains no audio samples",
+            Self::PartialFrame => "ends with a partial stereo frame",
+            Self::InvalidLoopPoint => "has a loop point outside its audio",
         }
     }
 }
@@ -57,7 +69,7 @@ pub struct Msu1PlannedFile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub track: Option<u32>,
-    /// Why the track will not play; absent when its header is valid.
+    /// The track's header or audio layout problem, when found.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub problem: Option<Msu1TrackProblem>,
@@ -78,7 +90,7 @@ pub struct Msu1PackPlan {
     pub has_data_file: bool,
     /// Numbers from 1 to the highest track that have no file.
     pub missing_tracks: Vec<u32>,
-    /// Numbers of the tracks that will not play.
+    /// Numbers of tracks with a header or audio layout problem.
     pub bad_tracks: Vec<u32>,
     /// Input files that are not part of the pack.
     pub ignored: Vec<String>,
@@ -106,7 +118,7 @@ impl Msu1PackPlan {
         for file in &self.files {
             if let (Some(track), Some(problem)) = (file.track, file.problem) {
                 warnings.push(format!(
-                    "MSU-1 track {track} (`{}`) {} and will not play",
+                    "MSU-1 track {track} (`{}`) {}",
                     file.source,
                     problem.describe()
                 ));
@@ -200,7 +212,7 @@ fn looks_like_pack_file(path: &str) -> bool {
 }
 
 /// The pack name and track number of `<pack>-<n>.pcm`.
-fn parse_track_name(file_name: &str) -> Option<(&str, u32)> {
+pub(super) fn parse_track_name(file_name: &str) -> Option<(&str, u32)> {
     let stem = stem_with_extension(file_name, TRACK_EXTENSION)?;
     let (pack, digits) = stem.rsplit_once('-')?;
     let is_number = !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit());
@@ -211,20 +223,28 @@ fn parse_track_name(file_name: &str) -> Option<(&str, u32)> {
     (number <= MSU1_HIGHEST_TRACK).then_some((pack, number))
 }
 
-fn check_track_header(path: &Path) -> Result<Option<Msu1TrackProblem>> {
+fn check_track(path: &Path) -> Result<Option<Msu1TrackProblem>> {
     let file = fs::File::open(path).io_op(IoOp::Open, path)?;
-    let mut header = Vec::new();
-    file.take(MSU1_TRACK_HEADER_LEN)
-        .read_to_end(&mut header)
-        .io_op(IoOp::Inspect, path)?;
+    let header = read_up_to(&file, MSU1_TRACK_HEADER_LEN).io_op(IoOp::Inspect, path)?;
     trace!(path = %path.display(), header_bytes = header.len(), "read MSU-1 track header");
     if header.len() >= MSU1_TRACK_SIGNATURE.len() && !header.starts_with(MSU1_TRACK_SIGNATURE) {
         return Ok(Some(Msu1TrackProblem::NoSignature));
     }
-    if (header.len() as u64) < MSU1_TRACK_HEADER_LEN {
+    if header.len() < MSU1_TRACK_HEADER_LEN {
         return Ok(Some(Msu1TrackProblem::Truncated));
     }
-    Ok(None)
+
+    let size = file.metadata().io_op(IoOp::Inspect, path)?.len();
+    let sample_bytes = size.saturating_sub(MSU1_TRACK_HEADER_LEN as u64);
+    let loop_point = u32::from_le_bytes(header[4..8].try_into().expect("four-byte loop point"));
+    Ok(match sample_bytes {
+        0 => Some(Msu1TrackProblem::NoSamples),
+        size if !size.is_multiple_of(MSU1_FRAME_BYTES) => Some(Msu1TrackProblem::PartialFrame),
+        size if u64::from(loop_point) >= size / MSU1_FRAME_BYTES => {
+            Some(Msu1TrackProblem::InvalidLoopPoint)
+        }
+        _ => None,
+    })
 }
 
 fn check_pack_name(name: &str) -> Result<()> {
@@ -240,12 +260,37 @@ fn check_pack_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// The files the inputs name: each folder's files, not its subfolders, or the file itself.
-fn expand_inputs(inputs: &[PathBuf]) -> Result<Vec<PathBuf>> {
+struct PackFile {
+    path: PathBuf,
+    name: String,
+    source: String,
+}
+
+impl PackFile {
+    fn loose(path: PathBuf) -> Self {
+        Self {
+            name: playlist::file_name_of(&path),
+            source: path.display().to_string(),
+            path,
+        }
+    }
+}
+
+fn expand_inputs(
+    inputs: &[PathBuf],
+    temporary: &mut Option<TempPathAllocator>,
+) -> Result<Vec<PackFile>> {
     let mut files = Vec::new();
     for input in inputs {
         if input.is_file() {
-            files.push(input.clone());
+            if archive::is_pack_archive(input) {
+                let temporary = temporary.get_or_insert_with(|| {
+                    TempPathAllocator::new_private(&std::env::temp_dir(), "rw-msu1")
+                });
+                files.extend(archive::stage_archive(input, temporary)?);
+            } else {
+                files.push(PackFile::loose(input.clone()));
+            }
             continue;
         }
         if !input.is_dir() {
@@ -268,7 +313,7 @@ fn expand_inputs(inputs: &[PathBuf]) -> Result<Vec<PathBuf>> {
             )
         });
         trace!(folder = %input.display(), files = entries.len(), "listed MSU-1 pack folder");
-        files.extend(entries);
+        files.extend(entries.into_iter().map(PackFile::loose));
     }
     Ok(files)
 }
@@ -283,20 +328,17 @@ fn quoted_list<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
 
 /// The pack name: the `.msu` file's, else the one name every numbered track shares.
 fn find_pack_name(
-    data_files: &[(PathBuf, String)],
-    tracks: &[(PathBuf, String, u32)],
+    data_files: &[(PackFile, String)],
+    tracks: &[(PackFile, String, u32)],
 ) -> Result<String> {
     match data_files {
         [(_, name)] => return Ok(name.clone()),
         [] => {}
         _ => {
-            let paths: Vec<String> = data_files
-                .iter()
-                .map(|(path, _)| path.display().to_string())
-                .collect();
+            let paths = data_files.iter().map(|(file, _)| file.source.as_str());
             return Err(RomWeaverError::Validation(format!(
                 "the inputs hold more than one MSU-1 data file ({}); add one game's pack",
-                quoted_list(paths.iter().map(String::as_str))
+                quoted_list(paths)
             )));
         }
     }
@@ -319,9 +361,22 @@ fn find_pack_name(
 /// The files of one game's pack, sorted into its parts.
 pub(super) struct Msu1Pack {
     name: String,
-    data_file: Option<PathBuf>,
-    tracks: BTreeMap<u32, PathBuf>,
-    ignored: Vec<PathBuf>,
+    data_file: Option<PackFile>,
+    tracks: BTreeMap<u32, PackFile>,
+    ignored: Vec<PackFile>,
+    _temporary: Option<TempPathAllocator>,
+}
+
+impl Msu1Pack {
+    fn pack_files(&self) -> impl Iterator<Item = &PackFile> {
+        self.data_file.iter().chain(self.tracks.values())
+    }
+
+    /// Yields `(path, original_name)` for each pack file; staged paths exist until `self` drops.
+    pub(super) fn materialized_files(&self) -> impl Iterator<Item = (&Path, &str)> {
+        self.pack_files()
+            .map(|file| (file.path.as_path(), file.name.as_str()))
+    }
 }
 
 /// Read the pack in `inputs`: find its name, data file, and numbered tracks. Fails when the
@@ -330,42 +385,42 @@ pub(super) fn read_pack(inputs: &[PathBuf]) -> Result<Msu1Pack> {
     let mut data_files = Vec::new();
     let mut tracks = Vec::new();
     let mut ignored = Vec::new();
-    for path in expand_inputs(inputs)? {
-        let file_name = playlist::file_name_of(&path);
-        if let Some(pack) = stem_with_extension(&file_name, DATA_EXTENSION) {
-            data_files.push((path.clone(), pack.to_string()));
-        } else if let Some((pack, number)) = parse_track_name(&file_name) {
-            tracks.push((path.clone(), pack.to_string(), number));
+    let mut temporary = None;
+    for file in expand_inputs(inputs, &mut temporary)? {
+        if let Some(pack) = stem_with_extension(&file.name, DATA_EXTENSION).map(str::to_owned) {
+            data_files.push((file, pack));
+        } else if let Some((pack, number)) = parse_track_name(&file.name) {
+            let pack = pack.to_owned();
+            tracks.push((file, pack, number));
         } else {
-            ignored.push(path);
+            ignored.push(file);
         }
     }
     let name = find_pack_name(&data_files, &tracks)?;
-    let mut by_number: BTreeMap<u32, PathBuf> = BTreeMap::new();
-    for (path, pack, number) in tracks {
+    let mut by_number: BTreeMap<u32, PackFile> = BTreeMap::new();
+    for (file, pack, number) in tracks {
         if !pack.eq_ignore_ascii_case(&name) {
-            ignored.push(path);
+            ignored.push(file);
             continue;
         }
         if let Some(previous) = by_number.get(&number) {
             return Err(RomWeaverError::Validation(format!(
                 "MSU-1 track {number} has two files, `{}` and `{}`; keep one",
-                previous.display(),
-                path.display()
+                previous.source, file.source
             )));
         }
-        by_number.insert(number, path);
+        by_number.insert(number, file);
     }
     Ok(Msu1Pack {
         name,
-        data_file: data_files.into_iter().next().map(|(path, _)| path),
+        data_file: data_files.into_iter().next().map(|(file, _)| file),
         tracks: by_number,
         ignored,
+        _temporary: temporary,
     })
 }
 
-/// Plan copying `pack` to `<name>.msu` and `<name>-N.pcm` in the target folder, checking each
-/// track's header.
+/// Plan copying `pack` to `<name>.msu` and `<name>-N.pcm` and check each track.
 fn plan_pack(pack: &Msu1Pack, target: &Msu1Target) -> Result<Msu1PackPlan> {
     let name = &target.name;
     check_pack_name(name)?;
@@ -377,21 +432,21 @@ fn plan_pack(pack: &Msu1Pack, target: &Msu1Target) -> Result<Msu1PackPlan> {
     } = pack;
     let mut files: Vec<Msu1PlannedFile> = data_file
         .iter()
-        .map(|path| Msu1PlannedFile {
-            source: path.display().to_string(),
+        .map(|file| Msu1PlannedFile {
+            source: file.source.clone(),
             name: format!("{name}.{DATA_EXTENSION}"),
             track: None,
             problem: None,
         })
         .collect();
     let mut bad_tracks = Vec::new();
-    for (number, path) in by_number {
-        let problem = check_track_header(path)?;
+    for (number, file) in by_number {
+        let problem = check_track(&file.path)?;
         if problem.is_some() {
             bad_tracks.push(*number);
         }
         files.push(Msu1PlannedFile {
-            source: path.display().to_string(),
+            source: file.source.clone(),
             name: format!("{name}-{number}.{TRACK_EXTENSION}"),
             track: Some(*number),
             problem,
@@ -408,10 +463,7 @@ fn plan_pack(pack: &Msu1Pack, target: &Msu1Target) -> Result<Msu1PackPlan> {
             .filter(|number| !by_number.contains_key(number))
             .collect(),
         bad_tracks,
-        ignored: ignored
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect(),
+        ignored: ignored.iter().map(|file| file.source.clone()).collect(),
     };
     debug!(
         name = %plan.name,
@@ -439,8 +491,8 @@ pub(super) fn plan_checked_pack(
             target.output.display()
         )));
     }
-    for (file, path) in plan.files.iter().zip(plan.target_paths()) {
-        if !super::path_access::paths_refer_to_same_file(Path::new(&file.source), &path) {
+    for ((source, _), path) in pack.materialized_files().zip(plan.target_paths()) {
+        if !super::path_access::paths_refer_to_same_file(source, &path) {
             rom_weaver_core::check_output_available(&path, force)?;
         }
     }
@@ -496,9 +548,10 @@ impl CliApp {
         if inputs.is_empty() {
             return Ok(None);
         }
-        read_pack(inputs)
-            .map(Some)
-            .map_err(|error| error.with_context("--msu1", None))
+        read_pack(inputs).map(Some).map_err(|error| match error {
+            RomWeaverError::Cancelled => RomWeaverError::Cancelled,
+            other => other.with_context("--msu1", None),
+        })
     }
 
     pub(super) fn run_msu1(&self, args: Msu1Command) -> AppRunOutcome {
@@ -506,14 +559,19 @@ impl CliApp {
             .and_then(|pack| {
                 let target = Msu1Target::from_args(&args)?;
                 let plan = plan_checked_pack(&pack, &target, args.force)?;
-                self.write_msu1_pack(&plan, args.force)
+                self.write_msu1_pack(&pack, &plan, args.force)
             })
             .unwrap_or_else(msu1_failure);
         self.finish(MSU1_COMMAND, report)
     }
 
     /// Copy the files `plan` lists and report what it copied.
-    fn write_msu1_pack(&self, plan: &Msu1PackPlan, force: bool) -> Result<OperationReport> {
+    fn write_msu1_pack(
+        &self,
+        pack: &Msu1Pack,
+        plan: &Msu1PackPlan,
+        force: bool,
+    ) -> Result<OperationReport> {
         self.emit_running(
             OperationLabel {
                 command: MSU1_COMMAND,
@@ -527,7 +585,7 @@ impl CliApp {
         );
         let output = Path::new(&plan.output);
         fs::create_dir_all(output).io_op(IoOp::CreateDir, output)?;
-        let written = copy_pack_files(plan, force)?;
+        let written = copy_pack_files(pack, plan, force)?;
         let track_count = plan
             .files
             .iter()
@@ -572,7 +630,7 @@ impl CliApp {
         });
         let copied = apply_output_target(rom.as_deref()).and_then(|target| {
             let plan = plan_checked_pack(&pack, &target, force)?;
-            let written = copy_pack_files(&plan, force)?;
+            let written = copy_pack_files(&pack, &plan, force)?;
             Ok((plan, written))
         });
         let (plan, written) = match copied {
@@ -624,16 +682,25 @@ impl CliApp {
     }
 }
 
+/// Copy an explicit pack beside a staged ROM without replacing any staged file.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn stage_msu1_pack(inputs: &[PathBuf], staged_rom: &Path) -> Result<()> {
+    let pack = read_pack(inputs)?;
+    let target = Msu1Target::beside_rom(staged_rom)?;
+    let plan = plan_checked_pack(&pack, &target, false)?;
+    copy_pack_files(&pack, &plan, false)?;
+    Ok(())
+}
+
 /// Copy each planned file to its new name. A failed or cancelled run removes the new files it
 /// made, so no half-renamed pack is left behind.
-fn copy_pack_files(plan: &Msu1PackPlan, force: bool) -> Result<Vec<PathBuf>> {
+fn copy_pack_files(pack: &Msu1Pack, plan: &Msu1PackPlan, force: bool) -> Result<Vec<PathBuf>> {
     let token = rom_weaver_core::process_cancellation_token();
     let mut written = Vec::new();
     let mut made: Vec<PathBuf> = Vec::new();
     let result = (|| -> Result<()> {
-        for (file, target) in plan.files.iter().zip(plan.target_paths()) {
+        for ((source, _), target) in pack.materialized_files().zip(plan.target_paths()) {
             token.check()?;
-            let source = Path::new(&file.source);
             if super::path_access::paths_refer_to_same_file(source, &target) {
                 written.push(target);
                 continue;

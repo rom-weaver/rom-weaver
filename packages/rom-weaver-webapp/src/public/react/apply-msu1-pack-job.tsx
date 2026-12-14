@@ -7,7 +7,12 @@ import { SecondaryOutputJob } from "./apply-output-fields.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
-type Msu1PackJobProps = {
+export type Msu1Selection = {
+  files: File[];
+  onFiles: (files: File[]) => void;
+};
+
+type Msu1PackJobProps = Msu1Selection & {
   /** The name the pack takes: the output ROM's file name without its extension. */
   romName: string;
   disabled: boolean;
@@ -37,17 +42,25 @@ const useMsu1Plan = (files: File[], romName: string): PlanState => {
       return;
     }
     const abort = new AbortController();
+    let opened: BrowserMsu1Plan | undefined;
     setState({ status: "reading" });
     void (async () => {
       try {
         const { planBrowserMsu1Pack } = await import("../../platform/browser/browser-msu1-api.ts");
         const result = await planBrowserMsu1Pack({ files, name: romName, signal: abort.signal });
-        if (!abort.signal.aborted) setState({ status: "ready", result });
+        if (abort.signal.aborted) await result.dispose();
+        else {
+          opened = result;
+          setState({ status: "ready", result });
+        }
       } catch (error) {
         if (!abort.signal.aborted) setState({ status: "failed", message: errorMessage(error) });
       }
     })();
-    return () => abort.abort();
+    return () => {
+      abort.abort();
+      void opened?.dispose().catch(() => undefined);
+    };
   }, [files, romName]);
   return state;
 };
@@ -109,7 +122,7 @@ const PackPickers = ({ disabled, onFiles }: { disabled: boolean; onFiles: (files
         </button>
       </div>
       <input
-        accept=".msu,.pcm"
+        accept=".msu,.pcm,.zip,.msu1"
         aria-hidden="true"
         className="sr-only"
         hidden
@@ -155,7 +168,7 @@ const PlanStatus = ({ state }: { state: PlanState }) => {
   );
 };
 
-type Msu1SecondaryJobProps = {
+type Msu1SecondaryJobProps = Msu1Selection & {
   /** The EmulatorJS core of the output ROM; MSU-1 packs exist only for Super Nintendo games. */
   emulatorCore: string | undefined;
   outputFileName: string;
@@ -163,13 +176,12 @@ type Msu1SecondaryJobProps = {
 };
 
 /** The Apply step's MSU-1 job, shown only for Super Nintendo output. */
-export const Msu1SecondaryJob = ({ emulatorCore, outputFileName, disabled }: Msu1SecondaryJobProps) =>
-  emulatorCore === "snes" ? <Msu1PackJob disabled={disabled} romName={getMsu1PackName(outputFileName)} /> : null;
+export const Msu1SecondaryJob = ({ emulatorCore, outputFileName, ...props }: Msu1SecondaryJobProps) =>
+  emulatorCore === "snes" ? <Msu1PackJob {...props} romName={getMsu1PackName(outputFileName)} /> : null;
 
 /** The optional Apply job that renames an MSU-1 audio pack to follow the output ROM. */
-const Msu1PackJob = ({ romName, disabled }: Msu1PackJobProps) => {
+const Msu1PackJob = ({ romName, disabled, files, onFiles }: Msu1PackJobProps) => {
   const localizer = useUiLocalizer();
-  const [files, setFiles] = useState<File[]>([]);
   const [zipError, setZipError] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const planState = useMsu1Plan(files, romName);
@@ -182,7 +194,7 @@ const Msu1PackJob = ({ romName, disabled }: Msu1PackJobProps) => {
   const pickFiles = (picked: File[]) => {
     disposeZip();
     setZipError(null);
-    setFiles(picked);
+    onFiles(picked);
   };
 
   const createZip = () => {
@@ -234,6 +246,11 @@ const Msu1PackJob = ({ romName, disabled }: Msu1PackJobProps) => {
       <p>{localizer.message("ui.msu1.description", { name: romName || "…" })}</p>
       <PackPickers disabled={busy} onFiles={pickFiles} />
       {files.length && !romName ? <Notice level="warn">{localizer.message("ui.msu1.needsName")}</Notice> : null}
+      {files.length ? (
+        <button type="button" className="btn slim ghost" disabled={busy} onClick={() => pickFiles([])}>
+          {localizer.message("ui.test.msu1.remove")}
+        </button>
+      ) : null}
       <PlanStatus state={planState} />
       {zipError ? <Notice level="error">{zipError}</Notice> : null}
       {zipButton}

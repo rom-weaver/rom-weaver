@@ -1714,6 +1714,7 @@ fn weave_resolution(
         expected_rom_name: None,
         output_checks,
         steps: Vec::new(),
+        msu1: None,
         rom_member: None,
     }
 }

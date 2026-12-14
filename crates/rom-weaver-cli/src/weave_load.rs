@@ -42,6 +42,37 @@ fn normalize_entry_name(name: &str) -> String {
         .unwrap_or(normalized)
 }
 
+impl LoadedWeaveSource {
+    pub(super) fn msu1_entries<'a>(
+        &'a self,
+        members: &[String],
+    ) -> Result<Vec<&'a RegularArchiveFileEntry>> {
+        if members.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut entries = BTreeMap::new();
+        for entry in &self.archive_entries {
+            let name = normalize_entry_name(&entry.name);
+            entries
+                .entry(name)
+                .and_modify(|entry| *entry = None)
+                .or_insert(Some(entry));
+        }
+        members
+            .iter()
+            .map(|member| match entries.get(member) {
+                Some(Some(entry)) => Ok(*entry),
+                Some(None) => Err(RomWeaverError::Validation(format!(
+                    "MSU-1 member `{member}` matches more than one archive file"
+                ))),
+                None => Err(RomWeaverError::Validation(format!(
+                    "MSU-1 member `{member}` is missing from the weave archive"
+                ))),
+            })
+            .collect()
+    }
+}
+
 impl CliApp {
     /// Load weave JSON bytes from `source`: a plain JSON file (any name - its
     /// bytes are read verbatim and validated by the caller), a
@@ -228,9 +259,8 @@ impl CliApp {
 
     /// Find the archive member that stands in for a weave `rom.path` the archive does not bundle,
     /// by content: the first regular member (archive order) whose size and every listed checksum
-    /// match the weave's resolved rom checks. Members referenced by patch entries and the weave
-    /// JSON member are skipped. Size-only (or absent) checks never bind. Shared by `weave parse`
-    /// and `patch apply --input <weave archive>`.
+    /// match the weave's resolved rom checks. This skips patch members, MSU-1 members, and
+    /// the weave JSON. Size-only (or absent) checks never bind.
     pub(super) fn find_weave_rom_by_checks(
         archive: &Path,
         loaded: &LoadedWeaveSource,
@@ -259,15 +289,20 @@ impl CliApp {
             .filter_map(|patch| patch.path.as_deref())
             .filter_map(|path| Self::find_weave_archive_entry(&loaded.archive_entries, path.trim()))
             .map(|entry| entry.index)
-            .collect::<Vec<usize>>();
+            .collect::<BTreeSet<usize>>();
+        let msu1_members = weave
+            .msu1
+            .iter()
+            .map(String::as_str)
+            .collect::<BTreeSet<_>>();
         let mut found = None;
         for entry in &loaded.archive_entries {
             if loaded.archive_member.as_deref() == Some(entry.name.as_str()) {
                 trace!(member = %entry.name, "skipping rom candidate: weave JSON member");
                 continue;
             }
-            if patch_members.contains(&entry.index) {
-                trace!(member = %entry.name, "skipping rom candidate: referenced by a patch entry");
+            if patch_members.contains(&entry.index) || msu1_members.contains(entry.name.as_str()) {
+                trace!(member = %entry.name, "skipping rom candidate: patch or MSU-1 member");
                 continue;
             }
             if let (Some(expected), Some(actual)) = (checks.size, entry.size)

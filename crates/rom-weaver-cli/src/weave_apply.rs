@@ -54,6 +54,7 @@ pub(super) struct WeaveApplyResolution {
     /// Weave-authored ROM member selector. It applies only while resolving
     /// the ROM source; patch archives keep the caller's selections.
     pub rom_member: Option<String>,
+    pub msu1: Option<super::msu1::Msu1Pack>,
     /// The weave's cheat entries, resolved once the input ROM is known.
     #[cfg(not(target_arch = "wasm32"))]
     pub cheats: Vec<WeaveCheatEntry>,
@@ -86,6 +87,31 @@ struct ResolveWeaveApplyEntryInputs<'a> {
     extract_root: &'a mut Option<PathBuf>,
     context: &'a OperationContext,
     entry_label: &'a str,
+}
+
+fn read_weave_apply_msu1_pack(
+    members: &[String],
+    source: &WeaveApplySourceContext,
+    context: &OperationContext,
+) -> Result<Option<super::msu1::Msu1Pack>> {
+    if members.is_empty() {
+        return Ok(None);
+    }
+    let format = source.loaded.archive_format.ok_or_else(|| {
+        RomWeaverError::Validation(
+            "this weave declares an MSU-1 pack; use its archive or pass --msu1".to_string(),
+        )
+    })?;
+    let staging = context.temp_paths().next_path("weave-msu1", None);
+    let paths = source
+        .loaded
+        .msu1_entries(members)?
+        .into_iter()
+        .map(|entry| {
+            CliApp::extract_weave_archive_member(&source.archive_source, format, entry, &staging)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    CliApp::read_apply_msu1_pack(&paths)
 }
 
 type NamedCheck = (String, FilenameRequirements);
@@ -204,6 +230,11 @@ impl CliApp {
             }
         }
 
+        let msu1 = if args.msu1.is_empty() {
+            read_weave_apply_msu1_pack(&weave.msu1, &source, context)?
+        } else {
+            None
+        };
         Ok(Some(WeaveApplyResolution {
             warnings,
             patch_basis,
@@ -213,6 +244,7 @@ impl CliApp {
             output_checks,
             steps,
             rom_member,
+            msu1,
             // `--without-cheats` runs the patch chain alone.
             #[cfg(not(target_arch = "wasm32"))]
             cheats: if args.without_cheats {

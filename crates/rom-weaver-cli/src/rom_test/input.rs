@@ -39,6 +39,77 @@ pub(super) fn stage_rom(source: &Path, destination: &Path) -> Result<PathBuf> {
     Ok(destination.join(name))
 }
 
+enum SiblingMsu1Kind {
+    Data,
+    Archive,
+    Track,
+}
+
+fn classify_sibling_msu1(name: &str, stem: &str) -> Option<SiblingMsu1Kind> {
+    if let Some((base, ext)) = name.rsplit_once('.')
+        && base == stem
+    {
+        if ext.eq_ignore_ascii_case("msu") {
+            return Some(SiblingMsu1Kind::Data);
+        }
+        if ext.eq_ignore_ascii_case("msu1") {
+            return Some(SiblingMsu1Kind::Archive);
+        }
+    }
+    crate::msu1::parse_track_name(name)
+        .is_some_and(|(pack, _)| pack == stem)
+        .then_some(SiblingMsu1Kind::Track)
+}
+
+pub(super) fn stage_msu1(source: &Path, staged_rom: &Path, explicit: &[PathBuf]) -> Result<()> {
+    if !explicit.is_empty() {
+        return crate::msu1::stage_msu1_pack(explicit, staged_rom);
+    }
+    let source = fs::canonicalize(source).io_op(IoOp::Inspect, source)?;
+    let Some(stem) = source.file_stem().and_then(|s| s.to_str()) else {
+        return Ok(());
+    };
+    let parent = source
+        .parent()
+        .ok_or_else(|| invalid("ROM has no parent directory"))?;
+    let mut siblings = Vec::new();
+    let mut archive = None;
+    let mut has_data = false;
+    for item in fs::read_dir(parent).io_op(IoOp::ReadDir, parent)? {
+        process_cancellation_token().check()?;
+        let entry = item.io_op(IoOp::ReadDir, parent)?;
+        let Some(kind) = entry
+            .file_name()
+            .to_str()
+            .and_then(|name| classify_sibling_msu1(name, stem))
+        else {
+            continue;
+        };
+        // Never follow an adjacent link into an unrelated directory.
+        if !entry
+            .file_type()
+            .io_op(IoOp::Inspect, entry.path())?
+            .is_file()
+        {
+            continue;
+        }
+        match kind {
+            SiblingMsu1Kind::Archive => archive = Some(entry.path()),
+            SiblingMsu1Kind::Data => {
+                has_data = true;
+                siblings.push(entry.path());
+            }
+            SiblingMsu1Kind::Track => siblings.push(entry.path()),
+        }
+    }
+    if has_data {
+        crate::msu1::stage_msu1_pack(&siblings, staged_rom)?;
+    } else if let Some(pack) = archive {
+        crate::msu1::stage_msu1_pack(&[pack], staged_rom)?;
+    }
+    Ok(())
+}
+
 struct ContentStaging<'a> {
     root: &'a Path,
     destination: &'a Path,

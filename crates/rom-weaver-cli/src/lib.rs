@@ -510,13 +510,13 @@ Copy an MSU-1 audio pack under the names a ROM needs, and check each track.
 
 Emulators and flash carts load a pack only when its files follow the ROM's
 name: `Game.sfc` needs `Game.msu` and `Game-1.pcm`, `Game-2.pcm`, and so on.
-Pass the pack folder, or its files, with --input, and the ROM with --rom. The
-copies go beside the ROM, or in --output; the original files stay as they are.
+Pass a folder, ZIP, .msu1 archive or individual files with --input and the ROM
+with --rom. Copies go beside the ROM or in --output. Originals stay untouched.
 
   rom-weaver tools msu1 --input 'Pack/' --rom 'Game (Hack).sfc'
 
-Each .pcm track must start with the MSU1 signature. Tracks without it, gaps in
-the track numbers, and a missing .msu data file are reported as warnings.
+Warnings cover missing tracks, the .msu data file, invalid track headers,
+incomplete audio frames and loop points outside the track.
 `patch apply --msu1 PACK` does the same for the ROM it writes."
         )
     )]

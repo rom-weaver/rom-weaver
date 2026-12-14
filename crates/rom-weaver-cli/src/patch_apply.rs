@@ -777,7 +777,7 @@ impl CliApp {
         let original_input = args.input.clone();
         let local_weave = args.bundle.as_ref().filter(|path| path.exists()).cloned();
         let weave_context = self.context(args.threads);
-        let weave_resolution = match self.resolve_weave_apply(&mut args, &weave_context) {
+        let mut weave_resolution = match self.resolve_weave_apply(&mut args, &weave_context) {
             Ok(resolution) => resolution,
             Err(error) => {
                 let thread_execution = weave_context.single_thread_execution();
@@ -793,6 +793,11 @@ impl CliApp {
                 );
             }
         };
+        let msu1_pack = msu1_pack.or_else(|| {
+            weave_resolution
+                .as_mut()
+                .and_then(|weave| weave.msu1.take())
+        });
         // Emission and overwrite guards MUST retain the supplied archive after DCP extraction.
         let original_patches = args.patches.clone();
         let zipped_dcp_temp_paths = self.unwrap_zipped_dcp_patch(&mut args, &weave_context);

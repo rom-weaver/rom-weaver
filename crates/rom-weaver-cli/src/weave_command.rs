@@ -73,6 +73,10 @@ pub struct WeaveParseResult {
     pub rom_source: Option<WeaveSourceRef>,
     /// Index-aligned with `weave.patches`.
     pub patch_sources: Vec<WeavePatchSource>,
+    /// Index-aligned with `weave.msu1`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub msu1_sources: Vec<WeaveSourceRef>,
     /// `weave.rom` checks with any `checksRef` resolved against `checkStates`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
@@ -162,6 +166,7 @@ impl CliApp {
                             .rom_source
                             .iter()
                             .chain(result.patch_sources.iter().map(|patch| &patch.source))
+                            .chain(&result.msu1_sources)
                             .filter_map(|source| match source {
                                 WeaveSourceRef::ExtractedPath { extracted_path } => {
                                     Some(PathBuf::from(extracted_path))
@@ -316,6 +321,11 @@ impl CliApp {
                 )?,
             });
         }
+        let msu1_extract_dir = extract_dir.filter(|_| args.filter.is_empty());
+        let msu1_sources =
+            resolve_weave_msu1_sources(&weave.msu1, &loaded, &mut planned, |path| {
+                msu1_extract_dir.filter(|_| selector.matches(path))
+            })?;
         // Resolve and validate every destination before extracting anything.
         // Stage all archive reads before publishing, so a corrupt later member
         // cannot leave earlier output files behind.
@@ -389,6 +399,7 @@ impl CliApp {
             archive_member: loaded.archive_member,
             rom_source,
             patch_sources,
+            msu1_sources,
             warnings,
         })
     }
@@ -445,4 +456,33 @@ impl CliApp {
 fn entry_basename(path: Option<&str>, url: Option<&str>) -> String {
     let raw = path.or(url).map(str::trim).unwrap_or_default();
     path_basename(raw).to_owned()
+}
+
+fn resolve_weave_msu1_sources<'a>(
+    members: &[String],
+    loaded: &LoadedWeaveSource,
+    planned: &mut BTreeMap<PathBuf, RegularArchiveFileEntry>,
+    mut destination: impl FnMut(&str) -> Option<&'a Path>,
+) -> Result<Vec<WeaveSourceRef>> {
+    if loaded.kind != WeaveSourceKind::Archive {
+        return Ok(members
+            .iter()
+            .cloned()
+            .map(|path| WeaveSourceRef::Path { path })
+            .collect());
+    }
+    members
+        .iter()
+        .zip(loaded.msu1_entries(members)?)
+        .map(|(path, entry)| {
+            let Some(extract_dir) = destination(path) else {
+                return Ok(WeaveSourceRef::Path { path: path.clone() });
+            };
+            let target = weave_archive_target(entry, extract_dir)?;
+            planned.insert(target.clone(), entry.clone());
+            Ok(WeaveSourceRef::ExtractedPath {
+                extracted_path: CliApp::normalize_emitted_path_string(&target.to_string_lossy()),
+            })
+        })
+        .collect()
 }
