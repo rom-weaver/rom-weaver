@@ -2,6 +2,8 @@ import { hasEngineErrorCode } from "../lib/errors.ts";
 import OutputCompressionManager from "../lib/compression/output-compression-manager.ts";
 import {
   isArchiveCompressionFormat,
+  isRomSpecificCompressionFormat,
+  resolveAutomaticCompressionFormat,
   type RomSpecificCompressionFormat,
 } from "../lib/compression/container-format-registry.ts";
 import { toPublicOutput } from "../lib/apply/patch-apply-service.ts";
@@ -190,6 +192,20 @@ const validateCompressInputs = async (
 const hasBinDiscEvidence = (probe: CompressionProbeResult | undefined): boolean =>
   !!probe && (String(probe.recommendedFormat || "").toLowerCase() === "chd" || probe.discFormat === "CD");
 
+const buildCompressCompressionSource = (input: ValidatedCompressInput): CompressSource => {
+  // Only the RVZ verdict is handed on: the run cannot name a Z3DS output for a `.bin` or `.iso` source, so a
+  // Z3DS verdict there would offer a format that fails.
+  const rvzVerdict = String(input.probe?.recommendedFormat || "").toLowerCase() === "rvz";
+  return {
+    ...input.source,
+    metadata: {
+      ...input.source.metadata,
+      ...(input.probe?.platform ? { platform: input.probe.platform } : {}),
+      ...(rvzVerdict ? { recommendedFormat: "rvz" } : {}),
+    },
+  };
+};
+
 /**
  * The formats a validated file set can be compressed to. RVZ follows the engine verdict carried in the
  * source metadata (see `OutputCompressionManager.supportsOutputCompression`): a bare `.iso` is offered RVZ
@@ -199,17 +215,7 @@ const getCompressFormats = (input: ValidatedCompressInput): ConcreteCompressForm
   if (input.sheet) return input.sheetProblem ? [...ARCHIVE_FORMATS] : [...ARCHIVE_FORMATS, "chd"];
   if (input.files.length !== 1) return [...ARCHIVE_FORMATS];
 
-  // Only the RVZ verdict is handed on: the run cannot name a Z3DS output for a `.bin` or `.iso` source, so a
-  // Z3DS verdict there would offer a format that fails.
-  const rvzVerdict = String(input.probe?.recommendedFormat || "").toLowerCase() === "rvz";
-  const source = {
-    ...input.source,
-    metadata: {
-      ...input.source.metadata,
-      ...(input.probe?.platform ? { platform: input.probe.platform } : {}),
-      ...(rvzVerdict ? { recommendedFormat: "rvz" } : {}),
-    },
-  };
+  const source = buildCompressCompressionSource(input);
   const extension = getExtension(source.fileName);
   if (extension === "gdi" || ROM_SPECIFIC_DECOMPRESSION_INPUT_EXTENSIONS.includes(extension))
     return [...ARCHIVE_FORMATS];
@@ -224,6 +230,30 @@ const getCompressFormats = (input: ValidatedCompressInput): ConcreteCompressForm
         (format !== "chd" || (source.size > 0 && isLikelyDiscImageSize(source.size) && discEvidence)),
     ),
   ];
+};
+
+/**
+ * Resolves the default output format for a validated file set using the shared auto-compression rules.
+ */
+const getDefaultCompressFormat = (
+  input: ValidatedCompressInput,
+  options: { allowSpecial: boolean; fallback: "zip" | "7z" },
+): ConcreteCompressFormat => {
+  const { allowSpecial, fallback } = options;
+  if (!allowSpecial) return fallback;
+  const supported = getCompressFormats(input);
+  const source = buildCompressCompressionSource(input);
+  const engineResolved = OutputCompressionManager.resolveOutputCompression(source, { compressionFormat: "auto" });
+  const candidate = isRomSpecificCompressionFormat(engineResolved)
+    ? engineResolved
+    : resolveAutomaticCompressionFormat({
+        fallback,
+        sourceFileName: source.fileName,
+        sourceSize: source.size,
+        sourcePlatform: input.probe?.platform,
+        hasDiscEvidence: hasBinDiscEvidence(input.probe) || !!input.sheet,
+      });
+  return isRomSpecificCompressionFormat(candidate) && supported.includes(candidate) ? candidate : fallback;
 };
 
 const createAssets = async (input: ValidatedCompressInput): Promise<InputAsset[]> => {
@@ -531,6 +561,7 @@ export {
   compressFiles,
   disposeOpenedOutputs,
   getCompressFormats,
+  getDefaultCompressFormat,
   extractCompressEntries,
   isOpenableCompressInput,
   listCompressInput,
