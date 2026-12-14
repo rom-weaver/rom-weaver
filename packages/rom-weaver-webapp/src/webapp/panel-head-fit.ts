@@ -62,15 +62,21 @@ const shedLabelsUntilClear = (head: HTMLElement, readEnd: () => number | null): 
 const fitHeadToTabs = (panel: HTMLElement, head: HTMLElement) => {
   delete head.dataset.below;
   head.style.removeProperty("--head-below-shift");
+  const body = panel.querySelector<HTMLElement>(".workflow-body");
+  delete body?.dataset.headRoom;
+  body?.style.removeProperty("--head-room");
   if (readTabsEnd(panel) === null || shedLabelsUntilClear(head, () => readTabsEnd(panel))) return;
   head.dataset.below = "";
   head.dataset.fit = "0";
-  const body = panel.querySelector<HTMLElement>(".workflow-body");
   const tabs = panel.querySelector<HTMLElement>(".save-editor-source-tabs");
-  const below =
-    panel.querySelector<HTMLElement>(STEP_HEAD_SELECTOR)?.getBoundingClientRect().top ??
-    tabs?.getBoundingClientRect().bottom;
+  const stepHead = panel.querySelector<HTMLElement>(STEP_HEAD_SELECTOR);
+  const below = stepHead?.getBoundingClientRect().top ?? tabs?.getBoundingClientRect().bottom;
   if (!(body && below !== undefined)) return;
+  if (!stepHead) {
+    // Find & browse mounts no step, so its content needs a row for the head.
+    body.dataset.headRoom = "";
+    body.style.setProperty("--head-room", `${Math.ceil(head.getBoundingClientRect().height + TITLE_CLEARANCE_PX)}px`);
+  }
   const shift = below - body.getBoundingClientRect().top;
   head.style.setProperty("--head-below-shift", `${Math.max(0, Math.round(shift))}px`);
 };

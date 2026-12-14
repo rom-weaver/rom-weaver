@@ -307,6 +307,10 @@
 .rw-app .panel.workflow:has(.save-editor-source-tabs) > .workflow-panel-head[data-below] {
   inset-block-start: calc(var(--step-pt) + var(--head-below-shift, 0px));
 }
+/* Find & browse mounts no step, so the content leaves a row for the dropped head. */
+.rw-app .workflow-body[data-head-room] .save-browser {
+  margin-block-start: var(--head-room);
+}
 /* Heading actions use text-only styling to match the section titles. */
 .rw-app .reset-btn,
 .rw-app .panel-view-toggle,
