@@ -67,7 +67,7 @@ This view is for inspection. It includes checksum-only matches and candidates fo
 4. Enter the **Folder on the device**: the folder these files are in on the device that runs RetroArch, such as `/storage/roms/snes`.
 5. Select **Download**, then copy the `.lpl` file into RetroArch's playlists folder.
 
-Each game appears under the name Identify found. Identify cannot name a file with no match, a file whose matches have different names, or an archive with more than one ROM. The drawer lists those files and keeps the download off. Select **Replace the ROMs** and add the files without them, or select **List them under their file names**.
+Each game appears under the name Identify found. Identify cannot name a file with no match. It also cannot name one with differently named matches, or one without exactly one ROM. The drawer lists those files and keeps the download off. Select **Replace the ROMs** and add the files without them, or select **List them under their file names**.
 
 ## Compare a checksum
 

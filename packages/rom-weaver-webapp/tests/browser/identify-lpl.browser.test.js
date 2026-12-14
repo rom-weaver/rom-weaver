@@ -8,7 +8,7 @@ import "../../src/webapp/design-system/deferred.css";
 
 /* tests/unit/lpl-playlist.test.ts checks the playlist rules against the cases shared with the CLI in
    crates/rom-weaver-cli/tests/fixtures/retroarch-lpl-cases.json. This file drives the
-   Identify page's playlist job through the real DOM: Identify answers come from a mock, and the download
+   Identify page's playlist job through the real DOM. Identify answers come from a mock. The download
    is captured where the page hands it to the browser. */
 const { identifyHash, identifyRom } = vi.hoisted(() => ({ identifyHash: vi.fn(), identifyRom: vi.fn() }));
 vi.mock("../../src/platform/browser/browser-api.ts", () => ({ identifyHash, identifyRom }));

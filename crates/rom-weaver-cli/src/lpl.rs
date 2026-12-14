@@ -1,9 +1,4 @@
-//! `tools lpl`: write a RetroArch JSON playlist (`.lpl`) that lists each game under the title
-//! Identify gives it.
-//!
-//! The webapp builds the same playlist from its own Identify results
-//! (`packages/rom-weaver-webapp/src/lib/retroarch/lpl-playlist.ts`). Both follow
-//! `tests/fixtures/retroarch-lpl-cases.json`, so a rule changed here MUST change there too.
+//! `tools lpl` writes a RetroArch playlist (`.lpl`) that lists each game under its Identify title.
 //! The format is RetroArch's `playlist_write_file`, version 1.5:
 //! <https://github.com/libretro/RetroArch/blob/master/playlist.c>.
 
@@ -196,8 +191,8 @@ fn check_paths_are_unique<'a>(paths: impl Iterator<Item = &'a str>) -> Result<()
     Ok(())
 }
 
-/// The title Identify gives a file holding one ROM whose matches all share one title, and that
-/// ROM's CRC32.
+/// The title and CRC32 of a file that holds one ROM.
+/// The title is set only when every match shares it.
 fn identified_game(roms: &[IdentifiedRom]) -> Option<(&str, Option<&str>)> {
     let [rom] = roms else {
         return None;
@@ -410,8 +405,8 @@ impl CliApp {
         })
     }
 
-    /// Identify each input as `identify` would. An input Identify cannot read or name gets the
-    /// reason in its source; a cancel stops the run.
+    /// Identify each input as `identify` would. An input it cannot read or name gets its reason in
+    /// its source. A cancel stops the run.
     fn identify_lpl_inputs(
         &self,
         inputs: &[LplInput],
@@ -489,8 +484,8 @@ impl CliApp {
     }
 }
 
-/// What Identify's report says about `input`: the ROM it hashed and the titles it matched, or
-/// why it could not read the file.
+/// Reads Identify's report for `input`.
+/// It gives the ROM it hashed and its titles, or why it could not read the file.
 fn lpl_source(input: &LplInput, mut report: OperationReport) -> Result<LplSource> {
     let mut source = LplSource {
         input: input.input.display().to_string(),

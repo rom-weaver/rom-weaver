@@ -111,7 +111,7 @@ Write an `.lpl` playlist that lists each file under the name Identify finds:
 rom-weaver tools lpl roms/snes/*.sfc -o "Nintendo - Super Nintendo Entertainment System.lpl" --path-prefix /storage/roms/snes
 ```
 
-`--path-prefix` is the folder the files are in on the device that runs RetroArch. Without it, each entry points at the file on this computer. The output file name is the database name; give another with `--db-name`. Copy the playlist into RetroArch's playlists folder.
+Add `--path-prefix` with the folder on the RetroArch device. Without it, each entry points at the file on this computer. The output file name is the database name by default. The [`tools lpl` flags](../reference/cli.md#tools) cover `--db-name` and the rest. Copy the playlist into RetroArch's playlists folder.
 
 When Identify cannot name a file, the command lists it with the reason and writes nothing. Leave the file out, or add `--allow-unidentified` to list it under its file name.
 

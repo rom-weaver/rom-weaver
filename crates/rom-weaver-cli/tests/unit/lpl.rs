@@ -6,7 +6,7 @@ use super::{
     db_name_field, device_path, render_playlist,
 };
 
-/// The cases the webapp's `lpl-playlist.test.ts` runs too, so both sides write one playlist.
+/// Cases the webapp's `lpl-playlist.test.ts` also runs. Both sides MUST write the same playlist.
 const CASES: &str = include_str!("../fixtures/retroarch-lpl-cases.json");
 
 #[derive(Deserialize)]

@@ -655,7 +655,7 @@ Each problem below is a warning; the pack is still copied:
 
 The JSON result holds the plan under `details.msu1`: `name`, `pack_name`, `output`, `files` (each with `source`, `name`, and for tracks `track` and any `problem`, `truncated` or `no_signature`), `has_data_file`, `missing_tracks`, `bad_tracks`, and `ignored`. A dry run reports the same plan and writes nothing.
 
-`tools lpl` writes a RetroArch playlist: the JSON `.lpl` format, version `1.5`, with two-space indentation and its fields in the order RetroArch writes them. It identifies each input as `identify` does and lists it under the name found.
+`tools lpl` writes a RetroArch playlist in the JSON `.lpl` format, version `1.5`. It uses two-space indentation and RetroArch's field order. It identifies each input as `identify` does and lists it under the name found.
 
 | Flag | Meaning |
 | --- | --- |
@@ -667,9 +667,9 @@ The JSON result holds the plan under `details.msu1`: `name`, `pack_name`, `outpu
 | `-d`, `--database PACK`, `--system NAME`, `--database-dir DIR` | Choose the identify data, as in [Identify flags](#identify-flags). |
 | `-j`, `--threads auto\|N` | Threads for hashing. Default `auto`. |
 
-Identify names a file when it holds exactly one ROM and every match for that ROM has the same name. The entry's `label` is that name, and its `crc32` is the ROM's CRC32 in capitals followed by `|crc`. `core_path` and `core_name` are `DETECT`, the value RetroArch's own scanner writes. Entries keep the input order, and two inputs that give one `path` are rejected.
+Identify names a file that holds exactly one ROM. Every match for that ROM has the same name. The entry's `label` is that name, and its `crc32` is the ROM's CRC32 in capitals followed by `|crc`. `core_path` and `core_name` are `DETECT`, the value RetroArch's own scanner writes. Entries keep the input order, and two inputs that give one `path` are rejected.
 
-A file with no match, with matches of different names, with no ROM or more than one, or that Identify fails on stops the command before it writes, and the error lists each such file with the reason. With `--allow-unidentified`, the command warns instead and lists the file under its name without the last extension, the label RetroArch's manual scan gives. Its `crc32` is the ROM's CRC32 when Identify hashed exactly one ROM in it, else `00000000|crc`.
+The command stops before it writes if Identify cannot name a file. The error lists each such file and its reason. Reasons: no match; names that differ; no ROM or several ROMs; or an Identify failure. With `--allow-unidentified`, the command warns instead and lists the file under its name without the last extension, the label RetroArch's manual scan gives. Its `crc32` is the ROM's CRC32 when Identify hashed exactly one ROM in it, else `00000000|crc`.
 
 The JSON result holds the plan under `details.lpl`: `output`, `playlist` (the document written), and `unidentified` (the inputs listed under their file names). A dry run identifies the files, reports the same plan, and writes nothing.
 

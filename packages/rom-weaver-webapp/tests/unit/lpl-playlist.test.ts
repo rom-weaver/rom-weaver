@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildLplPlaylist, lplDbName, lplDevicePath } from "../../src/lib/retroarch/lpl-playlist.ts";
 import cases from "../../../../crates/rom-weaver-cli/tests/fixtures/retroarch-lpl-cases.json";
 
-// The CLI's `tools lpl` runs these cases too (`crates/rom-weaver-cli/tests/unit/lpl.rs`), so both write one playlist.
+// The CLI's `tools lpl` also runs these cases (`crates/rom-weaver-cli/tests/unit/lpl.rs`). Both MUST write the same playlist.
 describe("RetroArch playlist rules shared with the CLI", () => {
   it.each(cases.devicePaths)("joins $fileName under $prefix", ({ fileName, path, prefix }) => {
     expect(lplDevicePath(prefix, fileName)).toBe(path);

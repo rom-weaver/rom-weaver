@@ -72,7 +72,7 @@ const firstDuplicatePath = (files: readonly LplFile[]) => {
   return null;
 };
 
-/** The label and CRC32 to list `file` under: Identify's title, or its file name when Identify cannot name it. */
+/** The label and CRC32 to list `file` under. That is Identify's title, or its file name when Identify cannot name it. */
 const listedGame = (file: LplFile) => {
   const game = identifiedGame(file.roms);
   if (game) return { ...game, identified: true };
@@ -98,7 +98,7 @@ const buildLplPlaylist = ({ allowUnidentified, dbName, files }: BuildLplPlaylist
   const listed = files.map((file) => ({ file, game: listedGame(file) }));
   const unidentified = listed.filter(({ game }) => !game.identified).map(({ file }) => file.input);
   if (unidentified.length > 0 && !allowUnidentified) return { files: unidentified, status: "unidentified" };
-  // Keys follow RetroArch's writer order, which is also the CLI's serde order, so both write the same bytes.
+  // Keys follow RetroArch's writer order, the same as the CLI's serde order. Both write the same bytes.
   const items = listed.map(({ file, game }): RetroArchPlaylistItem => ({
     path: file.path,
     label: game.label,

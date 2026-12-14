@@ -14,7 +14,7 @@ import { OutputField } from "../../public/react/components/ds/output-card.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { ParsedIdentifyResult } from "../../types/identify.ts";
 
-/** A staged file and what Identify made of it; `result` is null while it runs or when it failed. */
+/** A staged file and what Identify made of it. `result` is null while it runs or when it failed. */
 type IdentifiedFile = { busy: boolean; file: File; result: ParsedIdentifyResult | null };
 
 // RetroArch's own names, shown as examples; they are file names, not prose to translate.
@@ -101,7 +101,7 @@ const UnidentifiedNotice = ({
   );
 };
 
-/** The playlist the job's settings give, or null until both fields are valid and every file has an answer. */
+/** The playlist the job's settings give. It is null until both fields are valid and every file has an answer. */
 const planLplPlaylist = ({
   allowUnidentified,
   dbName,

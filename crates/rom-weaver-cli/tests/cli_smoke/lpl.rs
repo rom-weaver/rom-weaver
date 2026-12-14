@@ -5,8 +5,8 @@ fn path_str(path: &Path) -> &str {
     path.to_str().expect("utf-8 path")
 }
 
-/// Five-byte games, since the test pack's records are five bytes long, and a pack that names
-/// `hello` and `world`.
+/// Five-byte games.
+/// The test pack's records are five bytes long, and the pack names `hello` and `world`.
 struct Games {
     temp: TempDir,
     pack: PathBuf,
@@ -344,7 +344,7 @@ fn tools_lpl_refuses_a_bad_request_before_identifying() {
 
     let cases: [(&str, Vec<&str>, &str); 6] = [
         (
-            // A pack that cannot load fails the run, not each file, so nothing is listed by file name.
+            // A pack that cannot load fails the run, not each file. Nothing gets listed by file name.
             "a database pack that cannot load, even with --allow-unidentified",
             vec![
                 "-i",

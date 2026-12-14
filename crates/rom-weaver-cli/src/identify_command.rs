@@ -605,8 +605,8 @@ impl IdentifyPackSources {
         })
     }
 
-    /// The explicit `--database` packs, or the catalog packs for `platform_candidates`, with the
-    /// catalog platforms whose pack is not installed.
+    /// The explicit `--database` packs, or the catalog packs for `platform_candidates`.
+    /// Plus the catalog platforms whose pack is not installed.
     fn select(
         &self,
         platform_candidates: &[PlatformCandidate],
@@ -624,8 +624,8 @@ impl IdentifyPackSources {
         Ok((Vec::new(), Vec::new()))
     }
 
-    /// Parse the `--database` packs now, so a pack that cannot load fails the run before any file
-    /// is hashed instead of failing each file.
+    /// Parse the `--database` packs before hashing.
+    /// A pack that cannot load fails the run once, not each file.
     pub(super) fn load_database_packs(&self) -> Result<()> {
         self.explicit_packs().map(drop)
     }
