@@ -382,7 +382,7 @@ html:has(.docs-workbench) {
   overflow-wrap: anywhere;
 }
 .rw-app .docs-markdown a code {
-  color: var(--thread-text);
+  color: inherit;
 }
 .rw-app .docs-code-block {
   position: relative;
