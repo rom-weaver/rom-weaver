@@ -97,6 +97,9 @@ pub const ERROR_CODE_EXTRACT_NO_MATCHING_ENTRIES: &str = "extract.no_matching_en
 /// Every extract candidate was dropped by the default ignore filters. Carries `path`.
 pub const ERROR_CODE_EXTRACT_ALL_ENTRIES_IGNORED: &str = "extract.all_entries_ignored";
 
+/// An archive holds several payload candidates and nothing chose one. Carries `path`.
+pub const ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES: &str = "extract.ambiguous_entries";
+
 /// Nested archive extraction went deeper than the limit. Carries `max_depth` and `path`.
 pub const ERROR_CODE_EXTRACT_MAX_DEPTH_EXCEEDED: &str = "extract.max_depth_exceeded";
 

@@ -101,29 +101,67 @@ const UnidentifiedNotice = ({
   );
 };
 
+/** The playlist the job's settings give, or null until both fields are valid and every file has an answer. */
+const planLplPlaylist = ({
+  allowUnidentified,
+  dbName,
+  files,
+  pathPrefix,
+}: {
+  allowUnidentified: boolean;
+  dbName: string | null;
+  files: readonly IdentifiedFile[];
+  pathPrefix: string;
+}): LplPlaylistPlan | null => {
+  if (dbName === null || pathPrefix.trim() === "" || files.some(isAwaitingIdentify)) return null;
+  return buildLplPlaylist({ allowUnidentified, dbName, files: files.map((file) => lplFile(file, pathPrefix)) });
+};
+
+/** The playlist file ready to download, or null while the plan cannot be written. */
+const downloadablePlaylist = (plan: LplPlaylistPlan | null, dbName: string | null) =>
+  plan?.status === "ready" && dbName ? { fileName: dbName, text: plan.text } : null;
+
+const LplDownload = ({ playlist }: { playlist: { fileName: string; text: string } | null }) => {
+  const localizer = useUiLocalizer();
+  const [downloadError, setDownloadError] = useState("");
+
+  // The download runs in the tap itself: an iOS share sheet needs the tap's user activation.
+  const download = () => {
+    if (!playlist) return;
+    setDownloadError("");
+    const blob = new Blob([playlist.text], { type: "application/json" });
+    void triggerBrowserDownload(blob, playlist.fileName, { interactive: true }).catch((error: unknown) =>
+      setDownloadError(errorMessage(error)),
+    );
+  };
+
+  return (
+    <>
+      {downloadError ? <Notice level="error">{downloadError}</Notice> : null}
+      <button
+        className="btn primary slim weave-share"
+        disabled={!playlist}
+        id="rom-weaver-lpl-download"
+        onClick={download}
+        type="button"
+      >
+        <Download aria-hidden="true" />
+        {playlist
+          ? localizer.message("ui.lpl.downloadFile", { fileName: playlist.fileName })
+          : localizer.message("ui.lpl.download")}
+      </button>
+    </>
+  );
+};
+
 /** The Identify page's job that writes the identified files into a RetroArch `.lpl` playlist. */
 export const IdentifyLplJob = ({ files }: { files: readonly IdentifiedFile[] }) => {
   const localizer = useUiLocalizer();
   const [dbNameInput, setDbNameInput] = useState("");
   const [pathPrefix, setPathPrefix] = useState("");
   const [allowUnidentified, setAllowUnidentified] = useState(false);
-  const [downloadError, setDownloadError] = useState("");
   const dbName = lplDbName(dbNameInput);
-  const canPlan = dbName !== null && pathPrefix.trim() !== "" && !files.some(isAwaitingIdentify);
-  const plan = canPlan
-    ? buildLplPlaylist({ allowUnidentified, dbName, files: files.map((file) => lplFile(file, pathPrefix)) })
-    : null;
-  const readyPlan = plan?.status === "ready" ? plan : null;
-
-  // The download runs in the tap itself: an iOS share sheet needs the tap's user activation.
-  const download = () => {
-    if (!(readyPlan && dbName)) return;
-    setDownloadError("");
-    const playlist = new Blob([readyPlan.text], { type: "application/json" });
-    void triggerBrowserDownload(playlist, dbName, { interactive: true }).catch((error: unknown) =>
-      setDownloadError(errorMessage(error)),
-    );
-  };
+  const plan = planLplPlaylist({ allowUnidentified, dbName, files, pathPrefix });
 
   return (
     <SecondaryOutputJob id="rom-weaver-lpl-job" label={localizer.message("ui.lpl.title")}>
@@ -155,19 +193,7 @@ export const IdentifyLplJob = ({ files }: { files: readonly IdentifiedFile[] }) 
         files={unidentifiedFiles(plan)}
         onAllowedChange={setAllowUnidentified}
       />
-      {downloadError ? <Notice level="error">{downloadError}</Notice> : null}
-      <button
-        className="btn primary slim weave-share"
-        disabled={!readyPlan}
-        id="rom-weaver-lpl-download"
-        onClick={download}
-        type="button"
-      >
-        <Download aria-hidden="true" />
-        {readyPlan && dbName
-          ? localizer.message("ui.lpl.downloadFile", { fileName: dbName })
-          : localizer.message("ui.lpl.download")}
-      </button>
+      <LplDownload playlist={downloadablePlaylist(plan, dbName)} />
     </SecondaryOutputJob>
   );
 };

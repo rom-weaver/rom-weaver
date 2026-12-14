@@ -126,7 +126,7 @@ fn playlists_match_the_shared_cases() {
                 for file in expected["files"].as_array().expect("files") {
                     let file = file.as_str().expect("file");
                     assert!(
-                        message.contains(&format!("  {file}: ")),
+                        message.contains(&format!("`{file}`: ")),
                         "{name}: {message}"
                     );
                 }

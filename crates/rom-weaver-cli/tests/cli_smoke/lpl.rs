@@ -54,6 +54,22 @@ impl Games {
         self.temp.path().join(name)
     }
 
+    /// A ZIP of `hello.bin` and `world.bin`: Identify cannot pick one, so it names neither.
+    fn two_game_zip(&self) -> PathBuf {
+        let zip = self.rom("two games.zip");
+        command_stdout(
+            &[
+                "compress",
+                path_str(&self.rom("hello.bin")),
+                path_str(&self.rom("world.bin")),
+                "-o",
+                path_str(&zip),
+            ],
+            0,
+        );
+        zip
+    }
+
     /// `tools lpl` with `args`, searching only the test pack.
     fn args<'a>(&'a self, args: &[&'a str]) -> Vec<&'a str> {
         let mut all = vec!["tools", "lpl"];
@@ -171,18 +187,7 @@ fn tools_lpl_stops_on_a_file_identify_cannot_name_unless_allowed() {
     let games = Games::new();
     let hello = games.rom("hello.bin");
     let homebrew = games.rom("homebrew.bin");
-    // Two ROMs in one archive: Identify cannot pick one, so it names neither.
-    let pack_zip = games.rom("two games.zip");
-    command_stdout(
-        &[
-            "compress",
-            path_str(&hello),
-            path_str(&games.rom("world.bin")),
-            "-o",
-            path_str(&pack_zip),
-        ],
-        0,
-    );
+    let pack_zip = games.two_game_zip();
     let output = games.output("Test System.lpl");
     let inputs = [
         "-i",
@@ -202,15 +207,34 @@ fn tools_lpl_stops_on_a_file_identify_cannot_name_unless_allowed() {
     assert_eq!(refused["status"], "failed", "{refused}");
     assert!(label.contains("could not name 2 of 3 file(s)"), "{label}");
     assert!(
-        label.contains(&format!("{}: no title matched", path_str(&homebrew))),
+        label.contains(&format!("`{}`: no title matched", path_str(&homebrew))),
         "{label}"
     );
     assert!(
-        label.contains(&format!("{}: ", path_str(&pack_zip))) && label.contains("--select"),
+        label.contains(&format!(
+            "`{}`: it holds more than one ROM",
+            path_str(&pack_zip)
+        )),
         "{label}"
+    );
+    assert!(
+        !label.contains("--select"),
+        "tools lpl has no --select: {label}"
     );
     assert!(label.contains("--allow-unidentified"), "{label}");
     assert!(!output.exists(), "a refused run writes nothing");
+
+    let mut plain_text = games.args(&inputs);
+    plain_text.retain(|arg| *arg != "--json");
+    let stderr = String::from_utf8(command_output_with_env(&plain_text, &[], 1).stderr)
+        .expect("utf-8 stderr");
+    let lines: Vec<&str> = stderr.trim_end().lines().collect();
+    assert_eq!(lines.len(), 1, "{stderr}");
+    assert!(
+        lines[0].starts_with("error: ") && lines[0].contains("no title matched"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("\\n"), "no escaped line breaks: {stderr}");
 
     let mut allowed = inputs.to_vec();
     allowed.push("--allow-unidentified");
@@ -241,6 +265,66 @@ fn tools_lpl_stops_on_a_file_identify_cannot_name_unless_allowed() {
             ("/roms/two games.zip", "two games", "00000000|crc"),
         ]
     );
+}
+
+#[test]
+fn tools_lpl_never_asks_which_rom_of_an_archive_to_use() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use rom_weaver_app::{AppRunOptions, Commands, LplCommand, RomWeaverApp, ToolsCommands};
+    use rom_weaver_core::{
+        OperationStatus, PromptCandidate, RecordingProgressSink, Selection, SelectionPrompter,
+    };
+
+    /// Picks the first candidate, as a user at a terminal could.
+    #[derive(Default)]
+    struct FirstChoice {
+        asked: AtomicBool,
+    }
+    impl SelectionPrompter for FirstChoice {
+        fn select(&self, _heading: &str, _candidates: &[PromptCandidate]) -> Selection {
+            self.asked.store(true, Ordering::SeqCst);
+            Selection::Selected(0)
+        }
+        fn confirm(&self, _heading: &str, _details: &[String]) -> bool {
+            self.asked.store(true, Ordering::SeqCst);
+            true
+        }
+    }
+
+    let games = Games::new();
+    let pack_zip = games.two_game_zip();
+    for dry_run in [false, true] {
+        let output = games.output(&format!("dry run {dry_run}.lpl"));
+        let args: LplCommand = serde_json::from_value(serde_json::json!({
+            "input": [pack_zip],
+            "output": output,
+            "database": [games.pack],
+            "database_dir": games.no_installed_packs,
+        }))
+        .expect("lpl command");
+        let sink = Arc::new(RecordingProgressSink::default());
+        let prompter = Arc::new(FirstChoice::default());
+        let outcome = RomWeaverApp::run(
+            Commands::Tools(ToolsCommands::Lpl(args)),
+            AppRunOptions {
+                emit_progress_events: false,
+                interactive_selection_enabled: true,
+                assume_yes: false,
+                dry_run,
+            },
+            sink.clone(),
+            prompter.clone(),
+        );
+
+        assert!(!prompter.asked.load(Ordering::SeqCst), "dry run {dry_run}");
+        assert_eq!(outcome.status, OperationStatus::Failed, "dry run {dry_run}");
+        let events = sink.snapshot();
+        let label = &events.last().expect("terminal event").label;
+        assert!(label.contains("it holds more than one ROM"), "{label}");
+        assert!(!output.exists());
+    }
 }
 
 #[test]
@@ -332,10 +416,39 @@ fn tools_lpl_refuses_a_bad_request_before_identifying() {
     assert!(!not_lpl.exists());
 }
 
+#[cfg(unix)]
+#[test]
+fn tools_lpl_refuses_a_read_only_output_folder_before_identifying() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let games = Games::new();
+    let locked = games.temp.path().join("locked");
+    fs::create_dir_all(&locked).expect("locked folder");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).expect("chmod");
+    if fs::write(locked.join("probe"), b"").is_ok() {
+        // Root writes anywhere, so the output cannot be refused here.
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("chmod");
+        return;
+    }
+    let output = locked.join("Test System.lpl");
+    // Identify cannot name this file, so a run that identified first would report that instead.
+    let homebrew = games.rom("homebrew.bin");
+    let json = run_single_json_event(
+        &games.args(&["-i", path_str(&homebrew), "-o", path_str(&output)]),
+        1,
+    );
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("chmod");
+
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains(path_str(&locked)), "{label}");
+    assert!(!label.contains("could not name"), "{label}");
+    assert!(!output.exists());
+}
+
 #[test]
 fn tools_lpl_dry_run_reports_the_playlist_and_writes_nothing() {
     let games = Games::new();
-    let output = games.output("Test System.lpl");
+    let output = games.output("new folder/Test System.lpl");
     let hello = games.rom("hello.bin");
 
     let json = run_single_json_event(
@@ -360,7 +473,10 @@ fn tools_lpl_dry_run_reports_the_playlist_and_writes_nothing() {
         json["details"].to_string().contains(path_str(&output)),
         "{json}"
     );
-    assert!(!output.exists(), "a dry run writes nothing");
+    assert!(
+        !games.output("new folder").exists(),
+        "a dry run writes nothing, not even the output folder"
+    );
 }
 
 #[test]

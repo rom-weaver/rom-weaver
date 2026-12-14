@@ -687,11 +687,13 @@ impl RomWeaverApp {
         prompter: Arc<dyn SelectionPrompter>,
     ) -> AppRunOutcome {
         let reporter = Arc::new(TimingProgressSink::new(reporter));
+        // `tools lpl` lists a multi-ROM archive as unidentified instead of asking which ROM to use.
+        let prompts_allowed = !matches!(command, Commands::Tools(ToolsCommands::Lpl(_)));
         let app = CliApp::new_with_dry_run(
             reporter,
             prompter,
             options.emit_progress_events,
-            options.interactive_selection_enabled,
+            options.interactive_selection_enabled && prompts_allowed,
             options.assume_yes,
             options.dry_run,
         );

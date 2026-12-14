@@ -24,6 +24,7 @@ const PLAYLIST_VERSION: &str = "1.5";
 const DETECT_CORE: &str = "DETECT";
 /// The CRC field RetroArch writes for a game it has no checksum for.
 const NO_CRC32: &str = "00000000|crc";
+const SEVERAL_ROMS: &str = "it holds more than one ROM, so Identify cannot pick one";
 
 /// A RetroArch JSON playlist, with its fields in the order RetroArch writes them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -281,14 +282,15 @@ fn unidentified_reason(source: &LplSource) -> &str {
         .unwrap_or("Identify found no single title")
 }
 
+/// One line, since terminal output escapes the control characters a file name could carry.
 fn unidentified_error(unidentified: &[&LplSource], total: usize) -> RomWeaverError {
-    let lines = unidentified
+    let files = unidentified
         .iter()
-        .map(|source| format!("  {}: {}", source.input, unidentified_reason(source)))
+        .map(|source| format!("`{}`: {}", source.input, unidentified_reason(source)))
         .collect::<Vec<_>>()
-        .join("\n");
+        .join("; ");
     RomWeaverError::Validation(format!(
-        "Identify could not name {} of {total} file(s), so no playlist was written:\n{lines}\nAdd --allow-unidentified to list them under their file names, or leave them out",
+        "Identify could not name {} of {total} file(s), so no playlist was written: {files}. Add --allow-unidentified to list them under their file names, or leave them out",
         unidentified.len()
     ))
 }
@@ -347,6 +349,15 @@ impl LplPlan {
 
 impl CliApp {
     pub(super) fn run_lpl(&self, args: LplCommand) -> AppRunOutcome {
+        if let Some(report) = self.require_writable_output_parent(
+            LPL_COMMAND,
+            OperationFamily::Command,
+            Some(LPL_FORMAT.to_string()),
+            &args.output,
+            None,
+        ) {
+            return self.finish(LPL_COMMAND, report);
+        }
         let report = match self.plan_lpl(&args) {
             Ok(plan) => self.write_lpl(&plan).unwrap_or_else(lpl_failure),
             Err(report) => *report,
@@ -455,11 +466,6 @@ impl CliApp {
             None,
         );
         let text = render_playlist(&plan.playlist)?;
-        let parent = output
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        super::path_access::check_writable_dir(parent)?;
         // `plan_lpl` refused an existing output, so a cancelled run may remove this one.
         rom_weaver_core::register_in_progress_output(output);
         write_new_file(output, &text)?;
@@ -493,6 +499,11 @@ fn lpl_source(input: &LplInput, mut report: OperationReport) -> Result<LplSource
         roms: Vec::new(),
         reason: Some(report.label.clone()),
     };
+    if report.error_code.as_deref() == Some(rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES) {
+        trace!(input = %source.input, reason = %report.label, "identify found several ROMs in the input");
+        source.reason = Some(SEVERAL_ROMS.to_string());
+        return Ok(source);
+    }
     if report.status != OperationStatus::Succeeded {
         trace!(input = %source.input, reason = %report.label, "identify could not read the input");
         return Ok(source);
