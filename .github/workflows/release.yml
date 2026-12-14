@@ -108,7 +108,7 @@ jobs:
       artifact_pr: ${{ steps.artifact-sha.outputs.pr }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           target-branch: main
@@ -493,7 +493,7 @@ jobs:
 
       # Same version as the .config/mise.toml pin; this job cannot use mise.
       - name: Install cargo-semver-checks
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-semver-checks@0.46.0
 
