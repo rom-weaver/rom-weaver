@@ -1109,9 +1109,9 @@ dependencies = [
 
 [[package]]
 name = "lzma-rust2"
-version = "0.26.1"
+version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77b1ef24c57b441d91c7f70c72848ba55b1cf17838843d0a4ea75a9115284221"
+checksum = "ef1d73c59a56771343712b22ea5615092c612c16ba291c0979e3105dfeec4890"
 dependencies = [
  "sha2",
 ]
@@ -1527,7 +1527,7 @@ checksum = "323c417e1d9665a65b263ec744ba09030cfb277e9daa0b018a4ab62e57bc8189"
 
 [[package]]
 name = "rom-weaver-checksum"
-version = "0.28.0"
+version = "0.25.1"
 dependencies = [
  "adler2",
  "blake3",
@@ -1546,9 +1546,8 @@ dependencies = [
 
 [[package]]
 name = "rom-weaver-cli"
-version = "0.28.0"
+version = "0.25.1"
 dependencies = [
- "base16ct",
  "brotli",
  "clap",
  "clap_complete",
@@ -1582,7 +1581,7 @@ dependencies = [
 
 [[package]]
 name = "rom-weaver-containers"
-version = "0.28.0"
+version = "0.25.1"
 dependencies = [
  "adler2",
  "aes",
@@ -1651,9 +1650,8 @@ dependencies = [
 
 [[package]]
 name = "rom-weaver-core"
-version = "0.28.0"
+version = "0.25.1"
 dependencies = [
- "aes",
  "bzip2",
  "flate2",
  "libc",
@@ -1682,7 +1680,7 @@ dependencies = [
 
 [[package]]
 name = "rom-weaver-patches"
-version = "0.28.0"
+version = "0.25.1"
 dependencies = [
  "bzip2",
  "crc32fast",

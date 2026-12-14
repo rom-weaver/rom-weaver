@@ -194,8 +194,22 @@ impl<R: Read> EcmDecoder<R> {
         })
     }
 
-    /// Decode into `buffer`, returning 0 only after the end marker and a matching checksum.
+    /// Fill `buffer` with decoded bytes. Returns less than its length only at the end of the
+    /// image, and 0 once the end marker and a matching checksum have been read.
     pub(crate) fn read_decoded(&mut self, buffer: &mut [u8]) -> Result<usize> {
+        let mut filled = 0;
+        while filled < buffer.len() {
+            let read = self.read_next(&mut buffer[filled..])?;
+            if read == 0 {
+                break;
+            }
+            filled += read;
+        }
+        Ok(filled)
+    }
+
+    /// Decode into `buffer` up to the end of the current sector or raw run.
+    fn read_next(&mut self, buffer: &mut [u8]) -> Result<usize> {
         if buffer.is_empty() {
             return Ok(0);
         }

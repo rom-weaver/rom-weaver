@@ -1,6 +1,7 @@
 use super::*;
 use crate::ecm::{ECM_MAGIC, EcmDecoder, ecm_decoded_size};
 use crate::extract_support::{ExtractHasher, emit_extract_identity, emit_variant_plan};
+use rom_weaver_core::StagedOutput;
 use tracing::{debug, trace};
 
 #[derive(Clone, Copy, Debug)]
@@ -80,13 +81,13 @@ impl StreamContainerHandler {
 
     fn extract_payload(
         &self,
-        source: &Path,
+        request: &ContainerExtractRequest,
         output_path: &Path,
-        overwrite: bool,
         context: &OperationContext,
         execution: &ThreadExecution,
     ) -> Result<(u64, Option<ExtractedFileChecksum>)> {
         let format_name = self.descriptor.name;
+        let source = request.source.as_path();
         // The uncompressed size is unknown without decoding the whole stream, and a probe pass to
         // learn it would decompress the payload a second time - emit indeterminate progress instead.
         debug!(
@@ -105,17 +106,14 @@ impl StreamContainerHandler {
         );
         let Some(filter) = self.libarchive_read_filter() else {
             let mut decoder = EcmDecoder::new(open_buffered(source)?)?;
-            let (output_file, created_output) = open_payload_output(output_path, overwrite)?;
-            let result = copy_payload(output_file, output_path, format_name, context, |buffer| {
+            let (output, output_file) = PayloadOutput::open(output_path, request.overwrite)?;
+            let result = self.copy_payload(output_file, output_path, context, |buffer| {
                 decoder.read_decoded(buffer)
             });
-            if result.is_err() && created_output {
-                let _ = fs::remove_file(output_path);
-            }
-            return result;
+            return output.finish(result);
         };
         let mut archive = libarchive_open_read_stream(source, format_name, filter)?;
-        let mut created_output = false;
+        let mut output = None;
         let result = (|| -> Result<(u64, Option<ExtractedFileChecksum>)> {
             if !archive.next_header(&format!(
                 "{format_name} extract failed while reading header"
@@ -124,10 +122,10 @@ impl StreamContainerHandler {
                     "{format_name} extract found no compressed payload entries"
                 )));
             }
-            let (output_file, created) = open_payload_output(output_path, overwrite)?;
-            created_output = created;
+            let (opened, output_file) = PayloadOutput::open(output_path, request.overwrite)?;
+            output = Some(opened);
             let read_message = format!("{format_name} extract failed while reading payload");
-            copy_payload(output_file, output_path, format_name, context, |buffer| {
+            self.copy_payload(output_file, output_path, context, |buffer| {
                 archive.read_data(buffer, &read_message)
             })
         })();
@@ -137,10 +135,46 @@ impl StreamContainerHandler {
             (Err(error), _) => Err(error),
             (Ok(_), Err(error)) => Err(error),
         };
-        if result.is_err() && created_output {
-            let _ = fs::remove_file(output_path);
+        match output {
+            Some(output) => output.finish(result),
+            None => result,
         }
-        result
+    }
+
+    /// Write the chunks `read_chunk` yields into `output_file` while hashing them, until it
+    /// returns 0.
+    fn copy_payload(
+        &self,
+        output_file: File,
+        output_path: &Path,
+        context: &OperationContext,
+        mut read_chunk: impl FnMut(&mut [u8]) -> Result<usize>,
+    ) -> Result<(u64, Option<ExtractedFileChecksum>)> {
+        let format_name = self.descriptor.name;
+        let mut output = BufWriter::new(output_file);
+        let mut hasher = ExtractHasher::new(context, None, output_path, 1)?;
+        let mut copied = 0_u64;
+        let mut buffer = vec![0_u8; LIBARCHIVE_EXTRACT_IO_BUFFER_BYTES];
+        loop {
+            context.cancel().check()?;
+            let read = read_chunk(&mut buffer)?;
+            if read == 0 {
+                break;
+            }
+            output.write_all(&buffer[..read])?;
+            hasher.update(&buffer[..read])?;
+            if let Some(identity) = hasher.take_ready_identity(output_path) {
+                emit_extract_identity(context, format_name, &identity);
+            }
+            if let Some(plan) = hasher.take_ready_variant_plan() {
+                emit_variant_plan(context, format_name, output_path, &plan);
+            }
+            copied = copied.saturating_add(read as u64);
+            trace!(format = format_name, copied, "stream extract progress");
+        }
+        output.flush()?;
+        drop(output);
+        Ok((copied, hasher.finish(output_path)?))
     }
 
     fn output_name(&self, source: &Path) -> String {
@@ -196,62 +230,72 @@ fn open_buffered(source: &Path) -> Result<BufReader<File>> {
 }
 
 /// Open the extracted payload's output file, returning whether this call created it.
-fn open_payload_output(output_path: &Path, overwrite: bool) -> Result<(File, bool)> {
-    if let Some(parent) = output_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    if !overwrite {
-        return Ok((create_extract_output_file(output_path, false)?, true));
-    }
-    match fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(output_path)
-    {
-        Ok(file) => Ok((file, true)),
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            Ok((create_extract_output_file(output_path, true)?, false))
-        }
-        Err(error) => Err(RomWeaverError::io_path(
-            rom_weaver_core::IoOp::Create,
-            output_path,
-            error,
-        )),
-    }
+/// The file a stream payload is written to. With overwrite, an existing output is replaced
+/// through [`StagedOutput`] only once the payload decodes, so a failed extract keeps it.
+struct PayloadOutput {
+    path: PathBuf,
+    is_created: bool,
+    replacement: Option<StagedOutput>,
 }
 
-/// Write the chunks `read_chunk` yields into `output_file` while hashing them, until it returns 0.
-fn copy_payload(
-    output_file: File,
-    output_path: &Path,
-    format_name: &str,
-    context: &OperationContext,
-    mut read_chunk: impl FnMut(&mut [u8]) -> Result<usize>,
-) -> Result<(u64, Option<ExtractedFileChecksum>)> {
-    let mut output = BufWriter::new(output_file);
-    let mut hasher = ExtractHasher::new(context, None, output_path, 1)?;
-    let mut copied = 0_u64;
-    let mut buffer = vec![0_u8; LIBARCHIVE_EXTRACT_IO_BUFFER_BYTES];
-    loop {
-        context.cancel().check()?;
-        let read = read_chunk(&mut buffer)?;
-        if read == 0 {
-            break;
+impl PayloadOutput {
+    fn open(output_path: &Path, overwrite: bool) -> Result<(Self, File)> {
+        if let Some(parent) = output_path.parent() {
+            fs::create_dir_all(parent)?;
         }
-        output.write_all(&buffer[..read])?;
-        hasher.update(&buffer[..read])?;
-        if let Some(identity) = hasher.take_ready_identity(output_path) {
-            emit_extract_identity(context, format_name, &identity);
+        if !overwrite {
+            let file = create_extract_output_file(output_path, false)?;
+            let output = Self {
+                path: output_path.to_path_buf(),
+                is_created: true,
+                replacement: None,
+            };
+            return Ok((output, file));
         }
-        if let Some(plan) = hasher.take_ready_variant_plan() {
-            emit_variant_plan(context, format_name, output_path, &plan);
-        }
-        copied = copied.saturating_add(read as u64);
-        trace!(format = format_name, copied, "stream extract progress");
+        let replacement = StagedOutput::new(output_path)?;
+        let path = replacement.path().to_path_buf();
+        let (file, is_created) = match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(file) => (file, true),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                (create_extract_output_file(&path, true)?, false)
+            }
+            Err(error) => {
+                return Err(RomWeaverError::io_path(
+                    rom_weaver_core::IoOp::Create,
+                    &path,
+                    error,
+                ));
+            }
+        };
+        let output = Self {
+            path,
+            is_created,
+            replacement: Some(replacement),
+        };
+        Ok((output, file))
     }
-    output.flush()?;
-    drop(output);
-    Ok((copied, hasher.finish(output_path)?))
+
+    /// Move the output into place after a successful extract, or remove the file this
+    /// extract created after a failed one.
+    fn finish<T>(self, result: Result<T>) -> Result<T> {
+        let value = match result {
+            Ok(value) => value,
+            Err(error) => {
+                if self.is_created {
+                    let _ = fs::remove_file(&self.path);
+                }
+                return Err(error);
+            }
+        };
+        if let Some(replacement) = self.replacement {
+            replacement.commit()?;
+        }
+        Ok(value)
+    }
 }
 
 /// Mirror libarchive's lz4 bidder: skip leading skippable frames (also zstd's skippable magic,
@@ -413,13 +457,8 @@ impl ContainerHandlerOperations for StreamContainerHandler {
                 request.source.display()
             )));
         }
-        let (written, checksum) = self.extract_payload(
-            &request.source,
-            &output_path,
-            request.overwrite,
-            context,
-            &execution,
-        )?;
+        let (written, checksum) =
+            self.extract_payload(request, &output_path, context, &execution)?;
         selections.ensure_all_matched()?;
 
         let report = OperationReport::succeeded(

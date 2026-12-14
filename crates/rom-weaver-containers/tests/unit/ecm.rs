@@ -9,7 +9,9 @@ use rom_weaver_core::{
     NoopProgressSink, OperationContext, ThreadBudget,
 };
 
+use super::EcmDecoder;
 use crate::ContainerRegistry;
+use crate::cd_sector::edc_update;
 use crate::test_support::TempPath;
 
 /// Encoded by `bin2ecm` from ecm-tools 1.03; see `tests/fixtures/ecm/README.md`.
@@ -76,7 +78,10 @@ fn extract_matches_unecm_output_for_every_record_type() {
     let handler = registry.probe(&source).expect("probe ecm source");
     assert_eq!(handler.descriptor().name, "ecm");
 
+    // The forced request replaces an existing output.
     let out_dir = dir.join("out");
+    fs::create_dir_all(&out_dir).expect("create output dir");
+    fs::write(out_dir.join("disc.bin"), b"existing").expect("seed existing output");
     handler
         .extract(&extract_request(&source, &out_dir), &context(&dir))
         .expect("extract ecm");
@@ -84,6 +89,7 @@ fn extract_matches_unecm_output_for_every_record_type() {
     let decoded = fs::read(out_dir.join("disc.bin")).expect("read decoded image");
     assert_eq!(decoded.len(), UNECM_OUTPUT_LEN);
     assert_eq!(md5_hex(&decoded), UNECM_OUTPUT_MD5);
+    assert_eq!(fs::read_dir(&out_dir).expect("list output dir").count(), 1);
 }
 
 #[test]
@@ -126,6 +132,31 @@ fn probe_details_reports_decoded_size_and_prefix_reads_decode() {
 }
 
 #[test]
+fn raw_record_longer_than_the_read_buffer_decodes_across_reads() {
+    let raw: Vec<u8> = (0..5000u32).map(|index| (index % 251) as u8).collect();
+    let mut image = b"ECM\0".to_vec();
+    // Raw record of 5000 bytes: stored count 4999 as 5 + 7 + 7 bits.
+    image.extend_from_slice(&[0x9C, 0x9C, 0x01]);
+    image.extend_from_slice(&raw);
+    image.extend_from_slice(&[0xFC, 0xFF, 0xFF, 0xFF, 0x3F]);
+    image.extend_from_slice(&edc_update(0, &raw).to_le_bytes());
+
+    let mut decoder = EcmDecoder::new(image.as_slice()).expect("ecm signature");
+    let mut decoded = Vec::new();
+    let mut buffer = [0u8; 1000];
+    loop {
+        let read = decoder
+            .read_decoded(&mut buffer)
+            .expect("decode raw record");
+        if read == 0 {
+            break;
+        }
+        decoded.extend_from_slice(&buffer[..read]);
+    }
+    assert_eq!(decoded, raw);
+}
+
+#[test]
 fn extract_rejects_damaged_input_without_leaving_output() {
     let mut flipped_user_data = MIXED_SECTORS_ECM.to_vec();
     flipped_user_data[FIRST_MODE1_USER_DATA_OFFSET] ^= 0x01;
@@ -133,7 +164,7 @@ fn extract_rejects_damaged_input_without_leaving_output() {
     *wrong_checksum.last_mut().expect("fixture is not empty") ^= 0x01;
     let truncated_record = MIXED_SECTORS_ECM[..MIXED_SECTORS_ECM.len() / 2].to_vec();
     let missing_checksum = MIXED_SECTORS_ECM[..MIXED_SECTORS_ECM.len() - 2].to_vec();
-    // A stored count of 2^32: the fifth header byte carries one bit too many.
+    // The fifth header byte sets bit 32 of the stored count, one bit past a u32.
     let oversized_count = b"ECM\0\xFC\xFF\xFF\xFF\x40".to_vec();
     let cases: [(&str, Vec<u8>, &str); 5] = [
         ("flipped user data", flipped_user_data, "checksum mismatch"),
@@ -159,6 +190,22 @@ fn extract_rejects_damaged_input_without_leaving_output() {
             .to_string();
         assert!(error.contains(expected), "{label}: {error}");
         assert!(!out_dir.join("disc.bin").exists(), "{label}: output kept");
+
+        // A forced extract over an existing output keeps that output when decoding fails.
+        fs::write(out_dir.join("disc.bin"), b"existing").expect("seed existing output");
+        handler
+            .extract(&extract_request(&source, &out_dir), &context(&dir))
+            .expect_err(label);
+        let kept: Vec<_> = fs::read_dir(&out_dir)
+            .expect("list output dir")
+            .map(|entry| entry.expect("output entry").file_name())
+            .collect();
+        assert_eq!(kept, ["disc.bin"], "{label}: output dir");
+        assert_eq!(
+            fs::read(out_dir.join("disc.bin")).expect("read existing output"),
+            b"existing",
+            "{label}: existing output replaced"
+        );
     }
 }
 
