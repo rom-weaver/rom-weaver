@@ -1348,6 +1348,8 @@
   max-block-size: calc(100dvh - var(--sheet-floor));
   background: var(--plate);
   border-block-start: 1px solid var(--seam-strong);
+  border-start-start-radius: var(--r-l);
+  border-start-end-radius: var(--r-l);
 }
 .rw-app .menu-sheet[hidden] {
   display: none;
@@ -1429,13 +1431,26 @@
 .rw-app #menu-sheet .nav-row-short {
   display: block;
 }
-/* A solid tag on the icon's top-right corner, ringed in the sheet's colour to
+/* Theme and Accent are grid tiles, so they stack icon over label like the others. */
+.rw-app #menu-sheet .nav-tool-anchor .tool.nav-tool {
+  display: flex;
+}
+.rw-app #menu-sheet .nav-tool-anchor .tool.nav-tool svg {
+  inline-size: 24px;
+  block-size: 24px;
+}
+.rw-app #menu-sheet .nav-tool-anchor .accent-tool-dot {
+  inset-block-start: 21px;
+  inset-inline-start: calc(50% + 4px);
+}
+/* A solid tag on the tile's top-right corner, ringed in the sheet's colour to
    keep its text clear of the icon. */
 .rw-app #menu-sheet .nav-alpha,
 .rw-app #menu-sheet .nav-beta {
   position: absolute;
   inset-block-start: 1px;
-  inset-inline-start: calc(50% + 3px);
+  inset-inline-start: auto;
+  inset-inline-end: 0;
   padding: 1px 4px;
   margin: 0;
   font-size: 0.5rem;
