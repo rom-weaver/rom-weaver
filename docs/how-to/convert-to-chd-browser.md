@@ -35,7 +35,7 @@ For hard-disk or raw BIN images, choose **CHD** as the **Apply** or **Weave** ou
 ## Create the CHD
 
 1. In **Output**, choose **CHD**.
-2. Enter the output filename without its extension.
+2. Keep the name beside `.chd` or enter a new name without the extension.
 3. Keep the default codecs, or open **Options** to change compression settings.
 4. Select **Compress** and wait for the result.
 5. Select **Download** and save the `.chd` file.
