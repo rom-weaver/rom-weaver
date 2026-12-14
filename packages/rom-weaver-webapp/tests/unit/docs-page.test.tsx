@@ -877,6 +877,7 @@ Fixture description.
 
     const portuguese = render(<DocsPage active slug="docs/pt-br/extract-chd" />);
     expect(document.querySelector(".docs-article")?.getAttribute("lang")).toBe("pt-BR");
+    expect(document.querySelector(".docs-tools")?.getAttribute("lang")).toMatch(/^en(?:-|$)/i);
     expect(portuguese.getByRole("heading", { level: 1 }).textContent).toContain("Converter CHD em ISO");
     expect(portuguese.getByRole("link", { name: "English" }).getAttribute("href")).toBe("/docs/extract-chd");
     expect(document.title).toContain("Converter CHD em ISO");

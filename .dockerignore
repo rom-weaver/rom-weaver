@@ -52,6 +52,8 @@ docs/*
 !docs/how-to/**
 !docs/pt-br
 !docs/pt-br/**
+!docs/id
+!docs/id/**
 !docs/explanation
 !docs/explanation/**
 !docs/hosting
