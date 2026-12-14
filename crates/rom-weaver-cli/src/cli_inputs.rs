@@ -9,7 +9,7 @@ use clap::{
     parser::ValueSource,
 };
 
-use crate::Commands;
+use crate::{Commands, ToolsCommands};
 
 const FILE: &str = "file";
 const INPUT_FORMS: &str = "input_forms";
@@ -24,6 +24,7 @@ pub(crate) fn decorate(command: Command) -> Command {
         .mut_subcommand("identify", decorate_identify)
         .mut_subcommand("compress", decorate_many)
         .mut_subcommand("trim", decorate_many)
+        .mut_subcommand("tools", |tools| tools.mut_subcommand("lpl", decorate_many))
 }
 
 pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<(), Error> {
@@ -39,6 +40,10 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
         Commands::Identify(args) => resolve_optional(&mut args.input, command_matches),
         Commands::Compress(args) => resolve_many(&mut args.input, command_matches),
         Commands::Trim(args) => resolve_many(&mut args.input, command_matches),
+        Commands::Tools(ToolsCommands::Lpl(args)) => match command_matches.subcommand() {
+            Some((_, lpl_matches)) => resolve_many(&mut args.input, lpl_matches),
+            None => Ok(()),
+        },
         _ => Ok(()),
     }
 }

@@ -610,6 +610,24 @@ bad_tracks: Array<number>,
  */
 ignored: Array<string>, };
 
+export type LplCommand = { input: Array<string>, output: string, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, threads?: ThreadBudget, };
+
+export type RetroArchPlaylistItem = {
+/**
+ * Where the game is on the device that runs RetroArch.
+ */
+path: string, label: string, core_path: string, core_name: string,
+/**
+ * `<CRC32 in capitals>|crc`.
+ */
+crc32: string,
+/**
+ * The database's playlist name, such as `Sega - Mega Drive - Genesis.lpl`.
+ */
+db_name: string, };
+
+export type RetroArchPlaylist = { version: string, default_core_path: string, default_core_name: string, label_display_mode: number, right_thumbnail_mode: number, left_thumbnail_mode: number, thumbnail_match_mode: number, sort_mode: number, items: Array<RetroArchPlaylistItem>, };
+
 export type PlaylistLayout = "flat" | "folder" | "m3u-folder" | "disc-folders";
 
 export type PlaylistCommand = {
@@ -691,7 +709,7 @@ renames: Array<PlaylistRename>,
  */
 bundle: Array<PlaylistBundleFile>, };
 
-export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand } | { "type": "msu1", "args": Msu1Command };
+export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand } | { "type": "msu1", "args": Msu1Command } | { "type": "lpl", "args": LplCommand };
 
 export type SaveGameFile = {
 /**

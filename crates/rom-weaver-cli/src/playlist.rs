@@ -196,7 +196,7 @@ fn normalize_lexically(path: &Path) -> PathBuf {
     normalized
 }
 
-fn absolute_normalized(path: &Path) -> Result<PathBuf> {
+pub(super) fn absolute_normalized(path: &Path) -> Result<PathBuf> {
     let absolute = if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -259,6 +259,10 @@ impl PlaylistOutput {
             Some("m3u" | "m3u8") => Ok(Self::M3u),
             Some("zip") => Ok(Self::Zip),
             None => Ok(Self::Folder),
+            Some("lpl") => Err(RomWeaverError::Validation(format!(
+                "playlist writes .m3u disc playlists; write the RetroArch playlist `{}` with `rom-weaver tools lpl`",
+                path.display()
+            ))),
             Some(_) => Err(RomWeaverError::Validation(format!(
                 "playlist --output `{}` must end in .m3u (playlist alone) or .zip (playlist with its discs), or name a folder; end a folder path with `/`",
                 path.display()
@@ -1212,8 +1216,8 @@ fn checked_output_kind(args: &PlaylistCommand) -> Result<PlaylistOutput> {
     Ok(kind)
 }
 
-/// Refuse a `.m3u` or `.zip` output that is one of the inputs or already exists.
-fn check_file_output_is_free(inputs: &[PathBuf], output: &Path) -> Result<()> {
+/// Refuse a file output that is one of the inputs or already exists.
+pub(super) fn check_file_output_is_free(inputs: &[PathBuf], output: &Path) -> Result<()> {
     if let Some(input) = inputs
         .iter()
         .find(|input| super::path_access::paths_refer_to_same_file(input, output))

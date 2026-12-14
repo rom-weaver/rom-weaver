@@ -32,6 +32,7 @@ impl CliApp {
         match command {
             ToolsCommands::PpfUndo(args) => self.run_ppf_undo(args),
             ToolsCommands::Msu1(args) => self.run_msu1(args),
+            ToolsCommands::Lpl(args) => self.run_lpl(args),
         }
     }
 

@@ -12,6 +12,7 @@ Choose [Checksum](checksum-roms-browser.md) to calculate a file's hash and compa
 - [Identify a file](#identify-a-file)
 - [Search without a file](#search-without-a-file)
 - [Inspect known cheats](#inspect-known-cheats)
+- [Make a RetroArch playlist](#make-a-retroarch-playlist)
 - [Compare a checksum](#compare-a-checksum)
 
 <!-- END doctoc -->
@@ -57,6 +58,16 @@ Follow [Search ROM checksums](search-rom-checksums-browser.md) to look up an exi
 4. Open **Code details** for original database fields and import warnings.
 
 This view is for inspection. It includes checksum-only matches and candidates found inside archives, even when rom-weaver has not verified that a code is compatible with those exact bytes. Open [Apply cheat codes](https://rom-weaver.com/apply-cheats) or [Create a patch from cheat codes](https://rom-weaver.com/create-rom-cheat-patch) to classify and use a code.
+
+## Make a RetroArch playlist
+
+1. Add the ROMs for one system and wait for Identify to finish.
+2. Open **Make a RetroArch playlist** below the results.
+3. Enter the **Database name**: RetroArch's name for the system, such as `Nintendo - Super Nintendo Entertainment System`. The playlist file takes this name.
+4. Enter the **Folder on the device**: the folder these files are in on the device that runs RetroArch, such as `/storage/roms/snes`.
+5. Select **Download**, then copy the `.lpl` file into RetroArch's playlists folder.
+
+Each game appears under the name Identify found. Identify cannot name a file with no match. It also cannot name one with differently named matches, or one without exactly one ROM. The drawer lists those files and keeps the download off. Select **Replace the ROMs** and add the files without them, or select **List them under their file names**.
 
 ## Compare a checksum
 
