@@ -312,8 +312,7 @@ describe("ChecksumForm", () => {
     const warning = "ra was not computed: no RetroAchievements platform was detected for this input";
     workflow.calculate.mockResolvedValue({
       ...staged,
-      files: [{ ...staged.files[0], uncomputedAlgorithms: ["ra"] }],
-      warnings: [{ message: warning, role: "input" }],
+      files: [{ ...staged.files[0], uncomputedAlgorithms: ["ra"], warnings: [warning] }],
     });
     render(<ChecksumForm />);
     addRom();
@@ -324,10 +323,15 @@ describe("ChecksumForm", () => {
 
     expect(await screen.findByText(warning)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Calculate/ })).toBeNull();
+    expect(document.querySelector(".card.file.bad")).toBeNull();
+    expect(document.querySelector("#checksum-source.is-fault")).toBeNull();
     fireEvent.change(screen.getByLabelText("Compare with an expected checksum"), {
       target: { value: "e".repeat(32) },
     });
     expect(screen.queryByText(/Calculate RA/)).toBeNull();
+    expect(screen.getByText(/RA could not be calculated for every file/)).toBeTruthy();
+    expect(document.querySelector("#checksum-results.is-fault")).toBeNull();
+    expect(screen.queryByText(/This is not the expected file/)).toBeNull();
   });
 
   it("does not match a checksum whose algorithm is switched off", async () => {

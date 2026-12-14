@@ -45,6 +45,7 @@ import {
 } from "../../public/react/workflow-run-hooks.ts";
 import {
   ROM_WEAVER_CHECKSUM_ALGORITHMS,
+  ROM_WEAVER_RA_CHECKSUM_ALGORITHM,
   ROM_WEAVER_STANDARD_CHECKSUM_ALGORITHMS,
 } from "../../wasm/generated/rom-weaver-format-metadata.ts";
 
@@ -53,14 +54,19 @@ const logger = createLogger("checksum-form");
 /* Every algorithm the checksum engine supports (`rom-weaver formats`), with the
    hex length its digest has, plus the RetroAchievements hash (`--algo ra`), which
    only a detected console with a hash rule produces. Staging always computes the standard subset. */
-const CHECKSUM_ALGORITHMS = [...ROM_WEAVER_CHECKSUM_ALGORITHMS, { hexLength: 32, id: "ra", label: "RA" }] as const;
+const CHECKSUM_ALGORITHMS = [...ROM_WEAVER_CHECKSUM_ALGORITHMS, ROM_WEAVER_RA_CHECKSUM_ALGORITHM] as const;
 const DEFAULT_ALGORITHMS: string[] = [...ROM_WEAVER_STANDARD_CHECKSUM_ALGORITHMS];
 
 type ChecksumFormProps = { pageDrop?: PageFileDrop | null };
 type ChecksumSet = { checksums: Record<string, string>; id: string; label: string };
 type ChecksumMatch = { algorithm: string; setId: string };
 /** `match` is the first matching set; `matches` lists every set (file or variant) that equals the pasted value. */
-type CompareResult = { match?: ChecksumMatch; matches?: ChecksumMatch[]; uncomputed: string[] } | null;
+type CompareResult = {
+  match?: ChecksumMatch;
+  matches?: ChecksumMatch[];
+  uncomputed: string[];
+  unavailable: string[];
+} | null;
 
 // A requested algorithm with no value yet, unlike one the runtime reported it could not produce.
 const isPending = (file: ChecksumWorkflowFile, algorithm: string) =>
@@ -83,17 +89,20 @@ const getChecksumSets = (file: ChecksumWorkflowFile, fileLabel: string): Checksu
 
 /* Compare one pasted digest against every computed set. Its length names the
    candidate algorithms; only switched-on ones match, since only they show a row.
-   `uncomputed` lists the candidates still switched off or pending. */
+   `uncomputed` lists the candidates still switched off or pending; `unavailable`
+   lists switched-on candidates the runtime could not produce for some file. */
 const compareChecksum = ({
   algorithms,
   expected,
   pending,
   sets,
+  unavailable,
 }: {
   algorithms: string[];
   expected: string;
   pending: string[];
   sets: ChecksumSet[];
+  unavailable: string[];
 }): CompareResult => {
   if (!expected) return null;
   const candidates = CHECKSUM_ALGORITHMS.filter((algorithm) => algorithm.hexLength === expected.length);
@@ -102,12 +111,54 @@ const compareChecksum = ({
     return algorithm ? [{ algorithm: algorithm.id, setId: set.id }] : [];
   });
   const [match] = matches;
-  if (match) return { match, matches, uncomputed: [] };
+  if (match) return { match, matches, uncomputed: [], unavailable: [] };
   const uncomputed = candidates
     .filter((entry) => !algorithms.includes(entry.id) || pending.includes(entry.id))
     .map((entry) => entry.label);
-  return { uncomputed };
+  const unavailableLabels = candidates
+    .filter((entry) => algorithms.includes(entry.id) && unavailable.includes(entry.id))
+    .map((entry) => entry.label);
+  return { uncomputed, unavailable: unavailableLabels };
 };
+
+/* The notice for a pasted digest that matched nothing. A miss is a fault only when every
+   candidate algorithm was computed for every file. */
+// The verdict for a pasted value that matches nothing; null when nothing is compared or a value matches.
+const compareMissNotice = (
+  compare: CompareResult,
+  expectedLength: number,
+): { level: "error" | "warn"; message: string } | null => {
+  if (!compare || compare.match) return null;
+  if (compare.uncomputed.length)
+    return {
+      level: "warn",
+      message: `No computed checksum matches. Calculate ${compare.uncomputed.join(" or ")} to compare this value.`,
+    };
+  if (compare.unavailable.length)
+    return {
+      level: "warn",
+      message: `No computed checksum matches. ${compare.unavailable.join(" and ")} could not be calculated for every file, so this value may still belong to one.`,
+    };
+  if (expectedLength && !CHECKSUM_ALGORITHMS.some((entry) => entry.hexLength === expectedLength))
+    return { level: "error", message: `No supported algorithm makes a ${expectedLength}-character checksum.` };
+  return {
+    level: "error",
+    message:
+      "No computed checksum matches. This is not the expected file, or it needs a different header or byte order.",
+  };
+};
+
+// Algorithms the runtime reported it could not produce for at least one file.
+const getUnavailable = (files: ChecksumWorkflowFile[], algorithms: string[]) =>
+  algorithms.filter((algorithm) => files.some((file) => file.uncomputedAlgorithms?.includes(algorithm)));
+
+const getFileWarnings = (files: ChecksumWorkflowFile[], multiFile: boolean) =>
+  files.flatMap((file) =>
+    (file.warnings || []).map((message) => ({
+      key: `${file.id}:${message}`,
+      message: multiFile ? `${file.fileName}: ${message}` : message,
+    })),
+  );
 
 /* `bytes` renders right after CRC32, as the ROM card orders them, so the two
    short rows pair onto one grid row. Without CRC32 it leads the list. */
@@ -528,7 +579,11 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
   const expectedInvalid = !!expected && !/^[0-9a-f]+$/.test(expected);
   const multiFile = files.length > 1;
   const sets = files.flatMap((file) => getChecksumSets(file, multiFile ? file.fileName : ""));
-  const compare = expectedInvalid ? null : compareChecksum({ algorithms, expected, pending: missing, sets });
+  const compare = expectedInvalid
+    ? null
+    : compareChecksum({ algorithms, expected, pending: missing, sets, unavailable: getUnavailable(files, algorithms) });
+  const missNotice = compareMissNotice(compare, expected.length);
+  const fileWarnings = getFileWarnings(files, multiFile);
   const allMatchedSets = sets.filter((set) => compare?.matches?.some((entry) => entry.setId === set.id));
   // A file whose own bytes match is named once, not again for each variant that shares those bytes.
   const matchedSets = allMatchedSets.filter(
@@ -676,7 +731,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
       {sourceEmpty ? null : (
         <StepSection
           className="checksum-results"
-          fault={!!compare && !compare.match && !compare.uncomputed.length}
+          fault={missNotice?.level === "error"}
           headerExtra={<RemoveButton label={multiFile ? "Remove files" : "Remove file"} onClick={clearSources} />}
           id="checksum-results"
           info={
@@ -732,6 +787,11 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
               {notice.message}
             </Notice>
           ))}
+          {fileWarnings.map((warning) => (
+            <Notice key={warning.key} level="info">
+              {warning.message}
+            </Notice>
+          ))}
           <label className="checksum-compare" htmlFor="checksum-compare-input">
             <span>Compare with an expected checksum</span>
             <input
@@ -756,13 +816,9 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
                 : `Match: the ${matchedLabel} of ${matchedText}.`}
             </p>
           ) : null}
-          {compare && !compare.match && files.length ? (
-            <Notice id="checksum-compare-verdict" level={compare.uncomputed.length ? "warn" : "error"}>
-              {compare.uncomputed.length
-                ? `No computed checksum matches. Calculate ${compare.uncomputed.join(" or ")} to compare this value.`
-                : expected.length && !CHECKSUM_ALGORITHMS.some((entry) => entry.hexLength === expected.length)
-                  ? `No supported algorithm makes a ${expected.length}-character checksum.`
-                  : "No computed checksum matches. This is not the expected file, or it needs a different header or byte order."}
+          {missNotice && files.length ? (
+            <Notice id="checksum-compare-verdict" level={missNotice.level}>
+              {missNotice.message}
             </Notice>
           ) : null}
         </StepSection>

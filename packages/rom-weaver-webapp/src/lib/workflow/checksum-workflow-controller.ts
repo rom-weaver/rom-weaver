@@ -23,6 +23,8 @@ type ChecksumWorkflowFile = {
   checksums: Record<string, string>;
   /** Requested algorithms the runtime could not produce for this input, such as `ra` without a detected console. */
   uncomputedAlgorithms?: string[];
+  /** Run warnings about this file's checksums, such as why `ra` produced no hash. They do not mean the file failed. */
+  warnings?: string[];
   checksumVariants?: ChecksumVariant[];
   trackNumber?: number;
 };
@@ -166,6 +168,9 @@ class ChecksumWorkflowController<TSource> extends BaseWorkflowController<
         if (isInteractiveSelectionCancelledError(error)) throw createSelectionSkippedError(error);
         throw error;
       });
+    // A later run that leaves out an algorithm the runtime could not produce keeps that outcome and its warning.
+    const carriedUncomputed = (known?.uncomputedAlgorithms || []).filter((algorithm) => !requested.includes(algorithm));
+    const carriedWarnings = carriedUncomputed.length ? known?.warnings || [] : [];
     input.files = [
       {
         checksums: result.checksums,
@@ -173,10 +178,10 @@ class ChecksumWorkflowController<TSource> extends BaseWorkflowController<
         fileName: result.fileName,
         id: "input",
         size: result.size,
-        uncomputedAlgorithms: requested.filter((algorithm) => !result.checksums[algorithm]),
+        uncomputedAlgorithms: [...carriedUncomputed, ...requested.filter((algorithm) => !result.checksums[algorithm])],
+        warnings: [...new Set([...carriedWarnings, ...(result.warnings || [])])],
       },
     ];
-    input.warnings = (result.warnings || []).map((message) => ({ message, role: "input" }));
     input.fileName = result.fileName;
     input.size = result.size;
     input.status = "ready";
