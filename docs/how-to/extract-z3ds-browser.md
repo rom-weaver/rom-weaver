@@ -1,6 +1,6 @@
 # Z3DS and ZCCI to CCI: decompress 3DS ROMs online
 
-Decompress `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx` files locally in your browser, without uploads. Each type keeps its own extension, such as `.zcci` to `.cci`.
+You can rename a cartridge `.3ds` dump to `.cci`, or back, without conversion. For `.z3ds` or `.zcci`, decompress the file in your browser without uploads.
 
 <a id="extract-z3ds-files-in-the-browser"></a>
 
@@ -33,7 +33,7 @@ Use the filename shown in **Files**. A `.zcia` produces `.cia`, `.zcci` produces
 
 A `.z3ds` file can produce `.cci` when its contents identify a cartridge image. It does not always produce a `.3ds` filename.
 
-A `.zcci` is a `.cci` cartridge image compressed with Z3DS. Decompressing it gives back the `.cci`. A cartridge `.3ds` dump is the same image as a `.cci`. To go from a cartridge `.3ds` to `.cci`, or back, rename the file. No conversion is needed.
+A `.zcci` is a `.cci` cartridge image compressed with Z3DS. Decompressing it gives back the `.cci`.
 
 Check the [Z3DS filename reference](../reference/formats.md#z3ds-filename-variants) for the complete mapping. Renaming `.zcia` to `.z3ds` does not convert CIA contents into a cartridge image.
 
