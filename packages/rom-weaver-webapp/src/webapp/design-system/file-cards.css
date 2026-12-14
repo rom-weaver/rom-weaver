@@ -121,6 +121,9 @@
   font-weight: 800;
   line-height: 1;
   color: var(--ink-2);
+  text-decoration: underline dotted;
+  text-decoration-color: var(--ink-4);
+  text-underline-offset: 3px;
 }
 .rw-app .phandle-input {
   width: var(--ctrl-h);
