@@ -746,6 +746,7 @@
      and this only absorbs slack. Once the stack outgrows the panel it is the
      margin that keeps the headline off the seam instead of flush against it. */
   padding-block: clamp(12px, 2.4svh, 28px);
+  background-image: var(--warp-lines);
 }
 /* The hero MUST reserve space for its visible checksum form. */
 .rw-app .step.is-input.is-empty:has(> .step-body .identify-search) {

@@ -49,7 +49,7 @@ test("a patch whose filename crc32 token mismatches the ROM is blocked until App
     .poll(() => document.getElementById("rom-weaver-list-patch-stack")?.textContent ?? "", { timeout: 60000 })
     .not.toContain("Checking patch against the ROM");
   expect(document.querySelector("#rom-weaver-list-patch-stack .file.bad .cks-match.bad")).not.toBeNull();
-  expect(document.querySelector('#rom-weaver-list-patch-stack button[title="Ready to apply"]')).toBeNull();
+  expect(document.querySelector('#rom-weaver-list-patch-stack button[title^="Ready to apply"]')).toBeNull();
 
   checkbox.click();
   await waitForApplyButtonEnabled();
@@ -61,7 +61,7 @@ test("a patch whose filename crc32 token mismatches the ROM is blocked until App
 test("a patch whose filename crc32 token matches the ROM shows as verified", async () => {
   await stage(`hack [crc32:${RAW_ROM_CRC32}].ips`);
   await expect
-    .poll(() => document.querySelector('#rom-weaver-list-patch-stack button[title="Ready to apply"]'), {
+    .poll(() => document.querySelector('#rom-weaver-list-patch-stack button[title^="Ready to apply"]'), {
       timeout: 45000,
     })
     .not.toBeNull();
@@ -133,7 +133,7 @@ test("a later patch whose filename crc32 token names the previous patch's output
     .not.toContain("Checking patch against the ROM");
   // Let the engine's dry run land; the file-name token must not turn it into a mismatch.
   await expect
-    .poll(() => document.querySelectorAll('#rom-weaver-list-patch-stack button[title="Ready to apply"]').length, {
+    .poll(() => document.querySelectorAll('#rom-weaver-list-patch-stack button[title^="Ready to apply"]').length, {
       timeout: 60000,
     })
     .toBe(2);
