@@ -42,6 +42,8 @@ html:has(.docs-workbench) {
   grid-row: 1;
   grid-column: 2;
   gap: var(--sp-l);
+  max-block-size: calc(100dvh - 2 * var(--sp-l));
+  overflow-y: auto;
 }
 
 /* The shelf and the part being read, the same pair the phone docs bar shows. */
@@ -102,6 +104,10 @@ html:has(.docs-workbench) {
   line-height: 1.35;
   color: var(--ink-3);
   text-decoration: none;
+}
+/* The rail scrolls, which clips an outline drawn outside the link. */
+.rw-app .warp-rail-list a:focus-visible {
+  outline-offset: -2px;
 }
 /* the weft pick: one crossing thread, travelling down the warp as you read */
 .rw-app .warp-pick {
@@ -348,7 +354,6 @@ html:has(.docs-workbench) {
   color: var(--ink);
 }
 .rw-app .docs-markdown a {
-  font-weight: 600;
   color: var(--thread-text);
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -368,13 +373,16 @@ html:has(.docs-workbench) {
 .rw-app .docs-article code {
   padding: 0.1rem 0.3rem;
   font: 0.85em / 1.5 var(--mono);
-  color: var(--weft);
+  color: var(--ink-2);
   background: var(--well);
   border: 1px solid var(--seam-soft);
   border-radius: 4px;
 }
 .rw-app .docs-article :not(pre) > code {
   overflow-wrap: anywhere;
+}
+.rw-app .docs-markdown a code {
+  color: inherit;
 }
 .rw-app .docs-code-block {
   position: relative;
