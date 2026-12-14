@@ -16,7 +16,7 @@
      apart at a glance, so they are the accent at three weights against the warp
      rather than three hues. */
   --loom-weft-1: var(--thread);
-  --loom-weft-2: color-mix(in srgb, var(--thread) 62%, var(--warp-b));
+  --loom-weft-2: color-mix(in srgb, var(--thread) 62%, var(--loom-weft-2-base, var(--warp-b)));
   --loom-weft-3: var(--thread-hi);
   --weft: var(--thread-text); /* hash readouts, dyed by the accent */
   --font: system-ui, sans-serif;
@@ -86,6 +86,9 @@
   --ink-4: #686d76;
   --warp-a: #8f8c83;
   --warp-b: #b3b0a6;
+  /* Middle weft band keeps the old slate base so softening the warp does not
+     pull it toward band 1. */
+  --loom-weft-2-base: #6b7684;
   /* Light-theme status text must clear 4.5:1 on tinted surfaces. */
   --thread-text: #954600;
   /* Readouts also sit on the fault-tinted checksum row, which is lighter than
