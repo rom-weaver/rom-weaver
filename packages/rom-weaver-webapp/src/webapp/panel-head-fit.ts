@@ -10,10 +10,11 @@
 /** Gap kept between the title's last mark and the first heading control. */
 const TITLE_CLEARANCE_PX = 8;
 const MAX_FIT_LEVEL = 3;
+const STEP_HEAD_SELECTOR = ".workflow-body .step > .step-head";
 
 /** Right edge of the first step's number, title text, and the info mark after it. */
 const readTitleEnd = (panel: HTMLElement, head: HTMLElement): number | null => {
-  const stepHead = panel.querySelector<HTMLElement>(".workflow-body .step > .step-head");
+  const stepHead = panel.querySelector<HTMLElement>(STEP_HEAD_SELECTOR);
   const title = stepHead?.querySelector<HTMLElement>(":scope > .step-title");
   if (!(stepHead && title)) return null;
   const headRect = head.getBoundingClientRect();
@@ -38,28 +39,40 @@ const readTabsEnd = (panel: HTMLElement): number | null => {
 };
 
 /**
+ * Sheds labels one level at a time until the head clears what `readEnd`
+ * measures. Reports whether it cleared; a null end has nothing to clear.
+ */
+const shedLabelsUntilClear = (head: HTMLElement, readEnd: () => number | null): boolean => {
+  let level = 0;
+  head.dataset.fit = "0";
+  let end = readEnd() ?? 0;
+  while (level < MAX_FIT_LEVEL && head.getBoundingClientRect().left < end + TITLE_CLEARANCE_PX) {
+    level += 1;
+    head.dataset.fit = String(level);
+    end = readEnd() ?? end;
+  }
+  return head.getBoundingClientRect().left >= end + TITLE_CLEARANCE_PX;
+};
+
+/**
  * Source tabs share the head's row. Labels shed first; when even the bare
- * controls would cover a tab, the head drops to the step title's row instead.
+ * controls would cover a tab, the head drops below the tabs, onto the first
+ * step's title row, or just under the tabs when no step is mounted.
  */
 const fitHeadToTabs = (panel: HTMLElement, head: HTMLElement) => {
   delete head.dataset.below;
   head.style.removeProperty("--head-below-shift");
-  const tabsEnd = readTabsEnd(panel);
-  if (tabsEnd === null) return;
-  let level = 0;
-  head.dataset.fit = "0";
-  while (level < MAX_FIT_LEVEL && head.getBoundingClientRect().left < tabsEnd + TITLE_CLEARANCE_PX) {
-    level += 1;
-    head.dataset.fit = String(level);
-  }
-  if (head.getBoundingClientRect().left >= tabsEnd + TITLE_CLEARANCE_PX) return;
+  if (readTabsEnd(panel) === null || shedLabelsUntilClear(head, () => readTabsEnd(panel))) return;
   head.dataset.below = "";
   head.dataset.fit = "0";
-  const stepHead = panel.querySelector<HTMLElement>(".workflow-body .step > .step-head");
-  if (stepHead) {
-    const shift = stepHead.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-    head.style.setProperty("--head-below-shift", `${Math.max(0, Math.round(shift))}px`);
-  }
+  const body = panel.querySelector<HTMLElement>(".workflow-body");
+  const tabs = panel.querySelector<HTMLElement>(".save-editor-source-tabs");
+  const below =
+    panel.querySelector<HTMLElement>(STEP_HEAD_SELECTOR)?.getBoundingClientRect().top ??
+    tabs?.getBoundingClientRect().bottom;
+  if (!(body && below !== undefined)) return;
+  const shift = below - body.getBoundingClientRect().top;
+  head.style.setProperty("--head-below-shift", `${Math.max(0, Math.round(shift))}px`);
 };
 
 /** Step heads whose title this head has shortened, so a refit can restore them. */
@@ -73,26 +86,18 @@ const crowdedStepHeads = new WeakMap<HTMLElement, HTMLElement>();
  */
 const fitPanelHead = (panel: HTMLElement, head: HTMLElement) => {
   if (!head.getBoundingClientRect().width) return;
-  fitHeadToTabs(panel, head);
-  if (readTitleEnd(panel, head) === null) return;
   const crowded = crowdedStepHeads.get(head);
   if (crowded) {
     delete crowded.dataset.headCrowded;
     crowded.style.removeProperty("--panel-head-room");
     crowdedStepHeads.delete(head);
   }
-  let level = 0;
-  head.dataset.fit = "0";
-  let titleEnd = readTitleEnd(panel, head) ?? 0;
-  while (level < MAX_FIT_LEVEL && head.getBoundingClientRect().left < titleEnd + TITLE_CLEARANCE_PX) {
-    level += 1;
-    head.dataset.fit = String(level);
-    titleEnd = readTitleEnd(panel, head) ?? titleEnd;
-  }
-  const headRect = head.getBoundingClientRect();
-  const stepHead = panel.querySelector<HTMLElement>(".workflow-body .step > .step-head");
-  if (!stepHead || headRect.left >= titleEnd + TITLE_CLEARANCE_PX) return;
-  const room = stepHead.getBoundingClientRect().right - headRect.left + TITLE_CLEARANCE_PX;
+  fitHeadToTabs(panel, head);
+  if (readTitleEnd(panel, head) === null) return;
+  if (shedLabelsUntilClear(head, () => readTitleEnd(panel, head))) return;
+  const stepHead = panel.querySelector<HTMLElement>(STEP_HEAD_SELECTOR);
+  if (!stepHead) return;
+  const room = stepHead.getBoundingClientRect().right - head.getBoundingClientRect().left + TITLE_CLEARANCE_PX;
   stepHead.style.setProperty("--panel-head-room", `${Math.ceil(room)}px`);
   stepHead.dataset.headCrowded = "";
   crowdedStepHeads.set(head, stepHead);
@@ -103,7 +108,7 @@ const fitPanelHead = (panel: HTMLElement, head: HTMLElement) => {
  * They stop short of it, or take their own row when the title row is full.
  */
 const clearHeaderButtons = (panel: HTMLElement, head: HTMLElement) => {
-  const stepHead = panel.querySelector<HTMLElement>(".workflow-body .step > .step-head");
+  const stepHead = panel.querySelector<HTMLElement>(STEP_HEAD_SELECTOR);
   const buttons = stepHead?.querySelector<HTMLElement>(":scope > .step-head-buttons");
   const headRect = head.getBoundingClientRect();
   if (!(stepHead && buttons && headRect.width)) return;
