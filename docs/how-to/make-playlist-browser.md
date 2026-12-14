@@ -1,6 +1,6 @@
 # Make an M3U playlist in the browser
 
-Make playlist lists every disc of a multi-disc game in an `.m3u` file. An emulator such as RetroArch uses it to change discs. In Output, a `.zip` holds the playlist and discs, and a `.m3u` only the playlist. Chrome and Edge on a computer can also save into the game's folder.
+Make playlist lists every disc of a multi-disc game in an `.m3u` file. An emulator such as RetroArch uses it to change discs. In Output, a `.zip` holds the playlist and discs, and a `.m3u` only the playlist. Chrome and Edge on a computer can also save into the game's folder. For a RetroArch `.lpl` playlist of a system's games, see [Make a RetroArch playlist](identify-roms-browser.md#make-a-retroarch-playlist).
 
 <!-- START doctoc -->
 ## Table of contents

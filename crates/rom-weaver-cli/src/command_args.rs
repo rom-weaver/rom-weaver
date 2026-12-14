@@ -690,6 +690,14 @@ pub struct ChecksumCommand {
     pub threads: ThreadBudget,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+const IDENTIFY_DATABASE_HELP: &str =
+    "RWFP1 identify pack, raw or Brotli, to search instead of the built-in data (repeatable)";
+#[cfg(not(target_arch = "wasm32"))]
+const IDENTIFY_SYSTEM_HELP: &str = "Search only this system's pack. Takes a canonical platform name or a common alias (e.g. `snes`, `psx`)";
+#[cfg(not(target_arch = "wasm32"))]
+const IDENTIFY_DATABASE_DIR_HELP: &str = "Directory of installed identify packs (*.pack plus optional catalog.json). Defaults to the per-user data directory";
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -734,7 +742,7 @@ pub struct IdentifyCommand {
             short = 'd',
             long = "database",
             value_name = "PACK",
-            help = "RWFP1 identify pack, raw or Brotli, to search instead of the built-in data (repeatable)"
+            help = IDENTIFY_DATABASE_HELP
         )
     )]
     #[serde(default)]
@@ -742,11 +750,7 @@ pub struct IdentifyCommand {
     pub database: Vec<PathBuf>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(
-            long = "system",
-            value_name = "SYSTEM",
-            help = "Search only this system's pack. Takes a canonical platform name or a common alias (e.g. `snes`, `psx`)"
-        )
+        arg(long = "system", value_name = "SYSTEM", help = IDENTIFY_SYSTEM_HELP)
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -799,7 +803,7 @@ pub struct IdentifyCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Directory of installed identify packs (*.pack plus optional catalog.json). Defaults to the per-user data directory"
+            help = IDENTIFY_DATABASE_DIR_HELP
         )
     )]
     #[serde(default)]
@@ -3674,6 +3678,108 @@ pub struct Msu1Command {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub force: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+pub struct LplCommand {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "FILE",
+            required = true,
+            help = "A game file to list: a ROM such as a .sfc, or an archive that holds one ROM. Repeat for each game"
+        )
+    )]
+    pub input: Vec<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short,
+            long,
+            value_name = "FILE",
+            help = "The .lpl playlist to write. RetroArch names the playlist after the file, such as `Nintendo - Super Nintendo Entertainment System.lpl`"
+        )
+    )]
+    pub output: PathBuf,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "NAME",
+            help = "The RetroArch database the games belong to, such as `Nintendo - Super Nintendo Entertainment System`. Defaults to the --output file name"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub db_name: Option<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "DIR",
+            help = "The folder that holds the games on the device that runs RetroArch, such as `/storage/roms/snes`. Each entry is DIR and the file name. Defaults to each file's full path on this computer"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub path_prefix: Option<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            help = "List files Identify cannot name under their file names, without the extension (without this, the command stops instead)"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub allow_unidentified: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'd',
+            long = "database",
+            value_name = "PACK",
+            help = IDENTIFY_DATABASE_HELP
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub database: Vec<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long = "system", value_name = "SYSTEM", help = IDENTIFY_SYSTEM_HELP)
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub system: Option<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "database-dir",
+            value_name = "DIR",
+            help = IDENTIFY_DATABASE_DIR_HELP
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'j',
+            long,
+            default_value = "auto",
+            value_name = "auto|N",
+            help = THREADS_HELP
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub threads: ThreadBudget,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

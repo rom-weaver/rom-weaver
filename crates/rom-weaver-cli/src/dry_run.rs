@@ -68,6 +68,7 @@ impl CliApp {
             }
             Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
             Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
+            Commands::Tools(ToolsCommands::Lpl(args)) => Some(self.plan_lpl_dry_run(args)),
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
@@ -255,6 +256,25 @@ impl CliApp {
                 },
             ),
             Err(error) => self.finish(super::msu1::MSU1_COMMAND, super::msu1::msu1_failure(error)),
+        }
+    }
+
+    /// Identifies the inputs and builds the playlist as a run does, without writing it.
+    fn plan_lpl_dry_run(&self, args: &LplCommand) -> AppRunOutcome {
+        let command = super::lpl::LPL_COMMAND;
+        match self.plan_lpl(args) {
+            Ok(plan) => self.plan_report(
+                command,
+                OperationFamily::Command,
+                "dry run: would write the RetroArch playlist; nothing written",
+                PlanReportOptions {
+                    writes: vec![plan.output().display().to_string()],
+                    warnings: plan.warnings(),
+                    command_details: Some(("lpl", json!(plan))),
+                    ..PlanReportOptions::default()
+                },
+            ),
+            Err(report) => self.finish(command, *report),
         }
     }
 

@@ -240,6 +240,11 @@ msgstr "{count, plural, one {# Datei herunterladen} other {# Dateien als ZIP her
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.allowUnidentified"
+msgstr "{count, plural, one {Unter ihrem Dateinamen aufführen} other {Unter ihren Dateinamen aufführen}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.openFiles"
 msgstr "{count, plural, one {# Datei in {page} öffnen} other {# Dateien in {page} öffnen}}"
 
@@ -417,6 +422,11 @@ msgstr "Eine .zip enthält die Playlist und Kopien der Discs, nach dem Spiel ben
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeDisc"
 msgstr "Ein komprimiertes Disc-Image"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.badDbName"
+msgstr "Ein Datenbankname ist ein Dateiname: Lass / und \\ weg."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2245,6 +2255,11 @@ msgstr "Datenbank"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.dbName"
+msgstr "Datenbankname"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.condition.database_required"
 msgstr "Datenbank erforderlich"
 
@@ -2475,6 +2490,11 @@ msgstr "{fileName} herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.downloadFile"
+msgstr "{fileName} herunterladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.downloadRom"
 msgstr "{format}-ROM-Weave herunterladen"
 
@@ -2542,6 +2562,11 @@ msgstr "Patch herunterladen"
 #: src/presentation/localization/messages.ts
 msgid "ui.secondary.downloadRom"
 msgstr "Gepatchte ROM herunterladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.download"
+msgstr "Playlist herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3070,6 +3095,11 @@ msgstr "Flach"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.pathPrefix"
+msgstr "Ordner auf dem Gerät"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.layoutDiscFolders"
 msgstr "Ordner pro Disc"
 
@@ -3312,6 +3342,11 @@ msgstr "Identifizieren listet außerdem bekannte Cheats für ein gefundenes Spie
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchDisclosure"
 msgstr "Per Prüfsumme oder Spielnamen identifizieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.unidentified"
+msgstr "Identifizieren konnte {count, plural, one {diese Datei} other {diese Dateien}} nicht benennen:"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3742,6 +3777,11 @@ msgstr "Patch bauen"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchTitle"
 msgstr "Aus diesen ROMs einen Patch erstellen?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.title"
+msgstr "RetroArch-Playlist erstellen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5515,6 +5555,11 @@ msgstr "Die Ergebnisse erscheinen, während Sie tippen - Suchen müssen Sie nich
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.description"
+msgstr "RetroArch führt jedes Spiel der Playlist unter dem Namen auf, den Identifizieren gefunden hat. Gib den Datenbanknamen und den Ordner ein, in dem diese Dateien auf dem Gerät mit RetroArch liegen, und kopiere die .lpl-Datei dann in den Playlist-Ordner von RetroArch."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.retroArch"
 msgstr "RetroArch-Softpatch-Namen werden unterstützt."
 
@@ -6957,6 +7002,11 @@ msgstr "Erstelle aus unterstützten Cheat-Codes einen Patch für dein ROM."
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
 msgstr "In den Einstellungen wieder einblenden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.duplicate"
+msgstr "Zwei Dateien ergeben den Pfad {path}. Füge jedes Spiel nur einmal hinzu."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

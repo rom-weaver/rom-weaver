@@ -240,6 +240,11 @@ msgstr "{count, plural, one {Download # file} other {Download # files as ZIP}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.allowUnidentified"
+msgstr "{count, plural, one {List it under its file name} other {List them under their file names}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.openFiles"
 msgstr "{count, plural, one {Open # file in {page}} other {Open # files in {page}}}"
 
@@ -417,6 +422,11 @@ msgstr "A .zip holds the playlist and copies of the discs, renamed after the gam
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeDisc"
 msgstr "A compressed disc image"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.badDbName"
+msgstr "A database name is a file name: leave out / and \\."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2245,6 +2255,11 @@ msgstr "Database"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.dbName"
+msgstr "Database name"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.condition.database_required"
 msgstr "Database required"
 
@@ -2475,6 +2490,11 @@ msgstr "Download {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.downloadFile"
+msgstr "Download {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.downloadRom"
 msgstr "Download {format} ROM weave"
 
@@ -2542,6 +2562,11 @@ msgstr "Download patch"
 #: src/presentation/localization/messages.ts
 msgid "ui.secondary.downloadRom"
 msgstr "Download patched ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.download"
+msgstr "Download playlist"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3070,6 +3095,11 @@ msgstr "Flat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.pathPrefix"
+msgstr "Folder on the device"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.layoutDiscFolders"
 msgstr "Folder per disc"
 
@@ -3312,6 +3342,11 @@ msgstr "Identify also lists known cheat codes for a matched game, and can pass t
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchDisclosure"
 msgstr "Identify by checksum or game name"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.unidentified"
+msgstr "Identify could not name {count, plural, one {this file} other {these files}}:"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3742,6 +3777,11 @@ msgstr "Make a patch from practice ROMs"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchTitle"
 msgstr "Make a patch from these ROMs?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.title"
+msgstr "Make a RetroArch playlist"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5515,6 +5555,11 @@ msgstr "Results appear as you type - no need to press Search."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.description"
+msgstr "RetroArch lists each game in the playlist under the name Identify found. Enter the database name and the folder these files are in on the device that runs RetroArch, then copy the .lpl file to RetroArch's playlists folder."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.retroArch"
 msgstr "RetroArch softpatch naming is supported."
 
@@ -6957,6 +7002,11 @@ msgstr "Turn supported cheat codes into a patch for your ROM."
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
 msgstr "Turn them back on in Settings"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.duplicate"
+msgstr "Two files give the path {path}. Add each game once."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

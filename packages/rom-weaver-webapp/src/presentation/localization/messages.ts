@@ -674,6 +674,32 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.msu1.download": msg({ id: "ui.msu1.download", message: "Download renamed pack" }),
   "ui.msu1.working": msg({ id: "ui.msu1.working", message: "Writing ZIP…" }),
   "ui.msu1.downloadAgain": msg({ id: "ui.msu1.downloadAgain", message: "Download {fileName}" }),
+  "ui.lpl.title": msg({ id: "ui.lpl.title", message: "Make a RetroArch playlist" }),
+  "ui.lpl.description": msg({
+    id: "ui.lpl.description",
+    message:
+      "RetroArch lists each game in the playlist under the name Identify found. Enter the database name and the folder these files are in on the device that runs RetroArch, then copy the .lpl file to RetroArch's playlists folder.",
+  }),
+  "ui.lpl.dbName": msg({ id: "ui.lpl.dbName", message: "Database name" }),
+  "ui.lpl.pathPrefix": msg({ id: "ui.lpl.pathPrefix", message: "Folder on the device" }),
+  "ui.lpl.badDbName": msg({
+    id: "ui.lpl.badDbName",
+    message: "A database name is a file name: leave out / and \\.",
+  }),
+  "ui.lpl.unidentified": msg({
+    id: "ui.lpl.unidentified",
+    message: "Identify could not name {count, plural, one {this file} other {these files}}:",
+  }),
+  "ui.lpl.allowUnidentified": msg({
+    id: "ui.lpl.allowUnidentified",
+    message: "{count, plural, one {List it under its file name} other {List them under their file names}}",
+  }),
+  "ui.lpl.duplicate": msg({
+    id: "ui.lpl.duplicate",
+    message: "Two files give the path {path}. Add each game once.",
+  }),
+  "ui.lpl.download": msg({ id: "ui.lpl.download", message: "Download playlist" }),
+  "ui.lpl.downloadFile": msg({ id: "ui.lpl.downloadFile", message: "Download {fileName}" }),
   "ui.combinedPatch.romChoice.title": msg({ id: "ui.combinedPatch.romChoice.title", message: "Use this ROM as" }),
   "ui.combinedPatch.romChoice.subtitle": msg({
     id: "ui.combinedPatch.romChoice.subtitle",

@@ -74,13 +74,14 @@ Every rom-weaver command and global flag, the archive-selection options, the pat
 | `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game. |
 | `tools ppf-undo` | Undo a PPF3 patch, using the undo data stored inside it. |
 | `tools msu1` | Rename an MSU-1 audio pack to match a ROM, and check its tracks. |
+| `tools lpl` | Write a RetroArch `.lpl` playlist that lists each file under the name Identify finds. |
 | `setup` | Install the offline identify and cheat databases. |
 | `completions` | Print a tab-completion script for your shell. |
 | `man` | Print one generated manpage or install all generated manpages. |
 
 `-h` prints a one-line summary of each option; `--help` prints the full explanation, including the extra detail on flags like `--patch-header`.
 
-`probe`, `checksum`, `identify`, `extract`, and `ingest` accept one positional `FILE` instead of `-i`/`--input`. Supplying both forms is an error. `compress` and `trim` accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
+`probe`, `checksum`, `identify`, `extract`, and `ingest` accept one positional `FILE` instead of `-i`/`--input`. Supplying both forms is an error. `compress`, `trim`, and `tools lpl` accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
 
 `trim` searches folder inputs recursively; `--no-recursive` limits it to each folder's top level.
 
@@ -653,6 +654,26 @@ Each problem below is a warning; the pack is still copied:
 - A `.msu` or `.pcm` file that does not belong to the pack.
 
 The JSON result holds the plan under `details.msu1`: `name`, `pack_name`, `output`, `files` (each with `source`, `name`, and for tracks `track` and any `problem`, `truncated` or `no_signature`), `has_data_file`, `missing_tracks`, `bad_tracks`, and `ignored`. A dry run reports the same plan and writes nothing.
+
+`tools lpl` writes a RetroArch playlist: the JSON `.lpl` format, version `1.5`, with two-space indentation and its fields in the order RetroArch writes them. It identifies each input as `identify` does and lists it under the name found.
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input FILE` | Required, repeatable. A ROM, or an archive that holds one ROM. Positional files work too. |
+| `-o`, `--output FILE` | Required. The playlist to write. It must end in `.lpl`, and an existing file is never overwritten. |
+| `--db-name NAME` | The `db_name` of each entry: RetroArch's name for the system, such as `Nintendo - Super Nintendo Entertainment System`, with `.lpl` added when missing. Defaults to the output file name. A name with `/`, `\`, or a control character is rejected. |
+| `--path-prefix DIR` | The folder the files are in on the device that runs RetroArch. Each entry's `path` is `DIR` and the input's file name, joined with `\` when `DIR` holds `\` and no `/`, else with `/`. Defaults to each input's absolute path. |
+| `--allow-unidentified` | List a file Identify cannot name under its file name instead of failing. |
+| `-d`, `--database PACK`, `--system NAME`, `--database-dir DIR` | Choose the identify data, as in [Identify flags](#identify-flags). |
+| `-j`, `--threads auto\|N` | Threads for hashing. Default `auto`. |
+
+Identify names a file when it holds exactly one ROM and every match for that ROM has the same name. The entry's `label` is that name, and its `crc32` is the ROM's CRC32 in capitals followed by `|crc`. `core_path` and `core_name` are `DETECT`, the value RetroArch's own scanner writes. Entries keep the input order, and two inputs that give one `path` are rejected.
+
+A file with no match, with matches of different names, with no ROM or more than one, or that Identify fails on stops the command before it writes, and the error lists each such file with the reason. With `--allow-unidentified`, the command warns instead and lists the file under its name without the last extension, the label RetroArch's manual scan gives. Its `crc32` is the ROM's CRC32 when Identify hashed exactly one ROM in it, else `00000000|crc`.
+
+The JSON result holds the plan under `details.lpl`: `output`, `playlist` (the document written), and `unidentified` (the inputs listed under their file names). A dry run identifies the files, reports the same plan, and writes nothing.
+
+Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-browser.md#make-a-retroarch-playlist) and [from the CLI](../how-to/identify-and-hash-files.md#make-a-retroarch-playlist).
 
 ## Playlist
 

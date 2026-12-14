@@ -54,6 +54,7 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | Compress ISO or BIN/CUE to CHD | [Create a CHD](how-to/convert-to-chd-browser.md) |
 | Decompress CHD to ISO, BIN/CUE, or GDI | [Extract a disc from CHD](how-to/extract-chd-browser.md) |
 | Let an emulator change discs of a multi-disc game | [Make an M3U playlist](how-to/make-playlist-browser.md) |
+| List a system's games in RetroArch by name | [Make a RetroArch playlist](how-to/identify-roms-browser.md#make-a-retroarch-playlist) |
 | Compress a GameCube or Wii ISO | [Compress ISO to RVZ](how-to/convert-to-rvz-browser.md) |
 | Compress a Nintendo 3DS ROM | [Create a Z3DS file](how-to/convert-to-z3ds-browser.md) |
 | Decompress Z3DS, ZCCI, ZCXI, ZCIA, or Z3DSX | [Extract a Nintendo 3DS file](how-to/extract-z3ds-browser.md) |

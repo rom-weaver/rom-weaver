@@ -33,6 +33,7 @@ import type { ParsedIdentifyCandidate, ParsedIdentifyResult } from "../../types/
 import type { CheatRomIdentity } from "../../lib/cheats/index.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { IdentifyCheatInspection } from "./identify-cheat-inspection.tsx";
+import { IdentifyLplJob } from "./identify-lpl-job.tsx";
 
 type IdentifyEntry = {
   busy: boolean;
@@ -505,6 +506,7 @@ const IdentifyForm = ({
                   </Notice>
                 ) : null,
               )}
+              <IdentifyLplJob files={entries} />
             </>
           }
           fault={romStepFault}
