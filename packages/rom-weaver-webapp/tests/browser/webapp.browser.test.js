@@ -121,6 +121,7 @@ let selectExternalView;
 
 function WebappRootHarness({
   initialView = "patcher",
+  docsSlug,
   settings,
   stateOverrides,
   updateReady = false,
@@ -139,7 +140,7 @@ function WebappRootHarness({
     }),
     [currentView, onCloseSettings, settings, stateOverrides, updateReady, onReloadUpdate],
   );
-  return createElement(WebappRoot, props);
+  return createElement(WebappRoot, { ...props, docsSlug });
 }
 
 let mountedRoot = null;
@@ -557,6 +558,12 @@ test.each([
   await expect.element(page.getByRole("button", { name: action, exact: true })).toBeVisible();
 });
 
+const expectClickableLink = (link) => {
+  const rect = link.getBoundingClientRect();
+  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  expect(hit?.closest("a")).toBe(link);
+};
+
 test("disc conversion and extraction have independent hit targets on mobile", async () => {
   await page.viewport(390, 844);
   mountWebappRoot({ initialView: "home" });
@@ -567,9 +574,7 @@ test("disc conversion and extraction have independent hit targets on mobile", as
   expect(links.map((link) => new URL(link.href).pathname)).toEqual(["/compress-files", "/extract-files"]);
   for (const link of links) {
     link.scrollIntoView({ block: "center" });
-    const rect = link.getBoundingClientRect();
-    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    expect(hit?.closest("a")).toBe(link);
+    expectClickableLink(link);
   }
 });
 
@@ -637,6 +642,18 @@ test("WebappRoot lists every workflow in the nav, with Beta on Save Editor", asy
   expect(docsLink.closest("details")).toBeNull();
   expect(document.querySelector(".guide-nav")).toBeNull();
   expect(navRow("Home")).toBeTruthy();
+});
+
+test("language links stay clickable after switching guide languages", async () => {
+  mountWebappRoot({ initialView: "docs", docsSlug: "docs/extract-chd" });
+  await expect.element(page.getByRole("link", { name: "Bahasa Indonesia" })).toBeVisible();
+  mountedRoot.render(createElement(WebappRootHarness, { initialView: "docs", docsSlug: "docs/id/extract-chd" }));
+  await expect.poll(() => document.querySelector('article[lang="id"] h1')).toBeTruthy();
+  const article = document.querySelector('article[lang="id"]');
+  await Promise.all(article.getAnimations().map((animation) => animation.finished));
+  const links = document.querySelectorAll('nav[aria-label="Languages"] a');
+  expect(links).toHaveLength(2);
+  for (const link of links) expectClickableLink(link);
 });
 
 test("Docs topic headings keep their width and wrapping when expanded", async () => {

@@ -428,7 +428,7 @@ const ArticleEnd = ({ onSelectTab, slug }: { onSelectTab?: (id: string) => void;
           Suggest changes on GitHub
         </a>
       )}
-      {onSelectTab ? <RelatedStrip entryKey={route.slug} onSelectTab={onSelectTab} /> : null}
+      {onSelectTab ? <RelatedStrip entryKey={route.englishSlug ?? route.slug} onSelectTab={onSelectTab} /> : null}
     </footer>
   );
 };
@@ -661,7 +661,7 @@ const DocsPage = ({
               <>
                 <DocsMarkdown html={html.slice(0, html.indexOf("</h1>") + 5)} />
                 <DocsConvertPicker onFiles={onConvertFiles} slug={route.slug} />
-                <DocsToolLinks slug={route.slug} />
+                <DocsToolLinks slug={route.englishSlug ?? route.slug} />
                 <DocsMarkdown html={html.slice(html.indexOf("</h1>") + 5)} />
               </>
             ) : (

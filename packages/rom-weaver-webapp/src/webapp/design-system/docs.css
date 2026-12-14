@@ -171,6 +171,8 @@ html:has(.docs-workbench) {
   color: var(--ink-3);
 }
 .rw-app .docs-crumb a {
+  /* The animated article overlaps these links with its top padding. */
+  z-index: 1;
   color: inherit;
   text-underline-offset: 2px;
 }
