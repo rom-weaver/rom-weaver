@@ -29,7 +29,7 @@ For NFS, add the `hif_*.nfs` parts and `htk.bin` together. For split WBFS discs 
 
 For multi-track CD CHDs, choose one merged BIN or one BIN per track.
 
-Convert runs one step at a time. To convert CHD to RVZ, extract the ISO first. Then convert the ISO to RVZ.
+Convert does not chain steps. To convert CHD to RVZ, extract the ISO first. Then convert the ISO to RVZ.
 
 ## Download the result
 
