@@ -98,6 +98,13 @@ const windowsCorePatches = (core) => {
       replace: "SHARED := -shared -static -static-libgcc -static-libstdc++ -Wl,-no-undefined",
     });
   }
+  if (core.id === "azahar") {
+    patches.push({
+      path: "src/common/file_util.cpp",
+      find: "    file_stat_t buf;\n    if (fstat(fd, &buf) != 0) {",
+      replace: "    file_stat_t buf;\n    if (_fstat64(fd, &buf) != 0) {",
+    });
+  }
   if (core.id === "melonds") {
     patches.push({
       path: "Makefile",
