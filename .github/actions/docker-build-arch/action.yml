@@ -136,6 +136,11 @@ runs:
 
     # The Docker exporter cannot carry attestations. A separate cached export
     # MUST keep the published digest and its attestations on the image exporter.
+    #
+    # The build above matches the registry cache without pulling its layers, so
+    # this load needs the same cache ref. Without it, the webapp image compiled
+    # static-web-server from source a second time: about 150 s on arm64 and
+    # 340 s on amd64.
     - name: Load image for runtime smoke
       if: inputs.smoke-kind != ''
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -149,6 +154,7 @@ runs:
         sbom: false
         load: true
         tags: rom-weaver-smoke:${{ inputs.image }}-${{ inputs.arch }}
+        cache-from: ${{ inputs.cache-from == 'true' && format('type=registry,ref=ghcr.io/{0}/{1}:buildcache-{2}', inputs.registry-owner, inputs.image, inputs.arch) || '' }}
 
     - name: Check image runtime
       if: inputs.smoke-kind != ''
