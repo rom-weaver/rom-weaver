@@ -52,6 +52,12 @@ type CreateSourceStepOptions = {
   runtimeNotice: CreateSourceStepRuntimeNotice;
 };
 
+/** The card's Test button, offered once the source is staged and a bundled core can play it. */
+const testButtonProps = (file: BinarySource | null, fileName: string, staging: boolean, testLabel?: string) =>
+  file && !staging && testLabel && canTestOriginal(undefined, fileName)
+    ? { onTest: () => void testOriginal(file), testLabel }
+    : {};
+
 const buildCreateSourceStep = ({
   num,
   role,
@@ -117,9 +123,7 @@ const buildCreateSourceStep = ({
                 </>
               ) : undefined,
               onRemove: onClear,
-              ...(file && !staging && testLabel && canTestOriginal(undefined, fileName)
-                ? { onTest: () => void testOriginal(file), testLabel }
-                : {}),
+              ...testButtonProps(file, fileName, staging, testLabel),
               panels: {
                 ...(identification ? { identification } : {}),
                 identifyPending: staging,

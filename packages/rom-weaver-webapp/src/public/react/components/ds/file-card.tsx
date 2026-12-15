@@ -114,13 +114,7 @@ const FileCard = ({
         {handle}
         {menu}
         {onTest ? (
-          <button
-            aria-label={testLabel}
-            className="btn slim ghost test-original"
-            onClick={onTest}
-            title={testLabel}
-            type="button"
-          >
+          <button className="btn slim ghost test-original" onClick={onTest} title={testLabel} type="button">
             <Gamepad aria-hidden="true" />
             {localizer.message("ui.file.test")}
           </button>

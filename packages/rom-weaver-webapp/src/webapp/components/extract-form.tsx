@@ -453,7 +453,12 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
                 submitLabel={(count) => localizer.messageCount("ui.extract.downloadFiles", count)}
               />
               {outputs.some((output) => canTestOriginal(undefined, output.fileName)) ? (
-                <button className="btn slim ghost" onClick={() => void testOriginal(source)} type="button">
+                <button
+                  className="btn slim ghost test-original"
+                  onClick={() => void testOriginal(source)}
+                  title={localizer.message("ui.apply.testOriginal")}
+                  type="button"
+                >
                   <Gamepad aria-hidden="true" />
                   {localizer.message("ui.file.test")}
                 </button>
