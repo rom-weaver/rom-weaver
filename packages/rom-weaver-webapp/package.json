@@ -55,7 +55,7 @@
     "capture:video": "node scripts/capture-apply-video.mjs",
     "capture:screenshots": "node scripts/capture-design-screenshots.mjs",
     "check:worker-chunk": "node scripts/check-worker-runtime-chunk.mjs",
-    "dev": "npm run accents:generate && node ../../scripts/ensure-identify-data.mjs && node scripts/ensure-emulatorjs.mjs && node scripts/ensure-wasm-build.mjs && node scripts/dev-server.mjs",
+    "dev": "npm run accents:generate && node ../../scripts/ensure-identify-data.mjs && node scripts/ensure-emulatorjs.mjs && node scripts/ensure-tabstationtoo.mjs && node scripts/ensure-wasm-build.mjs && node scripts/dev-server.mjs",
     "format": "run-s format:code format:css",
     "format:check": "run-s format:code:check format:css:check",
     "format:code": "oxfmt .",
