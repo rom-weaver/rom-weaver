@@ -29,7 +29,14 @@ type IdentifyOptionalPackGroup = {
 };
 
 type WarmupUnit =
-  | { kind: "emulatorjs-file"; path: string; sha256?: string; sizeBytes: number; transferSizeBytes?: number }
+  | {
+      kind: "emulatorjs-file";
+      path: string;
+      sha256?: string;
+      url: string;
+      sizeBytes: number;
+      transferSizeBytes?: number;
+    }
   | { kind: "identify-group"; group: IdentifyOptionalPackGroup };
 
 type WarmupBumpTarget = { kind: "emulatorjs" } | { kind: "identify-groups"; groupIds: string[] };
@@ -92,6 +99,25 @@ type EmulatorJsManifest = {
   files: Array<{ path: string; sha256?: string; sizeBytes: number; transferSizeBytes?: number }>;
 };
 
+/** A player whose files the offline copy downloads, read from a manifest in the EmulatorJS format. */
+type PlayerSource = {
+  /** App-relative folder the manifest's file paths resolve against. */
+  assetBase: string;
+  /** Names the player in errors. */
+  label: string;
+  /** App-relative URL of the manifest. */
+  manifestPath: string;
+  /** Prefix of its files' names in progress details and unit labels. */
+  namePrefix: string;
+  version: string;
+};
+
+/** Every player's files, each with its download URL. */
+type PlayerFiles = {
+  version: string;
+  files: Array<{ path: string; sha256?: string; url: string; sizeBytes: number; transferSizeBytes?: number }>;
+};
+
 type WarmupFetcher = (request: Request | string, init?: RequestInit) => Promise<Response>;
 
 type OfflineWarmupOptions = {
@@ -99,6 +125,8 @@ type OfflineWarmupOptions = {
   /** Expected per-file SHA-256 digests from emulatorjs.lock.json, keyed by relative path under emulatorjs/data/. */
   emulatorJsFiles?: Readonly<Record<string, string>>;
   emulatorJsVersion: string;
+  /** Players besides EmulatorJS whose files download with it into its cache. */
+  extraPlayers?: PlayerSource[];
   /** Low-priority fetch for background warm-up units. */
   fetchForWarmup: WarmupFetcher;
   /** Normal-priority fetch for downloads a user is actively waiting on. Defaults to fetchForWarmup. */
@@ -279,10 +307,10 @@ const isSafeAssetPath = (value: unknown): value is string => {
 };
 
 /** Validate the fetched manifest so a malformed entry cannot poison URLs or byte totals. */
-const parseEmulatorJsManifest = (value: unknown): EmulatorJsManifest => {
+const parseEmulatorJsManifest = (value: unknown, label: string): EmulatorJsManifest => {
   const record = value as { files?: unknown; version?: unknown } | null;
   if (!record || typeof record.version !== "string" || !Array.isArray(record.files)) {
-    throw new Error("EmulatorJS manifest is invalid");
+    throw new Error(`${label} manifest is invalid`);
   }
   const paths = new Set<string>();
   const isValidSize = (size: unknown): size is number =>
@@ -295,7 +323,7 @@ const parseEmulatorJsManifest = (value: unknown): EmulatorJsManifest => {
       transferSizeBytes?: unknown;
     };
     if (!(isSafeAssetPath(file.path) && isValidSize(file.sizeBytes)) || paths.has(file.path)) {
-      throw new Error("EmulatorJS manifest contains an invalid file");
+      throw new Error(`${label} manifest contains an invalid file`);
     }
     paths.add(file.path);
     // A bad download size only costs the weighting: the stored size stands in for it.
@@ -313,6 +341,7 @@ const createOfflineWarmup = ({
   emulatorJsCacheName,
   emulatorJsFiles,
   emulatorJsVersion,
+  extraPlayers = [],
   fetchForWarmup,
   fetchForInteractive = fetchForWarmup,
   identifyOptionalCacheName,
@@ -326,15 +355,27 @@ const createOfflineWarmup = ({
   emulatorJsBatchSize = EMULATORJS_BATCH_SIZE,
   roundSmallFileBytes = ROUND_SMALL_FILE_BYTES,
 }: OfflineWarmupOptions): OfflineWarmup => {
-  const emulatorJsManifestUrl = new URL("emulatorjs/manifest.json", scope).href;
-  const emulatorJsMarkerUrl = new URL(EMULATORJS_COMPLETE_MARKER_PATH, scope).href;
+  const emulatorJsPlayer: PlayerSource = {
+    assetBase: "emulatorjs/data/",
+    label: "EmulatorJS",
+    manifestPath: "emulatorjs/manifest.json",
+    namePrefix: "",
+    version: emulatorJsVersion,
+  };
+  const players: PlayerSource[] = [emulatorJsPlayer, ...extraPlayers];
+  const playersVersion = players.map((player) => player.version).join("+");
   const emulatorJsRevision = emulatorJsRevisionOf(emulatorJsVersion, emulatorJsFiles);
-  const emulatorJsAssetUrl = (path: string) =>
-    new URL(`emulatorjs/data/${path.split("/").map(encodeURIComponent).join("/")}`, scope).href;
-  const expectedEmulatorJsSha256 = (path: string, manifestSha256?: string) => emulatorJsFiles?.[path] ?? manifestSha256;
-  const isStoredManifestCurrent = (manifest: EmulatorJsManifest, stored: Response) => {
-    if (manifest.version !== emulatorJsVersion) return false;
-    if (!emulatorJsFiles || Object.keys(emulatorJsFiles).length === 0) return true;
+  // The completion marker holds every player's revision, so updating any player checks its files again.
+  const playersRevision = [emulatorJsRevision, ...extraPlayers.map((player) => player.version)].join("+");
+  const emulatorJsMarkerUrl = new URL(EMULATORJS_COMPLETE_MARKER_PATH, scope).href;
+  const playerAssetUrl = (player: PlayerSource, path: string) =>
+    new URL(`${player.assetBase}${path.split("/").map(encodeURIComponent).join("/")}`, scope).href;
+  /** The stamp a player's cached file must carry: EmulatorJS's SHA-256, or another player's whole version. */
+  const fileStampOf = (player: PlayerSource, path: string, manifestSha256?: string) =>
+    player === emulatorJsPlayer ? (emulatorJsFiles?.[path] ?? manifestSha256) : player.version;
+  const isStoredManifestCurrent = (player: PlayerSource, manifest: EmulatorJsManifest, stored: Response) => {
+    if (manifest.version !== player.version) return false;
+    if (player !== emulatorJsPlayer || !emulatorJsFiles || Object.keys(emulatorJsFiles).length === 0) return true;
     const storedRevision = stored.headers.get(EMULATORJS_SHA256_HEADER);
     if (storedRevision) return storedRevision === emulatorJsRevision;
     const manifestMap = Object.fromEntries(
@@ -343,7 +384,7 @@ const createOfflineWarmup = ({
     return emulatorJsRevisionOf(manifest.version, manifestMap) === emulatorJsRevision;
   };
 
-  let manifestPromise: Promise<EmulatorJsManifest> | null = null;
+  let manifestPromise: Promise<PlayerFiles> | null = null;
   // Queue of incomplete units in download order. Rebuilt from cache contents
   // after a worker restart; bumps reorder it in place.
   let queue: WarmupUnit[] | null = null;
@@ -354,27 +395,45 @@ const createOfflineWarmup = ({
   // group attempt's failure budget before the packs behind them are tried.
   const failedPackUrls = new Set<string>();
 
-  const loadEmulatorJsManifest = (): Promise<EmulatorJsManifest> => {
+  const loadPlayerManifest = async (player: PlayerSource): Promise<EmulatorJsManifest> => {
+    const manifestUrl = new URL(player.manifestPath, scope).href;
+    const cache = await caches.open(emulatorJsCacheName);
+    const stored = await cache.match(manifestUrl);
+    if (stored) {
+      const manifest = parseEmulatorJsManifest(await stored.json(), player.label);
+      if (isStoredManifestCurrent(player, manifest, stored)) return manifest;
+    }
+    if (policy && !(await policy.isEnabled())) throw new Error("Offline copy is disabled");
+    const generation = policy?.token();
+    const response = await fetchForWarmup(manifestUrl);
+    if (!response.ok) throw new Error(`${player.label} manifest request failed with HTTP ${response.status}`);
+    const manifest = parseEmulatorJsManifest(await response.json(), player.label);
+    if (manifest.version !== player.version)
+      throw new Error(`${player.label} manifest version does not match this worker`);
+    const manifestResponse = withEmulatorJsSha256(
+      Response.json(manifest),
+      player === emulatorJsPlayer ? emulatorJsRevision : player.version,
+    );
+    if (policy) await policy.write(() => cache.put(manifestUrl, manifestResponse), generation);
+    else await cache.put(manifestUrl, manifestResponse);
+    return manifest;
+  };
+
+  const loadPlayerFiles = (): Promise<PlayerFiles> => {
     if (!manifestPromise) {
-      const pending = (async () => {
-        const cache = await caches.open(emulatorJsCacheName);
-        const stored = await cache.match(emulatorJsManifestUrl);
-        if (stored) {
-          const manifest = parseEmulatorJsManifest(await stored.json());
-          if (isStoredManifestCurrent(manifest, stored)) return manifest;
-        }
-        if (policy && !(await policy.isEnabled())) throw new Error("Offline copy is disabled");
-        const generation = policy?.token();
-        const response = await fetchForWarmup(emulatorJsManifestUrl);
-        if (!response.ok) throw new Error(`EmulatorJS manifest request failed with HTTP ${response.status}`);
-        const manifest = parseEmulatorJsManifest(await response.json());
-        if (manifest.version !== emulatorJsVersion)
-          throw new Error("EmulatorJS manifest version does not match this worker");
-        const manifestResponse = withEmulatorJsSha256(Response.json(manifest), emulatorJsRevision);
-        if (policy) await policy.write(() => cache.put(emulatorJsManifestUrl, manifestResponse), generation);
-        else await cache.put(emulatorJsManifestUrl, manifestResponse);
-        return manifest;
-      })();
+      const pending = Promise.all(
+        players.map(async (player) => ({ manifest: await loadPlayerManifest(player), player })),
+      ).then((loaded) => ({
+        files: loaded.flatMap(({ manifest, player }) =>
+          manifest.files.map((file) => ({
+            ...file,
+            path: `${player.namePrefix}${file.path}`,
+            sha256: fileStampOf(player, file.path, file.sha256),
+            url: playerAssetUrl(player, file.path),
+          })),
+        ),
+        version: playersVersion,
+      }));
       const tracked = pending.catch((error) => {
         if (manifestPromise === tracked) manifestPromise = null;
         throw error;
@@ -446,14 +505,14 @@ const createOfflineWarmup = ({
   };
 
   const isEmulatorJsComplete = async (cache: Cache) =>
-    (await (await cache.match(emulatorJsMarkerUrl))?.text()) === emulatorJsRevision;
+    (await (await cache.match(emulatorJsMarkerUrl))?.text()) === playersRevision;
 
   /** Size and count of the emulatorjs manifest files already in the cache. */
-  const cachedEmulatorJsState = (cachedUrls: ReadonlySet<string>, manifest: EmulatorJsManifest) => {
+  const cachedEmulatorJsState = (cachedUrls: ReadonlySet<string>, manifest: PlayerFiles) => {
     let bytes = 0;
     let files = 0;
     for (const file of manifest.files) {
-      if (cachedUrls.has(emulatorJsAssetUrl(file.path))) {
+      if (cachedUrls.has(file.url)) {
         bytes += installWeight(file) ?? 0;
         files += 1;
       }
@@ -499,13 +558,14 @@ const createOfflineWarmup = ({
       if (!installedGroups[index] && isGroupWanted(group, wanted)) units.push({ kind: "identify-group", group });
     }
     if (!emulatorJsReady) {
-      const [manifest, cachedUrls] = await Promise.all([loadEmulatorJsManifest(), cachedRequestUrls(emulatorJsCache)]);
+      const [manifest, cachedUrls] = await Promise.all([loadPlayerFiles(), cachedRequestUrls(emulatorJsCache)]);
       for (const file of manifest.files) {
-        if (!cachedUrls.has(emulatorJsAssetUrl(file.path))) {
+        if (!cachedUrls.has(file.url)) {
           units.push({
             kind: "emulatorjs-file",
             path: file.path,
-            sha256: expectedEmulatorJsSha256(file.path, file.sha256),
+            sha256: file.sha256,
+            url: file.url,
             sizeBytes: file.sizeBytes,
             transferSizeBytes: file.transferSizeBytes,
           });
@@ -593,11 +653,11 @@ const createOfflineWarmup = ({
       }
     }
     try {
-      const manifest = await loadEmulatorJsManifest();
+      const manifest = await loadPlayerFiles();
       const manifestBytes = manifest.files.reduce((sum, file) => sum + (installWeight(file) ?? 0), 0);
       for (const file of manifest.files) {
-        const url = emulatorJsAssetUrl(file.path);
-        if (emulatorJsReady || cachedEmulatorJsUrls.has(url)) measureTransfer(emulatorJsCache, url, file.sizeBytes);
+        if (emulatorJsReady || cachedEmulatorJsUrls.has(file.url))
+          measureTransfer(emulatorJsCache, file.url, file.sizeBytes);
       }
       totalBytes += manifestBytes;
       totalFiles += manifest.files.length;
@@ -808,8 +868,7 @@ const createOfflineWarmup = ({
     if (policy && !(await policy.isEnabled())) return false;
     const generation = policy?.token();
     const cache = await caches.open(emulatorJsCacheName);
-    const url = emulatorJsAssetUrl(unit.path);
-    const expectedSha256 = expectedEmulatorJsSha256(unit.path, unit.sha256);
+    const { sha256: expectedSha256, url } = unit;
     const existing = await cache.match(url);
     if (existing && (!expectedSha256 || existing.headers.get(EMULATORJS_SHA256_HEADER) === expectedSha256)) {
       onBytes?.(installWeight(unit) ?? 0);
@@ -835,15 +894,15 @@ const createOfflineWarmup = ({
     if (queue?.some((unit) => unit.kind === "emulatorjs-file")) return;
     const cache = await caches.open(emulatorJsCacheName);
     if (await isEmulatorJsComplete(cache)) return;
-    const manifest = await loadEmulatorJsManifest();
+    const manifest = await loadPlayerFiles();
     const cachedUrls = await cachedRequestUrls(cache);
     for (const file of manifest.files) {
-      if (!cachedUrls.has(emulatorJsAssetUrl(file.path))) return;
+      if (!cachedUrls.has(file.url)) return;
     }
-    const marker = new Response(emulatorJsRevision, { headers: { "content-type": "text/plain" } });
+    const marker = new Response(playersRevision, { headers: { "content-type": "text/plain" } });
     if (policy) await policy.write(() => cache.put(emulatorJsMarkerUrl, marker), generation);
     else await cache.put(emulatorJsMarkerUrl, marker);
-    log("emulatorjs warm-up complete", { version: emulatorJsVersion });
+    log("emulatorjs warm-up complete", { version: playersVersion });
   };
 
   /** Download callbacks credit cached files through onBytes. Interim math MUST
@@ -853,8 +912,7 @@ const createOfflineWarmup = ({
     if (units.some((unit) => unit.kind === "emulatorjs-file")) {
       const cachedUrls = await cachedRequestUrls(await caches.open(emulatorJsCacheName));
       for (const unit of units) {
-        if (unit.kind === "emulatorjs-file" && cachedUrls.has(emulatorJsAssetUrl(unit.path)))
-          total += installWeight(unit) ?? 0;
+        if (unit.kind === "emulatorjs-file" && cachedUrls.has(unit.url)) total += installWeight(unit) ?? 0;
       }
     }
     for (const unit of units) {

@@ -122,6 +122,7 @@ const APP_SCOPE = `${APP_ORIGIN}/`;
 const BUILD_TOKEN = "build-token-1";
 const SW_HREF = `${APP_ORIGIN}/rom-weaver-service-worker.js?build=${BUILD_TOKEN}`;
 const EMULATORJS_VERSION = "4.2.3";
+const TAB_STATION_TOO_VERSION = "0123456789abcdef0123456789abcdef01234567";
 const PRECACHE_NAME = "precache-rom-weaver";
 const RUNTIME_CACHE_NAME = `precache-rom-weaver-runtime-${BUILD_TOKEN}`;
 const EMULATORJS_CACHE_NAME = "precache-rom-weaver-emulatorjs";
@@ -374,6 +375,7 @@ const loadWorker = async (
   vi.stubGlobal("fetch", fetchStub.stub);
   vi.stubGlobal("__EMULATORJS_FILES__", options.emulatorJsFiles ?? {});
   vi.stubGlobal("__EMULATORJS_VERSION__", EMULATORJS_VERSION);
+  vi.stubGlobal("__TAB_STATION_TOO_VERSION__", TAB_STATION_TOO_VERSION);
   // The test build defines the real list as a global, so fail-closed needs an explicit undefined.
   if (options.omitRedirectList) vi.stubGlobal("__REDIRECT_SOURCE_PATHS__", undefined);
   else if (options.redirectSourcePaths) vi.stubGlobal("__REDIRECT_SOURCE_PATHS__", options.redirectSourcePaths);
@@ -2159,6 +2161,27 @@ describe("EmulatorJS route", () => {
     expect(matches(new Request(`${APP_ORIGIN}/emulatorjs/data/core.wasm`))).toBe(true);
     expect(matches(new Request(`${APP_ORIGIN}/emulatorjs/other.js`))).toBe(false);
     expect(matches(new Request("https://other.test/emulatorjs/data/core.wasm"))).toBe(false);
+    expect(matches(new Request(`${APP_ORIGIN}/tabstationtoo/index.html?embed=1`))).toBe(true);
+    expect(matches(new Request("https://other.test/tabstationtoo/app.js"))).toBe(false);
+  });
+
+  it("stores the PS2 player's files without their query and serves them for any query", async () => {
+    const harness = await loadWorker();
+    const firstPlay = `${APP_ORIGIN}/tabstationtoo/index.html?embed=1&disc=blob%3Afirst`;
+    harness.fetchStub.handlers.set(firstPlay, () => new Response("player", { status: 200 }));
+
+    await routed(harness, harness.emulatorJsRoute, new Request(firstPlay));
+    const response = await routed(
+      harness,
+      harness.emulatorJsRoute,
+      new Request(`${APP_ORIGIN}/tabstationtoo/index.html?embed=1&disc=blob%3Asecond`),
+    );
+
+    await expect(response.text()).resolves.toBe("player");
+    expect(harness.fetchStub.calls).toHaveLength(1);
+    expect([...(harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.entries.keys() ?? [])]).toEqual([
+      `${APP_ORIGIN}/tabstationtoo/index.html`,
+    ]);
   });
 
   it("serves a cached EmulatorJS asset without touching the network", async () => {
@@ -2284,6 +2307,25 @@ describe("EmulatorJS route", () => {
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`)).toBeDefined();
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`)).toBeUndefined();
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/removed-wasm.data`)).toBeUndefined();
+  });
+
+  it("removes the PS2 player's files on activate when its version changed", async () => {
+    const stamped = (version: string) =>
+      new Response("player", { headers: { "x-rom-weaver-emulatorjs-sha256": version }, status: 200 });
+    const harness = await loadWorker({
+      emulatorJsFiles: { "cores/fceumm-thread-wasm.data": "same-hash" },
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+        await cache.put(`${APP_ORIGIN}/tabstationtoo/current.js`, stamped(TAB_STATION_TOO_VERSION));
+        await cache.put(`${APP_ORIGIN}/tabstationtoo/stale.js`, stamped("old-version"));
+      },
+    });
+
+    await dispatch(harness.scope, "activate");
+
+    const cache = harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME);
+    expect(await cache?.match(`${APP_ORIGIN}/tabstationtoo/current.js`)).toBeDefined();
+    expect(await cache?.match(`${APP_ORIGIN}/tabstationtoo/stale.js`)).toBeUndefined();
   });
 });
 

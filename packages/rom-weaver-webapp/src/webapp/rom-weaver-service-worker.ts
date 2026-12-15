@@ -44,6 +44,7 @@ import { createServiceWorkerCachePolicy, findStaleServiceWorkerCaches } from "./
 
 declare const __EMULATORJS_FILES__: Readonly<Record<string, string>> | undefined;
 declare const __EMULATORJS_VERSION__: string;
+declare const __TAB_STATION_TOO_VERSION__: string;
 // Paths the host redirects (from `_redirects`); the build injects them.
 declare const __REDIRECT_SOURCE_PATHS__: string[];
 declare const __IDENTIFY_OPTIONAL_PACK_GROUPS__: Array<{
@@ -96,6 +97,8 @@ const EMULATORJS_FILES: Readonly<Record<string, string>> =
 const EMULATORJS_CACHE_PREFIX = `${MANAGED_CACHE_PREFIX}emulatorjs-`;
 const EMULATORJS_CACHE_NAME = `${MANAGED_CACHE_PREFIX}emulatorjs`;
 const EMULATORJS_REVISION = emulatorJsRevisionOf(__EMULATORJS_VERSION__, EMULATORJS_FILES);
+// One cache holds both players' files, and its completion marker names both, so a new version of either is noticed.
+const PLAYERS_REVISION = `${EMULATORJS_REVISION}+${__TAB_STATION_TOO_VERSION__}`;
 const IDENTIFY_OPTIONAL_CACHE_NAME = `${MANAGED_CACHE_PREFIX}identify-optional`;
 const DEFERRED_CACHE_NAME = `${MANAGED_CACHE_PREFIX}app-deferred`;
 const OUTGOING_BUILD_CACHE_NAME = `${MANAGED_CACHE_PREFIX}outgoing-build`;
@@ -287,11 +290,16 @@ const getAppBasePath = () => {
 const APP_BASE_PATH = getAppBasePath().replace(/\/?$/, "/");
 const EMULATORJS_MANIFEST_PATH = `${APP_BASE_PATH}emulatorjs/manifest.json`;
 const EMULATORJS_DATA_PATH_PREFIX = `${APP_BASE_PATH}emulatorjs/data/`;
+const TAB_STATION_TOO_PATH_PREFIX = `${APP_BASE_PATH}tabstationtoo/`;
+
+const isTabStationTooPath = (url: URL) => url.pathname.startsWith(TAB_STATION_TOO_PATH_PREFIX);
 
 const isEmulatorJsAssetRequest = (request: Request, url: URL) =>
   request.method === "GET" &&
   isSameOriginRequest(url) &&
-  (url.pathname === EMULATORJS_MANIFEST_PATH || url.pathname.startsWith(EMULATORJS_DATA_PATH_PREFIX));
+  (url.pathname === EMULATORJS_MANIFEST_PATH ||
+    url.pathname.startsWith(EMULATORJS_DATA_PATH_PREFIX) ||
+    isTabStationTooPath(url));
 
 const isManifestRequest = (request: Request, url: URL) =>
   request.destination === "manifest" || MANIFEST_PATH_REGEX.test(url.pathname);
@@ -934,6 +942,7 @@ const emulatorJsRelativePath = (pathname: string): string | null => {
 
 const expectedEmulatorJsStamp = (pathname: string): string | undefined => {
   if (pathname === EMULATORJS_MANIFEST_PATH) return EMULATORJS_REVISION;
+  if (pathname.startsWith(TAB_STATION_TOO_PATH_PREFIX)) return __TAB_STATION_TOO_VERSION__;
   const relativePath = emulatorJsRelativePath(pathname);
   return relativePath ? EMULATORJS_FILES[relativePath] : undefined;
 };
@@ -945,7 +954,10 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
   const generation = offlineCopyPolicy.token();
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
   const expectedStamp = expectedEmulatorJsStamp(url.pathname);
-  const cachedResponse = await cache.match(request);
+  // The Test page frames the PS2 player with a query that differs on every play, so its files are
+  // stored and found without one.
+  const cacheKey = isTabStationTooPath(url) ? `${url.origin}${url.pathname}` : request;
+  const cachedResponse = await cache.match(cacheKey);
   if (cachedResponse && (!expectedStamp || cachedResponse.headers.get(EMULATORJS_SHA256_HEADER) === expectedStamp)) {
     return withCrossOriginIsolationHeaders(cachedResponse, credentialless) || cachedResponse;
   }
@@ -957,7 +969,7 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
         async () =>
           cacheWithDownloadLog(
             cache,
-            request,
+            cacheKey,
             withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
             logServiceWorker,
           ),
@@ -968,7 +980,7 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
 };
 
-/** Remove only EmulatorJS cache entries whose SHA-256 changed or that were removed from the lockfile. */
+/** Remove only the player cache entries whose stamp changed or that were removed from the lockfile. */
 const cleanEmulatorJsCache = async () => {
   if (Object.keys(EMULATORJS_FILES).length === 0) return;
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
@@ -978,7 +990,7 @@ const cleanEmulatorJsCache = async () => {
     const url = new URL(request.url);
     if (request.url === markerUrl) {
       const stored = await cache.match(request);
-      if ((await stored?.text()) !== EMULATORJS_REVISION) {
+      if ((await stored?.text()) !== PLAYERS_REVISION) {
         await cache.delete(request);
         removed += 1;
       }
@@ -987,6 +999,14 @@ const cleanEmulatorJsCache = async () => {
     if (url.pathname === EMULATORJS_MANIFEST_PATH) {
       const stored = await cache.match(request);
       if (stored?.headers.get(EMULATORJS_SHA256_HEADER) !== EMULATORJS_REVISION) {
+        await cache.delete(request);
+        removed += 1;
+      }
+      continue;
+    }
+    if (isTabStationTooPath(url)) {
+      const stored = await cache.match(request);
+      if (stored?.headers.get(EMULATORJS_SHA256_HEADER) !== __TAB_STATION_TOO_VERSION__) {
         await cache.delete(request);
         removed += 1;
       }
@@ -1263,6 +1283,15 @@ const offlineWarmup = createOfflineWarmup({
   emulatorJsCacheName: EMULATORJS_CACHE_NAME,
   emulatorJsFiles: EMULATORJS_FILES,
   emulatorJsVersion: __EMULATORJS_VERSION__,
+  extraPlayers: [
+    {
+      assetBase: "tabstationtoo/",
+      label: "TabStationToo",
+      manifestPath: "tabstationtoo/manifest.json",
+      namePrefix: "tabstationtoo/",
+      version: __TAB_STATION_TOO_VERSION__,
+    },
+  ],
   fetchForWarmup,
   // On-demand pack serves and settings-triggered installs block a waiting
   // user, so they fetch without the low-priority hint.
