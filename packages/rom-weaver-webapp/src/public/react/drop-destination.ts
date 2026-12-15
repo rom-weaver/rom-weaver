@@ -238,30 +238,45 @@ const planConversionDestination = async (
   return destination;
 };
 
+/** Every tool a guide's picker can open: the disc conversions, plus checksum, identify, and trim. */
+type GuideDestination = ConversionDestination | "checksum" | "identify" | "trim";
+
+/** The files a guide takes when it is not a disc conversion: a name pattern, and whether it takes just one. */
+type GuideFiles = { names: RegExp; single: boolean };
+
 type RoutedDrop = {
   conversion: ConversionDestination | null;
   entries: DropEntry[];
   /** Whether any workflow can take the files; false leaves nothing to offer. */
   hasDestination: boolean;
   /** The workflow to open without asking, when the files leave no question. */
-  openView: DropDestination | ConversionDestination | null;
+  openView: DropDestination | GuideDestination | null;
 };
 
+const fitsGuideFiles = (files: readonly File[], { names, single }: GuideFiles) =>
+  files.length > 0 && (!single || files.length === 1) && files.every((file) => names.test(file.name));
+
 /**
- * Decides a landing-page or guide drop. `guideDestination` is the tool that guide converts for.
- * Files that convert there open it without asking. Any other disc conversion adds a Convert choice,
- * so it is never opened directly.
+ * Decides a landing-page or guide drop. `guideDestination` is the tool that guide serves.
+ * A conversion guide opens it for files that convert there. A guide with `guideFiles` opens it
+ * when every file name fits. Any other disc conversion adds a Convert choice, so it is never
+ * opened directly.
  */
 const planRoutedDrop = async (
   files: readonly File[],
-  guideDestination?: ConversionDestination,
+  guideDestination?: GuideDestination,
+  guideFiles?: GuideFiles,
 ): Promise<RoutedDrop> => {
+  // Names settle a guide with `guideFiles`, so the files are never read (an archive would be listed).
+  if (guideDestination && guideFiles && fitsGuideFiles(files, guideFiles)) {
+    return { conversion: null, entries: [], hasDestination: true, openView: guideDestination };
+  }
   const entries = await readDropEntries(files);
   const conversion = await planConversionDestination(files);
   const { destinations } = planDropDestinations(countDropEntries(entries));
   const [only] = destinations;
   const hasDestination = destinations.length > 0;
-  if (guideDestination && conversion === guideDestination) {
+  if (guideDestination && !guideFiles && conversion === guideDestination) {
     return { conversion, entries, hasDestination, openView: guideDestination };
   }
   const isUsableOnly =
@@ -278,6 +293,8 @@ export {
   planConversionDestination,
   planRoutedDrop,
   type ConversionDestination,
+  type GuideDestination,
+  type GuideFiles,
   isEmulatorSaveExportName,
   isSaveFileName,
   isUsableDropFile,

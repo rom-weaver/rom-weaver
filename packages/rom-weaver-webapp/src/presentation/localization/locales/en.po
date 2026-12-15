@@ -1695,6 +1695,11 @@ msgstr "Choose a name and a format. The ROM's own format, such as .nes, download
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseNintendo3dsFile"
+msgstr "Choose a Nintendo 3DS file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.replaceHelp"
 msgstr "Choose a patch file or archive to replace this patch."
 
@@ -1702,6 +1707,11 @@ msgstr "Choose a patch file or archive to replace this patch."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseProfile"
 msgstr "Choose a profile"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseRomToTrim"
+msgstr "Choose a ROM to trim"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1717,6 +1727,21 @@ msgstr "Choose a supported save to inspect its fields."
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.choose.system"
 msgstr "Choose a system above."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseZ3dsFile"
+msgstr "Choose a Z3DS file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseArchive"
+msgstr "Choose an archive or disc image"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseIso"
+msgstr "Choose an ISO file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1752,6 +1777,11 @@ msgstr "Choose decimal or binary units for file sizes."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.homeChoose"
 msgstr "Choose files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseChecksumFiles"
+msgstr "Choose files to checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1792,6 +1822,11 @@ msgstr "Choose Patches & cheats above the file picker to build from ordered chan
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseRomTest"
 msgstr "Choose ROM and test"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseRoms"
+msgstr "Choose ROMs or archives"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

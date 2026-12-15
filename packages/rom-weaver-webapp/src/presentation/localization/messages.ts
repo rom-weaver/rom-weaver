@@ -2505,6 +2505,13 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.related.applyTool": msg({ id: "ui.related.applyTool", message: "Apply tool" }),
   "ui.docs.tools": msg({ id: "ui.docs.tools", message: "Tools for this guide" }),
+  "ui.docs.chooseArchive": msg({ id: "ui.docs.chooseArchive", message: "Choose an archive or disc image" }),
+  "ui.docs.chooseChecksumFiles": msg({ id: "ui.docs.chooseChecksumFiles", message: "Choose files to checksum" }),
+  "ui.docs.chooseIso": msg({ id: "ui.docs.chooseIso", message: "Choose an ISO file" }),
+  "ui.docs.chooseNintendo3dsFile": msg({ id: "ui.docs.chooseNintendo3dsFile", message: "Choose a Nintendo 3DS file" }),
+  "ui.docs.chooseRomToTrim": msg({ id: "ui.docs.chooseRomToTrim", message: "Choose a ROM to trim" }),
+  "ui.docs.chooseRoms": msg({ id: "ui.docs.chooseRoms", message: "Choose ROMs or archives" }),
+  "ui.docs.chooseZ3dsFile": msg({ id: "ui.docs.chooseZ3dsFile", message: "Choose a Z3DS file" }),
   "ui.docs.chooseCompressedDisc": msg({ id: "ui.docs.chooseCompressedDisc", message: "Choose a CHD or RVZ file" }),
   "ui.docs.chooseDiscImage": msg({ id: "ui.docs.chooseDiscImage", message: "Choose an ISO or CUE/BIN disc" }),
   "ui.docs.convertPickHint": msg({

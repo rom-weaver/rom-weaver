@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { fireEvent, render } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { DocsConvertPicker } from "../../src/webapp/components/docs-convert-picker.tsx";
 
@@ -17,10 +17,35 @@ describe("DocsConvertPicker", () => {
     ["docs/extract-chd", ".chd,.rvz", "Choose a CHD or RVZ file"],
     ["docs/convert-rvz-to-iso", ".chd,.rvz", "Choose a CHD or RVZ file"],
     ["docs/convert-to-chd", ".iso,.cue,.bin", "Choose an ISO or CUE/BIN disc"],
+    ["docs/convert-to-rvz", ".gcm,.iso,.wbfs", "Choose an ISO file"],
+    ["docs/extract-z3ds", ".z3ds,.z3dsx,.zcci,.zcia,.zcxi", "Choose a Z3DS file"],
   ])("offers a labelled picker on %s", (slug, accept, label) => {
     const { container } = renderPicker(slug);
     expect(container.querySelector("label")?.textContent).toContain(label);
     expect(container.querySelector("input[type=file]")?.getAttribute("accept")).toBe(accept);
+  });
+
+  it.each([
+    "docs/trim-roms-browser",
+    "docs/identify-roms-browser",
+    "docs/checksum-roms-browser",
+    "docs/extract-files-browser",
+  ])("takes any file on the %s tool guide", (slug) => {
+    const { container } = renderPicker(slug);
+    expect(container.querySelector("input[type=file]")?.hasAttribute("accept")).toBe(false);
+  });
+
+  it("offers every file to mobile Safari, which ignores extension-only lists", async () => {
+    const agent = vi.spyOn(window.navigator, "userAgent", "get");
+    agent.mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    );
+    try {
+      const { container } = renderPicker("docs/convert-to-rvz");
+      await waitFor(() => expect(container.querySelector("input[type=file]")?.hasAttribute("accept")).toBe(false));
+    } finally {
+      agent.mockRestore();
+    }
   });
 
   it("stays out of related-strip, whose stylesheet hides a strip with no tool links", () => {

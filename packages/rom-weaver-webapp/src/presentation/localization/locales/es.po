@@ -1695,6 +1695,11 @@ msgstr "Elige un nombre y un formato. El formato propio de la ROM, como .nes, de
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseNintendo3dsFile"
+msgstr "Elegir un archivo de Nintendo 3DS"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.replaceHelp"
 msgstr "Elige un archivo de parche o un archivo comprimido para reemplazar este parche."
 
@@ -1702,6 +1707,11 @@ msgstr "Elige un archivo de parche o un archivo comprimido para reemplazar este 
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseProfile"
 msgstr "Elige un perfil"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseRomToTrim"
+msgstr "Elegir una ROM para recortar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1717,6 +1727,21 @@ msgstr "Elige una partida compatible para inspeccionar sus campos."
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.choose.system"
 msgstr "Elige un sistema arriba."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseZ3dsFile"
+msgstr "Elegir un archivo Z3DS"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseArchive"
+msgstr "Elegir un archivo comprimido o imagen de disco"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseIso"
+msgstr "Elegir un archivo ISO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1752,6 +1777,11 @@ msgstr "Elige unidades decimales o binarias para los tamaños de archivo."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.homeChoose"
 msgstr "Elegir archivos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseChecksumFiles"
+msgstr "Elegir archivos para calcular su suma de verificación"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1792,6 +1822,11 @@ msgstr "Elige Parches y trucos encima del selector de archivos para combinar cam
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseRomTest"
 msgstr "Elegir ROM y probar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseRoms"
+msgstr "Elegir ROMs o archivos comprimidos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
