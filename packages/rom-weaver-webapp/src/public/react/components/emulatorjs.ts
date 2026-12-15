@@ -179,7 +179,7 @@ const CORE_BIOS_PATHS: Readonly<Record<string, string>> = {
 // Dolphin needs its system folder (fonts, game settings, shaders). The sha256
 // pins the URL as it does for the Saturn BIOS, and matches vendor/emulatorjs.lock.json.
 const DOLPHIN_SYSTEM_ZIP_PATH =
-  "emulatorjs/data/dolphin/dolphin-sys.zip?sha256=df65705fd9e3ff9a60c4244dcf2951a8661c9b470ff776eaa9bca67010059c95";
+  "emulatorjs/data/dolphin/dolphin-sys.zip?sha256=27e5f965dbe3bbc7a5b503e53ae1fc5d73856289cd33932dffa0f9c397694d92";
 
 const FDS_BIOS_PATH = "emulatorjs/bios/disksys.rom";
 
