@@ -22,8 +22,8 @@
 /* Hero */
 .rw-app .home-hero {
   display: grid;
-  grid-template-areas: "copy" "loom";
-  gap: 28px;
+  grid-template-areas: "title" "copy" "loom";
+  gap: 14px;
   padding-block: 22px 32px;
 }
 .rw-app .home-hero-copy {
@@ -33,6 +33,7 @@
   align-content: start;
 }
 .rw-app .home-hero h1 {
+  grid-area: title;
   font-size: 31px;
   font-weight: 800;
   line-height: 1.06;
@@ -107,6 +108,7 @@
   grid-area: loom;
   gap: 12px;
   min-width: 0;
+  margin-top: 14px;
   container: home-loom / inline-size;
 }
 .rw-app .home-loom-frame {
@@ -696,15 +698,19 @@
 }
 @container home-page (min-width: 760px) {
   .rw-app .home-hero {
-    grid-template-areas: "copy loom";
+    grid-template-areas: "title title" "copy loom";
     grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-    gap: 0 56px;
+    gap: 24px 56px;
     align-items: center;
     padding-block: 40px 56px;
   }
+  .rw-app .home-loom {
+    margin-top: 0;
+  }
   .rw-app .home-hero h1 {
-    font-size: clamp(36px, 4.6cqi, 52px);
-    line-height: 1.02;
+    font-size: clamp(36px, 5.2cqi, 60px);
+    line-height: 1.04;
+    text-wrap: wrap;
   }
   .rw-app .home-lede {
     font-size: 1.0625rem;
