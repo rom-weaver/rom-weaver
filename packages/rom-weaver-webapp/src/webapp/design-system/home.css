@@ -537,6 +537,11 @@
   font-size: 0.84rem;
   color: var(--ink-3);
 }
+.rw-app .home-guides a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
 .rw-app .home-routes-more {
   margin-top: 10px;
   font-size: 0.84rem;
@@ -544,8 +549,6 @@
 }
 @media (pointer: coarse) {
   .rw-app .home-guides a {
-    display: inline-flex;
-    align-items: center;
     min-height: 44px;
   }
 }
