@@ -1093,7 +1093,8 @@
           "revision": "bffbb610cfea643b98e87658b9058382f7522807",
           "url": "https://github.com/zyantific/zydis/archive/bffbb610cfea643b98e87658b9058382f7522807.tar.gz",
           "archive": "zydis-bffbb610cfea643b98e87658b9058382f7522807.tar.gz",
-          "sha256": "0c884f6b9fa6699dd3db580a00753d893b1a9e3e4970300da276d0e24238e23b"
+          "sha256": "0c884f6b9fa6699dd3db580a00753d893b1a9e3e4970300da276d0e24238e23b",
+          "exclude": ["subprojects"]
         },
         {
           "path": "externals/dynarmic/externals/zydis/dependencies/zycore",
@@ -1156,7 +1157,8 @@
           "revision": "d52e355daa09f17ce64819122cb067b8a2ee0d4b",
           "url": "https://github.com/libusb/libusb/archive/d52e355daa09f17ce64819122cb067b8a2ee0d4b.tar.gz",
           "archive": "libusb-d52e355daa09f17ce64819122cb067b8a2ee0d4b.tar.gz",
-          "sha256": "e6b96139db92ab8d4c9f2ea7b806c6f8dfd418279188ba2d58aa8b1820d66775"
+          "sha256": "e6b96139db92ab8d4c9f2ea7b806c6f8dfd418279188ba2d58aa8b1820d66775",
+          "exclude": ["README.md"]
         },
         {
           "path": "externals/libyuv",
@@ -1205,7 +1207,8 @@
           "revision": "5d249570393f7a37e037abf22cd6012a4cc56a71",
           "url": "https://github.com/libsdl-org/SDL/archive/5d249570393f7a37e037abf22cd6012a4cc56a71.tar.gz",
           "archive": "SDL-5d249570393f7a37e037abf22cd6012a4cc56a71.tar.gz",
-          "sha256": "10f1194f8d2e4a73ca1c7c553b3189d0b68ab9ef3544e8d2a268e4429456b373"
+          "sha256": "10f1194f8d2e4a73ca1c7c553b3189d0b68ab9ef3544e8d2a268e4429456b373",
+          "exclude": ["android-project-ant/AndroidManifest.xml", "android-project-ant/src"]
         },
         {
           "path": "externals/sirit/sirit",
@@ -1226,7 +1229,8 @@
           "revision": "9ef8458d8561d9471dd20e9619e3be4cfe564796",
           "url": "https://github.com/azahar-emu/soundtouch/archive/9ef8458d8561d9471dd20e9619e3be4cfe564796.tar.gz",
           "archive": "soundtouch-9ef8458d8561d9471dd20e9619e3be4cfe564796.tar.gz",
-          "sha256": "941263a686b8ead9c1be60ac20bff299eddff7bbd5025cd10d226b5979ffcfd1"
+          "sha256": "941263a686b8ead9c1be60ac20bff299eddff7bbd5025cd10d226b5979ffcfd1",
+          "exclude": ["source/SoundTouchDLL/LazarusTest/libSoundTouchDll.so"]
         },
         {
           "path": "externals/spirv-headers",
@@ -1282,7 +1286,8 @@
           "revision": "f8745da6ff1ad1e7bab384bd1f9d742439278e99",
           "url": "https://github.com/facebook/zstd/archive/f8745da6ff1ad1e7bab384bd1f9d742439278e99.tar.gz",
           "archive": "zstd-f8745da6ff1ad1e7bab384bd1f9d742439278e99.tar.gz",
-          "sha256": "4b0bd1f0cfb25e61b9103c35f27395530ff5b4c0d2513a00fd745849e85ea52c"
+          "sha256": "4b0bd1f0cfb25e61b9103c35f27395530ff5b4c0d2513a00fd745849e85ea52c",
+          "exclude": ["tests/cli-tests/bin/unzstd", "tests/cli-tests/bin/zstdcat"]
         }
       ],
       "build": [

@@ -284,6 +284,10 @@ export const coreRecipe = (core, platformName) => {
   if (core.id === "mgba" && platformName !== "linux-x64-gnu") {
     build[0].command.push("-DSKIP_LIBRARY=ON", "-DDISABLE_DEPS=ON");
   }
+  if (core.id === "azahar" && platformName === "win32-x64") {
+    // The runtime may load only Windows system DLLs, so the MinGW runtime links statically.
+    build[0].command.push("-DCMAKE_SHARED_LINKER_FLAGS=-static -static-libgcc -static-libstdc++");
+  }
   if (core.id === "mupen64plus_next" && platformName === "win32-x64") {
     build.at(-1).command.push("MSYSTEM=MINGW64");
   }
