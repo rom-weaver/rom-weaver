@@ -21,6 +21,7 @@ impl CliApp {
         };
         let probe = args.probe;
         let mut report = self.run_checksum_inner(args);
+        report = Self::require_computed_checksum(report);
         if probe {
             report = Self::apply_checksum_probe_gate(report);
         }
@@ -384,6 +385,39 @@ impl CliApp {
         }
         Self::cleanup_temp_paths(&temp_paths);
         report
+    }
+
+    /// Fails a succeeded checksum report when none of the requested hashes were computed,
+    /// promoting any recorded warning (such as why `ra` was unavailable) into the error label.
+    fn require_computed_checksum(report: OperationReport) -> OperationReport {
+        if report.status != OperationStatus::Succeeded {
+            return report;
+        }
+        let details = report.details.as_ref().and_then(Value::as_object);
+        let has_checksum = details
+            .and_then(|map| map.get("checksums"))
+            .and_then(Value::as_object)
+            .is_some_and(|checksums| !checksums.is_empty());
+        if has_checksum {
+            return report;
+        }
+        let warnings: Vec<&str> = details
+            .and_then(|map| map.get("warnings"))
+            .and_then(Value::as_array)
+            .map(|items| items.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        let message = if warnings.is_empty() {
+            "no requested checksum was computed".to_string()
+        } else {
+            warnings.join("; ")
+        };
+        OperationReport::failed(
+            report.family,
+            report.format,
+            report.stage,
+            message,
+            report.thread_execution,
+        )
     }
 
     /// `--probe` gate: a succeeded checksum whose details carry no resolved platform
