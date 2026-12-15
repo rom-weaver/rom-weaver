@@ -764,7 +764,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.outputOptions.output": msg({ id: "ui.apply.outputOptions.output", message: "Output" }),
   "ui.apply.outputOptions.title": msg({ id: "ui.apply.outputOptions.title", message: "Output options" }),
   "ui.apply.postDownload": msg({ id: "ui.apply.postDownload", message: "Download after patching" }),
-  "ui.apply.postTest": msg({ id: "ui.apply.postTest", message: "Open Test after patching" }),
+  "ui.apply.postTest": msg({ id: "ui.apply.postTest", message: "Open Play after patching" }),
   "ui.apply.tutorial.addFiles.body": msg({
     id: "ui.apply.tutorial.addFiles.body",
     message:
@@ -1193,7 +1193,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.goCreate": msg({ id: "ui.home.goCreate", message: "Create" }),
   "ui.home.goIdentify": msg({ id: "ui.home.goIdentify", message: "Identify" }),
   "ui.home.goPpfUndo": msg({ id: "ui.home.goPpfUndo", message: "PPF undo" }),
-  "ui.home.goTest": msg({ id: "ui.home.goTest", message: "Test" }),
+  "ui.home.goTest": msg({ id: "ui.home.goTest", message: "Play" }),
   "ui.home.goTrim": msg({ id: "ui.home.goTrim", message: "Trim ROMs" }),
   "ui.home.installMethod": msg({ id: "ui.home.installMethod", message: "Install method" }),
   "ui.home.patchFormats": msg({ id: "ui.home.patchFormats", message: "{count} patch formats" }),
@@ -1788,7 +1788,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.routeMixedTitle": msg({ id: "ui.drop.routeMixedTitle", message: "Where should these go?" }),
   "ui.drop.routeRomBody": msg({ id: "ui.drop.routeRomBody", message: "Patch it, or play it as it is." }),
   "ui.drop.routeRomTitle": msg({ id: "ui.drop.routeRomTitle", message: "What do you want to do with this ROM?" }),
-  "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "Test ROM" }),
+  "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "Play ROM" }),
   "ui.drop.routeWeaveBody": msg({ id: "ui.drop.routeWeaveBody", message: "Apply its patches, or edit the recipe." }),
   "ui.drop.routeWeaveTitle": msg({ id: "ui.drop.routeWeaveTitle", message: "What do you want to do with this weave?" }),
   "ui.drop.stayOn": msg({ id: "ui.drop.stayOn", message: "Stay on {page}" }),
@@ -1975,7 +1975,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.playlistGuide": msg({ id: "ui.hero.playlistGuide", message: "Read the playlist guide" }),
   "ui.hero.saveGuide": msg({ id: "ui.hero.saveGuide", message: "Read the Save Editor guide" }),
   "ui.hero.searchChecksumGuide": msg({ id: "ui.hero.searchChecksumGuide", message: "Search by checksum" }),
-  "ui.hero.testGuide": msg({ id: "ui.hero.testGuide", message: "Read the Test guide" }),
+  "ui.hero.testGuide": msg({ id: "ui.hero.testGuide", message: "Read the Play guide" }),
   "ui.hero.trimGuide": msg({ id: "ui.hero.trimGuide", message: "Read the Trim guide" }),
   "ui.hero.extractDescription": msg({
     id: "ui.hero.extractDescription",
@@ -2007,7 +2007,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.testDescription": msg({
     id: "ui.hero.testDescription",
-    message: "Use the ROM tester to play supported games in your browser. Open a ROM, ZIP, or 7z file.",
+    message: "Play local ROMs and test patched games in your browser. Open a ROM, ZIP, or 7z file.",
   }),
   "ui.hero.supportedFormats": msg({ id: "ui.hero.supportedFormats", message: "Supported formats" }),
   "ui.hero.howItWorks": msg({ id: "ui.hero.howItWorks", message: "How it works" }),
@@ -2356,7 +2356,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "A playlist lists each disc of a multi-disc game, so an emulator can change discs.",
   }),
   "ui.playlist.discFiles": msg({ id: "ui.playlist.discFiles", message: "Disc files" }),
-  "ui.about.testTitle": msg({ id: "ui.about.testTitle", message: "About the online ROM tester" }),
+  "ui.about.testTitle": msg({ id: "ui.about.testTitle", message: "About playing and testing ROMs online" }),
   "ui.about.testBody1": msg({
     id: "ui.about.testBody1",
     message:
@@ -2374,7 +2374,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.testThesis": msg({
     id: "ui.hero.testThesis",
-    message: "Test your ROM online.",
+    message: "Play and test your ROM online.",
   }),
   "ui.hero.identifyThesis": msg({
     id: "ui.hero.identifyThesis",
@@ -2542,7 +2542,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.docs.toolCompress": msg({ id: "ui.docs.toolCompress", message: "Compress and convert ROMs" }),
   "ui.docs.toolExtract": msg({ id: "ui.docs.toolExtract", message: "Extract and convert ROMs" }),
   "ui.docs.toolIdentify": msg({ id: "ui.docs.toolIdentify", message: "Identify ROMs" }),
-  "ui.docs.toolTest": msg({ id: "ui.docs.toolTest", message: "Test ROMs" }),
+  "ui.docs.toolTest": msg({ id: "ui.docs.toolTest", message: "Play ROMs" }),
   "ui.docs.toolTrim": msg({ id: "ui.docs.toolTrim", message: "Trim ROMs" }),
   "ui.docs.toolPlaylist": msg({ id: "ui.docs.toolPlaylist", message: "Make disc playlists" }),
   "ui.docs.toolSave": msg({ id: "ui.docs.toolSave", message: "Edit game saves" }),
@@ -2556,7 +2556,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.related.hintTool": msg({ id: "ui.related.hintTool", message: "Switches tab" }),
   "ui.related.kindGuide": msg({ id: "ui.related.kindGuide", message: "Guide" }),
   "ui.related.kindTool": msg({ id: "ui.related.kindTool", message: "Tool" }),
-  "ui.related.testTool": msg({ id: "ui.related.testTool", message: "Test tool" }),
+  "ui.related.testTool": msg({ id: "ui.related.testTool", message: "Play tool" }),
   "ui.related.useRomInApply": msg({ id: "ui.related.useRomInApply", message: "Use this ROM in Apply" }),
   "ui.result.download": msg({ id: "ui.result.download", message: "Download" }),
   "ui.rom.baseConflict": msg({

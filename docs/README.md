@@ -35,7 +35,7 @@ Start in the browser. No account, installation, or commercial game is needed for
 
 Prefer the terminal? Start with [Install the CLI](how-to/install-cli.md), then [your first CLI apply](tutorials/cli-first-weave.md).
 
-Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply), [Create](https://rom-weaver.com/create-rom-patch?guide=create), [Weave](https://rom-weaver.com/weave-rom-patches?guide=weave), and [Test](https://rom-weaver.com/play-rom?guide=test), plus cheat runs for [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) and [Create](https://rom-weaver.com/create-rom-patch?guide=create-cheats). Guided Apply waits for you to add files, and its **Continue** uses the practice files when you have none. [Guided practice runs](reference/guided-runs.md) lists what each run covers and where it starts.
+Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply), [Create](https://rom-weaver.com/create-rom-patch?guide=create), [Weave](https://rom-weaver.com/weave-rom-patches?guide=weave), and [Play](https://rom-weaver.com/play-rom?guide=play), plus cheat runs for [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) and [Create](https://rom-weaver.com/create-rom-patch?guide=create-cheats). Guided Apply waits for you to add files, and its **Continue** uses the practice files when you have none. [Guided practice runs](reference/guided-runs.md) lists what each run covers and where it starts.
 
 ## Choose a task
 
@@ -59,7 +59,7 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | Compress a Nintendo 3DS ROM | [Create a Z3DS file](how-to/convert-to-z3ds-browser.md) |
 | Decompress Z3DS, ZCCI, ZCXI, ZCIA, or Z3DSX | [Extract a Nintendo 3DS file](how-to/extract-z3ds-browser.md) |
 | Use cheat codes | [Add cheats](how-to/use-browser-cheats.md) |
-| Play a game or back up progress | [Test a ROM](how-to/test-roms-in-browser.md) |
+| Play a game or back up progress | [Play and test a ROM](how-to/test-roms-in-browser.md) |
 | Change saved progress | [Edit a save](how-to/edit-gen3-saves.md) or [create a fresh save](how-to/create-game-saves-browser.md) |
 | Work without an internet connection | [Set up offline use](how-to/browser-settings.md#prepare-for-offline-use) |
 | Connect an AI agent | [Use MCP and browser agents](how-to/use-mcp.md) |
@@ -110,7 +110,7 @@ Procedures for specific tasks.
 - [Trim a ROM](how-to/trim-roms-browser.md)
 - [Make an M3U playlist](how-to/make-playlist-browser.md)
 - [Undo a PPF patch](how-to/undo-ppf-browser.md)
-- [Use the online ROM tester](how-to/test-roms-in-browser.md)
+- [Play and test ROMs in the browser](how-to/test-roms-in-browser.md)
 - [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md)
 - [Edit a game save](how-to/edit-gen3-saves.md)
 - [Edit Pokémon saves](how-to/edit-pokemon-saves-browser.md)

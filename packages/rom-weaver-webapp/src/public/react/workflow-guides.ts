@@ -18,7 +18,7 @@ const WORKFLOW_GUIDES = {
   ppfUndo: { path: "docs/undo-ppf-browser", label: "ui.hero.ppfUndoGuide" },
   playlist: { path: "docs/make-playlist-browser", label: "ui.hero.playlistGuide" },
   save: { path: "docs/edit-gen3-saves", label: "ui.hero.saveGuide" },
-  test: { path: "docs/test-roms", label: "ui.hero.testGuide" },
+  test: { path: "docs/play-roms", label: "ui.hero.testGuide" },
   trim: { path: "docs/trim-roms-browser", label: "ui.hero.trimGuide" },
 } as const satisfies Record<string, WorkflowGuide>;
 

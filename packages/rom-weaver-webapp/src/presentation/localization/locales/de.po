@@ -635,6 +635,11 @@ msgstr "Über Patch-Weaves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.testTitle"
+msgstr "Über den Online-ROM-Tester"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.about"
 msgstr "Über rom-weaver, seine Lizenz und seinen Datenschutz"
 
@@ -647,11 +652,6 @@ msgstr "Über den Prüfsummenrechner"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyTitle"
 msgstr "Über den Online-ROM-Patcher"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.testTitle"
-msgstr "Über den Online-ROM-Tester"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4490,6 +4490,11 @@ msgstr "Öffne Optionen, um den Codec oder die Komprimierungsstufe zu ändern. U
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.postTest"
+msgstr "Test nach Anwenden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.openProfile"
 msgstr "Profil öffnen"
 
@@ -4502,11 +4507,6 @@ msgstr "Spielstände und Speicher öffnen"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSource"
 msgstr "Für immer Open Source"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.postTest"
-msgstr "Test nach Anwenden"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4980,6 +4980,11 @@ msgstr "Mögliche Plattformen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.goTest"
+msgstr "Testen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.play"
 msgstr "Spielen"
 
@@ -5000,6 +5005,11 @@ msgstr "Spiele eine ROM mit EmulatorJS im Browser, um zu prüfen, ob ein Spiel o
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testThesis"
+msgstr "Probiere deine ROM aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Spiel es"
 
@@ -5010,6 +5020,21 @@ msgstr "So spielen, wie es ist."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testDescription"
+msgstr "Füge eine unterstützte ROM direkt oder in einem Archiv hinzu, um das Spiel im Browser-Emulator zu testen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.routeTest"
+msgstr "ROM testen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.toolTest"
+msgstr "ROMs testen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeTestBody"
 msgstr "Spiele unterstützte Spiele in diesem Tab, bevor du etwas speicherst."
 
@@ -5017,6 +5042,11 @@ msgstr "Spiele unterstützte Spiele in diesem Tab, bevor du etwas speicherst."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestUnpatched"
 msgstr "Das ROM ungepatcht spielen. Die Patches bleiben weg."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.related.testTool"
+msgstr "Test-Tool"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5245,6 +5275,11 @@ msgstr "Lies die Identify-Anleitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testGuide"
+msgstr "Lies die Test-Anleitung"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistGuide"
 msgstr "Lies die Playlist-Anleitung"
 
@@ -5257,11 +5292,6 @@ msgstr "Lies die PPF-Undo-Anleitung"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveGuide"
 msgstr "Lies die Anleitung zum Spielstand-Editor"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testGuide"
-msgstr "Lies die Test-Anleitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6385,11 +6415,6 @@ msgstr "Technische Details"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.goTest"
-msgstr "Testen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.log.tabTest"
 msgstr "Test"
 
@@ -6405,16 +6430,6 @@ msgstr "ROM testen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.routeTest"
-msgstr "ROM testen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.docs.toolTest"
-msgstr "ROMs testen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testInRom"
 msgstr "Spielstand in ROM testen"
 
@@ -6422,16 +6437,6 @@ msgstr "Spielstand in ROM testen"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.testOriginal"
 msgstr "Diese ROM so testen, wie sie geladen ist"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.related.testTool"
-msgstr "Test-Tool"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testThesis"
-msgstr "Probiere deine ROM aus."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7202,11 +7207,6 @@ msgstr "Doppelte ROMs verwenden?"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody3"
 msgstr "Nutze es, wenn ein Emulator, ein Disc-Werkzeug oder ein Patch das unkomprimierte Image braucht. Zum Komprimieren nutze Komprimieren."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testDescription"
-msgstr "Füge eine unterstützte ROM direkt oder in einem Archiv hinzu, um das Spiel im Browser-Emulator zu testen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

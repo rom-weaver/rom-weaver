@@ -549,7 +549,7 @@ test.each([
   document.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
 
   await expect.element(page.getByRole("dialog", { name: "What do you want to do with this weave?" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: /Test ROM/ })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: /Play ROM/ })).not.toBeInTheDocument();
   await expect.poll(() => document.querySelector("#column")?.classList.contains("rw-drop-routing")).toBe(false);
   await page.getByRole("button", { name: new RegExp(destination) }).click();
 

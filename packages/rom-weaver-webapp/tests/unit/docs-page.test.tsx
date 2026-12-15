@@ -1038,7 +1038,7 @@ Fixture description.
     ["docs/id/convert-to-chd", "compress", "/compress-files", "Compress and convert ROMs"],
     ["docs/id/extract-chd", "extract", "/extract-files", "Extract and convert ROMs"],
     ["docs/pt-br/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
-    ["docs/test-roms", "test", "/play-rom", "Test ROMs"],
+    ["docs/play-roms", "test", "/play-rom", "Play ROMs"],
     ["docs/trim-roms-browser", "trim", "/trim-rom", "Trim ROMs"],
     ["docs/edit-gen3-saves", "save-editor", "/rom-save-editor", "Edit game saves"],
     ["docs/undo-ppf-browser", "ppf-undo", "/ppf-undo", "Undo PPF patches"],

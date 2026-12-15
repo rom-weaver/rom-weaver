@@ -143,8 +143,8 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     audience: "browser",
     file: "how-to/test-roms-in-browser.md",
-    label: "Test ROMs (browser)",
-    slug: "docs/test-roms",
+    label: "Play and test ROMs (browser)",
+    slug: "docs/play-roms",
   }),
   Object.freeze({
     audience: "browser",
@@ -607,7 +607,7 @@ const HOW_TO_NAVIGATION_GROUPS = Object.freeze({
   "docs/identify-roms-browser": "ROM checks",
   "docs/install": "Setup & offline",
   "docs/search-rom-checksums": "ROM checks",
-  "docs/test-roms": "ROM checks",
+  "docs/play-roms": "ROM checks",
   "docs/test-roms-cli": "ROM checks",
   "docs/trim-roms-browser": "ROM checks",
   "docs/undo-ppf-browser": "Patching & weaves",

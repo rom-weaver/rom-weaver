@@ -204,8 +204,8 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     href: "play-rom",
     icon: <Gamepad aria-hidden="true" />,
     id: "test",
-    label: "Test ROM",
-    railLabel: "Test",
+    label: "Play ROM",
+    railLabel: "Play",
   },
   {
     group: "roms",
