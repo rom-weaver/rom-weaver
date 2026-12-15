@@ -1977,13 +1977,7 @@ impl PatchApplyCommand {
                 .indices_of(id)
                 .map(Iterator::collect)
                 .unwrap_or_default();
-            *checks = bind_per_patch(
-                values,
-                indices,
-                patch_indices.len(),
-                String::new(),
-                &patch_position,
-            );
+            *checks = bind_per_patch_checks(values, indices, patch_indices.len(), &patch_position);
         }
         trace!(
             basis = ?self.patch_basis,
@@ -2176,7 +2170,7 @@ Set one input ROM rule for every patch. An individual --patch-basis can override
         arg(
             long = "patch-input-check",
             value_name = "ALGO=HEX",
-            help = "Checksum the preceding --patch expects to see going in, when the patch does not carry one (comma-separable; empty means none)"
+            help = "Checksum the preceding --patch expects to see going in, when the patch does not carry one (repeatable, comma-separable; empty means none)"
         )
     )]
     #[serde(default)]
@@ -2187,7 +2181,7 @@ Set one input ROM rule for every patch. An individual --patch-basis can override
         arg(
             long = "patch-output-check",
             value_name = "ALGO=HEX",
-            help = "Checksum the preceding --patch should produce, when the patch does not carry one (comma-separable; empty means none)"
+            help = "Checksum the preceding --patch should produce, when the patch does not carry one (repeatable, comma-separable; empty means none)"
         )
     )]
     #[serde(default)]
@@ -2223,6 +2217,33 @@ fn bind_per_patch<T: Clone>(
     if indices.len() == values.len() {
         for (occurrence, value_index) in indices.into_iter().enumerate() {
             aligned[patch_position(value_index)] = values[occurrence].clone();
+        }
+    }
+    aligned
+}
+
+/// Bind positional comma-separable check flag occurrences to their patch
+/// positions, accumulating repeated occurrences for the same `--patch` in
+/// order.
+#[cfg(not(target_arch = "wasm32"))]
+fn bind_per_patch_checks(
+    values: Vec<String>,
+    indices: Vec<usize>,
+    count: usize,
+    patch_position: &impl Fn(usize) -> usize,
+) -> Vec<String> {
+    let mut aligned = vec![String::new(); count];
+    if indices.len() == values.len() {
+        for (value, value_index) in values.into_iter().zip(indices) {
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let slot = &mut aligned[patch_position(value_index)];
+            if !slot.is_empty() {
+                slot.push(',');
+            }
+            slot.push_str(trimmed);
         }
     }
     aligned
@@ -2275,8 +2296,7 @@ impl PatchValidateCommand {
                 .indices_of("patch_input_check")
                 .map(Iterator::collect)
                 .unwrap_or_default();
-            self.patch_input_check =
-                bind_per_patch(values, indices, count, String::new(), &patch_position);
+            self.patch_input_check = bind_per_patch_checks(values, indices, count, &patch_position);
         }
         if !self.patch_output_check.is_empty() {
             let values = std::mem::take(&mut self.patch_output_check);
@@ -2285,7 +2305,7 @@ impl PatchValidateCommand {
                 .map(Iterator::collect)
                 .unwrap_or_default();
             self.patch_output_check =
-                bind_per_patch(values, indices, count, String::new(), &patch_position);
+                bind_per_patch_checks(values, indices, count, &patch_position);
         }
         if !self.patch_select.is_empty() {
             let values = std::mem::take(&mut self.patch_select);
