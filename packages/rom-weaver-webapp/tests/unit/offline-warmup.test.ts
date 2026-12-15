@@ -1490,6 +1490,18 @@ describe("dropStaleEmulatorJsSelfHosted", () => {
     await expect(dropStaleEmulatorJsSelfHosted(cache as unknown as Cache, selfHosted, SCOPE)).resolves.toBe(false);
   });
 
+  it("drops the completeness marker and stored manifest on a digest change when none of the files are cached", async () => {
+    const cache = await cacheStorage.open(EMULATORJS_CACHE);
+    await cache.put(`${SCOPE}__rom-weaver-emulatorjs-complete__`, new Response(EMULATORJS_VERSION));
+    await cache.put(`${SCOPE}emulatorjs/manifest.json`, Response.json({ files: [], version: EMULATORJS_VERSION }));
+
+    await expect(dropStaleEmulatorJsSelfHosted(cache as unknown as Cache, selfHosted, SCOPE)).resolves.toBe(false);
+
+    expect(await cache.match(`${SCOPE}__rom-weaver-emulatorjs-complete__`)).toBeUndefined();
+    expect(await cache.match(`${SCOPE}emulatorjs/manifest.json`)).toBeUndefined();
+    await expect((await cache.match(`${SCOPE}__rom-weaver-emulatorjs-self-hosted__`))?.text()).resolves.toBe("d2");
+  });
+
   it("does nothing when the lock has no self-hosted files", async () => {
     const cache = await cacheStorage.open(EMULATORJS_CACHE);
     await expect(

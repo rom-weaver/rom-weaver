@@ -158,6 +158,7 @@ const MAX_GROUP_PACK_FAILURES = 3;
 
 const EMULATORJS_COMPLETE_MARKER_PATH = "/__rom-weaver-emulatorjs-complete__";
 const EMULATORJS_SELF_HOSTED_MARKER_PATH = "/__rom-weaver-emulatorjs-self-hosted__";
+const EMULATORJS_MANIFEST_PATH = "emulatorjs/manifest.json";
 const INSTALL_START_PATH = "/__rom-weaver-install-start__";
 
 const optionalGroupMarkerUrl = (scope: string, groupId: string) =>
@@ -290,11 +291,15 @@ interface EmulatorJsSelfHosted {
   paths: readonly string[];
 }
 
+const emulatorJsAssetUrl = (scope: string, path: string) =>
+  new URL(`emulatorjs/data/${path.split("/").map(encodeURIComponent).join("/")}`, scope).href;
+
 /**
  * Drop the cached self-hosted EmulatorJS files (the rom-weaver/dolphin release assets) when the
  * lock's digest of them differs from the one the cache was filled under, so a new release replaces
- * them. The completeness marker goes too, so warm-up re-fetches only the missing files; unchanged
- * CDN files stay cached. Returns whether anything was dropped.
+ * them. The completeness marker and stored manifest go too, even when none of the files were cached,
+ * so warm-up re-reads the manifest and fetches only the missing files; unchanged CDN files stay
+ * cached. Returns whether any file was dropped.
  */
 const dropStaleEmulatorJsSelfHosted = async (
   cache: Cache,
@@ -304,11 +309,9 @@ const dropStaleEmulatorJsSelfHosted = async (
   if (paths.length === 0) return false;
   const markerUrl = new URL(EMULATORJS_SELF_HOSTED_MARKER_PATH, scope).href;
   if ((await (await cache.match(markerUrl))?.text()) === digest) return false;
-  const urls = paths.map(
-    (path) => new URL(`emulatorjs/data/${path.split("/").map(encodeURIComponent).join("/")}`, scope).href,
-  );
-  const dropped = (await Promise.all(urls.map((url) => cache.delete(url)))).some(Boolean);
-  if (dropped) await cache.delete(new URL(EMULATORJS_COMPLETE_MARKER_PATH, scope).href);
+  const dropped = (await Promise.all(paths.map((path) => cache.delete(emulatorJsAssetUrl(scope, path))))).some(Boolean);
+  await cache.delete(new URL(EMULATORJS_COMPLETE_MARKER_PATH, scope).href);
+  await cache.delete(new URL(EMULATORJS_MANIFEST_PATH, scope).href);
   await cache.put(markerUrl, new Response(digest, { headers: { "content-type": "text/plain" } }));
   return dropped;
 };
@@ -329,10 +332,8 @@ const createOfflineWarmup = ({
   emulatorJsBatchSize = EMULATORJS_BATCH_SIZE,
   roundSmallFileBytes = ROUND_SMALL_FILE_BYTES,
 }: OfflineWarmupOptions): OfflineWarmup => {
-  const emulatorJsManifestUrl = new URL("emulatorjs/manifest.json", scope).href;
+  const emulatorJsManifestUrl = new URL(EMULATORJS_MANIFEST_PATH, scope).href;
   const emulatorJsMarkerUrl = new URL(EMULATORJS_COMPLETE_MARKER_PATH, scope).href;
-  const emulatorJsAssetUrl = (path: string) =>
-    new URL(`emulatorjs/data/${path.split("/").map(encodeURIComponent).join("/")}`, scope).href;
 
   let manifestPromise: Promise<EmulatorJsManifest> | null = null;
   // Queue of incomplete units in download order. Rebuilt from cache contents
@@ -443,7 +444,7 @@ const createOfflineWarmup = ({
     let bytes = 0;
     let files = 0;
     for (const file of manifest.files) {
-      if (cachedUrls.has(emulatorJsAssetUrl(file.path))) {
+      if (cachedUrls.has(emulatorJsAssetUrl(scope, file.path))) {
         bytes += installWeight(file) ?? 0;
         files += 1;
       }
@@ -491,7 +492,7 @@ const createOfflineWarmup = ({
     if (!emulatorJsReady) {
       const [manifest, cachedUrls] = await Promise.all([loadEmulatorJsManifest(), cachedRequestUrls(emulatorJsCache)]);
       for (const file of manifest.files) {
-        if (!cachedUrls.has(emulatorJsAssetUrl(file.path))) {
+        if (!cachedUrls.has(emulatorJsAssetUrl(scope, file.path))) {
           units.push({
             kind: "emulatorjs-file",
             path: file.path,
@@ -585,7 +586,7 @@ const createOfflineWarmup = ({
       const manifest = await loadEmulatorJsManifest();
       const manifestBytes = manifest.files.reduce((sum, file) => sum + (installWeight(file) ?? 0), 0);
       for (const file of manifest.files) {
-        const url = emulatorJsAssetUrl(file.path);
+        const url = emulatorJsAssetUrl(scope, file.path);
         if (emulatorJsReady || cachedEmulatorJsUrls.has(url)) measureTransfer(emulatorJsCache, url, file.sizeBytes);
       }
       totalBytes += manifestBytes;
@@ -797,7 +798,7 @@ const createOfflineWarmup = ({
     if (policy && !(await policy.isEnabled())) return false;
     const generation = policy?.token();
     const cache = await caches.open(emulatorJsCacheName);
-    const url = emulatorJsAssetUrl(unit.path);
+    const url = emulatorJsAssetUrl(scope, unit.path);
     if (await cache.match(url)) {
       onBytes?.(installWeight(unit) ?? 0);
       return true;
@@ -827,7 +828,7 @@ const createOfflineWarmup = ({
     const manifest = await loadEmulatorJsManifest();
     const cachedUrls = await cachedRequestUrls(cache);
     for (const file of manifest.files) {
-      if (!cachedUrls.has(emulatorJsAssetUrl(file.path))) return;
+      if (!cachedUrls.has(emulatorJsAssetUrl(scope, file.path))) return;
     }
     const marker = new Response(emulatorJsVersion, { headers: { "content-type": "text/plain" } });
     if (policy) await policy.write(() => cache.put(emulatorJsMarkerUrl, marker), generation);
@@ -842,7 +843,7 @@ const createOfflineWarmup = ({
     if (units.some((unit) => unit.kind === "emulatorjs-file")) {
       const cachedUrls = await cachedRequestUrls(await caches.open(emulatorJsCacheName));
       for (const unit of units) {
-        if (unit.kind === "emulatorjs-file" && cachedUrls.has(emulatorJsAssetUrl(unit.path)))
+        if (unit.kind === "emulatorjs-file" && cachedUrls.has(emulatorJsAssetUrl(scope, unit.path)))
           total += installWeight(unit) ?? 0;
       }
     }

@@ -2489,6 +2489,21 @@ describe("install and activate", () => {
     );
   });
 
+  it("finishes activating when dropping the stale self-hosted EmulatorJS files fails", async () => {
+    const harness = await loadWorker({
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+        cache.put = async () => {
+          throw new DOMException("Quota exceeded", "QuotaExceededError");
+        };
+      },
+    });
+
+    await dispatch(harness.scope, "activate");
+
+    expect(harness.scope.clients.claim).toHaveBeenCalledTimes(1);
+  });
+
   it("enables navigation preload when it activates", async () => {
     const harness = await loadWorker();
     const enable = vi.fn(async () => undefined);

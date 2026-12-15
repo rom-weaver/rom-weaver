@@ -1362,6 +1362,7 @@ self.addEventListener("activate", (event) => {
       await runServiceWorkerPhase("delete stale caches", () =>
         Promise.all(cachesToDelete.map((cacheName) => caches.delete(cacheName))),
       );
+      // Best effort: on failure the old files keep serving until a later activation drops them.
       await runServiceWorkerPhase("drop stale self-hosted EmulatorJS files", async () => {
         const dropped = await dropStaleEmulatorJsSelfHosted(
           await caches.open(EMULATORJS_CACHE_NAME),
@@ -1370,7 +1371,7 @@ self.addEventListener("activate", (event) => {
         );
         if (dropped)
           logServiceWorker("dropped stale self-hosted EmulatorJS files", { digest: __EMULATORJS_SELF_HOSTED__.digest });
-      });
+      }).catch(() => undefined);
       await runServiceWorkerPhase("clear other builds' install starts", () =>
         offlineWarmup.installProgress.clearOtherBuilds(),
       );
