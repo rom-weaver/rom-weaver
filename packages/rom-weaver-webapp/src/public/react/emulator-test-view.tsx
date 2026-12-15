@@ -174,6 +174,8 @@ type PlayerFrameProps = {
   gameUrl: string;
   identity: ReturnType<typeof createEmulatorGameIdentity>;
   msu1Files: Readonly<Record<string, string>> | undefined;
+  /** TabStationToo listens for messages only after its deferred app.js has run, which `load` follows. */
+  onTabStationTooLoad: () => void;
   tabStationTooRef: Ref<HTMLIFrameElement>;
 };
 
@@ -183,6 +185,7 @@ const PlayerFrame = (props: PlayerFrameProps) =>
     <iframe
       allow="autoplay; fullscreen; gamepad"
       allowFullScreen
+      onLoad={props.onTabStationTooLoad}
       ref={props.tabStationTooRef}
       src={tabStationTooUrl(props.gameUrl, props.fileName)}
       title={`TabStationToo test for ${props.fileName}`}
@@ -367,6 +370,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     return () => disposeEmulatorAudioContext(currentGameName);
   }, [currentGameName]);
 
+  const sendCurrentVisibilityRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (!currentIdentity) return undefined;
     const sendVisibility = (kind: "visibility-pause" | "visibility-resume") => {
@@ -378,6 +382,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     const hidden = () => document.hidden || !active;
     const handleVisibilityChange = () => sendVisibility(hidden() ? "visibility-pause" : "visibility-resume");
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    sendCurrentVisibilityRef.current = handleVisibilityChange;
     // Leaving for another workflow tab hides the panel without a visibility
     // event, so the active flip drives the same pause/resume the tab switch does.
     handleVisibilityChange();
@@ -1279,6 +1284,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                       identity={currentIdentity}
                       key={`${currentGame.id}:${gameUrl}:${currentGame.savePreviewRevision ?? 0}`}
                       msu1Files={gameUrlState?.msu1Files}
+                      onTabStationTooLoad={() => sendCurrentVisibilityRef.current()}
                       tabStationTooRef={iframeRef}
                     />
                     {pseudoFullscreen ? (
