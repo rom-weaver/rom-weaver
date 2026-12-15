@@ -1,13 +1,13 @@
 {
-  "commit": "2e3c01ea1128adea6fdfa631047d269ead540988",
+  "commit": "79309e8de10b25209ddd771dd2bc7e1cb7ef73fd",
   "files": {
     "app.js": {
-      "sha256": "bdcfd1a7ef7914eeab383bcd7a3ea1f6e66ae172b026a1cafd4832100e424835",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/app.js"
+      "sha256": "a2bab9fd69e901601f390f2a8c1ae25f4c87dfe8926165ecb0e291dd816a0114",
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/app.js"
     },
     "audio-tap.js": {
       "sha256": "20fc936714aaf61fb922280e372bf246de973a90fbd55635b01f8369003a386b",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/audio-tap.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/audio-tap.js"
     },
     "bios/OpenPS2BIOS-0.8.bin": {
       "sha256": "6d3237c86daf6572d020c26e61d9e4802283b051efee181ba74889b1d83436e4",
@@ -15,43 +15,43 @@
     },
     "cable-worker.js": {
       "sha256": "53211325425eb420c744523774f6632227ce959f5de01566a4d6d922f265299f",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/cable-worker.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/cable-worker.js"
     },
     "coi-serviceworker-LICENSE.txt": {
       "sha256": "3ee2c88cec9f3036fd4b0cba94e94485bb8b4673be7b8e0f3b1496c5baff75cb",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/coi-serviceworker-LICENSE.txt"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/coi-serviceworker-LICENSE.txt"
     },
     "coi-serviceworker.js": {
       "sha256": "d12bd536e27e39a773d7dc7adb1a1167d24002293e97ac81c995fb00cf8d4d5a",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/coi-serviceworker.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/coi-serviceworker.js"
     },
     "disc-worker.js": {
       "sha256": "4ab427b1383240143ec8508889363d5ea4c6150304d4b87d52461928fb174432",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/disc-worker.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/disc-worker.js"
     },
     "embed.css": {
       "sha256": "05c8ae515c6fa2e0566fbceb85072a3d2268cda849b6b920369dfaab9f3fa387",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/embed.css"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/embed.css"
     },
     "favicon.svg": {
       "sha256": "c03aa5365b4ea4cd29710772321fc44d62b8664811dfb731bfa00149d03ff16b",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/favicon.svg"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/favicon.svg"
     },
     "fonts/Archivo-OFL.txt": {
       "sha256": "c3c8402eec0e31dc9a76851235b1c02a0bb821488b2db8e35bcc2ab60ca8fc2b",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/fonts/Archivo-OFL.txt"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/fonts/Archivo-OFL.txt"
     },
     "fonts/ChivoMono-OFL.txt": {
       "sha256": "7f3169de22ef42f67ffa761b8b0d68f637244aab62b31a3aa1366d6d065a24f9",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/fonts/ChivoMono-OFL.txt"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/fonts/ChivoMono-OFL.txt"
     },
     "fonts/archivo.woff2": {
       "sha256": "e3a28eade21a900c7155a247757f4b2834c07bb7ef07ad7efa55cebaac1e8f5e",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/fonts/archivo.woff2"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/fonts/archivo.woff2"
     },
     "fonts/chivo-mono.woff2": {
       "sha256": "c00775f8ecb034b6c193c7b253d698cfe882a1d6c0df67299a3d5382c2e82216",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/fonts/chivo-mono.woff2"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/fonts/chivo-mono.woff2"
     },
     "game-titles.tsv": {
       "sha256": "9e4d0e96078cefee8576ca2067e8ca1d07fdd34cc1a9876daa12b244bdfe6cf3",
@@ -59,67 +59,67 @@
     },
     "icons.svg": {
       "sha256": "b88ae2f5b2779bd9c2d163c8d7b7afcb05358f47d1ae5b77dc7e4f0bd905f729",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/icons.svg"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/icons.svg"
     },
     "icons/Phosphor-LICENSE.txt": {
       "sha256": "b5b1f1da112d18ea2147decfd48ddc1bf2b5aeb6c265381579340e95b15a2bb2",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/icons/Phosphor-LICENSE.txt"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/icons/Phosphor-LICENSE.txt"
     },
     "index.html": {
       "sha256": "6018a79639ebb61c9967df525ab1abe04a7cf90c6cb1f6721e29ceb8a7911e3c",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/index.html"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/index.html"
     },
     "isolation.js": {
       "sha256": "c8706912b77b2504496f39d4a335646ecf57638aa11671a74aceb756c27d1e74",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/isolation.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/isolation.js"
     },
     "library/console-bar.css": {
       "sha256": "15bcb13ee579ec0ddf930e8e3058555f371bcdca9d302d590c66f609bc9fe4f6",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/console-bar.css"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/console-bar.css"
     },
     "library/console-pads.css": {
       "sha256": "85ab10317ee0d219ba3ad950159a32846bbaa388e82ba8f05c33758ed71d5361",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/console-pads.css"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/console-pads.css"
     },
     "library/console-tv.css": {
       "sha256": "ea430e9ddc595f502863c5032904568fdecf79e296e7e71ece2233b6391b77a2",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/console-tv.css"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/console-tv.css"
     },
     "library/disc-art.js": {
       "sha256": "512f4b8c4c8bd74c832e7e603ac885fec0b05d7f79a4d22e6085fd86db6b5b2a",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/disc-art.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/disc-art.js"
     },
     "library/disc-clean.js": {
       "sha256": "1547822925e2ebe6e73ade332fc5620f1949251b8509c69f99e16f732389c382",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/disc-clean.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/disc-clean.js"
     },
     "library/disc-info.js": {
       "sha256": "764cdffb4e8b19d302d406cf5e9c9755629b2060ea69a4a070ce3fdb5c12bb14",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/disc-info.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/disc-info.js"
     },
     "library/disc-library.css": {
       "sha256": "902e9791489525a4ccf2e5b8854accf8b38cec8df2781576406444d77cefb54c",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/disc-library.css"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/disc-library.css"
     },
     "library/disc-library.js": {
       "sha256": "a5137611b3f3f58afbd739f20121cd4148923aba0f420909d96eedf3d8d7b55b",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/disc-library.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/disc-library.js"
     },
     "library/folder.js": {
       "sha256": "c8c2174a97d3643bc3060d505e3e835903faaf8bba724fbfa41ad675bd9aecb8",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/folder.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/folder.js"
     },
     "library/player-library.js": {
       "sha256": "b64fc66afc5d2e158b526bf948ec92e6da2d03172d7649d349a7b78ddc8dcef2",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/player-library.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/player-library.js"
     },
     "library/ps2-photo.txt": {
       "sha256": "2e0c0f212bb772f6b1b28d59f0d252bbca83b872182f8481f7ed8c4b9ad0ac20",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/ps2-photo.txt"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/ps2-photo.txt"
     },
     "library/ps2.webp": {
       "sha256": "e7da015d47b6c59efe508be1ac62be23f5bb581d98d4d7d1cf99075fa61ccc2f",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/library/ps2.webp"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/library/ps2.webp"
     },
     "pcsx2-wasm.data": {
       "sha256": "f319564908613b0dda88f1040489dc4d7ce237df140ecbe721ed2cba49293af3",
@@ -135,15 +135,15 @@
     },
     "style.css": {
       "sha256": "4b458999ff75ac950c6febea35aabbf1b2feba4b30a64ef99727b4535a8ead64",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/style.css"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/style.css"
     },
     "vendor/matter-js-LICENSE.txt": {
       "sha256": "ed182087be5b26734aa6d4789743de3a97417950e8c1e3ff2e3d19c6462720d3",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/vendor/matter-js-LICENSE.txt"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/vendor/matter-js-LICENSE.txt"
     },
     "vendor/matter.min.js": {
       "sha256": "72d30be0f579eb02ce1e0b6f9d359a4f392e6837e5a26ba8be5dbee7f88e24ae",
-      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/2e3c01ea1128adea6fdfa631047d269ead540988/pcsx2-wasm/web/vendor/matter.min.js"
+      "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/79309e8de10b25209ddd771dd2bc7e1cb7ef73fd/pcsx2-wasm/web/vendor/matter.min.js"
     }
   },
   "repository": "rom-weaver/TabStationToo"
