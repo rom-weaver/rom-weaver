@@ -463,14 +463,14 @@ const createEmulatorDocument = (
   const coreDefaults = Object.entries(CORE_DEFAULT_OPTIONS[core] ?? {})
     .map(([key, value]) => `, ${key}: ${toScriptString(value)}`)
     .join("");
-  // EmulatorJS 4.2.3 writes external URL responses as ArrayBuffers, which MEMFS treats as empty.
-  // Passing a same-frame Blob makes it return a Uint8Array that MEMFS writes.
+  // The EmulatorJS nightly loader writes `data.files[0].bytes` of each external file, which its
+  // downloader only builds for URLs. A Blob value takes another path and leaves nothing to write.
   const externalFiles =
     core === "snes" && options.msu1Files
       ? `      EJS_externalFiles = Object.fromEntries(Object.entries(JSON.parse(${toScriptString(JSON.stringify(options.msu1Files))})).map(([path, url]) => {
         const source = window.parent.__romWeaverEmulatorGames.get(url);
         if (!source) throw new Error('Missing MSU-1 file: ' + path);
-        return [path, new Blob([source])];
+        return [path, URL.createObjectURL(new Blob([source]))];
       }));\n`
       : "";
   return `<!doctype html>
