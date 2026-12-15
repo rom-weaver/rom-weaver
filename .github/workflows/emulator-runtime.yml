@@ -15,11 +15,10 @@ on:
         required: false
         default: true
         type: boolean
-      skip-intel-mac-when-reused:
+      skip-macos-when-reused:
         description: >-
-          Leave out the darwin-x64 leg when the published runtime is reused.
-          That leg runs under Rosetta on a scarce macOS runner; main and the
-          nightly still run it.
+          Leave out both darwin legs when the published runtime is reused.
+          They hold the scarcest runners; main and the nightly still run them.
         required: false
         default: false
         type: boolean
@@ -140,7 +139,7 @@ jobs:
         id: plan
         env:
           CACHED: ${{ steps.lookup.outputs.cached }}
-          SKIP_INTEL_MAC: ${{ inputs.skip-intel-mac-when-reused }}
+          SKIP_MACOS: ${{ inputs.skip-macos-when-reused }}
           # runtime-key: begin
           # runtime-key revision: 1
           LEGS: |
@@ -153,9 +152,9 @@ jobs:
           # runtime-key: end
         run: |
           filter=.
-          if [ "$CACHED" = true ] && [ "$SKIP_INTEL_MAC" = true ]; then
-            filter='map(select(.platform != "darwin-x64"))'
-            echo "::notice::The runtime is reused, so darwin-x64 is left to main and the nightly."
+          if [ "$CACHED" = true ] && [ "$SKIP_MACOS" = true ]; then
+            filter='map(select(.platform | startswith("darwin-") | not))'
+            echo "::notice::The runtime is reused, so the darwin legs are left to main and the nightly."
           fi
           echo "matrix=$(jq -c "{include: ($filter)}" <<<"$LEGS")" >> "$GITHUB_OUTPUT"
 
