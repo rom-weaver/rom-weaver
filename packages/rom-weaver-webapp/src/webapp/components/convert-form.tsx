@@ -55,20 +55,17 @@ type InputInfo = {
 type StagedFile = { file: File; id: number };
 
 const ACTIVITY_KEY = "convert-form";
-// A set that fails validation can still be archived, which is what Compress offers it too.
+// Like Compress, Convert can archive files that fail validation.
 const UNVALIDATED_FORMATS: ConvertFormat[] = ["zip", "7z"];
 
-/** The name a single extracted output saves under: its own, or a typed name with its own extension. */
+/** A custom name keeps the extracted file’s extension. */
 const singleOutputName = (typedName: string, outputFileName: string): string => {
   if (!typedName) return outputFileName;
   const extension = getLiteralFileNameExtension(outputFileName);
   return extension ? `${typedName}.${extension}` : typedName;
 };
 
-/**
- * Converts one staged set in a single hop: a raw ROM or disc image compresses to the chosen format, and a
- * compressed file or archive extracts to its raw files. Compress and Extract keep their wider features.
- */
+/** Convert compresses raw files or extracts compressed files in one step. */
 const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();

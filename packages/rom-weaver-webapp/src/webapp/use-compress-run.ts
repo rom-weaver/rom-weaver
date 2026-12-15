@@ -26,10 +26,7 @@ const disposeOutput = (output: PublicOutput | null) => {
   void output?.dispose().catch((cause: unknown) => logger.warn("Output cleanup failed", { cause }));
 };
 
-/**
- * One compress run and the download of its output, shared by Compress and Convert. A new run, `clearOutput`,
- * or unmounting frees the last output; a result that lands after a cancel or a newer run is disposed.
- */
+/** New runs, clearOutput and unmount release the previous output. Late results are discarded. */
 const useCompressRun = (localizer: Localizer) => {
   const [output, setOutput] = useState<PublicOutput | null>(null);
   const [busy, setBusy] = useState(false);

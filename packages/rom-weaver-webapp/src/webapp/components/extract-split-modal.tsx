@@ -9,7 +9,7 @@ type ExtractSplitModalProps = {
   onChoose: (file: File, splitBin: boolean) => void;
 };
 
-/** Asks whether a multi-track CD CHD extracts as one merged BIN or one BIN per track. */
+/** Choose one merged BIN or a separate BIN per CD track. */
 const ExtractSplitModal = ({ file, onCancel, onChoose }: ExtractSplitModalProps) => {
   const localizer = useUiLocalizer();
   return (

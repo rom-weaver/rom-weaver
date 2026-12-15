@@ -99,7 +99,7 @@ const compressErrorMessage = (localizer: Localizer, cause: unknown): string => {
 };
 
 let browserRuntimeLoad: Promise<WorkflowRuntime> | undefined;
-/** Loads the browser runtime once for every form that stages or runs compression; a failed load is retried. */
+/** Share one browser runtime across forms. Failed loads can retry. */
 const loadBrowserRuntime = (): Promise<WorkflowRuntime> => {
   browserRuntimeLoad ??= import("../platform/browser/workflow-runtime.ts").then(
     (module) => module.browserRuntime,

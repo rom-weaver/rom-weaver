@@ -41,11 +41,7 @@ const useWrittenZip = (keptZip: PublicOutput | null, outputs: PublicOutput[]) =>
   };
 };
 
-/**
- * One extract run and its downloads, shared by Extract and Convert: extracting every entry of a source,
- * asking how a multi-track CD CHD lays out its BINs, and saving one output as itself or several as one ZIP.
- * Unmounting cancels the run and frees its outputs.
- */
+/** Extract and Convert share CD track choices, extraction and ZIP downloads. Unmounting releases outputs. */
 const useExtractSession = (localizer: Localizer) => {
   const [outputs, setOutputs] = useState<PublicOutput[]>([]);
   const [busy, setBusy] = useState(false);

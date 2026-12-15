@@ -34,10 +34,7 @@ const findCompanions = (files: File[], file: File): File[] => {
   return stem ? files.filter((entry) => isWbfsContinuation(entry, stem)) : [];
 };
 
-/**
- * Picks the one file an extract run opens from a dropped set: the first NFS part or the `.wbfs` of a split
- * set when the drop starts with one of their pieces, else the first file. Returns `null` for an empty set.
- */
+/** Resolve a leading disc part to its container. Otherwise, open the first file. */
 const selectExtractSource = (files: File[]): ExtractSelection | null => {
   const first = files[0];
   if (!first) return null;
