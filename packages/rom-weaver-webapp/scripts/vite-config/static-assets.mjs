@@ -38,6 +38,7 @@ import {
   createPageRouteHtml,
   readDocLastmods,
 } from "./seo-html.mjs";
+import { copyTabStationTooAssets } from "./tabstationtoo.mjs";
 
 // The view this document's shell was rendered as.
 const stampView = (html, view) => html.replace(/<html\b[^>]*/u, `$& data-view="${view}"`);
@@ -62,6 +63,7 @@ export const writeWebappStaticAssets = () => {
     closeBundle() {
       const distDir = path.resolve(rootDir, outDir);
       copyEmulatorJsAssets(distDir);
+      copyTabStationTooAssets(distDir);
       // The app finds its base from the URL of its own chunks, which holds only while they sit directly in <base>/assets/.
       const nestedAssets = fs
         .readdirSync(path.join(distDir, "assets"), { withFileTypes: true })
