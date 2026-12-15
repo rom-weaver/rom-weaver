@@ -53,7 +53,7 @@ type EmulatorInstance = {
   gameManager?: EmulatorGameManager;
 };
 
-/** `EJS_dolphinBootFailure` is the message the dolphin core sets when it cannot boot a disc, then shuts itself down. */
+/** The dolphin core sets `EJS_dolphinBootFailure` when it cannot boot a disc, then shuts down. */
 type EmulatorWindow = Window & { EJS_dolphinBootFailure?: string; EJS_emulator?: EmulatorInstance };
 
 type BootCheckFrame = HTMLIFrameElement & { romWeaverAudioContext?: AudioContext | null };

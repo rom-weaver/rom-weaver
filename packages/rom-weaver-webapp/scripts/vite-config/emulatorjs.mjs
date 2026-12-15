@@ -11,9 +11,8 @@ const emulatorJsBiosSourceDir = path.join(rootDir, "vendor", "emulatorjs", "bios
 const emulatorJsDataSourceDir = path.join(rootDir, "vendor", "emulatorjs", "data");
 export const emulatorJsLock = JSON.parse(fs.readFileSync(path.join(rootDir, "vendor", "emulatorjs.lock.json"), "utf8"));
 
-// The lock's self-hosted files (the rom-weaver/dolphin release assets) and a digest of their
-// hashes. The service worker drops just these cached files when the digest changes, so a new
-// release replaces them while unchanged CDN files stay cached.
+// The lock's self-hosted files and a digest of their hashes. On a digest change the service
+// worker drops these files, the completeness marker, and the manifest; unchanged CDN files stay cached.
 export const emulatorJsSelfHosted = (() => {
   const paths = Object.keys(emulatorJsLock.sources ?? {}).sort();
   const hash = crypto.createHash("sha256");

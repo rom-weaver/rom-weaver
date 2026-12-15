@@ -545,10 +545,8 @@ function main() {
       licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-core/src/save/LICENSE-APOLLO-PS3")],
     },
   ];
-  // The Test page self-hosts a Dolphin core build. The NOTICE that ships with
-  // the app carries its source offer and links the release's
-  // THIRD_PARTY_NOTICES for the library licences. The release tag comes from
-  // the EmulatorJS lock's `sources`.
+  // The Test page self-hosts a Dolphin core build; its NOTICE links the source.
+  // The release tag comes from the lock's `sources`.
   const emulatorJsLock = JSON.parse(
     fs.readFileSync(path.join(REPO_ROOT, "packages", "rom-weaver-webapp", "vendor", "emulatorjs.lock.json"), "utf8"),
   );

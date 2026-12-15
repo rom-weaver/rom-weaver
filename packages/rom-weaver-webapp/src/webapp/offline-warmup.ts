@@ -295,11 +295,8 @@ const emulatorJsAssetUrl = (scope: string, path: string) =>
   new URL(`emulatorjs/data/${path.split("/").map(encodeURIComponent).join("/")}`, scope).href;
 
 /**
- * Drop the cached self-hosted EmulatorJS files (the rom-weaver/dolphin release assets) when the
- * lock's digest of them differs from the one the cache was filled under, so a new release replaces
- * them. The completeness marker and stored manifest go too, even when none of the files were cached,
- * so warm-up re-reads the manifest and fetches only the missing files; unchanged CDN files stay
- * cached. Returns whether any file was dropped.
+ * Drops the self-hosted EmulatorJS files when the digest changes, plus the completeness marker
+ * and manifest. Returns whether any file was dropped.
  */
 const dropStaleEmulatorJsSelfHosted = async (
   cache: Cache,

@@ -106,13 +106,9 @@ const sha1Hex = async (text: string): Promise<string> =>
   ).join("");
 
 /**
- * A GameCube disc container (RVZ, WIA, GCZ, CISO) goes to the dolphin core
- * as-is: extracting it would expand the disc to 1.4 GB. A Wii container also
- * skips extraction, so the Test page can refuse it by platform. The probe
- * supplies the platform. The container carries no whole-disc
- * SHA-1, so the save identity is the SHA-1 of the disc ID and the container's
- * size. Returns `undefined` when the probe names no disc platform, leaving the
- * caller to extract the file as before.
+ * A GameCube disc container goes to the dolphin core as-is, since extracting
+ * it would expand the disc to 1.4 GB. A Wii container also skips extraction.
+ * Returns `undefined` for other files.
  */
 const loadEmulatorDiscContainer = async (
   blob: Blob,

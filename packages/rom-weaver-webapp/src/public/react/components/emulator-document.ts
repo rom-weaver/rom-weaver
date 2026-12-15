@@ -65,7 +65,7 @@ const DISC_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
  */
 const BIN_DISC_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
 
-/** Dolphin picks DOL and compressed-disc loading from the file name, so these keep their extension on that core. */
+/** Dolphin picks DOL and compressed-disc loading from the file name. Keep these extensions on that core. */
 const DOLPHIN_EXTENSIONS: ReadonlySet<string> = new Set(["ciso", "dol", "gcm", "gcz", "iso", "rvz", "wia"]);
 
 const discImageSuffix = (fileName: string | undefined, core: string | undefined): string => {
@@ -484,7 +484,7 @@ const createEmulatorDocument = (
   const systemFiles = options.systemZipUrl
     ? `      EJS_externalFiles = { ${toScriptString(DOLPHIN_SYSTEM_DIR)}: ${toScriptString(options.systemZipUrl)} };\n`
     : "";
-  // Dolphin reads the whole disc, so EmulatorJS must not also keep a copy in its IndexedDB.
+  // Dolphin reads the whole disc, so EmulatorJS must not also cache it in IndexedDB.
   const cacheLimit = core === "dolphin" ? "      EJS_CacheLimit = 0;\n" : "";
   return `<!doctype html>
 <html lang="en">

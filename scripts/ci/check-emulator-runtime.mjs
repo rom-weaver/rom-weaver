@@ -87,8 +87,8 @@ const browserLock = JSON.parse(
     "utf8",
   ),
 );
-// Cores hosted outside the EmulatorJS CDN (the browser-only Dolphin build) have a
-// "sources" entry and no native counterpart.
+// Cores hosted outside the EmulatorJS CDN have a "sources" entry.
+// The browser-only Dolphin build has no native counterpart.
 const browserCores = Object.keys(browserLock.files).flatMap((filename) => {
   if (filename in (browserLock.sources ?? {})) return [];
   const match = /^cores\/(.+)-thread-wasm\.data$/.exec(filename);

@@ -8,10 +8,9 @@ import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx"
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { selectFileInputs } from "./patcher-test-shared.js";
 
-// Boots a GameCube homebrew DOL (GPL-2.0 gxtest) through the Test page and the
-// headless boot check. The DOL is not committed: set VITE_ROM_WEAVER_GAMECUBE_DOL
-// to its path, which MUST be inside the repository checkout or its git common
-// directory so the Vite file server may read it.
+// Boots a GameCube homebrew DOL (GPL-2.0 gxtest) through the Test page and the headless boot check.
+// The DOL is not committed. Set VITE_ROM_WEAVER_GAMECUBE_DOL to its path.
+// The path MUST be inside the checkout or its git common directory. Vite must be able to read it there.
 const DOL_PATH = import.meta.env.VITE_ROM_WEAVER_GAMECUBE_DOL;
 const RVZ_FIXTURE_URL = "/tests/fixtures/browser-generated/game.rvz";
 const CASE_TIMEOUT_MS = 180_000;

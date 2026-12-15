@@ -3,8 +3,8 @@
 // Materializes vendor/emulatorjs/data from the pinned EmulatorJS CDN drop.
 // vendor/emulatorjs.lock.json pins the version and each file's SHA-256;
 // missing or stale files are fetched, and a digest mismatch fails the build.
-// Files listed under "sources" (the self-hosted Dolphin core) come from that
-// URL instead of baseUrl; their digests still live in "files".
+// Files under "sources" download from their own URL, not baseUrl.
+// Their digests stay under "files".
 //
 //   node scripts/ensure-emulatorjs.mjs           # fetch anything missing/stale
 //   node scripts/ensure-emulatorjs.mjs --force   # re-fetch every file

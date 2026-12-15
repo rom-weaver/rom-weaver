@@ -74,7 +74,7 @@ const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has
 
 const WII_PLATFORM = "Nintendo Wii";
 
-/** The dolphin core is GameCube only; a Wii disc has a platform but no core, so callers can name the reason. */
+/** The dolphin core plays GameCube only. A Wii disc has a platform but no core. */
 const isWiiPlatform = (platform?: string): boolean => platform?.trim() === WII_PLATFORM;
 
 /**
@@ -177,9 +177,8 @@ const CORE_BIOS_PATHS: Readonly<Record<string, string>> = {
 };
 
 // Dolphin needs its system folder (fonts, game settings, shaders). EmulatorJS
-// downloads the zip with a plain GET and writes it to its virtual filesystem,
-// so no cache-busting query applies; the service worker replaces its cached
-// copy when the lock's Dolphin hashes change.
+// downloads the zip with a plain GET and writes it to its virtual filesystem.
+// So no cache-busting query applies.
 const DOLPHIN_SYSTEM_ZIP_PATH = "emulatorjs/data/dolphin/dolphin-sys.zip";
 
 const FDS_BIOS_PATH = "emulatorjs/bios/disksys.rom";
