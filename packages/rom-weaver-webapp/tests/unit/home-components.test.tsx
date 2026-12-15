@@ -24,48 +24,47 @@ describe("HomeLoom", () => {
         <HomeLoom />
       </RomWeaverSettingsProvider>,
     );
-    expect(container.querySelector(".home-loom-beam.home-loom-top")?.textContent).toBe("game.chd");
-    expect(Array.from(container.querySelectorAll(".home-loom-label"), (label) => label.textContent)).toEqual([
+    expect(container.querySelector(".home-loom-beam.home-loom-top")?.textContent).toBe("Originalgame.chd");
+    expect(Array.from(container.querySelectorAll(".home-loom-chip"), (chip) => chip.textContent)).toEqual([
       "1translation.bps.rar",
       "2bugfix.ips.zip",
       "3undub.xdelta.7z",
     ]);
     expect(container.querySelector(".home-loom-beam.home-loom-bottom")?.textContent).toBe(
-      "patched-game.chdSHA-1 checked",
+      "Patchedpatched-game.chdSHA-1 checked",
     );
     expect(container.querySelector("figcaption")?.textContent).toContain("Patches apply in the order shown");
     // The drawing is decoration; the labels carry its meaning for assistive technology.
-    const drawing = Array.from(container.querySelectorAll(".home-loom-bed, .home-loom-band"));
-    expect(drawing).toHaveLength(4);
+    const drawing = Array.from(container.querySelectorAll(".home-loom-bed, .home-loom-threads, .home-loom-band"));
+    expect(drawing).toHaveLength(5);
     expect(drawing.every((node) => node.getAttribute("aria-hidden") === "true")).toBe(true);
   });
 });
 
 describe("HomePage", () => {
-  it("offers separate disc conversion and extraction with offline preparation", () => {
+  it("offers separate disc conversion and extraction tiles, their guides, and offline preparation", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
         <HomePage baseUrl="https://example.com/tools/" />
       </RomWeaverSettingsProvider>,
     );
-    const disc = Array.from(container.querySelectorAll(".home-route")).find((row) =>
-      row.textContent?.includes("game.chd"),
-    );
-    expect(disc?.querySelector("a[href='/tools/compress-files']")?.textContent).toBe("Compress");
-    expect(disc?.querySelector("a[href='/tools/extract-files']")?.textContent).toBe("Extract files");
-    expect(disc?.textContent).toContain("ISO or BIN/CUE");
-    expect(disc?.querySelector("a[href='/tools/docs/extract-chd']")?.textContent).toBe("CHD to ISO guide");
-    expect(disc?.querySelector("a[href='/tools/docs/convert-to-chd']")?.textContent).toBe("ISO to CHD guide");
-    expect(disc?.querySelector("a[href='/tools/docs/convert-rvz-to-iso']")?.textContent).toBe("RVZ to ISO guide");
-    expect(disc?.querySelector("a[href='/tools/docs/convert-to-rvz']")?.textContent).toBe("ISO to RVZ guide");
-    expect(disc?.querySelector("a[href='/tools/docs/extract-z3ds']")?.textContent).toBe("Z3DS to 3DS guide");
-    expect(disc?.querySelector("a[href='/tools/docs/convert-to-z3ds']")?.textContent).toBe("3DS to Z3DS guide");
+    const compress = container.querySelector(".home-tile[href='/tools/compress-files']");
+    const extract = container.querySelector(".home-tile[href='/tools/extract-files']");
+    expect(compress?.textContent).toContain("Compress a disc image");
+    expect(extract?.textContent).toContain("ISO or BIN/CUE");
+    const guides = container.querySelector(".home-guides");
+    expect(guides?.querySelector("a[href='/tools/docs/extract-chd']")?.textContent).toBe("CHD to ISO guide");
+    expect(guides?.querySelector("a[href='/tools/docs/convert-to-chd']")?.textContent).toBe("ISO to CHD guide");
+    expect(guides?.querySelector("a[href='/tools/docs/convert-rvz-to-iso']")?.textContent).toBe("RVZ to ISO guide");
+    expect(guides?.querySelector("a[href='/tools/docs/convert-to-rvz']")?.textContent).toBe("ISO to RVZ guide");
+    expect(guides?.querySelector("a[href='/tools/docs/extract-z3ds']")?.textContent).toBe("Z3DS to 3DS guide");
+    expect(guides?.querySelector("a[href='/tools/docs/convert-to-z3ds']")?.textContent).toBe("3DS to Z3DS guide");
     const offline = container.querySelector("a[href='/tools/docs/browser-settings#prepare-for-offline-use']");
     expect(offline?.textContent).toBe("Prepare for offline use");
     expect(offline?.parentElement?.textContent).toContain("separate downloads");
   });
 
-  it("asks what file the visitor has before explaining what rom-weaver is", () => {
+  it("lists the tools before explaining what rom-weaver is", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
         <HomePage baseUrl="https://example.com/tools/" />
@@ -83,18 +82,23 @@ describe("HomePage", () => {
       </RomWeaverSettingsProvider>,
     );
     expect(container.querySelector(".home-practice a")?.getAttribute("href")).toMatch(/^\/tools\//);
-    expect(Array.from(container.querySelectorAll(".home-route-go"), (link) => link.getAttribute("href"))).toEqual([
+    expect(Array.from(container.querySelectorAll(".home-tile"), (link) => link.getAttribute("href"))).toEqual([
       "/tools/apply-rom-patches",
+      "/tools/create-rom-patch",
+      "/tools/weave-rom-patches",
+      "/tools/play-rom",
       "/tools/compress-files",
       "/tools/extract-files",
       "/tools/identify-rom",
-      "/tools/create-rom-patch",
-      "/tools/apply-cheats",
-      "/tools/play-rom",
       "/tools/file-checksum",
-      "/tools/weave-rom-patches",
+      "/tools/apply-cheats",
+      "/tools/rom-save-editor",
+      "/tools/trim-rom",
+      "/tools/create-m3u-playlist",
     ]);
-    expect(container.querySelector(".home-routes-more a[href='/tools/trim-rom']")?.textContent).toBe("Trim ROMs");
+    expect(container.querySelector(".home-tile[href='/tools/rom-save-editor'] .home-tile-beta")?.textContent).toBe(
+      "Beta",
+    );
     expect(container.querySelector(".home-routes-more a[href='/tools/ppf-undo']")?.textContent).toBe("PPF undo");
     expect(container.querySelector("a[href='/tools/docs/apply-bps-patch']")?.textContent).toBe("BPS guide");
     expect(container.querySelector("a[href='/tools/docs/fix-checksum-errors']")?.textContent).toBe(
@@ -104,7 +108,7 @@ describe("HomePage", () => {
       "Search by checksum",
     );
     expect(container.querySelector("a[href='/tools/docs/checksum-roms-browser']")?.textContent).toBe("Checksum guide");
-    expect(container.querySelector("#home-title")?.textContent).toContain("Online ROM patcher.");
+    expect(container.querySelector("#home-title")?.textContent).toContain("Online ROM patcher and toolkit.");
     expect(container.textContent).toContain("Keep your files on your device.");
     expect(container.querySelector(".home-main-actions .home-practice")?.textContent).toBe(
       "No files yet? Patch a practice ROM, step by step",
@@ -118,7 +122,19 @@ describe("HomePage", () => {
     expect(container.querySelector("a[href='/tools/docs/faq']")).not.toBeNull();
     const formatHeadings = Array.from(container.querySelectorAll(".home-format-group h3"), (item) => item.textContent);
     expect(formatHeadings).toEqual(["20 patch formats", "26 archive and disc formats", "8 checksum types"]);
-    expect(container.querySelector(".home-format-group p")?.textContent).toContain(".bps");
+    const patchChips = Array.from(
+      container.querySelectorAll(".home-format-group:first-child .home-chips li"),
+      (chip) => chip.textContent,
+    );
+    // Every extension of a format is listed, not only its first.
+    expect(patchChips).toEqual(expect.arrayContaining([".bps", ".hdiff", ".hpatchz", ".bsp", ".bspatch"]));
+    expect(new Set(patchChips).size).toBe(patchChips.length);
+    expect(container.querySelector(".home-format-group:first-child .home-format-note")?.textContent).toBe(
+      "Create can write 18 of these formats: all except .hdiff and .bsp.",
+    );
+    expect(container.querySelector(".home-format-group:nth-child(2) .home-format-note")?.textContent).toBe(
+      "Compress can write .zip, .7z, .chd, .rvz, and .z3ds. The rest are extract-only.",
+    );
     expect(container.querySelectorAll(".home-faq details")).toHaveLength(8);
     expect(container.querySelector(".home-about h2")?.textContent).toBe("What is rom-weaver?");
     expect(container.querySelector(".home-about")?.textContent).toContain("ROM patcher");
@@ -173,13 +189,13 @@ describe("HomePage", () => {
     expect(container.querySelector(".home-install-doc")?.getAttribute("href")).toBe("/tools/docs/install#npm");
   });
 
-  it("prerenders the Apply action and drop zone that verify-seo-build.mjs checks", () => {
+  it("prerenders the Apply tile and drop zone that verify-seo-build.mjs checks", () => {
     const html = renderToString(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
         <HomePage baseUrl="https://rom-weaver.com/" />
       </RomWeaverSettingsProvider>,
     );
-    expect(html).toContain('class="btn ghost slim home-route-go" href="/apply-rom-patches"');
+    expect(html).toContain('class="home-tile" href="/apply-rom-patches"');
     expect(html).toContain('id="home-file-input"');
   });
 
@@ -203,7 +219,7 @@ describe("HomePage", () => {
         <HomePage baseUrl="not a URL" />
       </RomWeaverSettingsProvider>,
     );
-    expect(container.querySelector(".home-route-go")?.getAttribute("href")).toBe("/apply-rom-patches");
+    expect(container.querySelector(".home-tile")?.getAttribute("href")).toBe("/apply-rom-patches");
     expect(container.querySelector("a[href='/create-rom-patch']")).toBeTruthy();
   });
 
@@ -213,8 +229,8 @@ describe("HomePage", () => {
         <HomePage baseUrl="https://example.com/tools/" />
       </RomWeaverSettingsProvider>,
     );
-    expect(container.querySelector("#home-title")?.textContent).toContain("Patche ROMs in deinem Browser.");
-    expect(container.querySelector(".home-route-go")?.textContent).toBe("Anwenden");
+    expect(container.querySelector("#home-title")?.textContent).toContain("Online-ROM-Patcher und Toolkit.");
+    expect(container.querySelector(".home-tile")?.textContent).toContain("Patch anwenden");
     expect(container.querySelector(".home-practice")?.textContent).toContain("Noch keine Dateien?");
     expect(container.textContent).toContain("Befehlszeile");
 
@@ -223,8 +239,10 @@ describe("HomePage", () => {
         <HomePage baseUrl="https://example.com/tools/" />
       </RomWeaverSettingsProvider>,
     );
-    expect(container.querySelector("#home-title")?.textContent).toContain("Aplica parches a ROMs en tu navegador.");
-    expect(container.querySelector(".home-route-go")?.textContent).toBe("Aplicar");
+    expect(container.querySelector("#home-title")?.textContent).toContain(
+      "Parcheador de ROMs en línea y kit de herramientas.",
+    );
+    expect(container.querySelector(".home-tile")?.textContent).toContain("Aplicar un parche");
     expect(container.querySelector(".home-practice")?.textContent).toContain("¿Aún no tienes archivos?");
     expect(container.textContent).toContain("Línea de comandos");
   });

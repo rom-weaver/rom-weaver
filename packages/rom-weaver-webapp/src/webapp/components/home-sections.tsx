@@ -1,3 +1,4 @@
+import { ArrowRight, Code, ShieldCheck, WifiOff } from "lucide-react";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { COMPRESS_FORMAT_GUIDES, EXTRACT_FORMAT_GUIDES } from "../../public/react/workflow-guides.ts";
@@ -15,14 +16,20 @@ import {
  * screens.
  */
 
-/** One extension per format the Apply route accepts, in registry order. */
-const PATCH_EXTENSIONS: readonly string[] = ROM_WEAVER_PATCH_FORMATS.flatMap((format) =>
-  format.capabilities.apply ? format.extensions.slice(0, 1) : [],
-);
-/** One extension per container Extract can open, in registry order. */
-const CONTAINER_EXTENSIONS: readonly string[] = ROM_WEAVER_CONTAINER_FORMATS.flatMap((format) =>
-  format.capabilities.extract ? format.extensions.slice(0, 1) : [],
-);
+type CapabilityFormat = {
+  capabilities: { apply?: boolean; create?: boolean; extract?: boolean };
+  extensions: readonly string[];
+};
+
+/** Every extension the formats accept, in registry order, without repeats. */
+const uniqueExtensions = (formats: readonly CapabilityFormat[]): readonly string[] => [
+  ...new Set(formats.flatMap((format) => format.extensions)),
+];
+/** The extension a format is named by in prose. */
+const leadExtension = (format: CapabilityFormat): string => format.extensions[0] ?? "";
+
+const APPLY_FORMATS = ROM_WEAVER_PATCH_FORMATS.filter((format) => format.capabilities.apply);
+const EXTRACT_FORMATS = ROM_WEAVER_CONTAINER_FORMATS.filter((format) => format.capabilities.extract);
 /** Matches the algorithm list in docs/reference/formats.md#checksum-support. */
 const CHECKSUM_ALGORITHMS = ROM_WEAVER_CHECKSUM_ALGORITHMS.map((algorithm) => algorithm.id);
 /** Each extract guide beside its compress counterpart, in the shared guides' order. */
@@ -31,103 +38,49 @@ const DISC_GUIDES = EXTRACT_FORMAT_GUIDES.flatMap((extract, index) => {
   return (compress ? [extract, compress] : [extract]).map((guide) => ({ label: guide.label, slug: guide.path }));
 });
 
-type HomeRoute = {
+type HomeTool = {
+  beta?: boolean;
   body: MessageId;
-  secondary?: { go: MessageId; slug: string };
-  /** How-to pages linked as plain text links under the body. */
-  guides?: readonly { label: MessageId; slug: string }[];
-  file: string;
-  go: MessageId;
   slug: string;
-  /** The legend swatch class, so rows share the loom's dye language. */
+  /** The `home-swatch-*` dye the tile shares with the loom. */
   swatch: string;
   title: MessageId;
 };
 
-const HOME_ROUTES: readonly HomeRoute[] = [
-  {
-    body: "ui.home.routePatchBody",
-    file: "translation.bps",
-    go: "ui.home.goApply",
-    guides: [
-      { label: "ui.home.guideBps", slug: "docs/apply-bps-patch" },
-      { label: "ui.home.guideIps", slug: "docs/apply-ips-patch" },
-      { label: "ui.home.guideUps", slug: "docs/apply-ups-patch" },
-      { label: "ui.home.guideXdelta", slug: "docs/apply-xdelta-patch" },
-      { label: "ui.home.guideFixChecksum", slug: "docs/fix-checksum-errors" },
-    ],
-    slug: "apply-rom-patches",
-    swatch: "weft-1",
-    title: "ui.home.routePatch",
-  },
-  {
-    body: "ui.home.routeDiscBody",
-    file: "game.chd",
-    go: "ui.home.goCompress",
-    slug: "compress-files",
-    secondary: { go: "ui.home.goExtract", slug: "extract-files" },
-    guides: DISC_GUIDES,
-    swatch: "source",
-    title: "ui.home.routeDisc",
-  },
-  {
-    body: "ui.home.routeUnknownBody",
-    file: "mystery.bin",
-    go: "ui.home.goIdentify",
-    guides: [{ label: "ui.home.guideSearchChecksum", slug: "docs/search-rom-checksums" }],
-    slug: "identify-rom",
-    swatch: "muted",
-    title: "ui.home.routeUnknown",
-  },
-  {
-    body: "ui.home.routeEditedBody",
-    file: "my-hack.sfc",
-    go: "ui.home.goCreate",
-    slug: "create-rom-patch",
-    swatch: "weft-2",
-    title: "ui.home.routeEdited",
-  },
-  {
-    body: "ui.home.routeCheatsBody",
-    file: "game.gba",
-    go: "ui.home.goCheats",
-    slug: "apply-cheats",
-    swatch: "weft-3",
-    title: "ui.home.routeCheats",
-  },
-  {
-    body: "ui.home.routeTestBody",
-    file: "patched-game.nes",
-    go: "ui.home.goTest",
-    slug: "play-rom",
-    swatch: "verified",
-    title: "ui.home.routeTest",
-  },
-  {
-    body: "ui.home.routeChecksumBody",
-    file: "dump.sfc",
-    go: "ui.home.goChecksum",
-    guides: [{ label: "ui.home.guideChecksum", slug: "docs/checksum-roms-browser" }],
-    slug: "file-checksum",
-    swatch: "seam",
-    title: "ui.home.routeChecksum",
-  },
-  {
-    body: "ui.home.routeWeaveBody",
-    file: "patch-chain.zip",
-    go: "ui.home.goWeave",
-    slug: "weave-rom-patches",
-    swatch: "wefts",
-    title: "ui.home.routeWeave",
-  },
+const HOME_TOOLS: readonly HomeTool[] = [
+  { body: "ui.home.routePatchBody", slug: "apply-rom-patches", swatch: "weft-1", title: "ui.home.routePatch" },
+  { body: "ui.home.routeEditedBody", slug: "create-rom-patch", swatch: "weft-2", title: "ui.home.routeEdited" },
+  { body: "ui.home.routeWeaveBody", slug: "weave-rom-patches", swatch: "wefts", title: "ui.home.routeWeave" },
+  { body: "ui.home.routeTestBody", slug: "play-rom", swatch: "verified", title: "ui.home.routeTest" },
+  { body: "ui.home.routeDiscBody", slug: "compress-files", swatch: "muted", title: "ui.home.routeDisc" },
+  { body: "ui.home.routeExtractBody", slug: "extract-files", swatch: "muted", title: "ui.home.routeExtract" },
+  { body: "ui.home.routeUnknownBody", slug: "identify-rom", swatch: "muted", title: "ui.home.routeUnknown" },
+  { body: "ui.home.routeChecksumBody", slug: "file-checksum", swatch: "seam", title: "ui.home.routeChecksum" },
+  { body: "ui.home.routeCheatsBody", slug: "apply-cheats", swatch: "weft-3", title: "ui.home.routeCheats" },
+  // The Save Editor is generally available with a Beta chip (BETA_WORKFLOW_VIEWS), never behind the alpha setting.
+  { beta: true, body: "ui.home.routeSaveBody", slug: "rom-save-editor", swatch: "weft-1", title: "ui.home.routeSave" },
+  { body: "ui.home.routeTrimBody", slug: "trim-rom", swatch: "seam", title: "ui.home.routeTrim" },
+  { body: "ui.home.routePlaylistBody", slug: "create-m3u-playlist", swatch: "weft-3", title: "ui.home.routePlaylist" },
+];
+
+/** How-to pages for the tools above, in the order the tools list them. */
+const HOME_GUIDES: readonly { label: MessageId; slug: string }[] = [
+  { label: "ui.home.guideBps", slug: "docs/apply-bps-patch" },
+  { label: "ui.home.guideIps", slug: "docs/apply-ips-patch" },
+  { label: "ui.home.guideUps", slug: "docs/apply-ups-patch" },
+  { label: "ui.home.guideXdelta", slug: "docs/apply-xdelta-patch" },
+  { label: "ui.home.guideFixChecksum", slug: "docs/fix-checksum-errors" },
+  ...DISC_GUIDES,
+  { label: "ui.home.guideSearchChecksum", slug: "docs/search-rom-checksums" },
+  { label: "ui.home.guideChecksum", slug: "docs/checksum-roms-browser" },
 ];
 
 const HomeAbout = (): React.ReactElement => {
   const localizer = useUiLocalizer();
   return (
-    <section aria-labelledby="home-about-title" className="home-wrap home-section home-about">
+    <section aria-labelledby="home-about-title" className="home-wrap home-section home-rail home-about">
+      <h2 id="home-about-title">{localizer.message("ui.home.aboutTitle")}</h2>
       <div className="home-section-head">
-        <h2 id="home-about-title">{localizer.message("ui.home.aboutTitle")}</h2>
         <p className="home-blurb">{localizer.message("ui.home.aboutBody")}</p>
         <p className="home-blurb">{localizer.message("ui.home.aboutAudience")}</p>
       </div>
@@ -143,57 +96,37 @@ type HomeRoutesProps = {
 const HomeRoutes = ({ featuresHref, route }: HomeRoutesProps): React.ReactElement => {
   const localizer = useUiLocalizer();
   return (
-    <section aria-labelledby="home-routes-title" className="home-wrap home-section home-routes">
-      <div className="home-section-head">
-        <h2 id="home-routes-title">{localizer.message("ui.home.routesTitle")}</h2>
-        <p className="home-blurb">
-          {localizer.message("ui.home.routesDescription")}{" "}
-          <a href={featuresHref}>{localizer.message("ui.home.formatsEyebrow")}</a>
-        </p>
-      </div>
-      <ul className="home-route-list">
-        {HOME_ROUTES.map((item) => (
-          <li className={item.secondary ? "home-route home-route-split" : "home-route"} key={item.file}>
-            <p className="home-route-file">
-              <i className={`home-swatch home-swatch-${item.swatch}`} />
-              <code>
-                {item.file.slice(0, item.file.lastIndexOf("."))}
-                <wbr />
-                {item.file.slice(item.file.lastIndexOf("."))}
-              </code>
-            </p>
-            <h3>{localizer.message(item.title)}</h3>
-            <p className="home-route-body">
-              {localizer.message(item.body)}
-              {/* Inline in the body: the card grid gives each area one element. */}
-              {item.guides?.map((guide, index) => (
-                <span key={guide.slug}>
-                  {index > 0 ? " · " : " "}
-                  <a href={route(guide.slug)}>{localizer.message(guide.label)}</a>
-                </span>
-              ))}
-            </p>
-            {item.secondary ? (
-              <div className="home-route-actions">
-                <a className="btn ghost slim home-route-go" href={route(item.slug)}>
-                  {localizer.message(item.go)}
-                </a>
-                <a className="btn ghost slim home-route-go" href={route(item.secondary.slug)}>
-                  {localizer.message(item.secondary.go)}
-                </a>
-              </div>
-            ) : (
-              <a className="btn ghost slim home-route-go" href={route(item.slug)}>
-                {localizer.message(item.go)}
-              </a>
-            )}
+    <section aria-labelledby="home-routes-title" className="home-wrap home-section home-routes" id="home-routes">
+      <h2 id="home-routes-title">{localizer.message("ui.home.routesTitle")}</h2>
+      <p className="home-blurb">
+        {localizer.message("ui.home.routesDescription")}{" "}
+        <a href={featuresHref}>{localizer.message("ui.home.formatsEyebrow")}</a>
+      </p>
+      <ul className="home-tile-list">
+        {HOME_TOOLS.map((tool) => (
+          <li key={tool.slug}>
+            <a className="home-tile" href={route(tool.slug)}>
+              <span className="home-tile-head">
+                <i aria-hidden="true" className={`home-swatch home-swatch-${tool.swatch}`} />
+                {localizer.message(tool.title)}
+                {tool.beta ? <span className="home-tile-beta">{localizer.message("ui.tools.beta")}</span> : null}
+                <ArrowRight aria-hidden="true" />
+              </span>
+              <span className="home-tile-body">{localizer.message(tool.body)}</span>
+            </a>
           </li>
         ))}
       </ul>
+      <p className="home-guides">
+        <span>{localizer.message("ui.home.guidesLabel")}</span>
+        {HOME_GUIDES.map((guide) => (
+          <a href={route(guide.slug)} key={guide.slug}>
+            {localizer.message(guide.label)}
+          </a>
+        ))}
+      </p>
       <p className="home-routes-more">
         {localizer.message("ui.home.routesMoreBefore")}{" "}
-        <a href={route("trim-rom")}>{localizer.message("ui.home.goTrim")}</a>{" "}
-        {localizer.message("ui.home.routesMoreOr")}{" "}
         <a href={route("ppf-undo")}>{localizer.message("ui.home.goPpfUndo")}</a>.
       </p>
     </section>
@@ -204,12 +137,52 @@ type HomeFormatsProps = {
   docsHref: string;
 };
 
+type FormatGroup = {
+  chips: readonly string[];
+  count: number;
+  note?: string;
+  title: MessageId;
+};
+
+/** The notes under the patch and container groups, derived from each format's `create` capability. */
+const useFormatNotes = (): { compress: string | null; create: string } => {
+  const localizer = useUiLocalizer();
+  const createOnly = APPLY_FORMATS.filter((format) => !format.capabilities.create);
+  const compressible = EXTRACT_FORMATS.filter((format) => format.capabilities.create);
+  return {
+    compress:
+      compressible.length > 0 && compressible.length < EXTRACT_FORMATS.length
+        ? localizer.message("ui.home.containerCompressNote", {
+            formats: localizer.formatList(compressible.map(leadExtension)),
+          })
+        : null,
+    create:
+      createOnly.length > 0
+        ? localizer.message("ui.home.patchCreateSome", {
+            count: APPLY_FORMATS.length - createOnly.length,
+            excluded: localizer.formatList(createOnly.map(leadExtension)),
+          })
+        : localizer.message("ui.home.patchCreateAll"),
+  };
+};
+
 const HomeFormats = ({ docsHref }: HomeFormatsProps): React.ReactElement => {
   const localizer = useUiLocalizer();
-  const groups: readonly { items: readonly string[]; title: MessageId }[] = [
-    { items: PATCH_EXTENSIONS, title: "ui.home.patchFormats" },
-    { items: CONTAINER_EXTENSIONS, title: "ui.home.containerFormats" },
-    { items: CHECKSUM_ALGORITHMS, title: "ui.home.checksumTypes" },
+  const notes = useFormatNotes();
+  const groups: readonly FormatGroup[] = [
+    {
+      chips: uniqueExtensions(APPLY_FORMATS),
+      count: APPLY_FORMATS.length,
+      note: notes.create,
+      title: "ui.home.patchFormats",
+    },
+    {
+      chips: uniqueExtensions(EXTRACT_FORMATS),
+      count: EXTRACT_FORMATS.length,
+      note: notes.compress ?? undefined,
+      title: "ui.home.containerFormats",
+    },
+    { chips: CHECKSUM_ALGORITHMS, count: CHECKSUM_ALGORITHMS.length, title: "ui.home.checksumTypes" },
   ];
   return (
     <section aria-labelledby="home-formats-title" className="home-wrap home-section home-rail home-formats">
@@ -222,8 +195,13 @@ const HomeFormats = ({ docsHref }: HomeFormatsProps): React.ReactElement => {
       <div className="home-format-groups">
         {groups.map((group) => (
           <div className="home-format-group" key={group.title}>
-            <h3>{localizer.message(group.title, { count: group.items.length })}</h3>
-            <p>{group.items.join(" ")}</p>
+            <h3>{localizer.message(group.title, { count: group.count })}</h3>
+            <ul className="home-chips">
+              {group.chips.map((chip) => (
+                <li key={chip}>{chip}</li>
+              ))}
+            </ul>
+            {group.note ? <p className="home-format-note">{group.note}</p> : null}
           </div>
         ))}
       </div>
@@ -239,31 +217,40 @@ type HomeTrustProps = {
 const HomeTrust = ({ selfHostingHref, offlineHref }: HomeTrustProps): React.ReactElement => {
   const localizer = useUiLocalizer();
   return (
-    <section aria-labelledby="home-trust-title" className="home-wrap home-section home-rail home-trust">
-      <div className="home-section-head">
+    <section aria-labelledby="home-trust-title" className="home-band home-trust">
+      <div className="home-wrap home-section">
         <h2 id="home-trust-title">{localizer.message("ui.home.trustTitle")}</h2>
         <p className="home-blurb">{localizer.message("ui.home.filesStayDescription")}</p>
+        <ul className="home-trust-list">
+          <li>
+            <span aria-hidden="true" className="home-trust-icon">
+              <WifiOff />
+            </span>
+            <h3>{localizer.message("ui.home.factOffline")}</h3>
+            <p>
+              {localizer.message("ui.home.webappItem2")}{" "}
+              <a href={offlineHref}>{localizer.message("ui.home.prepareOffline")}</a>
+            </p>
+          </li>
+          <li>
+            <span aria-hidden="true" className="home-trust-icon">
+              <ShieldCheck />
+            </span>
+            <h3>{localizer.message("ui.home.trustOriginals")}</h3>
+            <p>{localizer.message("ui.home.trustOriginalsBody")}</p>
+          </li>
+          <li>
+            <span aria-hidden="true" className="home-trust-icon">
+              <Code />
+            </span>
+            <h3>{localizer.message("ui.home.openSource")}</h3>
+            <p>
+              {localizer.message("ui.home.openSourceDescription")}{" "}
+              <a href={selfHostingHref}>{localizer.message("ui.home.selfHostingGuide")}</a>
+            </p>
+          </li>
+        </ul>
       </div>
-      <ul className="home-trust-list">
-        <li>
-          <h3>{localizer.message("ui.home.factOffline")}</h3>
-          <p>
-            {localizer.message("ui.home.webappItem2")}{" "}
-            <a href={offlineHref}>{localizer.message("ui.home.prepareOffline")}</a>
-          </p>
-        </li>
-        <li>
-          <h3>{localizer.message("ui.home.trustOriginals")}</h3>
-          <p>{localizer.message("ui.home.trustOriginalsBody")}</p>
-        </li>
-        <li>
-          <h3>{localizer.message("ui.home.openSource")}</h3>
-          <p>
-            {localizer.message("ui.home.openSourceDescription")}{" "}
-            <a href={selfHostingHref}>{localizer.message("ui.home.selfHostingGuide")}</a>
-          </p>
-        </li>
-      </ul>
     </section>
   );
 };
