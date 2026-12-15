@@ -40,7 +40,8 @@ const getDefaultConvertFormat = (
 const selectConvertExtractSource = (files: File[]): ExtractSelection | null => {
   const first = selectExtractSource(files);
   const containers = files.filter(isOpenableCompressInput);
-  const head = first && isOpenableCompressInput(first.file) ? first.file : containers[0];
+  const leading = files[0];
+  const head = leading && first?.companions.includes(leading) ? first.file : containers[0];
   if (!head) return first;
   return selectExtractSource([
     head,

@@ -76,6 +76,12 @@ describe("selectConvertExtractSource", () => {
     });
   });
 
+  it("keeps the first container when a split part has no matching disc", () => {
+    const archive = file("one-rom.zip");
+    const selection = selectConvertExtractSource([file("missing.wbf1"), archive, file("other.wbfs")]);
+    expect(selection?.file).toBe(archive);
+  });
+
   it("returns null for an empty set", () => {
     expect(selectConvertExtractSource([])).toBeNull();
   });
