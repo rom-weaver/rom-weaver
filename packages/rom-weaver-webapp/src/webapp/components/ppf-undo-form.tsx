@@ -32,6 +32,7 @@ import {
   getDefaultCompressionArchive,
 } from "../../public/react/settings-context.tsx";
 import { OutputCard } from "../../public/react/components/ds/output-card.tsx";
+import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
 import { buildCompressPanel } from "../../public/react/compress-options.ts";
 import { createOutputOptions } from "../../public/react/output-view-model.ts";
@@ -407,6 +408,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
                 {error}
               </Notice>
             ) : null}
+            <StartOverButton disabled={busy || opening} show={!!output} />
           </StepSection>
         </>
       )}

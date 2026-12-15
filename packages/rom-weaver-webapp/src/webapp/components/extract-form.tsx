@@ -4,6 +4,7 @@ import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { InlineProgress, Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
 import { StepSection } from "../../public/react/components/ds/layout.tsx";
+import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { SelectionCheckList, type SelectionItem } from "../../public/react/components/ds/selection.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
@@ -225,6 +226,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
               {localizer.message("ui.extract.again")}
             </RunButton>
           ) : null}
+          <StartOverButton disabled={downloadBusy || !!progress} show={outputs.length > 0 && !progress} />
         </StepSection>
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.file.files") }]} />

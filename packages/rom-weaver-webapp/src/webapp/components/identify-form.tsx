@@ -10,6 +10,7 @@ import {
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
+import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { IDENTIFY_EXTRA_GUIDES, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { RomInputPanels } from "../../public/react/components/ds/rom-input-panels.tsx";
@@ -597,6 +598,7 @@ const IdentifyForm = ({
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.step.rom") }]} />
       )}
+      <StartOverButton disabled={busy} show={!busy && (!!expectation || entries.some((entry) => !!entry.result))} />
       {!busy && (!!expectation || (!!result && !unavailable)) && onSelectTab ? (
         <RelatedStrip
           entryKey="identify"

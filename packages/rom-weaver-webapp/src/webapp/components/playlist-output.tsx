@@ -9,6 +9,7 @@ import type { FileProgressProps } from "../../public/react/components/ds/feedbac
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
 import { OutputField } from "../../public/react/components/ds/output-card.tsx";
 import { OutputRunAction, WorkflowOutputStep } from "../../public/react/components/ds/workflow-output-step.tsx";
+import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import type { BrowserPlaylistPlan } from "../../platform/browser/browser-playlist-api.ts";
@@ -423,6 +424,7 @@ const PlaylistOutputStep = ({
       num="2"
       onFileNameChange={onName}
       onFormatChange={(value) => onFormat(value as PlaylistFormat)}
+      secondary={<StartOverButton disabled={locked} show={woven} />}
       title={localizer.message("ui.apply.outputOptions.output")}
       woven={woven}
     />

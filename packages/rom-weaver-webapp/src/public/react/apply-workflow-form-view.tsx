@@ -33,6 +33,7 @@ import {
 import { skipSourceIdentification } from "../../lib/input/input-identification-policy.ts";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
 import { WorkflowOutputStep } from "./components/ds/workflow-output-step.tsx";
+import { StartOverButton } from "./components/ds/start-over.tsx";
 import { Msu1SecondaryJob, type Msu1Selection } from "./apply-msu1-pack-job.tsx";
 import { OutputCard, type OutputCardProps } from "./components/ds/output-card.tsx";
 import { WorkflowRomInputStep } from "./components/ds/workflow-rom-input-step.tsx";
@@ -1241,6 +1242,7 @@ function ApplyWorkflowFormView({
               }}
               secondary={
                 <>
+                  <StartOverButton disabled={outputDisabled} show={weaveExport.downloadable && !weaveExport.busy} />
                   {applySecondaryJob}
                   {combinedSecondaryJob}
                   {msu1Job}
@@ -1270,6 +1272,7 @@ function ApplyWorkflowFormView({
               num="4"
               secondary={
                 <>
+                  <StartOverButton disabled={outputDisabled} show={applyDone && !running} />
                   {weaveSecondaryJob}
                   {combinedSecondaryJob}
                   {msu1Job}
@@ -1292,6 +1295,7 @@ function ApplyWorkflowFormView({
               }
               secondary={
                 <>
+                  <StartOverButton disabled={combinedPatch.busy} show={combinedPatch.done && !combinedPatch.busy} />
                   {applySecondaryJob}
                   {weaveSecondaryJob}
                 </>

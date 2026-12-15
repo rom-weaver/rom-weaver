@@ -40,6 +40,7 @@ import { perfNow, recordDrop } from "../lib/runtime/perf-latency.ts";
 import { getDefaultBrowserThreadCount } from "../platform/shared/compression-options.ts";
 import { runFlatViewTransition } from "../public/react/components/ds/flat-transition.ts";
 import { ConfirmDialog } from "../public/react/components/ds/index.ts";
+import { StartOverProvider } from "../public/react/components/ds/start-over.tsx";
 import { notifyGuidedSampleView } from "../public/react/guided-sample-start.ts";
 import { requestEmulatorStartFromUserAction } from "../public/react/emulator-audio-context.ts";
 import type { PageFileDrop } from "../public/react/public-types.ts";
@@ -1087,6 +1088,18 @@ function WebappRoot({
   // A chunk usually fails to load because a deploy replaced it.
   // After a takeover, the reload asks first only when the page has unsaved work.
   const reloadAfterLoadFailure = () => (pageUpdate.ready ? actions.onReloadUpdate() : window.location.reload());
+  const [viewResetKeys, setViewResetKeys] = useState<Partial<Record<WebappView, number>>>({});
+  const handleStartOverView = useCallback(
+    (view: WebappView) => {
+      if (view === "patcher" || view === "weave") setWeaveSession(null);
+      actions.onResetView?.(view);
+      setViewResetKeys((previous) => ({ ...previous, [view]: (previous[view] ?? 0) + 1 }));
+      if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+        window.scrollTo({ top: 0 });
+      }
+    },
+    [actions],
+  );
   const workflowPanel = (view: WebappView, form: React.ReactNode) =>
     isViewMounted(view) ? (
       /* A named section is already a region; it takes its name from the nav
@@ -1129,7 +1142,9 @@ function WebappRoot({
                   </h1>
                 }
               >
-                {form}
+                <StartOverProvider key={viewResetKeys[view] ?? 0} onStartOver={() => handleStartOverView(view)}>
+                  {form}
+                </StartOverProvider>
               </Suspense>
             </LoadErrorBoundary>
           </HeroDetailsContext.Provider>

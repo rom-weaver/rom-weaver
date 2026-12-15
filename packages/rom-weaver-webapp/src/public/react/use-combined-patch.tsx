@@ -258,7 +258,7 @@ const useCombinedPatch = ({
       </>
     ),
   };
-  return { busy, outputProps, run: runPatch, cancel: () => controller.current?.abort() };
+  return { busy, done: Boolean(completed), outputProps, run: runPatch, cancel: () => controller.current?.abort() };
 };
 
 export { useCombinedPatch };

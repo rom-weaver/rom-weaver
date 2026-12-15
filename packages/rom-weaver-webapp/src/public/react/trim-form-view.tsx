@@ -5,6 +5,7 @@ import { InfoDialog } from "./components/ds/modal.tsx";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
 import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
 import { WorkflowOutputStep } from "./components/ds/workflow-output-step.tsx";
+import { StartOverButton } from "./components/ds/start-over.tsx";
 import { WorkflowRomInputStep } from "./components/ds/workflow-rom-input-step.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -63,7 +64,15 @@ const TrimPatchFormView = ({
       ) : (
         <>
           <WorkflowRomInputStep {...sourceStep} />
-          <WorkflowOutputStep {...output} />
+          <WorkflowOutputStep
+            {...output}
+            secondary={
+              <>
+                {output.secondary}
+                <StartOverButton disabled={output.disabled} show={Boolean(done)} />
+              </>
+            }
+          />
           {done && onSelectTab ? <RelatedStrip entryKey="trim" onSelectTab={onSelectTab} /> : null}
         </>
       )}

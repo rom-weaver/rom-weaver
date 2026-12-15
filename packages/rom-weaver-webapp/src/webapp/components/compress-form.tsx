@@ -15,6 +15,7 @@ import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { COMPRESS_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { OutputRunAction, WorkflowOutputStep } from "../../public/react/components/ds/workflow-output-step.tsx";
+import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { buildCompressPanel } from "../../public/react/compress-options.ts";
 import { createOutputOptions } from "../../public/react/output-view-model.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
@@ -317,6 +318,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
             setWantedFormat(null);
             setSelectedFormat(value);
           }}
+          secondary={<StartOverButton disabled={disabled} show={!!output} />}
           title={localizer.message("ui.apply.outputOptions.output")}
           woven={!!output}
         />

@@ -115,6 +115,17 @@
    what keeps it off the phone dock, which is fixed over the end of the column.
    `--dock-h` is 0 above the dock threshold, so desktop just gets the breathing
    room. */
+/* "Clear and start over" follows the finished output: compact beside it on desktop,
+   a full-width 44px touch target on phones. */
+.rw-app .btn.start-over {
+  margin-block-start: var(--sp-m);
+}
+@media (max-width: 999px) {
+  .rw-app .btn.start-over {
+    width: 100%;
+    min-height: 44px;
+  }
+}
 .rw-app .btn.run {
   width: 100%;
   max-width: 32rem;

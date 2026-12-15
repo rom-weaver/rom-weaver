@@ -4,6 +4,7 @@ import { GhostSteps } from "./components/ds/ghost-steps.tsx";
 import { SwapIcon } from "./components/ds/swap-icon.tsx";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
 import { WorkflowOutputStep } from "./components/ds/workflow-output-step.tsx";
+import { StartOverButton } from "./components/ds/start-over.tsx";
 import { WorkflowRomInputStep } from "./components/ds/workflow-rom-input-step.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -91,7 +92,15 @@ const CreatePatchFormView = ({
             </div>
           ) : null}
           <WorkflowRomInputStep {...modifiedStep} />
-          <WorkflowOutputStep {...output} />
+          <WorkflowOutputStep
+            {...output}
+            secondary={
+              <>
+                {output.secondary}
+                <StartOverButton disabled={output.disabled} show={Boolean(done)} />
+              </>
+            }
+          />
           {done && onSelectTab ? <RelatedStrip entryKey="creator" onSelectTab={onSelectTab} /> : null}
         </>
       )}

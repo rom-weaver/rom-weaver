@@ -359,6 +359,34 @@ const createWebappRootController = (options: ControllerOptions) => {
         validation: emptyValidation(),
       });
     },
+    resetView(view: WebappView) {
+      switch (view) {
+        case "compress":
+          setState({ compressSession: createEmptyCompressSessionState() });
+          break;
+        case "creator":
+          setState({ creatorSession: createEmptyCreatorSessionState() });
+          break;
+        case "patcher":
+        case "weave":
+          setState({ patcherSession: createEmptyPatcherSessionState() });
+          break;
+        case "ppf-undo":
+          setState({ ppfUndoSession: createEmptyPpfUndoSessionState() });
+          break;
+        case "playlist":
+          setState({ playlistSession: createEmptyPlaylistSessionState() });
+          break;
+        case "save-editor":
+          setState({ saveEditorSession: createEmptySaveEditorSessionState() });
+          break;
+        case "trim":
+          setState({ trimSession: createEmptyTrimSessionState() });
+          break;
+        default:
+          break;
+      }
+    },
     restoreDefaults() {
       const draftSettings = getDefaultSettings();
       // Theme and accent apply immediately everywhere else in the dialog, so resetting them does too.
