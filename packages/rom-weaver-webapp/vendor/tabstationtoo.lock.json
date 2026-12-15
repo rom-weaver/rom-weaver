@@ -55,7 +55,7 @@
     },
     "game-titles.tsv": {
       "sha256": "9e4d0e96078cefee8576ca2067e8ca1d07fdd34cc1a9876daa12b244bdfe6cf3",
-      "url": "https://github.com/rom-weaver/TabStationToo/releases/download/rom-weaver-embed-9b0905e/game-titles.tsv"
+      "url": "https://github.com/rom-weaver/TabStationToo/releases/download/rom-weaver-embed-ba4dd71/game-titles.tsv"
     },
     "icons.svg": {
       "sha256": "b88ae2f5b2779bd9c2d163c8d7b7afcb05358f47d1ae5b77dc7e4f0bd905f729",
@@ -135,15 +135,15 @@
     },
     "pcsx2-wasm.data": {
       "sha256": "f319564908613b0dda88f1040489dc4d7ce237df140ecbe721ed2cba49293af3",
-      "url": "https://github.com/rom-weaver/TabStationToo/releases/download/rom-weaver-embed-9b0905e/pcsx2-wasm.data"
+      "url": "https://github.com/rom-weaver/TabStationToo/releases/download/rom-weaver-embed-ba4dd71/pcsx2-wasm.data"
     },
     "pcsx2-wasm.js": {
-      "sha256": "7322323aa4e91858cdd5646ec6e58c5121f03bbc5e6834282445e05baa524e1d",
-      "url": "https://github.com/rom-weaver/TabStationToo/releases/download/rom-weaver-embed-9b0905e/pcsx2-wasm.js"
+      "sha256": "509fb6c878f8d6c869c8aec2dc0159f249a5c526809a35cd0025a76114b9d787",
+      "url": "https://github.com/rom-weaver/TabStationToo/releases/download/rom-weaver-embed-ba4dd71/pcsx2-wasm.js"
     },
     "pcsx2-wasm.wasm": {
-      "sha256": "1f90699861e9d588241c773d56598f27ad1548a2b7b77d02ef19948c68c736f1",
-      "url": "https://github.com/rom-weaver/TabStationToo/releases/download/rom-weaver-embed-9b0905e/pcsx2-wasm.wasm"
+      "sha256": "3ef7af9f844236e62b94d2a323671f72ace86baeffffa9bfd05bd1fd1b326b7f",
+      "url": "https://github.com/rom-weaver/TabStationToo/releases/download/rom-weaver-embed-ba4dd71/pcsx2-wasm.wasm"
     },
     "style.css": {
       "sha256": "4b458999ff75ac950c6febea35aabbf1b2feba4b30a64ef99727b4535a8ead64",
