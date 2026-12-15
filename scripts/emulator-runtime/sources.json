@@ -932,6 +932,392 @@
       "extensions": ["32x"],
       "firmware": [],
       "redistribution": "noncommercial-only"
+    },
+    {
+      "id": "azahar",
+      "platform": "3ds",
+      "revision": "5f885223e336d9059835cc37255a3999f7dcb042",
+      "url": "https://github.com/azahar-emu/azahar/archive/5f885223e336d9059835cc37255a3999f7dcb042.tar.gz",
+      "archive": "azahar-5f885223e336d9059835cc37255a3999f7dcb042.tar.gz",
+      "sha256": "50e93521840625560c78161858f32251e3d51bb3beb0fd12db638ad45f939ce8",
+      "dependencies": [
+        {
+          "path": "dist/compatibility_list",
+          "revision": "6ec40d712a15a995bd9cbd36cf101e0c848feb85",
+          "url": "https://github.com/azahar-emu/compatibility-list/archive/6ec40d712a15a995bd9cbd36cf101e0c848feb85.tar.gz",
+          "archive": "compatibility-list-6ec40d712a15a995bd9cbd36cf101e0c848feb85.tar.gz",
+          "sha256": "27016ee4edef5370eb525c2bcaaa886f9376ef189b3a606d7039d6d19afb27ca"
+        },
+        {
+          "path": "externals/boost",
+          "revision": "6a85c3100499e886e11c87a5c2109eedacea0a61",
+          "url": "https://github.com/azahar-emu/ext-boost/archive/6a85c3100499e886e11c87a5c2109eedacea0a61.tar.gz",
+          "archive": "ext-boost-6a85c3100499e886e11c87a5c2109eedacea0a61.tar.gz",
+          "sha256": "5bff0bb6eaa1f215227310d6d34cd53983d88676b9bbf06e10e4b945bc6cd8b9"
+        },
+        {
+          "path": "externals/catch2",
+          "revision": "914aeecfe23b1e16af6ea675a4fb5dbd5a5b8d0a",
+          "url": "https://github.com/catchorg/Catch2/archive/914aeecfe23b1e16af6ea675a4fb5dbd5a5b8d0a.tar.gz",
+          "archive": "Catch2-914aeecfe23b1e16af6ea675a4fb5dbd5a5b8d0a.tar.gz",
+          "sha256": "c908764a47cb641815e402ba190d0b69286f809a904a99b66005b5a492779627"
+        },
+        {
+          "path": "externals/cpp-jwt",
+          "revision": "4a970bc302d671476122cbc6b43cc89fbf4a96ec",
+          "url": "https://github.com/arun11299/cpp-jwt/archive/4a970bc302d671476122cbc6b43cc89fbf4a96ec.tar.gz",
+          "archive": "cpp-jwt-4a970bc302d671476122cbc6b43cc89fbf4a96ec.tar.gz",
+          "sha256": "ab6271e68318dff31c57fb08fc2b421dc8aff4b749f4d102baf5c01701fdd22a"
+        },
+        {
+          "path": "externals/cryptopp",
+          "revision": "8d92d788421483a43e09acf1cd4a2861cb2b8cab",
+          "url": "https://github.com/cryptopp-modern/cryptopp-modern/archive/8d92d788421483a43e09acf1cd4a2861cb2b8cab.tar.gz",
+          "archive": "cryptopp-modern-8d92d788421483a43e09acf1cd4a2861cb2b8cab.tar.gz",
+          "sha256": "0110b1d87374515af3660dce9880a5d69a4490ecc029ab1a14ba82d8beecab96"
+        },
+        {
+          "path": "externals/cubeb",
+          "revision": "dcd7cddafa4b95776cf5d117549ad58e17f23764",
+          "url": "https://github.com/mozilla/cubeb/archive/dcd7cddafa4b95776cf5d117549ad58e17f23764.tar.gz",
+          "archive": "cubeb-dcd7cddafa4b95776cf5d117549ad58e17f23764.tar.gz",
+          "sha256": "8b0b53042b87ba3117131fe5dec6926d0d60635fd12753d9cb957df006005fb1"
+        },
+        {
+          "path": "externals/cubeb/cmake/sanitizers-cmake",
+          "revision": "aab6948fa863bc1cbe5d0850bc46b9ef02ed4c1a",
+          "url": "https://github.com/arsenm/sanitizers-cmake/archive/aab6948fa863bc1cbe5d0850bc46b9ef02ed4c1a.tar.gz",
+          "archive": "sanitizers-cmake-aab6948fa863bc1cbe5d0850bc46b9ef02ed4c1a.tar.gz",
+          "sha256": "9f5b073625375322236a94ce8d2d803cdedad321c91e63845f487b9ebfb2c433"
+        },
+        {
+          "path": "externals/cubeb/googletest",
+          "revision": "40412d85124f7c6f3d88454583c4633e5e10fc8c",
+          "url": "https://github.com/google/googletest/archive/40412d85124f7c6f3d88454583c4633e5e10fc8c.tar.gz",
+          "archive": "googletest-40412d85124f7c6f3d88454583c4633e5e10fc8c.tar.gz",
+          "sha256": "ff9fb47ea9e2cb4dc0f30956a2f3b5e42dde67b06f33241d22ac255e5981eda0"
+        },
+        {
+          "path": "externals/cubeb/src/cubeb-coreaudio-rs",
+          "revision": "840f69c1b3f95accd582555e10abcef8ee67514b",
+          "url": "https://github.com/mozilla/cubeb-coreaudio-rs/archive/840f69c1b3f95accd582555e10abcef8ee67514b.tar.gz",
+          "archive": "cubeb-coreaudio-rs-840f69c1b3f95accd582555e10abcef8ee67514b.tar.gz",
+          "sha256": "e80092c428a7d0bd4dc010f879d9e1d7352b7b92c72c3af95cf4fbe598098283"
+        },
+        {
+          "path": "externals/cubeb/src/cubeb-pulse-rs",
+          "revision": "e5e0b0ba8b02f1d017ee2f3e2ec47c33da865131",
+          "url": "https://github.com/mozilla/cubeb-pulse-rs/archive/e5e0b0ba8b02f1d017ee2f3e2ec47c33da865131.tar.gz",
+          "archive": "cubeb-pulse-rs-e5e0b0ba8b02f1d017ee2f3e2ec47c33da865131.tar.gz",
+          "sha256": "d7b038c256fbd808f0b1c7e5276825f08b144cfe90bf3a7e74007858fa840179"
+        },
+        {
+          "path": "externals/dds-ktx",
+          "revision": "c3ca8febc2457ab5c581604f3236a8a511fc2e45",
+          "url": "https://github.com/septag/dds-ktx/archive/c3ca8febc2457ab5c581604f3236a8a511fc2e45.tar.gz",
+          "archive": "dds-ktx-c3ca8febc2457ab5c581604f3236a8a511fc2e45.tar.gz",
+          "sha256": "0507502262f5806f1377d8783d55c5e2e91d61dfd6aa6730b532c4edf7562b41"
+        },
+        {
+          "path": "externals/dllwalker",
+          "revision": "2f8b349c26832cae612aa7082154c0697a9cbc8e",
+          "url": "https://github.com/azahar-emu/dllwalker/archive/2f8b349c26832cae612aa7082154c0697a9cbc8e.tar.gz",
+          "archive": "dllwalker-2f8b349c26832cae612aa7082154c0697a9cbc8e.tar.gz",
+          "sha256": "fb70b482df7b068d35f5ceac07624ff73e5b79133075cdaf917dad4bb7611853"
+        },
+        {
+          "path": "externals/dynarmic",
+          "revision": "a46601580d5512d324104f985b5f0209dc980ddc",
+          "url": "https://github.com/azahar-emu/dynarmic/archive/a46601580d5512d324104f985b5f0209dc980ddc.tar.gz",
+          "archive": "dynarmic-a46601580d5512d324104f985b5f0209dc980ddc.tar.gz",
+          "sha256": "73c7f7fbf573c542767a4146297e4954369485077ae3880395445af787de0915"
+        },
+        {
+          "path": "externals/dynarmic/externals/biscuit",
+          "revision": "8bd0f7538b9ed7bedf90e789ffbd9eaeb484b28d",
+          "url": "https://github.com/lioncash/biscuit/archive/8bd0f7538b9ed7bedf90e789ffbd9eaeb484b28d.tar.gz",
+          "archive": "biscuit-8bd0f7538b9ed7bedf90e789ffbd9eaeb484b28d.tar.gz",
+          "sha256": "e8cc893f51fb7d74dfa26d4beef6e47a4cb6a3b02a2ca9f55ff4e49055b33d1e"
+        },
+        {
+          "path": "externals/dynarmic/externals/catch",
+          "revision": "76f70b1403dbc0781216f49e20e45b71f7eccdd8",
+          "url": "https://github.com/catchorg/Catch2/archive/76f70b1403dbc0781216f49e20e45b71f7eccdd8.tar.gz",
+          "archive": "Catch2-76f70b1403dbc0781216f49e20e45b71f7eccdd8.tar.gz",
+          "sha256": "ff28f1ebaca35e5b1cf8494e9f5c6dd697a1d700b0df4124832a78781f5669b5"
+        },
+        {
+          "path": "externals/dynarmic/externals/fmt",
+          "revision": "7b273fbb541c7c9058800bc613f4291274b2d26e",
+          "url": "https://github.com/fmtlib/fmt/archive/7b273fbb541c7c9058800bc613f4291274b2d26e.tar.gz",
+          "archive": "fmt-7b273fbb541c7c9058800bc613f4291274b2d26e.tar.gz",
+          "sha256": "4d5465ace5ee6aed8183b0954f9f22fffa5ca7dd550fbd5763a54e58ab958bca"
+        },
+        {
+          "path": "externals/dynarmic/externals/mcl",
+          "revision": "5fc4beaf331037649b10625736b41365defb4f50",
+          "url": "https://github.com/azahar-emu/mcl/archive/5fc4beaf331037649b10625736b41365defb4f50.tar.gz",
+          "archive": "mcl-5fc4beaf331037649b10625736b41365defb4f50.tar.gz",
+          "sha256": "36a2200e7940838112c9967388685a5178c2e9a110233193b914f54b2e2f51fd"
+        },
+        {
+          "path": "externals/dynarmic/externals/oaknut",
+          "revision": "94c726ce0338b054eb8cb5ea91de8fe6c19f4392",
+          "url": "https://github.com/merryhime/oaknut/archive/94c726ce0338b054eb8cb5ea91de8fe6c19f4392.tar.gz",
+          "archive": "oaknut-94c726ce0338b054eb8cb5ea91de8fe6c19f4392.tar.gz",
+          "sha256": "c404db82002f9a851a412b3d55ac9be8a42a2e319fd2fc8a73e63e6ef5d4f97b"
+        },
+        {
+          "path": "externals/dynarmic/externals/robin-map",
+          "revision": "054ec5ad67440fcd65e0497e5a27ef31f53fcc7f",
+          "url": "https://github.com/Tessil/robin-map/archive/054ec5ad67440fcd65e0497e5a27ef31f53fcc7f.tar.gz",
+          "archive": "robin-map-054ec5ad67440fcd65e0497e5a27ef31f53fcc7f.tar.gz",
+          "sha256": "a73d3a6b98b7961244981bd89a42fcb4aef63a89d1ec135bbc90d3621b355d27"
+        },
+        {
+          "path": "externals/dynarmic/externals/xbyak",
+          "revision": "8c0098b69f95d02dea47efcdd42ab5aa2d03c72d",
+          "url": "https://github.com/herumi/xbyak/archive/8c0098b69f95d02dea47efcdd42ab5aa2d03c72d.tar.gz",
+          "archive": "xbyak-8c0098b69f95d02dea47efcdd42ab5aa2d03c72d.tar.gz",
+          "sha256": "4df36b1b40e12db01f7d6f6161fb00d0618e43104e72bec0aa87996472ffa80a"
+        },
+        {
+          "path": "externals/dynarmic/externals/zycore",
+          "revision": "0b2432ced0884fd152b471d97ecf0258ff4d859f",
+          "url": "https://github.com/zyantific/zycore-c/archive/0b2432ced0884fd152b471d97ecf0258ff4d859f.tar.gz",
+          "archive": "zycore-c-0b2432ced0884fd152b471d97ecf0258ff4d859f.tar.gz",
+          "sha256": "698e4623e661db312eb9da327519f53f0a9dd7fbbfacf02159687bca62369467"
+        },
+        {
+          "path": "externals/dynarmic/externals/zydis",
+          "revision": "bffbb610cfea643b98e87658b9058382f7522807",
+          "url": "https://github.com/zyantific/zydis/archive/bffbb610cfea643b98e87658b9058382f7522807.tar.gz",
+          "archive": "zydis-bffbb610cfea643b98e87658b9058382f7522807.tar.gz",
+          "sha256": "0c884f6b9fa6699dd3db580a00753d893b1a9e3e4970300da276d0e24238e23b"
+        },
+        {
+          "path": "externals/dynarmic/externals/zydis/dependencies/zycore",
+          "revision": "38d4f0285e6157ee840ea82a9b90aba71c8a705d",
+          "url": "https://github.com/zyantific/zycore-c/archive/38d4f0285e6157ee840ea82a9b90aba71c8a705d.tar.gz",
+          "archive": "zycore-c-38d4f0285e6157ee840ea82a9b90aba71c8a705d.tar.gz",
+          "sha256": "fcc8de568292cf8f1793bf62e9fcf12bc70ea661a54c932690607f5ac2a8cb5c"
+        },
+        {
+          "path": "externals/enet",
+          "revision": "2662c0de09e36f2a2030ccc2c528a3e4c9e8138a",
+          "url": "https://github.com/lsalzman/enet/archive/2662c0de09e36f2a2030ccc2c528a3e4c9e8138a.tar.gz",
+          "archive": "enet-2662c0de09e36f2a2030ccc2c528a3e4c9e8138a.tar.gz",
+          "sha256": "37381831c5ccbb41c3c71e867203fee847670f67717f297f930290d18985ad5f"
+        },
+        {
+          "path": "externals/faad2/faad2",
+          "revision": "216f00e8ddba6f2c64caf481a04f1ddd78b93e78",
+          "url": "https://github.com/knik0/faad2/archive/216f00e8ddba6f2c64caf481a04f1ddd78b93e78.tar.gz",
+          "archive": "faad2-216f00e8ddba6f2c64caf481a04f1ddd78b93e78.tar.gz",
+          "sha256": "b150b1e9eba2be6034a34a9eea29242c052ee40f53845e63605b71250d49dca7"
+        },
+        {
+          "path": "externals/fmt",
+          "revision": "e424e3f2e607da02742f73db84873b8084fc714c",
+          "url": "https://github.com/fmtlib/fmt/archive/e424e3f2e607da02742f73db84873b8084fc714c.tar.gz",
+          "archive": "fmt-e424e3f2e607da02742f73db84873b8084fc714c.tar.gz",
+          "sha256": "8e9b9d9e5b4d5e0a9094f349bec933f83e48a22e587bcf677534499fc5549202"
+        },
+        {
+          "path": "externals/glslang",
+          "revision": "fc9889c889561c5882e83819dcaffef5ed45529b",
+          "url": "https://github.com/KhronosGroup/glslang/archive/fc9889c889561c5882e83819dcaffef5ed45529b.tar.gz",
+          "archive": "glslang-fc9889c889561c5882e83819dcaffef5ed45529b.tar.gz",
+          "sha256": "d73a9ac1cf94ef36163ee81ad53308abf3abdfe1e2aad4d51b364baa1e68d8a9"
+        },
+        {
+          "path": "externals/inih/inih",
+          "revision": "5cc5e2c24642513aaa5b19126aad42d0e4e0923e",
+          "url": "https://github.com/benhoyt/inih/archive/5cc5e2c24642513aaa5b19126aad42d0e4e0923e.tar.gz",
+          "archive": "inih-5cc5e2c24642513aaa5b19126aad42d0e4e0923e.tar.gz",
+          "sha256": "7ec6730ac551a549b42e1cc027604b57c274d97850889bb9d5521d038aa38d39"
+        },
+        {
+          "path": "externals/libressl",
+          "revision": "88b8e41b71099fabc57813bc06d8bc1aba050a19",
+          "url": "https://github.com/azahar-emu/ext-libressl-portable/archive/88b8e41b71099fabc57813bc06d8bc1aba050a19.tar.gz",
+          "archive": "ext-libressl-portable-88b8e41b71099fabc57813bc06d8bc1aba050a19.tar.gz",
+          "sha256": "e514d2820b3375fd2bb054f661a6f746e88d780b90992aeeaaece3fe25382932"
+        },
+        {
+          "path": "externals/libretro-common/libretro-common",
+          "revision": "7fc7feeddca391be65c94e6541381467684b814d",
+          "url": "https://github.com/libretro/libretro-common/archive/7fc7feeddca391be65c94e6541381467684b814d.tar.gz",
+          "archive": "libretro-common-7fc7feeddca391be65c94e6541381467684b814d.tar.gz",
+          "sha256": "0b5490660855fcf0f03857a55c17cd9fb1b888df4081f73643856e64a3878f73"
+        },
+        {
+          "path": "externals/libusb/libusb",
+          "revision": "d52e355daa09f17ce64819122cb067b8a2ee0d4b",
+          "url": "https://github.com/libusb/libusb/archive/d52e355daa09f17ce64819122cb067b8a2ee0d4b.tar.gz",
+          "archive": "libusb-d52e355daa09f17ce64819122cb067b8a2ee0d4b.tar.gz",
+          "sha256": "e6b96139db92ab8d4c9f2ea7b806c6f8dfd418279188ba2d58aa8b1820d66775"
+        },
+        {
+          "path": "externals/libyuv",
+          "revision": "6f729fbe658a40dfd993fa8b22bd612bb17cde5c",
+          "url": "https://github.com/lemenkov/libyuv/archive/6f729fbe658a40dfd993fa8b22bd612bb17cde5c.tar.gz",
+          "archive": "libyuv-6f729fbe658a40dfd993fa8b22bd612bb17cde5c.tar.gz",
+          "sha256": "cf6479da9f77c83c482b1acd8b62f945517e5af9105d5f1e8161559508660d9f"
+        },
+        {
+          "path": "externals/lodepng/lodepng",
+          "revision": "0b1d9ccfc2093e5d6620cd9a11d03ee6ff6705f5",
+          "url": "https://github.com/lvandeve/lodepng/archive/0b1d9ccfc2093e5d6620cd9a11d03ee6ff6705f5.tar.gz",
+          "archive": "lodepng-0b1d9ccfc2093e5d6620cd9a11d03ee6ff6705f5.tar.gz",
+          "sha256": "d3efafbd2c938f834aa9ff764e93425fdf7f78e9f74e92285ff991b45708c72a"
+        },
+        {
+          "path": "externals/microtar",
+          "revision": "5c8004c333ee227549dea21d8d48f775a91fc70f",
+          "url": "https://github.com/azahar-emu/microtar/archive/5c8004c333ee227549dea21d8d48f775a91fc70f.tar.gz",
+          "archive": "microtar-5c8004c333ee227549dea21d8d48f775a91fc70f.tar.gz",
+          "sha256": "e835ac9e0b5f347180ce68d3257ffd94937fb47e1d7680ec5291e43b70d03805"
+        },
+        {
+          "path": "externals/nihstro",
+          "revision": "f4d8659decbfe5d234f04134b5002b82dc515a44",
+          "url": "https://github.com/neobrain/nihstro/archive/f4d8659decbfe5d234f04134b5002b82dc515a44.tar.gz",
+          "archive": "nihstro-f4d8659decbfe5d234f04134b5002b82dc515a44.tar.gz",
+          "sha256": "f8c35505ac3d9a833e5d62d64c8921e760bb258133b6408e4b06201eb46efd0c"
+        },
+        {
+          "path": "externals/oaknut",
+          "revision": "6b1d57ea7ed4882d32a91eeaa6557b0ecb4da152",
+          "url": "https://github.com/merryhime/oaknut/archive/6b1d57ea7ed4882d32a91eeaa6557b0ecb4da152.tar.gz",
+          "archive": "oaknut-6b1d57ea7ed4882d32a91eeaa6557b0ecb4da152.tar.gz",
+          "sha256": "9c2e195bc756615eda6f1c183c114acd77c06d5a1605dc744efd6171855d6ecd"
+        },
+        {
+          "path": "externals/openal-soft",
+          "revision": "e399840fc6aba5f7bc3f0633e8ff10bba0640906",
+          "url": "https://github.com/azahar-emu/openal-soft/archive/e399840fc6aba5f7bc3f0633e8ff10bba0640906.tar.gz",
+          "archive": "openal-soft-e399840fc6aba5f7bc3f0633e8ff10bba0640906.tar.gz",
+          "sha256": "d8e457593ab655abe8bbe5513d927ca198b4ac382da7075897a2992ad2dc52fd"
+        },
+        {
+          "path": "externals/sdl2/SDL",
+          "revision": "5d249570393f7a37e037abf22cd6012a4cc56a71",
+          "url": "https://github.com/libsdl-org/SDL/archive/5d249570393f7a37e037abf22cd6012a4cc56a71.tar.gz",
+          "archive": "SDL-5d249570393f7a37e037abf22cd6012a4cc56a71.tar.gz",
+          "sha256": "10f1194f8d2e4a73ca1c7c553b3189d0b68ab9ef3544e8d2a268e4429456b373"
+        },
+        {
+          "path": "externals/sirit/sirit",
+          "revision": "37d49d2aa4c0a62f872720d6e5f2eaf90b2c95fa",
+          "url": "https://github.com/azahar-emu/sirit/archive/37d49d2aa4c0a62f872720d6e5f2eaf90b2c95fa.tar.gz",
+          "archive": "sirit-37d49d2aa4c0a62f872720d6e5f2eaf90b2c95fa.tar.gz",
+          "sha256": "5eeee22181cc3778970ff970710020d351555b71454bce93c6e641bbe03ec9dc"
+        },
+        {
+          "path": "externals/sirit/sirit/externals/SPIRV-Headers",
+          "revision": "3f17b2af6784bfa2c5aa5dbb8e0e74a607dd8b3b",
+          "url": "https://github.com/KhronosGroup/SPIRV-Headers/archive/3f17b2af6784bfa2c5aa5dbb8e0e74a607dd8b3b.tar.gz",
+          "archive": "SPIRV-Headers-3f17b2af6784bfa2c5aa5dbb8e0e74a607dd8b3b.tar.gz",
+          "sha256": "2301e11e5c77213258d6863bf4e6c607a8c6431fa8336e98ac6a2131bd6284f8"
+        },
+        {
+          "path": "externals/soundtouch",
+          "revision": "9ef8458d8561d9471dd20e9619e3be4cfe564796",
+          "url": "https://github.com/azahar-emu/soundtouch/archive/9ef8458d8561d9471dd20e9619e3be4cfe564796.tar.gz",
+          "archive": "soundtouch-9ef8458d8561d9471dd20e9619e3be4cfe564796.tar.gz",
+          "sha256": "941263a686b8ead9c1be60ac20bff299eddff7bbd5025cd10d226b5979ffcfd1"
+        },
+        {
+          "path": "externals/spirv-headers",
+          "revision": "aa6cef192b8e693916eb713e7a9ccadf06062ceb",
+          "url": "https://github.com/KhronosGroup/SPIRV-Headers/archive/aa6cef192b8e693916eb713e7a9ccadf06062ceb.tar.gz",
+          "archive": "SPIRV-Headers-aa6cef192b8e693916eb713e7a9ccadf06062ceb.tar.gz",
+          "sha256": "1bf0568bad1f9e30fce8d3199e54ae7ade1c16dbe913b5afd9b499149a9bb9a5"
+        },
+        {
+          "path": "externals/spirv-tools",
+          "revision": "a62abcb402009b9ca5975e6167c09f237f630e0e",
+          "url": "https://github.com/KhronosGroup/SPIRV-Tools/archive/a62abcb402009b9ca5975e6167c09f237f630e0e.tar.gz",
+          "archive": "SPIRV-Tools-a62abcb402009b9ca5975e6167c09f237f630e0e.tar.gz",
+          "sha256": "7f6561171be2f314a26cb2a686d653050ee318655a89970d41ab3bef3269a4db"
+        },
+        {
+          "path": "externals/teakra",
+          "revision": "3d697a18df504f4677b65129d9ab14c7c597e3eb",
+          "url": "https://github.com/wwylele/teakra/archive/3d697a18df504f4677b65129d9ab14c7c597e3eb.tar.gz",
+          "archive": "teakra-3d697a18df504f4677b65129d9ab14c7c597e3eb.tar.gz",
+          "sha256": "693fdd6db1d64258fdcda2e1ac782eb97ae993863d72c0a174636bc7ee80b75c"
+        },
+        {
+          "path": "externals/vma",
+          "revision": "c788c52156f3ef7bc7ab769cb03c110a53ac8fcb",
+          "url": "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/c788c52156f3ef7bc7ab769cb03c110a53ac8fcb.tar.gz",
+          "archive": "VulkanMemoryAllocator-c788c52156f3ef7bc7ab769cb03c110a53ac8fcb.tar.gz",
+          "sha256": "7dacd2f5010f6e9c6a860d2767518b524c433912fcd38f8ff5681e6f40596c7a"
+        },
+        {
+          "path": "externals/vulkan-headers",
+          "revision": "409c16be502e39fe70dd6fe2d9ad4842ef2c9a53",
+          "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/409c16be502e39fe70dd6fe2d9ad4842ef2c9a53.tar.gz",
+          "archive": "Vulkan-Headers-409c16be502e39fe70dd6fe2d9ad4842ef2c9a53.tar.gz",
+          "sha256": "dc96688e8cf01f2f0a8f31a41fa76a7f8d1e27f022e31bbd3a59ff40a24da9d6"
+        },
+        {
+          "path": "externals/xbyak",
+          "revision": "0d67fd1530016b7c56f3cd74b3fca920f4c3e2b4",
+          "url": "https://github.com/herumi/xbyak/archive/0d67fd1530016b7c56f3cd74b3fca920f4c3e2b4.tar.gz",
+          "archive": "xbyak-0d67fd1530016b7c56f3cd74b3fca920f4c3e2b4.tar.gz",
+          "sha256": "18aa05ac8e4bd5f5cb52c5481b86ba02cac395ad8cdbec6fe5acac94ad546dc8"
+        },
+        {
+          "path": "externals/xxHash",
+          "revision": "e626a72bc2321cd320e953a0ccf1584cad60f363",
+          "url": "https://github.com/Cyan4973/xxHash/archive/e626a72bc2321cd320e953a0ccf1584cad60f363.tar.gz",
+          "archive": "xxHash-e626a72bc2321cd320e953a0ccf1584cad60f363.tar.gz",
+          "sha256": "34e71c085636fbc1726482996d92719d0a16e6a6097970ecf2990a27b3821162"
+        },
+        {
+          "path": "externals/zstd",
+          "revision": "f8745da6ff1ad1e7bab384bd1f9d742439278e99",
+          "url": "https://github.com/facebook/zstd/archive/f8745da6ff1ad1e7bab384bd1f9d742439278e99.tar.gz",
+          "archive": "zstd-f8745da6ff1ad1e7bab384bd1f9d742439278e99.tar.gz",
+          "sha256": "4b0bd1f0cfb25e61b9103c35f27395530ff5b4c0d2513a00fd745849e85ea52c"
+        }
+      ],
+      "build": [
+        {
+          "cwd": ".",
+          "command": [
+            "cmake",
+            "-S",
+            ".",
+            "-B",
+            "build",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DENABLE_LIBRETRO=ON",
+            "-DENABLE_LTO=OFF",
+            "-DENABLE_TESTS=OFF"
+          ]
+        },
+        {
+          "cwd": ".",
+          "command": [
+            "cmake",
+            "--build",
+            "build",
+            "--target",
+            "citra_libretro",
+            "--parallel",
+            "{jobs}"
+          ]
+        }
+      ],
+      "output": "build/bin/Release/azahar_libretro.so",
+      "licenses": ["LICENSE.txt"],
+      "extensions": ["3ds", "3dsx", "cci", "cxi"],
+      "options": {},
+      "firmware": []
     }
   ]
 }

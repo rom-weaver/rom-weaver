@@ -275,6 +275,7 @@ The multi-core runtime uses these core and platform IDs. `rom-weaver emulator in
 | `beetle_wswan` | `wonderswan` | WonderSwan and WonderSwan Color |
 | `pokemini` | `pokemon-mini` | Pokémon Mini |
 | `picodrive` | `sega32x` | Sega 32X |
+| `azahar` | `3ds` | Nintendo 3DS |
 
 Sega CD inputs need the BIOS for their region: `bios_CD_E.bin`, `bios_CD_U.bin`, or `bios_CD_J.bin`. Famicom Disk System inputs need `disksys.rom`. These conditional files are user-supplied through `--system-dir`; cartridge inputs do not need them.
 
