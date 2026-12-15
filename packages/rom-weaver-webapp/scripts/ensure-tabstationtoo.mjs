@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // Materializes vendor/tabstationtoo from vendor/tabstationtoo.lock.json: the rom-weaver fork's page at a pinned
-// commit, the upstream TabStationToo build, and OpenPS2BIOS. Missing or stale files are fetched; a digest
-// mismatch fails the run.
+// commit, the upstream TabStationToo build, and OpenPS2BIOS. Missing or stale files are fetched. A failed
+// fetch or digest only warns: the PS2 player is optional, so `npm run dev` still starts without it.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { fetchVerified, isFileCurrent } from "./ensure-emulatorjs.mjs";
 
@@ -28,6 +27,5 @@ const main = async () => {
 };
 
 main().catch((error) => {
-  log("error", error.message);
-  process.exitCode = 1;
+  log("warn", `${error.message}. PS2 discs on Test will not play until a later run fetches the files.`);
 });

@@ -145,6 +145,19 @@ const currentFdsStart = (
   fdsBytes: { blob: Blob; isFds: boolean } | null,
 ) => (blob && game && fdsBytes?.blob === blob ? fdsStartOf(game, fdsBytes.isFds) : undefined);
 
+/**
+ * Where a save dropped with a ROM goes: into the game (`romSave`), or, because TabStationToo loads no battery
+ * saves, held for a later ROM like a save dropped alone (`heldDrop`).
+ */
+const routeDroppedSave = async (
+  core: string,
+  save: File | undefined,
+): Promise<{ heldDrop?: PendingTestSave; romSave?: File }> => {
+  if (!save) return {};
+  if (!isTabStationTooCore(core)) return { romSave: save };
+  return { heldDrop: await stagePendingTestSave({ data: save, fileName: save.name, slot: "dropped" }) };
+};
+
 type EmulatorTestViewProps = {
   /** False while another workflow tab is shown; the running game pauses until the view returns. */
   active?: boolean;
@@ -614,25 +627,28 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         if (cancelled()) return false;
         pendingReadRevisionRef.current += 1;
         setPendingSave(held[0]);
+        const { heldDrop, romSave } = await routeDroppedSave(core, save);
         // A held save names its system by platform (Save editor) or, for a raw drop, by file extension. One that
         // names neither yields to a save dropped with this ROM and to the guided sample.
         const heldFits = (candidate: PendingTestSave) => {
           const heldCore = candidate.platform
             ? getEmulatorJsCore(candidate.platform)
             : getSaveFileCore(candidate.fileName);
-          const systemFits = heldCore ? heldCore === core : !(candidate.platform || save || keepHeldSave);
+          const systemFits = heldCore
+            ? heldCore === core
+            : !(candidate.platform || romSave || keepHeldSave || isTabStationTooCore(core));
           return (
             systemFits && (!candidate.romSha1 || candidate.romSha1.toLowerCase() === loaded.checksum.toLowerCase())
           );
         };
         // A save dropped with the ROM wins; a fitting held save then stays held for a later load.
-        const matched = save ? undefined : held.find(heldFits);
+        const matched = romSave ? undefined : held.find(heldFits);
         // A save the visitor dropped is theirs to keep, so it is stored. The Save editor's copy stays a
         // preview: it is a test of an edit, not a replacement. The file is read before anything changes, so
         // an unreadable save fails the load without losing the held save.
         let droppedBytes: Uint8Array | undefined;
         if (matched) droppedBytes = matched.platform ? undefined : matched.bytes;
-        else if (save) droppedBytes = await readImportBytes(save);
+        else if (romSave) droppedBytes = await readImportBytes(romSave);
         if (cancelled()) return false;
         const identity = createEmulatorGameIdentity(entry);
         // Stored before the player mounts so it boots once, with the save already in place.
@@ -650,7 +666,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         // Replacing the current game with the same ROM clears that ROM's preview, so it is set after addEntry.
         if (previewBytes) setEmulatorSavePreview(identity.saveId, previewBytes);
         setPreviewOnlyGameId(droppedOutcome === "preview" ? entry.id : undefined);
-        const remaining = held.find((candidate) => candidate !== matched);
+        const remaining = heldDrop ?? held.find((candidate) => candidate !== matched);
         setPendingSave(remaining);
         const shown = held[0];
         const shownCore = shown?.platform
@@ -690,7 +706,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     async (save: File): Promise<boolean> => {
       const game = loadedGameRef.current?.game;
       const identity = loadedGameRef.current?.identity;
-      if (!(game?.core && identity) || busy) return false;
+      // A false return holds the save for a later ROM; TabStationToo loads no battery saves.
+      if (!(game?.core && identity) || busy || isTabStationTooCore(game.core)) return false;
       const saveCore = getSaveFileCore(save.name);
       if (saveCore && saveCore !== game.core) return false;
       const bytes = await readImportBytes(save);

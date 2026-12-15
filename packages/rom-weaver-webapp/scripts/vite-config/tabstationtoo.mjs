@@ -17,10 +17,11 @@ const CONTENT_TYPES = {
   ".tsv": "text/tab-separated-values; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".wasm": "application/wasm",
+  ".webp": "image/webp",
   ".woff2": "font/woff2",
 };
 
-/** Serves vendor/tabstationtoo (scripts/ensure-tabstationtoo.mjs) under /tabstationtoo/ in dev and preview. */
+/** Serves vendor/tabstationtoo (scripts/ensure-tabstationtoo.mjs) under /tabstationtoo/ on the Vite dev server. */
 export const serveTabStationTooAssets = () => {
   const middleware = (req, res, next) => {
     const requestPath = req.url ? req.url.split("?")[0] : "";
