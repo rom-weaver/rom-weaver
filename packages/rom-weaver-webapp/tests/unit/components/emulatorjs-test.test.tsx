@@ -689,9 +689,7 @@ describe("EmulatorTestView", () => {
     });
 
     const frame = (await screen.findByTitle("EmulatorJS test for game.rvz")) as HTMLIFrameElement;
-    expect(frame.srcdoc).toMatch(
-      /EJS_systemZip = ".*\/emulatorjs\/data\/dolphin\/dolphin-sys\.zip\?sha256=[0-9a-f]{64}"/,
-    );
+    expect(frame.srcdoc).toMatch(/EJS_systemZip = ".*\/emulatorjs\/data\/dolphin\/dolphin-sys\.zip"/);
     expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
   });
 
