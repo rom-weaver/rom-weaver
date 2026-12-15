@@ -172,6 +172,7 @@ html:has(.docs-workbench) {
   /* The animated article overlaps these links with its top padding. */
   z-index: 1;
   color: inherit;
+  text-decoration: underline dotted;
   text-underline-offset: 2px;
 }
 @media (hover: hover) {
