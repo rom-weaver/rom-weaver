@@ -380,6 +380,19 @@ describe("collectRomWeaverRunInputPaths", () => {
         asCommand({ args: { args: { patch: "/p.ppf", rom: "/rom.iso" }, type: "ppf-undo" }, type: "tools" }),
       ),
     ).toEqual(["/rom.iso", "/p.ppf"]);
+    expect(
+      collectRomWeaverRunInputPaths(
+        asCommand({ args: { args: { input: ["/g.msu", "/g-1.pcm"], rom: "/rom.sfc" }, type: "msu1" }, type: "tools" }),
+      ),
+    ).toEqual(["/rom.sfc", "/g.msu", "/g-1.pcm"]);
+    expect(
+      collectRomWeaverRunInputPaths(
+        asCommand({
+          args: { args: { database: ["/snes.pack"], input: ["/a.sfc", "/b.sfc"], output: "/snes.lpl" }, type: "lpl" },
+          type: "tools",
+        }),
+      ),
+    ).toEqual(["/a.sfc", "/b.sfc", "/snes.pack"]);
   });
 
   it("reads no paths from a pure planning command", () => {

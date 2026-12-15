@@ -387,11 +387,17 @@ const clampBetween = (value: number, floor: number, limit: number) =>
  * The top chrome the guide card must stay clear of, by the selector of every
  * layout that owns that band. The card only anchors on desktop, where the top
  * bar spans its column; the identity block is listed for the phone header and
- * for a route that renders one without the other. Each entry MUST name an
- * element in normal flow, so a limit measured here drops away once the chrome
- * scrolls off.
+ * for a route that renders one without the other. The workflow panel head
+ * holds the Simple / Detailed switch, which the card must not cover; only the
+ * visible panel's head counts, since every visited panel stays mounted. Each
+ * entry MUST scroll with the page, so a limit measured here drops away once
+ * the chrome scrolls off.
  */
-const GUIDE_TOP_CHROME = [".rw-app .topbar", ".rw-app .shell-head"];
+const GUIDE_TOP_CHROME = [
+  ".rw-app .topbar",
+  ".rw-app .shell-head",
+  '.rw-app [id^="panel-"]:not([hidden]) .workflow-panel-head',
+];
 
 /**
  * The highest the card may sit. A bare margin from the viewport top is not it:

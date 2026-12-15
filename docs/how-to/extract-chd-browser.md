@@ -20,6 +20,8 @@ Decompress CHD locally in your browser with this CHD to ISO converter, without u
 3. For a multi-track CD, choose **One BIN file** or **One BIN file per track**.
 4. Wait until the extracted files appear in **Files**.
 
+On this page, use **Choose a CHD or RVZ file**, or drop the file here. Either opens Extract with it.
+
 Extract accepts one archive or disc image. Cancel from the progress bar; select **Extract again** to restart.
 
 ## Download the disc files

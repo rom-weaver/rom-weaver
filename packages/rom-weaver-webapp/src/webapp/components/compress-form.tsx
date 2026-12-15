@@ -1,3 +1,4 @@
+import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import { Download, FileArchive } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
@@ -13,12 +14,13 @@ import { FileCard } from "../../public/react/components/ds/file-card.tsx";
 import { StageStatus, stageBarValue } from "../../public/react/components/ds/staging-meta.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
-import { COMPRESS_FORMAT_GUIDES, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { COMPRESS_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { OutputRunAction, WorkflowOutputStep } from "../../public/react/components/ds/workflow-output-step.tsx";
 import { buildCompressPanel } from "../../public/react/compress-options.ts";
 import { createOutputOptions } from "../../public/react/output-view-model.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import {
+  allowsDefaultCompressionSpecial,
   getDefaultCompressionArchive,
   getDefaultCompressionMode,
   toApplyWorkflowSettings,
@@ -32,6 +34,7 @@ import {
   ContainerInputRejectedError,
   type CompressSource,
   getCompressFormats,
+  getDefaultCompressFormat,
   isOpenableCompressInput,
   type ValidatedCompressInput,
   validateCompressInputs,
@@ -117,9 +120,17 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const disabled = busy || downloadBusy;
   const activeSettings = { ...settings, ...overrides };
   const formats = inputInfo?.files === files ? inputInfo.formats : [];
-  const archiveDefault = getDefaultCompressionArchive(getDefaultCompressionMode(settings));
+  const defaultCompressionMode = getDefaultCompressionMode(settings);
+  const archiveDefault = getDefaultCompressionArchive(defaultCompressionMode);
   const fallbackFormat = archiveDefault === "7z" ? "7z" : "zip";
-  const format = formats.find((value) => value === selectedFormat) || fallbackFormat;
+  const defaultFormat =
+    inputInfo?.files === files && inputInfo.validated
+      ? getDefaultCompressFormat(inputInfo.validated, {
+          allowSpecial: allowsDefaultCompressionSpecial(defaultCompressionMode),
+          fallback: fallbackFormat,
+        })
+      : fallbackFormat;
+  const format = formats.find((value) => value === selectedFormat) || defaultFormat;
   const source = inputInfo?.files === files ? inputInfo.source : null;
   const formatOptions = createOutputOptions(formats, source);
   const panel = buildCompressPanel(format, activeSettings, source);
@@ -337,6 +348,9 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
                   key={id}
                   meta={<span className="fsize mono">{formatByteSize(file.size)}</span>}
                   name={<span className="nm mono">{file.name}</span>}
+                  {...(canTestOriginal(undefined, file.name)
+                    ? { onTest: () => void testOriginal(file), testLabel: localizer.message("ui.apply.testOriginal") }
+                    : {})}
                   onRemove={
                     disabled
                       ? undefined
@@ -377,7 +391,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         }
         big={!(files.length || opening)}
         disabled={disabled}
-        extraGuides={COMPRESS_FORMAT_GUIDES}
+        extraGuides={localizeGuides(COMPRESS_FORMAT_GUIDES, localizer.locale)}
         guide={WORKFLOW_GUIDES.compress}
         heroLabel={localizer.message("ui.compress.drop")}
         heroLabelCoarse={localizer.message("ui.compress.tap")}

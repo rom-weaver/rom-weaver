@@ -532,7 +532,14 @@ type WorkflowRuntimeChecksum = {
     onLog?: (log: WorkflowRuntimeLog) => void;
     onProgress?: (progress: WorkflowRuntimeProgress) => void;
     signal?: AbortSignal;
-  }) => Promise<{ checksums: Record<string, string>; variants?: ChecksumVariant[]; size: number; fileName: string }>;
+  }) => Promise<{
+    checksums: Record<string, string>;
+    variants?: ChecksumVariant[];
+    size: number;
+    fileName: string;
+    /** Run warnings, such as why a requested algorithm produced no checksum. */
+    warnings?: string[];
+  }>;
 };
 
 type WorkflowRuntimeIngest = {
@@ -617,6 +624,7 @@ type WorkflowRuntimeWeave = {
     rom?: { source: unknown; fileName?: string };
     /** Optional packaged ROM payload; checks still come from the logical `rom`. */
     weaveRom?: { source: unknown; fileName?: string };
+    msu1Files?: File[];
     patches: Array<{
       source: unknown;
       fileName?: string;

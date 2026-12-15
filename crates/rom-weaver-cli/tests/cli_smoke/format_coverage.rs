@@ -8,6 +8,7 @@
 
 use super::shared::*;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 fn extract_only_fixture(name: &str) -> PathBuf {
@@ -99,6 +100,43 @@ fn xiso_extract_yields_the_source_image_byte_exact() {
     );
 }
 
+fn ecm_fixture() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../rom-weaver-containers/tests/fixtures/ecm/mixed-sectors.bin.ecm")
+}
+
+/// Digests of the image `ecm2bin` (ecm-tools 1.03) decodes from the ECM fixture.
+const UNECM_OUTPUT_SHA256: &str =
+    "3de75f0a44b3a24e9dea8e1ad4336868b414e8ff3bd8b8c7c922cbe66cc0e530";
+const UNECM_OUTPUT_MD5: &str = "58839997221845e0db4184fffc7b65e9";
+
+#[test]
+fn ecm_extract_matches_unecm_output() {
+    let temp = setup_temp_dir();
+    let source = temp.child("Disc (USA).bin.ecm");
+    fs::copy(ecm_fixture(), source.path()).expect("copy ecm fixture");
+    let out_dir = temp.child("extract");
+    let terminal = extract_to(source.path(), out_dir.path());
+    assert_eq!(terminal["format"], "ecm");
+    let extracted = find_file(out_dir.path(), "Disc (USA).bin").expect("Disc (USA).bin extracted");
+    let digest = Sha256::digest(fs::read(extracted).expect("extracted image"));
+    let digest: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    assert_eq!(digest, UNECM_OUTPUT_SHA256);
+}
+
+#[test]
+fn checksum_reads_the_image_inside_an_ecm_file() {
+    let temp = setup_temp_dir();
+    let source = temp.child("disc.bin.ecm");
+    fs::copy(ecm_fixture(), source.path()).expect("copy ecm fixture");
+    let stdout = String::from_utf8(command_stdout(
+        &["checksum", "--input", source.path().to_str().expect("path")],
+        0,
+    ))
+    .expect("utf-8 stdout");
+    assert!(stdout.contains(UNECM_OUTPUT_MD5), "{stdout}");
+}
+
 /// Every test source a coverage entry may name.
 const TEST_SOURCES: &[&str] = &[
     include_str!("compress.rs"),
@@ -169,6 +207,7 @@ const CONTAINER_EXTRACT: &[(&str, &str)] = &[
         "lz4",
         "extract_only_formats_extract_reference_tool_fixtures_byte_exact",
     ),
+    ("ecm", "ecm_extract_matches_unecm_output"),
     ("cso", "cso_extract_round_trips_to_iso_output"),
     ("pbp", "extract_pbp_select_cue_emits_matching_bin_pair"),
     ("chd", "chd_compress_and_extract_raw_round_trip"),

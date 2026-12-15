@@ -8,14 +8,26 @@ import { expectedTransferBytes } from "./vite-config/transfer-size.mjs";
 
 const text = Buffer.from('{"key":"rom-weaver offline install"}\n'.repeat(500));
 
-test("expectedTransferBytes: a .br sidecar's size wins over the on-the-fly estimate", () => {
+test("expectedTransferBytes: a .br sidecar does not replace the on-the-fly estimate", () => {
   const dir = makeTempDir("transfer-size-sidecar-");
   writeFileSync(path.join(dir, "app.js"), text);
-  writeFileSync(path.join(dir, "app.js.br"), Buffer.alloc(123));
-  assert.equal(expectedTransferBytes(path.join(dir, "app.js")), 123);
+  const withoutSidecar = expectedTransferBytes(path.join(dir, "app.js"));
+  writeFileSync(path.join(dir, "app.js.br"), Buffer.alloc(1));
+  assert.equal(expectedTransferBytes(path.join(dir, "app.js")), withoutSidecar);
+  assert.ok(withoutSidecar > 1);
 });
 
-test("expectedTransferBytes: compressible text without a sidecar is estimated with brotli", () => {
+test("expectedTransferBytes: the app wasm's .br sidecar size wins, capped at the raw size", () => {
+  const dir = makeTempDir("transfer-size-wasm-");
+  writeFileSync(path.join(dir, "rom-weaver-app-Ab_1-2.wasm"), text);
+  writeFileSync(path.join(dir, "rom-weaver-app-Ab_1-2.wasm.br"), Buffer.alloc(123));
+  assert.equal(expectedTransferBytes(path.join(dir, "rom-weaver-app-Ab_1-2.wasm")), 123);
+  writeFileSync(path.join(dir, "rom-weaver-app-big.wasm"), "x");
+  writeFileSync(path.join(dir, "rom-weaver-app-big.wasm.br"), Buffer.alloc(5000));
+  assert.equal(expectedTransferBytes(path.join(dir, "rom-weaver-app-big.wasm")), 1);
+});
+
+test("expectedTransferBytes: compressible types are estimated with brotli", () => {
   const dir = makeTempDir("transfer-size-text-");
   for (const name of ["data.json", "NOTICE", "core.wasm", "page.html"]) {
     writeFileSync(path.join(dir, name), text);
@@ -24,7 +36,7 @@ test("expectedTransferBytes: compressible text without a sidecar is estimated wi
   }
 });
 
-test("expectedTransferBytes: binary types without a sidecar stay raw", () => {
+test("expectedTransferBytes: uncompressed binary types stay raw", () => {
   const dir = makeTempDir("transfer-size-binary-");
   // Compressible content, so only the extension keeps it raw.
   for (const name of ["bios.rom", "core.data", "pack.bin", "sample.zip", "icon.png"]) {
@@ -38,9 +50,8 @@ test("expectedTransferBytes: never above the raw size", () => {
   const noise = randomBytes(2048);
   writeFileSync(path.join(dir, "noise.json"), noise);
   assert.ok(expectedTransferBytes(path.join(dir, "noise.json")) <= noise.length);
-  writeFileSync(path.join(dir, "big.js"), "x");
-  writeFileSync(path.join(dir, "big.js.br"), Buffer.alloc(5000));
-  assert.equal(expectedTransferBytes(path.join(dir, "big.js")), 1);
+  writeFileSync(path.join(dir, "tiny.js"), "x");
+  assert.equal(expectedTransferBytes(path.join(dir, "tiny.js")), 1);
   writeFileSync(path.join(dir, "empty.json"), "");
   assert.equal(expectedTransferBytes(path.join(dir, "empty.json")), 0);
 });

@@ -541,12 +541,16 @@ const RomSearch = ({
       const box = input.getBoundingClientRect();
       const button = sample.getBoundingClientRect();
       const span = getComputedStyle(input).direction === "rtl" ? button.right - box.left : box.right - button.left;
-      input.style.paddingInlineEnd = `${Math.ceil(span) + 6}px`;
+      // On a phone the button wraps under the box, so there is nothing to clear.
+      const sitsBelowBox = button.top >= box.bottom;
+      input.style.paddingInlineEnd = sitsBelowBox ? "" : `${Math.ceil(span) + 6}px`;
     };
     reserve();
-    // A late web font or a locale change resizes the label after first paint.
+    // A late web font or a locale change resizes the label after first paint;
+    // a viewport change moves the button under or over the box.
     const observer = new ResizeObserver(reserve);
     observer.observe(sample);
+    observer.observe(input);
     return () => observer.disconnect();
   }, [sampleLabel]);
   const resultKind = lookup.versions.length ? "version" : !chosen && lookup.titles.length ? "title" : "none";

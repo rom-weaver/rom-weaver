@@ -1,3 +1,4 @@
+import { setTestOriginalHandler } from "../public/react/test-original.ts";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
 import { discardShellSelections } from "./shell-click-replay.ts";
 import { trackSelectionDelivery } from "../lib/input/selection-delivery.ts";
@@ -50,6 +51,8 @@ import type { RomLookupResult, RomLookupResultRequest, RomLookupSelection } from
 import { useUiLocalizer } from "../public/react/settings-context.tsx";
 import {
   classifyDropEntry,
+  type GuideDestination,
+  type GuideFiles,
   countDropEntries,
   isEmulatorSaveExportName,
   planDropRedirect,
@@ -59,7 +62,7 @@ import { scheduleBrowserRuntimePreload } from "./browser-runtime-preload.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
 import { observePanelHeadFit } from "./panel-head-fit.ts";
 import { appPathHref, ALPHA_WORKFLOW_VIEWS, BETA_WORKFLOW_VIEWS } from "./app-routes.ts";
-import { GUIDE_CONVERSIONS, type GuideConversion } from "./guide-conversion.ts";
+import { GUIDE_CONVERSIONS, guideFilesFor } from "./guide-conversion.ts";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { releaseLargeEntriesOnLargeInput } from "./large-input-release.ts";
 import { APP_BUILD_VERSION, APP_VERSION, COMMITS_SINCE_VERSION, DIRTY_HASH } from "./build-version.ts";
@@ -202,8 +205,8 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     href: "play-rom",
     icon: <Gamepad aria-hidden="true" />,
     id: "test",
-    label: "Test ROM",
-    railLabel: "Test",
+    label: "Play ROM",
+    railLabel: "Play",
   },
   {
     group: "roms",
@@ -814,8 +817,62 @@ function WebappRoot({
     },
     [actions, enqueuePageDrop, notFound],
   );
+  // Opens the drop's workflow, or asks the visitor where to send it when unclear.
+  const routeDroppedFiles = useCallback(
+    async ({
+      files,
+      from,
+      generation,
+      guideDestination,
+      guideFiles,
+      requestedFormat,
+      routeVeil,
+    }: {
+      files: File[];
+      from: WebappView;
+      generation: number;
+      guideDestination?: GuideDestination;
+      guideFiles?: GuideFiles;
+      requestedFormat?: string;
+      routeVeil: typeof showDropRouting;
+    }) => {
+      const routed = await planRoutedDrop(files, guideDestination, guideFiles);
+      if (generation !== routingGenerationRef.current) return;
+      if (routed.openView) {
+        const view = routed.openView;
+        routeVeil({ phase: "opening", view });
+        await preloadWorkflowRoute(view).catch(() => undefined);
+        if (generation !== routingGenerationRef.current) return;
+        routeVeil({ phase: "opening", view }, DROP_ROUTING_HOLD_MS);
+        await deliverDrop(view, files, view === guideDestination ? requestedFormat : undefined);
+        return;
+      }
+      routeVeil(null);
+      if (!routed.hasDestination) return;
+      pageDropIdRef.current += 1;
+      setDropRoute({
+        chooseDestination: true,
+        conversion: routed.conversion ?? undefined,
+        entries: routed.entries,
+        files,
+        from,
+        id: pageDropIdRef.current,
+      });
+      await new Promise<void>((resolve) => {
+        routeChoiceRef.current = resolve;
+      });
+    },
+    [deliverDrop],
+  );
+  useEffect(() => setTestOriginalHandler((files) => void deliverDrop("test", files)), [deliverDrop]);
   const routeFiles = useCallback(
-    (selected: File[] | Promise<File[]>, directView?: WebappView, guide?: GuideConversion) => {
+    (
+      selected: File[] | Promise<File[]>,
+      directView?: WebappView,
+      guideDestination?: GuideDestination,
+      guideFiles?: GuideFiles,
+      requestedFormat?: string,
+    ) => {
       const from = currentViewRef.current;
       const generation = routingGenerationRef.current;
       const selection = ++routingSelectionRef.current;
@@ -849,30 +906,14 @@ function WebappRoot({
               await enqueuePageDrop(directView, files);
               return;
             }
-            const routed = await planRoutedDrop(files, guide?.destination);
-            if (generation !== routingGenerationRef.current) return;
-            if (routed.openView) {
-              const view = routed.openView;
-              routeVeil({ phase: "opening", view });
-              await preloadWorkflowRoute(view).catch(() => undefined);
-              if (generation !== routingGenerationRef.current) return;
-              routeVeil({ phase: "opening", view }, DROP_ROUTING_HOLD_MS);
-              await deliverDrop(view, files, view === guide?.destination ? guide.requestedFormat : undefined);
-              return;
-            }
-            routeVeil(null);
-            if (!routed.hasDestination) return;
-            pageDropIdRef.current += 1;
-            setDropRoute({
-              chooseDestination: true,
-              conversion: routed.conversion ?? undefined,
-              entries: routed.entries,
+            await routeDroppedFiles({
               files,
               from,
-              id: pageDropIdRef.current,
-            });
-            await new Promise<void>((resolve) => {
-              routeChoiceRef.current = resolve;
+              generation,
+              guideDestination,
+              guideFiles,
+              requestedFormat,
+              routeVeil,
             });
           } finally {
             if (backups.length && generation === routingGenerationRef.current) {
@@ -890,10 +931,17 @@ function WebappRoot({
       routingQueueRef.current = delivery;
       return delivery;
     },
-    [deliverDrop, enqueuePageDrop, openStorageTab, showDropRouting],
+    [enqueuePageDrop, openStorageTab, routeDroppedFiles, showDropRouting],
   );
   const routeGuideFiles = useCallback(
-    (files: File[]) => routeFiles(files, undefined, GUIDE_CONVERSIONS[docsSlug]),
+    (files: File[]) =>
+      routeFiles(
+        files,
+        undefined,
+        GUIDE_CONVERSIONS[docsSlug]?.destination,
+        guideFilesFor(GUIDE_CONVERSIONS[docsSlug]),
+        GUIDE_CONVERSIONS[docsSlug]?.requestedFormat,
+      ),
     [docsSlug, routeFiles],
   );
   useEffect(
@@ -964,7 +1012,16 @@ function WebappRoot({
         return files;
       });
       const guide = droppedView === "docs" ? GUIDE_CONVERSIONS[docsSlug] : undefined;
-      trackSelectionDelivery(event, routeFiles(readFiles, needsDestination ? undefined : droppedView, guide));
+      trackSelectionDelivery(
+        event,
+        routeFiles(
+          readFiles,
+          needsDestination ? undefined : droppedView,
+          guide?.destination,
+          guideFilesFor(guide),
+          guide?.requestedFormat,
+        ),
+      );
     };
     // A workflow that cannot use a drop offers the one that can. This runs in
     // the capture phase, ahead of the tab's own drop zones, and only claims the

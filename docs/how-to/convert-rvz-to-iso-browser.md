@@ -21,6 +21,8 @@ Extract a GameCube or Wii RVZ disc image to ISO locally in your browser. Use thi
 5. Select **Download 1 file**.
 6. Save the `.iso` file.
 
+On this page, use **Choose a CHD or RVZ file**, or drop the file here. Either opens Extract with it.
+
 Extract accepts one archive or disc image at a time. Add another file only after the download finishes.
 
 ## Check compatibility and storage

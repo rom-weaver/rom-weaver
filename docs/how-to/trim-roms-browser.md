@@ -14,7 +14,7 @@ Use Trim to remove unused padding from a Nintendo DS/DSi, Game Boy Advance, Nint
 ## Open Trim
 
 1. Open [Trim](https://rom-weaver.com/trim-rom). No setting needs to be enabled first.
-2. Add the ROM or its archive. The drop zone lists the accepted file types by platform: Nintendo DS/DSi, Game Boy Advance, Nintendo 3DS, and Xbox XISO, plus archives.
+2. Add the ROM or its archive, or choose a ROM with **Choose a ROM to trim** on this page, or drop it here to open Trim with it. The drop zone lists the accepted file types by platform: Nintendo DS/DSi, Game Boy Advance, Nintendo 3DS, and Xbox XISO, plus archives.
 3. Select the required member if an archive contains several candidates.
 4. Wait for reading, checksumming, and identification to finish.
 

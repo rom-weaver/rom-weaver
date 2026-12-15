@@ -1,5 +1,4 @@
 // Sidecars need the original asset's content type, not the .br file's type.
-// writeBrotliSidecars MUST reject extensions absent from this table.
 // JavaScript uses text/javascript: https://www.rfc-editor.org/rfc/rfc9239
 export const SIDECAR_CONTENT_TYPES = {
   ".bin": "application/octet-stream",

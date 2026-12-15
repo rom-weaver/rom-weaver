@@ -34,6 +34,9 @@ const PNG_SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
 pub(crate) struct TestCommand {
     /// ROM or archive to test.
     pub(crate) input: PathBuf,
+    /// Attach an MSU-1 folder, ZIP, .msu1 archive or individual files. Repeat for each file.
+    #[arg(long, value_name = "PACK")]
+    pub(crate) msu1: Vec<PathBuf>,
     /// Emulated frames before RetroArch captures the screenshot and exits.
     #[arg(long, default_value_t = 600, value_parser = clap::value_parser!(u32).range(1..=10_000_000))]
     pub(crate) frames: u32,
@@ -70,6 +73,7 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
             "core": command.core,
             "system_dir": command.system_dir,
             "select": command.select,
+            "msu1": command.msu1,
             "status": "planned",
             "writes": command.screenshot.iter().collect::<Vec<_>>(),
         }));
@@ -106,6 +110,13 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
         validate_nes(&resolved.source)?;
     }
     let rom = input::stage_rom(&resolved.source, &workspace.path.join("content"))?;
+    if core.platform == "snes" || core.id == "snes9x" {
+        input::stage_msu1(&resolved.source, &rom, &command.msu1)?;
+    } else if !command.msu1.is_empty() {
+        return Err(RomWeaverError::Validation(
+            "--msu1 requires a SNES core".into(),
+        ));
+    }
     input::stage_system(
         &runtime,
         core,

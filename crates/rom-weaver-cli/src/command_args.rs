@@ -690,6 +690,14 @@ pub struct ChecksumCommand {
     pub threads: ThreadBudget,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+const IDENTIFY_DATABASE_HELP: &str =
+    "RWFP1 identify pack, raw or Brotli, to search instead of the built-in data (repeatable)";
+#[cfg(not(target_arch = "wasm32"))]
+const IDENTIFY_SYSTEM_HELP: &str = "Search only this system's pack. Takes a canonical platform name or a common alias (e.g. `snes`, `psx`)";
+#[cfg(not(target_arch = "wasm32"))]
+const IDENTIFY_DATABASE_DIR_HELP: &str = "Directory of installed identify packs (*.pack plus optional catalog.json). Defaults to the per-user data directory";
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -734,7 +742,7 @@ pub struct IdentifyCommand {
             short = 'd',
             long = "database",
             value_name = "PACK",
-            help = "RWFP1 identify pack, raw or Brotli, to search instead of the built-in data (repeatable)"
+            help = IDENTIFY_DATABASE_HELP
         )
     )]
     #[serde(default)]
@@ -742,11 +750,7 @@ pub struct IdentifyCommand {
     pub database: Vec<PathBuf>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(
-            long = "system",
-            value_name = "SYSTEM",
-            help = "Search only this system's pack. Takes a canonical platform name or a common alias (e.g. `snes`, `psx`)"
-        )
+        arg(long = "system", value_name = "SYSTEM", help = IDENTIFY_SYSTEM_HELP)
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -799,7 +803,7 @@ pub struct IdentifyCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Directory of installed identify packs (*.pack plus optional catalog.json). Defaults to the per-user data directory"
+            help = IDENTIFY_DATABASE_DIR_HELP
         )
     )]
     #[serde(default)]
@@ -1809,6 +1813,18 @@ output is written back in the order the input arrived in."
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            long = "msu1",
+            value_name = "PACK",
+            help_heading = "Basic",
+            help = "Also copy this MSU-1 audio pack (folder, ZIP, .msu1 archive or .msu and .pcm files) beside the output, renamed to match it. Repeat for each file"
+        )
+    )]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub msu1: Vec<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
             long = "tui",
             help_heading = "Diagnostics/authoring",
             help = "Ask for each patch's name, version, and author, then apply and write a weave. Needs a terminal"
@@ -1961,13 +1977,7 @@ impl PatchApplyCommand {
                 .indices_of(id)
                 .map(Iterator::collect)
                 .unwrap_or_default();
-            *checks = bind_per_patch(
-                values,
-                indices,
-                patch_indices.len(),
-                String::new(),
-                &patch_position,
-            );
+            *checks = bind_per_patch_checks(values, indices, patch_indices.len(), &patch_position);
         }
         trace!(
             basis = ?self.patch_basis,
@@ -2160,7 +2170,7 @@ Set one input ROM rule for every patch. An individual --patch-basis can override
         arg(
             long = "patch-input-check",
             value_name = "ALGO=HEX",
-            help = "Checksum the preceding --patch expects to see going in, when the patch does not carry one (comma-separable; empty means none)"
+            help = "Checksum the preceding --patch expects to see going in, when the patch does not carry one (repeatable, comma-separable; empty means none)"
         )
     )]
     #[serde(default)]
@@ -2171,7 +2181,7 @@ Set one input ROM rule for every patch. An individual --patch-basis can override
         arg(
             long = "patch-output-check",
             value_name = "ALGO=HEX",
-            help = "Checksum the preceding --patch should produce, when the patch does not carry one (comma-separable; empty means none)"
+            help = "Checksum the preceding --patch should produce, when the patch does not carry one (repeatable, comma-separable; empty means none)"
         )
     )]
     #[serde(default)]
@@ -2207,6 +2217,33 @@ fn bind_per_patch<T: Clone>(
     if indices.len() == values.len() {
         for (occurrence, value_index) in indices.into_iter().enumerate() {
             aligned[patch_position(value_index)] = values[occurrence].clone();
+        }
+    }
+    aligned
+}
+
+/// Bind positional comma-separable check flag occurrences to their patch
+/// positions, accumulating repeated occurrences for the same `--patch` in
+/// order.
+#[cfg(not(target_arch = "wasm32"))]
+fn bind_per_patch_checks(
+    values: Vec<String>,
+    indices: Vec<usize>,
+    count: usize,
+    patch_position: &impl Fn(usize) -> usize,
+) -> Vec<String> {
+    let mut aligned = vec![String::new(); count];
+    if indices.len() == values.len() {
+        for (value, value_index) in values.into_iter().zip(indices) {
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let slot = &mut aligned[patch_position(value_index)];
+            if !slot.is_empty() {
+                slot.push(',');
+            }
+            slot.push_str(trimmed);
         }
     }
     aligned
@@ -2259,8 +2296,7 @@ impl PatchValidateCommand {
                 .indices_of("patch_input_check")
                 .map(Iterator::collect)
                 .unwrap_or_default();
-            self.patch_input_check =
-                bind_per_patch(values, indices, count, String::new(), &patch_position);
+            self.patch_input_check = bind_per_patch_checks(values, indices, count, &patch_position);
         }
         if !self.patch_output_check.is_empty() {
             let values = std::mem::take(&mut self.patch_output_check);
@@ -2269,7 +2305,7 @@ impl PatchValidateCommand {
                 .map(Iterator::collect)
                 .unwrap_or_default();
             self.patch_output_check =
-                bind_per_patch(values, indices, count, String::new(), &patch_position);
+                bind_per_patch_checks(values, indices, count, &patch_position);
         }
         if !self.patch_select.is_empty() {
             let values = std::mem::take(&mut self.patch_select);
@@ -3049,6 +3085,18 @@ Record one input ROM rule for every patch. An individual --patch-basis overrides
     #[cfg_attr(feature = "typescript-types", ts(rename = "weave"))]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub bundle: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "PATH",
+            requires = "bundle",
+            help = "Pack MSU-1 files into --weave. Pass a folder, .zip or .msu1 archive, or repeat for individual .msu and .pcm files"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub msu1: Vec<PathBuf>,
     /// Optional packaged ROM payload. Checks are still calculated from `rom`.
     #[cfg_attr(
         not(target_arch = "wasm32"),
@@ -3601,6 +3649,169 @@ Without :level, a codec follows the --compress-level profile."
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub force: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+pub struct Msu1Command {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "PATH",
+            required = true,
+            help = "Pass an MSU-1 folder, ZIP, .msu1 archive or .msu and .pcm files. Repeat for each file"
+        )
+    )]
+    pub input: Vec<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "ROM",
+            help = "The ROM the pack follows. The pack takes its name without the extension and goes in its folder"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub rom: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "NAME",
+            help = "The name the pack takes, such as `Game (Hack)` for `Game (Hack).sfc`. Defaults to the --rom name"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub name: Option<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short,
+            long,
+            value_name = "DIR",
+            help = "The folder to copy the renamed pack into. Defaults to the --rom folder, else the pack's"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub output: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "force",
+            help = "Replace files that already have the new names (without this, the command stops instead)"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub force: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+pub struct LplCommand {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "FILE",
+            required = true,
+            help = "A game file to list: a ROM such as a .sfc, or an archive that holds one ROM. Repeat for each game"
+        )
+    )]
+    pub input: Vec<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short,
+            long,
+            value_name = "FILE",
+            help = "The .lpl playlist to write. RetroArch names the playlist after the file, such as `Nintendo - Super Nintendo Entertainment System.lpl`"
+        )
+    )]
+    pub output: PathBuf,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "NAME",
+            help = "The RetroArch database the games belong to, such as `Nintendo - Super Nintendo Entertainment System`. Defaults to the --output file name"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub db_name: Option<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "DIR",
+            help = "The folder that holds the games on the device that runs RetroArch, such as `/storage/roms/snes`. Each entry is DIR and the file name. Defaults to each file's full path on this computer"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub path_prefix: Option<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            help = "List files Identify cannot name under their file names, without the extension (without this, the command stops instead)"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub allow_unidentified: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'd',
+            long = "database",
+            value_name = "PACK",
+            help = IDENTIFY_DATABASE_HELP
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub database: Vec<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long = "system", value_name = "SYSTEM", help = IDENTIFY_SYSTEM_HELP)
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub system: Option<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "database-dir",
+            value_name = "DIR",
+            help = IDENTIFY_DATABASE_DIR_HELP
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'j',
+            long,
+            default_value = "auto",
+            value_name = "auto|N",
+            help = THREADS_HELP
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub threads: ThreadBudget,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

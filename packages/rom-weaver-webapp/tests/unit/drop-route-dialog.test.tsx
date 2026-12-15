@@ -36,7 +36,7 @@ describe("DropRouteDialog", () => {
       entries: [{ name: "release.zip", archiveBucket: "patch", weave: true }],
     });
     expect(screen.getByText("What do you want to do with this weave?")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Test ROM/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Play ROM/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
     expect(delivered).toEqual([{ files: ["release.zip"], view }]);
   });
@@ -48,7 +48,7 @@ describe("DropRouteDialog", () => {
     const delivered = renderDialog("home", files(name), { conversion: view });
     expect(screen.getByText("What do you want to do with this disc?")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Apply Patches / })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Test ROM / })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Play ROM / })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Convert / }));
     expect(delivered).toEqual([{ files: [name], view }]);
   });
@@ -61,7 +61,7 @@ describe("DropRouteDialog", () => {
   it("delivers every file when the picked page can use them all", () => {
     const delivered = renderDialog("home", files("game.sfc"));
     expect(screen.getByText("What do you want to do with this ROM?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Test ROM/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Play ROM/ }));
     expect(delivered).toEqual([{ files: ["game.sfc"], view: "test" }]);
   });
 
@@ -77,8 +77,8 @@ describe("DropRouteDialog", () => {
   it("re-checks the files a page uses when the visitor switches page", () => {
     const delivered = renderDialog("test", files("game.sfc", "fix.ips", "game.sav"));
     expect(screen.getByRole("button", { name: "Open 2 files in Apply Patches" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Stay on Test ROM/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Open 2 files in Test ROM" }));
+    fireEvent.click(screen.getByRole("button", { name: /Stay on Play ROM/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Open 2 files in Play ROM" }));
     expect(delivered).toEqual([{ files: ["game.sfc", "game.sav"], view: "test" }]);
   });
 

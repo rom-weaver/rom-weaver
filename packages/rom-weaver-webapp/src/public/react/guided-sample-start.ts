@@ -15,12 +15,13 @@ const GUIDED_SAMPLE_HREFS = {
   weave: "/weave-rom-patches?guide=weave",
   create: "/create-rom-patch?guide=create",
   "create-cheats": "/create-rom-patch?guide=create-cheats",
-  test: "/play-rom?guide=test",
+  test: "/play-rom?guide=play",
 } as const;
 
 const readGuidedSampleFromSearch = (search: string): GuidedSample | null => {
   const value = new URLSearchParams(search).get("guide");
   if (value === "bundle") return "weave";
+  if (value === "play") return "test";
   return value && Object.prototype.hasOwnProperty.call(GUIDED_SAMPLE_VIEWS, value) ? (value as GuidedSample) : null;
 };
 

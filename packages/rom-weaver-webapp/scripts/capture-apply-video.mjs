@@ -25,7 +25,8 @@ try {
     acceptDownloads: true,
     colorScheme: "dark",
   });
-  await ctx.addInitScript(() =>
+  await ctx.addInitScript(() => {
+    localStorage.setItem("rom-weaver-support-prompt-done", "never");
     localStorage.setItem(
       "rom-weaver-settings",
       JSON.stringify({
@@ -33,8 +34,8 @@ try {
         common: { onboardingEnabled: false, defaultCompression: "none" },
         apply: { output: { postApplyDownloadBehavior: "show" } },
       }),
-    ),
-  );
+    );
+  });
   const page = await ctx.newPage(),
     errors = [],
     frames = [];
@@ -202,7 +203,7 @@ try {
       "-preset",
       "slow",
       "-crf",
-      "18",
+      "14",
       "-pix_fmt",
       "yuv420p",
       "-movflags",

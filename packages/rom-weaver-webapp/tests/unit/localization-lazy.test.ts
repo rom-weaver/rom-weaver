@@ -20,7 +20,7 @@ afterEach(() => {
 describe("lazy catalogs", () => {
   it("bundles only English up front and still offers every shipped locale", () => {
     expect(Object.keys(MESSAGE_CATALOGS)).toEqual(["en"]);
-    expect(LOCALE_OPTIONS.map((option) => option.value)).toEqual(["en", "de", "es"]);
+    expect(LOCALE_OPTIONS.map((option) => option.value)).toEqual(["en", "de", "es", "pt-br"]);
     expect(isCatalogLoaded("de")).toBe(false);
   });
 

@@ -179,6 +179,12 @@ const parseWeave = (value: unknown): ParsedWeave | undefined => {
     patches: Array.isArray(record.patches) ? record.patches.map(parseWeavePatchEntry) : [],
     version,
   };
+  if (Array.isArray(record.msu1) && record.msu1.length) {
+    weave.msu1 = record.msu1.map((path) => {
+      if (typeof path !== "string" || !path) throw new Error("Invalid MSU-1 member path");
+      return path;
+    });
+  }
   if (Array.isArray(record.checkStates)) {
     weave.checkStates = record.checkStates.map((value) => {
       const state = asRecord(value);
@@ -252,6 +258,15 @@ const parseWeaveParseResult = (details: unknown): ParsedWeaveParseResult | undef
   if (archiveMember !== undefined) result.archiveMember = archiveMember;
   const romSource = parseSourceRef(record.rom_source);
   if (romSource) result.romSource = romSource;
+  if (weave.msu1) {
+    if (!Array.isArray(record.msu1_sources) || record.msu1_sources.length !== weave.msu1.length)
+      throw new Error("Missing MSU-1 weave sources");
+    result.msu1Sources = record.msu1_sources.map((value) => {
+      const source = parseSourceRef(value);
+      if (!source || source.kind === "url") throw new Error("Invalid MSU-1 weave source");
+      return source;
+    });
+  }
   return result;
 };
 

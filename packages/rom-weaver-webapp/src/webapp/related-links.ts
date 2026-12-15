@@ -72,7 +72,7 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/fix-checksum-errors": {
     tools: [{ labelId: "ui.docs.toolIdentify", view: "identify" }],
   },
-  "docs/test-roms": {
+  "docs/play-roms": {
     tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
   },
   "docs/checksum-roms-browser": {

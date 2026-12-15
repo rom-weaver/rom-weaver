@@ -1,7 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createDocRoute, DOC_SOURCES } from "./docs-content.mjs";
-import { createDocsSeoMetadata, isLegalDocRoute, isRootPath, mapDocImageUrls, SITE_ORIGIN } from "./docs-routing.mjs";
+import {
+  createDocsSeoMetadata,
+  docLanguageAlternates,
+  isLegalDocRoute,
+  isRootPath,
+  mapDocImageUrls,
+  SITE_ORIGIN,
+} from "./docs-routing.mjs";
 import { escapeHtml, replaceBetween, replaceMetaContent } from "./escape-html.mjs";
 import { SITE_NAME } from "./workflow-seo.mjs";
 
@@ -52,6 +59,24 @@ const withDocsBase = (html, slug, directoryIndex) => {
 };
 
 /**
+ * `hreflang` links tying a guide to its translations (itself included), with the
+ * English original as `x-default`. Empty for a guide with no translation.
+ *
+ * @param {string} slug
+ */
+const createLanguageAlternateLinks = (slug) => {
+  const [original, ...translations] = docLanguageAlternates(slug);
+  if (!original) return "";
+  const pages = [original, ...translations, { hreflang: "x-default", slug: original.slug }];
+  return pages
+    .map(
+      ({ hreflang, slug: pageSlug }) =>
+        `  <link rel="alternate" hreflang="${hreflang}" href="${SITE_ORIGIN}/${pageSlug}" />\n`,
+    )
+    .join("");
+};
+
+/**
  * Stamp route-specific metadata onto the same app document and React shell used
  * by every other top-level page.
  *
@@ -96,7 +121,7 @@ const createDocsRouteHtml = (html, route, channel, channelLabel, dateModified) =
   }
   return routeHtml.replace(
     "</head>",
-    `  <link rel="alternate" type="text/markdown" href="${escapeHtml(route.slug)}.md" />\n  <script type="application/ld+json">${serializeInlineJson(structuredData)}</script>\n  </head>`,
+    `${createLanguageAlternateLinks(route.slug)}  <link rel="alternate" type="text/markdown" href="${escapeHtml(route.slug)}.md" />\n  <script type="application/ld+json">${serializeInlineJson(structuredData)}</script>\n  </head>`,
   );
 };
 

@@ -106,6 +106,7 @@ const baseState = () => {
 
 const renderRoot = async ({
   currentView = "patcher" as WebappRootProps["state"]["currentView"],
+  docsSlug,
   workflowEntry,
   notFound = false,
   serviceWorkerStatus = null as WebappRootProps["serviceWorkerCache"]["serviceWorkerStatus"],
@@ -115,6 +116,7 @@ const renderRoot = async ({
   updateReady = false,
 }: {
   currentView?: WebappRootProps["state"]["currentView"];
+  docsSlug?: WebappRootProps["docsSlug"];
   workflowEntry?: WebappRootProps["workflowEntry"];
   notFound?: boolean;
   serviceWorkerStatus?: WebappRootProps["serviceWorkerCache"]["serviceWorkerStatus"];
@@ -131,6 +133,7 @@ const renderRoot = async ({
   const root = (confirmationDialog = createEmptyConfirmationDialogState(), view = currentView) => (
     <WebappRoot
       actions={actions}
+      docsSlug={docsSlug}
       workflowEntry={workflowEntry}
       confirmationDialog={confirmationDialog}
       notFound={notFound}
@@ -820,7 +823,7 @@ describe("page-level drag and drop", () => {
       document.dispatchEvent(drop);
     });
     expect(drop.defaultPrevented).toBe(true);
-    await waitFor(() => expect(within(container).queryByRole("button", { name: /Test ROM/ })).toBeTruthy());
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /Play ROM/ })).toBeTruthy());
     expect(called("onSelectView")).not.toHaveBeenCalled();
     fireEvent.click(within(container).getByRole("button", { name: /Apply Patches/ }));
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
@@ -860,6 +863,69 @@ describe("page-level drag and drop", () => {
 
     expect(dropped.defaultPrevented).toBe(true);
     await waitFor(() => expect(container.querySelector("#column")?.className).not.toContain("rw-page-dragging"));
+  });
+
+  it("opens Extract for a CHD dropped on the Extract CHD guide", async () => {
+    const { called } = await renderRoot({ currentView: "docs", docsSlug: "docs/extract-chd" });
+    await preloadWorkflowRoute("extract");
+
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["disc"], "game.chd")]));
+    });
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"), { timeout: 5000 });
+    expect(document.body.textContent).not.toContain("What do you want to do with this disc?");
+  });
+
+  it("opens Trim for a ROM dropped on the Trim guide", async () => {
+    const { called } = await renderRoot({ currentView: "docs", docsSlug: "docs/trim-roms-browser" });
+    await preloadWorkflowRoute("trim");
+
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["rom"], "game.nds")]));
+    });
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("trim"), { timeout: 5000 });
+  });
+
+  it("opens Trim for a ROM chosen with the Trim guide picker", async () => {
+    const { called, container } = await renderRoot({ currentView: "docs", docsSlug: "docs/trim-roms-browser" });
+    const input = await waitFor(() => {
+      const found = container.querySelector<HTMLInputElement>(".docs-convert-pick input[type=file]");
+      if (!found) throw new Error("The guide rendered no picker");
+      return found;
+    });
+    await preloadWorkflowRoute("trim");
+
+    fireEvent.change(input, { target: { files: [new File(["rom"], "game.nds")] } });
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("trim"), { timeout: 5000 });
+  });
+
+  it("asks where a CHD dropped on a page without a conversion guide goes", async () => {
+    const { called } = await renderRoot({ currentView: "docs", docsSlug: "docs/faq" });
+
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["disc"], "game.chd")]));
+    });
+
+    await waitFor(() => expect(document.body.textContent).toContain("What do you want to do with this disc?"));
+    expect(called("onSelectView")).not.toHaveBeenCalledWith("extract");
+  });
+
+  it("opens Extract for a CHD chosen with the Extract CHD guide picker", async () => {
+    const { called, container } = await renderRoot({ currentView: "docs", docsSlug: "docs/extract-chd" });
+    const input = await waitFor(() => {
+      const found = container.querySelector<HTMLInputElement>(".docs-convert-pick input[type=file]");
+      if (!found) throw new Error("The guide rendered no picker");
+      return found;
+    });
+
+    await preloadWorkflowRoute("extract");
+
+    fireEvent.change(input, { target: { files: [new File(["disc"], "game.chd")] } });
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"), { timeout: 5000 });
   });
 
   it("leaves a drop inside a workflow drop zone to that zone", async () => {
@@ -1276,7 +1342,7 @@ describe("the phone dock", () => {
     // The modal makes the page's dock inert, so the console repeats it with Menu reading Close.
     const consoleDock = container.querySelector(".log-dlg .dock") as HTMLElement;
     const slots = Array.from(consoleDock.querySelectorAll(".dock-tab")).map((slot) => slot.textContent);
-    expect(slots).toEqual(["Apply", "Create", "Identify", "Test", "Close"]);
+    expect(slots).toEqual(["Apply", "Create", "Identify", "Play", "Close"]);
     fireEvent.click(consoleDock.querySelector(".dock-menu") as HTMLButtonElement);
     await waitFor(() => expect(container.querySelector(".log-dlg")).toBeNull());
   });

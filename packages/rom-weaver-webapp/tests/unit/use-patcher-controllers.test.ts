@@ -96,6 +96,13 @@ describe("useInputUiController", () => {
       expect.objectContaining({ id: "rom-1", info: expect.objectContaining({ checksumsExpanded: true }) }),
       expect.objectContaining({ id: "rom-2", info: expect.objectContaining({ checksumsExpanded: true }) }),
     ]);
+    // The drawer reports the state it was toggled to; that wins over flipping the stored value (rom-1 was false).
+    act(() => result.current.toggleRomInputChecksums("rom-1", false));
+    const setRows = actions.setRomInputs.mock.calls[1]?.[0] as (rows: unknown[]) => unknown[];
+    expect(setRows(context.state.romInputs)).toEqual([
+      expect.objectContaining({ id: "rom-1", info: expect.objectContaining({ checksumsExpanded: false }) }),
+      expect.objectContaining({ id: "rom-2", info: expect.objectContaining({ checksumsExpanded: true }) }),
+    ]);
 
     rerender({
       value: {

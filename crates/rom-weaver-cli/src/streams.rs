@@ -225,9 +225,9 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
             }
         }
         Commands::Patch(PatchCommands::Apply(args)) => {
-            if args.tui || args.emit_bundle.is_some() {
+            if args.tui || args.emit_bundle.is_some() || !args.msu1.is_empty() {
                 return Err(invalid(
-                    "patch apply output - cannot use --tui or --emit-weave",
+                    "patch apply output - cannot use --tui, --emit-weave, or --msu1",
                 ));
             }
             if !args.no_compress && args.compress_format.is_none() {

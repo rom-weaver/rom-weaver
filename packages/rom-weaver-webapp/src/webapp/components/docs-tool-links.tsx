@@ -17,7 +17,7 @@ const DocsToolLinks = ({ slug }: { slug: string }) => {
   if (tools.length === 0) return null;
   const label = localizer.message("ui.docs.tools");
   return (
-    <nav aria-label={label} className="related-strip docs-tools">
+    <nav aria-label={label} className="related-strip docs-tools" lang={localizer.locale}>
       <span className="related-hint">{label}</span>
       <ul>
         {tools.map((tool) => (

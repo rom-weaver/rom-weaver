@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
 
 /**
@@ -92,6 +93,7 @@ const SelectionCheckList = ({
   const [keeping, setKeeping] = useState(false);
   const selectableItems = items.filter((item) => item.selectable);
   const selectableIds = selectableItems.map((item) => item.id);
+  const localizer = useUiLocalizer();
   const defaultIds = selectableItems.filter((item) => item.defaultSelected).map((item) => item.id);
   const initialSelectedIds = defaultIds;
   // `items` is a fresh array on every parent render, and the hosting form re-renders on every
@@ -151,16 +153,16 @@ const SelectionCheckList = ({
         {selectableItems.length > 1 && !keeping ? (
           <>
             <button className="btn ghost selall" onClick={toggleAll} type="button">
-              {allSelected ? "Clear all" : "Select all"}
+              {localizer.message(allSelected ? "ui.selection.clearAll" : "ui.selection.selectAll")}
             </button>
             <span className="selcount">
-              {selectedIds.length} of {selectableItems.length} selected
+              {localizer.message("ui.selection.count", { selected: selectedIds.length, total: selectableItems.length })}
             </span>
           </>
         ) : null}
         {onCancel ? (
           <button className="btn ghost" onClick={onCancel} type="button">
-            Cancel
+            {localizer.message("ui.common.cancel")}
           </button>
         ) : null}
         {keeping && keepSource ? (
@@ -174,7 +176,9 @@ const SelectionCheckList = ({
             onClick={() => onSubmit(selectedIds)}
             type="button"
           >
-            {submitLabel ? submitLabel(selectedIds.length) : `Add ${selectedIds.length} selected`}
+            {submitLabel
+              ? submitLabel(selectedIds.length)
+              : localizer.messageCount("ui.selection.addSelected", selectedIds.length)}
           </button>
         )}
       </div>

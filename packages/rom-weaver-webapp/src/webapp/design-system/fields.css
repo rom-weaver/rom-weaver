@@ -314,6 +314,11 @@
 .rw-app .opts-extra-fields > .weave-job-fields {
   grid-column: 1 / -1;
 }
+.rw-app .msu1-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+}
 .rw-app .weave-rom-option {
   align-self: end;
 }
@@ -725,7 +730,6 @@
   /* Offset padding so editable and read-only text share an origin. */
   margin-inline: -4px 0;
   font-family: var(--mono);
-  font-stretch: revert;
   color: var(--weft);
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -942,7 +946,6 @@
   padding-inline: 5px;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 0.68rem;
-  font-stretch: 100%;
   letter-spacing: -0.02em;
 }
 .rw-app .popt-input[readonly] {

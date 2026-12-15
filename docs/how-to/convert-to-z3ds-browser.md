@@ -18,7 +18,7 @@ Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files locally in you
 ## Add the Nintendo 3DS file
 
 1. Open [Compress](https://rom-weaver.com/compress-files).
-2. Add one `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` file to **Inputs**.
+2. Add one `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` file to **Inputs**, or choose it with **Choose a Nintendo 3DS file** on this page, or drop it here to open Compress with it.
 3. Remove other files before choosing the output format.
 
 For a ROM inside ZIP, 7z, or an existing compressed 3DS file, add that file to Compress. Select the ROM, then select **Add 1 file**.

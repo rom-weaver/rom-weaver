@@ -1038,7 +1038,7 @@ describe("webapp keyboard navigation", () => {
     await setViewport(VIEWPORTS[0]);
     await renderMasthead(noop);
     const banner = host.querySelector(".shell-banner");
-    const covered = host.querySelector('.shell-head-tools .tool[aria-label^="Accent"]');
+    const covered = host.querySelector('.shell-head-tools .tool[aria-label^="Settings"]');
     expect(banner.hasAttribute("inert")).toBe(false);
 
     if (host.querySelector(".menu-sheet").hidden) host.querySelector(".dock-menu").click();
@@ -1393,7 +1393,7 @@ describe("webapp responsive navigation", () => {
     }
   });
 
-  test("Menu lists every sidebar row but theme and accent, and the dock ends with Menu", async () => {
+  test("Menu lists every sidebar row, and the dock ends with Menu", async () => {
     await setViewport(VIEWPORTS[0]);
     await renderMastheadOnly(ALL_TABS);
     const labels = (scope) => [...host.querySelectorAll(`${scope} .nav-row-label`)].map((label) => label.textContent);
@@ -1402,11 +1402,7 @@ describe("webapp responsive navigation", () => {
     await settleUntil(() => !host.querySelector(".menu-sheet").hidden);
 
     const sortLabels = (items) => items.sort((left, right) => left.localeCompare(right));
-    // The phone header keeps theme and accent, so only they are missing from Tools.
-    const appearance = new Set(["Theme", "Accent"]);
-    expect(sortLabels(labels(".menu-sheet"))).toEqual(
-      sortLabels(labels(".side-nav").filter((label) => !appearance.has(label))),
-    );
+    expect(sortLabels(labels(".menu-sheet"))).toEqual(sortLabels(labels(".side-nav")));
     expect(host.querySelector(".dock-app")).toBeNull();
     expect(host.querySelector(".dock .dock-tab:last-child")?.classList.contains("dock-menu")).toBe(true);
     expect(host.querySelector(".phone-runtime .sub-status")?.getAttribute("aria-label")).toBe(
@@ -1428,9 +1424,9 @@ describe("webapp responsive navigation", () => {
     for (const pageFactory of [emptyApplyPage, emptyCreatePage, emptyTrimPage]) {
       await renderPage(pageFactory(), "light");
 
-      // 485px of navigation chrome, less the 116px shared footer reserve, so
-      // the page footer still clears the dock.
-      expect(getComputedStyle(host.querySelector(".drop.hero")).minHeight).toBe("369px");
+      // 485px of navigation chrome, less the 116px shared footer reserve and
+      // the 180px the hero gives back, floored at 260px so it stays a target.
+      expect(getComputedStyle(host.querySelector(".drop.hero")).minHeight).toBe("260px");
     }
   });
 

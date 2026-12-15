@@ -33,10 +33,17 @@ const siteSamplePath = (repositoryPath) => (SITE_SAMPLE_PATHS.includes(repositor
  *   file: string,
  *   audience?: "browser" | "cli",
  *   editable?: false,
+ *   englishSlug?: string,
  *   group?: string,
  *   label: string,
+ *   locale?: string,
  *   slug: string,
  * }} DocSource
+ *
+ * A guide with a `locale` is a translation of the English guide at `englishSlug`.
+ * Translations are published, prerendered, and listed in the sitemap, search,
+ * `llms.txt`, and the MCP docs list, but stay out of the English-only shelves
+ * and reading order.
  */
 
 /** @type {readonly DocSource[]} */
@@ -136,8 +143,8 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     audience: "browser",
     file: "how-to/test-roms-in-browser.md",
-    label: "Test ROMs (browser)",
-    slug: "docs/test-roms",
+    label: "Play and test ROMs (browser)",
+    slug: "docs/play-roms",
   }),
   Object.freeze({
     audience: "browser",
@@ -435,7 +442,79 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({ editable: false, file: "wasm/notices.md", group: "Legal", label: "Notices", slug: "docs/notices" }),
   Object.freeze({ file: "legal/privacy.md", label: "Privacy", slug: "docs/privacy" }),
   Object.freeze({ file: "legal/support.md", label: "Support the project", slug: "docs/support" }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/extract-chd",
+    file: "pt-br/how-to/extract-chd-browser.md",
+    label: "Descompactar CHD (navegador)",
+    locale: "pt-BR",
+    slug: "docs/pt-br/extract-chd",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/convert-to-chd",
+    file: "pt-br/how-to/convert-to-chd-browser.md",
+    label: "Compactar ISO ou BIN/CUE em CHD (navegador)",
+    locale: "pt-BR",
+    slug: "docs/pt-br/convert-to-chd",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/convert-rvz-to-iso",
+    file: "pt-br/how-to/convert-rvz-to-iso-browser.md",
+    label: "Descompactar RVZ em ISO (navegador)",
+    locale: "pt-BR",
+    slug: "docs/pt-br/convert-rvz-to-iso",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/extract-chd",
+    file: "id/how-to/extract-chd-browser.md",
+    label: "Ekstrak CHD ke ISO, BIN/CUE, atau GDI",
+    locale: "id",
+    slug: "docs/id/extract-chd",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/convert-to-chd",
+    file: "id/how-to/convert-to-chd-browser.md",
+    label: "Ubah ISO atau BIN/CUE ke CHD",
+    locale: "id",
+    slug: "docs/id/convert-to-chd",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/convert-rvz-to-iso",
+    file: "id/how-to/convert-rvz-to-iso-browser.md",
+    label: "Ubah RVZ ke ISO",
+    locale: "id",
+    slug: "docs/id/convert-rvz-to-iso",
+  }),
 ]);
+
+/** Guides in the default language: the ones the shelves, search, and reading order list. */
+const ENGLISH_DOC_SOURCES = Object.freeze(DOC_SOURCES.filter((source) => !source.locale));
+
+/** Each translation language's name in its own words, as the language picker shows it. */
+const DOC_LANGUAGE_NAMES = Object.freeze({ en: "English", "pt-BR": "Português (Brasil)", id: "Bahasa Indonesia" });
+
+/**
+ * Every page that is the same guide as `slug` (itself, its English original, and its
+ * translations), as `hreflang` pairs. Empty for a guide with no translation.
+ *
+ * @param {string} slug
+ * @returns {readonly { hreflang: string, slug: string }[]}
+ */
+const docLanguageAlternates = (slug) => {
+  const current = DOC_SOURCES.find((source) => source.slug === slug);
+  const englishSlug = current?.englishSlug ?? slug;
+  const translations = DOC_SOURCES.filter((source) => source.englishSlug === englishSlug);
+  if (translations.length === 0) return [];
+  return Object.freeze([
+    { hreflang: "en", slug: englishSlug },
+    ...translations.map((source) => ({ hreflang: source.locale ?? "en", slug: source.slug })),
+  ]);
+};
 
 /**
  * Shelves come from where a page lives on disk, not from a field beside it, so
@@ -528,7 +607,7 @@ const HOW_TO_NAVIGATION_GROUPS = Object.freeze({
   "docs/identify-roms-browser": "ROM checks",
   "docs/install": "Setup & offline",
   "docs/search-rom-checksums": "ROM checks",
-  "docs/test-roms": "ROM checks",
+  "docs/play-roms": "ROM checks",
   "docs/test-roms-cli": "ROM checks",
   "docs/trim-roms-browser": "ROM checks",
   "docs/undo-ppf-browser": "Patching & weaves",
@@ -644,6 +723,9 @@ export {
   createDocsSeoMetadata,
   DOC_SOURCES,
   docGroupTitle,
+  docLanguageAlternates,
+  DOC_LANGUAGE_NAMES,
+  ENGLISH_DOC_SOURCES,
   groupDocNavigationRoutes,
   groupDocRoutes,
   isLegalDocRoute,

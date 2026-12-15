@@ -202,7 +202,7 @@ const readDropEntries = (
     }),
   );
 
-/** The tool that converts a dropped disc: Extract unpacks CHD/RVZ, Compress writes ISO or CUE/BIN discs. */
+/** The tool that converts a dropped disc: Extract unpacks CHD/RVZ, Compress takes an ISO or CUE/BIN disc. */
 type ConversionDestination = "compress" | "extract";
 
 const COMPRESSED_DISC_NAME = /\.(?:chd|rvz)$/i;
@@ -223,8 +223,8 @@ const isCompleteCueDisc = async (files: readonly File[], readText: (file: File) 
 };
 
 /**
- * Where a drop converts: one CHD or RVZ goes to Extract, which opens a single file, and one ISO or one cue sheet with exactly
- * its tracks goes to Compress. Anything else, including a cue missing a track, is not a conversion.
+ * A single CHD or RVZ file goes to Extract. A single ISO, or a cue sheet with exactly its tracks, goes to
+ * Compress. Anything else, including a cue missing a track, is not a conversion.
  */
 const planConversionDestination = async (
   files: readonly File[],
@@ -239,34 +239,54 @@ const planConversionDestination = async (
   return destination;
 };
 
+/** Every tool a guide's picker can open: the disc conversions, plus checksum, identify, and trim. */
+type GuideDestination = ConversionDestination | "checksum" | "identify" | "trim";
+
+/** The files a guide takes when it is not a disc conversion: a name pattern, and whether it takes just one. */
+type GuideFiles = { names: RegExp; single: boolean };
+
 type RoutedDrop = {
   conversion: ConversionDestination | null;
   entries: DropEntry[];
   /** Whether any workflow can take the files; false leaves nothing to offer. */
   hasDestination: boolean;
   /** The workflow to open without asking, when the files leave no question. */
-  openView: DropDestination | ConversionDestination | null;
+  openView: DropDestination | GuideDestination | null;
 };
 
+const fitsGuideFiles = (files: readonly File[], { names, single }: GuideFiles) =>
+  files.length > 0 && (!single || files.length === 1) && files.every((file) => names.test(file.name));
+
 /**
- * Decides a landing-page or guide drop: `guideDestination` is the tool the guide it landed on
- * converts for, and files that convert there open it without asking. Any other disc conversion adds
- * a Convert choice, so it is never opened directly.
+ * Decides a landing-page or guide drop. `guideDestination` is the tool that guide serves.
+ * A conversion guide opens it for files that convert there. A guide with `guideFiles` opens it
+ * when every file name fits. Any other disc conversion adds a Convert choice, so it is never
+ * opened directly.
  */
 const planRoutedDrop = async (
   files: readonly File[],
-  guideDestination?: ConversionDestination,
+  guideDestination?: GuideDestination,
+  guideFiles?: GuideFiles,
 ): Promise<RoutedDrop> => {
+  // Names settle a guide with `guideFiles`, so the files are never read (an archive would be listed).
+  if (guideDestination && guideFiles && fitsGuideFiles(files, guideFiles)) {
+    return { conversion: null, entries: [], hasDestination: true, openView: guideDestination };
+  }
   const entries = await readDropEntries(files);
   const conversion = await planConversionDestination(files);
   const { destinations } = planDropDestinations(countDropEntries(entries));
   const [only] = destinations;
   const hasDestination = destinations.length > 0;
-  if (guideDestination && conversion === guideDestination) {
+  if (guideDestination && !guideFiles && conversion === guideDestination) {
     return { conversion, entries, hasDestination, openView: guideDestination };
   }
   // Disc files that are not yet a whole disc still open Compress there, which says what is missing.
-  if (guideDestination === "compress" && files.length > 0 && files.every((file) => DISC_FILE_NAME.test(file.name))) {
+  if (
+    guideDestination === "compress" &&
+    !guideFiles &&
+    files.length > 0 &&
+    files.every((file) => DISC_FILE_NAME.test(file.name))
+  ) {
     return { conversion, entries, hasDestination: true, openView: guideDestination };
   }
   const isUsableOnly =
@@ -283,6 +303,8 @@ export {
   planConversionDestination,
   planRoutedDrop,
   type ConversionDestination,
+  type GuideDestination,
+  type GuideFiles,
   isEmulatorSaveExportName,
   isSaveFileName,
   isUsableDropFile,

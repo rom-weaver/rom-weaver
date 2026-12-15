@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { subscribeWorkbenchRunStart } from "../../lib/activity-store.ts";
+import type { BrowserMsu1Plan } from "../../platform/browser/browser-msu1-api.ts";
 import type { RetainedRuntimeOutput } from "../../storage/vfs/types.ts";
 import { clearEmulatorSavePreview } from "../../storage/browser/emulator-saves.ts";
 import { createStore } from "../../webapp/vanilla-store.ts";
@@ -19,6 +20,8 @@ type EmulatorSessionEntry = {
   sizeBytes: number;
   expandedSizeBytes?: number;
   savePreviewRevision?: number;
+  pendingMsu1Files?: File[];
+  msu1Pack?: BrowserMsu1Plan;
   /**
    * The playable bytes. The player mints a fresh object URL per mount from
    * this blob: EmulatorJS revokes the game URL it is given once it has read
@@ -45,9 +48,45 @@ const setClosedGameName = (fileName: string | null) => {
   if (closedGameStore.getState().fileName !== fileName) closedGameStore.setState({ fileName });
 };
 
+const disposeMsu1Pack = (pack: BrowserMsu1Plan | undefined) => {
+  void pack?.dispose().catch((error: unknown) => console.warn("Could not release the MSU-1 pack", error));
+};
+
 const disposeEntryResources = (entry: EmulatorSessionEntry) => {
   if (entry.checksum) clearEmulatorSavePreview(entry.checksum);
   void Promise.resolve(entry.artifact?.dispose()).catch(() => undefined);
+  disposeMsu1Pack(entry.msu1Pack);
+};
+
+const setMsu1Files = (id: string, files: File[]) => {
+  store.setState((state) => ({
+    entries: state.entries.map((entry) =>
+      entry.id === id && entry.core === "snes" ? { ...entry, pendingMsu1Files: files } : entry,
+    ),
+  }));
+};
+
+const finishMsu1Pack = (id: string, files: File[], pack?: BrowserMsu1Plan) => {
+  let accepted = false;
+  store.setState((state) => ({
+    entries: state.entries.map((entry) => {
+      if (entry.id !== id || entry.pendingMsu1Files !== files) return entry;
+      accepted = true;
+      if (pack) disposeMsu1Pack(entry.msu1Pack);
+      return { ...entry, pendingMsu1Files: undefined, msu1Pack: pack ?? entry.msu1Pack };
+    }),
+  }));
+  return accepted;
+};
+
+const removeMsu1Pack = (id: string) => {
+  store.setState((state) => ({
+    entries: state.entries.map((entry) => {
+      if (entry.id !== id) return entry;
+      disposeMsu1Pack(entry.msu1Pack);
+      return { ...entry, pendingMsu1Files: undefined, msu1Pack: undefined };
+    }),
+  }));
 };
 
 const restartCurrentGameWithSave = (id: string) => {
@@ -108,7 +147,9 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
 const LARGE_GAME_BYTES = 128 * 1024 * 1024;
 
 const isLargeEntry = (entry: EmulatorSessionEntry) =>
-  Math.max(entry.sizeBytes, entry.expandedSizeBytes ?? 0) > LARGE_GAME_BYTES;
+  Math.max(entry.sizeBytes, entry.expandedSizeBytes ?? 0) +
+    (entry.msu1Pack?.sources.reduce((bytes, file) => bytes + file.size, 0) ?? 0) >
+  LARGE_GAME_BYTES;
 
 /**
  * Release a disc-sized game before the page reads another disc or another action runs. A hidden Test view only
@@ -188,6 +229,7 @@ export {
   clearApplyEntries,
   dismissClosedGameNotice,
   disposeEntry,
+  finishMsu1Pack,
   getApplyEntry,
   getClosedGameName,
   getEmulatorSessionState,
@@ -195,8 +237,10 @@ export {
   prepareEntry,
   releaseLargeEntries,
   releaseLargeEntriesOnRunStart,
+  removeMsu1Pack,
   restartCurrentGameWithSave,
   setCurrentGame,
+  setMsu1Files,
   useClosedGameName,
   useEmulatorSession,
 };

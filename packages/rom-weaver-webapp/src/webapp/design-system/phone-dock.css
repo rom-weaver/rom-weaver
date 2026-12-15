@@ -15,6 +15,9 @@
     );
     /* The joined checksum footer: label, then a 40px input row. */
     --hero-search-h: 116px;
+    /* Height the phone hero gives back so the drop zone stays a target, not a
+       page. */
+    --hero-trim: 180px;
   }
 
   /* Enough scroll room below the form that the last card (the run/progress/
@@ -39,7 +42,7 @@
   }
 
   .rw-app .step.is-input.is-empty:has(> .step-body > .identify-search--hero) .drop.hero {
-    min-height: max(260px, calc(100vh - var(--hero-chrome) - var(--hero-search-h)));
+    min-height: max(260px, calc(100vh - var(--hero-chrome) - var(--hero-search-h) - var(--hero-trim)));
   }
 
   .rw-app .sample-tutorial-start-chip {

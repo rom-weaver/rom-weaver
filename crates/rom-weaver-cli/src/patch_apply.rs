@@ -676,6 +676,37 @@ impl CliApp {
         })
     }
 
+    /// Answer `patch apply --dry-run`: the shared planner for weave and other indirect forms,
+    /// else the resolved plain plan plus the copy `--msu1` would make beside its output.
+    fn plan_or_preview_patch_apply(
+        &self,
+        args: PatchApplyCommand,
+        msu1_pack: Option<super::msu1::Msu1Pack>,
+    ) -> AppRunOutcome {
+        let command = Commands::Patch(PatchCommands::Apply(Box::new(args.clone())));
+        if let Some(outcome) = self.plan_dry_run(&command) {
+            return outcome;
+        }
+        let original_input = args.input.clone();
+        if let Some(outcome) =
+            self.validate_patch_apply_output_preflight(&args, None, &original_input, None)
+        {
+            return outcome;
+        }
+        let force = args.force;
+        let report = self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
+            args,
+            weave_resolution: None,
+            original_input,
+            local_weave: None,
+            final_output: &mut None,
+            emit_steps: None,
+            applied_cheats: &mut Vec::new(),
+        });
+        let report = Self::plan_msu1_pack_beside_output(report, msu1_pack, force);
+        self.finish("patch-apply", report)
+    }
+
     pub(super) fn run_patch_apply(&self, args: PatchApplyCommand) -> AppRunOutcome {
         if args.input == Path::new("-") {
             let report = OperationReport::failed(
@@ -690,27 +721,22 @@ impl CliApp {
         if let Some(report) = self.patch_apply_input_failure(&args) {
             return self.finish("patch-apply", report);
         }
+        let mut args = args;
+        let msu1_pack = match Self::read_apply_msu1_pack(&args.msu1) {
+            Ok(pack) => pack,
+            Err(error) => {
+                let report = OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "validate",
+                    error,
+                    None,
+                );
+                return self.finish("patch-apply", report);
+            }
+        };
         if args.dry_run {
-            let command = Commands::Patch(PatchCommands::Apply(Box::new(args.clone())));
-            if let Some(outcome) = self.plan_dry_run(&command) {
-                return outcome;
-            }
-            let original_input = args.input.clone();
-            if let Some(outcome) =
-                self.validate_patch_apply_output_preflight(&args, None, &original_input, None)
-            {
-                return outcome;
-            }
-            let report = self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
-                args,
-                weave_resolution: None,
-                original_input,
-                local_weave: None,
-                final_output: &mut None,
-                emit_steps: None,
-                applied_cheats: &mut Vec::new(),
-            });
-            return self.finish("patch-apply", report);
+            return self.plan_or_preview_patch_apply(args, msu1_pack);
         }
         let rom_filter = args.rom_filter();
         let patch_filter = args.patch_filter();
@@ -748,11 +774,10 @@ impl CliApp {
         );
         // The weave context owns the temp namespace for weave-extracted
         // archive members, so it must outlive the whole apply.
-        let mut args = args;
         let original_input = args.input.clone();
         let local_weave = args.bundle.as_ref().filter(|path| path.exists()).cloned();
         let weave_context = self.context(args.threads);
-        let weave_resolution = match self.resolve_weave_apply(&mut args, &weave_context) {
+        let mut weave_resolution = match self.resolve_weave_apply(&mut args, &weave_context) {
             Ok(resolution) => resolution,
             Err(error) => {
                 let thread_execution = weave_context.single_thread_execution();
@@ -768,6 +793,11 @@ impl CliApp {
                 );
             }
         };
+        let msu1_pack = msu1_pack.or_else(|| {
+            weave_resolution
+                .as_mut()
+                .and_then(|weave| weave.msu1.take())
+        });
         // Emission and overwrite guards MUST retain the supplied archive after DCP extraction.
         let original_patches = args.patches.clone();
         let zipped_dcp_temp_paths = self.unwrap_zipped_dcp_patch(&mut args, &weave_context);
@@ -781,6 +811,7 @@ impl CliApp {
             return outcome;
         }
         let emit_bundle = args.emit_bundle.clone();
+        let force = args.force;
         let mut emit_steps = weave_resolution
             .as_ref()
             .map(|resolution| resolution.steps.clone())
@@ -837,6 +868,8 @@ impl CliApp {
         Self::append_report_warnings(&mut report, weave_warnings);
         // A failed sidecar MUST preserve the completed ROM and report its warning
         // before the terminal result is emitted.
+        report =
+            self.copy_msu1_pack_beside_output(report, msu1_pack, final_output.as_deref(), force);
         if let (Some(emit_path), Some(mut inputs)) = (emit_bundle, emit_inputs)
             && report.status == OperationStatus::Succeeded
         {
@@ -3780,16 +3813,28 @@ impl CliApp {
         self.discover_patch_apply_sidecars(input, select, no_ignore, context)
     }
 
+    fn patch_apply_dry_run_source_is_unresolved(&self, args: &PatchApplyCommand) -> bool {
+        let input = args.input.as_path();
+        // With --no-extract the archive is the ROM itself, so no member is chosen later.
+        (!args.no_extract && self.containers.probe(input).is_some())
+            || input
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| {
+                    ext.eq_ignore_ascii_case("cue") || ext.eq_ignore_ascii_case("gdi")
+                })
+    }
+
     /// Validate the `--dry-run` preconditions, then plan the apply without
-    /// writing bytes. The output path MUST be given: with no bytes written
-    /// there is no archive member to infer it from.
+    /// writing bytes. An archive or disc input MUST pass `--output` because no
+    /// member is selected yet; a plain file infers its sibling output path.
     fn run_patch_apply_dry_run(
         &self,
         args: &PatchApplyCommand,
         compression_options: &PatchApplyCompressionOptions,
         probe_threads: Option<ThreadExecution>,
     ) -> OperationReport {
-        let Some(output) = args.output.as_deref() else {
+        if args.output.is_none() && self.patch_apply_dry_run_source_is_unresolved(args) {
             return OperationReport::failed(
                 OperationFamily::Patch,
                 None,
@@ -3797,6 +3842,24 @@ impl CliApp {
                 "--dry-run requires --output when the output path cannot be inferred before selecting an archive member".to_string(),
                 probe_threads,
             );
+        }
+        let (output, output_was_inferred) = match self.resolve_patch_apply_output_path(
+            args.output.clone(),
+            &args.input,
+            &args.input,
+            args.no_compress,
+            args.compress_format.as_deref(),
+        ) {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                return OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "validate",
+                    error,
+                    probe_threads,
+                );
+            }
         };
         for patch in &args.patches {
             if let Some(report) = self.require_readable_file(
@@ -3808,7 +3871,15 @@ impl CliApp {
                 return report;
             }
         }
-        self.patch_apply_dry_run(args, output, compression_options, probe_threads)
+        let mut compression_options = compression_options.clone();
+        let implicit_raw_output = output_was_inferred
+            && args.compress_format.is_none()
+            && args.compress_codec.is_empty()
+            && args.compress_level.is_none();
+        if implicit_raw_output {
+            compression_options.enabled = false;
+        }
+        self.patch_apply_dry_run(args, &output, &compression_options, probe_threads)
     }
 
     fn patch_apply_dry_run(
@@ -3825,14 +3896,7 @@ impl CliApp {
         let explicit_compression = compression_options.requested_format.is_some()
             || compression_options.codec.is_some()
             || compression_options.level_explicit;
-        // With --no-extract the archive is the ROM itself, so no member is chosen later.
-        let unresolved_source = (!args.no_extract && self.containers.probe(input).is_some())
-            || input
-                .extension()
-                .and_then(|ext| ext.to_str())
-                .is_some_and(|ext| {
-                    ext.eq_ignore_ascii_case("cue") || ext.eq_ignore_ascii_case("gdi")
-                });
+        let unresolved_source = self.patch_apply_dry_run_source_is_unresolved(args);
         if compression_options.enabled
             && !explicit_compression
             && unresolved_source

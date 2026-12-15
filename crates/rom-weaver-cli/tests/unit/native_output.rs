@@ -161,6 +161,30 @@ fn native_terminal_failures_always_have_structured_error_details() {
 }
 
 #[test]
+fn native_terminal_failures_preserve_specific_error_code() {
+    let mut event = result_event(
+        "checksum",
+        "checksum",
+        "multiple candidate ROMs found [extract.ambiguous_entries]",
+        None,
+    );
+    event.status = OperationStatus::Failed;
+    event.error_code = Some(rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES.to_string());
+    let event = normalize_event(event);
+    assert_eq!(
+        event.details.as_ref().unwrap()["error"]["code"],
+        rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES
+    );
+    assert_eq!(event.details.as_ref().unwrap()["error"]["exit_code"], 1);
+    let output = document(vec![event], 1);
+    assert_eq!(
+        output["error"]["code"],
+        rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES
+    );
+    assert_eq!(output["error"]["exit_code"], 1);
+}
+
+#[test]
 fn jsonl_final_event_agrees_with_cancelled_or_failed_exit() {
     let success = result_event("compress", "create", "created output", None);
     let cancelled = stream_exit_event(Some(&success), 130).expect("cancellation event");
