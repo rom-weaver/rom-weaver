@@ -341,3 +341,43 @@ fn human_results_checksum_shows_probe_identity_and_variant_digests() {
         );
     }
 }
+
+#[test]
+fn ambiguous_archive_checksum_preserves_specific_error_code_in_json_and_jsonl() {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../packages/rom-weaver-webapp/tests/fixtures/archives/multi-rom.zip");
+    let path = fixture.to_str().expect("fixture path");
+
+    let json_report: Value =
+        serde_json::from_slice(&command_stdout(&["checksum", path, "--json"], 1))
+            .expect("JSON error report");
+    assert_eq!(json_report["exit_code"], 1);
+    assert_eq!(json_report["error"]["code"], "extract.ambiguous_entries");
+    let json_message = json_report["error"]["message"].as_str().expect("message");
+    assert!(
+        json_message.contains("bonus.sfc") && json_message.contains("game.bin"),
+        "{json_message}"
+    );
+
+    let jsonl_output =
+        String::from_utf8(command_stdout(&["checksum", path, "--jsonl"], 1)).expect("UTF-8");
+    let last_event: Value = serde_json::from_str(
+        jsonl_output
+            .lines()
+            .rfind(|line| !line.trim().is_empty())
+            .expect("final JSONL event"),
+    )
+    .expect("JSONL event");
+    assert_eq!(
+        last_event["details"]["error"]["code"],
+        "extract.ambiguous_entries"
+    );
+    assert_eq!(last_event["details"]["error"]["exit_code"], 1);
+    let jsonl_message = last_event["details"]["error"]["message"]
+        .as_str()
+        .expect("message");
+    assert!(
+        jsonl_message.contains("bonus.sfc") && jsonl_message.contains("game.bin"),
+        "{jsonl_message}"
+    );
+}
