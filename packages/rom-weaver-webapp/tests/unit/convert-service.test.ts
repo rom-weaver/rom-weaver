@@ -66,6 +66,16 @@ describe("selectConvertExtractSource", () => {
     });
   });
 
+  it("opens the split disc selected before an unrelated archive", () => {
+    const continuation = file("game.wbf1");
+    const head = file("game.wbfs");
+    expect(selectConvertExtractSource([continuation, file("other.zip"), head])).toEqual({
+      companions: [continuation],
+      file: head,
+      skipped: ["other.zip"],
+    });
+  });
+
   it("returns null for an empty set", () => {
     expect(selectConvertExtractSource([])).toBeNull();
   });

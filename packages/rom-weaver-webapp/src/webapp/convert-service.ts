@@ -35,14 +35,19 @@ const getDefaultConvertFormat = (
 ): ConvertFormat => (isCompressedSet(input.files) ? RAW_OUTPUT : getDefaultCompressFormat(input, options));
 
 /**
- * The file an extract run opens from a compressed set. Container files are tried first, so a set that starts
- * with a companion (an NFS `htk.bin` key, a `.wbf1` part) or a loose file still opens its container.
+ * Resolve a leading disc companion before looking past loose files for a container.
  */
-const selectConvertExtractSource = (files: File[]): ExtractSelection | null =>
-  selectExtractSource([
-    ...files.filter(isOpenableCompressInput),
+const selectConvertExtractSource = (files: File[]): ExtractSelection | null => {
+  const first = selectExtractSource(files);
+  const containers = files.filter(isOpenableCompressInput);
+  const head = first && isOpenableCompressInput(first.file) ? first.file : containers[0];
+  if (!head) return first;
+  return selectExtractSource([
+    head,
+    ...containers.filter((file) => file !== head),
     ...files.filter((file) => !isOpenableCompressInput(file)),
   ]);
+};
 
 export type { ConvertFormat };
 export { getConvertFormats, getDefaultConvertFormat, RAW_OUTPUT, selectConvertExtractSource };

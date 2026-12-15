@@ -78,6 +78,7 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
   const handledDropRef = useRef(0);
   const [inputInfo, setInputInfo] = useState<InputInfo | null>(null);
   const [validationError, setValidationError] = useState("");
+  const [runFormat, setRunFormat] = useState("");
   const [selectedFormat, setSelectedFormat] = useState("");
   const [outputName, setOutputName] = useState("");
   const [overrides, setOverrides] = useState<Record<string, string>>({});
@@ -101,7 +102,8 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
         fallback: fallbackFormat,
       })
     : fallbackFormat;
-  const format = formats.find((value) => value === selectedFormat) || defaultFormat;
+  const activeFormat = compressRun.busy || compressRun.output ? runFormat : selectedFormat;
+  const format = formats.find((value) => value === activeFormat) || defaultFormat;
   const isRaw = format === RAW_OUTPUT;
   const source = current?.source ?? null;
   const formatOptions = createOutputOptions(formats, source, { [RAW_OUTPUT]: localizer.message("ui.convert.raw") });
@@ -188,6 +190,7 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
     if (disabled || staging || !files.length) return;
     clearErrors();
     if (format !== RAW_OUTPUT) {
+      setRunFormat(format);
       await compressRun.run({
         files,
         format,

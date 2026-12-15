@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { afterEach, expect, test } from "vitest";
 import { commands } from "vitest/browser";
+import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { ConvertForm } from "../../src/webapp/components/convert-form.tsx";
 import {
   loadFixtureFile,
@@ -80,6 +81,26 @@ test("extracts several raw files from an archive into one ZIP named after the ou
         .map((entry) => entry.fileName)
         .sort(),
     ).toEqual(["bonus.sfc", "game.bin"]);
+  } finally {
+    root.unmount();
+  }
+});
+
+test("keeps the completed archive format when the global default changes", async () => {
+  const form = (defaultCompression) =>
+    createElement(
+      RomWeaverSettingsProvider,
+      { settings: { detailedViewEnabled: true, defaultCompression } },
+      createElement(ConvertForm),
+    );
+  const root = mount(form("zip only"));
+  try {
+    await stage(RAW_ROM);
+    const saved = await runAndDownload();
+    expect(saved.suggestedFilename).toBe("game.zip");
+    root.render(createElement(RomWeaverSettingsProvider, {}, form("7z only")));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(document.querySelector(FORMAT).value).toBe("zip");
   } finally {
     root.unmount();
   }

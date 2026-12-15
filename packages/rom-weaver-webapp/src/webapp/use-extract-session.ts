@@ -19,20 +19,23 @@ const binCount = (entries: { filename: string }[]): number =>
   entries.filter((entry) => /\.bin$/i.test(entry.filename)).length;
 
 // The ZIP holds the chosen outputs in list order. The same choice gives the same key.
-const choiceKey = (outputs: PublicOutput[], ids: string[]): string =>
-  JSON.stringify(outputs.filter((output) => ids.includes(output.path)).map((output) => output.path));
+const selectedOutputs = (outputs: PublicOutput[], ids: string[]) => {
+  const selected = new Set(ids);
+  return outputs.filter((output) => selected.has(output.path));
+};
 
 // A ZIP written for other choices is stale. It stays hidden until the choices match again.
 const useWrittenZip = (keptZip: PublicOutput | null, outputs: PublicOutput[]) => {
   const [selectedKey, setSelectedKey] = useState("");
   const [keptZipKey, setKeptZipKey] = useState("");
+  const choose = (ids: string[]) => {
+    const chosen = selectedOutputs(outputs, ids);
+    const key = JSON.stringify(chosen.map((output) => output.path));
+    setSelectedKey(key);
+    return { chosen, key };
+  };
   return {
-    /** Records the current choice and returns its key. */
-    choose: (ids: string[]) => {
-      const key = choiceKey(outputs, ids);
-      setSelectedKey(key);
-      return key;
-    },
+    choose,
     keepFor: setKeptZipKey,
     writtenZip: keptZip && keptZipKey === selectedKey ? keptZip : null,
   };
@@ -183,9 +186,8 @@ const useExtractSession = (localizer: Localizer) => {
   // tap that saves it again (#1893).
   const download = async (ids: string[], names: DownloadNames) => {
     if (downloadBusy) return;
-    const chosen = outputs.filter((output) => ids.includes(output.path));
+    const { chosen, key } = choose(ids);
     if (!chosen.length) return;
-    const key = choose(ids);
     setDownloadBusy(true);
     setError("");
     try {
