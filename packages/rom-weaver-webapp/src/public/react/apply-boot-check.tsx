@@ -12,10 +12,11 @@ import {
 import { runEmulatorBootCheck, type BootCheckOutcome } from "./components/emulator-boot-check.ts";
 import { loadEmulatorRom } from "./components/emulator-load-rom.ts";
 import {
+  canStartCore,
   emulatorAssetUrl,
   emulatorBiosUrl,
+  emulatorSystemZipUrl,
   hasFdsDiskSignature,
-  hasWebgl2,
   fdsStartOf,
 } from "./components/emulatorjs.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -64,8 +65,8 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
       setState(null);
       return undefined;
     }
-    // No core starts without WebGL 2.
-    if (!(core && hasWebgl2())) {
+    // No core starts without WebGL 2, and dolphin needs a cross-origin isolated page.
+    if (!(core && canStartCore(core))) {
       releaseBootCheckAudioContext(owner);
       setState(null);
       return undefined;
@@ -104,6 +105,7 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
       return runEmulatorBootCheck({
         audioContext,
         biosUrl: emulatorBiosUrl(core, fdsStart === "fds-bios"),
+        systemZipUrl: emulatorSystemZipUrl(core),
         checksum: loaded.checksum,
         core,
         dataUrl: emulatorAssetUrl("emulatorjs/data/"),

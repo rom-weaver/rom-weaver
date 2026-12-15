@@ -59,6 +59,9 @@ import {
   hasFdsDiskSignature,
   hasWebgl2,
   fdsStartOf,
+  isCoreBlockedByIsolation,
+  isWiiPlatform,
+  emulatorSystemZipUrl,
 } from "./components/emulatorjs.ts";
 import { isSaveFileName } from "./drop-destination.ts";
 import { ROM_FILE_EXTENSIONS } from "./file-classification.ts";
@@ -324,12 +327,22 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
 
   useEffect(() => {
     if (!currentGame) return;
-    if (hasWebgl2()) return;
-    setError({
-      blocksPlayer: true,
-      detail: "Enable hardware acceleration, or use a browser that supports WebGL 2.",
-      summary: WEBGL2_ERROR,
-    });
+    if (!hasWebgl2()) {
+      setError({
+        blocksPlayer: true,
+        detail: "Enable hardware acceleration, or use a browser that supports WebGL 2.",
+        summary: WEBGL2_ERROR,
+      });
+      return;
+    }
+    const core = currentGame.core || getEmulatorJsCore(currentGame.platform, currentGame.fileName);
+    if (core && isCoreBlockedByIsolation(core)) {
+      setError({
+        blocksPlayer: true,
+        detail: "GameCube games need a cross-origin isolated page. Reload the page, or use a browser that supports it.",
+        summary: `Cannot play ${currentGame.fileName}.`,
+      });
+    }
   }, [currentGame]);
 
   // Each mount gets its own object URL: EmulatorJS revokes the game URL it is
@@ -523,7 +536,9 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           // The new pick replaces the session even when it cannot play, so drop the previous game's player.
           if (currentGameId) disposeEntry(currentGameId);
           setError({
-            detail: "No emulator core is available for this file. Choose a supported ROM.",
+            detail: isWiiPlatform(loaded.platform)
+              ? "Wii discs are not supported. Only GameCube discs can be played."
+              : "No emulator core is available for this file. Choose a supported ROM.",
             summary: `Cannot play ${loaded.fileName}.`,
           });
           return false;
@@ -1207,6 +1222,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                         saveId: currentIdentity.saveId,
                         gameLabel: currentGame.fileName,
                         biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
+                        systemZipUrl: emulatorSystemZipUrl(currentCore),
                         msu1Files: gameUrlState?.msu1Files,
                       })}
                       title={`EmulatorJS test for ${currentGame.fileName}`}

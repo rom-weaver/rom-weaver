@@ -18,6 +18,16 @@ Self-hosted cores:
 
 Source: https://github.com/EmulatorJS/EmulatorJS
 
+Self-hosted Dolphin core (GameCube):
+cores/dolphin-thread-wasm.data and dolphin/dolphin-sys.zip are a WebAssembly
+build of Dolphin (GPL-2.0-or-later) for EmulatorJS, built from the rom-weaver
+fork. Complete corresponding source, the build recipe, and the fork's changes:
+https://github.com/rom-weaver/dolphin/tree/emulatorjs-v0.1.0
+Licence texts for the libraries linked into the core and the files in the
+system zip (the GameCube fonts are Apache-2.0, the on-screen display font is
+Bitstream Vera): THIRD_PARTY_NOTICES in the release,
+https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.0/THIRD_PARTY_NOTICES
+
 Self-hosted BIOS:
 bios/disksys.rom is FreeDiskSysROM 0.1.0 (LGPL-3.0-or-later), a free Famicom Disk
 System BIOS replacement. Source and license: https://github.com/rom-weaver/FreeDiskSysROM

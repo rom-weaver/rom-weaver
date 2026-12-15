@@ -3,6 +3,8 @@
 // Materializes vendor/emulatorjs/data from the pinned EmulatorJS CDN drop.
 // vendor/emulatorjs.lock.json pins the version and each file's SHA-256;
 // missing or stale files are fetched, and a digest mismatch fails the build.
+// Files listed under "sources" (the self-hosted Dolphin core) come from that
+// URL instead of baseUrl; their digests still live in "files".
 //
 //   node scripts/ensure-emulatorjs.mjs           # fetch anything missing/stale
 //   node scripts/ensure-emulatorjs.mjs --force   # re-fetch every file
@@ -27,6 +29,8 @@ const readLock = () => {
   const lock = JSON.parse(readFileSync(lockFile, "utf8"));
   if (!(lock.baseUrl && lock.files && Object.keys(lock.files).length))
     throw new Error(`${lockFile} has no baseUrl or file list`);
+  const unlisted = Object.keys(lock.sources ?? {}).filter((relativePath) => !(relativePath in lock.files));
+  if (unlisted.length) throw new Error(`${lockFile} sources lack a files hash: ${unlisted.join(", ")}`);
   return lock;
 };
 
@@ -34,6 +38,8 @@ export const isFileCurrent = (targetPath, expectedHash) => {
   if (!existsSync(targetPath)) return false;
   return sha256(readFileSync(targetPath)) === expectedHash;
 };
+
+export const sourceUrlOf = (lock, relativePath) => lock.sources?.[relativePath] ?? `${lock.baseUrl}${relativePath}`;
 
 const removeUnlistedFiles = (directory, lockedPaths, relativeDirectory = "") => {
   if (!existsSync(directory)) return;
@@ -100,7 +106,7 @@ const main = async (argv = process.argv.slice(2)) => {
   log("info", `fetching ${stale.length}/${Object.keys(lock.files).length} files for EmulatorJS ${lock.version}`);
   for (const [relativePath, hash] of stale) {
     const targetPath = join(dataDir, relativePath);
-    const body = await fetchVerified(`${lock.baseUrl}${relativePath}`, hash);
+    const body = await fetchVerified(sourceUrlOf(lock, relativePath), hash);
     mkdirSync(dirname(targetPath), { recursive: true });
     writeFileSync(targetPath, body);
     log("trace", `wrote ${relativePath} (${body.length} bytes)`);

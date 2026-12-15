@@ -535,3 +535,40 @@ it("leaves archive ROM selection interactive and uses the first returned ROM", a
   expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
   expect(disposeOther).toHaveBeenCalledOnce();
 });
+
+describe("GameCube and Wii disc containers", () => {
+  const discProbe = (platform: string) => ({ entries: [], gameId: "GXTE01", platform });
+
+  it.each(["game.rvz", "game.wia", "game.gcz", "game.ciso"])(
+    "passes a GameCube %s through unextracted",
+    async (name) => {
+      workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo GameCube"));
+      const blob = new Blob(["disc"]);
+      const loaded = await loadEmulatorRom(blob, name);
+      expect(loaded).toMatchObject({ blob, fileName: name, platform: "Nintendo GameCube" });
+      expect(loaded.checksum).toMatch(/^[0-9a-f]{40}$/);
+      expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
+    },
+  );
+
+  it("names the save from the disc ID and the container size", async () => {
+    workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo GameCube"));
+    const first = await loadEmulatorRom(new Blob(["abcd"]), "a.rvz");
+    const sameDisc = await loadEmulatorRom(new Blob(["wxyz"]), "b.rvz");
+    const otherSize = await loadEmulatorRom(new Blob(["abcde"]), "a.rvz");
+    expect(sameDisc.checksum).toBe(first.checksum);
+    expect(otherSize.checksum).not.toBe(first.checksum);
+  });
+
+  it("does not extract a Wii RVZ either, so Test can refuse it by platform", async () => {
+    workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo Wii"));
+    await expect(loadEmulatorRom(new Blob(["disc"]), "wii.rvz")).resolves.toMatchObject({ platform: "Nintendo Wii" });
+    expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
+  });
+
+  it("extracts a container whose probe names no disc platform", async () => {
+    workflowMocks.probeRom.mockResolvedValue({ entries: [] });
+    await loadEmulatorRom(new Blob(["disc"]), "unknown.rvz");
+    expect(workflowMocks.ingestRom).toHaveBeenCalledOnce();
+  });
+});

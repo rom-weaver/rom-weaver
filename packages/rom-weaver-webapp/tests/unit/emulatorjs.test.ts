@@ -9,12 +9,16 @@ import {
 } from "../../src/public/react/components/emulator-document.ts";
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "../../src/public/react/emulator-game-urls.ts";
 import {
+  canStartCore,
   coreReadsChd,
   emulatorBiosUrl,
+  emulatorSystemZipUrl,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   hasFdsDiskSignature,
+  isDolphinDiscContainerName,
   isFdsGame,
+  isWiiPlatform,
 } from "../../src/public/react/components/emulatorjs.ts";
 
 describe("getEmulatorJsCore", () => {
@@ -39,6 +43,19 @@ describe("getEmulatorJsCore", () => {
 
   it("does not override a detected unsupported platform with the file extension", () => {
     expect(getEmulatorJsCore("Nintendo Wii", "game.nes")).toBeUndefined();
+  });
+
+  it("routes a probed GameCube disc to the dolphin core, whatever its extension", () => {
+    expect(getEmulatorJsCore("Nintendo GameCube", "game.iso")).toBe("dolphin");
+    expect(getEmulatorJsCore("Nintendo GameCube", "game.rvz")).toBe("dolphin");
+  });
+
+  it("refuses a Wii disc and never routes an unprobed .iso by extension", () => {
+    expect(getEmulatorJsCore("Nintendo Wii", "game.iso")).toBeUndefined();
+    expect(isWiiPlatform("Nintendo Wii")).toBe(true);
+    expect(isWiiPlatform("Nintendo GameCube")).toBe(false);
+    expect(getEmulatorJsCore(undefined, "game.iso")).toBeUndefined();
+    expect(getEmulatorJsCore(undefined, "game.rvz")).toBeUndefined();
   });
 
   it("returns undefined for unknown files", () => {
@@ -71,6 +88,7 @@ describe("getEmulatorJsAspectRatio", () => {
 /** The libretro core EmulatorJS 4.2.3 picks first for each system the app can select. */
 const EMULATORJS_SYSTEM_CORES: Readonly<Record<string, string>> = {
   atari7800: "prosystem",
+  dolphin: "dolphin",
   gb: "gambatte",
   gba: "mgba",
   lynx: "handy",
@@ -111,6 +129,61 @@ describe("emulatorBiosUrl", () => {
 
   it("gives other cores no BIOS", () => {
     expect(emulatorBiosUrl("nes", false)).toBeUndefined();
+  });
+});
+
+describe("dolphin support", () => {
+  it.each(["a.rvz", "A.WIA", "a.gcz", "a.ciso"])("passes %s to the core unextracted", (name) => {
+    expect(isDolphinDiscContainerName(name)).toBe(true);
+  });
+
+  it.each(["a.iso", "a.rvz.zip", "a.chd"])("does not treat %s as a dolphin disc container", (name) => {
+    expect(isDolphinDiscContainerName(name)).toBe(false);
+  });
+
+  it.each(["a.dol", "a.rvz", "a.gcz"])("keeps the %s extension in the dolphin game name", (name) => {
+    const checksum = "a".repeat(40);
+    const { gameName } = createEmulatorGameIdentity({ checksum, core: "dolphin", fileName: name });
+    expect(gameName).toBe(`${checksum}.${name.split(".")[1]}`);
+  });
+
+  it("pins the system zip to the hash in the vendor lock", () => {
+    const lock = JSON.parse(
+      readFileSync(fileURLToPath(new URL("../../vendor/emulatorjs.lock.json", import.meta.url)), "utf8"),
+    ) as { files: Record<string, string> };
+    const url = emulatorSystemZipUrl("dolphin");
+    expect(url).toContain("/emulatorjs/data/dolphin/dolphin-sys.zip?sha256=");
+    expect(url?.split("sha256=")[1]).toBe(lock.files["dolphin/dolphin-sys.zip"]);
+    expect(emulatorSystemZipUrl("nes")).toBeUndefined();
+  });
+
+  it("mounts the system zip in the core's system folder and turns the EmulatorJS cache off", () => {
+    const html = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "dolphin", {
+      systemZipUrl: "https://rom-weaver.test/sys.zip",
+    });
+    expect(html).toContain(
+      'EJS_externalFiles = { "/home/web_user/retroarch/system/": "https://rom-weaver.test/sys.zip" };',
+    );
+    expect(html).toContain("EJS_CacheLimit = 0;");
+    const other = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "nes");
+    expect(other).not.toContain("EJS_CacheLimit");
+    expect(other).not.toContain("EJS_externalFiles");
+  });
+
+  it("runs threaded and sets no dolphin-specific default option", () => {
+    const config = readEmulatorConfig("dolphin");
+    expect(config.EJS_threads).toBe(true);
+    expect(config.EJS_defaultOptions).toEqual({ ejs_threads: "enabled", webgl2Enabled: "enabled" });
+  });
+
+  it("starts only where the page is cross-origin isolated", () => {
+    vi.stubGlobal("crossOriginIsolated", false);
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => ({}) }) });
+    expect(canStartCore("dolphin")).toBe(false);
+    expect(canStartCore("nes")).toBe(true);
+    vi.stubGlobal("crossOriginIsolated", true);
+    expect(canStartCore("dolphin")).toBe(true);
+    vi.unstubAllGlobals();
   });
 });
 

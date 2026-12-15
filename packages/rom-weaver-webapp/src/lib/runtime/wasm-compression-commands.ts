@@ -264,6 +264,7 @@ const runRomWeaverProbeWorker = async (
   const terminal = getTerminalEvent(result);
   const details = asRecord(terminal ? getRomWeaverRunEventDetails(terminal) : null);
   const platform = typeof details?.platform === "string" ? details.platform.trim() : "";
+  const gameId = typeof details?.game_id === "string" ? details.game_id.trim() : "";
   const chd = getChdProbeDetails(details?.chd);
   const pbp = getPbpProbeDetails(details?.pbp);
   const container = asRecord(details?.container);
@@ -280,6 +281,7 @@ const runRomWeaverProbeWorker = async (
     ...(platform ? { platform } : {}),
     ...(discFormat ? { discFormat } : {}),
     ...(recommendedFormat ? { recommendedFormat } : {}),
+    ...(gameId ? { gameId } : {}),
     ...(chd ? { chd } : {}),
     ...(pbp ? { pbp } : {}),
   };

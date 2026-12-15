@@ -8,6 +8,8 @@ type EmulatorDocumentOptions = {
   saveId?: string;
   /** Files loaded into the core's filesystem before the ROM opens. */
   msu1Files?: Readonly<Record<string, string>>;
+  /** Zip the dolphin core unpacks into its system folder; it fails to boot without it. */
+  systemZipUrl?: string;
   /**
    * Build a silent player for an unattended boot check. It starts at once,
    * never takes focus, and leaves out the save and audio bridges, so it
@@ -63,12 +65,16 @@ const DISC_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
  */
 const BIN_DISC_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
 
+/** Dolphin picks DOL and compressed-disc loading from the file name, so these keep their extension on that core. */
+const DOLPHIN_EXTENSIONS: ReadonlySet<string> = new Set(["ciso", "dol", "gcm", "gcz", "iso", "rvz", "wia"]);
+
 const discImageSuffix = (fileName: string | undefined, core: string | undefined): string => {
   const extension = (fileName || "")
     .trim()
     .match(/\.([a-z0-9]+)$/i)?.[1]
     ?.toLowerCase();
   if (!extension) return "";
+  if (core === "dolphin") return DOLPHIN_EXTENSIONS.has(extension) ? `.${extension}` : "";
   if (extension === "bin") return core && BIN_DISC_CORES.has(core) ? ".bin" : "";
   return DISC_IMAGE_EXTENSIONS.has(extension) ? `.${extension}` : "";
 };
@@ -88,6 +94,8 @@ const createEmulatorGameIdentity = ({ checksum, core, fileName }: EmulatorGameId
     gameName: `${normalizedChecksum}${discImageSuffix(fileName, core)}`,
   };
 };
+
+const DOLPHIN_SYSTEM_DIR = "/home/web_user/retroarch/system/";
 
 /**
  * Systems whose single-threaded core is vendored instead of the threaded one.
@@ -473,6 +481,11 @@ const createEmulatorDocument = (
         return [path, new Blob([source])];
       }));\n`
       : "";
+  const systemFiles = options.systemZipUrl
+    ? `      EJS_externalFiles = { ${toScriptString(DOLPHIN_SYSTEM_DIR)}: ${toScriptString(options.systemZipUrl)} };\n`
+    : "";
+  // Dolphin reads the whole disc, so EmulatorJS must not also keep a copy in its IndexedDB.
+  const cacheLimit = core === "dolphin" ? "      EJS_CacheLimit = 0;\n" : "";
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -506,7 +519,7 @@ const createEmulatorDocument = (
       EJS_gameName = ${toScriptString(gameName)};
       EJS_gameUrl = ${toScriptString(gameUrl)};
       EJS_pathtodata = ${toScriptString(dataUrl)};
-${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}    </script>${playerBridgeScripts(gameName, core, options)}
+${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}${cacheLimit}    </script>${playerBridgeScripts(gameName, core, options)}
     <script src="${dataUrl}loader.js"></script>
   </body>
 </html>`;

@@ -12,6 +12,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "Nintendo Famicom Disk System": "nes",
   "Nintendo Game Boy": "gb",
   "Nintendo Game Boy Advance": "gba",
+  "Nintendo GameCube": "dolphin",
   "Nintendo Super Nintendo Entertainment System": "snes",
   "Sega Master System": "segaMS",
   "Sega Mega Drive _ Genesis": "segaMD",
@@ -22,6 +23,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
 
 const EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".a78": "atari7800",
+  ".dol": "dolphin",
   ".fds": "nes",
   ".gb": "gb",
   ".gba": "gba",
@@ -66,6 +68,19 @@ const getEmulatorJsAspectRatio = (core?: string): string =>
  * extracted first. Every other core needs the disc extracted too - ppsspp
  * accepts only `elf, iso, cso, prx, pbp`, and smsplus no disc image at all.
  */
+const WII_PLATFORM = "Nintendo Wii";
+
+/** The dolphin core is GameCube only; a Wii disc has a platform but no core, so callers can name the reason. */
+const isWiiPlatform = (platform?: string): boolean => platform?.trim() === WII_PLATFORM;
+
+/**
+ * Disc containers the dolphin core reads itself. They MUST reach it unextracted:
+ * an expanded GameCube disc is 1.4 GB.
+ */
+const DOLPHIN_DISC_CONTAINER_PATTERN = /\.(?:rvz|wia|gcz|ciso)$/i;
+
+const isDolphinDiscContainerName = (fileName: string): boolean => DOLPHIN_DISC_CONTAINER_PATTERN.test(fileName.trim());
+
 const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD"]);
 
 const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has(core);
@@ -148,6 +163,13 @@ const hasWebgl2 = () => {
   }
 };
 
+/** The dolphin core runs on pthreads, which need a cross-origin isolated page. */
+const isCoreBlockedByIsolation = (core: string): boolean =>
+  core === "dolphin" && typeof crossOriginIsolated !== "undefined" && !crossOriginIsolated;
+
+/** Whether a headless boot check can start `core` on this page. */
+const canStartCore = (core: string): boolean => hasWebgl2() && !isCoreBlockedByIsolation(core);
+
 const emulatorAssetUrl = (path: string) =>
   typeof document === "undefined" ? `/${path}` : new URL(path, document.baseURI).href;
 
@@ -161,6 +183,11 @@ const CORE_BIOS_PATHS: Readonly<Record<string, string>> = {
   segaSaturn: "emulatorjs/bios/saturn_bios.bin?sha256=3df8ca51aea8b43d00a2a606b5ffa858ea5256538b5568c7c7a8e5c95a930e91",
 };
 
+// Dolphin needs its system folder (fonts, game settings, shaders). The sha256
+// pins the URL as it does for the Saturn BIOS, and matches vendor/emulatorjs.lock.json.
+const DOLPHIN_SYSTEM_ZIP_PATH =
+  "emulatorjs/data/dolphin/dolphin-sys.zip?sha256=df65705fd9e3ff9a60c4244dcf2951a8661c9b470ff776eaa9bca67010059c95";
+
 const FDS_BIOS_PATH = "emulatorjs/bios/disksys.rom";
 
 /**
@@ -173,15 +200,24 @@ const emulatorBiosUrl = (core: string, isFds: boolean): string | undefined => {
   return path ? emulatorAssetUrl(path) : undefined;
 };
 
+/** The zip a core unpacks into its system folder, if it has one. */
+const emulatorSystemZipUrl = (core: string): string | undefined =>
+  core === "dolphin" ? emulatorAssetUrl(DOLPHIN_SYSTEM_ZIP_PATH) : undefined;
+
 export {
+  canStartCore,
   coreReadsChd,
   emulatorAssetUrl,
   emulatorBiosUrl,
+  emulatorSystemZipUrl,
   fdsStartOf,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
   hasFdsDiskSignature,
   hasWebgl2,
+  isDolphinDiscContainerName,
+  isCoreBlockedByIsolation,
   isFdsGame,
+  isWiiPlatform,
 };

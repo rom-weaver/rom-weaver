@@ -1,6 +1,6 @@
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
 import { isRomFileName } from "../file-classification.ts";
-import { coreReadsChd, getEmulatorJsCore } from "./emulatorjs.ts";
+import { coreReadsChd, getEmulatorJsCore, isDolphinDiscContainerName, isWiiPlatform } from "./emulatorjs.ts";
 
 type BrowserApi = typeof import("../../../platform/browser/browser-api.ts");
 type IngestRom = BrowserApi["ingestRom"];
@@ -100,6 +100,33 @@ const loadEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom,
   return { blob, checksum, fileName, ...(probe.platform ? { platform: probe.platform } : {}) };
 };
 
+const sha1Hex = async (text: string): Promise<string> =>
+  Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text))), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
+/**
+ * A GameCube or Wii disc container (RVZ, WIA, GCZ, CISO) goes to EmulatorJS
+ * as-is: the dolphin core reads it, and extracting it would expand the disc to
+ * 1.4 GB. The probe supplies the platform. The container carries no whole-disc
+ * SHA-1, so the save identity is the SHA-1 of the disc ID and the container's
+ * size. Returns `undefined` when the probe names no disc platform, leaving the
+ * caller to extract the file as before.
+ */
+const loadEmulatorDiscContainer = async (
+  blob: Blob,
+  fileName: string,
+  probeRom: ProbeRom,
+  options: LoadEmulatorRomOptions,
+) => {
+  const probe = await probeRom(blob, fileName, { signal: options.signal });
+  if (!(probe.platform && probe.gameId)) return undefined;
+  const isDisc = getEmulatorJsCore(probe.platform) === "dolphin" || isWiiPlatform(probe.platform);
+  if (!isDisc) return undefined;
+  const checksum = await sha1Hex(`${probe.gameId}:${blob.size}`);
+  return { blob, checksum, fileName, platform: probe.platform };
+};
+
 type LoadedEmulatorRom = {
   blob: Blob;
   checksum: string;
@@ -147,6 +174,10 @@ const loadEmulatorRom = async (
   }
   if (isChdFileName(fileName)) {
     const loaded = await loadEmulatorChd(blob, fileName, probeRom, options);
+    if (loaded) return loaded;
+  }
+  if (isDolphinDiscContainerName(fileName)) {
+    const loaded = await loadEmulatorDiscContainer(blob, fileName, probeRom, options);
     if (loaded) return loaded;
   }
   const { outputs, result } = await ingestRom(blob, fileName, {

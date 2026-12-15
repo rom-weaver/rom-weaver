@@ -60,9 +60,9 @@ vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
     _gameUrl: string,
     _gameName: string,
     _core: string,
-    options?: { biosUrl?: string },
+    options?: { biosUrl?: string; systemZipUrl?: string },
   ) =>
-    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}</body></html>`,
+    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}</body></html>`,
   createEmulatorGameIdentity: ({ checksum }: { checksum: string }) => ({
     gameId: 1,
     gameName: checksum,
@@ -649,6 +649,70 @@ describe("EmulatorTestView", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Cannot play game.iso.");
     expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
+  });
+
+  it("tells the user a Wii disc is not supported instead of the generic no-core error", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockResolvedValue({
+      blob: new Blob(["disc"]),
+      checksum: "b".repeat(40),
+      fileName: "wii.rvz",
+      platform: "Nintendo Wii",
+    });
+
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["disc"], "wii.rvz")] },
+    });
+
+    const alert = (await screen.findByRole("alert")).textContent;
+    expect(alert).toContain("Cannot play wii.rvz.");
+    expect(alert).toContain("Wii discs are not supported");
+    expect(getEmulatorSessionState().entries).toHaveLength(0);
+  });
+
+  it("boots a GameCube disc with the system zip on a cross-origin isolated page", async () => {
+    stubObjectUrls();
+    vi.stubGlobal("crossOriginIsolated", true);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockResolvedValue({
+      blob: new Blob(["disc"]),
+      checksum: "b".repeat(40),
+      fileName: "game.rvz",
+      platform: "Nintendo GameCube",
+    });
+
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["disc"], "game.rvz")] },
+    });
+
+    const frame = (await screen.findByTitle("EmulatorJS test for game.rvz")) as HTMLIFrameElement;
+    expect(frame.srcdoc).toMatch(
+      /EJS_systemZip = ".*\/emulatorjs\/data\/dolphin\/dolphin-sys\.zip\?sha256=[0-9a-f]{64}"/,
+    );
+    expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
+  });
+
+  it("shows an explicit error instead of booting a GameCube disc on a page that is not cross-origin isolated", async () => {
+    stubObjectUrls();
+    vi.stubGlobal("crossOriginIsolated", false);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockResolvedValue({
+      blob: new Blob(["disc"]),
+      checksum: "b".repeat(40),
+      fileName: "game.rvz",
+      platform: "Nintendo GameCube",
+    });
+
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["disc"], "game.rvz")] },
+    });
+
+    expect((await screen.findByRole("alert")).textContent).toContain("cross-origin isolated");
+    expect(screen.queryByTitle("EmulatorJS test for game.rvz")).toBeNull();
   });
 
   it("rejects an empty ROM with a clear message instead of booting it", async () => {

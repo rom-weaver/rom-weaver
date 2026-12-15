@@ -226,6 +226,20 @@ describe("SaveEditor", () => {
     expect(container.querySelector(".notice.warn")?.textContent).toContain("Other.sfc does not match this save");
     expect(container.querySelector(".save-status")).toBeNull();
   });
+  it("does not offer Test for a GameCube save, whose memory card the dolphin core cannot take as a raw save", async () => {
+    useEmulatorSession.mockReturnValue({
+      currentGameId: "rom-1",
+      entries: [{ id: "rom-1", checksum: "b".repeat(40), core: "dolphin", fileName: "Game.rvz" }],
+    });
+    inspectSave.mockResolvedValueOnce({
+      ...documentResult([textField()]),
+      document: { ...documentResult([textField()]).document, platform: "gamecube", save_format: "gamecube_gci" },
+    });
+    const { container } = render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
+    await chooseFile();
+    expect(container.querySelector(".notice.warn")?.textContent).toContain("Game.rvz does not match this save");
+    expect(screen.queryByRole("button", { name: "Test save in ROM" })).toBeNull();
+  });
   it("tests the raw bytes of a wrapped save in the ROM on Test", async () => {
     const checksum = "a".repeat(40);
     useEmulatorSession.mockReturnValue({
