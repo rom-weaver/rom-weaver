@@ -78,12 +78,13 @@ const WII_PLATFORM = "Nintendo Wii";
 const isWiiPlatform = (platform?: string): boolean => platform?.trim() === WII_PLATFORM;
 
 /**
- * Disc containers the dolphin core reads itself. They MUST reach it unextracted:
- * an expanded GameCube disc is 1.4 GB.
+ * Discs the dolphin core reads as they are: raw ISO and GCM images and the RVZ,
+ * WIA, GCZ and CISO containers. They MUST reach it without extraction or a full
+ * checksum pass: an expanded GameCube disc is 1.4 GB, and hashing it blocks boot.
  */
-const DOLPHIN_DISC_CONTAINER_PATTERN = /\.(?:rvz|wia|gcz|ciso)$/i;
+const DOLPHIN_DIRECT_DISC_PATTERN = /\.(?:iso|gcm|rvz|wia|gcz|ciso)$/i;
 
-const isDolphinDiscContainerName = (fileName: string): boolean => DOLPHIN_DISC_CONTAINER_PATTERN.test(fileName.trim());
+const isDolphinDirectDiscName = (fileName: string): boolean => DOLPHIN_DIRECT_DISC_PATTERN.test(fileName.trim());
 
 const getEmulatorJsCore = (platform?: string, fileName?: string): string | undefined => {
   const normalizedPlatform = platform?.trim();
@@ -208,7 +209,7 @@ export {
   getSaveFileCore,
   hasFdsDiskSignature,
   hasWebgl2,
-  isDolphinDiscContainerName,
+  isDolphinDirectDiscName,
   isFdsGame,
   isWiiPlatform,
 };

@@ -1,6 +1,6 @@
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
 import { isRomFileName } from "../file-classification.ts";
-import { coreReadsChd, getEmulatorJsCore, isDolphinDiscContainerName, isWiiPlatform } from "./emulatorjs.ts";
+import { coreReadsChd, getEmulatorJsCore, isDolphinDirectDiscName, isWiiPlatform } from "./emulatorjs.ts";
 
 type BrowserApi = typeof import("../../../platform/browser/browser-api.ts");
 type IngestRom = BrowserApi["ingestRom"];
@@ -106,18 +106,27 @@ const sha1Hex = async (text: string): Promise<string> =>
   ).join("");
 
 /**
- * A GameCube disc container goes to the dolphin core as-is, since extracting
- * it would expand the disc to 1.4 GB. A Wii container also skips extraction.
- * Returns `undefined` for other files.
+ * A GameCube disc (ISO, GCM or a compressed container) goes to the dolphin core
+ * as-is. Extracting a container would expand it to 1.4 GB, and a SHA-1 of the
+ * whole disc would hold up boot, so the save is named from the disc ID and the
+ * file size instead. A Wii disc also skips both. Returns `undefined` for other
+ * files, such as a PlayStation ISO, which then take the usual path.
  */
-const loadEmulatorDiscContainer = async (
+const loadEmulatorDirectDisc = async (
   blob: Blob,
   fileName: string,
   probeRom: ProbeRom,
   options: LoadEmulatorRomOptions,
 ) => {
-  const probe = await probeRom(blob, fileName, { signal: options.signal });
-  if (!(probe.platform && probe.gameId)) return undefined;
+  let probe: Awaited<ReturnType<ProbeRom>> | undefined;
+  try {
+    probe = await probeRom(blob, fileName, { signal: options.signal });
+  } catch (error) {
+    // Other systems' ISOs reach this probe too; one it cannot read still loads the usual way.
+    if (options.signal?.aborted) throw error;
+    return undefined;
+  }
+  if (!(probe?.platform && probe.gameId)) return undefined;
   const isDisc = getEmulatorJsCore(probe.platform) === "dolphin" || isWiiPlatform(probe.platform);
   if (!isDisc) return undefined;
   const checksum = await sha1Hex(`${probe.gameId}:${blob.size}`);
@@ -173,8 +182,8 @@ const loadEmulatorRom = async (
     const loaded = await loadEmulatorChd(blob, fileName, probeRom, options);
     if (loaded) return loaded;
   }
-  if (isDolphinDiscContainerName(fileName)) {
-    const loaded = await loadEmulatorDiscContainer(blob, fileName, probeRom, options);
+  if (isDolphinDirectDiscName(fileName)) {
+    const loaded = await loadEmulatorDirectDisc(blob, fileName, probeRom, options);
     if (loaded) return loaded;
   }
   const { outputs, result } = await ingestRom(blob, fileName, {

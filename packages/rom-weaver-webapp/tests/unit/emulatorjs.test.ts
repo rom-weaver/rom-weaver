@@ -15,7 +15,7 @@ import {
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   hasFdsDiskSignature,
-  isDolphinDiscContainerName,
+  isDolphinDirectDiscName,
   isFdsGame,
   isWiiPlatform,
 } from "../../src/public/react/components/emulatorjs.ts";
@@ -132,12 +132,12 @@ describe("emulatorBiosUrl", () => {
 });
 
 describe("dolphin support", () => {
-  it.each(["a.rvz", "A.WIA", "a.gcz", "a.ciso"])("passes %s to the core unextracted", (name) => {
-    expect(isDolphinDiscContainerName(name)).toBe(true);
+  it.each(["a.rvz", "A.WIA", "a.gcz", "a.ciso", "a.iso", "A.GCM"])("passes %s to the core unextracted", (name) => {
+    expect(isDolphinDirectDiscName(name)).toBe(true);
   });
 
-  it.each(["a.iso", "a.rvz.zip", "a.chd"])("does not treat %s as a dolphin disc container", (name) => {
-    expect(isDolphinDiscContainerName(name)).toBe(false);
+  it.each(["a.rvz.zip", "a.chd", "a.bin", "a.iso.7z"])("does not treat %s as a dolphin disc", (name) => {
+    expect(isDolphinDirectDiscName(name)).toBe(false);
   });
 
   it.each(["a.dol", "a.rvz", "a.gcz"])("keeps the %s extension in the dolphin game name", (name) => {

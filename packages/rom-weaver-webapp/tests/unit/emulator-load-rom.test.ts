@@ -536,11 +536,11 @@ it("leaves archive ROM selection interactive and uses the first returned ROM", a
   expect(disposeOther).toHaveBeenCalledOnce();
 });
 
-describe("GameCube and Wii disc containers", () => {
+describe("GameCube and Wii discs", () => {
   const discProbe = (platform: string) => ({ entries: [], gameId: "GXTE01", platform });
 
-  it.each(["game.rvz", "game.wia", "game.gcz", "game.ciso"])(
-    "passes a GameCube %s through unextracted",
+  it.each(["game.rvz", "game.wia", "game.gcz", "game.ciso", "game.iso", "game.gcm"])(
+    "passes a GameCube %s through unextracted and unhashed",
     async (name) => {
       workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo GameCube"));
       const blob = new Blob(["disc"]);
@@ -564,6 +564,18 @@ describe("GameCube and Wii disc containers", () => {
     workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo Wii"));
     await expect(loadEmulatorRom(new Blob(["disc"]), "wii.rvz")).resolves.toMatchObject({ platform: "Nintendo Wii" });
     expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
+  });
+
+  it("hashes a PlayStation ISO as before", async () => {
+    workflowMocks.probeRom.mockResolvedValue({ entries: [], gameId: "SLUS00001", platform: "Sony PlayStation" });
+    await loadEmulatorRom(new Blob(["disc"]), "psx.iso");
+    expect(workflowMocks.ingestRom).toHaveBeenCalledOnce();
+  });
+
+  it("loads an ISO the usual way when the probe cannot read it", async () => {
+    workflowMocks.probeRom.mockRejectedValue(new Error("unreadable"));
+    await loadEmulatorRom(new Blob(["disc"]), "odd.iso");
+    expect(workflowMocks.ingestRom).toHaveBeenCalledOnce();
   });
 
   it("extracts a container whose probe names no disc platform", async () => {
