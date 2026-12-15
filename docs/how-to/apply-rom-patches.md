@@ -1,6 +1,6 @@
 # How to patch a ROM: BPS, IPS, UPS, or xdelta patches
 
-Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches): add your ROM and an IPS, BPS, UPS, or xdelta patch, then download the result. No uploads.
+Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). Try a practice ROM without bringing your own files. Nothing gets uploaded.
 
 <a id="how-to-apply-bps-ips-ups-and-xdelta-patches"></a>
 
@@ -35,6 +35,8 @@ Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.
 <!-- END doctoc -->
 
 ## Patch a ROM in four steps
+
+To use the practice ROM, open the [guided patcher](https://rom-weaver.com/apply-rom-patches?guide=apply). Press **Continue** twice without adding files to load the ROM and patches.
 
 1. Open the [online ROM patcher](https://rom-weaver.com/apply-rom-patches).
 2. Drop your clean ROM and the IPS, BPS, UPS, or xdelta patch into **Inputs**.
@@ -76,7 +78,7 @@ Files dropped on Home, Docs, or What's New offer matching workflows.
 
 The resulting cards separate **ROM**, **Patches & Cheats**, and **Apply** controls. To change only the container, use [Compress](convert-roms-browser.md).
 
-New here? [Your first patch](../tutorials/first-patch.md) supplies homebrew files. [Guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) waits for your files; **Continue** with none, past the Identify search, loads samples. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files.
+New here? [Your first patch](../tutorials/first-patch.md) supplies homebrew files. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files.
 
 ## Apply a BPS patch
 

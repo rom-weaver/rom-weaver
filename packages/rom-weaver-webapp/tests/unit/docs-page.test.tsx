@@ -869,11 +869,15 @@ Fixture description.
     const toPortuguese = english.getByRole("link", { name: "Português (Brasil)" });
     expect(toPortuguese.getAttribute("href")).toBe("/docs/pt-br/extract-chd");
     expect(toPortuguese.getAttribute("hreflang")).toBe("pt-BR");
+    const toIndonesian = english.getByRole("link", { name: "Bahasa Indonesia" });
+    expect(toIndonesian.getAttribute("href")).toBe("/docs/id/extract-chd");
+    expect(toIndonesian.getAttribute("hreflang")).toBe("id");
     expect(document.querySelector(".docs-article")?.hasAttribute("lang")).toBe(false);
     english.unmount();
 
     const portuguese = render(<DocsPage active slug="docs/pt-br/extract-chd" />);
     expect(document.querySelector(".docs-article")?.getAttribute("lang")).toBe("pt-BR");
+    expect(document.querySelector(".docs-tools")?.getAttribute("lang")).toMatch(/^en(?:-|$)/i);
     expect(portuguese.getByRole("heading", { level: 1 }).textContent).toContain("Converter CHD em ISO");
     expect(portuguese.getByRole("link", { name: "English" }).getAttribute("href")).toBe("/docs/extract-chd");
     expect(document.title).toContain("Converter CHD em ISO");
@@ -1031,6 +1035,9 @@ Fixture description.
     ["docs/checksum-roms-browser", "checksum", "/file-checksum", "Calculate ROM checksums"],
     ["docs/convert-to-chd", "compress", "/compress-files", "Compress and convert ROMs"],
     ["docs/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
+    ["docs/id/convert-to-chd", "compress", "/compress-files", "Compress and convert ROMs"],
+    ["docs/id/extract-chd", "extract", "/extract-files", "Extract and convert ROMs"],
+    ["docs/pt-br/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
     ["docs/test-roms", "test", "/play-rom", "Test ROMs"],
     ["docs/trim-roms-browser", "trim", "/trim-rom", "Trim ROMs"],
     ["docs/edit-gen3-saves", "save-editor", "/rom-save-editor", "Edit game saves"],

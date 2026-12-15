@@ -171,7 +171,7 @@ describe("groupDocNavigationRoutes", () => {
   });
 });
 
-describe("pt-BR conversion guides", () => {
+describe("translated conversion guides", () => {
   const translations = DOC_SOURCES.filter((source) => source.locale === "pt-BR");
   const englishGuides = ["docs/extract-chd", "docs/convert-to-chd", "docs/convert-rvz-to-iso"];
 
@@ -188,13 +188,19 @@ describe("pt-BR conversion guides", () => {
     expect(readDocsSlugFromPathname("/docs/extract-chd")).toBe("docs/extract-chd");
   });
 
-  it("links each guide and its translation both ways, with the English page as x-default", () => {
+  it.each(englishGuides)("links all translations of %s to one another", (slug) => {
     const expected = [
-      { hreflang: "en", slug: "docs/extract-chd" },
-      { hreflang: "pt-BR", slug: "docs/pt-br/extract-chd" },
+      { hreflang: "en", slug },
+      { hreflang: "pt-BR", slug: slug.replace("docs/", "docs/pt-br/") },
+      { hreflang: "id", slug: slug.replace("docs/", "docs/id/") },
     ];
-    expect(docLanguageAlternates("docs/extract-chd")).toEqual(expected);
-    expect(docLanguageAlternates("docs/pt-br/extract-chd")).toEqual(expected);
+    for (const page of expected) {
+      expect(readDocsSlugFromPathname(`/${page.slug}`)).toBe(page.slug);
+      expect(docLanguageAlternates(page.slug)).toEqual(expected);
+    }
+  });
+
+  it("omits language links for untranslated guides", () => {
     expect(docLanguageAlternates("docs/faq")).toEqual([]);
   });
 

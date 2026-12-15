@@ -466,13 +466,37 @@ const DOC_SOURCES = Object.freeze([
     locale: "pt-BR",
     slug: "docs/pt-br/convert-rvz-to-iso",
   }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/extract-chd",
+    file: "id/how-to/extract-chd-browser.md",
+    label: "Ekstrak CHD ke ISO, BIN/CUE, atau GDI",
+    locale: "id",
+    slug: "docs/id/extract-chd",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/convert-to-chd",
+    file: "id/how-to/convert-to-chd-browser.md",
+    label: "Ubah ISO atau BIN/CUE ke CHD",
+    locale: "id",
+    slug: "docs/id/convert-to-chd",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/convert-rvz-to-iso",
+    file: "id/how-to/convert-rvz-to-iso-browser.md",
+    label: "Ubah RVZ ke ISO",
+    locale: "id",
+    slug: "docs/id/convert-rvz-to-iso",
+  }),
 ]);
 
 /** Guides in the default language: the ones the shelves, search, and reading order list. */
 const ENGLISH_DOC_SOURCES = Object.freeze(DOC_SOURCES.filter((source) => !source.locale));
 
 /** Each translation language's name in its own words, as the language picker shows it. */
-const DOC_LANGUAGE_NAMES = Object.freeze({ en: "English", "pt-BR": "Português (Brasil)" });
+const DOC_LANGUAGE_NAMES = Object.freeze({ en: "English", "pt-BR": "Português (Brasil)", id: "Bahasa Indonesia" });
 
 /**
  * Every page that is the same guide as `slug` (itself, its English original, and its

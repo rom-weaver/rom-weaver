@@ -1,0 +1,45 @@
+# Ubah CHD ke ISO, BIN/CUE, atau GDI secara online
+
+Ekstrak CHD di browser tanpa mengunggah berkas. DVD menghasilkan ISO, CD menghasilkan BIN/CUE, dan GD-ROM Dreamcast menghasilkan GDI beserta berkas trek.
+
+<!-- START doctoc -->
+## Table of contents
+
+- [Ekstrak isi CHD](#ekstrak-isi-chd)
+- [Unduh hasil ekstraksi](#unduh-hasil-ekstraksi)
+- [Periksa hasilnya](#periksa-hasilnya)
+- [Jika ruang penyimpanan tidak cukup](#jika-ruang-penyimpanan-tidak-cukup)
+
+<!-- END doctoc -->
+
+## Ekstrak isi CHD
+
+1. Buka [Extract](https://rom-weaver.com/extract-files).
+2. Tambahkan satu berkas `.chd` ke bagian **Archive**.
+3. Untuk CD dengan beberapa trek, pilih **One BIN file** untuk menggabungkan semua trek. Pilih **One BIN file per track** untuk menyimpan setiap trek secara terpisah.
+4. Tunggu hingga hasil ekstraksi muncul di bagian **Files**.
+
+Untuk mengganti pilihan trek, batalkan ekstraksi melalui bilah kemajuan. Pilih **Extract again** untuk memulai kembali.
+
+## Unduh hasil ekstraksi
+
+- Untuk DVD, pilih berkas ISO, lalu pilih **Download 1 file**.
+- Untuk CD atau GD-ROM, pilih berkas CUE atau GDI beserta semua treknya. Pilih **Download N files as ZIP**. Angka pada tombol menunjukkan jumlah berkas yang dipilih.
+
+Biarkan tab tetap terbuka sampai unduhan selesai. Jika ZIP tidak terunduh otomatis, pilih **Download `<nama>.zip`**. Ekstrak isi ZIP sebelum membuka gim di emulator.
+
+Simpan berkas CUE atau GDI bersama semua treknya dalam satu folder. Pertahankan nama asli setiap berkas agar emulator dapat menemukan semua trek.
+
+## Periksa hasilnya
+
+Untuk CD, gunakan BIN dan CUE yang dihasilkan. Mengganti ekstensi BIN menjadi ISO tidak mengubah susunan sektor cakram.
+
+Dalam [latihan dengan cakram contoh](../../tutorials/patch-compressed-disc.md) (bahasa Inggris), terapkan kedua patch terlebih dahulu. Dengan **One BIN file**, ukuran BIN hasil ekstraksi adalah 32.768 bita. Buka [Checksum](https://rom-weaver.com/file-checksum) dan periksa SHA-1 berkas BIN. Nilainya harus sama dengan `ebce631d802abe7c450e3f6cb658f9679701fdd6`.
+
+Pastikan semua trek tersedia dan uji gim di emulator sebelum menghapus CHD asli. Untuk membuat CHD kembali, ikuti [cara mengubah ISO atau BIN/CUE ke CHD](convert-to-chd-browser.md).
+
+## Jika ruang penyimpanan tidak cukup
+
+Sediakan ruang untuk hasil ekstraksi, berkas sementara browser, dan salinan yang diunduh. Batas penyimpanan dan memori bergantung pada perangkat. Jika masalah berulang, coba [ekstraksi lewat aplikasi lokal](../../how-to/work-with-archives.md) (bahasa Inggris).
+
+Untuk format lain, lihat [panduan ekstraksi berkas](../../how-to/extract-files-browser.md) (bahasa Inggris).

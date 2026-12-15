@@ -9,6 +9,7 @@ Compress ISO or BIN/CUE disc images to CHD locally in your browser. Use this CHD
 
 - [Add the disc](#add-the-disc)
 - [Create the CHD](#create-the-chd)
+- [Convert a BIN/CUE disc to CHD](#convert-a-bincue-disc-to-chd)
 - [Check compatibility and storage](#check-compatibility-and-storage)
 
 <!-- END doctoc -->
@@ -21,23 +22,47 @@ Compress ISO or BIN/CUE disc images to CHD locally in your browser. Use this CHD
 
 On this page, use **Choose an ISO or CUE/BIN disc**, or drop the disc here. Either opens Compress with an ISO, or a cue sheet with every track it names.
 
-Add a DVD-style ISO alone. For a CD, if `disc.cue` names `track01.bin` and `track02.bin`, add all three, including audio tracks. Keep filenames unchanged: the cue sheet names and orders them. Renaming BIN to ISO does not convert sectors. With a single `.iso`, **CHD** appears in **Output** only when the file's size is a whole number of 2048- or 2352-byte sectors. With a single `.bin`, it also needs the [content check](../reference/formats.md#container-and-compression-formats) that marks a CD image. A cartridge `.bin` of a sector-aligned size gets only **ZIP** and **7z**. With a cue sheet, **CHD** is missing if you add a second sheet, an extra file the sheet does not name, or tracks with the same base name. An unaligned GameCube or Wii `.iso` (such as a trimmed disc) still offers **RVZ**, which skips size checks. Other unaligned `.iso` files offer only **ZIP** and **7z**.
+For a CD, include the audio tracks. See [Convert a BIN/CUE disc to CHD](#convert-a-bincue-disc-to-chd).
 
-Compress creates only CD, GD-ROM, and DVD CHDs. It cannot create hard-disk or raw CHDs, so a hard-disk or raw `.bin` is not offered CHD, and an image with another extension or an unaligned size can only be added to a ZIP or 7z. A hard-disk or raw `.bin` can still become a CHD when you choose **CHD** as the Apply or Weave output. For the others, use the [native CLI](work-with-archives.md#compress-a-rom-or-disc-image-instead); [the formats reference](../reference/formats.md) lists the exact rules.
+For a single ISO or BIN, **CHD** requires whole 2048- or 2352-byte sectors. A single BIN must also pass the [CD content check](../reference/formats.md#container-and-compression-formats). A cartridge BIN offers only **ZIP** and **7z**. Renaming BIN to ISO does not convert sectors.
+
+If the ISO size fails that check, you can still choose **ZIP** or **7z**. Recognized GameCube and Wii images also offer **RVZ**, even when trimmed.
+
+**Compress** creates CHDs only from CD, GD-ROM, and DVD images. Other disc image extensions can go into **ZIP** or **7z** archives.
+
+For hard-disk or raw BIN images, choose **CHD** as the **Apply** or **Weave** output. For other inputs, see [native compression](work-with-archives.md#compress-a-rom-or-disc-image-instead) and the [formats reference](../reference/formats.md).
 
 ## Create the CHD
 
 1. In **Output**, choose **CHD**.
-2. Enter the output filename without its extension.
+2. Keep the name beside `.chd` or enter a new name without the extension.
 3. Keep the default codecs, or open **Options** to change compression settings.
 4. Select **Compress** and wait for the result.
 5. Select **Download** and save the `.chd` file.
 
 The output picker offers CHD only for compatible disc inputs. Changing an extension does not convert the disc.
 
-If CHD is unavailable, remove unrelated files and check that every CUE track is present. Compress accepts one disc at a time.
-
 For an image inside ZIP or 7z, add the archive to Compress. Select the ISO or the complete CUE/BIN set, then select **Add N files**.
+
+## Convert a BIN/CUE disc to CHD
+
+A CD dump often has one `.cue` sheet and one `.bin` file per track. A two-track disc looks like this.
+
+- `game.cue`
+- `game (Track 1).bin`
+- `game (Track 2).bin`
+
+Add all three files to **Inputs** and choose **CHD**. Enter `game` as the output filename, then select **Compress**. Select **Download** to save both tracks in `game.chd`.
+
+If the sheet names a single `.bin`, add just that file and the `.cue`.
+
+The cue sheet names and orders the tracks. If **CHD** is missing, check the files in **Inputs**.
+
+- Add every track the cue sheet names.
+- Restore any renamed track to the name in the sheet. Matching ignores letter case and folders.
+- Rename tracks that share a base name, and update the sheet to match.
+- Remove a second sheet and any file the sheet does not name.
+- Add the `.cue` when you added only a `.bin`.
 
 ## Check compatibility and storage
 
