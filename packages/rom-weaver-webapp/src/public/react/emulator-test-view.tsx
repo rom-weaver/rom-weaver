@@ -326,13 +326,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
 
   useEffect(() => {
     if (!currentGame) return;
-    if (!hasWebgl2()) {
-      setError({
-        blocksPlayer: true,
-        detail: "Enable hardware acceleration, or use a browser that supports WebGL 2.",
-        summary: WEBGL2_ERROR,
-      });
-    }
+    if (hasWebgl2()) return;
+    setError({
+      blocksPlayer: true,
+      detail: "Enable hardware acceleration, or use a browser that supports WebGL 2.",
+      summary: WEBGL2_ERROR,
+    });
   }, [currentGame]);
 
   // Each mount gets its own object URL: EmulatorJS revokes the game URL it is

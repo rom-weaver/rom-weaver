@@ -545,13 +545,22 @@ function main() {
       licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-core/src/save/LICENSE-APOLLO-PS3")],
     },
   ];
-  // The Test page self-hosts a Dolphin core build; its source offer and
-  // library licences live in the NOTICE that ships with the app.
+  // The Test page self-hosts a Dolphin core build. The NOTICE that ships with
+  // the app carries its source offer and links the release's
+  // THIRD_PARTY_NOTICES for the library licences. The release tag comes from
+  // the EmulatorJS lock's `sources`.
+  const emulatorJsLock = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, "packages", "rom-weaver-webapp", "vendor", "emulatorjs.lock.json"), "utf8"),
+  );
+  const dolphinRelease = /^(https:\/\/github\.com\/[^/]+\/[^/]+)\/releases\/download\/([^/]+)\//.exec(
+    emulatorJsLock.sources?.["cores/dolphin-thread-wasm.data"] ?? "",
+  );
+  if (!dolphinRelease) throw new Error("emulatorjs.lock.json has no release source for the Dolphin core");
   const dolphinCore = {
     kind: "source",
     name: "rom-weaver/dolphin",
-    version: "emulatorjs-v0.1.0",
-    source: "https://github.com/rom-weaver/dolphin/tree/emulatorjs-v0.1.0",
+    version: dolphinRelease[2],
+    source: `${dolphinRelease[1]}/tree/${dolphinRelease[2]}`,
     license: "GPL-2.0-or-later",
     licenseFiles: [path.join(REPO_ROOT, "packages", "rom-weaver-webapp", "vendor", "emulatorjs", "NOTICE")],
   };

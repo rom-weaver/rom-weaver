@@ -2000,6 +2000,27 @@ describe("EmulatorJS route", () => {
     expect(harness.fetchStub.stub).not.toHaveBeenCalled();
   });
 
+  it("serves an offline copy stored without the player's sha256 query", async () => {
+    const harness = await loadWorker({
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+        await cache.put(
+          new Request(`${APP_ORIGIN}/emulatorjs/data/dolphin/dolphin-sys.zip`),
+          new Response("sys", { status: 200 }),
+        );
+      },
+    });
+
+    const response = await routed(
+      harness,
+      harness.emulatorJsRoute,
+      new Request(`${APP_ORIGIN}/emulatorjs/data/dolphin/dolphin-sys.zip?sha256=abc`),
+    );
+
+    await expect(response.text()).resolves.toBe("sys");
+    expect(harness.fetchStub.stub).not.toHaveBeenCalled();
+  });
+
   it("downloads and caches a missing EmulatorJS asset with omitted credentials", async () => {
     const harness = await loadWorker();
     harness.fetchStub.handlers.set(

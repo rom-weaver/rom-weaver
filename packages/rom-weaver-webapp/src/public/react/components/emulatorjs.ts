@@ -68,6 +68,10 @@ const getEmulatorJsAspectRatio = (core?: string): string =>
  * extracted first. Every other core needs the disc extracted too - ppsspp
  * accepts only `elf, iso, cso, prx, pbp`, and smsplus no disc image at all.
  */
+const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD"]);
+
+const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has(core);
+
 const WII_PLATFORM = "Nintendo Wii";
 
 /** The dolphin core is GameCube only; a Wii disc has a platform but no core, so callers can name the reason. */
@@ -80,10 +84,6 @@ const isWiiPlatform = (platform?: string): boolean => platform?.trim() === WII_P
 const DOLPHIN_DISC_CONTAINER_PATTERN = /\.(?:rvz|wia|gcz|ciso)$/i;
 
 const isDolphinDiscContainerName = (fileName: string): boolean => DOLPHIN_DISC_CONTAINER_PATTERN.test(fileName.trim());
-
-const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD"]);
-
-const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has(core);
 
 const getEmulatorJsCore = (platform?: string, fileName?: string): string | undefined => {
   const normalizedPlatform = platform?.trim();
@@ -177,7 +177,10 @@ const CORE_BIOS_PATHS: Readonly<Record<string, string>> = {
 };
 
 // Dolphin needs its system folder (fonts, game settings, shaders). The sha256
-// pins the URL as it does for the Saturn BIOS, and matches vendor/emulatorjs.lock.json.
+// matches vendor/emulatorjs.lock.json and makes a changed zip replace
+// EmulatorJS's IndexedDB copy, as for the Saturn BIOS. The service worker
+// looks the zip up without the parameter (emulatorJsCacheKey), so the offline
+// copy serves it; the Saturn BIOS gets that from the precache instead.
 const DOLPHIN_SYSTEM_ZIP_PATH =
   "emulatorjs/data/dolphin/dolphin-sys.zip?sha256=27e5f965dbe3bbc7a5b503e53ae1fc5d73856289cd33932dffa0f9c397694d92";
 

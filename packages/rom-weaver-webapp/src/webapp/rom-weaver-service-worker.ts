@@ -856,13 +856,25 @@ const serveBuildInfo = async ({ event, request }: { event: unknown; request: Req
   }
 };
 
+// The player requests some data files (the Dolphin system zip) with a
+// `?sha256=` cache-buster for EmulatorJS's own IndexedDB copy, while the
+// offline warm-up stores them without it. Look up and store under the bare
+// URL, as the precache does for the Saturn BIOS.
+const emulatorJsCacheKey = (request: Request) => {
+  const url = new URL(request.url);
+  if (!url.searchParams.has("sha256")) return request;
+  url.searchParams.delete("sha256");
+  return new Request(url.href);
+};
+
 // `maximumFileSizeToCacheInBytes` below governs only the precache. Runtime
 // EmulatorJS assets use this dedicated cache and are intentionally unaffected.
 const serveEmulatorJsAsset = async ({ request }: { request: Request }) => {
   const credentialless = await ensureCoepModeHydrated();
   const generation = offlineCopyPolicy.token();
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
-  const cachedResponse = await cache.match(request);
+  const cacheKey = emulatorJsCacheKey(request);
+  const cachedResponse = await cache.match(cacheKey);
   if (cachedResponse) {
     return withCrossOriginIsolationHeaders(cachedResponse, credentialless) || cachedResponse;
   }
@@ -873,7 +885,7 @@ const serveEmulatorJsAsset = async ({ request }: { request: Request }) => {
       async () =>
         cacheWithDownloadLog(
           cache,
-          request,
+          cacheKey,
           await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
           logServiceWorker,
         ),

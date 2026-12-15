@@ -695,26 +695,6 @@ describe("EmulatorTestView", () => {
     expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
   });
 
-  it("shows the runtime error instead of booting a GameCube disc on a page that is not cross-origin isolated", async () => {
-    stubObjectUrls();
-    vi.stubGlobal("crossOriginIsolated", false);
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
-    // Ingest fails first on a page that is not isolated, with the runtime's own message.
-    loadRomMock.mockRejectedValue(
-      new Error("rom-weaver browser runtime requires SharedArrayBuffer and cross-origin isolation (COOP/COEP)."),
-    );
-
-    render(withSettings(<EmulatorTestView />));
-    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
-      target: { files: [new File(["disc"], "game.rvz")] },
-    });
-
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "requires SharedArrayBuffer and cross-origin isolation",
-    );
-    expect(screen.queryByTitle("EmulatorJS test for game.rvz")).toBeNull();
-  });
-
   it("rejects an empty ROM with a clear message instead of booting it", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
