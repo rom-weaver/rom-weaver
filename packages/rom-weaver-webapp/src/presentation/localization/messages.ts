@@ -37,6 +37,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.compress.reading": msg({ id: "ui.compress.reading", message: "Reading" }),
   "ui.compress.opening": msg({ id: "ui.compress.opening", message: "Extracting" }),
   "ui.compress.removeFile": msg({ id: "ui.compress.removeFile", message: "Remove {name}" }),
+  "ui.compress.addCueSheet": msg({
+    id: "ui.compress.addCueSheet",
+    message:
+      "A lone .bin is one track of a disc. Add its .cue sheet and every track it names. {format} is selected once they are all in.",
+  }),
   "ui.compress.running": msg({ id: "ui.compress.running", message: "Compressing files…" }),
   "ui.compress.rvzNeedsDisc": msg({
     id: "ui.compress.rvzNeedsDisc",
@@ -821,6 +826,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "A patch only works on the exact ROM it was made for, so this card lists the ROM's checksums. The practice ROM, hello-world.nes, is a tiny homebrew game made for this guide.",
   }),
   "ui.apply.tutorial.rom.title": msg({ id: "ui.apply.tutorial.rom.title", message: "Check your original ROM" }),
+  "ui.apply.tutorial.sampleBusy": msg({
+    id: "ui.apply.tutorial.sampleBusy",
+    message: "Your files are still on the bench. Remove them first to load the sample files.",
+  }),
   "ui.apply.tutorial.sampleLoadFailed": msg({
     id: "ui.apply.tutorial.sampleLoadFailed",
     message: "Couldn't load the practice files. Check your connection and try again.",
@@ -2505,6 +2514,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.related.applyTool": msg({ id: "ui.related.applyTool", message: "Apply tool" }),
   "ui.docs.tools": msg({ id: "ui.docs.tools", message: "Tools for this guide" }),
+  "ui.docs.chooseCompressedDisc": msg({ id: "ui.docs.chooseCompressedDisc", message: "Choose a CHD or RVZ file" }),
+  "ui.docs.chooseDiscImage": msg({ id: "ui.docs.chooseDiscImage", message: "Choose an ISO or CUE/BIN disc" }),
+  "ui.docs.convertPickHint": msg({
+    id: "ui.docs.convertPickHint",
+    message: "You can also drop it on this page. Your file stays on your device.",
+  }),
   "ui.docs.chooseArchive": msg({ id: "ui.docs.chooseArchive", message: "Choose an archive or disc image" }),
   "ui.docs.chooseChecksumFiles": msg({ id: "ui.docs.chooseChecksumFiles", message: "Choose files to checksum" }),
   "ui.docs.chooseIso": msg({ id: "ui.docs.chooseIso", message: "Choose an ISO file" }),
@@ -2512,12 +2527,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.docs.chooseRomToTrim": msg({ id: "ui.docs.chooseRomToTrim", message: "Choose a ROM to trim" }),
   "ui.docs.chooseRoms": msg({ id: "ui.docs.chooseRoms", message: "Choose ROMs or archives" }),
   "ui.docs.chooseZ3dsFile": msg({ id: "ui.docs.chooseZ3dsFile", message: "Choose a Z3DS file" }),
-  "ui.docs.chooseCompressedDisc": msg({ id: "ui.docs.chooseCompressedDisc", message: "Choose a CHD or RVZ file" }),
-  "ui.docs.chooseDiscImage": msg({ id: "ui.docs.chooseDiscImage", message: "Choose an ISO or CUE/BIN disc" }),
-  "ui.docs.convertPickHint": msg({
-    id: "ui.docs.convertPickHint",
-    message: "You can also drop it on this page. Your file stays on your device.",
-  }),
   "ui.docs.toolApplyCheats": msg({
     id: "ui.docs.toolApplyCheats",
     message: "Apply cheat codes",
@@ -2542,6 +2551,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.hero.createCheatsDescription",
     message: "Turn supported cheat codes into a patch for your ROM.",
   }),
+  "ui.docs.trySample": msg({ id: "ui.docs.trySample", message: "Try with sample files" }),
   "ui.docs.toolApply": msg({ id: "ui.docs.toolApply", message: "Apply ROM patches" }),
   "ui.docs.toolCreate": msg({ id: "ui.docs.toolCreate", message: "Create ROM patches" }),
   "ui.docs.toolWeave": msg({ id: "ui.docs.toolWeave", message: "Weave ROM patches" }),

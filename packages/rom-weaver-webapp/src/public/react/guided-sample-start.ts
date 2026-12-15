@@ -1,6 +1,7 @@
 const GUIDED_SAMPLE_VIEWS = {
   apply: "patcher",
   "apply-cheats": "patcher",
+  "apply-sample": "patcher",
   weave: "weave",
   create: "creator",
   "create-cheats": "creator",
@@ -12,6 +13,7 @@ type GuidedSample = keyof typeof GUIDED_SAMPLE_VIEWS;
 const GUIDED_SAMPLE_HREFS = {
   apply: "/apply-rom-patches?guide=apply",
   "apply-cheats": "/apply-rom-patches?guide=apply-cheats",
+  "apply-sample": "/apply-rom-patches?guide=apply-sample",
   weave: "/weave-rom-patches?guide=weave",
   create: "/create-rom-patch?guide=create",
   "create-cheats": "/create-rom-patch?guide=create-cheats",

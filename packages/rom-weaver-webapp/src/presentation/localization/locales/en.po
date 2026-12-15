@@ -455,6 +455,11 @@ msgstr "A game that starts is not proof that it is the exact ROM a patch needs; 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.addCueSheet"
+msgstr "A lone .bin is one track of a disc. Add its .cue sheet and every track it names. {format} is selected once they are all in."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.identifyBody2"
 msgstr "A match shows the recorded game name, region, and revision, so you can tell whether you have the release a patch or guide asks for."
 
@@ -1677,6 +1682,11 @@ msgstr "Choose a CHD or RVZ file"
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.description"
 msgstr "Choose a folder, a ZIP or .msu1 archive, or individual .msu and .pcm files. Download the pack named for {name}, test it with the ROM or include it in a weave."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseCompressedDisc"
+msgstr "Choose a CHD or RVZ file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4520,6 +4530,16 @@ msgstr "Open it in Extract to unpack it into disc files."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertCompress"
+msgstr "Open it in Compress to write another disc format."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertExtract"
+msgstr "Open it in Extract to unpack it into disc files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.compressBody3"
 msgstr "Open Options to change the codec or compression level. To turn CHD or RVZ back into ISO, use Extract."
 
@@ -7110,6 +7130,11 @@ msgstr "Try it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.trySample"
+msgstr "Try with sample files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionAll"
 msgstr "Turn all on"
 
@@ -7430,6 +7455,11 @@ msgstr "What do you want to do with this disc?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.routeDiscTitle"
+msgstr "What do you want to do with this disc?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeRomTitle"
 msgstr "What do you want to do with this ROM?"
 
@@ -7642,6 +7672,11 @@ msgstr "Your collection is yours. The tool should act like it."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.readyTryIt"
 msgstr "Your files are in. Continue to look at them."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.sampleBusy"
+msgstr "Your files are still on the bench. Remove them first to load the sample files."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -15,7 +15,7 @@ Extract a GameCube or Wii RVZ disc image to ISO locally in your browser. Use thi
 ## Extract the ISO
 
 1. Open [Extract](https://rom-weaver.com/extract-files).
-2. Add one `.rvz` file to **Archive**.
+2. Add one `.rvz` file to **Archive**, or choose it with **Choose a CHD or RVZ file** on this page, or drop it here to open Extract with it.
 3. Wait until **Files** shows `game.iso`, using your RVZ filename as the stem.
 4. Keep the ISO selected.
 5. Select **Download 1 file**.
