@@ -18,7 +18,7 @@ const isRegularFile = (sourcePath) => {
   }
 };
 
-/** The decoded path under `prefix`, or null when it is empty, outside the prefix, or steps out with `.`/`..`. */
+/** The decoded path under `prefix`, or null when the path is empty or unsafe. */
 export const vendorRelativePath = (requestPath, prefix) => {
   if (!requestPath.startsWith(prefix)) return null;
   let relativePath;

@@ -82,7 +82,7 @@ Open the URL that the server prints. The local certificate may need a browser ex
 
 `npm run dev` runs `build-wasm-fast` when the artifact is missing or its sources changed. The source fingerprint ignores installed tools, so run `ROM_WEAVER_WASM_FORCE=1 mise run build-wasm-fast` after upgrading one. A fast module is slower and larger than a production one. Measure speed or size with `mise run build-wasm-prod`.
 
-`npm run dev` also fetches the files in `packages/rom-weaver-webapp/vendor/tabstationtoo.lock.json` into the ignored `vendor/tabstationtoo/`. That folder holds TabStationToo (PCSX2 compiled to WebAssembly) and OpenPS2BIOS, which play PS2 discs on Test. A failed fetch or SHA-256 check only warns, and the server still starts. PS2 discs then cannot play.
+`npm run dev` also fetches the files in `packages/rom-weaver-webapp/vendor/tabstationtoo.lock.json` into the ignored `vendor/tabstationtoo/`. That folder holds TabStationToo (PCSX2 compiled to WebAssembly) and OpenPS2BIOS. Both play PlayStation 2 discs on Test. A failed fetch or SHA-256 check only warns, and the server still starts. PlayStation 2 discs then cannot play.
 
 The fingerprint also ignores the workspace's own version and the identify data in `crates/rom-weaver-cli/data/`. Only the native CLI bundles that data. `build-wasm`, `build-wasm-fast`, and `build-wasm-prod` build from `<target>/wasm-workspace/`, a copy with the crate version pinned. A version-only release then produces the same module, and browsers keep their cached copy. `build-wasm-twiggy` builds from the checkout without the pin.
 

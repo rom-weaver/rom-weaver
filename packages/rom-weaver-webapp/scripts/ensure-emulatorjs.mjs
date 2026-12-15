@@ -75,6 +75,7 @@ const fetchOnce = async (url, expectedHash) => {
   if (actualHash !== expectedHash) throw new Error(`${url} hash mismatch: expected ${expectedHash}, got ${actualHash}`);
   return { body };
 };
+/** Resolves to the body of `url` when its SHA-256 is `expectedHash`, and throws on a mismatch. */
 const fetchVerified = async (url, expectedHash) => {
   for (let attempt = 1; ; attempt += 1) {
     const result = await fetchOnce(url, expectedHash);

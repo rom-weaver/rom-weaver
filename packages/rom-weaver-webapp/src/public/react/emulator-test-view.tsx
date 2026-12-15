@@ -146,8 +146,8 @@ const currentFdsStart = (
 ) => (blob && game && fdsBytes?.blob === blob ? fdsStartOf(game, fdsBytes.isFds) : undefined);
 
 /**
- * Where a save dropped with a ROM goes: into the game (`romSave`), or, because TabStationToo loads no battery
- * saves, held for a later ROM like a save dropped alone (`heldDrop`).
+ * A save dropped with a ROM goes into the game (`romSave`). TabStationToo loads no battery saves, so for it
+ * that save is held for a later ROM (`heldDrop`).
  */
 const routeDroppedSave = async (
   core: string,

@@ -42,7 +42,7 @@ export const serveTabStationTooAssets = () => {
         res.end(err.code === "ENOENT" ? "TabStationToo asset not found" : `TabStationToo asset failed: ${err.code}`);
         return;
       }
-      // The framed page runs threads on SharedArrayBuffer, so it MUST be cross-origin isolated like the app.
+      // The framed page uses SharedArrayBuffer threads, so it MUST be cross-origin isolated, like the app.
       for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value);
       res.setHeader("Content-Type", contentType);
       res.statusCode = 200;
