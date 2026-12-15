@@ -276,6 +276,7 @@ The Test page supports these platforms:
 - Nintendo Game Boy
 - Nintendo Game Boy Color
 - Nintendo Game Boy Advance
+- Nintendo GameCube (runs with the self-hosted [Dolphin](https://github.com/rom-weaver/dolphin) core and its bundled system files)
 - Nintendo 64
 - Nintendo DS
 - Super Nintendo Entertainment System
@@ -285,6 +286,18 @@ The Test page supports these platforms:
 - Sega Saturn (runs with the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS)
 - Sony PlayStation
 - Sony PSP
+
+**GameCube.** The core is Dolphin built for EmulatorJS. It accepts these inputs:
+
+- `.iso` and `.gcm` discs. No file extension selects the core; rom-weaver's platform detection does.
+- `.dol` executables, which select the core by extension.
+- `.rvz`, `.wia`, `.gcz`, and `.ciso` containers, which reach the core without extraction when the probe reports a GameCube or Wii disc.
+
+The core reads the whole disc into memory, and EmulatorJS keeps no second copy of it in its cache (`EJS_CacheLimit = 0`). Wii discs are refused in every form, including RVZ. A compressed container has no whole-disc SHA-1, so its save identity is the SHA-1 of its six-character disc ID and the container's byte size.
+
+The core needs the system files zip `dolphin-sys.zip` (fonts, game settings, and shaders), which rom-weaver serves from its own origin and EmulatorJS unpacks into the core's system folder before start. It also needs WebGL 2, like every core, and runs threaded, which needs a cross-origin isolated page (`SharedArrayBuffer`); without isolation, loading a ROM fails with the runtime error "requires SharedArrayBuffer and cross-origin isolation". The core is GPL-2.0-or-later. Its source and licence notices are linked from the [core notice](https://rom-weaver.com/emulatorjs/NOTICE) and [About](../legal/about.md).
+
+When the core cannot boot a disc, it reports a failure message and shuts itself down. The Apply boot check shows that message under its **Blank or crashed** result. A disc that fails after the 15-second boot-check limit reports **Timed out** instead. Only homebrew has been tested; commercial games may not run.
 
 PBP boot is verified with the real cores on legal homebrew: single-disc and two-disc PS1 PBPs (including disc switching through the core's disc menu) and an empty-`DATA.PSAR` PSP `EBOOT.PBP`. The run used headless Chromium on Linux. [PBP emulator verification](../development/emulator-pbp-verification.md) lists the fixtures, revisions, and observed limits.
 
@@ -316,8 +329,7 @@ The Test page passes recognized PlayStation and Mega Drive or Genesis `.chd` fil
 
 rom-weaver does not bundle EmulatorJS cores for these platforms:
 
-- Nintendo GameCube
-- Nintendo Wii
+- Nintendo Wii (the Test page refuses a Wii disc with "Wii discs are not supported. Only GameCube discs can be played.")
 - Nintendo 3DS
 - Sega CD
 - Sega Dreamcast
