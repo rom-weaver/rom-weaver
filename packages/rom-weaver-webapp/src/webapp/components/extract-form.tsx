@@ -1,4 +1,4 @@
-import { Archive, RotateCcw } from "lucide-react";
+import { Archive, Gamepad, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
@@ -10,6 +10,7 @@ import { SelectionCheckList, type SelectionItem, SelectionTree } from "../../pub
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
+import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import type { ProgressEvent, PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getEngineError } from "../../lib/errors.ts";
@@ -451,6 +452,17 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
                 onSubmit={(ids) => void download(ids)}
                 submitLabel={(count) => localizer.messageCount("ui.extract.downloadFiles", count)}
               />
+              {outputs.some((output) => canTestOriginal(undefined, output.fileName)) ? (
+                <button
+                  className="btn slim ghost test-original"
+                  onClick={() => void testOriginal(source)}
+                  title={localizer.message("ui.apply.testOriginal")}
+                  type="button"
+                >
+                  <Gamepad aria-hidden="true" />
+                  {localizer.message("ui.file.test")}
+                </button>
+              ) : null}
               {writtenZip ? (
                 <>
                   <p className="pdesc">{localizer.message("ui.extract.zipReady", { name: zipName(source) })}</p>

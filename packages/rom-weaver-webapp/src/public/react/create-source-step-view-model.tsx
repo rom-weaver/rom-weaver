@@ -1,3 +1,4 @@
+import { canTestOriginal, testOriginal } from "./test-original.ts";
 import { WorkflowErrorMessage } from "./workflow-error-message.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { Notice } from "./components/ds/feedback.tsx";
@@ -45,10 +46,17 @@ type CreateSourceStepOptions = {
   sourceState: CreateDisplaySourceState | null;
   removeLabel: string;
   onClear: () => void;
+  testLabel?: string;
   sourceProgress?: ReturnType<typeof toWorkflowFileProgressProps>;
   checksumProgress?: WorkflowFormProgressState | null;
   runtimeNotice: CreateSourceStepRuntimeNotice;
 };
+
+/** The card's Test button, offered once the source is staged and a bundled core can play it. */
+const testButtonProps = (file: BinarySource | null, fileName: string, staging: boolean, testLabel?: string) =>
+  file && !staging && testLabel && canTestOriginal(undefined, fileName)
+    ? { onTest: () => void testOriginal(file), testLabel }
+    : {};
 
 const buildCreateSourceStep = ({
   num,
@@ -59,6 +67,7 @@ const buildCreateSourceStep = ({
   sourceState,
   removeLabel,
   onClear,
+  testLabel,
   sourceProgress = null,
   checksumProgress = null,
   runtimeNotice,
@@ -114,6 +123,7 @@ const buildCreateSourceStep = ({
                 </>
               ) : undefined,
               onRemove: onClear,
+              ...testButtonProps(file, fileName, staging, testLabel),
               panels: {
                 ...(identification ? { identification } : {}),
                 identifyPending: staging,

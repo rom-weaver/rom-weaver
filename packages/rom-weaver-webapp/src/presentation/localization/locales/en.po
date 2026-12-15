@@ -785,6 +785,11 @@ msgstr "Add more files any time"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.add"
+msgstr "Add MSU-1 pack"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
 msgstr "Add one original ROM to create a combined patch."
 
@@ -1555,6 +1560,11 @@ msgstr "Check the address, or choose where you want to go next."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.badTracks"
+msgstr "Check the header, audio frames or loop point of tracks {tracks}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.rom.title"
 msgstr "Check the original ROM"
 
@@ -1662,6 +1672,11 @@ msgstr "Checksumming…"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseCompressedDisc"
 msgstr "Choose a CHD or RVZ file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.description"
+msgstr "Choose a folder, a ZIP or .msu1 archive, or individual .msu and .pcm files. Download the pack named for {name}, test it with the ROM or include it in a weave."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2097,6 +2112,11 @@ msgstr "Copy all"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.copyName"
 msgstr "Copy name {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.failed"
+msgstr "Could not attach the MSU-1 pack."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2810,11 +2830,6 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.msu1.description"
-msgstr "Choose a folder, a ZIP or .msu1 archive, or individual .msu and .pcm files. Download the pack named for {name}, test it with the ROM or include it in a weave."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsEnabled"
 msgstr "Enable alpha tools"
 
@@ -3445,6 +3460,11 @@ msgstr "Include ROM in weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.weaveExport.includeMsu1"
+msgstr "Include the selected MSU-1 pack"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.input"
 msgstr "Input"
 
@@ -3720,6 +3740,11 @@ msgstr "little endian (.n64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.snesRequired"
+msgstr "Load a Super Nintendo ROM to play an MSU-1 pack."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.cachedFilesLoading"
 msgstr "Loading cached files…"
 
@@ -3977,6 +4002,11 @@ msgstr "Move up"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.moveUp"
 msgstr "Move up"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.attached"
+msgstr "MSU-1 pack attached"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5045,6 +5075,11 @@ msgstr "Preparing emulator…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.loading"
+msgstr "Preparing MSU-1 pack…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.preparingProgress"
 msgstr "Preparing practice files"
 
@@ -5410,6 +5445,11 @@ msgstr "Remove disc"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.remove"
+msgstr "Remove MSU-1 pack"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.removeOffline"
 msgstr "Remove offline copy"
 
@@ -5497,6 +5537,11 @@ msgstr "Reorder cheat"
 #: src/presentation/localization/messages.ts
 msgid "settings.fixChecksum"
 msgstr "Repair the header checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.replace"
+msgstr "Replace MSU-1 pack"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6355,6 +6400,11 @@ msgstr "Test plays a ROM as it is. Apply the patches first, then press Test on t
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.file.test"
+msgstr "Test ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeTest"
 msgstr "Test ROM"
 
@@ -6367,6 +6417,11 @@ msgstr "Test ROMs"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testInRom"
 msgstr "Test save in ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.testOriginal"
+msgstr "Test this ROM as loaded"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6572,6 +6627,11 @@ msgstr "The input matches what this patch produces."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightMatched"
 msgstr "The input matches what this patch was made for."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.readFailed"
+msgstr "The MSU-1 pack could not be read."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6937,11 +6997,6 @@ msgstr "track"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.track"
 msgstr "Track"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.msu1.badTracks"
-msgstr "Check the header, audio frames or loop point of tracks {tracks}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7597,48 +7652,3 @@ msgstr "ZIP downloads are not available in this browser."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z and weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.add"
-msgstr "Add MSU-1 pack"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.replace"
-msgstr "Replace MSU-1 pack"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.remove"
-msgstr "Remove MSU-1 pack"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.loading"
-msgstr "Preparing MSU-1 pack…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.attached"
-msgstr "MSU-1 pack attached"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.failed"
-msgstr "Could not attach the MSU-1 pack."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.readFailed"
-msgstr "The MSU-1 pack could not be read."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.snesRequired"
-msgstr "Load a Super Nintendo ROM to play an MSU-1 pack."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.includeMsu1"
-msgstr "Include the selected MSU-1 pack"

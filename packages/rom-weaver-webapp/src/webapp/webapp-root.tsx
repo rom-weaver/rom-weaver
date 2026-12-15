@@ -1,3 +1,4 @@
+import { setTestOriginalHandler } from "../public/react/test-original.ts";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
 import { discardShellSelections } from "./shell-click-replay.ts";
 import { trackSelectionDelivery } from "../lib/input/selection-delivery.ts";
@@ -857,6 +858,7 @@ function WebappRoot({
     },
     [deliverDrop],
   );
+  useEffect(() => setTestOriginalHandler((files) => void deliverDrop("test", files)), [deliverDrop]);
   const routeFiles = useCallback(
     (selected: File[] | Promise<File[]>, directView?: WebappView, guideDestination?: ConversionDestination) => {
       const from = currentViewRef.current;

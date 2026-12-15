@@ -1,3 +1,4 @@
+import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import { Download, FileArchive } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
@@ -326,6 +327,9 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim }: CompressF
                   key={id}
                   meta={<span className="fsize mono">{formatByteSize(file.size)}</span>}
                   name={<span className="nm mono">{file.name}</span>}
+                  {...(canTestOriginal(undefined, file.name)
+                    ? { onTest: () => void testOriginal(file), testLabel: localizer.message("ui.apply.testOriginal") }
+                    : {})}
                   onRemove={
                     disabled
                       ? undefined

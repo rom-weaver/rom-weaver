@@ -473,6 +473,7 @@ const buildRomRowDeps = (input: {
   expectedDatabaseChecksums: Record<string, string> | undefined;
   identificationStates: ReadonlyMap<string, RomIdentificationState>;
   localizer: ReturnType<typeof useUiLocalizer>;
+  onTestOriginal?: (index: number) => void;
   romInputs: RomInputRowState[];
   romVerificationStates: RomRowDeps["verificationStates"];
   singleRom: boolean;
@@ -483,6 +484,7 @@ const buildRomRowDeps = (input: {
     identificationStates: input.identificationStates,
     localizer: input.localizer,
     romInputs: input.romInputs,
+    onTestOriginal: input.onTestOriginal,
     ui: input.uiController,
     verificationStates: input.romVerificationStates,
     ...(singleRom && expectedRomChecks ? { expectedChecks: expectedRomChecks } : {}),
@@ -516,6 +518,7 @@ function ApplyWorkflowFormView({
   onWeaveMetaBulkChange,
   onSelectTab,
   onSelectView,
+  onTestOriginal,
   onPracticeCheatSampleChange,
   onUnifiedDrop,
   mode = "apply",
@@ -570,6 +573,7 @@ function ApplyWorkflowFormView({
   /** The nav's own tab-switch handler, threaded down for the result's related-links strip. */
   onSelectTab?: (id: string) => void;
   onSelectView?: (view: "test") => void;
+  onTestOriginal?: (index: number) => void;
   onTrace?: (message: string, details?: Record<string, unknown>) => void;
   onUnifiedDrop?: (files: File[], onSettled?: () => void) => void;
   onPracticeCheatSampleChange?: (active: boolean) => void;
@@ -756,6 +760,7 @@ function ApplyWorkflowFormView({
     expectedRomChecks,
     identificationStates: romIdentificationStates,
     localizer,
+    onTestOriginal,
     romInputs,
     romVerificationStates,
     singleRom,

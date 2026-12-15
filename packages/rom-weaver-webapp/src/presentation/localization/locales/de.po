@@ -785,6 +785,11 @@ msgstr "Jederzeit weitere Dateien hinzufügen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.add"
+msgstr "MSU-1-Paket hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
 msgstr "Füge eine Original-ROM hinzu, um einen kombinierten Patch zu erstellen."
 
@@ -1555,6 +1560,11 @@ msgstr "Prüfe die Adresse oder wähle, wohin du als Nächstes möchtest."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.badTracks"
+msgstr "Prüfe Header, Audiodaten oder Schleifenpunkt der Titel {tracks}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.rom.title"
 msgstr "Start-ROM prüfen"
 
@@ -1662,6 +1672,11 @@ msgstr "Prüfsummen werden berechnet…"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseCompressedDisc"
 msgstr "CHD- oder RVZ-Datei wählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.description"
+msgstr "Wähle einen Ordner, ein ZIP- oder .msu1-Archiv oder einzelne .msu- und .pcm-Dateien. Lade das Paket für {name} herunter, teste es mit der ROM oder füge es einem Weave hinzu."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2097,6 +2112,11 @@ msgstr "Alles kopieren"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.copyName"
 msgstr "Name {name} kopieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.failed"
+msgstr "Das MSU-1-Paket konnte nicht hinzugefügt werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2810,11 +2830,6 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.msu1.description"
-msgstr "Wähle einen Ordner, ein ZIP- oder .msu1-Archiv oder einzelne .msu- und .pcm-Dateien. Lade das Paket für {name} herunter, teste es mit der ROM oder füge es einem Weave hinzu."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsEnabled"
 msgstr "Alpha-Tools aktivieren"
 
@@ -3445,6 +3460,11 @@ msgstr "ROM in Weave einschließen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.weaveExport.includeMsu1"
+msgstr "Ausgewähltes MSU-1-Paket einbinden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.input"
 msgstr "Eingabe"
 
@@ -3720,6 +3740,11 @@ msgstr "Little Endian (.n64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.snesRequired"
+msgstr "Lade eine Super-Nintendo-ROM, um ein MSU-1-Paket abzuspielen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.cachedFilesLoading"
 msgstr "Zwischengespeicherte Dateien werden geladen…"
 
@@ -3977,6 +4002,11 @@ msgstr "Nach oben"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.moveUp"
 msgstr "Nach oben"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.attached"
+msgstr "MSU-1-Paket hinzugefügt"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5045,6 +5075,11 @@ msgstr "Emulator wird vorbereitet…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.loading"
+msgstr "MSU-1-Paket wird vorbereitet…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.preparingProgress"
 msgstr "Beispiel wird vorbereitet"
 
@@ -5410,6 +5445,11 @@ msgstr "Disc entfernen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.remove"
+msgstr "MSU-1-Paket entfernen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.removeOffline"
 msgstr "Offline-Kopie entfernen"
 
@@ -5497,6 +5537,11 @@ msgstr "Cheat umsortieren"
 #: src/presentation/localization/messages.ts
 msgid "settings.fixChecksum"
 msgstr "ROM-Header korrigieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.replace"
+msgstr "MSU-1-Paket ersetzen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6355,6 +6400,11 @@ msgstr "Test spielt ein ROM so, wie es ist. Wende zuerst die Patches an und drü
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.file.test"
+msgstr "ROM testen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeTest"
 msgstr "ROM testen"
 
@@ -6367,6 +6417,11 @@ msgstr "ROMs testen"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testInRom"
 msgstr "Spielstand in ROM testen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.testOriginal"
+msgstr "Diese ROM so testen, wie sie geladen ist"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6572,6 +6627,11 @@ msgstr "Die Eingabe entspricht dem, was dieser Patch erzeugt."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightMatched"
 msgstr "Die Eingabe entspricht dem, wofür dieser Patch erstellt wurde."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.readFailed"
+msgstr "Das MSU-1-Paket konnte nicht gelesen werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6937,11 +6997,6 @@ msgstr "Track"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.track"
 msgstr "Track"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.msu1.badTracks"
-msgstr "Prüfe Header, Audiodaten oder Schleifenpunkt der Titel {tracks}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7597,48 +7652,3 @@ msgstr "ZIP-Downloads sind in diesem Browser nicht verfügbar."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z und Weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.add"
-msgstr "MSU-1-Paket hinzufügen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.replace"
-msgstr "MSU-1-Paket ersetzen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.remove"
-msgstr "MSU-1-Paket entfernen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.loading"
-msgstr "MSU-1-Paket wird vorbereitet…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.attached"
-msgstr "MSU-1-Paket hinzugefügt"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.failed"
-msgstr "Das MSU-1-Paket konnte nicht hinzugefügt werden."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.readFailed"
-msgstr "Das MSU-1-Paket konnte nicht gelesen werden."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.msu1.snesRequired"
-msgstr "Lade eine Super-Nintendo-ROM, um ein MSU-1-Paket abzuspielen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.includeMsu1"
-msgstr "Ausgewähltes MSU-1-Paket einbinden"
