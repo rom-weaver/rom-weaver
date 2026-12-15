@@ -5330,6 +5330,11 @@ msgstr "Proteger partidas y ROMs del borrado automático"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.kindPs2Card"
+msgstr "Tarjeta de memoria de PS2"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.pullRequest"
 msgstr "Pull request"
 

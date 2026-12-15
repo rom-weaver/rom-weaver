@@ -3153,6 +3153,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.emulator.fileType": msg({ id: "ui.saves.emulator.fileType", message: "File type" }),
   "ui.saves.emulator.kindCombined": msg({ id: "ui.saves.emulator.kindCombined", message: "rom-weaver exported save" }),
   "ui.saves.emulator.kindState": msg({ id: "ui.saves.emulator.kindState", message: "Save state" }),
+  "ui.saves.emulator.kindPs2Card": msg({ id: "ui.saves.emulator.kindPs2Card", message: "PS2 memory card" }),
   "ui.saves.emulator.romSha1": msg({ id: "ui.saves.emulator.romSha1", message: "ROM SHA-1" }),
   "ui.saves.emulator.import": msg({ id: "ui.saves.emulator.import", message: "Import" }),
   "ui.saves.emulator.emptyTitle": msg({ id: "ui.saves.emulator.emptyTitle", message: "No emulator saves yet" }),

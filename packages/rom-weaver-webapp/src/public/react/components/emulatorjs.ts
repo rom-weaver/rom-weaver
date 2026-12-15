@@ -87,6 +87,7 @@ const SAVE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".mcd": "psx",
   ".mcr": "psx",
   ".mpk": "n64",
+  ".ps2": "tabstationtoo",
   ".sra": "n64",
 };
 

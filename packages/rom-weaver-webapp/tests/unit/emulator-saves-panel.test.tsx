@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   extractEmulatorSaveExport: vi.fn(),
   importEmulatorSave: vi.fn(),
   importEmulatorSavePart: vi.fn(),
+  importPs2MemoryCard: vi.fn(),
   listEmulatorSaves: vi.fn(),
   parseEmulatorSaveFile: vi.fn(),
   readEmulatorSave: vi.fn(),
@@ -25,7 +26,9 @@ vi.mock("../../src/storage/browser/emulator-saves.ts", () => ({
   deleteEmulatorSave: mocks.deleteEmulatorSave,
   importEmulatorSave: mocks.importEmulatorSave,
   importEmulatorSavePart: mocks.importEmulatorSavePart,
+  importPs2MemoryCard: mocks.importPs2MemoryCard,
   listEmulatorSaves: mocks.listEmulatorSaves,
+  PS2_MEMORY_CARD_ID: "ps2-memory-card",
   parseEmulatorSaveFile: mocks.parseEmulatorSaveFile,
   readEmulatorSave: mocks.readEmulatorSave,
 }));
@@ -326,6 +329,27 @@ describe("EmulatorSavesPanel import", () => {
 
     expect(await screen.findByText(/replaces the stored save for Sample Game/)).toBeTruthy();
     expect(mocks.readEmulatorSave).toHaveBeenCalledWith(SAVE.gameId);
+  });
+
+  it("imports a .ps2 file as the shared PS2 memory card without a ROM SHA-1, and lists that card without one", async () => {
+    const ps2Card = { ...SAVE, gameId: "ps2-memory-card", label: "PlayStation 2 memory card", state: undefined };
+    mocks.listEmulatorSaves.mockResolvedValue([ps2Card]);
+    mocks.readEmulatorSave.mockResolvedValue(ps2Card);
+    mocks.importPs2MemoryCard.mockResolvedValue(ps2Card);
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("PlayStation 2 memory card");
+    expect(screen.queryByText(/ROM SHA-1/)).toBeNull();
+    const file = new File(["card"], "Memory Card 1.ps2");
+
+    selectFile(file);
+
+    expect(((await screen.findByLabelText("File type")) as HTMLSelectElement).value).toBe("ps2Card");
+    expect(screen.queryByLabelText("ROM SHA-1")).toBeNull();
+    expect(await screen.findByText(/replaces the stored save for PlayStation 2 memory card/)).toBeTruthy();
+    expect(mocks.readEmulatorSave).toHaveBeenCalledWith("ps2-memory-card");
+    submitImportForm();
+    await waitFor(() => expect(mocks.importPs2MemoryCard).toHaveBeenCalledWith(file));
+    expect(mocks.importEmulatorSavePart).not.toHaveBeenCalled();
   });
 
   it("defaults an unrecognized extension to SRAM", async () => {

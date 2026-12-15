@@ -19,10 +19,14 @@ import {
 import {
   clearPendingTestSave,
   configureEmulatorSaveStorage,
+  loadDroppedPs2MemoryCard,
   loadDroppedSram,
+  PS2_MEMORY_CARD_ID,
   registerEmulatorSaveBridge,
+  registerPs2MemoryCardBridge,
   readImportBytes,
   readPendingTestSaves,
+  readPs2MemoryCard,
   setEmulatorSavePreview,
   stagePendingTestSave,
   type PendingTestSave,
@@ -146,16 +150,27 @@ const currentFdsStart = (
 ) => (blob && game && fdsBytes?.blob === blob ? fdsStartOf(game, fdsBytes.isFds) : undefined);
 
 /**
- * A save dropped with a ROM goes into the game (`romSave`). TabStationToo loads no battery saves, so for it
- * that save is held for a later ROM (`heldDrop`).
+ * A save dropped with a ROM goes into the game (`romSave`). TabStationToo loads only PS2 memory cards, so it
+ * holds any other save for a later ROM (`heldDrop`).
  */
 const routeDroppedSave = async (
   core: string,
   save: File | undefined,
 ): Promise<{ heldDrop?: PendingTestSave; romSave?: File }> => {
   if (!save) return {};
-  if (!isTabStationTooCore(core)) return { romSave: save };
+  if (!isTabStationTooCore(core) || getSaveFileCore(save.name) === core) return { romSave: save };
   return { heldDrop: await stagePendingTestSave({ data: save, fileName: save.name, slot: "dropped" }) };
+};
+
+type SaveLoadMessage = { gameId?: unknown; kind?: unknown; source?: unknown; type?: unknown } | null;
+
+/** Whether the player loaded the save it was started with, from a message an EmulatorJS document or TabStationToo posts. */
+const saveLoadOutcome = (message: SaveLoadMessage, saveId: string): "failed" | "loaded" | undefined => {
+  if (message?.type === "tabstationtoo:card-loaded") return "loaded";
+  if (message?.type === "tabstationtoo:card-failed") return "failed";
+  if (message?.source !== "rom-weaver-emulator" || message.gameId !== saveId) return undefined;
+  if (message.kind === "sram-loaded") return "loaded";
+  return message.kind === "sram-load-failed" ? "failed" : undefined;
 };
 
 type EmulatorTestViewProps = {
@@ -167,6 +182,8 @@ type EmulatorTestViewProps = {
 
 type PlayerFrameProps = {
   biosUrl: string | undefined;
+  /** The PS2 memory card TabStationToo plugs in. */
+  cardUrl: string | undefined;
   core: string;
   dataUrl: string;
   emulatorJsRef: Ref<HTMLIFrameElement>;
@@ -187,7 +204,7 @@ const PlayerFrame = (props: PlayerFrameProps) =>
       allowFullScreen
       onLoad={props.onTabStationTooLoad}
       ref={props.tabStationTooRef}
-      src={tabStationTooUrl(props.gameUrl, props.fileName)}
+      src={tabStationTooUrl(props.gameUrl, props.fileName, props.cardUrl)}
       title={`TabStationToo test for ${props.fileName}`}
     />
   ) : (
@@ -318,6 +335,15 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     },
     [saveId],
   );
+  const registerTabStationTooFrame = useCallback((frame: HTMLIFrameElement | null) => {
+    iframeRef.current = frame;
+    if (!frame) return undefined;
+    const unregister = registerPs2MemoryCardBridge(frame);
+    return () => {
+      unregister();
+      iframeRef.current = null;
+    };
+  }, []);
   const currentGameName = currentIdentity?.gameName;
   const dataUrl = emulatorAssetUrl("emulatorjs/data/");
 
@@ -410,14 +436,9 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     const handleSaveLoad = (event: MessageEvent<unknown>) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
       if (!event.data || typeof event.data !== "object") return;
-      const message = event.data as { source?: unknown; gameId?: unknown; kind?: unknown };
-      if (message.source !== "rom-weaver-emulator" || message.gameId !== currentIdentity.saveId) return;
-      if (message.kind !== "sram-loaded" && message.kind !== "sram-load-failed") return;
-      setSaveLoadResult({
-        gameName: currentIdentity.gameName,
-        revision: savePreviewRevision,
-        status: message.kind === "sram-loaded" ? "loaded" : "failed",
-      });
+      const status = saveLoadOutcome(event.data as SaveLoadMessage, currentIdentity.saveId);
+      if (!status) return;
+      setSaveLoadResult({ gameName: currentIdentity.gameName, revision: savePreviewRevision, status });
     };
     window.addEventListener("message", handleSaveLoad);
     return () => window.removeEventListener("message", handleSaveLoad);
@@ -426,14 +447,15 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     saveLoadResult?.gameName === currentIdentity?.gameName && saveLoadResult?.revision === savePreviewRevision
       ? saveLoadResult.status
       : undefined;
-  let saveLoadMessage = "Waiting for EmulatorJS to load the save bytes.";
+  const playerName = isTabStationTooCore(currentGame?.core) ? "TabStationToo" : "EmulatorJS";
+  let saveLoadMessage = `Waiting for ${playerName} to load the save bytes.`;
   if (saveLoadStatus === "loaded") {
     saveLoadMessage =
       previewOnlyGameId === currentGame?.id
         ? "Save loaded and game restarted as a preview: progress in it is not stored. Import it in Saves & storage to keep it."
         : "Save loaded and game restarted. Check the game's Continue menu.";
   } else if (saveLoadStatus === "failed") {
-    saveLoadMessage = "EmulatorJS could not load the save bytes. Try a save made by this game.";
+    saveLoadMessage = `${playerName} could not load the save bytes. Try a save made by this game.`;
   }
   const [gameUrlState, setGameUrlState] = useState<{
     blob: Blob;
@@ -468,6 +490,25 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     gameUrlState.revision === savePreviewRevision
       ? gameUrlState.url
       : null;
+  // Read again for each start, so a game restarted with a dropped card boots with it.
+  const [ps2CardState, setPs2CardState] = useState<{ gameId: string; revision: number; url: string } | null>(null);
+  const ps2GameId = currentGame && isTabStationTooCore(currentGame.core) ? currentGame.id : undefined;
+  useEffect(() => {
+    if (!ps2GameId) return undefined;
+    let current = true;
+    let url: string | undefined;
+    void readPs2MemoryCard().then((bytes) => {
+      if (!current) return;
+      url = URL.createObjectURL(new Blob([bytes]));
+      setPs2CardState({ gameId: ps2GameId, revision: savePreviewRevision, url });
+    });
+    return () => {
+      current = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [ps2GameId, savePreviewRevision]);
+  const ps2CardUrl =
+    ps2CardState?.gameId === ps2GameId && ps2CardState?.revision === savePreviewRevision ? ps2CardState.url : undefined;
 
   useEffect(() => {
     if (!currentGame || currentGame.blob || !currentGame.artifact) return;
@@ -657,9 +698,13 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         if (cancelled()) return false;
         const identity = createEmulatorGameIdentity(entry);
         // Stored before the player mounts so it boots once, with the save already in place.
-        const droppedOutcome = droppedBytes
-          ? await loadDroppedSram(identity.saveId, droppedBytes, loaded.fileName)
-          : undefined;
+        const isPs2 = isTabStationTooCore(core);
+        let droppedOutcome: "preview" | "stored" | undefined;
+        if (droppedBytes) {
+          droppedOutcome = isPs2
+            ? await loadDroppedPs2MemoryCard(droppedBytes)
+            : await loadDroppedSram(identity.saveId, droppedBytes, loaded.fileName);
+        }
         if (cancelled()) return false;
         if (matched) await clearPendingTestSave(matched.slot);
         if (cancelled()) return false;
@@ -669,7 +714,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         adopted = true;
         addEntry({ ...entry, ...(droppedBytes || previewBytes ? { savePreviewRevision: 1 } : {}) });
         // Replacing the current game with the same ROM clears that ROM's preview, so it is set after addEntry.
-        if (previewBytes) setEmulatorSavePreview(identity.saveId, previewBytes);
+        if (previewBytes) setEmulatorSavePreview(isPs2 ? PS2_MEMORY_CARD_ID : identity.saveId, previewBytes);
         setPreviewOnlyGameId(droppedOutcome === "preview" ? entry.id : undefined);
         const remaining = heldDrop ?? held.find((candidate) => candidate !== matched);
         setPendingSave(remaining);
@@ -711,12 +756,15 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     async (save: File): Promise<boolean> => {
       const game = loadedGameRef.current?.game;
       const identity = loadedGameRef.current?.identity;
-      // A false return holds the save for a later ROM; TabStationToo loads no battery saves.
-      if (!(game?.core && identity) || busy || isTabStationTooCore(game.core)) return false;
+      // A false return holds the save for a later ROM; TabStationToo loads only PS2 memory cards.
+      if (!(game?.core && identity) || busy) return false;
+      const isPs2 = isTabStationTooCore(game.core);
       const saveCore = getSaveFileCore(save.name);
-      if (saveCore && saveCore !== game.core) return false;
+      if (isPs2 ? saveCore !== game.core : saveCore && saveCore !== game.core) return false;
       const bytes = await readImportBytes(save);
-      const outcome = await loadDroppedSram(identity.saveId, bytes, game.fileName);
+      const outcome = isPs2
+        ? await loadDroppedPs2MemoryCard(bytes)
+        : await loadDroppedSram(identity.saveId, bytes, game.fileName);
       if (loadedGameRef.current?.game.id !== game.id) return true;
       setPreviewOnlyGameId(outcome === "preview" ? game.id : undefined);
       restartCurrentGameWithSave(game.id);
@@ -1265,7 +1313,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                   {saveLoadMessage}
                 </p>
               ) : null}
-              {canPlay && currentGame && currentCore && gameUrl && currentIdentity ? (
+              {canPlay && currentGame && currentCore && gameUrl && currentIdentity && (ps2CardUrl || !ps2GameId) ? (
                 <dialog className="emulator-fullscreen-dialog" ref={fullscreenDialogRef}>
                   <div
                     className={
@@ -1276,6 +1324,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                   >
                     <PlayerFrame
                       biosUrl={emulatorBiosUrl(currentCore, fdsStart === "fds-bios")}
+                      cardUrl={ps2CardUrl}
                       core={currentCore}
                       dataUrl={dataUrl}
                       emulatorJsRef={registerPlayerFrame}
@@ -1285,7 +1334,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                       key={`${currentGame.id}:${gameUrl}:${currentGame.savePreviewRevision ?? 0}`}
                       msu1Files={gameUrlState?.msu1Files}
                       onTabStationTooLoad={() => sendCurrentVisibilityRef.current()}
-                      tabStationTooRef={iframeRef}
+                      tabStationTooRef={registerTabStationTooFrame}
                     />
                     {pseudoFullscreen ? (
                       <button
