@@ -166,10 +166,10 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
   return (
     <section aria-labelledby="home-title" className="home-page" id="panel-home">
       <div className="home-wrap home-hero">
+        <h1 id="home-title">
+          {localizer.message("ui.home.title")} {localizer.message("ui.home.titleEmphasis")}
+        </h1>
         <div className="home-hero-copy">
-          <h1 id="home-title">
-            {localizer.message("ui.home.title")} {localizer.message("ui.home.titleEmphasis")}
-          </h1>
           <p className="home-lede">{localizer.message("ui.home.lede")}</p>
           {/* Drops anywhere on the page reach the shell's page-level handler, so this area only
               needs the picker; it is not a `.drop`, which the shell leaves to the zone. */}
