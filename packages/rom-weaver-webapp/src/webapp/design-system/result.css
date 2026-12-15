@@ -448,7 +448,6 @@
 }
 .rw-app .tracelog .caller {
   flex: none;
-  font-stretch: 90%;
   color: #b594d6;
 }
 /* The source column is a debugging aid; it shows with Advanced settings on. */

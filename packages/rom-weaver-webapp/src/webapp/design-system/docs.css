@@ -4,8 +4,8 @@
    The warp is a piece's lengthwise structure, which is exactly what a document
    outline is - so the section list becomes a warp rail, and the section being
    read is marked by a weft pick crossing it. That rail is the only loud thing
-   on the page; the prose stays quiet and opens up (font-stretch 100% against
-   the app's 94%) to signal a reading mode rather than a working mode. */
+   on the page; the prose stays quiet and opens up (regular weight, neutral
+   tracking) to signal a reading mode rather than a working mode. */
 
 html:has(.docs-workbench) {
   scroll-behavior: smooth;
@@ -55,7 +55,6 @@ html:has(.docs-workbench) {
   margin: 0;
   font-size: 0.72rem;
   font-weight: 700;
-  font-stretch: 90%;
   color: var(--ink-3);
 }
 .rw-app .warp-rail-count {
@@ -100,7 +99,6 @@ html:has(.docs-workbench) {
   padding: 0.3rem 0 0.3rem 1.15rem;
   font-size: 0.755rem;
   font-weight: 600;
-  font-stretch: 90%;
   line-height: 1.35;
   color: var(--ink-3);
   text-decoration: none;
@@ -174,6 +172,7 @@ html:has(.docs-workbench) {
   /* The animated article overlaps these links with its top padding. */
   z-index: 1;
   color: inherit;
+  text-decoration: underline dotted;
   text-underline-offset: 2px;
 }
 @media (hover: hover) {
@@ -186,8 +185,6 @@ html:has(.docs-workbench) {
 }
 .rw-app .docs-article {
   padding: var(--article-pad);
-  /* long-form opens up; the surrounding app chrome stays condensed */
-  font-stretch: 100%;
 }
 /* The page turn. Switching guide swaps this element and nothing else, so its
    entrance is the whole transition - the chrome around it never blinks, which
@@ -221,14 +218,14 @@ html:has(.docs-workbench) {
   margin: 0 0 var(--sp-l);
   font-size: clamp(2rem, 1.4rem + 2.6vw, 2.9rem);
   font-weight: 780;
-  font-stretch: 92%;
+  letter-spacing: -0.025em;
 }
 .rw-app .docs-article h2 {
   position: relative;
   margin: clamp(26px, 4.5vw, 40px) 0 var(--sp-m);
   font-size: clamp(1.3rem, 1.08rem + 0.9vw, 1.6rem);
   font-weight: 720;
-  font-stretch: 96%;
+  letter-spacing: -0.015em;
   scroll-margin-top: 5.5rem;
 }
 /* The heading is its own permalink, GitHub style: plain ink at rest, accent
@@ -283,7 +280,6 @@ html:has(.docs-workbench) {
   margin: var(--sp-xl) 0 0;
   font-size: 0.78rem;
   font-weight: 750;
-  font-stretch: 90%;
   scroll-margin-top: 5.5rem;
   background: var(--well);
   border: 1px solid var(--seam);
@@ -555,7 +551,6 @@ html:has(.docs-workbench) {
 .rw-app .docs-screenshot figcaption {
   margin-top: var(--sp-s);
   font-size: 0.72rem;
-  font-stretch: 92%;
   line-height: 1.5;
   color: var(--ink-3);
 }
@@ -786,7 +781,6 @@ html:has(.docs-workbench) {
   padding-inline: var(--sp-l);
   font-size: 0.7rem;
   font-weight: 700;
-  font-stretch: 88%;
   color: var(--ink-3);
   background: transparent;
 }
@@ -806,7 +800,6 @@ html:has(.docs-workbench) {
 .rw-app .docs-step-copy small {
   font-size: 0.625rem;
   font-weight: 700;
-  font-stretch: 86%;
   color: var(--ink-3);
 }
 /* Page names wrap rather than truncate: a cut-off name cannot say where the step goes. */
@@ -826,7 +819,6 @@ html:has(.docs-workbench) {
   margin: 0 auto var(--sp-l);
   font-size: 0.7rem;
   font-weight: 700;
-  font-stretch: 88%;
   color: var(--ink-3);
   text-decoration: none;
   border: 1px solid transparent;
