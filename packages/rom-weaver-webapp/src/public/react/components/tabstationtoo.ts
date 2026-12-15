@@ -1,8 +1,8 @@
 import { emulatorAssetUrl, getEmulatorJsCore } from "./emulatorjs.ts";
 
-// PS2 discs play in TabStationToo (PCSX2 in wasm, rom-weaver/TabStationToo branch rom-weaver-embed), a page of
-// its own under /tabstationtoo/ framed with ?embed=1. Only the Test page routes here; it boots the bundled
-// OpenPS2BIOS, so players bring no BIOS.
+// PlayStation 2 discs play in TabStationToo (PCSX2 in wasm, rom-weaver/TabStationToo branch rom-weaver-embed).
+// The page is served under /tabstationtoo/ and framed with ?embed=1. Only the Test page routes here. It boots the
+// bundled OpenPS2BIOS, so players bring no BIOS.
 const TAB_STATION_TOO_CORE = "tabstationtoo";
 const PS2_PLATFORM = "Sony PlayStation 2";
 const TAB_STATION_TOO_BIOS = "OpenPS2BIOS-0.8.bin";
@@ -16,8 +16,8 @@ const getTestPlayerCore = (platform?: string, fileName?: string): string | undef
   isTabStationTooPlatform(platform) ? TAB_STATION_TOO_CORE : getEmulatorJsCore(platform, fileName);
 
 /**
- * The framed player's address for the disc at `gameUrl`. A blob: URL has no file name, so `discname` carries
- * the one that tells TabStationToo a .chd, .cso or .zso from an ISO.
+ * The framed player's address for the disc at `gameUrl`. A blob: URL has no file name. `discname` supplies
+ * one, so TabStationToo can tell a .chd, .cso or .zso from an ISO.
  */
 const tabStationTooUrl = (gameUrl: string, fileName: string): string => {
   const query = new URLSearchParams({
