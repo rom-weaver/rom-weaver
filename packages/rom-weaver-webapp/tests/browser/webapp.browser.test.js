@@ -834,9 +834,13 @@ test("enabled PPF undo and Identify are named in the nav on desktop and phone", 
     expect(document.querySelector(`.dock-tab[data-mode="identify"]`)).toBeTruthy();
     expect(document.querySelector(`.dock-tab[data-mode="ppf-undo"]`)).toBeNull();
     expect(getComputedStyle(document.querySelector(".panel-view-toggle")).display).not.toBe("none");
-    // Both layouts list every destination, App's included, under the same groups.
+    // Desktop top bar owns Support, Settings, and Offline app; phone Menu carries all of them.
     if (width < 1000) await openMenuSheet();
-    for (const name of ["Docs", "Support the project", "Settings", "Offline app", "Saves & storage", "Logs"]) {
+    const expectedRows =
+      width < 1000
+        ? ["Docs", "Support the project", "Settings", "Offline app", "Saves & storage", "Logs"]
+        : ["Docs", "Saves & storage", "Logs"];
+    for (const name of expectedRows) {
       expect(navRow(name, scope)).toBeTruthy();
     }
     if (width < 1000) {
@@ -1412,29 +1416,31 @@ test("WebappRoot resolves an auto thread count the same way the Threads setting 
 });
 
 test("WebappRoot names diagnostics in the nav - the settings console owns them", async () => {
-  // Offline app, Saves & storage and Logs are each their own row; the console
-  // they open is still the one place the detail lives.
+  // Saves & storage and Logs are sidebar rows and Offline app sits in the top bar;
+  // the console they open is still the one place the detail lives.
   mountWebappRoot();
   await expect.poll(() => navRow("Logs")).toBeTruthy();
-  expect(navRow("Offline app")).toBeTruthy();
+  expect(document.querySelector(".desktop-runtime .sub-status")).toBeTruthy();
   expect(navRow("Saves & storage")).toBeTruthy();
   await expect.element(page.getByRole("button", { name: "Copy console logs" })).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Mobile dev tools" })).not.toBeInTheDocument();
 });
 
 test("navigation Offline app keeps a plain label and opens the current offline view", async () => {
-  await page.viewport(1280, 900);
+  await page.viewport(390, 844);
   mountWebappRoot({ updateReady: true });
-  await expect.poll(() => navRow("Offline app")).toBeTruthy();
-  expect(navRow("Offline app").querySelector(".nav-row-label").textContent).toBe("Offline app");
-  expect(navRow("Offline app").querySelector(".nav-row-state")).toBeNull();
-  navRow("Offline app").click();
+  await openMenuSheet();
+  await expect.poll(() => navRow("Offline app", ".menu-sheet")).toBeTruthy();
+  expect(navRow("Offline app", ".menu-sheet").querySelector(".nav-row-label").textContent).toBe("Offline app");
+  expect(navRow("Offline app", ".menu-sheet").querySelector(".nav-row-state")).toBeNull();
+  navRow("Offline app", ".menu-sheet").click();
   await expect
     .poll(() => document.querySelector(".log-dlg[open] #logpanel-offline .sw-legend [data-current]"))
     .toBeTruthy();
   expect(
     document.querySelector(".log-dlg #logpanel-offline .sw-legend [data-current] .sw-legend-label")?.textContent,
   ).toContain("Update available");
+  await page.viewport(1280, 900);
 });
 
 test("workflow help stays outside unrelated Settings across scroll and resize", async () => {
@@ -1448,7 +1454,7 @@ test("workflow help stays outside unrelated Settings across scroll and resize", 
     const app = workflowTrigger.element().closest(".rw-app");
     expect(document.getElementById(workflowPanelId).parentElement).toBe(app);
 
-    await page.elementLocator(navRow("Settings")).click();
+    await page.elementLocator(document.querySelector(".topbar-tools .settings-tool")).click();
     await expect.poll(() => document.querySelector(".log-dlg:modal .settings-body")).toBeTruthy();
     const dialog = document.querySelector(".log-dlg:modal");
     const body = dialog.querySelector(".settings-body");
