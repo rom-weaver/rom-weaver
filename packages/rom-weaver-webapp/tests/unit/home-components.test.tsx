@@ -65,6 +65,17 @@ describe("HomePage", () => {
     expect(offline?.parentElement?.textContent).toContain("separate downloads");
   });
 
+  it("asks what file the visitor has before explaining what rom-weaver is", () => {
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <HomePage baseUrl="https://example.com/tools/" />
+      </RomWeaverSettingsProvider>,
+    );
+    const routes = container.querySelector(".home-routes") as Element;
+    const about = container.querySelector(".home-about") as Element;
+    expect(routes.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("builds sub-path-safe workflow links and includes the public workflow copy", async () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
@@ -106,7 +117,7 @@ describe("HomePage", () => {
     expect(container.querySelector("a[href='/tools/docs/features']")?.textContent).toContain("See what");
     expect(container.querySelector("a[href='/tools/docs/faq']")).not.toBeNull();
     const formatHeadings = Array.from(container.querySelectorAll(".home-format-group h3"), (item) => item.textContent);
-    expect(formatHeadings).toEqual(["20 patch formats", "25 archive and disc formats", "8 checksum types"]);
+    expect(formatHeadings).toEqual(["20 patch formats", "26 archive and disc formats", "8 checksum types"]);
     expect(container.querySelector(".home-format-group p")?.textContent).toContain(".bps");
     expect(container.querySelectorAll(".home-faq details")).toHaveLength(8);
     expect(container.querySelector(".home-about h2")?.textContent).toBe("What is rom-weaver?");

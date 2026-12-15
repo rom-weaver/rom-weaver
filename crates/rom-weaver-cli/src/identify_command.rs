@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -541,9 +542,113 @@ fn detected_platform_candidates(detected: Option<&str>, is_disc: bool) -> Vec<Pl
 
 /// One pack picked for this identify run, with its catalog entry when routed
 /// through the catalog.
+#[derive(Clone)]
 struct SelectedPack {
     pack: Rc<LoadedPack>,
     entry: Option<IdentifyPlatformCatalogEntry>,
+}
+
+/// The pack flags of an identify run.
+pub(super) struct IdentifyPackRequest {
+    pub(super) database: Vec<PathBuf>,
+    pub(super) system: Option<String>,
+    pub(super) database_dir: Option<PathBuf>,
+    pub(super) exhaustive_database_search: bool,
+}
+
+/// The packs identify searches, opened once for any number of files. The installed-pack
+/// provider caches each pack it parses, and the `--database` packs parse on first use.
+pub(super) struct IdentifyPackSources {
+    database: Vec<PathBuf>,
+    explicit_packs: RefCell<Option<Vec<SelectedPack>>>,
+    provider: Option<IdentifyPackProvider>,
+    override_entry: Option<IdentifyPlatformCatalogEntry>,
+    exhaustive_database_search: bool,
+}
+
+impl IdentifyPackSources {
+    /// Opens the installed-pack provider and resolves `--system`. Fails with the report
+    /// `identify` gives for that problem.
+    pub(super) fn open(
+        request: IdentifyPackRequest,
+    ) -> std::result::Result<Self, Box<OperationReport>> {
+        let IdentifyPackRequest {
+            database,
+            system,
+            database_dir,
+            exhaustive_database_search,
+        } = request;
+        #[cfg(not(target_arch = "wasm32"))]
+        let provider = match IdentifyPackProvider::new(database_dir) {
+            Ok(provider) => Some(provider),
+            Err(error) => return Err(Box::new(identify_failed_error(error, None))),
+        };
+        #[cfg(target_arch = "wasm32")]
+        let provider: Option<IdentifyPackProvider> = {
+            let _ = database_dir;
+            None
+        };
+        // Resolve the explicit --system override before hashing anything.
+        let override_entry = resolve_identify_system_override(provider.as_ref(), &system)?;
+        if database.is_empty() && provider.is_none() {
+            return Err(Box::new(identify_failed(
+                "the browser identify command requires a staged --database pack".to_string(),
+                None,
+            )));
+        }
+        Ok(Self {
+            database,
+            explicit_packs: RefCell::new(None),
+            provider,
+            override_entry,
+            exhaustive_database_search,
+        })
+    }
+
+    /// The explicit `--database` packs, or the catalog packs for `platform_candidates`.
+    /// Plus the catalog platforms whose pack is not installed.
+    fn select(
+        &self,
+        platform_candidates: &[PlatformCandidate],
+    ) -> Result<(Vec<SelectedPack>, Vec<String>)> {
+        if !self.database.is_empty() {
+            return Ok((self.explicit_packs()?, Vec::new()));
+        }
+        if let Some(provider) = &self.provider {
+            return CliApp::select_catalog_packs(
+                provider,
+                platform_candidates,
+                self.exhaustive_database_search,
+            );
+        }
+        Ok((Vec::new(), Vec::new()))
+    }
+
+    /// Parse the `--database` packs before hashing.
+    /// A pack that cannot load fails the run once, not each file.
+    pub(super) fn load_database_packs(&self) -> Result<()> {
+        self.explicit_packs().map(drop)
+    }
+
+    fn explicit_packs(&self) -> Result<Vec<SelectedPack>> {
+        if let Some(packs) = self.explicit_packs.borrow().as_ref() {
+            trace!(
+                packs = packs.len(),
+                "identify --database packs already parsed"
+            );
+            return Ok(packs.clone());
+        }
+        let packs = CliApp::load_explicit_packs(&self.database)?;
+        *self.explicit_packs.borrow_mut() = Some(packs.clone());
+        Ok(packs)
+    }
+}
+
+/// How identify reads one file: the archive member to pick and the hashing threads.
+pub(super) struct IdentifyFileOptions {
+    pub(super) selection: ArchiveSelectionArgs,
+    pub(super) no_trim_fix: bool,
+    pub(super) threads: ThreadBudget,
 }
 
 fn source_label(source: IdentifySource) -> &'static str {
@@ -981,6 +1086,40 @@ impl CliApp {
             database_dir,
             exhaustive_database_search,
             subcommand: _,
+            selection,
+            no_trim_fix,
+            threads,
+        } = args;
+
+        let packs = match IdentifyPackSources::open(IdentifyPackRequest {
+            database,
+            system,
+            database_dir,
+            exhaustive_database_search,
+        }) {
+            Ok(packs) => packs,
+            Err(report) => return *report,
+        };
+        self.identify_file(
+            input,
+            &packs,
+            IdentifyFileOptions {
+                selection,
+                no_trim_fix,
+                threads,
+            },
+        )
+    }
+
+    /// Identifies one file against `packs`: hash it, pick the packs to search, and build the
+    /// result. A failure is a failed report, as `identify` reports it.
+    pub(super) fn identify_file(
+        &self,
+        input: PathBuf,
+        packs: &IdentifyPackSources,
+        options: IdentifyFileOptions,
+    ) -> OperationReport {
+        let IdentifyFileOptions {
             selection:
                 ArchiveSelectionArgs {
                     select,
@@ -990,32 +1129,7 @@ impl CliApp {
                 },
             no_trim_fix,
             threads,
-        } = args;
-
-        #[cfg(not(target_arch = "wasm32"))]
-        let provider = match IdentifyPackProvider::new(database_dir) {
-            Ok(provider) => Some(provider),
-            Err(error) => return identify_failed_error(error, None),
-        };
-        #[cfg(target_arch = "wasm32")]
-        let provider: Option<IdentifyPackProvider> = {
-            let _ = database_dir;
-            None
-        };
-
-        // Resolve the explicit --system override before hashing anything.
-        let override_entry = match resolve_identify_system_override(provider.as_ref(), &system) {
-            Ok(entry) => entry,
-            Err(report) => return *report,
-        };
-
-        if database.is_empty() && provider.is_none() {
-            return identify_failed(
-                "the browser identify command requires a staged --database pack".to_string(),
-                None,
-            );
-        }
-
+        } = options;
         let mut checksum_report = self.run_checksum_inner_for_identify(ChecksumCommand {
             input: input.clone(),
             algo: vec!["crc32".to_string(), "md5".to_string(), "sha1".to_string()],
@@ -1040,6 +1154,7 @@ impl CliApp {
         let details = checksum_report.details.take().unwrap_or(Value::Null);
         let hashed = IdentifyHashedInput::from_checksum_details(&details);
 
+        let override_entry = packs.override_entry.clone();
         let platform_candidates: Vec<PlatformCandidate> = match &override_entry {
             Some(entry) => vec![PlatformCandidate {
                 platform: entry.canonical_platform.clone(),
@@ -1064,12 +1179,7 @@ impl CliApp {
 
         // Select the packs to search, and remember catalog platforms whose
         // pack is not installed (for the database_required condition).
-        let (selected, missing_platforms) = match Self::select_identify_packs(
-            &database,
-            provider.as_ref(),
-            &platform_candidates,
-            exhaustive_database_search,
-        ) {
+        let (selected, missing_platforms) = match packs.select(&platform_candidates) {
             Ok(selection) => selection,
             Err(error) => return identify_failed_error(error, checksum_report.thread_execution),
         };
@@ -1105,26 +1215,6 @@ impl CliApp {
             resolved,
             checksum_report.thread_execution,
         )
-    }
-
-    /// Loads the explicit `--database` packs, or routes through the catalog provider.
-    fn select_identify_packs(
-        database: &[PathBuf],
-        provider: Option<&IdentifyPackProvider>,
-        platform_candidates: &[PlatformCandidate],
-        exhaustive_database_search: bool,
-    ) -> Result<(Vec<SelectedPack>, Vec<String>)> {
-        if !database.is_empty() {
-            return Ok((Self::load_explicit_packs(database)?, Vec::new()));
-        }
-        if let Some(provider) = provider {
-            return Self::select_catalog_packs(
-                provider,
-                platform_candidates,
-                exhaustive_database_search,
-            );
-        }
-        Ok((Vec::new(), Vec::new()))
     }
 
     /// The algorithm a bare hex digest belongs to, inferred from its length.

@@ -260,11 +260,15 @@ fn report_error(event: &ProgressEvent, exit_code: u8) -> Value {
     {
         return error.clone();
     }
-    let code = match event.status {
-        OperationStatus::Unsupported => "operation.unsupported",
-        OperationStatus::Cancelled => "operation.cancelled",
-        _ => "operation.failed",
-    };
+    let code = event
+        .error_code
+        .as_deref()
+        .filter(|code| !code.is_empty())
+        .unwrap_or(match event.status {
+            OperationStatus::Unsupported => "operation.unsupported",
+            OperationStatus::Cancelled => "operation.cancelled",
+            _ => "operation.failed",
+        });
     json!({ "code": code, "message": event.label, "exit_code": exit_code })
 }
 

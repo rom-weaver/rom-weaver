@@ -845,6 +845,54 @@ fn selection_prompt_hints_at_arrow_keys_and_echoes_other_bad_input() {
 }
 
 #[test]
+fn selection_list_prompt_suggests_and_accepts_in_range_example() {
+    for (entry_count, expected_example) in [(2, "1-2"), (3, "1,2-3"), (4, "1,3-4")] {
+        let temp = setup_temp_dir();
+        let mut compress_args = vec!["compress".to_string()];
+        for index in 1..=entry_count {
+            let name = format!("rom{index}.gba");
+            fs::write(temp.child(&name).path(), &name).expect("ROM fixture");
+            compress_args.push(name);
+        }
+        compress_args.extend(["-o".to_string(), "multi.zip".to_string()]);
+        let archive = isolated_command(&temp)
+            .args(&compress_args)
+            .output()
+            .expect("compress CLI");
+        assert!(archive.status.success(), "{archive:?}");
+
+        let mut command = isolated_command(&temp);
+        command.args([
+            "extract",
+            "multi.zip",
+            "--select",
+            "missing.bin",
+            "-o",
+            "out",
+            "--no-progress",
+        ]);
+        let reply = format!("{expected_example}\n");
+        let replies = [("selection> ", reply.as_bytes())];
+        let (status, transcript) = run_on_terminal(command, &replies);
+        assert!(
+            status.success(),
+            "count={entry_count} example={expected_example}: {transcript}"
+        );
+        let expected_prompt = format!(
+            "Enter numbers or ranges between 1 and {entry_count} (for example `{expected_example}`), or `q` to cancel."
+        );
+        assert!(
+            transcript.contains(&expected_prompt),
+            "count={entry_count}: {transcript}"
+        );
+        assert!(
+            !transcript.contains("invalid selection"),
+            "count={entry_count}: {transcript}"
+        );
+    }
+}
+
+#[test]
 fn explicit_output_write_is_confirmed_once_on_a_terminal() {
     for flags in [&[][..], &["-v"][..]] {
         let temp = fixture();

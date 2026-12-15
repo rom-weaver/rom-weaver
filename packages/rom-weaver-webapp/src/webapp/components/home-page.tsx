@@ -203,8 +203,8 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
         <HomeLoom />
       </div>
 
-      <HomeAbout />
       <HomeRoutes featuresHref={`${route("docs")}/features`} route={route} />
+      <HomeAbout />
       <HomeFormats docsHref={`${route("docs")}/supported-formats`} />
       <HomeTrust
         offlineHref={`${route("docs")}/browser-settings#prepare-for-offline-use`}

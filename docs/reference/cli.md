@@ -73,13 +73,15 @@ Every rom-weaver command and global flag, the archive-selection options, the pat
 | `save create` | Write a fresh supported save or a checked copy of an existing template. |
 | `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game. |
 | `tools ppf-undo` | Undo a PPF3 patch, using the undo data stored inside it. |
+| `tools msu1` | Rename an MSU-1 audio pack to match a ROM, and check its tracks. |
+| `tools lpl` | Write a RetroArch `.lpl` playlist that lists each file under the name Identify finds. |
 | `setup` | Install the offline identify and cheat databases. |
 | `completions` | Print a tab-completion script for your shell. |
 | `man` | Print one generated manpage or install all generated manpages. |
 
 `-h` prints a one-line summary of each option; `--help` prints the full explanation, including the extra detail on flags like `--patch-header`.
 
-`probe`, `checksum`, `identify`, `extract`, and `ingest` accept one positional `FILE` instead of `-i`/`--input`. Supplying both forms is an error. `compress` and `trim` accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
+`probe`, `checksum`, `identify`, `extract`, and `ingest` accept one positional `FILE` instead of `-i`/`--input`. Supplying both forms is an error. `compress`, `trim`, and `tools lpl` accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
 
 `trim` searches folder inputs recursively; `--no-recursive` limits it to each folder's top level.
 
@@ -141,7 +143,7 @@ Explicit logging flags override `ROM_WEAVER_LOG` and `RUST_LOG` without an extra
 
 Most commands also accept `-j`/`--threads auto|N`. `auto` uses the available core count as its ceiling; a number sets a lower ceiling, and format or memory limits may still use fewer.
 
-List-valued flags (`--algo`, `--checksum`, `--checksum-rom`, `--filter`, `--codec`, `--expect-in`, `--expect-out`, `--assume-in`, `--patch-input-check`, `--patch-output-check`, and the compression codec flags) accept comma-separated values and, except as noted below, can be repeated: `--algo crc32,sha1` and `--algo crc32 --algo sha1` do the same thing. On `patch apply` and `patch validate`, `--patch-input-check` and `--patch-output-check` bind once per `--patch`. Repeating one for the same `--patch` replaces the earlier value, so separate multiple checks with commas. `weave create` accumulates repeated flags instead.
+List-valued flags (`--algo`, `--checksum`, `--checksum-rom`, `--filter`, `--codec`, `--expect-in`, `--expect-out`, `--assume-in`, `--patch-input-check`, `--patch-output-check`, and the compression codec flags) accept comma-separated values and can be repeated: `--algo crc32,sha1` and `--algo crc32 --algo sha1` do the same thing. On `patch apply`, `patch validate`, and `weave create`, repeated `--patch-input-check` and `--patch-output-check` flags accumulate for the preceding `--patch` (earlier versions of `patch apply` and `patch validate` replaced the earlier value; scripts that relied on replacement should pass only the final check).
 
 `-n`/`--dry-run` is available on every command, before or after the command name. It reports planned changes without writing destination files, changing installed databases, or downloading inputs. Read-only commands report a read-only plan instead of running the operation, and a dry run rejects a missing, unreadable, or directory input as the real run does. Dry runs do not ask interactive questions.
 
@@ -168,7 +170,7 @@ Native `extract` and `compress` accept `-` as an input path or as `--output`. Na
 | `compress --output -` | Requires an explicit `--format`. Writes the completed compressed file to stdout. Existing format and codec restrictions apply. |
 | `extract --output -` | Writes exactly one final regular file. Nested extraction retains its normal behavior. Zero or multiple final files are an error; `--select` can narrow the selection. CUE/GDI sheets require companion files and cannot be streamed. |
 | `patch create --output -` | Requires `--format`. Conflicts with `--plan` and `--checksum-name`. Writes the completed patch. |
-| `patch apply --output -` | Requires `--no-compress` for raw bytes or `--compress-format` for compressed output. Conflicts with `--tui` and `--emit-weave`. Requires one final regular file; disc sheets with companion files cannot be streamed. |
+| `patch apply --output -` | Requires `--no-compress` for raw bytes or `--compress-format` for compressed output. Conflicts with `--tui`, `--emit-weave`, and `--msu1`. Requires one final regular file; disc sheets with companion files cannot be streamed. |
 | `trim --output -` | Requires exactly one trim-eligible source. Conflicts with `--in-place` and `--extension`. Writes the trimmed or restored file. |
 | `save set --output -` | Writes the edited save, or the original bytes when the validated edits make no change. |
 | `tools ppf-undo --output -` | Requires `--no-compress` for raw bytes or `--compress-format` for compressed output. Requires one final regular file; a raw disc sheet with companion tracks cannot be streamed. |
@@ -509,6 +511,7 @@ A named producer must be selected and precede its consumer. Member selection app
 
 - `--code` bakes a supported device code into the ROM, as if it were a patch. [Device codes](#device-codes) lists its companion flags and limits.
 - `--emit-weave PATH` also writes a `rom-weaver-weave.json` recording the run: the ROM's checksums, the patches in order, and the result. It runs the same code as `weave create`, so the file is byte-identical to the equivalent `weave create` call. It carries no per-patch names or authors; for those use `weave create`, `weave create --from`, or `--tui`.
+- `--msu1 PACK` also copies an MSU-1 audio pack beside the output, renamed to match it, as [`tools msu1`](#tools) does. `PACK` is a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat the flag for each file. A pack that `tools msu1` would refuse stops the command before patching. A copy that fails after the ROM is written keeps the ROM and reports a warning. `--force` also replaces existing pack files. A dry run adds the planned copies to its plan. Without an `-o` file, a `--weave` dry run only notes them, since it does not resolve the output name. `--msu1` cannot be used with `-o -`.
 - `--tui` collects each patch's name, version, author, and optional state. It also collects an output name, applies patches, and writes the weave. It records `--output-header` and each patch’s `--patch-header` mode. It needs a terminal and explicit `--patch` files. Re-opening a weave (`--weave` or a canonical weave input filename) is rejected before patching. Cheat settings (`--code` and `--cheat`), `--repair-checksum`, and a non-`auto` `--n64-byte-order` are rejected before patching because the recipe cannot record them; these runs require omitting `--tui`. `--force` permits replacing both the patched ROM and recipe. The recipe destination must differ from the input and every patch. It must also differ from the patched output, including inferred filenames and appended compression extensions. If recipe creation fails after patching succeeds, the command fails and reports the kept output.
 
 ### Device codes
@@ -582,6 +585,7 @@ SOLID output accepts `--solid-system`, `--solid-game`, and `--solid-hack` for it
 | `--patch-input-check`, `--patch-output-check` | Expected checks around the preceding patch. The earlier spellings `--patch-expect-in` and `--patch-expect-out` still work but are hidden from `--help`. |
 | `--assume-in` | Supplied ROM checksums used without reading the file to verify them. |
 | `--weave ARCHIVE`, `--weave-rom ROM`, `--no-weave-rom` | Archive packaging, the file packed as the ROM, and exclusion of ROM bytes. `--weave-rom` and `--no-weave-rom` conflict. |
+| `--msu1 PATH` | Packs MSU-1 audio into the `--weave` archive. Accepts a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat for each file. |
 | `--schema-ref URL` | Adds a `$schema` URL; omitted by default. |
 | `--from FILE`, `--from -` | Reads a specification from a file or stdin. File paths resolve against the spec directory, or the current directory for stdin. Explicit CLI values override the spec: `--patch` replaces the spec's patch chain and `--cheat` replaces its `cheats` array, in both cases wholesale. |
 | `--cheat ID_OR_DESCRIPTION` | Records a cheat selection in the weave's `cheats` array. Needs `--input`. Takes the same selection flags as `patch apply`. |
@@ -589,6 +593,10 @@ SOLID output accepts `--solid-system`, `--solid-game`, and `--solid-hack` for it
 Patch metadata options bind to the preceding `--patch`; options before the first patch bind to that first patch. Metadata can be omitted independently for each patch. `--from` preserves an existing `$schema`.
 
 For `weave create --from`, a ROM entry needs a local `path` or a `url`; a URL-only ROM supplies `--rom-url`. Patch entries need local paths unless explicit CLI patches replace the spec chain. Checks-only ROM entries are rejected by `--from`, but remain valid in weaves read by `weave parse` and `patch apply`.
+
+Version 2 weaves can record an MSU-1 pack in the optional top-level `msu1` array. Each path names a regular `.msu` or `.pcm` member of the weave archive.
+
+`weave parse --output DIR` extracts those members. `patch apply` copies the pack beside the patched ROM under the ROM's output name. An explicit `patch apply --msu1 PATH` replaces the whole bundled pack.
 
 <a id="bundle-cheats"></a>
 
@@ -630,6 +638,48 @@ For disc sheets, `--target` selects a track when ambiguous. Raw `.cue`/`.gdi` ou
 Compression flags and aliases follow [Apply's output policy](#output-and-compression). `.bin` requires `--no-compress` or an explicit format; extension/format disagreement warns. `--threads` controls extraction and compression.
 
 Procedures: [Undo PPF in the browser](../how-to/undo-ppf-browser.md) and [Undo PPF from the CLI](../how-to/cli-apply.md#undo-a-ppf-patch).
+
+`tools msu1` copies an MSU-1 audio pack under the names a ROM needs: `<name>.msu` for the data file and `<name>-N.pcm` for each track, where `<name>` is the ROM's file name without its extension. For a ROM in a `.zip`, `.zipx`, or `.7z` file, `<name>` drops both extensions, so `Game (Hack).sfc.zip` gives `Game (Hack)`. The source files stay as they are.
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input PATH` | Required, repeatable. Pass a pack folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Subfolders inside a pack folder are skipped. |
+| `--rom ROM` | The ROM the pack follows. Sets the name and the default output folder. |
+| `--name NAME` | The name to use instead of the `--rom` name. One of `--rom` and `--name` is required. |
+| `-o`, `--output DIR` | The folder for the copies. Defaults to the `--rom` folder, else the pack folder. |
+| `--force` | Replace files that already have the new names. Without it, an existing file stops the command before it copies anything. |
+
+The pack takes its old name from its `.msu` file, else from the name all its `-N.pcm` tracks share. Track numbers are decimal from 0 to 65535; leading zeros are dropped, so `Game-01.pcm` becomes `<name>-1.pcm`. Extensions match in any case and are written in lowercase. Other files are skipped and listed under `ignored`. The command fails when the inputs hold no pack, more than one `.msu` file, tracks of more than one pack without a `.msu` file, or two files for one track number.
+
+Each problem below is a warning; the pack is still copied:
+
+- No `.msu` data file. Most emulators turn MSU-1 on only when it exists.
+- Missing tracks: numbers from 1 to the highest track with no file.
+- A track with a bad header: shorter than 8 bytes or missing the `MSU1` signature.
+- A track with no audio samples, a partial stereo frame, or an out-of-range loop point.
+- A `.msu` or `.pcm` file that does not belong to the pack.
+
+`details.msu1` holds `name`, `pack_name`, `output`, `files`, `has_data_file`, `missing_tracks`, `bad_tracks`, and `ignored`. Each `files` entry has `source` and `name`, plus `track` and any `problem` for tracks. A `problem` is `truncated`, `no_signature`, `no_samples`, `partial_frame`, or `invalid_loop_point`. A dry run reports the same plan and writes nothing.
+
+`tools lpl` writes a RetroArch playlist in the JSON `.lpl` format, version `1.5`. It uses two-space indentation and RetroArch's field order. It identifies each input as `identify` does and lists it under the name found.
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input FILE` | Required, repeatable. A ROM, or an archive that holds one ROM. Positional files work too. |
+| `-o`, `--output FILE` | Required. The playlist to write. It must end in `.lpl`, and an existing file is never overwritten. |
+| `--db-name NAME` | The `db_name` of each entry: RetroArch's name for the system, such as `Nintendo - Super Nintendo Entertainment System`, with `.lpl` added when missing. Defaults to the output file name. A name with `/`, `\`, or a control character is rejected. |
+| `--path-prefix DIR` | The folder the files are in on the device that runs RetroArch. Each entry's `path` is `DIR` and the input's file name, joined with `\` when `DIR` holds `\` and no `/`, else with `/`. Defaults to each input's absolute path. |
+| `--allow-unidentified` | List a file Identify cannot name under its file name instead of failing. |
+| `-d`, `--database PACK`, `--system NAME`, `--database-dir DIR` | Choose the identify data, as in [Identify flags](#identify-flags). |
+| `-j`, `--threads auto\|N` | Threads for hashing. Default `auto`. |
+
+Identify names a file that holds exactly one ROM. Every match for that ROM has the same name. The entry's `label` is that name, and its `crc32` is the ROM's CRC32 in capitals followed by `|crc`. `core_path` and `core_name` are `DETECT`, the value RetroArch's own scanner writes. Entries keep the input order, and two inputs that give one `path` are rejected.
+
+The command stops before it writes if Identify cannot name a file. The error lists each such file and its reason. Reasons: no match; names that differ; no ROM or several ROMs; or an Identify failure. With `--allow-unidentified`, the command warns instead and lists the file under its name without the last extension, the label RetroArch's manual scan gives. Its `crc32` is the ROM's CRC32 when Identify hashed exactly one ROM in it, else `00000000|crc`.
+
+The JSON result holds the plan under `details.lpl`: `output`, `playlist` (the document written), and `unidentified` (the inputs listed under their file names). A dry run identifies the files, reports the same plan, and writes nothing.
+
+Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-browser.md#make-a-retroarch-playlist) and [from the CLI](../how-to/identify-and-hash-files.md#make-a-retroarch-playlist).
 
 ## Playlist
 

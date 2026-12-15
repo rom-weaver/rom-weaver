@@ -152,13 +152,13 @@ const useInputUiController = (context: InputUiControllerContext) => {
       setChecksumOverride: (checked: boolean) => {
         contextRef.current.actions.setChecksumOverrideChecked(checked);
       },
-      toggleRomInputChecksums: (id: string) => {
+      toggleRomInputChecksums: (id: string, open?: boolean) => {
         contextRef.current.actions.setRomInputs((current) =>
           current.map((entry) =>
             entry.id === id
               ? createRomInputRow({
                   ...entry,
-                  info: { ...entry.info, checksumsExpanded: !entry.info.checksumsExpanded },
+                  info: { ...entry.info, checksumsExpanded: open ?? !entry.info.checksumsExpanded },
                 })
               : entry,
           ),

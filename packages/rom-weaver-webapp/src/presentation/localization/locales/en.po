@@ -190,6 +190,11 @@ msgstr "{count, plural, one {# field change} other {# field changes}}, integrity
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.fileCount"
+msgstr "{count, plural, one {# file} other {# files}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.fileCount"
 msgstr "{count, plural, one {# file} other {# files}}"
 
@@ -230,6 +235,16 @@ msgstr "{count, plural, one {# write} other {# writes}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.downloadFiles"
+msgstr "{count, plural, one {Download # file} other {Download # files as ZIP}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.allowUnidentified"
+msgstr "{count, plural, one {List it under its file name} other {List them under their file names}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.openFiles"
 msgstr "{count, plural, one {Open # file in {page}} other {Open # files in {page}}}"
 
@@ -237,6 +252,11 @@ msgstr "{count, plural, one {Open # file in {page}} other {Open # files in {page
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.doneRenamed"
 msgstr "{count, plural, one {Renamed # file and saved {fileName} in {folder}} other {Renamed # files and saved {fileName} in {folder}}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.summary"
+msgstr "{count} {count, plural, one {track} other {tracks}} from {pack}, renamed to {name}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -315,6 +335,26 @@ msgstr "{name} - an Original ROM is already loaded."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.wbfsLong"
+msgstr "{name} and its parts are longer than its WBFS header says. Remove any .wbf part that does not belong to this set."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.noContainer"
+msgstr "{name} is not an archive or disc image that Extract can open."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.zipReady"
+msgstr "{name} is ready. If it did not download, select the download button."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.wbfsShort"
+msgstr "{name} is shorter than its WBFS header says. If it is split, add it together with every .wbf1, .wbf2, ... part; otherwise the file is incomplete."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.update.newSinceLastVisit"
 msgstr "{name}, updated since your last visit"
 
@@ -332,6 +372,11 @@ msgstr "{page} doesn't use patches."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.notUsedHere"
 msgstr "{page} won't use this file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.selection.count"
+msgstr "{selected} of {total} selected"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -380,6 +425,11 @@ msgstr "A compressed disc image"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.badDbName"
+msgstr "A database name is a file name: leave out / and \\."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.load.title"
 msgstr "A game is loaded"
 
@@ -402,6 +452,11 @@ msgstr "A game that needs cheat codes"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody3"
 msgstr "A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that. GameCube, Wii, Nintendo 3DS, Dreamcast, and PlayStation 2 games need an emulator for that platform."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.addCueSheet"
+msgstr "A lone .bin is one track of a disc. Add its .cue sheet and every track it names. {format} is selected once they are all in."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -500,6 +555,11 @@ msgstr "A rom-weaver weave is a recipe for applying a patch chain to a ROM. Its 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.splitBinNote"
+msgstr "A separate BIN file for each track"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.INVALID_SETTINGS"
 msgstr "A setting has a value rom-weaver can't use. Check Settings, or press Reset."
 
@@ -580,6 +640,11 @@ msgstr "About patch weaves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.testTitle"
+msgstr "About playing and testing ROMs online"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.about"
 msgstr "About rom-weaver, its license, and privacy"
 
@@ -592,11 +657,6 @@ msgstr "About the checksum calculator"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyTitle"
 msgstr "About the online ROM patcher"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.testTitle"
-msgstr "About the online ROM tester"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -637,6 +697,11 @@ msgstr "Accent"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.addCheckLabel"
 msgstr "Add"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.selection.addSelected"
+msgstr "Add {count} selected"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -725,6 +790,11 @@ msgstr "Add more files any time"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.add"
+msgstr "Add MSU-1 pack"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
 msgstr "Add one original ROM to create a combined patch."
 
@@ -807,6 +877,11 @@ msgstr "AGPL-3.0 licensed. Read the code, build it yourself, or host the webapp 
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.allSystems"
 msgstr "All systems"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.mergedBinNote"
+msgstr "All tracks in a single BIN file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -992,6 +1067,11 @@ msgstr "Apply to all"
 #: src/presentation/localization/messages.ts
 msgid "ui.related.applyTool"
 msgstr "Apply tool"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.archive"
+msgstr "Archive"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1485,6 +1565,11 @@ msgstr "Check the address, or choose where you want to go next."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.badTracks"
+msgstr "Check the header, audio frames or loop point of tracks {tracks}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.rom.title"
 msgstr "Check the original ROM"
 
@@ -1502,6 +1587,11 @@ msgstr "Checking boot…"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.checkingCode"
 msgstr "Checking code…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.nested"
+msgstr "Checking for archives inside {name}…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1570,6 +1660,11 @@ msgstr "Checksum guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.sourceInfo.noMatch"
+msgstr "Checksum mismatch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.checksumming"
 msgstr "Checksumming"
 
@@ -1577,6 +1672,21 @@ msgstr "Checksumming"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.checksummingProgress"
 msgstr "Checksumming…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseCompressedDisc"
+msgstr "Choose a CHD or RVZ file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.description"
+msgstr "Choose a folder, a ZIP or .msu1 archive, or individual .msu and .pcm files. Download the pack named for {name}, test it with the ROM or include it in a weave."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseCompressedDisc"
+msgstr "Choose a CHD or RVZ file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1595,6 +1705,11 @@ msgstr "Choose a name and a format. The ROM's own format, such as .nes, download
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseNintendo3dsFile"
+msgstr "Choose a Nintendo 3DS file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.replaceHelp"
 msgstr "Choose a patch file or archive to replace this patch."
 
@@ -1602,6 +1717,11 @@ msgstr "Choose a patch file or archive to replace this patch."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseProfile"
 msgstr "Choose a profile"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseRomToTrim"
+msgstr "Choose a ROM to trim"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1617,6 +1737,26 @@ msgstr "Choose a supported save to inspect its fields."
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.choose.system"
 msgstr "Choose a system above."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseZ3dsFile"
+msgstr "Choose a Z3DS file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseArchive"
+msgstr "Choose an archive or disc image"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseIso"
+msgstr "Choose an ISO file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseDiscImage"
+msgstr "Choose an ISO or CUE/BIN disc"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1650,6 +1790,11 @@ msgstr "Choose files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseChecksumFiles"
+msgstr "Choose files to checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseGameProfile"
 msgstr "Choose game profile"
 
@@ -1670,6 +1815,16 @@ msgstr "Choose one ROM to patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.chooseFiles"
+msgstr "Choose pack files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.chooseFolder"
+msgstr "Choose pack folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.cheats.body"
 msgstr "Choose Patches & cheats above the file picker to build from ordered changes. Modified ROM is the default; switching modes keeps your inputs."
 
@@ -1677,6 +1832,11 @@ msgstr "Choose Patches & cheats above the file picker to build from ordered chan
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseRomTest"
 msgstr "Choose ROM and test"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseRoms"
+msgstr "Choose ROMs or archives"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1737,6 +1897,11 @@ msgstr "Choose your original ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.clearAll"
 msgstr "Clear"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.selection.clearAll"
+msgstr "Clear all"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1955,8 +2120,18 @@ msgstr "Controls whether the patched output carries the ROM's copier header."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.routeConvert"
+msgstr "Convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.compressBody2"
 msgstr "Convert GameCube and Wii ISO images to RVZ, the compressed format Dolphin uses, and pack Nintendo 3DS ROMs as Z3DS. ZIP and 7z work for any set of files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.routeDiscBody"
+msgstr "Convert it, or use it as it is."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1982,6 +2157,11 @@ msgstr "Copy all"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.copyName"
 msgstr "Copy name {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.failed"
+msgstr "Could not attach the MSU-1 pack."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2120,6 +2300,11 @@ msgstr "Creating {fileName}…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.creatingZip"
+msgstr "Creating {name}…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.working"
 msgstr "Creating combined patch…"
 
@@ -2152,6 +2337,11 @@ msgstr "database"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.database"
 msgstr "Database"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.dbName"
+msgstr "Database name"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2380,6 +2570,16 @@ msgstr "Download {file}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.downloadAgain"
+msgstr "Download {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.downloadFile"
+msgstr "Download {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.downloadRom"
 msgstr "Download {format} ROM weave"
 
@@ -2387,6 +2587,11 @@ msgstr "Download {format} ROM weave"
 #: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.download"
 msgstr "Download {format} weave"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.downloadZip"
+msgstr "Download {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2442,6 +2647,16 @@ msgstr "Download patch"
 #: src/presentation/localization/messages.ts
 msgid "ui.secondary.downloadRom"
 msgstr "Download patched ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.download"
+msgstr "Download playlist"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.download"
+msgstr "Download renamed pack"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2507,6 +2722,11 @@ msgstr "Drop a ROM to identify it"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.drop"
 msgstr "Drop a save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.drop"
+msgstr "Drop an archive or disc image to extract it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2675,6 +2895,11 @@ msgstr "Enter a whole number from {min} to {max}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.needsName"
+msgstr "Enter an output file name to name the pack after."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identify.nameTooShort"
 msgstr "Enter at least 2 characters of the game name."
 
@@ -2775,6 +3000,11 @@ msgstr "Exports this session as a portable rom-weaver weave defined by rom-weave
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.again"
+msgstr "Extract again"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody2"
 msgstr "Extract also opens ZIP, 7z, and other archives, plus Nintendo 3DS Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files. Download one file, or several as a single ZIP."
 
@@ -2800,6 +3030,11 @@ msgstr "Extract files guide (opens in a new tab)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.skipped"
+msgstr "Extract opens one archive per run: only {used} was used; {skipped} {count, plural, one {was} other {were}} skipped."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.archiveDepth"
 msgstr "Extract the outer archive on your device, then add the required file or a less deeply nested archive."
 
@@ -2820,8 +3055,23 @@ msgstr "Extracting"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.extracting"
+msgstr "Extracting {name}…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.stage.extractingWith"
 msgstr "Extracting & {verb}…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.cancelled"
+msgstr "Extraction cancelled. Choose Extract again to pick a track layout."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.unavailable"
+msgstr "Extraction is not available in this browser."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2925,8 +3175,18 @@ msgstr "Flat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.pathPrefix"
+msgstr "Folder on the device"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.layoutDiscFolders"
 msgstr "Folder per disc"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.local"
+msgstr "For NFS, select the hif_*.nfs parts and htk.bin together. For a split WBFS, select the .wbfs and every .wbf1, .wbf2, ... part together."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3165,6 +3425,11 @@ msgstr "Identify by checksum or game name"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.unidentified"
+msgstr "Identify could not name {count, plural, one {this file} other {these files}}:"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.identifyData"
 msgstr "identify data"
 
@@ -3237,6 +3502,11 @@ msgstr "Include {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.includeRom"
 msgstr "Include ROM in weave"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.weaveExport.includeMsu1"
+msgstr "Include the selected MSU-1 pack"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3515,6 +3785,11 @@ msgstr "little endian (.n64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.snesRequired"
+msgstr "Load a Super Nintendo ROM to play an MSU-1 pack."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.cachedFilesLoading"
 msgstr "Loading cached files…"
 
@@ -3592,6 +3867,11 @@ msgstr "Make a patch from practice ROMs"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchTitle"
 msgstr "Make a patch from these ROMs?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.title"
+msgstr "Make a RetroArch playlist"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3770,6 +4050,11 @@ msgstr "Move up"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.attached"
+msgstr "MSU-1 pack attached"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.multipleValues"
 msgstr "Multiple values"
 
@@ -3927,16 +4212,6 @@ msgstr "No install, no account. Open a page and drop files in."
 #: src/presentation/localization/messages.ts
 msgid "ui.log.emptyFilter"
 msgstr "No lines match “{q}”"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identifyDrawer.unidentified"
-msgstr "No match"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.sourceInfo.noMatch"
-msgstr "No match"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4135,6 +4410,16 @@ msgstr "On-device. Offline support. No telemetry."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.mergedBin"
+msgstr "One BIN file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.splitBin"
+msgstr "One BIN file per track"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleSummary"
 msgstr "One Checks drawer per file: console, identified or not, checksums."
 
@@ -4235,8 +4520,33 @@ msgstr "Open in the Test tab"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertCompress"
+msgstr "Open it in Compress to write another disc format."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertExtract"
+msgstr "Open it in Extract to unpack it into disc files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertCompress"
+msgstr "Open it in Compress to write another disc format."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertExtract"
+msgstr "Open it in Extract to unpack it into disc files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.compressBody3"
 msgstr "Open Options to change the codec or compression level. To turn CHD or RVZ back into ISO, use Extract."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.postTest"
+msgstr "Open Play after patching"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4252,11 +4562,6 @@ msgstr "Open Saves & storage"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSource"
 msgstr "Open source"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.postTest"
-msgstr "Open Test after patching"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4730,6 +5035,11 @@ msgstr "Platform candidates"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.goTest"
+msgstr "Play"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.play"
 msgstr "Play"
 
@@ -4750,6 +5060,11 @@ msgstr "Play a ROM in your browser with EmulatorJS to check that a game or a fre
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testThesis"
+msgstr "Play and test your ROM online."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Play it"
 
@@ -4760,6 +5075,21 @@ msgstr "Play it as it is."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testDescription"
+msgstr "Play local ROMs and test patched games in your browser. Open a ROM, ZIP, or 7z file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.routeTest"
+msgstr "Play ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.toolTest"
+msgstr "Play ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeTestBody"
 msgstr "Play supported games in this tab before you save anything."
 
@@ -4767,6 +5097,11 @@ msgstr "Play supported games in this tab before you save anything."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestUnpatched"
 msgstr "Play the ROM unpatched. The patches are left out."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.related.testTool"
+msgstr "Play tool"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4822,6 +5157,11 @@ msgstr "Prepare for offline use"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.preparing"
 msgstr "Preparing emulator…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.loading"
+msgstr "Preparing MSU-1 pack…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4990,6 +5330,11 @@ msgstr "Read the Identify guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testGuide"
+msgstr "Read the Play guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistGuide"
 msgstr "Read the playlist guide"
 
@@ -5002,11 +5347,6 @@ msgstr "Read the PPF undo guide"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveGuide"
 msgstr "Read the Save Editor guide"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testGuide"
-msgstr "Read the Test guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5035,6 +5375,11 @@ msgstr "Reading"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.readUnavailable"
+msgstr "Reading files is not available in this browser."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.staging"
 msgstr "Reading files…"
 
@@ -5050,8 +5395,18 @@ msgstr "Reading the disc sheets…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.reading"
+msgstr "Reading the pack…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.reading"
 msgstr "Reading the save…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.readingTracks"
+msgstr "Reading the tracks in {name}…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5175,6 +5530,11 @@ msgstr "Remove disc"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.remove"
+msgstr "Remove MSU-1 pack"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.removeOffline"
 msgstr "Remove offline copy"
 
@@ -5230,6 +5590,11 @@ msgstr "Rename"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.title"
+msgstr "Rename an MSU-1 audio pack"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.renameAndSave"
 msgstr "Rename discs and save playlist"
 
@@ -5260,6 +5625,11 @@ msgstr "Repair the header checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.replace"
+msgstr "Replace MSU-1 pack"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.replacePatch"
 msgstr "Replace patch"
 
@@ -5267,6 +5637,11 @@ msgstr "Replace patch"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.replace"
 msgstr "Replace patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.replaceFile"
+msgstr "Replace the file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5340,6 +5715,11 @@ msgstr "Results appear as you type - no need to press Search."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.lpl.description"
+msgstr "RetroArch lists each game in the playlist under the name Identify found. Enter the database name and the folder these files are in on the device that runs RetroArch, then copy the .lpl file to RetroArch's playlists folder."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.retroArch"
 msgstr "RetroArch softpatch naming is supported."
 
@@ -5377,6 +5757,11 @@ msgstr "ROM database: {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerHandling"
 msgstr "ROM header handling before patching"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identifyDrawer.unidentified"
+msgstr "ROM not identified"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5670,6 +6055,11 @@ msgstr "See what’s supported"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.selection.selectAll"
+msgstr "Select all"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.selectAll"
 msgstr "Select all"
 
@@ -5677,6 +6067,11 @@ msgstr "Select all"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.needRom"
 msgstr "Select an original ROM whose system supports cheat codes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.selectFiles"
+msgstr "Select the files to download. Several files download together as one ZIP. The files stay in this browser until you add another file or leave this page."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6045,6 +6440,11 @@ msgstr "Tap to add a ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.tap"
+msgstr "Tap to add an archive or disc image"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.compress.tap"
 msgstr "Tap to add files to compress"
 
@@ -6070,11 +6470,6 @@ msgstr "Technical details"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.goTest"
-msgstr "Test"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.log.tabTest"
 msgstr "Test"
 
@@ -6085,13 +6480,8 @@ msgstr "Test plays a ROM as it is. Apply the patches first, then press Test on t
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.routeTest"
+msgid "ui.file.test"
 msgstr "Test ROM"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.docs.toolTest"
-msgstr "Test ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6100,13 +6490,8 @@ msgstr "Test save in ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.testTool"
-msgstr "Test tool"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testThesis"
-msgstr "Test your ROM online."
+msgid "ui.apply.testOriginal"
+msgstr "Test this ROM as loaded"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6305,6 +6690,11 @@ msgstr "The input matches what this patch was made for."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.msu1.readFailed"
+msgstr "The MSU-1 pack could not be read."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.before"
 msgstr "The name ends in"
 
@@ -6332,6 +6722,11 @@ msgstr "The output extension follows the choice: {headeredExtension} with the he
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightOutputPending"
 msgstr "The output has not been created yet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.msu1.noDataFile"
+msgstr "The pack has no .msu file. Most emulators turn MSU-1 on only when {file} is beside the ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6460,6 +6855,11 @@ msgstr "The weave supplies instructions and verification data; rom-weaver still 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.zipNotCreated"
+msgstr "The ZIP file was not created."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.theme"
 msgstr "Theme"
 
@@ -6527,6 +6927,11 @@ msgstr "This build"
 #: src/presentation/localization/messages.ts
 msgid "ui.console.aboutDescription"
 msgstr "This build, what's new, and licenses."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.splitSubtitle"
+msgstr "This CHD holds a CD with more than one track. Choose how to write the tracks."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6655,6 +7060,11 @@ msgstr "Track"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.missingTracks"
+msgstr "Tracks with no file: {tracks}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.group.trainer"
 msgstr "Trainer"
 
@@ -6742,6 +7152,11 @@ msgstr "Turn supported cheat codes into a patch for your ROM."
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
 msgstr "Turn them back on in Settings"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.lpl.duplicate"
+msgstr "Two files give the path {path}. Add each game once."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6855,11 +7270,6 @@ msgstr "Use it when an emulator, disc tool, or patch needs the uncompressed imag
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.testDescription"
-msgstr "Use the ROM tester to play supported games in your browser. Open a ROM, ZIP, or 7z file."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.title"
 msgstr "Use this ROM as"
 
@@ -6955,6 +7365,11 @@ msgstr "View source on GitHub"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.waitForDownload"
+msgstr "Wait for the download to finish, then add the file again."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.webappFoot"
 msgstr "Want your own copy? Host it yourself from static files or a Docker image."
 
@@ -7032,6 +7447,16 @@ msgstr "Webapp"
 #: src/presentation/localization/messages.ts
 msgid "settings.weavePackage"
 msgstr "What a shared weave includes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.routeDiscTitle"
+msgstr "What do you want to do with this disc?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.routeDiscTitle"
+msgstr "What do you want to do with this disc?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7170,6 +7595,11 @@ msgstr "writes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.msu1.working"
+msgstr "Writing ZIP…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.delivery.rom"
 msgstr "Written into the ROM"
 
@@ -7202,6 +7632,11 @@ msgstr "You added more than one ROM, plus patches. Each page uses only some of t
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchBody"
 msgstr "You added ROMs and no patch."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.convertPickHint"
+msgstr "You can also drop it on this page. Your file stays on your device."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7277,6 +7712,11 @@ msgstr "ZIP"
 #: src/presentation/localization/messages.ts
 msgid "settings.zipCodec"
 msgstr "ZIP codec"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.zipUnavailable"
+msgstr "ZIP downloads are not available in this browser."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

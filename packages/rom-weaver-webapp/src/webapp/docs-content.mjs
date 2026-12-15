@@ -13,9 +13,11 @@ const REPOSITORY_URL = "https://github.com/rom-weaver/rom-weaver/blob/main";
  * @typedef {{
  *   description: string,
  *   editable?: false,
+ *   englishSlug?: string,
  *   group: string,
  *   html: string,
  *   label: string,
+ *   locale?: string,
  *   sections: readonly DocSection[],
  *   slug: string,
  *   source: string,
@@ -264,11 +266,11 @@ const renderMarkdown = (markdown, slug, sourceFile) => {
 };
 
 /**
- * @param {{ editable?: false, file: string, group?: string, label: string, slug: string }} source
+ * @param {{ editable?: false, englishSlug?: string, file: string, group?: string, label: string, locale?: string, slug: string }} source
  * @param {string} markdown
  * @returns {Readonly<DocRoute>}
  */
-const createDocRoute = ({ editable, file, group, label, slug }, markdown) => {
+const createDocRoute = ({ editable, englishSlug, file, group, label, locale, slug }, markdown) => {
   const title = markdown.match(/^#\s+(.+)$/m)?.[1];
   if (!title) throw new Error(`${file} must have one level-one heading`);
   const paragraph = Lexer.lex(stripDoctoc(markdown, false)).find((token) => token.type === "paragraph");
@@ -278,6 +280,8 @@ const createDocRoute = ({ editable, file, group, label, slug }, markdown) => {
   return Object.freeze({
     description,
     ...(editable === false ? { editable } : {}),
+    ...(englishSlug ? { englishSlug } : {}),
+    ...(locale ? { locale } : {}),
     group: group ?? docGroupTitle(file),
     html,
     label,

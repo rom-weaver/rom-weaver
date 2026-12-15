@@ -103,6 +103,7 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 | XZ | `lzma`, `lzma2` | `.xz` | ✅ | ✅ | ❌ |
 | Zstandard | `zstd`, `zstandard` | `.zst` | ✅ | ✅ | ❌ |
 | LZ4 frame | none | `.lz4` | ✅ | ✅ | ❌ |
+| ECM | none | `.ecm` | ✅ | ✅ ⁶ | ❌ |
 | CSO | `ciso` | `.cso`, `.ciso` | ✅ | ✅ ³ | ❌ |
 | PBP | none | `.pbp` | ✅ | ✅ | ❌ |
 | CHD | `chd-cd`, `chd-gd`, `chd-dvd`, `chd-raw`, `chd-hd`, `chd-av`, `chd-ld` | `.chd` | ✅ | ✅ ² | ✅ ² |
@@ -125,6 +126,8 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 > ⁴ WBFS holds one disc per file. The native CLI reads split sets written for FAT32 (`.wbfs` plus `.wbf1`, `.wbf2`, ...) when every part sits beside the first, and rejects a set with a missing part as an invalid file size. Whole WBFS drive images that hold several games are not supported and fail with "Only single WBFS discs are supported". Discs over 4 GiB are read with 64-bit offsets. `compress` to RVZ reads every part from the first. ZIP and 7z store only the files passed as `--input`, so `compress` to them fails unless every part (`.wbfs`, `.wbf1`, ...) is passed. CHD and z3ds take one input, so they refuse a split set. Browser Extract reads a split set when every part is added in the same selection or drop; other browser workflows take a single `.wbfs` file. In the browser, ZIP and 7z refuse a split set that is missing parts, the same way the CLI does (the check also compares the parts' total size with the size the WBFS header declares, since the browser only has the files it was handed); a complete set archives, and extracting that archive writes the ISO. CHD and z3ds in the browser take a single file, so they cannot be given a split set. The browser does not check free storage before writing a disc, and the app never requests persistent storage, so a large extraction that exceeds the browser's storage quota fails with the write error. An opt-in browser test (`npm --prefix packages/rom-weaver-webapp run test:browser:wasm:stress:wbfs-4gb`, not part of CI) extracts a sparse dual-layer-sized WBFS to an ISO over 4 GiB and compares it byte for byte. `probe` reports the platform, disc format, container entry, game ID, and title, plus each Wii partition's kind and data size. A title that is not valid UTF-8, such as a Shift-JIS title on a Japanese disc, is left out.
 >
 > ⁵ GameCube CISO shares the `CISO` magic and `.ciso` extension with PSP CSO. The value at bytes 4..8 separates them: 24 (any version) or 0 (v1 and earlier) is PSP CSO, a non-zero multiple of 32 KiB is the GameCube block size. GameCube CISO is extract-only, decoded by the same disc reader as GCZ and WBFS; extract writes an ISO, which `compress` accepts for RVZ, ZIP, or 7z. Creating `.ciso` is not supported.
+>
+> ⁶ ECM (Error Code Modeler) CD images, usually named `.bin.ecm`, extract to the original `.bin`, byte for byte the same as `unecm` output. Extract rebuilds the sync, mode byte, EDC, and ECC of mode 1 sectors, the first subheader copy, EDC, and ECC of mode 2 form 1 sectors, and the first subheader copy and EDC of mode 2 form 2 sectors. Mode 2 sectors are written as 2336-byte sectors without the sync and header, as `unecm` writes them. Extract fails when the decoded data does not match the checksum stored in the file. Other commands read the image inside a `.ecm` file directly. Creating `.ecm` is not supported.
 
 Archive member names keep their exact Unicode spelling. A name that is not valid UTF-8 and carries no charset marker, as in older ZIP and tar files, is decoded as Shift-JIS when it reads as Japanese text, otherwise as CP437 for ZIP, RAR, CAB, and LHA and as Windows-1252 for tar and other Unix formats. For ZIP and tar, the result does not depend on the platform, locale, or code page. RAR5 stores names as UTF-8 and always reads them that way, so a RAR5 member name that is not valid UTF-8 is rejected as invalid data, except for a skipped link, whose name is only logged.
 
@@ -210,7 +213,7 @@ An explicit `codec:level` value overrides the global profile.
 
 Supported algorithms are `crc32`, `md5`, `sha1`, `sha256`, `blake3`, `crc32c`, `crc16`, and `adler32`.
 
-The `checksum` command also accepts `--algo ra`, the [RetroAchievements](https://retroachievements.org) hash. No other command accepts it.
+The `checksum` command also accepts `--algo ra`, the [RetroAchievements](https://retroachievements.org) hash. No other command accepts it. The browser Checksum page lists it as **RA**.
 
 The hash depends on the detected platform. It is never a default algorithm.
 

@@ -121,6 +121,7 @@ let selectExternalView;
 
 function WebappRootHarness({
   initialView = "patcher",
+  docsSlug,
   settings,
   stateOverrides,
   updateReady = false,
@@ -139,7 +140,7 @@ function WebappRootHarness({
     }),
     [currentView, onCloseSettings, settings, stateOverrides, updateReady, onReloadUpdate],
   );
-  return createElement(WebappRoot, props);
+  return createElement(WebappRoot, { ...props, docsSlug });
 }
 
 let mountedRoot = null;
@@ -548,7 +549,7 @@ test.each([
   document.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
 
   await expect.element(page.getByRole("dialog", { name: "What do you want to do with this weave?" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: /Test ROM/ })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: /Play ROM/ })).not.toBeInTheDocument();
   await expect.poll(() => document.querySelector("#column")?.classList.contains("rw-drop-routing")).toBe(false);
   await page.getByRole("button", { name: new RegExp(destination) }).click();
 
@@ -556,6 +557,12 @@ test.each([
   await expect.poll(() => document.querySelectorAll("#rom-weaver-list-patch-stack .file").length).toBe(2);
   await expect.element(page.getByRole("button", { name: action, exact: true })).toBeVisible();
 });
+
+const expectClickableLink = (link) => {
+  const rect = link.getBoundingClientRect();
+  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  expect(hit?.closest("a")).toBe(link);
+};
 
 test("disc conversion and extraction have independent hit targets on mobile", async () => {
   await page.viewport(390, 844);
@@ -567,9 +574,7 @@ test("disc conversion and extraction have independent hit targets on mobile", as
   expect(links.map((link) => new URL(link.href).pathname)).toEqual(["/compress-files", "/extract-files"]);
   for (const link of links) {
     link.scrollIntoView({ block: "center" });
-    const rect = link.getBoundingClientRect();
-    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    expect(hit?.closest("a")).toBe(link);
+    expectClickableLink(link);
   }
 });
 
@@ -615,7 +620,7 @@ test("WebappRoot lists every workflow in the nav, with Beta on Save Editor", asy
   // The dock keeps its four workflow slots, then Menu, at every setting.
   await expect
     .poll(() => [...document.querySelectorAll(".dock .dock-tab")].map((tab) => tab.textContent))
-    .toEqual(["Apply", "Create", "Identify", "Test", "Menu"]);
+    .toEqual(["Apply", "Create", "Identify", "Play", "Menu"]);
   expect(navRow("PPF undo")).toBeTruthy();
   expect(navRow("PPF undo").querySelector(".nav-alpha")).toBeNull();
   // Trim and Make playlist are regular workflows: always listed, no chip. Save Editor is listed with a Beta chip.
@@ -637,6 +642,18 @@ test("WebappRoot lists every workflow in the nav, with Beta on Save Editor", asy
   expect(docsLink.closest("details")).toBeNull();
   expect(document.querySelector(".guide-nav")).toBeNull();
   expect(navRow("Home")).toBeTruthy();
+});
+
+test("language links stay clickable after switching guide languages", async () => {
+  mountWebappRoot({ initialView: "docs", docsSlug: "docs/extract-chd" });
+  await expect.element(page.getByRole("link", { name: "Bahasa Indonesia" })).toBeVisible();
+  mountedRoot.render(createElement(WebappRootHarness, { initialView: "docs", docsSlug: "docs/id/extract-chd" }));
+  await expect.poll(() => document.querySelector('article[lang="id"] h1')).toBeTruthy();
+  const article = document.querySelector('article[lang="id"]');
+  await Promise.all(article.getAnimations().map((animation) => animation.finished));
+  const links = document.querySelectorAll('nav[aria-label="Languages"] a');
+  expect(links).toHaveLength(2);
+  for (const link of links) expectClickableLink(link);
 });
 
 test("Docs topic headings keep their width and wrapping when expanded", async () => {
@@ -700,7 +717,7 @@ test("mobile Docs docks one docs bar on the workflow dock and opens everything f
     "Apply",
     "Create",
     "Identify",
-    "Test",
+    "Play",
     "Menu",
   ]);
   // Flush on the dock: part of the bottom chrome, never floating over the article.
@@ -950,7 +967,7 @@ test("the phone dock lands inside the first phone screen with an empty bench", a
   // bottom edge, so it is always on screen - what has to hold is that the hero
   // does not grow behind it.
   //
-  // Only viewports tall enough to clear the hero's 300px min-height are checked.
+  // Only viewports tall enough to clear the hero's 260px min-height are checked.
   // Below roughly 575px of svh that floor wins over the budget on purpose - a
   // hero sized to the leftover space there would be too small to aim at - and
   // the page is meant to scroll.
@@ -1538,7 +1555,7 @@ test("the phone console opens one section from Menu, with the dock at its foot r
   // The dock again, its Menu slot reading Close in the bottom-right corner.
   const dock = document.querySelector(".log-dlg .dock");
   const slots = [...dock.querySelectorAll(".dock-tab")];
-  expect(slots.map((slot) => slot.textContent)).toEqual(["Apply", "Create", "Identify", "Test", "Close"]);
+  expect(slots.map((slot) => slot.textContent)).toEqual(["Apply", "Create", "Identify", "Play", "Close"]);
   const close = dock.querySelector(".dock-menu");
   expect(close.getAttribute("aria-expanded")).toBe("true");
   expect(close.getBoundingClientRect().right).toBeGreaterThan(window.innerWidth - 90);
@@ -1733,30 +1750,28 @@ test("Support and its Find result open the support dialog with three new-tab lin
   await closeDialog();
 });
 
-test("the phone header carries the desktop tools, and Menu carries every destination", async () => {
+test("the phone header carries only status and Settings, and Menu carries every destination", async () => {
   await page.viewport(390, 844);
   mountWebappRoot();
 
   await expect.poll(() => document.querySelector(".shell-head-tools")).toBeTruthy();
-  // The footer is gone; the phone header carries the same tools as the desktop top bar.
+  // The footer is gone; project links, theme and accent live in the Menu sheet.
   expect(document.querySelector(".site-footer")).toBeNull();
   const tiles = [...document.querySelectorAll(".shell-head-tools .tool")];
   expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
-    "View source on GitHub",
-    "Support the project",
     document.querySelector(".desktop-runtime .sub-status").getAttribute("aria-label"),
-    "Theme: Match system",
-    "Accent: Madder",
     "Settings",
   ]);
-  expect(document.querySelector('.shell-head-tools [aria-label="Docs"]')).toBeNull();
   for (const tile of tiles) expect(getComputedStyle(tile).display).not.toBe("none");
-  for (const [label, href] of [
-    ["View source on GitHub", "https://github.com/rom-weaver/rom-weaver/"],
-    ["Support the project", "/docs/support"],
-  ]) {
-    expect(tiles.find((tile) => tile.getAttribute("aria-label") === label).getAttribute("href")).toBe(href);
-  }
+  for (const tile of tiles) expect(tile.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+
+  await page.viewport(1280, 900);
+});
+
+test("the phone Menu carries every destination, the project links, and the appearance tools", async () => {
+  await page.viewport(390, 844);
+  mountWebappRoot();
+  await expect.poll(() => document.querySelector(".shell-head-tools")).toBeTruthy();
 
   await openMenuSheet();
   for (const name of [
@@ -1771,10 +1786,7 @@ test("the phone header carries the desktop tools, and Menu carries every destina
   ]) {
     expect(navRow(name, ".menu-sheet")).toBeTruthy();
   }
-  // Theme and accent stay in the header.
-  for (const name of ["Theme", "Accent"]) {
-    expect(navRow(name, ".menu-sheet")).toBeFalsy();
-  }
+  for (const name of ["Theme", "Accent"]) expect(navRow(name, ".menu-sheet")).toBeTruthy();
   expect(document.querySelector(".phone-runtime .sub-status-text").textContent).toBe(
     document.querySelector(".desktop-runtime .sub-status-text").textContent,
   );
@@ -1791,7 +1803,7 @@ test("the phone header carries the desktop tools, and Menu carries every destina
     expect(getComputedStyle(row).color).toBe(neutral);
   }
 
-  document.querySelector(".shell-head-tools .accent-tool").click();
+  document.querySelector(".menu-sheet .accent-tool").click();
   await expect.element(page.getByRole("radiogroup", { name: "Accent" })).toBeInTheDocument();
 
   const buildTag = document.querySelector(".build-tag");

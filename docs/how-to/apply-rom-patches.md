@@ -1,6 +1,6 @@
 # How to patch a ROM: BPS, IPS, UPS, or xdelta patches
 
-Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches): add your ROM and an IPS, BPS, UPS, or xdelta patch, then download the result. Try sample files first if you have none. No uploads.
+Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). Try sample files first if you have none. Nothing gets uploaded.
 
 <a id="how-to-apply-bps-ips-ups-and-xdelta-patches"></a>
 
@@ -27,6 +27,7 @@ Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.
 - [Add cheats to the patch order](#add-cheats-to-the-patch-order)
 - [Choose the output and apply](#choose-the-output-and-apply)
 - [Download one combined patch](#download-one-combined-patch)
+- [Rename an MSU-1 audio pack](#rename-an-msu-1-audio-pack)
 - [Open a weave](#open-a-weave)
 - [If the ROM does not match](#if-the-rom-does-not-match)
 - [Use the result safely](#use-the-result-safely)
@@ -34,6 +35,8 @@ Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.
 <!-- END doctoc -->
 
 ## Patch a ROM in four steps
+
+To use the practice ROM, open the [guided patcher](https://rom-weaver.com/apply-rom-patches?guide=apply). Press **Continue** twice without adding files to load the ROM and patches.
 
 1. Open the [online ROM patcher](https://rom-weaver.com/apply-rom-patches).
 2. Drop your clean ROM and the IPS, BPS, UPS, or xdelta patch into **Inputs**.
@@ -75,7 +78,7 @@ Files dropped on Home, Docs, or What's New offer matching workflows.
 
 The resulting cards separate **ROM**, **Patches & Cheats**, and **Apply** controls. To change only the container, use [Compress](convert-roms-browser.md).
 
-New here? **Try with sample files**, beside the Apply link at the top of this guide or in the empty Apply workflow's practice menu, [stages the practice ROM and patches](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) at once. Nothing is applied or downloaded until you choose **Apply**, and it never replaces files you already added. [Your first patch](../tutorials/first-patch.md) supplies homebrew files. [Guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) waits for your files; **Continue** with none, past the Identify search, loads samples. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files.
+New here? **Try with sample files**, beside the Apply link at the top of this guide or in the empty Apply workflow's practice menu, [stages the practice ROM and patches](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) at once. Nothing is applied or downloaded until you choose **Apply**, and it never replaces files you already added. [Your first patch](../tutorials/first-patch.md) supplies homebrew files. [Guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) waits for your files; **Continue** with none, past the Identify search, loads samples. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files.
 
 ## Apply a BPS patch
 
@@ -190,6 +193,10 @@ If **Apply & download** is disabled, wait for checksumming and resolve the nearb
 Expand **Download a combined patch**, set its filename and format, then choose **Create patch & download**. It reproduces the enabled patches and ROM cheats in order when applied to your Original ROM. Use one ROM file; multi-file ROMs are unsupported.
 
 [Create](create-rom-patches.md#build-from-patches-and-cheats) also supports this workflow.
+
+## Rename an MSU-1 audio pack
+
+An MSU-1 audio pack plays only when its `.msu` and `.pcm` files follow the ROM's name. For a Super Nintendo ROM, open **Rename an MSU-1 audio pack** under the Apply step. Use **Choose pack folder** or **Choose pack files**. The drawer names the pack after the output file name and lists any track numbers with no file and any track that lacks the `MSU1` signature. **Download renamed pack** saves a ZIP of the renamed files; unzip it beside the patched ROM. The CLI equivalent is in [Apply patches from the CLI](cli-apply.md#bring-an-msu-1-audio-pack-along).
 
 <a id="open-a-bundle"></a>
 

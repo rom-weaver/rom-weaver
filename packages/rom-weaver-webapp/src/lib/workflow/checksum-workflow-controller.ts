@@ -21,6 +21,10 @@ type ChecksumWorkflowFile = {
   size: number;
   /** Lowercase hex digest per algorithm; an algorithm the runtime could not produce is absent. */
   checksums: Record<string, string>;
+  /** Requested algorithms the runtime could not produce for this input, such as `ra` without a detected console. */
+  uncomputedAlgorithms?: string[];
+  /** Run warnings about this file's checksums, such as why `ra` produced no hash. They do not mean the file failed. */
+  warnings?: string[];
   checksumVariants?: ChecksumVariant[];
   trackNumber?: number;
 };
@@ -128,7 +132,9 @@ class ChecksumWorkflowController<TSource> extends BaseWorkflowController<
     const input = this.input;
     if (!input || this.source === undefined) return;
     const known = input.files[0];
-    const missing = algorithms.filter((algorithm) => !known?.checksums[algorithm]);
+    const missing = algorithms.filter(
+      (algorithm) => !(known?.checksums[algorithm] || known?.uncomputedAlgorithms?.includes(algorithm)),
+    );
     if (!missing.length) return;
     if (!this.runtime.checksum) throw new RomWeaverError("INVALID_INPUT", "The checksum runtime is unavailable");
     this.trace("checksum.calculate.start", {
@@ -136,9 +142,10 @@ class ChecksumWorkflowController<TSource> extends BaseWorkflowController<
       autoExtract: this.autoExtract,
       fileName: input.fileName,
     });
+    const requested = [...new Set([...Object.keys(known?.checksums || {}), ...algorithms])];
     const result = await this.runtime.checksum
       .run({
-        algorithms: [...new Set([...Object.keys(known?.checksums || {}), ...algorithms])],
+        algorithms: requested,
         autoExtract: this.autoExtract,
         fileName: getSourceFileName(this.source, "input.bin"),
         logLevel: this.settings.logging?.level,
@@ -161,6 +168,9 @@ class ChecksumWorkflowController<TSource> extends BaseWorkflowController<
         if (isInteractiveSelectionCancelledError(error)) throw createSelectionSkippedError(error);
         throw error;
       });
+    // A later run that leaves out an algorithm the runtime could not produce keeps that outcome and its warning.
+    const carriedUncomputed = (known?.uncomputedAlgorithms || []).filter((algorithm) => !requested.includes(algorithm));
+    const carriedWarnings = carriedUncomputed.length ? known?.warnings || [] : [];
     input.files = [
       {
         checksums: result.checksums,
@@ -168,6 +178,8 @@ class ChecksumWorkflowController<TSource> extends BaseWorkflowController<
         fileName: result.fileName,
         id: "input",
         size: result.size,
+        uncomputedAlgorithms: [...carriedUncomputed, ...requested.filter((algorithm) => !result.checksums[algorithm])],
+        warnings: [...new Set([...carriedWarnings, ...(result.warnings || [])])],
       },
     ];
     input.fileName = result.fileName;

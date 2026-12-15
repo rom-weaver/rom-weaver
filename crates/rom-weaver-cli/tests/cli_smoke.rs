@@ -65,6 +65,12 @@ mod permissions;
 #[path = "cli_smoke/tools.rs"]
 mod tools;
 
+#[path = "cli_smoke/msu1.rs"]
+mod msu1;
+
+#[path = "cli_smoke/lpl.rs"]
+mod lpl;
+
 #[path = "cli_smoke/extract_batch_plan.rs"]
 mod extract_batch_plan;
 

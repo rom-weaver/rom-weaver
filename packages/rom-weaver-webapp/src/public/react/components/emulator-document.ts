@@ -6,6 +6,8 @@ type EmulatorDocumentOptions = {
   gameId?: number;
   gameLabel?: string;
   saveId?: string;
+  /** Files loaded into the core's filesystem before the ROM opens. */
+  msu1Files?: Readonly<Record<string, string>>;
   /**
    * Build a silent player for an unattended boot check. It starts at once,
    * never takes focus, and leaves out the save and audio bridges, so it
@@ -461,6 +463,16 @@ const createEmulatorDocument = (
   const coreDefaults = Object.entries(CORE_DEFAULT_OPTIONS[core] ?? {})
     .map(([key, value]) => `, ${key}: ${toScriptString(value)}`)
     .join("");
+  // EmulatorJS 4.2.3 writes external URL responses as ArrayBuffers, which MEMFS treats as empty.
+  // Passing a same-frame Blob makes it return a Uint8Array that MEMFS writes.
+  const externalFiles =
+    core === "snes" && options.msu1Files
+      ? `      EJS_externalFiles = Object.fromEntries(Object.entries(JSON.parse(${toScriptString(JSON.stringify(options.msu1Files))})).map(([path, url]) => {
+        const source = window.parent.__romWeaverEmulatorGames.get(url);
+        if (!source) throw new Error('Missing MSU-1 file: ' + path);
+        return [path, new Blob([source])];
+      }));\n`
+      : "";
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -494,7 +506,7 @@ const createEmulatorDocument = (
       EJS_gameName = ${toScriptString(gameName)};
       EJS_gameUrl = ${toScriptString(gameUrl)};
       EJS_pathtodata = ${toScriptString(dataUrl)};
-${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}    </script>${playerBridgeScripts(gameName, core, options)}
+${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}    </script>${playerBridgeScripts(gameName, core, options)}
     <script src="${dataUrl}loader.js"></script>
   </body>
 </html>`;

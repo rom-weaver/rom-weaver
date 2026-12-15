@@ -3,134 +3,17 @@
 //! input read through [`super::sector`] are not preserved.
 //!
 //! Regenerates sync, BCD address, mode, EDC, and P/Q ECC around 2048 user bytes.
-//! EDC/ECC follows the ECMA-130 algorithm used by Neill Corlett's ECM and
-//! libcdio; lookup tables initialize once.
 
-use std::sync::OnceLock;
+use rom_weaver_containers::cd_sector::{SYNC_PATTERN, fill_mode1_edc_ecc};
 
-/// The size of a raw `MODE1/2352` physical sector, in bytes.
-pub const RAW_SECTOR_SIZE: usize = 2352;
+pub use rom_weaver_containers::cd_sector::RAW_SECTOR_SIZE;
 
 /// The size of one cooked logical sector (the user-data payload), in bytes.
 pub const USER_DATA_SIZE: usize = 2048;
 
-/// The CD-ROM physical-sector sync pattern: `00 FF*10 00`.
-const SYNC_PATTERN: [u8; 12] = [
-    0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00,
-];
-
 /// The LBA-to-address bias: physical address frame count = LBA + 150 (a
 /// 2-second / 150-frame lead-in offset).
 const ADDRESS_LBA_BIAS: u32 = 150;
-
-/// Precomputed Galois-field and EDC lookup tables for the CD-ROM RS Product
-/// Code. Built once via [`tables`].
-struct EccTables {
-    /// EDC CRC table (0x8001801B, reflected), 256 entries.
-    edc_lut: [u32; 256],
-    /// GF(2^8) "forward" log/multiply helper: `ecc_f_lut[i] = (i << 1) ^ (i & 0x80 ? 0x11D : 0)`.
-    ecc_f_lut: [u8; 256],
-    /// GF(2^8) "backward" helper used to fold the parity divisor.
-    ecc_b_lut: [u8; 256],
-}
-
-/// Build the EDC/ECC lookup tables. This mirrors Neill Corlett's
-/// `eccedc_init`.
-fn build_tables() -> EccTables {
-    let mut edc_lut = [0u32; 256];
-    let mut ecc_f_lut = [0u8; 256];
-    let mut ecc_b_lut = [0u8; 256];
-
-    for i in 0u32..256 {
-        // EDC table: reflected CRC with polynomial 0x8001801B.
-        let mut edc = i;
-        for _ in 0..8 {
-            edc = (edc >> 1) ^ (if edc & 1 != 0 { 0xD801_8001 } else { 0 });
-        }
-        edc_lut[i as usize] = edc;
-
-        // GF(2^8) multiply-by-x (with primitive polynomial 0x11D).
-        let j = (i << 1) ^ (if i & 0x80 != 0 { 0x11D } else { 0 });
-        let f = (j & 0xFF) as u8;
-        ecc_f_lut[i as usize] = f;
-        // Backward table: ecc_b_lut[i ^ f] = i.
-        ecc_b_lut[(i ^ u32::from(f)) as usize] = i as u8;
-    }
-
-    EccTables {
-        edc_lut,
-        ecc_f_lut,
-        ecc_b_lut,
-    }
-}
-
-/// Access the lazily-initialized EDC/ECC tables.
-fn tables() -> &'static EccTables {
-    static TABLES: OnceLock<EccTables> = OnceLock::new();
-    TABLES.get_or_init(build_tables)
-}
-
-/// Compute the CD-ROM EDC (reflected CRC-32 with polynomial 0x8001801B,
-/// initial value 0, no final xor) over `data`.
-fn edc_compute(tables: &EccTables, data: &[u8]) -> u32 {
-    let mut edc = 0u32;
-    for &b in data {
-        edc = (edc >> 8) ^ tables.edc_lut[((edc ^ u32::from(b)) & 0xFF) as usize];
-    }
-    edc
-}
-
-/// Compute P or Q parity over `major_count * minor_count` bytes from sector
-/// offset 12; Q includes the P parity already written.
-/// Each major writes to `dest[major]` and `dest[major + major_count]`.
-fn ecc_compute(
-    tables: &EccTables,
-    sector: &[u8; RAW_SECTOR_SIZE],
-    dest: &mut [u8],
-    major_count: usize,
-    minor_count: usize,
-    major_mult: usize,
-    minor_inc: usize,
-) {
-    let size = major_count * minor_count;
-    for major in 0..major_count {
-        let mut index = (major >> 1) * major_mult + (major & 1);
-        let mut ecc_a = 0u8;
-        let mut ecc_b = 0u8;
-        for _ in 0..minor_count {
-            // Bytes 12.. of the sector are the protected region; the parity
-            // walks that region (offset by 12 from the start of `sector`).
-            let temp = sector[12 + index];
-            index += minor_inc;
-            if index >= size {
-                index -= size;
-            }
-            ecc_a ^= temp;
-            ecc_b ^= temp;
-            ecc_a = tables.ecc_f_lut[ecc_a as usize];
-        }
-        ecc_a = tables.ecc_b_lut[(tables.ecc_f_lut[ecc_a as usize] ^ ecc_b) as usize];
-        dest[major] = ecc_a;
-        dest[major + major_count] = ecc_a ^ ecc_b;
-    }
-}
-
-/// Write the P and Q parity (the 276-byte ECC region, bytes 2076..2352) for a
-/// MODE1 sector whose bytes 12..2076 are already populated (header, user data,
-/// EDC, zero intermediate field).
-fn ecc_write(tables: &EccTables, sector: &mut [u8; RAW_SECTOR_SIZE]) {
-    // P parity: 86 majors × 24 minors, 172 bytes at offset 2076.
-    let mut p = [0u8; 172];
-    ecc_compute(tables, sector, &mut p, 86, 24, 2, 86);
-    sector[2076..2076 + 172].copy_from_slice(&p);
-
-    // Q parity: 52 majors × 43 minors, 104 bytes at offset 2248. Q reads the
-    // protected region including the P parity just written, so recompute over
-    // the updated sector.
-    let mut q = [0u8; 104];
-    ecc_compute(tables, sector, &mut q, 52, 43, 86, 88);
-    sector[2248..2248 + 104].copy_from_slice(&q);
-}
 
 /// Encode a byte as packed BCD: `((v / 10) << 4) | (v % 10)`.
 fn to_bcd(v: u8) -> u8 {
@@ -158,7 +41,6 @@ fn address_bcd(lba: u32) -> [u8; 3] {
 ///
 /// Emits sync, BCD address, mode, user data, EDC, zero field, and P/Q ECC.
 pub fn encode_mode1_sector(lba: u32, user_data: &[u8; USER_DATA_SIZE]) -> [u8; RAW_SECTOR_SIZE] {
-    let tables = tables();
     let mut sector = [0u8; RAW_SECTOR_SIZE];
 
     // bytes 0..12: sync pattern.
@@ -172,14 +54,8 @@ pub fn encode_mode1_sector(lba: u32, user_data: &[u8; USER_DATA_SIZE]) -> [u8; R
     // bytes 16..2064: the 2048 user-data bytes.
     sector[16..16 + USER_DATA_SIZE].copy_from_slice(user_data);
 
-    // bytes 2064..2068: EDC (little-endian) over bytes 0..2064.
-    let edc = edc_compute(tables, &sector[0..2064]);
-    sector[2064..2068].copy_from_slice(&edc.to_le_bytes());
-
-    // bytes 2068..2076: 8-byte zero intermediate field (already zero).
-
-    // bytes 2076..2352: P then Q Reed-Solomon parity.
-    ecc_write(tables, &mut sector);
+    // bytes 2064..2352: EDC, zero intermediate field, then P and Q Reed-Solomon parity.
+    fill_mode1_edc_ecc(&mut sector);
 
     sector
 }

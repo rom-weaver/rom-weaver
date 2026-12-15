@@ -15,6 +15,7 @@ type ApplyFormSession = ReturnType<typeof useLocalApplyPatchFormSession>;
 type ApplyPatchEnablement = ReturnType<typeof useApplyPatchEnablement>;
 
 type ApplyWeaveExportInput = {
+  msu1Files?: File[];
   /** Set while any patch, enabled or not, has a malformed checks draft; blocks export. */
   weaveValidationError?: string | null;
   getCheats: () => readonly WeaveCheatSelection[];
@@ -42,6 +43,7 @@ type ApplyWeaveExportInput = {
 
 /** Weave export state for the apply form's sharing job, plus the package-choice callback it persists. */
 const useApplyWeaveExport = ({
+  msu1Files,
   weaveValidationError,
   getCheats,
   cheatsOn,
@@ -70,6 +72,7 @@ const useApplyWeaveExport = ({
     (!!stagedWeaveSources?.rom && stagedWeaveSources.patches.length > 0) ||
     (!!weaveSourcesRef.current?.rom && weaveSourcesRef.current.patches.length > 0);
   const weaveExport = useWeaveExport({
+    msu1Files,
     getCheats,
     sourcesRevision,
     weaveMetaById,

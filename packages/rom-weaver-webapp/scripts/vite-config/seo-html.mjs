@@ -317,7 +317,7 @@ const WORKFLOW_MARKDOWN_GUIDES = {
     sections: ["Open Trim", "Save a trimmed copy", "Restore padding"],
   },
   "play-rom": {
-    slug: "docs/test-roms",
+    slug: "docs/play-roms",
     sections: ["Check platform support", "Load a ROM", "Fix a game that does not start"],
   },
   "apply-cheats": {

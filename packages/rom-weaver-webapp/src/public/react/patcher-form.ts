@@ -16,6 +16,8 @@ type PageFileDrop = {
   onConsumed?: () => void;
   files: File[];
   id: number;
+  /** The container the drop asks Compress to select once its files can make one. */
+  requestedFormat?: string;
 };
 type StartupState = {
   status: "loading" | "ready" | "error";
@@ -29,7 +31,7 @@ type PatcherUiController = StoreController<PatcherUiState> & {
   provideRomInputFile?: (file: BinarySource | null) => void;
   provideRomInputFiles?: (files: FileList | BinarySource[] | null) => void;
   removeRomInput?: (id: string) => void;
-  toggleRomInputChecksums?: (id: string) => void;
+  toggleRomInputChecksums?: (id: string, open?: boolean) => void;
   providePatchInputFiles?: (fileList: FileList | BinarySource[] | null) => void;
   setChecksumOverride?: (checked: boolean) => void;
   dismissNotice?: (key: PatcherSectionNoticeKey) => void;

@@ -33,6 +33,7 @@ import {
 import { skipSourceIdentification } from "../../lib/input/input-identification-policy.ts";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
 import { WorkflowOutputStep } from "./components/ds/workflow-output-step.tsx";
+import { Msu1SecondaryJob, type Msu1Selection } from "./apply-msu1-pack-job.tsx";
 import { OutputCard, type OutputCardProps } from "./components/ds/output-card.tsx";
 import { WorkflowRomInputStep } from "./components/ds/workflow-rom-input-step.tsx";
 import {
@@ -495,6 +496,7 @@ const buildRomRowDeps = (input: {
   expectedDatabaseChecksums: Record<string, string> | undefined;
   identificationStates: ReadonlyMap<string, RomIdentificationState>;
   localizer: ReturnType<typeof useUiLocalizer>;
+  onTestOriginal?: (index: number) => void;
   romInputs: RomInputRowState[];
   romVerificationStates: RomRowDeps["verificationStates"];
   singleRom: boolean;
@@ -505,6 +507,7 @@ const buildRomRowDeps = (input: {
     identificationStates: input.identificationStates,
     localizer: input.localizer,
     romInputs: input.romInputs,
+    onTestOriginal: input.onTestOriginal,
     ui: input.uiController,
     verificationStates: input.romVerificationStates,
     ...(singleRom && expectedRomChecks ? { expectedChecks: expectedRomChecks } : {}),
@@ -525,6 +528,7 @@ function ApplyWorkflowFormView({
   cheatsPresent = false,
   controllers,
   emulatorOutput,
+  msu1,
   weaveExpectedRomChecks,
   weaveExport,
   weaveMetaById,
@@ -537,6 +541,7 @@ function ApplyWorkflowFormView({
   onWeaveMetaBulkChange,
   onSelectTab,
   onSelectView,
+  onTestOriginal,
   onPracticeCheatSampleChange,
   onUnifiedDrop,
   mode = "apply",
@@ -573,6 +578,7 @@ function ApplyWorkflowFormView({
   emulatorOutput?: BrowserApplyResult["output"] | null;
   /** Weave export controls live in the separate sharing job after Apply. */
   weaveExport?: WeaveExportState;
+  msu1?: Msu1Selection;
   /** Weave notices + the export reveal state. */
   weaveTools?: WeaveToolsState;
   /** The weave's expected base-ROM checks, folded into the staged ROM card. */
@@ -590,6 +596,7 @@ function ApplyWorkflowFormView({
   /** The nav's own tab-switch handler, threaded down for the result's related-links strip. */
   onSelectTab?: (id: string) => void;
   onSelectView?: (view: "test") => void;
+  onTestOriginal?: (index: number) => void;
   onTrace?: (message: string, details?: Record<string, unknown>) => void;
   onUnifiedDrop?: (files: File[], onSettled?: () => void) => void;
   onPracticeCheatSampleChange?: (active: boolean) => void;
@@ -776,6 +783,7 @@ function ApplyWorkflowFormView({
     expectedRomChecks,
     identificationStates: romIdentificationStates,
     localizer,
+    onTestOriginal,
     romInputs,
     romVerificationStates,
     singleRom,
@@ -920,6 +928,7 @@ function ApplyWorkflowFormView({
       controllers={{ output: controllers.output }}
       disabledPatchCount={disabledPatchCount}
       emulatorCore={emulatorCore}
+      msu1Files={msu1?.files}
       emulatorFileName={emulatorFileName}
       emulatorPlatform={emulatorPlatform}
       emulatorOutput={emulatorOutput}
@@ -945,6 +954,14 @@ function ApplyWorkflowFormView({
       />
     ) : null;
 
+  const msu1Job = msu1 && (
+    <Msu1SecondaryJob
+      {...msu1}
+      disabled={outputDisabled}
+      emulatorCore={emulatorCore}
+      outputFileName={outputState.pendingDownloadFileName || outputState.displayFileName}
+    />
+  );
   const applyOutputProps: OutputCardProps = {
     action: renderOutputAction,
     compress: buildOutputCompressionPanel({
@@ -1226,6 +1243,7 @@ function ApplyWorkflowFormView({
                 <>
                   {applySecondaryJob}
                   {combinedSecondaryJob}
+                  {msu1Job}
                 </>
               }
             />
@@ -1254,6 +1272,7 @@ function ApplyWorkflowFormView({
                 <>
                   {weaveSecondaryJob}
                   {combinedSecondaryJob}
+                  {msu1Job}
                 </>
               }
               title={localizer.message("ui.step.apply")}

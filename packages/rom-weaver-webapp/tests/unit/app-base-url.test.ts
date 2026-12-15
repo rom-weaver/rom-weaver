@@ -149,7 +149,7 @@ describe("resolveGuidedSampleHref", () => {
   });
 
   test("keeps the authored link when the base is invalid", () => {
-    expect(resolveGuidedSampleHref("not a url", "test")).toBe("/play-rom?guide=test");
+    expect(resolveGuidedSampleHref("not a url", "test")).toBe("/play-rom?guide=play");
   });
 });
 

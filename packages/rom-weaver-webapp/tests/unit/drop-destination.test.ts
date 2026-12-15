@@ -5,9 +5,12 @@ import {
   isEmulatorSaveExportName,
   isUsableDropFile,
   planDropDestinations,
+  planConversionDestination,
   planDropRedirect,
+  planRoutedDrop,
   readDropEntries,
 } from "../../src/public/react/drop-destination.ts";
+import { GUIDE_CONVERSIONS, guideFilesFor } from "../../src/webapp/guide-conversion.ts";
 
 const counts = (...names: string[]) => countDropEntries(names.map((name) => ({ name })));
 const plan = (...names: string[]) => planDropDestinations(counts(...names));
@@ -168,6 +171,95 @@ describe("readDropEntries", () => {
       Promise.reject(new Error("unreadable")),
     );
     expect(planDropDestinations(countDropEntries(entries)).destinations).toEqual(["creator"]);
+  });
+});
+
+const file = (name: string, content = "x") => new File([content], name);
+const cue = (...tracks: string[]) =>
+  file(
+    "disc.cue",
+    tracks.map((track) => `FILE "${track}" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00`).join("\n"),
+  );
+
+describe("planConversionDestination", () => {
+  it.each([
+    ["CHD", [file("game.chd")], "extract"],
+    ["an RVZ", [file("a.RVZ")], "extract"],
+    ["a single ISO", [file("game.iso")], "compress"],
+    ["a cue with its track", [cue("Game (Track 1).bin"), file("game (track 1).BIN")], "compress"],
+    ["a cue with two tracks", [cue("t1.bin", "t2.bin"), file("t1.bin"), file("t2.bin")], "compress"],
+    ["a cue with a track from a subfolder name", [cue("tracks/t1.bin"), file("t1.bin")], "compress"],
+  ] as const)("sends %s to %s", async (_label, files, expected) => {
+    expect(await planConversionDestination(files)).toBe(expected);
+  });
+
+  it.each([
+    ["nothing", []],
+    ["a ROM", [file("game.sfc")]],
+    ["two ISOs", [file("a.iso"), file("b.iso")]],
+    ["two compressed discs, which Extract cannot open together", [file("a.chd"), file("b.rvz")]],
+    ["a CHD with an ISO", [file("a.chd"), file("b.iso")]],
+    ["a cue missing its track", [cue("t1.bin", "t2.bin"), file("t1.bin")]],
+    ["a cue with an unrelated extra file", [cue("t1.bin"), file("t1.bin"), file("other.bin")]],
+    ["a cue naming no files", [file("empty.cue", "REM nothing"), file("t1.bin")]],
+    ["two cue sheets", [cue("t1.bin"), cue("t1.bin"), file("t1.bin")]],
+    ["a lone track", [file("t1.bin")]],
+  ])("does not convert %s", async (_label, files) => {
+    expect(await planConversionDestination(files)).toBeNull();
+  });
+});
+
+describe("planRoutedDrop", () => {
+  it("opens the guide's tool without asking when the drop converts there", async () => {
+    const routed = await planRoutedDrop([file("game.chd")], "extract");
+    expect(routed.openView).toBe("extract");
+  });
+
+  it("keeps a drop that converts elsewhere as a question carrying the Convert choice", async () => {
+    const routed = await planRoutedDrop([file("game.iso")], "extract");
+    expect(routed).toMatchObject({ conversion: "compress", hasDestination: true, openView: null });
+  });
+
+  it("asks on the landing page for a disc that could also be patched or played", async () => {
+    const routed = await planRoutedDrop([file("game.chd")]);
+    expect(routed).toMatchObject({ conversion: "extract", openView: null });
+  });
+
+  it("opens a tool guide's tool for any file, and a conversion guide's only for the files it converts", async () => {
+    const trim = guideFilesFor(GUIDE_CONVERSIONS["docs/trim-roms-browser"]);
+    expect((await planRoutedDrop([file("game.nds")], "trim", trim)).openView).toBe("trim");
+    expect((await planRoutedDrop([file("fix.ips")], "trim", trim)).openView).toBe("trim");
+    expect((await planRoutedDrop([file("game.nds"), file("other.gba")], "trim", trim)).openView).not.toBe("trim");
+    const identify = guideFilesFor(GUIDE_CONVERSIONS["docs/identify-roms-browser"]);
+    expect((await planRoutedDrop([file("a.sfc"), file("notes.txt")], "identify", identify)).openView).toBe("identify");
+    const extract = guideFilesFor(GUIDE_CONVERSIONS["docs/extract-files-browser"]);
+    const nfsSet = [file("hif_000000.nfs"), file("hif_000001.nfs"), file("htk.bin")];
+    expect((await planRoutedDrop(nfsSet, "extract", extract)).openView).toBe("extract");
+    const z3ds = guideFilesFor(GUIDE_CONVERSIONS["docs/convert-to-z3ds"]);
+    expect((await planRoutedDrop([file("game.3ds")], "compress", z3ds)).openView).toBe("compress");
+    expect((await planRoutedDrop([file("game.sfc")], "compress", z3ds)).openView).not.toBe("compress");
+  });
+
+  it("keeps an ISO guide for Compress from taking a cue sheet", async () => {
+    const rvz = guideFilesFor(GUIDE_CONVERSIONS["docs/convert-to-rvz"]);
+    expect((await planRoutedDrop([file("game.iso")], "compress", rvz)).openView).toBe("compress");
+    const cueDisc = [cue("t1.bin"), file("t1.bin")];
+    expect(await planConversionDestination(cueDisc)).toBe("compress");
+    expect((await planRoutedDrop(cueDisc, "compress", rvz)).openView).not.toBe("compress");
+  });
+
+  it("opens Compress for a lone .bin track dropped on the Compress guide only", async () => {
+    expect((await planRoutedDrop([file("t1.bin")], "compress")).openView).toBe("compress");
+    expect((await planRoutedDrop([file("t1.bin")])).openView).not.toBe("compress");
+    expect((await planRoutedDrop([file("t1.bin")], "extract")).openView).not.toBe("compress");
+    expect((await planRoutedDrop([file("T1.BIN"), file("t2.bin")], "compress")).openView).toBe("compress");
+    expect((await planRoutedDrop([file("disc.cue")], "compress")).openView).toBe("compress");
+    expect((await planRoutedDrop([file("t1.bin"), file("a.sfc")], "compress")).openView).not.toBe("compress");
+  });
+
+  it("still opens a lone ordinary ROM's only destination directly", async () => {
+    const routed = await planRoutedDrop([file("a.sfc"), file("b.sfc"), file("c.sfc")]);
+    expect(routed).toMatchObject({ conversion: null, openView: "creator" });
   });
 });
 

@@ -3,7 +3,13 @@ import { Fragment } from "react";
 import { resolveGuidedSampleHref } from "../../public/react/guided-sample-start.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { RELATED_LINKS } from "../related-links.ts";
-import { appendCreatorMode, appPathHref, ALPHA_WORKFLOW_VIEWS, VIEW_TO_ROUTE_SLUG } from "../app-routes.ts";
+import {
+  appendCreatorMode,
+  appendRequestedOutput,
+  appPathHref,
+  ALPHA_WORKFLOW_VIEWS,
+  VIEW_TO_ROUTE_SLUG,
+} from "../app-routes.ts";
 import { useAppBaseUrl } from "../use-app-base-url.ts";
 
 const DocsToolLinks = ({ slug }: { slug: string }) => {
@@ -13,7 +19,7 @@ const DocsToolLinks = ({ slug }: { slug: string }) => {
   if (tools.length === 0) return null;
   const label = localizer.message("ui.docs.tools");
   return (
-    <nav aria-label={label} className="related-strip docs-tools">
+    <nav aria-label={label} className="related-strip docs-tools" lang={localizer.locale}>
       <span className="related-hint">{label}</span>
       <ul>
         {tools.map((tool) => {
@@ -24,9 +30,9 @@ const DocsToolLinks = ({ slug }: { slug: string }) => {
               <li data-alpha={alpha}>
                 <a
                   className="btn ghost docs-tool"
-                  href={appendCreatorMode(
-                    appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl),
-                    tool.mode,
+                  href={appendRequestedOutput(
+                    appendCreatorMode(appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl), tool.mode),
+                    tool.output,
                   )}
                 >
                   {localizer.message(tool.labelId)}
