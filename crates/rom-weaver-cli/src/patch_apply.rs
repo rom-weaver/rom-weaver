@@ -3813,16 +3813,28 @@ impl CliApp {
         self.discover_patch_apply_sidecars(input, select, no_ignore, context)
     }
 
+    fn patch_apply_dry_run_source_is_unresolved(&self, args: &PatchApplyCommand) -> bool {
+        let input = args.input.as_path();
+        // With --no-extract the archive is the ROM itself, so no member is chosen later.
+        (!args.no_extract && self.containers.probe(input).is_some())
+            || input
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| {
+                    ext.eq_ignore_ascii_case("cue") || ext.eq_ignore_ascii_case("gdi")
+                })
+    }
+
     /// Validate the `--dry-run` preconditions, then plan the apply without
-    /// writing bytes. The output path MUST be given: with no bytes written
-    /// there is no archive member to infer it from.
+    /// writing bytes. An archive or disc input MUST pass `--output` because no
+    /// member is selected yet; a plain file infers its sibling output path.
     fn run_patch_apply_dry_run(
         &self,
         args: &PatchApplyCommand,
         compression_options: &PatchApplyCompressionOptions,
         probe_threads: Option<ThreadExecution>,
     ) -> OperationReport {
-        let Some(output) = args.output.as_deref() else {
+        if args.output.is_none() && self.patch_apply_dry_run_source_is_unresolved(args) {
             return OperationReport::failed(
                 OperationFamily::Patch,
                 None,
@@ -3830,6 +3842,24 @@ impl CliApp {
                 "--dry-run requires --output when the output path cannot be inferred before selecting an archive member".to_string(),
                 probe_threads,
             );
+        }
+        let (output, output_was_inferred) = match self.resolve_patch_apply_output_path(
+            args.output.clone(),
+            &args.input,
+            &args.input,
+            args.no_compress,
+            args.compress_format.as_deref(),
+        ) {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                return OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "validate",
+                    error,
+                    probe_threads,
+                );
+            }
         };
         for patch in &args.patches {
             if let Some(report) = self.require_readable_file(
@@ -3841,7 +3871,15 @@ impl CliApp {
                 return report;
             }
         }
-        self.patch_apply_dry_run(args, output, compression_options, probe_threads)
+        let mut compression_options = compression_options.clone();
+        let implicit_raw_output = output_was_inferred
+            && args.compress_format.is_none()
+            && args.compress_codec.is_empty()
+            && args.compress_level.is_none();
+        if implicit_raw_output {
+            compression_options.enabled = false;
+        }
+        self.patch_apply_dry_run(args, &output, &compression_options, probe_threads)
     }
 
     fn patch_apply_dry_run(
@@ -3858,14 +3896,7 @@ impl CliApp {
         let explicit_compression = compression_options.requested_format.is_some()
             || compression_options.codec.is_some()
             || compression_options.level_explicit;
-        // With --no-extract the archive is the ROM itself, so no member is chosen later.
-        let unresolved_source = (!args.no_extract && self.containers.probe(input).is_some())
-            || input
-                .extension()
-                .and_then(|ext| ext.to_str())
-                .is_some_and(|ext| {
-                    ext.eq_ignore_ascii_case("cue") || ext.eq_ignore_ascii_case("gdi")
-                });
+        let unresolved_source = self.patch_apply_dry_run_source_is_unresolved(args);
         if compression_options.enabled
             && !explicit_compression
             && unresolved_source

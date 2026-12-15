@@ -260,10 +260,88 @@ fn a_dry_run_fails_when_the_requested_container_format_is_unknown() {
 }
 
 #[test]
-fn patch_apply_dry_run_without_an_output_path_is_rejected() {
+fn patch_apply_dry_run_infers_plain_rom_output_and_matches_real_apply() {
     let temp = assert_fs::TempDir::new().expect("temp dir");
-    let input = temp.path().join("game.sfc");
+    let input = temp.path().join("secondary-source.bin");
     fs::write(&input, b"rom bytes").expect("rom fixture");
+    let patch = temp.path().join("fix.ips");
+    fs::write(&patch, ips_patch(&[(0, b"X")])).expect("patch fixture");
+
+    let mut dry_args = apply_command(&input, vec![patch.clone()]);
+    dry_args.dry_run = true;
+    let (dry_outcome, dry_terminal) = run_apply(dry_args);
+    assert_eq!(
+        dry_outcome.status,
+        OperationStatus::Succeeded,
+        "{}",
+        dry_terminal.label
+    );
+    let expected_first = input.with_file_name("secondary-source-patched.bin");
+    let dry_details = dry_terminal
+        .details
+        .as_ref()
+        .and_then(Value::as_object)
+        .expect("plan details");
+    assert_eq!(
+        dry_details.get("output"),
+        Some(&json!(expected_first.display().to_string()))
+    );
+    assert_eq!(dry_details.get("format"), Some(&json!("raw")));
+    assert!(!expected_first.exists());
+
+    let (real_outcome, real_terminal) = run_apply(apply_command(&input, vec![patch.clone()]));
+    assert_eq!(
+        real_outcome.status,
+        OperationStatus::Succeeded,
+        "{}",
+        real_terminal.label
+    );
+    assert!(expected_first.exists());
+    assert_eq!(
+        fs::read(&expected_first).expect("first output"),
+        b"Xom bytes"
+    );
+
+    let mut second_dry_args = apply_command(&input, vec![patch.clone()]);
+    second_dry_args.dry_run = true;
+    let (second_dry_outcome, second_dry_terminal) = run_apply(second_dry_args);
+    assert_eq!(
+        second_dry_outcome.status,
+        OperationStatus::Succeeded,
+        "{}",
+        second_dry_terminal.label
+    );
+    let expected_second = input.with_file_name("secondary-source-patched-1.bin");
+    let second_dry_details = second_dry_terminal
+        .details
+        .as_ref()
+        .and_then(Value::as_object)
+        .expect("plan details");
+    assert_eq!(
+        second_dry_details.get("output"),
+        Some(&json!(expected_second.display().to_string()))
+    );
+    assert!(!expected_second.exists());
+
+    let (second_real_outcome, second_real_terminal) = run_apply(apply_command(&input, vec![patch]));
+    assert_eq!(
+        second_real_outcome.status,
+        OperationStatus::Succeeded,
+        "{}",
+        second_real_terminal.label
+    );
+    assert!(expected_second.exists());
+}
+
+#[test]
+fn patch_apply_dry_run_without_an_output_path_is_rejected_for_archives() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let input = temp.path().join("disc.cue");
+    fs::write(
+        &input,
+        b"FILE \"track.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+    )
+    .expect("cue fixture");
     let patch = temp.path().join("fix.ips");
     fs::write(&patch, ips_patch(&[(0, b"X")])).expect("patch fixture");
     let mut args = apply_command(&input, vec![patch]);
