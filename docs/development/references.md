@@ -79,7 +79,7 @@ This page lists the format specifications and implementations used to check rom-
 - HDiffPatch (`libHDiffPatch/HPatch/patch.c`; no separate specification exists): <https://github.com/sisong/HDiffPatch>
 - Universal Dreamcast Patcher (the `.dcp` reference; GPL-3.0, study only - do not copy): <https://github.com/DerekPascarella/UniversalDreamcastPatcher>
   - GD-ROM ISO9660 build/extract (DiscUtilsGD, MIT) used by it and by `buildgdi`: <https://github.com/Sappharad/GDIbuilder>
-- CD-ROM EDC/ECC reference (Neill Corlett's ECM algorithm; basis for the `mode1` re-encoder): widely mirrored as `ecm.c`/`unecm.c` (ECMA-130 P/Q Reed-Solomon product code over GF(2⁸), primitive poly `0x11D`, EDC poly `0x8001801B`).
+- CD-ROM EDC/ECC reference and ECM format (Neill Corlett's ECM; basis for `rom-weaver-containers`' `cd_sector` module, used by the `mode1` re-encoder and the `.ecm` decoder): ECM 1.03 is hosted at [ecm-tools](https://github.com/alucryd/ecm-tools) and widely mirrored as `ecm.c`/`unecm.c` (ECMA-130 P/Q Reed-Solomon product code over GF(2⁸), primitive poly `0x11D`, EDC poly `0x8001801B`).
 
 ### In-repository (`rom-weaver`) implementations
 

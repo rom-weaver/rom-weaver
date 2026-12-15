@@ -16,6 +16,7 @@ import { createServer as createViteServer } from "vite";
 import { matchPagesHeaders, parsePagesHeaders } from "./pages-headers.mjs";
 import { generateIconAssets } from "./generated-icon-assets.mjs";
 import { discoveryResponse } from "../src/webapp/mcp-server.mjs";
+import { DISCOVERY_ROUTES } from "../functions/discovery-routes.js";
 
 // An unset channel builds as production (see resolveAppChannel in
 // scripts/vite-config/channel.mjs), which is right for the release artifacts and for anyone
@@ -34,13 +35,7 @@ const BIND_HOST = "0.0.0.0";
 const DEFAULT_DEV_PORT = 5173;
 const DEFAULT_PREVIEW_PORT = 4173;
 const E2E_CORPUS_PREFIX = "/__rom_weaver_corpus__/";
-// Mirrors the GET Functions under `functions/.well-known` and `functions/mcp`.
-const PREVIEW_DISCOVERY_ROUTES = new Map([
-  ["/.well-known/ard.json", "catalog"],
-  ["/.well-known/ai-catalog.json", "catalog"],
-  ["/.well-known/mcp/server-card.json", "legacy"],
-  ["/mcp/server-card", "card"],
-]);
+const PREVIEW_DISCOVERY_ROUTES = new Map(DISCOVERY_ROUTES.map(({ path: routePath, kind }) => [routePath, kind]));
 const CERT_VALID_DAYS = parseInt(process.env.DEV_CERT_DAYS || "30", 10);
 const DYNAMIC_BROTLI_MAX_BYTES = 256 * 1024;
 const DYNAMIC_BROTLI_TYPES = new Set([".css", ".html", ".js", ".json", ".mjs", ".svg"]);

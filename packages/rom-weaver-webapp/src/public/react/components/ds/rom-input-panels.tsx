@@ -30,6 +30,8 @@ type RomInputInfoPanelProps = {
   lead?: ReactNode;
   onToggle?: (open: boolean) => void;
   open?: boolean;
+  /** With `open` unset, open the Checks drawer only in the Detailed view. */
+  openFollowsView?: boolean;
   pending?: ChecksumPendingGroup[];
   progress?: SourceInfoProgress | null;
   timing?: ReactNode;
@@ -98,7 +100,20 @@ const RomInputPanels = ({
   const renderInfo = () => {
     if (isDisc)
       return <DiscTracksPanel integrated lead={checksLead} summary={summary} timing={info.timing} tracks={tracks} />;
-    if (showInfo) return <SourceInfoList {...info} integrated lead={checksLead} summary={summary} />;
+    if (showInfo) {
+      const { openFollowsView, ...sourceInfo } = info;
+      const openByView = detailedViewEnabled || conditionNote !== null;
+      const open = sourceInfo.open ?? (openFollowsView ? openByView : undefined);
+      return (
+        <SourceInfoList
+          {...sourceInfo}
+          {...(open === undefined ? {} : { open })}
+          integrated
+          lead={checksLead}
+          summary={summary}
+        />
+      );
+    }
     return null;
   };
   // Shared card drawer order: the disc index sheets, then the single Checks

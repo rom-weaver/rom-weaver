@@ -95,6 +95,8 @@
     "docs/man/rom-weaver-setup.1",
     "docs/man/rom-weaver-test.1",
     "docs/man/rom-weaver-tools.1",
+    "docs/man/rom-weaver-tools-lpl.1",
+    "docs/man/rom-weaver-tools-msu1.1",
     "docs/man/rom-weaver-tools-ppf-undo.1",
     "docs/man/rom-weaver-trim.1",
     "docs/man/rom-weaver-weave.1",
@@ -160,10 +162,10 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "doctoc": "2.5.0",
-    "lefthook": "2.3.1",
+    "lefthook": "2.3.2",
     "markdownlint-cli2": "0.24.2",
-    "oxlint": "1.96.0",
+    "oxlint": "1.97.0",
     "smol-toml": "1.9.1",
-    "tar": "8.1.4"
+    "tar": "8.1.7"
   }
 }

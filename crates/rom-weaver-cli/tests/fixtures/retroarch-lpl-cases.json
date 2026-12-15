@@ -1,0 +1,223 @@
+{
+  "header": {
+    "version": "1.5",
+    "default_core_path": "",
+    "default_core_name": "",
+    "label_display_mode": 0,
+    "right_thumbnail_mode": 0,
+    "left_thumbnail_mode": 0,
+    "thumbnail_match_mode": 0,
+    "sort_mode": 0
+  },
+  "devicePaths": [
+    {
+      "prefix": "/storage/roms/snes",
+      "fileName": "Super Mario World (USA).sfc",
+      "path": "/storage/roms/snes/Super Mario World (USA).sfc"
+    },
+    { "prefix": "/storage/roms/snes/", "fileName": "a.sfc", "path": "/storage/roms/snes/a.sfc" },
+    { "prefix": "  /mnt/sd card/roms  ", "fileName": "b c.gba", "path": "/mnt/sd card/roms/b c.gba" },
+    { "prefix": "C:\\RetroArch\\roms", "fileName": "x.nes", "path": "C:\\RetroArch\\roms\\x.nes" },
+    { "prefix": "C:\\RetroArch\\roms\\", "fileName": "x.nes", "path": "C:\\RetroArch\\roms\\x.nes" },
+    { "prefix": "C:/RetroArch/roms", "fileName": "x.nes", "path": "C:/RetroArch/roms/x.nes" },
+    { "prefix": "~/roms", "fileName": "Game v1.2 (#2).sfc", "path": "~/roms/Game v1.2 (#2).sfc" }
+  ],
+  "dbNames": [
+    {
+      "name": "Nintendo - Super Nintendo Entertainment System",
+      "dbName": "Nintendo - Super Nintendo Entertainment System.lpl"
+    },
+    { "name": "Sega - Mega Drive - Genesis.lpl", "dbName": "Sega - Mega Drive - Genesis.lpl" },
+    { "name": " Atari - 2600.LPL ", "dbName": "Atari - 2600.LPL" },
+    { "name": "Pokémon Hacks", "dbName": "Pokémon Hacks.lpl" },
+    { "name": "", "dbName": null },
+    { "name": "   ", "dbName": null },
+    { "name": "..", "dbName": null },
+    { "name": "Nintendo/SNES", "dbName": null },
+    { "name": "Nintendo\\SNES", "dbName": null },
+    { "name": "tab\tname", "dbName": null }
+  ],
+  "playlists": [
+    {
+      "name": "names each game after its one title, with its CRC32 in capitals",
+      "dbName": "Nintendo - Super Nintendo Entertainment System.lpl",
+      "allowUnidentified": false,
+      "files": [
+        {
+          "input": "smw.sfc",
+          "path": "/roms/smw.sfc",
+          "roms": [{ "crc32": "b19ed489", "titles": ["Super Mario World (USA)"] }]
+        },
+        {
+          "input": "zelda.zip",
+          "path": "/roms/zelda.zip",
+          "roms": [
+            {
+              "crc32": "777AAC2F",
+              "titles": [
+                "Legend of Zelda, The - A Link to the Past (USA)",
+                "Legend of Zelda, The - A Link to the Past (USA)"
+              ]
+            }
+          ]
+        },
+        {
+          "input": "nocrc.sfc",
+          "path": "/roms/nocrc.sfc",
+          "roms": [{ "crc32": null, "titles": ["F-Zero (USA)"] }]
+        }
+      ],
+      "expected": {
+        "items": [
+          {
+            "path": "/roms/smw.sfc",
+            "label": "Super Mario World (USA)",
+            "core_path": "DETECT",
+            "core_name": "DETECT",
+            "crc32": "B19ED489|crc",
+            "db_name": "Nintendo - Super Nintendo Entertainment System.lpl"
+          },
+          {
+            "path": "/roms/zelda.zip",
+            "label": "Legend of Zelda, The - A Link to the Past (USA)",
+            "core_path": "DETECT",
+            "core_name": "DETECT",
+            "crc32": "777AAC2F|crc",
+            "db_name": "Nintendo - Super Nintendo Entertainment System.lpl"
+          },
+          {
+            "path": "/roms/nocrc.sfc",
+            "label": "F-Zero (USA)",
+            "core_path": "DETECT",
+            "core_name": "DETECT",
+            "crc32": "00000000|crc",
+            "db_name": "Nintendo - Super Nintendo Entertainment System.lpl"
+          }
+        ],
+        "unidentified": []
+      }
+    },
+    {
+      "name": "stops on a file without exactly one ROM and one title",
+      "dbName": "Test.lpl",
+      "allowUnidentified": false,
+      "files": [
+        {
+          "input": "named.gba",
+          "path": "/roms/named.gba",
+          "roms": [{ "crc32": "11111111", "titles": ["Named (World)"] }]
+        },
+        {
+          "input": "homebrew.gba",
+          "path": "/roms/homebrew.gba",
+          "roms": [{ "crc32": "0badf00d", "titles": [] }]
+        },
+        {
+          "input": "twins.gba",
+          "path": "/roms/twins.gba",
+          "roms": [{ "crc32": "22222222", "titles": ["Twin A (USA)", "Twin B (Europe)"] }]
+        },
+        {
+          "input": "pack.zip",
+          "path": "/roms/pack.zip",
+          "roms": [
+            { "crc32": "33333333", "titles": ["One (USA)"] },
+            { "crc32": "44444444", "titles": ["Two (USA)"] }
+          ]
+        },
+        { "input": "Game.cue", "path": "/roms/Game.cue", "roms": [] }
+      ],
+      "expected": {
+        "error": "unidentified",
+        "files": ["homebrew.gba", "twins.gba", "pack.zip", "Game.cue"]
+      }
+    },
+    {
+      "name": "lists unidentified files under their file names when allowed",
+      "dbName": "Test.lpl",
+      "allowUnidentified": true,
+      "files": [
+        {
+          "input": "homebrew v1.2.gba",
+          "path": "/roms/homebrew v1.2.gba",
+          "roms": [{ "crc32": "0badf00d", "titles": [] }]
+        },
+        {
+          "input": "pack.sfc.zip",
+          "path": "/roms/pack.sfc.zip",
+          "roms": [
+            { "crc32": "33333333", "titles": ["One (USA)"] },
+            { "crc32": "44444444", "titles": ["Two (USA)"] }
+          ]
+        },
+        { "input": "Game.", "path": "/roms/Game.", "roms": [] },
+        { "input": ".hidden", "path": "/roms/.hidden", "roms": [] },
+        { "input": "README", "path": "/roms/README", "roms": [] }
+      ],
+      "expected": {
+        "items": [
+          {
+            "path": "/roms/homebrew v1.2.gba",
+            "label": "homebrew v1.2",
+            "core_path": "DETECT",
+            "core_name": "DETECT",
+            "crc32": "0BADF00D|crc",
+            "db_name": "Test.lpl"
+          },
+          {
+            "path": "/roms/pack.sfc.zip",
+            "label": "pack.sfc",
+            "core_path": "DETECT",
+            "core_name": "DETECT",
+            "crc32": "00000000|crc",
+            "db_name": "Test.lpl"
+          },
+          {
+            "path": "/roms/Game.",
+            "label": "Game",
+            "core_path": "DETECT",
+            "core_name": "DETECT",
+            "crc32": "00000000|crc",
+            "db_name": "Test.lpl"
+          },
+          {
+            "path": "/roms/.hidden",
+            "label": ".hidden",
+            "core_path": "DETECT",
+            "core_name": "DETECT",
+            "crc32": "00000000|crc",
+            "db_name": "Test.lpl"
+          },
+          {
+            "path": "/roms/README",
+            "label": "README",
+            "core_path": "DETECT",
+            "core_name": "DETECT",
+            "crc32": "00000000|crc",
+            "db_name": "Test.lpl"
+          }
+        ],
+        "unidentified": ["homebrew v1.2.gba", "pack.sfc.zip", "Game.", ".hidden", "README"]
+      }
+    },
+    {
+      "name": "refuses two files with one path before naming anything",
+      "dbName": "Test.lpl",
+      "allowUnidentified": false,
+      "files": [
+        {
+          "input": "usa/game.gba",
+          "path": "/roms/game.gba",
+          "roms": [{ "crc32": "11111111", "titles": ["Game (USA)"] }]
+        },
+        { "input": "unknown.gba", "path": "/roms/unknown.gba", "roms": [] },
+        {
+          "input": "europe/game.gba",
+          "path": "/roms/game.gba",
+          "roms": [{ "crc32": "22222222", "titles": ["Game (Europe)"] }]
+        }
+      ],
+      "expected": { "error": "duplicate", "path": "/roms/game.gba" }
+    }
+  ]
+}

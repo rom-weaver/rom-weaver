@@ -11,7 +11,9 @@ import {
   appPathHref,
   matchAppRoute,
   readCreatorModeFromSearch,
+  appendRequestedOutput,
   removeCreatorModeFromSearch,
+  removeRequestedOutputFromSearch,
 } from "../../src/webapp/app-routes.ts";
 
 const appBase = vi.hoisted(() => ({ path: "/" }));
@@ -250,6 +252,9 @@ describe("Create mode requests", () => {
     expect(removeCreatorModeFromSearch("?mode=rom&weave=/weaves/a.zip")).toBe("weave=/weaves/a.zip");
     expect(removeCreatorModeFromSearch("?guide=create&mode&modes=1")).toBe("guide=create&modes=1");
     expect(removeCreatorModeFromSearch("?mode=cheats")).toBe("");
+    expect(removeRequestedOutputFromSearch("?output=chd&mode=rom")).toBe("mode=rom");
+    expect(appendRequestedOutput("/compress-files", "chd")).toBe("/compress-files?output=chd");
+    expect(appendRequestedOutput("/create-rom-patch?mode=rom", "chd")).toBe("/create-rom-patch?mode=rom&output=chd");
   });
 });
 

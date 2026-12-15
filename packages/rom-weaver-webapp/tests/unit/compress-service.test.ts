@@ -6,6 +6,7 @@ import {
   ContainerInputRejectedError,
   extractCompressEntries,
   getCompressFormats,
+  getDefaultCompressFormat,
   isOpenableCompressInput,
   listCompressInput,
   validateCompressInputs,
@@ -632,4 +633,63 @@ it("offers and creates CHD only for a complete GDI group", async () => {
       },
     }),
   );
+});
+
+describe("getDefaultCompressFormat", () => {
+  const probeRuntime = (result: Record<string, unknown>) => async () =>
+    ({
+      compression: { probe: vi.fn(async () => result) },
+    }) as unknown as WorkflowRuntime;
+
+  it.each([
+    {
+      label: "disc ISO via engine probe",
+      files: [file("disc.iso", new Uint8Array(2048))],
+      probe: { chdCreateMode: "dvd", recommendedFormat: "chd" },
+      expected: "chd",
+    },
+    {
+      label: "GameCube/Wii ISO via engine verdict",
+      files: [file("game.iso", new Uint8Array(2048))],
+      probe: { recommendedFormat: "rvz" },
+      expected: "rvz",
+    },
+    {
+      label: "Xbox ISO",
+      files: [file("xbox.iso", new Uint8Array(2048))],
+      probe: { platform: "Xbox" },
+      expected: "zip",
+    },
+    {
+      label: "complete CUE sheet",
+      files: [
+        file("disc.cue", 'FILE "track01.bin" BINARY\n  TRACK 01 MODE1/2352\n'),
+        file("track01.bin", new Uint8Array(2352)),
+      ],
+      expected: "chd",
+    },
+    {
+      label: "incomplete CUE sheet",
+      files: [file("disc.cue", 'FILE "missing.bin" BINARY\n  TRACK 01 MODE1/2352\n')],
+      expected: "zip",
+    },
+    { label: "3DS ROM", files: [file("game.3ds", new Uint8Array(64))], expected: "z3ds" },
+    { label: "GameCube GCM", files: [file("game.gcm", new Uint8Array(2048))], expected: "rvz" },
+    {
+      label: "CD BIN with engine evidence",
+      files: [file("track.bin", new Uint8Array(2352))],
+      probe: { discFormat: "CD" },
+      expected: "chd",
+    },
+    { label: "cartridge BIN without disc evidence", files: [file("cart.bin", new Uint8Array(2352))], expected: "zip" },
+    { label: "plain ROM", files: [file("game.sfc")], expected: "zip" },
+  ])("defaults $label to $expected when special formats are allowed", async ({ files, probe, expected }) => {
+    const validated = await validateCompressInputs(files, probe ? probeRuntime(probe) : undefined);
+    expect(getDefaultCompressFormat(validated, { allowSpecial: true, fallback: "zip" })).toBe(expected);
+  });
+
+  it("uses the archive fallback when special formats are disallowed", async () => {
+    const validated = await validateCompressInputs([file("disc.iso", new Uint8Array(2048))]);
+    expect(getDefaultCompressFormat(validated, { allowSpecial: false, fallback: "7z" })).toBe("7z");
+  });
 });

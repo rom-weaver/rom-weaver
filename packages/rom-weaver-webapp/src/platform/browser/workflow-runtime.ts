@@ -71,17 +71,20 @@ const logger = createLogger("weave-parse");
 
 const stageWeaveCreateInputs = async ({
   weaveRom,
+  msu1Files,
+  signal,
+  staged,
   logLevel,
   onLog,
   patches,
   rom,
   workerIo,
-}: Pick<BrowserWeaveCreateInput, "weaveRom" | "patches" | "rom"> & {
+}: Pick<BrowserWeaveCreateInput, "weaveRom" | "patches" | "rom" | "msu1Files" | "signal"> & {
+  staged: Array<{ cleanup: () => Promise<void> }>;
   logLevel: BrowserWeaveCreateInput["logLevel"];
   onLog: BrowserWeaveCreateInput["onLog"];
   workerIo: RuntimeWorkerIo;
 }) => {
-  const staged: Array<Awaited<ReturnType<RuntimeWorkerIo["stageSource"]>>> = [];
   const pathPrefixRoot = `weave-create-${createVfsPathId()}`;
   const stage = async (
     source: { source: unknown; fileName?: string },
@@ -105,12 +108,21 @@ const stageWeaveCreateInputs = async ({
   for (const [index, patch] of patches.entries()) {
     patchPaths.push(await stage(patch, `weave-patch-${index + 1}`, patch.fileName || `patch-${index + 1}.bin`));
   }
+  const msu1Paths: string[] = [];
+  if (msu1Files?.length) {
+    const { openMsu1Files } = await import("./browser-msu1-api.ts");
+    const opened = await openMsu1Files({ files: msu1Files, logLevel, signal });
+    staged.push({ cleanup: opened.dispose });
+    for (const [index, file] of opened.sources.entries()) {
+      msu1Paths.push(await stage({ source: file }, `msu1-${index}`, file.name));
+    }
+  }
   return {
     weaveRomPath,
-    inputPaths: [...(romPath ? [romPath] : []), ...(weaveRomPath ? [weaveRomPath] : []), ...patchPaths],
+    inputPaths: [...(romPath ? [romPath] : []), ...(weaveRomPath ? [weaveRomPath] : []), ...patchPaths, ...msu1Paths],
+    msu1Paths,
     patchPaths,
     romPath,
-    staged,
   };
 };
 
@@ -495,18 +507,26 @@ const createBrowserWeaveRuntime = (
   workerIo: RuntimeWorkerIo,
   jsonFileName: string = ROM_WEAVER_WEAVE_FILE_NAMES.weave,
 ): NonNullable<WorkflowRuntime["weave"]> => ({
-  create: async ({ rom, weaveRom, patches, weaveFileName, logLevel, onLog, onProgress, signal, ...options }) => {
+  create: async ({
+    rom,
+    weaveRom,
+    msu1Files,
+    patches,
+    weaveFileName,
+    logLevel,
+    onLog,
+    onProgress,
+    signal,
+    ...options
+  }) => {
     const staged: Array<{ cleanup: () => Promise<void> }> = [];
     const createdOutputs: Array<{ dispose: () => Promise<void> }> = [];
     const outputScope = createRomWeaverOutputScope();
     try {
-      const {
-        weaveRomPath,
-        inputPaths,
-        patchPaths,
-        romPath,
-        staged: stagedInputs,
-      } = await stageWeaveCreateInputs({
+      const { weaveRomPath, inputPaths, patchPaths, romPath, msu1Paths } = await stageWeaveCreateInputs({
+        staged,
+        signal,
+        msu1Files,
         weaveRom,
         logLevel,
         onLog,
@@ -514,7 +534,6 @@ const createBrowserWeaveRuntime = (
         rom,
         workerIo,
       });
-      staged.push(...stagedInputs);
       const outputPath = outputScope.selectOutputPath("", jsonFileName, inputPaths);
       // The weave name comes from the caller (its extension picks the archive
       // format); only its base name is honored so it stays inside the mount.
@@ -529,6 +548,7 @@ const createBrowserWeaveRuntime = (
           ...options,
           weavePath,
           weaveRomPath,
+          msu1Paths,
           knownInputPaths: inputPaths,
           logLevel,
           outputPath,
@@ -618,6 +638,9 @@ const createBrowserWeaveRuntime = (
       if (result.romSource?.kind === "extracted") extractedPaths.add(result.romSource.extractedPath);
       for (const patchSource of result.patchSources) {
         if (patchSource.source.kind === "extracted") extractedPaths.add(patchSource.source.extractedPath);
+      }
+      for (const source of result.msu1Sources ?? []) {
+        if (source.kind === "extracted") extractedPaths.add(source.extractedPath);
       }
       const extractedFiles = new Map<string, File>();
       const remainingPaths = new Set(extractedPaths);

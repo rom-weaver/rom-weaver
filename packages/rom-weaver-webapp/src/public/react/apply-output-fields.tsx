@@ -50,6 +50,7 @@ export type WeaveToolsState = {
 };
 
 export type WeaveExportState = {
+  msu1?: { included: boolean; setIncluded: (include: boolean) => void };
   weaveRom: boolean;
   /** Why export waits on the user (a malformed checks draft), shown beside the action. */
   blockedReason?: string;
@@ -312,6 +313,7 @@ export const ApplyOutputAction = ({
   controllers,
   disabledPatchCount,
   emulatorCore,
+  msu1Files,
   emulatorFileName,
   emulatorPlatform,
   emulatorOutput,
@@ -332,6 +334,7 @@ export const ApplyOutputAction = ({
   controllers: { output: PatcherOutputController };
   disabledPatchCount: number;
   emulatorCore?: string;
+  msu1Files?: File[];
   emulatorFileName?: string;
   emulatorPlatform?: string;
   emulatorOutput?: BrowserApplyResult["output"] | null;
@@ -373,6 +376,7 @@ export const ApplyOutputAction = ({
         totalTime={applyTotalTime || undefined}
       />
       <EmulatorJsAction
+        msu1Files={msu1Files}
         core={emulatorCore}
         fileName={emulatorFileName}
         onSelectView={onSelectView}
@@ -460,6 +464,18 @@ const WeaveOutputFields = ({
           <span>{localizer.message("ui.weaveExport.includeRom")}</span>
         </label>
       </div>
+      {weaveExport.msu1 ? (
+        <label className="checkrow">
+          <input
+            id="rom-weaver-weave-export-msu1"
+            type="checkbox"
+            checked={weaveExport.msu1.included}
+            disabled={weaveExport.busy}
+            onChange={(event) => weaveExport.msu1?.setIncluded(event.currentTarget.checked)}
+          />
+          <span>{localizer.message("ui.weaveExport.includeMsu1")}</span>
+        </label>
+      ) : null}
       {weaveExport.weaveRom ? (
         <div className="weave-rom-warning">
           <Notice level="warn">{localizer.message("ui.weaveExport.romDistributionWarning")}</Notice>

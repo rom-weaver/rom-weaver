@@ -439,8 +439,9 @@
   border: 0;
 }
 .rw-app .guide-group-label {
-  padding: 0;
-  margin: var(--sp-l) 8px var(--sp-xs);
+  /* A legend ignores its own top margin, so the gap above is padding. */
+  padding: var(--sp-l) 0 0;
+  margin: 0 8px var(--sp-xs);
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--ink-3);
@@ -874,14 +875,6 @@
   flex: none;
   gap: 0;
   align-items: center;
-}
-.rw-app .phone-project-tools {
-  display: contents;
-}
-.rw-app .shell-head-tools > .tool-separator {
-  align-self: center;
-  block-size: 24px;
-  background: var(--seam-strong);
 }
 /* Project links stay left of the separator; browser status and controls stay
    together on its right in both layouts. */
@@ -1355,6 +1348,8 @@
   max-block-size: calc(100dvh - var(--sheet-floor));
   background: var(--plate);
   border-block-start: 1px solid var(--seam-strong);
+  border-start-start-radius: var(--r-l);
+  border-start-end-radius: var(--r-l);
 }
 .rw-app .menu-sheet[hidden] {
   display: none;
@@ -1436,13 +1431,26 @@
 .rw-app #menu-sheet .nav-row-short {
   display: block;
 }
-/* A solid tag on the icon's top-right corner, ringed in the sheet's colour to
+/* Theme and Accent are grid tiles, so they stack icon over label like the others. */
+.rw-app #menu-sheet .nav-tool-anchor .tool.nav-tool {
+  display: flex;
+}
+.rw-app #menu-sheet .nav-tool-anchor .tool.nav-tool svg {
+  inline-size: 24px;
+  block-size: 24px;
+}
+.rw-app #menu-sheet .nav-tool-anchor .accent-tool-dot {
+  inset-block-start: 21px;
+  inset-inline-start: calc(50% + 4px);
+}
+/* A solid tag on the tile's top-right corner, ringed in the sheet's colour to
    keep its text clear of the icon. */
 .rw-app #menu-sheet .nav-alpha,
 .rw-app #menu-sheet .nav-beta {
   position: absolute;
   inset-block-start: 1px;
-  inset-inline-start: calc(50% + 3px);
+  inset-inline-start: auto;
+  inset-inline-end: 0;
   padding: 1px 4px;
   margin: 0;
   font-size: 0.5rem;
@@ -1578,34 +1586,8 @@
     display: block;
   }
   @media (max-width: 449px) {
-    .rw-app .shell-head-tools {
-      gap: 0;
-    }
     .rw-app .brand-word {
       font-size: 1.2rem;
-    }
-    .rw-app .shell-head-tools > .tool-separator {
-      margin-inline: 2px;
-    }
-  }
-  @media (max-width: 599px) {
-    .rw-app .shell-head-tools .tool {
-      width: 32px;
-      height: 44px;
-    }
-  }
-  @media (max-width: 449px) {
-    .rw-app .shell-head-tools .tool {
-      width: 28px;
-    }
-  }
-  @media (min-width: 400px) and (max-width: 599px) {
-    .rw-app .shell-head-tools {
-      gap: 2px;
-    }
-    .rw-app .shell-head-tools .tool {
-      width: 32px;
-      height: 40px;
     }
   }
   @media (max-width: 389px) {
@@ -1618,9 +1600,6 @@
     }
     .rw-app .brand-mark {
       width: 32px;
-    }
-    .rw-app .shell-head-tools .tool {
-      width: 28px;
     }
   }
   @media (max-width: 359px) {
@@ -1635,9 +1614,6 @@
     }
     .rw-app .brand-word {
       font-size: 1.08rem;
-    }
-    .rw-app .shell-head-tools .tool {
-      width: 24px;
     }
   }
   /* The trailing pair would paint its tooltip past the window edge and give

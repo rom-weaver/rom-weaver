@@ -21,13 +21,16 @@ import {
   clearApplyEntries,
   dismissClosedGameNotice,
   disposeEntry,
+  finishMsu1Pack,
   getClosedGameName,
   getEmulatorSessionState,
   prepareEntry,
   releaseLargeEntries,
   releaseLargeEntriesOnRunStart,
+  removeMsu1Pack,
   restartCurrentGameWithSave,
   setCurrentGame,
+  setMsu1Files,
   type EmulatorSessionEntry,
 } from "../../src/public/react/emulator-session-store.ts";
 
@@ -87,6 +90,41 @@ describe("emulator session store", () => {
     disposeEntry("game");
 
     expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
+  });
+
+  it("keeps the attached pack when a replacement fails and rejects a late plan after removal", () => {
+    const sources = [new File(["data"], "game.msu")];
+    const dispose = vi.fn(async () => undefined);
+    const pack = {
+      sources,
+      dispose,
+      plan: {
+        name: "game",
+        pack_name: "game",
+        output: "/",
+        has_data_file: true,
+        missing_tracks: [],
+        bad_tracks: [],
+        ignored: [],
+        files: [{ source: "game.msu", name: "game.msu" }],
+      },
+    };
+    addEntry(entry({ core: "snes", fileName: "game.sfc" }));
+    setMsu1Files("game", sources);
+    expect(finishMsu1Pack("game", sources, pack)).toBe(true);
+
+    const replacement = [new File(["damaged"], "replacement.zip")];
+    setMsu1Files("game", replacement);
+    expect(finishMsu1Pack("game", replacement)).toBe(true);
+    expect(getEmulatorSessionState().entries[0].msu1Pack).toBe(pack);
+    expect(dispose).not.toHaveBeenCalled();
+
+    setMsu1Files("game", replacement);
+    removeMsu1Pack("game");
+    expect(finishMsu1Pack("game", replacement, pack)).toBe(false);
+    expect(getEmulatorSessionState().entries[0].msu1Pack).toBeUndefined();
+    disposeEntry("game");
+    expect(dispose).toHaveBeenCalledOnce();
   });
 
   it("releases a disc-sized game and keeps a cartridge-sized one", () => {

@@ -746,6 +746,7 @@
      and this only absorbs slack. Once the stack outgrows the panel it is the
      margin that keeps the headline off the seam instead of flush against it. */
   padding-block: clamp(12px, 2.4svh, 28px);
+  background-image: var(--warp-lines);
 }
 /* The hero MUST reserve space for its visible checksum form. */
 .rw-app .step.is-input.is-empty:has(> .step-body .identify-search) {
@@ -848,7 +849,7 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
        clears the fixed dock. The shared reserve is the space the joined
        search/footer takes on Apply, and keeps the simple variants at the same
        height. */
-    min-height: max(260px, calc(100vh - var(--hero-chrome) - var(--hero-search-h)));
+    min-height: max(260px, calc(100vh - var(--hero-chrome) - var(--hero-search-h) - var(--hero-trim)));
     padding: 16px;
   }
   .rw-app .simple-hero .hero-lead .lead-description {

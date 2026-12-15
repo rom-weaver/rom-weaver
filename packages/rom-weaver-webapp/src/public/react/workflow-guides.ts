@@ -1,3 +1,4 @@
+import { DOC_SOURCES } from "../../webapp/docs-routing.mjs";
 import type { WorkflowGuide } from "./components/ds/unified-drop-zone.tsx";
 
 /**
@@ -17,7 +18,7 @@ const WORKFLOW_GUIDES = {
   ppfUndo: { path: "docs/undo-ppf-browser", label: "ui.hero.ppfUndoGuide" },
   playlist: { path: "docs/make-playlist-browser", label: "ui.hero.playlistGuide" },
   save: { path: "docs/edit-gen3-saves", label: "ui.hero.saveGuide" },
-  test: { path: "docs/test-roms", label: "ui.hero.testGuide" },
+  test: { path: "docs/play-roms", label: "ui.hero.testGuide" },
   trim: { path: "docs/trim-roms-browser", label: "ui.hero.trimGuide" },
 } as const satisfies Record<string, WorkflowGuide>;
 
@@ -58,7 +59,20 @@ const APPLY_FORMAT_GUIDES = [
   { path: "docs/fix-checksum-errors", label: "ui.hero.fixChecksumGuide" },
 ] as const satisfies readonly WorkflowGuide[];
 
+/**
+ * The guides in the reader's language: each one that has a translation for `locale`
+ * (a lowercase code such as `pt-br`) points at it, and the rest stay as they are.
+ */
+const localizeGuides = (guides: readonly WorkflowGuide[], locale: string): readonly WorkflowGuide[] =>
+  guides.map((guide) => {
+    const translation = DOC_SOURCES.find(
+      (source) => source.englishSlug === guide.path && source.locale?.toLowerCase() === locale,
+    );
+    return translation ? { ...guide, path: translation.slug } : guide;
+  });
+
 export {
+  localizeGuides,
   APPLY_FORMAT_GUIDES,
   CHECKSUM_EXTRA_GUIDES,
   COMPRESS_FORMAT_GUIDES,

@@ -139,6 +139,14 @@ const loadWeaveUrlSession = async (
       ...(!acquiredRomFile && plan.romExpectation ? { romExpectation: plan.romExpectation } : {}),
       warnings: plan.warnings,
     };
+    if (result.msu1Sources?.length) {
+      session.msu1Files = result.msu1Sources.map((source) => {
+        if (source.kind !== "extracted") throw new Error("Include the MSU-1 files in the weave archive.");
+        const file = extractedFiles.get(source.extractedPath);
+        if (!file) throw new Error(`Missing MSU-1 file: ${source.extractedPath}`);
+        return file;
+      });
+    }
     const files = [...(acquiredRomFile ? [acquiredRomFile] : []), ...acquiredPatchFiles];
     logger.info(`weave session loaded (${files.length} file(s), ${entries.length} patch(es))`);
     return { cleanup, files, session };

@@ -260,6 +260,14 @@ mise run quality-reference
 
 The command verifies ZIP/7z extraction and CHD/RVZ/7z canonical compressed payloads, reporting frozen tool versions, provenance and hashes. Whole-archive layouts can differ; the encoder manifest records the exact comparison scope. It never rewrites the frozen oracle. Use the existing live parity workflow separately for current upstream compatibility.
 
+Check RetroAchievements hashes against the reference rcheevos code. The first run downloads rcheevos and needs a C compiler:
+
+```bash
+ROM_WEAVER_RC_HASH="$(node scripts/ra-hash-oracle/build.mjs)" cargo test -p rom-weaver-checksum --lib rcheevos_reference
+```
+
+The script builds the rcheevos revision that `scripts/emulator-runtime/sources.json` pins and prints the binary path. With `ROM_WEAVER_RC_HASH` set, the test runs that binary on each cartridge and disc fixture and compares its hash. Without it, the test compares with hashes recorded from that binary.
+
 Run coverage or opt into nightly branch coverage (also install `llvm-tools-preview` for that nightly):
 
 ```bash

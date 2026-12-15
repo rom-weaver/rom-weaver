@@ -331,7 +331,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--badge-fs);
-  font-stretch: 86%;
   color: var(--weft);
   letter-spacing: 0.01em;
   white-space: nowrap;

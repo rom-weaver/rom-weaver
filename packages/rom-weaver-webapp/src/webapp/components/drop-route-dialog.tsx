@@ -4,7 +4,9 @@ import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { Modal } from "../../public/react/components/ds/modal.tsx";
 import { SelectionCheckList, SelectionTree } from "../../public/react/components/ds/selection.tsx";
 import {
+  type ConversionDestination,
   countDropEntries,
+  type DropCounts,
   type DropEntry,
   isUsableDropFile,
   planDropDestinations,
@@ -24,6 +26,8 @@ const logger = createLogger("drop-route-dialog");
 
 type DropRouteRequest = {
   chooseDestination?: boolean;
+  /** The tool that converts these files, which adds a Convert choice. */
+  conversion?: ConversionDestination;
   /** Listed names for `files`, index for index; without them each file is judged by name. */
   entries?: DropEntry[];
   files: File[];
@@ -45,11 +49,90 @@ type DropRouteDialogProps = {
   request: DropRouteRequest;
 };
 
+type Localizer = ReturnType<typeof useUiLocalizer>;
+
+/** Builders bound to the active language and the request's origin page. */
+type QuestionBuilders = {
+  ask: (title: MessageId, subtitle: string, options: RouteOption[]) => RouteQuestion;
+  message: (...args: Parameters<Localizer["message"]>) => string;
+  option: (view: WebappView, note: MessageId, label?: string) => RouteOption;
+  page: (view: WebappView) => string;
+  stay: (note: MessageId) => RouteOption;
+};
+
 const PAGE_NAMES: Partial<Record<WebappView, MessageId>> = {
   creator: "ui.drop.routeCreate",
   patcher: "ui.home.applyPatchCta",
   test: "ui.drop.routeTest",
   weave: "ui.find.weavesApplyPatch",
+};
+
+/** What each existing destination does with a disc, shown beside the Convert choice. */
+const DISC_NOTES: Partial<Record<WebappView, MessageId>> = {
+  creator: "ui.drop.noteCreateRoms",
+  patcher: "ui.drop.noteApplyRom",
+  test: "ui.drop.noteTestRom",
+};
+
+// A disc that converts keeps its usual destinations and gains a Convert choice beside them.
+const askToConvert = (conversion: ConversionDestination, counts: DropCounts, build: QuestionBuilders) => {
+  const { destinations } = planDropDestinations(counts);
+  const note = conversion === "extract" ? "ui.drop.noteConvertExtract" : "ui.drop.noteConvertCompress";
+  return build.ask("ui.drop.routeDiscTitle", build.message("ui.drop.routeDiscBody"), [
+    ...destinations.map((view) => build.option(view, DISC_NOTES[view] ?? "ui.drop.noteApplyRom")),
+    build.option(conversion, note, build.message("ui.drop.routeConvert")),
+  ]);
+};
+
+const askDestination = (counts: DropCounts, build: QuestionBuilders): RouteQuestion => {
+  const { ask, message, option, page } = build;
+  const plan = planDropDestinations(counts);
+  if (counts.weaves > 0) {
+    return ask("ui.drop.routeWeaveTitle", message("ui.drop.routeWeaveBody"), [
+      option("patcher", "ui.drop.noteApplyWeave"),
+      option("weave", "ui.drop.noteEditWeave"),
+    ]);
+  }
+  if (plan.mixed) {
+    return ask("ui.drop.routeMixedTitle", message("ui.drop.routeMixedBody"), [
+      option("creator", "ui.drop.noteCreateMixed"),
+      option("patcher", "ui.drop.noteApplyMixed"),
+    ]);
+  }
+  if (plan.destinations.length > 1) {
+    return ask("ui.drop.routeRomTitle", message("ui.drop.routeRomBody"), [
+      option("patcher", "ui.drop.noteApplyRom"),
+      option("test", "ui.drop.noteTestRom"),
+    ]);
+  }
+  const [only = "patcher"] = plan.destinations;
+  return {
+    options: [{ label: page(only), note: "", page: page(only), view: only }],
+    subtitle: message("ui.drop.chooseFilesHint", { page: page(only) }),
+    title: page(only),
+  };
+};
+
+const askRedirect = (from: WebappView, counts: DropCounts, build: QuestionBuilders): RouteQuestion => {
+  const { ask, message, option, page, stay } = build;
+  const redirect = planDropRedirect(from, counts);
+  const keepsRoms = counts.roms + counts.unknown > 0;
+  if (redirect?.reason === "applyBeforeTest") {
+    return ask("ui.drop.applyBeforeTestTitle", message("ui.drop.applyBeforeTestBody"), [
+      option("patcher", "ui.drop.noteApplyFirst"),
+      ...(keepsRoms ? [stay("ui.drop.noteTestUnpatched")] : []),
+    ]);
+  }
+  if (redirect?.reason === "romsMakePatch") {
+    return ask("ui.drop.romsMakePatchTitle", message("ui.drop.romsMakePatchBody"), [
+      option("creator", "ui.drop.noteCreateRoms"),
+      stay("ui.drop.noteStayApply"),
+    ]);
+  }
+  return ask("ui.drop.patchesNeedApplyTitle", message("ui.drop.patchesNeedApplyBody", { page: page(from) }), [
+    option("patcher", "ui.drop.noteApplyFiles"),
+    ...(keepsRoms ? [stay("ui.drop.noteStayRomOnly")] : []),
+  ]);
 };
 
 const DropRouteDialog = ({ labelFor, onCancel, onDeliver, request }: DropRouteDialogProps) => {
@@ -64,66 +147,24 @@ const DropRouteDialog = ({ labelFor, onCancel, onDeliver, request }: DropRouteDi
     page: page(view),
     view,
   });
-  const stay = (note: MessageId) =>
-    option(request.from, note, localizer.message("ui.drop.stayOn", { page: page(request.from) }));
+  const build: QuestionBuilders = {
+    ask: (title, subtitle, options) => ({ options, subtitle, title: localizer.message(title) }),
+    message: (...args) => localizer.message(...args),
+    option,
+    page,
+    stay: (note) => option(request.from, note, localizer.message("ui.drop.stayOn", { page: page(request.from) })),
+  };
 
   const entries: DropEntry[] = request.entries ?? request.files.map((file) => ({ name: file.name }));
   const usable = (view: WebappView, index: number) =>
     isUsableDropFile(view, entries[index]?.name ?? "", entries[index]?.archiveBucket);
 
+  const counts = countDropEntries(entries);
+  const asksDestination = request.chooseDestination || request.from === "home";
   const question = ((): RouteQuestion => {
-    const counts = countDropEntries(entries);
-    const ask = (title: MessageId, subtitle: string, options: RouteOption[]) => ({
-      options,
-      subtitle,
-      title: localizer.message(title),
-    });
-    if (request.chooseDestination || request.from === "home") {
-      const plan = planDropDestinations(counts);
-      if (counts.weaves > 0) {
-        return ask("ui.drop.routeWeaveTitle", localizer.message("ui.drop.routeWeaveBody"), [
-          option("patcher", "ui.drop.noteApplyWeave"),
-          option("weave", "ui.drop.noteEditWeave"),
-        ]);
-      }
-      if (plan.mixed) {
-        return ask("ui.drop.routeMixedTitle", localizer.message("ui.drop.routeMixedBody"), [
-          option("creator", "ui.drop.noteCreateMixed"),
-          option("patcher", "ui.drop.noteApplyMixed"),
-        ]);
-      }
-      if (plan.destinations.length > 1) {
-        return ask("ui.drop.routeRomTitle", localizer.message("ui.drop.routeRomBody"), [
-          option("patcher", "ui.drop.noteApplyRom"),
-          option("test", "ui.drop.noteTestRom"),
-        ]);
-      }
-      const [only = "patcher"] = plan.destinations;
-      return {
-        options: [{ label: page(only), note: "", page: page(only), view: only }],
-        subtitle: localizer.message("ui.drop.chooseFilesHint", { page: page(only) }),
-        title: page(only),
-      };
-    }
-    const redirect = planDropRedirect(request.from, counts);
-    const keepsRoms = counts.roms + counts.unknown > 0;
-    if (redirect?.reason === "applyBeforeTest") {
-      return ask("ui.drop.applyBeforeTestTitle", localizer.message("ui.drop.applyBeforeTestBody"), [
-        option("patcher", "ui.drop.noteApplyFirst"),
-        ...(keepsRoms ? [stay("ui.drop.noteTestUnpatched")] : []),
-      ]);
-    }
-    if (redirect?.reason === "romsMakePatch") {
-      return ask("ui.drop.romsMakePatchTitle", localizer.message("ui.drop.romsMakePatchBody"), [
-        option("creator", "ui.drop.noteCreateRoms"),
-        stay("ui.drop.noteStayApply"),
-      ]);
-    }
-    return ask(
-      "ui.drop.patchesNeedApplyTitle",
-      localizer.message("ui.drop.patchesNeedApplyBody", { page: page(request.from) }),
-      [option("patcher", "ui.drop.noteApplyFiles"), ...(keepsRoms ? [stay("ui.drop.noteStayRomOnly")] : [])],
-    );
+    if (!asksDestination) return askRedirect(request.from, counts, build);
+    if (request.conversion) return askToConvert(request.conversion, counts, build);
+    return askDestination(counts, build);
   })();
 
   const [picked, setPicked] = useState<RouteOption | undefined>(question.options[0]);

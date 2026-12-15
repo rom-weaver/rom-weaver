@@ -23,6 +23,7 @@ import {
   resolveSiteOrigin,
 } from "./vite-config/channel.mjs";
 import { matchPagesHeaders, parsePagesHeaders } from "./pages-headers.mjs";
+import { isAppWasm } from "./vite-config/transfer-size.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
   LEGACY_WORKFLOW_ROUTES,
@@ -302,9 +303,14 @@ assertExcludes(headers, "/assets/identify-index", "identify manifest cache rule"
 // own that unset Cache-Control only to restate the same value left the deployed
 // response with no Cache-Control at all, so Pages filled in its own browser TTL.
 assertExcludes(headers, "/rom-weaver-service-worker.js\n  ! Cache-Control", "service worker cache rule");
-assertIncludes(read("_routes.json"), '"/assets/identify-*"', "identify assets Function route");
-const routes = read("_routes.json");
-const functionRoutes = JSON.parse(routes);
+// Cloudflare leaves application/octet-stream uncompressed.
+for (const pattern of ["/assets/*.pack", "/assets/*.bin"])
+  assertIncludes(headers, `${pattern}\n  Content-Type: application/x-protobuf\n`, "compressible identify content type");
+const functionRoutes = JSON.parse(read("_routes.json"));
+// A routed asset invokes a Pages Function on every request, so only the wasm may be listed.
+const assetRoutes = functionRoutes.include.filter((route) => route.startsWith("/assets/"));
+if (!(assetRoutes.length === 1 && isAppWasm(assetRoutes[0])))
+  throw new Error(`_routes.json must route only the app wasm under /assets/, found: ${JSON.stringify(assetRoutes)}`);
 const matchesFunctionRoute = (pathname, patterns) =>
   patterns.some((pattern) =>
     new RegExp(
@@ -338,7 +344,6 @@ for (const discoveryPath of [
     throw new Error(`Agent discovery route is not routed through Functions: ${discoveryPath}`);
 }
 
-assertExcludes(routes, '"/assets/offline-chunk-*"', "offline download chunks Function route");
 const generatedDownloadFiles = fs
   .readdirSync(distDir)
   .filter((name) => /^offline-downloads-[a-f\d]{64}\.json$/u.test(name));
@@ -716,8 +721,25 @@ for (const route of DOC_ROUTES) {
     );
     return attributes.get("aria-current") === "page" && attributes.get("href") === `/${route.slug}`;
   });
-  if (currentGuideLinks.length !== 1)
-    throw new Error(`${route.slug} has ${currentGuideLinks.length} current guide links; expected 1`);
+  // A translation is not on the navigation tree: its English guide is, and it links across by language.
+  const expectedGuideLinks = route.locale ? 0 : 1;
+  if (currentGuideLinks.length !== expectedGuideLinks)
+    throw new Error(
+      `${route.slug} has ${currentGuideLinks.length} current guide links; expected ${expectedGuideLinks}`,
+    );
+  if (route.locale) {
+    assertIncludes(
+      docsHtml,
+      `hreflang="${route.locale}" href="https://rom-weaver.com/${route.slug}"`,
+      `${route.slug} hreflang`,
+    );
+    assertIncludes(
+      docsHtml,
+      `hreflang="x-default" href="https://rom-weaver.com/${route.englishSlug}"`,
+      `${route.slug} x-default`,
+    );
+    assertIncludes(docsHtml, `lang="${route.locale}"`, `${route.slug} article language`);
+  }
   assertIncludes(
     docsHtml,
     '<button aria-expanded="false" aria-label="Theme: Match system" class="tool theme-tool"',

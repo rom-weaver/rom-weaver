@@ -8,6 +8,7 @@ import { browserVfs } from "../../src/platform/browser/workflow-runtime-vfs-clea
 import { registerBrowserVirtualFile } from "../../src/workers/protocol/browser-virtual-files.ts";
 import { PlaylistForm } from "../../src/webapp/components/playlist-form.tsx";
 import { WORKER_OPFS_MOUNTPOINT } from "../../src/workers/shared/worker-storage/storage-layout.ts";
+import { readOutput, storedZipEntries } from "./stored-zip-test-helpers.js";
 
 const SECTOR = 2352;
 const sheet = (track) => `FILE "${track}" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n`;
@@ -146,12 +147,6 @@ const ff7Request = (zip) => ({
   name: "Final Fantasy VII",
   zip,
 });
-
-const readOutput = async (output) => {
-  const bytes = new Uint8Array(output.size);
-  await output.vfs.read(output.path, bytes);
-  return bytes;
-};
 
 describe("planBrowserPlaylist ZIP", () => {
   test("plans a ZIP for a folder that already holds one with the same name", async () => {
@@ -320,26 +315,6 @@ const gamecubeIso = (seed) => {
   bytes.set(new TextEncoder().encode("rom-weaver-test"), 0x20);
   for (let index = 0x440; index < bytes.length; index += 1) bytes[index] = (index * seed) % 251;
   return bytes;
-};
-
-/** The entries of a ZIP whose files are stored, by name, in central directory order. */
-const storedZipEntries = (bytes) => {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const end = bytes.byteLength - 22;
-  expect(view.getUint32(end, true)).toBe(0x06054b50);
-  const entries = new Map();
-  let at = view.getUint32(end + 16, true);
-  for (let index = 0; index < view.getUint16(end + 10, true); index += 1) {
-    expect(view.getUint16(at + 10, true)).toBe(0);
-    const size = view.getUint32(at + 20, true);
-    const nameLength = view.getUint16(at + 28, true);
-    const local = view.getUint32(at + 42, true);
-    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
-    const data = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-    entries.set(name, bytes.slice(data, data + size));
-    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
-  }
-  return entries;
 };
 
 /** The bytes the Compress page writes for `files[0]` in `format` at its default level. Other files sit beside it. */

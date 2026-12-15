@@ -78,6 +78,9 @@
 /docs/formats /docs/work-with-archives 301
 /docs/formats/ /docs/work-with-archives 301
 /docs/formats.html /docs/work-with-archives 301
+/docs/test-roms /docs/play-roms 301
+/docs/test-roms/ /docs/play-roms 301
+/docs/test-roms.html /docs/play-roms 301
 
 /bundle-patches /weave-rom-patches 301
 /bundle-patches/ /weave-rom-patches 301

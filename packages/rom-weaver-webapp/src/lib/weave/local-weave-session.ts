@@ -255,6 +255,14 @@ async function loadLocalWeaveSession(
     const patchFiles = acquiredPatches.map((entry) => entry.file);
     markExtractedPatchProvenance(patchFiles, result.patchSources, weaveFile.name, parseElapsedMs);
     const session = buildWeaveApplySession(result, weaveFile, patchFiles, romFile);
+    if (result.msu1Sources?.length) {
+      session.msu1Files = [];
+      for (const source of result.msu1Sources) {
+        const acquired = await loadSource(source, droppedFiles, extractedFiles, "MSU-1", group.signal);
+        if (acquired.cleanup) acquiredCleanups.push(acquired.cleanup);
+        session.msu1Files.push(acquired.file);
+      }
+    }
     return { cleanup, patchFiles, romFile, session };
   } catch (error) {
     await cleanup();

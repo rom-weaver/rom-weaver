@@ -1741,7 +1741,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Same version as the .config/mise.toml pin; this leg cannot use mise.
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-nextest@0.9.140
 
@@ -2625,13 +2625,15 @@ jobs:
           STATUS_CONTEXT: Webapp Deploy / ${{ matrix.target.channel }}
         run: node scripts/ci/deployment-status.mjs
 
-      # Every sidecar-backed /assets/* request invokes the Pages Function, so
+      # Every app wasm and negotiated page request invokes a Pages Function, so
       # a zone Cache Rule makes the edge cache those responses and the
       # function run roughly once per URL per PoP instead of per request.
       # Assets are content-hashed and immutable; negotiated pages have a
       # one-hour TTL and Vary Accept. respect_origin keeps the function's Cache-Control
       # authoritative. The offline copy's directory fetches are the exception:
-      # they cache for one hour. Zone rules only exist on the custom domains - pages.dev
+      # they cache for one hour. The Model Context Protocol (MCP) discovery
+      # documents cache for their one-hour max-age. Zone rules only exist on
+      # the custom domains - pages.dev
       # previews stay per-request, which is fine (preview traffic is internal).
       #
       # The rule covers all custom domains, but this runs only on the nightly

@@ -12,6 +12,7 @@ Use `probe` to inspect the file type. Use `checksum` to calculate fingerprints t
 - [Install an optional group](#install-an-optional-group)
 - [Force a system](#force-a-system)
 - [Find a game by name](#find-a-game-by-name)
+- [Make a RetroArch playlist](#make-a-retroarch-playlist)
 - [Inspect a file](#inspect-a-file)
 - [Hash a file](#hash-a-file)
 - [Hash the ROM inside an archive](#hash-the-rom-inside-an-archive)
@@ -101,6 +102,18 @@ Show more than the first 50 results:
 ```bash
 rom-weaver identify --system snes --name zelda --limit 200
 ```
+
+## Make a RetroArch playlist
+
+Write an `.lpl` playlist that lists each file under the name Identify finds:
+
+```bash
+rom-weaver tools lpl roms/snes/*.sfc -o "Nintendo - Super Nintendo Entertainment System.lpl" --path-prefix /storage/roms/snes
+```
+
+Add `--path-prefix` with the folder on the RetroArch device. Without it, each entry points at the file on this computer. The output file name is the database name by default. The [`tools lpl` flags](../reference/cli.md#tools) cover `--db-name` and the rest. Copy the playlist into RetroArch's playlists folder.
+
+When Identify cannot name a file, the command lists it with the reason and writes nothing. Leave the file out, or add `--allow-unidentified` to list it under its file name.
 
 ## Inspect a file
 

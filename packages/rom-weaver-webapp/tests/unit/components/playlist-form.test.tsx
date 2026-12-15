@@ -443,8 +443,8 @@ describe("PlaylistForm", () => {
 
     dropFolder("A", { "Game (Disc 3).cue": "three" });
     await screen.findByRole("button", { name: "Close the folder" });
+    await screen.findByRole("button", { name: "Remove Game (Disc 3).cue" });
     expect(screen.queryByRole("button", { name: "Remove Game (Disc 1).cue" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Remove Game (Disc 3).cue" })).toBeTruthy();
 
     addLooseDiscs("Game (Disc 1).cue");
     await screen.findByRole("button", { name: "Remove Game (Disc 1).cue" });

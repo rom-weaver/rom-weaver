@@ -22,6 +22,42 @@ afterEach(() => {
 });
 
 describe("EmulatorJsAction", () => {
+  it.each([true, false])("hands the MSU-1 files to Test with a retained=%s SNES output", async (retained) => {
+    const fileName = "game (patched).sfc";
+    const patched = new Blob(["patched"]);
+    const output = { fileName, getBlob: async () => patched, id: "patched", size: patched.size };
+    if (retained) {
+      addEntry({
+        blob: patched,
+        checksum: "b".repeat(40),
+        core: "snes",
+        fileName,
+        id: output.id,
+        sizeBytes: patched.size,
+        source: "apply",
+      });
+    }
+    const msu1Files = [new File(["data"], "soundtrack.msu")];
+    const onSelectView = vi.fn();
+    render(
+      <RomWeaverSettingsProvider settings={{}}>
+        <EmulatorJsAction
+          core="snes"
+          fileName={fileName}
+          msu1Files={msu1Files}
+          onSelectView={onSelectView}
+          output={output as never}
+          shown
+        />
+      </RomWeaverSettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button"));
+
+    await waitFor(() => expect(onSelectView).toHaveBeenCalledWith("test"));
+    expect(getEmulatorSessionState().entries[0].pendingMsu1Files).toBe(msu1Files);
+  });
+
   it("unloads a disc-sized Test game before it reads the patched output", async () => {
     addEntry({
       blob: new Blob(["original"]),

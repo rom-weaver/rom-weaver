@@ -501,6 +501,49 @@ PPF3 format. Without it there is nothing to reverse from."
         )
     )]
     PpfUndo(PpfUndoCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Rename an MSU-1 audio pack to match a ROM, and check its tracks",
+            long_about = "\
+Copy an MSU-1 audio pack under the names a ROM needs, and check each track.
+
+Emulators and flash carts load a pack only when its files follow the ROM's
+name: `Game.sfc` needs `Game.msu` and `Game-1.pcm`, `Game-2.pcm`, and so on.
+Pass a folder, ZIP, .msu1 archive or individual files with --input and the ROM
+with --rom. Copies go beside the ROM or in --output. Originals stay untouched.
+
+  rom-weaver tools msu1 --input 'Pack/' --rom 'Game (Hack).sfc'
+
+Warnings cover missing tracks, the .msu data file, invalid track headers,
+incomplete audio frames and loop points outside the track.
+`patch apply --msu1 PACK` does the same for the ROM it writes."
+        )
+    )]
+    Msu1(Msu1Command),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Write a RetroArch .lpl playlist that lists games by the names Identify finds",
+            long_about = "\
+Write a RetroArch .lpl playlist that lists each game by the name Identify finds.
+
+Each entry holds the game's database name as its label and its CRC32. Name the
+playlist after the RetroArch database the games belong to, or give that name
+with --db-name, so RetroArch finds their thumbnails. --path-prefix sets the
+folder the games are in on the device that runs RetroArch; without it, each
+entry is the file's full path on this computer.
+
+  rom-weaver tools lpl roms/snes/*.sfc \\
+    -o 'Nintendo - Super Nintendo Entertainment System.lpl' \\
+    --path-prefix /storage/roms/snes
+
+A file Identify cannot name stops the command, and nothing is written.
+--allow-unidentified lists it under its file name instead. An existing file is
+never overwritten."
+        )
+    )]
+    Lpl(LplCommand),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -644,11 +687,13 @@ impl RomWeaverApp {
         prompter: Arc<dyn SelectionPrompter>,
     ) -> AppRunOutcome {
         let reporter = Arc::new(TimingProgressSink::new(reporter));
+        // `tools lpl` lists a multi-ROM archive as unidentified instead of asking which ROM to use.
+        let prompts_allowed = !matches!(command, Commands::Tools(ToolsCommands::Lpl(_)));
         let app = CliApp::new_with_dry_run(
             reporter,
             prompter,
             options.emit_progress_events,
-            options.interactive_selection_enabled,
+            options.interactive_selection_enabled && prompts_allowed,
             options.assume_yes,
             options.dry_run,
         );
@@ -1717,6 +1762,14 @@ mod identify_database;
 #[path = "playlist.rs"]
 mod playlist;
 
+#[path = "msu1.rs"]
+mod msu1;
+pub use msu1::{Msu1PackPlan, Msu1PlannedFile, Msu1TrackProblem};
+
+#[path = "lpl.rs"]
+mod lpl;
+pub use lpl::{RetroArchPlaylist, RetroArchPlaylistItem};
+
 #[path = "ingest_command.rs"]
 mod ingest_command;
 pub use ingest_command::{IngestKind, IngestResult, IngestRomAsset, PatchDescriptor};
@@ -1848,12 +1901,12 @@ pub use command_args::{
     CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,
     IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
     IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
-    IdentifySubcommands, IngestCommand, PATCH_APPLY_ABOUT, PATCH_APPLY_AFTER_HELP,
-    PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
-    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, SaveCreateCommand,
-    SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand,
-    SaveListGamesCommand, SaveSetCommand, SetupCommand, TrimCommand, WeaveCreateCommand,
-    WeaveCreatePatchSpec, WeaveParseCommand,
+    IdentifySubcommands, IngestCommand, LplCommand, Msu1Command, PATCH_APPLY_ABOUT,
+    PATCH_APPLY_AFTER_HELP, PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand,
+    PatchValidateCommand, PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand,
+    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
+    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TrimCommand,
+    WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

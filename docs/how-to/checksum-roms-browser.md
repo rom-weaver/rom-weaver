@@ -18,7 +18,7 @@ To identify your file, use [Identify a ROM by checksum](identify-roms-browser.md
 1. Open [Checksum file](https://rom-weaver.com/file-checksum).
 2. Select the algorithms in **Options**. CRC32, MD5, and SHA-1 are selected by default.
 3. Leave **Auto extract** checked to open archives and containers. Clear it to checksum the original file.
-4. Add one or more files. If an archive contains several files, choose the file to check.
+4. Add one or more files, or choose them with **Choose files to checksum** on this page, or drop them here to open Checksum with them. If an archive contains several files, choose the file to check.
 5. Wait for **Checksums** to show the results.
 
 Each added file gets its own result card, and a new drop replaces the earlier files. You can add a text file, patch, ROM, archive, or any other file. Select a checksum row to copy its value.
@@ -34,6 +34,8 @@ Each added file gets its own result card, and a new drop replaces the earlier fi
 2. Select **Calculate SHA-256**.
 
 With **Auto extract** checked, an archive can ask you to select its file again. Each calculation covers every file on the page.
+
+Select **RA** for the [RetroAchievements](https://retroachievements.org) hash. It needs a console that rom-weaver detects and RetroAchievements supports. If the file has no RetroAchievements hash, a notice says why.
 
 To stop a calculation, cancel it from the progress bar. The previous results stay available.
 
@@ -54,6 +56,6 @@ The [checksum support table](../reference/formats.md#checksum-support) lists eve
 
 A match names the algorithm. For ROMs with known headers or byte orders, a match can also name a transformed variant.
 
-An 8-character or 64-character value can belong to several algorithms. If another algorithm is needed, select it and calculate it.
+An 8-, 32-, or 64-character value can belong to several algorithms. A 32-character value can be an MD5 or RA hash. If another algorithm is needed, select it and calculate it.
 
 If no checksum matches, check that you selected the correct file and extraction setting.

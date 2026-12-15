@@ -273,6 +273,97 @@ describe("CompressForm", () => {
     });
   });
 
+  describe("a requested CHD", () => {
+    const formatSelect = () => screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+    const cue = (track: string) =>
+      new File([`FILE "${track}" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n`], "disc.cue");
+
+    it("selects CHD for an ISO dropped from the guide", async () => {
+      const iso = new File([new Uint8Array(2048)], "disc.iso");
+      render(<CompressForm pageDrop={{ id: 1, files: [iso], requestedFormat: "chd" }} />);
+      await ready();
+      await waitFor(() => expect(formatSelect().value).toBe("chd"));
+    });
+
+    it("selects CHD for a cue sheet with its track", async () => {
+      const files = [cue("track01.bin"), new File([new Uint8Array(2352)], "track01.bin")];
+      render(<CompressForm pageDrop={{ id: 1, files, requestedFormat: "chd" }} />);
+      await ready();
+      await waitFor(() => expect(formatSelect().value).toBe("chd"));
+    });
+
+    it("selects CHD once for a link request and keeps a later manual choice", async () => {
+      render(<CompressForm requestedFormat="chd" />);
+      addFiles([new File([new Uint8Array(2048)], "disc.iso")]);
+      await ready();
+      await waitFor(() => expect(formatSelect().value).toBe("chd"));
+      fireEvent.change(formatSelect(), { target: { value: "zip" } });
+      addFiles([new File([new Uint8Array(2048)], "other.iso")]);
+      await ready();
+      expect(formatSelect().value).toBe("zip");
+    });
+
+    it("forgets a link request when it goes away, so a later ordinary entry keeps the default", async () => {
+      const { rerender } = render(<CompressForm requestedFormat="chd" />);
+      rerender(<CompressForm />);
+      addFiles([new File([new Uint8Array(2048)], "disc.iso")]);
+      await ready();
+      expect(formatSelect().value).toBe("zip");
+    });
+
+    it("keeps the default for an ordinary Compress entry", async () => {
+      render(<CompressForm pageDrop={{ id: 1, files: [new File([new Uint8Array(2048)], "disc.iso")] }} />);
+      await ready();
+      expect(formatSelect().value).toBe("zip");
+    });
+
+    it("explains the missing cue sheet for a lone track, then selects CHD when it arrives", async () => {
+      const track = new File([new Uint8Array(2352)], "track01.bin");
+      render(<CompressForm pageDrop={{ id: 1, files: [track], requestedFormat: "chd" }} />);
+      await ready();
+      expect(await screen.findByText(/Add its \.cue sheet/)).toBeTruthy();
+      expect(formatSelect().value).toBe("zip");
+      addFiles([cue("track01.bin")]);
+      await ready();
+      await waitFor(() => expect(formatSelect().value).toBe("chd"));
+      expect(screen.queryByText(/Add its \.cue sheet/)).toBeNull();
+    });
+
+    it("stops waiting for the cue sheet once the reader picks a format", async () => {
+      const track = new File([new Uint8Array(2352)], "track01.bin");
+      render(<CompressForm pageDrop={{ id: 1, files: [track], requestedFormat: "chd" }} />);
+      await ready();
+      await screen.findByText(/Add its \.cue sheet/);
+      fireEvent.change(formatSelect(), { target: { value: "7z" } });
+      expect(screen.queryByText(/Add its \.cue sheet/)).toBeNull();
+      addFiles([cue("track01.bin")]);
+      await ready();
+      expect(formatSelect().value).toBe("7z");
+    });
+  });
+
+  it.each([
+    {
+      label: "CUE/BIN disc",
+      files: [
+        new File(['FILE "track01.bin" BINARY\n  TRACK 01 MODE1/2352\n'], "disc.cue"),
+        new File([new Uint8Array(2352)], "track01.bin"),
+      ],
+      expected: "chd",
+    },
+    { label: "game.3ds", files: [new File([new Uint8Array(64)], "game.3ds")], expected: "z3ds" },
+    { label: "game.gcm", files: [new File([new Uint8Array(2048)], "game.gcm")], expected: "rvz" },
+  ])("auto-selects $expected for $label and keeps a manual override", async ({ files, expected }) => {
+    const { unmount } = render(<CompressForm />);
+    addFiles(files);
+    await ready();
+    const select = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+    expect(select.value).toBe(expected);
+    fireEvent.change(select, { target: { value: "zip" } });
+    expect(select.value).toBe("zip");
+    unmount();
+  });
+
   describe("opened archives", () => {
     type Opened = { file: File; output: { dispose: ReturnType<typeof vi.fn>; size: number }; path: string };
     // Lists the given entries and extracts only what the form asks for, recording every stored copy.

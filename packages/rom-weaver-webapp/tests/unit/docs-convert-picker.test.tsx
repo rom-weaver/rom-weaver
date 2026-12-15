@@ -1,0 +1,93 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
+import { DocsConvertPicker } from "../../src/webapp/components/docs-convert-picker.tsx";
+
+const renderPicker = (slug: string, onFiles?: (files: File[]) => Promise<void>) =>
+  render(
+    <RomWeaverSettingsProvider settings={{ language: "en" }}>
+      <DocsConvertPicker onFiles={onFiles} slug={slug} />
+    </RomWeaverSettingsProvider>,
+  );
+
+describe("DocsConvertPicker", () => {
+  it.each([
+    ["docs/extract-chd", ".chd,.rvz", "Choose a CHD or RVZ file"],
+    ["docs/convert-rvz-to-iso", ".chd,.rvz", "Choose a CHD or RVZ file"],
+    ["docs/convert-to-chd", ".iso,.cue,.bin", "Choose an ISO or CUE/BIN disc"],
+    ["docs/convert-to-rvz", ".gcm,.iso,.wbfs", "Choose an ISO file"],
+    ["docs/extract-z3ds", ".z3ds,.z3dsx,.zcci,.zcia,.zcxi", "Choose a Z3DS file"],
+  ])("offers a labelled picker on %s", (slug, accept, label) => {
+    const { container } = renderPicker(slug);
+    expect(container.querySelector("label")?.textContent).toContain(label);
+    expect(container.querySelector("input[type=file]")?.getAttribute("accept")).toBe(accept);
+  });
+
+  it.each([
+    "docs/trim-roms-browser",
+    "docs/identify-roms-browser",
+    "docs/checksum-roms-browser",
+    "docs/extract-files-browser",
+  ])("takes any file on the %s tool guide", (slug) => {
+    const { container } = renderPicker(slug);
+    expect(container.querySelector("input[type=file]")?.hasAttribute("accept")).toBe(false);
+  });
+
+  it("offers every file to mobile Safari, which ignores extension-only lists", async () => {
+    const agent = vi.spyOn(window.navigator, "userAgent", "get");
+    agent.mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    );
+    try {
+      const { container } = renderPicker("docs/convert-to-rvz");
+      await waitFor(() => expect(container.querySelector("input[type=file]")?.hasAttribute("accept")).toBe(false));
+    } finally {
+      agent.mockRestore();
+    }
+  });
+
+  it("stays out of related-strip, whose stylesheet hides a strip with no tool links", () => {
+    const { container } = renderPicker("docs/extract-chd");
+    expect(container.querySelector(".related-strip")).toBeNull();
+  });
+
+  it("renders nothing on other guides", () => {
+    expect(renderPicker("docs/apply-ips-patch").container.innerHTML).toBe("");
+  });
+
+  it("pre-renders the picker so the static HTML works before hydration", () => {
+    const html = renderToString(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <DocsConvertPicker slug="docs/extract-chd" />
+      </RomWeaverSettingsProvider>,
+    );
+    expect(html).toContain('type="file"');
+  });
+
+  it("hands every pick to the router and clears the input so the same file can be picked again", () => {
+    const picks: string[][] = [];
+    const { container } = renderPicker("docs/extract-chd", async (files) => {
+      picks.push(files.map((file) => file.name));
+    });
+    const input = container.querySelector<HTMLInputElement>("input[type=file]");
+    if (!input) throw new Error("picker input missing");
+    for (let pick = 0; pick < 2; pick += 1) {
+      fireEvent.change(input, { target: { files: [new File(["x"], "game.chd")] } });
+    }
+    expect(picks).toEqual([["game.chd"], ["game.chd"]]);
+    expect(input.value).toBe("");
+  });
+
+  it("ignores a cancelled pick", () => {
+    const picks: string[][] = [];
+    const { container } = renderPicker("docs/extract-chd", async (files) => {
+      picks.push(files.map((file) => file.name));
+    });
+    const input = container.querySelector<HTMLInputElement>("input[type=file]");
+    if (!input) throw new Error("picker input missing");
+    fireEvent.change(input, { target: { files: [] } });
+    expect(picks).toEqual([]);
+  });
+});

@@ -37,6 +37,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.compress.reading": msg({ id: "ui.compress.reading", message: "Reading" }),
   "ui.compress.opening": msg({ id: "ui.compress.opening", message: "Extracting" }),
   "ui.compress.removeFile": msg({ id: "ui.compress.removeFile", message: "Remove {name}" }),
+  "ui.compress.addCueSheet": msg({
+    id: "ui.compress.addCueSheet",
+    message:
+      "A lone .bin is one track of a disc. Add its .cue sheet and every track it names. {format} is selected once they are all in.",
+  }),
   "ui.compress.running": msg({ id: "ui.compress.running", message: "Compressing files…" }),
   "ui.compress.rvzNeedsDisc": msg({
     id: "ui.compress.rvzNeedsDisc",
@@ -48,6 +53,90 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.compress.convertAnother": msg({ id: "ui.compress.convertAnother", message: "Convert another disc" }),
   "ui.compress.run": msg({ id: "ui.compress.run", message: "Compress" }),
+  "ui.selection.selectAll": msg({ id: "ui.selection.selectAll", message: "Select all" }),
+  "ui.selection.clearAll": msg({ id: "ui.selection.clearAll", message: "Clear all" }),
+  "ui.selection.count": msg({ id: "ui.selection.count", message: "{selected} of {total} selected" }),
+  "ui.selection.addSelected": msg({ id: "ui.selection.addSelected", message: "Add {count} selected" }),
+  "ui.extract.archive": msg({ id: "ui.extract.archive", message: "Archive" }),
+  "ui.extract.replaceFile": msg({ id: "ui.extract.replaceFile", message: "Replace the file" }),
+  "ui.extract.drop": msg({ id: "ui.extract.drop", message: "Drop an archive or disc image to extract it" }),
+  "ui.extract.tap": msg({ id: "ui.extract.tap", message: "Tap to add an archive or disc image" }),
+  "ui.extract.local": msg({
+    id: "ui.extract.local",
+    message:
+      "For NFS, select the hif_*.nfs parts and htk.bin together. For a split WBFS, select the .wbfs and every .wbf1, .wbf2, ... part together.",
+  }),
+  "ui.extract.skipped": msg({
+    id: "ui.extract.skipped",
+    message:
+      "Extract opens one archive per run: only {used} was used; {skipped} {count, plural, one {was} other {were}} skipped.",
+  }),
+  "ui.extract.extracting": msg({ id: "ui.extract.extracting", message: "Extracting {name}…" }),
+  "ui.extract.nested": msg({ id: "ui.extract.nested", message: "Checking for archives inside {name}…" }),
+  "ui.extract.readingTracks": msg({ id: "ui.extract.readingTracks", message: "Reading the tracks in {name}…" }),
+  "ui.extract.creatingZip": msg({ id: "ui.extract.creatingZip", message: "Creating {name}…" }),
+  "ui.extract.unavailable": msg({
+    id: "ui.extract.unavailable",
+    message: "Extraction is not available in this browser.",
+  }),
+  "ui.extract.readUnavailable": msg({
+    id: "ui.extract.readUnavailable",
+    message: "Reading files is not available in this browser.",
+  }),
+  "ui.extract.zipUnavailable": msg({
+    id: "ui.extract.zipUnavailable",
+    message: "ZIP downloads are not available in this browser.",
+  }),
+  "ui.extract.zipNotCreated": msg({ id: "ui.extract.zipNotCreated", message: "The ZIP file was not created." }),
+  "ui.extract.waitForDownload": msg({
+    id: "ui.extract.waitForDownload",
+    message: "Wait for the download to finish, then add the file again.",
+  }),
+  "ui.extract.cancelled": msg({
+    id: "ui.extract.cancelled",
+    message: "Extraction cancelled. Choose Extract again to pick a track layout.",
+  }),
+  "ui.extract.noContainer": msg({
+    id: "ui.extract.noContainer",
+    message: "{name} is not an archive or disc image that Extract can open.",
+  }),
+  "ui.extract.wbfsShort": msg({
+    id: "ui.extract.wbfsShort",
+    message:
+      "{name} is shorter than its WBFS header says. If it is split, add it together with every .wbf1, .wbf2, ... part; otherwise the file is incomplete.",
+  }),
+  "ui.extract.wbfsLong": msg({
+    id: "ui.extract.wbfsLong",
+    message:
+      "{name} and its parts are longer than its WBFS header says. Remove any .wbf part that does not belong to this set.",
+  }),
+  "ui.extract.fileCount": msg({
+    id: "ui.extract.fileCount",
+    message: "{count, plural, one {# file} other {# files}}",
+  }),
+  "ui.extract.selectFiles": msg({
+    id: "ui.extract.selectFiles",
+    message:
+      "Select the files to download. Several files download together as one ZIP. The files stay in this browser until you add another file or leave this page.",
+  }),
+  "ui.extract.downloadFiles": msg({
+    id: "ui.extract.downloadFiles",
+    message: "{count, plural, one {Download # file} other {Download # files as ZIP}}",
+  }),
+  "ui.extract.zipReady": msg({
+    id: "ui.extract.zipReady",
+    message: "{name} is ready. If it did not download, select the download button.",
+  }),
+  "ui.extract.downloadZip": msg({ id: "ui.extract.downloadZip", message: "Download {name}" }),
+  "ui.extract.again": msg({ id: "ui.extract.again", message: "Extract again" }),
+  "ui.extract.splitSubtitle": msg({
+    id: "ui.extract.splitSubtitle",
+    message: "This CHD holds a CD with more than one track. Choose how to write the tracks.",
+  }),
+  "ui.extract.mergedBin": msg({ id: "ui.extract.mergedBin", message: "One BIN file" }),
+  "ui.extract.mergedBinNote": msg({ id: "ui.extract.mergedBinNote", message: "All tracks in a single BIN file" }),
+  "ui.extract.splitBin": msg({ id: "ui.extract.splitBin", message: "One BIN file per track" }),
+  "ui.extract.splitBinNote": msg({ id: "ui.extract.splitBinNote", message: "A separate BIN file for each track" }),
   "ui.drop.inputHandling": msg({ id: "ui.drop.inputHandling", message: "How files are opened" }),
   "ui.drop.inputs": msg({ id: "ui.drop.inputs", message: "Inputs" }),
   "ui.identifyDrawer.archiveMember": msg({ id: "ui.identifyDrawer.archiveMember", message: "Archive member" }),
@@ -97,7 +186,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.identifyDrawer.standard": msg({ id: "ui.identifyDrawer.standard", message: "Standard" }),
   "ui.identifyDrawer.system": msg({ id: "ui.identifyDrawer.system", message: "System" }),
   "ui.identifyDrawer.unexpected": msg({ id: "ui.identifyDrawer.unexpected", message: "Unexpected" }),
-  "ui.identifyDrawer.unidentified": msg({ id: "ui.identifyDrawer.unidentified", message: "No match" }),
+  "ui.identifyDrawer.unidentified": msg({ id: "ui.identifyDrawer.unidentified", message: "ROM not identified" }),
   "ui.identifyDrawer.unsupported": msg({
     id: "ui.identifyDrawer.unsupported",
     message: "The identification data does not support this input.",
@@ -195,7 +284,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Hide {count} more {count, plural, one {variant} other {variants}}",
   }),
   "ui.sourceInfo.identifyData": msg({ id: "ui.sourceInfo.identifyData", message: "identify data" }),
-  "ui.sourceInfo.noMatch": msg({ id: "ui.sourceInfo.noMatch", message: "No match" }),
+  "ui.sourceInfo.noMatch": msg({ id: "ui.sourceInfo.noMatch", message: "Checksum mismatch" }),
   "ui.sourceInfo.overlap": msg({ id: "ui.sourceInfo.overlap", message: "OVERLAP" }),
   "ui.sourceInfo.showVariants": msg({
     id: "ui.sourceInfo.showVariants",
@@ -218,6 +307,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.checksumTiming": msg({ id: "ui.apply.checksumTiming", message: "Checksum {timing}" }),
   "ui.apply.checksumming": msg({ id: "ui.apply.checksumming", message: "Checksumming" }),
   "ui.apply.checksummingProgress": msg({ id: "ui.apply.checksummingProgress", message: "Checksumming…" }),
+  "ui.file.test": msg({ id: "ui.file.test", message: "Test ROM" }),
+  "ui.apply.testOriginal": msg({ id: "ui.apply.testOriginal", message: "Test this ROM as loaded" }),
   "ui.apply.clearRom": msg({ id: "ui.apply.clearRom", message: "Remove ROM" }),
   "ui.apply.fileTypes.archives": msg({ id: "ui.apply.fileTypes.archives", message: "Archives & containers" }),
   "ui.apply.fileTypes.patches": msg({ id: "ui.apply.fileTypes.patches", message: "Patches" }),
@@ -565,6 +656,70 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.combinedPatch.needsRom",
     message: "Add one original ROM to create a combined patch.",
   }),
+  "ui.test.msu1.add": msg({ id: "ui.test.msu1.add", message: "Add MSU-1 pack" }),
+  "ui.test.msu1.replace": msg({ id: "ui.test.msu1.replace", message: "Replace MSU-1 pack" }),
+  "ui.test.msu1.remove": msg({ id: "ui.test.msu1.remove", message: "Remove MSU-1 pack" }),
+  "ui.test.msu1.loading": msg({ id: "ui.test.msu1.loading", message: "Preparing MSU-1 pack…" }),
+  "ui.test.msu1.attached": msg({ id: "ui.test.msu1.attached", message: "MSU-1 pack attached" }),
+  "ui.test.msu1.failed": msg({ id: "ui.test.msu1.failed", message: "Could not attach the MSU-1 pack." }),
+  "ui.test.msu1.readFailed": msg({ id: "ui.test.msu1.readFailed", message: "The MSU-1 pack could not be read." }),
+  "ui.test.msu1.snesRequired": msg({
+    id: "ui.test.msu1.snesRequired",
+    message: "Load a Super Nintendo ROM to play an MSU-1 pack.",
+  }),
+  "ui.weaveExport.includeMsu1": msg({ id: "ui.weaveExport.includeMsu1", message: "Include the selected MSU-1 pack" }),
+  "ui.msu1.title": msg({ id: "ui.msu1.title", message: "Rename an MSU-1 audio pack" }),
+  "ui.msu1.description": msg({
+    id: "ui.msu1.description",
+    message:
+      "Choose a folder, a ZIP or .msu1 archive, or individual .msu and .pcm files. Download the pack named for {name}, test it with the ROM or include it in a weave.",
+  }),
+  "ui.msu1.chooseFolder": msg({ id: "ui.msu1.chooseFolder", message: "Choose pack folder" }),
+  "ui.msu1.chooseFiles": msg({ id: "ui.msu1.chooseFiles", message: "Choose pack files" }),
+  "ui.msu1.needsName": msg({ id: "ui.msu1.needsName", message: "Enter an output file name to name the pack after." }),
+  "ui.msu1.reading": msg({ id: "ui.msu1.reading", message: "Reading the pack…" }),
+  "ui.msu1.summary": msg({
+    id: "ui.msu1.summary",
+    message: "{count} {count, plural, one {track} other {tracks}} from {pack}, renamed to {name}.",
+  }),
+  "ui.msu1.noDataFile": msg({
+    id: "ui.msu1.noDataFile",
+    message: "The pack has no .msu file. Most emulators turn MSU-1 on only when {file} is beside the ROM.",
+  }),
+  "ui.msu1.missingTracks": msg({ id: "ui.msu1.missingTracks", message: "Tracks with no file: {tracks}." }),
+  "ui.msu1.badTracks": msg({
+    id: "ui.msu1.badTracks",
+    message: "Check the header, audio frames or loop point of tracks {tracks}.",
+  }),
+  "ui.msu1.download": msg({ id: "ui.msu1.download", message: "Download renamed pack" }),
+  "ui.msu1.working": msg({ id: "ui.msu1.working", message: "Writing ZIP…" }),
+  "ui.msu1.downloadAgain": msg({ id: "ui.msu1.downloadAgain", message: "Download {fileName}" }),
+  "ui.lpl.title": msg({ id: "ui.lpl.title", message: "Make a RetroArch playlist" }),
+  "ui.lpl.description": msg({
+    id: "ui.lpl.description",
+    message:
+      "RetroArch lists each game in the playlist under the name Identify found. Enter the database name and the folder these files are in on the device that runs RetroArch, then copy the .lpl file to RetroArch's playlists folder.",
+  }),
+  "ui.lpl.dbName": msg({ id: "ui.lpl.dbName", message: "Database name" }),
+  "ui.lpl.pathPrefix": msg({ id: "ui.lpl.pathPrefix", message: "Folder on the device" }),
+  "ui.lpl.badDbName": msg({
+    id: "ui.lpl.badDbName",
+    message: "A database name is a file name: leave out / and \\.",
+  }),
+  "ui.lpl.unidentified": msg({
+    id: "ui.lpl.unidentified",
+    message: "Identify could not name {count, plural, one {this file} other {these files}}:",
+  }),
+  "ui.lpl.allowUnidentified": msg({
+    id: "ui.lpl.allowUnidentified",
+    message: "{count, plural, one {List it under its file name} other {List them under their file names}}",
+  }),
+  "ui.lpl.duplicate": msg({
+    id: "ui.lpl.duplicate",
+    message: "Two files give the path {path}. Add each game once.",
+  }),
+  "ui.lpl.download": msg({ id: "ui.lpl.download", message: "Download playlist" }),
+  "ui.lpl.downloadFile": msg({ id: "ui.lpl.downloadFile", message: "Download {fileName}" }),
   "ui.combinedPatch.romChoice.title": msg({ id: "ui.combinedPatch.romChoice.title", message: "Use this ROM as" }),
   "ui.combinedPatch.romChoice.subtitle": msg({
     id: "ui.combinedPatch.romChoice.subtitle",
@@ -615,7 +770,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.outputOptions.output": msg({ id: "ui.apply.outputOptions.output", message: "Output" }),
   "ui.apply.outputOptions.title": msg({ id: "ui.apply.outputOptions.title", message: "Output options" }),
   "ui.apply.postDownload": msg({ id: "ui.apply.postDownload", message: "Download after patching" }),
-  "ui.apply.postTest": msg({ id: "ui.apply.postTest", message: "Open Test after patching" }),
+  "ui.apply.postTest": msg({ id: "ui.apply.postTest", message: "Open Play after patching" }),
   "ui.apply.tutorial.addFiles.body": msg({
     id: "ui.apply.tutorial.addFiles.body",
     message:
@@ -1044,7 +1199,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.goCreate": msg({ id: "ui.home.goCreate", message: "Create" }),
   "ui.home.goIdentify": msg({ id: "ui.home.goIdentify", message: "Identify" }),
   "ui.home.goPpfUndo": msg({ id: "ui.home.goPpfUndo", message: "PPF undo" }),
-  "ui.home.goTest": msg({ id: "ui.home.goTest", message: "Test" }),
+  "ui.home.goTest": msg({ id: "ui.home.goTest", message: "Play" }),
   "ui.home.goTrim": msg({ id: "ui.home.goTrim", message: "Trim ROMs" }),
   "ui.home.installMethod": msg({ id: "ui.home.installMethod", message: "Install method" }),
   "ui.home.patchFormats": msg({ id: "ui.home.patchFormats", message: "{count} patch formats" }),
@@ -1620,7 +1775,18 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.patchesNeedApplyTitle": msg({ id: "ui.drop.patchesNeedApplyTitle", message: "Patches belong in Apply" }),
   "ui.drop.romsMakePatchBody": msg({ id: "ui.drop.romsMakePatchBody", message: "You added ROMs and no patch." }),
   "ui.drop.romsMakePatchTitle": msg({ id: "ui.drop.romsMakePatchTitle", message: "Make a patch from these ROMs?" }),
+  "ui.drop.noteConvertCompress": msg({
+    id: "ui.drop.noteConvertCompress",
+    message: "Open it in Compress to write another disc format.",
+  }),
+  "ui.drop.noteConvertExtract": msg({
+    id: "ui.drop.noteConvertExtract",
+    message: "Open it in Extract to unpack it into disc files.",
+  }),
+  "ui.drop.routeConvert": msg({ id: "ui.drop.routeConvert", message: "Convert" }),
   "ui.drop.routeCreate": msg({ id: "ui.drop.routeCreate", message: "Create Patch" }),
+  "ui.drop.routeDiscBody": msg({ id: "ui.drop.routeDiscBody", message: "Convert it, or use it as it is." }),
+  "ui.drop.routeDiscTitle": msg({ id: "ui.drop.routeDiscTitle", message: "What do you want to do with this disc?" }),
   "ui.drop.routeMixedBody": msg({
     id: "ui.drop.routeMixedBody",
     message: "You added more than one ROM, plus patches. Each page uses only some of them.",
@@ -1628,7 +1794,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.routeMixedTitle": msg({ id: "ui.drop.routeMixedTitle", message: "Where should these go?" }),
   "ui.drop.routeRomBody": msg({ id: "ui.drop.routeRomBody", message: "Patch it, or play it as it is." }),
   "ui.drop.routeRomTitle": msg({ id: "ui.drop.routeRomTitle", message: "What do you want to do with this ROM?" }),
-  "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "Test ROM" }),
+  "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "Play ROM" }),
   "ui.drop.routeWeaveBody": msg({ id: "ui.drop.routeWeaveBody", message: "Apply its patches, or edit the recipe." }),
   "ui.drop.routeWeaveTitle": msg({ id: "ui.drop.routeWeaveTitle", message: "What do you want to do with this weave?" }),
   "ui.drop.stayOn": msg({ id: "ui.drop.stayOn", message: "Stay on {page}" }),
@@ -1815,7 +1981,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.playlistGuide": msg({ id: "ui.hero.playlistGuide", message: "Read the playlist guide" }),
   "ui.hero.saveGuide": msg({ id: "ui.hero.saveGuide", message: "Read the Save Editor guide" }),
   "ui.hero.searchChecksumGuide": msg({ id: "ui.hero.searchChecksumGuide", message: "Search by checksum" }),
-  "ui.hero.testGuide": msg({ id: "ui.hero.testGuide", message: "Read the Test guide" }),
+  "ui.hero.testGuide": msg({ id: "ui.hero.testGuide", message: "Read the Play guide" }),
   "ui.hero.trimGuide": msg({ id: "ui.hero.trimGuide", message: "Read the Trim guide" }),
   "ui.hero.extractDescription": msg({
     id: "ui.hero.extractDescription",
@@ -1847,7 +2013,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.testDescription": msg({
     id: "ui.hero.testDescription",
-    message: "Use the ROM tester to play supported games in your browser. Open a ROM, ZIP, or 7z file.",
+    message: "Play local ROMs and test patched games in your browser. Open a ROM, ZIP, or 7z file.",
   }),
   "ui.hero.supportedFormats": msg({ id: "ui.hero.supportedFormats", message: "Supported formats" }),
   "ui.hero.howItWorks": msg({ id: "ui.hero.howItWorks", message: "How it works" }),
@@ -2196,7 +2362,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "A playlist lists each disc of a multi-disc game, so an emulator can change discs.",
   }),
   "ui.playlist.discFiles": msg({ id: "ui.playlist.discFiles", message: "Disc files" }),
-  "ui.about.testTitle": msg({ id: "ui.about.testTitle", message: "About the online ROM tester" }),
+  "ui.about.testTitle": msg({ id: "ui.about.testTitle", message: "About playing and testing ROMs online" }),
   "ui.about.testBody1": msg({
     id: "ui.about.testBody1",
     message:
@@ -2214,7 +2380,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.testThesis": msg({
     id: "ui.hero.testThesis",
-    message: "Test your ROM online.",
+    message: "Play and test your ROM online.",
   }),
   "ui.hero.identifyThesis": msg({
     id: "ui.hero.identifyThesis",
@@ -2345,6 +2511,19 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.related.applyTool": msg({ id: "ui.related.applyTool", message: "Apply tool" }),
   "ui.docs.tools": msg({ id: "ui.docs.tools", message: "Tools for this guide" }),
+  "ui.docs.chooseCompressedDisc": msg({ id: "ui.docs.chooseCompressedDisc", message: "Choose a CHD or RVZ file" }),
+  "ui.docs.chooseDiscImage": msg({ id: "ui.docs.chooseDiscImage", message: "Choose an ISO or CUE/BIN disc" }),
+  "ui.docs.convertPickHint": msg({
+    id: "ui.docs.convertPickHint",
+    message: "You can also drop it on this page. Your file stays on your device.",
+  }),
+  "ui.docs.chooseArchive": msg({ id: "ui.docs.chooseArchive", message: "Choose an archive or disc image" }),
+  "ui.docs.chooseChecksumFiles": msg({ id: "ui.docs.chooseChecksumFiles", message: "Choose files to checksum" }),
+  "ui.docs.chooseIso": msg({ id: "ui.docs.chooseIso", message: "Choose an ISO file" }),
+  "ui.docs.chooseNintendo3dsFile": msg({ id: "ui.docs.chooseNintendo3dsFile", message: "Choose a Nintendo 3DS file" }),
+  "ui.docs.chooseRomToTrim": msg({ id: "ui.docs.chooseRomToTrim", message: "Choose a ROM to trim" }),
+  "ui.docs.chooseRoms": msg({ id: "ui.docs.chooseRoms", message: "Choose ROMs or archives" }),
+  "ui.docs.chooseZ3dsFile": msg({ id: "ui.docs.chooseZ3dsFile", message: "Choose a Z3DS file" }),
   "ui.docs.toolApplyCheats": msg({
     id: "ui.docs.toolApplyCheats",
     message: "Apply cheat codes",
@@ -2376,7 +2555,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.docs.toolCompress": msg({ id: "ui.docs.toolCompress", message: "Compress and convert ROMs" }),
   "ui.docs.toolExtract": msg({ id: "ui.docs.toolExtract", message: "Extract and convert ROMs" }),
   "ui.docs.toolIdentify": msg({ id: "ui.docs.toolIdentify", message: "Identify ROMs" }),
-  "ui.docs.toolTest": msg({ id: "ui.docs.toolTest", message: "Test ROMs" }),
+  "ui.docs.toolTest": msg({ id: "ui.docs.toolTest", message: "Play ROMs" }),
   "ui.docs.toolTrim": msg({ id: "ui.docs.toolTrim", message: "Trim ROMs" }),
   "ui.docs.toolPlaylist": msg({ id: "ui.docs.toolPlaylist", message: "Make disc playlists" }),
   "ui.docs.toolSave": msg({ id: "ui.docs.toolSave", message: "Edit game saves" }),
@@ -2390,7 +2569,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.related.hintTool": msg({ id: "ui.related.hintTool", message: "Switches tab" }),
   "ui.related.kindGuide": msg({ id: "ui.related.kindGuide", message: "Guide" }),
   "ui.related.kindTool": msg({ id: "ui.related.kindTool", message: "Tool" }),
-  "ui.related.testTool": msg({ id: "ui.related.testTool", message: "Test tool" }),
+  "ui.related.testTool": msg({ id: "ui.related.testTool", message: "Play tool" }),
   "ui.related.useRomInApply": msg({ id: "ui.related.useRomInApply", message: "Use this ROM in Apply" }),
   "ui.result.download": msg({ id: "ui.result.download", message: "Download" }),
   "ui.rom.baseConflict": msg({

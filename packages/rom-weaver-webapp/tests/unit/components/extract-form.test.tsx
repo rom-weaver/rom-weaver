@@ -9,6 +9,8 @@ import {
   getEmulatorSessionState,
 } from "../../../src/public/react/emulator-session-store.ts";
 import { getAgentWorkflow } from "../../../src/webapp/agent/workflow-registry.ts";
+import { preloadCatalog } from "../../../src/presentation/localization/index.ts";
+import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { ExtractForm } from "../../../src/webapp/components/extract-form.tsx";
 
 const runtime = vi.hoisted(() => ({ create: vi.fn(), extract: vi.fn(), probe: vi.fn() }));
@@ -183,6 +185,38 @@ describe("ExtractForm", () => {
     ).toBeTruthy();
     expect(screen.queryByText("Add one file at a time.")).toBeNull();
     expect(getAgentWorkflow("extract")?.getState().skippedFiles).toEqual(["b.zip", "c.zip"]);
+  });
+
+  it("runs the whole extract and download journey in Portuguese", async () => {
+    await preloadCatalog("pt-br");
+    const outputs = [output("game.sfc"), output("docs/readme.txt")];
+    runtime.extract.mockResolvedValueOnce({ outputs });
+    runtime.extract.mockRejectedValueOnce(
+      Object.assign(new Error("no registered container matched [extract.no_container]"), {
+        details: { engineCode: "extract.no_container" },
+      }),
+    );
+    const view = render(
+      <RomWeaverSettingsProvider settings={{ language: "pt-br" }}>
+        <ExtractForm />
+      </RomWeaverSettingsProvider>,
+    );
+    const pick = (file: File, label: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
+
+    pick(new File(["zip"], "jogo.zip"), "Solte um arquivo compactado ou uma imagem de disco para extraí-lo");
+    expect(await screen.findByText("docs › readme.txt")).toBeTruthy();
+    expect(screen.getByText("2 arquivos")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Baixar 2 arquivos como ZIP" })).toBeTruthy();
+
+    pick(new File(["hello"], "notas.txt"), "Substituir o arquivo");
+    expect(
+      await screen.findByText(
+        "notas.txt não é um arquivo compactado nem uma imagem de disco que o Extrair consiga abrir.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Extrair novamente" })).toBeTruthy();
+    view.unmount();
   });
 
   it("extracts on add, then downloads one file as itself and several as one ZIP", async () => {

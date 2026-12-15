@@ -1,5 +1,6 @@
 import { createLogger } from "../../lib/logging.ts";
 import { listDroppedArchiveEntryNames } from "../../lib/input/input-preparation-archive.ts";
+import { MAX_SHEET_BYTES, parseCueFile } from "../../workers/protocol/cue-file-utils.ts";
 import {
   classifyArchiveBucket,
   isArchiveFileName,
@@ -201,14 +202,115 @@ const readDropEntries = (
     }),
   );
 
+/** The tool that converts a dropped disc: Extract unpacks CHD/RVZ, Compress takes an ISO or CUE/BIN disc. */
+type ConversionDestination = "compress" | "extract";
+
+const COMPRESSED_DISC_NAME = /\.(?:chd|rvz)$/i;
+const ISO_NAME = /\.iso$/i;
+const CUE_NAME = /\.cue$/i;
+const DISC_FILE_NAME = /\.(?:bin|cue|gdi|iso)$/i;
+
+/** Whether every track a cue sheet names was dropped with it and nothing else came along. */
+const isCompleteCueDisc = async (files: readonly File[], readText: (file: File) => Promise<string>) => {
+  const sheets = files.filter((file) => CUE_NAME.test(file.name));
+  const [sheet] = sheets;
+  if (!sheet || sheets.length !== 1 || sheet.size > MAX_SHEET_BYTES) return false;
+  const referenced = new Set(
+    parseCueFile(await readText(sheet)).files.map((entry) => baseName(entry.name).toLowerCase()),
+  );
+  const dropped = new Set(files.filter((file) => file !== sheet).map((file) => baseName(file.name).toLowerCase()));
+  return referenced.size > 0 && referenced.size === dropped.size && [...referenced].every((name) => dropped.has(name));
+};
+
+/**
+ * A single CHD or RVZ file goes to Extract. A single ISO, or a cue sheet with exactly its tracks, goes to
+ * Compress. Anything else, including a cue missing a track, is not a conversion.
+ */
+const planConversionDestination = async (
+  files: readonly File[],
+  readText: (file: File) => Promise<string> = (file) => file.text(),
+): Promise<ConversionDestination | null> => {
+  let destination: ConversionDestination | null = null;
+  if (files.length === 0) destination = null;
+  else if (files.length === 1 && files[0] && COMPRESSED_DISC_NAME.test(files[0].name)) destination = "extract";
+  else if (files.length === 1 && files[0] && ISO_NAME.test(files[0].name)) destination = "compress";
+  else if (await isCompleteCueDisc(files, readText).catch(() => false)) destination = "compress";
+  logger.trace("planned conversion destination", { destination, names: files.map((file) => file.name) });
+  return destination;
+};
+
+/** Every tool a guide's picker can open: the disc conversions, plus checksum, identify, and trim. */
+type GuideDestination = ConversionDestination | "checksum" | "identify" | "trim";
+
+/** The files a guide takes when it is not a disc conversion: a name pattern, and whether it takes just one. */
+type GuideFiles = { names: RegExp; single: boolean };
+
+type RoutedDrop = {
+  conversion: ConversionDestination | null;
+  entries: DropEntry[];
+  /** Whether any workflow can take the files; false leaves nothing to offer. */
+  hasDestination: boolean;
+  /** The workflow to open without asking, when the files leave no question. */
+  openView: DropDestination | GuideDestination | null;
+};
+
+const fitsGuideFiles = (files: readonly File[], { names, single }: GuideFiles) =>
+  files.length > 0 && (!single || files.length === 1) && files.every((file) => names.test(file.name));
+
+/**
+ * Decides a landing-page or guide drop. `guideDestination` is the tool that guide serves.
+ * A conversion guide opens it for files that convert there. A guide with `guideFiles` opens it
+ * when every file name fits. Any other disc conversion adds a Convert choice, so it is never
+ * opened directly.
+ */
+const planRoutedDrop = async (
+  files: readonly File[],
+  guideDestination?: GuideDestination,
+  guideFiles?: GuideFiles,
+): Promise<RoutedDrop> => {
+  // Names settle a guide with `guideFiles`, so the files are never read (an archive would be listed).
+  if (guideDestination && guideFiles && fitsGuideFiles(files, guideFiles)) {
+    return { conversion: null, entries: [], hasDestination: true, openView: guideDestination };
+  }
+  const entries = await readDropEntries(files);
+  const conversion = await planConversionDestination(files);
+  const { destinations } = planDropDestinations(countDropEntries(entries));
+  const [only] = destinations;
+  const hasDestination = destinations.length > 0;
+  if (guideDestination && !guideFiles && conversion === guideDestination) {
+    return { conversion, entries, hasDestination, openView: guideDestination };
+  }
+  // Disc files that are not yet a whole disc still open Compress there, which says what is missing.
+  if (
+    guideDestination === "compress" &&
+    !guideFiles &&
+    files.length > 0 &&
+    files.every((file) => DISC_FILE_NAME.test(file.name))
+  ) {
+    return { conversion, entries, hasDestination: true, openView: guideDestination };
+  }
+  const isUsableOnly =
+    only &&
+    !conversion &&
+    destinations.length === 1 &&
+    entries.every((entry) => isUsableDropFile(only, entry.name, entry.archiveBucket));
+  return { conversion, entries, hasDestination, openView: isUsableOnly ? only : null };
+};
+
 export {
   classifyDropEntry,
   countDropEntries,
+  planConversionDestination,
+  planRoutedDrop,
+  type ConversionDestination,
+  type GuideDestination,
+  type GuideFiles,
   isEmulatorSaveExportName,
   isSaveFileName,
   isUsableDropFile,
   planDropDestinations,
   planDropRedirect,
   readDropEntries,
+  type DropCounts,
   type DropEntry,
 };

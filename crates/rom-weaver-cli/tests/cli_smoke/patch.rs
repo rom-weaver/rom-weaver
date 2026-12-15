@@ -14011,6 +14011,123 @@ fn patch_apply_accepts_comma_separated_patch_check_values() {
 }
 
 #[test]
+fn repeated_patch_checks_accumulate_per_patch_in_apply_and_validate() {
+    let temp = setup_temp_dir();
+    let (rom, first, second) = write_zero_rom_and_two_ips(&temp, "base.bin");
+    let output = temp.child("out.bin");
+    let rom = rom.to_str().expect("path");
+    let first = first.to_str().expect("path");
+    let second = second.to_str().expect("path");
+    let out = output.path().to_str().expect("path");
+    for (flag, first_check, second_check, code) in [
+        ("--patch-input-check", "crc32=00000000", "size=64", 1),
+        ("--patch-input-check", "crc32=758d6336", "size=64", 0),
+        ("--patch-output-check", "crc32=00000000", "size=64", 1),
+        ("--patch-output-check", "crc32=fab84ea3", "size=64", 0),
+    ] {
+        command_output_with_env(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                rom,
+                "--patch",
+                first,
+                flag,
+                first_check,
+                flag,
+                second_check,
+                "--no-compress",
+                "--force",
+                "-o",
+                out,
+            ],
+            &[],
+            code,
+        );
+        command_output_with_env(
+            &[
+                "patch",
+                "validate",
+                "--input",
+                rom,
+                "--patch",
+                first,
+                flag,
+                first_check,
+                flag,
+                second_check,
+            ],
+            &[],
+            code,
+        );
+    }
+    // Separate patches keep their accumulated checks independent.
+    for (second_input_crc, code) in [("crc32=fab84ea3", 0), ("crc32=00000000", 1)] {
+        command_output_with_env(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                rom,
+                "--patch",
+                first,
+                "--patch-input-check",
+                "crc32=758d6336",
+                "--patch-input-check",
+                "size=64",
+                "--patch-output-check",
+                "crc32=fab84ea3",
+                "--patch-output-check",
+                "size=64",
+                "--patch",
+                second,
+                "--patch-basis",
+                "previous",
+                "--patch-input-check",
+                second_input_crc,
+                "--patch-input-check",
+                "size=64",
+                "--no-compress",
+                "--force",
+                "-o",
+                out,
+            ],
+            &[],
+            code,
+        );
+        command_output_with_env(
+            &[
+                "patch",
+                "validate",
+                "--input",
+                rom,
+                "--patch",
+                first,
+                "--patch-input-check",
+                "crc32=758d6336",
+                "--patch-input-check",
+                "size=64",
+                "--patch-output-check",
+                "crc32=fab84ea3",
+                "--patch-output-check",
+                "size=64",
+                "--patch",
+                second,
+                "--patch-basis",
+                "previous",
+                "--patch-input-check",
+                second_input_crc,
+                "--patch-input-check",
+                "size=64",
+            ],
+            &[],
+            code,
+        );
+    }
+}
+
+#[test]
 fn patch_checks_reject_min_size_in_apply_and_validate() {
     let temp = setup_temp_dir();
     let (rom, first, _) = write_zero_rom_and_two_ips(&temp, "base.bin");
@@ -14791,12 +14908,12 @@ fn patch_validate_classifies_structurally_unreadable_patches() {
                 input.path().to_str().expect("path"),
                 "--patch",
                 good.path().to_str().expect("path"),
+                "--patch-input-check",
+                "size=15",
                 "--patch",
                 malformed.path().to_str().expect("path"),
                 "--patch-basis",
                 "previous",
-                "--patch-input-check",
-                "size=15",
                 "--patch-input-check",
                 "size=999",
                 "--plan",

@@ -29,7 +29,7 @@ const stageFixturePackage = () => {
     fs.symlinkSync(path.join(SCRIPTS_DIR, entry), path.join(scriptsDir, entry));
   }
   fs.copyFileSync(path.join(SCRIPTS_DIR, "dev-server.mjs"), path.join(scriptsDir, "dev-server.mjs"));
-  for (const entry of ["node_modules", "src"]) {
+  for (const entry of ["functions", "node_modules", "src"]) {
     fs.symlinkSync(path.join(PACKAGE_DIR, entry), path.join(packageDir, entry));
   }
   fs.mkdirSync(path.join(packageDir, "dist"));

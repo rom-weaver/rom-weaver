@@ -558,6 +558,76 @@ export type PatchCommands = { "type": "apply", "args": PatchApplyCommand } | { "
 
 export type PpfUndoCommand = { rom: string, patch: string, output: string, target?: string, select?: Array<string>, patch_select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, no_compress?: boolean, compress_format?: string, compress_codec?: Array<string>, compress_level?: CompressionLevelProfile, threads?: ThreadBudget, force?: boolean, };
 
+export type Msu1Command = { input: Array<string>, rom?: string, name?: string, output?: string, force?: boolean, };
+
+export type Msu1TrackProblem = "truncated" | "no_signature" | "no_samples" | "partial_frame" | "invalid_loop_point";
+
+export type Msu1PlannedFile = {
+/**
+ * The pack file to copy.
+ */
+source: string,
+/**
+ * Its new file name in the output folder.
+ */
+name: string,
+/**
+ * The track number; absent for the `.msu` data file.
+ */
+track?: number | null,
+/**
+ * The track's header or audio layout problem, when found.
+ */
+problem?: Msu1TrackProblem | null, };
+
+export type Msu1PackPlan = {
+/**
+ * The name the renamed pack follows: the ROM's file name without its extension.
+ */
+name: string,
+/**
+ * The name the pack had.
+ */
+pack_name: string,
+/**
+ * The folder the renamed copies go in.
+ */
+output: string,
+/**
+ * The data file first, when there is one, then the tracks by number.
+ */
+files: Array<Msu1PlannedFile>, has_data_file: boolean,
+/**
+ * Numbers from 1 to the highest track that have no file.
+ */
+missing_tracks: Array<number>,
+/**
+ * Numbers of tracks with a header or audio layout problem.
+ */
+bad_tracks: Array<number>,
+/**
+ * Input files that are not part of the pack.
+ */
+ignored: Array<string>, };
+
+export type LplCommand = { input: Array<string>, output: string, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, threads?: ThreadBudget, };
+
+export type RetroArchPlaylistItem = {
+/**
+ * Where the game is on the device that runs RetroArch.
+ */
+path: string, label: string, core_path: string, core_name: string,
+/**
+ * `<CRC32 in capitals>|crc`.
+ */
+crc32: string,
+/**
+ * The database's playlist name, such as `Sega - Mega Drive - Genesis.lpl`.
+ */
+db_name: string, };
+
+export type RetroArchPlaylist = { version: string, default_core_path: string, default_core_name: string, label_display_mode: number, right_thumbnail_mode: number, left_thumbnail_mode: number, thumbnail_match_mode: number, sort_mode: number, items: Array<RetroArchPlaylistItem>, };
+
 export type PlaylistLayout = "flat" | "folder" | "m3u-folder" | "disc-folders";
 
 export type PlaylistCommand = {
@@ -639,7 +709,7 @@ renames: Array<PlaylistRename>,
  */
 bundle: Array<PlaylistBundleFile>, };
 
-export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand };
+export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand } | { "type": "msu1", "args": Msu1Command } | { "type": "lpl", "args": LplCommand };
 
 export type SaveGameFile = {
 /**
@@ -904,7 +974,11 @@ patches: Array<WeavePatchEntry>,
  * Cheat selections baked into the ROM after the patch chain, in selection
  * order. Optional: a weave without it is a plain patch recipe.
  */
-cheats?: Array<WeaveCheatEntry>, output?: WeaveOutput, };
+cheats?: Array<WeaveCheatEntry>,
+/**
+ * Regular MSU-1 data and audio members carried in the weave archive.
+ */
+msu1?: Array<string>, output?: WeaveOutput, };
 
 export type WeaveSourceKind = "json" | "compressed-json" | "archive";
 
@@ -946,6 +1020,10 @@ rom_source?: WeaveSourceRef | null,
  */
 patch_sources: Array<WeavePatchSource>,
 /**
+ * Index-aligned with `weave.msu1`.
+ */
+msu1_sources?: Array<WeaveSourceRef>,
+/**
  * `weave.rom` checks with any `checksRef` resolved against `checkStates`.
  */
 rom_checks?: WeaveChecks | null,
@@ -985,7 +1063,7 @@ patch_target?: Array<WeavePatchInput | null>, default_patch_basis?: PatchBasisMo
  * Cheat selections to record in the weave. The wasm/JSON boundary sets
  * this directly; the native CLI fills it from `--cheat`/`--cht`.
  */
-cheats?: Array<WeaveCheatEntry>, output: string, weave?: string,
+cheats?: Array<WeaveCheatEntry>, output: string, weave?: string, msu1?: Array<string>,
 /**
  * Optional packaged ROM payload. Checks are still calculated from `rom`.
  */

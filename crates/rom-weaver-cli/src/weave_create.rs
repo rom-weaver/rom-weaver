@@ -5,12 +5,20 @@ use flate2::{Compression as GzCompression, write::GzEncoder};
 
 use super::weave_parse::{
     BUNDLE_BASE_FILE_NAME, WEAVE_BASE_FILE_NAME, is_weave_json_candidate, parse_weave_bytes,
-    weave_file_name_codec,
+    weave_file_name_codec, weave_msu1_member_path,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use super::weave_schema::WEAVE_JSON_SCHEMA_V1_URL;
 use super::weave_schema::cheat_entry_count_label;
 use super::*;
+
+const MSU1_MEMBER_DIRECTORY: &str = "msu1";
+
+struct WeaveArchiveInputs<'a> {
+    rom: Option<&'a Path>,
+    patches: &'a [WeaveCreatePatchSpec],
+    msu1: Vec<PathBuf>,
+}
 
 const WEAVE_CREATE_DEFAULT_ALGORITHMS: [&str; 3] = ["crc32", "md5", "sha1"];
 
@@ -249,6 +257,10 @@ impl CliApp {
             args.cheats = spec.cheats.clone();
         }
 
+        if args.msu1.is_empty() {
+            args.msu1 = spec.msu1.iter().map(|path| resolve(path)).collect();
+        }
+
         // Explicit --patch flags win wholesale over the spec's patch chain.
         if args.patch_specs.is_empty() && args.patch.is_empty() {
             let mut specs = Vec::with_capacity(spec.patches.len());
@@ -427,8 +439,21 @@ impl CliApp {
             .as_deref()
             .or(args.rom.as_deref())
             .filter(|_| args.rom_url.is_none() && !args.no_bundle_rom);
+        let pack = Self::read_apply_msu1_pack(&args.msu1)?;
+        let msu1_sources = pack.iter().flat_map(|pack| pack.materialized_files());
+        let mut msu1_paths = Vec::new();
+        let mut msu1 = Vec::new();
+        for (source, name) in msu1_sources {
+            msu1.push(weave_msu1_member_name(args, source, name)?);
+            msu1_paths.push(source.to_path_buf());
+        }
+        let sources = WeaveArchiveInputs {
+            rom: packaged_rom_source,
+            patches: specs,
+            msu1: msu1_paths,
+        };
         if args.bundle.is_some() {
-            assign_weave_member_paths(&mut rom, packaged_rom_source, &mut patches, specs)?;
+            assign_weave_member_paths(&mut rom, &mut patches, &sources)?;
         } else {
             require_unique_weave_source_names(rom.as_ref(), &patches)?;
         }
@@ -460,19 +485,15 @@ impl CliApp {
             rom,
             patches,
             cheats,
+            msu1,
             output,
         };
         let bytes = write_weave_create_output(args, &weave, &mut warnings)?;
 
         let bundle_path = match &args.bundle {
-            Some(weave_archive) => Some(self.create_weave_weave(
-                weave_archive,
-                &bytes,
-                packaged_rom_source,
-                specs,
-                &weave,
-                context,
-            )?),
+            Some(weave_archive) => {
+                Some(self.create_weave_weave(weave_archive, &bytes, &sources, &weave, context)?)
+            }
             None => None,
         };
 
@@ -658,6 +679,11 @@ impl CliApp {
         args: &WeaveCreateCommand,
         specs: &[WeaveCreatePatchSpec],
     ) -> Result<()> {
+        if !args.msu1.is_empty() && args.bundle.is_none() {
+            return Err(RomWeaverError::Validation(
+                "--msu1 requires a --weave archive".to_string(),
+            ));
+        }
         ensure_weave_create_sources_preserved(args, specs)?;
         if let Some(weave) = args.bundle.as_deref() {
             if weave_create_outputs_alias(&args.output, weave) {
@@ -766,8 +792,7 @@ impl CliApp {
         &self,
         weave: &Path,
         weave_bytes: &[u8],
-        rom: Option<&Path>,
-        specs: &[WeaveCreatePatchSpec],
+        sources: &WeaveArchiveInputs<'_>,
         definition: &RomWeaverWeave,
         context: &OperationContext,
     ) -> Result<PathBuf> {
@@ -779,7 +804,7 @@ impl CliApp {
         fs::write(&legacy_path, weave_bytes).io_op(IoOp::Create, &legacy_path)?;
         let mut inputs = vec![bundle_path, legacy_path];
         if let (Some(rom), Some(member)) = (
-            rom,
+            sources.rom,
             definition.rom.as_ref().and_then(|rom| rom.path.as_deref()),
         ) {
             let target = staging.join(member);
@@ -789,7 +814,7 @@ impl CliApp {
             rom_weaver_core::copy_file_naming_paths(rom, &target)?;
             inputs.push(target);
         }
-        for (spec, entry) in specs.iter().zip(&definition.patches) {
+        for (spec, entry) in sources.patches.iter().zip(&definition.patches) {
             let Some(member) = entry.path.as_deref() else {
                 continue;
             };
@@ -802,6 +827,15 @@ impl CliApp {
             }
             rom_weaver_core::copy_file_naming_paths(&spec.path, &target)?;
             inputs.push(target);
+        }
+        let file_count = inputs.len() + sources.msu1.len();
+        if !sources.msu1.is_empty() {
+            let pack_dir = staging.join(MSU1_MEMBER_DIRECTORY);
+            fs::create_dir_all(&pack_dir).io_op(IoOp::CreateDir, &pack_dir)?;
+            for (source, member) in sources.msu1.iter().zip(&definition.msu1) {
+                rom_weaver_core::copy_file_naming_paths(source, &staging.join(member))?;
+            }
+            inputs.push(pack_dir);
         }
         let format = weave
             .extension()
@@ -818,19 +852,15 @@ impl CliApp {
         self.emit_running(
             WEAVE_CREATE_OP,
             "bundle",
-            format!(
-                "bundling {} file(s) into `{}`",
-                inputs.len(),
-                weave.display()
-            ),
+            format!("bundling {file_count} file(s) into `{}`", weave.display()),
             None,
             None,
         );
         trace!(
             weave = %weave.display(),
             format = handler.descriptor().name,
-            inputs = inputs.len(),
-            "creating weave weave archive"
+            files = file_count,
+            "creating weave archive"
         );
         let request = ContainerCreateRequest {
             rvz_block_size: None,
@@ -1037,9 +1067,8 @@ fn weave_create_patch_specs(args: &WeaveCreateCommand) -> Result<Vec<WeaveCreate
 /// checksums from unrelated authored states as the same thing.
 fn assign_weave_member_paths(
     rom: &mut Option<WeaveRom>,
-    rom_source: Option<&Path>,
     patches: &mut [WeavePatchEntry],
-    specs: &[WeaveCreatePatchSpec],
+    sources: &WeaveArchiveInputs<'_>,
 ) -> Result<()> {
     let mut members: Vec<(String, PathBuf)> = Vec::new();
     let mut assign = |source: &Path, preferred: String| -> Result<String> {
@@ -1052,7 +1081,10 @@ fn assign_weave_member_paths(
         {
             return Ok(member.clone());
         }
+        let msu1_directory_conflict =
+            !sources.msu1.is_empty() && preferred.eq_ignore_ascii_case(MSU1_MEMBER_DIRECTORY);
         let member = if weave_file_name_codec(&preferred).is_none()
+            && !msu1_directory_conflict
             && members.iter().all(|(member, _)| member != &preferred)
         {
             preferred
@@ -1078,12 +1110,12 @@ fn assign_weave_member_paths(
         members.push((member.clone(), source.to_path_buf()));
         Ok(member)
     };
-    if let (Some(rom), Some(source)) = (rom.as_mut(), rom_source)
+    if let (Some(rom), Some(source)) = (rom.as_mut(), sources.rom)
         && rom.path.is_some()
     {
         rom.path = Some(assign(source, required_base_name(source, "rom")?)?);
     }
-    for (entry, spec) in patches.iter_mut().zip(specs) {
+    for (entry, spec) in patches.iter_mut().zip(sources.patches) {
         if entry.path.is_some() {
             entry.path = Some(assign(
                 &spec.path,
@@ -1092,6 +1124,19 @@ fn assign_weave_member_paths(
         }
     }
     Ok(())
+}
+
+fn weave_msu1_member_name(args: &WeaveCreateCommand, source: &Path, name: &str) -> Result<String> {
+    for output in std::iter::once(&args.output).chain(&args.bundle) {
+        if super::path_access::paths_refer_to_same_file(output, source) {
+            return Err(RomWeaverError::Validation(format!(
+                "weave output must not overwrite MSU-1 source `{}`",
+                source.display()
+            )));
+        }
+    }
+    let name = name.trim().replace([':', '\\'], "_");
+    weave_msu1_member_path(&format!("{MSU1_MEMBER_DIRECTORY}/{name}"))
 }
 
 fn same_weave_payload(left: &Path, right: &Path) -> bool {
@@ -1370,6 +1415,7 @@ fn ensure_weave_create_sources_preserved(
             .chain(args.bundle_rom.as_deref())
             .chain(args.from.as_deref().filter(|path| *path != Path::new("-")))
             .chain(specs.iter().map(|spec| spec.path.as_path()))
+            .chain(args.msu1.iter().map(PathBuf::as_path))
             .chain(disc_sources.iter().map(PathBuf::as_path))
         {
             if let Err(error) = fs::metadata(source)

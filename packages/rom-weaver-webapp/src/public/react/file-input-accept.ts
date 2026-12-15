@@ -90,4 +90,6 @@ const getFileInputAcceptAttributes = (environment = getNavigatorAcceptEnvironmen
   };
 };
 
-export { getFileInputAcceptAttributes };
+const isMobileSafariBrowser = () => isMobileSafari(getNavigatorAcceptEnvironment());
+
+export { getFileInputAcceptAttributes, isMobileSafariBrowser };

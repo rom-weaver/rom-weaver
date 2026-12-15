@@ -171,7 +171,7 @@ describe("ApplyPatchListStep", () => {
     const { container } = renderList({ patches: [appliedWithoutChecksum] });
 
     expect(container.querySelector("#rom-weaver-patch-chain-chip-0")).toBeNull();
-    expect(container.querySelectorAll('button[title="Ready to apply"]')).toHaveLength(1);
+    expect(container.querySelectorAll('button[title^="Ready to apply"]')).toHaveLength(1);
   });
 
   it("shows the check mark and no chip for a successful preflight when a checksum was compared or matched", () => {
@@ -183,7 +183,7 @@ describe("ApplyPatchListStep", () => {
 
     expect(container.querySelector("#rom-weaver-patch-chain-chip-0")).toBeNull();
     expect(container.querySelector("#rom-weaver-patch-chain-chip-1")).toBeNull();
-    expect(container.querySelectorAll('button[title="Ready to apply"]')).toHaveLength(2);
+    expect(container.querySelectorAll('button[title^="Ready to apply"]')).toHaveLength(2);
   });
 
   const APPLIED_ONLY_LINE = "The patch applies, but it has no checksum to compare.";
@@ -221,7 +221,7 @@ describe("ApplyPatchListStep", () => {
     (_name, overrides, expected) => {
       const { container } = renderList({ patches: [item(0, overrides)] });
 
-      const mark = container.querySelector('button[title="Ready to apply"]') as HTMLButtonElement;
+      const mark = container.querySelector('button[title^="Ready to apply"]') as HTMLButtonElement;
       fireEvent.click(mark);
 
       expect(mark.getAttribute("aria-label")).toBe(
