@@ -84,8 +84,9 @@ impl SelectionPrompter for StdinPrompter {
             ));
         }
         write_stderr(format_args!(
-            "Enter numbers or ranges between 1 and {} (for example `1,3-4`), or `q` to cancel.\n",
-            candidates.len()
+            "Enter numbers or ranges between 1 and {} (for example `{}`), or `q` to cancel.\n",
+            candidates.len(),
+            selection_list_example(candidates.len())
         ));
 
         loop {
@@ -149,6 +150,15 @@ impl SelectionPrompter for StdinPrompter {
                 _ => write_stderr(format_args!("Please answer `y` or `n`.\n")),
             }
         }
+    }
+}
+
+fn selection_list_example(candidate_count: usize) -> &'static str {
+    match candidate_count {
+        0 | 1 => "1",
+        2 => "1-2",
+        3 => "1,2-3",
+        _ => "1,3-4",
     }
 }
 
