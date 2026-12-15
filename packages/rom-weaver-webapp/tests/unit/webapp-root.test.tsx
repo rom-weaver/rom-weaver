@@ -516,10 +516,10 @@ describe("the unified dialog", () => {
     fireEvent.click(navRow(container, name));
   };
 
-  it("opens on Offline app from the sidebar", async () => {
+  it("opens on Offline app from the top bar", async () => {
     const { container } = await renderRoot();
 
-    openFromMore(container, "Offline app");
+    fireEvent.click(container.querySelector(".desktop-runtime .sub-status") as HTMLButtonElement);
 
     await waitFor(() => expect(container.querySelector("dialog.log-dlg")).not.toBeNull());
     expect(container.querySelector('[data-logtab="offline"]')?.getAttribute("aria-selected")).toBe("true");
@@ -528,7 +528,7 @@ describe("the unified dialog", () => {
   it("opens on Offline app while an update is waiting", async () => {
     const { container } = await renderRoot({ updateReady: true });
 
-    openFromMore(container, "Offline app");
+    fireEvent.click(container.querySelector(".desktop-runtime .sub-status") as HTMLButtonElement);
 
     await waitFor(() => expect(container.querySelector("dialog.log-dlg")).not.toBeNull());
     expect(container.querySelector('[data-logtab="offline"]')?.getAttribute("aria-selected")).toBe("true");
@@ -1137,7 +1137,7 @@ describe("offline warm-up progress", () => {
 
 describe("the settings draft flow", () => {
   const openSettings = (container: HTMLElement) => {
-    fireEvent.click(navRow(container, "Settings"));
+    fireEvent.click(container.querySelector(".topbar-tools .settings-tool") as HTMLButtonElement);
     return waitFor(() => {
       const dialog = container.querySelector("dialog.log-dlg");
       if (!dialog) throw new Error("The settings dialog never opened");
@@ -1169,7 +1169,7 @@ describe("the settings draft flow", () => {
 
   it("closes the dialog straight away when no draft is staged", async () => {
     const { called, container } = await renderRoot();
-    fireEvent.click(navRow(container, "Offline app"));
+    fireEvent.click(container.querySelector(".desktop-runtime .sub-status") as HTMLButtonElement);
     const dialog = await waitFor(() => container.querySelector("dialog.log-dlg") as HTMLDialogElement);
 
     fireEvent.keyDown(dialog, { key: "Escape" });
@@ -1271,7 +1271,7 @@ describe("console history", () => {
     window.history.replaceState(null, "", "/");
     const { container } = await renderRoot();
 
-    fireEvent.click(navRow(container, "Offline app"));
+    fireEvent.click(container.querySelector(".desktop-runtime .sub-status") as HTMLButtonElement);
     await waitFor(() => expect(window.location.hash).toBe("#console-offline"));
     fireEvent.click(container.querySelector('[data-logtab="logs"]') as HTMLButtonElement);
     expect(window.location.hash).toBe("#console-logs");
@@ -1292,7 +1292,7 @@ describe("console history", () => {
     const { container } = await renderRoot();
     const before = window.history.length;
 
-    fireEvent.click(navRow(container, "Offline app"));
+    fireEvent.click(container.querySelector(".desktop-runtime .sub-status") as HTMLButtonElement);
     fireEvent.click(container.querySelector('[data-logtab="about"]') as HTMLButtonElement);
     await waitFor(() => expect(window.location.hash).toBe("#console-about"));
     fireEvent.keyDown(container.querySelector("dialog.log-dlg") as HTMLDialogElement, { key: "Escape" });
@@ -1330,7 +1330,7 @@ describe("development offline status", () => {
     vi.stubEnv("MODE", "development");
     window.history.replaceState(null, "", "/?offline-layout=title&offline-state=disabled");
     const { container, called } = await renderRoot({ settingsDialogOpen: true });
-    fireEvent.click(navRow(container, "Settings"));
+    fireEvent.click(container.querySelector(".topbar-tools .settings-tool") as HTMLButtonElement);
     fireEvent.click(container.querySelector('[data-logtab="offline"]') as HTMLButtonElement);
     await waitFor(() => expect(container.querySelector("#dev-offline-state")).not.toBeNull());
     const select = container.querySelector("#dev-offline-state") as HTMLSelectElement;
@@ -1363,7 +1363,7 @@ describe("development offline status", () => {
     vi.stubEnv("MODE", "production");
     window.history.replaceState(null, "", "/?offline-layout=strip&offline-state=disabled");
     const { container } = await renderRoot({ settingsDialogOpen: true, updateReady: true });
-    fireEvent.click(navRow(container, "Settings"));
+    fireEvent.click(container.querySelector(".topbar-tools .settings-tool") as HTMLButtonElement);
     await waitFor(() => expect(container.querySelector(".settings-panel")).not.toBeNull());
     expect(container.querySelector("#dev-offline-state")).toBeNull();
     expect(container.querySelector(".header-runtime .sub-status")?.getAttribute("data-sw")).toBe("update");

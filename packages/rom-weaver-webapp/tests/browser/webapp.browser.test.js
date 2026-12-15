@@ -1711,7 +1711,7 @@ test("a phone console Close that opens the discard prompt skips the slide-out", 
 test("Support and its Find result open the support dialog with three new-tab links", async () => {
   await page.viewport(1280, 900);
   mountWebappRoot();
-  await expect.poll(() => navRow("Support the project")).toBeTruthy();
+  await expect.poll(() => document.querySelector(".topbar-tools .tool-support")).toBeTruthy();
 
   const supportLinks = async () => {
     const dialog = page.getByRole("dialog", { name: "Support rom-weaver" });
@@ -1729,7 +1729,7 @@ test("Support and its Find result open the support dialog with three new-tab lin
   ];
 
   const location = window.location.href;
-  navRow("Support the project").click();
+  document.querySelector(".topbar-tools .tool-support").click();
   expect(await supportLinks()).toEqual(expected);
   expect(window.location.href).toBe(location);
   await closeDialog();
@@ -1790,13 +1790,13 @@ test("the phone Menu carries every destination, the project links, and the appea
   expect(document.querySelector(".menu-sheet .sub-status")).toBeNull();
   expect(navRow("GitHub", ".menu-sheet").getAttribute("href")).toBe("https://github.com/rom-weaver/rom-weaver/");
   expect(navRow("Support the project", ".menu-sheet").getAttribute("href")).toBe("/docs/support");
-  // Support is the one row that is not neutral; every other row shares one ink.
+  // Support is neutral at rest like every other inactive row, so the active route leads.
   const support = navRow("Support the project", ".menu-sheet");
   const neutral = getComputedStyle(navRow("Docs", ".menu-sheet")).color;
-  expect(getComputedStyle(support).color).not.toBe(neutral);
-  expect(getComputedStyle(support.querySelector("svg")).color).toBe(getComputedStyle(support).color);
+  expect(getComputedStyle(support).color).toBe(neutral);
+  expect(getComputedStyle(support.querySelector("svg")).color).toBe(neutral);
   for (const row of document.querySelectorAll(".menu-sheet .nav-row")) {
-    if (row === support || row.hasAttribute("aria-current")) continue;
+    if (row.hasAttribute("aria-current")) continue;
     expect(getComputedStyle(row).color).toBe(neutral);
   }
 
@@ -1842,13 +1842,13 @@ test("the Menu sheet stays on screen and scrolls on a short screen", async () =>
   await page.viewport(1280, 900);
 });
 
-test("Theme and Accent float above the navigation without moving its rows", async () => {
-  // Only the sidebar carries them as rows; the phone keeps them in its header.
-  for (const [width, height] of [[1280, 900]]) {
+test("Theme and Accent float above the phone menu without moving its rows", async () => {
+  // Desktop keeps Theme and Accent in the top bar; the phone menu sheet carries them as rows.
+  for (const [width, height] of [[390, 844]]) {
     await page.viewport(width, height);
     mountWebappRoot();
-    const scope = width < 1000 ? ".menu-sheet" : ".side-nav";
-    if (width < 1000) await openMenuSheet();
+    const scope = ".menu-sheet";
+    await openMenuSheet();
     await expect.poll(() => document.querySelector(`${scope} .nav-group`)).toBeTruthy();
     const nav = document.querySelector(scope);
     const project = navRow("Home", scope).closest(".nav-group");
