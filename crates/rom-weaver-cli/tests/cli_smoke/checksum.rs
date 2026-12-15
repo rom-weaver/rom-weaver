@@ -2268,3 +2268,76 @@ fn commands_other_than_checksum_reject_the_ra_algorithm() {
         assert!(!stderr.contains(" or ra"), "{args:?}: {stderr}");
     }
 }
+
+#[test]
+fn checksum_fails_when_no_requested_hash_is_computed() {
+    let temp = setup_temp_dir();
+    let plain = temp.child("plain.bin");
+    fs::write(plain.path(), b"plain non-rom bytes").expect("fixture");
+    let plain = plain.path().to_str().expect("path");
+    let expected_cause = "no RetroAchievements platform was detected for this input";
+
+    // Human mode exits nonzero and reports why `ra` was not computed.
+    let human = command_output_with_env(&["checksum", "--input", plain, "--algo", "ra"], &[], 1);
+    assert!(human.stdout.is_empty(), "expected no stdout on failure");
+    let human_stderr = String::from_utf8_lossy(&human.stderr);
+    assert!(
+        human_stderr.contains(expected_cause),
+        "human stderr missing cause: {human_stderr}"
+    );
+    assert_eq!(
+        human_stderr.matches(expected_cause).count(),
+        1,
+        "human stderr duplicated cause: {human_stderr}"
+    );
+
+    // JSON mode exits nonzero with status=failed and the cause in the label.
+    let json_out = command_output_with_env(
+        &["checksum", "--input", plain, "--algo", "ra", "--json"],
+        &[],
+        1,
+    );
+    let json = parse_single_json_line(&json_out.stdout);
+    assert_eq!(json["status"], "failed", "{json}");
+    assert!(
+        json["label"]
+            .as_str()
+            .is_some_and(|label| label.contains(expected_cause)),
+        "{json}"
+    );
+
+    // `--digest` mode exits nonzero and reports the real cause rather than a generic message.
+    let digest = command_output_with_env(
+        &["checksum", "--input", plain, "--algo", "ra", "--digest"],
+        &[],
+        1,
+    );
+    assert!(digest.stdout.is_empty(), "expected no stdout on failure");
+    let digest_stderr = String::from_utf8_lossy(&digest.stderr);
+    assert!(
+        digest_stderr.contains(expected_cause),
+        "digest stderr missing cause: {digest_stderr}"
+    );
+    assert!(
+        !digest_stderr.contains("checksum succeeded"),
+        "digest stderr should not claim success: {digest_stderr}"
+    );
+
+    // Requesting `ra` alongside another algorithm still succeeds with CRC32 and a warning.
+    let mixed = parse_single_json_line(&command_stdout(
+        &["checksum", "--input", plain, "--algo", "ra,crc32", "--json"],
+        0,
+    ));
+    assert_eq!(mixed["status"], "succeeded", "{mixed}");
+    assert!(
+        mixed["details"]["checksums"]["crc32"].is_string(),
+        "{mixed}"
+    );
+    assert!(mixed["details"]["checksums"]["ra"].is_null(), "{mixed}");
+    assert!(
+        mixed["details"]["warnings"]
+            .to_string()
+            .contains(expected_cause),
+        "{mixed}"
+    );
+}
