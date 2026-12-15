@@ -9,7 +9,6 @@ import {
 } from "../../src/public/react/components/emulator-document.ts";
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "../../src/public/react/emulator-game-urls.ts";
 import {
-  canStartCore,
   coreReadsChd,
   emulatorBiosUrl,
   emulatorSystemZipUrl,
@@ -174,16 +173,6 @@ describe("dolphin support", () => {
     const config = readEmulatorConfig("dolphin");
     expect(config.EJS_threads).toBe(true);
     expect(config.EJS_defaultOptions).toEqual({ ejs_threads: "enabled", webgl2Enabled: "enabled" });
-  });
-
-  it("starts only where the page is cross-origin isolated", () => {
-    vi.stubGlobal("crossOriginIsolated", false);
-    vi.stubGlobal("document", { createElement: () => ({ getContext: () => ({}) }) });
-    expect(canStartCore("dolphin")).toBe(false);
-    expect(canStartCore("nes")).toBe(true);
-    vi.stubGlobal("crossOriginIsolated", true);
-    expect(canStartCore("dolphin")).toBe(true);
-    vi.unstubAllGlobals();
   });
 });
 

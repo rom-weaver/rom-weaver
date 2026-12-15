@@ -163,13 +163,6 @@ const hasWebgl2 = () => {
   }
 };
 
-/** The dolphin core runs on pthreads, which need a cross-origin isolated page. */
-const isCoreBlockedByIsolation = (core: string): boolean =>
-  core === "dolphin" && typeof crossOriginIsolated !== "undefined" && !crossOriginIsolated;
-
-/** Whether a headless boot check can start `core` on this page. */
-const canStartCore = (core: string): boolean => hasWebgl2() && !isCoreBlockedByIsolation(core);
-
 const emulatorAssetUrl = (path: string) =>
   typeof document === "undefined" ? `/${path}` : new URL(path, document.baseURI).href;
 
@@ -205,7 +198,6 @@ const emulatorSystemZipUrl = (core: string): string | undefined =>
   core === "dolphin" ? emulatorAssetUrl(DOLPHIN_SYSTEM_ZIP_PATH) : undefined;
 
 export {
-  canStartCore,
   coreReadsChd,
   emulatorAssetUrl,
   emulatorBiosUrl,
@@ -217,7 +209,6 @@ export {
   hasFdsDiskSignature,
   hasWebgl2,
   isDolphinDiscContainerName,
-  isCoreBlockedByIsolation,
   isFdsGame,
   isWiiPlatform,
 };

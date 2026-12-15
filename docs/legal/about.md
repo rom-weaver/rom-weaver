@@ -23,7 +23,7 @@ rom-weaver is licensed under the [GNU Affero General Public License v3.0 or late
 
 ## What it is built on
 
-The heavy lifting comes from open-source projects. They include EmulatorJS, nod, libarchive, chd-rs, the 7-Zip LZMA SDK, and xdvdfs. Each project uses its own licence. The [notices and attribution](https://rom-weaver.com/docs/notices) page lists the components that ship in a build. The self-hosted emulator has a separate [EmulatorJS licence](https://rom-weaver.com/emulatorjs/LICENSE) and [core notice](https://rom-weaver.com/emulatorjs/NOTICE). The notice also links the source of the Dolphin core (GPL-2.0-or-later) used for GameCube games.
+The heavy lifting comes from open-source projects. They include EmulatorJS, nod, libarchive, chd-rs, the 7-Zip LZMA SDK, and xdvdfs. Each project uses its own licence. The [notices and attribution](https://rom-weaver.com/docs/notices) page lists the components that ship in a build. The self-hosted emulator has a separate [EmulatorJS licence](https://rom-weaver.com/emulatorjs/LICENSE) and [core notice](https://rom-weaver.com/emulatorjs/NOTICE). The notice also links the source of the Dolphin core (GPL-2.0-or-later) used for GameCube games, which is the [rom-weaver Dolphin fork at tag emulatorjs-v0.1.0](https://github.com/rom-weaver/dolphin/tree/emulatorjs-v0.1.0).
 
 ## Where your files go
 

@@ -59,7 +59,6 @@ import {
   hasFdsDiskSignature,
   hasWebgl2,
   fdsStartOf,
-  isCoreBlockedByIsolation,
   isWiiPlatform,
   emulatorSystemZipUrl,
 } from "./components/emulatorjs.ts";
@@ -332,15 +331,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         blocksPlayer: true,
         detail: "Enable hardware acceleration, or use a browser that supports WebGL 2.",
         summary: WEBGL2_ERROR,
-      });
-      return;
-    }
-    const core = currentGame.core || getEmulatorJsCore(currentGame.platform, currentGame.fileName);
-    if (core && isCoreBlockedByIsolation(core)) {
-      setError({
-        blocksPlayer: true,
-        detail: "GameCube games need a cross-origin isolated page. Reload the page, or use a browser that supports it.",
-        summary: `Cannot play ${currentGame.fileName}.`,
       });
     }
   }, [currentGame]);
