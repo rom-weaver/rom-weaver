@@ -225,14 +225,19 @@ describe("planRoutedDrop", () => {
     expect(routed).toMatchObject({ conversion: "extract", openView: null });
   });
 
-  it("opens a name-matched guide's tool for files that fit, and only for those", async () => {
+  it("opens a tool guide's tool for any file, and a conversion guide's only for the files it converts", async () => {
     const trim = guideFilesFor(GUIDE_CONVERSIONS["docs/trim-roms-browser"]);
     expect((await planRoutedDrop([file("game.nds")], "trim", trim)).openView).toBe("trim");
+    expect((await planRoutedDrop([file("fix.ips")], "trim", trim)).openView).toBe("trim");
     expect((await planRoutedDrop([file("game.nds"), file("other.gba")], "trim", trim)).openView).not.toBe("trim");
-    expect((await planRoutedDrop([file("fix.ips")], "trim", trim)).openView).not.toBe("trim");
     const identify = guideFilesFor(GUIDE_CONVERSIONS["docs/identify-roms-browser"]);
-    expect((await planRoutedDrop([file("a.sfc"), file("b.zip")], "identify", identify)).openView).toBe("identify");
-    expect((await planRoutedDrop([file("notes.txt")], "identify", identify)).openView).not.toBe("identify");
+    expect((await planRoutedDrop([file("a.sfc"), file("notes.txt")], "identify", identify)).openView).toBe("identify");
+    const extract = guideFilesFor(GUIDE_CONVERSIONS["docs/extract-files-browser"]);
+    const nfsSet = [file("hif_000000.nfs"), file("hif_000001.nfs"), file("htk.bin")];
+    expect((await planRoutedDrop(nfsSet, "extract", extract)).openView).toBe("extract");
+    const z3ds = guideFilesFor(GUIDE_CONVERSIONS["docs/convert-to-z3ds"]);
+    expect((await planRoutedDrop([file("game.3ds")], "compress", z3ds)).openView).toBe("compress");
+    expect((await planRoutedDrop([file("game.sfc")], "compress", z3ds)).openView).not.toBe("compress");
   });
 
   it("keeps an ISO guide for Compress from taking a cue sheet", async () => {
@@ -241,12 +246,6 @@ describe("planRoutedDrop", () => {
     const cueDisc = [cue("t1.bin"), file("t1.bin")];
     expect(await planConversionDestination(cueDisc)).toBe("compress");
     expect((await planRoutedDrop(cueDisc, "compress", rvz)).openView).not.toBe("compress");
-  });
-
-  it("opens Extract for a compound-extension disc image dropped on the archive guide", async () => {
-    const extract = guideFilesFor(GUIDE_CONVERSIONS["docs/extract-files-browser"]);
-    expect((await planRoutedDrop([file("game.xiso.iso")], "extract", extract)).openView).toBe("extract");
-    expect((await planRoutedDrop([file("game.iso")], "extract", extract)).openView).not.toBe("extract");
   });
 
   it("still opens a lone ordinary ROM's only destination directly", async () => {
