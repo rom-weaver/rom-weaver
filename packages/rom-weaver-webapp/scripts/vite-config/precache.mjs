@@ -52,6 +52,8 @@ export const injectPrecacheManifest = async ({ distDir, swDest, swSrc }) => {
       "assets/identify-cheats-*.json.br",
       "assets/identify-title-index.json",
       "assets/identify-title-index.json.br",
+      // The PS2 player downloads with the EmulatorJS files into their cache (offline-warmup.ts).
+      "tabstationtoo/**",
     ],
     globPatterns: [
       // Every route ships its own prerendered document, so precache them all:

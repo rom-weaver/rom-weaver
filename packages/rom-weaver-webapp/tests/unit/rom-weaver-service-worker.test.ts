@@ -118,9 +118,10 @@ const APP_SCOPE = `${APP_ORIGIN}/`;
 const BUILD_TOKEN = "build-token-1";
 const SW_HREF = `${APP_ORIGIN}/rom-weaver-service-worker.js?build=${BUILD_TOKEN}`;
 const EMULATORJS_VERSION = "4.2.3";
+const TAB_STATION_TOO_VERSION = "0123456789abcdef0123456789abcdef01234567";
 const PRECACHE_NAME = "precache-rom-weaver";
 const RUNTIME_CACHE_NAME = `precache-rom-weaver-runtime-${BUILD_TOKEN}`;
-const EMULATORJS_CACHE_NAME = `precache-rom-weaver-emulatorjs-${EMULATORJS_VERSION}`;
+const EMULATORJS_CACHE_NAME = `precache-rom-weaver-emulatorjs-${EMULATORJS_VERSION}+${TAB_STATION_TOO_VERSION}`;
 const IDENTIFY_CACHE_NAME = "precache-rom-weaver-identify-optional";
 const DEFERRED_CACHE_NAME = "precache-rom-weaver-app-deferred";
 const OUTGOING_BUILD_CACHE_NAME = "precache-rom-weaver-outgoing-build";
@@ -368,6 +369,7 @@ const loadWorker = async (
   vi.stubGlobal("caches", cacheStorage);
   vi.stubGlobal("fetch", fetchStub.stub);
   vi.stubGlobal("__EMULATORJS_VERSION__", EMULATORJS_VERSION);
+  vi.stubGlobal("__TAB_STATION_TOO_VERSION__", TAB_STATION_TOO_VERSION);
   // The test build defines the real list as a global, so fail-closed needs an explicit undefined.
   if (options.omitRedirectList) vi.stubGlobal("__REDIRECT_SOURCE_PATHS__", undefined);
   else if (options.redirectSourcePaths) vi.stubGlobal("__REDIRECT_SOURCE_PATHS__", options.redirectSourcePaths);
@@ -1980,6 +1982,27 @@ describe("EmulatorJS route", () => {
     expect(matches(new Request(`${APP_ORIGIN}/emulatorjs/data/core.wasm`))).toBe(true);
     expect(matches(new Request(`${APP_ORIGIN}/emulatorjs/other.js`))).toBe(false);
     expect(matches(new Request("https://other.test/emulatorjs/data/core.wasm"))).toBe(false);
+    expect(matches(new Request(`${APP_ORIGIN}/tabstationtoo/index.html?embed=1`))).toBe(true);
+    expect(matches(new Request("https://other.test/tabstationtoo/app.js"))).toBe(false);
+  });
+
+  it("stores the PS2 player's files without their query and serves them for any query", async () => {
+    const harness = await loadWorker();
+    const firstPlay = `${APP_ORIGIN}/tabstationtoo/index.html?embed=1&disc=blob%3Afirst`;
+    harness.fetchStub.handlers.set(firstPlay, () => new Response("player", { status: 200 }));
+
+    await routed(harness, harness.emulatorJsRoute, new Request(firstPlay));
+    const response = await routed(
+      harness,
+      harness.emulatorJsRoute,
+      new Request(`${APP_ORIGIN}/tabstationtoo/index.html?embed=1&disc=blob%3Asecond`),
+    );
+
+    await expect(response.text()).resolves.toBe("player");
+    expect(harness.fetchStub.calls).toHaveLength(1);
+    expect([...(harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.entries.keys() ?? [])]).toEqual([
+      `${APP_ORIGIN}/tabstationtoo/index.html`,
+    ]);
   });
 
   it("serves a cached EmulatorJS asset without touching the network", async () => {

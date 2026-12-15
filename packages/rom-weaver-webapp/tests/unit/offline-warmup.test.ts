@@ -631,6 +631,53 @@ describe("offline warm-up (service worker side)", () => {
     expect(await marker?.text()).toBe(EMULATORJS_VERSION);
   });
 
+  it("downloads an extra player's files after EmulatorJS's and marks both versions complete", async () => {
+    const playerManifest = {
+      files: [
+        { path: "index.html", sizeBytes: 4 },
+        { path: "bios/rom.bin", sizeBytes: 6 },
+      ],
+      version: "player-1",
+    };
+    const emulatorJsFetcher = createFetcher();
+    const fetcher = vi.fn(async (input: Request | string) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url === `${SCOPE}tabstationtoo/manifest.json`) return Response.json(playerManifest);
+      if (url.startsWith(`${SCOPE}tabstationtoo/`)) return new Response("player-asset");
+      return emulatorJsFetcher(input);
+    });
+    const warmup = await createWarmup(fetcher, {
+      emulatorJsBatchSize: 1,
+      extraPlayers: [
+        {
+          assetBase: "tabstationtoo/",
+          label: "TabStationToo",
+          manifestPath: "tabstationtoo/manifest.json",
+          namePrefix: "tabstationtoo/",
+          version: "player-1",
+        },
+      ],
+    });
+    const units: Array<string | null> = [];
+    let progress: WarmupProgress;
+    do {
+      progress = await warmup.runNextUnit();
+      units.push(progress.unit);
+    } while (!progress.ready && units.length < 10);
+
+    expect(units).toEqual([
+      "emulatorjs:loader.js",
+      "emulatorjs:cores/core.wasm",
+      "emulatorjs:cores/extra.data",
+      "emulatorjs:tabstationtoo/index.html",
+      "emulatorjs:tabstationtoo/bios/rom.bin",
+    ]);
+    const emulatorCache = cacheStorage.caches.get(EMULATORJS_CACHE);
+    expect(await (await emulatorCache?.match(`${SCOPE}tabstationtoo/bios/rom.bin`))?.text()).toBe("player-asset");
+    const marker = await emulatorCache?.match(`${SCOPE}__rom-weaver-emulatorjs-complete__`);
+    expect(await marker?.text()).toBe(`${EMULATORJS_VERSION}+player-1`);
+  });
+
   it("derives ready across a restart from cache contents alone", async () => {
     const first = await createWarmupWithOptionalGroup();
     while (!(await first.runNextUnit()).ready) {

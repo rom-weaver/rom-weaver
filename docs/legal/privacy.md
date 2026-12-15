@@ -42,7 +42,7 @@ All of it belongs to the rom-weaver site in your browser and is under your brows
 
 ## What the app downloads
 
-Opening the site downloads what any site downloads: HTML, styles, scripts, the WebAssembly module, fonts, and these pages. Opening Test also downloads the selected, self-hosted EmulatorJS core; with **Keep an offline copy** on, every core downloads in the background. ROM identification, title search, and cheat lookup fetch self-hosted database packs, indexes, and cheat shards during background preparation or on demand when uncached. Those requests identify only the database asset; the ROM checksum and filename are not sent.
+Opening the site downloads what any site downloads: HTML, styles, scripts, the WebAssembly module, fonts, and these pages. Opening Test also downloads the selected, self-hosted EmulatorJS core, or for a PlayStation 2 disc the self-hosted TabStationToo player; with **Keep an offline copy** on, every core and the player download in the background. ROM identification, title search, and cheat lookup fetch self-hosted database packs, indexes, and cheat shards during background preparation or on demand when uncached. Those requests identify only the database asset; the ROM checksum and filename are not sent.
 
 As with any website, whoever hosts and routes that traffic can see ordinary request information: an IP address, a browser user agent, the path requested, and a timestamp.
 

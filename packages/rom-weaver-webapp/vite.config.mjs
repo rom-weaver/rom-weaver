@@ -21,7 +21,7 @@ import { deferDevHotUpdates, runtimeScratchIgnorePatterns } from "./scripts/vite
 import { importDevServiceWorkerDefines } from "./scripts/vite-config/dev-service-worker.mjs";
 import { emulatorJsLock, serveEmulatorJsAssets } from "./scripts/vite-config/emulatorjs.mjs";
 import { securityHeaders } from "./scripts/vite-config/headers.mjs";
-import { serveTabStationTooAssets } from "./scripts/vite-config/tabstationtoo.mjs";
+import { serveTabStationTooAssets, tabStationTooLock } from "./scripts/vite-config/tabstationtoo.mjs";
 import { identifyManifestFiles, identifyOptionalPackGroups } from "./scripts/vite-config/identify-data.mjs";
 import { repoRoot, rootDir } from "./scripts/vite-config/paths.mjs";
 import { prerenderWebappShell } from "./scripts/vite-config/prerender-shell.mjs";
@@ -107,6 +107,7 @@ export default defineConfig(({ command, mode }) => {
     },
     define: {
       __EMULATORJS_VERSION__: JSON.stringify(emulatorJsLock.version),
+      __TAB_STATION_TOO_VERSION__: JSON.stringify(tabStationTooLock.commit),
       __IDENTIFY_MANIFEST_FILES__: JSON.stringify(identifyManifestFiles),
       __IDENTIFY_OPTIONAL_PACK_GROUPS__: JSON.stringify(identifyOptionalPackGroups),
       __REDIRECT_SOURCE_PATHS__: JSON.stringify(redirectSourcePaths()),
