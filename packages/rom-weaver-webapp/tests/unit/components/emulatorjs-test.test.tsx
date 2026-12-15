@@ -477,14 +477,14 @@ describe("EmulatorTestView", () => {
 
     render(withSettings(<EmulatorTestView />));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Test your ROM online." })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
     expect(screen.getByText("Next:")).toBeTruthy();
     expect(screen.getByText("Play")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Play a practice ROM/ }));
     expect(screen.getByRole("link", { name: "Start a practice run" }).getAttribute("href")).toBe(
-      "/play-rom?guide=test",
+      "/play-rom?guide=play",
     );
     const download = screen.getByRole("link", { name: "Download the sample ROM" });
     expect(download.getAttribute("href")).toBe("/hello-world.nes");
@@ -647,7 +647,7 @@ describe("EmulatorTestView", () => {
     });
 
     expect((await screen.findByRole("alert")).textContent).toContain("Cannot play game.iso.");
-    expect(screen.getByRole("heading", { level: 1, name: "Test your ROM online." })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
   });
 
@@ -902,7 +902,7 @@ describe("EmulatorTestView", () => {
     );
 
     expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
-    expect(screen.getByRole("heading", { level: 1, name: "Test your ROM online." })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
   });
 
   it("does not store a save dropped beside the ROM after Stop is pressed", async () => {
@@ -1071,7 +1071,7 @@ describe("EmulatorTestView", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Stop and unload game" }));
 
     expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
-    expect(screen.getByRole("heading", { level: 1, name: "Test your ROM online." })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
   });
 

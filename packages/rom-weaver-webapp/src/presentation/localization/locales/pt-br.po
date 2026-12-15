@@ -539,6 +539,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.testTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.about"
 msgstr ""
 
@@ -550,11 +555,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyTitle"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.testTitle"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4394,6 +4394,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.postTest"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.openProfile"
 msgstr ""
 
@@ -4405,11 +4410,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSource"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.postTest"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4884,6 +4884,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.goTest"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.play"
 msgstr ""
 
@@ -4904,6 +4909,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testThesis"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr ""
 
@@ -4914,12 +4924,32 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.routeTest"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.toolTest"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeTestBody"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestUnpatched"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.related.testTool"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -5149,6 +5179,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistGuide"
 msgstr ""
 
@@ -5160,11 +5195,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testGuide"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6289,11 +6319,6 @@ msgstr "Detalhes técnicos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.goTest"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.log.tabTest"
 msgstr ""
 
@@ -6309,32 +6334,12 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.routeTest"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.docs.toolTest"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testInRom"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.testOriginal"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.related.testTool"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testThesis"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7105,11 +7110,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody3"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testDescription"
 msgstr ""
 
 #. js-lingui-explicit-id

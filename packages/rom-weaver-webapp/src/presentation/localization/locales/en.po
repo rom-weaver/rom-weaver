@@ -635,6 +635,11 @@ msgstr "About patch weaves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.testTitle"
+msgstr "About playing and testing ROMs online"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.about"
 msgstr "About rom-weaver, its license, and privacy"
 
@@ -647,11 +652,6 @@ msgstr "About the checksum calculator"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyTitle"
 msgstr "About the online ROM patcher"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.testTitle"
-msgstr "About the online ROM tester"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4490,6 +4490,11 @@ msgstr "Open Options to change the codec or compression level. To turn CHD or RV
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.postTest"
+msgstr "Open Play after patching"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.openProfile"
 msgstr "Open profile"
 
@@ -4502,11 +4507,6 @@ msgstr "Open Saves & storage"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSource"
 msgstr "Open source"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.postTest"
-msgstr "Open Test after patching"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4980,6 +4980,11 @@ msgstr "Platform candidates"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.goTest"
+msgstr "Play"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.play"
 msgstr "Play"
 
@@ -5000,6 +5005,11 @@ msgstr "Play a ROM in your browser with EmulatorJS to check that a game or a fre
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testThesis"
+msgstr "Play and test your ROM online."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Play it"
 
@@ -5010,6 +5020,21 @@ msgstr "Play it as it is."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testDescription"
+msgstr "Play local ROMs and test patched games in your browser. Open a ROM, ZIP, or 7z file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.routeTest"
+msgstr "Play ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.toolTest"
+msgstr "Play ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeTestBody"
 msgstr "Play supported games in this tab before you save anything."
 
@@ -5017,6 +5042,11 @@ msgstr "Play supported games in this tab before you save anything."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestUnpatched"
 msgstr "Play the ROM unpatched. The patches are left out."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.related.testTool"
+msgstr "Play tool"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5245,6 +5275,11 @@ msgstr "Read the Identify guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testGuide"
+msgstr "Read the Play guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistGuide"
 msgstr "Read the playlist guide"
 
@@ -5257,11 +5292,6 @@ msgstr "Read the PPF undo guide"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveGuide"
 msgstr "Read the Save Editor guide"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testGuide"
-msgstr "Read the Test guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6385,11 +6415,6 @@ msgstr "Technical details"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.goTest"
-msgstr "Test"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.log.tabTest"
 msgstr "Test"
 
@@ -6405,16 +6430,6 @@ msgstr "Test ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.routeTest"
-msgstr "Test ROM"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.docs.toolTest"
-msgstr "Test ROMs"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testInRom"
 msgstr "Test save in ROM"
 
@@ -6422,16 +6437,6 @@ msgstr "Test save in ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.testOriginal"
 msgstr "Test this ROM as loaded"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.related.testTool"
-msgstr "Test tool"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testThesis"
-msgstr "Test your ROM online."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7202,11 +7207,6 @@ msgstr "Use duplicate ROMs?"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody3"
 msgstr "Use it when an emulator, disc tool, or patch needs the uncompressed image. To compress files instead, use Compress."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testDescription"
-msgstr "Use the ROM tester to play supported games in your browser. Open a ROM, ZIP, or 7z file."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

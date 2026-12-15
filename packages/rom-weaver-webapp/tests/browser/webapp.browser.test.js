@@ -549,7 +549,7 @@ test.each([
   document.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
 
   await expect.element(page.getByRole("dialog", { name: "What do you want to do with this weave?" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: /Test ROM/ })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: /Play ROM/ })).not.toBeInTheDocument();
   await expect.poll(() => document.querySelector("#column")?.classList.contains("rw-drop-routing")).toBe(false);
   await page.getByRole("button", { name: new RegExp(destination) }).click();
 
@@ -620,7 +620,7 @@ test("WebappRoot lists every workflow in the nav, with Beta on Save Editor", asy
   // The dock keeps its four workflow slots, then Menu, at every setting.
   await expect
     .poll(() => [...document.querySelectorAll(".dock .dock-tab")].map((tab) => tab.textContent))
-    .toEqual(["Apply", "Create", "Identify", "Test", "Menu"]);
+    .toEqual(["Apply", "Create", "Identify", "Play", "Menu"]);
   expect(navRow("PPF undo")).toBeTruthy();
   expect(navRow("PPF undo").querySelector(".nav-alpha")).toBeNull();
   // Trim and Make playlist are regular workflows: always listed, no chip. Save Editor is listed with a Beta chip.
@@ -717,7 +717,7 @@ test("mobile Docs docks one docs bar on the workflow dock and opens everything f
     "Apply",
     "Create",
     "Identify",
-    "Test",
+    "Play",
     "Menu",
   ]);
   // Flush on the dock: part of the bottom chrome, never floating over the article.
@@ -1552,7 +1552,7 @@ test("the phone console opens one section from Menu, with the dock at its foot r
   // The dock again, its Menu slot reading Close in the bottom-right corner.
   const dock = document.querySelector(".log-dlg .dock");
   const slots = [...dock.querySelectorAll(".dock-tab")];
-  expect(slots.map((slot) => slot.textContent)).toEqual(["Apply", "Create", "Identify", "Test", "Close"]);
+  expect(slots.map((slot) => slot.textContent)).toEqual(["Apply", "Create", "Identify", "Play", "Close"]);
   const close = dock.querySelector(".dock-menu");
   expect(close.getAttribute("aria-expanded")).toBe("true");
   expect(close.getBoundingClientRect().right).toBeGreaterThan(window.innerWidth - 90);

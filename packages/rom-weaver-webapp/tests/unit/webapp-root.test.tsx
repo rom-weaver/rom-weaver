@@ -823,7 +823,7 @@ describe("page-level drag and drop", () => {
       document.dispatchEvent(drop);
     });
     expect(drop.defaultPrevented).toBe(true);
-    await waitFor(() => expect(within(container).queryByRole("button", { name: /Test ROM/ })).toBeTruthy());
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /Play ROM/ })).toBeTruthy());
     expect(called("onSelectView")).not.toHaveBeenCalled();
     fireEvent.click(within(container).getByRole("button", { name: /Apply Patches/ }));
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
@@ -1317,7 +1317,7 @@ describe("the phone dock", () => {
     // The modal makes the page's dock inert, so the console repeats it with Menu reading Close.
     const consoleDock = container.querySelector(".log-dlg .dock") as HTMLElement;
     const slots = Array.from(consoleDock.querySelectorAll(".dock-tab")).map((slot) => slot.textContent);
-    expect(slots).toEqual(["Apply", "Create", "Identify", "Test", "Close"]);
+    expect(slots).toEqual(["Apply", "Create", "Identify", "Play", "Close"]);
     fireEvent.click(consoleDock.querySelector(".dock-menu") as HTMLButtonElement);
     await waitFor(() => expect(container.querySelector(".log-dlg")).toBeNull());
   });
