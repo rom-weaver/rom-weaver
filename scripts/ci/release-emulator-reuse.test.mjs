@@ -94,7 +94,9 @@ test("each leg reports its upload id under its own output, for every platform in
   );
   const exposed = runtimeWorkflow.on.workflow_call.outputs;
   for (const platform of PLATFORMS) assert.equal(exposed[`artifact-${platform}`].value, `\${{ jobs.build.outputs.artifact-${platform} }}`);
-  assert.deepEqual(runtimeWorkflow.jobs.build.strategy.matrix.include.map((leg) => leg.platform).toSorted(), PLATFORMS.toSorted());
+  assert.equal(runtimeWorkflow.jobs.build.strategy.matrix, "${{ fromJSON(needs.key.outputs.matrix) }}");
+  const legs = JSON.parse(runtimeWorkflow.jobs.key.steps.find((step) => step.id === "plan").env.LEGS);
+  assert.deepEqual(legs.map((leg) => leg.platform).toSorted(), PLATFORMS.toSorted());
 });
 
 // Runs the attest job's real selection step against a sources.json listing `platforms`.

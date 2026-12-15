@@ -1892,7 +1892,7 @@ jobs:
               exit 0
             else
               # An immutable release's tag can never be reused, so only a new key recovers.
-              echo "::error::$TAG is published with $count of ${#uploads[@]} assets. Change the runtime key, for example by editing emulator-runtime.yml, to publish a new release."
+              echo "::error::$TAG is published with $count of ${#uploads[@]} assets. Change the runtime key, for example by raising runtime-key revision in emulator-runtime.yml, to publish a new release."
               exit 1
             fi
           fi
