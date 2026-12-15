@@ -569,7 +569,7 @@ test("CI matrix helpers select their consumers", () => {
     emulator_runtime: "false",
     webapp: "true",
     webapp_browser: "true",
-    webkit_e2e: "true",
+    webkit_e2e: "false",
     lighthouse: "false",
     wasm_runtime: "false",
     security: "false",
@@ -790,16 +790,18 @@ test("a published-guide-only pull request skips the browser suites, not static o
   }
 });
 
-test("a pull request that changes only Vitest inputs skips WebKit E2E but not the browser suites", () => {
-  const vitestOnly = [
+test("a pull request runs WebKit E2E only for WebKit-specific webapp changes", () => {
+  const otherInputs = [
     "packages/rom-weaver-webapp/tests/browser/identify-workflow.browser.test.js",
     "packages/rom-weaver-webapp/tests/unit/docs-a11y-fixture.test.ts",
-    "packages/rom-weaver-webapp/tests/setup/browser-defines.js",
     "packages/rom-weaver-webapp/vitest.browser.config.mjs",
-    "packages/rom-weaver-webapp/scripts/run-browser-tests.mjs",
-    "packages/rom-weaver-webapp/scripts/browser-test-durations.json",
+    "packages/rom-weaver-webapp/src/webapp/docs-routing.mjs",
+    "packages/rom-weaver-webapp/scripts/run-webapp-e2e.test.mjs",
+    "packages/rom-weaver-webapp/tests/wasm/stored-zip-fixture.mjs",
+    "tests/fixtures/vcdiff/secondary-source.bin",
+    "crates/rom-weaver-core/src/lib.rs",
   ];
-  for (const path of vitestOnly) {
+  for (const path of otherInputs) {
     const result = classifyFor("pull_request", path);
     assert.equal(result.webapp_browser, "true", path);
     assert.equal(result.webkit_e2e, "false", path);
@@ -807,16 +809,19 @@ test("a pull request that changes only Vitest inputs skips WebKit E2E but not th
     for (const eventName of ["push", "workflow_dispatch", undefined])
       assert.equal(classifyFor(eventName, path).webkit_e2e, "true", `${eventName} ${path}`);
   }
-  // Anything the E2E runner loads brings WebKit back, including fixtures that
-  // select the WASM runtime and Rust.
+  // The OPFS runtime, browser storage, the WebKit shim, the E2E runner, and the
+  // Playwright pin bring WebKit back on a pull request.
   for (const extra of [
-    "packages/rom-weaver-webapp/src/webapp/docs-routing.mjs",
+    "packages/rom-weaver-webapp/src/wasm/browser-opfs-mount.ts",
+    "packages/rom-weaver-webapp/src/storage/browser/kept-roms.ts",
+    "packages/rom-weaver-webapp/src/platform/shared/webkit-runtime.ts",
     "packages/rom-weaver-webapp/scripts/run-webapp-e2e.mjs",
-    "packages/rom-weaver-webapp/tests/wasm/stored-zip-fixture.mjs",
-    "tests/fixtures/vcdiff/secondary-source.bin",
-    "crates/rom-weaver-core/src/lib.rs",
-  ])
-    assert.equal(classifyFor("pull_request", ...vitestOnly, extra).webkit_e2e, "true", extra);
+    "packages/rom-weaver-webapp/package.json",
+    "packages/rom-weaver-webapp/package-lock.json",
+  ]) {
+    assert.equal(classifyFor("pull_request", extra).webkit_e2e, "true", extra);
+    assert.equal(classifyFor("pull_request", ...otherInputs, extra).webkit_e2e, "true", extra);
+  }
 });
 
 test("webapp assets stored under docs/ build the webapp", () => {
