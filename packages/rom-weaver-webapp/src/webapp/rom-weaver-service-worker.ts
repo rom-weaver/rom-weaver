@@ -18,7 +18,7 @@ import {
 import { registerRoute } from "workbox-routing";
 import { bytesEqual } from "../lib/bytes-equal.ts";
 import { APP_BUILD_VERSION } from "./build-version.ts";
-import { createOfflineWarmup } from "./offline-warmup.ts";
+import { createOfflineWarmup, dropStaleEmulatorJsSelfHosted, type EmulatorJsSelfHosted } from "./offline-warmup.ts";
 import { createCoalescedRefresh, createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
 import { prioritizePrecacheInstallRequest } from "./pwa/fetch-priority.ts";
 import { createDeferredPrecache } from "./pwa/deferred-precache.ts";
@@ -36,6 +36,7 @@ import { routeDocumentCandidates } from "./pwa/route-documents.ts";
 import { createServiceWorkerCachePolicy, findStaleServiceWorkerCaches } from "./pwa/service-worker-cache-policy.ts";
 
 declare const __EMULATORJS_VERSION__: string;
+declare const __EMULATORJS_SELF_HOSTED__: EmulatorJsSelfHosted;
 // Paths the host redirects (from `_redirects`); the build injects them.
 declare const __REDIRECT_SOURCE_PATHS__: string[];
 declare const __IDENTIFY_OPTIONAL_PACK_GROUPS__: Array<{
@@ -856,25 +857,13 @@ const serveBuildInfo = async ({ event, request }: { event: unknown; request: Req
   }
 };
 
-// The player requests some data files (the Dolphin system zip) with a
-// `?sha256=` cache-buster for EmulatorJS's own IndexedDB copy, while the
-// offline warm-up stores them without it. Look up and store under the bare
-// URL, as the precache does for the Saturn BIOS.
-const emulatorJsCacheKey = (request: Request) => {
-  const url = new URL(request.url);
-  if (!url.searchParams.has("sha256")) return request;
-  url.searchParams.delete("sha256");
-  return new Request(url.href);
-};
-
 // `maximumFileSizeToCacheInBytes` below governs only the precache. Runtime
 // EmulatorJS assets use this dedicated cache and are intentionally unaffected.
 const serveEmulatorJsAsset = async ({ request }: { request: Request }) => {
   const credentialless = await ensureCoepModeHydrated();
   const generation = offlineCopyPolicy.token();
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
-  const cacheKey = emulatorJsCacheKey(request);
-  const cachedResponse = await cache.match(cacheKey);
+  const cachedResponse = await cache.match(request);
   if (cachedResponse) {
     return withCrossOriginIsolationHeaders(cachedResponse, credentialless) || cachedResponse;
   }
@@ -885,7 +874,7 @@ const serveEmulatorJsAsset = async ({ request }: { request: Request }) => {
       async () =>
         cacheWithDownloadLog(
           cache,
-          cacheKey,
+          request,
           await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
           logServiceWorker,
         ),
@@ -1373,6 +1362,15 @@ self.addEventListener("activate", (event) => {
       await runServiceWorkerPhase("delete stale caches", () =>
         Promise.all(cachesToDelete.map((cacheName) => caches.delete(cacheName))),
       );
+      await runServiceWorkerPhase("drop stale self-hosted EmulatorJS files", async () => {
+        const dropped = await dropStaleEmulatorJsSelfHosted(
+          await caches.open(EMULATORJS_CACHE_NAME),
+          __EMULATORJS_SELF_HOSTED__,
+          self.registration.scope,
+        );
+        if (dropped)
+          logServiceWorker("dropped stale self-hosted EmulatorJS files", { digest: __EMULATORJS_SELF_HOSTED__.digest });
+      });
       await runServiceWorkerPhase("clear other builds' install starts", () =>
         offlineWarmup.installProgress.clearOtherBuilds(),
       );

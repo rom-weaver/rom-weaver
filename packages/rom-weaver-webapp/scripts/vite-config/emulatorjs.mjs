@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { rootDir } from "./paths.mjs";
@@ -9,6 +10,16 @@ const EMULATORJS_MANIFEST_PATH = "/emulatorjs/manifest.json";
 const emulatorJsBiosSourceDir = path.join(rootDir, "vendor", "emulatorjs", "bios");
 const emulatorJsDataSourceDir = path.join(rootDir, "vendor", "emulatorjs", "data");
 export const emulatorJsLock = JSON.parse(fs.readFileSync(path.join(rootDir, "vendor", "emulatorjs.lock.json"), "utf8"));
+
+// The lock's self-hosted files (the rom-weaver/dolphin release assets) and a digest of their
+// hashes. The service worker drops just these cached files when the digest changes, so a new
+// release replaces them while unchanged CDN files stay cached.
+export const emulatorJsSelfHosted = (() => {
+  const paths = Object.keys(emulatorJsLock.sources ?? {}).sort();
+  const hash = crypto.createHash("sha256");
+  for (const file of paths) hash.update(`${file}\0${emulatorJsLock.files?.[file] ?? ""}\0`);
+  return { digest: hash.digest("hex").slice(0, 16), paths };
+})();
 
 const isRegularFile = (sourcePath) => {
   try {

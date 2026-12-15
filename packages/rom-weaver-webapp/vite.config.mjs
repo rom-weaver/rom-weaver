@@ -19,7 +19,7 @@ import {
 import { stampBuildChannel } from "./scripts/vite-config/channel-stamp.mjs";
 import { deferDevHotUpdates, runtimeScratchIgnorePatterns } from "./scripts/vite-config/dev-hot-updates.mjs";
 import { importDevServiceWorkerDefines } from "./scripts/vite-config/dev-service-worker.mjs";
-import { emulatorJsLock, serveEmulatorJsAssets } from "./scripts/vite-config/emulatorjs.mjs";
+import { emulatorJsLock, emulatorJsSelfHosted, serveEmulatorJsAssets } from "./scripts/vite-config/emulatorjs.mjs";
 import { securityHeaders } from "./scripts/vite-config/headers.mjs";
 import { identifyManifestFiles, identifyOptionalPackGroups } from "./scripts/vite-config/identify-data.mjs";
 import { repoRoot, rootDir } from "./scripts/vite-config/paths.mjs";
@@ -106,6 +106,7 @@ export default defineConfig(({ command, mode }) => {
     },
     define: {
       __EMULATORJS_VERSION__: JSON.stringify(emulatorJsLock.version),
+      __EMULATORJS_SELF_HOSTED__: JSON.stringify(emulatorJsSelfHosted),
       __IDENTIFY_MANIFEST_FILES__: JSON.stringify(identifyManifestFiles),
       __IDENTIFY_OPTIONAL_PACK_GROUPS__: JSON.stringify(identifyOptionalPackGroups),
       __REDIRECT_SOURCE_PATHS__: JSON.stringify(redirectSourcePaths()),

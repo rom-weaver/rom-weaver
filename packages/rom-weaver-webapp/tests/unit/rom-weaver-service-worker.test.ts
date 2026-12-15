@@ -106,7 +106,9 @@ vi.mock("workbox-precaching", () => ({
   precacheAndRoute: hoisted.precacheAndRoute,
 }));
 
-vi.mock("../../src/webapp/offline-warmup.ts", () => ({
+vi.mock("../../src/webapp/offline-warmup.ts", async (importOriginal) => ({
+  dropStaleEmulatorJsSelfHosted: (await importOriginal<typeof import("../../src/webapp/offline-warmup.ts")>())
+    .dropStaleEmulatorJsSelfHosted,
   createOfflineWarmup: (config: unknown) => {
     hoisted.warmup.config = config as WarmupConfig;
     return hoisted.warmup.instance;
@@ -343,6 +345,7 @@ const loadWorker = async (
     omitRedirectList?: boolean;
     redirectSourcePaths?: string[];
     scope?: string;
+    selfHostedDigest?: string;
     seedCaches?: (cacheStorage: FakeCacheStorage) => Promise<void> | void;
     unparsableHref?: boolean;
   } = {},
@@ -368,6 +371,10 @@ const loadWorker = async (
   vi.stubGlobal("caches", cacheStorage);
   vi.stubGlobal("fetch", fetchStub.stub);
   vi.stubGlobal("__EMULATORJS_VERSION__", EMULATORJS_VERSION);
+  vi.stubGlobal("__EMULATORJS_SELF_HOSTED__", {
+    digest: options.selfHostedDigest ?? "digest-new",
+    paths: ["dolphin/dolphin-sys.zip"],
+  });
   // The test build defines the real list as a global, so fail-closed needs an explicit undefined.
   if (options.omitRedirectList) vi.stubGlobal("__REDIRECT_SOURCE_PATHS__", undefined);
   else if (options.redirectSourcePaths) vi.stubGlobal("__REDIRECT_SOURCE_PATHS__", options.redirectSourcePaths);
@@ -2000,27 +2007,6 @@ describe("EmulatorJS route", () => {
     expect(harness.fetchStub.stub).not.toHaveBeenCalled();
   });
 
-  it("serves an offline copy stored without the player's sha256 query", async () => {
-    const harness = await loadWorker({
-      seedCaches: async (cacheStorage) => {
-        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
-        await cache.put(
-          new Request(`${APP_ORIGIN}/emulatorjs/data/dolphin/dolphin-sys.zip`),
-          new Response("sys", { status: 200 }),
-        );
-      },
-    });
-
-    const response = await routed(
-      harness,
-      harness.emulatorJsRoute,
-      new Request(`${APP_ORIGIN}/emulatorjs/data/dolphin/dolphin-sys.zip?sha256=abc`),
-    );
-
-    await expect(response.text()).resolves.toBe("sys");
-    expect(harness.fetchStub.stub).not.toHaveBeenCalled();
-  });
-
   it("downloads and caches a missing EmulatorJS asset with omitted credentials", async () => {
     const harness = await loadWorker();
     harness.fetchStub.handlers.set(
@@ -2463,6 +2449,44 @@ describe("install and activate", () => {
       "precache-rom-weaver-runtime-older",
     ]);
     expect(harness.scope.clients.claim).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces the cached self-hosted EmulatorJS files when the lock digest changes, and keeps the CDN files", async () => {
+    const seedCaches = async (cacheStorage: FakeCacheStorage) => {
+      const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+      await cache.put(`${APP_ORIGIN}/emulatorjs/data/dolphin/dolphin-sys.zip`, new Response("old-sys"));
+      await cache.put(`${APP_ORIGIN}/emulatorjs/data/loader.js`, new Response("loader"));
+      await cache.put(`${APP_ORIGIN}/__rom-weaver-emulatorjs-complete__`, new Response(EMULATORJS_VERSION));
+      await cache.put(`${APP_ORIGIN}/__rom-weaver-emulatorjs-self-hosted__`, new Response("digest-old"));
+    };
+    const harness = await loadWorker({ seedCaches });
+
+    await dispatch(harness.scope, "activate");
+
+    const cache = harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME);
+    expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/dolphin/dolphin-sys.zip`)).toBeUndefined();
+    expect(await cache?.match(`${APP_ORIGIN}/__rom-weaver-emulatorjs-complete__`)).toBeUndefined();
+    await expect((await cache?.match(`${APP_ORIGIN}/emulatorjs/data/loader.js`))?.text()).resolves.toBe("loader");
+    await expect((await cache?.match(`${APP_ORIGIN}/__rom-weaver-emulatorjs-self-hosted__`))?.text()).resolves.toBe(
+      "digest-new",
+    );
+  });
+
+  it("keeps the cached self-hosted EmulatorJS files when the lock digest is unchanged", async () => {
+    const harness = await loadWorker({
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+        await cache.put(`${APP_ORIGIN}/emulatorjs/data/dolphin/dolphin-sys.zip`, new Response("sys"));
+        await cache.put(`${APP_ORIGIN}/__rom-weaver-emulatorjs-self-hosted__`, new Response("digest-new"));
+      },
+    });
+
+    await dispatch(harness.scope, "activate");
+
+    const cache = harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME);
+    await expect((await cache?.match(`${APP_ORIGIN}/emulatorjs/data/dolphin/dolphin-sys.zip`))?.text()).resolves.toBe(
+      "sys",
+    );
   });
 
   it("enables navigation preload when it activates", async () => {

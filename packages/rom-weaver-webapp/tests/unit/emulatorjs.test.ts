@@ -146,13 +146,8 @@ describe("dolphin support", () => {
     expect(gameName).toBe(`${checksum}.${name.split(".")[1]}`);
   });
 
-  it("pins the system zip to the hash in the vendor lock", () => {
-    const lock = JSON.parse(
-      readFileSync(fileURLToPath(new URL("../../vendor/emulatorjs.lock.json", import.meta.url)), "utf8"),
-    ) as { files: Record<string, string> };
-    const url = emulatorSystemZipUrl("dolphin");
-    expect(url).toContain("/emulatorjs/data/dolphin/dolphin-sys.zip?sha256=");
-    expect(url?.split("sha256=")[1]).toBe(lock.files["dolphin/dolphin-sys.zip"]);
+  it("points the system zip at the bare self-hosted URL", () => {
+    expect(emulatorSystemZipUrl("dolphin")).toMatch(/\/emulatorjs\/data\/dolphin\/dolphin-sys\.zip$/);
     expect(emulatorSystemZipUrl("nes")).toBeUndefined();
   });
 

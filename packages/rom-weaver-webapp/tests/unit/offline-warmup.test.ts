@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createOfflineWarmup, type WarmupProgress } from "../../src/webapp/offline-warmup.ts";
+import {
+  createOfflineWarmup,
+  dropStaleEmulatorJsSelfHosted,
+  type WarmupProgress,
+} from "../../src/webapp/offline-warmup.ts";
 import { createOfflineCopyPolicy } from "../../src/webapp/pwa/offline-copy-policy.ts";
 import { offlineInstallPercent } from "../../src/webapp/pwa/offline-install-percent.ts";
 
@@ -1462,5 +1466,35 @@ describe("offline warm-up install weight", () => {
     const cachedBytes: number[] = [];
     await warmup.runNextUnit((progress) => cachedBytes.push(progress.cachedBytes));
     expect(Math.max(...cachedBytes)).toBe(1 + 2 + 7);
+  });
+});
+
+describe("dropStaleEmulatorJsSelfHosted", () => {
+  const selfHosted = { digest: "d2", paths: ["dolphin/dolphin-sys.zip", "cores/dolphin.data"] };
+
+  it("drops only the self-hosted files and the completeness marker on a digest change, then records the digest", async () => {
+    const cache = await cacheStorage.open(EMULATORJS_CACHE);
+    await cache.put(`${SCOPE}emulatorjs/data/dolphin/dolphin-sys.zip`, new Response("old"));
+    await cache.put(`${SCOPE}emulatorjs/data/cores/dolphin.data`, new Response("old"));
+    await cache.put(`${SCOPE}emulatorjs/data/loader.js`, new Response("cdn"));
+    await cache.put(`${SCOPE}__rom-weaver-emulatorjs-complete__`, new Response(EMULATORJS_VERSION));
+    await cache.put(`${SCOPE}__rom-weaver-emulatorjs-self-hosted__`, new Response("d1"));
+
+    await expect(dropStaleEmulatorJsSelfHosted(cache as unknown as Cache, selfHosted, SCOPE)).resolves.toBe(true);
+
+    expect(await cache.match(`${SCOPE}emulatorjs/data/dolphin/dolphin-sys.zip`)).toBeUndefined();
+    expect(await cache.match(`${SCOPE}emulatorjs/data/cores/dolphin.data`)).toBeUndefined();
+    expect(await cache.match(`${SCOPE}__rom-weaver-emulatorjs-complete__`)).toBeUndefined();
+    expect(await cache.match(`${SCOPE}emulatorjs/data/loader.js`)).toBeDefined();
+    await expect((await cache.match(`${SCOPE}__rom-weaver-emulatorjs-self-hosted__`))?.text()).resolves.toBe("d2");
+    await expect(dropStaleEmulatorJsSelfHosted(cache as unknown as Cache, selfHosted, SCOPE)).resolves.toBe(false);
+  });
+
+  it("does nothing when the lock has no self-hosted files", async () => {
+    const cache = await cacheStorage.open(EMULATORJS_CACHE);
+    await expect(
+      dropStaleEmulatorJsSelfHosted(cache as unknown as Cache, { digest: "x", paths: [] }, SCOPE),
+    ).resolves.toBe(false);
+    expect(await cache.keys()).toHaveLength(0);
   });
 });

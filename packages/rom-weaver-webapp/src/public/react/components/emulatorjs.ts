@@ -176,13 +176,11 @@ const CORE_BIOS_PATHS: Readonly<Record<string, string>> = {
   segaSaturn: "emulatorjs/bios/saturn_bios.bin?sha256=3df8ca51aea8b43d00a2a606b5ffa858ea5256538b5568c7c7a8e5c95a930e91",
 };
 
-// Dolphin needs its system folder (fonts, game settings, shaders). The sha256
-// matches vendor/emulatorjs.lock.json and makes a changed zip replace
-// EmulatorJS's IndexedDB copy, as for the Saturn BIOS. The service worker
-// looks the zip up without the parameter (emulatorJsCacheKey), so the offline
-// copy serves it; the Saturn BIOS gets that from the precache instead.
-const DOLPHIN_SYSTEM_ZIP_PATH =
-  "emulatorjs/data/dolphin/dolphin-sys.zip?sha256=27e5f965dbe3bbc7a5b503e53ae1fc5d73856289cd33932dffa0f9c397694d92";
+// Dolphin needs its system folder (fonts, game settings, shaders). EmulatorJS
+// downloads the zip with a plain GET and writes it to its virtual filesystem,
+// so no cache-busting query applies; the service worker replaces its cached
+// copy when the lock's Dolphin hashes change.
+const DOLPHIN_SYSTEM_ZIP_PATH = "emulatorjs/data/dolphin/dolphin-sys.zip";
 
 const FDS_BIOS_PATH = "emulatorjs/bios/disksys.rom";
 

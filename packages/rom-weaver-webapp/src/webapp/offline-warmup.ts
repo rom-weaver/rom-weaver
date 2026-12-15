@@ -157,6 +157,7 @@ const EMULATORJS_BATCH_SIZE = 6;
 const MAX_GROUP_PACK_FAILURES = 3;
 
 const EMULATORJS_COMPLETE_MARKER_PATH = "/__rom-weaver-emulatorjs-complete__";
+const EMULATORJS_SELF_HOSTED_MARKER_PATH = "/__rom-weaver-emulatorjs-self-hosted__";
 const INSTALL_START_PATH = "/__rom-weaver-install-start__";
 
 const optionalGroupMarkerUrl = (scope: string, groupId: string) =>
@@ -282,6 +283,34 @@ const parseEmulatorJsManifest = (value: unknown): EmulatorJsManifest => {
     };
   });
   return { files, version: record.version };
+};
+
+interface EmulatorJsSelfHosted {
+  digest: string;
+  paths: readonly string[];
+}
+
+/**
+ * Drop the cached self-hosted EmulatorJS files (the rom-weaver/dolphin release assets) when the
+ * lock's digest of them differs from the one the cache was filled under, so a new release replaces
+ * them. The completeness marker goes too, so warm-up re-fetches only the missing files; unchanged
+ * CDN files stay cached. Returns whether anything was dropped.
+ */
+const dropStaleEmulatorJsSelfHosted = async (
+  cache: Cache,
+  { digest, paths }: EmulatorJsSelfHosted,
+  scope: string,
+): Promise<boolean> => {
+  if (paths.length === 0) return false;
+  const markerUrl = new URL(EMULATORJS_SELF_HOSTED_MARKER_PATH, scope).href;
+  if ((await (await cache.match(markerUrl))?.text()) === digest) return false;
+  const urls = paths.map(
+    (path) => new URL(`emulatorjs/data/${path.split("/").map(encodeURIComponent).join("/")}`, scope).href,
+  );
+  const dropped = (await Promise.all(urls.map((url) => cache.delete(url)))).some(Boolean);
+  if (dropped) await cache.delete(new URL(EMULATORJS_COMPLETE_MARKER_PATH, scope).href);
+  await cache.put(markerUrl, new Response(digest, { headers: { "content-type": "text/plain" } }));
+  return dropped;
 };
 
 const createOfflineWarmup = ({
@@ -1071,5 +1100,6 @@ const createOfflineWarmup = ({
   };
 };
 
-export { createOfflineWarmup };
+export { createOfflineWarmup, dropStaleEmulatorJsSelfHosted };
+export type { EmulatorJsSelfHosted };
 export type { OfflineCachedFile, OfflineReadyState, WarmupBumpTarget, WarmupProgress };
