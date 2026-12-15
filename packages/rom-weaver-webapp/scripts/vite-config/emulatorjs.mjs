@@ -18,11 +18,12 @@ const isRegularFile = (sourcePath) => {
   }
 };
 
-const emulatorJsRelativePath = (requestPath) => {
-  if (!requestPath.startsWith(EMULATORJS_DATA_PREFIX)) return null;
+/** The decoded path under `prefix`, or null when it is empty, outside the prefix, or steps out with `.`/`..`. */
+export const vendorRelativePath = (requestPath, prefix) => {
+  if (!requestPath.startsWith(prefix)) return null;
   let relativePath;
   try {
-    relativePath = decodeURIComponent(requestPath.slice(EMULATORJS_DATA_PREFIX.length));
+    relativePath = decodeURIComponent(requestPath.slice(prefix.length));
   } catch {
     return null;
   }
@@ -30,6 +31,8 @@ const emulatorJsRelativePath = (requestPath) => {
   if (!relativePath || segments.some((segment) => !segment || segment === "." || segment === "..")) return null;
   return relativePath;
 };
+
+const emulatorJsRelativePath = (requestPath) => vendorRelativePath(requestPath, EMULATORJS_DATA_PREFIX);
 
 const resolveEmulatorJsSource = (requestPath) => {
   const relativePath = emulatorJsRelativePath(requestPath);

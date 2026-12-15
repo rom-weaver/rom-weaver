@@ -21,6 +21,7 @@ import { deferDevHotUpdates, runtimeScratchIgnorePatterns } from "./scripts/vite
 import { importDevServiceWorkerDefines } from "./scripts/vite-config/dev-service-worker.mjs";
 import { emulatorJsLock, serveEmulatorJsAssets } from "./scripts/vite-config/emulatorjs.mjs";
 import { securityHeaders } from "./scripts/vite-config/headers.mjs";
+import { serveTabStationTooAssets } from "./scripts/vite-config/tabstationtoo.mjs";
 import { identifyManifestFiles, identifyOptionalPackGroups } from "./scripts/vite-config/identify-data.mjs";
 import { repoRoot, rootDir } from "./scripts/vite-config/paths.mjs";
 import { prerenderWebappShell } from "./scripts/vite-config/prerender-shell.mjs";
@@ -131,6 +132,7 @@ export default defineConfig(({ command, mode }) => {
       resetWorkflowChunks(),
       serveRootStaticAssets(appChannel, appChannelLabel, siteOrigin),
       serveEmulatorJsAssets(),
+      serveTabStationTooAssets(),
       serveChangelogAsset(releaseVersion),
       deferDevHotUpdates(),
       stampChannelIdentity({ buildInfo, channel: appChannel, channelLabel: appChannelLabel, serviceWorkerEnabled }),

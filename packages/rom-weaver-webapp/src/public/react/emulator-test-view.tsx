@@ -1,6 +1,15 @@
 import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 import { ArrowLeft, Maximize, Minimize, Music, Save, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Ref,
+} from "react";
 import {
   createProgressViewModel,
   createProgressViewModelFromEvent,
@@ -60,6 +69,7 @@ import {
   hasWebgl2,
   fdsStartOf,
 } from "./components/emulatorjs.ts";
+import { getTestPlayerCore, isTabStationTooCore, tabStationTooUrl } from "./components/tabstationtoo.ts";
 import { isSaveFileName } from "./drop-destination.ts";
 import { ROM_FILE_EXTENSIONS } from "./file-classification.ts";
 import { getFileInputAcceptAttributes } from "./file-input-accept.ts";
@@ -141,6 +151,45 @@ type EmulatorTestViewProps = {
   /** Files dropped on the page or routed here from another tab. */
   pageDrop?: PageFileDrop | null;
 };
+
+type PlayerFrameProps = {
+  biosUrl: string | undefined;
+  core: string;
+  dataUrl: string;
+  emulatorJsRef: Ref<HTMLIFrameElement>;
+  fileName: string;
+  gameUrl: string;
+  identity: ReturnType<typeof createEmulatorGameIdentity>;
+  msu1Files: Readonly<Record<string, string>> | undefined;
+  tabStationTooRef: Ref<HTMLIFrameElement>;
+};
+
+/** The Test player: TabStationToo's own page for PS2 discs, else an EmulatorJS document for the core. */
+const PlayerFrame = (props: PlayerFrameProps) =>
+  isTabStationTooCore(props.core) ? (
+    <iframe
+      allow="autoplay; fullscreen; gamepad"
+      allowFullScreen
+      ref={props.tabStationTooRef}
+      src={tabStationTooUrl(props.gameUrl, props.fileName)}
+      title={`TabStationToo test for ${props.fileName}`}
+    />
+  ) : (
+    <iframe
+      allow="autoplay; fullscreen; gamepad"
+      allowFullScreen
+      ref={props.emulatorJsRef}
+      referrerPolicy="no-referrer"
+      srcDoc={createEmulatorDocument(props.dataUrl, props.gameUrl, props.identity.gameName, props.core, {
+        gameId: props.identity.gameId,
+        saveId: props.identity.saveId,
+        gameLabel: props.fileName,
+        biosUrl: props.biosUrl,
+        msu1Files: props.msu1Files,
+      })}
+      title={`EmulatorJS test for ${props.fileName}`}
+    />
+  );
 
 const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) => {
   const { currentGameId, entries } = useEmulatorSession();
@@ -522,7 +571,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           });
           return false;
         }
-        const core = getEmulatorJsCore(loaded.platform, loaded.fileName);
+        const core = getTestPlayerCore(loaded.platform, loaded.fileName);
         if (!core) {
           // The new pick replaces the session even when it cannot play, so drop the previous game's player.
           if (currentGameId) disposeEntry(currentGameId);
@@ -1203,20 +1252,17 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                     ref={playerFrameRef}
                     style={{ "--emulator-aspect": getEmulatorJsAspectRatio(currentCore) } as CSSProperties}
                   >
-                    <iframe
-                      allow="autoplay; fullscreen; gamepad"
-                      allowFullScreen
+                    <PlayerFrame
+                      biosUrl={emulatorBiosUrl(currentCore, fdsStart === "fds-bios")}
+                      core={currentCore}
+                      dataUrl={dataUrl}
+                      emulatorJsRef={registerPlayerFrame}
+                      fileName={currentGame.fileName}
+                      gameUrl={gameUrl}
+                      identity={currentIdentity}
                       key={`${currentGame.id}:${gameUrl}:${currentGame.savePreviewRevision ?? 0}`}
-                      ref={registerPlayerFrame}
-                      referrerPolicy="no-referrer"
-                      srcDoc={createEmulatorDocument(dataUrl, gameUrl, currentIdentity.gameName, currentCore, {
-                        gameId: currentIdentity.gameId,
-                        saveId: currentIdentity.saveId,
-                        gameLabel: currentGame.fileName,
-                        biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
-                        msu1Files: gameUrlState?.msu1Files,
-                      })}
-                      title={`EmulatorJS test for ${currentGame.fileName}`}
+                      msu1Files={gameUrlState?.msu1Files}
+                      tabStationTooRef={iframeRef}
                     />
                     {pseudoFullscreen ? (
                       <button
