@@ -78,9 +78,13 @@ export const writeCloudflareHeaders = (distDir, channel) => {
     .map((pattern) => `${pattern}\n  Content-Type: text/markdown; charset=utf-8\n${noindex}`)
     .join("\n");
   // The Markdown copies and JSON schemas stay fetchable for LLMs and tools but out of
-  // search results. The Markdown rules above carry their noindex, which keeps
-  // _headers within Pages' 100-rule cap; one wildcard covers the schemas.
-  const noindexHeaders = channel === "prod" ? "\n/*.schema.json\n  X-Robots-Tag: noindex\n" : "";
+  // search results, as does the PS2 player page the Test page frames. The Markdown rules
+  // above carry their noindex, which keeps _headers within Pages' 100-rule cap; one
+  // wildcard each covers the schemas and the player.
+  const noindexHeaders =
+    channel === "prod"
+      ? "\n/*.schema.json\n  X-Robots-Tag: noindex\n\n/tabstationtoo/*\n  X-Robots-Tag: noindex\n"
+      : "";
   // Cloudflare compresses by content type and skips application/octet-stream, the type it
   // gives these identify files; application/x-protobuf is the binary type on its list.
   // https://developers.cloudflare.com/speed/optimization/content/compression/

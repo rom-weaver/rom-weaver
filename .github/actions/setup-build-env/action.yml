@@ -93,9 +93,9 @@ inputs:
     default: "false"
   emulatorjs-cache:
     description: >-
-      Restore (or fetch and save) the pinned EmulatorJS core drop the webapp
-      build vendors, so a job does not re-download ~14 MB from the (flaky)
-      EmulatorJS CDN every run.
+      Restore (or fetch and save) the pinned EmulatorJS core drop and the
+      TabStationToo PS2 player the webapp build vendors, so a job does not
+      re-download ~31 MB from the (flaky) EmulatorJS CDN and GitHub every run.
     default: "false"
   playwright:
     description: Install Playwright browsers and their system dependencies.
@@ -432,25 +432,31 @@ runs:
         cache-save: ${{ inputs.cache-save }}
         cache-restore: ${{ inputs.cache-restore }}
 
-    # Keyed on the lock file, whose per-file SHA-256 list fully determines the
-    # tree; `ensure-emulatorjs.mjs` re-verifies every restored file against it,
+    # Keyed on the lock files, whose per-file SHA-256 lists fully determine the
+    # trees; the ensure scripts re-verify every restored file against them,
     # so a hit costs one hash pass and zero downloads.
-    - name: Restore EmulatorJS cache
+    - name: Restore emulator player cache
       if: inputs.cache-restore == 'true' && (inputs.emulatorjs-cache == 'true')
       id: emulatorjs-cache
       uses: actions/cache/restore@v6
       with:
-        path: packages/rom-weaver-webapp/vendor/emulatorjs/data
-        key: emulatorjs-${{ hashFiles('packages/rom-weaver-webapp/vendor/emulatorjs.lock.json') }}
+        path: |
+          packages/rom-weaver-webapp/vendor/emulatorjs/data
+          packages/rom-weaver-webapp/vendor/tabstationtoo
+        key: emulator-players-${{ hashFiles('packages/rom-weaver-webapp/vendor/emulatorjs.lock.json', 'packages/rom-weaver-webapp/vendor/tabstationtoo.lock.json') }}
 
-    - name: Fetch EmulatorJS drop
+    - name: Fetch EmulatorJS drop and PS2 player
       if: inputs.emulatorjs-cache == 'true' && steps.emulatorjs-cache.outputs.cache-hit != 'true'
       shell: bash
-      run: node packages/rom-weaver-webapp/scripts/ensure-emulatorjs.mjs
+      run: |
+        node packages/rom-weaver-webapp/scripts/ensure-emulatorjs.mjs
+        node packages/rom-weaver-webapp/scripts/ensure-tabstationtoo.mjs
 
-    - name: Save EmulatorJS cache
+    - name: Save emulator player cache
       if: inputs.cache-restore == 'true' && (inputs.emulatorjs-cache == 'true' && inputs.cache-save == 'true' && steps.emulatorjs-cache.outputs.cache-hit != 'true')
       uses: actions/cache/save@v6
       with:
-        path: packages/rom-weaver-webapp/vendor/emulatorjs/data
-        key: emulatorjs-${{ hashFiles('packages/rom-weaver-webapp/vendor/emulatorjs.lock.json') }}
+        path: |
+          packages/rom-weaver-webapp/vendor/emulatorjs/data
+          packages/rom-weaver-webapp/vendor/tabstationtoo
+        key: emulator-players-${{ hashFiles('packages/rom-weaver-webapp/vendor/emulatorjs.lock.json', 'packages/rom-weaver-webapp/vendor/tabstationtoo.lock.json') }}

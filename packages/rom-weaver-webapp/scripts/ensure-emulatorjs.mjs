@@ -35,21 +35,23 @@ export const isFileCurrent = (targetPath, expectedHash) => {
   return sha256(readFileSync(targetPath)) === expectedHash;
 };
 
-const removeUnlistedFiles = (directory, lockedPaths, relativeDirectory = "") => {
-  if (!existsSync(directory)) return;
+/** Deletes the files under `directory` whose `/`-separated path is not in `lockedPaths`, and the folders this empties. Returns the deleted paths. */
+const removeUnlistedFiles = (directory, lockedPaths, removed = [], relativeDirectory = "") => {
+  if (!existsSync(directory)) return removed;
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const entryPath = join(directory, entry.name);
     const relativePath = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
-      removeUnlistedFiles(entryPath, lockedPaths, relativePath);
+      removeUnlistedFiles(entryPath, lockedPaths, removed, relativePath);
       if (!readdirSync(entryPath).length) rmSync(entryPath, { recursive: true });
       continue;
     }
     if (!lockedPaths.has(relativePath)) {
       unlinkSync(entryPath);
-      log("trace", `removed unlisted asset ${relativePath}`);
+      removed.push(relativePath);
     }
   }
+  return removed;
 };
 
 // Retry transport errors and temporary HTTP failures with backoff.
@@ -90,7 +92,8 @@ const fetchVerified = async (url, expectedHash) => {
 const main = async (argv = process.argv.slice(2)) => {
   const force = argv.includes("--force");
   const lock = readLock();
-  removeUnlistedFiles(dataDir, new Set(Object.keys(lock.files)));
+  for (const removed of removeUnlistedFiles(dataDir, new Set(Object.keys(lock.files))))
+    log("trace", `removed unlisted asset ${removed}`);
   const stale = Object.entries(lock.files).filter(
     ([relativePath, hash]) => force || !isFileCurrent(join(dataDir, relativePath), hash),
   );
@@ -115,4 +118,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
     process.exitCode = 1;
   });
 
-export { fetchVerified, main };
+export { fetchVerified, main, removeUnlistedFiles };

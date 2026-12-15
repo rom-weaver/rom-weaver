@@ -42,12 +42,13 @@ const resolveEmulatorJsSource = (requestPath) => {
   return null;
 };
 
-const createEmulatorJsManifest = (assetRoot) => ({
-  version: emulatorJsLock.version,
-  files: Object.keys(emulatorJsLock.files).map((relativePath) => {
-    const sourcePath = path.join(assetRoot, "data", ...relativePath.split("/"));
+/** The offline download's manifest of a player: each locked file under `sourceDir` with its sizes. Throws when one is missing. */
+export const createLockedFileManifest = ({ label, relativePaths, sourceDir, version }) => ({
+  version,
+  files: relativePaths.map((relativePath) => {
+    const sourcePath = path.join(sourceDir, ...relativePath.split("/"));
     if (!isRegularFile(sourcePath)) {
-      throw new Error(`rom-weaver-emulatorjs: locked asset is missing: ${relativePath}`);
+      throw new Error(`${label}: locked asset is missing: ${relativePath}`);
     }
     return {
       path: relativePath,
@@ -56,6 +57,14 @@ const createEmulatorJsManifest = (assetRoot) => ({
     };
   }),
 });
+
+const createEmulatorJsManifest = (assetRoot) =>
+  createLockedFileManifest({
+    label: "rom-weaver-emulatorjs",
+    relativePaths: Object.keys(emulatorJsLock.files),
+    sourceDir: path.join(assetRoot, "data"),
+    version: emulatorJsLock.version,
+  });
 
 const setEmulatorJsContentType = (requestPath, res) => {
   if (requestPath.endsWith(".js")) res.setHeader("Content-Type", "text/javascript; charset=utf-8");

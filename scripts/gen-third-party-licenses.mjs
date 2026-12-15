@@ -65,12 +65,21 @@ The license text governs your rights and obligations.
 ## Other people's code
 
 The browser app and the command-line tool are built on open-source components:
-React, marked, EmulatorJS, nod, libarchive, chd-rs, several compression
-libraries, and everything those depend on in turn. Each of those keeps its own
+React, marked, EmulatorJS, TabStationToo, nod, libarchive, chd-rs, several
+compression libraries, and everything those depend on in turn. Each of those keeps its own
 license and copyright notice.
 
 The Test page uses a self-hosted EmulatorJS build and selected emulator cores.
 Read its [license](/emulatorjs/LICENSE) and [core notice](/emulatorjs/NOTICE).
+
+PlayStation 2 discs play in a self-hosted build of TabStationToo, which is PCSX2
+compiled to WebAssembly. Read its [license](/tabstationtoo/licenses/TabStationToo-COPYING.GPLv3.txt).
+It starts the OpenPS2BIOS replacement BIOS ([license](/tabstationtoo/licenses/OpenPS2BIOS-LICENSE.txt)),
+which includes PS2SDK's memory card modules ([license](/tabstationtoo/licenses/PS2SDK-LICENSE.txt)).
+The player page bundles [matter.js](/tabstationtoo/vendor/matter-js-LICENSE.txt),
+[coi-serviceworker](/tabstationtoo/coi-serviceworker-LICENSE.txt),
+the [Phosphor icons](/tabstationtoo/icons/Phosphor-LICENSE.txt), and the
+[Archivo](/tabstationtoo/fonts/Archivo-OFL.txt) and [Chivo Mono](/tabstationtoo/fonts/ChivoMono-OFL.txt) fonts.
 
 The build generates the inventories from the resolved dependency graphs and the recorded vendored sources. Report missing or incorrect entries through the link below.
 

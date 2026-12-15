@@ -117,6 +117,7 @@ for (const publicPath of [
   "/NOTICE",
   "/WEBAPP_NOTICE",
   "/emulatorjs/LICENSE",
+  "/tabstationtoo/index.html",
   "/third_party/licenses/LICENSE-APACHE",
   "/rom-weaver-bundle-v2.schema.json",
   "/rom-weaver-weave-v2.schema.json",
@@ -645,9 +646,11 @@ for (const name of DOCS_SCREENSHOT_NAMES) {
   const screenshotPath = path.join(distDir, "docs", "screenshots", name);
   if (!fs.statSync(screenshotPath).isFile()) throw new Error(`docs screenshot is missing: ${name}`);
 }
+// The PS2 player's own page ships as vendored, outside rom-weaver's page template.
+const VENDORED_PAGE_DIRECTORIES = new Set(["tabstationtoo"]);
 const htmlPageNames = fs
   .readdirSync(distDir, { recursive: true, encoding: "utf8" })
-  .filter((name) => name.endsWith(".html"));
+  .filter((name) => name.endsWith(".html") && !VENDORED_PAGE_DIRECTORIES.has(name.split(path.sep)[0]));
 const shownScreenshots = new Set(
   htmlPageNames.flatMap((name) => [...read(name).matchAll(/docs\/screenshots\/([\w.-]+)/g)].map(([, file]) => file)),
 );

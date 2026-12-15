@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Fills vendor/tabstationtoo from vendor/tabstationtoo.lock.json. It holds the fork's page at a pinned commit,
-// the fork's emulator release, and OpenPS2BIOS. Missing or stale files are fetched.
-// A failed fetch or digest check only warns. The PlayStation 2 player is optional, so `npm run dev` still
-// starts without it.
+// Materializes vendor/tabstationtoo from vendor/tabstationtoo.lock.json: the fork's player page at a pinned
+// commit, its emulator release, the OpenPS2BIOS build and their licenses. Missing or stale files are fetched,
+// unlisted ones removed, and a failed fetch or digest mismatch fails the build.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { fetchVerified, isFileCurrent } from "./ensure-emulatorjs.mjs";
+import { fetchVerified, isFileCurrent, removeUnlistedFiles } from "./ensure-emulatorjs.mjs";
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const vendorDir = join(rootDir, "vendor", "tabstationtoo");
@@ -14,6 +14,8 @@ const lock = JSON.parse(readFileSync(join(rootDir, "vendor", "tabstationtoo.lock
 const log = (level, message) => console.log(`[ensure-tabstationtoo] ${level}: ${message}`);
 
 const main = async () => {
+  for (const removed of removeUnlistedFiles(vendorDir, new Set(Object.keys(lock.files))))
+    log("trace", `removed unlisted file ${removed}`);
   const stale = Object.entries(lock.files).filter(
     ([relativePath, { sha256 }]) => !isFileCurrent(join(vendorDir, relativePath), sha256),
   );
@@ -28,5 +30,6 @@ const main = async () => {
 };
 
 main().catch((error) => {
-  log("warn", `${error.message}. PS2 discs on Test will not play until a later run fetches the files.`);
+  log("error", error.message);
+  process.exitCode = 1;
 });
