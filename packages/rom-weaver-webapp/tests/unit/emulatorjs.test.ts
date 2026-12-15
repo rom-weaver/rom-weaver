@@ -25,6 +25,11 @@ describe("getEmulatorJsCore", () => {
     expect(getEmulatorJsCore("nds")).toBe("nds");
     expect(getEmulatorJsCore("snes")).toBe("snes");
   });
+  it("maps Nintendo 3DS platforms and file extensions to the 3ds core", () => {
+    expect(getEmulatorJsCore("Nintendo 3DS")).toBe("3ds");
+    for (const ext of ["3ds", "3dsx", "cci", "cia", "cxi"])
+      expect(getEmulatorJsCore(undefined, `game.${ext}`)).toBe("3ds");
+  });
   it("prefers the detected platform", () => {
     expect(getEmulatorJsCore("Nintendo Entertainment System", "game.sfc")).toBe("nes");
   });
@@ -57,19 +62,24 @@ describe("getEmulatorJsAspectRatio", () => {
     expect(getEmulatorJsAspectRatio("nds")).toBe("2 / 3");
   });
 
+  it("stacks the 3DS screens portrait", () => {
+    expect(getEmulatorJsAspectRatio("3ds")).toBe("5 / 6");
+  });
+
   it("falls back to 4:3 for consoles and unknown cores", () => {
     expect(getEmulatorJsAspectRatio("nes")).toBe("4 / 3");
     expect(getEmulatorJsAspectRatio(undefined)).toBe("4 / 3");
   });
 
   it("covers every core the app can select", () => {
-    const cores = ["atari7800", "gb", "gba", "lynx", "n64", "nds", "nes", "psp", "psx"];
+    const cores = ["3ds", "atari7800", "gb", "gba", "lynx", "n64", "nds", "nes", "psp", "psx"];
     for (const core of cores) expect(getEmulatorJsAspectRatio(core)).toMatch(/^\d+ \/ \d+$/);
   });
 });
 
 /** The libretro core EmulatorJS 4.2.3 picks first for each system the app can select. */
 const EMULATORJS_SYSTEM_CORES: Readonly<Record<string, string>> = {
+  "3ds": "azahar",
   atari7800: "prosystem",
   gb: "gambatte",
   gba: "mgba",

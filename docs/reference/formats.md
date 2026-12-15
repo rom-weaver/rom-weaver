@@ -276,6 +276,7 @@ The Test page supports these platforms:
 - Nintendo Game Boy
 - Nintendo Game Boy Color
 - Nintendo Game Boy Advance
+- Nintendo 3DS (Azahar core from the EmulatorJS nightly channel; needs a decrypted ROM)
 - Nintendo 64
 - Nintendo DS
 - Super Nintendo Entertainment System

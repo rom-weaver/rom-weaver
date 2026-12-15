@@ -1,4 +1,5 @@
 const PLATFORM_CORES: Readonly<Record<string, string>> = {
+  "3ds": "3ds",
   "game-boy": "gb",
   "game-boy-color": "gb",
   gba: "gba",
@@ -6,6 +7,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   snes: "snes",
   "Atari 7800": "atari7800",
   "Atari Lynx": "lynx",
+  "Nintendo 3DS": "3ds",
   "Nintendo 64": "n64",
   "Nintendo DS": "nds",
   "Nintendo Entertainment System": "nes",
@@ -21,7 +23,12 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
 };
 
 const EXTENSION_CORES: Readonly<Record<string, string>> = {
+  ".3ds": "3ds",
+  ".3dsx": "3ds",
   ".a78": "atari7800",
+  ".cci": "3ds",
+  ".cia": "3ds",
+  ".cxi": "3ds",
   ".fds": "nes",
   ".gb": "gb",
   ".gba": "gba",
@@ -42,9 +49,10 @@ const EXTENSION_CORES: Readonly<Record<string, string>> = {
 
 /**
  * Size the player to the display ratio so touch controls stay near the video.
- * Ratios can differ from framebuffer dimensions; the DS stacks its two screens.
+ * Ratios can differ from framebuffer dimensions; the DS and 3DS stack their two screens.
  */
 const CORE_ASPECT_RATIOS: Readonly<Record<string, string>> = {
+  "3ds": "5 / 6",
   gb: "10 / 9",
   gba: "3 / 2",
   lynx: "80 / 51",
