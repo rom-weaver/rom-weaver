@@ -131,10 +131,11 @@ describe("the navigation both layouts share", () => {
     fireEvent.click(container.querySelector(".title-build-row .sub-status") as HTMLButtonElement);
     for (const scope of Object.values(navs(container))) {
       onSelectTab.mockClear();
-      // This device stays in the sidebar; on a phone the dock's Settings button reaches it.
+      // Saves & storage and Logs stay in the sidebar; Offline app lives in the top bar on desktop.
       if (scope.classList.contains("side-nav")) {
-        fireEvent.click(rowNamed(scope, "Offline app"));
         fireEvent.click(rowNamed(scope, "Logs"));
+      } else {
+        fireEvent.click(rowNamed(scope, "Offline app"));
       }
       fireEvent.click(rowNamed(scope, "What\u2019s new"));
       expect(onSelectTab).toHaveBeenCalledWith("whats-new");
@@ -197,15 +198,23 @@ describe("the navigation both layouts share", () => {
     expect(onOpenLog).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps Settings, Storage and Logs in the nav rather than behind a glyph", () => {
+  it("omits desktop top-bar duplicates from the sidebar while keeping Storage and Logs", () => {
     const onOpenSettings = vi.fn();
-    const { container } = render(withSettings(<Masthead {...mastheadProps} onOpenSettings={onOpenSettings} />));
-    const { side } = navs(container);
+    const { container } = render(
+      withSettings(<Masthead {...mastheadProps} onOpenSettings={onOpenSettings} supportHref="/docs/support" />),
+    );
+    const { sheet, side } = navs(container);
     // Each is a button, not a link: a dialog is not a URL.
-    for (const name of ["Offline app", "Saves & storage", "Logs", "Settings"]) {
+    for (const name of ["Saves & storage", "Logs"]) {
       expect(rowNamed(side, name).tagName).toBe("BUTTON");
     }
-    fireEvent.click(rowNamed(side, "Settings"));
+    for (const duplicate of ["GitHub", "Support the project", "Offline app", "Settings", "Theme", "Accent"]) {
+      expect(within(side).queryByText(duplicate)).toBeNull();
+    }
+    for (const phoneRow of ["GitHub", "Support the project", "Offline app", "Settings"]) {
+      expect(rowNamed(sheet, phoneRow)).toBeTruthy();
+    }
+    fireEvent.click(rowNamed(sheet, "Settings"));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 });
@@ -284,11 +293,9 @@ describe("external links", () => {
       ),
     );
 
-    for (const scope of Object.values(navs(container))) {
-      confirmExternalNavigation.mockClear();
-      fireEvent.click(rowNamed(scope, "GitHub"));
-      await vi.waitFor(() => expect(confirmExternalNavigation).toHaveBeenCalledWith("https://example.com/repo"));
-    }
+    confirmExternalNavigation.mockClear();
+    fireEvent.click(rowNamed(navs(container).sheet, "GitHub"));
+    await vi.waitFor(() => expect(confirmExternalNavigation).toHaveBeenCalledWith("https://example.com/repo"));
     await vi.waitFor(() =>
       expect(open).toHaveBeenCalledWith("https://example.com/repo", "_blank", "noopener,noreferrer"),
     );
@@ -309,7 +316,7 @@ describe("external links", () => {
     );
 
     const controls = [
-      ...Object.values(navs(container)).map((scope) => rowNamed(scope, "Support the project")),
+      rowNamed(navs(container).sheet, "Support the project"),
       within(container.querySelector(".topbar-tools") as HTMLElement).getByRole("link", {
         name: "Support the project",
       }),
@@ -352,7 +359,7 @@ describe("external links", () => {
       withSettings(<Masthead {...mastheadProps} confirmExternalNavigation={confirmExternalNavigation} />),
     );
 
-    fireEvent.click(rowNamed(navs(container).side, "GitHub"));
+    fireEvent.click(rowNamed(navs(container).sheet, "GitHub"));
     await vi.waitFor(() => expect(confirmExternalNavigation).toHaveBeenCalledTimes(1));
 
     expect(open).not.toHaveBeenCalled();
@@ -363,7 +370,7 @@ describe("external links", () => {
     vi.stubGlobal("open", open);
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
 
-    const githubRow = rowNamed(navs(container).side, "GitHub");
+    const githubRow = rowNamed(navs(container).sheet, "GitHub");
     // happy-dom would fetch the real URL for an unprevented link click, so the
     // shell's verdict is read first and the navigation is cancelled afterwards.
     let defaultAllowed = false;
