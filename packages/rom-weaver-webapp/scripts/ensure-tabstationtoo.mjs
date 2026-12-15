@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Fills vendor/tabstationtoo from vendor/tabstationtoo.lock.json. It holds the fork's page at a pinned commit,
-// the upstream TabStationToo build, and OpenPS2BIOS. Missing or stale files are fetched. A failed fetch or
-// digest check only warns. The PlayStation 2 player is optional, so `npm run dev` still starts without it.
+// the fork's emulator build from that commit's release, and OpenPS2BIOS. Missing or stale files are fetched.
+// A failed fetch or digest check only warns. The PlayStation 2 player is optional, so `npm run dev` still
+// starts without it.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
