@@ -652,10 +652,6 @@
 .rw-app .nav-row[aria-current] .nav-beta {
   color: inherit;
 }
-.rw-app .nav-support,
-.rw-app .nav-support svg {
-  color: var(--thread-text);
-}
 @media (hover: hover) {
   .rw-app .nav-support:hover svg {
     fill: currentcolor;
@@ -937,10 +933,6 @@
   color: var(--ink);
   background: var(--well);
   border-color: var(--seam);
-}
-.rw-app .tool-support,
-.rw-app .tool-support svg {
-  color: var(--thread-text);
 }
 @media (hover: hover) {
   .rw-app .tool-support:hover svg {
