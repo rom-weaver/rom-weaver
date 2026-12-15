@@ -209,7 +209,6 @@
 .rw-app .fsize {
   flex: none;
   font-size: var(--badge-fs);
-  font-stretch: 86%;
   color: var(--weft);
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -318,7 +317,6 @@
 .rw-app .patch-enable .switch-state {
   display: inline-grid;
   font-size: calc(var(--badge-fs) * 0.85);
-  font-stretch: 86%;
   line-height: 1;
   color: var(--ink-3);
   letter-spacing: 0.02em;
@@ -339,7 +337,6 @@
   gap: var(--sp-xs);
   align-items: center;
   font-size: var(--badge-fs);
-  font-stretch: 86%;
   color: var(--weft);
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -398,7 +395,6 @@
 }
 .rw-app .meta-fmt {
   font-size: calc(var(--badge-fs) * 0.92);
-  font-stretch: 86%;
   color: var(--thread-text);
 }
 .rw-app .card-meta .meta-fmt::before {
@@ -429,7 +425,6 @@
   margin-inline-end: 3px;
 }
 .rw-app .meta-author {
-  font-stretch: normal;
   text-transform: none;
   letter-spacing: normal;
 }
