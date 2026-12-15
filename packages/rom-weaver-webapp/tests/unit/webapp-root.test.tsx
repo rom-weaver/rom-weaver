@@ -877,6 +877,31 @@ describe("page-level drag and drop", () => {
     expect(document.body.textContent).not.toContain("What do you want to do with this disc?");
   });
 
+  it("opens Trim for a ROM dropped on the Trim guide", async () => {
+    const { called } = await renderRoot({ currentView: "docs", docsSlug: "docs/trim-roms-browser" });
+    await preloadWorkflowRoute("trim");
+
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["rom"], "game.nds")]));
+    });
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("trim"), { timeout: 5000 });
+  });
+
+  it("opens Trim for a ROM chosen with the Trim guide picker", async () => {
+    const { called, container } = await renderRoot({ currentView: "docs", docsSlug: "docs/trim-roms-browser" });
+    const input = await waitFor(() => {
+      const found = container.querySelector<HTMLInputElement>(".docs-convert-pick input[type=file]");
+      if (!found) throw new Error("The guide rendered no picker");
+      return found;
+    });
+    await preloadWorkflowRoute("trim");
+
+    fireEvent.change(input, { target: { files: [new File(["rom"], "game.nds")] } });
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("trim"), { timeout: 5000 });
+  });
+
   it("asks where a CHD dropped on a page without a conversion guide goes", async () => {
     const { called } = await renderRoot({ currentView: "docs", docsSlug: "docs/faq" });
 

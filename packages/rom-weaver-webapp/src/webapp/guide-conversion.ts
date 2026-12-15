@@ -32,12 +32,13 @@ const byExtension = (
   extensions: readonly string[],
   guide: Pick<GuideConversion, "destination" | "labelId"> & { multiple?: boolean },
 ): GuideConversion => {
-  // A compound extension such as `xiso.iso` is already covered by its last part.
-  const simple = [...new Set(extensions.filter((extension) => !extension.includes(".")))];
+  // A picker's `accept` cannot hold a compound extension such as `xiso.iso`; the drop match can.
+  const unique = [...new Set(extensions)];
+  const simple = unique.filter((extension) => !extension.includes("."));
   return {
     accept: simple.map((extension) => `.${extension}`).join(","),
     multiple: guide.multiple ?? false,
-    names: new RegExp(`\\.(?:${simple.map(escapeExtension).join("|")})$`, "i"),
+    names: new RegExp(`\\.(?:${unique.map(escapeExtension).join("|")})$`, "i"),
     destination: guide.destination,
     labelId: guide.labelId,
   };

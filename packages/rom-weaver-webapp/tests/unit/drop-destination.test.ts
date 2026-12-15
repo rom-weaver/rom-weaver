@@ -238,7 +238,15 @@ describe("planRoutedDrop", () => {
   it("keeps an ISO guide for Compress from taking a cue sheet", async () => {
     const rvz = guideFilesFor(GUIDE_CONVERSIONS["docs/convert-to-rvz"]);
     expect((await planRoutedDrop([file("game.iso")], "compress", rvz)).openView).toBe("compress");
-    expect((await planRoutedDrop([file("game.cue")], "compress", rvz)).openView).not.toBe("compress");
+    const cueDisc = [cue("t1.bin"), file("t1.bin")];
+    expect(await planConversionDestination(cueDisc)).toBe("compress");
+    expect((await planRoutedDrop(cueDisc, "compress", rvz)).openView).not.toBe("compress");
+  });
+
+  it("opens Extract for a compound-extension disc image dropped on the archive guide", async () => {
+    const extract = guideFilesFor(GUIDE_CONVERSIONS["docs/extract-files-browser"]);
+    expect((await planRoutedDrop([file("game.xiso.iso")], "extract", extract)).openView).toBe("extract");
+    expect((await planRoutedDrop([file("game.iso")], "extract", extract)).openView).not.toBe("extract");
   });
 
   it("still opens a lone ordinary ROM's only destination directly", async () => {
