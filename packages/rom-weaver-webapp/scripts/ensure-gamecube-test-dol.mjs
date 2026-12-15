@@ -7,11 +7,11 @@
 //
 //   node scripts/ensure-gamecube-test-dol.mjs
 //
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { fetchVerified, isFileCurrent } from "./ensure-emulatorjs.mjs";
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -21,25 +21,19 @@ const GAMECUBE_DOL = {
   url: "https://raw.githubusercontent.com/alishobeiri/gamecube-webgpu/833644c0581bdfa31dde738074c3b977d511468f/testrom/gxtest.dol",
 };
 
-const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 const log = (message) => console.log(`[ensure-gamecube-test-dol] ${message}`);
 
-const ensureGamecubeDol = async ({ path, sha256: expected, url }) => {
-  if (existsSync(path) && sha256(readFileSync(path)) === expected) {
+const ensureGamecubeDol = async ({ path, sha256, url }) => {
+  if (isFileCurrent(path, sha256)) {
     log(`up to date: ${path}`);
-    return false;
+    return;
   }
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url} answered ${response.status} ${response.statusText}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const actual = sha256(bytes);
-  if (actual !== expected) throw new Error(`${url} has SHA-256 ${actual}, expected ${expected}`);
+  const bytes = await fetchVerified(url, sha256);
   mkdirSync(dirname(path), { recursive: true });
   const partial = `${path}.partial`;
   writeFileSync(partial, bytes);
   renameSync(partial, path);
   log(`downloaded ${bytes.length} bytes to ${path}`);
-  return true;
 };
 
 ensureGamecubeDol(GAMECUBE_DOL).catch((error) => {

@@ -81,7 +81,7 @@ const fetchOnce = async (url, expectedHash) => {
   if (actualHash !== expectedHash) throw new Error(`${url} hash mismatch: expected ${expectedHash}, got ${actualHash}`);
   return { body };
 };
-const fetchVerified = async (url, expectedHash) => {
+export const fetchVerified = async (url, expectedHash) => {
   for (let attempt = 1; ; attempt += 1) {
     const result = await fetchOnce(url, expectedHash);
     if (result.body) return result.body;
