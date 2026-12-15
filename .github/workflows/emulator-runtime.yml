@@ -49,7 +49,7 @@ permissions:
 jobs:
   # The runtime key covers its build scripts, source lock, and the parts of
   # this workflow between "# runtime-key: begin" and "# runtime-key: end":
-  # the runner matrix and the steps that install tools for and build the
+  # the build legs and the steps that install tools for and build the
   # runtime. Steps that build or test the CLI stay outside, so changing them
   # tests against the runtime main already published. A Rust-only change can
   # test against the runtime main published for the same key. To force a new
@@ -64,6 +64,7 @@ jobs:
       key: ${{ steps.key.outputs.key }}
       tag: ${{ steps.key.outputs.tag }}
       cached: ${{ steps.lookup.outputs.cached }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -125,6 +126,24 @@ jobs:
           echo "Runtime release $TAG reusable: $cached"
           echo "cached=$cached" >> "$GITHUB_OUTPUT"
 
+      # Each leg of the build job. The darwin-x64 leg builds on Apple Silicon
+      # under Rosetta, where the build sees an Intel Mac.
+      - name: Plan legs
+        id: plan
+        env:
+          # runtime-key: begin
+          # runtime-key revision: 1
+          LEGS: |
+            [
+              {"platform": "linux-x64-gnu", "runner": "ubuntu-24.04", "binary": "rom-weaver"},
+              {"platform": "darwin-x64", "runner": "macos-15", "binary": "rom-weaver", "rosetta": true, "cargo-target": "x86_64-apple-darwin"},
+              {"platform": "darwin-arm64", "runner": "macos-15", "binary": "rom-weaver"},
+              {"platform": "win32-x64", "runner": "windows-2025", "binary": "rom-weaver.exe"}
+            ]
+          # runtime-key: end
+        run: |
+          echo "matrix=$(jq -c '{include: .}' <<<"$LEGS")" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.platform }}
     needs: key
@@ -140,26 +159,7 @@ jobs:
       artifact-win32-x64: ${{ steps.runtime-id.outputs.artifact-win32-x64 }}
     strategy:
       fail-fast: false
-      matrix:
-        # runtime-key: begin
-        # runtime-key revision: 1
-        include:
-          - platform: linux-x64-gnu
-            runner: ubuntu-24.04
-            binary: rom-weaver
-          # Builds on Apple Silicon under Rosetta, where the build sees an Intel Mac.
-          - platform: darwin-x64
-            runner: macos-15
-            binary: rom-weaver
-            rosetta: true
-            cargo-target: x86_64-apple-darwin
-          - platform: darwin-arm64
-            runner: macos-15
-            binary: rom-weaver
-          - platform: win32-x64
-            runner: windows-2025
-            binary: rom-weaver.exe
-        # runtime-key: end
+      matrix: ${{ fromJSON(needs.key.outputs.matrix) }}
     defaults:
       run:
         shell: bash
