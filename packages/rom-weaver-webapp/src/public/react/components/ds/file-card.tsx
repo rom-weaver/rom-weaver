@@ -1,4 +1,4 @@
-import { Crosshair, X } from "lucide-react";
+import { Crosshair, Gamepad, X } from "lucide-react";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
@@ -52,6 +52,8 @@ const FileCard = ({
   hideName = false,
   onRemove,
   removeLabel,
+  onTest,
+  testLabel,
   menu,
   patch = false,
   handle,
@@ -71,6 +73,9 @@ const FileCard = ({
   hideName?: boolean;
   onRemove?: () => void;
   removeLabel?: string;
+  /** Opens this ROM in the Test tab, as loaded. */
+  onTest?: () => void;
+  testLabel?: string;
   /** Optional inline source replacement action for patch cards. */
   /** Card actions menu button, rendered beside the drag handle / remove. */
   menu?: ReactNode;
@@ -102,12 +107,24 @@ const FileCard = ({
   children?: ReactNode;
 }) => {
   const localizer = useUiLocalizer();
-  const hasActions = Boolean(handle || menu || onRemove);
+  const hasActions = Boolean(handle || menu || onRemove || onTest);
   const actions = (
     <div className="card-actions">
       <div className="card-btns">
         {handle}
         {menu}
+        {onTest ? (
+          <button
+            aria-label={testLabel}
+            className="btn slim ghost test-original"
+            onClick={onTest}
+            title={testLabel}
+            type="button"
+          >
+            <Gamepad aria-hidden="true" />
+            {localizer.message("ui.file.test")}
+          </button>
+        ) : null}
         {onRemove ? (
           <RemoveButton label={removeLabel ?? localizer.message("ui.common.remove")} onClick={onRemove} />
         ) : null}

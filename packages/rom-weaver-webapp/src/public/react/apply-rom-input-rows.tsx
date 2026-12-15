@@ -3,6 +3,7 @@ import type { ParsedWeaveChecks } from "../../types/weave.ts";
 import { StageStatus, stageBarValue, stagePercent, stageStatusLabel } from "./components/ds/staging-meta.tsx";
 import { IDENTIFY_STATUS_LABEL } from "../../presentation/identify-status.ts";
 import { identifyRecordChecks } from "../../lib/identify/identify-record-checks.ts";
+import { canTestOriginal } from "./test-original.ts";
 import { abbreviatePlatform } from "../../presentation/platform-abbreviations.ts";
 import type { WorkflowRomInputStepItem } from "./components/ds/workflow-rom-input-step.tsx";
 import type { PatcherUiController } from "./patcher-form.ts";
@@ -31,6 +32,8 @@ export type RomRowDeps = {
   identificationStates: ReadonlyMap<string, RomIdentificationState>;
   localizer: ReturnType<typeof useUiLocalizer>;
   romInputs: RomInputRowState[];
+  /** Opens the ROM at this position in the Test tab, as loaded. */
+  onTestOriginal?: (index: number) => void;
   verificationStates: Map<string, "bad" | "ok">;
   ui: PatcherUiController;
   /** The weave's expected base-ROM checks - an "Expected" group with match
@@ -229,6 +232,11 @@ export const renderRomInputRow = (
         statusId: `rom-weaver-progress-${stagingPhase}-${index}`,
       }),
       onRemove: () => ui.clearRomInput?.(),
+      ...(deps.onTestOriginal &&
+      !staging &&
+      canTestOriginal(romInput.info.romType?.platform, romInput.info.fileName || romInput.info.archiveName)
+        ? { onTest: () => deps.onTestOriginal?.(index), testLabel: localizer.message("ui.apply.testOriginal") }
+        : {}),
       panels: {
         ...(identificationLookup ? { identification: identificationLookup } : {}),
         identifyPending: staging,

@@ -5,6 +5,7 @@ import {
   validatePatchDependencies,
 } from "../../lib/weave/weave-targets.ts";
 import type { ParsedWeavePatchInput } from "../../types/weave.ts";
+import { testOriginal } from "./test-original.ts";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { WeaveApplySession } from "../../lib/weave/weave-session-model.ts";
 import { cheatDelivery, type ClassifiedCheatRecord } from "../../lib/cheats/index.ts";
@@ -2211,6 +2212,10 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         onWeaveMetaBulkChange={updateWeaveMetaForIdsImmediately}
         onSelectTab={props.onSelectTab}
         onSelectView={props.onSelectView}
+        onTestOriginal={(index: number) => {
+          const source = lastInputsRef.current[index];
+          if (source) void testOriginal(source);
+        }}
         onTrace={emitApplyFormInputTrace}
         onUnifiedDrop={handleUnifiedDropFiles}
         patchEnablement={{

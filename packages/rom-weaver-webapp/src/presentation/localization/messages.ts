@@ -301,6 +301,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.checksumTiming": msg({ id: "ui.apply.checksumTiming", message: "Checksum {timing}" }),
   "ui.apply.checksumming": msg({ id: "ui.apply.checksumming", message: "Checksumming" }),
   "ui.apply.checksummingProgress": msg({ id: "ui.apply.checksummingProgress", message: "Checksumming…" }),
+  "ui.file.test": msg({ id: "ui.file.test", message: "Test ROM" }),
+  "ui.apply.testOriginal": msg({ id: "ui.apply.testOriginal", message: "Test this ROM as loaded" }),
   "ui.apply.clearRom": msg({ id: "ui.apply.clearRom", message: "Remove ROM" }),
   "ui.apply.fileTypes.archives": msg({ id: "ui.apply.fileTypes.archives", message: "Archives & containers" }),
   "ui.apply.fileTypes.patches": msg({ id: "ui.apply.fileTypes.patches", message: "Patches" }),

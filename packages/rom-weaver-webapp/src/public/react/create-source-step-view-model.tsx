@@ -1,3 +1,4 @@
+import { canTestOriginal, testOriginal } from "./test-original.ts";
 import { WorkflowErrorMessage } from "./workflow-error-message.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { Notice } from "./components/ds/feedback.tsx";
@@ -45,6 +46,7 @@ type CreateSourceStepOptions = {
   sourceState: CreateDisplaySourceState | null;
   removeLabel: string;
   onClear: () => void;
+  testLabel?: string;
   sourceProgress?: ReturnType<typeof toWorkflowFileProgressProps>;
   checksumProgress?: WorkflowFormProgressState | null;
   runtimeNotice: CreateSourceStepRuntimeNotice;
@@ -59,6 +61,7 @@ const buildCreateSourceStep = ({
   sourceState,
   removeLabel,
   onClear,
+  testLabel,
   sourceProgress = null,
   checksumProgress = null,
   runtimeNotice,
@@ -114,6 +117,9 @@ const buildCreateSourceStep = ({
                 </>
               ) : undefined,
               onRemove: onClear,
+              ...(file && !staging && testLabel && canTestOriginal(undefined, fileName)
+                ? { onTest: () => void testOriginal(file), testLabel }
+                : {}),
               panels: {
                 ...(identification ? { identification } : {}),
                 identifyPending: staging,
