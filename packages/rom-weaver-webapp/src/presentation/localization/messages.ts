@@ -1229,7 +1229,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.home.patchCreateSome": msg({
     id: "ui.home.patchCreateSome",
-    message: "Create can write {count} of these formats: all except {excluded}.",
+    message: "Create can write {count} of these formats: {formats}.",
   }),
   "ui.home.patchCreateAll": msg({
     id: "ui.home.patchCreateAll",

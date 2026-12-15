@@ -9,8 +9,8 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
  *
  * Few DOM nodes: the warp and the over/under crossings are CSS gradients, the
  * three threads are one SVG, and the weave is a CSS animation. The prerendered
- * page therefore draws the finished loom before any script runs. The one script
- * only holds the animation until the figure scrolls into view.
+ * page therefore has the full loom markup, and the weave runs on load. The one
+ * script only holds the animation until the figure scrolls into view.
  */
 
 const LOOM_PATCHES = [

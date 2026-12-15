@@ -2246,7 +2246,7 @@ msgstr "Create can also combine an ordered set of patches and cheat codes into o
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.patchCreateSome"
-msgstr "Create can write {count} of these formats: all except {excluded}."
+msgstr "Create can write {count} of these formats: {formats}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

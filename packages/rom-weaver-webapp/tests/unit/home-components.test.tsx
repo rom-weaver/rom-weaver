@@ -130,7 +130,7 @@ describe("HomePage", () => {
     expect(patchChips).toEqual(expect.arrayContaining([".bps", ".hdiff", ".hpatchz", ".bsp", ".bspatch"]));
     expect(new Set(patchChips).size).toBe(patchChips.length);
     expect(container.querySelector(".home-format-group:first-child .home-format-note")?.textContent).toBe(
-      "Create can write 18 of these formats: all except .hdiff and .bsp.",
+      "Create can write 10 of these formats: .ips, .bps, .ups, .xdelta, .aps, .rup, .ppf, .ebp, .bdf, and .mod.",
     );
     expect(container.querySelector(".home-format-group:nth-child(2) .home-format-note")?.textContent).toBe(
       "Compress can write .zip, .7z, .chd, .rvz, and .z3ds. The rest are extract-only.",

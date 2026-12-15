@@ -2246,7 +2246,7 @@ msgstr "Erstellen kann auch eine geordnete Reihe von Patches und Cheats zu einem
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.patchCreateSome"
-msgstr "Erstellen kann {count} dieser Formate schreiben: alle außer {excluded}."
+msgstr "Erstellen kann {count} dieser Formate schreiben: {formats}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

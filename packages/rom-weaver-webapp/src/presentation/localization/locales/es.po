@@ -2246,7 +2246,7 @@ msgstr "Crear también puede combinar una serie ordenada de parches y trucos en 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.patchCreateSome"
-msgstr "Crear puede escribir {count} de estos formatos: todos excepto {excluded}."
+msgstr "Crear puede escribir {count} de estos formatos: {formats}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

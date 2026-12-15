@@ -5,6 +5,7 @@ import { COMPRESS_FORMAT_GUIDES, EXTRACT_FORMAT_GUIDES } from "../../public/reac
 import {
   ROM_WEAVER_CHECKSUM_ALGORITHMS,
   ROM_WEAVER_CONTAINER_FORMATS,
+  ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY,
   ROM_WEAVER_PATCH_FORMATS,
 } from "../../wasm/generated/rom-weaver-format-metadata.ts";
 
@@ -144,10 +145,14 @@ type FormatGroup = {
   title: MessageId;
 };
 
-/** The notes under the patch and container groups, derived from each format's `create` capability. */
+/** The notes under the patch and container groups: what browser Create and Compress can write. */
 const useFormatNotes = (): { compress: string | null; create: string } => {
   const localizer = useUiLocalizer();
-  const createOnly = APPLY_FORMATS.filter((format) => !format.capabilities.create);
+  // The create policy names MOD by its `.pmsr` extension, so match on extensions.
+  const browserCreateExtensions = new Set(
+    ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY.supportedCreateFormats.map((name) => `.${name}`),
+  );
+  const creatable = APPLY_FORMATS.filter((format) => format.extensions.some((ext) => browserCreateExtensions.has(ext)));
   const compressible = EXTRACT_FORMATS.filter((format) => format.capabilities.create);
   return {
     compress:
@@ -157,10 +162,10 @@ const useFormatNotes = (): { compress: string | null; create: string } => {
           })
         : null,
     create:
-      createOnly.length > 0
+      creatable.length < APPLY_FORMATS.length
         ? localizer.message("ui.home.patchCreateSome", {
-            count: APPLY_FORMATS.length - createOnly.length,
-            excluded: localizer.formatList(createOnly.map(leadExtension)),
+            count: creatable.length,
+            formats: localizer.formatList(creatable.map(leadExtension)),
           })
         : localizer.message("ui.home.patchCreateAll"),
   };
