@@ -16,7 +16,7 @@ Decompress CHD locally in your browser with this CHD to ISO converter, without u
 ## Extract the disc
 
 1. Open [Extract](https://rom-weaver.com/extract-files).
-2. Add one `.chd` file to **Archive**.
+2. Add one `.chd` file to **Archive**, or choose it with **Choose a CHD or RVZ file** on this page, or drop it here to open Extract with it.
 3. For a multi-track CD, choose **One BIN file** or **One BIN file per track**.
 4. Wait until the extracted files appear in **Files**.
 

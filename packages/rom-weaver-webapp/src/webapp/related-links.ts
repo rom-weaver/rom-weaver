@@ -1,5 +1,6 @@
+import type { GuidedSample } from "../public/react/guided-sample-start.ts";
 import type { MessageId } from "../presentation/localization/catalog.ts";
-import type { CreatorMode } from "./app-routes.ts";
+import type { CreatorMode, RequestedOutput } from "./app-routes.ts";
 import type { WORKFLOW_ENTRY_ROUTES } from "./workflow-seo.mjs";
 import type { WebappView } from "./webapp-state-types.ts";
 
@@ -8,8 +9,12 @@ type RelatedToolLink = {
   entry?: keyof typeof WORKFLOW_ENTRY_ROUTES;
   /** Create mode the link requests with `?mode=`. */
   mode?: CreatorMode;
+  /** Output the link asks Compress to select with `?output=`. */
+  output?: RequestedOutput;
   hintId?: MessageId;
   labelId: MessageId;
+  /** A second link beside the tool that opens it with the practice files staged. */
+  sample?: { guide: GuidedSample; labelId: MessageId };
   view: WebappView;
 };
 
@@ -53,7 +58,13 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
   "docs/apply-rom-patches": {
-    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+    tools: [
+      {
+        labelId: "ui.docs.toolApply",
+        sample: { guide: "apply-sample", labelId: "ui.docs.trySample" },
+        view: "patcher",
+      },
+    ],
   },
   "docs/cli-trim": {
     tools: [{ labelId: "ui.docs.toolTrim", view: "trim" }],
@@ -83,7 +94,7 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
   },
   "docs/convert-to-chd": {
-    tools: [{ labelId: "ui.docs.toolCompress", view: "compress" }],
+    tools: [{ labelId: "ui.docs.toolCompress", output: "chd", view: "compress" }],
   },
   "docs/convert-to-rvz": {
     tools: [{ labelId: "ui.docs.toolCompress", view: "compress" }],

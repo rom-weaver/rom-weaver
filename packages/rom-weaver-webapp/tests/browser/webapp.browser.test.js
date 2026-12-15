@@ -834,9 +834,13 @@ test("enabled PPF undo and Identify are named in the nav on desktop and phone", 
     expect(document.querySelector(`.dock-tab[data-mode="identify"]`)).toBeTruthy();
     expect(document.querySelector(`.dock-tab[data-mode="ppf-undo"]`)).toBeNull();
     expect(getComputedStyle(document.querySelector(".panel-view-toggle")).display).not.toBe("none");
-    // Both layouts list every destination, App's included, under the same groups.
+    // Desktop top bar owns Support, Settings, and Offline app; phone Menu carries all of them.
     if (width < 1000) await openMenuSheet();
-    for (const name of ["Docs", "Support the project", "Settings", "Offline app", "Saves & storage", "Logs"]) {
+    const expectedRows =
+      width < 1000
+        ? ["Docs", "Support the project", "Settings", "Offline app", "Saves & storage", "Logs"]
+        : ["Docs", "Saves & storage", "Logs"];
+    for (const name of expectedRows) {
       expect(navRow(name, scope)).toBeTruthy();
     }
     if (width < 1000) {
@@ -1169,7 +1173,10 @@ test.each([
   const secondaryHref = secondaryHrefs[initialView] || null;
   await expect
     .poll(() => document.querySelectorAll(".sample-tutorial-start-action").length)
-    .toBe(secondaryHref ? 5 : 4);
+    .toBe(secondaryHref ? (initialView === "patcher" ? 6 : 5) : 4);
+  expect(document.querySelector(".sample-tutorial-start-instant")?.getAttribute("href") ?? null).toBe(
+    initialView === "patcher" ? "/apply-rom-patches?guide=apply-sample" : null,
+  );
   expect(document.querySelector(".sample-tutorial-start-primary")?.getAttribute("href")).toBe(guideHref);
   expect(document.querySelector(".sample-tutorial-start-secondary")?.getAttribute("href") ?? null).toBe(secondaryHref);
   expect(document.querySelector(".sample-tutorial-start-guide")?.pathname).toBe(docsPath);
@@ -1412,29 +1419,31 @@ test("WebappRoot resolves an auto thread count the same way the Threads setting 
 });
 
 test("WebappRoot names diagnostics in the nav - the settings console owns them", async () => {
-  // Offline app, Saves & storage and Logs are each their own row; the console
-  // they open is still the one place the detail lives.
+  // Saves & storage and Logs are sidebar rows and Offline app sits in the top bar;
+  // the console they open is still the one place the detail lives.
   mountWebappRoot();
   await expect.poll(() => navRow("Logs")).toBeTruthy();
-  expect(navRow("Offline app")).toBeTruthy();
+  expect(document.querySelector(".desktop-runtime .sub-status")).toBeTruthy();
   expect(navRow("Saves & storage")).toBeTruthy();
   await expect.element(page.getByRole("button", { name: "Copy console logs" })).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Mobile dev tools" })).not.toBeInTheDocument();
 });
 
 test("navigation Offline app keeps a plain label and opens the current offline view", async () => {
-  await page.viewport(1280, 900);
+  await page.viewport(390, 844);
   mountWebappRoot({ updateReady: true });
-  await expect.poll(() => navRow("Offline app")).toBeTruthy();
-  expect(navRow("Offline app").querySelector(".nav-row-label").textContent).toBe("Offline app");
-  expect(navRow("Offline app").querySelector(".nav-row-state")).toBeNull();
-  navRow("Offline app").click();
+  await openMenuSheet();
+  await expect.poll(() => navRow("Offline app", ".menu-sheet")).toBeTruthy();
+  expect(navRow("Offline app", ".menu-sheet").querySelector(".nav-row-label").textContent).toBe("Offline app");
+  expect(navRow("Offline app", ".menu-sheet").querySelector(".nav-row-state")).toBeNull();
+  navRow("Offline app", ".menu-sheet").click();
   await expect
     .poll(() => document.querySelector(".log-dlg[open] #logpanel-offline .sw-legend [data-current]"))
     .toBeTruthy();
   expect(
     document.querySelector(".log-dlg #logpanel-offline .sw-legend [data-current] .sw-legend-label")?.textContent,
   ).toContain("Update available");
+  await page.viewport(1280, 900);
 });
 
 test("workflow help stays outside unrelated Settings across scroll and resize", async () => {
@@ -1448,7 +1457,7 @@ test("workflow help stays outside unrelated Settings across scroll and resize", 
     const app = workflowTrigger.element().closest(".rw-app");
     expect(document.getElementById(workflowPanelId).parentElement).toBe(app);
 
-    await page.elementLocator(navRow("Settings")).click();
+    await page.elementLocator(document.querySelector(".topbar-tools .settings-tool")).click();
     await expect.poll(() => document.querySelector(".log-dlg:modal .settings-body")).toBeTruthy();
     const dialog = document.querySelector(".log-dlg:modal");
     const body = dialog.querySelector(".settings-body");
@@ -1711,7 +1720,7 @@ test("a phone console Close that opens the discard prompt skips the slide-out", 
 test("Support and its Find result open the support dialog with three new-tab links", async () => {
   await page.viewport(1280, 900);
   mountWebappRoot();
-  await expect.poll(() => navRow("Support the project")).toBeTruthy();
+  await expect.poll(() => document.querySelector(".topbar-tools .tool-support")).toBeTruthy();
 
   const supportLinks = async () => {
     const dialog = page.getByRole("dialog", { name: "Support rom-weaver" });
@@ -1729,7 +1738,7 @@ test("Support and its Find result open the support dialog with three new-tab lin
   ];
 
   const location = window.location.href;
-  navRow("Support the project").click();
+  document.querySelector(".topbar-tools .tool-support").click();
   expect(await supportLinks()).toEqual(expected);
   expect(window.location.href).toBe(location);
   await closeDialog();
@@ -1790,13 +1799,13 @@ test("the phone Menu carries every destination, the project links, and the appea
   expect(document.querySelector(".menu-sheet .sub-status")).toBeNull();
   expect(navRow("GitHub", ".menu-sheet").getAttribute("href")).toBe("https://github.com/rom-weaver/rom-weaver/");
   expect(navRow("Support the project", ".menu-sheet").getAttribute("href")).toBe("/docs/support");
-  // Support is the one row that is not neutral; every other row shares one ink.
+  // Support is neutral at rest like every other inactive row, so the active route leads.
   const support = navRow("Support the project", ".menu-sheet");
   const neutral = getComputedStyle(navRow("Docs", ".menu-sheet")).color;
-  expect(getComputedStyle(support).color).not.toBe(neutral);
-  expect(getComputedStyle(support.querySelector("svg")).color).toBe(getComputedStyle(support).color);
+  expect(getComputedStyle(support).color).toBe(neutral);
+  expect(getComputedStyle(support.querySelector("svg")).color).toBe(neutral);
   for (const row of document.querySelectorAll(".menu-sheet .nav-row")) {
-    if (row === support || row.hasAttribute("aria-current")) continue;
+    if (row.hasAttribute("aria-current")) continue;
     expect(getComputedStyle(row).color).toBe(neutral);
   }
 
@@ -1842,13 +1851,13 @@ test("the Menu sheet stays on screen and scrolls on a short screen", async () =>
   await page.viewport(1280, 900);
 });
 
-test("Theme and Accent float above the navigation without moving its rows", async () => {
-  // Only the sidebar carries them as rows; the phone keeps them in its header.
-  for (const [width, height] of [[1280, 900]]) {
+test("Theme and Accent float above the phone menu without moving its rows", async () => {
+  // Desktop keeps Theme and Accent in the top bar; the phone menu sheet carries them as rows.
+  for (const [width, height] of [[390, 844]]) {
     await page.viewport(width, height);
     mountWebappRoot();
-    const scope = width < 1000 ? ".menu-sheet" : ".side-nav";
-    if (width < 1000) await openMenuSheet();
+    const scope = ".menu-sheet";
+    await openMenuSheet();
     await expect.poll(() => document.querySelector(`${scope} .nav-group`)).toBeTruthy();
     const nav = document.querySelector(scope);
     const project = navRow("Home", scope).closest(".nav-group");

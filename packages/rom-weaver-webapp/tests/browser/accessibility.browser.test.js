@@ -1402,7 +1402,17 @@ describe("webapp responsive navigation", () => {
     await settleUntil(() => !host.querySelector(".menu-sheet").hidden);
 
     const sortLabels = (items) => items.sort((left, right) => left.localeCompare(right));
-    expect(sortLabels(labels(".menu-sheet"))).toEqual(sortLabels(labels(".side-nav")));
+    expect(sortLabels(labels(".menu-sheet"))).toEqual(
+      sortLabels([
+        ...labels(".side-nav"),
+        "GitHub",
+        "Support the project",
+        "Settings",
+        "Offline app",
+        "Theme",
+        "Accent",
+      ]),
+    );
     expect(host.querySelector(".dock-app")).toBeNull();
     expect(host.querySelector(".dock .dock-tab:last-child")?.classList.contains("dock-menu")).toBe(true);
     expect(host.querySelector(".phone-runtime .sub-status")?.getAttribute("aria-label")).toBe(

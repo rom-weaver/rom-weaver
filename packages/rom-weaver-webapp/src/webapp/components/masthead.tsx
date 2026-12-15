@@ -47,6 +47,7 @@ const newsMark = (hasNews: boolean, localizer: Localizer, name: string) =>
   hasNews ? { mark: <NewsDot />, title: localizer.message("ui.update.newSinceLastVisit", { name }) } : undefined;
 
 const isSheetTool = (tool: string | null) => tool === "theme:sheet" || tool === "accent:sheet";
+const DESKTOP_TOPBAR_NAV_IDS = new Set(["github", "settings", "status", "support"]);
 
 const Masthead = ({
   channelBadge,
@@ -477,21 +478,23 @@ const Masthead = ({
     tabs,
   ]);
 
-  // The sidebar's Docs row opens the nested docs navigation.
+  // The sidebar's Docs row opens the nested docs navigation; desktop top-bar controls stay out of the rail.
   const railSections: NavSectionData[] = useMemo(
     () =>
       sections.map((section) => ({
         ...section,
-        entries: section.entries.map((entry) => {
-          if (entry.id !== "docs") return entry;
-          const onDocs = currentTab === "docs";
-          return {
-            ...entry,
-            current: onDocs ? "location" : entry.current,
-            onSelect: onDocs ? () => showRailLevel("docs") : entry.onSelect,
-            trailing: <ChevronRight aria-hidden="true" className="nav-row-drill" />,
-          };
-        }),
+        entries: section.entries
+          .filter((entry) => !DESKTOP_TOPBAR_NAV_IDS.has(entry.id))
+          .map((entry) => {
+            if (entry.id !== "docs") return entry;
+            const onDocs = currentTab === "docs";
+            return {
+              ...entry,
+              current: onDocs ? "location" : entry.current,
+              onSelect: onDocs ? () => showRailLevel("docs") : entry.onSelect,
+              trailing: <ChevronRight aria-hidden="true" className="nav-row-drill" />,
+            };
+          }),
       })),
     [currentTab, showRailLevel, sections],
   );
@@ -606,13 +609,7 @@ const Masthead = ({
     />
   );
   const toolRail = (idPrefix?: string) => (
-    <SideNav
-      appearance={appearanceTiles("rail", true)}
-      idPrefix={idPrefix}
-      localizer={localizer}
-      navLabel={navLabel}
-      sections={railSections}
-    />
+    <SideNav idPrefix={idPrefix} localizer={localizer} navLabel={navLabel} sections={railSections} />
   );
   const projectTiles = (
     <ProjectTiles
@@ -669,7 +666,7 @@ const Masthead = ({
           {currentTab === "docs" ? (
             <aside className="side-rail docs-rail" data-level={railLevel}>
               <div className="rail-level rail-level-docs">
-                <SideNav appearance={null} localizer={localizer} navLabel={navLabel} sections={docsSections} />
+                <SideNav localizer={localizer} navLabel={navLabel} sections={docsSections} />
               </div>
               <div className="rail-level rail-level-tools">{toolRail("tools-")}</div>
             </aside>

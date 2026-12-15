@@ -15,6 +15,8 @@ type GuideConversion = {
   /** Omitted for a tool that takes any file. */
   accept?: string;
   multiple: boolean;
+  /** Compress container the guide's reader wants, selected once the files can make it. */
+  requestedFormat?: string;
   /** The file names the guide takes, when they can be told by name. */
   names?: RegExp;
   destination: GuideDestination;
@@ -62,6 +64,7 @@ const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
   "docs/convert-rvz-to-iso": EXTRACT_DISC_GUIDE,
   "docs/convert-to-chd": {
     accept: ".iso,.cue,.bin",
+    requestedFormat: "chd",
     multiple: true,
     destination: "compress",
     labelId: "ui.docs.chooseDiscImage",

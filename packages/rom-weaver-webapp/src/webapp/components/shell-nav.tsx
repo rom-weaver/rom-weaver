@@ -169,13 +169,11 @@ const NavRow = ({
  * behind an overflow menu.
  */
 const SideNav = ({
-  appearance,
   idPrefix = "tab-",
   localizer,
   navLabel,
   sections,
 }: {
-  appearance: ReactNode;
   /** Prefix for row ids; only the copy the panels are labelled by MAY use `tab-`. */
   idPrefix?: string;
   localizer: Localizer;
@@ -192,7 +190,6 @@ const SideNav = ({
           </div>
         ))}
         {section.content}
-        {section.id === "device" ? appearance : null}
       </fieldset>
     ))}
   </nav>

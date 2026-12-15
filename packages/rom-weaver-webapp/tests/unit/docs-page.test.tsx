@@ -1026,6 +1026,12 @@ Fixture description.
     expect(onSelectTab).toHaveBeenCalledWith("trim");
   });
 
+  it("keeps the CHD request on the footer's Compress row of the Convert to CHD guide", () => {
+    render(<DocsPage active onSelectTab={vi.fn()} slug="docs/convert-to-chd" />);
+    const footerTool = document.querySelector(".docs-footer .related-row-tool");
+    expect(footerTool?.getAttribute("href")).toBe("/compress-files?output=chd");
+  });
+
   it.each([
     ["docs/apply-rom-patches", "patcher", "/apply-rom-patches", "Apply ROM patches"],
     ["docs/create-rom-patches", "creator", "/create-rom-patch?mode=rom", "Create ROM patches"],
@@ -1033,9 +1039,9 @@ Fixture description.
     ["docs/identify-roms-browser", "identify", "/identify-rom", "Identify ROMs"],
     ["docs/search-rom-checksums", "identify", "/identify-rom", "Identify ROMs"],
     ["docs/checksum-roms-browser", "checksum", "/file-checksum", "Calculate ROM checksums"],
-    ["docs/convert-to-chd", "compress", "/compress-files", "Compress and convert ROMs"],
+    ["docs/convert-to-chd", "compress", "/compress-files?output=chd", "Compress and convert ROMs"],
     ["docs/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
-    ["docs/id/convert-to-chd", "compress", "/compress-files", "Compress and convert ROMs"],
+    ["docs/id/convert-to-chd", "compress", "/compress-files?output=chd", "Compress and convert ROMs"],
     ["docs/id/extract-chd", "extract", "/extract-files", "Extract and convert ROMs"],
     ["docs/pt-br/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
     ["docs/play-roms", "test", "/play-rom", "Play ROMs"],
@@ -1064,6 +1070,19 @@ Fixture description.
       fireEvent.click(footerTool);
       expect(onSelectTab).toHaveBeenCalledWith(view);
     }
+  });
+
+  it("offers the sample files link right after the Apply link on the patching guide only", () => {
+    const { rerender } = render(<DocsPage active slug="docs/apply-rom-patches" />);
+    const links = [...document.querySelectorAll(".docs-tools a")];
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/apply-rom-patches",
+      "/apply-rom-patches?guide=apply-sample",
+    ]);
+    expect(links.map((link) => link.textContent)).toEqual(["Apply ROM patches", "Try with sample files"]);
+
+    rerender(<DocsPage active slug="docs/apply-bps-patch" />);
+    expect(screen.queryByRole("link", { name: "Try with sample files" })).toBeNull();
   });
 
   it("points both cheat guide shortcuts and footer links to task pages", () => {

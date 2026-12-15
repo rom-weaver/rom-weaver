@@ -126,8 +126,6 @@ describe("Masthead", () => {
       "Home",
       "Docs",
       "What\u2019s new",
-      "GitHub",
-      "Support the project",
       "Apply",
       "Create",
       "PPF undo",
@@ -135,20 +133,14 @@ describe("Masthead", () => {
       "Trim",
       "Save Editor",
       "Quick",
-      "Settings",
-      "Offline app",
       "Saves & storage",
       "Logs",
-      "Theme",
-      "Accent",
     ]);
     const project = nav.querySelector("#tab-home")?.closest(".nav-group");
     expect(Array.from(project?.querySelectorAll(".nav-row-label") ?? []).map((label) => label.textContent)).toEqual([
       "Home",
       "Docs",
       "What\u2019s new",
-      "GitHub",
-      "Support the project",
     ]);
 
     // The brand and Home row both reach the app's base route.
@@ -191,7 +183,17 @@ describe("Masthead", () => {
 
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
 
-    expect(rowsOf(sheet).toSorted()).toEqual(rowsOf(container.querySelector(".side-nav")).toSorted());
+    expect(rowsOf(sheet).toSorted()).toEqual(
+      [
+        ...rowsOf(container.querySelector(".side-nav")),
+        "GitHub",
+        "Support the project",
+        "Settings",
+        "Offline app",
+        "Theme",
+        "Accent",
+      ].toSorted(),
+    );
     expect(Array.from(sheet.querySelectorAll(".nav-group-label")).map((heading) => heading.textContent)).toEqual([
       "Patches",
       "ROMs",
@@ -449,12 +451,12 @@ describe("Masthead", () => {
     });
     // One shared name would make the pickers one radio group and leave only one
     // of them able to show a choice.
-    // Desktop top bar, sidebar and Menu sheet each carry one; the phone header does not.
-    expect(names.length).toBe(3);
-    expect(new Set(names).size).toBe(3);
+    // Desktop top bar and phone Menu sheet each carry one; the sidebar and phone header do not.
+    expect(names.length).toBe(2);
+    expect(new Set(names).size).toBe(2);
   });
 
-  it("puts theme and accent under Controls in the sidebar and in the phone Menu sheet, and none in the phone header", () => {
+  it("keeps top-bar controls out of the sidebar App group and puts them in the phone Menu sheet", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
     expect(container.querySelector(".nav-appearance")).toBeNull();
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
@@ -462,13 +464,15 @@ describe("Masthead", () => {
       (group) => group.querySelector(".nav-group-label")?.textContent === "App",
     );
     expect(Array.from(device?.querySelectorAll(".nav-row-label") ?? []).map((label) => label.textContent)).toEqual([
-      "Settings",
-      "Offline app",
       "Saves & storage",
       "Logs",
-      "Theme",
-      "Accent",
     ]);
+    const sheetDevice = Array.from(container.querySelectorAll(".menu-sheet .nav-group")).find(
+      (group) => group.querySelector(".nav-group-label")?.textContent === "App",
+    );
+    expect(Array.from(sheetDevice?.querySelectorAll(".nav-row-label") ?? []).map((label) => label.textContent)).toEqual(
+      ["Settings", "Offline app", "Saves & storage", "Logs", "Theme", "Accent"],
+    );
     expect(container.querySelector(".menu-sheet .accent-tool")).not.toBeNull();
     expect(container.querySelector(".shell-head-tools .accent-tool")).toBeNull();
     expect(container.querySelector(".menu-sheet .sub-status")).toBeNull();
@@ -603,7 +607,8 @@ describe("Masthead", () => {
       ),
     );
     expect(container.querySelector(".sub-status")?.getAttribute("data-sw")).toBe("update");
-    const statusRow = Array.from(container.querySelectorAll<HTMLButtonElement>(".side-nav button.nav-row")).find(
+    fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
+    const statusRow = Array.from(container.querySelectorAll<HTMLButtonElement>(".menu-sheet button.nav-row")).find(
       (row) => row.querySelector(".nav-row-label")?.firstChild?.textContent === "Offline app",
     ) as HTMLButtonElement;
     expect(statusRow.querySelector(".nav-row-label")?.firstChild?.textContent).toBe("Offline app");

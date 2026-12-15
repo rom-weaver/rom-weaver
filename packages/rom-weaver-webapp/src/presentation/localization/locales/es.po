@@ -455,6 +455,11 @@ msgstr "Que un juego arranque no demuestra que sea la ROM exacta que necesita un
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.addCueSheet"
+msgstr "Un .bin suelto es una sola pista de un disco. Añade su hoja .cue y todas las pistas que nombra. Entonces se seleccionará {format}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.identifyBody2"
 msgstr "Una coincidencia muestra el nombre del juego, la región y la revisión registrados, para que sepas si tienes la versión que pide un parche o una guía."
 
@@ -1677,6 +1682,11 @@ msgstr "Elegir un archivo CHD o RVZ"
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.description"
 msgstr "Elige una carpeta, un archivo ZIP o .msu1 o archivos .msu y .pcm sueltos. Descarga el paquete para {name}, pruébalo con la ROM o inclúyelo en un tejido."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseCompressedDisc"
+msgstr "Elegir un archivo CHD o RVZ"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4520,6 +4530,16 @@ msgstr "Ábrelo en Extraer para descomprimirlo en archivos de disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertCompress"
+msgstr "Ábrelo en Comprimir para escribir otro formato de disco."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertExtract"
+msgstr "Ábrelo en Extraer para descomprimirlo en archivos de disco."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.compressBody3"
 msgstr "Abre Opciones para cambiar el códec o el nivel de compresión. Para volver a convertir CHD o RVZ en ISO, usa Extraer archivos."
 
@@ -7110,6 +7130,11 @@ msgstr "Pruébalo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.trySample"
+msgstr "Probar con archivos de ejemplo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionAll"
 msgstr "Activar todos"
 
@@ -7430,6 +7455,11 @@ msgstr "¿Qué quieres hacer con este disco?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.routeDiscTitle"
+msgstr "¿Qué quieres hacer con este disco?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeRomTitle"
 msgstr "¿Qué quieres hacer con esta ROM?"
 
@@ -7642,6 +7672,11 @@ msgstr "Tu colección es tuya. La herramienta debe actuar como tal."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.readyTryIt"
 msgstr "Tus archivos ya están. Pulsa Continuar para verlos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.sampleBusy"
+msgstr "Tus archivos siguen en la mesa de trabajo. Quítalos primero para cargar los archivos de ejemplo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

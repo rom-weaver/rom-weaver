@@ -661,6 +661,7 @@ const DocsPage = ({
               <>
                 <DocsMarkdown html={html.slice(0, html.indexOf("</h1>") + 5)} />
                 <DocsConvertPicker onFiles={onConvertFiles} slug={route.slug} />
+                <DocsConvertPicker onFiles={onConvertFiles} slug={route.slug} />
                 <DocsToolLinks slug={route.englishSlug ?? route.slug} />
                 <DocsMarkdown html={html.slice(html.indexOf("</h1>") + 5)} />
               </>

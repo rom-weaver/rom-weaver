@@ -155,6 +155,7 @@ export const ApplySampleStart = ({
   downloadHref,
   onLoadApplySample,
   onLoadApplyCheatsSample,
+  onLoadApplySampleNow,
   onLoadWeaveSample,
   sampleError,
   sampleLoading,
@@ -163,6 +164,7 @@ export const ApplySampleStart = ({
   cheatsPage?: boolean;
   onLoadApplySample: () => void;
   onLoadApplyCheatsSample: () => void;
+  onLoadApplySampleNow: () => void;
   onLoadWeaveSample: () => void;
   downloadHref: string;
   sampleError: string;
@@ -188,6 +190,11 @@ export const ApplySampleStart = ({
       {...(weavePage
         ? {}
         : {
+            instantSample: {
+              href: resolveGuidedSampleHref(assetBaseUrl, "apply-sample"),
+              label: localizer.message("ui.docs.trySample"),
+              onStart: onLoadApplySampleNow,
+            },
             onSecondaryStart: onLoadApplyCheatsSample,
             secondaryAction: "toggle" as const,
             secondaryHref: resolveGuidedSampleHref(assetBaseUrl, "apply-cheats"),

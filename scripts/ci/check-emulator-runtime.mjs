@@ -133,6 +133,12 @@ const downloadFixture = (filename, url, expectedDigest, maxBytes = 16 * 1024 * 1
     "curl",
     [
       "--fail",
+      // Fixture hosts (SourceForge, raw.githubusercontent.com and others)
+      // sometimes answer 502 or 503 for a moment. curl retries those, and
+      // timeouts, with growing waits before failing the job.
+      "--retry",
+      "4",
+      "--retry-connrefused",
       "--location",
       "--silent",
       "--show-error",
@@ -144,7 +150,7 @@ const downloadFixture = (filename, url, expectedDigest, maxBytes = 16 * 1024 * 1
       destination,
       url,
     ],
-    { encoding: "utf8", timeout: 65_000 },
+    { encoding: "utf8", timeout: 330_000 },
   );
   assert.ifError(download.error);
   assert.equal(download.status, 0, download.stderr);

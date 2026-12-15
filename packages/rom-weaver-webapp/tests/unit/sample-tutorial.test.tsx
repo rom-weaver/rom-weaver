@@ -147,6 +147,36 @@ describe("sample tutorial start", () => {
     expect(onSecondaryStart).toHaveBeenCalledOnce();
     expect(screen.queryByRole("link", { name: /Start a practice weave/ })).toBeNull();
   });
+  it("stages the sample files from the instant action without starting the guide", () => {
+    const onStart = vi.fn();
+    const onInstantStart = vi.fn();
+    render(
+      <SampleTutorialStart
+        chipLabel="Patch a sample"
+        downloadHref="/first-weave.zip"
+        downloadLabel="Download a test weave"
+        downloadName="first-weave.zip"
+        error=""
+        guideHref="/apply-rom-patches?guide=apply"
+        instantSample={{
+          href: "/apply-rom-patches?guide=apply-sample",
+          label: "Try with sample files",
+          onStart: onInstantStart,
+        }}
+        label="Start a practice run"
+        loading={false}
+        onStart={onStart}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Patch a sample/ }));
+    const instant = screen.getByRole("link", { name: /Try with sample files/ });
+    expect(instant.getAttribute("href")).toBe("/apply-rom-patches?guide=apply-sample");
+    fireEvent.click(instant);
+    expect(onInstantStart).toHaveBeenCalledOnce();
+    expect(onStart).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: /Try with sample files/ })).toBeNull();
+  });
   it("reopens the sample menu when loading fails", async () => {
     const props = {
       chipLabel: "Share practice patches as a weave",
