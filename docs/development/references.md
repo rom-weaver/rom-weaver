@@ -1,6 +1,6 @@
 # ROM patch and disc format specifications: BPS, IPS, CHD
 
-This page lists the format specifications and implementations used to check rom-weaver.
+This page lists the ROM patch and disc format specifications, reference implementations, and compatibility test sources used to check rom-weaver.
 
 <a id="references"></a><a id="rom-patch-and-disc-format-specifications-bps-ips-xdelta-ppf-and-chd"></a> Where a format has no stable specification, the linked implementation and compatibility tests define the behavior rom-weaver follows.
 

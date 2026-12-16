@@ -1,6 +1,6 @@
 # Save Editor support
 
-The Save Editor changes persistent game data. It does not change emulator save states.
+The Save Editor changes persistent game save files across supported platforms and recalculates checksums; it does not edit emulator save states.
 
 <!-- START doctoc -->
 ## Table of contents

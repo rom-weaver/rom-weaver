@@ -1,6 +1,6 @@
 # Browser and CLI
 
-rom-weaver's browser and CLI share one engine.
+rom-weaver's browser app and command-line tool share one Rust engine, with the same format support and byte-identical output.
 
 <!-- START doctoc -->
 ## Table of contents

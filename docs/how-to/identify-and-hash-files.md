@@ -1,8 +1,6 @@
 # Identify and hash ROMs from the CLI
 
-Match a ROM to an exact dump name with `rom-weaver identify`.
-
-Use `probe` to inspect the file type. Use `checksum` to calculate fingerprints that you can compare with expected values.
+Match a ROM to an exact dump name with `rom-weaver identify`, inspect file types with `probe`, and calculate hashes with `checksum`.
 
 <!-- START doctoc -->
 ## Table of contents

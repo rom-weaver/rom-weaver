@@ -1,6 +1,6 @@
 # Weaves from the CLI
 
-Create, inspect, and apply repeatable patch recipes from the terminal.
+Create, inspect, and apply repeatable ROM patch recipes from the terminal with `rom-weaver weave`, including optional cheat codes.
 
 <a id="bundles-from-the-cli"></a>
 
