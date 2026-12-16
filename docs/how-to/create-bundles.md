@@ -1,6 +1,6 @@
 # Share multiple ROM patches as one weave
 
-Package multiple patches, their order, and expected ROM checksums into one download.
+Package multiple ROM patches, their apply order, optional cheat codes, and expected checksums into one weave download in your browser.
 
 <a id="create-and-share-a-patch-weave-in-the-browser"></a>
 

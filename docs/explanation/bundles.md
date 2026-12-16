@@ -1,6 +1,6 @@
 # What a weave is
 
-A rom-weaver weave records a patch recipe so another user can repeat it.
+A rom-weaver weave records a repeatable ROM patch recipe—patches, order, and expected checksums—so another user can apply it reliably.
 
 <a id="what-a-bundle-is"></a>
 

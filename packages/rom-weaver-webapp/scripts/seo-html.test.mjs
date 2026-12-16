@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MARKDOWN_ROUTES } from "../functions/markdown-routes.js";
+import { DOC_ROUTES } from "../src/webapp/docs-pages.mjs";
 import { DOC_SOURCES } from "../src/webapp/docs-routing.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
@@ -92,6 +93,18 @@ test("every indexed workflow meta description fits within 155 characters", () =>
     .filter((route) => route.description.length > 155)
     .map((route) => `${route.slug || "home"} (${route.description.length})`);
   assert.deepEqual(tooLong, []);
+});
+
+test("every indexed meta description is at least 100 characters", () => {
+  const tooShort = [
+    ...Object.values(WORKFLOW_SEO_ROUTES),
+    ...Object.values(WORKFLOW_ENTRY_ROUTES),
+    WHATS_NEW_ROUTE,
+    ...DOC_ROUTES,
+  ]
+    .filter((route) => route.description.length < 100)
+    .map((route) => `${route.slug || "home"} (${route.description.length})`);
+  assert.deepEqual(tooShort, []);
 });
 
 test("every workflow lastmod source path exists on disk and covers every indexed workflow route", () => {

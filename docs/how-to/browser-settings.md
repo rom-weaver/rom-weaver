@@ -1,6 +1,6 @@
 # Set up the browser app
 
-Set preferences and prepare offline assets in **Settings**.
+Change preferences, prepare offline assets, back up game saves, and manage local browser storage in **Settings** without leaving the app.
 
 <!-- START doctoc -->
 ## Table of contents

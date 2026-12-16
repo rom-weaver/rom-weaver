@@ -40,7 +40,7 @@ const PROJECT_NOTICE = [
 ].join("\n");
 const WEBAPP_NOTICES_PAGE = `# Notices
 
-This page links to the rom-weaver license and the licenses of its bundled components.
+This page links to the rom-weaver license and the third-party notices and licenses for every bundled component in the browser app and CLI.
 
 <!-- START doctoc -->
 ## Table of contents
