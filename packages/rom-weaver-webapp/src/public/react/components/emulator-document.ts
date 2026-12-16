@@ -63,12 +63,31 @@ const DISC_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
  */
 const BIN_DISC_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
 
+/**
+ * Azahar identifies a plain cartridge image by its contents but picks the loader
+ * for a compressed .zcci or .zcxi from the extension alone, so a 3DS game keeps
+ * its extension or the core reports that it has no loader and shows a black screen.
+ */
+const AZAHAR_EXTENSIONS: ReadonlySet<string> = new Set([
+  "3ds",
+  "3dsx",
+  "app",
+  "axf",
+  "cci",
+  "cxi",
+  "elf",
+  "z3dsx",
+  "zcci",
+  "zcxi",
+]);
+
 const discImageSuffix = (fileName: string | undefined, core: string | undefined): string => {
   const extension = (fileName || "")
     .trim()
     .match(/\.([a-z0-9]+)$/i)?.[1]
     ?.toLowerCase();
   if (!extension) return "";
+  if (core === "3ds") return AZAHAR_EXTENSIONS.has(extension) ? `.${extension}` : "";
   if (extension === "bin") return core && BIN_DISC_CORES.has(core) ? ".bin" : "";
   return DISC_IMAGE_EXTENSIONS.has(extension) ? `.${extension}` : "";
 };

@@ -649,6 +649,20 @@ describe("emulator game identity", () => {
     },
   );
 
+  it.each(["3ds", "cci", "cxi", "3dsx", "zcci", "zcxi", "z3dsx"])(
+    "keeps the .%s extension of a 3DS game, which Azahar needs to pick its loader",
+    (extension) => {
+      const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
+      const identity = createEmulatorGameIdentity({
+        checksum,
+        core: "3ds",
+        fileName: `Game.${extension.toUpperCase()}`,
+      });
+      expect(identity.gameName).toBe(`${checksum}.${extension}`);
+      expect(identity.saveId).toBe(checksum);
+    },
+  );
+
   it("leaves cartridge ROMs and extensionless names on the bare checksum", () => {
     const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
     expect(createEmulatorGameIdentity({ checksum, fileName: "game.nes" }).gameName).toBe(checksum);

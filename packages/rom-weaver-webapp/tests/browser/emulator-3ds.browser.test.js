@@ -151,7 +151,7 @@ test(
   "Test ROM keeps the Azahar core in the browser cache so the next game skips the download",
   async () => {
     render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
-    selectFileInputs(document.getElementById("emulator-test-file-input"), [await fixtures["3ds"]()]);
+    selectFileInputs(document.getElementById("emulator-test-file-input"), [fixtures["3ds"]()]);
     await expect.poll(playerState, { interval: 250, timeout: BOOT_TIMEOUT_MS }).toMatch(/^(running|failed: .*)$/s);
     expect(playerState()).toBe("running");
     expect(await cachedEmulatorUrls()).toContainEqual(expect.stringMatching(/\/cores\/azahar-thread-wasm\.data\?v=/));
