@@ -239,11 +239,16 @@ jobs:
         if: runner.os == 'Windows'
         uses: ./.github/actions/cargo-profile-hash
 
+      # rust-cache skips the save when the restored key matched exactly, so a
+      # target/ built under another environment is never replaced. The one saved
+      # before "Build Windows integration CLI" ran under VsDevCmd made every run
+      # rebuild for about 14 minutes and log "Cache up-to-date." Raise the
+      # generation when this leg's build environment changes.
       - name: Cache cargo artifacts
         if: runner.os == 'Windows'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: profile-${{ steps.cargo-profile.outputs.hash }}
+          key: vsdevcmd-2-profile-${{ steps.cargo-profile.outputs.hash }}
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
