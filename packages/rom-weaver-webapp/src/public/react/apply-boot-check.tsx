@@ -38,6 +38,11 @@ const finishedChecks = new WeakMap<ApplyOutput, BootCheckResult>();
 const isAbort = (error: unknown, signal: AbortSignal) =>
   signal.aborted || (error instanceof Error && error.name === "AbortError");
 
+// The check reads the Apply output's stored file. A new Apply or a reset can remove that file a moment before this
+// check is cancelled, and that read failure is not the ROM's result.
+const isStoredOutputGone = (error: unknown) =>
+  error instanceof DOMException && (error.name === "NotReadableError" || error.name === "NotFoundError");
+
 type BootCheckRequest = {
   core: string | undefined;
   enabled: boolean;
@@ -128,7 +133,7 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
         if (!signal.aborted) setState(result);
       })
       .catch((error: unknown) => {
-        if (isAbort(error, signal)) {
+        if (isAbort(error, signal) || isStoredOutputGone(error)) {
           logger.trace("Boot check cancelled", { core, fileName: output.fileName });
           return;
         }

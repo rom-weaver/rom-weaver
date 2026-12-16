@@ -29,6 +29,7 @@ import {
   addEntry,
   clearApplyEntries,
   dismissClosedGameNotice,
+  disposeAllEntries,
   disposeEntry,
   finishMsu1Pack,
   getClosedGameName,
@@ -238,6 +239,56 @@ describe("emulator session store", () => {
     expect(await prepareEntry("game")).toBe(retained);
     expect(release).toHaveBeenCalledOnce();
     expect(getEmulatorSessionState().entries[0]?.releaseRom).toBeUndefined();
+  });
+
+  it("keeps the first prepared disc bundle and frees a second one prepared at the same time", async () => {
+    const firstRelease = vi.fn(async () => undefined);
+    const secondRelease = vi.fn(async () => undefined);
+    const firstBundle = new Blob(["first bundle"]);
+    loadEmulatorRom
+      .mockResolvedValueOnce({
+        blob: firstBundle,
+        checksum: "a".repeat(40),
+        expandedSizeBytes: 10,
+        fileName: "game.m3u",
+        release: firstRelease,
+      })
+      .mockResolvedValueOnce({
+        blob: new Blob(["second bundle"]),
+        checksum: "a".repeat(40),
+        expandedSizeBytes: 10,
+        fileName: "game.m3u",
+        release: secondRelease,
+      });
+    const getFile = vi.fn(async () => new Blob(["game.pbp"]));
+    addEntry(
+      entry({
+        artifact: { dispose: async () => undefined, getBlob: async () => new Blob(["copy"]), getFile },
+        blob: undefined,
+        source: "apply",
+      }),
+    );
+
+    const [first, second] = await Promise.all([prepareEntry("game"), prepareEntry("game")]);
+
+    expect(first).toBe(firstBundle);
+    expect(second).toBe(firstBundle);
+    expect(secondRelease).toHaveBeenCalledOnce();
+    expect(firstRelease).not.toHaveBeenCalled();
+    expect(getEmulatorSessionState().entries[0]?.blob).toBe(firstBundle);
+  });
+
+  it("closes every game and frees its stored files before a reset", () => {
+    const dispose = vi.fn(async () => undefined);
+    const releaseRom = vi.fn(async () => undefined);
+    addEntry(entry({ artifact: { dispose, getBlob: async () => new Blob(["game"]) }, releaseRom, source: "apply" }));
+
+    disposeAllEntries();
+
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(releaseRom).toHaveBeenCalledOnce();
+    expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
+    expect(getClosedGameName()).toBeNull();
   });
 
   it("restarts the loaded ROM when a new test save is staged", () => {

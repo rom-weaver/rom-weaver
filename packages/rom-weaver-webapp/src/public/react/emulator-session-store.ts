@@ -125,7 +125,8 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
   let accepted = false;
   store.setState((state) => {
     const current = state.entries.find((candidate) => candidate.id === id);
-    if (!current || current.artifact !== entry.artifact) return {};
+    // A prepare that finished first keeps its blob; this one's stored copy is released below.
+    if (!current || current.artifact !== entry.artifact || current.blob) return {};
     accepted = true;
     return {
       entries: state.entries.map((candidate) =>
@@ -147,8 +148,10 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
       ),
     };
   });
-  if (!accepted && usesLoaded) releaseLoadedEmulatorRom(loaded);
-  return accepted ? preparedBlob : null;
+  if (accepted) return preparedBlob;
+  if (usesLoaded) releaseLoadedEmulatorRom(loaded);
+  const current = store.getState().entries.find((candidate) => candidate.id === id);
+  return current?.artifact === entry.artifact ? (current.blob ?? null) : null;
 };
 
 // A game this large is a disc; smaller ones cost little to keep.
@@ -211,6 +214,16 @@ const disposeEntry = (id: string) => {
   });
 };
 
+/** Close every game, as Reset page does before it removes the stored files the games read. */
+const disposeAllEntries = () => {
+  store.setState((state) => {
+    if (!state.entries.length) return {};
+    for (const entry of state.entries) disposeEntryResources(entry);
+    return { currentGameId: null, entries: [] };
+  });
+  setClosedGameName(null);
+};
+
 const clearApplyEntries = () => {
   store.setState((state) => {
     const applyEntries = new Set(state.entries.filter((entry) => entry.source === "apply").map((entry) => entry.id));
@@ -236,6 +249,7 @@ export {
   addEntry,
   clearApplyEntries,
   dismissClosedGameNotice,
+  disposeAllEntries,
   disposeEntry,
   finishMsu1Pack,
   getApplyEntry,

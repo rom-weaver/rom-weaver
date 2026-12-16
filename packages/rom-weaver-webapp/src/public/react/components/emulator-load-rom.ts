@@ -154,7 +154,10 @@ const loadEmulatorRom = async (
         signal: options.signal,
       });
       const checksum = normalizedSha1(prepared.checksum);
-      if (!checksum) throw new Error("rom-weaver did not return the PBP SHA-1 checksum.");
+      if (!checksum) {
+        await prepared.release?.();
+        throw new Error("rom-weaver did not return the PBP SHA-1 checksum.");
+      }
       return {
         blob: prepared.blob,
         checksum,
