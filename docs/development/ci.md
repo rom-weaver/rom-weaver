@@ -143,7 +143,7 @@ wasm ────┤ (module + production bundle + chunk guard)
                  ↑
            changes ── ref -> channel list
 
-             ┌── repo-lint ───────────┐
+             ┌── repo-lint ───────────┐ (+ advisory scans, warn only, when `security` is set)
 changes ─────┼── docker (0-4 legs) ───┼── gate
              ├── wasm ────────────────┤
              └── docker-prebuilt ─────┘ (via wasm: the release COPY path;
@@ -152,7 +152,6 @@ changes ─────┼── docker (0-4 legs) ───┼── gate
                     │      └── docker-prebuilt-nightly ┐ manifest list + attest
                     └───────── docker-nightly ─────────┘ (main pushes only)
 
-security ── advisories (warn only, always green)
 ```
 
 ### Jobs
@@ -160,7 +159,7 @@ security ── advisories (warn only, always green)
 | Job | What it does | Reported through |
 | --- | --- | --- |
 | `changes` | Classifies the diff, plans the Docker and deployment matrices, and prepares identify data | every job |
-| `repo-lint` | actionlint, shellcheck, hadolint, markdownlint, the CI script tests, and the leaf root script tests | `CI gate` |
+| `repo-lint` | actionlint, shellcheck, hadolint, markdownlint, the CI script tests, and the leaf root script tests; `cargo deny advisories` and `npm audit` when `security` is set | `CI gate` (the advisory scans warn only) |
 | `docker` | Builds the CLI and webapp images from source; pushes CLI `nightly` digests on `main` | `CI gate` |
 | `docker-prebuilt` | Builds the webapp image from the `wasm` bundle; pushes webapp `nightly` digests on `main` | `CI gate` |
 | `docker-nightly`, `docker-prebuilt-nightly` | Join each image's digests into its `:nightly` manifest list | not required |
@@ -175,7 +174,6 @@ security ── advisories (warn only, always green)
 | `emulator-runtime-attest` | Attests the release pull request's emulator runtimes so `release.yml` can verify and reuse them | not required; `CI gate` waits for it |
 | `quality-fast`, `quality-reference` | Nightly architecture, verification, and pinned-reference checks | `CI gate` (nightly and release PR) |
 | `quality-analysis` | Mutation and fuzz signals on nightly and manual runs | not required (advisory) |
-| `security` | `cargo deny advisories` and `npm audit` | not required (warn only) |
 | `webapp-static`, `webapp-lighthouse`, `webapp-browser`, `webapp-wasm-browser`, `webapp-e2e`, `webapp-webkit-e2e` | Webapp lint, unit, browser, and E2E suites and the Lighthouse audit, on the prebuilt module | `CI gate` |
 | `wait-webapp-bundle` | On a tag push, waits for `main`'s `save-webapp-bundle` so deploy legs can reuse its tested bundle | not required |
 | `deploy` | Cloudflare Pages deployments | not required |
@@ -268,7 +266,7 @@ security ── advisories (warn only, always green)
 - **`gate`** (check name `CI gate`) is the one aggregator. It fails unless selected jobs succeeded and unselected jobs were intentionally skipped, and it fails if classification itself failed. Each step calls `scripts/ci/assert-jobs.mjs` for one selection flag - plumbing (`repo_lint`, the Docker matrix, the WASM selection, `docker_prebuilt`), `rust_lint`, `rust`, `full_native`, `webapp`, `webapp_browser`, `webkit_e2e`, and `wasm_runtime`, plus the nightly quality checks - and every step runs even after another failed, so a run reports all of its problems at once. `docker-prebuilt` has a flag of its own rather than riding the webapp flag beside `wasm`: a pull request skips it for a webapp change that touched no image file, which the webapp flag would report as a missing job.
 
   It replaced three aggregates (`Rust`, `Webapp`, `Plumbing`) that each waited for a runner of their own; `Plumbing` waited up to 49 minutes for 9 seconds of work. `scripts/ci/ci-gate.test.mjs` checks that the gate needs every gating job and that each group shares its flag with its jobs' `if:` conditions.
-- **`security`** runs on dependency-manifest changes and executes `cargo deny advisories` and `npm audit`. **Deliberately non-gating** - an advisory can be published against a transitive dependency without any commit of ours, and letting that turn every open pull request red blocks unrelated work. Findings surface as warnings via `scripts/warn-only.mjs`; the job stays green.
+- **Advisory scans** run inside `repo-lint` when the `security` flag is set (dependency-manifest changes), so `repo-lint` runs for that flag as well as its own; each lint step checks `repo_lint` and each scan checks `security`. They execute `cargo deny advisories` and `npm audit`. **Deliberately non-gating** - an advisory can be published against a transitive dependency without any commit of ours, and letting that turn every open pull request red blocks unrelated work. Findings surface as warnings via `scripts/warn-only.mjs`; the steps stay green. They used to be a job of their own (`security`), which took under a minute and never set how long a run took, so sharing the lint runner saves a job without lengthening CI.
 - **`webapp-static`**, **`webapp-lighthouse`**, **`webapp-browser`**, **`webapp-wasm-browser`**, **`webapp-e2e`**, and **`webapp-webkit-e2e`** consume the prebuilt module and compile no Rust. The browser and E2E suites run in parallel after the `wasm` build.
   - `webapp-static` runs the shared generators once (accents and compiled locales), then the root script tests, webapp script tests, unit tests, and the channel icon determinism check concurrently with buffered per-command output (`test:static`), then lint. It starts from the `webapp-generated-assets` artifact (`dist/generated-assets`) that `wasm` uploads after its build, because the unit tests and the Vite config read the files from disk. `icons:channels` writes no icons while the artifact's render stamp (inputs, browser version) matches this runner, and renders them again otherwise, so the check never compares renders from two different browser builds. `icons:channels:check` still re-renders every icon in memory and diffs it against the files on disk, so a stale or tampered asset fails the job. The same script is the local form: from a clean checkout it renders the icons first, then runs the same steps. The job installs no Playwright, and it downloads the `identify-data` artifact because Vite reads the identify index while loading the config for lint.
   - `webapp-lighthouse` runs Lighthouse against the exact bundle from `wasm`, on a runner of its own: the audit is timing-sensitive (total blocking time already sits near its warning threshold), so it cannot share a runner with the CPU-bound unit tests, and the two used to run back to back (~150 s of tests, then ~130 s of audit). On a pull request the job runs only when the `lighthouse` flag is set: any change that can alter the audited bundle (webapp sources outside its tests, WASM compiler inputs, `scripts/wasm/`, non-leaf root scripts, `design/`, manifests and lockfiles) or any fail-open CI change. Guide Markdown and test-only pull requests skip the audit; other events run it when the change selects the webapp, and release tags never do. It installs no Playwright, and it downloads the `identify-data` artifact the `changes` job prepared, because the Lighthouse runner otherwise rebuilds the identify packs from source for about seven minutes.
@@ -626,7 +624,7 @@ A step that dies to a network timeout inside a job, such as `apt-get`, leaves no
 
 ### `scripts/ci/nightly-alert.mjs`
 
-Keeps one tracking issue titled `Nightly CI is failing on main` in step with the scheduled `ci.yml` run, so a red nightly is seen without anyone opening the Actions tab. The `nightly-alert` job runs after `gate` and `quality-analysis` and exists only on the `schedule` event: pull requests, pushes, and manual runs start no runner for it. `security` only warns, and `deploy` and `quality-analysis` are `continue-on-error`, so none of them fails the run or raises the nightly alert; the advisory issue below covers `quality-analysis`. `parity.yml` is a separate scheduled workflow and does not raise it either. The job holds `issues: write` for itself alone; the workflow default stays `contents: read`.
+Keeps one tracking issue titled `Nightly CI is failing on main` in step with the scheduled `ci.yml` run, so a red nightly is seen without anyone opening the Actions tab. The `nightly-alert` job runs after `gate` and `quality-analysis` and exists only on the `schedule` event: pull requests, pushes, and manual runs start no runner for it. The advisory scans only warn, and `deploy` and `quality-analysis` are `continue-on-error`, so none of them fails the run or raises the nightly alert; the advisory issue below covers `quality-analysis`. `parity.yml` is a separate scheduled workflow and does not raise it either. The job holds `issues: write` for itself alone; the workflow default stays `contents: read`.
 
 - **A failing nightly** opens the issue when none is open. When one is open, it adds a comment instead: the run link, the commit, and the names of the failed jobs other than the gate, read from the run's job list. Advisory `continue-on-error` jobs can appear in that list, and jobs still running do not. If the job list cannot be read, the alert still goes out, without names.
 - **A passing nightly** comments `Recovered` on the open issue and closes it. A cancelled nightly changes nothing, and neither does a re-run of an older scheduled run: only the newest scheduled `ci.yml` run on the default branch acts. If that lookup fails, a failing run still reports and a passing run fails the job rather than close the issue.
