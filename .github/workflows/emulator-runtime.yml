@@ -463,6 +463,16 @@ jobs:
           call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
           cargo build --locked -p rom-weaver-cli --no-default-features
 
+      # Temporary: measures the Windows build on a Dev Drive and with rust-lld.
+      # Pull requests only, so it never runs where the cache is saved.
+      - name: Measure Windows build options
+        if: runner.os == 'Windows' && github.event_name == 'pull_request'
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VSINSTALL=%%i"
+          call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
+          pwsh -NoProfile -File scripts/ci/windows-build-experiment.ps1
+
       - name: Check emulator integration
         run: >-
           node scripts/ci/check-emulator-runtime.mjs
