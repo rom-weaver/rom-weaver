@@ -47,9 +47,8 @@ inputs:
     default: ""
   cache-from:
     description: >-
-      Import the image's per-arch buildcache ref. Off for `DIST=prebuilt`, which
-      skips the webapp builder stages. A pull request has not logged in to pull
-      the cache.
+      Import the image's per-arch buildcache ref. The caller logs in to GHCR
+      first; a pull request reads the cache with its read-only token.
     default: "true"
   cache-to:
     description: Export the layer cache to the image's per-arch buildcache ref.
