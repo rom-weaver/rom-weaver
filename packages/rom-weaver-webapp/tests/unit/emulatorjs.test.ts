@@ -583,6 +583,25 @@ describe("createEmulatorDocument", () => {
     expect(window.fetch).toBe(nativeFetch);
     expect(Object.getOwnPropertyDescriptor(window, "EJS_emulator")).toBeUndefined();
   });
+
+  it("names the game file after the game name, which EmulatorJS takes from the URL's last segment", async () => {
+    const gameUrl = createEmulatorGameUrl(new Blob([new Uint8Array([1, 2, 3])]));
+    const nativeFetch = vi.fn();
+    try {
+      const emulatorGameUrl = `${gameUrl}#/game.chd`;
+      const document = createEmulatorDocument("/emulatorjs/data/", gameUrl, "game.chd", "psx");
+      expect(document).toContain(`EJS_gameUrl = ${JSON.stringify(emulatorGameUrl)};`);
+      expect(emulatorGameUrl.split("/").pop()).toBe("game.chd");
+      const window: Record<string, unknown> = { EJS_gameUrl: emulatorGameUrl, fetch: nativeFetch };
+      window.parent = globalThis;
+      runInNewContext(readGameBufferScript(gameUrl), { window });
+      const buffer = await (await (window.fetch as typeof fetch)(emulatorGameUrl)).arrayBuffer();
+      expect(new Uint8Array(buffer)).toEqual(new Uint8Array([1, 2, 3]));
+      expect(nativeFetch).not.toHaveBeenCalled();
+    } finally {
+      revokeEmulatorGameUrl(gameUrl);
+    }
+  });
 });
 
 describe("emulator game identity", () => {

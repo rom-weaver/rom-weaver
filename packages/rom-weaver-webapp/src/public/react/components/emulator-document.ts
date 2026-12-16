@@ -36,7 +36,7 @@ const hashString = (value: string): number => {
 /**
  * Disc image and bundle extensions the vendored disc cores (pcsx_rearmed, yabause,
  * genesis_plus_gx, ppsspp) read or EmulatorJS acts on. EmulatorJS names the
- * file it writes into the core after `EJS_gameName`, picks its loader and
+ * file it writes into the core after the game name (`emulatorGameUrl`), picks its loader and
  * invents a `MODE1/2352` cue sheet from that name, so a disc MUST keep its
  * real extension or a 2048-byte-sector ISO is misread.
  */
@@ -232,7 +232,7 @@ const PREPARE_EMULATORJS = `
 const OWN_GAME_BUFFER = `
       (() => {
         const games = window.parent !== window ? window.parent.__romWeaverEmulatorGames : null;
-        const game = games ? games.get(window.EJS_gameUrl) : null;
+        const game = games ? games.get(String(window.EJS_gameUrl).split('#')[0]) : null;
         if (!game) return;
         const owned = new WeakSet();
         const nativeFetch = window.fetch;
@@ -460,6 +460,11 @@ const createEmulatorDocument = (
   options: EmulatorDocumentOptions = {},
 ) => {
   const threads = !SINGLE_THREADED_CORES.has(core);
+  // The EmulatorJS nightly names the file it writes into the core after the last `/` segment of a
+  // non-http game URL, which for a bare `blob:` URL is its random id. Snes9x looks for MSU-1 files
+  // next to that file and a disc core reads its type from the extension, so the fragment carries
+  // the game name. Fetching a blob URL ignores the fragment.
+  const emulatorGameUrl = gameUrl.startsWith("blob:") ? `${gameUrl.split("#")[0]}#/${gameName}` : gameUrl;
   const coreDefaults = Object.entries(CORE_DEFAULT_OPTIONS[core] ?? {})
     .map(([key, value]) => `, ${key}: ${toScriptString(value)}`)
     .join("");
@@ -504,7 +509,7 @@ const createEmulatorDocument = (
       EJS_player = '#game';
       EJS_core = ${toScriptString(core)};
       EJS_gameName = ${toScriptString(gameName)};
-      EJS_gameUrl = ${toScriptString(gameUrl)};
+      EJS_gameUrl = ${toScriptString(emulatorGameUrl)};
       EJS_pathtodata = ${toScriptString(dataUrl)};
 ${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}    </script>${playerBridgeScripts(gameName, core, options)}
     <script src="${dataUrl}loader.js"></script>
