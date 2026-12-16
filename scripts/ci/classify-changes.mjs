@@ -181,6 +181,10 @@ const WASM_RUNTIME_SUPPORT = new Set([
 // changes leave the emulator check out; the main-push and full runs keep it.
 const EMULATOR_RUNTIME_FILES = new Set([
   ".github/workflows/emulator-runtime.yml",
+  // `ci.yml` edits inside the jobs that call or publish it (see `scopeCiWorkflowEdits`).
+  ".github/workflows/ci.yml#emulator-runtime",
+  ".github/workflows/ci.yml#emulator-runtime-attest",
+  ".github/workflows/ci.yml#emulator-runtime-publish",
   "crates/rom-weaver-cli/src/source_resolution.rs",
   "scripts/ci/check-emulator-runtime.mjs",
   "scripts/ci/emulator-fixtures.json",
@@ -269,6 +273,60 @@ function ciDockerJobInputs(commit) {
   if (jobs < 0 || start < 0) return null;
   const end = lines.findIndex((line, index) => index > start && /^ {2}[^\s#]/u.test(line));
   return [...lines.slice(0, jobs), ...lines.slice(start, end < 0 ? undefined : end)].join("\n");
+}
+
+// `ci.yml` jobs whose own lines a pull request can test without every stack.
+// The emulator jobs classify like `emulator-runtime.yml`, so the emulator legs
+// run. `deploy` follows `wasm`, which every same-repository pull request already
+// runs, so it needs only the repo lint any workflow edit selects. An edit
+// anywhere else (the lines before `jobs:`, `changes`, `gate`, a shared job, or a
+// job added, removed or renamed) keeps `ci.yml` selecting everything.
+const SCOPED_CI_JOBS = new Set(["emulator-runtime", "emulator-runtime-attest", "emulator-runtime-publish", "deploy"]);
+
+// The lines before `jobs:` and each job's lines up to the next job key; comments
+// above a job belong to the job before it. Null when the text has no `jobs:`.
+export function ciWorkflowRegions(text) {
+  const lines = text.split("\n");
+  const jobs = lines.indexOf("jobs:");
+  if (jobs < 0) return null;
+  const starts = [];
+  for (let index = jobs + 1; index < lines.length; index += 1) {
+    const key = /^ {2}([^\s#][^:]*):\s*$/u.exec(lines[index]);
+    if (key) starts.push([key[1], index]);
+  }
+  const end = (position) => starts[position]?.[1] ?? lines.length;
+  const regions = new Map([["", lines.slice(0, end(0)).join("\n")]]);
+  starts.forEach(([name, start], position) => regions.set(name, lines.slice(start, end(position + 1)).join("\n")));
+  return regions;
+}
+
+function ciWorkflowAt(commit, cwd) {
+  try {
+    return execFileSync("git", ["show", `${commit}:${CI_WORKFLOW}`], {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: Infinity,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    return null;
+  }
+}
+
+// Replaces `ci.yml` with one `ci.yml#<job>` path per changed job when every
+// change between the two commits falls inside `SCOPED_CI_JOBS`; otherwise
+// returns the paths unchanged, so `ci.yml` selects everything.
+export function scopeCiWorkflowEdits(paths, base, head, cwd = undefined) {
+  if (!paths?.includes(CI_WORKFLOW) || !base || !head) return paths;
+  const before = ciWorkflowAt(base, cwd);
+  const after = ciWorkflowAt(head, cwd);
+  const old = before === null ? null : ciWorkflowRegions(before);
+  const current = after === null ? null : ciWorkflowRegions(after);
+  if (!old || !current) return paths;
+  if ([...old.keys()].join("\n") !== [...current.keys()].join("\n")) return paths;
+  const changed = [...current.keys()].filter((name) => current.get(name) !== old.get(name));
+  if (changed.length === 0 || !changed.every((name) => SCOPED_CI_JOBS.has(name))) return paths;
+  return [...paths.filter((path) => path !== CI_WORKFLOW), ...changed.map((name) => `${CI_WORKFLOW}#${name}`)];
 }
 
 /** Paths that differ between two commits. A move counts at both paths, because rename pairing is off. */
