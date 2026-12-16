@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { subscribeWorkbenchRunFinish } from "../../../src/lib/activity-store.ts";
 import { CompressForm } from "../../../src/webapp/components/compress-form.tsx";
@@ -195,7 +195,7 @@ describe("CompressForm", () => {
   });
 
   describe("clear and start over", () => {
-    it("offers Clear and start over after compression finishes and calls onStartOver", async () => {
+    it("offers Clear and start over after compression finishes and calls onStartOver once confirmed", async () => {
       const onStartOver = vi.fn();
       service.compressFiles.mockResolvedValueOnce(makeOutput("game.zip"));
       render(
@@ -210,6 +210,8 @@ describe("CompressForm", () => {
       await screen.findByRole("button", { name: /Download/ });
       const startOverButton = screen.getByRole("button", { name: "Clear and start over" });
       fireEvent.click(startOverButton);
+      expect(onStartOver).not.toHaveBeenCalled();
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Clear and start over" }));
       expect(onStartOver).toHaveBeenCalledOnce();
     });
   });

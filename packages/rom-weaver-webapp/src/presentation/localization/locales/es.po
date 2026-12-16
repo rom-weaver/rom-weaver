@@ -2175,6 +2175,16 @@ msgstr "Borrar y empezar de nuevo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.workflow.startOverBody"
+msgstr "Esto elimina los archivos y resultados de esta página. Tus ajustes guardados y las demás pestañas se conservan."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.workflow.startOverTitle"
+msgstr "¿Borrar esta página?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeConvert"
 msgstr "Convertir"
 

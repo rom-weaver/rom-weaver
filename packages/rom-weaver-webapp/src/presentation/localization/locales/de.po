@@ -2175,6 +2175,16 @@ msgstr "Leeren und neu starten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.workflow.startOverBody"
+msgstr "Dadurch werden die Dateien und Ergebnisse auf dieser Seite entfernt. Deine gespeicherten Einstellungen und andere Tabs bleiben erhalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.workflow.startOverTitle"
+msgstr "Diese Seite leeren?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeConvert"
 msgstr "Konvertieren"
 

@@ -52,6 +52,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Z3DS only stores Nintendo 3DS files, and {name} is not one. Choose another output format.",
   }),
   "ui.workflow.startOver": msg({ id: "ui.workflow.startOver", message: "Clear and start over" }),
+  "ui.workflow.startOverBody": msg({
+    id: "ui.workflow.startOverBody",
+    message: "This removes the files and results on this page. Your saved settings and other tabs are kept.",
+  }),
+  "ui.workflow.startOverTitle": msg({ id: "ui.workflow.startOverTitle", message: "Clear this page?" }),
   "ui.compress.run": msg({ id: "ui.compress.run", message: "Compress" }),
   "ui.hero.convertThesis": msg({ id: "ui.hero.convertThesis", message: "Convert ROMs and disc images in one step." }),
   "ui.hero.convertDescription": msg({

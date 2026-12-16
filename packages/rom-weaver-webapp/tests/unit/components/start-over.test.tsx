@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StartOverButton, StartOverProvider } from "../../../src/public/react/components/ds/start-over.tsx";
 
@@ -14,7 +14,7 @@ describe("StartOverButton", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("invokes the StartOverProvider handler when clicked", () => {
+  const renderWithHandler = () => {
     const onStartOver = vi.fn();
     render(
       <StartOverProvider onStartOver={onStartOver}>
@@ -22,6 +22,21 @@ describe("StartOverButton", () => {
       </StartOverProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Clear and start over" }));
+    return { dialog: within(screen.getByRole("dialog")), onStartOver };
+  };
+
+  it("asks for confirmation and invokes the StartOverProvider handler only when confirmed", () => {
+    const { dialog, onStartOver } = renderWithHandler();
+    expect(onStartOver).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Clear and start over" }));
     expect(onStartOver).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps everything when the confirmation is cancelled", () => {
+    const { dialog, onStartOver } = renderWithHandler();
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect(onStartOver).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

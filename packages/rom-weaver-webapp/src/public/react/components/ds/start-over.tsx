@@ -1,7 +1,8 @@
 import { RotateCcw } from "lucide-react";
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
+import { ConfirmDialog } from "./modal.tsx";
 
 const StartOverContext = createContext<(() => void) | null>(null);
 
@@ -23,17 +24,38 @@ type StartOverButtonProps = {
   show: boolean;
 };
 
-/** Offered once a workflow finishes so the user can clear inputs and output and start fresh. */
+/** Offered once a workflow finishes; clears inputs and output after the user confirms. */
 const StartOverButton = ({ className, disabled, onStartOver, show }: StartOverButtonProps) => {
   const localizer = useUiLocalizer();
   const contextStartOver = useStartOver();
+  const [confirming, setConfirming] = useState(false);
   const handleStartOver = onStartOver ?? contextStartOver;
   if (!(show && handleStartOver)) return null;
   return (
-    <button className={join("btn start-over", className)} disabled={disabled} onClick={handleStartOver} type="button">
-      <RotateCcw aria-hidden="true" size={16} />
-      {localizer.message("ui.workflow.startOver")}
-    </button>
+    <>
+      <button
+        className={join("btn start-over", className)}
+        disabled={disabled}
+        onClick={() => setConfirming(true)}
+        type="button"
+      >
+        <RotateCcw aria-hidden="true" size={16} />
+        {localizer.message("ui.workflow.startOver")}
+      </button>
+      <ConfirmDialog
+        body={localizer.message("ui.workflow.startOverBody")}
+        cancelLabel={localizer.message("ui.common.cancel")}
+        confirmLabel={localizer.message("ui.workflow.startOver")}
+        danger
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          handleStartOver();
+        }}
+        open={confirming}
+        title={localizer.message("ui.workflow.startOverTitle")}
+      />
+    </>
   );
 };
 
