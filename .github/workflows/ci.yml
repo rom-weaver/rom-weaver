@@ -1783,8 +1783,8 @@ jobs:
       # drift then shows up before a release.
       reuse: ${{ needs.changes.outputs.full_native != 'true' }}
       # macOS runners are the scarcest: a pull request that reuses the
-      # published runtime skips the Rosetta leg, which main runs on merge.
-      skip-intel-mac-when-reused: ${{ github.event_name == 'pull_request' && needs.changes.outputs.full_native != 'true' }}
+      # published runtime skips both darwin legs, which main runs on merge.
+      skip-macos-when-reused: ${{ github.event_name == 'pull_request' && needs.changes.outputs.full_native != 'true' }}
       release-pr: ${{ needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main' }}
 
   # Signs the runtimes `emulator-runtime` uploaded on the release pull request, as
