@@ -14,6 +14,12 @@ type RunnerLease<TRunner> = {
   release(): void;
   /** Flag this runner for disposal (not reuse) when released. */
   markStale(): void;
+  /**
+   * Record the working-set estimate of an operation this runner ran. WASM heaps never shrink, so the
+   * largest recorded workload approximates the runner's resident heap and decides which idle runner
+   * `trimIdle` keeps.
+   */
+  noteWorkload(bytes: number): void;
   /** Immediately drop this runner from the pool and hard-terminate it (abort / out-of-memory path). */
   terminate(): void;
 };
@@ -34,6 +40,13 @@ export type RunnerPool<TRunner, TCreateOptions = void> = {
    * retry). For releasing warm reservations, not for reset/teardown.
    */
   disposeIdle(): Promise<void>;
+  /**
+   * Dispose idle runners down to `keep`, without resetting the pool. Kept runners are the lightest:
+   * runners whose largest workload stayed under `heavyWorkloadBytes` come first, most recently used
+   * first (warm JIT and caches), then heavy runners by ascending largest workload. `dropHeavy` keeps
+   * no heavy runner at all, so a grown heap is released even when it is the only idle runner.
+   */
+  trimIdle(keep: number, trimOptions?: { dropHeavy?: boolean }): Promise<void>;
   readonly idleCount: number;
   readonly busyCount: number;
 };
@@ -41,6 +54,11 @@ export type RunnerPool<TRunner, TCreateOptions = void> = {
 type RunnerPoolOptions<TRunner, TCreateOptions> = {
   /** Soft cap on warm idle runners kept for reuse. Extra runners are disposed on release. */
   maxIdle: number;
+  /**
+   * Workloads (see `noteWorkload`) at or above this size mark a runner as heavy, so `trimIdle` keeps it
+   * only when no light runner is idle. Defaults to treating every runner as light.
+   */
+  heavyWorkloadBytes?: number;
   create: (createOptions?: TCreateOptions) => Promise<TRunner>;
   /** Graceful teardown (release OPFS handles, then terminate the worker). */
   dispose: (runner: TRunner) => Promise<void>;
@@ -53,6 +71,8 @@ type PoolEntry<TRunner> = {
   runner: TRunner;
   stale: boolean;
   disposed: boolean;
+  /** Largest working-set estimate this runner has run. */
+  peakWorkloadBytes: number;
 };
 
 export function createRunnerPool<TRunner, TCreateOptions = void>(
@@ -61,6 +81,7 @@ export function createRunnerPool<TRunner, TCreateOptions = void>(
   const idle: PoolEntry<TRunner>[] = [];
   const busy = new Set<PoolEntry<TRunner>>();
   const maxIdle = Math.max(0, Math.floor(options.maxIdle));
+  const heavyWorkloadBytes = options.heavyWorkloadBytes ?? Number.POSITIVE_INFINITY;
   let generation = 0;
   let hardResetGeneration = 0;
   const trace =
@@ -82,6 +103,9 @@ export function createRunnerPool<TRunner, TCreateOptions = void>(
     return {
       markStale(): void {
         entry.stale = true;
+      },
+      noteWorkload(bytes: number): void {
+        if (Number.isFinite(bytes) && bytes > entry.peakWorkloadBytes) entry.peakWorkloadBytes = bytes;
       },
       release(): void {
         if (settled) return;
@@ -128,6 +152,7 @@ export function createRunnerPool<TRunner, TCreateOptions = void>(
         const createGeneration = generation;
         const entry: PoolEntry<TRunner> = reused ?? {
           disposed: false,
+          peakWorkloadBytes: 0,
           runner: await options.create(createOptions),
           stale: false,
         };
@@ -170,6 +195,31 @@ export function createRunnerPool<TRunner, TCreateOptions = void>(
     },
     get idleCount(): number {
       return idle.length;
+    },
+    async trimIdle(keep: number, trimOptions: { dropHeavy?: boolean } = {}): Promise<void> {
+      const keepCount = Math.max(0, Math.floor(keep));
+      const isHeavy = (entry: PoolEntry<TRunner>) => entry.peakWorkloadBytes >= heavyWorkloadBytes;
+      if (idle.length <= keepCount && !(trimOptions.dropHeavy === true && idle.some(isHeavy))) return;
+      // `idle` is in release order, so a higher index means more recently used.
+      const ranked = idle
+        .map((entry, index) => ({ entry, index }))
+        .filter(({ entry }) => !(trimOptions.dropHeavy === true && isHeavy(entry)))
+        .sort((left, right) => {
+          const leftHeavy = isHeavy(left.entry);
+          const rightHeavy = isHeavy(right.entry);
+          if (leftHeavy !== rightHeavy) return leftHeavy ? 1 : -1;
+          if (leftHeavy && left.entry.peakWorkloadBytes !== right.entry.peakWorkloadBytes) {
+            return left.entry.peakWorkloadBytes - right.entry.peakWorkloadBytes;
+          }
+          return right.index - left.index;
+        });
+      const kept = new Set(ranked.slice(0, keepCount).map(({ entry }) => entry));
+      const removed = idle.filter((entry) => !kept.has(entry));
+      // Keep release order among survivors so `acquire` still prefers the most recently used runner.
+      const survivors = idle.filter((entry) => kept.has(entry));
+      idle.splice(0, idle.length, ...survivors);
+      trace("idle runners trimmed", { disposed: removed.length, idle: idle.length });
+      await Promise.all(removed.map((entry) => disposeEntry(entry, false)));
     },
     markAllStale(): void {
       generation += 1;

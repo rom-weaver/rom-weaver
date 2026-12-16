@@ -107,6 +107,7 @@ const { getRomWeaverRunnerMetadata, resetRomWeaverRunner, runRomWeaverJson, warm
   await import("../../src/workers/rom-weaver/rom-weaver-runner.ts");
 
 const { resetBrowserTransientOpfs } = await import("../../src/storage/browser/browser-opfs-cleanup.ts");
+const { estimateOpWorkingSetBytes } = await import("../../src/lib/runtime/op-memory-estimate.ts");
 
 const command = (type: string, input: unknown = "/work/input.bin") => ({ type, args: { input } }) as never;
 const success = (details: unknown = {}) => ({
@@ -494,6 +495,91 @@ describe("runRomWeaverJson", () => {
 
     state.run.mockRejectedValueOnce(new Error("network failed"));
     await expect(runRomWeaverJson(command("probe"))).rejects.toThrow("network failed");
+  });
+});
+
+describe("desktop idle runner trim", () => {
+  const HEAVY_WORKING_SET = 64 * 1024 * 1024;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const terminatedCount = () =>
+    state.clients.filter((client) => vi.mocked(client.terminate as () => void).mock.calls.length > 0).length;
+
+  // Run two light operations at once so two runners end up idle, then restore immediate results.
+  const runConcurrentBurst = async () => {
+    const finishRuns: Array<() => void> = [];
+    state.run.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishRuns.push(() => resolve(success()));
+        }),
+    );
+    const first = runRomWeaverJson(command("probe", "/work/a.bin"));
+    const second = runRomWeaverJson(command("probe", "/work/b.bin"));
+    await vi.waitFor(() => expect(finishRuns).toHaveLength(2));
+    for (const finish of finishRuns) finish();
+    await Promise.all([first, second]);
+    state.run.mockReset();
+    state.run.mockResolvedValue(success());
+    expect(state.clients).toHaveLength(2);
+  };
+
+  it("keeps idle runners through a burst, then trims to one after a quiet period", async () => {
+    await runConcurrentBurst();
+
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(terminatedCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(terminatedCount()).toBe(1);
+
+    // The kept runner serves the next operation without creating a new one.
+    await expect(runRomWeaverJson(command("probe"))).resolves.toEqual(success());
+    expect(state.clients).toHaveLength(2);
+  });
+
+  it("re-arms the quiet period on every release", async () => {
+    await runConcurrentBurst();
+    await vi.advanceTimersByTimeAsync(20_000);
+    await runRomWeaverJson(command("probe", "/work/c.bin"));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(terminatedCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(terminatedCount()).toBe(1);
+  });
+
+  it("releases a lone runner that ran heavy work after the quiet period", async () => {
+    vi.mocked(estimateOpWorkingSetBytes).mockReturnValueOnce(HEAVY_WORKING_SET);
+    await runRomWeaverJson(command("probe"));
+    expect(state.clients).toHaveLength(1);
+
+    // The post-heavy recycle keeps the lone runner warm for a follow-up operation.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(terminatedCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(terminatedCount()).toBe(1);
+  });
+
+  it("keeps a light runner over a heavy one when trimming", async () => {
+    await runConcurrentBurst();
+
+    // The heavy operation reuses one warm runner and is released last, so that runner is the most recently used.
+    vi.mocked(estimateOpWorkingSetBytes).mockReturnValueOnce(HEAVY_WORKING_SET);
+    await runRomWeaverJson(command("probe", "/work/heavy.bin"));
+    const heavyClient = state.run.mock.contexts.at(-1) as Record<string, unknown> | undefined;
+    const lightClient = state.clients.find((client) => client !== heavyClient);
+    expect(state.clients).toHaveLength(2);
+    expect(heavyClient).toBeDefined();
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(heavyClient?.terminate).toHaveBeenCalled();
+    expect(lightClient?.terminate).not.toHaveBeenCalled();
   });
 });
 

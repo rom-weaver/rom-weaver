@@ -107,6 +107,13 @@ const MAX_WARM_IDLE_RUNNERS = 8;
 // A large drop must queue behind this cap, or dozens of simultaneous runners exhaust the page's memory
 // and address space (a 14-file identify drop crashed the tab) even though thread-less ops reserve no threads.
 const MAX_CONCURRENT_RUNNERS = 8;
+// Operations whose working-set estimate reaches this size count as heavy: they grow a runner's heap, which never
+// shrinks, so idle trimming prefers to keep runners that only ran lighter work.
+const IDLE_RECYCLE_MIN_OP_BYTES = 32 * 1024 * 1024;
+// Desktop keeps idle runners for bursts, then trims to one light runner after this long without work. Each idle
+// runner holds a worker, its OPFS proxy and thread-shell workers, shared proxy buffers, and a heap that never shrinks.
+const DESKTOP_IDLE_TRIM_DELAY_MS = 30_000;
+const DESKTOP_IDLE_TRIM_KEEP = 1;
 // Mobile WebKit reserves each runner's whole shared-memory maximum (the mobile memory ceiling) up front,
 // so a phone's 4-6 thread budget would still reserve several GiB. Mobile also keeps only one warm runner.
 const MAX_MOBILE_CONCURRENT_RUNNERS = 2;
@@ -344,11 +351,15 @@ const getRunnerPool = (): RunnerPool<RomWeaverRunner, RunnerCreateOptions> => {
     runnerPool = createRunnerPool<RomWeaverRunner, RunnerCreateOptions>({
       create: (createOptions) => createBrowserRunner(createOptions),
       dispose: (runner) => runner.dispose?.() ?? Promise.resolve(),
+      heavyWorkloadBytes: IDLE_RECYCLE_MIN_OP_BYTES,
       maxIdle: resolveWarmIdleRunners(),
       terminate: (runner) => runner.terminate?.(),
     });
     registerRunnerLifecycle({
-      disposeAll: (options) => runnerPool?.disposeAll(options) ?? Promise.resolve(),
+      disposeAll: (options) => {
+        clearIdleRunnerTimers();
+        return runnerPool?.disposeAll(options) ?? Promise.resolve();
+      },
       markAllStale: () => runnerPool?.markAllStale(),
     });
   }
@@ -380,20 +391,19 @@ const noteRomWeaverIoBatch = (jobSizes: number[]) => {
   getOperationScheduler().noteIoBatch(Array.isArray(jobSizes) ? jobSizes : []);
 };
 
-// Keep the extraction runner and release the other idle warmup runners without resetting its worker or thread-pool state.
+// Keep one idle runner and release the rest without resetting the kept runner's worker or thread-pool state.
+// The pool keeps the most recently used light runner (after warmup, the one that just exercised extraction) and
+// falls back to the heavy runner with the smallest workload, so the kept heap is the smallest available.
 const recycleWarmRomWeaverRunner = async (threads?: RuntimeValue) => {
   if (!isBrowserRuntime()) return;
   const pool = getRunnerPool();
   if (pool.busyCount !== 0 || pool.idleCount === 0) return;
   runnerCreateThreads = threads ?? runnerCreateThreads;
-  const warmLease = await pool.acquire({ threads: runnerCreateThreads });
-  await pool.disposeIdle();
-  warmLease.release();
+  await pool.trimIdle(1);
 };
 
 // Recycle after a heavy operation during an idle gap. Debouncing preserves light-operation bursts, which rely on OOM handling.
 const IDLE_RECYCLE_DEBOUNCE_MS = 600;
-const IDLE_RECYCLE_MIN_OP_BYTES = 32 * 1024 * 1024;
 let idleRecycleTimer: ReturnType<typeof setTimeout> | null = null;
 let idleRecycleInFlight = false;
 const scheduleIdleRecycle = (operationBytes: number) => {
@@ -412,6 +422,12 @@ const scheduleIdleRecycle = (operationBytes: number) => {
   }, IDLE_RECYCLE_DEBOUNCE_MS);
 };
 
+const isRunnerWorkDrained = (pool: RunnerPool<RomWeaverRunner, RunnerCreateOptions>): boolean => {
+  const scheduler = operationScheduler;
+  const schedulerDrained = !scheduler || (scheduler.inFlightCount === 0 && scheduler.waitingCount === 0);
+  return pool.busyCount === 0 && schedulerDrained;
+};
+
 // Mobile evicts idle runners to release their shared-memory reservation. Queued work re-arms the debounce.
 const MOBILE_IDLE_EVICTION_DEBOUNCE_MS = 250;
 let mobileIdleEvictionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -422,9 +438,8 @@ const scheduleMobileIdleRunnerEviction = () => {
     const pool = runnerPool;
     if (!pool || pool.idleCount === 0) return;
     // Pool idleness can occur between staging operations. Wait for queued work, then dispose only idle runners.
-    const scheduler = operationScheduler;
-    const schedulerDrained = !scheduler || (scheduler.inFlightCount === 0 && scheduler.waitingCount === 0);
-    if (pool.busyCount !== 0 || !schedulerDrained) {
+    if (!isRunnerWorkDrained(pool)) {
+      const scheduler = operationScheduler;
       logger.trace("mobile idle runner eviction deferred: work still queued", {
         busy: pool.busyCount,
         inFlight: scheduler ? scheduler.inFlightCount : 0,
@@ -438,6 +453,34 @@ const scheduleMobileIdleRunnerEviction = () => {
     });
     void pool.disposeIdle().catch(() => undefined);
   }, MOBILE_IDLE_EVICTION_DEBOUNCE_MS);
+};
+
+// Desktop trims idle runners after a quiet period. Every release re-arms the timer, so bursts keep their warm runners;
+// once work stops, one light runner stays for the next operation and heavy runners go, taking their grown heaps.
+let desktopIdleTrimTimer: ReturnType<typeof setTimeout> | null = null;
+const scheduleDesktopIdleRunnerTrim = () => {
+  if (desktopIdleTrimTimer) clearTimeout(desktopIdleTrimTimer);
+  desktopIdleTrimTimer = setTimeout(() => {
+    desktopIdleTrimTimer = null;
+    const pool = runnerPool;
+    if (!pool || pool.idleCount === 0) return;
+    // Wait for running and queued work; its releases also re-arm the timer.
+    if (!isRunnerWorkDrained(pool)) {
+      scheduleDesktopIdleRunnerTrim();
+      return;
+    }
+    logger.trace("desktop idle runner trim", { idle: pool.idleCount, keep: DESKTOP_IDLE_TRIM_KEEP });
+    void pool.trimIdle(DESKTOP_IDLE_TRIM_KEEP, { dropHeavy: true }).catch(() => undefined);
+  }, DESKTOP_IDLE_TRIM_DELAY_MS);
+};
+
+const clearIdleRunnerTimers = () => {
+  for (const timer of [idleRecycleTimer, mobileIdleEvictionTimer, desktopIdleTrimTimer]) {
+    if (timer) clearTimeout(timer);
+  }
+  idleRecycleTimer = null;
+  mobileIdleEvictionTimer = null;
+  desktopIdleTrimTimer = null;
 };
 
 const FATAL_OPFS_PROXY_MESSAGE_REGEX = /^OPFS proxy (?:request timed out|is poisoned|died mid-request)$/;
@@ -549,6 +592,7 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
       lease.terminate();
       throw createRunnerAbortError();
     }
+    lease.noteWorkload(operationBytes);
     emitRunnerTraceLine(
       options,
       `runJson dispatch mode=${lease.runner.ready.mode} threaded=${String(lease.runner.ready.threaded)}`,
@@ -673,6 +717,7 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
         lease.release();
         // Restore a clean-heap baseline during the next idle gap so the next heavy operation does not start near its cap.
         scheduleIdleRecycle(operationBytes);
+        scheduleDesktopIdleRunnerTrim();
       }
     }
     if ("error" in outcome) throw outcome.error;

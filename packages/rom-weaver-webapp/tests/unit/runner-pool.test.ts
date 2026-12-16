@@ -3,7 +3,7 @@ import { createRunnerPool } from "../../src/workers/rom-weaver/runner-pool.ts";
 
 type MockRunner = { id: number };
 
-function createTrackedPool(maxIdle = 1) {
+function createTrackedPool(maxIdle = 1, heavyWorkloadBytes?: number) {
   let created = 0;
   const disposed: number[] = [];
   const terminated: number[] = [];
@@ -15,6 +15,7 @@ function createTrackedPool(maxIdle = 1) {
     dispose: async (runner) => {
       disposed.push(runner.id);
     },
+    heavyWorkloadBytes,
     maxIdle,
     terminate: (runner) => {
       terminated.push(runner.id);
@@ -233,5 +234,77 @@ describe("createRunnerPool", () => {
     await expect(pendingAcquire).rejects.toThrow("runner pool reset during runner creation");
     expect(createCount).toBe(1);
     expect(pool.busyCount).toBe(0);
+  });
+});
+
+describe("createRunnerPool trimIdle", () => {
+  const HEAVY = 32;
+
+  // Acquire `workloads.length` runners at once, record each workload, then release them in order.
+  async function releaseWithWorkloads(tracked: ReturnType<typeof createTrackedPool>, workloads: number[]) {
+    const leases = await Promise.all(workloads.map(() => tracked.pool.acquire()));
+    leases.forEach((lease, index) => lease.noteWorkload(workloads[index] ?? 0));
+    for (const lease of leases) lease.release();
+    return leases.map((lease) => lease.runner.id);
+  }
+
+  it("keeps the most recently used light runner", async () => {
+    const tracked = createTrackedPool(4, HEAVY);
+    const ids = await releaseWithWorkloads(tracked, [1, 2, 3]);
+    await tracked.pool.trimIdle(1);
+    expect(tracked.pool.idleCount).toBe(1);
+    expect(tracked.disposed).toEqual([ids[0], ids[1]]);
+    const lease = await tracked.pool.acquire();
+    expect(lease.runner.id).toBe(ids[2]);
+  });
+
+  it("prefers a light runner over a more recently used heavy one", async () => {
+    const tracked = createTrackedPool(4, HEAVY);
+    const ids = await releaseWithWorkloads(tracked, [1, HEAVY * 4]);
+    await tracked.pool.trimIdle(1);
+    expect(tracked.disposed).toEqual([ids[1]]);
+  });
+
+  it("keeps the heavy runner with the smallest workload when no light runner is idle", async () => {
+    const tracked = createTrackedPool(4, HEAVY);
+    const ids = await releaseWithWorkloads(tracked, [HEAVY * 2, HEAVY, HEAVY * 3]);
+    await tracked.pool.trimIdle(1);
+    expect(tracked.disposed).toEqual([ids[0], ids[2]]);
+  });
+
+  it("records the largest workload a runner has run", async () => {
+    const tracked = createTrackedPool(4, HEAVY);
+    const lease = await tracked.pool.acquire();
+    lease.noteWorkload(HEAVY * 2);
+    lease.noteWorkload(1);
+    lease.release();
+    await tracked.pool.trimIdle(1, { dropHeavy: true });
+    expect(tracked.disposed).toEqual([lease.runner.id]);
+  });
+
+  it("drops a lone heavy runner with dropHeavy and keeps a lone light one", async () => {
+    const heavy = createTrackedPool(4, HEAVY);
+    const [heavyId] = await releaseWithWorkloads(heavy, [HEAVY]);
+    await heavy.pool.trimIdle(1, { dropHeavy: true });
+    expect(heavy.disposed).toEqual([heavyId]);
+    expect(heavy.pool.idleCount).toBe(0);
+
+    const light = createTrackedPool(4, HEAVY);
+    await releaseWithWorkloads(light, [HEAVY - 1]);
+    await light.pool.trimIdle(1, { dropHeavy: true });
+    expect(light.disposed).toEqual([]);
+    expect(light.pool.idleCount).toBe(1);
+  });
+
+  it("leaves busy runners alone and treats every runner as light by default", async () => {
+    const tracked = createTrackedPool(4);
+    const busy = await tracked.pool.acquire();
+    busy.noteWorkload(Number.MAX_SAFE_INTEGER);
+    const ids = await releaseWithWorkloads(tracked, [Number.MAX_SAFE_INTEGER, 1]);
+    await tracked.pool.trimIdle(0, { dropHeavy: true });
+    expect(tracked.disposed).toEqual(ids);
+    expect(tracked.pool.busyCount).toBe(1);
+    busy.release();
+    expect(tracked.pool.idleCount).toBe(1);
   });
 });
