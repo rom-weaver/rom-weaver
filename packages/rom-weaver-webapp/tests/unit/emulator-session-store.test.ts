@@ -5,7 +5,13 @@ const loadEmulatorRom = vi.hoisted(() =>
     async (
       blob: Blob,
       fileName: string,
-    ): Promise<{ blob: Blob; checksum: string; fileName: string; expandedSizeBytes?: number }> => ({
+    ): Promise<{
+      blob: Blob;
+      checksum: string;
+      fileName: string;
+      expandedSizeBytes?: number;
+      release?: () => Promise<void>;
+    }> => ({
       blob,
       checksum: "a".repeat(40),
       fileName,
@@ -13,7 +19,10 @@ const loadEmulatorRom = vi.hoisted(() =>
   ),
 );
 
-vi.mock("../../src/public/react/components/emulator-load-rom.ts", () => ({ loadEmulatorRom }));
+vi.mock("../../src/public/react/components/emulator-load-rom.ts", () => ({
+  loadEmulatorRom,
+  releaseLoadedEmulatorRom: (loaded?: { release?: () => Promise<void> }) => void loaded?.release?.(),
+}));
 
 import { setWorkbenchActivity } from "../../src/lib/activity-store.ts";
 import {
@@ -201,6 +210,36 @@ describe("emulator session store", () => {
     expect(getBlob).toHaveBeenCalledOnce();
   });
 
+  it("plays the retained artifact from storage instead of copying it", async () => {
+    const stored = new Blob(["stored"]);
+    const getBlob = vi.fn(async () => new Blob(["copy"]));
+    const getFile = vi.fn(async () => stored);
+    addEntry(
+      entry({ artifact: { dispose: async () => undefined, getBlob, getFile }, blob: undefined, source: "apply" }),
+    );
+
+    expect(await prepareEntry("game")).toBe(stored);
+    expect(loadEmulatorRom).toHaveBeenCalledWith(stored, "game.nes");
+    expect(getFile).toHaveBeenCalledOnce();
+    expect(getBlob).not.toHaveBeenCalled();
+  });
+
+  it("frees a stored file the load made when the entry plays its own artifact", async () => {
+    const release = vi.fn(async () => undefined);
+    loadEmulatorRom.mockResolvedValueOnce({
+      blob: new Blob(["member"]),
+      checksum: "a".repeat(40),
+      fileName: "game.nes",
+      release,
+    });
+    const retained = new Blob(["game.zip"]);
+    addEntry(entry({ artifact: { dispose: async () => undefined, getBlob: async () => retained }, blob: undefined }));
+
+    expect(await prepareEntry("game")).toBe(retained);
+    expect(release).toHaveBeenCalledOnce();
+    expect(getEmulatorSessionState().entries[0]?.releaseRom).toBeUndefined();
+  });
+
   it("restarts the loaded ROM when a new test save is staged", () => {
     const blob = new Blob(["rom"]);
     addEntry(entry({ blob, checksum: "a".repeat(40) }));
@@ -241,11 +280,13 @@ it("releases a small archive whose expanded game is disc-sized", () => {
 it("prepares a retained PBP using its returned bundle and expanded size", async () => {
   const bundle = new Blob(["zip"]);
   const expandedSizeBytes = 128 * 1024 * 1024 + 1;
+  const release = vi.fn(async () => undefined);
   loadEmulatorRom.mockResolvedValueOnce({
     blob: bundle,
     checksum: "a".repeat(40),
     fileName: "Game.zip",
     expandedSizeBytes,
+    release,
   });
   addEntry(
     entry({
@@ -256,6 +297,9 @@ it("prepares a retained PBP using its returned bundle and expanded size", async 
   );
   expect(await prepareEntry("game")).toBe(bundle);
   expect(getEmulatorSessionState().entries[0]).toMatchObject({ blob: bundle, fileName: "Game.zip", expandedSizeBytes });
+  // The bundle is read from storage, so it stays until the game is closed.
+  expect(release).not.toHaveBeenCalled();
   releaseLargeEntries();
   expect(getEmulatorSessionState().entries).toEqual([]);
+  expect(release).toHaveBeenCalledOnce();
 });

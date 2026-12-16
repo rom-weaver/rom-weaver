@@ -3,6 +3,7 @@ import {
   copyRuntimeOutputToPath,
   createRuntimeOutputFromBytes,
   readRuntimeOutputBlob,
+  readRuntimeOutputFile,
 } from "../../src/storage/vfs/runtime-output.ts";
 import type { LargeFileVfs } from "../../src/storage/vfs/types.ts";
 
@@ -91,6 +92,54 @@ describe("runtime output paths", () => {
     expect(vfs.read).not.toHaveBeenCalled();
     expect(blob.type).toBe("application/x-rom");
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it("hands a reader the stored file without copying it", async () => {
+    const { vfs } = createVfs();
+    const source = new Blob([new Uint8Array([1, 2, 3, 4])]);
+    const nativeFile = {
+      arrayBuffer: vi.fn(() => source.arrayBuffer()),
+      size: source.size,
+      slice: vi.fn((start?: number, end?: number, type?: string) => source.slice(start, end, type)),
+      type: "",
+    };
+    vfs.getFile = vi.fn(async () => nativeFile as unknown as File);
+
+    const blob = await readRuntimeOutputFile({ mediaType: "application/x-rom", path: "/work/game.bin", size: 3, vfs });
+
+    // One slice of the whole file, and no bytes read: the view stays backed by browser storage.
+    expect(nativeFile.slice).toHaveBeenCalledExactlyOnceWith(0, 3, "application/x-rom");
+    expect(nativeFile.arrayBuffer).not.toHaveBeenCalled();
+    expect(vfs.read).not.toHaveBeenCalled();
+    expect(blob.type).toBe("application/x-rom");
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it("falls back to an owned copy when the VFS has no stored files", async () => {
+    const { files, vfs } = createVfs();
+    files.set("/work/game.bin", new Uint8Array([5, 6]));
+
+    const blob = await readRuntimeOutputFile({ path: "/work/game.bin", size: 2, vfs });
+
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([5, 6]));
+  });
+
+  it("gives a retained output a stored-file view next to its owned copy", async () => {
+    const { files, vfs } = createVfs();
+    files.set("/work/patched.nes", new Uint8Array([1, 2, 3]));
+    const retained = await copyRuntimeOutputToPath(
+      { fileName: "patched.nes", path: "/work/patched.nes", size: 3, vfs },
+      "patched.nes",
+    );
+    const nativeFile = new Blob([files.get(retained.path) ?? new Uint8Array()]) as File;
+    vfs.getFile = vi.fn(async () => nativeFile);
+    vi.mocked(vfs.read).mockClear();
+
+    const view = await retained.getFile?.();
+
+    expect(vfs.getFile).toHaveBeenCalledWith(retained.path);
+    expect(vfs.read).not.toHaveBeenCalled();
+    expect(new Uint8Array(await (view ?? new Blob()).arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
   });
 
   it("copies a native VFS file snapshot one bounded chunk at a time", async () => {

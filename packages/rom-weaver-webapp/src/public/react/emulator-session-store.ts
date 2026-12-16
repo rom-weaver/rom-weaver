@@ -4,7 +4,7 @@ import type { BrowserMsu1Plan } from "../../platform/browser/browser-msu1-api.ts
 import type { RetainedRuntimeOutput } from "../../storage/vfs/types.ts";
 import { clearEmulatorSavePreview } from "../../storage/browser/emulator-saves.ts";
 import { createStore } from "../../webapp/vanilla-store.ts";
-import { loadEmulatorRom } from "./components/emulator-load-rom.ts";
+import { loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 
 type EmulatorSessionSource = "apply" | "local";
 
@@ -14,7 +14,7 @@ type EmulatorSessionEntry = {
   fileName: string;
   platform?: string;
   core?: string;
-  artifact?: Pick<RetainedRuntimeOutput, "dispose" | "getBlob">;
+  artifact?: Pick<RetainedRuntimeOutput, "dispose" | "getBlob" | "getFile">;
   source: EmulatorSessionSource;
   originalFile?: File;
   sizeBytes: number;
@@ -29,6 +29,8 @@ type EmulatorSessionEntry = {
    * with a network error).
    */
   blob?: Blob;
+  /** Frees the browser-storage file behind `blob`, when `blob` reads from one. Called once, with the entry. */
+  releaseRom?: () => Promise<void>;
 };
 
 type EmulatorSessionState = {
@@ -54,6 +56,7 @@ const disposeMsu1Pack = (pack: BrowserMsu1Plan | undefined) => {
 
 const disposeEntryResources = (entry: EmulatorSessionEntry) => {
   if (entry.checksum) clearEmulatorSavePreview(entry.checksum);
+  void Promise.resolve(entry.releaseRom?.()).catch(() => undefined);
   void Promise.resolve(entry.artifact?.dispose()).catch(() => undefined);
   disposeMsu1Pack(entry.msu1Pack);
 };
@@ -112,10 +115,13 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
   if (!entry) return null;
   if (entry.blob) return entry.blob;
   if (!entry.artifact) return null;
-  const blob = await entry.artifact.getBlob();
+  // The retained output lives until the entry is disposed, so the player can read it from storage without a copy.
+  const blob = entry.artifact.getFile ? await entry.artifact.getFile() : await entry.artifact.getBlob();
   const loaded = await loadEmulatorRom(blob, entry.fileName);
   // A prepared disc bundle MUST replace its source so EmulatorJS can load the generated playlist.
-  const preparedBlob = loaded.expandedSizeBytes === undefined ? blob : loaded.blob;
+  const usesLoaded = loaded.expandedSizeBytes !== undefined;
+  const preparedBlob = usesLoaded ? loaded.blob : blob;
+  if (!usesLoaded) releaseLoadedEmulatorRom(loaded);
   let accepted = false;
   store.setState((state) => {
     const current = state.entries.find((candidate) => candidate.id === id);
@@ -128,6 +134,7 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
               ...candidate,
               blob: preparedBlob,
               checksum: loaded.checksum,
+              ...(usesLoaded && loaded.release ? { releaseRom: loaded.release } : {}),
               ...(loaded.expandedSizeBytes === undefined
                 ? {}
                 : {
@@ -140,6 +147,7 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
       ),
     };
   });
+  if (!accepted && usesLoaded) releaseLoadedEmulatorRom(loaded);
   return accepted ? preparedBlob : null;
 };
 

@@ -18,14 +18,16 @@ describe("Test loader with real PBP parsing and hashing", () => {
     const blob = new File([buildPbp(Array.from({ length: count }, () => disc))], "#Game.pbp");
     const stat = vi.spyOn(browserVfs, "stat");
     let loaded;
+    let archivePaths;
     try {
       loaded = await loadEmulatorRom(blob, "#Game.pbp");
-      const archivePaths = stat.mock.calls.map(([path]) => path).filter((path) => path.endsWith(".zip"));
-      expect(archivePaths.length).toBeGreaterThan(0);
-      for (const path of new Set(archivePaths)) expect(await browserVfs.stat(path)).toBeNull();
+      archivePaths = new Set(stat.mock.calls.map(([path]) => path).filter((path) => path.endsWith(".zip")));
     } finally {
       stat.mockRestore();
     }
+    // The player reads the playlist archive from storage, so it stays until the game is released.
+    expect(archivePaths.size).toBeGreaterThan(0);
+    for (const path of archivePaths) expect(await browserVfs.stat(path)).not.toBeNull();
     expect(loaded.fileName).toBe("#Game.zip");
     expect(loaded.platform).toBe("Sony PlayStation");
     expect(loaded.expandedSizeBytes).toBeGreaterThanOrEqual(count * disc.iso.length);
@@ -59,7 +61,11 @@ describe("Test loader with real PBP parsing and hashing", () => {
     } finally {
       await Promise.all(extracted.outputs.map((entry) => entry.dispose()));
     }
-    expect((await loadEmulatorRom(blob, "Renamed.pbp")).checksum).toBe(loaded.checksum);
+    await loaded.release();
+    for (const path of archivePaths) expect(await browserVfs.stat(path)).toBeNull();
+    const renamed = await loadEmulatorRom(blob, "Renamed.pbp");
+    expect(renamed.checksum).toBe(loaded.checksum);
+    await renamed.release?.();
   });
 
   it.each([1, 2, 5])("retains an archived %i-disc PBP through ZIP and nested ZIP", async (count) => {
@@ -92,6 +98,7 @@ describe("Test loader with real PBP parsing and hashing", () => {
           expect(await sha1(await getIngestOutputBlob(bin))).toBe(await sha1(new Blob([disc.iso])));
       } finally {
         await Promise.all(unpacked.outputs.map((entry) => entry.dispose()));
+        await loaded.release?.();
       }
     }
   });
@@ -116,6 +123,7 @@ describe("Test loader with real PBP parsing and hashing", () => {
       expect(getEmulatorJsCore(archived.platform, archived.fileName)).toBe("psp");
       expect(await sha1(archived.blob)).toBe(await sha1(blob));
       expect(archived.checksum).toBe(await sha1(blob));
+      await archived.release?.();
     } finally {
       await archive.output.dispose();
     }

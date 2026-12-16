@@ -136,6 +136,8 @@ type RuntimeWorkerIo = {
 
 type RuntimePublicOutputAdapter = {
   getBlob: (output: PublicOutput) => Promise<Blob>;
+  /** A disk-backed view without a copy, readable only until the output is disposed. Falls back to `getBlob`. */
+  getFile?: (output: PublicOutput) => Promise<Blob>;
   getSize: (output: PublicOutput) => number | undefined;
   getStorage: (output: PublicOutput) => OutputStorageKind;
   saveAs: (output: PublicOutput, destination?: unknown) => Promise<void>;
