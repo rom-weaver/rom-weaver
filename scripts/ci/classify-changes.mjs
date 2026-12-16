@@ -112,21 +112,23 @@ const isLighthouseInput = (path) =>
   path.startsWith("design/") ||
   /^(?:Cargo\.(?:toml|lock)|package(?:-lock)?\.json)$/.test(path);
 
-// Webapp files that only the Vitest suites load, so a change limited to them
-// cannot change a WebKit E2E result. `wasm-runtime-coverage.test.mjs` fails if
-// the E2E run imports one.
-const isVitestOnlyInput = (path) =>
-  path.startsWith(WEBAPP_PACKAGE) &&
-  /^(?:tests\/(?:browser|setup|unit)\/|vitest\.[^/]+\.mjs$|scripts\/run-browser-tests(?:\.test)?\.mjs$|scripts\/browser-test-durations\.json$)/.test(
-    path.slice(WEBAPP_PACKAGE.length),
-  );
+// Webapp files whose behaviour is WebKit-specific: the OPFS runtime and browser
+// storage that Linux WebKit cannot exercise, the WebKit platform shim, the E2E
+// runner itself, and the manifest and lockfile that pin Playwright's WebKit
+// build. On a pull request, WebKit E2E runs only when one of these changed.
+// Every other change gets WebKit on the push to `main` and on the release pull
+// request, so a macOS runner shortage cannot hold a pull request that WebKit
+// rarely judges differently from Chromium.
+const WEBKIT_PULL_REQUEST_INPUT =
+  /^(?:src\/wasm\/browser-opfs-[^/]+$|src\/storage\/browser\/|src\/platform\/shared\/webkit-runtime\.ts$|scripts\/run-webapp-e2e\.mjs$|package(?:-lock)?\.json$)/;
+const isWebkitPullRequestInput = (path) =>
+  path.startsWith(WEBAPP_PACKAGE) && WEBKIT_PULL_REQUEST_INPUT.test(path.slice(WEBAPP_PACKAGE.length));
 
-// Which gated browser jobs can observe a path, given the `webapp` and
-// `wasm_runtime` flags that path selected on its own.
-const observingBrowserJobs = (path, { webapp, wasm_runtime }) => {
-  const browser = webapp && !PUBLISHED_DOCS.has(path) && !SHARED_CASE_TABLE.test(path);
-  return { browser, webkit: (browser || wasm_runtime) && !isVitestOnlyInput(path) };
-};
+// Whether the gated browser jobs can observe a path, given the `webapp` flag
+// that path selected on its own.
+const observingBrowserJobs = (path, { webapp }) => ({
+  browser: webapp && !PUBLISHED_DOCS.has(path) && !SHARED_CASE_TABLE.test(path),
+});
 
 // The real runtime lifecycle suite imports these host helpers outside the worker layers.
 // The import-graph test MUST reject newly reachable helpers missing from this list.
@@ -290,10 +292,9 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
 
   // `browserInput`: a path other than published guide Markdown or a shared case
   // table selected the webapp; the jobs `webapp_browser` gates cannot observe those.
-  // `webkitInput`: a path outside the Vitest-only inputs selected the webapp or
-  // the WASM runtime, which WebKit E2E can observe; published guide Markdown and
-  // shared case tables never set it. `webapp` and `wasm_runtime` are cleared per
-  // path so each path's own selection is visible.
+  // `webkitInput`: a path is one of the WebKit-specific webapp inputs above.
+  // `webapp` and `wasm_runtime` are cleared per path so each path's own
+  // selection is visible.
   let browserInput = false;
   let webkitInput = false;
   for (const path of paths.filter(Boolean)) {
@@ -488,7 +489,7 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
 
     const observers = observingBrowserJobs(path, result);
     browserInput ||= observers.browser;
-    webkitInput ||= observers.webkit;
+    webkitInput ||= isWebkitPullRequestInput(path);
     if (isLighthouseInput(path)) result.lighthouse = true;
     result.webapp ||= webappBefore;
     result.wasm_runtime ||= wasmRuntimeBefore;

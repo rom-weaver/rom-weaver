@@ -141,22 +141,19 @@ test("every crate file the webapp unit suite reads selects the webapp", () => {
   );
 });
 
-// A pull request whose webapp changes are all Vitest-only inputs skips WebKit
-// E2E, so a file the E2E run reads that the classifier counts as Vitest-only
-// could change without WebKit ever running it.
-test("every file the WebKit E2E run reads selects webapp-webkit-e2e", () => {
+// A pull request runs WebKit E2E only for WebKit-specific inputs, so the push to
+// `main` is where every other file the E2E run reads gets WebKit coverage.
+test("every file the WebKit E2E run reads selects webapp-webkit-e2e on main", () => {
   const reachable = importClosure(WEBKIT_E2E_ENTRIES);
   assert.ok(
     reachable.includes("packages/rom-weaver-webapp/tests/wasm/stored-zip-fixture.mjs"),
     "the walk should follow the E2E runner's imports into tests/",
   );
-  const skipped = reachable.filter(
-    (path) => classifyChanges([path], false, "pull_request").webkit_e2e !== true,
-  );
+  const skipped = reachable.filter((path) => classifyChanges([path], false, "push").webkit_e2e !== true);
   assert.deepEqual(
     skipped,
     [],
-    "a pull request that changes only these skips webapp-webkit-e2e although the E2E run reads them; " +
-      "narrow isVitestOnlyInput in scripts/ci/classify-changes.mjs",
+    "a push to main that changes only these skips webapp-webkit-e2e although the E2E run reads them; " +
+      "check webapp_browser in scripts/ci/classify-changes.mjs",
   );
 });
