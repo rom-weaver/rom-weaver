@@ -176,7 +176,11 @@ export const WORKFLOW_ROUTE_LASTMOD_SOURCES = Object.freeze({
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
   ],
-  "convert-files": ["src/webapp/components/convert-form.tsx", "src/public/react/workflow-guides.ts"],
+  "convert-files": [
+    "src/webapp/components/convert-form.tsx",
+    "src/public/react/workflow-guides.ts",
+    "src/webapp/components/workflow-about.tsx",
+  ],
   "extract-files": [
     "src/webapp/components/extract-form.tsx",
     "src/public/react/workflow-guides.ts",

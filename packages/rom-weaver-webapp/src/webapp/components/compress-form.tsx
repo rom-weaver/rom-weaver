@@ -25,16 +25,9 @@ import {
   useRomWeaverSettings,
   useUiLocalizer,
 } from "../../public/react/settings-context.tsx";
-import {
-  type CompressSource,
-  getCompressFormats,
-  getDefaultCompressFormat,
-  isOpenableCompressInput,
-  loadBrowserRuntime,
-  type ValidatedCompressInput,
-  validateCompressInputs,
-} from "../compress-service.ts";
+import { getCompressFormats, getDefaultCompressFormat, isOpenableCompressInput } from "../compress-service.ts";
 import { useCompressRun } from "../use-compress-run.ts";
+import { useValidatedInputs } from "../use-validated-inputs.ts";
 import { useCompressArchiveInputs } from "./compress-archive-inputs.tsx";
 import { TrimToXisoNotice } from "./compress-trim-notice.tsx";
 
@@ -47,13 +40,7 @@ type CompressFormProps = {
   onUseFilesInTrim?: (files: File[]) => void;
 };
 type CompressionFormat = ReturnType<typeof getCompressFormats>[number];
-/** `validated` is the one probe of `files`; the run reuses it instead of probing again. */
-type InputInfo = {
-  files: File[];
-  formats: CompressionFormat[];
-  source: CompressSource | null;
-  validated: ValidatedCompressInput | null;
-};
+const UNVALIDATED_FORMATS: CompressionFormat[] = ["zip", "7z"];
 const BIN_NAME = /\.bin$/i;
 const SHEET_NAME = /\.(?:cue|gdi)$/i;
 
@@ -63,13 +50,17 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const [stagedFiles, setStagedFiles] = useState<Array<{ file: File; id: number; sourceName?: string }>>([]);
   const files = useMemo(() => stagedFiles.map((entry) => entry.file), [stagedFiles]);
   const nextFileId = useRef(0);
-  const [inputInfo, setInputInfo] = useState<InputInfo | null>(null);
   const [selectedFormat, setSelectedFormat] = useState<string>("");
   const [wantedFormat, setWantedFormat] = useState<string | null>(requestedFormat ?? null);
   const [outputName, setOutputName] = useState("");
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const compressRun = useCompressRun(localizer);
   const { busy, clearOutput, download, downloadBusy, error, output, progress, setError } = compressRun;
+  const inputInfo = useValidatedInputs(files, {
+    getFormats: getCompressFormats,
+    unvalidatedFormats: UNVALIDATED_FORMATS,
+    onError: setError,
+  });
   const handledDropRef = useRef(0);
   const nextId = useCallback(() => ++nextFileId.current, []);
   const addStaged = useCallback((entries: Array<{ file: File; id: number; sourceName?: string }>) => {
@@ -120,25 +111,6 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
     },
     [addStaged, clearOutput, disabled, nextId, openArchive, setError],
   );
-
-  useEffect(() => {
-    let current = true;
-    if (!files.length) return;
-    void validateCompressInputs(files, loadBrowserRuntime).then(
-      (validated) => {
-        if (current)
-          setInputInfo({ files, formats: getCompressFormats(validated), source: validated.source, validated });
-      },
-      (cause: unknown) => {
-        if (!current) return;
-        setInputInfo({ files, formats: ["zip", "7z"], source: null, validated: null });
-        setError(cause instanceof Error ? cause.message : String(cause));
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [files, setError]);
 
   useEffect(() => {
     setWantedFormat(requestedFormat ?? null);

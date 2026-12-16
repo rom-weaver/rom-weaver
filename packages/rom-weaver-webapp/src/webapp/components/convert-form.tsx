@@ -24,12 +24,6 @@ import {
 import { localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import {
-  type CompressSource,
-  loadBrowserRuntime,
-  type ValidatedCompressInput,
-  validateCompressInputs,
-} from "../compress-service.ts";
-import {
   type ConvertFormat,
   getConvertFormats,
   getDefaultConvertFormat,
@@ -39,18 +33,12 @@ import {
 import { type ExtractSelection, percentText, skippedNotice } from "../extract-service.ts";
 import { useCompressRun } from "../use-compress-run.ts";
 import { useExtractSession } from "../use-extract-session.ts";
+import { useValidatedInputs } from "../use-validated-inputs.ts";
 import { ExtractSplitModal } from "./extract-split-modal.tsx";
 
 type ConvertFormProps = {
   pageDrop?: PageFileDrop | null;
   onSessionChange?: (active: boolean) => void;
-};
-/** `validated` is the one probe of `files`; a compress run reuses it instead of probing again. */
-type InputInfo = {
-  files: File[];
-  formats: ConvertFormat[];
-  source: CompressSource | null;
-  validated: ValidatedCompressInput | null;
 };
 type StagedFile = { file: File; id: number };
 
@@ -73,8 +61,12 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
   const files = useMemo(() => stagedFiles.map((entry) => entry.file), [stagedFiles]);
   const nextFileId = useRef(0);
   const handledDropRef = useRef(0);
-  const [inputInfo, setInputInfo] = useState<InputInfo | null>(null);
   const [validationError, setValidationError] = useState("");
+  const inputInfo = useValidatedInputs(files, {
+    getFormats: getConvertFormats,
+    unvalidatedFormats: UNVALIDATED_FORMATS,
+    onError: setValidationError,
+  });
   const [runFormat, setRunFormat] = useState("");
   const [selectedFormat, setSelectedFormat] = useState("");
   const [outputName, setOutputName] = useState("");
@@ -105,7 +97,9 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
   const source = current?.source ?? null;
   const formatOptions = createOutputOptions(formats, source, { [RAW_OUTPUT]: localizer.message("ui.convert.raw") });
   const panel = isRaw ? null : buildCompressPanel(format, activeSettings, source);
-  const generatedName = getFileNameWithoutExtension(files[0]?.name || "converted");
+  // A raw extract is named after the file it extracts, not a loose file that precedes it.
+  const nameFile = (isRaw ? selectConvertExtractSource(files)?.file : undefined) ?? files[0];
+  const generatedName = getFileNameWithoutExtension(nameFile?.name || "converted");
   const typedName = sanitizeTypedOutputName(outputName);
   const name = typedName || sanitizeTypedOutputName(generatedName) || generatedName;
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
@@ -140,25 +134,6 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
     },
     [clearErrors, clearOutputs, disabled],
   );
-
-  useEffect(() => {
-    let isCurrent = true;
-    if (!files.length) return;
-    void validateCompressInputs(files, loadBrowserRuntime).then(
-      (validated) => {
-        if (isCurrent)
-          setInputInfo({ files, formats: getConvertFormats(validated), source: validated.source, validated });
-      },
-      (cause: unknown) => {
-        if (!isCurrent) return;
-        setInputInfo({ files, formats: UNVALIDATED_FORMATS, source: null, validated: null });
-        setValidationError(cause instanceof Error ? cause.message : String(cause));
-      },
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [files]);
 
   useEffect(() => {
     if (!pageDrop || pageDrop.id === handledDropRef.current) return;

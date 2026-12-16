@@ -86,6 +86,19 @@ test("extracts several raw files from an archive into one ZIP named after the ou
   }
 });
 
+test("names a multi-file extract after the archive, not a loose file added before it", async () => {
+  const root = mount(createElement(ConvertForm));
+  try {
+    await stage(RAW_ROM);
+    selectFileInput(document.querySelector("#convert-input-picker"), await loadFixtureFile(MULTI_ROM_ZIP));
+    await expect.poll(() => document.querySelector(FORMAT)?.value).toBe("none");
+    const saved = await runAndDownload();
+    expect(saved.suggestedFilename).toBe("multi-rom.zip");
+  } finally {
+    root.unmount();
+  }
+});
+
 test("keeps the completed archive format when the global default changes", async () => {
   const form = (defaultCompression) =>
     createElement(
