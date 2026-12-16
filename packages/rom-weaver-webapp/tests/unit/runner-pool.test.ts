@@ -243,7 +243,7 @@ describe("createRunnerPool trimIdle", () => {
   // Acquire `workloads.length` runners at once, record each workload, then release them in order.
   async function releaseWithWorkloads(tracked: ReturnType<typeof createTrackedPool>, workloads: number[]) {
     const leases = await Promise.all(workloads.map(() => tracked.pool.acquire()));
-    leases.forEach((lease, index) => lease.noteWorkload(workloads[index] ?? 0));
+    for (const [index, lease] of leases.entries()) lease.noteWorkload(workloads[index] ?? 0);
     for (const lease of leases) lease.release();
     return leases.map((lease) => lease.runner.id);
   }
