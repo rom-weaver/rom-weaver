@@ -18,6 +18,7 @@ const workflowMocks = vi.hoisted(() => ({
   checksumOptions: vi.fn(),
   checksumOn: vi.fn(),
   prepareEmulatorPbp: vi.fn(),
+  readIngestOutputRange: vi.fn(async (_output: unknown, _offset: number, _length: number) => new Uint8Array(0)),
 }));
 
 vi.mock("../../src/platform/browser/browser-api.ts", () => ({
@@ -34,6 +35,7 @@ vi.mock("../../src/platform/browser/browser-api.ts", () => ({
   ingestRom: workflowMocks.ingestRom,
   probeRom: workflowMocks.probeRom,
   prepareEmulatorPbp: workflowMocks.prepareEmulatorPbp,
+  readIngestOutputRange: workflowMocks.readIngestOutputRange,
 }));
 
 type ArchiveOutput = Parameters<typeof pickEmulatorRomOutput>[0][number];
@@ -52,6 +54,7 @@ beforeEach(() => {
   workflowMocks.checksumOptions.mockClear();
   workflowMocks.checksumOn.mockClear();
   workflowMocks.prepareEmulatorPbp.mockReset();
+  workflowMocks.readIngestOutputRange.mockReset();
   workflowMocks.ingestRom.mockImplementation(async (_blob, _fileName, options) => {
     options.onProgress?.({
       id: "extract",
@@ -582,6 +585,79 @@ describe("Z3DS 3DS files", () => {
       checksum: "e".repeat(40),
       fileName: payload,
       platform: "Nintendo 3DS",
+    });
+  });
+});
+
+describe("encrypted 3DS games", () => {
+  /** A cartridge image whose one partition's NCCH header carries the no-crypto flag only when decrypted. */
+  const cartridge = (encrypted: boolean) => {
+    const bytes = new Uint8Array(0x4200);
+    bytes.set([0x4e, 0x43, 0x53, 0x44], 0x100);
+    new DataView(bytes.buffer).setUint32(0x120, 0x20, true);
+    bytes.set([0x4e, 0x43, 0x43, 0x48], 0x4100);
+    bytes[0x418f] = encrypted ? 0x00 : 0x04;
+    return bytes;
+  };
+  const ingestBare = () =>
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [],
+      result: { assets: [{ checksums: { sha1: "b".repeat(40) }, copiedInPlace: true, platform: "Nintendo 3DS" }] },
+    });
+  const ingestPayload = (fileName: string, bytes: Uint8Array) => {
+    workflowMocks.readIngestOutputRange.mockImplementation(async (_output, offset, length) =>
+      bytes.slice(offset, offset + length),
+    );
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [
+        {
+          checksums: { sha1: "e".repeat(40) },
+          dispose: workflowMocks.outputDispose,
+          fileName,
+          romType: { platform: "Nintendo 3DS" },
+        },
+      ],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+  };
+
+  it("stops an encrypted cartridge image before the player starts it", async () => {
+    ingestBare();
+
+    await expect(loadEmulatorRom(new Blob([cartridge(true)]), "Game.3ds")).rejects.toThrow(/encrypted/);
+  });
+
+  it("plays a decrypted cartridge image", async () => {
+    ingestBare();
+    const blob = new Blob([cartridge(false)]);
+
+    await expect(loadEmulatorRom(blob, "Game.3ds")).resolves.toMatchObject({ blob, fileName: "Game.3ds" });
+  });
+
+  it("reads only the header of a compressed game and stops it when encrypted", async () => {
+    ingestPayload("Game.cci", cartridge(true));
+
+    await expect(loadEmulatorRom(new Blob(["z3ds"]), "Game.zcci")).rejects.toThrow(/encrypted/);
+    expect(workflowMocks.getIngestOutputBlob).not.toHaveBeenCalled();
+    expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+  });
+
+  it("stops an encrypted game that had to be decompressed", async () => {
+    ingestPayload("Old.3ds", cartridge(true));
+    workflowMocks.getIngestOutputBlob.mockResolvedValueOnce(new Blob([cartridge(true)]));
+
+    await expect(loadEmulatorRom(new Blob(["z3ds"]), "Old.z3ds")).rejects.toThrow(/encrypted/);
+    expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+  });
+
+  it("leaves other systems' ROMs alone", async () => {
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [],
+      result: { assets: [{ checksums: { sha1: "b".repeat(40) }, copiedInPlace: true }] },
+    });
+
+    await expect(loadEmulatorRom(new Blob([cartridge(true)]), "game.nes")).resolves.toMatchObject({
+      fileName: "game.nes",
     });
   });
 });

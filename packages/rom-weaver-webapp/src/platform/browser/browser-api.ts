@@ -35,6 +35,7 @@ import { createPublicSourcesValidator, createPublicSourceValidator } from "../sh
 import { configureBrowserAssetBaseUrl } from "./browser-asset-base.ts";
 import { preparePbpEmulatorBundle } from "./emulator-pbp-bundle.ts";
 import { scheduleBrowserRuntimeWarmupExtraction } from "./browser-runtime-warmup.ts";
+import { readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
 // The public browser API is itself lazy-loaded by workflow routes. Keep the
 // heavy workflow runtime behind that boundary so importing the API types and
 // route shell does not make the runner part of the shared initial graph.
@@ -473,6 +474,10 @@ const getIngestOutputBlob = async (
   return adapter.getBlob(output);
 };
 
+/** Up to `length` bytes of an ingest output from `offset`, such as a header, without copying the whole file. */
+const readIngestOutputRange = (output: PublicOutput, offset: number, length: number) =>
+  readRuntimeOutputRange(output, offset, length);
+
 let runtimePreloadKey = "";
 let runtimePreloadPromise = Promise.resolve();
 const resolveRuntimePreloadThreads = (threads: BrowserRuntimePreloadOptions["threads"]) => {
@@ -678,6 +683,7 @@ export {
   preloadBrowserRuntime,
   prepareEmulatorPbp,
   probeRom,
+  readIngestOutputRange,
   runBrowserCheats,
   TrimWorkflow,
   undoPpf,

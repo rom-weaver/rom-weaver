@@ -69,6 +69,46 @@ const compressedPlayName = (sourceName: string, payloadName: string, platform: s
   return coreReadsZ3ds(getEmulatorJsCore(platform, payloadName), name) ? name : undefined;
 };
 
+type ReadRange = (offset: number, length: number) => Promise<Uint8Array>;
+
+const readBlobRange =
+  (blob: Blob): ReadRange =>
+  async (offset, length) =>
+    new Uint8Array(await blob.slice(offset, offset + length).arrayBuffer());
+
+const MEDIA_UNIT_SIZE = 0x200;
+const NCCH_NO_CRYPTO_FLAG = 0x04;
+
+const hasMagic = (bytes: Uint8Array, magic: string) =>
+  bytes.length >= 0x104 && String.fromCharCode(...bytes.subarray(0x100, 0x104)) === magic;
+
+/**
+ * Whether a 3DS cartridge image (NCSD) or executable (NCCH) is still encrypted.
+ * Azahar refuses an NCCH without the no-crypto flag, and EmulatorJS then shows
+ * only a black screen, because the core's message reaches the console in debug
+ * mode alone. Anything that is neither, such as a 3DSX, reads as not encrypted.
+ */
+const is3dsImageEncrypted = async (read: ReadRange): Promise<boolean> => {
+  const head = await read(0, MEDIA_UNIT_SIZE);
+  let ncchOffset = 0;
+  if (hasMagic(head, "NCSD")) {
+    if (head.length < 0x128) return false;
+    ncchOffset = new DataView(head.buffer, head.byteOffset, head.byteLength).getUint32(0x120, true) * MEDIA_UNIT_SIZE;
+  } else if (!hasMagic(head, "NCCH")) {
+    return false;
+  }
+  const ncch = ncchOffset ? await read(ncchOffset, MEDIA_UNIT_SIZE) : head;
+  return hasMagic(ncch, "NCCH") && ((ncch[0x18f] ?? 0) & NCCH_NO_CRYPTO_FLAG) === 0;
+};
+
+const ENCRYPTED_3DS_MESSAGE =
+  "This 3DS game is encrypted, and the 3DS player can only run decrypted games. Decrypt it first, then try again.";
+
+/** Stop an encrypted 3DS game before EmulatorJS starts it on a black screen. */
+const assertPlayable3ds = async (core: string | undefined, read: ReadRange) => {
+  if (core === "3ds" && (await is3dsImageEncrypted(read))) throw new Error(ENCRYPTED_3DS_MESSAGE);
+};
+
 const baseName = (fileName: string) => fileName.replace(/^.*[\\/]/, "").toLowerCase();
 
 /**
@@ -138,7 +178,7 @@ const loadEmulatorRom = async (
   fileName: string,
   options: LoadEmulatorRomOptions = {},
 ): Promise<LoadedEmulatorRom> => {
-  const { getIngestOutputBlob, ingestRom, prepareEmulatorPbp, probeRom } =
+  const { getIngestOutputBlob, ingestRom, prepareEmulatorPbp, probeRom, readIngestOutputRange } =
     await import("../../../platform/browser/browser-api.ts");
   let sequence = 0;
   const onProgress = (progress: { label?: string; message?: string; percent?: number | null; stage?: string }) =>
@@ -190,6 +230,7 @@ const loadEmulatorRom = async (
     if (bare) {
       const checksum = normalizedSha1(bare.checksums?.sha1);
       if (!checksum) throw new Error("rom-weaver did not return the ROM SHA-1 checksum.");
+      await assertPlayable3ds(getEmulatorJsCore(bare.platform, fileName), readBlobRange(blob));
       return { blob, checksum, fileName, ...(bare.platform ? { platform: bare.platform } : {}) };
     }
     const chosen = pickEmulatorRomOutput(outputs);
@@ -198,7 +239,11 @@ const loadEmulatorRom = async (
     const platform = chosen.romType?.platform;
     // Saves stay keyed by the payload's SHA-1, so a compressed game shares them with its uncompressed copy.
     const playName = outputs.length === 1 ? compressedPlayName(fileName, chosen.fileName, platform) : undefined;
-    if (playName) return { blob, checksum, fileName: playName, ...(platform ? { platform } : {}) };
+    if (playName) {
+      // The payload's header is still in the ingest output; read only that, not the whole game.
+      await assertPlayable3ds("3ds", (offset, length) => readIngestOutputRange(chosen, offset, length));
+      return { blob, checksum, fileName: playName, ...(platform ? { platform } : {}) };
+    }
     const extracted = await getIngestOutputBlob(chosen);
     if (/\.pbp$/i.test(chosen.fileName.trim())) {
       // The extracted Blob outlives its output; release the ingest copy before the bundle stages another.
@@ -206,6 +251,7 @@ const loadEmulatorRom = async (
       return await loadEmulatorRom(extracted, chosen.fileName, options);
     }
     const romFileName = (await cookedBinIsoName(chosen, outputs, getIngestOutputBlob)) ?? chosen.fileName;
+    await assertPlayable3ds(getEmulatorJsCore(platform, romFileName), readBlobRange(extracted));
     return { blob: extracted, checksum, fileName: romFileName, ...(platform ? { platform } : {}) };
   } finally {
     await releaseOutputs();

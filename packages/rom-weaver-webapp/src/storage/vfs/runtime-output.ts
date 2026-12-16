@@ -168,6 +168,31 @@ const readRuntimeOutputBytes = async (
   return offset === bytes.byteLength ? bytes : bytes.subarray(0, offset);
 };
 
+/**
+ * Up to `length` bytes of an output from `offset`, read straight from storage, so a caller that needs one
+ * header does not copy the whole file. The result is shorter when the output ends first.
+ */
+const readRuntimeOutputRange = async (
+  output: Pick<PublicOutput, "path" | "size" | "vfs">,
+  offset: number,
+  length: number,
+): Promise<Uint8Array<ArrayBuffer>> => {
+  const size = Math.max(0, Math.floor(output.size || 0));
+  const start = Math.min(size, Math.max(0, Math.floor(offset)));
+  const bytes = new Uint8Array(Math.min(size - start, Math.max(0, Math.floor(length))));
+  let filled = 0;
+  while (filled < bytes.byteLength) {
+    const bytesRead = await output.vfs.read(output.path, bytes, {
+      bufferOffset: filled,
+      fileOffset: start + filled,
+      length: bytes.byteLength - filled,
+    });
+    if (!bytesRead) break;
+    filled += bytesRead;
+  }
+  return filled === bytes.byteLength ? bytes : bytes.subarray(0, filled);
+};
+
 const readRuntimeOutputBlob = async (
   output: Pick<PublicOutput, "mediaType" | "path" | "size" | "vfs">,
   signal?: AbortSignal,
@@ -252,4 +277,5 @@ export {
   getRuntimeOutputStorage,
   readRuntimeOutputBlob,
   readRuntimeOutputBytes,
+  readRuntimeOutputRange,
 };

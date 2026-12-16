@@ -17,11 +17,25 @@ const BOOT_TIMEOUT_MS = 90_000;
 /** Frames the core has to run past its start, so a core that starts and then stops still fails. */
 const RUNNING_FRAMES = 30;
 
+/**
+ * Azahar keeps drawing empty frames after it fails to load a game, so a frame
+ * count alone cannot show that the game runs. Its save state stays empty until
+ * a game has loaded, and EmulatorJS throws on an empty one.
+ */
+const azaharLoadedGame = (emulator) => {
+  try {
+    return emulator.gameManager.getState().byteLength > 0;
+  } catch {
+    return false;
+  }
+};
+
 const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 
 /**
- * Where the player stands: `running` once the core has drawn frames past its
- * start, `failed: …` with the player's own error text, else `loading: …`.
+ * Where the player stands: `running` once the core has loaded the game and
+ * drawn frames past its start, `failed: …` with the player's own error text,
+ * else `loading: …`.
  */
 const playerState = () => {
   const alert = screen.queryByRole("alert")?.textContent;
@@ -32,7 +46,8 @@ const playerState = () => {
   if (emulator?.failedToStart) return `failed: ${text}`;
   if (!player?.__romWeaverGameStarted) return `loading: ${text}`;
   const frames = emulator.gameManager?.getFrameNum?.() ?? 0;
-  return frames > RUNNING_FRAMES ? "running" : `started: ${frames} frames`;
+  if (frames <= RUNNING_FRAMES) return `started: ${frames} frames`;
+  return azaharLoadedGame(emulator) ? "running" : "failed: Azahar ran frames but did not load the game";
 };
 
 const compressZ3ds = async (source, outputName) => {
@@ -68,3 +83,12 @@ test.each(Object.keys(fixtures))(
   },
   BOOT_TIMEOUT_MS + 30_000,
 );
+
+test("Test ROM stops an encrypted 3DS game with a message instead of a black screen", async () => {
+  const bytes = build3dsCciTestProgram();
+  // Clear the NCCH no-crypto flag of the partition at 0x4000.
+  bytes[0x4000 + 0x18f] &= ~0x04;
+  render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+  selectFileInputs(document.getElementById("emulator-test-file-input"), [new File([bytes], "Encrypted.3ds")]);
+  await expect.poll(playerState, { interval: 250, timeout: BOOT_TIMEOUT_MS }).toMatch(/^failed: .*encrypted/s);
+});
