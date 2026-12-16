@@ -14,7 +14,7 @@ afterEach(() => {
   host?.remove();
 });
 
-test("a route card opens its workflow from anywhere on the card", async () => {
+const renderHome = () => {
   host = document.createElement("div");
   host.className = "rw-app";
   host.style.width = "560px";
@@ -27,55 +27,37 @@ test("a route card opens its workflow from anywhere on the card", async () => {
       createElement(HomePage, { baseUrl: "https://example.com/" }),
     ),
   );
-  await expect.poll(() => host.querySelector(".home-route:not(.home-route-split)")).not.toBeNull();
-  const card = host.querySelector(".home-route:not(.home-route-split)");
-  const link = card.querySelector(".home-route-go");
+};
+
+test("a tool tile opens its workflow from anywhere on the tile", async () => {
+  renderHome();
+  await expect.poll(() => host.querySelector(".home-tile")).not.toBeNull();
+  const tile = host.querySelector(".home-tile");
   const opened = [];
-  link.addEventListener("click", (event) => {
+  tile.addEventListener("click", (event) => {
     event.preventDefault();
-    opened.push(link.getAttribute("href"));
+    opened.push(tile.getAttribute("href"));
   });
 
-  // The press lands on the card text, which only the button's card-wide ::after
-  // covers. A hover or press transform on the button would make it the
-  // containing block of that overlay and shrink it back to the button between
-  // mousedown and mouseup, so the click would miss the link.
-  const cardBox = card.getBoundingClientRect();
-  const body = card.querySelector(".home-route-body").getBoundingClientRect();
-  await userEvent.click(card, {
-    position: { x: body.left - cardBox.left + 10, y: body.top - cardBox.top + body.height / 2 },
+  // The press lands on the description, not the title, so the whole tile must be the link.
+  const tileBox = tile.getBoundingClientRect();
+  const body = tile.querySelector(".home-tile-body").getBoundingClientRect();
+  await userEvent.click(tile, {
+    position: { x: body.left - tileBox.left + 10, y: body.top - tileBox.top + body.height / 2 },
   });
   expect(opened).toEqual(["/apply-rom-patches"]);
 });
 
-test("an inline guide link inside a single-action route card opens the guide instead of the card link", async () => {
-  host = document.createElement("div");
-  host.className = "rw-app";
-  host.style.width = "560px";
-  document.body.append(host);
-  root = createRoot(host);
-  root.render(
-    createElement(
-      RomWeaverSettingsProvider,
-      { settings: { language: "en" } },
-      createElement(HomePage, { baseUrl: "https://example.com/" }),
-    ),
-  );
-  await expect
-    .poll(() =>
-      host.querySelector('.home-route:not(.home-route-split) .home-route-body a[href="/docs/apply-bps-patch"]'),
-    )
-    .not.toBeNull();
-  const card = host.querySelector(".home-route:not(.home-route-split)");
-  const cardLink = card.querySelector(".home-route-go");
-  const guideLink = card.querySelector('.home-route-body a[href="/docs/apply-bps-patch"]');
+test("a how-to guide link opens the guide, not a tool tile", async () => {
+  renderHome();
+  await expect.poll(() => host.querySelector('.home-guides a[href="/docs/apply-bps-patch"]')).not.toBeNull();
+  const guideLink = host.querySelector('.home-guides a[href="/docs/apply-bps-patch"]');
+  expect(guideLink.closest(".home-tile")).toBeNull();
   const opened = [];
-  for (const anchor of [cardLink, guideLink]) {
-    anchor.addEventListener("click", (event) => {
-      event.preventDefault();
-      opened.push(anchor.getAttribute("href"));
-    });
-  }
+  guideLink.addEventListener("click", (event) => {
+    event.preventDefault();
+    opened.push(guideLink.getAttribute("href"));
+  });
   await userEvent.click(guideLink);
   expect(opened).toEqual(["/docs/apply-bps-patch"]);
 });
