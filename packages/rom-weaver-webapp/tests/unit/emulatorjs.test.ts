@@ -27,8 +27,15 @@ describe("getEmulatorJsCore", () => {
   });
   it("maps Nintendo 3DS platforms and file extensions to the 3ds core", () => {
     expect(getEmulatorJsCore("Nintendo 3DS")).toBe("3ds");
-    for (const ext of ["3ds", "3dsx", "cci", "cia", "cxi"])
+    for (const ext of ["3ds", "3dsx", "cci", "cxi", "z3dsx", "zcci", "zcxi"])
       expect(getEmulatorJsCore(undefined, `game.${ext}`)).toBe("3ds");
+  });
+
+  it("gives an installable 3DS package no core, even when its platform names the 3DS", () => {
+    for (const ext of ["cia", "zcia", "CIA"]) {
+      expect(getEmulatorJsCore(undefined, `game.${ext}`)).toBeUndefined();
+      expect(getEmulatorJsCore("Nintendo 3DS", `game.${ext}`)).toBeUndefined();
+    }
   });
   it("prefers the detected platform", () => {
     expect(getEmulatorJsCore("Nintendo Entertainment System", "game.sfc")).toBe("nes");

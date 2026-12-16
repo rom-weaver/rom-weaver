@@ -27,7 +27,6 @@ const EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".3dsx": "3ds",
   ".a78": "atari7800",
   ".cci": "3ds",
-  ".cia": "3ds",
   ".cxi": "3ds",
   ".fds": "nes",
   ".gb": "gb",
@@ -44,8 +43,18 @@ const EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".smd": "segaMD",
   ".smc": "snes",
   ".sms": "segaMS",
+  ".z3dsx": "3ds",
   ".z64": "n64",
+  ".zcci": "3ds",
+  ".zcxi": "3ds",
 };
+
+/**
+ * A CIA is an install package, not a bootable image: Azahar's libretro core
+ * lists no `cia` extension and its loader cannot identify one, so a CIA (or a
+ * compressed `.zcia`) gets no core even when its platform names the 3DS.
+ */
+const UNBOOTABLE_EXTENSIONS: ReadonlySet<string> = new Set([".cia", ".zcia"]);
 
 /**
  * Size the player to the display ratio so touch controls stay near the video.
@@ -78,14 +87,26 @@ const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD"]);
 
 const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has(core);
 
+/**
+ * Azahar opens a Z3DS file itself: its loader reads the Z3DS header, finds the
+ * cartridge image, NCCH or 3DSX inside by its magic and decompresses only the
+ * frames the game reads. Its libretro `valid_extensions` lists `zcci`, `zcxi`
+ * and `z3dsx`, so the player can take those files as they are.
+ */
+const Z3DS_DIRECT_EXTENSIONS: ReadonlySet<string> = new Set([".z3dsx", ".zcci", ".zcxi"]);
+
+const coreReadsZ3ds = (core: string | undefined, fileName: string): boolean =>
+  core === "3ds" && Z3DS_DIRECT_EXTENSIONS.has(fileName.trim().toLowerCase().match(/\.[^./]+$/)?.[0] ?? "");
+
 const getEmulatorJsCore = (platform?: string, fileName?: string): string | undefined => {
-  const normalizedPlatform = platform?.trim();
-  if (normalizedPlatform) return PLATFORM_CORES[normalizedPlatform];
-  const match = fileName
+  const extension = fileName
     ?.trim()
     .toLowerCase()
-    .match(/\.[^./]+$/);
-  return match ? EXTENSION_CORES[match[0]] : undefined;
+    .match(/\.[^./]+$/)?.[0];
+  if (extension && UNBOOTABLE_EXTENSIONS.has(extension)) return undefined;
+  const normalizedPlatform = platform?.trim();
+  if (normalizedPlatform) return PLATFORM_CORES[normalizedPlatform];
+  return extension ? EXTENSION_CORES[extension] : undefined;
 };
 
 /** Save extensions only one system writes; `.sav` and `.srm` are shared by many, so they name no core. */
@@ -183,6 +204,7 @@ const emulatorBiosUrl = (core: string, isFds: boolean): string | undefined => {
 
 export {
   coreReadsChd,
+  coreReadsZ3ds,
   emulatorAssetUrl,
   emulatorBiosUrl,
   fdsStartOf,

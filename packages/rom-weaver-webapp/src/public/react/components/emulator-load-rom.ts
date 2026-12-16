@@ -1,6 +1,10 @@
+import {
+  isZ3dsCompressedExtension,
+  z3dsCompressedExtensionForSourceExtension,
+} from "../../../lib/compression/z3ds-subtypes.ts";
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
 import { isRomFileName } from "../file-classification.ts";
-import { coreReadsChd, getEmulatorJsCore } from "./emulatorjs.ts";
+import { coreReadsChd, coreReadsZ3ds, getEmulatorJsCore } from "./emulatorjs.ts";
 
 type BrowserApi = typeof import("../../../platform/browser/browser-api.ts");
 type IngestRom = BrowserApi["ingestRom"];
@@ -43,6 +47,23 @@ const renameRomToOutput = (outputFileName: string, romFileName: string) => {
 };
 
 const isChdFileName = (fileName: string) => /\.chd$/i.test(fileName.trim());
+
+const extensionOf = (fileName: string) => fileName.trim().toLowerCase().match(/\.([^./]+)$/)?.[1] ?? "";
+
+/**
+ * The name a Z3DS source plays under when its core reads it compressed: the
+ * source's stem with the compressed extension of the payload that came out,
+ * so a generic `.z3ds` holding a cartridge image plays as `.zcci`. Returns
+ * `undefined` for any other source, or a payload the core cannot read
+ * compressed, such as a CIA.
+ */
+const compressedPlayName = (sourceName: string, payloadName: string, platform: string | undefined) => {
+  if (!isZ3dsCompressedExtension(extensionOf(sourceName))) return undefined;
+  const compressed = z3dsCompressedExtensionForSourceExtension(extensionOf(payloadName));
+  if (!compressed) return undefined;
+  const name = `${sourceName.trim().replace(/\.[^./]+$/, "")}.${compressed}`;
+  return coreReadsZ3ds(getEmulatorJsCore(platform, payloadName), name) ? name : undefined;
+};
 
 const baseName = (fileName: string) => fileName.replace(/^.*[\\/]/, "").toLowerCase();
 
@@ -170,13 +191,16 @@ const loadEmulatorRom = async (
     const chosen = pickEmulatorRomOutput(outputs);
     const checksum = normalizedSha1(chosen.checksums?.sha1);
     if (!checksum) throw new Error("rom-weaver did not return the extracted ROM SHA-1 checksum.");
+    const platform = chosen.romType?.platform;
+    // Saves stay keyed by the payload's SHA-1, so a compressed game shares them with its uncompressed copy.
+    const playName = outputs.length === 1 ? compressedPlayName(fileName, chosen.fileName, platform) : undefined;
+    if (playName) return { blob, checksum, fileName: playName, ...(platform ? { platform } : {}) };
     const extracted = await getIngestOutputBlob(chosen);
     if (/\.pbp$/i.test(chosen.fileName.trim())) {
       // The extracted Blob outlives its output; release the ingest copy before the bundle stages another.
       await releaseOutputs();
       return await loadEmulatorRom(extracted, chosen.fileName, options);
     }
-    const platform = chosen.romType?.platform;
     const romFileName = (await cookedBinIsoName(chosen, outputs, getIngestOutputBlob)) ?? chosen.fileName;
     return { blob: extracted, checksum, fileName: romFileName, ...(platform ? { platform } : {}) };
   } finally {

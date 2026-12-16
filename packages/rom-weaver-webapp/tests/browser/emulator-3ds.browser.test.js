@@ -1,0 +1,72 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, expect, test } from "vitest";
+import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
+import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
+import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
+import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
+import { build3dsCciTestProgram, build3dsxTestProgram } from "./emulator-3ds-fixture.js";
+import { selectFileInputs } from "./patcher-test-shared.js";
+
+afterEach(() => {
+  cleanup();
+  for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
+});
+
+const BOOT_TIMEOUT_MS = 90_000;
+/** Frames the core has to run past its start, so a core that starts and then stops still fails. */
+const RUNNING_FRAMES = 30;
+
+const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
+
+/**
+ * Where the player stands: `running` once the core has drawn frames past its
+ * start, `failed: …` with the player's own error text, else `loading: …`.
+ */
+const playerState = () => {
+  const alert = screen.queryByRole("alert")?.textContent;
+  if (alert) return `failed: ${alert}`;
+  const player = currentPlayer();
+  const emulator = player?.EJS_emulator;
+  const text = player?.document.querySelector(".ejs_loading_text")?.textContent?.trim() || "";
+  if (emulator?.failedToStart) return `failed: ${text}`;
+  if (!player?.__romWeaverGameStarted) return `loading: ${text}`;
+  const frames = emulator.gameManager?.getFrameNum?.() ?? 0;
+  return frames > RUNNING_FRAMES ? "running" : `started: ${frames} frames`;
+};
+
+const compressZ3ds = async (source, outputName) => {
+  const result = await browserRuntime.compression.create({
+    fileName: source.name,
+    format: "z3ds",
+    options: { threads: 1 },
+    outputName,
+    source: { fileName: source.name, source },
+  });
+  try {
+    return new File([await browserRuntime.publicOutput.getBlob(result.output)], outputName);
+  } finally {
+    await result.output.dispose().catch(() => undefined);
+  }
+};
+
+const fixtures = {
+  "3ds": () => new File([build3dsCciTestProgram()], "Boot Test.3ds"),
+  "3dsx": () => new File([build3dsxTestProgram()], "Boot Test.3dsx"),
+  z3dsx: () => compressZ3ds(new File([build3dsxTestProgram()], "Boot Test.3dsx"), "Boot Test.z3dsx"),
+  zcci: () => compressZ3ds(new File([build3dsCciTestProgram()], "Boot Test.cci"), "Boot Test.zcci"),
+};
+
+test.each(Object.keys(fixtures))(
+  "Test ROM runs a .%s program in Azahar",
+  async (extension) => {
+    const rom = await fixtures[extension]();
+    render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+    selectFileInputs(document.getElementById("emulator-test-file-input"), [rom]);
+    await expect
+      .poll(playerState, { interval: 250, timeout: BOOT_TIMEOUT_MS })
+      .toMatch(/^(running|failed: .*)$/s);
+    expect(playerState()).toBe("running");
+  },
+  BOOT_TIMEOUT_MS + 30_000,
+);

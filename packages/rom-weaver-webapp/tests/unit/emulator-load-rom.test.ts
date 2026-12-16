@@ -535,3 +535,53 @@ it("leaves archive ROM selection interactive and uses the first returned ROM", a
   expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
   expect(disposeOther).toHaveBeenCalledOnce();
 });
+
+describe("Z3DS 3DS files", () => {
+  const ingestPayload = (fileName: string) =>
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [
+        {
+          checksums: { sha1: "e".repeat(40) },
+          dispose: workflowMocks.outputDispose,
+          fileName,
+          romType: { platform: "Nintendo 3DS" },
+        },
+      ],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+
+  it.each([
+    ["Game.zcci", "Game.cci", "Game.zcci"],
+    ["Game.zcxi", "Game.cxi", "Game.zcxi"],
+    ["Homebrew.z3dsx", "Homebrew.3dsx", "Homebrew.z3dsx"],
+    ["Game.z3ds", "Game.cci", "Game.zcci"],
+  ])("hands %s to Azahar compressed, keyed by the payload's SHA-1", async (source, payload, played) => {
+    ingestPayload(payload);
+    const blob = new Blob(["z3ds"]);
+
+    await expect(loadEmulatorRom(blob, source)).resolves.toEqual({
+      blob,
+      checksum: "e".repeat(40),
+      fileName: played,
+      platform: "Nintendo 3DS",
+    });
+    expect(workflowMocks.getIngestOutputBlob).not.toHaveBeenCalled();
+    expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["Game.zcia", "Game.cia"],
+    ["Old.z3ds", "Old.3ds"],
+  ])("plays the payload of %s decompressed when Azahar cannot read it compressed", async (source, payload) => {
+    ingestPayload(payload);
+    const extracted = new Blob(["payload"]);
+    workflowMocks.getIngestOutputBlob.mockResolvedValueOnce(extracted);
+
+    await expect(loadEmulatorRom(new Blob(["z3ds"]), source)).resolves.toEqual({
+      blob: extracted,
+      checksum: "e".repeat(40),
+      fileName: payload,
+      platform: "Nintendo 3DS",
+    });
+  });
+});
