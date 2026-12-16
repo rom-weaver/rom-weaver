@@ -7,7 +7,7 @@ import { invokeRomWeaverExtractAllWorker } from "../../lib/runtime/wasm-compress
 import { relaySimpleProgress, runRomWeaverJson } from "../../lib/runtime/wasm-command-shared.ts";
 import { withBrowserOutputStorageFailureContext } from "../../storage/browser/browser-output-storage-guard.ts";
 import { joinVfsPath } from "../../storage/vfs/path.ts";
-import { readRuntimeOutputBlob } from "../../storage/vfs/runtime-output.ts";
+import { readRuntimeOutputFile } from "../../storage/vfs/runtime-output.ts";
 import type { RuntimeWorkerIo } from "../../types/workflow-runtime-adapter.ts";
 import { createRomWeaverCommand } from "../../wasm/index.ts";
 import { browserVfs } from "./workflow-runtime-vfs-cleanup.ts";
@@ -32,6 +32,8 @@ const preparePbpEmulatorBundle = async (
   options: PbpBundleOptions = {},
 ) => {
   const scope = createRomWeaverOutputScope();
+  // On success the bundle stays in the scope until the game closes, so the player reads it from storage.
+  let keepScope = false;
   let staged: Awaited<ReturnType<RuntimeWorkerIo["stageSource"]>> | undefined;
   try {
     throwIfAborted(options.signal);
@@ -108,12 +110,18 @@ const preparePbpEmulatorBundle = async (
     const archiveSize = stat?.size ?? 0;
     if (!Number.isSafeInteger(archiveSize) || archiveSize <= 0)
       throw new Error("The PBP disc playlist archive is missing or empty.");
-    const blob = await readRuntimeOutputBlob(
+    const blob = await readRuntimeOutputFile(
       { path: archivePath, size: archiveSize, vfs: browserVfs, mediaType: "application/zip" },
       options.signal,
     );
     throwIfAborted(options.signal);
-    return { blob, checksum: checksums.sha1, expandedSizeBytes };
+    // The playlist archive holds every disc, so the extracted copies can go now; release removes the rest.
+    await Promise.all(extracted.map((entry) => browserVfs.remove(entry.filePath).catch(() => undefined)));
+    keepScope = true;
+    const release = async () => {
+      await scope.cleanup().catch(() => undefined);
+    };
+    return { blob, checksum: checksums.sha1, expandedSizeBytes, release };
   } catch (error) {
     const storageError = await withBrowserOutputStorageFailureContext(error, { operationLabel: "Preparing PBP discs" });
     if (storageError !== error || (error instanceof DOMException && error.name === "QuotaExceededError")) {
@@ -132,7 +140,7 @@ const preparePbpEmulatorBundle = async (
     }
     throw error;
   } finally {
-    await scope.cleanup().catch(() => undefined);
+    if (!keepScope) await scope.cleanup().catch(() => undefined);
     await staged?.cleanup().catch(() => undefined);
   }
 };

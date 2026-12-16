@@ -20,7 +20,10 @@ vi.mock("../../../src/public/react/emulator-audio-context.ts", () => ({
 const loadRomMock = vi.hoisted(() => vi.fn());
 const pending = vi.hoisted(() => ({ clear: vi.fn(), read: vi.fn() }));
 
-vi.mock("../../../src/public/react/components/emulator-load-rom.ts", () => ({ loadEmulatorRom: loadRomMock }));
+vi.mock("../../../src/public/react/components/emulator-load-rom.ts", () => ({
+  loadEmulatorRom: loadRomMock,
+  releaseLoadedEmulatorRom: (loaded?: { release?: () => Promise<void> }) => void loaded?.release?.(),
+}));
 
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/storage/browser/emulator-saves.ts")>()),

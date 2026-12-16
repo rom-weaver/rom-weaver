@@ -224,6 +224,30 @@ const readRuntimeOutputBlob = async (
   });
 };
 
+/**
+ * A disk-backed view of the output for a reader that finishes while the output still exists, such as EmulatorJS,
+ * which reads a game into its own buffer on every boot. Unlike readRuntimeOutputBlob it copies nothing, so the page
+ * does not hold a second copy of a disc while it plays. The returned Blob stops being readable once the output path is
+ * removed or rewritten, so its caller MUST keep the output until the reader is done. A VFS without native file
+ * snapshots gets an owned copy instead.
+ */
+const readRuntimeOutputFile = async (
+  output: Pick<PublicOutput, "mediaType" | "path" | "size" | "vfs">,
+  signal?: AbortSignal,
+): Promise<Blob> => {
+  throwIfAborted(signal);
+  const nativeFile = await output.vfs.getFile?.(output.path);
+  throwIfAborted(signal);
+  if (!nativeFile) return readRuntimeOutputBlob(output, signal);
+  const size = Math.max(0, Math.floor(output.size || 0));
+  // A slice of a file-backed Blob stays file-backed in every engine; it carries the output's media type.
+  return nativeFile.slice(
+    0,
+    size > 0 ? Math.min(size, nativeFile.size) : nativeFile.size,
+    output.mediaType || nativeFile.type || "application/octet-stream",
+  );
+};
+
 const copyRuntimeOutputToPath = async (
   source: Pick<PublicOutput, "fileName" | "mediaType" | "path" | "size" | "vfs">,
   fileName = source.fileName,
@@ -255,6 +279,7 @@ const copyRuntimeOutputToPath = async (
       dispose: output.dispose,
       fileName: output.fileName,
       getBlob: () => readRuntimeOutputBlob(output),
+      getFile: () => readRuntimeOutputFile(output),
       mediaType: output.mediaType,
       path: output.path,
       size: output.size,
@@ -277,5 +302,6 @@ export {
   getRuntimeOutputStorage,
   readRuntimeOutputBlob,
   readRuntimeOutputBytes,
+  readRuntimeOutputFile,
   readRuntimeOutputRange,
 };

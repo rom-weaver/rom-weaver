@@ -171,6 +171,25 @@ type LoadedEmulatorRom = {
   fileName: string;
   platform?: string;
   expandedSizeBytes?: number;
+  /**
+   * Set when `blob` reads from browser storage that this load created, such as an extracted archive member or a
+   * PBP playlist bundle, instead of an in-memory copy. Keeping the stored file saves one ROM's size of memory while
+   * the game plays. The caller MUST keep `blob` readable until the game is closed, then call this once.
+   */
+  release?: () => Promise<void>;
+};
+
+const createReleaseOnce = (dispose: () => Promise<void>) => {
+  let released: Promise<void> | undefined;
+  return () => {
+    released ??= dispose().catch(() => undefined);
+    return released;
+  };
+};
+
+/** Release the stored file behind a loaded ROM that the caller will not play. */
+const releaseLoadedEmulatorRom = (loaded: Pick<LoadedEmulatorRom, "release"> | undefined) => {
+  void loaded?.release?.().catch(() => undefined);
 };
 
 const loadEmulatorRom = async (
@@ -178,7 +197,7 @@ const loadEmulatorRom = async (
   fileName: string,
   options: LoadEmulatorRomOptions = {},
 ): Promise<LoadedEmulatorRom> => {
-  const { getIngestOutputBlob, ingestRom, prepareEmulatorPbp, probeRom, readIngestOutputRange } =
+  const { getIngestOutputBlob, getIngestOutputFile, ingestRom, prepareEmulatorPbp, probeRom, readIngestOutputRange } =
     await import("../../../platform/browser/browser-api.ts");
   let sequence = 0;
   const onProgress = (progress: { label?: string; message?: string; percent?: number | null; stage?: string }) =>
@@ -200,13 +219,17 @@ const loadEmulatorRom = async (
         signal: options.signal,
       });
       const checksum = normalizedSha1(prepared.checksum);
-      if (!checksum) throw new Error("rom-weaver did not return the PBP SHA-1 checksum.");
+      if (!checksum) {
+        await prepared.release?.();
+        throw new Error("rom-weaver did not return the PBP SHA-1 checksum.");
+      }
       return {
         blob: prepared.blob,
         checksum,
         expandedSizeBytes: prepared.expandedSizeBytes,
         fileName: fileName.trim().replace(/\.pbp$/i, ".zip"),
         platform: "Sony PlayStation",
+        ...(prepared.release ? { release: prepared.release } : {}),
       };
     }
   }
@@ -220,9 +243,13 @@ const loadEmulatorRom = async (
     onProgress,
     signal: options.signal,
   });
+  // The chosen ROM's output stays until the game closes, so the player reads it from storage instead of a copy.
+  let kept: ArchiveOutput | undefined;
   let released: Promise<unknown> | undefined;
   const releaseOutputs = () => {
-    released ??= Promise.all(outputs.map((output) => output.dispose().catch(() => undefined)));
+    released ??= Promise.all(
+      outputs.filter((output) => output !== kept).map((output) => output.dispose().catch(() => undefined)),
+    );
     return released;
   };
   try {
@@ -244,18 +271,22 @@ const loadEmulatorRom = async (
       await assertPlayable3ds("3ds", (offset, length) => readIngestOutputRange(chosen, offset, length));
       return { blob, checksum, fileName: playName, ...(platform ? { platform } : {}) };
     }
-    const extracted = await getIngestOutputBlob(chosen);
     if (/\.pbp$/i.test(chosen.fileName.trim())) {
       // The extracted Blob outlives its output; release the ingest copy before the bundle stages another.
+      const extracted = await getIngestOutputBlob(chosen);
       await releaseOutputs();
       return await loadEmulatorRom(extracted, chosen.fileName, options);
     }
     const romFileName = (await cookedBinIsoName(chosen, outputs, getIngestOutputBlob)) ?? chosen.fileName;
+    const extracted = await getIngestOutputFile(chosen);
     await assertPlayable3ds(getEmulatorJsCore(platform, romFileName), readBlobRange(extracted));
-    return { blob: extracted, checksum, fileName: romFileName, ...(platform ? { platform } : {}) };
+    kept = chosen;
+    const release = createReleaseOnce(() => chosen.dispose());
+    return { blob: extracted, checksum, fileName: romFileName, release, ...(platform ? { platform } : {}) };
   } finally {
     await releaseOutputs();
   }
 };
 
-export { loadEmulatorRom, pickEmulatorRomOutput, renameRomToOutput };
+export { loadEmulatorRom, pickEmulatorRomOutput, releaseLoadedEmulatorRom, renameRomToOutput };
+export type { LoadedEmulatorRom };

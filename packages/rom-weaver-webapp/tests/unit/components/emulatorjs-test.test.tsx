@@ -41,6 +41,7 @@ const pendingSaveMocks = vi.hoisted(() => ({
 
 vi.mock("../../../src/public/react/components/emulator-load-rom.ts", () => ({
   loadEmulatorRom: loadRomMock,
+  releaseLoadedEmulatorRom: (loaded?: { release?: () => Promise<void> }) => void loaded?.release?.(),
 }));
 
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({

@@ -6,7 +6,7 @@ import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { getWorkbenchActivity } from "../lib/activity-store.ts";
 import { collectBrowserInfo } from "../lib/browser-info.ts";
 import { configureLogger, createLogger } from "../lib/logging.ts";
-import { getEmulatorSessionState } from "../public/react/emulator-session-store.ts";
+import { disposeAllEntries, getEmulatorSessionState } from "../public/react/emulator-session-store.ts";
 import {
   GUIDED_SAMPLE_VIEWS,
   ONBOARDING_DISMISS_EVENT,
@@ -666,6 +666,8 @@ const renderWebappRoot = (): undefined => {
           });
           if (!accepted) return;
           await resetRomWeaverRunner({ terminate: true });
+          // A game can read its ROM from a stored file that the sweep below removes, so close the games first.
+          disposeAllEntries();
           const cleanup = resetBrowserTransientOpfs().catch((error: unknown) => {
             logger.warn("Reset OPFS cleanup failed", {
               message: error instanceof Error ? error.message : String(error),

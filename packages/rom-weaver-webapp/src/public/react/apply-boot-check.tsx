@@ -10,7 +10,7 @@ import {
   takeBootCheckAudioContext,
 } from "./boot-check-audio.ts";
 import { runEmulatorBootCheck, type BootCheckOutcome } from "./components/emulator-boot-check.ts";
-import { loadEmulatorRom } from "./components/emulator-load-rom.ts";
+import { type LoadedEmulatorRom, loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 import {
   emulatorAssetUrl,
   emulatorBiosUrl,
@@ -37,6 +37,11 @@ const finishedChecks = new WeakMap<ApplyOutput, BootCheckResult>();
 
 const isAbort = (error: unknown, signal: AbortSignal) =>
   signal.aborted || (error instanceof Error && error.name === "AbortError");
+
+// The check reads the Apply output's stored file. A new Apply or a reset can remove that file a moment before this
+// check is cancelled, and that read failure is not the ROM's result.
+const isStoredOutputGone = (error: unknown) =>
+  error instanceof DOMException && (error.name === "NotReadableError" || error.name === "NotFoundError");
 
 type BootCheckRequest = {
   core: string | undefined;
@@ -86,12 +91,15 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
     const controller = new AbortController();
     const { signal } = controller;
     let handedToPlayer = false;
+    let loadedRom: LoadedEmulatorRom | undefined;
     setState(null);
     const run = async (): Promise<BootCheckResult | null> => {
-      const blob = await output.getBlob?.();
+      // The output stays in storage while this check can run, so the core reads it there instead of a copy.
+      const blob = await (output.getFile ? output.getFile() : output.getBlob?.());
       if (!blob) throw new Error(localizerRef.current.message("ui.apply.emulator.unavailableOutput"));
       if (!signal.aborted) setState({ status: "checking" });
       const loaded = await loadEmulatorRom(blob, output.fileName, { signal });
+      loadedRom = loaded;
       // An archive output hides the ROM until it is extracted, so the
       // extracted ROM passes the same gates Test applies to it. A headerless
       // FDS image can have any name, so its bytes decide too.
@@ -125,7 +133,7 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
         if (!signal.aborted) setState(result);
       })
       .catch((error: unknown) => {
-        if (isAbort(error, signal)) {
+        if (isAbort(error, signal) || isStoredOutputGone(error)) {
           logger.trace("Boot check cancelled", { core, fileName: output.fileName });
           return;
         }
@@ -136,6 +144,7 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
         setState(result);
       })
       .finally(() => {
+        releaseLoadedEmulatorRom(loadedRom);
         if (signal.aborted && !finishedChecks.has(output) && enabledRef.current) {
           restoreBootCheckAudioContext(owner, audioContext, !handedToPlayer);
           return;

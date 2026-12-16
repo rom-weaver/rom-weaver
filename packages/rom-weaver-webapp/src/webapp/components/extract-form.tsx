@@ -8,6 +8,7 @@ import { Modal } from "../../public/react/components/ds/modal.tsx";
 import { releaseLargeEntries } from "../../public/react/emulator-session-store.ts";
 import { SelectionCheckList, type SelectionItem, SelectionTree } from "../../public/react/components/ds/selection.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
+import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
@@ -15,7 +16,6 @@ import type { ProgressEvent, PublicOutput } from "../../types/workflow-runtime-t
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getEngineError } from "../../lib/errors.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { useKeptZip } from "../use-kept-zip.ts";
 
@@ -37,6 +37,10 @@ const isWbfsContinuation = (file: File, stem: string): boolean =>
   /\.wbf\d+$/i.test(file.name) && wbfsStem(file) === stem;
 const binCount = (entries: { filename: string }[]): number =>
   entries.filter((entry) => /\.bin$/i.test(entry.filename)).length;
+const isCdSheetWithTracks = (source: File, outputs: PublicOutput[]): boolean =>
+  isChd(source) &&
+  outputs.some((output) => /\.cue$/i.test(output.fileName)) &&
+  outputs.some((output) => /\.bin$/i.test(output.fileName));
 const zipName = (file: File): string => `${file.name.replace(/\.[^.]+$/, "") || "extracted"}.zip`;
 const wbfsSizeMessage = (localizer: Localizer, file: File, actual: number, expected: number): string =>
   localizer.message(actual < expected ? "ui.extract.wbfsShort" : "ui.extract.wbfsLong", { name: file.name });
@@ -437,6 +441,9 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
           {outputs.length ? (
             <>
               <p className="pdesc">{localizer.message("ui.extract.selectFiles")}</p>
+              {isCdSheetWithTracks(source, outputs) ? (
+                <p className="pdesc">{localizer.message("ui.extract.cdHelp")}</p>
+              ) : null}
               {zipProgress ? (
                 <InlineProgress
                   label={zipProgress.label}

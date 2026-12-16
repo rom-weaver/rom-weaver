@@ -210,6 +210,13 @@ jobs:
           # No cache-save override: setup-build-env saves only from main, so
           # later runs restore this job's generation instead of recompiling
           # the CLI graph from scratch.
+          #
+          # Both darwin legs run on the same macos-15 (arm64) image under the
+          # same job name, so without the platform they shared one cache key:
+          # whichever saved last left the other an x86_64 or arm64 target/ it
+          # could not use, and darwin-arm64 rebuilt about 30 dependencies on
+          # a "full match" restore.
+          cargo-cache-key: ${{ matrix.platform }}
 
       - name: Install Rosetta
         if: matrix.rosetta

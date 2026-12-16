@@ -48,6 +48,7 @@ const {
 vi.mock("../../src/lib/apply/expected-rom-lookup.ts", () => ({ lookupExpectedRom }));
 vi.mock("../../src/public/react/components/emulator-load-rom.ts", () => ({
   loadEmulatorRom,
+  releaseLoadedEmulatorRom: (loaded?: { release?: () => Promise<void> }) => void loaded?.release?.(),
   renameRomToOutput: (output: string, rom: string) =>
     `${output.replace(/\.[^.]+$/, "")}${rom.match(/\.[^.]+$/)?.[0] || ""}`,
 }));

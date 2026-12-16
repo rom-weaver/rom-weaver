@@ -9,6 +9,7 @@ import {
 
 const workflowMocks = vi.hoisted(() => ({
   getIngestOutputBlob: vi.fn(async (_output: { fileName: string }) => new Blob(["game"])),
+  getIngestOutputFile: vi.fn(async (_output: { fileName: string }) => new Blob(["stored game"])),
   ingestRom: vi.fn(),
   outputDispose: vi.fn(async () => undefined),
   probeRom: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock("../../src/platform/browser/browser-api.ts", () => ({
     dispose = workflowMocks.checksumDispose;
   },
   getIngestOutputBlob: workflowMocks.getIngestOutputBlob,
+  getIngestOutputFile: workflowMocks.getIngestOutputFile,
   ingestRom: workflowMocks.ingestRom,
   probeRom: workflowMocks.probeRom,
   prepareEmulatorPbp: workflowMocks.prepareEmulatorPbp,
@@ -44,6 +46,7 @@ const output = (fileName: string): ArchiveOutput => ({ fileName }) as ArchiveOut
 
 beforeEach(() => {
   workflowMocks.getIngestOutputBlob.mockClear();
+  workflowMocks.getIngestOutputFile.mockClear();
   workflowMocks.ingestRom.mockReset();
   workflowMocks.outputDispose.mockClear();
   workflowMocks.probeRom.mockReset();
@@ -95,6 +98,19 @@ it("forwards archive extraction progress and releases the workflow", async () =>
   );
   expect(loaded.fileName).toBe("game.nes");
   expect(loaded.checksum).toBe("a".repeat(40));
+  // The player reads the stored member, so its output stays until the game is released.
+  expect(workflowMocks.getIngestOutputFile).toHaveBeenCalledOnce();
+  expect(workflowMocks.getIngestOutputBlob).not.toHaveBeenCalled();
+  expect(await loaded.blob.text()).toBe("stored game");
+  expect(workflowMocks.outputDispose).not.toHaveBeenCalled();
+  await loaded.release?.();
+  await loaded.release?.();
+  expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+});
+
+it("releases the stored member when the load fails after extraction", async () => {
+  workflowMocks.getIngestOutputFile.mockRejectedValueOnce(new Error("snapshot failed"));
+  await expect(loadEmulatorRom(new Blob(["archive"]), "games.zip")).rejects.toThrow("snapshot failed");
   expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
 });
 
@@ -534,9 +550,13 @@ it("leaves archive ROM selection interactive and uses the first returned ROM", a
   });
   const loaded = await loadEmulatorRom(new Blob(["archive"]), "Games.zip");
   expect(loaded.fileName).toBe("First.nes");
-  expect(workflowMocks.getIngestOutputBlob).toHaveBeenCalledOnce();
-  expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+  expect(workflowMocks.getIngestOutputFile).toHaveBeenCalledOnce();
+  expect(workflowMocks.getIngestOutputFile).toHaveBeenCalledWith(expect.objectContaining({ fileName: "First.nes" }));
+  // Only the chosen ROM's output stays for the player; the rest go right away.
   expect(disposeOther).toHaveBeenCalledOnce();
+  expect(workflowMocks.outputDispose).not.toHaveBeenCalled();
+  await loaded.release?.();
+  expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
 });
 
 describe("Z3DS 3DS files", () => {
@@ -578,13 +598,14 @@ describe("Z3DS 3DS files", () => {
   ])("plays the payload of %s decompressed when Azahar cannot read it compressed", async (source, payload) => {
     ingestPayload(payload);
     const extracted = new Blob(["payload"]);
-    workflowMocks.getIngestOutputBlob.mockResolvedValueOnce(extracted);
+    workflowMocks.getIngestOutputFile.mockResolvedValueOnce(extracted);
 
     await expect(loadEmulatorRom(new Blob(["z3ds"]), source)).resolves.toEqual({
       blob: extracted,
       checksum: "e".repeat(40),
       fileName: payload,
       platform: "Nintendo 3DS",
+      release: expect.any(Function),
     });
   });
 });
@@ -644,7 +665,7 @@ describe("encrypted 3DS games", () => {
 
   it("stops an encrypted game that had to be decompressed", async () => {
     ingestPayload("Old.3ds", cartridge(true));
-    workflowMocks.getIngestOutputBlob.mockResolvedValueOnce(new Blob([cartridge(true)]));
+    workflowMocks.getIngestOutputFile.mockResolvedValueOnce(new Blob([cartridge(true)]));
 
     await expect(loadEmulatorRom(new Blob(["z3ds"]), "Old.z3ds")).rejects.toThrow(/encrypted/);
     expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
