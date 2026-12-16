@@ -22,6 +22,14 @@ on:
         required: false
         default: false
         type: boolean
+      skip-rosetta-when-reused:
+        description: >-
+          Leave out the darwin-x64 (Rosetta) leg when the published runtime is
+          reused. It is the slowest leg once the others are cached; darwin-arm64
+          still runs, and the nightly and the release pull request run both.
+        required: false
+        default: false
+        type: boolean
       release-pr:
         description: >-
           The caller is this repository's release pull request into main. Upload what it builds,
@@ -140,6 +148,7 @@ jobs:
         env:
           CACHED: ${{ steps.lookup.outputs.cached }}
           SKIP_MACOS: ${{ inputs.skip-macos-when-reused }}
+          SKIP_ROSETTA: ${{ inputs.skip-rosetta-when-reused }}
           # runtime-key: begin
           # runtime-key revision: 1
           LEGS: |
@@ -155,6 +164,9 @@ jobs:
           if [ "$CACHED" = true ] && [ "$SKIP_MACOS" = true ]; then
             filter='map(select(.platform | startswith("darwin-") | not))'
             echo "::notice::The runtime is reused, so the darwin legs are left to main and the nightly."
+          elif [ "$CACHED" = true ] && [ "$SKIP_ROSETTA" = true ]; then
+            filter='map(select(.platform != "darwin-x64"))'
+            echo "::notice::The runtime is reused, so the darwin-x64 leg is left to the nightly."
           fi
           echo "matrix=$(jq -c "{include: ($filter)}" <<<"$LEGS")" >> "$GITHUB_OUTPUT"
 
