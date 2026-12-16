@@ -1782,6 +1782,9 @@ jobs:
       # The nightly and the release pull request build from source. Toolchain
       # drift then shows up before a release.
       reuse: ${{ needs.changes.outputs.full_native != 'true' }}
+      # macOS runners are the scarcest: a pull request that reuses the
+      # published runtime skips the Rosetta leg, which main runs on merge.
+      skip-intel-mac-when-reused: ${{ github.event_name == 'pull_request' && needs.changes.outputs.full_native != 'true' }}
       release-pr: ${{ needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main' }}
 
   # Signs the runtimes `emulator-runtime` uploaded on the release pull request, as
@@ -1892,7 +1895,7 @@ jobs:
               exit 0
             else
               # An immutable release's tag can never be reused, so only a new key recovers.
-              echo "::error::$TAG is published with $count of ${#uploads[@]} assets. Change the runtime key, for example by editing emulator-runtime.yml, to publish a new release."
+              echo "::error::$TAG is published with $count of ${#uploads[@]} assets. Change the runtime key, for example by raising runtime-key revision in emulator-runtime.yml, to publish a new release."
               exit 1
             fi
           fi

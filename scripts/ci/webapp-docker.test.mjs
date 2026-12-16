@@ -95,6 +95,13 @@ const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.m
 function assertRuntimeSmoke(action) {
   assert.match(action, /name: Load image for runtime smoke[\s\S]*?load: true/u);
   assert.match(action, /tags: rom-weaver-smoke:\$\{\{ inputs.image \}\}-\$\{\{ inputs.arch \}\}/u);
+  // The smoke load reuses the build's cache ref; without it the webapp image
+  // compiled static-web-server a second time.
+  const load = action.slice(action.indexOf("name: Load image for runtime smoke"));
+  assert.match(
+    load.slice(0, load.indexOf("- name: Check image runtime")),
+    /cache-from: \$\{\{ inputs.cache-from == 'true' && format\('type=registry,ref=ghcr.io\/\{0\}\/\{1\}:buildcache-\{2\}'/u,
+  );
   assert.match(
     action,
     /run: node scripts\/ci\/docker-smoke\.mjs --image "\$SMOKE_IMAGE" --kind "\$SMOKE_KIND"/u,

@@ -5,6 +5,7 @@
 }
 .rw-app .home-wrap {
   width: 100%;
+  max-width: 1160px;
   margin-inline: auto;
 }
 .rw-app .home-page h1,
@@ -18,45 +19,106 @@
 .rw-app .home-page figure {
   margin: 0;
 }
+.rw-app .home-practice a,
+.rw-app .home-blurb a,
+.rw-app .home-also a,
+.rw-app .home-guides a,
+.rw-app .home-trust-list a,
+.rw-app .home-routes-more a,
+.rw-app .home-faq-more {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--seam-strong);
+  text-underline-offset: 3px;
+}
+
+/* Full-width backdrops: the section's own box stays in the content column, its backdrop reaches both edges of the page. */
+.rw-app .home-hero,
+.rw-app .home-band {
+  position: relative;
+  isolation: isolate;
+}
+.rw-app .home-hero::before,
+.rw-app .home-band::before {
+  position: absolute;
+  inset: 0 -100vmax;
+  z-index: -1;
+  content: "";
+  border-block: 1px solid var(--seam-soft);
+}
+.rw-app .home-hero::before {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 22px, var(--plate) 22px 23px),
+    repeating-linear-gradient(0deg, transparent 0 22px, var(--plate) 22px 23px);
+  border-top: 0;
+}
+.rw-app .home-band::before {
+  background: var(--well);
+}
 
 /* Hero */
-.rw-app .home-hero {
-  display: grid;
-  grid-template-areas: "copy" "loom";
-  gap: 28px;
-  padding-block: 22px 32px;
+.rw-app .home-hero-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
+  max-width: 820px;
+  padding-block: clamp(28px, 4vw, 48px) clamp(36px, 5vw, 56px);
+  text-align: center;
 }
-.rw-app .home-hero-copy {
-  display: grid;
-  grid-area: copy;
-  gap: 14px;
-  align-content: start;
+.rw-app .home-eyebrow {
+  padding: 5px 12px;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  background: var(--plate);
+  border: 1px solid var(--seam);
+  border-radius: 999px;
 }
 .rw-app .home-hero h1 {
-  font-size: 31px;
+  font-size: clamp(32px, 7cqi, 54px);
   font-weight: 800;
-  line-height: 1.06;
-  letter-spacing: -0.025em;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+.rw-app .home-hero h1 span {
+  color: var(--thread-text);
 }
 .rw-app .home-lede {
   max-width: 34em;
-  font-size: 1rem;
+  font-size: 1.125rem;
   color: var(--ink-2);
   text-wrap: pretty;
 }
+.rw-app .home-drop {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16px;
+  background: var(--plate);
+  border: 1px solid var(--seam);
+  border-radius: 16px;
+  box-shadow: 0 18px 44px -24px color-mix(in srgb, black 70%, transparent);
+}
 .rw-app .home-main-actions {
-  display: grid;
-  gap: 10px;
-  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  padding: 30px 20px 22px;
+  background: var(--well);
+  border: 2px dashed var(--seam-strong);
+  border-radius: var(--r-l);
+}
+.rw-app .home-drop-icon {
+  width: 34px;
+  height: 34px;
+  color: var(--thread-text);
 }
 /* The file input sits inside the label, so the label shows the input's keyboard focus. */
 .rw-app .home-pick:has(:focus-visible) {
   outline: 2px solid var(--thread-text);
   outline-offset: 2px;
 }
-/* Touch screens cannot drag files in, so the hint waits for the wider layout. */
 .rw-app .home-drop-hint {
-  display: none;
   font-weight: 650;
   color: var(--ink-2);
 }
@@ -65,196 +127,205 @@
   flex-wrap: wrap;
   column-gap: 0.3em;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
   font-size: 0.875rem;
   color: var(--ink-3);
 }
-.rw-app .home-practice a,
-.rw-app .home-blurb a,
-.rw-app .home-trust-list a,
-.rw-app .home-route-body a,
-.rw-app .home-routes-more a,
-.rw-app .home-faq-more {
+.rw-app .home-also {
+  font-size: 0.9375rem;
   color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--seam-strong);
-  text-underline-offset: 3px;
+  text-wrap: balance;
+}
+.rw-app .home-also a {
+  white-space: nowrap;
 }
 .rw-app .home-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 8px;
+  justify-content: center;
   padding: 0;
   margin: 0;
-  font-size: 0.84rem;
-  color: var(--ink-3);
   list-style: none;
 }
 .rw-app .home-facts li {
   display: inline-flex;
-  gap: 6px;
+  gap: 7px;
   align-items: center;
-}
-.rw-app .home-facts li::before {
-  font-weight: 700;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
   color: var(--offline-active);
-  content: "✓";
+  background: color-mix(in srgb, var(--offline-active) 14%, var(--chassis));
+  border-radius: 999px;
+}
+.rw-app .home-facts svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
 }
 
 /* The loom: the original ROM is the warp, each patch a weft woven across it in order */
 .rw-app .home-loom {
   display: grid;
-  grid-area: loom;
   gap: 12px;
+  width: 100%;
   min-width: 0;
+  margin-top: 12px;
   container: home-loom / inline-size;
+  text-align: left;
 }
 .rw-app .home-loom-frame {
-  --loom-cols: 14;
-  --loom-band: 16px;
-  --loom-gap: 20px;
   display: grid;
-  grid-template-rows:
-    auto var(--loom-gap) var(--loom-band) var(--loom-gap) var(--loom-band) var(--loom-gap) var(--loom-band)
-    var(--loom-gap) auto;
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: 12px;
-  align-items: center;
-  padding: 14px;
+  grid-template-rows: auto repeat(3, 52px) auto;
+  grid-template-columns: fit-content(44%) minmax(20px, 0.35fr) minmax(0, 2.6fr);
+  row-gap: 8px;
+  padding: 16px;
   background: var(--plate);
   border: 1px solid var(--seam);
   border-radius: var(--r-l);
 }
-/* Warp threads alternate two shades; each tile is one pair, so the thread count is --loom-cols. */
-.rw-app .home-loom-bed {
-  grid-row: 2 / 9;
-  grid-column: 2;
-  align-self: stretch;
-  padding: 6px 10px;
-  background:
-    linear-gradient(
-      90deg,
-      transparent 9.5%,
-      var(--warp-a) 9.5% 40.5%,
-      transparent 40.5% 59.5%,
-      var(--warp-b) 59.5% 90.5%,
-      transparent 90.5%
-    )
-    0 0 / calc(200% / var(--loom-cols)) 100% repeat-x content-box,
-    var(--well);
-  border-radius: 8px;
-}
-.rw-app .home-loom-band {
+.rw-app .home-loom-row-1 {
   --loom-dye: var(--loom-weft-1);
   --loom-n: 0;
-  --loom-over: 9.5%;
-  --loom-thread: var(--warp-a);
-  position: relative;
-  grid-column: 2;
-  align-self: stretch;
-  background: var(--loom-dye);
-  border-radius: 4px;
-  animation: home-loom-weave 900ms cubic-bezier(0.22, 0.8, 0.3, 1) calc(300ms + var(--loom-n) * 520ms) backwards;
-}
-/* Every other warp thread passes over the weft, alternating between rows like a plain weave. */
-.rw-app .home-loom-band::before {
-  position: absolute;
-  inset: -3px 10px;
-  content: "";
-  background:
-    linear-gradient(
-      90deg,
-      transparent var(--loom-over),
-      var(--loom-thread) var(--loom-over) calc(var(--loom-over) + 31%),
-      transparent calc(var(--loom-over) + 31%)
-    )
-    0 0 / calc(200% / var(--loom-cols)) 100% repeat-x;
-}
-.rw-app .home-loom-row-1 {
-  grid-row: 3;
 }
 .rw-app .home-loom-row-2 {
-  grid-row: 5;
-}
-.rw-app .home-loom-row-3 {
-  grid-row: 7;
-}
-.rw-app .home-loom-band.home-loom-row-2 {
   --loom-dye: var(--loom-weft-2);
   --loom-n: 1;
-  --loom-over: 59.5%;
-  --loom-thread: var(--warp-b);
 }
-.rw-app .home-loom-band.home-loom-row-3 {
+.rw-app .home-loom-row-3 {
   --loom-dye: var(--loom-weft-3);
   --loom-n: 2;
 }
-@keyframes home-loom-weave {
-  from {
-    clip-path: inset(-6px 100% -6px 0);
-  }
-  to {
-    clip-path: inset(-6px 0 -6px 0);
-  }
+.rw-app .home-loom-key,
+.rw-app .home-loom-beam {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
 }
-@media (prefers-reduced-motion: reduce) {
-  .rw-app .home-loom-band {
-    animation: none;
-  }
+.rw-app .home-loom-patches-key {
+  grid-area: 1 / 1;
 }
-.rw-app .home-loom-label {
+.rw-app .home-loom-beam {
   display: flex;
-  grid-column: 1;
-  gap: 7px;
-  align-items: baseline;
-  min-width: 0;
-  font-size: 0.72rem;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  grid-column: 3;
+  gap: 2px 8px;
+  align-items: center;
 }
-.rw-app .home-loom-label b {
+.rw-app .home-loom-beam code {
+  color: var(--ink);
+}
+.rw-app .home-loom-top {
+  grid-row: 1;
+}
+.rw-app .home-loom-bottom {
+  grid-row: 5;
+}
+/* Warp threads alternate two shades; the weft bands cross them over and under. */
+.rw-app .home-loom-bed {
+  grid-area: 2 / 3 / 5;
+  background:
+    linear-gradient(90deg, var(--warp-a) 9px, transparent 9px 14px, var(--warp-b) 14px 23px, transparent 23px) 12px 0 /
+    28px 100% repeat-x,
+    var(--well);
+  border-radius: 0 8px 8px 0;
+}
+.rw-app .home-loom-threads {
+  display: block;
+  grid-area: 2 / 2 / 5;
+  width: 100%;
+  height: 100%;
+}
+.rw-app .home-loom-thread {
+  stroke: var(--loom-dye);
+  stroke-width: 8;
+  vector-effect: non-scaling-stroke;
+  animation: home-loom-thread-in 500ms ease-out calc(var(--loom-n) * 520ms + 50ms) backwards;
+}
+.rw-app .home-loom-chip {
+  box-sizing: border-box;
+  display: flex;
+  grid-row: calc(var(--loom-n) + 2);
+  grid-column: 1;
+  gap: 8px;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  background: var(--well);
+  border: 1px solid var(--seam);
+  border-right: 5px solid var(--loom-dye);
+  border-radius: 9px;
+}
+.rw-app .home-loom-chip b {
   flex: none;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
-.rw-app .home-loom-label code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 1em;
+.rw-app .home-loom-chip svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.rw-app .home-loom-chip code {
   color: var(--ink);
 }
-.rw-app .home-loom-archive {
-  display: none;
-  color: var(--ink-3);
+.rw-app .home-loom-chip code span {
+  display: inline-block;
 }
-.rw-app .home-loom-key {
-  grid-column: 1;
-  font-size: 0.75rem;
-  color: var(--ink-3);
+.rw-app .home-loom-band {
+  --loom-over: linear-gradient(90deg, transparent 14px, var(--warp-b) 14px 23px, transparent 23px);
+  grid-row: calc(var(--loom-n) + 2);
+  grid-column: 3;
+  place-self: center stretch;
+  height: 24px;
+  background:
+    var(--loom-over) 12px 0 / 28px 100% repeat-x,
+    var(--loom-dye);
+  border-radius: 0 4px 4px 0;
+  animation: home-loom-weave 900ms cubic-bezier(0.22, 0.8, 0.3, 1) calc(300ms + var(--loom-n) * 520ms) backwards;
 }
-.rw-app .home-loom-beam {
-  display: flex;
-  flex-wrap: wrap;
-  grid-column: 2;
-  gap: 2px 10px;
-  align-items: center;
-  min-width: 0;
-  font-size: 0.75rem;
+/* The patch chips sit 60px apart and the bands 42px, so the outer bands shift toward the middle one. */
+.rw-app .home-loom-band.home-loom-row-1 {
+  translate: 0 18px;
 }
-.rw-app .home-loom-top {
-  grid-row: 1;
-  align-self: end;
-  padding-bottom: 6px;
+.rw-app .home-loom-band.home-loom-row-2 {
+  --loom-over: linear-gradient(90deg, var(--warp-a) 9px, transparent 9px);
 }
-.rw-app .home-loom-bottom {
-  grid-row: 9;
-  align-self: start;
-  padding-top: 6px;
+.rw-app .home-loom-band.home-loom-row-3 {
+  translate: 0 -18px;
+}
+/* The weave waits for the figure to scroll into view (see HomeLoom); with no script it runs on load. */
+.rw-app .home-loom[data-weave="wait"] :is(.home-loom-band, .home-loom-thread) {
+  animation-play-state: paused;
+}
+@keyframes home-loom-weave {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes home-loom-thread-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rw-app .home-loom-band,
+  .rw-app .home-loom-thread {
+    animation: none;
+  }
 }
 .rw-app .home-loom-sum {
   display: inline-flex;
-  gap: 4px;
+  gap: 5px;
   align-items: center;
+  margin-left: auto;
+  font-weight: 600;
   color: var(--offline-active);
 }
 .rw-app .home-loom-sum svg {
@@ -263,46 +334,88 @@
   stroke-width: 3;
 }
 .rw-app .home-loom-caption {
-  max-width: 46em;
   font-size: 0.8125rem;
   color: var(--ink-3);
   text-wrap: pretty;
 }
-@container home-loom (min-width: 420px) {
+/* Narrow: the ROM spans the panel and each patch chip becomes a tab on the left end of its band. */
+@container home-loom (max-width: 520px) {
   .rw-app .home-loom-frame {
-    --loom-cols: 22;
-    --loom-band: 28px;
-    --loom-gap: 34px;
-    padding: 20px;
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+    padding: 14px;
   }
-  .rw-app .home-loom-label {
-    font-size: 0.78rem;
+  .rw-app .home-loom-patches-key,
+  .rw-app .home-loom-threads {
+    display: none;
   }
-  .rw-app .home-loom-archive {
-    display: inline;
+  .rw-app .home-loom-beam {
+    grid-column: 1;
+  }
+  .rw-app .home-loom-top {
+    padding-bottom: 8px;
+  }
+  .rw-app .home-loom-bottom {
+    grid-row: 8;
+    padding-top: 8px;
+  }
+  .rw-app .home-loom-bed {
+    grid-area: 2 / 1 / 8;
+    border-radius: 8px;
+  }
+  .rw-app .home-loom-chip {
+    grid-row: calc(var(--loom-n) * 2 + 2);
+    grid-column: 1;
+    justify-self: start;
+    height: 32px;
+    margin-top: 14px;
+    background: var(--plate);
+    border-right-width: 1px;
+    border-left: 6px solid var(--loom-dye);
+    border-radius: 0 8px 8px 0;
+  }
+  .rw-app .home-loom-chip svg {
+    width: 16px;
+    height: 16px;
+  }
+  .rw-app .home-loom-band {
+    grid-row: calc(var(--loom-n) * 2 + 3);
+    grid-column: 1;
+    border-radius: 0;
+    translate: none;
+  }
+  .rw-app .home-loom-band.home-loom-row-1,
+  .rw-app .home-loom-band.home-loom-row-3 {
+    translate: none;
+  }
+  .rw-app .home-loom-band.home-loom-row-3 {
+    margin-bottom: 14px;
   }
 }
 
 /* Sections under the hero */
 .rw-app .home-section {
-  padding-block: 32px;
+  padding-block: clamp(36px, 5vw, 56px);
   border-top: 1px solid var(--seam-soft);
+}
+.rw-app .home-band .home-section {
+  border-top: 0;
 }
 .rw-app .home-section-head {
   display: grid;
   gap: 6px;
   align-content: start;
   max-width: 46em;
-  margin-bottom: 18px;
 }
 .rw-app .home-section h2 {
-  font-size: 1.3125rem;
+  font-size: clamp(1.6rem, 3vw, 2.125rem);
   font-weight: 800;
   line-height: 1.2;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 .rw-app .home-blurb {
-  font-size: 0.9375rem;
+  font-size: 1rem;
   color: var(--ink-2);
   text-wrap: pretty;
 }
@@ -310,17 +423,14 @@
   display: grid;
   gap: 18px;
 }
-.rw-app .home-rail .home-section-head {
-  margin-bottom: 0;
-}
 
-/* Legend swatches shared by the file router and the loom */
+/* Dye swatches shared by the tool tiles and the loom */
 .rw-app .home-swatch {
   display: block;
   flex: none;
-  width: 22px;
-  height: 8px;
-  border-radius: 2px;
+  width: 10px;
+  height: 22px;
+  border-radius: 3px;
 }
 .rw-app .home-swatch-weft-1 {
   background: var(--loom-weft-1);
@@ -332,10 +442,12 @@
   background: var(--loom-weft-3);
 }
 .rw-app .home-swatch-wefts {
-  background: linear-gradient(90deg, var(--loom-weft-1) 0 33%, var(--loom-weft-2) 33% 66%, var(--loom-weft-3) 66% 100%);
-}
-.rw-app .home-swatch-source {
-  background: linear-gradient(90deg, var(--warp-a) 0 50%, var(--warp-b) 50% 100%);
+  background: linear-gradient(
+    180deg,
+    var(--loom-weft-1) 0 33%,
+    var(--loom-weft-2) 33% 66%,
+    var(--loom-weft-3) 66% 100%
+  );
 }
 .rw-app .home-swatch-muted {
   background: var(--ink-3);
@@ -347,148 +459,184 @@
   background: var(--offline-active);
 }
 
-/* Panels split by hairlines: the gap shows the list's background between cells. */
-.rw-app .home-route-list,
-.rw-app .home-format-groups {
+/* Tools */
+.rw-app .home-routes .home-blurb {
+  margin-block: 8px 24px;
+}
+.rw-app .home-tile-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 12px;
   padding: 0;
   margin: 0;
-  overflow: hidden;
   list-style: none;
-  background: var(--seam-soft);
+}
+.rw-app .home-tile-list li {
+  display: flex;
+}
+.rw-app .home-tile {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 44px;
+  padding: 14px 16px;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--plate);
   border: 1px solid var(--seam);
   border-radius: var(--r-l);
 }
-
-/* File router */
-.rw-app .home-route {
-  position: relative;
-  display: grid;
-  grid-template-areas: "file go" "title title" "body body";
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 12px;
-  align-content: start;
-  padding: 12px 16px 14px;
-  background: var(--plate);
-}
-.rw-app .home-route-split {
-  grid-template-areas: "file file" "title title" "body body" "go go";
-}
 @media (hover: hover) {
-  .rw-app .home-route:hover {
+  .rw-app .home-tile:hover {
     background: var(--plate-2);
+    border-color: var(--seam-strong);
   }
 }
-.rw-app .home-route:active {
+.rw-app .home-tile:active {
   background: var(--well);
+  border-color: var(--seam-strong);
 }
-.rw-app .home-route-file {
+.rw-app .home-tile:focus-visible {
+  outline: 2px solid var(--thread-text);
+  outline-offset: 2px;
+}
+.rw-app .home-tile-head {
   display: flex;
-  grid-area: file;
-  gap: 8px;
+  gap: 9px;
   align-items: center;
-  min-width: 0;
-  font-size: 0.84rem;
-  color: var(--thread-text);
-}
-/* The extension says which card fits a visitor's file, so a name too long
-   beside a wide translated button wraps rather than losing its end. */
-.rw-app .home-route-file code {
-  overflow-wrap: anywhere;
-}
-.rw-app .home-route h3 {
-  grid-area: title;
-  margin-top: 4px;
   font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.3;
+  font-weight: 750;
 }
-.rw-app .home-route-body {
-  grid-area: body;
-  font-size: 0.875rem;
+.rw-app .home-tile-head svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+  color: var(--thread-text);
+  stroke-width: 2.5;
+}
+.rw-app .home-tile-beta {
+  padding: 1px 7px;
+  font-size: 0.65rem;
+  font-weight: 650;
+  color: var(--thread-text);
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+}
+.rw-app .home-tile-body {
+  font-size: 0.84rem;
   color: var(--ink-2);
   text-wrap: pretty;
 }
-/* Lift inline guide links above `.home-route-go::after` on single-action cards. */
-.rw-app .home-route-body a {
-  position: relative;
-  z-index: 1;
-}
-.rw-app .home-routes-more {
-  margin-top: 14px;
-  font-size: 0.875rem;
-  color: var(--ink-3);
-}
-.rw-app .home-route-go {
-  grid-area: go;
-  align-self: center;
-}
-/* The button's hit area covers the whole card. */
-.rw-app .home-route-go::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-}
-/* A choice card has separate hit targets rather than overlapping card links. */
-.rw-app .home-route-actions {
+.rw-app .home-guides {
   display: flex;
   flex-wrap: wrap;
-  grid-area: go;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 4px 14px;
+  margin-top: 18px;
+  font-size: 0.84rem;
+  color: var(--ink-3);
 }
-.rw-app .home-route-actions .home-route-go {
-  position: relative;
-  min-height: 44px;
+.rw-app .home-guides a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.rw-app .home-routes-more {
+  margin-top: 10px;
+  font-size: 0.84rem;
+  color: var(--ink-3);
+}
+@media (pointer: coarse) {
+  .rw-app .home-guides a {
+    min-height: 44px;
+  }
 }
 
 /* Formats */
+.rw-app .home-format-groups {
+  display: grid;
+  gap: 22px;
+}
 .rw-app .home-format-group {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   align-content: start;
-  padding: 16px 18px;
-  background: var(--plate);
 }
 .rw-app .home-format-group h3 {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 700;
+  color: var(--ink-3);
 }
-.rw-app .home-format-group p {
+.rw-app .home-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.rw-app .home-chips li {
+  padding: 5px 11px;
   font-family: var(--mono);
-  font-size: 0.78rem;
-  line-height: 1.85;
-  color: var(--ink-2);
-  word-spacing: 0.3em;
+  font-size: 0.84rem;
+  background: var(--plate);
+  border: 1px solid var(--seam);
+  border-radius: 7px;
+}
+.rw-app .home-format-note {
+  font-size: 0.84rem;
+  color: var(--ink-3);
 }
 
 /* Privacy */
+.rw-app .home-trust h2 {
+  max-width: 16em;
+  font-size: clamp(1.875rem, 4vw, 2.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+.rw-app .home-trust .home-blurb {
+  margin-top: 10px;
+  font-size: 1.0625rem;
+}
 .rw-app .home-trust-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
   padding: 0;
-  margin: 0;
+  margin: 32px 0 0;
   list-style: none;
 }
 .rw-app .home-trust-list li {
   display: grid;
-  gap: 4px;
+  gap: 8px;
   align-content: start;
-  padding-block: 14px;
-  border-top: 1px solid var(--seam-soft);
+  padding: 22px;
+  background: var(--plate);
+  border: 1px solid var(--seam);
+  border-radius: var(--r-l);
 }
-.rw-app .home-trust-list li:first-child {
-  padding-top: 0;
-  border-top: 0;
+.rw-app .home-trust-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  color: var(--thread-text);
+  background: color-mix(in srgb, var(--thread) 16%, var(--plate));
+  border-radius: var(--r-m);
+}
+.rw-app .home-trust-icon svg {
+  width: 22px;
+  height: 22px;
 }
 .rw-app .home-trust-list h3 {
-  font-size: 0.9375rem;
-  font-weight: 700;
+  font-size: 1.125rem;
+  font-weight: 750;
 }
 .rw-app .home-trust-list p {
-  font-size: 0.875rem;
+  font-size: 0.9rem;
   color: var(--ink-2);
   text-wrap: pretty;
 }
@@ -524,6 +672,10 @@
   gap: 10px;
   align-content: start;
   min-width: 0;
+  padding: 14px;
+  background: var(--plate);
+  border: 1px solid var(--seam);
+  border-radius: var(--r-l);
 }
 .rw-app .home-install-methods {
   justify-self: start;
@@ -654,74 +806,30 @@
   color: var(--ink-2);
 }
 
-@container home-page (min-width: 600px) {
-  .rw-app .home-hero h1 {
-    font-size: 42px;
+/* Phone: the drop area collapses to one compact dashed box with a full-width button. */
+@container home-page (max-width: 600px) {
+  .rw-app .home-drop {
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
   }
-  /* Wider screens can take a drag, so the picker becomes a drop area. */
   .rw-app .home-main-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 16px;
-    align-items: center;
-    padding: 14px;
-    background: color-mix(in oklab, var(--well) 70%, transparent);
-    border: 1.5px dashed var(--seam-strong);
-    border-radius: var(--r-m);
+    gap: 4px;
+    padding: 14px 14px 4px;
   }
+  .rw-app .home-drop-icon,
   .rw-app .home-drop-hint {
-    display: inline;
+    display: none;
   }
-  .rw-app .home-practice {
-    flex-basis: 100%;
-    min-height: 0;
-    padding-top: 12px;
-    border-top: 1px solid var(--seam-soft);
-  }
-  .rw-app .home-route-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .rw-app .home-format-groups {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .rw-app .home-trust-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 28px;
-  }
-  .rw-app .home-trust-list li,
-  .rw-app .home-trust-list li:first-child {
-    padding-top: 14px;
-    border-top: 2px solid var(--seam);
-  }
-}
-@container home-page (min-width: 760px) {
-  .rw-app .home-hero {
-    grid-template-areas: "copy loom";
-    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-    gap: 0 56px;
-    align-items: center;
-    padding-block: 40px 56px;
-  }
-  .rw-app .home-hero h1 {
-    font-size: clamp(36px, 4.6cqi, 52px);
-    line-height: 1.02;
-  }
-  .rw-app .home-lede {
-    font-size: 1.0625rem;
+  .rw-app .home-pick {
+    width: 100%;
   }
 }
 @container home-page (min-width: 900px) {
-  .rw-app .home-section {
-    padding-block: 44px;
-  }
   .rw-app .home-rail {
-    grid-template-columns: 250px minmax(0, 1fr);
-    gap: 48px;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 40px;
     align-items: start;
-  }
-}
-@container home-page (min-width: 1100px) {
-  .rw-app .home-route-list {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

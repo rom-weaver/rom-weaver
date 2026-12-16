@@ -567,11 +567,14 @@ const expectClickableLink = (link) => {
 test("disc conversion and extraction have independent hit targets on mobile", async () => {
   await page.viewport(390, 844);
   mountWebappRoot({ initialView: "home" });
-  await expect.poll(() => document.querySelector(".home-route-actions")).toBeTruthy();
-  const actions = document.querySelector(".home-route-actions");
-  const links = Array.from(actions.querySelectorAll("a"));
-  expect(links.map((link) => link.textContent)).toEqual(["Compress", "Extract files"]);
-  expect(links.map((link) => new URL(link.href).pathname)).toEqual(["/compress-files", "/extract-files"]);
+  await expect.poll(() => document.querySelector('.home-tile[href="/compress-files"]')).toBeTruthy();
+  const links = ["/compress-files", "/extract-files"].map((href) =>
+    document.querySelector(`.home-tile[href="${href}"]`),
+  );
+  expect(links.map((link) => link.querySelector(".home-tile-head").textContent)).toEqual([
+    "Compress a disc image",
+    "Extract files",
+  ]);
   for (const link of links) {
     link.scrollIntoView({ block: "center" });
     expectClickableLink(link);
