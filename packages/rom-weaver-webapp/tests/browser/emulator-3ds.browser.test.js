@@ -49,12 +49,17 @@ const captureCoreLog = (player) => {
   };
 };
 
-/** RetroArch repeats this every frame while the player has no size, which would bury the core's lines. */
-const LOG_NOISE = /Could not get screen dimensions/;
-const LOG_SIGNAL = /libretro|SET_MESSAGE|Loader|Azahar|Filesystem|Service_FS|Frontend|error|fail|critical|encrypt/i;
+/**
+ * RetroArch repeats the screen-size line every frame while the player has no
+ * size, and Azahar lists its whole save folder at start, so both would bury
+ * the lines that say why a game did not load.
+ */
+const LOG_NOISE = /Could not get screen dimensions|\[DIR\]|\/data\/saves\//;
+const LOG_SIGNAL =
+  /libretro|SET_MESSAGE|Loader|Filesystem|Service_FS|Frontend|<(Error|Critical|Warning)>|error|fail|critical|encrypt/i;
 
 const coreErrors = () =>
-  [...new Set(coreLog.filter((line) => LOG_SIGNAL.test(line) && !LOG_NOISE.test(line)))].slice(-25).join("\n");
+  [...new Set(coreLog.filter((line) => LOG_SIGNAL.test(line) && !LOG_NOISE.test(line)))].slice(-40).join("\n");
 
 const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 
@@ -120,3 +125,36 @@ test("Test ROM stops an encrypted 3DS game with a message instead of a black scr
   selectFileInputs(document.getElementById("emulator-test-file-input"), [new File([bytes], "Encrypted.3ds")]);
   await expect.poll(playerState, { interval: 250, timeout: BOOT_TIMEOUT_MS }).toMatch(/^failed: .*encrypted/s);
 });
+
+/** The URLs that EmulatorJS keeps in its IndexedDB download cache. */
+const cachedEmulatorUrls = () =>
+  new Promise((resolve, reject) => {
+    const request = indexedDB.open("EmulatorJS-Cache");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("cache")) {
+        db.close();
+        resolve([]);
+        return;
+      }
+      const all = db.transaction("cache", "readonly").objectStore("cache").getAll();
+      all.onerror = () => reject(all.error);
+      all.onsuccess = () => {
+        db.close();
+        resolve(all.result.map((item) => item?.url).filter(Boolean));
+      };
+    };
+  });
+
+test(
+  "Test ROM keeps the Azahar core in the browser cache so the next game skips the download",
+  async () => {
+    render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+    selectFileInputs(document.getElementById("emulator-test-file-input"), [await fixtures["3ds"]()]);
+    await expect.poll(playerState, { interval: 250, timeout: BOOT_TIMEOUT_MS }).toMatch(/^(running|failed: .*)$/s);
+    expect(playerState()).toBe("running");
+    expect(await cachedEmulatorUrls()).toContainEqual(expect.stringMatching(/\/cores\/azahar-thread-wasm\.data\?v=/));
+  },
+  BOOT_TIMEOUT_MS + 30_000,
+);
