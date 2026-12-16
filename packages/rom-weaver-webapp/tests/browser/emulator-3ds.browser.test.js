@@ -8,7 +8,11 @@ import { RomWeaverSettingsProvider } from "../../src/public/react/settings-conte
 import { build3dsCciTestProgram, build3dsxTestProgram } from "./emulator-3ds-fixture.js";
 import { selectFileInputs } from "./patcher-test-shared.js";
 
+/** What the core printed, so a failure says why Azahar did not load the game. */
+const coreLog = [];
+
 afterEach(() => {
+  coreLog.length = 0;
   cleanup();
   for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
 });
@@ -30,6 +34,27 @@ const azaharLoadedGame = (emulator) => {
   }
 };
 
+/**
+ * EmulatorJS prints the core's output, and starts RetroArch verbose, only in
+ * debug mode; turn it on before the game starts and keep the lines.
+ */
+const captureCoreLog = (player) => {
+  if (!player?.EJS_emulator || player.__romWeaverTestCoreLog) return;
+  player.__romWeaverTestCoreLog = true;
+  player.EJS_emulator.debug = true;
+  const log = player.console.log.bind(player.console);
+  player.console.log = (...args) => {
+    coreLog.push(args.map(String).join(" "));
+    log(...args);
+  };
+};
+
+const coreErrors = () =>
+  coreLog
+    .filter((line) => /SET_MESSAGE|error|fail|critical|encrypt|loader/i.test(line))
+    .slice(-12)
+    .join("\n");
+
 const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 
 /**
@@ -41,13 +66,15 @@ const playerState = () => {
   const alert = screen.queryByRole("alert")?.textContent;
   if (alert) return `failed: ${alert}`;
   const player = currentPlayer();
+  captureCoreLog(player);
   const emulator = player?.EJS_emulator;
   const text = player?.document.querySelector(".ejs_loading_text")?.textContent?.trim() || "";
   if (emulator?.failedToStart) return `failed: ${text}`;
   if (!player?.__romWeaverGameStarted) return `loading: ${text}`;
   const frames = emulator.gameManager?.getFrameNum?.() ?? 0;
   if (frames <= RUNNING_FRAMES) return `started: ${frames} frames`;
-  return azaharLoadedGame(emulator) ? "running" : "failed: Azahar ran frames but did not load the game";
+  if (azaharLoadedGame(emulator)) return "running";
+  return `failed: Azahar ran frames but has no game state. Core log:\n${coreErrors()}`;
 };
 
 const compressZ3ds = async (source, outputName) => {
