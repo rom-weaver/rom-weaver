@@ -49,11 +49,12 @@ const captureCoreLog = (player) => {
   };
 };
 
+/** RetroArch repeats this every frame while the player has no size, which would bury the core's lines. */
+const LOG_NOISE = /Could not get screen dimensions/;
+const LOG_SIGNAL = /libretro|SET_MESSAGE|Loader|Azahar|Filesystem|Service_FS|Frontend|error|fail|critical|encrypt/i;
+
 const coreErrors = () =>
-  coreLog
-    .filter((line) => /SET_MESSAGE|error|fail|critical|encrypt|loader/i.test(line))
-    .slice(-12)
-    .join("\n");
+  [...new Set(coreLog.filter((line) => LOG_SIGNAL.test(line) && !LOG_NOISE.test(line)))].slice(-25).join("\n");
 
 const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 
