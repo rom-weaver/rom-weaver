@@ -46,6 +46,7 @@ import {
   createRuntimeOutputFromVfs,
   getRuntimeOutputStorage,
   readRuntimeOutputBlob,
+  readRuntimeOutputFile,
 } from "../../storage/vfs/runtime-output.ts";
 import type {
   RuntimePublicOutputAdapter,
@@ -145,6 +146,7 @@ const getBrowserDestinationFileName = (destination: unknown) => {
 
 const createBrowserPublicOutputAdapter = (): RuntimePublicOutputAdapter => ({
   getBlob: (output) => readRuntimeOutputBlob(output),
+  getFile: (output) => readRuntimeOutputFile(output),
   getSize: (output) => output.size,
   getStorage: (output) => getRuntimeOutputStorage(output),
   saveAs: async (output, destination) => {

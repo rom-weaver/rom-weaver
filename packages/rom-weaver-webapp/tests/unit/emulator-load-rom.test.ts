@@ -9,6 +9,7 @@ import {
 
 const workflowMocks = vi.hoisted(() => ({
   getIngestOutputBlob: vi.fn(async (_output: { fileName: string }) => new Blob(["game"])),
+  getIngestOutputFile: vi.fn(async (_output: { fileName: string }) => new Blob(["stored game"])),
   ingestRom: vi.fn(),
   outputDispose: vi.fn(async () => undefined),
   probeRom: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("../../src/platform/browser/browser-api.ts", () => ({
     dispose = workflowMocks.checksumDispose;
   },
   getIngestOutputBlob: workflowMocks.getIngestOutputBlob,
+  getIngestOutputFile: workflowMocks.getIngestOutputFile,
   ingestRom: workflowMocks.ingestRom,
   probeRom: workflowMocks.probeRom,
   prepareEmulatorPbp: workflowMocks.prepareEmulatorPbp,
@@ -42,6 +44,7 @@ const output = (fileName: string): ArchiveOutput => ({ fileName }) as ArchiveOut
 
 beforeEach(() => {
   workflowMocks.getIngestOutputBlob.mockClear();
+  workflowMocks.getIngestOutputFile.mockClear();
   workflowMocks.ingestRom.mockReset();
   workflowMocks.outputDispose.mockClear();
   workflowMocks.probeRom.mockReset();
@@ -92,6 +95,19 @@ it("forwards archive extraction progress and releases the workflow", async () =>
   );
   expect(loaded.fileName).toBe("game.nes");
   expect(loaded.checksum).toBe("a".repeat(40));
+  // The player reads the stored member, so its output stays until the game is released.
+  expect(workflowMocks.getIngestOutputFile).toHaveBeenCalledOnce();
+  expect(workflowMocks.getIngestOutputBlob).not.toHaveBeenCalled();
+  expect(await loaded.blob.text()).toBe("stored game");
+  expect(workflowMocks.outputDispose).not.toHaveBeenCalled();
+  await loaded.release?.();
+  await loaded.release?.();
+  expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+});
+
+it("releases the stored member when the load fails after extraction", async () => {
+  workflowMocks.getIngestOutputFile.mockRejectedValueOnce(new Error("snapshot failed"));
+  await expect(loadEmulatorRom(new Blob(["archive"]), "games.zip")).rejects.toThrow("snapshot failed");
   expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
 });
 
@@ -531,7 +547,11 @@ it("leaves archive ROM selection interactive and uses the first returned ROM", a
   });
   const loaded = await loadEmulatorRom(new Blob(["archive"]), "Games.zip");
   expect(loaded.fileName).toBe("First.nes");
-  expect(workflowMocks.getIngestOutputBlob).toHaveBeenCalledOnce();
-  expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+  expect(workflowMocks.getIngestOutputFile).toHaveBeenCalledOnce();
+  expect(workflowMocks.getIngestOutputFile).toHaveBeenCalledWith(expect.objectContaining({ fileName: "First.nes" }));
+  // Only the chosen ROM's output stays for the player; the rest go right away.
   expect(disposeOther).toHaveBeenCalledOnce();
+  expect(workflowMocks.outputDispose).not.toHaveBeenCalled();
+  await loaded.release?.();
+  expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
 });

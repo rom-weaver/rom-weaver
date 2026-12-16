@@ -9,6 +9,7 @@ type PublicOutput<TDestination> = {
   size?: number;
   storage: "blob" | "opfs" | "file";
   getBlob?: () => Promise<Blob>;
+  getFile?: () => Promise<Blob>;
   prepareDownload?: () => Promise<void>;
   saveAs: (destination?: TDestination) => Promise<void>;
   dispose: () => Promise<void>;
@@ -87,6 +88,9 @@ const wrapPublicOutput = <TDestination>(
     },
     fileName: output.fileName,
     getBlob: canUseBlob() ? () => runtime.publicOutput.getBlob(output) : undefined,
+    ...(canUseBlob() && runtime.publicOutput.getFile
+      ? { getFile: () => runtime.publicOutput.getFile?.(output) ?? runtime.publicOutput.getBlob(output) }
+      : {}),
     id: `output-${index}-${output.fileName}`,
     prepareDownload: output.prepareDownload,
     saveAs: async (destination?: TDestination) => {

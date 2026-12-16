@@ -439,6 +439,7 @@ const runPostApplyActions = async ({
         fileName: renameRomToOutput(outputFileName, loaded.fileName),
         id: playableOutput.id || `apply-${fileName}`,
         platform,
+        ...(loaded.release ? { releaseRom: loaded.release } : {}),
         sizeBytes: loaded.blob.size,
         ...(loaded.expandedSizeBytes === undefined ? {} : { expandedSizeBytes: loaded.expandedSizeBytes }),
         source: "apply",

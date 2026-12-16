@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   cleanup: vi.fn(),
   extract: vi.fn(),
   readBlob: vi.fn(),
+  remove: vi.fn(),
   run: vi.fn(),
   stage: vi.fn(),
   stagedCleanup: vi.fn(),
@@ -29,8 +30,10 @@ vi.mock("../../src/lib/runtime/wasm-compression-commands.ts", () => ({
 }));
 vi.mock("../../src/lib/runtime/wasm-checksum-command.ts", () => ({ invokeRomWeaverChecksumWorker: state.checksum }));
 vi.mock("../../src/workers/rom-weaver/rom-weaver-runner.ts", () => ({ runRomWeaverJson: state.run }));
-vi.mock("../../src/storage/vfs/runtime-output.ts", () => ({ readRuntimeOutputBlob: state.readBlob }));
-vi.mock("../../src/platform/browser/workflow-runtime-vfs-cleanup.ts", () => ({ browserVfs: { stat: state.stat } }));
+vi.mock("../../src/storage/vfs/runtime-output.ts", () => ({ readRuntimeOutputFile: state.readBlob }));
+vi.mock("../../src/platform/browser/workflow-runtime-vfs-cleanup.ts", () => ({
+  browserVfs: { remove: state.remove, stat: state.stat },
+}));
 
 const workerIo = { stageSource: state.stage } as unknown as RuntimeWorkerIo;
 const disc = { discId: "SLUS00001", iso: buildPbpDiscBytes(32, 7) };
@@ -55,6 +58,7 @@ beforeEach(() => {
   state.run.mockResolvedValue({ ok: true, exitCode: 0, events: [] });
   state.stat.mockResolvedValue({ size: 3 });
   state.readBlob.mockResolvedValue(new Blob(["zip"]));
+  state.remove.mockResolvedValue(undefined);
 });
 
 describe("stored-block PBP emulator preparation", () => {
@@ -77,6 +81,7 @@ describe("stored-block PBP emulator preparation", () => {
       blob: await state.readBlob.mock.results[0]?.value,
       checksum: "a".repeat(40),
       expandedSizeBytes: count * (disc.iso.length + 100),
+      release: expect.any(Function),
     });
     expect(state.stage).toHaveBeenCalledWith(expect.objectContaining({ fallbackFileName: "game.pbp" }));
     expect(state.extract).toHaveBeenCalledWith(
@@ -112,8 +117,12 @@ describe("stored-block PBP emulator preparation", () => {
       expect.objectContaining({ path: `/work/operations/pbp-1/${"a".repeat(40)}.zip`, size: 3 }),
       signal,
     );
-    expect(state.cleanup).toHaveBeenCalledExactlyOnceWith("/work/operations/pbp-1");
+    // The player reads the playlist archive from storage, so only the extracted discs go before release.
+    expect(state.remove.mock.calls.map(([path]) => path)).toEqual(files.map((entry) => entry.filePath));
+    expect(state.cleanup).not.toHaveBeenCalled();
     expect(state.stagedCleanup).toHaveBeenCalledOnce();
+    await result.release();
+    expect(state.cleanup).toHaveBeenCalledExactlyOnceWith("/work/operations/pbp-1");
   });
 
   it("refuses a partial disc set before packaging and cleans its files", async () => {
@@ -212,10 +221,11 @@ describe("stored-block PBP emulator preparation", () => {
   });
 
   it("keeps concurrent preparations in separate operation scopes", async () => {
-    await Promise.all([
+    const results = await Promise.all([
       preparePbpEmulatorBundle(workerIo, source(), "A.pbp", 2),
       preparePbpEmulatorBundle(workerIo, source(), "B.pbp", 2),
     ]);
+    await Promise.all(results.map((result) => result.release()));
     expect(state.cleanup.mock.calls.map(([path]) => path).sort((left, right) => left.localeCompare(right))).toEqual([
       "/work/operations/pbp-1",
       "/work/operations/pbp-2",

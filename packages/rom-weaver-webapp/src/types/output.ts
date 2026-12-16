@@ -21,6 +21,8 @@ type PublicOutput<TDestination> = {
   dispose: () => Promise<void>;
   fileName: string;
   getBlob?: () => Promise<Blob>;
+  /** A disk-backed view of the output without an in-memory copy. Readable only until `dispose`. */
+  getFile?: () => Promise<Blob>;
   id: string;
   /** Pre-resolves whatever `saveAs` needs (e.g. the OPFS File snapshot) so a later
    * user-gesture download reaches `navigator.share` before the tap's activation expires. */

@@ -49,7 +49,7 @@ import {
   useGuidedSampleStart,
 } from "./components/ds/sample-tutorial.tsx";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
-import { loadEmulatorRom } from "./components/emulator-load-rom.ts";
+import { type LoadedEmulatorRom, loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 import {
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
@@ -495,6 +495,9 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           stage: "decompress",
         }),
       );
+      // A loaded ROM can read from a stored file; whatever path skips the session entry frees it.
+      let loadedRom: LoadedEmulatorRom | undefined;
+      let adopted = false;
       try {
         releaseLargeEntries();
         const loaded = await loadEmulatorRom(file, file.name, {
@@ -509,6 +512,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           },
           signal: abortController.signal,
         });
+        loadedRom = loaded;
         if (abortController.signal.aborted || loadAbortControllerRef.current !== abortController) return false;
         if (loaded.blob.size === 0) {
           if (currentGameId) disposeEntry(currentGameId);
@@ -542,6 +546,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           id: createLocalEntryId(loaded.fileName),
           platform: loaded.platform,
           ...(core === "snes" && msu1Files?.length ? { pendingMsu1Files: msu1Files } : {}),
+          ...(loaded.release ? { releaseRom: loaded.release } : {}),
           sizeBytes: loaded.blob.size,
           ...(loaded.expandedSizeBytes === undefined ? {} : { expandedSizeBytes: loaded.expandedSizeBytes }),
           source: "local" as const,
@@ -591,6 +596,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         if (prepareAudio) prepareEmulatorAudioContext(identity.gameName);
         const previewBytes =
           droppedOutcome === "preview" ? droppedBytes : matched?.platform ? matched.bytes : undefined;
+        adopted = true;
         addEntry({ ...entry, ...(droppedBytes || previewBytes ? { savePreviewRevision: 1 } : {}) });
         // Replacing the current game with the same ROM clears that ROM's preview, so it is set after addEntry.
         if (previewBytes) setEmulatorSavePreview(identity.saveId, previewBytes);
@@ -618,6 +624,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         });
         return false;
       } finally {
+        if (!adopted) releaseLoadedEmulatorRom(loadedRom);
         if (loadAbortControllerRef.current === abortController) {
           loadAbortControllerRef.current = null;
           setLoadProgress(null);
