@@ -306,7 +306,10 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     result.webapp = false;
     result.wasm_runtime = false;
     if (
-      /^\.github\/workflows\/(?:ci|coverage|emulator-runtime)\.yml$/.test(path) ||
+      // Not `emulator-runtime.yml`: only the `emulator-runtime` job calls it (and the
+      // release, whose pull request selects everything), so it selects that job and
+      // repo lint rather than every stack.
+      /^\.github\/workflows\/(?:ci|coverage)\.yml$/.test(path) ||
       /^\.github\/actions\/(?:setup-build-env|cargo-profile-hash|wasm-cache|webapp-build-cache)\//.test(path) ||
       path.startsWith(".cargo/") ||
       path === ".config/lefthook.yml" ||
