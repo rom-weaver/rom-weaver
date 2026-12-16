@@ -229,10 +229,12 @@ jobs:
           WEBAPP_ARM64: ${{ steps.classify.outputs.docker_webapp_arm64 }}
         run: node scripts/ci/docker-matrix.mjs
 
+      # The nightly can select the webapp for WebKit E2E; it deploys nothing.
       - name: Resolve channels
         id: plan
         continue-on-error: true
         if: >-
+          github.event_name != 'schedule' &&
           (github.ref_type == 'tag' ||
           (github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_channel != 'none') ||
           steps.classify.outputs.webapp == 'true' ||

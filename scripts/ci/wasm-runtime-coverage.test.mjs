@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { classifyChanges } from "./classify-changes.mjs";
+import { classifyChanges, scheduledSelection } from "./classify-changes.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 // Mirrors `test.include` in packages/rom-weaver-webapp/vitest.wasm.browser.config.mjs.
@@ -141,19 +141,22 @@ test("every crate file the webapp unit suite reads selects the webapp", () => {
   );
 });
 
-// A pull request runs WebKit E2E only for WebKit-specific inputs, so the push to
-// `main` is where every other file the E2E run reads gets WebKit coverage.
-test("every file the WebKit E2E run reads selects webapp-webkit-e2e on main", () => {
+// A pull request runs WebKit E2E only for WebKit-specific inputs and a push to
+// `main` never does, so the nightly is where every other file the E2E run reads
+// gets WebKit coverage.
+test("every file the WebKit E2E run reads selects webapp-webkit-e2e in the nightly", () => {
   const reachable = importClosure(WEBKIT_E2E_ENTRIES);
   assert.ok(
     reachable.includes("packages/rom-weaver-webapp/tests/wasm/stored-zip-fixture.mjs"),
     "the walk should follow the E2E runner's imports into tests/",
   );
-  const skipped = reachable.filter((path) => classifyChanges([path], false, "push").webkit_e2e !== true);
+  const skipped = reachable.filter(
+    (path) => scheduledSelection(classifyChanges([path], false, "schedule")).webkit_e2e !== true,
+  );
   assert.deepEqual(
     skipped,
     [],
-    "a push to main that changes only these skips webapp-webkit-e2e although the E2E run reads them; " +
+    "a nightly that follows only these changes skips webapp-webkit-e2e although the E2E run reads them; " +
       "check webapp_browser in scripts/ci/classify-changes.mjs",
   );
 });
