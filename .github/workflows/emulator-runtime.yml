@@ -455,16 +455,32 @@ jobs:
           --source-dir target/emulator-build/src
 
       - name: Test emulator installation
+        if: runner.os != 'Windows'
         run: >-
           cargo test --locked -p rom-weaver-cli --no-default-features
           ${{ matrix.cargo-target && format('--target {0}', matrix.cargo-target) }}
           --lib emulator_runtime
 
+      # Same VsDevCmd environment as "Build Windows integration CLI". The cc
+      # build scripts rerun when VCINSTALLDIR, INCLUDE or LIB change, so a
+      # plain Git Bash step recompiled every -sys crate (OpenSSL, aws-lc,
+      # zstd, lzma...) a second time, about 11 minutes, and left target/ in
+      # that state for the next run's cache to rebuild once more.
+      - name: Test emulator installation (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VSINSTALL=%%i"
+          call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
+          cargo test --locked -p rom-weaver-cli --no-default-features --lib emulator_runtime
+
       - name: Test Windows process cleanup
         if: runner.os == 'Windows'
-        run: >-
-          cargo test --locked -p rom-weaver-cli --no-default-features
-          --lib rom_test
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VSINSTALL=%%i"
+          call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
+          cargo test --locked -p rom-weaver-cli --no-default-features --lib rom_test
 
       # The release checks this commit's tree and the archives' attestations, which name it, before
       # it reuses them. Only the release pull request's upload carries it.

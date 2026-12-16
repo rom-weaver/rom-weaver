@@ -1,6 +1,6 @@
 import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
 import { useState, useSyncExternalStore } from "react";
-import { Check, Copy, Download, Server, Terminal } from "lucide-react";
+import { Check, Copy, Download, Server, Terminal, Upload } from "lucide-react";
 import { useClipboardCopy } from "../../public/react/components/ds/use-clipboard-copy.ts";
 import { HomeLoom } from "./home-loom.tsx";
 import { HomeAbout, HomeFaq, HomeFormats, HomeRoutes, HomeTrust } from "./home-sections.tsx";
@@ -55,6 +55,8 @@ const INSTALL_METHODS: readonly InstallMethod[] = [
   },
   { command: "npm install --global rom-weaver", id: "npm", name: "npm", slug: "npm", tab: "npm" },
 ];
+
+const HOME_FACTS = ["ui.home.factNoUpload", "ui.home.factOffline", "ui.home.factNoTelemetry"] as const;
 
 type NavigatorWithPlatformHint = Navigator & { userAgentData?: { platform?: string } };
 
@@ -165,51 +167,62 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
 
   return (
     <section aria-labelledby="home-title" className="home-page" id="panel-home">
-      <div className="home-wrap home-hero">
-        <h1 id="home-title">
-          {localizer.message("ui.home.title")} {localizer.message("ui.home.titleEmphasis")}
-        </h1>
-        <div className="home-hero-copy">
+      <div className="home-hero">
+        <div className="home-wrap home-hero-inner">
+          <p className="home-eyebrow">{localizer.message("ui.home.eyebrow")}</p>
+          <h1 id="home-title">
+            {localizer.message("ui.home.title")} <span>{localizer.message("ui.home.titleEmphasis")}</span>
+          </h1>
           <p className="home-lede">{localizer.message("ui.home.lede")}</p>
           {/* Drops anywhere on the page reach the shell's page-level handler, so this area only
               needs the picker; it is not a `.drop`, which the shell leaves to the zone. */}
-          <div className="home-main-actions">
-            <label className="btn primary lg home-pick">
-              {localizer.message("ui.drop.homeChoose")}
-              <input
-                className="sr-only"
-                id="home-file-input"
-                multiple
-                onChange={(event) => {
-                  const files = Array.from(event.currentTarget.files ?? []);
-                  event.currentTarget.value = "";
-                  if (files.length) trackSelectionDelivery(event.nativeEvent, onFiles?.(files));
-                }}
-                type="file"
-              />
-            </label>
-            <span className="home-drop-hint">{localizer.message("ui.drop.homeDrop")}</span>
-            <p className="home-practice">
-              {localizer.message("ui.home.practicePrompt")}{" "}
-              <a href={resolveGuidedSampleHref(baseUrl, "apply")}>{localizer.message("ui.home.tryLink")}</a>
-            </p>
+          <div className="home-drop">
+            <div className="home-main-actions">
+              <Upload aria-hidden="true" className="home-drop-icon" />
+              <label className="btn primary lg home-pick">
+                {localizer.message("ui.drop.homeChoose")}
+                <input
+                  className="sr-only"
+                  id="home-file-input"
+                  multiple
+                  onChange={(event) => {
+                    const files = Array.from(event.currentTarget.files ?? []);
+                    event.currentTarget.value = "";
+                    if (files.length) trackSelectionDelivery(event.nativeEvent, onFiles?.(files));
+                  }}
+                  type="file"
+                />
+              </label>
+              <span className="home-drop-hint">{localizer.message("ui.drop.homeDrop")}</span>
+              <p className="home-practice">
+                {localizer.message("ui.home.practicePrompt")}{" "}
+                <a href={resolveGuidedSampleHref(baseUrl, "apply")}>{localizer.message("ui.home.tryLink")}</a>
+              </p>
+            </div>
           </div>
+          <p className="home-also">
+            {localizer.message("ui.home.alsoMore")}{" "}
+            <a href="#home-routes">{localizer.message("ui.home.seeEveryTool")}</a>
+          </p>
           <ul className="home-facts">
-            <li>{localizer.message("ui.home.factNoUpload")}</li>
-            <li>{localizer.message("ui.home.factOffline")}</li>
-            <li>{localizer.message("ui.home.factNoTelemetry")}</li>
+            {HOME_FACTS.map((fact) => (
+              <li key={fact}>
+                <Check aria-hidden="true" />
+                {localizer.message(fact)}
+              </li>
+            ))}
           </ul>
+          <HomeLoom />
         </div>
-        <HomeLoom />
       </div>
 
       <HomeRoutes featuresHref={`${route("docs")}/features`} route={route} />
       <HomeAbout />
-      <HomeFormats docsHref={`${route("docs")}/supported-formats`} />
       <HomeTrust
         offlineHref={`${route("docs")}/browser-settings#prepare-for-offline-use`}
         selfHostingHref={`${route("docs")}/self-hosting`}
       />
+      <HomeFormats docsHref={`${route("docs")}/supported-formats`} />
       <HomeCli route={route} />
       <HomeFaq faqHref={`${route("docs")}/faq`} />
     </section>
