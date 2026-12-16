@@ -691,10 +691,10 @@ test("main pushes keep the full matrix but leave full native coverage and nightl
   }
 });
 
-test("the nightly keeps only the Rust and emulator runtime selection", () => {
+test("the nightly keeps only the Rust, emulator runtime, and WebKit selection", () => {
   const everything = classifyChanges([], true, "schedule");
   const nightly = scheduledSelection(everything);
-  const kept = new Set(["rust", "rust_lint", "fuzz", "emulator_runtime"]);
+  const kept = new Set(["rust", "rust_lint", "fuzz", "emulator_runtime", "webapp", "webkit_e2e"]);
   for (const key of kept) assert.equal(nightly[key], true, key);
   for (const [key, value] of Object.entries(nightly))
     if (!kept.has(key)) assert.equal(value, false, key);
@@ -703,6 +703,18 @@ test("the nightly keeps only the Rust and emulator runtime selection", () => {
   );
   assert.equal(docsOnly.rust, false);
   assert.equal(docsOnly.fuzz, false);
+  assert.equal(docsOnly.webapp, false);
+  assert.equal(docsOnly.webkit_e2e, false);
+  // Main pushes skip WebKit E2E, so the nightly runs it for any webapp change,
+  // with the webapp flag that makes the `wasm` job build the bundle it reads.
+  const webappOnly = scheduledSelection(
+    classifyChanges(["packages/rom-weaver-webapp/src/webapp/docs-routing.mjs"], false, "schedule"),
+  );
+  assert.equal(webappOnly.webkit_e2e, true);
+  assert.equal(webappOnly.webapp, true);
+  assert.equal(webappOnly.webapp_browser, false);
+  assert.equal(webappOnly.lighthouse, false);
+  assert.equal(webappOnly.rust, false);
   // A change that selects Rust also selects the fuzz build, because the nightly
   // can be the run that saves the rust-lint cargo cache.
   const rustOnly = scheduledSelection(
@@ -805,9 +817,11 @@ test("a pull request runs WebKit E2E only for WebKit-specific webapp changes", (
     const result = classifyFor("pull_request", path);
     assert.equal(result.webapp_browser, "true", path);
     assert.equal(result.webkit_e2e, "false", path);
-    // Main pushes, manual runs, and an absent event keep WebKit for the same change.
-    for (const eventName of ["push", "workflow_dispatch", undefined])
+    // The nightly, manual runs, and an absent event keep WebKit for the same change.
+    for (const eventName of ["schedule", "workflow_dispatch", undefined])
       assert.equal(classifyFor(eventName, path).webkit_e2e, "true", `${eventName} ${path}`);
+    // A push to main leaves it to the nightly.
+    assert.equal(classifyFor("push", path).webkit_e2e, "false", `push ${path}`);
   }
   // The OPFS runtime, browser storage, the WebKit shim, the E2E runner, and the
   // Playwright pin bring WebKit back on a pull request.

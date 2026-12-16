@@ -209,7 +209,7 @@ const EMPTY = {
   // Markdown keeps the static checks and Chromium E2E.
   webapp_browser: false,
   // `webapp-webkit-e2e`, on the scarce macOS runners: `webapp_browser` minus
-  // pull requests that change only Vitest-only inputs.
+  // pushes to main and pull requests that change no WebKit-specific input.
   webkit_e2e: false,
   // The `webapp-lighthouse` job. Every event but a pull request
   // audits; a pull request audits when a bundle input changed.
@@ -287,7 +287,10 @@ export function changedPathsBetween(base, head, cwd) {
 export function classifyChanges(paths, all = false, eventName = undefined, headRef = undefined) {
   const result = { ...EMPTY };
   if (all || isReleasePullRequest(eventName, headRef)) {
-    return Object.fromEntries(Object.keys(result).map((key) => [key, true]));
+    const everything = Object.fromEntries(Object.keys(result).map((key) => [key, true]));
+    // A push to main leaves WebKit E2E to the nightly (see `webkit_e2e` below).
+    if (eventName === "push") everything.webkit_e2e = false;
+    return everything;
   }
 
   // `browserInput`: a path other than published guide Markdown or a shared case
@@ -518,7 +521,13 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
   result.webapp_browser =
     result.webapp &&
     (eventName !== "pull_request" || browserInput || result.wasm_runtime || result.full);
-  result.webkit_e2e = result.webapp_browser && (eventName !== "pull_request" || webkitInput || result.full);
+  // A push to main never runs it: main pushes queue one at a time, so a WebKit
+  // leg waiting for one of the 5 macOS runners held every later push behind it.
+  // The nightly runs it for any webapp change since the last green nightly.
+  result.webkit_e2e =
+    eventName !== "push" &&
+    result.webapp_browser &&
+    (eventName !== "pull_request" || webkitInput || result.full);
 
   // Only a pull request narrows an image to one architecture. Every other event
   // - a push to main, whose legs feed the `nightly` manifest lists, and a
@@ -573,9 +582,12 @@ export function coverageTiers(eventName, headRef = undefined) {
   };
 }
 
-// The nightly schedule exists only to build the native targets main pushes
-// skip. It keeps the Rust selection of whatever changed since the last green
-// nightly and drops everything else: those stacks already ran on each push.
+// The nightly schedule exists to run what main pushes skip: the native targets
+// and WebKit E2E. It keeps the Rust selection and the WebKit selection of
+// whatever changed since the last green nightly and drops everything else:
+// those stacks already ran on each push. WebKit E2E reads the webapp bundle the
+// `wasm` job builds only when `webapp` is set, so a WebKit nightly also runs
+// `webapp-static` and Chromium `webapp-e2e`, at night, on free runners.
 //
 // `fuzz` follows `rust` because the nightly saves the `rust-lint` cargo cache
 // on a key miss, and that cache has to hold the fuzz workspace's target
@@ -590,6 +602,8 @@ export function scheduledSelection(result) {
     // The nightly builds from source, so toolchain drift shows up before a
     // release pull request.
     emulator_runtime: result.rust || result.emulator_runtime,
+    webapp: result.webkit_e2e,
+    webkit_e2e: result.webkit_e2e,
   };
 }
 
