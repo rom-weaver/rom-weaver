@@ -839,8 +839,10 @@ jobs:
       - name: Check the bundle staged
         run: test -f prebuilt/index.html
 
+      # Every event logs in, as `docker` does: the build below imports the
+      # webapp's per-arch buildcache, and a pull request reads it with the same
+      # read-only token. Only the main push writes.
       - name: Log in to GitHub Container Registry
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
@@ -874,9 +876,12 @@ jobs:
           arch: ${{ matrix.arch }}
           registry-owner: ${{ github.repository_owner }}
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          # `DIST=prebuilt` skips the webapp builder stages the cache holds. A
-          # pull request has not logged in to pull it with.
-          cache-from: "false"
+          # `DIST=prebuilt` skips the webapp builder stages, but the cache that
+          # `docker` writes on main still holds `web-server-build`, which does
+          # not read `DIST`. Importing it saves compiling Static Web Server
+          # from source, about five minutes a leg. This leg never writes the
+          # cache: see "A prebuilt build deliberately does not write" in
+          # docs/development/ci.md.
 
   # As with `docker-nightly` above: the legs push digests, this names them.
   docker-prebuilt-nightly:

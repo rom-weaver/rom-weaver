@@ -136,6 +136,10 @@ test("CI smokes source and prebuilt images and checks clean identify source impo
     /if: matrix.name == 'CLI' && matrix.arch == 'amd64'\n\s+run: docker build --file Dockerfile --target identify-data-verify \./u,
   );
   assert.match(prebuilt, /build-args: DIST=prebuilt\n\s+smoke-kind: webapp/u);
+  // The prebuilt leg reads the buildcache (it holds `web-server-build`) but never writes it.
+  assert.doesNotMatch(prebuilt, /cache-from: "false"/u);
+  assert.doesNotMatch(prebuilt, /cache-to:/u);
+  assert.doesNotMatch(prebuilt, /if: github.event_name == 'push'[^\n]*\n\s+uses: docker\/login-action/u);
   for (const job of [source, prebuilt]) {
     assert.match(job, /uses: actions\/setup-node@/u);
     assert.match(
