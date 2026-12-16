@@ -48,7 +48,11 @@ const renameRomToOutput = (outputFileName: string, romFileName: string) => {
 
 const isChdFileName = (fileName: string) => /\.chd$/i.test(fileName.trim());
 
-const extensionOf = (fileName: string) => fileName.trim().toLowerCase().match(/\.([^./]+)$/)?.[1] ?? "";
+const extensionOf = (fileName: string) =>
+  fileName
+    .trim()
+    .toLowerCase()
+    .match(/\.([^./]+)$/)?.[1] ?? "";
 
 /**
  * The name a Z3DS source plays under when its core reads it compressed: the

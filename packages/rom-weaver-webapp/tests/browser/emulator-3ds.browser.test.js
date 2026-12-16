@@ -63,9 +63,7 @@ test.each(Object.keys(fixtures))(
     const rom = await fixtures[extension]();
     render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
     selectFileInputs(document.getElementById("emulator-test-file-input"), [rom]);
-    await expect
-      .poll(playerState, { interval: 250, timeout: BOOT_TIMEOUT_MS })
-      .toMatch(/^(running|failed: .*)$/s);
+    await expect.poll(playerState, { interval: 250, timeout: BOOT_TIMEOUT_MS }).toMatch(/^(running|failed: .*)$/s);
     expect(playerState()).toBe("running");
   },
   BOOT_TIMEOUT_MS + 30_000,

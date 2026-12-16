@@ -96,7 +96,13 @@ const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has
 const Z3DS_DIRECT_EXTENSIONS: ReadonlySet<string> = new Set([".z3dsx", ".zcci", ".zcxi"]);
 
 const coreReadsZ3ds = (core: string | undefined, fileName: string): boolean =>
-  core === "3ds" && Z3DS_DIRECT_EXTENSIONS.has(fileName.trim().toLowerCase().match(/\.[^./]+$/)?.[0] ?? "");
+  core === "3ds" &&
+  Z3DS_DIRECT_EXTENSIONS.has(
+    fileName
+      .trim()
+      .toLowerCase()
+      .match(/\.[^./]+$/)?.[0] ?? "",
+  );
 
 const getEmulatorJsCore = (platform?: string, fileName?: string): string | undefined => {
   const extension = fileName
