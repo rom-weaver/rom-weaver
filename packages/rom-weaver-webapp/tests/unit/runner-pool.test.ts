@@ -275,25 +275,22 @@ describe("createRunnerPool trimIdle", () => {
   it("records the largest workload a runner has run", async () => {
     const tracked = createTrackedPool(4, HEAVY);
     const lease = await tracked.pool.acquire();
+    const other = await tracked.pool.acquire();
     lease.noteWorkload(HEAVY * 2);
     lease.noteWorkload(1);
     lease.release();
-    await tracked.pool.trimIdle(1, { dropHeavy: true });
+    other.release();
+    // The later small workload does not hide the earlier heavy one, so the other runner is kept.
+    await tracked.pool.trimIdle(1);
     expect(tracked.disposed).toEqual([lease.runner.id]);
   });
 
-  it("drops a lone heavy runner with dropHeavy and keeps a lone light one", async () => {
-    const heavy = createTrackedPool(4, HEAVY);
-    const [heavyId] = await releaseWithWorkloads(heavy, [HEAVY]);
-    await heavy.pool.trimIdle(1, { dropHeavy: true });
-    expect(heavy.disposed).toEqual([heavyId]);
-    expect(heavy.pool.idleCount).toBe(0);
-
-    const light = createTrackedPool(4, HEAVY);
-    await releaseWithWorkloads(light, [HEAVY - 1]);
-    await light.pool.trimIdle(1, { dropHeavy: true });
-    expect(light.disposed).toEqual([]);
-    expect(light.pool.idleCount).toBe(1);
+  it("keeps a lone idle runner even when it ran heavy work", async () => {
+    const tracked = createTrackedPool(4, HEAVY);
+    await releaseWithWorkloads(tracked, [HEAVY * 2]);
+    await tracked.pool.trimIdle(1);
+    expect(tracked.disposed).toEqual([]);
+    expect(tracked.pool.idleCount).toBe(1);
   });
 
   it("leaves busy runners alone and treats every runner as light by default", async () => {
@@ -301,7 +298,7 @@ describe("createRunnerPool trimIdle", () => {
     const busy = await tracked.pool.acquire();
     busy.noteWorkload(Number.MAX_SAFE_INTEGER);
     const ids = await releaseWithWorkloads(tracked, [Number.MAX_SAFE_INTEGER, 1]);
-    await tracked.pool.trimIdle(0, { dropHeavy: true });
+    await tracked.pool.trimIdle(0);
     expect(tracked.disposed).toEqual(ids);
     expect(tracked.pool.busyCount).toBe(1);
     busy.release();

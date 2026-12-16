@@ -15,9 +15,9 @@ type RunnerLease<TRunner> = {
   /** Flag this runner for disposal (not reuse) when released. */
   markStale(): void;
   /**
-   * Record the working-set estimate of an operation this runner ran. WASM heaps never shrink, so the
-   * largest recorded workload approximates the runner's resident heap and decides which idle runner
-   * `trimIdle` keeps.
+   * Record the working-set estimate of an operation this runner ran. Each run gets its own WASM memory, but a
+   * large run's memory can wait for garbage collection in the runner's workers, so `trimIdle` prefers to keep a
+   * runner whose largest workload stayed small.
    */
   noteWorkload(bytes: number): void;
   /** Immediately drop this runner from the pool and hard-terminate it (abort / out-of-memory path). */
@@ -43,10 +43,9 @@ export type RunnerPool<TRunner, TCreateOptions = void> = {
   /**
    * Dispose idle runners down to `keep`, without resetting the pool. Kept runners are the lightest:
    * runners whose largest workload stayed under `heavyWorkloadBytes` come first, most recently used
-   * first (warm JIT and caches), then heavy runners by ascending largest workload. `dropHeavy` keeps
-   * no heavy runner at all, so a grown heap is released even when it is the only idle runner.
+   * first (warm JIT and caches), then heavy runners by ascending largest workload.
    */
-  trimIdle(keep: number, trimOptions?: { dropHeavy?: boolean }): Promise<void>;
+  trimIdle(keep: number): Promise<void>;
   readonly idleCount: number;
   readonly busyCount: number;
 };
@@ -196,14 +195,13 @@ export function createRunnerPool<TRunner, TCreateOptions = void>(
     get idleCount(): number {
       return idle.length;
     },
-    async trimIdle(keep: number, trimOptions: { dropHeavy?: boolean } = {}): Promise<void> {
+    async trimIdle(keep: number): Promise<void> {
       const keepCount = Math.max(0, Math.floor(keep));
+      if (idle.length <= keepCount) return;
       const isHeavy = (entry: PoolEntry<TRunner>) => entry.peakWorkloadBytes >= heavyWorkloadBytes;
-      if (idle.length <= keepCount && !(trimOptions.dropHeavy === true && idle.some(isHeavy))) return;
       // `idle` is in release order, so a higher index means more recently used.
       const ranked = idle
         .map((entry, index) => ({ entry, index }))
-        .filter(({ entry }) => !(trimOptions.dropHeavy === true && isHeavy(entry)))
         .sort((left, right) => {
           const leftHeavy = isHeavy(left.entry);
           const rightHeavy = isHeavy(right.entry);
