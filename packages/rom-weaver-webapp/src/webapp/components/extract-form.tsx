@@ -13,7 +13,14 @@ import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
-import { outputPath, percentText, selectExtractSource, skippedNotice, zipName } from "../extract-service.ts";
+import {
+  isCdSheetWithTracks,
+  outputPath,
+  percentText,
+  selectExtractSource,
+  skippedNotice,
+  zipName,
+} from "../extract-service.ts";
 import { useExtractSession } from "../use-extract-session.ts";
 import { ExtractSplitModal } from "./extract-split-modal.tsx";
 
@@ -166,6 +173,9 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
           {outputs.length ? (
             <>
               <p className="pdesc">{localizer.message("ui.extract.selectFiles")}</p>
+              {isCdSheetWithTracks(source, outputs) ? (
+                <p className="pdesc">{localizer.message("ui.extract.cdHelp")}</p>
+              ) : null}
               {session.zipProgress ? (
                 <InlineProgress
                   label={session.zipProgress.label}

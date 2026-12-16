@@ -80,11 +80,17 @@ const isNestedExtract = (event: ProgressEvent): boolean =>
   event.details.runtimeStage === "nested-extract";
 
 const outputPath = (output: PublicOutput): string => output.relativePath || output.fileName;
+// A CD in a CHD extracts to a CUE sheet and its BIN tracks, which only work downloaded together.
+const isCdSheetWithTracks = (source: File, outputs: PublicOutput[]): boolean =>
+  isChd(source) &&
+  outputs.some((output) => /\.cue$/i.test(output.fileName)) &&
+  outputs.some((output) => /\.bin$/i.test(output.fileName));
 const zipName = (file: File): string => `${file.name.replace(/\.[^.]+$/, "") || "extracted"}.zip`;
 
 export type { ExtractProgress, ExtractSelection };
 export {
   extractErrorMessage,
+  isCdSheetWithTracks,
   isChd,
   isNestedExtract,
   nextProgress,
