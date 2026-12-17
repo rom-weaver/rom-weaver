@@ -121,6 +121,10 @@ const TOOL_FIND_DETAILS: Record<string, { hint: MessageId; keywords: string }> =
     hint: "ui.hero.compressDescription",
     keywords: "compress convert pack archive disc image CHD RVZ Z3DS ZIP 7z",
   },
+  convert: {
+    hint: "ui.hero.convertDescription",
+    keywords: "convert decompress extract raw disc image CHD RVZ Z3DS ISO BIN CUE",
+  },
   creator: {
     hint: "ui.hero.createDescription",
     keywords: "create patch patch create make build xdelta xdelta3 vcdiff bdf bsdiff bsdiff40",

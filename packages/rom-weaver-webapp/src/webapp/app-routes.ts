@@ -9,6 +9,7 @@ const VIEW_TO_ROUTE_SLUG: Record<WebappView, string> = {
   creator: "create-rom-patch",
   checksum: "file-checksum",
   compress: "compress-files",
+  convert: "convert-files",
   // The landing page is the app base itself, so its slug is empty and
   // writeWorkflowViewToPath resolves it back to readAppBaseUrl.
   home: "",
@@ -29,6 +30,8 @@ const ROUTE_SLUG_TO_VIEW: Record<string, WebappView> = {
   "rom-save-editor": "save-editor",
   "file-checksum": "checksum",
   "compress-files": "compress",
+  "convert-files": "convert",
+  "convert-rom": "convert",
   "extract-files": "extract",
   "play-rom": "test",
   "apply-cheats": "patcher",
@@ -43,6 +46,7 @@ const ROUTE_SLUG_TO_VIEW: Record<string, WebappView> = {
   "create-patch": "creator",
   checksum: "checksum",
   compress: "compress",
+  convert: "convert",
   extract: "extract",
   "identify-rom": "identify",
   "create-m3u-playlist": "playlist",

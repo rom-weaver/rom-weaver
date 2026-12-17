@@ -595,6 +595,26 @@ msgstr "About compressing ROMs and disc images"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertTitle"
+msgstr "About converting ROMs and disc images"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody1"
+msgstr "Convert raw ROMs and disc images to CHD, RVZ, Z3DS, ZIP, or 7z, or unpack compressed containers back to raw files in one step."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody2"
+msgstr "Drop a raw ISO, BIN/CUE, GDI, or 3DS file to pick a compressed target format, or drop a CHD, RVZ, Z3DS, WBFS, or archive to extract its raw payload."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody3"
+msgstr "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.createTitle"
 msgstr "About creating ROM patches"
 
@@ -2000,6 +2020,46 @@ msgstr "Compress"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.convertThesis"
+msgstr "Convert ROMs and disc images in one step."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertDescription"
+msgstr "Compress ISO, BIN/CUE, or GDI to CHD, GameCube or Wii ISO to RVZ, and 3DS ROMs to Z3DS. Turn CHD, RVZ, Z3DS, and archives back into raw files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.drop"
+msgstr "Drop a ROM or disc image to convert it"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.tap"
+msgstr "Tap to add a ROM or disc image to convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.local"
+msgstr "Raw files compress to the format you pick. Compressed files and archives extract to raw files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.raw"
+msgstr "Raw / extracted"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.running"
+msgstr "Converting…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.run"
+msgstr "Convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
 msgstr "Compress"
 
@@ -2017,6 +2077,11 @@ msgstr "Compress and convert ROMs"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr "Compress can write {formats}. The rest are extract-only."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.toolConvert"
+msgstr "Convert ROMs and disc images"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5312,6 +5377,11 @@ msgstr "Read the Checksum guide"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.compressGuide"
 msgstr "Read the Compress guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertGuide"
+msgstr "Read the Convert guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
