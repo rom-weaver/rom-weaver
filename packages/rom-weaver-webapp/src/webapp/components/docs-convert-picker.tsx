@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
 import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
-import { isMobileSafariBrowser } from "../../public/react/file-input-accept.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
+import { useAnyFileAccept } from "../../public/react/use-any-file-accept.ts";
 import { GUIDE_CONVERSIONS } from "../guide-conversion.ts";
 
 type DocsConvertPickerProps = {
@@ -13,10 +12,9 @@ type DocsConvertPickerProps = {
 /** Lets a conversion guide's reader pick the file it describes without leaving for the tool first. */
 const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
   const localizer = useUiLocalizer();
-  // Mobile Safari ignores an extension-only `accept` list, so it offers every file instead; routing
-  // still sends a file the guide does not take to the usual choice. Set after hydration to match the static HTML.
-  const [offersAnyFile, setOffersAnyFile] = useState(false);
-  useEffect(() => setOffersAnyFile(isMobileSafariBrowser()), []);
+  // Mobile Safari ignores an extension-only `accept` list, so it offers every file instead, through
+  // Files rather than the photo menu; routing still sends a file the guide does not take to the usual choice.
+  const anyFileAccept = useAnyFileAccept();
   const conversion = GUIDE_CONVERSIONS[slug];
   if (!conversion) return null;
   return (
@@ -24,7 +22,7 @@ const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
       <label className="btn primary docs-convert-btn">
         {localizer.message(conversion.labelId)}
         <input
-          accept={offersAnyFile ? undefined : conversion.accept}
+          accept={anyFileAccept ?? conversion.accept}
           className="sr-only"
           multiple={conversion.multiple}
           onChange={(event) => {
