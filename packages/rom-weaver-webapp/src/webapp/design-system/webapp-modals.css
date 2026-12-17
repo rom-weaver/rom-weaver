@@ -660,34 +660,6 @@ html:has(.rw-modal) {
     grid-column: 1 / -1;
   }
 }
-/* The Apply page keeps the game and patches on the left and pins the output step
-   (filename, format, options and Apply) on the right, so it is in view as soon as
-   the files are in and stays in reach down a long patch list. The drop zone and
-   anything after the steps still span both columns. The left column is too narrow
-   to pair patch cards, so they stack again. */
-@media (min-width: 1200px) {
-  .rw-app #rom-weaver-container.apply-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
-    column-gap: var(--sp-xl);
-    align-items: start;
-  }
-  .rw-app #rom-weaver-container.apply-split > * {
-    grid-column: 1 / -1;
-  }
-  .rw-app #rom-weaver-container.apply-split > :is(#rom-weaver-row-file-rom, #rom-weaver-row-patch-stack) {
-    grid-column: 1;
-  }
-  .rw-app #rom-weaver-container.apply-split > #rom-weaver-row-output-file-name {
-    position: sticky;
-    top: var(--sp-m);
-    grid-row: 2 / span 2;
-    grid-column: 2;
-  }
-  .rw-app #rom-weaver-container.apply-split #rom-weaver-list-patch-stack.patch-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 .rw-app .panel.workflow .step:last-child {
   padding-block-end: 4px;

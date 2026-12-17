@@ -214,7 +214,7 @@ const RunButtonDownloadSummary = ({ download }: { download: DownloadMeta }) => {
   return (
     <>
       {download.action ? null : <span className="sr-only">{localizer.message("ui.common.download")} </span>}
-      {kind ? <span className={`dl-kind mono dl-fmt${download.action ? " dl-action" : ""}`}>{kind}</span> : null}
+      {kind ? <span className="dl-kind mono dl-fmt">{kind}</span> : null}
       {download.name ? <span className="dl-delta mono dl-name">{download.name}</span> : null}
       {detail ? (
         <span className="dl-size mono dl-sz">

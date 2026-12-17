@@ -1044,14 +1044,8 @@ function ApplyWorkflowFormView({
     );
   }
 
-  // On a wide screen the Apply page keeps the output step beside the game and
-  // patches (webapp-modals.css), so a long patch list never pushes it away.
-  const splitOutput = !(weavePage || createPage || workflowEmpty);
   return (
-    <section
-      className={`panel${formReady ? " form-ready" : ""}${splitOutput ? " apply-split" : ""}`}
-      id="rom-weaver-container"
-    >
+    <section className={formReady ? "panel form-ready" : "panel"} id="rom-weaver-container">
       <UnifiedDropZone
         accept={fileInputAccept.unifiedApply}
         addLabel={localizer.message(romInputs.length ? "ui.apply.add.replaceOrPatches" : "ui.apply.add.romOrPatches")}

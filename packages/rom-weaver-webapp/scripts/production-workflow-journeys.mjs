@@ -205,16 +205,6 @@ const waitForSettledInputs = async (page) => {
 const pressAcrossLayoutShift = async (page, selector) => {
   const button = page.locator(selector);
   await button.scrollIntoViewIfNeeded();
-  // A layout that already shows the button without scrolling (the wide Apply page keeps its output
-  // step beside the patches) leaves no room for the 40 px scroll back, so make that room first.
-  await page.evaluate(() => {
-    if (window.scrollY >= 40) return;
-    const room = document.createElement("div");
-    room.id = "journey-scroll-room";
-    room.style.height = `${window.innerHeight}px`;
-    document.body.append(room);
-    window.scrollTo({ behavior: "instant", top: 40 });
-  });
   const box = await button.boundingBox();
   requireJourney(box, `${selector} has no pointer target`);
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -249,7 +239,6 @@ const pressAcrossLayoutShift = async (page, selector) => {
     await page.mouse.up();
     await page.evaluate(() => {
       document.getElementById("journey-layout-shift")?.remove();
-      document.getElementById("journey-scroll-room")?.remove();
       for (const element of [document.documentElement, document.body]) {
         element.style.overflowAnchor = "";
         element.style.scrollBehavior = "";

@@ -15,9 +15,8 @@ import {
 installPatcherTestHooks();
 
 /**
- * The Apply button stays within reach of a long patch list: on a wide screen the
- * output step sits beside the game and patches and stays pinned while the list
- * scrolls, and on a phone a "Review output" shortcut above the dock moves to it.
+ * On a phone, a long patch list pushes the Apply button behind the dock; a
+ * "Review output" shortcut above the dock moves to it.
  */
 
 const stageRomAndPatches = async (patchCount) => {
@@ -45,45 +44,6 @@ const useRwApp = () => {
 };
 
 const applyButton = () => document.getElementById("rom-weaver-button-apply");
-
-test("keeps the output step beside the patch list and in view on a wide screen", async () => {
-  useRwApp();
-  await page.viewport(1366, 768);
-  await stageRomAndPatches(3);
-
-  const container = document.getElementById("rom-weaver-container");
-  expect(container.classList.contains("apply-split")).toBe(true);
-  const output = document.getElementById("rom-weaver-row-output-file-name");
-  const patchStep = document.getElementById("rom-weaver-row-patch-stack");
-  // Beside the patches rather than below them.
-  expect(output.getBoundingClientRect().left).toBeGreaterThanOrEqual(patchStep.getBoundingClientRect().right);
-  expect(output.getBoundingClientRect().top).toBeLessThan(patchStep.getBoundingClientRect().top);
-  // The narrower patch column stacks the cards instead of pairing them.
-  const cards = Array.from(document.querySelectorAll("#rom-weaver-list-patch-stack > .card.patch"));
-  expect(new Set(cards.map((card) => Math.round(card.getBoundingClientRect().left))).size).toBe(1);
-  // Filename, format and Apply are on screen without scrolling.
-  const filename = document.getElementById("rom-weaver-input-output-file-name");
-  expect(filename.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
-  expect(applyButton().getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
-});
-
-test("keeps the Apply button reachable while a long patch list scrolls on a wide screen", async () => {
-  useRwApp();
-  await page.viewport(1366, 768);
-  await stageRomAndPatches(9);
-
-  const patchStep = document.getElementById("rom-weaver-row-patch-stack");
-  const rect = patchStep.getBoundingClientRect();
-  expect(rect.bottom).toBeGreaterThan(window.innerHeight);
-  // Scroll halfway down the patch list: the pinned output step comes along.
-  window.scrollTo(0, window.scrollY + rect.top + rect.height / 2 - window.innerHeight / 2);
-  await expect
-    .poll(() => {
-      const button = applyButton().getBoundingClientRect();
-      return button.top >= 0 && button.bottom <= window.innerHeight;
-    })
-    .toBe(true);
-});
 
 test("offers 'Review output' above the phone dock and only moves to the Apply button", async () => {
   useRwApp();
