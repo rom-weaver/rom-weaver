@@ -1014,6 +1014,18 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     }
     if digest
         && let CliCommand::App(Commands::Checksum(command)) = &cli.command
+        && !command.more_inputs.is_empty()
+    {
+        return print_argument_result(
+            matched_subcommand_mut(&mut parser, &matches).error(
+                clap::error::ErrorKind::ArgumentConflict,
+                "--digest takes one input file; drop --digest to hash several files",
+            ),
+            mode,
+        );
+    }
+    if digest
+        && let CliCommand::App(Commands::Checksum(command)) = &cli.command
         && command.algo.len() != 1
     {
         return print_argument_result(

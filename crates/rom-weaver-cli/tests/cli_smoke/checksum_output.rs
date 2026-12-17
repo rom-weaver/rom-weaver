@@ -381,3 +381,198 @@ fn ambiguous_archive_checksum_preserves_specific_error_code_in_json_and_jsonl() 
         "{jsonl_message}"
     );
 }
+
+fn repo_fixture(relative: &str) -> String {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(relative)
+        .to_str()
+        .expect("fixture path")
+        .to_string()
+}
+
+fn human_stdout(args: &[&str], expected_code: i32) -> String {
+    String::from_utf8(command_stdout(args, expected_code)).expect("UTF-8 output")
+}
+
+#[test]
+fn human_checksum_names_the_archive_member_it_hashed() {
+    let zip = repo_fixture("packages/rom-weaver-webapp/tests/fixtures/archives/one-rom.zip");
+    assert_eq!(
+        human_stdout(&["checksum", &zip, "-a", "crc32"], 0),
+        "Source  one-rom.zip → game.bin\nCRC32   c6fb1252\n"
+    );
+    assert_eq!(
+        human_stdout(&["checksum", &zip, "-a", "crc32", "--no-extract"], 0),
+        "Source  one-rom.zip\nCRC32   40d01973\n"
+    );
+    // Digest and JSON output carry no source line.
+    assert_eq!(
+        command_stdout(&["checksum", &zip, "-a", "crc32", "--digest"], 0),
+        b"c6fb1252\n"
+    );
+    let json = parse_single_json_line(&command_stdout(
+        &["checksum", &zip, "-a", "crc32", "--json"],
+        0,
+    ));
+    assert_eq!(json["details"]["file_name"], "game.bin");
+    assert!(json["details"]["source"].is_null(), "{json}");
+    // A plain file keeps its output unchanged.
+    let plain = repo_fixture("tests/fixtures/vcdiff/secondary-source.bin");
+    assert_eq!(
+        human_stdout(&["checksum", &plain, "-a", "crc32"], 0),
+        "CRC32  29142303\n"
+    );
+}
+
+#[test]
+fn checksum_start_accepts_hexadecimal_offsets() {
+    let source = repo_fixture("tests/fixtures/vcdiff/secondary-source.bin");
+    let decimal = human_stdout(
+        &[
+            "checksum", &source, "--start", "512", "--length", "16", "-a", "crc32",
+        ],
+        0,
+    );
+    assert_eq!(decimal, "CRC32  b8b411e5\nRange  512..528\n");
+    for (start, length) in [("0x200", "16"), ("0X200", "0x10")] {
+        assert_eq!(
+            human_stdout(
+                &[
+                    "checksum", &source, "--start", start, "--length", length, "-a", "crc32",
+                ],
+                0,
+            ),
+            decimal,
+            "--start {start} --length {length}"
+        );
+    }
+    let output = command_output_with_env(
+        &["checksum", &source, "--start", "0xZZ", "-a", "crc32"],
+        &[],
+        2,
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("hexadecimal with a 0x prefix"), "{stderr}");
+}
+
+#[test]
+fn checksum_expect_in_verifies_the_hashed_bytes() {
+    let source = repo_fixture("tests/fixtures/vcdiff/secondary-source.bin");
+    let verified = human_stdout(
+        &[
+            "checksum",
+            &source,
+            "-a",
+            "crc32",
+            "--expect-in",
+            "crc32=29142303",
+        ],
+        0,
+    );
+    assert_eq!(verified, "CRC32  29142303\nVerified  CRC32 matches\n");
+    assert_eq!(
+        human_stdout(&["checksum", &source, "-a", "crc32"], 0),
+        "CRC32  29142303\n",
+        "no expectation keeps the ordinary output"
+    );
+
+    let mismatch = command_output_with_env(
+        &["checksum", &source, "--expect-in", "crc32=00000000"],
+        &[],
+        1,
+    );
+    assert!(
+        mismatch.stdout.is_empty(),
+        "a failed check prints no digests"
+    );
+    let stderr = String::from_utf8_lossy(&mismatch.stderr);
+    assert!(
+        stderr.contains("expected 00000000, actual 29142303"),
+        "{stderr}"
+    );
+    let json = parse_single_json_line(&command_stdout(
+        &[
+            "checksum",
+            &source,
+            "--expect-in",
+            "crc32=00000000",
+            "--json",
+        ],
+        1,
+    ));
+    assert_eq!(json["error_code"], "checksum.expect_in_mismatch");
+
+    // An expected algorithm outside --algo is computed so it can be compared.
+    let json = parse_single_json_line(&command_stdout(
+        &[
+            "checksum",
+            &source,
+            "-a",
+            "crc32",
+            "--expect-in",
+            "sha1=C385E8900D89C2707831D19DCBD83C17CD7F545E",
+            "--json",
+        ],
+        0,
+    ));
+    assert_eq!(
+        json["details"]["verified_checksums"]["sha1"],
+        "c385e8900d89c2707831d19dcbd83c17cd7f545e"
+    );
+    // A digest run fails without printing a digest when the check fails.
+    let output = command_output_with_env(
+        &[
+            "checksum",
+            &source,
+            "-a",
+            "crc32",
+            "--expect-in",
+            "crc32=00000000",
+            "--digest",
+        ],
+        &[],
+        1,
+    );
+    assert!(output.stdout.is_empty());
+}
+
+#[test]
+fn checksum_hashes_several_files_in_input_order() {
+    let source = repo_fixture("tests/fixtures/vcdiff/secondary-source.bin");
+    let target = repo_fixture("tests/fixtures/vcdiff/secondary-target.bin");
+    let single = |path: &str| human_stdout(&["checksum", path], 0);
+    assert_eq!(
+        human_stdout(&["checksum", &source, &target], 0),
+        format!(
+            "File   {source}\n{}\nFile   {target}\n{}",
+            single(&source),
+            single(&target)
+        )
+    );
+    assert!(single(&source).starts_with("CRC32  29142303\n"));
+    assert!(single(&target).starts_with("CRC32  221d2d6c\n"));
+
+    let json = parse_single_json_line(&command_stdout(
+        &["checksum", &target, &source, "-a", "crc32", "--json"],
+        0,
+    ));
+    let files = json["details"]["files"].as_array().expect("files");
+    assert_eq!(files.len(), 2);
+    assert_eq!(files[0]["path"], target.as_str());
+    assert_eq!(files[0]["checksums"]["crc32"], "221d2d6c");
+    assert_eq!(files[1]["path"], source.as_str());
+    assert_eq!(files[1]["checksums"]["crc32"], "29142303");
+
+    // The first unreadable file fails the run and is named.
+    let output = command_output_with_env(&["checksum", &source, "missing.bin"], &[], 1);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("missing.bin"), "{stderr}");
+    // --digest prints one bare digest, so it takes one file.
+    command_stdout(
+        &["checksum", &source, &target, "-a", "crc32", "--digest"],
+        2,
+    );
+    // -i still takes one file and does not mix with FILE.
+    command_stdout(&["checksum", &source, "-i", &target], 2);
+}
