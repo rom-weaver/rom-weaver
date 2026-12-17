@@ -57,6 +57,7 @@ type SettingsState = {
   keepTestedRomsEnabled: boolean;
   offlineCopyEnabled: boolean;
   onboardingEnabled: boolean;
+  supportPromptEnabled: boolean;
   fixChecksum: boolean;
   identifiedOutputName: boolean;
   requireInputChecksumMatch: boolean;
@@ -177,6 +178,7 @@ const SETTINGS_FIELD_ORDER = [
   "keepTestedRomsEnabled",
   "offlineCopyEnabled",
   "onboardingEnabled",
+  "supportPromptEnabled",
   "fixChecksum",
   "identifiedOutputName",
   "requireInputChecksumMatch",
@@ -250,6 +252,7 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
       "detailedViewEnabled",
       "offlineCopyEnabled",
       "onboardingEnabled",
+      "supportPromptEnabled",
       "alphaToolsEnabled",
     ],
     title: "Webapp",
@@ -575,6 +578,15 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     kind: "checkbox",
     label: getSettingsLabel("offlineCopyEnabled"),
     labelId: "settings.offlineCopyEnabled",
+    layout: "large",
+  },
+  supportPromptEnabled: {
+    defaultValue: true,
+    id: "settings-support-prompt-enabled",
+    key: "supportPromptEnabled",
+    kind: "checkbox",
+    label: getSettingsLabel("supportPromptEnabled"),
+    labelId: "settings.supportPromptEnabled",
     layout: "large",
   },
   requireInputChecksumMatch: {

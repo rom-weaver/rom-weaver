@@ -1665,6 +1665,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Show practice-run links",
   }),
   "settings.offlineCopyEnabled": msg({ id: "settings.offlineCopyEnabled", message: "Keep an offline copy" }),
+  "settings.supportPromptEnabled": msg({
+    id: "settings.supportPromptEnabled",
+    message: "Ask for support after a run",
+  }),
   "settings.offlineCopyHelp": msg({
     id: "settings.offlineCopyHelp",
     message: "Automatically download the app for offline use unless data saver is on.",
@@ -1929,12 +1933,16 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.support.promptTitle": msg({ id: "ui.support.promptTitle", message: "Glad that worked." }),
   "ui.support.promptDetail": msg({
     id: "ui.support.promptDetail",
-    message: "A star or a coffee helps keep it going.",
+    message: "rom-weaver is free - a tip or star helps.",
+  }),
+  "ui.support.promptDetailShort": msg({
+    id: "ui.support.promptDetailShort",
+    message: "A tip or a star helps keep it free.",
   }),
   "ui.support.star": msg({ id: "ui.support.star", message: "Star on GitHub" }),
   "ui.support.coffee": msg({ id: "ui.support.coffee", message: "Buy me a coffee" }),
-  "ui.support.coffeeShort": msg({ id: "ui.support.coffeeShort", message: "Buy coffee" }),
-  "ui.support.starShort": msg({ id: "ui.support.starShort", message: "Star it" }),
+  "ui.support.coffeeShort": msg({ id: "ui.support.coffeeShort", message: "Coffee" }),
+  "ui.support.starShort": msg({ id: "ui.support.starShort", message: "Star" }),
   "ui.support.dialogSubtitle": msg({
     id: "ui.support.dialogSubtitle",
     message: "rom-weaver is free and maintained by one person. Each of these opens in a new tab.",

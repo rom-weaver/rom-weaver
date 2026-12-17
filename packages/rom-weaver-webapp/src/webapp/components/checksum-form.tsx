@@ -826,6 +826,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
             disabled={calculating || staging}
             show={files.length > 0 && !calculating && !staging && !missing.length}
           />
+          <div className="support-prompt-slot" />
         </StepSection>
       )}
       {errors.map((entry) => (

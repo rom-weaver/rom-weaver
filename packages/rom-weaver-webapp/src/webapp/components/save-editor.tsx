@@ -1,5 +1,6 @@
 import { RotateCcw, Save, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type InputHTMLAttributes } from "react";
+import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import {
   clearPendingTestSave,
   listEmulatorSaves,
@@ -475,6 +476,11 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   useEffect(() => {
     onSessionChange(Boolean(source || document || output || Object.keys(values).length));
   }, [document, onSessionChange, output, source, values]);
+  useEffect(() => {
+    const state = busy ? "running" : error ? "failed" : output ? "done" : source || document ? "ready" : "idle";
+    setWorkbenchActivity("save-editor", { state });
+  }, [busy, document, error, output, source]);
+  useEffect(() => () => setWorkbenchActivity("save-editor", { state: "idle" }), []);
   useEffect(
     () => () => {
       requestAbortRef.current?.abort();

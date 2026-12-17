@@ -540,8 +540,8 @@ msgstr "A setting has a value rom-weaver can't use. Check Settings, or press Res
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.support.promptDetail"
-msgstr "A star or a coffee helps keep it going."
+msgid "ui.support.promptDetailShort"
+msgstr "A tip or a star helps keep it free."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1110,6 +1110,11 @@ msgstr "As is"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.supportPromptEnabled"
+msgstr "Ask for support after a run"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.author"
 msgstr "Author"
 
@@ -1297,11 +1302,6 @@ msgstr "Build patch weaves and optionally apply them."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkEdit"
 msgstr "Bulk edit"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.support.coffeeShort"
-msgstr "Buy coffee"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1942,6 +1942,11 @@ msgstr "Codecs"
 #: src/presentation/localization/messages.ts
 msgid "ui.console.advancedHint"
 msgstr "Codecs, threads, raw file lists"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.coffeeShort"
+msgstr "Coffee"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3012,6 +3017,11 @@ msgstr "Every command can print line-delimited JSON for scripts."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
 msgstr "Every result is a new file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody3"
+msgstr "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5960,6 +5970,11 @@ msgstr "rom-weaver is cached in this browser for offline use. When you are onlin
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.support.promptDetail"
+msgstr "rom-weaver is free - a tip or star helps."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.support.dialogSubtitle"
 msgstr "rom-weaver is free and maintained by one person. Each of these opens in a new tab."
 
@@ -6366,7 +6381,7 @@ msgstr "Standard"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.support.starShort"
-msgstr "Star it"
+msgstr "Star"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6557,6 +6572,11 @@ msgstr "Tap to add a game save"
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.tap"
 msgstr "Tap to add a ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.tap"
+msgstr "Tap to add a ROM or disc image to convert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
