@@ -5279,6 +5279,11 @@ msgstr "Leia o guia do Compactar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.convertGuide"
+msgstr "Leia o guia do Converter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.createGuide"
 msgstr ""
 

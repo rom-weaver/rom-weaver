@@ -5380,6 +5380,11 @@ msgstr "Read the Compress guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.convertGuide"
+msgstr "Read the Convert guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.createGuide"
 msgstr "Read the Create guide"
 

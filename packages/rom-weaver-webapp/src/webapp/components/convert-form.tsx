@@ -271,8 +271,8 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
         }
         big={!files.length}
         disabled={disabled}
-        extraGuides={localizeGuides([WORKFLOW_GUIDES.extract], localizer.locale)}
-        guide={WORKFLOW_GUIDES.compress}
+        extraGuides={localizeGuides([WORKFLOW_GUIDES.compress, WORKFLOW_GUIDES.extract], localizer.locale)}
+        guide={WORKFLOW_GUIDES.convert}
         heroLabel={localizer.message("ui.convert.drop")}
         heroLabelCoarse={localizer.message("ui.convert.tap")}
         info={<p>{localizer.message("ui.convert.local")}</p>}

@@ -2021,6 +2021,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.createGuide": msg({ id: "ui.hero.createGuide", message: "Read the Create guide" }),
   "ui.hero.compressChdGuide": msg({ id: "ui.hero.compressChdGuide", message: "ISO to CHD guide" }),
   "ui.hero.compressGuide": msg({ id: "ui.hero.compressGuide", message: "Read the Compress guide" }),
+  "ui.hero.convertGuide": msg({ id: "ui.hero.convertGuide", message: "Read the Convert guide" }),
   "ui.hero.compressRvzGuide": msg({ id: "ui.hero.compressRvzGuide", message: "ISO to RVZ guide" }),
   "ui.hero.compressZ3dsGuide": msg({ id: "ui.hero.compressZ3dsGuide", message: "3DS to Z3DS guide" }),
   "ui.hero.extractChdGuide": msg({ id: "ui.hero.extractChdGuide", message: "CHD to ISO guide" }),
