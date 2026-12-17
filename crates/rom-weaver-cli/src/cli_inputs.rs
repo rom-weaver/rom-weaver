@@ -19,7 +19,7 @@ pub(crate) fn decorate(command: Command) -> Command {
     command
         .mut_subcommand("probe", decorate_scalar)
         .mut_subcommand("extract", decorate_scalar)
-        .mut_subcommand("checksum", decorate_scalar)
+        .mut_subcommand("checksum", decorate_checksum)
         .mut_subcommand("ingest", decorate_scalar)
         .mut_subcommand("identify", decorate_identify)
         .mut_subcommand("compress", decorate_many)
@@ -35,7 +35,9 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
     match command {
         Commands::Probe(args) => resolve_scalar(&mut args.input, command_matches),
         Commands::Extract(args) => resolve_scalar(&mut args.input, command_matches),
-        Commands::Checksum(args) => resolve_scalar(&mut args.input, command_matches),
+        Commands::Checksum(args) => {
+            resolve_checksum(&mut args.input, &mut args.more_inputs, command_matches)
+        }
         Commands::Ingest(args) => resolve_scalar(&mut args.input, command_matches),
         Commands::Identify(args) => resolve_optional(&mut args.input, command_matches),
         Commands::Compress(args) => resolve_many(&mut args.input, command_matches),
@@ -59,6 +61,15 @@ fn decorate_scalar(command: Command) -> Command {
         })
         .arg(file_arg())
         .group(input_forms())
+}
+
+/// `checksum` takes one `-i, --input`, or one or more `FILE`s (as a shell glob expands them).
+fn decorate_checksum(command: Command) -> Command {
+    decorate_scalar(command).mut_arg(FILE, |arg| {
+        arg.action(ArgAction::Append)
+            .num_args(1..)
+            .help("File input; an alternative to -i, --input. Repeat to hash several files")
+    })
 }
 
 fn decorate_identify(command: Command) -> Command {
@@ -97,6 +108,25 @@ fn resolve_scalar(input: &mut PathBuf, matches: &ArgMatches) -> Result<(), Error
         return Err(conflicting_input_forms());
     }
     *input = file.clone();
+    Ok(())
+}
+
+/// The first `FILE` becomes `input`; the rest, in order, become `more_inputs`.
+fn resolve_checksum(
+    input: &mut PathBuf,
+    more_inputs: &mut Vec<PathBuf>,
+    matches: &ArgMatches,
+) -> Result<(), Error> {
+    let Some(mut files) = matches.get_many::<PathBuf>(FILE) else {
+        return Ok(());
+    };
+    if matches.value_source("input") == Some(ValueSource::CommandLine) {
+        return Err(conflicting_input_forms());
+    }
+    if let Some(first) = files.next() {
+        *input = first.clone();
+    }
+    *more_inputs = files.cloned().collect();
     Ok(())
 }
 

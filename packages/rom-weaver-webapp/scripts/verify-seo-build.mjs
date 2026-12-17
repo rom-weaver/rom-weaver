@@ -186,6 +186,7 @@ for (const route of [
   "rom-save-editor",
   "file-checksum",
   "compress-files",
+  "convert-files",
   "extract-files",
   "play-rom",
   "apply-patches",
@@ -283,6 +284,7 @@ for (const endpoint of expectedEndpoints) {
 assertIncludes(llmsTxt, `](${siteOrigin}/apply-rom-patches)`, "llms.txt web app link");
 assertIncludes(llmsTxt, `](${siteOrigin}/trim-rom)`, "llms.txt trim link");
 assertIncludes(llmsTxt, `](${siteOrigin}/create-m3u-playlist)`, "llms.txt playlist link");
+assertIncludes(llmsTxt, `](${siteOrigin}/convert-files)`, "llms.txt convert link");
 assertIncludes(llmsTxt, `](${siteOrigin}/index.md)`, "llms.txt Markdown link");
 assertIncludes(read("index.md"), `](${siteOrigin}/docs.md)`, "home Markdown documentation link");
 if (openapi.servers?.[0]?.url !== siteOrigin) throw new Error(`OpenAPI server must be ${siteOrigin}`);
@@ -407,6 +409,8 @@ for (const [legacy, canonical] of [
   ["save-editor", "rom-save-editor"],
   ["checksum", "file-checksum"],
   ["compress", "compress-files"],
+  ["convert", "convert-files"],
+  ["convert-rom", "convert-files"],
   ["extract", "extract-files"],
   ["test-rom", "play-rom"],
 ]) {
@@ -843,6 +847,7 @@ for (const [route, panel] of Object.entries({
   "apply-rom-patches": "panel-patcher",
   "file-checksum": "panel-checksum",
   "create-rom-patch": "panel-creator",
+  "convert-files": "panel-convert",
   "extract-files": "panel-extract",
   "identify-rom": "panel-identify",
   "create-m3u-playlist": "panel-playlist",
@@ -865,6 +870,8 @@ for (const [legacy, canonical] of Object.entries({
   "save-editor": "rom-save-editor",
   checksum: "file-checksum",
   compress: "compress-files",
+  convert: "convert-files",
+  "convert-rom": "convert-files",
   extract: "extract-files",
   "test-rom": "play-rom",
   apply: "apply-rom-patches",

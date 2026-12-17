@@ -17,6 +17,7 @@ If you need a practice file, open [guided Play](https://rom-weaver.com/play-rom?
 - [Load a ROM](#load-a-rom)
 - [Test an Apply result](#test-an-apply-result)
 - [Check that an Apply result boots](#check-that-an-apply-result-boots)
+- [Play with an MSU-1 audio pack](#play-with-an-msu-1-audio-pack)
 - [Switch games or stop](#switch-games-or-stop)
 - [Use saves and fullscreen](#use-saves-and-fullscreen)
 - [Export and restore a save](#export-and-restore-a-save)
@@ -98,6 +99,27 @@ The check starts the result in a hidden emulator and looks at its frames. It doe
 If you select the option under an Apply result that is already finished, the check runs on that result.
 
 The option is off by default. To keep it on for later sessions, select **Verify boot after Apply** in **Settings**. A change in Settings applies from the next Apply. Platforms that Test cannot start show no result. [Browser emulator support](../reference/formats.md#browser-emulator-support) lists those platforms.
+
+## Play with an MSU-1 audio pack
+
+An MSU-1 audio pack adds CD-quality music to a Super Nintendo game made for it. Test offers the pack controls only for a Super Nintendo ROM.
+
+1. Load the Super Nintendo ROM.
+2. Under **Play**, select **Add MSU-1 pack**. Choose the pack's `.msu` data file and `.pcm` tracks together, or one ZIP or `.msu1` archive. You can also drop those files on the page while the game is loaded.
+3. Wait for **MSU-1 pack attached**, then play.
+
+The pack's files do not need the ROM's name. Test renames its own copy of the pack to match the game and leaves your files as they are.
+
+To use different files, select **Replace MSU-1 pack** and choose the new pack. To play without a pack, select **Remove MSU-1 pack**.
+
+When you test an Apply result, Test keeps the pack chosen in [Rename an MSU-1 audio pack](apply-rom-patches.md#rename-an-msu-1-audio-pack).
+
+Two warnings can appear under **MSU-1 pack attached**:
+
+- **The pack has no .msu file.** Most emulators turn MSU-1 on only when the `.msu` data file is present, so the game can play its original music instead. Add the pack's `.msu` file together with its tracks.
+- **Check the header, audio frames or loop point of tracks** followed by track numbers. Those tracks lack the `MSU1` signature, have no audio or a partial audio frame, or loop past their end. They can play silence or noise. Get those tracks from the pack again.
+
+**MSU-1 pack attached** means the files reached the emulator. It does not show that the game plays them. To check playback, play to a scene that uses a track from the pack and listen.
 
 ## Switch games or stop
 

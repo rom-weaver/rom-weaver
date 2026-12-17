@@ -33,6 +33,8 @@ Paste the hexadecimal value without an algorithm label or `0x` prefix. Either le
 
 For SHA-256 and other hashes, use [Checksum](checksum-roms-browser.md). This lookup does not support them.
 
+The lookup treats every 32-character value as an MD5. A RetroAchievements (RA) hash has the same length but covers different bytes, so it does not find the game. Paste the MD5 instead. [Checksum a file](checksum-roms-browser.md) calculates both.
+
 You can also paste a hash into the top-bar **Find games (by name/checksum), tools, docs, or settings...** search. Select a game to open its details in Identify.
 
 ## Search by game name

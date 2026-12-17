@@ -198,6 +198,8 @@ Expand **Download a combined patch**, set its filename and format, then choose *
 
 An MSU-1 audio pack plays only when its `.msu` and `.pcm` files follow the ROM's name. For a Super Nintendo ROM, open **Rename an MSU-1 audio pack** under the Apply step. Use **Choose pack folder** or **Choose pack files**. The drawer names the pack after the output file name and lists any track numbers with no file and any track that lacks the `MSU1` signature. **Download renamed pack** saves a ZIP of the renamed files; unzip it beside the patched ROM. The CLI equivalent is in [Apply patches from the CLI](cli-apply.md#bring-an-msu-1-audio-pack-along).
 
+The chosen pack goes with the result to Test; see [Play with an MSU-1 audio pack](test-roms-in-browser.md#play-with-an-msu-1-audio-pack). To share it in a weave, follow [Include an MSU-1 audio pack](create-bundles.md#include-an-msu-1-audio-pack).
+
 <a id="open-a-bundle"></a>
 
 ## Open a weave

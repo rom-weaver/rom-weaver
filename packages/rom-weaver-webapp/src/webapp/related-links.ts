@@ -87,6 +87,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/checksum-roms-browser": {
     tools: [{ labelId: "ui.docs.toolChecksum", view: "checksum" }],
   },
+  "docs/convert-files-browser": {
+    tools: [{ labelId: "ui.docs.toolConvert", view: "convert" }],
+  },
   "docs/convert-roms-browser": {
     tools: [{ labelId: "ui.docs.toolCompress", view: "compress" }],
   },

@@ -11,6 +11,7 @@ import {
   House,
   ListMusic,
   PackageOpen,
+  Repeat,
   RotateCcw,
   Save as SaveIcon,
   ScanSearch,
@@ -102,6 +103,7 @@ import {
   ChecksumRouteForm,
   CreatePatchRoute,
   CompressRouteForm,
+  ConvertRouteForm,
   DocsPageRoute,
   EmulatorTestRoute,
   ExtractRouteForm,
@@ -174,6 +176,14 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     id: "compress",
     label: "Compress files",
     railLabel: "Compress",
+  },
+  {
+    group: "files",
+    href: "convert-files",
+    icon: <Repeat aria-hidden="true" />,
+    id: "convert",
+    label: "Convert files",
+    railLabel: "Convert",
   },
   {
     group: "files",
@@ -1138,6 +1148,7 @@ function WebappRoot({
     ppfUndoActive: state.ppfUndoSession?.active ?? false,
     playlistActive: state.playlistSession?.active ?? false,
     compressActive: state.compressSession?.active ?? false,
+    convertActive: state.convertSession?.active ?? false,
     saveEditorActive: state.saveEditorSession?.active ?? false,
     trimState: state.trimSession,
     webappState: state,
@@ -1282,6 +1293,13 @@ function WebappRoot({
                       onUseFilesInTrim={(files) => deliverDrop("trim", files)}
                       pageDrop={pageDropFor("compress")}
                       requestedFormat={requestedOutput ?? undefined}
+                    />,
+                  )}
+                  {workflowPanel(
+                    "convert",
+                    <ConvertRouteForm
+                      onSessionChange={actions.onConvertSessionChange}
+                      pageDrop={pageDropFor("convert")}
                     />,
                   )}
                   {workflowPanel(

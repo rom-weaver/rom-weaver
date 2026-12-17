@@ -250,7 +250,7 @@ jobs:
           package-manager-cache: false
 
       # Like the `rust-windows` job in ci.yml: without this the Windows leg
-      # compiles OpenSSL and the workspace graph from scratch on every run.
+      # compiles the vendored C libraries and the workspace graph from scratch on every run.
       # rust-cache keys are job-based, so this leg saves and restores its own
       # generation; main writes it, every other ref only restores.
       - name: Hash Cargo profiles
@@ -310,18 +310,6 @@ jobs:
             -C target/emulator-sources "./archives/$archive"
           tar -xzf "target/emulator-sources/archives/$archive" \
             -C target/emulator-build/src/mgba --strip-components=1
-
-      # The CLI build compiles OpenSSL too, so a reused runtime still needs this.
-      - name: Set up Windows Perl
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          # OpenSSL MUST use native Perl because Git's Perl omits required core modules.
-          $perl = 'C:\Strawberry\perl\bin\perl.exe'
-          if (-not (Test-Path $perl)) { throw 'The Windows 2025 runner image does not contain Strawberry Perl.' }
-          & $perl -MIPC::Cmd -e 1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "OPENSSL_SRC_PERL=$perl" >> $env:GITHUB_ENV
 
       # runtime-key: begin
       - name: Install macOS runtime build tools
@@ -487,8 +475,8 @@ jobs:
 
       # Same VsDevCmd environment as "Build Windows integration CLI". The cc
       # build scripts rerun when VCINSTALLDIR, INCLUDE or LIB change, so a
-      # plain Git Bash step recompiled every -sys crate (OpenSSL, aws-lc,
-      # zstd, lzma...) a second time, about 11 minutes, and left target/ in
+      # plain Git Bash step recompiled every -sys crate (aws-lc, zstd,
+      # lzma...) a second time, about 11 minutes, and left target/ in
       # that state for the next run's cache to rebuild once more.
       - name: Test emulator installation (Windows)
         if: runner.os == 'Windows'

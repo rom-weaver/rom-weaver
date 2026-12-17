@@ -300,10 +300,15 @@ export function ciWorkflowRegions(text) {
   return regions;
 }
 
+// A git hook exports `GIT_DIR` and other `GIT_*` variables; with an explicit `cwd`, git must read that repository instead.
+const gitEnv = (cwd) =>
+  cwd ? Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))) : process.env;
+
 function ciWorkflowAt(commit, cwd) {
   try {
     return execFileSync("git", ["show", `${commit}:${CI_WORKFLOW}`], {
       cwd,
+      env: gitEnv(cwd),
       encoding: "utf8",
       maxBuffer: Infinity,
       stdio: ["ignore", "pipe", "ignore"],
@@ -333,6 +338,7 @@ export function scopeCiWorkflowEdits(paths, base, head, cwd = undefined) {
 export function changedPathsBetween(base, head, cwd) {
   return execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", base, head], {
     cwd,
+    env: gitEnv(cwd),
     encoding: "utf8",
     maxBuffer: Infinity,
   })

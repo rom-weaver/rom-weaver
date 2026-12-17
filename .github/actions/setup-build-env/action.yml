@@ -107,8 +107,9 @@ inputs:
 runs:
   using: composite
   steps:
-    # clang/libclang-dev back the libarchive bindgen step in rom-weaver-containers; without them
-    # it cannot resolve system headers ("'sys/stat.h' file not found").
+    # clang/libclang-dev back bindgen under rom-weaver-containers' `regenerate-bindings` feature,
+    # which `--all-features` (clippy) turns on; without them it cannot resolve system headers
+    # ("'sys/stat.h' file not found"). Other builds use the checked-in libarchive bindings.
     # cmake/ninja/pkg-config build the vendored C deps. Jobs that compile no
     # Rust pass an empty list.
     - name: Install system dependencies
