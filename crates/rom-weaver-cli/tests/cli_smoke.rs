@@ -50,6 +50,9 @@ mod rvz_z3ds;
 #[path = "cli_smoke/patch.rs"]
 mod patch;
 
+#[path = "cli_smoke/patch_cli_usability.rs"]
+mod patch_cli_usability;
+
 #[path = "cli_smoke/patch_disc.rs"]
 mod patch_disc;
 
