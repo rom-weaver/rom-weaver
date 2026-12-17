@@ -248,7 +248,6 @@ fn patch_validate_explains_dry_run_and_plan_exit_status() {
         "crc32=00000000",
     ];
 
-    // The existing exit codes stay as they are.
     run(&mismatch, 1);
     let (dry_run, _) = run(&[&mismatch[..], &["--dry-run"]].concat(), 0);
     assert!(

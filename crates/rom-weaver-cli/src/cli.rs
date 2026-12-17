@@ -1885,7 +1885,6 @@ mod tests {
         assert!(input < patch && patch < output, "basic task order");
         assert_eq!(help.matches("Example:").count(), 1);
         assert!(help.contains("rom-weaver patch apply -i game.sfc --patch hack.bps"));
-        // The example sits under the usage line, ahead of every option group.
         assert!(
             help.find("Example:").expect("example") < help.find("Options:").expect("options"),
             "the example must come before the options"

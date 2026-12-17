@@ -657,7 +657,6 @@ impl PatchSelectors<'_> {
     /// A `--select` meant for the ROM is also tried inside every patch archive
     /// without its own `--patch-select`. When that lookup misses, point at the
     /// per-patch flag instead of leaving only the ROM's file name in the error.
-    /// `index` and `patch_count` place the patch in the chain.
     fn suggest_patch_select(
         &self,
         error: RomWeaverError,
