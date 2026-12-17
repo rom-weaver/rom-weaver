@@ -2,15 +2,15 @@
   "version": "nightly-20260725",
   "baseUrl": "https://cdn.emulatorjs.org/nightly/data/",
   "sources": {
-    "cores/azahar-thread-wasm.data": "https://github.com/rom-weaver/azahar/releases/download/emulatorjs-2127.1.1-rw1/azahar-thread-wasm.data",
-    "cores/reports/azahar.json": "https://github.com/rom-weaver/azahar/releases/download/emulatorjs-2127.1.1-rw1/azahar.json"
+    "cores/azahar-thread-wasm.data": "https://github.com/rom-weaver/azahar/releases/download/emulatorjs-2127.1.1-rw2/azahar-thread-wasm.data",
+    "cores/reports/azahar.json": "https://github.com/rom-weaver/azahar/releases/download/emulatorjs-2127.1.1-rw2/azahar.json"
   },
   "files": {
     "compression/extract7z.js": "4ac9933b995a516cb6b3ca4027db860278372a20c21c405d93ceb1998498853a",
     "compression/extractzip.js": "3cc825428724213acd43d30552a78008e0869b2326de17dee240dbff9ee2f629",
     "compression/libunrar.js": "bc35b98ec95020ec047f4762de3e66629741eee3826022195498d2a1e0fc102c",
     "compression/libunrar.wasm": "e4ea9bd0b13a9767916b424469e30205f47f267ecd9125ed56fb9ff0b9bc1b58",
-    "cores/azahar-thread-wasm.data": "1a91240446107156b47fa0315811dcc73806b4faacede2529e5ef24b0dfc7946",
+    "cores/azahar-thread-wasm.data": "06cf5e2eeaf62cbf5959ead9b513273c71499a0960ea10d3e3c232fd0edcc714",
     "cores/fceumm-thread-wasm.data": "8968a0acfbacb9efc8e8556036bda6f0d1ae174a3e497f51e61a8f94ad8069ee",
     "cores/gambatte-thread-wasm.data": "b18448f77cf57201f31b0ab07abba9da51d40d514f242ab214cfcbbda3b911ca",
     "cores/genesis_plus_gx-thread-wasm.data": "4d6943091d3771e6f6d3b908ec9fe43ace7ac8ac342e0415f6fcfdaed437afe7",
@@ -23,7 +23,7 @@
     "cores/ppsspp-assets.zip": "046f52792a06e3b6d07c8ff3961f11271102080760be4b2c38b1a3260054bad4",
     "cores/ppsspp-thread-wasm.data": "46ba9d7a749b5114c76c2485fc1b88bc30ef705b1568af4c43cbef5618403825",
     "cores/prosystem-thread-wasm.data": "97cb92ba6d772531fa77b133a09c62f3149a31713825e6bbd4c1b283f8f85d3f",
-    "cores/reports/azahar.json": "71916d418652967e156d32f6f0eb891c63a25c0030cf0367517dc94c70eea452",
+    "cores/reports/azahar.json": "ac006718401d961f71d2ac50a12acf914f53cb541766c0ac10f631c51f4e058a",
     "cores/reports/fceumm.json": "a8404a2ec6651a95790c381ff5601029facdcbca956dc5f423bbf6d86e4b8c02",
     "cores/reports/gambatte.json": "bae1373b92f3f63ddbafd55efc6a984b6e56fa1f392a583742655b7eb8400404",
     "cores/reports/genesis_plus_gx.json": "3fe185f2959ba6f1d763905da45b546dfab7bbd060ae1fe22342a73d422e72de",
