@@ -73,6 +73,7 @@ Every rom-weaver command and global flag, the archive-selection options, the pat
 | `save create` | Write a fresh supported save or a checked copy of an existing template. |
 | `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game. |
 | `tools ppf-undo` | Undo a PPF3 patch, using the undo data stored inside it. |
+| `tools chd-verify` | Check that a CHD's data matches the SHA-1 checksums stored in its header, without writing anything. |
 | `tools msu1` | Rename an MSU-1 audio pack to match a ROM, and check its tracks. |
 | `tools lpl` | Write a RetroArch `.lpl` playlist that lists each file under the name Identify finds. |
 | `setup` | Install the offline identify and cheat databases. |
@@ -218,6 +219,8 @@ Joined archives extract normally, including complete archives with volume-like n
 `extract --split-bin` writes a CD-format CHD as a CUE plus one Redump-style `<name> (Track N).bin` per track instead of one merged BIN; it is ignored, with a warning, for non-CHD input. `probe --split-bin` lists the per-track BIN files of a CD-format CHD. `probe --trim-members` implies `--no-extract` and, for a container input, adds `trim_members` to the JSON details, decided without extracting anything: `extract` is empty when a `trim` of the input would extract nothing, and otherwise names the first member it would extract, where the check stops; `gamecube_wii_discs` counts the GameCube/Wii discs it recognized, which is every disc only when `extract` is empty. It is `null` when the container cannot list its members, and absent for inputs that are not containers.
 
 XISO extraction rejects an output that refers to its source file, including symbolic links and native hard links, even with `--force`.
+
+`--parent CHD` names the parent of a differential CHD, which stores only the hunks that differ from its parent. `probe` and `extract` take it to read a differential CHD; `probe` then reports the parent's SHA-1 as `details.chd.parent_sha1`. `compress --format chd --parent CHD` writes a differential CHD against that parent; it needs CHD output and is refused for any other format. The parent's SHA-1 must match the one the child records. A wrong parent, a parent passed for a CHD that has none, or `--parent` with a non-CHD input is an error. Without `--parent`, `probe` still reports a differential CHD's header and parent SHA-1, but `extract` fails and names the missing parent. Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extractcd -ip` and the reverse; a parent that is itself a differential CHD is not supported.
 
 ## Native ROM testing
 
@@ -638,6 +641,16 @@ For disc sheets, `--target` selects a track when ambiguous. Raw `.cue`/`.gdi` ou
 Compression flags and aliases follow [Apply's output policy](#output-and-compression). `.bin` requires `--no-compress` or an explicit format; extension/format disagreement warns. `--threads` controls extraction and compression.
 
 Procedures: [Undo PPF in the browser](../how-to/undo-ppf-browser.md) and [Undo PPF from the CLI](../how-to/cli-apply.md#undo-a-ppf-patch).
+
+`tools chd-verify` decodes every hunk of a CHD and compares the result with the checksums in its header: the data SHA-1 and, for CHD v4 and later, the overall SHA-1 that also covers the checksummed metadata. It writes no output file.
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input CHD` | Required. The CHD to check. |
+| `--parent CHD` | The parent of a differential CHD. Required for a differential CHD, refused for any other. |
+| `-j`, `--threads auto\|N` | Threads for decoding. Default `auto`. |
+
+The command fails, with exit code 1, when a hunk cannot be read or decoded (the error names the hunk) or when a computed SHA-1 differs from the stored one (the error gives both). A CHD whose header stores no SHA-1 passes with a warning, because there is nothing to compare. `details.chd` holds `hunks`, `logical_bytes`, `computed_raw_sha1`, `raw_sha1`, `sha1`, `parent_sha1`, and `sha1_verified`.
 
 `tools msu1` copies an MSU-1 audio pack under the names a ROM needs: `<name>.msu` for the data file and `<name>-N.pcm` for each track, where `<name>` is the ROM's file name without its extension. For a ROM in a `.zip`, `.zipx`, or `.7z` file, `<name>` drops both extensions, so `Game (Hack).sfc.zip` gives `Game (Hack)`. The source files stay as they are.
 

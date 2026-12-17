@@ -120,11 +120,41 @@ impl ChdReadSession {
             compression: compression.map(Self::codec_from_raw),
             sha1: header.sha1(),
             raw_sha1: header.raw_sha1(),
+            parent_sha1: header.has_parent().then(|| header.parent_sha1()).flatten(),
         }
     }
 
     pub(super) fn header(&self) -> ChdHeader {
         self.header
+    }
+
+    /// The overall SHA-1 this CHD's header should carry if its data hashes to `raw_sha1`: the
+    /// data SHA-1 combined with every checksummed metadata entry, as chdman computes it.
+    pub(super) fn overall_sha1_for_raw(&self, raw_sha1: [u8; 20]) -> Result<[u8; 20]> {
+        let mut chd = Self::open_rust_chd(&self.source, self.parent_source.as_deref())
+            .map_err(RomWeaverError::Validation)?;
+        chd.overall_sha1_for_raw(raw_sha1).map_err(|error| {
+            RomWeaverError::Validation(format!(
+                "failed to read the metadata of `{}` to check its overall sha1: {error}",
+                self.source.display()
+            ))
+        })
+    }
+
+    /// Fails before any decode when a differential CHD was opened without its parent, rather than
+    /// at the first hunk it shares with the parent, so the error says what is missing.
+    pub(super) fn require_parent_for_decode(&self) -> Result<()> {
+        match (self.header.parent_sha1, &self.parent_source) {
+            (Some(parent_sha1), None) => {
+                debug!(source = %self.source.display(), "chd decode refused: parent chd missing");
+                Err(RomWeaverError::Validation(format!(
+                    "`{}` is a differential chd that stores only what differs from its parent (sha1 {}); pass that parent chd with --parent",
+                    self.source.display(),
+                    hex_sha1(parent_sha1)
+                )))
+            }
+            _ => Ok(()),
+        }
     }
 
     pub(super) fn media_kind(&self) -> ChdMediaKind {
@@ -181,8 +211,49 @@ impl ChdReadSession {
             .len();
         let mut reader = BufReader::new(file);
         Self::validate_v5_map_allocation(&mut reader, source, file_len)?;
-        crate::chd_rs::Chd::open(reader, parent)
-            .map_err(|error| format!("failed to parse `{}`: {error}", source.display()))
+        let supplied_parent_sha1 = parent.as_ref().and_then(|parent| parent.header().sha1());
+        crate::chd_rs::Chd::open(reader, parent).map_err(|error| match (parent_source, &error) {
+            (
+                Some(parent_source),
+                crate::chd_rs::Error::InvalidParent | crate::chd_rs::Error::InvalidParameter,
+            ) => Self::parent_mismatch_message(source, parent_source, supplied_parent_sha1)
+                .unwrap_or_else(|| format!("failed to parse `{}`: {error}", source.display())),
+            _ => format!("failed to parse `{}`: {error}", source.display()),
+        })
+    }
+
+    /// Explains a parent the child refused: either the child is not differential at all, or it
+    /// was made against a different parent. Names both SHA-1s so the right parent can be found.
+    /// `None` when the child's header cannot be reread, leaving the decoder's own error.
+    fn parent_mismatch_message(
+        source: &Path,
+        parent_source: &Path,
+        supplied_parent_sha1: Option<[u8; 20]>,
+    ) -> Option<String> {
+        let mut file = File::open(source).ok()?;
+        let header = crate::chd_rs::header::Header::try_read_header(&mut file).ok()?;
+        if !header.has_parent() {
+            debug!(source = %source.display(), "chd open: parent given for a chd without one");
+            return Some(format!(
+                "`{}` is not a differential chd, so it takes no parent; drop the parent chd `{}`",
+                source.display(),
+                parent_source.display()
+            ));
+        }
+        let expected = header.parent_sha1().map(hex_sha1)?;
+        let supplied = supplied_parent_sha1.map_or_else(|| "unknown".to_string(), hex_sha1);
+        debug!(
+            source = %source.display(),
+            parent = %parent_source.display(),
+            expected,
+            supplied,
+            "chd open: parent sha1 mismatch"
+        );
+        Some(format!(
+            "parent chd `{}` (sha1 {supplied}) is not the parent of `{}`, which needs the chd with sha1 {expected}",
+            parent_source.display(),
+            source.display()
+        ))
     }
 
     fn open_rust_chd_with_metadata(

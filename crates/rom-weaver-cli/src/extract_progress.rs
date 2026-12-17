@@ -163,6 +163,7 @@ impl CliApp {
             &ContainerProbeRequest {
                 source: source.to_path_buf(),
                 split_bin,
+                parent: None,
             },
             context,
         ) {

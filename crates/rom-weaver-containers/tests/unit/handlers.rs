@@ -1230,6 +1230,7 @@ mod tests {
                         &rom_weaver_core::ContainerProbeRequest {
                             source: archive_path,
                             split_bin: false,
+                            parent: None,
                         },
                         &context,
                     )
@@ -2676,6 +2677,7 @@ mod tests {
                 &rom_weaver_core::ContainerProbeRequest {
                     source: source_path.clone(),
                     split_bin: false,
+                    parent: None,
                 },
                 &context,
             )
@@ -2689,6 +2691,7 @@ mod tests {
                 &rom_weaver_core::ContainerProbeRequest {
                     source: source_path.clone(),
                     split_bin: false,
+                    parent: None,
                 },
                 &context,
             )
@@ -2746,6 +2749,7 @@ mod tests {
                 &rom_weaver_core::ContainerProbeRequest {
                     source: source_path.clone(),
                     split_bin: false,
+                    parent: None,
                 },
                 &context,
             )
@@ -2920,6 +2924,7 @@ mod tests {
                 &rom_weaver_core::ContainerProbeRequest {
                     source: bad_magic_path,
                     split_bin: false,
+                    parent: None,
                 },
                 &test_context(&temp_dir, 1),
             )
@@ -2943,6 +2948,7 @@ mod tests {
                 &rom_weaver_core::ContainerProbeRequest {
                     source: bad_payload_path,
                     split_bin: false,
+                    parent: None,
                 },
                 &test_context(&temp_dir, 1),
             )
@@ -5196,11 +5202,10 @@ mod tests {
                 &test_context(&temp_dir, 4),
             )
             .expect_err("extract with parent should fail when source has no parent linkage");
+        let message = error.to_string();
         assert!(
-            error
-                .to_string()
-                .to_ascii_lowercase()
-                .contains("invalid parameter")
+            message.contains("is not a differential chd, so it takes no parent"),
+            "{message}"
         );
 
         let _ = fs::remove_dir_all(temp_dir);
@@ -5272,9 +5277,9 @@ mod tests {
             .expect_err("extracting a parented chd without parent should fail");
         let no_parent_text = no_parent_error.to_string().to_ascii_lowercase();
         assert!(
-            no_parent_text.contains("requires parent")
-                || no_parent_text.contains("invalid parent")
-                || no_parent_text.contains("missing parent")
+            no_parent_text.contains("is a differential chd")
+                && no_parent_text.contains("pass that parent chd with --parent"),
+            "{no_parent_text}"
         );
         handler
             .extract(
@@ -6144,6 +6149,7 @@ mod tests {
         rom_weaver_core::ContainerProbeRequest {
             source: source.to_path_buf(),
             split_bin: false,
+            parent: None,
         }
     }
 

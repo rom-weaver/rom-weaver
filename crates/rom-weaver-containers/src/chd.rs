@@ -113,6 +113,15 @@ pub struct ChdHeader {
     compression: [ChdCodec; CHD_MAX_COMPRESSORS],
     sha1: Option<[u8; 20]>,
     raw_sha1: Option<[u8; 20]>,
+    /// SHA-1 of the parent a differential CHD reads its shared hunks from; `None` without one.
+    parent_sha1: Option<[u8; 20]>,
+}
+
+/// Lowercase hex of a CHD SHA-1, as chdman prints it.
+fn hex_sha1(sha1: [u8; 20]) -> String {
+    sha1.iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>()
 }
 
 fn push_finalized_extract_checksum(

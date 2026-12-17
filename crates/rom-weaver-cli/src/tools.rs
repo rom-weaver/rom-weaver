@@ -31,9 +31,73 @@ impl CliApp {
     pub(super) fn run_tools(&self, command: ToolsCommands) -> AppRunOutcome {
         match command {
             ToolsCommands::PpfUndo(args) => self.run_ppf_undo(args),
+            ToolsCommands::ChdVerify(args) => self.run_chd_verify(args),
             ToolsCommands::Msu1(args) => self.run_msu1(args),
             ToolsCommands::Lpl(args) => self.run_lpl(args),
         }
+    }
+
+    /// `tools chd-verify`: decode every hunk of a CHD and check its stored SHA-1s, writing
+    /// nothing. The checking itself lives in the CHD handler so hosts other than this CLI can
+    /// call it.
+    fn run_chd_verify(&self, args: ChdVerifyCommand) -> AppRunOutcome {
+        let command = "tools-chd-verify";
+        let format = Some(rom_weaver_containers::chd::CHD.name.to_string());
+        trace!(
+            input = %args.input.display(),
+            parent = ?args.parent.as_ref().map(|path| path.display().to_string()),
+            threads = %args.threads,
+            "starting chd verify"
+        );
+        for (label, path) in std::iter::once(("CHD", &args.input))
+            .chain(args.parent.as_ref().map(|parent| ("parent CHD", parent)))
+        {
+            if let Some(report) =
+                self.require_readable_file(OperationFamily::Container, format.clone(), path, None)
+            {
+                return self.finish(command, report);
+            }
+            if !rom_weaver_core::file_starts_with(path, &rom_weaver_containers::chd::CHD_SIGNATURE)
+            {
+                return self.finish(
+                    command,
+                    OperationReport::failed(
+                        OperationFamily::Container,
+                        format,
+                        "validate",
+                        format!(
+                            "{label} `{}` is not a CHD file (no MComprHD signature)",
+                            path.display()
+                        ),
+                        None,
+                    ),
+                );
+            }
+        }
+        let context = self.context(args.threads);
+        self.emit_running(
+            OperationLabel {
+                command,
+                family: OperationFamily::Container,
+                format: format.as_deref(),
+            },
+            "verify",
+            format!("verifying `{}`", args.input.display()),
+            Some(0.0),
+            context.single_thread_execution(),
+        );
+        let report = rom_weaver_containers::chd::ChdContainerHandler
+            .verify(&args.input, args.parent.as_deref(), &context)
+            .unwrap_or_else(|error| {
+                OperationReport::failed_with_error(
+                    OperationFamily::Container,
+                    format,
+                    "verify",
+                    error,
+                    context.single_thread_execution(),
+                )
+            });
+        self.finish(command, report)
     }
 
     fn run_ppf_undo(&self, args: PpfUndoCommand) -> AppRunOutcome {

@@ -381,9 +381,9 @@ export type OutputEnforceableEntry = { patch_index: number, source: string, chec
 
 export type PatchValidationPlan = { plan: boolean, per_patch: Array<PatchPlanVerdict>, suggested_order?: Array<number>, output_verification: Array<OutputEnforceableEntry>, status: string, patch_count: number, passed_count: number, failed_count: number, formats: Array<string>, };
 
-export type ProbeCommand = { input: string, split_bin?: boolean, trim_members?: boolean, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
+export type ProbeCommand = { input: string, split_bin?: boolean, trim_members?: boolean, parent?: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
 
-export type ExtractCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, output: string, split_bin?: boolean, no_ignore?: boolean, no_nested_extract?: boolean, force?: boolean, checksum?: Array<string>, checksum_rom?: Array<string>, probe?: boolean, threads?: ThreadBudget, };
+export type ExtractCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, output: string, split_bin?: boolean, parent?: string, no_ignore?: boolean, no_nested_extract?: boolean, force?: boolean, checksum?: Array<string>, checksum_rom?: Array<string>, probe?: boolean, threads?: ThreadBudget, };
 
 export type ChecksumCommand = { input: string, algo?: Array<string>, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, no_trim_fix?: boolean, start?: bigint, length?: bigint, probe?: boolean, threads?: ThreadBudget, };
 
@@ -507,7 +507,7 @@ records: Array<CheatRecord>,
  */
 exportPatches?: boolean, };
 
-export type CompressCommand = { rvz_block_size?: number, input: Array<string>, entry_names?: Array<string>, format?: string, output: string, codec?: Array<string>, level?: CompressionLevelProfile, force?: boolean, dry_run?: boolean, threads?: ThreadBudget, };
+export type CompressCommand = { rvz_block_size?: number, input: Array<string>, entry_names?: Array<string>, format?: string, output: string, codec?: Array<string>, level?: CompressionLevelProfile, parent?: string, force?: boolean, dry_run?: boolean, threads?: ThreadBudget, };
 
 export type TrimCommand = { input: Array<string>, output?: string, extension?: string, in_place?: boolean, dry_run?: boolean, revert?: boolean, recursive?: boolean, filter?: Array<FilterKind>,
 /**
@@ -557,6 +557,8 @@ export type PatchCreateCommand = { original: string, modified?: string, format?:
 export type PatchCommands = { "type": "apply", "args": PatchApplyCommand } | { "type": "validate", "args": PatchValidateCommand } | { "type": "create", "args": PatchCreateCommand };
 
 export type PpfUndoCommand = { rom: string, patch: string, output: string, target?: string, select?: Array<string>, patch_select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, no_compress?: boolean, compress_format?: string, compress_codec?: Array<string>, compress_level?: CompressionLevelProfile, threads?: ThreadBudget, force?: boolean, };
+
+export type ChdVerifyCommand = { input: string, parent?: string, threads?: ThreadBudget, };
 
 export type Msu1Command = { input: Array<string>, rom?: string, name?: string, output?: string, force?: boolean, };
 
@@ -709,7 +711,7 @@ renames: Array<PlaylistRename>,
  */
 bundle: Array<PlaylistBundleFile>, };
 
-export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand } | { "type": "msu1", "args": Msu1Command } | { "type": "lpl", "args": LplCommand };
+export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand } | { "type": "chd-verify", "args": ChdVerifyCommand } | { "type": "msu1", "args": Msu1Command } | { "type": "lpl", "args": LplCommand };
 
 export type SaveGameFile = {
 /**

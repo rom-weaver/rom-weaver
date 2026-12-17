@@ -610,6 +610,7 @@ impl ChdContainerHandler {
     pub(super) fn probe_rom_identity(
         &self,
         source: &Path,
+        parent: Option<&Path>,
         header: ChdHeader,
         media_kind: ChdMediaKind,
     ) -> rom_weaver_checksum::RomIdentity {
@@ -628,7 +629,7 @@ impl ChdContainerHandler {
         } as u64;
         let take = needed_raw.min(header.logical_bytes);
         let decoded = (|| -> std::result::Result<Vec<u8>, String> {
-            let mut chd = ChdReadSession::open_rust_chd(source, None)?;
+            let mut chd = ChdReadSession::open_rust_chd(source, parent)?;
             let hunk_bytes = header.hunk_bytes as usize;
             if hunk_bytes == 0 {
                 return Err("chd header reports zero hunk bytes".to_string());
@@ -704,9 +705,7 @@ impl ChdContainerHandler {
     }
 
     pub(super) fn sha1_hex(&self, sha1: [u8; 20]) -> String {
-        sha1.iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>()
+        hex_sha1(sha1)
     }
 
     pub(super) fn extract_extension(&self, media_kind: ChdMediaKind) -> Result<&'static str> {

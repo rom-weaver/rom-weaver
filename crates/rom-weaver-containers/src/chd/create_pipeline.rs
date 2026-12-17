@@ -112,7 +112,38 @@ impl ChdContainerHandler {
             compression: [ChdCodec::NONE; CHD_MAX_COMPRESSORS],
             sha1: None,
             raw_sha1: None,
+            parent_sha1: None,
         })
+    }
+
+    /// A raw image has no fixed sector size, so a differential raw CHD takes its hunk and unit
+    /// size from the parent, as `chdman createraw --outputparent` children must match them. This
+    /// lets a child be written against a parent made with any `chdman createraw --unitsize`.
+    /// `None` keeps the default geometry: other media fix their own, and a parent whose unit
+    /// does not divide the input (or that cannot be read) is reported by the parent check.
+    fn raw_geometry_from_parent(
+        create_kind: &ChdCreateKind,
+        parent_source: &Path,
+        logical_bytes: u64,
+    ) -> Option<(u32, u32)> {
+        if !matches!(create_kind, ChdCreateKind::Raw) {
+            return None;
+        }
+        let parent = ChdReadSession::open_rust_chd(parent_source, None).ok()?;
+        let header = parent.header();
+        let (hunk_bytes, unit_bytes) = (header.hunk_size(), header.unit_bytes());
+        let fits = unit_bytes > 0
+            && hunk_bytes.is_multiple_of(unit_bytes)
+            && logical_bytes.is_multiple_of(u64::from(unit_bytes));
+        trace!(
+            parent = %parent_source.display(),
+            hunk_bytes,
+            unit_bytes,
+            logical_bytes,
+            fits,
+            "chd raw create geometry from parent"
+        );
+        fits.then_some((hunk_bytes, unit_bytes))
     }
 
     /// Opens the parent of a differential create, which must have a SHA-1 and the same
@@ -218,8 +249,9 @@ impl ChdContainerHandler {
             ));
         };
 
-        let hunk_bytes = self.hunk_bytes(create_kind);
-        let unit_bytes = self.unit_bytes(create_kind);
+        let (hunk_bytes, unit_bytes) = parent_source
+            .and_then(|parent| Self::raw_geometry_from_parent(create_kind, parent, logical_bytes))
+            .unwrap_or_else(|| (self.hunk_bytes(create_kind), self.unit_bytes(create_kind)));
         let hunk_count = Self::create_hunk_count(hunk_bytes, unit_bytes, logical_bytes)?;
         let hunk_count_usize = usize::try_from(hunk_count).map_err(|_| {
             RomWeaverError::Validation("CHD hunk count exceeded addressable memory".to_string())
@@ -348,6 +380,7 @@ impl ChdContainerHandler {
             compression: codecs,
             sha1: None,
             raw_sha1: None,
+            parent_sha1: None,
         })
     }
 

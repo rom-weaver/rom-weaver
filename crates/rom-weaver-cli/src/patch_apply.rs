@@ -2217,6 +2217,7 @@ impl CliApp {
                 &ContainerProbeRequest {
                     source: patch.to_path_buf(),
                     split_bin: false,
+                    parent: None,
                 },
                 context,
             )

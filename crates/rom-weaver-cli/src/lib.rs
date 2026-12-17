@@ -504,6 +504,24 @@ PPF3 format. Without it there is nothing to reverse from."
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
+            about = "Check a CHD's stored checksums without extracting it",
+            long_about = "\
+Check a CHD's integrity without extracting it, like `chdman verify`.
+
+Every hunk is decoded, which checks each compressed hunk's CRC, and the data is
+hashed and compared with the SHA-1s stored in the CHD header: the data SHA-1 and
+the overall SHA-1, which also covers the metadata. Nothing is written.
+
+  rom-weaver tools chd-verify --input 'Game.chd'
+
+A differential CHD needs its parent: add --parent 'Parent.chd'. The command
+fails on the first hunk that does not decode or on a SHA-1 that does not match."
+        )
+    )]
+    ChdVerify(ChdVerifyCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
             about = "Rename an MSU-1 audio pack to match a ROM, and check its tracks",
             long_about = "\
 Copy an MSU-1 audio pack under the names a ROM needs, and check each track.
@@ -1897,8 +1915,8 @@ pub use parse_weave_for_fuzzing as parse_bundle_for_fuzzing;
 
 mod command_args;
 pub use command_args::{
-    ArchiveSelectionArgs, CheatAction, CheatCommand, CheatSelectionArgs, ChecksumCommand,
-    CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,
+    ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatSelectionArgs,
+    ChecksumCommand, CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,
     IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
     IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
     IdentifySubcommands, IngestCommand, LplCommand, Msu1Command, PATCH_APPLY_ABOUT,

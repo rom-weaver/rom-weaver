@@ -531,6 +531,7 @@ impl CliApp {
         let request = ContainerProbeRequest {
             source: path.to_path_buf(),
             split_bin: false,
+            parent: None,
         };
         if let Err(error) = handler.probe_details(&request, context) {
             debug!(path = %path.display(), format, error = %error, "raw-container check: signature-only match failed its probe; apply uses the raw file");
