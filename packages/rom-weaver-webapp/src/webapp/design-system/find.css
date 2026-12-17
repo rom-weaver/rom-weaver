@@ -123,6 +123,21 @@
   color: var(--ink-3);
   white-space: nowrap;
 }
+/* A guide result's matching text, on its own line under the label and hint. */
+.rw-app .find-excerpt {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.68rem;
+  font-weight: 450;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.rw-app .find-excerpt mark {
+  font-weight: 650;
+  color: var(--ink-2);
+  background: transparent;
+}
 .rw-app .find-option.is-identify {
   display: block;
   padding: 0;

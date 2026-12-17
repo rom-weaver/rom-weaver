@@ -47,6 +47,7 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
   - [Does it work offline?](#does-it-work-offline)
   - [Which browser should I use?](#which-browser-should-i-use)
   - [Can I change the theme?](#can-i-change-the-theme)
+  - [How do I fix a storage, memory, save, or archive error?](#how-do-i-fix-a-storage-memory-save-or-archive-error)
 - [CLI and support](#cli-and-support)
   - [Should I use the browser or the CLI?](#should-i-use-the-browser-or-the-cli)
   - [How does rom-weaver compare with the patcher I already use?](#how-does-rom-weaver-compare-with-the-patcher-i-already-use)
@@ -223,6 +224,10 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 ### Can I change the theme?
 
 [Change browser preferences](how-to/browser-settings.md#change-preferences).
+
+### How do I fix a storage, memory, save, or archive error?
+
+Each error has its own steps: [browser storage is full](how-to/browser-settings.md#browser-storage-is-full), [there wasn't enough memory](how-to/browser-settings.md#there-wasnt-enough-memory-to-finish-this), [a save won't load](how-to/browser-settings.md#a-save-wont-load-or-doesnt-appear), and [an archive is damaged or unsupported](how-to/browser-settings.md#this-archive-is-damaged-or-unsupported).
 
 ## CLI and support
 

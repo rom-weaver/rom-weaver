@@ -3100,6 +3100,11 @@ msgstr "Extract files from CHD, RVZ, and archives."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.errorRecovery.fixGuide"
+msgstr "Steps to fix this (opens in a new tab)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.archiveGuide"
 msgstr "Extract files guide (opens in a new tab)"
 

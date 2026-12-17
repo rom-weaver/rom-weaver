@@ -5,6 +5,7 @@ import type { Localizer } from "../../presentation/localization/index.ts";
 import { RomSearchResultSummary } from "../../public/react/components/ds/rom-expectation-card.tsx";
 import type { FindAction, FindEntry, FindIndex, FindKind, FindResult, FindSources } from "../find-index.ts";
 import { createFindIndex, loadGuideRoutes, loadIdentifyFindEntries, searchFind } from "../find-index.ts";
+import { findSearchToken } from "../docs-search.mjs";
 import { focusMainLanding } from "../focus-main.ts";
 
 const KIND_MESSAGE: Record<
@@ -19,6 +20,24 @@ const KIND_MESSAGE: Record<
 
 /** The key shown beside Find. `/` is the web's search key; ⌘K / Ctrl+K stays a silent alias. */
 const FIND_SHORTCUT_HINT = "/";
+
+/** A guide excerpt with the text that matched the query marked. */
+const FindExcerpt = ({ excerpt, query }: { excerpt: string; query: string }) => {
+  const match = findSearchToken(excerpt, query);
+  return (
+    <span className="find-excerpt">
+      {match ? (
+        <>
+          {excerpt.slice(0, match.index)}
+          <mark>{match.text}</mark>
+          {excerpt.slice(match.index + match.text.length)}
+        </>
+      ) : (
+        excerpt
+      )}
+    </span>
+  );
+};
 
 const isPlainActivation = (event: React.MouseEvent) =>
   event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
@@ -242,6 +261,7 @@ const FindPalette = ({
                   <span className={`find-kind is-${entry.kind}`}>{localizer.message(KIND_MESSAGE[entry.kind])}</span>
                   <span className="find-label">{entry.label}</span>
                   {entry.hint ? <span className="find-hint">{entry.hint}</span> : null}
+                  {entry.excerpt ? <FindExcerpt excerpt={entry.excerpt} query={query} /> : null}
                 </>
               );
             if (entry.href)

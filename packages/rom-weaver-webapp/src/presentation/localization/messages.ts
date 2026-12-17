@@ -1497,6 +1497,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.errorRecovery.cliGuide",
     message: "Get started with the CLI (opens in a new tab)",
   }),
+  "ui.errorRecovery.fixGuide": msg({
+    id: "ui.errorRecovery.fixGuide",
+    message: "Steps to fix this (opens in a new tab)",
+  }),
   "ui.errorRecovery.archiveGuide": msg({
     id: "ui.errorRecovery.archiveGuide",
     message: "Extract files guide (opens in a new tab)",

@@ -3100,6 +3100,11 @@ msgstr "Das Archiv öffnen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.errorRecovery.fixGuide"
+msgstr "Schritte zur Behebung (öffnet in einem neuen Tab)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.archiveGuide"
 msgstr "Anleitung zum Entpacken (öffnet in einem neuen Tab)"
 

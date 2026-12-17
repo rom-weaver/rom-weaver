@@ -33,6 +33,8 @@ type FindAction =
  */
 type FindEntry = {
   action: FindAction;
+  /** A guide result's matching text, so similar results can be told apart. */
+  excerpt?: string;
   /** Short context shown beside the label: a settings section, a guide's title. */
   hint: string;
   href?: string;
@@ -328,18 +330,24 @@ const createFindIndex = (sources: FindSources, guides: readonly GuideRoute[] = [
   return { baseHref: sources.baseHref || "/", browse, entries, guides };
 };
 
+/**
+ * A guide match opens the closest heading above the matching text (an `<h3>`
+ * option list inside a long reference section, say) and shows that text.
+ */
 const guideResult = (match: ReturnType<typeof searchDocs>[number], query: string, baseHref: string): FindResult => {
   const highlight = new URLSearchParams({ highlight: query.trim() });
-  const anchor = match.entry.id ? `#${match.entry.id}` : "";
+  const targetId = match.heading?.id ?? match.entry.id;
+  const anchor = targetId ? `#${targetId}` : "";
   return {
     entry: {
       action: { type: "view", view: "docs" },
+      excerpt: match.snippet,
       hint: match.route.title,
       href: appPathHref(`${match.route.slug}?${highlight}${anchor}`, baseHref),
       id: `guide:${match.route.slug}${anchor}`,
       keywords: "",
       kind: "guide",
-      label: match.entry.label,
+      label: match.heading?.label ?? match.entry.label,
     },
     score: match.score,
   };

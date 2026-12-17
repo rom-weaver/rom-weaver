@@ -126,15 +126,21 @@ const createSearchModuleSource = (routes) => {
   const entries = Object.fromEntries(
     createDocsSearchIndex(routes).map((route) => [
       route.slug,
-      route.searchEntries.map(({ id, label, text }) =>
-        text.startsWith(label)
-          ? [compactId(id, label), label, text.slice(label.length)]
-          : [compactId(id, label), label, text, 0],
-      ),
+      route.searchEntries.map(({ headings, id, label, text }) => {
+        const entry = text.startsWith(label)
+          ? [compactId(id, label), label, text.slice(label.length), 1]
+          : [compactId(id, label), label, text, 0];
+        if (headings?.length)
+          return [
+            ...entry,
+            headings.map((heading) => [compactId(heading.id, heading.label), heading.label, heading.offset]),
+          ];
+        return entry[3] === 1 ? entry.slice(0, 3) : entry;
+      }),
     ]),
   );
   // The downloaded index MUST retain every entry while storing a repeated heading only once.
-  return `const sectionId = ${SECTION_ID_CODE};\nexport const SEARCH_ENTRIES = Object.fromEntries(Object.entries(${serializeIntoCode(entries)}).map(([slug, entries]) => [slug, entries.map(([id, label, text, full]) => ({ id: id === 0 ? sectionId(label) : id, label, text: full === 0 ? text : label + text }))]));\n`;
+  return `const sectionId = ${SECTION_ID_CODE};\nexport const SEARCH_ENTRIES = Object.fromEntries(Object.entries(${serializeIntoCode(entries)}).map(([slug, entries]) => [slug, entries.map(([id, label, text, full, headings]) => { const entry = { id: id === 0 ? sectionId(label) : id, label, text: full === 0 ? text : label + text }; return headings ? { ...entry, headings: headings.map(([headingId, headingLabel, offset]) => ({ id: headingId === 0 ? sectionId(headingLabel) : headingId, label: headingLabel, offset })) } : entry; })]));\n`;
 };
 
 /** Serves the rendered guides to the app as `virtual:rom-weaver-docs*` modules. */

@@ -2999,6 +2999,11 @@ msgstr "Extraia arquivos de CHD, RVZ e pacotes compactados."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.errorRecovery.fixGuide"
+msgstr "Passos para corrigir isso (abre em uma nova aba)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.archiveGuide"
 msgstr "Guia de Extrair arquivos (abre em uma nova aba)"
 

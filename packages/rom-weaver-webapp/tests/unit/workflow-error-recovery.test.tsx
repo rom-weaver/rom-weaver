@@ -46,8 +46,25 @@ describe("workflow error recovery", () => {
       expect(
         view.getByRole("link", { name: "Get started with the CLI (opens in a new tab)" }).getAttribute("href"),
       ).toBe("https://example.test/tools/docs/cli-get-started");
+      expect(view.getByRole("link", { name: "Steps to fix this (opens in a new tab)" }).getAttribute("href")).toBe(
+        "https://example.test/tools/docs/browser-settings#there-wasnt-enough-memory-to-finish-this",
+      );
     },
   );
+
+  it.each([
+    ["STORAGE_FULL: Couldn't save the result.", "browser-storage-is-full"],
+    ["QuotaExceededError: full", "browser-storage-is-full"],
+    [
+      "ARCHIVE_READ_FAILED: validation failed: archive read header failed: Truncated ZIP file header [archive.read_failed]",
+      "this-archive-is-damaged-or-unsupported",
+    ],
+  ])("links %s to its recovery steps in the browser app guide", (message, section) => {
+    const view = showNotice(message);
+    const link = view.getByRole("link", { name: "Steps to fix this (opens in a new tab)" });
+    expect(link.getAttribute("href")).toBe(`https://example.test/tools/docs/browser-settings#${section}`);
+    expect(link.getAttribute("target")).toBe("_blank");
+  });
 
   it.each([
     ["en", "Extract files guide (opens in a new tab)"],
