@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { subscribeWorkbenchRunFinish, subscribeWorkbenchRunStart } from "../../lib/activity-store.ts";
 import { createLogger } from "../../lib/logging.ts";
+import { join } from "../../public/react/components/ds/cx.ts";
+import { prefersReducedMotion } from "../../public/react/components/ds/flat-transition.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { guardExternalClick } from "./runtime-status.tsx";
 import { BannerDismissButton, useReturnFocus } from "./shell.tsx";
@@ -48,6 +51,23 @@ const PROMPT_OPTIONS = SUPPORT_OPTIONS.flatMap((option) => {
   return label ? [{ ...option, label }] : [];
 });
 
+// Matches the phone layout in banners.css.
+const PHONE_QUERY = "(max-width: 999px)";
+
+/**
+ * On phones, the slot under the download the finished run offers (output-card.tsx), so the
+ * prompt lands where the reader is already looking. A card that offers a download wins; a
+ * workflow with no visible output card gets none, and the prompt floats as on wider screens.
+ */
+const findInlineSlot = (): HTMLElement | null => {
+  if (typeof window === "undefined" || !window.matchMedia?.(PHONE_QUERY).matches) return null;
+  const visible = [...document.querySelectorAll<HTMLElement>(".support-prompt-slot")].filter((slot) => {
+    const card = slot.parentElement;
+    return Boolean(card && card.getClientRects().length > 0 && !card.closest("[hidden], [inert]"));
+  });
+  return visible.find((slot) => slot.parentElement?.querySelector(".download-btn")) ?? visible[0] ?? null;
+};
+
 /**
  * Offers a Ko-fi tip and a GitHub star after a successful run. Dismiss hides it until the
  * next one; "Don't ask" or a link ends it.
@@ -60,12 +80,22 @@ const SupportPrompt = ({
   const localizer = useUiLocalizer();
   const [open, setOpen] = useState(false);
   const [finished, setFinished] = useState(readSupportPromptDone);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const { ref, returnFocus } = useReturnFocus();
   useEffect(() => subscribeWorkbenchRunStart(() => setOpen(false)), []);
   useEffect(() => {
     if (finished) return undefined;
-    return subscribeWorkbenchRunFinish(() => setOpen(true));
+    return subscribeWorkbenchRunFinish(() => {
+      setSlot(findInlineSlot());
+      setOpen(true);
+    });
   }, [finished]);
+  // An inline card can open below the fold; `nearest` moves the page only as far as it must.
+  useEffect(() => {
+    if (!open || !slot) return;
+    const placed = slot.querySelector<HTMLElement>(".support-prompt");
+    placed?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "nearest" });
+  }, [open, slot]);
 
   // Finishes only once the link really opens, not when the leave-page question is declined.
   const confirmThenFinish = async (href: string, reason: SupportOptionId) => {
@@ -83,10 +113,10 @@ const SupportPrompt = ({
     close();
     setFinished(true);
   };
-  return (
+  const card = (
     <aside
       aria-label={localizer.message("ui.support.promptLabel")}
-      className={open ? "support-prompt is-open" : "support-prompt"}
+      className={join("support-prompt", slot && "is-inline", open && "is-open")}
       data-testid="rom-weaver-support-prompt"
       hidden={!open}
       inert={!open}
@@ -116,6 +146,7 @@ const SupportPrompt = ({
       <BannerDismissButton label={localizer.message("ui.common.dismiss")} onDismiss={close} />
     </aside>
   );
+  return slot?.isConnected ? createPortal(card, slot) : card;
 };
 
 export { SupportPrompt };

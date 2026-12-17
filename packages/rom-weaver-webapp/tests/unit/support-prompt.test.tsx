@@ -21,6 +21,30 @@ type State = "done" | "failed" | "idle" | "ready" | "running";
 
 const publish = (state: State, workflow = WORKFLOW) => act(() => setWorkbenchActivity(workflow, { state }));
 
+// Output cards as the page holds them: one in a hidden tool, one showing a finished download.
+const mountOutputCards = () => {
+  const hiddenTool = document.body.appendChild(document.createElement("div"));
+  hiddenTool.hidden = true;
+  hiddenTool.innerHTML = '<div class="card outcard"><div class="support-prompt-slot"></div></div>';
+  const card = document.body.appendChild(document.createElement("div"));
+  card.className = "card outcard";
+  card.innerHTML = '<button class="download-btn" type="button">Patched .nes</button><div class="support-prompt-slot"></div>';
+  vi.spyOn(card, "getClientRects").mockReturnValue([new DOMRect(0, 0, 360, 120)] as unknown as DOMRectList);
+  return {
+    remove: () => {
+      hiddenTool.remove();
+      card.remove();
+    },
+    slot: card.querySelector(".support-prompt-slot"),
+  };
+};
+
+const stubPhone = (phone: boolean) =>
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({ matches: phone && query.includes("max-width") })),
+  );
+
 const clickAndSettle = async (element: HTMLElement) => {
   await act(async () => {
     fireEvent.click(element);
@@ -38,6 +62,7 @@ describe("SupportPrompt", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     publish("idle");
     publish("idle", OTHER_WORKFLOW);
   });
@@ -178,6 +203,40 @@ describe("SupportPrompt", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     publish("running");
     publish("done");
+    expect(prompt().hidden).toBe(false);
+  });
+
+  it("sits under the finished download on phones, scrolled into view", () => {
+    stubPhone(true);
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const cards = mountOutputCards();
+    renderPrompt();
+    publish("running");
+    publish("done");
+    expect(prompt().parentElement).toBe(cards.slot);
+    expect(prompt().classList.contains("is-inline")).toBe(true);
+    expect(prompt().hidden).toBe(false);
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: "nearest" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(prompt().hidden).toBe(true);
+    cards.remove();
+  });
+
+  it("floats on wider screens, and on phones when no output card shows", () => {
+    stubPhone(false);
+    const cards = mountOutputCards();
+    renderPrompt();
+    publish("running");
+    publish("done");
+    expect(prompt().parentElement).not.toBe(cards.slot);
+    expect(prompt().classList.contains("is-inline")).toBe(false);
+    cards.remove();
+
+    stubPhone(true);
+    publish("running");
+    publish("done");
+    expect(prompt().classList.contains("is-inline")).toBe(false);
     expect(prompt().hidden).toBe(false);
   });
 });
