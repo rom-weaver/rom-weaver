@@ -478,7 +478,9 @@ describe("EmulatorTestView", () => {
 
     render(withSettings(<EmulatorTestView />));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ROM emulator online: play and test your ROM." }),
+    ).toBeTruthy();
     expect(screen.getByText("Next:")).toBeTruthy();
     expect(screen.getByText("Play")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
@@ -648,7 +650,9 @@ describe("EmulatorTestView", () => {
     });
 
     expect((await screen.findByRole("alert")).textContent).toContain("Cannot play game.iso.");
-    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ROM emulator online: play and test your ROM." }),
+    ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
   });
 
@@ -903,7 +907,9 @@ describe("EmulatorTestView", () => {
     );
 
     expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
-    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ROM emulator online: play and test your ROM." }),
+    ).toBeTruthy();
   });
 
   it("does not store a save dropped beside the ROM after Stop is pressed", async () => {
@@ -1072,7 +1078,9 @@ describe("EmulatorTestView", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Stop and unload game" }));
 
     expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
-    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ROM emulator online: play and test your ROM." }),
+    ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
   });
 
