@@ -281,6 +281,47 @@ const OWN_GAME_BUFFER = `
       })();`;
 
 /**
+ * Azahar keeps drawing black frames after it fails to load a game and says why
+ * only in RetroArch's log, which EmulatorJS prints only in debug mode. Debug
+ * goes on as the core starts (EmulatorJS reads it live and adds RetroArch's
+ * `-v` in `startGame`), RetroArch's per-frame screen-size line is dropped, and
+ * the core's first load error is kept on `window.__romWeaverCoreError` and
+ * sent to the page. The script MUST run after `PREPARE_EMULATORJS` and before
+ * `loader.js`.
+ */
+const createReportCoreErrors = (gameId: string) => `
+      (() => {
+        const failure = /(Failed to obtain loader.*|Failed to load ROM.*|The game that you are trying to load must be decrypted.*|Error while loading ROM.*|The ROM format is not supported.*|GBA Virtual Console titles are not supported.*|CPUCore not initialized.*|Failed to determine system mode.*|Azahar was unable to locate a 3DS system archive.*|Fatal Error encountered.*|Failed to set HW renderer.*)/;
+        const noise = /Could not get screen dimensions/;
+        const log = console.log;
+        console.log = function () {
+          const line = Array.prototype.map.call(arguments, String).join(' ');
+          if (noise.test(line)) return;
+          const found = !window.__romWeaverCoreError && line.match(failure);
+          if (found) {
+            window.__romWeaverCoreError = found[1].trim();
+            window.parent.postMessage({ source: 'rom-weaver-emulator', kind: 'core-error', gameId: ${toScriptString(gameId)}, message: window.__romWeaverCoreError }, '*');
+          }
+          return log.apply(this, arguments);
+        };
+        const accessor = Object.getOwnPropertyDescriptor(window, 'EmulatorJS');
+        Object.defineProperty(window, 'EmulatorJS', {
+          configurable: true,
+          get: accessor.get,
+          set: (value) => {
+            if (value && typeof value.prototype?.startGame === 'function') {
+              const startGame = value.prototype.startGame;
+              value.prototype.startGame = function () {
+                this.debug = true;
+                return startGame.apply(this, arguments);
+              };
+            }
+            accessor.set(value);
+          },
+        });
+      })();`;
+
+/**
  * EmulatorJS builds its bar buttons from an icon plus a text span that its
  * stylesheet hides for some of them (mute/unmute), which leaves a button with
  * no accessible name. The bar is the core's own markup, so the wrapper names
@@ -455,7 +496,12 @@ const HEADLESS_AUDIO_CONTEXT_SCRIPT = `
 
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
-    <script>${PREPARE_EMULATORJS}</script>
+    <script>${PREPARE_EMULATORJS}</script>${
+      core === "3ds"
+        ? `
+    <script>${createReportCoreErrors(options.saveId || gameName)}</script>`
+        : ""
+    }
     <script>${OWN_GAME_BUFFER}</script>${
       options.headless
         ? ""

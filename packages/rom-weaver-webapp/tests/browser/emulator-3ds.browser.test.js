@@ -34,14 +34,10 @@ const azaharLoadedGame = (emulator) => {
   }
 };
 
-/**
- * EmulatorJS prints the core's output, and starts RetroArch verbose, only in
- * debug mode; turn it on before the game starts and keep the lines.
- */
+/** Keep what the core printed; the 3DS player turns EmulatorJS debug mode on so it prints at all. */
 const captureCoreLog = (player) => {
   if (!player?.EJS_emulator || player.__romWeaverTestCoreLog) return;
   player.__romWeaverTestCoreLog = true;
-  player.EJS_emulator.debug = true;
   const log = player.console.log.bind(player.console);
   player.console.log = (...args) => {
     coreLog.push(args.map(String).join(" "));
@@ -124,6 +120,17 @@ test("Test ROM stops an encrypted 3DS game with a message instead of a black scr
   render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
   selectFileInputs(document.getElementById("emulator-test-file-input"), [new File([bytes], "Encrypted.3ds")]);
   await expect.poll(playerState, { interval: 250, timeout: BOOT_TIMEOUT_MS }).toMatch(/^failed: .*encrypted/s);
+});
+
+test("Test ROM shows Azahar's own reason when the core cannot load a 3DS game", async () => {
+  const bytes = build3dsCciTestProgram();
+  // Rename the ExeFS `.code` section at 0x4a00, so Azahar finds no program to load.
+  bytes.set([0x2e, 0x6e, 0x6f, 0x6e, 0x65], 0x4000 + 0xa00);
+  render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+  selectFileInputs(document.getElementById("emulator-test-file-input"), [new File([bytes], "No Code.3ds")]);
+  await expect.poll(playerState, { interval: 250, timeout: BOOT_TIMEOUT_MS }).toMatch(/^failed: /s);
+  expect(playerState()).toMatch(/could not start this game/);
+  expect(currentPlayer()?.__romWeaverCoreError).toMatch(/\S/);
 });
 
 /** The URLs that EmulatorJS keeps in its IndexedDB download cache. */

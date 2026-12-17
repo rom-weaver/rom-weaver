@@ -495,6 +495,56 @@ describe("createEmulatorDocument", () => {
     expect(start).toBeLessThan(document.indexOf("loader.js"));
   });
 
+  it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "abc.zcci", "3ds", { saveId: "abc" });
+    const scripts = [...documentNodes(parseDocument(document))]
+      .filter(
+        (node) => node.tagName === "script" && node.sourceCodeLocation?.startTag && node.sourceCodeLocation.endTag,
+      )
+      .map((node) =>
+        document.slice(node.sourceCodeLocation.startTag.endOffset, node.sourceCodeLocation.endTag.startOffset),
+      )
+      .filter((body) => body.includes("Object.defineProperty(window, 'EmulatorJS'"));
+    const posted: unknown[] = [];
+    const logged: string[] = [];
+    const fakeConsole = { log: (...args: unknown[]) => logged.push(args.join(" ")) };
+    const window: { EmulatorJS?: typeof FakeEmulatorJS; parent: { postMessage: (data: unknown) => void } } = {
+      parent: { postMessage: (data) => posted.push(data) },
+    };
+    class FakeEmulatorJS {
+      debug = false;
+      debugAtStart: boolean | undefined;
+      startGame() {
+        this.debugAtStart = this.debug;
+        return "started";
+      }
+    }
+    const context = { console: fakeConsole, window };
+    for (const script of scripts) runInNewContext(script, context);
+    window.EmulatorJS = FakeEmulatorJS;
+    const emulator = new window.EmulatorJS();
+
+    expect(scripts).toHaveLength(2);
+    expect(emulator.startGame()).toBe("started");
+    expect(emulator.debugAtStart).toBe(true);
+    fakeConsole.log("[WARN] [GL]: Could not get screen dimensions.");
+    fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!");
+    fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Failed to load ROM!");
+    expect(posted).toEqual([
+      {
+        gameId: "abc",
+        kind: "core-error",
+        message: "Failed to obtain loader for specified ROM!",
+        source: "rom-weaver-emulator",
+      },
+    ]);
+    expect(logged).toEqual([
+      "[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!",
+      "[INFO] [Environ]: SET_MESSAGE: Failed to load ROM!",
+    ]);
+    expect(createEmulatorDocument("/data/", "blob:game", "game.nes", "nes")).not.toContain("core-error");
+  });
+
   it("skips the pinned disk menu's initial selection while forwarding real disc changes", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.pbp", "psx");
     const start = document.indexOf("Object.defineProperty(window, 'EmulatorJS'");

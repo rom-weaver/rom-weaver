@@ -237,6 +237,21 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       window.removeEventListener("message", started);
     };
   }, [currentGame, saveId]);
+  useEffect(() => {
+    if (!saveId) return undefined;
+    // Azahar's own reason for a game it could not load, which it otherwise only logs behind a black screen.
+    const coreError = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      const data = event.data as { source?: string; kind?: string; gameId?: string; message?: unknown } | null;
+      if (data?.source !== "rom-weaver-emulator" || data.kind !== "core-error" || data.gameId !== saveId) return;
+      setError({
+        detail: typeof data.message === "string" && data.message.trim() ? data.message : "The emulator gave no reason.",
+        summary: "The emulator could not start this game.",
+      });
+    };
+    window.addEventListener("message", coreError);
+    return () => window.removeEventListener("message", coreError);
+  }, [saveId]);
   const loadedGameRef = useRef<
     { game: EmulatorSessionEntry; identity: NonNullable<typeof currentIdentity> } | undefined
   >(undefined);
