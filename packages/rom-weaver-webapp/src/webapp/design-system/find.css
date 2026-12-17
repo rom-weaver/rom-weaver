@@ -194,6 +194,17 @@
   }
   .rw-app .find-option {
     flex-shrink: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px var(--sp-xs);
+    padding: 8px 6px;
+  }
+  .rw-app .find-exact {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .rw-app .find-hint,
+  .rw-app .find-excerpt {
+    grid-column: 1 / -1;
   }
 }
 /* Find inside the phone's Menu sheet: the sheet supplies the frame and the
@@ -206,7 +217,7 @@
   block-size: auto;
   min-block-size: 0;
   max-block-size: none;
-  padding: 0 var(--gutter);
+  padding: 0 var(--sp-s);
   background: transparent;
   border: 0;
   border-radius: 0;
