@@ -1000,6 +1000,19 @@ fn digest_argument_conflict(cli: &Cli, mode: OutputMode) -> Option<&'static str>
     None
 }
 
+/// Returns why `checksum` cannot read stdin for these inputs: stdin can be read only once.
+#[cfg(not(target_arch = "wasm32"))]
+fn checksum_stdin_conflict(cli: &Cli) -> Option<&'static str> {
+    let CliCommand::App(Commands::Checksum(command)) = &cli.command else {
+        return None;
+    };
+    let stdin_inputs = std::iter::once(&command.input)
+        .chain(&command.more_inputs)
+        .filter(|path| *path == std::path::Path::new("-"))
+        .count();
+    (stdin_inputs > 1).then_some("stdin can be used only once; give one input -")
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     // Patch header options bind by argument index, so parsing MUST preserve
@@ -1024,7 +1037,12 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     let digest = matches
         .subcommand_matches("checksum")
         .is_some_and(|matches| matches.get_flag("digest"));
-    if digest && let Some(message) = digest_argument_conflict(&cli, mode) {
+    let conflict = if digest {
+        digest_argument_conflict(&cli, mode)
+    } else {
+        None
+    };
+    if let Some(message) = conflict.or_else(|| checksum_stdin_conflict(&cli)) {
         return print_argument_result(
             matched_subcommand_mut(&mut parser, &matches)
                 .error(clap::error::ErrorKind::ArgumentConflict, message),

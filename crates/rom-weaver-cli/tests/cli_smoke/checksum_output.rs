@@ -576,3 +576,14 @@ fn checksum_hashes_several_files_in_input_order() {
     // -i still takes one file and does not mix with FILE.
     command_stdout(&["checksum", &source, "-i", &target], 2);
 }
+
+#[test]
+fn checksum_rejects_stdin_listed_twice() {
+    let source = repo_fixture("tests/fixtures/vcdiff/secondary-source.bin");
+    let output = command_output_with_env(&["checksum", "-", &source, "-"], &[], 2);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("stdin can be used only once"), "{stderr}");
+    // One `-` among several files is still fine.
+    let stdin = command_stdout_with_stdin(&["checksum", &source, "-", "-a", "crc32"], b"abc", 0);
+    assert!(String::from_utf8_lossy(&stdin).contains("352441c2"));
+}

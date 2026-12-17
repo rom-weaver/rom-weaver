@@ -796,39 +796,64 @@ fn render_checksum(surface: &Surface, event: &ProgressEvent, selection: &OutputS
         let source = selection
             .checksum_input
             .as_deref()
-            .and_then(|input| checksum_source(event, input, false, selection.checksum_no_extract))
+            .and_then(|input| {
+                checksum_source(
+                    event,
+                    input,
+                    SourceNaming::Single {
+                        no_extract: selection.checksum_no_extract,
+                    },
+                )
+            })
             .map(|source| ("Source".to_string(), source));
         return render_checksum_file(surface, event, source, selection.probe);
+    };
+    let mut file_event = ProgressEvent {
+        details: None,
+        ..event.clone()
     };
     for (index, file) in files.iter().enumerate() {
         if index > 0 {
             surface.line("");
         }
-        let file_event = ProgressEvent {
-            label: file
-                .get("label")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-            details: Some(file.clone()),
-            ..event.clone()
-        };
+        file_event.label = file
+            .get("label")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        file_event.details = Some(file.clone());
         let path = file.get("path").and_then(Value::as_str).unwrap_or("-");
-        let source = checksum_source(&file_event, std::path::Path::new(path), true, true)
-            .map(|source| ("File".to_string(), source));
+        let source = checksum_source(
+            &file_event,
+            std::path::Path::new(path),
+            SourceNaming::Listed,
+        )
+        .map(|source| ("File".to_string(), source));
         render_checksum_file(surface, &file_event, source, selection.probe);
     }
 }
 
+/// How `checksum_source` names an input that is not inside an archive.
+#[derive(Clone, Copy)]
+enum SourceNaming {
+    /// The only input: named by file name, and only with `--no-extract`, which names a plain
+    /// file as well as an archive.
+    Single { no_extract: bool },
+    /// One of several inputs: always named, by its full path.
+    Listed,
+}
+
 /// Names what was hashed: `input`, or `input → member` when the bytes came from inside an
-/// archive. Without a member, a single-file run names the input only when `always` is set
-/// (`--no-extract`, which hashes the archive itself), so plain-file output stays as it was.
+/// archive. Without a member, `naming` decides whether and how the input is named.
 fn checksum_source(
     event: &ProgressEvent,
     input: &std::path::Path,
-    full_path: bool,
-    always: bool,
+    naming: SourceNaming,
 ) -> Option<String> {
+    let (full_path, always) = match naming {
+        SourceNaming::Single { no_extract } => (false, no_extract),
+        SourceNaming::Listed => (true, true),
+    };
     let input_name = if input.as_os_str() == "-" {
         "stdin".to_string()
     } else if full_path {
