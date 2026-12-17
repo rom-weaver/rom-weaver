@@ -10,8 +10,8 @@
       "url": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/ba4dd71c3a44e55fc4c2ba1e3c12d0be388e1279/pcsx2-wasm/web/audio-tap.js"
     },
     "bios/OpenPS2BIOS-0.8-memcard.bin": {
-      "sha256": "55cf17b7d34601de8dc5e80cc3e7fd1cb846e34928e642b5c3e56d685990af7c",
-      "url": "https://github.com/rom-weaver/OpenPS2BIOS/releases/download/rom-weaver-memory-cards-b20bb7a/OpenPS2BIOS-0.8-memcard.bin"
+      "sha256": "4dac2f84b87869ec1ddaac3b2ba42eff7cadbbbfbf55dcc838605fba1f057393",
+      "url": "https://github.com/rom-weaver/OpenPS2BIOS/releases/download/rom-weaver-memory-cards-2ab9ad6/OpenPS2BIOS-0.8-memcard.bin"
     },
     "cable-worker.js": {
       "sha256": "53211325425eb420c744523774f6632227ce959f5de01566a4d6d922f265299f",
@@ -123,11 +123,11 @@
     },
     "licenses/OpenPS2BIOS-LICENSE.txt": {
       "sha256": "5ea57cc8da607f1b0849ce01e5bda3d5084a5e8e4ad99c75aeec2f1d8981a7cf",
-      "url": "https://raw.githubusercontent.com/rom-weaver/OpenPS2BIOS/b20bb7a283ed8d271a865b6cb0dceca44de3fb69/LICENSE"
+      "url": "https://raw.githubusercontent.com/rom-weaver/OpenPS2BIOS/2ab9ad604d6367fcd61717b9492d6d2f66909ed2/LICENSE"
     },
     "licenses/PS2SDK-LICENSE.txt": {
       "sha256": "1ecee940922a6886baccddd9133d17f1ce677d32c5a954fac8e48224f2766fe8",
-      "url": "https://raw.githubusercontent.com/rom-weaver/OpenPS2BIOS/b20bb7a283ed8d271a865b6cb0dceca44de3fb69/modules/ps2sdk/LICENSE"
+      "url": "https://raw.githubusercontent.com/rom-weaver/OpenPS2BIOS/2ab9ad604d6367fcd61717b9492d6d2f66909ed2/modules/ps2sdk/LICENSE"
     },
     "licenses/TabStationToo-COPYING.GPLv3.txt": {
       "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
