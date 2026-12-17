@@ -979,11 +979,11 @@ fn parse_with_piped_help_layout(
     (pinned, parsed)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 /// Returns why `checksum --digest` cannot run with these arguments, if it cannot.
 ///
 /// `--digest` prints one bare digest, so it needs human output, one input file
 /// and exactly one algorithm.
+#[cfg(not(target_arch = "wasm32"))]
 fn digest_argument_conflict(cli: &Cli, mode: OutputMode) -> Option<&'static str> {
     if mode.is_json() || cli.dry_run {
         return Some("--digest cannot be used with --json, --jsonl, or --dry-run");
@@ -1000,6 +1000,7 @@ fn digest_argument_conflict(cli: &Cli, mode: OutputMode) -> Option<&'static str>
     None
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     // Patch header options bind by argument index, so parsing MUST preserve
     // the raw matches as well as the derived command.
