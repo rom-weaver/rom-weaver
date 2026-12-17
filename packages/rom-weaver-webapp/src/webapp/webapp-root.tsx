@@ -41,6 +41,7 @@ import { getDefaultBrowserThreadCount } from "../platform/shared/compression-opt
 import { runFlatViewTransition } from "../public/react/components/ds/flat-transition.ts";
 import { ConfirmDialog } from "../public/react/components/ds/index.ts";
 import { StartOverProvider } from "../public/react/components/ds/start-over.tsx";
+import { resetApplySessionOverrides } from "../public/react/use-apply-download-orchestration.ts";
 import { notifyGuidedSampleView } from "../public/react/guided-sample-start.ts";
 import { requestEmulatorStartFromUserAction } from "../public/react/emulator-audio-context.ts";
 import type { PageFileDrop } from "../public/react/public-types.ts";
@@ -1091,7 +1092,12 @@ function WebappRoot({
   const [viewResetKeys, setViewResetKeys] = useState<Partial<Record<WebappView, number>>>({});
   const handleStartOverView = useCallback(
     (view: WebappView) => {
-      if (view === "patcher" || view === "weave") setWeaveSession(null);
+      if (view === "weave") setWeaveSession(null);
+      if (view === "identify") setIdentifyLookupRequest(undefined);
+      if (view === "patcher") {
+        setApplyRomLookupRequest(undefined);
+        resetApplySessionOverrides();
+      }
       actions.onResetView?.(view);
       setViewResetKeys((previous) => ({ ...previous, [view]: (previous[view] ?? 0) + 1 }));
       if (typeof window !== "undefined" && typeof window.scrollTo === "function") {

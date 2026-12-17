@@ -1,5 +1,5 @@
 import { RotateCcw } from "lucide-react";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
 import { ConfirmDialog } from "./modal.tsx";
@@ -29,6 +29,9 @@ const StartOverButton = ({ className, disabled, onStartOver, show }: StartOverBu
   const localizer = useUiLocalizer();
   const contextStartOver = useStartOver();
   const [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    if (!show) setConfirming(false);
+  }, [show]);
   const handleStartOver = onStartOver ?? contextStartOver;
   if (!(show && handleStartOver)) return null;
   return (

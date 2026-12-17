@@ -308,6 +308,12 @@ const syncPostApplyTestBehaviorSetting = postApplyTestBehaviorStore.syncSetting;
 const verifyBootAfterApplyStore = createSettingSessionOverride((value: unknown): boolean => value === true);
 const setVerifyBootAfterApplyOverride = verifyBootAfterApplyStore.set;
 
+const resetApplySessionOverrides = (): void => {
+  postApplyDownloadBehaviorStore.set(null);
+  postApplyTestBehaviorStore.set(null);
+  verifyBootAfterApplyStore.set(null);
+};
+
 /** The Verify boot checkbox's controlled value: the override once set, else the live setting. */
 const useVerifyBootAfterApplyValue = (settingValue: unknown): boolean => {
   const override = useSyncExternalStore(
@@ -892,6 +898,7 @@ export {
   deriveApplyCompletion,
   getPostApplyDownloadBehaviorOverride,
   getPostApplyTestBehaviorOverride,
+  resetApplySessionOverrides,
   runPostApplyActions,
   setPostApplyDownloadBehaviorOverride,
   setPostApplyTestBehaviorOverride,

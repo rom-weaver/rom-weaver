@@ -364,11 +364,13 @@ const createWebappRootController = (options: ControllerOptions) => {
         case "compress":
           setState({ compressSession: createEmptyCompressSessionState() });
           break;
+        case "convert":
+          setState({ convertSession: createEmptyConvertSessionState() });
+          break;
         case "creator":
           setState({ creatorSession: createEmptyCreatorSessionState() });
           break;
         case "patcher":
-        case "weave":
           setState({ patcherSession: createEmptyPatcherSessionState() });
           break;
         case "ppf-undo":

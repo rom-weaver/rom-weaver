@@ -1295,7 +1295,7 @@ function ApplyWorkflowFormView({
               }
               secondary={
                 <>
-                  <StartOverButton disabled={combinedPatch.busy} show={combinedPatch.done && !combinedPatch.busy} />
+                  <StartOverButton disabled={outputDisabled} show={combinedPatch.done && !combinedPatch.busy} />
                   {applySecondaryJob}
                   {weaveSecondaryJob}
                 </>

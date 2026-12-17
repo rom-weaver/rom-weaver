@@ -9,6 +9,7 @@ import { buildOutputCompressionPanel } from "../../public/react/components/ds/co
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
 import { FileCard } from "../../public/react/components/ds/file-card.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
+import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { OutputRunAction, WorkflowOutputStep } from "../../public/react/components/ds/workflow-output-step.tsx";
 import { buildCompressPanel } from "../../public/react/compress-options.ts";
@@ -338,6 +339,7 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
                   ...files.map((file) => getLiteralFileNameExtension(file.name)),
                 ]
           }
+          secondary={<StartOverButton disabled={disabled || staging} show={hasOutput} />}
           title={localizer.message("ui.apply.outputOptions.output")}
           woven={hasOutput}
         />

@@ -615,6 +615,8 @@ const useWeaveExport = ({
   );
   useEffect(
     () => () => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
       const output = downloadableOutputRef.current;
       downloadableOutputRef.current = null;
       disposeWeaveOutput(output);

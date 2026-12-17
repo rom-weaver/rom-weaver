@@ -39,4 +39,27 @@ describe("StartOverButton", () => {
     expect(onStartOver).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("resets confirmation state when hidden and shown again", () => {
+    const onStartOver = vi.fn();
+    const { rerender } = render(
+      <StartOverProvider onStartOver={onStartOver}>
+        <StartOverButton show />
+      </StartOverProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear and start over" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    rerender(
+      <StartOverProvider onStartOver={onStartOver}>
+        <StartOverButton show={false} />
+      </StartOverProvider>,
+    );
+    rerender(
+      <StartOverProvider onStartOver={onStartOver}>
+        <StartOverButton show />
+      </StartOverProvider>,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });
