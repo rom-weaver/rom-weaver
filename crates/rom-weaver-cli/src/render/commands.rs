@@ -11,6 +11,9 @@ pub(super) struct OutputSelection {
     explicit_output: Option<std::path::PathBuf>,
     suppress_files: bool,
     probe: bool,
+    /// The `checksum` input as given, to name the archive a hashed member came from.
+    checksum_input: Option<std::path::PathBuf>,
+    checksum_no_extract: bool,
 }
 
 impl OutputSelection {
@@ -32,6 +35,8 @@ impl OutputSelection {
             }
             Commands::Checksum(args) => {
                 selection.probe = args.probe;
+                selection.checksum_input = Some(args.input.clone());
+                selection.checksum_no_extract = args.no_extract;
                 None
             }
             Commands::Extract(args) => {
@@ -112,7 +117,7 @@ pub(super) fn render_success(
         }
         "patch-validate" => label_line(surface, event),
         "bundle-parse" => render_weave_parse(surface, event),
-        "checksum" => render_checksum(surface, event, selection.probe),
+        "checksum" => render_checksum(surface, event, selection),
         "identify" if event.format.as_deref() == Some("identify-database") => {
             render_database(surface, event);
         }
@@ -779,13 +784,116 @@ fn append_plan_targets(label: &str, value: Option<&Value>, pairs: &mut Vec<(Stri
     }
 }
 
+/// A multi-file run renders one block per file, in input order, each led by a `File` line;
+/// a single file renders its block alone.
+fn render_checksum(surface: &Surface, event: &ProgressEvent, selection: &OutputSelection) {
+    let files = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("files"))
+        .and_then(Value::as_array);
+    let Some(files) = files else {
+        let source = selection
+            .checksum_input
+            .as_deref()
+            .and_then(|input| {
+                checksum_source(
+                    event,
+                    input,
+                    SourceNaming::Single {
+                        no_extract: selection.checksum_no_extract,
+                    },
+                )
+            })
+            .map(|source| ("Source".to_string(), source));
+        return render_checksum_file(surface, event, source, selection.probe);
+    };
+    let mut file_event = ProgressEvent {
+        details: None,
+        ..event.clone()
+    };
+    for (index, file) in files.iter().enumerate() {
+        if index > 0 {
+            surface.line("");
+        }
+        file_event.label = file
+            .get("label")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        file_event.details = Some(file.clone());
+        let path = file.get("path").and_then(Value::as_str).unwrap_or("-");
+        let source = checksum_source(
+            &file_event,
+            std::path::Path::new(path),
+            SourceNaming::Listed,
+        )
+        .map(|source| ("File".to_string(), source));
+        render_checksum_file(surface, &file_event, source, selection.probe);
+    }
+}
+
+/// How `checksum_source` names an input that is not inside an archive.
+#[derive(Clone, Copy)]
+enum SourceNaming {
+    /// The only input: named by file name, and only with `--no-extract`, which names a plain
+    /// file as well as an archive.
+    Single { no_extract: bool },
+    /// One of several inputs: always named, by its full path.
+    Listed,
+}
+
+/// Names what was hashed: `input`, or `input → member` when the bytes came from inside an
+/// archive. Without a member, `naming` decides whether and how the input is named.
+fn checksum_source(
+    event: &ProgressEvent,
+    input: &std::path::Path,
+    naming: SourceNaming,
+) -> Option<String> {
+    let (full_path, always) = match naming {
+        SourceNaming::Single { no_extract } => (false, no_extract),
+        SourceNaming::Listed => (true, true),
+    };
+    let input_name = if input.as_os_str() == "-" {
+        "stdin".to_string()
+    } else if full_path {
+        input.to_string_lossy().into_owned()
+    } else {
+        input
+            .file_name()
+            .unwrap_or(input.as_os_str())
+            .to_string_lossy()
+            .into_owned()
+    };
+    // Both the extract path and the streamed paths record how the source resolved.
+    let resolved_inside_archive = event.label.contains("; checksum source ");
+    let member = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("file_name"))
+        .and_then(Value::as_str)
+        .filter(|_| resolved_inside_archive);
+    match member {
+        Some(member) => Some(format!("{input_name} → {member}")),
+        None => always.then_some(input_name),
+    }
+}
+
 /// Structured digests MUST take precedence over labels, which can contain contextual suffixes.
-fn render_checksum(surface: &Surface, event: &ProgressEvent, probe: bool) {
+fn render_checksum_file(
+    surface: &Surface,
+    event: &ProgressEvent,
+    source: Option<(String, String)>,
+    probe: bool,
+) {
     let digests = checksum_pairs(event);
     if digests.is_empty() {
+        if let Some(source) = source {
+            surface.key_values(&[source]);
+        }
         return render_details_or_label(surface, event);
     }
-    surface.key_values(&digests);
+    surface.key_values(&source.into_iter().chain(digests).collect::<Vec<_>>());
     surface.key_values(&checksum_variant_pairs(event));
     if probe && let Some(details) = &event.details {
         let mut identity = Vec::new();
@@ -803,6 +911,23 @@ fn render_checksum(surface: &Surface, event: &ProgressEvent, probe: bool) {
         if key == "range" {
             surface.key_values(&[("Range".to_string(), value.to_string())]);
         }
+    }
+    if let Some(verified) = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("verified_checksums"))
+        .and_then(Value::as_object)
+    {
+        let pairs = verified
+            .keys()
+            .map(|algorithm| {
+                (
+                    "Verified".to_string(),
+                    format!("{} matches", algorithm.to_uppercase()),
+                )
+            })
+            .collect::<Vec<_>>();
+        surface.key_values(&pairs);
     }
 }
 

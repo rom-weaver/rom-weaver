@@ -979,6 +979,40 @@ fn parse_with_piped_help_layout(
     (pinned, parsed)
 }
 
+/// Returns why `checksum --digest` cannot run with these arguments, if it cannot.
+///
+/// `--digest` prints one bare digest, so it needs human output, one input file
+/// and exactly one algorithm.
+#[cfg(not(target_arch = "wasm32"))]
+fn digest_argument_conflict(cli: &Cli, mode: OutputMode) -> Option<&'static str> {
+    if mode.is_json() || cli.dry_run {
+        return Some("--digest cannot be used with --json, --jsonl, or --dry-run");
+    }
+    let CliCommand::App(Commands::Checksum(command)) = &cli.command else {
+        return None;
+    };
+    if !command.more_inputs.is_empty() {
+        return Some("--digest takes one input file; drop --digest to hash several files");
+    }
+    if command.algo.len() != 1 {
+        return Some("--digest requires exactly one algorithm; use --algo ALGO");
+    }
+    None
+}
+
+/// Returns why `checksum` cannot read stdin for these inputs: stdin can be read only once.
+#[cfg(not(target_arch = "wasm32"))]
+fn checksum_stdin_conflict(cli: &Cli) -> Option<&'static str> {
+    let CliCommand::App(Commands::Checksum(command)) = &cli.command else {
+        return None;
+    };
+    let stdin_inputs = std::iter::once(&command.input)
+        .chain(&command.more_inputs)
+        .filter(|path| *path == std::path::Path::new("-"))
+        .count();
+    (stdin_inputs > 1).then_some("stdin can be used only once; give one input -")
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     // Patch header options bind by argument index, so parsing MUST preserve
@@ -1003,24 +1037,15 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     let digest = matches
         .subcommand_matches("checksum")
         .is_some_and(|matches| matches.get_flag("digest"));
-    if digest && (mode.is_json() || cli.dry_run) {
+    let conflict = if digest {
+        digest_argument_conflict(&cli, mode)
+    } else {
+        None
+    };
+    if let Some(message) = conflict.or_else(|| checksum_stdin_conflict(&cli)) {
         return print_argument_result(
-            matched_subcommand_mut(&mut parser, &matches).error(
-                clap::error::ErrorKind::ArgumentConflict,
-                "--digest cannot be used with --json, --jsonl, or --dry-run",
-            ),
-            mode,
-        );
-    }
-    if digest
-        && let CliCommand::App(Commands::Checksum(command)) = &cli.command
-        && command.algo.len() != 1
-    {
-        return print_argument_result(
-            matched_subcommand_mut(&mut parser, &matches).error(
-                clap::error::ErrorKind::ArgumentConflict,
-                "--digest requires exactly one algorithm; use --algo ALGO",
-            ),
+            matched_subcommand_mut(&mut parser, &matches)
+                .error(clap::error::ErrorKind::ArgumentConflict, message),
             mode,
         );
     }

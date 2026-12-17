@@ -35,7 +35,13 @@ impl CliApp {
                 Some(self.plan_read_only_input("probe", OperationFamily::Command, &args.input))
             }
             Commands::Checksum(args) => {
-                Some(self.plan_read_only_input("checksum", OperationFamily::Command, &args.input))
+                // Check every input in order, as the real run reads them.
+                let unreadable = std::iter::once(&args.input)
+                    .chain(&args.more_inputs)
+                    .find_map(|input| {
+                        self.plan_readable_file("checksum", OperationFamily::Command, input)
+                    });
+                Some(unreadable.unwrap_or_else(|| self.read_only_dry_run("checksum")))
             }
             Commands::Cheat(args) => {
                 Some(self.plan_read_only_input("cheat", OperationFamily::Patch, &args.input))
