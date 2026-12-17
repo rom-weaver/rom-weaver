@@ -565,10 +565,11 @@
   color: var(--thread-text);
   border-color: color-mix(in oklab, var(--thread) 45%, transparent);
 }
-/* The menu MUST clear both action buttons on the next compact patch card. */
+/* The menu MUST clear both action buttons on the next compact patch card. The gap
+   between those buttons widens on touch screens (webapp-modals.css). */
 .rw-app .patch-menu-list {
   position: absolute;
-  inset-inline-end: calc(100% + var(--ctrl-h) + var(--sp-s));
+  inset-inline-end: calc(100% + var(--ctrl-h) + var(--patch-btn-gap, var(--sp-s)));
   top: calc(100% + 5px);
   z-index: 70;
   display: flex;

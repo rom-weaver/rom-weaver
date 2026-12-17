@@ -835,6 +835,11 @@ msgstr "Add the ROM or patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.reviewOutput"
+msgstr "Review output"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.addThis"
 msgstr "Add this cheat"
 
@@ -2655,8 +2660,18 @@ msgstr "Download {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.downloadAgain"
+msgstr "Download again"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.downloadFile"
 msgstr "Download {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.downloadFileAgain"
+msgstr "Download {name} again"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

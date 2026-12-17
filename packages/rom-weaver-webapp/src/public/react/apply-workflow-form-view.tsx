@@ -10,6 +10,7 @@ import type { ParsedWeaveChecks } from "../../types/weave.ts";
 import { RelatedStrip } from "../../webapp/components/related-strip.tsx";
 import { getCheatHeaderStripConflict } from "../../lib/cheats/header-guard.ts";
 import { ApplyPatchListStep } from "./apply-patch-list-step.tsx";
+import { ReviewOutputShortcut } from "./apply-review-output-shortcut.tsx";
 import type { CheatStackRenderState } from "./components/cheat-database-section.tsx";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { buildOutputCompressionPanel } from "./components/ds/compress-panel.tsx";
@@ -1299,6 +1300,19 @@ function ApplyWorkflowFormView({
             />
           ) : null}
           {applyDone && onSelectTab ? <RelatedStrip entryKey="patcher" onSelectTab={onSelectTab} /> : null}
+          {weavePage || createPage ? null : (
+            <ReviewOutputShortcut
+              ready={
+                romInputs.length > 0 &&
+                pendingDrops.length === 0 &&
+                !inputsStaging &&
+                !running &&
+                !applyDone &&
+                !sampleTutorial &&
+                !outputState.applyButton.disabled
+              }
+            />
+          )}
         </>
       )}
 

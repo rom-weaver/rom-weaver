@@ -148,6 +148,7 @@ const useLocalApplyPatchFormSession = ({
     setPatchProgressByKey,
     setPatchStaging,
     setPendingDownloadFileName,
+    setPendingDownloadSaved,
     setProgress,
     setRomInputs,
   } = session;
@@ -168,6 +169,7 @@ const useLocalApplyPatchFormSession = ({
     patchProgressByKey,
     patchStaging,
     pendingDownloadFileName,
+    pendingDownloadSaved,
     progress,
     romInputs,
   } = localState;
@@ -304,7 +306,8 @@ const useLocalApplyPatchFormSession = ({
     pendingDownloadFileNameRef.current = null;
     pendingDownloadResultRef.current = null;
     setPendingDownloadFileName(null);
-  }, [setPendingDownloadFileName]);
+    setPendingDownloadSaved(false);
+  }, [setPendingDownloadFileName, setPendingDownloadSaved]);
   const resetCompletedOutputState = useCallback(() => {
     setCompletedApplyTimeMs(null);
     setCompletedCompressionTimeMs(null);
@@ -614,6 +617,7 @@ const useLocalApplyPatchFormSession = ({
         outputNameEdited,
         outputOptions,
         pendingDownloadFileName,
+        pendingDownloadSaved,
         progress,
         selectedOutputOptionLabel,
         totalTimingText,
@@ -640,6 +644,7 @@ const useLocalApplyPatchFormSession = ({
       formatPending,
       hasPendingDownload,
       pendingDownloadFileName,
+      pendingDownloadSaved,
       outputOptions,
       outputName,
       outputNameEdited,
@@ -1321,6 +1326,15 @@ const useLocalApplyPatchFormSession = ({
     }),
     [patchStackActions, localStackStoreController],
   );
+  // Every save of the pending output - the automatic one after Apply and each later tap - marks it
+  // saved, so the button can say "Download again" instead of looking like the first download.
+  const downloadOutputAndMarkSaved = useCallback<typeof downloadOutput>(
+    async (result, fileName, options) => {
+      await downloadOutput(result, fileName, options);
+      if (pendingDownloadResultRef.current === result) setPendingDownloadSaved(true);
+    },
+    [downloadOutput, setPendingDownloadSaved],
+  );
   const applyDownloadOrchestration = useApplyDownloadOrchestration({
     lifecycle: {
       cancelActiveOperation,
@@ -1367,7 +1381,7 @@ const useLocalApplyPatchFormSession = ({
       resolvedThreads,
     },
     session,
-    workflow: { applyPatches, downloadOutput, onApplyComplete, onError, onProgress },
+    workflow: { applyPatches, downloadOutput: downloadOutputAndMarkSaved, onApplyComplete, onError, onProgress },
   });
   const localOutputController = useMemo(
     () => ({

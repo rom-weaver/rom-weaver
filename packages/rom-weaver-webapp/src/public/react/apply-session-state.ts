@@ -19,6 +19,7 @@ const createLocalPatcherSessionState = (): LocalPatcherSessionState => ({
   patchProgressByKey: {},
   patchStaging: false,
   pendingDownloadFileName: null,
+  pendingDownloadSaved: false,
   progress: null,
   romInputs: [],
 });
@@ -63,7 +64,7 @@ type LocalSessionFieldSetter<K extends keyof LocalPatcherSessionState> = (
 ) => void;
 
 // Every session setter is "patch one field through resolveLocalStateUpdate"; build them from a
-// single typed factory instead of hand-writing 16 identical useCallbacks. The factory closes over
+// single typed factory instead of hand-writing one identical useCallback per field. The factory closes over
 // the (stable) reducer dispatch, so each setter keeps a stable identity for the hooks that depend
 // on it. The computed-key object is widened to a string index, so the patch shape is asserted back.
 const createFieldSetter =
@@ -97,6 +98,7 @@ const useLocalPatcherSessionState = () => {
       setPatchProgressByKey: createFieldSetter(setLocalState, "patchProgressByKey"),
       setPatchStaging: createFieldSetter(setLocalState, "patchStaging"),
       setPendingDownloadFileName: createFieldSetter(setLocalState, "pendingDownloadFileName"),
+      setPendingDownloadSaved: createFieldSetter(setLocalState, "pendingDownloadSaved"),
       setProgress: createFieldSetter(setLocalState, "progress"),
       setRomInputs: createFieldSetter(setLocalState, "romInputs"),
     }),
