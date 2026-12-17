@@ -146,12 +146,16 @@ const findSearchLiteral = (text, query) => findLiteral(text, searchLiteral(query
 
 // Query words this long or longer weigh the same when choosing what to highlight.
 const LONG_WORD = 6;
+// Shorter query words ("a", "the", "to") are not highlighted once the query has a longer one.
+const HIGHLIGHT_MIN_WORD = 4;
 
 /** @param {string} text @param {string} query @returns {SearchTokenMatch | null} */
 const findSearchToken = (text, query) => {
   const exact = findSearchLiteral(text, query);
   if (exact) return exact;
-  const queryTokens = searchTokens(query);
+  const allTokens = searchTokens(query);
+  const longTokens = allTokens.filter((token) => token.length >= HIGHLIGHT_MIN_WORD);
+  const queryTokens = longTokens.length ? longTokens : allTokens;
   if (!queryTokens.length) return null;
   let best = null;
   let bestWeight = 0;

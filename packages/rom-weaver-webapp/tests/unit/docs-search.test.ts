@@ -126,6 +126,11 @@ describe("docs search", () => {
     expect(findSearchToken("Use the checksum tool here.", "checksumm")?.text).toBe("checksum");
   });
 
+  it("does not highlight a short word once the query has a longer one", () => {
+    expect(findSearchToken("Download the playlist", "choose a folder the browser can write to")).toBeNull();
+    expect(findSearchToken("Go to the end", "to")?.text).toBe("to");
+  });
+
   it("highlights a long query word over a short one", () => {
     expect(
       findSearchToken("Save the playlist to a folder the browser can write to.", "free up storage in a folder")?.text,
