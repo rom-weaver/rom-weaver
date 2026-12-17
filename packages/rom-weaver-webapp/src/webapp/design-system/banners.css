@@ -144,7 +144,6 @@
   border-color: color-mix(in oklab, var(--care) 45%, var(--seam));
 }
 .rw-app .update-banner::before,
-.rw-app .support-prompt::before,
 .rw-app .rel.is-new::before {
   position: absolute;
   inset-block: 0;
@@ -161,8 +160,7 @@
   background: var(--care);
 }
 /* The one moment of motion: the edge weaves down once the banner has opened. */
-.rw-app .reveal.is-open .update-banner::before,
-.rw-app .support-prompt.is-open::before {
+.rw-app .reveal.is-open .update-banner::before {
   animation: selvedge-weave 0.6s var(--ease) 0.3s both;
 }
 @keyframes selvedge-weave {
@@ -171,8 +169,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rw-app .reveal.is-open .update-banner::before,
-  .rw-app .support-prompt.is-open::before {
+  .rw-app .reveal.is-open .update-banner::before {
     animation: none;
   }
 }
@@ -192,7 +189,7 @@
   gap: var(--sp-s) var(--sp-m);
   align-items: start;
   inline-size: min(380px, calc(100vw - 2 * var(--sp-l)));
-  padding: var(--sp-m) var(--sp-s) var(--sp-m) calc(var(--sp-m) + 8px);
+  padding: var(--sp-m) var(--sp-s) var(--sp-m) var(--sp-m);
   background: color-mix(in oklab, var(--thread) 8%, var(--plate));
   border: 1px solid color-mix(in oklab, var(--thread) 36%, var(--seam));
   border-radius: var(--r-m);
@@ -228,7 +225,7 @@
     inset-block: max(var(--sp-l), var(--safe-t)) auto;
     inset-inline: max(var(--sp-m), var(--safe-l)) max(var(--sp-m), var(--safe-r));
     inline-size: auto;
-    padding: var(--sp-l) var(--sp-m) var(--sp-l) calc(var(--sp-l) + 8px);
+    padding: var(--sp-m);
     border-color: color-mix(in oklab, var(--thread) 60%, var(--seam));
   }
 }
@@ -242,7 +239,7 @@
   inset: auto;
   z-index: auto;
   inline-size: auto;
-  padding: var(--sp-m) var(--sp-s) var(--sp-m) calc(var(--sp-m) + 8px);
+  padding: var(--sp-m) var(--sp-s) var(--sp-m) var(--sp-m);
   scroll-margin-block-end: calc(var(--dock-h, 0px) + var(--sp-m));
   border-color: color-mix(in oklab, var(--thread) 45%, var(--seam));
   box-shadow: none;
@@ -273,18 +270,19 @@
   grid-row: 1;
   grid-column: 2;
 }
-/* Phones: a headline on its own line, and the buttons share the full width. */
+/* Phones: keep the prompt compact so the headline stays inline and all actions fit one row. */
 @media (max-width: 999px) {
-  .rw-app .support-prompt-text {
-    font-size: 0.95rem;
+  .rw-app .support-prompt.is-inline {
+    gap: var(--sp-xs) var(--sp-s);
+    padding: var(--sp-s) var(--sp-s) var(--sp-s) var(--sp-m);
   }
-  .rw-app .support-prompt-text b {
-    display: block;
-    margin-block-end: 2px;
-    font-size: 1.05rem;
+  .rw-app .support-prompt-text {
+    font-size: 0.84rem;
+    line-height: 1.35;
   }
   .rw-app .support-prompt-actions {
     grid-column: 1 / -1;
+    gap: var(--sp-xs);
   }
   .rw-app .support-prompt-actions .btn {
     flex: 1 1 auto;
