@@ -121,6 +121,15 @@ fn patch_commands_name_both_input_forms_when_the_rom_is_missing() {
     }
 }
 
+#[test]
+fn cheat_usage_lists_the_action_before_the_rom() {
+    let (_, stderr) = run(&["cheat"], 2);
+    assert!(
+        stderr.contains("<ACTION> <FILE|--input <ROM>>"),
+        "usage should match `cheat list FILE`: {stderr}"
+    );
+}
+
 const ADVANCED_APPLY_FLAGS: &[&str] = &[
     "--target",
     "--filter",

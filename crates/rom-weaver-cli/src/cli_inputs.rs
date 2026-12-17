@@ -35,8 +35,11 @@ pub(crate) fn decorate(command: Command) -> Command {
                 })
         })
         // `cheat list FILE`: the ACTION positional already holds index 1.
+        // clap lists the required input group before ACTION in the usage line,
+        // but the positional FILE follows it, so the usage is spelled out.
         .mut_subcommand("cheat", |cheat| {
             keep_arg_order(cheat, |cheat| decorate_scalar_at(cheat, 2))
+                .override_usage("rom-weaver cheat [OPTIONS] <ACTION> <FILE|--input <ROM>>")
         })
 }
 

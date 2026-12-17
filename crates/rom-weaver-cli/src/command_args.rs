@@ -98,15 +98,21 @@ DCP needs a Dreamcast .cue or .gdi input. It rebuilds the whole disc, so it
 cannot be combined with other patches, cheats (--code or --cheat), or with
 the header and checksum options.";
 
-pub const PATCH_APPLY_AFTER_HELP: &str = "\
+// One copy of the example for both help forms; `concat!` only takes literals.
+macro_rules! patch_apply_example {
+    () => {
+        "\
 Example:
-  rom-weaver patch apply -i game.sfc --patch hack.bps -o hacked.sfc
+  rom-weaver patch apply -i game.sfc --patch hack.bps -o hacked.sfc"
+    };
+}
 
-These are the common options. Run with --help for every option.";
+pub const PATCH_APPLY_AFTER_HELP: &str = concat!(
+    patch_apply_example!(),
+    "\n\nThese are the common options. Run with --help for every option."
+);
 
-pub const PATCH_APPLY_AFTER_LONG_HELP: &str = "\
-Example:
-  rom-weaver patch apply -i game.sfc --patch hack.bps -o hacked.sfc";
+pub const PATCH_APPLY_AFTER_LONG_HELP: &str = patch_apply_example!();
 
 /// Puts the example (the after-help text) right under the usage line, ahead of
 /// the option groups, so a first-time reader sees a working command first.
