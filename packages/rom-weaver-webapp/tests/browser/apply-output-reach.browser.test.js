@@ -16,7 +16,8 @@ installPatcherTestHooks();
 
 /**
  * On a phone, a long patch list pushes the Apply button behind the dock; a
- * "Review output" shortcut above the dock moves to it.
+ * "Review output" shortcut above the dock moves to it. On every screen the
+ * Apply button spans the output card.
  */
 
 const stageRomAndPatches = async (patchCount) => {
@@ -81,4 +82,16 @@ test("offers 'Review output' above the phone dock and only moves to the Apply bu
   expect(document.getElementById("rom-weaver-progress-apply")).toBeNull();
   expect(applyButton().textContent).not.toContain("Download");
   await expect.poll(() => document.getElementById("rom-weaver-button-review-output")).toBeNull();
+});
+
+test("the Apply button spans the output card on a wide screen", async () => {
+  useRwApp();
+  await page.viewport(1280, 900);
+  await stageRomAndPatches(1);
+  // The filename row spans the card, as does the Open in the Test tab button after a run.
+  const row = document.querySelector(".apply-output .outbar").getBoundingClientRect();
+  const button = applyButton().getBoundingClientRect();
+  expect(row.width).toBeGreaterThan(600);
+  expect(Math.abs(button.width - row.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(button.left - row.left)).toBeLessThanOrEqual(1);
 });
