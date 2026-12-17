@@ -108,13 +108,15 @@ The dictionary-cap patch sizes each LZMA1/LZMA2 dictionary from the folder's out
 
 The Rust declarations for libarchive's API are checked in under `crates/rom-weaver-containers/libarchive/bindings/`, so ordinary builds need neither bindgen nor libclang. `native.rs` serves every native target. `wasm32.rs` and `wasm32-write-extra.rs` serve wasm, where the allowlist names only the functions the trimmed WASI build compiles, with and without the `libarchive-write-extra` feature. Types that differ between platforms (`mode_t`, `dev_t`, `time_t`, `wchar_t`, `FILE`, `stat`) come from `libc` through a prelude in `libarchive/build.rs`, which is why one file fits every target. libarchive 3.x declares `mode_t` as `unsigned short` on Windows, and the prelude maps it that way.
 
-Regenerate all three files after updating the vendored snapshot or changing `libarchive/wrapper.h` or the bindgen settings. Each command needs libclang; the wasm ones also need the WASI SDK:
+Regenerate all three files after updating the vendored snapshot or changing `libarchive/wrapper.h` or the bindgen settings. Run the commands on Linux: `native.rs` comes from glibc's headers, and Windows headers declare some types and functions differently. Each command needs libclang; the wasm ones also need the WASI SDK:
 
 ```sh
-cargo build -p rom-weaver-containers --features regenerate-bindings
-mise exec -- cargo check -p rom-weaver-containers --target wasm32-wasip1-threads --lib --features regenerate-bindings
-mise exec -- cargo check -p rom-weaver-containers --target wasm32-wasip1-threads --lib --features regenerate-bindings,libarchive-write-extra
+ROM_WEAVER_WRITE_BINDINGS=1 cargo build -p rom-weaver-containers --features regenerate-bindings
+ROM_WEAVER_WRITE_BINDINGS=1 mise exec -- cargo check -p rom-weaver-containers --target wasm32-wasip1-threads --lib --features regenerate-bindings
+ROM_WEAVER_WRITE_BINDINGS=1 mise exec -- cargo check -p rom-weaver-containers --target wasm32-wasip1-threads --lib --features regenerate-bindings,libarchive-write-extra
 ```
+
+Without `ROM_WEAVER_WRITE_BINDINGS=1`, the `regenerate-bindings` feature builds against freshly generated bindings and prints a Cargo warning when they differ from the checked-in file, but leaves the file alone. `--all-features` turns the feature on, so CI's clippy job and the pre-commit hook check the bindgen path this way without rewriting the source tree.
 
 ### Going back to upstream
 

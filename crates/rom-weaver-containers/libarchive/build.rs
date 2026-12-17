@@ -48,16 +48,25 @@ const LZMA_SDK_X86_ASSEMBLERS: &[&str] = &["jwasm", "asmc", "asmc64", "uasm", "m
 const LZMA_SDK_ASM_ENV: &[&str] = &["ROM_WEAVER_LZMA_ASM", "ROM_WEAVER_UASM"];
 // Written at the top of every generated bindings file in place of the blocklisted
 // platform types. libarchive 3.x declares `__LA_MODE_T` as `unsigned short` on
-// Windows and as the platform `mode_t` elsewhere; the rest match `libc` everywhere.
+// Windows and as the platform `mode_t` elsewhere; the rest come from `libc`. libc
+// marks musl's `time_t` deprecated, so it is aliased rather than re-exported: a
+// re-export would warn at every use on the musl release targets.
 #[cfg(feature = "regenerate-bindings")]
 const BINDINGS_PRELUDE: &str = "\
 #[allow(unused_imports)]
 use libc::{stat, FILE};
-pub use libc::{dev_t, time_t, wchar_t};
+pub use libc::{dev_t, wchar_t};
+// quality-reason: libc marks musl's time_t deprecated; this alias keeps the type, not the warning.
+#[allow(deprecated)]
+pub type time_t = libc::time_t;
 #[cfg(not(windows))]
 pub use libc::mode_t;
 #[cfg(windows)]
 pub type mode_t = ::std::os::raw::c_ushort;";
+// With the `regenerate-bindings` feature, `1` writes the generated bindings over the
+// checked-in file. Without it the feature only builds against them and reports drift,
+// because `--all-features` (clippy in CI and the pre-commit hook) turns the feature on too.
+const WRITE_BINDINGS_ENV: &str = "ROM_WEAVER_WRITE_BINDINGS";
 #[cfg(feature = "regenerate-bindings")]
 const WASM_BINDGEN_READ_FUNCTIONS: &[&str] = &[
     "archive_free",
@@ -940,8 +949,7 @@ fn provide_bindings(manifest_dir: &Path, libarchive_dir: &Path, target_sysroot: 
     #[cfg(feature = "regenerate-bindings")]
     {
         generate_bindings(libarchive_dir, target_sysroot);
-        fs::create_dir_all(checked_in.parent().unwrap()).expect("failed to create bindings dir");
-        fs::copy(&out_path, &checked_in).expect("failed to update checked-in bindings");
+        update_checked_in_bindings(&out_path, &checked_in);
     }
     #[cfg(not(feature = "regenerate-bindings"))]
     {
@@ -949,10 +957,34 @@ fn provide_bindings(manifest_dir: &Path, libarchive_dir: &Path, target_sysroot: 
         fs::copy(&checked_in, &out_path).unwrap_or_else(|error| {
             panic!(
                 "no checked-in libarchive bindings at {} ({error}); build once with \
-                 `--features rom-weaver-containers/regenerate-bindings` to create them \
-                 (see docs/development/vendor-code.md)",
+                 {WRITE_BINDINGS_ENV}=1 and `--features rom-weaver-containers/regenerate-bindings` \
+                 to create them (see docs/development/vendor-code.md#rust-bindings)",
                 checked_in.display()
             )
         });
+    }
+}
+
+/// Writes freshly generated bindings over the checked-in file, only when they differ and only
+/// when [`WRITE_BINDINGS_ENV`] asks for it; otherwise a difference is reported as a warning.
+/// `--all-features` builds therefore never touch the source tree, and an unchanged file keeps
+/// its timestamp, so the `rerun-if-changed` on it does not rerun this script on every build.
+#[cfg(feature = "regenerate-bindings")]
+fn update_checked_in_bindings(generated_path: &Path, checked_in: &Path) {
+    println!("cargo:rerun-if-env-changed={WRITE_BINDINGS_ENV}");
+    let generated = fs::read(generated_path).expect("failed to read generated bindings");
+    if fs::read(checked_in).is_ok_and(|current| current == generated) {
+        return;
+    }
+    if env::var_os(WRITE_BINDINGS_ENV).is_some_and(|value| value == "1") {
+        fs::create_dir_all(checked_in.parent().unwrap()).expect("failed to create bindings dir");
+        fs::write(checked_in, &generated).expect("failed to update checked-in bindings");
+        println!("cargo:warning=updated {}", checked_in.display());
+    } else {
+        println!(
+            "cargo:warning=generated libarchive bindings differ from {}; set {WRITE_BINDINGS_ENV}=1 \
+             to overwrite it (docs/development/vendor-code.md#rust-bindings)",
+            checked_in.display()
+        );
     }
 }

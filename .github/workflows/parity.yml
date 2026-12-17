@@ -96,9 +96,8 @@ jobs:
         run: sudo scripts/install-jwasm.sh
 
       # The perf job needs the NKit fixture writer, not a Rust toolchain. It builds here, beside the
-      # CLI, in its own target directory: the writer runs once, so it skips fat LTO and the
-      # background build only fills the cores the CLI's single-threaded link leaves idle. `nice`
-      # keeps it from slowing the CLI.
+      # CLI, in its own target directory: the writer runs once, so it skips LTO, and `nice` keeps
+      # the background build from slowing the CLI, whose thin-LTO link uses every core.
       - name: Build rom-weaver CLI and NKit fixture writer
         if: steps.cli-cache.outputs.cache-hit != 'true'
         env:

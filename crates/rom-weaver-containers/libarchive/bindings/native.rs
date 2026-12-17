@@ -2,7 +2,10 @@
 
 #[allow(unused_imports)]
 use libc::{stat, FILE};
-pub use libc::{dev_t, time_t, wchar_t};
+pub use libc::{dev_t, wchar_t};
+// quality-reason: libc marks musl's time_t deprecated; this alias keeps the type, not the warning.
+#[allow(deprecated)]
+pub type time_t = libc::time_t;
 #[cfg(not(windows))]
 pub use libc::mode_t;
 #[cfg(windows)]
