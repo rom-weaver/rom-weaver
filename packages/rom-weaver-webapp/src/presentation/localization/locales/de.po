@@ -540,8 +540,8 @@ msgstr "Die gewählten Einstellungen sind ungültig."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.support.promptDetail"
-msgstr "Ein Stern oder Kaffee hilft, es am Laufen zu halten."
+msgid "ui.support.promptDetailShort"
+msgstr "Ein Trinkgeld oder Stern hält es kostenlos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1110,6 +1110,11 @@ msgstr "Unverändert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.supportPromptEnabled"
+msgstr "Nach einem Durchlauf um Unterstützung bitten"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.author"
 msgstr "Autor"
 
@@ -1297,11 +1302,6 @@ msgstr "Patch-Weaves erstellen und optional anwenden."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkEdit"
 msgstr "Mehrere bearbeiten"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.support.coffeeShort"
-msgstr "Ein Kaffee"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1942,6 +1942,11 @@ msgstr "Codecs"
 #: src/presentation/localization/messages.ts
 msgid "ui.console.advancedHint"
 msgstr "Codecs, Threads, Rohdateilisten"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.coffeeShort"
+msgstr "Ein Kaffee"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3020,6 +3025,11 @@ msgstr "Alles läuft lokal im Browser ohne Uploads. Für Mehrdatei-Archive oder 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody3"
+msgstr "Alles läuft lokal im Browser ohne Uploads. Für Mehrdatei-Archive oder das Filtern von Archiveinträgen nutze Komprimieren oder Entpacken."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.evidence"
 msgstr "Nachweise"
 
@@ -3727,11 +3737,6 @@ msgstr "{header} behalten"
 #: src/presentation/localization/messages.ts
 msgid "settings.offlineCopyEnabled"
 msgstr "Offline-Kopie behalten"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.supportPromptEnabled"
-msgstr "Nach einem Durchlauf um Unterstützung bitten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5962,6 +5967,11 @@ msgstr "rom-weaver ist ein kostenloser, quelloffener ROM-Patcher und ein ROM-Wer
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.readyDesc"
 msgstr "rom-weaver ist in diesem Browser für die Offline-Nutzung zwischengespeichert. Wenn du online bist, kann die App neuere Inhalte laden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.promptDetail"
+msgstr "Ein Stern oder Kaffee hilft, es am Laufen zu halten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

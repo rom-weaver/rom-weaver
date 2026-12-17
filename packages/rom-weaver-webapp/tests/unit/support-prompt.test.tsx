@@ -73,12 +73,10 @@ describe("SupportPrompt", () => {
     publish("running");
     publish("done");
     expect(prompt().hidden).toBe(false);
-    expect(screen.getByRole("link", { name: "Star it" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Star" }).getAttribute("href")).toBe(
       "https://github.com/rom-weaver/rom-weaver/",
     );
-    expect(screen.getByRole("link", { name: "Buy coffee" }).getAttribute("href")).toBe(
-      "https://ko-fi.com/brandonocasey",
-    );
+    expect(screen.getByRole("link", { name: "Coffee" }).getAttribute("href")).toBe("https://ko-fi.com/brandonocasey");
 
     publish("running");
     expect(prompt().hidden).toBe(true);
@@ -135,7 +133,7 @@ describe("SupportPrompt", () => {
 
   it.each([
     ["a window refocus keeps it", "Dismiss", true],
-    ["entering from the page body drops it", "Buy coffee", false],
+    ["entering from the page body drops it", "Coffee", false],
   ])("tracks where focus came from: %s", (_, reentry, returns) => {
     const origin = document.body.appendChild(document.createElement("button"));
     renderPrompt();
@@ -167,8 +165,8 @@ describe("SupportPrompt", () => {
 
   it.each([
     ["Don’t ask", undefined, () => screen.getByRole("button", { name: "Don’t ask" })],
-    ["following a link", undefined, () => screen.getByRole("link", { name: "Buy coffee" })],
-    ["confirming the leave-page question", async () => true, () => screen.getByRole("link", { name: "Star it" })],
+    ["following a link", undefined, () => screen.getByRole("link", { name: "Coffee" })],
+    ["confirming the leave-page question", async () => true, () => screen.getByRole("link", { name: "Star" })],
   ])("never returns after %s, including after a reload", async (_, confirm, control) => {
     renderPrompt(confirm);
     publish("running");
@@ -191,7 +189,7 @@ describe("SupportPrompt", () => {
     renderPrompt(async () => false);
     publish("running");
     publish("done");
-    await clickAndSettle(screen.getByRole("link", { name: "Buy coffee" }));
+    await clickAndSettle(screen.getByRole("link", { name: "Coffee" }));
     expect(window.open).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
 

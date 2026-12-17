@@ -157,7 +157,9 @@ const SupportPrompt = ({
       ref={ref}
     >
       <p className="support-prompt-text">
-        <b>{localizer.message("ui.support.promptTitle")}</b> {localizer.message("ui.support.promptDetail")}
+        <span aria-hidden="true">🎉</span>{" "}
+        <span className="support-prompt-detail-wide">{localizer.message("ui.support.promptDetail")}</span>
+        <span className="support-prompt-detail-narrow">{localizer.message("ui.support.promptDetailShort")}</span>
       </p>
       <div className="support-prompt-actions">
         {PROMPT_OPTIONS.map((option, index) => (
