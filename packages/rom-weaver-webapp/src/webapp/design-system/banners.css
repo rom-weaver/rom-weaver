@@ -244,9 +244,9 @@
     z-index: auto;
     inline-size: auto;
     padding: var(--sp-m) var(--sp-s) var(--sp-m) calc(var(--sp-m) + 8px);
+    scroll-margin-block-end: calc(var(--dock-h, 0px) + var(--sp-m));
     border-color: color-mix(in oklab, var(--thread) 45%, var(--seam));
     box-shadow: none;
-    scroll-margin-block-end: calc(var(--dock-h, 0px) + var(--sp-m));
   }
 }
 .rw-app .support-prompt-text {

@@ -92,7 +92,7 @@ const SupportPrompt = ({
   }, [finished]);
   // An inline card can open below the fold; `nearest` moves the page only as far as it must.
   useEffect(() => {
-    if (!open || !slot) return;
+    if (!(open && slot)) return;
     const placed = slot.querySelector<HTMLElement>(".support-prompt");
     placed?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "nearest" });
   }, [open, slot]);

@@ -25,10 +25,10 @@ const publish = (state: State, workflow = WORKFLOW) => act(() => setWorkbenchAct
 const mountOutputCards = () => {
   const hiddenTool = document.body.appendChild(document.createElement("div"));
   hiddenTool.hidden = true;
-  hiddenTool.innerHTML = '<div class="card outcard"><div class="support-prompt-slot"></div></div>';
+  hiddenTool.innerHTML = `<div class="card outcard"><div class="support-prompt-slot"></div></div>`;
   const card = document.body.appendChild(document.createElement("div"));
   card.className = "card outcard";
-  card.innerHTML = '<button class="download-btn" type="button">Patched .nes</button><div class="support-prompt-slot"></div>';
+  card.innerHTML = `<button class="download-btn" type="button">Patched .nes</button><div class="support-prompt-slot"></div>`;
   vi.spyOn(card, "getClientRects").mockReturnValue([new DOMRect(0, 0, 360, 120)] as unknown as DOMRectList);
   return {
     remove: () => {
