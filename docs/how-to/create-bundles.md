@@ -12,6 +12,7 @@ Package multiple ROM patches, their apply order, optional cheat codes, and expec
 - [Choose what to include](#choose-what-to-include)
 - [Build the patch recipe](#build-the-patch-recipe)
 - [Turn on weave output and download it](#turn-on-weave-output-and-download-it)
+- [Include an MSU-1 audio pack](#include-an-msu-1-audio-pack)
 - [Test the finished download](#test-the-finished-download)
 - [Publish a useful release](#publish-a-useful-release)
 - [Open a hosted weave](#open-a-hosted-weave)
@@ -81,6 +82,18 @@ Weave creation runs preceding enabled changes when resolving ROM cheats. Downloa
 
 Files are read locally. Patch-only weaves contain ROM checksums, not ROM bytes.
 
+## Include an MSU-1 audio pack
+
+A Super Nintendo weave can carry an MSU-1 audio pack. Include only a pack that you may redistribute.
+
+1. Add the Super Nintendo ROM and the patches, and enter the output name.
+2. Open **Rename an MSU-1 audio pack**. It is under the **Weave** step on Weave and under the **Apply** step on Apply. Choose the pack with **Choose pack folder** or **Choose pack files**.
+3. Check the drawer's summary: the track count and the name the pack takes, plus any tracks with no file or with damaged audio.
+4. Select **Include the selected MSU-1 pack**. On Weave it is in the **Weave** step's **Options**. On Apply it is in **Download the weave**. The option appears only after you choose a pack.
+5. Download the weave as in [Turn on weave output and download it](#turn-on-bundle-output-and-download-it).
+
+The weave stores the pack's `.msu` and `.pcm` files. When someone opens the weave on Apply, **Rename an MSU-1 audio pack** holds the pack, named for their output ROM, and Test plays the result with it.
+
 ## Test the finished download
 
 Test the actual archive you will publish:
@@ -95,6 +108,8 @@ Test the actual archive you will publish:
 8. Repeat for every optional combination you promise works.
 
 Test rejection too: add a harmless wrong sample file and confirm the weave requests the matching ROM instead of producing output.
+
+For a weave with an MSU-1 pack, check the pack after reopening the archive. Open **Rename an MSU-1 audio pack** and confirm that its track count matches the pack and that it lists no missing or damaged tracks. Then open the result in Test, confirm **MSU-1 pack attached**, and listen to a scene that uses a track from the pack. The attached status shows only that the files arrived; listening shows that they play.
 
 Compare the same checksum algorithm on both files. Playing tests only the paths you exercise, not every patch combination.
 

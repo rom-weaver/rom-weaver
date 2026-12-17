@@ -235,8 +235,11 @@ The command uses a matching optional runtime containing headless RetroArch and l
 | `--core ID` | Select an installed core. Without this option, exactly one core must accept the input extension. |
 | `--system-dir DIR` | Copy user-supplied firmware and core assets into the isolated system directory. |
 | `--select NAME` | Select an archive member by exact name, prefix, or glob. |
+| `--msu1 PACK` | Attach an MSU-1 audio pack: a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat for each file. Requires a SNES core. Replaces the automatic pack. |
 
 Archives are extracted completely before input selection. CUE, GDI, and M3U inputs copy relative companion files recursively. Companion references must stay inside the source directory. Staging accepts at most 1,024 companion files and eight reference levels. Disc sheets and playlists have a 1 MiB text limit.
+
+Without `--msu1`, a SNES test attaches the files beside the input that follow its name: `<name>.msu` with its `<name>-N.pcm` tracks, else `<name>.msu1`. Either pack is copied into the isolated workspace under the input's name.
 
 The system directory accepts regular files and directories only. It rejects symbolic links, traversal, more than 4,096 entries, more than 512 MiB, and nesting deeper than 16 directories. The command fails when a selected core's required firmware paths remain missing.
 
