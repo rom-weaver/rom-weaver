@@ -5,46 +5,42 @@
    repositions: a panel under the top bar on desktop, a sheet above the dock on
    phones. */
 .rw-app .find-palette {
-  position: fixed;
-  /* Under the top bar, which the shell offsets by the safe-area inset; a fixed
-     element that ignored it would open on top of the field that opened it in an
-     installed PWA. */
-  inset-block-start: calc(var(--safe-t) + var(--topbar-h) + var(--sp-s));
-  inset-inline-start: 50%;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
   z-index: 2000;
   display: flex;
   flex-direction: column;
-  inline-size: min(800px, calc(100vw - 24px));
+  inline-size: 100%;
   max-block-size: min(70vh, 32rem);
-  padding: var(--sp-xs);
+  padding: 0 var(--sp-xs) var(--sp-xs);
   background: var(--plate);
   border: 1px solid var(--seam-strong);
-  border-radius: var(--r-m);
+  border-radius: var(--r-s);
   box-shadow: var(--overlay-shadow);
-  transform: translateX(-50%);
-  animation: drop-in 0.16s var(--ease);
+  animation: drop-in 0.12s var(--ease);
 }
 .rw-app .find-box {
   display: flex;
   flex: none;
   gap: var(--sp-s);
   align-items: center;
-  padding: 0 10px;
+  padding: 0 6px;
   border-block-end: 1px solid var(--seam);
 }
 .rw-app .find-box svg {
   flex: none;
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
   color: var(--ink-3);
 }
 .rw-app .find-input {
   flex: 1 1 auto;
   min-inline-size: 0;
-  min-block-size: 44px;
+  min-block-size: 30px;
   padding: 0;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.78rem;
   color: var(--ink);
   outline: none;
   background: transparent;
@@ -181,6 +177,10 @@
   .rw-app .find-box {
     border-block-start: 1px solid var(--seam);
     border-block-end: 0;
+  }
+  .rw-app .find-input {
+    min-block-size: 44px;
+    font-size: 0.9rem;
   }
   .rw-app .find-key {
     display: none;

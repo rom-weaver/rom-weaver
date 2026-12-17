@@ -115,8 +115,9 @@ const KIND_LIMIT: Record<FindKind, number> = { tool: 4, app: 4, setting: 4, guid
 
 // These terms mirror the browser workflows and the CLI spellings. Keep a CLI-
 // only command on its guide instead of sending it to a similar browser tool.
-const TOOL_FIND_DETAILS: Record<string, { hint: MessageId; keywords: string }> = {
+const TOOL_FIND_DETAILS: Record<string, { flags?: string; hint: MessageId; keywords: string }> = {
   checksum: {
+    flags: "--expect-in, --expect-out",
     hint: "ui.hero.checksumDescription",
     keywords: "checksum hash verify CRC32 MD5 SHA-1 SHA1 SHA-256 SHA256 BLAKE3 CRC32C CRC16 Adler-32",
   },
@@ -203,6 +204,7 @@ const createStaticEntries = ({ baseHref, githubHref, localizer, supportHref, tab
     const details = TOOL_FIND_DETAILS[tab.id];
     return {
       action: { type: "view", view: tab.id },
+      excerpt: details?.flags,
       hint: details ? message(details.hint) : tab.alpha ? message("ui.tools.alpha") : "",
       href: tab.href,
       id: `tool:${tab.id}`,
@@ -364,9 +366,12 @@ const guideResult = (match: ReturnType<typeof searchDocs>[number], query: string
 const searchFind = (index: FindIndex, query: string): FindResult[] => {
   if (!query.trim()) return index.browse.map((entry) => ({ entry, score: 1 }));
   const byId = new Map(index.entries.map((entry) => [entry.id, entry]));
+  const exactFirst = isFlagQuery(query);
   const staticMatches = searchDocs(index.entries.map(toRoute), query, 32).flatMap((match) => {
     const entry = byId.get(match.route.slug);
-    return entry ? [{ entry, exact: match.exact, score: match.score }] : [];
+    if (!entry) return [];
+    const resolved = entry.excerpt && !exactFirst ? { ...entry, excerpt: undefined } : entry;
+    return [{ entry: resolved, exact: match.exact, score: match.score }];
   });
   const guideMatches = searchDocs(index.guides, query, KIND_LIMIT.guide).map((match) =>
     guideResult(match, query, index.baseHref),
@@ -374,7 +379,6 @@ const searchFind = (index: FindIndex, query: string): FindResult[] => {
   const counts: Record<FindKind, number> = { app: 0, guide: 0, setting: 0, tool: 0 };
   // A flag such as `--expect-in` is looked up to find where it is documented, so
   // a result that holds it as written goes above one that only shares its words.
-  const exactFirst = isFlagQuery(query);
   const exactRank = (result: FindResult) => (exactFirst && result.exact ? 0 : 1);
   return [...staticMatches, ...guideMatches]
     .sort(
