@@ -126,6 +126,12 @@ describe("docs search", () => {
     expect(findSearchToken("Use the checksum tool here.", "checksumm")?.text).toBe("checksum");
   });
 
+  it("highlights a long query word over a short one", () => {
+    expect(
+      findSearchToken("Save the playlist to a folder the browser can write to.", "free up storage in a folder")?.text,
+    ).toBe("folder");
+  });
+
   it("searches body text and returns a page-relative result when needed", () => {
     const [result] = searchDocs([indexedRoute], "OPFS");
 

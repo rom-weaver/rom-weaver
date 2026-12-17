@@ -144,6 +144,9 @@ const findLiteral = (text, literal) => {
 /** @param {string} text @param {string} query @returns {SearchTokenMatch | null} */
 const findSearchLiteral = (text, query) => findLiteral(text, searchLiteral(query));
 
+// Query words this long or longer weigh the same when choosing what to highlight.
+const LONG_WORD = 6;
+
 /** @param {string} text @param {string} query @returns {SearchTokenMatch | null} */
 const findSearchToken = (text, query) => {
   const exact = findSearchLiteral(text, query);
@@ -151,12 +154,26 @@ const findSearchToken = (text, query) => {
   const queryTokens = searchTokens(query);
   if (!queryTokens.length) return null;
   let best = null;
+  let bestWeight = 0;
   for (const match of String(text).matchAll(/[\p{Letter}\p{Number}]+/gu)) {
     const candidate = normalizeSearchText(match[0]);
-    const score = Math.max(...queryTokens.map((queryToken) => tokenMatchScore(queryToken, candidate)));
-    if (!best || score > best.score) best = { index: match.index ?? 0, score, text: match[0] };
+    let score = 0;
+    let weight = 0;
+    for (const queryToken of queryTokens) {
+      const tokenScore = tokenMatchScore(queryToken, candidate);
+      // A longer query word says more than "a" or "the", so it decides where a pasted sentence matched.
+      const tokenWeight = tokenScore * Math.min(queryToken.length, LONG_WORD);
+      if (tokenWeight > weight) {
+        score = tokenScore;
+        weight = tokenWeight;
+      }
+    }
+    if (weight > bestWeight) {
+      best = { index: match.index ?? 0, score, text: match[0] };
+      bestWeight = weight;
+    }
   }
-  return best && best.score > 0 ? best : null;
+  return best;
 };
 
 /**
