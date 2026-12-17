@@ -83,7 +83,7 @@ Open [Save Editor](https://rom-weaver.com/rom-save-editor) from the app navigati
 
 ### Will it overwrite my original?
 
-[Browser input preservation and CLI exceptions](explanation/local-first.md#your-original-is-never-modified).
+[When the browser or CLI changes your original files](explanation/local-first.md#when-your-original-files-change), including Playlist renaming discs in a folder.
 
 ### Can I share the result?
 

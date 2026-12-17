@@ -49,7 +49,8 @@ The [format reference](formats.md) owns the complete container, codec, checksum,
 
 | Feature | In plain words | Availability |
 | --- | --- | --- |
-| Play and test a ROM | Play a supported game or check a patched result with the built-in emulator. | [Browser only](../how-to/test-roms-in-browser.md); [supported systems](formats.md#browser-emulator-support) |
+| Play and test a ROM | Play a supported game or check a patched result with the built-in emulator, with controller input and saves. | [Browser](../how-to/test-roms-in-browser.md); [supported systems](formats.md#browser-emulator-support) |
+| Boot-check a ROM | Start a ROM without a window for a fixed number of frames and save the last frame. No controller input or gameplay. | [CLI](../how-to/test-roms-cli.md) with the optional native emulator runtime for Linux x86-64, macOS, and Windows x64; flags in [Native ROM testing](cli.md#native-rom-testing) |
 | Store and export emulator saves | Keep progress in this browser and download a backup for another device. | [Browser only](../how-to/test-roms-in-browser.md#export-and-restore-a-save) |
 | Edit a game save | Change supported properties in the game's saved progress, then download a separate copy. | [Browser](../how-to/edit-gen3-saves.md) and [CLI](../how-to/cli-save.md) |
 | Create a game save | Make a fresh supported save, or use an existing save as a template. | [Browser](../how-to/create-game-saves-browser.md) and [CLI](../how-to/create-game-saves-cli.md) |

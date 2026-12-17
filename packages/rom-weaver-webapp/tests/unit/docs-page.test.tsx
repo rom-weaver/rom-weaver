@@ -50,6 +50,7 @@ const WEAVE_GUIDE_ANCHORS = [
   "choose-what-to-include",
   "build-the-patch-recipe",
   "turn-on-weave-output-and-download-it",
+  "include-an-msu-1-audio-pack",
   "test-the-finished-download",
   "publish-a-useful-release",
   "open-a-hosted-weave",
