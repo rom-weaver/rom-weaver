@@ -3,6 +3,7 @@
 // Materializes vendor/emulatorjs/data from the pinned EmulatorJS CDN drop.
 // vendor/emulatorjs.lock.json pins the version and each file's SHA-256;
 // missing or stale files are fetched, and a digest mismatch fails the build.
+// A file listed under the lock's `sources` comes from that URL instead of the drop.
 //
 //   node scripts/ensure-emulatorjs.mjs           # fetch anything missing/stale
 //   node scripts/ensure-emulatorjs.mjs --force   # re-fetch every file
@@ -100,7 +101,7 @@ const main = async (argv = process.argv.slice(2)) => {
   log("info", `fetching ${stale.length}/${Object.keys(lock.files).length} files for EmulatorJS ${lock.version}`);
   for (const [relativePath, hash] of stale) {
     const targetPath = join(dataDir, relativePath);
-    const body = await fetchVerified(`${lock.baseUrl}${relativePath}`, hash);
+    const body = await fetchVerified(lock.sources?.[relativePath] ?? `${lock.baseUrl}${relativePath}`, hash);
     mkdirSync(dirname(targetPath), { recursive: true });
     writeFileSync(targetPath, body);
     log("trace", `wrote ${relativePath} (${body.length} bytes)`);
