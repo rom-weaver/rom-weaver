@@ -21,7 +21,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Extract files](https://rom-weaver.com/extract-files): Decompress Z3DS, ZCCI, ZCXI, ZCIA, Z3DSX, CHD, RVZ, and supported archives locally in the browser.
 - [Checksum a file](https://rom-weaver.com/file-checksum): Calculate CRC32, MD5, SHA-1, SHA-256, and other checksums of any file, with optional archive extraction, and compare them with an expected value.
 - [Identify a ROM](https://rom-weaver.com/identify-rom): Identify a ROM file or search an existing CRC32, MD5, or SHA-1 checksum locally. Look up recorded games, regions, revisions, and dump names.
-- [Play and test ROMs online](https://rom-weaver.com/play-rom): Play supported ROMs and test patched games locally with the browser emulator. Gameplay testing does not verify file checksums.
+- [ROM Emulator online](https://rom-weaver.com/rom-emulator): Emulate, play, and test local ROMs and patched games with the browser emulator. Gameplay testing does not verify file checksums.
 - [Make M3U playlists](https://rom-weaver.com/create-m3u-playlist): List a multi-disc game's discs in an .m3u playlist. Download the playlist and discs as a ZIP, locally in your browser.
 - [Edit game saves](https://rom-weaver.com/rom-save-editor): Edit supported game saves locally in your browser and download a copy with checksums recalculated. See the Save Editor support page for the supported list.
 - [Trim ROMs online](https://rom-weaver.com/trim-rom): Remove unused padding from Nintendo DS, Game Boy Advance, Nintendo 3DS, and Xbox XISO images, or pad a trimmed ROM back to full size, locally in your browser.

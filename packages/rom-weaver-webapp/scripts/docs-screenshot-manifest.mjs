@@ -52,7 +52,7 @@ const DOCS_SCREENSHOT_CASES = [
     dismissGuide: true,
     docsRoute: "docs/play-roms",
     name: "test-player",
-    route: "/play-rom?guide=play",
+    route: "/rom-emulator?guide=play",
     target: "#emulator-test-player",
   },
   {

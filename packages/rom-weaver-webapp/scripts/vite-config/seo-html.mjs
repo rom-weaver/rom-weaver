@@ -212,7 +212,7 @@ export const WORKFLOW_ROUTE_LASTMOD_SOURCES = Object.freeze({
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
   ],
-  "play-rom": [
+  "rom-emulator": [
     "src/public/react/emulator-test-view.tsx",
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
@@ -325,7 +325,7 @@ const WORKFLOW_MARKDOWN_GUIDES = {
     slug: "docs/trim-roms-browser",
     sections: ["Open Trim", "Save a trimmed copy", "Restore padding"],
   },
-  "play-rom": {
+  "rom-emulator": {
     slug: "docs/play-roms",
     sections: ["Check platform support", "Load a ROM", "Fix a game that does not start"],
   },

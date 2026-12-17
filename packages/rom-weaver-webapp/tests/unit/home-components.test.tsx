@@ -86,7 +86,7 @@ describe("HomePage", () => {
       "/tools/apply-rom-patches",
       "/tools/create-rom-patch",
       "/tools/weave-rom-patches",
-      "/tools/play-rom",
+      "/tools/rom-emulator",
       "/tools/compress-files",
       "/tools/extract-files",
       "/tools/identify-rom",
