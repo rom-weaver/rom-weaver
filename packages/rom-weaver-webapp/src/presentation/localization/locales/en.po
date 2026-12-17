@@ -4425,6 +4425,11 @@ msgstr "Nothing matches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.exactMatch"
+msgstr "Exact match"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.tryIt"
 msgstr "Nothing to add for this run. Continue."
 

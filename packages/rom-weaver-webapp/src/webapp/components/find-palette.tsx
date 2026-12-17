@@ -21,19 +21,19 @@ const KIND_MESSAGE: Record<
 /** The key shown beside Find. `/` is the web's search key; ⌘K / Ctrl+K stays a silent alias. */
 const FIND_SHORTCUT_HINT = "/";
 
-/** A guide excerpt with the text that matched the query marked. */
-const FindExcerpt = ({ excerpt, query }: { excerpt: string; query: string }) => {
-  const match = findSearchToken(excerpt, query);
+/** Text with the part that matched the query highlighted, so a reader sees why the result is here. */
+const MarkedText = ({ className, query, text }: { className: string; query: string; text: string }) => {
+  const match = findSearchToken(text, query);
   return (
-    <span className="find-excerpt">
+    <span className={className}>
       {match ? (
         <>
-          {excerpt.slice(0, match.index)}
-          <mark>{match.text}</mark>
-          {excerpt.slice(match.index + match.text.length)}
+          {text.slice(0, match.index)}
+          <mark className="find-match">{match.text}</mark>
+          {text.slice(match.index + match.text.length)}
         </>
       ) : (
-        excerpt
+        text
       )}
     </span>
   );
@@ -259,9 +259,10 @@ const FindPalette = ({
               ) : (
                 <>
                   <span className={`find-kind is-${entry.kind}`}>{localizer.message(KIND_MESSAGE[entry.kind])}</span>
-                  <span className="find-label">{entry.label}</span>
-                  {entry.hint ? <span className="find-hint">{entry.hint}</span> : null}
-                  {entry.excerpt ? <FindExcerpt excerpt={entry.excerpt} query={query} /> : null}
+                  <MarkedText className="find-label" query={query} text={entry.label} />
+                  {entry.hint ? <MarkedText className="find-hint" query={query} text={entry.hint} /> : null}
+                  {result.exact ? <span className="find-exact">{localizer.message("ui.find.exactMatch")}</span> : null}
+                  {entry.excerpt ? <MarkedText className="find-excerpt" query={query} text={entry.excerpt} /> : null}
                 </>
               );
             if (entry.href)

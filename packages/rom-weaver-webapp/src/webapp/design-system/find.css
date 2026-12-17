@@ -76,7 +76,7 @@
 }
 .rw-app .find-option {
   display: grid;
-  grid-template-columns: 4.2em minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: 4.2em minmax(0, auto) minmax(0, 1fr) auto;
   gap: var(--sp-s);
   align-items: center;
   inline-size: 100%;
@@ -133,10 +133,24 @@
   color: var(--ink-3);
   white-space: nowrap;
 }
-.rw-app .find-excerpt mark {
+/* The text that matched, highlighted the way a guide marks it after the jump. */
+.rw-app .find-match {
+  padding-inline: 0.08em;
   font-weight: 650;
-  color: var(--ink-2);
-  background: transparent;
+  color: var(--chassis);
+  background: var(--weft);
+  border-radius: 2px;
+}
+/* Says that the result holds the query as written, such as the exact CLI flag. */
+.rw-app .find-exact {
+  grid-column: 4;
+  padding: 1px 5px;
+  font-size: 0.62rem;
+  font-weight: 650;
+  color: var(--thread-text);
+  white-space: nowrap;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
 }
 .rw-app .find-option.is-identify {
   display: block;

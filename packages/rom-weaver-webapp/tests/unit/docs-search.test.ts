@@ -179,6 +179,11 @@ describe("docs search", () => {
     expect(anchorOf(searchDocs([indexedCliRoute], "--expect")[0])).toBe("check-the-output");
   });
 
+  it("marks only a result that holds the flag as written as exact", () => {
+    expect(searchDocs([indexedCliRoute], "--expect-in").map((match) => match.exact)).toContain(true);
+    expect(searchDocs([indexedCliRoute], "--expect-o").every((match) => !match.exact)).toBe(true);
+  });
+
   it("finds a flag or quoted phrase as one literal, ignoring curly quotes and trailing punctuation", () => {
     expect(findSearchLiteral("Pass --expect-in first", "--expect-in")).toMatchObject({ index: 5, text: "--expect-in" });
     expect(findSearchLiteral("Pass --expect first", "--expect-in")).toBeNull();

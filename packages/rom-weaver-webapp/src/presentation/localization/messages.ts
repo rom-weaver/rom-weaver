@@ -1883,6 +1883,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.env.threads": msg({ id: "ui.env.threads", message: "threads" }),
   "ui.env.thread": msg({ id: "ui.env.thread", message: "thread" }),
   "ui.find.empty": msg({ id: "ui.find.empty", message: "Nothing matches" }),
+  "ui.find.exactMatch": msg({ id: "ui.find.exactMatch", message: "Exact match" }),
   "ui.find.weaveHint": msg({
     id: "ui.find.weaveHint",
     message: "Build patch weaves and optionally apply them.",

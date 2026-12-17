@@ -6,7 +6,7 @@ import { getSettingsLabel } from "../presentation/settings.ts";
 import { createLogger } from "../lib/logging.ts";
 import { lookupExpectedRom, searchExpectedRomTitles } from "../lib/apply/expected-rom-lookup.ts";
 import type { WorkflowTab } from "./components/shell.tsx";
-import { searchDocs } from "./docs-search.mjs";
+import { isFlagQuery, searchDocs } from "./docs-search.mjs";
 import { SETTINGS_FIELD_METADATA, SETTINGS_PANEL_SECTIONS } from "./settings/settings-metadata.ts";
 import { identifyHashAlgorithm } from "../types/identify.ts";
 import type { RomLookupSelection } from "../public/react/use-rom-lookup.ts";
@@ -44,7 +44,8 @@ type FindEntry = {
   label: string;
 };
 
-type FindResult = { entry: FindEntry; score: number };
+/** `exact` marks a result whose text holds the query as written, such as the exact CLI flag. */
+type FindResult = { entry: FindEntry; exact?: boolean; score: number };
 
 type FindIndex = {
   /** Where the app is served; guide results from the search resolve against it. */
@@ -349,6 +350,7 @@ const guideResult = (match: ReturnType<typeof searchDocs>[number], query: string
       kind: "guide",
       label: match.heading?.label ?? match.entry.label,
     },
+    exact: match.exact,
     score: match.score,
   };
 };
@@ -356,21 +358,31 @@ const guideResult = (match: ReturnType<typeof searchDocs>[number], query: string
 /**
  * Rank by kind first - tools, then the app's own surfaces and settings, then
  * guides - and by score inside each kind, capped per kind so a common word
- * in forty guides cannot bury the one tool that matches.
+ * in forty guides cannot bury the one tool that matches. A CLI flag query puts
+ * its exact matches ahead of every kind.
  */
 const searchFind = (index: FindIndex, query: string): FindResult[] => {
   if (!query.trim()) return index.browse.map((entry) => ({ entry, score: 1 }));
   const byId = new Map(index.entries.map((entry) => [entry.id, entry]));
   const staticMatches = searchDocs(index.entries.map(toRoute), query, 32).flatMap((match) => {
     const entry = byId.get(match.route.slug);
-    return entry ? [{ entry, score: match.score }] : [];
+    return entry ? [{ entry, exact: match.exact, score: match.score }] : [];
   });
   const guideMatches = searchDocs(index.guides, query, KIND_LIMIT.guide).map((match) =>
     guideResult(match, query, index.baseHref),
   );
   const counts: Record<FindKind, number> = { app: 0, guide: 0, setting: 0, tool: 0 };
+  // A flag such as `--expect-in` is looked up to find where it is documented, so
+  // a result that holds it as written goes above one that only shares its words.
+  const exactFirst = isFlagQuery(query);
+  const exactRank = (result: FindResult) => (exactFirst && result.exact ? 0 : 1);
   return [...staticMatches, ...guideMatches]
-    .sort((left, right) => KIND_ORDER[left.entry.kind] - KIND_ORDER[right.entry.kind] || right.score - left.score)
+    .sort(
+      (left, right) =>
+        exactRank(left) - exactRank(right) ||
+        KIND_ORDER[left.entry.kind] - KIND_ORDER[right.entry.kind] ||
+        right.score - left.score,
+    )
     .filter((result) => {
       const kind = result.entry.kind === "setting" ? "app" : result.entry.kind;
       counts[kind] += 1;

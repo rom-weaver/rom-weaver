@@ -411,7 +411,7 @@ const headingAt = (entry, offset) => {
  * @param {readonly SearchRoute[]} routes
  * @param {string} query
  * @param {number} [limit]
- * @returns {Array<{ entry: SearchEntry, heading: SearchHeading | null, route: SearchRoute, score: number, snippet: string }>}
+ * @returns {Array<{ entry: SearchEntry, exact: boolean, heading: SearchHeading | null, route: SearchRoute, score: number, snippet: string }>}
  */
 const searchDocs = (routes, query, limit = 8) => {
   const queryTokens = searchTokens(query);
@@ -467,8 +467,11 @@ const searchDocs = (routes, query, limit = 8) => {
       const { excerptAt, floor, offset } = matchOffset(entry, query, queryTokens, required, literalMatch);
       const heading = headingAt(entry, offset);
       const snippet = createSnippet(entry.text, query, excerptAt, floor ?? heading?.offset);
-      return { entry, heading, route, score, snippet };
+      return { entry, exact: Boolean(literalMatch?.exact), heading, route, score, snippet };
     });
 };
 
-export { createDocsSearchIndex, findSearchLiteral, findSearchToken, searchDocs, searchTokens };
+/** Whether the query is a CLI flag, whose exact matches outrank everything else. @param {string} query */
+const isFlagQuery = (query) => Boolean(searchLiteral(query)?.flag);
+
+export { createDocsSearchIndex, findSearchLiteral, findSearchToken, isFlagQuery, searchDocs, searchTokens };
