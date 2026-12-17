@@ -641,6 +641,41 @@ impl<'a> PatchSelectors<'a> {
             .map(std::slice::from_ref)
             .unwrap_or(self.select)
     }
+
+    /// Whether the patch at `index` reuses the ROM's `--select` because it has
+    /// no `--patch-select` of its own.
+    fn inherits_select(&self, index: usize) -> bool {
+        !self.select.is_empty()
+            && self
+                .per_patch
+                .get(index)
+                .is_none_or(|pattern| pattern.is_empty())
+    }
+}
+
+/// A `--select` meant for the ROM is also tried inside every patch archive
+/// without its own `--patch-select`. When that lookup misses, point at the
+/// per-patch flag instead of leaving only the ROM's file name in the error.
+fn suggest_patch_select(
+    error: RomWeaverError,
+    patch_path: &Path,
+    patch_label: &str,
+) -> RomWeaverError {
+    match error {
+        RomWeaverError::Validation(message)
+            if message.contains("requested selections were not found") =>
+        {
+            debug!(
+                patch = %patch_path.display(),
+                "patch archive missed the inherited --select; suggesting --patch-select"
+            );
+            RomWeaverError::Validation(format!(
+                "{message}; {patch_label} reused --select, so add --patch-select <NAME> after its --patch `{}` to choose the file inside it",
+                patch_path.display()
+            ))
+        }
+        other => other,
+    }
 }
 
 impl CliApp {
@@ -2926,22 +2961,35 @@ impl CliApp {
                 source: resolved_patch_source,
                 extracted_archives: resolved_patch_extracted_archives,
                 cleanup_paths: resolved_patch_cleanup_paths,
-            } = self.resolve_source_with_auto_extract(
-                patch_path,
-                // A per-patch selector overrides --select, which otherwise
-                // applies to the input and every patch alike.
-                selectors.for_patch(index),
-                context,
-                AutoExtractResolutionLabels {
-                    command,
-                    family: OperationFamily::Patch,
-                    format: None,
-                    source_label: patch_source_label.as_str(),
-                    temp_prefix,
-                },
-                flags,
-                false,
-            )?;
+            } = self
+                .resolve_source_with_auto_extract(
+                    patch_path,
+                    // A per-patch selector overrides --select, which otherwise
+                    // applies to the input and every patch alike.
+                    selectors.for_patch(index),
+                    context,
+                    AutoExtractResolutionLabels {
+                        command,
+                        family: OperationFamily::Patch,
+                        format: None,
+                        source_label: patch_source_label.as_str(),
+                        temp_prefix,
+                    },
+                    flags,
+                    false,
+                )
+                .map_err(|error| {
+                    if selectors.inherits_select(index) {
+                        let patch_label = if patches.len() == 1 {
+                            "the patch".to_string()
+                        } else {
+                            format!("patch {}/{}", index + 1, patches.len())
+                        };
+                        suggest_patch_select(error, patch_path, &patch_label)
+                    } else {
+                        error
+                    }
+                })?;
             if resolved_patch_extracted_archives > 0 {
                 let note = if patches.len() == 1 {
                     format!(

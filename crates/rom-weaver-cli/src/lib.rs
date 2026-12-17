@@ -363,6 +363,8 @@ pub enum PatchCommands {
             about = PATCH_APPLY_ABOUT,
             long_about = PATCH_APPLY_LONG_ABOUT,
             after_help = PATCH_APPLY_AFTER_HELP,
+            after_long_help = PATCH_APPLY_AFTER_LONG_HELP,
+            help_template = PATCH_APPLY_HELP_TEMPLATE,
         )
     )]
     // Accepts the `weave` spelling on the wire too; always serializes as `apply`,
@@ -382,7 +384,22 @@ the one you think it is, by checksum or by size.
 
 Patches are checked as a chain by default, each against the output of the one
 before it. Pass --independent to check each one against the original ROM
-instead and get a verdict per patch."
+instead and get a verdict per patch.
+
+What the exit status means:
+
+  (no flag)   Every patch is checked. Exit 0 means they all passed; a failed
+              check exits 1.
+  --dry-run   Nothing is validated. It only checks that the ROM and patches
+              can be read, and exits 0 even when a patch would fail.
+  --plan      Each patch gets a passed, failed, or deferred verdict, but the
+              exit status reports whether planning succeeded, not whether the
+              patches passed. A failed verdict still exits 0, so read the
+              verdicts from the summary or from details.patch_validation in
+              --json output.
+
+A script that decides whether to apply a patch should run without --dry-run
+or --plan and check for exit 0."
         )
     )]
     Validate(Box<PatchValidateCommand>),
@@ -1902,11 +1919,12 @@ pub use command_args::{
     IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
     IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
     IdentifySubcommands, IngestCommand, LplCommand, Msu1Command, PATCH_APPLY_ABOUT,
-    PATCH_APPLY_AFTER_HELP, PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand,
-    PatchValidateCommand, PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand,
-    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
-    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TrimCommand,
-    WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
+    PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
+    PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
+    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, SaveCreateCommand,
+    SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand,
+    SaveListGamesCommand, SaveSetCommand, SetupCommand, TrimCommand, WeaveCreateCommand,
+    WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

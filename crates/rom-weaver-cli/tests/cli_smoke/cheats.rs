@@ -1791,3 +1791,37 @@ fn patch_apply_dry_run_counts_device_codes() {
     let label = report.last().expect("event")["label"].as_str().unwrap();
     assert!(label.contains("would apply 1 patch(es)"), "{label}");
 }
+
+#[test]
+fn cheat_list_accepts_a_positional_rom() {
+    let temp = setup_temp_dir();
+    let rom = nes_rom();
+    let database = write_cheat_database(&temp, &rom);
+    let input = temp.child("unrelated-dump.nes");
+    fs::write(input.path(), &rom).expect("fixture");
+    let input_s = input.path().to_str().expect("path").to_owned();
+
+    let list = |args: &[&str]| {
+        let mut full = vec!["cheat", "list"];
+        full.extend_from_slice(args);
+        full.extend(["--cheat-database", &database, "--jsonl"]);
+        let report = parse_single_json_line(&command_stdout(&full, 0));
+        report["details"]["cheat_list"].clone()
+    };
+    let positional = list(&[&input_s]);
+    assert_eq!(positional["game_id"], "game_test");
+    assert_eq!(positional, list(&["--input", &input_s]));
+
+    command_stdout(
+        &[
+            "cheat",
+            "list",
+            &input_s,
+            "--input",
+            &input_s,
+            "--cheat-database",
+            &database,
+        ],
+        2,
+    );
+}

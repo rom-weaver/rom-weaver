@@ -100,7 +100,51 @@ the header and checksum options.";
 
 pub const PATCH_APPLY_AFTER_HELP: &str = "\
 Example:
+  rom-weaver patch apply -i game.sfc --patch hack.bps -o hacked.sfc
+
+These are the common options. Run with --help for every option.";
+
+pub const PATCH_APPLY_AFTER_LONG_HELP: &str = "\
+Example:
   rom-weaver patch apply -i game.sfc --patch hack.bps -o hacked.sfc";
+
+/// Puts the example (the after-help text) right under the usage line, ahead of
+/// the option groups, so a first-time reader sees a working command first.
+pub const PATCH_APPLY_HELP_TEMPLATE: &str = "\
+{before-help}{about-with-newline}
+{usage-heading} {usage}{after-help}
+
+{all-args}";
+
+/// The `patch apply` options `-h` keeps; `--help` lists the rest. These cover
+/// the ROM, the patches, the output, and the archive picks most runs need.
+#[cfg(not(target_arch = "wasm32"))]
+pub const PATCH_APPLY_SHORT_HELP_ARGS: &[&str] = &[
+    "input",
+    "file",
+    "patches",
+    "output",
+    "no_compress",
+    "compress_format",
+    "select",
+    "patch_select",
+    "bundle",
+    "expect_in",
+    "force",
+];
+
+/// Hide every `patch apply` option outside [`PATCH_APPLY_SHORT_HELP_ARGS`]
+/// from `-h`. They all stay in `--help`, man pages, and completions.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn shorten_patch_apply_help(command: clap::Command) -> clap::Command {
+    command.mut_args(|arg| {
+        if PATCH_APPLY_SHORT_HELP_ARGS.contains(&arg.get_id().as_str()) {
+            arg
+        } else {
+            arg.hide_short_help(true)
+        }
+    })
+}
 
 /// Shared wording for the archive-lookup flags. Every command that can reach
 /// inside a container takes the same four, so they read the same everywhere.
@@ -2131,7 +2175,16 @@ pub struct PatchValidateCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Report the order the patches would run in and what each would be checked against, without reading the ROM more than needed"
+            help = "Report the order the patches would run in and what each would be checked against, without reading the ROM more than needed. Exits 0 when planning succeeds, even if a patch fails",
+            long_help = "\
+Report the order the patches would run in, what each would be checked against,
+and a passed, failed, or deferred verdict for each, without reading the ROM
+more than needed.
+
+The exit status reports whether planning succeeded, not whether the patches
+passed: a failed verdict still exits 0. Read the verdicts from the summary, or
+from details.patch_validation under --json. To make the exit status depend on
+the patches, run without --plan."
         )
     )]
     #[serde(default)]

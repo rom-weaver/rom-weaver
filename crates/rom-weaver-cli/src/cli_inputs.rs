@@ -9,7 +9,7 @@ use clap::{
     parser::ValueSource,
 };
 
-use crate::{Commands, ToolsCommands};
+use crate::{Commands, PatchCommands, ToolsCommands};
 
 const FILE: &str = "file";
 const INPUT_FORMS: &str = "input_forms";
@@ -25,6 +25,32 @@ pub(crate) fn decorate(command: Command) -> Command {
         .mut_subcommand("compress", decorate_many)
         .mut_subcommand("trim", decorate_many)
         .mut_subcommand("tools", |tools| tools.mut_subcommand("lpl", decorate_many))
+        // Patches stay behind --patch so their order reads clearly; only the ROM
+        // gets the positional form.
+        .mut_subcommand("patch", |patch| {
+            patch
+                .mut_subcommand("apply", |apply| keep_arg_order(apply, decorate_scalar))
+                .mut_subcommand("validate", |validate| {
+                    keep_arg_order(validate, decorate_scalar)
+                })
+        })
+        // `cheat list FILE`: the ACTION positional already holds index 1.
+        .mut_subcommand("cheat", |cheat| {
+            keep_arg_order(cheat, |cheat| decorate_scalar_at(cheat, 2))
+        })
+}
+
+/// `mut_arg` moves the edited arg to the end, and clap orders help sections by
+/// their first arg, so `-i` would drop its section below the others. Re-add the
+/// original args in their original order after decorating.
+fn keep_arg_order(command: Command, decorate: impl FnOnce(Command) -> Command) -> Command {
+    let ids: Vec<clap::Id> = command
+        .get_arguments()
+        .map(|arg| arg.get_id().clone())
+        .collect();
+    ids.into_iter().fold(decorate(command), |command, id| {
+        command.mut_arg(id, |arg| arg)
+    })
 }
 
 pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<(), Error> {
@@ -44,11 +70,26 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
             Some((_, lpl_matches)) => resolve_many(&mut args.input, lpl_matches),
             None => Ok(()),
         },
+        Commands::Patch(PatchCommands::Apply(args)) => match command_matches.subcommand() {
+            Some((_, apply_matches)) => resolve_scalar(&mut args.input, apply_matches),
+            None => Ok(()),
+        },
+        Commands::Patch(PatchCommands::Validate(args)) => match command_matches.subcommand() {
+            Some((_, validate_matches)) => resolve_scalar(&mut args.input, validate_matches),
+            None => Ok(()),
+        },
+        Commands::Cheat(args) => resolve_scalar(&mut args.input, command_matches),
         _ => Ok(()),
     }
 }
 
 fn decorate_scalar(command: Command) -> Command {
+    decorate_scalar_at(command, 1)
+}
+
+/// `index` is the positional slot FILE takes; a command with its own leading
+/// positional (such as `cheat ACTION`) puts FILE after it.
+fn decorate_scalar_at(command: Command, index: usize) -> Command {
     // Shared PathBuf fields need a value during clap derivation. Callers MUST
     // resolve the positional alias before dispatch so this placeholder is never used.
     command
@@ -57,7 +98,7 @@ fn decorate_scalar(command: Command) -> Command {
                 .default_value_if(FILE, ArgPredicate::IsPresent, PLACEHOLDER_INPUT)
                 .hide_default_value(true)
         })
-        .arg(file_arg())
+        .arg(file_arg().index(index))
         .group(input_forms())
 }
 

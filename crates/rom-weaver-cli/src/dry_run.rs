@@ -664,7 +664,24 @@ impl CliApp {
                 return outcome;
             }
         }
-        self.read_only_dry_run(command)
+        // A dry run only checks that the files can be read. Say so outright, so a
+        // script reading exit 0 does not mistake it for a passing validation.
+        trace!(
+            patches = args.patches.len(),
+            "patch validate dry run: inputs readable, no patches validated"
+        );
+        self.plan_report(
+            command,
+            OperationFamily::Command,
+            "dry run: patch-validate only checked that the ROM and patches can be read; no patches were validated",
+            PlanReportOptions {
+                read_only: true,
+                notes: vec![
+                    "no patches were validated; run without --dry-run to validate them".to_string(),
+                ],
+                ..PlanReportOptions::default()
+            },
+        )
     }
 
     /// Plans the readability check for an input that must be a single file, so a
