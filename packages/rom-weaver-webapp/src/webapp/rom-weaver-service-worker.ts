@@ -18,7 +18,15 @@ import {
 import { registerRoute } from "workbox-routing";
 import { bytesEqual } from "../lib/bytes-equal.ts";
 import { APP_BUILD_VERSION } from "./build-version.ts";
-import { createOfflineWarmup, dropStaleEmulatorJsSelfHosted, type EmulatorJsSelfHosted } from "./offline-warmup.ts";
+import {
+  createOfflineWarmup,
+  dropStaleEmulatorJsSelfHosted,
+  EMULATORJS_COMPLETE_MARKER_PATH,
+  EMULATORJS_SHA256_HEADER,
+  emulatorJsRevisionOf,
+  type EmulatorJsSelfHosted,
+  withEmulatorJsSha256,
+} from "./offline-warmup.ts";
 import { createCoalescedRefresh, createOfflineProgressReporter } from "./pwa/offline-progress-reporter.ts";
 import { prioritizePrecacheInstallRequest } from "./pwa/fetch-priority.ts";
 import { createDeferredPrecache } from "./pwa/deferred-precache.ts";
@@ -35,6 +43,7 @@ import { ROOT_BASE_TAG } from "./pwa/document-base.mjs";
 import { routeDocumentCandidates } from "./pwa/route-documents.ts";
 import { createServiceWorkerCachePolicy, findStaleServiceWorkerCaches } from "./pwa/service-worker-cache-policy.ts";
 
+declare const __EMULATORJS_FILES__: Readonly<Record<string, string>> | undefined;
 declare const __EMULATORJS_VERSION__: string;
 declare const __EMULATORJS_SELF_HOSTED__: EmulatorJsSelfHosted;
 // Paths the host redirects (from `_redirects`); the build injects them.
@@ -83,8 +92,11 @@ setCacheNameDetails({
 const PRECACHE_NAME = cacheNames.precache;
 const RUNTIME_CACHE_NAME = cacheNames.runtime;
 const MANAGED_CACHE_PREFIX = `${cacheNames.prefix}-${PRECACHE_ID}-`;
+const EMULATORJS_FILES: Readonly<Record<string, string>> =
+  typeof __EMULATORJS_FILES__ === "undefined" ? {} : __EMULATORJS_FILES__;
 const EMULATORJS_CACHE_PREFIX = `${MANAGED_CACHE_PREFIX}emulatorjs-`;
-const EMULATORJS_CACHE_NAME = `${EMULATORJS_CACHE_PREFIX}${__EMULATORJS_VERSION__}`;
+const EMULATORJS_CACHE_NAME = `${MANAGED_CACHE_PREFIX}emulatorjs`;
+const EMULATORJS_REVISION = emulatorJsRevisionOf(__EMULATORJS_VERSION__, EMULATORJS_FILES);
 const IDENTIFY_OPTIONAL_CACHE_NAME = `${MANAGED_CACHE_PREFIX}identify-optional`;
 const DEFERRED_CACHE_NAME = `${MANAGED_CACHE_PREFIX}app-deferred`;
 const OUTGOING_BUILD_CACHE_NAME = `${MANAGED_CACHE_PREFIX}outgoing-build`;
@@ -857,14 +869,30 @@ const serveBuildInfo = async ({ event, request }: { event: unknown; request: Req
   }
 };
 
+const emulatorJsRelativePath = (pathname: string): string | null => {
+  if (!pathname.startsWith(EMULATORJS_DATA_PATH_PREFIX)) return null;
+  try {
+    return decodeURIComponent(pathname.slice(EMULATORJS_DATA_PATH_PREFIX.length));
+  } catch {
+    return null;
+  }
+};
+
+const expectedEmulatorJsStamp = (pathname: string): string | undefined => {
+  if (pathname === EMULATORJS_MANIFEST_PATH) return EMULATORJS_REVISION;
+  const relativePath = emulatorJsRelativePath(pathname);
+  return relativePath ? EMULATORJS_FILES[relativePath] : undefined;
+};
+
 // `maximumFileSizeToCacheInBytes` below governs only the precache. Runtime
 // EmulatorJS assets use this dedicated cache and are intentionally unaffected.
-const serveEmulatorJsAsset = async ({ request }: { request: Request }) => {
+const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: URL }) => {
   const credentialless = await ensureCoepModeHydrated();
   const generation = offlineCopyPolicy.token();
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
+  const expectedStamp = expectedEmulatorJsStamp(url.pathname);
   const cachedResponse = await cache.match(request);
-  if (cachedResponse) {
+  if (cachedResponse && (!expectedStamp || cachedResponse.headers.get(EMULATORJS_SHA256_HEADER) === expectedStamp)) {
     return withCrossOriginIsolationHeaders(cachedResponse, credentialless) || cachedResponse;
   }
 
@@ -875,13 +903,54 @@ const serveEmulatorJsAsset = async ({ request }: { request: Request }) => {
         cacheWithDownloadLog(
           cache,
           request,
-          await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
+          withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
           logServiceWorker,
         ),
       generation,
     );
   }
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
+};
+
+/** Remove only EmulatorJS cache entries whose SHA-256 changed or that were removed from the lockfile. */
+const cleanEmulatorJsCache = async () => {
+  if (Object.keys(EMULATORJS_FILES).length === 0) return;
+  const cache = await caches.open(EMULATORJS_CACHE_NAME);
+  const markerUrl = new URL(EMULATORJS_COMPLETE_MARKER_PATH, self.registration.scope).href;
+  let removed = 0;
+  for (const request of await cache.keys()) {
+    const url = new URL(request.url);
+    if (request.url === markerUrl) {
+      const stored = await cache.match(request);
+      if ((await stored?.text()) !== EMULATORJS_REVISION) {
+        await cache.delete(request);
+        removed += 1;
+      }
+      continue;
+    }
+    if (url.pathname === EMULATORJS_MANIFEST_PATH) {
+      const stored = await cache.match(request);
+      if (stored?.headers.get(EMULATORJS_SHA256_HEADER) !== EMULATORJS_REVISION) {
+        await cache.delete(request);
+        removed += 1;
+      }
+      continue;
+    }
+    const relativePath = emulatorJsRelativePath(url.pathname);
+    if (!relativePath) continue;
+    const expectedSha256 = EMULATORJS_FILES[relativePath];
+    if (!expectedSha256) {
+      await cache.delete(request);
+      removed += 1;
+      continue;
+    }
+    const stored = await cache.match(request);
+    if (stored?.headers.get(EMULATORJS_SHA256_HEADER) !== expectedSha256) {
+      await cache.delete(request);
+      removed += 1;
+    }
+  }
+  logServiceWorker("cleaned stale emulatorjs cache entries", { removed });
 };
 
 registerRoute(({ request, url }) => isEmulatorJsAssetRequest(request, url), serveEmulatorJsAsset);
@@ -1038,6 +1107,7 @@ registerRoute(
 
 const offlineWarmup = createOfflineWarmup({
   emulatorJsCacheName: EMULATORJS_CACHE_NAME,
+  emulatorJsFiles: EMULATORJS_FILES,
   emulatorJsVersion: __EMULATORJS_VERSION__,
   fetchForWarmup,
   // On-demand pack serves and settings-triggered installs block a waiting
@@ -1379,6 +1449,7 @@ self.addEventListener("activate", (event) => {
       invalidateOfflineCopyCompleteness();
       if (offlineCopyRequestedEnabled) {
         await runServiceWorkerPhase("clean deferred cache", () => deferredPrecache.cleanup());
+        await runServiceWorkerPhase("clean emulatorjs cache", cleanEmulatorJsCache);
       } else {
         await runServiceWorkerPhase("clear disabled offline copy", removeOfflineCopyFiles);
       }

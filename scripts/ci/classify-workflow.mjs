@@ -14,6 +14,7 @@ import {
   formatChanges,
   narrowSelection,
   scheduledSelection,
+  scopeCiWorkflowEdits,
 } from "./classify-changes.mjs";
 import { isReleasePullRequest } from "./release-pr.mjs";
 
@@ -27,6 +28,17 @@ function changedPaths({ baseSha, headSha, quiet = false }) {
     if (!quiet) process.stdout.write(`base ${baseSha} is unreachable; classifying everything\n`);
     return null;
   }
+}
+
+// A `ci.yml` edit confined to jobs that a pull request can test on their own
+// classifies as those jobs (see `scopeCiWorkflowEdits`).
+function scopedPaths(paths, baseSha, headSha) {
+  const scoped = scopeCiWorkflowEdits(paths, baseSha, headSha);
+  if (scoped !== paths)
+    process.stdout.write(
+      `ci.yml changed only in ${scoped.filter((path) => path.includes("#")).join(", ")}; classifying those jobs\n`,
+    );
+  return scoped;
 }
 
 // Null when no earlier green run applies; the caller then selects from the full diff.
@@ -71,10 +83,20 @@ runMain(() => {
   // has not changed since, so a job runs only when the pull request diff and the
   // change since that run both select it. The raw range still decides
   // cache eligibility, which looks at the whole pull request or push.
-  const whole = classifyChanges(paths ?? [], paths === null, eventName, headRef);
+  const pullRequest = eventName === "pull_request" && paths !== null;
+  const classified = pullRequest ? scopedPaths(paths, process.env.BASE_SHA, process.env.HEAD_SHA) : paths;
+  const whole = classifyChanges(classified ?? [], classified === null, eventName, headRef);
   const sincePaths = paths && priorGreenPaths({ eventName, headSha: process.env.HEAD_SHA });
   const changes = sincePaths
-    ? narrowSelection(whole, classifyChanges(sincePaths, false, eventName, headRef))
+    ? narrowSelection(
+        whole,
+        classifyChanges(
+          scopedPaths(sincePaths, process.env.PRIOR_GREEN_SHA, process.env.HEAD_SHA),
+          false,
+          eventName,
+          headRef,
+        ),
+      )
     : whole;
   const output = `${formatChanges(
     eventName === "schedule" ? scheduledSelection(changes) : changes,

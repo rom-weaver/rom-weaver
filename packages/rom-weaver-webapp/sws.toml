@@ -216,27 +216,27 @@ kind = 301
 
 [[advanced.redirects]]
 source = "/test"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test/"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test.html"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test/index.html"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test.md"
-destination = "/play-rom.md"
+destination = "/rom-emulator.md"
 kind = 301
 
 [[advanced.redirects]]
@@ -415,6 +415,56 @@ destination = "/compress-files.md"
 kind = 301
 
 [[advanced.redirects]]
+source = "/convert"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert/"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert.html"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert/index.html"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert.md"
+destination = "/convert-files.md"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert-rom"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert-rom/"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert-rom.html"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert-rom/index.html"
+destination = "/convert-files"
+kind = 301
+
+[[advanced.redirects]]
+source = "/convert-rom.md"
+destination = "/convert-files.md"
+kind = 301
+
+[[advanced.redirects]]
 source = "/extract"
 destination = "/extract-files"
 kind = 301
@@ -441,27 +491,127 @@ kind = 301
 
 [[advanced.redirects]]
 source = "/test-rom"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test-rom/"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test-rom.html"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test-rom/index.html"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test-rom.md"
-destination = "/play-rom.md"
+destination = "/rom-emulator.md"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play/"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play/index.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play.md"
+destination = "/rom-emulator.md"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play-rom"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play-rom/"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play-rom.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play-rom/index.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play-rom.md"
+destination = "/rom-emulator.md"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulate"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulate/"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulate.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulate/index.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulate.md"
+destination = "/rom-emulator.md"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulator"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulator/"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulator.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulator/index.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulator.md"
+destination = "/rom-emulator.md"
 kind = 301
 
 # Cross-origin isolation - required for SharedArrayBuffer (wasm threads).

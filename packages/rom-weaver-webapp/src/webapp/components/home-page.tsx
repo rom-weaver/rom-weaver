@@ -2,6 +2,7 @@ import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
 import { useState, useSyncExternalStore } from "react";
 import { Check, Copy, Download, Server, Terminal, Upload } from "lucide-react";
 import { useClipboardCopy } from "../../public/react/components/ds/use-clipboard-copy.ts";
+import { useAnyFileAccept } from "../../public/react/use-any-file-accept.ts";
 import { HomeLoom } from "./home-loom.tsx";
 import { HomeAbout, HomeFaq, HomeFormats, HomeRoutes, HomeTrust } from "./home-sections.tsx";
 import { resolveGuidedSampleHref } from "../../public/react/guided-sample-start.ts";
@@ -163,6 +164,7 @@ const HomeCli = ({ route }: HomeCliProps): React.ReactElement => {
 
 const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
   const localizer = useUiLocalizer();
+  const anyFileAccept = useAnyFileAccept();
   const route = (slug: string) => resolveHomeRoute(baseUrl, slug);
 
   return (
@@ -182,6 +184,7 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
               <label className="btn primary lg home-pick">
                 {localizer.message("ui.drop.homeChoose")}
                 <input
+                  accept={anyFileAccept}
                   className="sr-only"
                   id="home-file-input"
                   multiple

@@ -405,6 +405,15 @@ describe("browser runtime helpers", () => {
     );
     mocks.runtime.publicOutput = publicOutput;
 
+    // Without a stored-file reader, the player gets the owned copy.
+    mocks.runtime.publicOutput.getBlob.mockResolvedValueOnce(new Blob(["copy"]));
+    await expect((await api.getIngestOutputFile({ path: "/work/out.bin" } as never)).text()).resolves.toBe("copy");
+    const getFile = vi.fn(async () => new Blob(["stored"]));
+    Object.assign(mocks.runtime.publicOutput, { getFile });
+    await expect((await api.getIngestOutputFile({ path: "/work/out.bin" } as never)).text()).resolves.toBe("stored");
+    expect(getFile).toHaveBeenCalledWith({ path: "/work/out.bin" });
+    Reflect.deleteProperty(mocks.runtime.publicOutput, "getFile");
+
     await api.preloadBrowserRuntime({ threads: 3 });
     await api.preloadBrowserRuntime({ threads: 3 });
     expect(mocks.runtime.preload.preloadCapability).toHaveBeenCalledTimes(1);

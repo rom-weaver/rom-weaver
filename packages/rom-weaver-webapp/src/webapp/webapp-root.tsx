@@ -11,6 +11,7 @@ import {
   House,
   ListMusic,
   PackageOpen,
+  Repeat,
   RotateCcw,
   Save as SaveIcon,
   ScanSearch,
@@ -39,6 +40,8 @@ import { perfNow, recordDrop } from "../lib/runtime/perf-latency.ts";
 import { getDefaultBrowserThreadCount } from "../platform/shared/compression-options.ts";
 import { runFlatViewTransition } from "../public/react/components/ds/flat-transition.ts";
 import { ConfirmDialog } from "../public/react/components/ds/index.ts";
+import { StartOverProvider } from "../public/react/components/ds/start-over.tsx";
+import { resetApplySessionOverrides } from "../public/react/use-apply-download-orchestration.ts";
 import { notifyGuidedSampleView } from "../public/react/guided-sample-start.ts";
 import { requestEmulatorStartFromUserAction } from "../public/react/emulator-audio-context.ts";
 import type { PageFileDrop } from "../public/react/public-types.ts";
@@ -102,6 +105,7 @@ import {
   ChecksumRouteForm,
   CreatePatchRoute,
   CompressRouteForm,
+  ConvertRouteForm,
   DocsPageRoute,
   EmulatorTestRoute,
   ExtractRouteForm,
@@ -177,6 +181,14 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   },
   {
     group: "files",
+    href: "convert-files",
+    icon: <Repeat aria-hidden="true" />,
+    id: "convert",
+    label: "Convert files",
+    railLabel: "Convert",
+  },
+  {
+    group: "files",
     href: "extract-files",
     icon: <PackageOpen aria-hidden="true" />,
     id: "extract",
@@ -202,11 +214,11 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   {
     dock: true,
     group: "roms",
-    href: "play-rom",
+    href: "rom-emulator",
     icon: <Gamepad aria-hidden="true" />,
     id: "test",
-    label: "Play ROM",
-    railLabel: "Play",
+    label: "ROM Emulator",
+    railLabel: "Emulator",
   },
   {
     group: "roms",
@@ -1077,6 +1089,23 @@ function WebappRoot({
   // A chunk usually fails to load because a deploy replaced it.
   // After a takeover, the reload asks first only when the page has unsaved work.
   const reloadAfterLoadFailure = () => (pageUpdate.ready ? actions.onReloadUpdate() : window.location.reload());
+  const [viewResetKeys, setViewResetKeys] = useState<Partial<Record<WebappView, number>>>({});
+  const handleStartOverView = useCallback(
+    (view: WebappView) => {
+      if (view === "weave") setWeaveSession(null);
+      if (view === "identify") setIdentifyLookupRequest(undefined);
+      if (view === "patcher") {
+        setApplyRomLookupRequest(undefined);
+        resetApplySessionOverrides();
+      }
+      actions.onResetView?.(view);
+      setViewResetKeys((previous) => ({ ...previous, [view]: (previous[view] ?? 0) + 1 }));
+      if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+        window.scrollTo({ top: 0 });
+      }
+    },
+    [actions],
+  );
   const workflowPanel = (view: WebappView, form: React.ReactNode) =>
     isViewMounted(view) ? (
       /* A named section is already a region; it takes its name from the nav
@@ -1119,7 +1148,9 @@ function WebappRoot({
                   </h1>
                 }
               >
-                {form}
+                <StartOverProvider key={viewResetKeys[view] ?? 0} onStartOver={() => handleStartOverView(view)}>
+                  {form}
+                </StartOverProvider>
               </Suspense>
             </LoadErrorBoundary>
           </HeroDetailsContext.Provider>
@@ -1138,6 +1169,7 @@ function WebappRoot({
     ppfUndoActive: state.ppfUndoSession?.active ?? false,
     playlistActive: state.playlistSession?.active ?? false,
     compressActive: state.compressSession?.active ?? false,
+    convertActive: state.convertSession?.active ?? false,
     saveEditorActive: state.saveEditorSession?.active ?? false,
     trimState: state.trimSession,
     webappState: state,
@@ -1282,6 +1314,13 @@ function WebappRoot({
                       onUseFilesInTrim={(files) => deliverDrop("trim", files)}
                       pageDrop={pageDropFor("compress")}
                       requestedFormat={requestedOutput ?? undefined}
+                    />,
+                  )}
+                  {workflowPanel(
+                    "convert",
+                    <ConvertRouteForm
+                      onSessionChange={actions.onConvertSessionChange}
+                      pageDrop={pageDropFor("convert")}
                     />,
                   )}
                   {workflowPanel(

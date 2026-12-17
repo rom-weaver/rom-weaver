@@ -10,6 +10,7 @@ import type { WhatsNewPageProps } from "./whats-new-page.tsx";
 import type { WebappView } from "./webapp-state-types.ts";
 import type { ChecksumFormProps } from "./components/checksum-form.tsx";
 import type { CompressFormProps } from "./components/compress-form.tsx";
+import type { ConvertFormProps } from "./components/convert-form.tsx";
 
 /**
  * Each workflow loads in a separate chunk so the entry weave does not include every form.
@@ -23,6 +24,7 @@ type WorkflowRouteProps = {
   creator: CreatePatchFormProps;
   checksum: ChecksumFormProps;
   compress: CompressFormProps;
+  convert: ConvertFormProps;
   docs: {
     active: boolean;
     onConvertFiles?: (files: File[]) => Promise<void>;
@@ -122,6 +124,9 @@ const ChecksumRoute = createWorkflowRoute("checksum", () =>
 const CompressRoute = createWorkflowRoute("compress", () =>
   import("./components/compress-form.tsx").then((module) => ({ default: module.CompressForm })),
 );
+const ConvertRoute = createWorkflowRoute("convert", () =>
+  import("./components/convert-form.tsx").then((module) => ({ default: module.ConvertForm })),
+);
 const IdentifyRoute = createWorkflowRoute("identify", () =>
   import("./components/identify-form.tsx").then((module) => ({ default: module.IdentifyForm })),
 );
@@ -149,6 +154,7 @@ const WORKFLOW_ROUTES = {
   creator: CreatorRoute,
   checksum: ChecksumRoute,
   compress: CompressRoute,
+  convert: ConvertRoute,
   docs: DocsRoute,
   extract: ExtractRoute,
   home: HomeRoute,
@@ -165,6 +171,7 @@ const WORKFLOW_ROUTES = {
 const CreatePatchRoute = CreatorRoute.Component;
 const ChecksumRouteForm = ChecksumRoute.Component;
 const CompressRouteForm = CompressRoute.Component;
+const ConvertRouteForm = ConvertRoute.Component;
 const DocsPageRoute = DocsRoute.Component;
 const ApplyPatchRoute = PatcherRoute.Component;
 const WeaveRoute = WeaveWorkflowRoute.Component;
@@ -195,6 +202,7 @@ export {
   ChecksumRouteForm,
   CreatePatchRoute,
   CompressRouteForm,
+  ConvertRouteForm,
   DocsPageRoute,
   EmulatorTestRoute,
   ExtractRouteForm,

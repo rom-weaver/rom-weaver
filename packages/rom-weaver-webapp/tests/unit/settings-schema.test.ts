@@ -60,6 +60,7 @@ describe("getDefaultSettings", () => {
     expect(settings.alphaToolsEnabled).toBe(false);
     expect(settings.detailedViewEnabled).toBe(false);
     expect(settings.offlineCopyEnabled).toBe(true);
+    expect(settings.supportPromptEnabled).toBe(true);
     expect(settings.threads).toBe("auto");
   });
 
@@ -376,10 +377,17 @@ describe("loadSettings", () => {
   });
 
   it("applies a valid grouped payload round-tripped through serialize", () => {
-    const modified = { ...getDefaultSettings(), detailedViewEnabled: true, fixChecksum: true, language: "de" };
+    const modified = {
+      ...getDefaultSettings(),
+      detailedViewEnabled: true,
+      fixChecksum: true,
+      language: "de",
+      supportPromptEnabled: false,
+    };
     const stored = serializeSettingsForStorage(modified);
     const storage = makeStorage(stored);
     const loaded = loadSettings(storage);
+    expect(loaded.supportPromptEnabled).toBe(false);
     expect(loaded.fixChecksum).toBe(true);
     expect(loaded.detailedViewEnabled).toBe(true);
     expect(loaded.language).toBe("de");

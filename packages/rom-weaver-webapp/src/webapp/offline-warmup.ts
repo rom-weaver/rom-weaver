@@ -29,7 +29,7 @@ type IdentifyOptionalPackGroup = {
 };
 
 type WarmupUnit =
-  | { kind: "emulatorjs-file"; path: string; sizeBytes: number; transferSizeBytes?: number }
+  | { kind: "emulatorjs-file"; path: string; sha256?: string; sizeBytes: number; transferSizeBytes?: number }
   | { kind: "identify-group"; group: IdentifyOptionalPackGroup };
 
 type WarmupBumpTarget = { kind: "emulatorjs" } | { kind: "identify-groups"; groupIds: string[] };
@@ -89,13 +89,15 @@ type WarmupProgress = OfflineReadyState & {
 
 type EmulatorJsManifest = {
   version: string;
-  files: Array<{ path: string; sizeBytes: number; transferSizeBytes?: number }>;
+  files: Array<{ path: string; sha256?: string; sizeBytes: number; transferSizeBytes?: number }>;
 };
 
 type WarmupFetcher = (request: Request | string, init?: RequestInit) => Promise<Response>;
 
 type OfflineWarmupOptions = {
   emulatorJsCacheName: string;
+  /** Expected per-file SHA-256 digests from emulatorjs.lock.json, keyed by relative path under emulatorjs/data/. */
+  emulatorJsFiles?: Readonly<Record<string, string>>;
   emulatorJsVersion: string;
   /** Low-priority fetch for background warm-up units. */
   fetchForWarmup: WarmupFetcher;
@@ -159,7 +161,23 @@ const MAX_GROUP_PACK_FAILURES = 3;
 const EMULATORJS_COMPLETE_MARKER_PATH = "/__rom-weaver-emulatorjs-complete__";
 const EMULATORJS_SELF_HOSTED_MARKER_PATH = "/__rom-weaver-emulatorjs-self-hosted__";
 const EMULATORJS_MANIFEST_PATH = "emulatorjs/manifest.json";
+const EMULATORJS_SHA256_HEADER = "x-rom-weaver-emulatorjs-sha256";
 const INSTALL_START_PATH = "/__rom-weaver-install-start__";
+
+/** Revision token for the full EmulatorJS asset set; changes whenever version or any locked file digest changes. */
+const emulatorJsRevisionOf = (version: string, files?: Readonly<Record<string, string>>): string => {
+  const entries = files ? Object.entries(files).sort(([left], [right]) => left.localeCompare(right)) : [];
+  if (entries.length === 0) return version;
+  return `${version}\n${entries.map(([path, sha256]) => `${path}:${sha256}`).join("\n")}`;
+};
+
+/** Stamp a response with the locked EmulatorJS SHA-256 so activation and fetches can detect per-file updates. */
+const withEmulatorJsSha256 = (response: Response, sha256: string | undefined): Response => {
+  if (!sha256 || response.status === 0) return response;
+  const headers = new Headers(response.headers);
+  headers.set(EMULATORJS_SHA256_HEADER, sha256);
+  return new Response(response.body, { headers, status: response.status, statusText: response.statusText });
+};
 
 const optionalGroupMarkerUrl = (scope: string, groupId: string) =>
   new URL(`/__rom-weaver-identify-group__/${groupId}`, scope).href;
@@ -271,7 +289,12 @@ const parseEmulatorJsManifest = (value: unknown): EmulatorJsManifest => {
   const isValidSize = (size: unknown): size is number =>
     typeof size === "number" && Number.isSafeInteger(size) && size >= 0;
   const files = record.files.map((entry) => {
-    const file = (entry ?? {}) as { path?: unknown; sizeBytes?: unknown; transferSizeBytes?: unknown };
+    const file = (entry ?? {}) as {
+      path?: unknown;
+      sha256?: unknown;
+      sizeBytes?: unknown;
+      transferSizeBytes?: unknown;
+    };
     if (!(isSafeAssetPath(file.path) && isValidSize(file.sizeBytes)) || paths.has(file.path)) {
       throw new Error("EmulatorJS manifest contains an invalid file");
     }
@@ -279,6 +302,7 @@ const parseEmulatorJsManifest = (value: unknown): EmulatorJsManifest => {
     // A bad download size only costs the weighting: the stored size stands in for it.
     return {
       path: file.path,
+      ...(typeof file.sha256 === "string" && file.sha256 ? { sha256: file.sha256 } : {}),
       sizeBytes: file.sizeBytes,
       ...(isValidSize(file.transferSizeBytes) ? { transferSizeBytes: file.transferSizeBytes } : {}),
     };
@@ -315,6 +339,7 @@ const dropStaleEmulatorJsSelfHosted = async (
 
 const createOfflineWarmup = ({
   emulatorJsCacheName,
+  emulatorJsFiles,
   emulatorJsVersion,
   fetchForWarmup,
   fetchForInteractive = fetchForWarmup,
@@ -331,6 +356,18 @@ const createOfflineWarmup = ({
 }: OfflineWarmupOptions): OfflineWarmup => {
   const emulatorJsManifestUrl = new URL(EMULATORJS_MANIFEST_PATH, scope).href;
   const emulatorJsMarkerUrl = new URL(EMULATORJS_COMPLETE_MARKER_PATH, scope).href;
+  const emulatorJsRevision = emulatorJsRevisionOf(emulatorJsVersion, emulatorJsFiles);
+  const expectedEmulatorJsSha256 = (path: string, manifestSha256?: string) => emulatorJsFiles?.[path] ?? manifestSha256;
+  const isStoredManifestCurrent = (manifest: EmulatorJsManifest, stored: Response) => {
+    if (manifest.version !== emulatorJsVersion) return false;
+    if (!emulatorJsFiles || Object.keys(emulatorJsFiles).length === 0) return true;
+    const storedRevision = stored.headers.get(EMULATORJS_SHA256_HEADER);
+    if (storedRevision) return storedRevision === emulatorJsRevision;
+    const manifestMap = Object.fromEntries(
+      manifest.files.filter((file) => file.sha256).map((file) => [file.path, file.sha256 as string]),
+    );
+    return emulatorJsRevisionOf(manifest.version, manifestMap) === emulatorJsRevision;
+  };
 
   let manifestPromise: Promise<EmulatorJsManifest> | null = null;
   // Queue of incomplete units in download order. Rebuilt from cache contents
@@ -350,7 +387,7 @@ const createOfflineWarmup = ({
         const stored = await cache.match(emulatorJsManifestUrl);
         if (stored) {
           const manifest = parseEmulatorJsManifest(await stored.json());
-          if (manifest.version === emulatorJsVersion) return manifest;
+          if (isStoredManifestCurrent(manifest, stored)) return manifest;
         }
         if (policy && !(await policy.isEnabled())) throw new Error("Offline copy is disabled");
         const generation = policy?.token();
@@ -359,8 +396,9 @@ const createOfflineWarmup = ({
         const manifest = parseEmulatorJsManifest(await response.json());
         if (manifest.version !== emulatorJsVersion)
           throw new Error("EmulatorJS manifest version does not match this worker");
-        if (policy) await policy.write(() => cache.put(emulatorJsManifestUrl, Response.json(manifest)), generation);
-        else await cache.put(emulatorJsManifestUrl, Response.json(manifest));
+        const manifestResponse = withEmulatorJsSha256(Response.json(manifest), emulatorJsRevision);
+        if (policy) await policy.write(() => cache.put(emulatorJsManifestUrl, manifestResponse), generation);
+        else await cache.put(emulatorJsManifestUrl, manifestResponse);
         return manifest;
       })();
       const tracked = pending.catch((error) => {
@@ -434,7 +472,7 @@ const createOfflineWarmup = ({
   };
 
   const isEmulatorJsComplete = async (cache: Cache) =>
-    (await (await cache.match(emulatorJsMarkerUrl))?.text()) === emulatorJsVersion;
+    (await (await cache.match(emulatorJsMarkerUrl))?.text()) === emulatorJsRevision;
 
   /** Size and count of the emulatorjs manifest files already in the cache. */
   const cachedEmulatorJsState = (cachedUrls: ReadonlySet<string>, manifest: EmulatorJsManifest) => {
@@ -493,6 +531,7 @@ const createOfflineWarmup = ({
           units.push({
             kind: "emulatorjs-file",
             path: file.path,
+            sha256: expectedEmulatorJsSha256(file.path, file.sha256),
             sizeBytes: file.sizeBytes,
             transferSizeBytes: file.transferSizeBytes,
           });
@@ -796,7 +835,9 @@ const createOfflineWarmup = ({
     const generation = policy?.token();
     const cache = await caches.open(emulatorJsCacheName);
     const url = emulatorJsAssetUrl(scope, unit.path);
-    if (await cache.match(url)) {
+    const expectedSha256 = expectedEmulatorJsSha256(unit.path, unit.sha256);
+    const existing = await cache.match(url);
+    if (existing && (!expectedSha256 || existing.headers.get(EMULATORJS_SHA256_HEADER) === expectedSha256)) {
       onBytes?.(installWeight(unit) ?? 0);
       return true;
     }
@@ -804,12 +845,10 @@ const createOfflineWarmup = ({
     const response = await fetchForWarmup(url);
     if (!response.ok) throw new Error(`EmulatorJS warm-up download failed with HTTP ${response.status}: ${unit.path}`);
     const buffer = await readWithByteProgress(response, weightedByteProgress(unit, onBytes));
+    const cachedResponse = withEmulatorJsSha256(bufferedResponse(response, buffer, encodedSizeOf(url)), expectedSha256);
     const stored = policy
-      ? await policy.write(
-          () => cacheWithDownloadLog(cache, url, bufferedResponse(response, buffer, encodedSizeOf(url)), log),
-          generation,
-        )
-      : (await cacheWithDownloadLog(cache, url, bufferedResponse(response, buffer, encodedSizeOf(url)), log), true);
+      ? await policy.write(() => cacheWithDownloadLog(cache, url, cachedResponse, log), generation)
+      : (await cacheWithDownloadLog(cache, url, cachedResponse, log), true);
     if (!stored) return false;
     transferSizes.forget(url);
     return true;
@@ -827,7 +866,7 @@ const createOfflineWarmup = ({
     for (const file of manifest.files) {
       if (!cachedUrls.has(emulatorJsAssetUrl(scope, file.path))) return;
     }
-    const marker = new Response(emulatorJsVersion, { headers: { "content-type": "text/plain" } });
+    const marker = new Response(emulatorJsRevision, { headers: { "content-type": "text/plain" } });
     if (policy) await policy.write(() => cache.put(emulatorJsMarkerUrl, marker), generation);
     else await cache.put(emulatorJsMarkerUrl, marker);
     log("emulatorjs warm-up complete", { version: emulatorJsVersion });
@@ -1098,6 +1137,13 @@ const createOfflineWarmup = ({
   };
 };
 
-export { createOfflineWarmup, dropStaleEmulatorJsSelfHosted };
+export {
+  createOfflineWarmup,
+  dropStaleEmulatorJsSelfHosted,
+  EMULATORJS_COMPLETE_MARKER_PATH,
+  EMULATORJS_SHA256_HEADER,
+  emulatorJsRevisionOf,
+  withEmulatorJsSha256,
+};
 export type { EmulatorJsSelfHosted };
 export type { OfflineCachedFile, OfflineReadyState, WarmupBumpTarget, WarmupProgress };

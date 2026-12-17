@@ -308,6 +308,12 @@ const syncPostApplyTestBehaviorSetting = postApplyTestBehaviorStore.syncSetting;
 const verifyBootAfterApplyStore = createSettingSessionOverride((value: unknown): boolean => value === true);
 const setVerifyBootAfterApplyOverride = verifyBootAfterApplyStore.set;
 
+const resetApplySessionOverrides = (): void => {
+  postApplyDownloadBehaviorStore.set(null);
+  postApplyTestBehaviorStore.set(null);
+  verifyBootAfterApplyStore.set(null);
+};
+
 /** The Verify boot checkbox's controlled value: the override once set, else the live setting. */
 const useVerifyBootAfterApplyValue = (settingValue: unknown): boolean => {
   const override = useSyncExternalStore(
@@ -439,6 +445,7 @@ const runPostApplyActions = async ({
         fileName: renameRomToOutput(outputFileName, loaded.fileName),
         id: playableOutput.id || `apply-${fileName}`,
         platform,
+        ...(loaded.release ? { releaseRom: loaded.release } : {}),
         sizeBytes: loaded.blob.size,
         ...(loaded.expandedSizeBytes === undefined ? {} : { expandedSizeBytes: loaded.expandedSizeBytes }),
         source: "apply",
@@ -891,6 +898,7 @@ export {
   deriveApplyCompletion,
   getPostApplyDownloadBehaviorOverride,
   getPostApplyTestBehaviorOverride,
+  resetApplySessionOverrides,
   runPostApplyActions,
   setPostApplyDownloadBehaviorOverride,
   setPostApplyTestBehaviorOverride,

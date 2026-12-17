@@ -101,25 +101,25 @@ run = "cargo check -p rom-weaver-containers --target wasm32-wasip1-threads --lib
 [tasks.build-wasm]
 description = "Build the threaded WASM app module with LTO, without wasm-opt/brotli"
 depends = ["identify-data"]
-# Release C builds add -O3 -flto on top of the lean check-time CFLAGS above.
+# Release C builds add -O3 -flto=thin on top of the lean check-time CFLAGS above.
 # These mirror build-wasm-prod's flags; scripts/wasm/build-app.mjs holds the
 # shared build body so only this CFLAGS block differs between the two tasks.
-env.CFLAGS_wasm32_wasip1 = "-msimd128 -O3 -flto"
-env.CXXFLAGS_wasm32_wasip1 = "-msimd128 -O3 -flto"
-env.CFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128 -O3 -flto"
-env.CXXFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128 -O3 -flto"
+env.CFLAGS_wasm32_wasip1 = "-msimd128 -O3 -flto=thin"
+env.CXXFLAGS_wasm32_wasip1 = "-msimd128 -O3 -flto=thin"
+env.CFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128 -O3 -flto=thin"
+env.CXXFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128 -O3 -flto=thin"
 run = "node {{ config_root }}/scripts/wasm/build-app.mjs dev"
 
 [tasks.build-wasm-prod]
 description = "Build the threaded WASM app module with wasm-opt and brotli (CI/release)"
 depends = ["identify-data"]
-# Release C builds add -O3 -flto on top of the lean check-time CFLAGS above.
+# Release C builds add -O3 -flto=thin on top of the lean check-time CFLAGS above.
 # Same flags as build-wasm; the prod-only wasm-opt + brotli tail lives in
 # scripts/wasm/build-app.mjs, selected by the `prod` argument.
-env.CFLAGS_wasm32_wasip1 = "-msimd128 -O3 -flto"
-env.CXXFLAGS_wasm32_wasip1 = "-msimd128 -O3 -flto"
-env.CFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128 -O3 -flto"
-env.CXXFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128 -O3 -flto"
+env.CFLAGS_wasm32_wasip1 = "-msimd128 -O3 -flto=thin"
+env.CXXFLAGS_wasm32_wasip1 = "-msimd128 -O3 -flto=thin"
+env.CFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128 -O3 -flto=thin"
+env.CXXFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128 -O3 -flto=thin"
 run = "node {{ config_root }}/scripts/wasm/build-app.mjs prod"
 
 [tasks.build-wasm-fast]

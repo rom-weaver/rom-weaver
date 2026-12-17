@@ -525,6 +525,7 @@ const useWeaveExport = ({
         signal: abortController.signal,
       });
       outputs.push(weaveOutput, ...(archiveOutput ? [archiveOutput] : []));
+      if (abortController.signal.aborted) return;
       const downloadOutput = archiveOutput || weaveOutput;
       downloadableOutputRef.current = downloadOutput;
       setDownloadableOutput(downloadOutput);
@@ -615,6 +616,8 @@ const useWeaveExport = ({
   );
   useEffect(
     () => () => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
       const output = downloadableOutputRef.current;
       downloadableOutputRef.current = null;
       disposeWeaveOutput(output);

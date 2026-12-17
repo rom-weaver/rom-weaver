@@ -58,4 +58,6 @@ A match names the algorithm. For ROMs with known headers or byte orders, a match
 
 An 8-, 32-, or 64-character value can belong to several algorithms. A 32-character value can be an MD5 or RA hash. If another algorithm is needed, select it and calculate it.
 
+The RA hash and the MD5 usually differ for the same ROM, because the RA hash follows a platform rule that can leave out a header. Compare a hash from RetroAchievements with **RA**, and a hash from a dump database or Identify with **MD5**. The [checksum support reference](../reference/formats.md#checksum-support) explains when a file has no RA hash.
+
 If no checksum matches, check that you selected the correct file and extraction setting.

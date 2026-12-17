@@ -41,6 +41,7 @@ type PendingChangeInputState = {
   ppfUndoActive?: RuntimeValue;
   playlistActive?: RuntimeValue;
   compressActive?: RuntimeValue;
+  convertActive?: RuntimeValue;
   saveEditorActive?: RuntimeValue;
   patchStackState?: PendingPatchStackState;
   outputState?: PendingOutputState;
@@ -105,6 +106,7 @@ const getPendingChangeState = ({
   ppfUndoActive,
   playlistActive,
   compressActive,
+  convertActive,
   saveEditorActive,
   patcherFormEdited,
   patchStackState,
@@ -114,6 +116,7 @@ const getPendingChangeState = ({
   creator: creatorHasPendingChanges(creatorState),
   checksum: false,
   compress: !!compressActive,
+  convert: !!convertActive,
   extract: false,
   identify: false,
   patcher: patcherHasPendingChanges({
@@ -136,6 +139,7 @@ const shouldWarnBeforeUnload = (state: PendingChangeInputState): boolean => {
     pendingChangeState.patcher ||
     pendingChangeState.creator ||
     pendingChangeState.compress ||
+    pendingChangeState.convert ||
     pendingChangeState.trim ||
     pendingChangeState["ppf-undo"] ||
     pendingChangeState.playlist ||
@@ -154,6 +158,7 @@ const getUnloadConfirmationMessage = (state: PendingChangeInputState): string =>
   if (pendingChangeState.settings) return UNSAVED_SETTINGS_UNLOAD_MESSAGE;
   if (pendingChangeState.creator) return "You have unsaved patch creator inputs. Reload and lose those changes?";
   if (pendingChangeState.compress) return "You have an in-progress compression session. Reload and lose those changes?";
+  if (pendingChangeState.convert) return "You have an in-progress conversion session. Reload and lose those changes?";
   if (pendingChangeState.trim) return "You have an in-progress trim session. Reload and lose those changes?";
   if (pendingChangeState["ppf-undo"]) return "You have an in-progress PPF undo session. Reload and lose those changes?";
   if (pendingChangeState.playlist)

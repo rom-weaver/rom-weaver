@@ -3,6 +3,7 @@ type WorkflowView =
   | "creator"
   | "checksum"
   | "compress"
+  | "convert"
   | "extract"
   | "identify"
   | "trim"
@@ -56,6 +57,10 @@ type CompressSessionState = {
   active: boolean;
 };
 
+type ConvertSessionState = {
+  active: boolean;
+};
+
 type SaveEditorSessionState = {
   active: boolean;
 };
@@ -89,11 +94,13 @@ const createEmptyTrimSessionState = (): TrimSessionState => ({
 const createEmptyPpfUndoSessionState = (): PpfUndoSessionState => ({ active: false });
 const createEmptyPlaylistSessionState = (): PlaylistSessionState => ({ active: false });
 const createEmptyCompressSessionState = (): CompressSessionState => ({ active: false });
+const createEmptyConvertSessionState = (): ConvertSessionState => ({ active: false });
 
 const createEmptySaveEditorSessionState = (): SaveEditorSessionState => ({ active: false });
 
 export type {
   CompressSessionState,
+  ConvertSessionState,
   CreatorSessionState,
   PatcherSessionState,
   StartupState,
@@ -107,6 +114,7 @@ export type {
 };
 export {
   createEmptyCompressSessionState,
+  createEmptyConvertSessionState,
   createEmptyCreatorSessionState,
   createEmptyPatcherSessionState,
   createEmptyPlaylistSessionState,

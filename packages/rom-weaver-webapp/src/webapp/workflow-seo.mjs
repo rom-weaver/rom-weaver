@@ -28,6 +28,12 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
     slug: "compress-files",
     title: `ISO to CHD & RVZ: Compress ROMs online | ${SITE_NAME}`,
   }),
+  convert: Object.freeze({
+    description:
+      "Convert ISO or BIN/CUE to CHD, ISO to RVZ, or CHD, RVZ, Z3DS, and archives back to raw files in one step, locally in your browser. No uploads.",
+    slug: "convert-files",
+    title: `Convert ROMs online: CHD, RVZ, ISO & Z3DS | ${SITE_NAME}`,
+  }),
   extract: Object.freeze({
     description:
       "Convert RVZ to ISO and CHD to ISO, BIN/CUE, or GDI locally in your browser. Extract ZIP, 7z, RAR archives and Z3DS/ZCCI 3DS ROMs. No uploads.",
@@ -79,9 +85,9 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   test: Object.freeze({
     description:
-      "Play local ROMs and test patched games online with EmulatorJS. Supports NES, SNES, Game Boy, GBA, N64, DS, and PlayStation in your browser. No uploads.",
-    slug: "play-rom",
-    title: `Play and Test ROMs Online: Browser Emulator | ${SITE_NAME}`,
+      "Emulate, play, and test local ROMs and patched games online with EmulatorJS. Supports NES, SNES, Game Boy, GBA, N64, DS, and PlayStation. No uploads.",
+    slug: "rom-emulator",
+    title: `ROM Emulator Online: Play and Test ROMs in Browser | ${SITE_NAME}`,
   }),
 });
 
@@ -155,7 +161,7 @@ const LEGACY_WORKFLOW_ROUTES = {
   create: "create-rom-patch",
   "create-patch": "create-rom-patch",
   identify: "identify-rom",
-  test: "play-rom",
+  test: "rom-emulator",
   trim: "trim-rom",
   weave: "weave-rom-patches",
   "apply-patches": "apply-rom-patches",
@@ -163,8 +169,14 @@ const LEGACY_WORKFLOW_ROUTES = {
   "save-editor": "rom-save-editor",
   checksum: "file-checksum",
   compress: "compress-files",
+  convert: "convert-files",
+  "convert-rom": "convert-files",
   extract: "extract-files",
-  "test-rom": "play-rom",
+  "test-rom": "rom-emulator",
+  play: "rom-emulator",
+  "play-rom": "rom-emulator",
+  emulate: "rom-emulator",
+  emulator: "rom-emulator",
 };
 
 export {

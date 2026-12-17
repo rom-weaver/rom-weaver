@@ -107,6 +107,7 @@ const { getRomWeaverRunnerMetadata, resetRomWeaverRunner, runRomWeaverJson, warm
   await import("../../src/workers/rom-weaver/rom-weaver-runner.ts");
 
 const { resetBrowserTransientOpfs } = await import("../../src/storage/browser/browser-opfs-cleanup.ts");
+const { estimateOpWorkingSetBytes, isMobileRuntime } = await import("../../src/lib/runtime/op-memory-estimate.ts");
 
 const command = (type: string, input: unknown = "/work/input.bin") => ({ type, args: { input } }) as never;
 const success = (details: unknown = {}) => ({
@@ -494,6 +495,138 @@ describe("runRomWeaverJson", () => {
 
     state.run.mockRejectedValueOnce(new Error("network failed"));
     await expect(runRomWeaverJson(command("probe"))).rejects.toThrow("network failed");
+  });
+});
+
+describe("desktop idle runner trim", () => {
+  const HEAVY_WORKING_SET = 64 * 1024 * 1024;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const terminatedCount = () =>
+    state.clients.filter((client) => vi.mocked(client.terminate as () => void).mock.calls.length > 0).length;
+
+  // Run light operations at once so that many runners exist. All but `stillRunning` finish and go idle, and later
+  // runs resolve at once.
+  const runConcurrentBurst = async (count = 2, stillRunning = 0) => {
+    const finishRuns: Array<() => void> = [];
+    state.run.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishRuns.push(() => resolve(success()));
+        }),
+    );
+    const runs = Array.from({ length: count }, (_, index) => runRomWeaverJson(command("probe", `/work/${index}.bin`)));
+    await vi.waitFor(() => expect(finishRuns).toHaveLength(count));
+    for (const finish of finishRuns.slice(0, count - stillRunning)) finish();
+    await Promise.all(runs.slice(0, count - stillRunning));
+    state.run.mockReset();
+    state.run.mockResolvedValue(success());
+    expect(state.clients).toHaveLength(count);
+    return {
+      finishRest: async () => {
+        for (const finish of finishRuns.slice(count - stillRunning)) finish();
+        await Promise.all(runs);
+      },
+    };
+  };
+
+  const createTwoIdleRunners = async () => {
+    await Promise.all([getRomWeaverRunnerMetadata(), getRomWeaverRunnerMetadata()]);
+  };
+
+  it("keeps idle runners through a burst, then trims to one after a quiet period", async () => {
+    await runConcurrentBurst();
+
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(terminatedCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(terminatedCount()).toBe(1);
+
+    // The kept runner serves the next operation without creating a new one.
+    await expect(runRomWeaverJson(command("probe"))).resolves.toEqual(success());
+    expect(state.clients).toHaveLength(2);
+  });
+
+  it("re-arms the quiet period on every release", async () => {
+    await runConcurrentBurst();
+    await vi.advanceTimersByTimeAsync(20_000);
+    await runRomWeaverJson(command("probe", "/work/c.bin"));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(terminatedCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(terminatedCount()).toBe(1);
+  });
+
+  it("keeps a lone runner warm after heavy work", async () => {
+    vi.mocked(estimateOpWorkingSetBytes).mockReturnValueOnce(HEAVY_WORKING_SET);
+    await runRomWeaverJson(command("probe"));
+    expect(state.clients).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(terminatedCount()).toBe(0);
+  });
+
+  it("trims idle runners while a long operation keeps running", async () => {
+    const burst = await runConcurrentBurst(3, 1);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    // Two runners went idle; one stays warm, and the running one is untouched.
+    expect(terminatedCount()).toBe(1);
+
+    await burst.finishRest();
+    expect(terminatedCount()).toBe(1);
+  });
+
+  it("cancels a pending trim when the runner is reset", async () => {
+    await runRomWeaverJson(command("probe"));
+    await resetRomWeaverRunner({ terminate: true });
+    const before = state.clients.length;
+    await createTwoIdleRunners();
+    const created = state.clients.slice(before);
+    expect(created).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(31_000);
+    for (const client of created) expect(client.terminate).not.toHaveBeenCalled();
+  });
+
+  it("never arms the desktop trim on mobile", async () => {
+    vi.mocked(isMobileRuntime).mockReturnValue(true);
+    try {
+      await runRomWeaverJson(command("probe"));
+      // Mobile releases its idle runner after its own short debounce.
+      await vi.advanceTimersByTimeAsync(250);
+      expect(terminatedCount()).toBe(1);
+
+      await createTwoIdleRunners();
+      const afterRelease = terminatedCount();
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(terminatedCount()).toBe(afterRelease);
+    } finally {
+      vi.mocked(isMobileRuntime).mockReturnValue(false);
+    }
+  });
+
+  it("keeps a light runner over a heavy one in the recycle after heavy work", async () => {
+    await runConcurrentBurst();
+
+    // The heavy operation reuses one warm runner and is released last, so that runner is the most recently used.
+    vi.mocked(estimateOpWorkingSetBytes).mockReturnValueOnce(HEAVY_WORKING_SET);
+    await runRomWeaverJson(command("probe", "/work/heavy.bin"));
+    const heavyClient = state.run.mock.contexts.at(-1) as Record<string, unknown> | undefined;
+    const lightClient = state.clients.find((client) => client !== heavyClient);
+    expect(state.clients).toHaveLength(2);
+    expect(heavyClient).toBeDefined();
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(heavyClient?.terminate).toHaveBeenCalled();
+    expect(lightClient?.terminate).not.toHaveBeenCalled();
   });
 });
 

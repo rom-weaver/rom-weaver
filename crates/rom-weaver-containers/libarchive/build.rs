@@ -14,6 +14,7 @@ const VENDORED_LZMA_SDK: &str = "lzma-sdk/vendor";
 // never be included from libarchive itself - only this glue sees them.
 const LZMA_SDK_GLUE: &str = "lzma-sdk/glue";
 const LZMA_SDK_GLUE_SOURCES: &[&str] = &["rom_weaver_lzma_sdk.c"];
+#[cfg(feature = "regenerate-bindings")]
 const WRAPPER_HEADER: &str = "libarchive/wrapper.h";
 
 // 7-Zip's own LZMA SDK, compiled into the 7z read/write paths so they match
@@ -45,6 +46,28 @@ const LZMA_SDK_X86_ASSEMBLERS: &[&str] = &["jwasm", "asmc", "asmc64", "uasm", "m
 // Explicit override: an absolute path (or bare command name) to use instead of
 // probing. ROM_WEAVER_UASM is accepted as an alias for the same thing.
 const LZMA_SDK_ASM_ENV: &[&str] = &["ROM_WEAVER_LZMA_ASM", "ROM_WEAVER_UASM"];
+// Written at the top of every generated bindings file in place of the blocklisted
+// platform types. libarchive 3.x declares `__LA_MODE_T` as `unsigned short` on
+// Windows and as the platform `mode_t` elsewhere; the rest come from `libc`. libc
+// marks musl's `time_t` deprecated, so it is aliased rather than re-exported: a
+// re-export would warn at every use on the musl release targets.
+#[cfg(feature = "regenerate-bindings")]
+const BINDINGS_PRELUDE: &str = "\
+#[allow(unused_imports)]
+use libc::{stat, FILE};
+pub use libc::{dev_t, wchar_t};
+// quality-reason: libc marks musl's time_t deprecated; this alias keeps the type, not the warning.
+#[allow(deprecated)]
+pub type time_t = libc::time_t;
+#[cfg(not(windows))]
+pub use libc::mode_t;
+#[cfg(windows)]
+pub type mode_t = ::std::os::raw::c_ushort;";
+// With the `regenerate-bindings` feature, `1` writes the generated bindings over the
+// checked-in file. Without it the feature only builds against them and reports drift,
+// because `--all-features` (clippy in CI and the pre-commit hook) turns the feature on too.
+const WRITE_BINDINGS_ENV: &str = "ROM_WEAVER_WRITE_BINDINGS";
+#[cfg(feature = "regenerate-bindings")]
 const WASM_BINDGEN_READ_FUNCTIONS: &[&str] = &[
     "archive_free",
     "archive_errno",
@@ -94,6 +117,7 @@ const WASM_BINDGEN_READ_FUNCTIONS: &[&str] = &[
     "archive_entry_size_is_set",
 ];
 
+#[cfg(feature = "regenerate-bindings")]
 const WASM_BINDGEN_WRITE_FUNCTIONS: &[&str] = &[
     "archive_write_new",
     "archive_write_set_format_7zip",
@@ -121,6 +145,7 @@ const WASM_BINDGEN_WRITE_FUNCTIONS: &[&str] = &[
     "archive_entry_set_size",
 ];
 
+#[cfg(feature = "regenerate-bindings")]
 const WASM_BINDGEN_WRITE_EXTRA_FUNCTIONS: &[&str] = &[
     "archive_write_set_format_pax_restricted",
     "archive_write_set_format_raw",
@@ -232,7 +257,7 @@ pub fn build() {
     // The SDK archive MUST follow libarchive on the link line so a single-pass
     // linker can resolve the 7z reader and writer's SDK references.
     build_lzma_sdk(&lzma_sdk_dir, &lzma_glue_dir, &lzma_asm_dir, &out_dir);
-    generate_bindings(&source_dir, target_sysroot.as_deref());
+    provide_bindings(&manifest_dir, &source_dir, target_sysroot.as_deref());
 }
 
 /// Enable the SDK's threaded LZMA2 encoder only on native targets.
@@ -731,14 +756,9 @@ fn build_libarchive(libarchive_dir: &Path, lzma_glue_dir: &Path, target_sysroot:
         }
     }
 
-    if env::var("DEP_OPENSSL_VERSION").is_ok() {
-        cmake_config
-            .define("ENABLE_OPENSSL", "ON")
-            .define("CMAKE_REQUIRE_FIND_PACKAGE_OpenSSL", "TRUE")
-            .define("OPENSSL_ROOT_DIR", env::var("DEP_OPENSSL_ROOT").unwrap());
-    } else {
-        cmake_config.define("ENABLE_OPENSSL", "OFF");
-    }
+    // The formats and filters rom-weaver registers don't need OpenSSL (it never sets a
+    // passphrase and doesn't register xar), and earlier builds never enabled it either.
+    cmake_config.define("ENABLE_OPENSSL", "OFF");
 
     cmake_config
         .define("ENABLE_LZMA", "ON")
@@ -804,14 +824,17 @@ fn build_libarchive(libarchive_dir: &Path, lzma_glue_dir: &Path, target_sysroot:
 /// Bindgen's `CargoCallbacks` tracks every included header, including staged copies in `OUT_DIR`
 /// that each run rewrites. Tracking those would rebuild this crate on every build.
 #[derive(Debug)]
+#[cfg(feature = "regenerate-bindings")]
 struct EnvOnlyCallbacks;
 
+#[cfg(feature = "regenerate-bindings")]
 impl bindgen::callbacks::ParseCallbacks for EnvOnlyCallbacks {
     fn read_env_var(&self, key: &str) {
         println!("cargo:rerun-if-env-changed={key}");
     }
 }
 
+#[cfg(feature = "regenerate-bindings")]
 fn generate_bindings(libarchive_dir: &Path, target_sysroot: Option<&Path>) {
     // The vendored tree is already tracked in `build`; see `EnvOnlyCallbacks`.
     println!("cargo:rerun-if-changed={WRAPPER_HEADER}");
@@ -829,6 +852,17 @@ fn generate_bindings(libarchive_dir: &Path, target_sysroot: Option<&Path>) {
         .blocklist_type("FILE")
         .blocklist_type("timespec")
         .blocklist_type("stat")
+        // The C types that differ between targets come from `libc` (see BINDINGS_PRELUDE), so
+        // one checked-in file serves every native target and one every wasm target.
+        .blocklist_type("_IO_.*")
+        // C library internals (glibc `__dev_t` and the like) that bindgen still emits for the
+        // blocklisted `stat`; nothing references them.
+        .blocklist_type("__.*")
+        .blocklist_type("dev_t")
+        .blocklist_type("mode_t")
+        .blocklist_type("time_t")
+        .blocklist_type("wchar_t")
+        .raw_line(BINDINGS_PRELUDE)
         .default_macro_constant_type(bindgen::MacroTypeVariation::Signed)
         .clang_args([
             "-I",
@@ -850,16 +884,11 @@ fn generate_bindings(libarchive_dir: &Path, target_sysroot: Option<&Path>) {
                 bindgen_builder = bindgen_builder.allowlist_function(function);
             }
         }
-        bindgen_builder = bindgen_builder
-            .blocklist_type("mode_t")
-            .raw_line("pub type mode_t = libc::mode_t;");
         if let Ok(host) = env::var("HOST") {
             bindgen_builder = bindgen_builder.clang_arg(format!("--target={host}"));
         }
     } else {
-        bindgen_builder = bindgen_builder
-            .allowlist_function("archive_.*")
-            .raw_line("use libc::{stat, FILE};");
+        bindgen_builder = bindgen_builder.allowlist_function("archive_.*");
         if let Ok(target) = env::var("TARGET") {
             bindgen_builder = bindgen_builder.clang_arg(format!("--target={target}"));
         }
@@ -898,4 +927,64 @@ fn generate_bindings(libarchive_dir: &Path, target_sysroot: Option<&Path>) {
     bindings
         .write_to_file(out_path.join("bindings.rs"))
         .expect("failed to write bindings");
+}
+
+/// The checked-in bindings for this build. Platform C types come from `libc`, so the file
+/// depends only on the allowlist: every native target shares one file, and wasm, which
+/// allowlists only the functions its trimmed libarchive build compiles, has one per
+/// `libarchive-write-extra` setting.
+fn checked_in_bindings(manifest_dir: &Path) -> PathBuf {
+    let name = match (is_wasm32_target(), write_extra_enabled()) {
+        (false, _) => "native.rs",
+        (true, false) => "wasm32.rs",
+        (true, true) => "wasm32-write-extra.rs",
+    };
+    manifest_dir.join("libarchive/bindings").join(name)
+}
+
+fn provide_bindings(manifest_dir: &Path, libarchive_dir: &Path, target_sysroot: Option<&Path>) {
+    let checked_in = checked_in_bindings(manifest_dir);
+    let out_path = PathBuf::from(env::var("OUT_DIR").unwrap()).join("bindings.rs");
+    println!("cargo:rerun-if-changed={}", checked_in.display());
+    #[cfg(feature = "regenerate-bindings")]
+    {
+        generate_bindings(libarchive_dir, target_sysroot);
+        update_checked_in_bindings(&out_path, &checked_in);
+    }
+    #[cfg(not(feature = "regenerate-bindings"))]
+    {
+        let _ = (libarchive_dir, target_sysroot);
+        fs::copy(&checked_in, &out_path).unwrap_or_else(|error| {
+            panic!(
+                "no checked-in libarchive bindings at {} ({error}); build once with \
+                 {WRITE_BINDINGS_ENV}=1 and `--features rom-weaver-containers/regenerate-bindings` \
+                 to create them (see docs/development/vendor-code.md#rust-bindings)",
+                checked_in.display()
+            )
+        });
+    }
+}
+
+/// Writes freshly generated bindings over the checked-in file, only when they differ and only
+/// when [`WRITE_BINDINGS_ENV`] asks for it; otherwise a difference is reported as a warning.
+/// `--all-features` builds therefore never touch the source tree, and an unchanged file keeps
+/// its timestamp, so the `rerun-if-changed` on it does not rerun this script on every build.
+#[cfg(feature = "regenerate-bindings")]
+fn update_checked_in_bindings(generated_path: &Path, checked_in: &Path) {
+    println!("cargo:rerun-if-env-changed={WRITE_BINDINGS_ENV}");
+    let generated = fs::read(generated_path).expect("failed to read generated bindings");
+    if fs::read(checked_in).is_ok_and(|current| current == generated) {
+        return;
+    }
+    if env::var_os(WRITE_BINDINGS_ENV).is_some_and(|value| value == "1") {
+        fs::create_dir_all(checked_in.parent().unwrap()).expect("failed to create bindings dir");
+        fs::write(checked_in, &generated).expect("failed to update checked-in bindings");
+        println!("cargo:warning=updated {}", checked_in.display());
+    } else {
+        println!(
+            "cargo:warning=generated libarchive bindings differ from {}; set {WRITE_BINDINGS_ENV}=1 \
+             to overwrite it (docs/development/vendor-code.md#rust-bindings)",
+            checked_in.display()
+        );
+    }
 }

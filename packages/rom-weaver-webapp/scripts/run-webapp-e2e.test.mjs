@@ -426,7 +426,7 @@ describe("computeLinkAuditRoutes", () => {
       "file-checksum",
       "compress-files",
       "extract-files",
-      "play-rom",
+      "rom-emulator",
     ])
       assert.ok(routes.includes(route), route);
     assert.ok(routes.includes("weave-patches"));

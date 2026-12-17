@@ -41,6 +41,7 @@ const pendingSaveMocks = vi.hoisted(() => ({
 
 vi.mock("../../../src/public/react/components/emulator-load-rom.ts", () => ({
   loadEmulatorRom: loadRomMock,
+  releaseLoadedEmulatorRom: (loaded?: { release?: () => Promise<void> }) => void loaded?.release?.(),
 }));
 
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
@@ -143,7 +144,7 @@ const stubUserActivation = (isActive: boolean) => {
 afterEach(() => {
   cleanup();
   while (getEmulatorSessionState().entries.length) disposeEntry(getEmulatorSessionState().entries[0].id);
-  window.history.replaceState(null, "", "/play-rom");
+  window.history.replaceState(null, "", "/rom-emulator");
   Reflect.deleteProperty(window.navigator, "userActivation");
   delete (document as { hasFocus?: () => boolean }).hasFocus;
   vi.unstubAllGlobals();
@@ -477,14 +478,16 @@ describe("EmulatorTestView", () => {
 
     render(withSettings(<EmulatorTestView />));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ROM emulator online: play and test your ROM." }),
+    ).toBeTruthy();
     expect(screen.getByText("Next:")).toBeTruthy();
     expect(screen.getByText("Play")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Play a practice ROM/ }));
     expect(screen.getByRole("link", { name: "Start a practice run" }).getAttribute("href")).toBe(
-      "/play-rom?guide=play",
+      "/rom-emulator?guide=play",
     );
     const download = screen.getByRole("link", { name: "Download the sample ROM" });
     expect(download.getAttribute("href")).toBe("/hello-world.nes");
@@ -615,7 +618,7 @@ describe("EmulatorTestView", () => {
   });
 
   it("starts the homebrew guide from the Test guide URL", async () => {
-    window.history.replaceState(null, "", "/play-rom?guide=test");
+    window.history.replaceState(null, "", "/rom-emulator?guide=test");
     stubObjectUrls();
     stubReducedMotion();
     stubUserActivation(false);
@@ -647,7 +650,9 @@ describe("EmulatorTestView", () => {
     });
 
     expect((await screen.findByRole("alert")).textContent).toContain("Cannot play game.iso.");
-    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ROM emulator online: play and test your ROM." }),
+    ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
   });
 
@@ -944,7 +949,9 @@ describe("EmulatorTestView", () => {
     );
 
     expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
-    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ROM emulator online: play and test your ROM." }),
+    ).toBeTruthy();
   });
 
   it("does not store a save dropped beside the ROM after Stop is pressed", async () => {
@@ -1113,7 +1120,9 @@ describe("EmulatorTestView", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Stop and unload game" }));
 
     expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
-    expect(screen.getByRole("heading", { level: 1, name: "Play and test your ROM online." })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ROM emulator online: play and test your ROM." }),
+    ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
   });
 

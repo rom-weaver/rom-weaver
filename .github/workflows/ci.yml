@@ -344,13 +344,23 @@ jobs:
   repo-lint:
     name: Lint workflows + scripts + Dockerfiles + Markdown
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     needs: changes
     # It lints every tracked workflow, shell script, and Dockerfile rather than
     # the diff, so the gate is "did any file of those kinds change at all", not
     # a per-file filter. The `gate` job below is the required check, so
     # skipping this reports nothing to branch protection.
-    if: github.ref_type != 'tag' && needs.changes.outputs.repo_lint == 'true'
+    #
+    # It also runs the dependency advisory scans when the `security` flag is
+    # set. They took under a minute as a job of their own and never set how long
+    # a run took, so sharing this runner saves a job without lengthening CI. The
+    # scans stay warn-only, so a finding never fails this job, and they run
+    # even after a lint step fails.
+    if: >-
+      github.ref_type != 'tag'
+      && (needs.changes.outputs.repo_lint == 'true' || needs.changes.outputs.security == 'true')
+    env:
+      CARGO_TERM_COLOR: always
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -359,13 +369,18 @@ jobs:
         with:
           # actionlint shells out to shellcheck for `run:` blocks, so the two
           # are wanted together even though only one of them is named a step.
-          tools: actionlint shellcheck hadolint node
+          # The advisory scans resolve from lockfiles and compile nothing, so
+          # they need Rust only as the host for `cargo deny`.
+          tools: >-
+            ${{ needs.changes.outputs.repo_lint == 'true' && 'actionlint shellcheck hadolint node' || 'node' }}${{ needs.changes.outputs.security == 'true' && ' rust cargo-deny' || '' }}
           cargo-cache: "false"
 
       - name: Install root dependencies
+        if: needs.changes.outputs.repo_lint == 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: CI script tests
+        if: needs.changes.outputs.repo_lint == 'true'
         run: node --test scripts/ci/*.test.mjs
 
       # The tests of ROOT_LEAF_SCRIPTS in scripts/ci/classify-changes.mjs; those
@@ -396,21 +411,41 @@ jobs:
           scripts/setup-worktree.test.mjs
           scripts/strip-ai-attribution.test.mjs
           scripts/update-markdown-toc.test.mjs
+        if: needs.changes.outputs.repo_lint == 'true'
 
       - name: Workflows
+        if: needs.changes.outputs.repo_lint == 'true'
         run: mise run actionlint
 
       - name: Shell scripts
+        if: needs.changes.outputs.repo_lint == 'true'
         run: mise run shellcheck
 
       - name: Node.js scripts
+        if: needs.changes.outputs.repo_lint == 'true'
         run: npm run lint:code
 
       - name: Dockerfiles
+        if: needs.changes.outputs.repo_lint == 'true'
         run: mise run hadolint
 
       - name: Markdown
+        if: needs.changes.outputs.repo_lint == 'true'
         run: mise run docs-lint
+
+      # `npm audit` resolves straight from the lockfiles, so the scans need node
+      # but no webapp install.
+      - name: Rust advisories
+        if: ${{ !cancelled() && needs.changes.outputs.security == 'true' }}
+        run: node scripts/warn-only.mjs "Rust advisories" mise run deny-advisories
+
+      - name: npm advisories (root)
+        if: ${{ !cancelled() && needs.changes.outputs.security == 'true' }}
+        run: node scripts/warn-only.mjs "npm advisories (root)" npm run audit:deps
+
+      - name: npm advisories (webapp)
+        if: ${{ !cancelled() && needs.changes.outputs.security == 'true' }}
+        run: node scripts/warn-only.mjs "npm advisories (webapp)" npm --prefix packages/rom-weaver-webapp run audit:deps
 
   quality-fast:
     name: Quality (architecture and verification)
@@ -1611,36 +1646,6 @@ jobs:
           node scripts/verify-cli-platform.mjs cli/rom-weaver
 
   # Advisory data can change without a repository commit, so this job reports warnings without gating CI.
-  security:
-    name: Security advisories
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    needs: changes
-    if: github.ref_type != 'tag' && needs.changes.outputs.security == 'true'
-    env:
-      CARGO_TERM_COLOR: always
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      # Both scanners resolve from lockfiles and compile nothing, so this job
-      # needs Rust only as the host for `cargo deny`.
-      - uses: ./.github/actions/setup-build-env
-        with:
-          tools: node rust cargo-deny
-          cargo-cache: "false"
-
-      - name: Rust advisories
-        run: node scripts/warn-only.mjs "Rust advisories" mise run deny-advisories
-
-      # `npm audit` resolves straight from the lockfiles, so this needs node but
-      # no install, keeping the webapp's `npm ci` off this job entirely.
-      - name: npm advisories (root)
-        run: node scripts/warn-only.mjs "npm advisories (root)" npm run audit:deps
-
-      - name: npm advisories (webapp)
-        run: node scripts/warn-only.mjs "npm advisories (webapp)" npm --prefix packages/rom-weaver-webapp run audit:deps
-
   # No separate `wasm-check` job. It compiled a strict subset of the production
   # module above, while the source-exact cache already covers every input that
   # could break it. The broad local gate keeps the check available to developers.

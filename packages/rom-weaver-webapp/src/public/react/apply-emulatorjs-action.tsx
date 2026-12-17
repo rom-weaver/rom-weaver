@@ -85,6 +85,7 @@ export const EmulatorJsAction = ({
         id: output.id,
         platform,
         ...(core === "snes" && msu1Files?.length ? { pendingMsu1Files: msu1Files } : {}),
+        ...(loaded.release ? { releaseRom: loaded.release } : {}),
         sizeBytes: loaded.blob.size,
         ...(loaded.expandedSizeBytes === undefined ? {} : { expandedSizeBytes: loaded.expandedSizeBytes }),
         source: "apply" as const,

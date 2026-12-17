@@ -21,6 +21,8 @@ import { createStore } from "./vanilla-store.ts";
 import {
   type CompressSessionState,
   createEmptyCompressSessionState,
+  type ConvertSessionState,
+  createEmptyConvertSessionState,
   type CreatorSessionState,
   createEmptyCreatorSessionState,
   createEmptyPatcherSessionState,
@@ -47,6 +49,7 @@ const VALID_WORKFLOW_VIEWS: readonly WebappView[] = [
   "creator",
   "checksum",
   "compress",
+  "convert",
   "docs",
   "extract",
   "identify",
@@ -88,6 +91,7 @@ const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode
 
 type WebappState = {
   compressSession: CompressSessionState;
+  convertSession: ConvertSessionState;
   creatorSession: CreatorSessionState;
   currentView: WebappView;
   patcherSession: PatcherSessionState;
@@ -184,6 +188,7 @@ const createWebappRootController = (options: ControllerOptions) => {
   writeWorkflowViewToPath(initialView, options.initialHistoryMode ?? "replace");
   const store = createStore<WebappState>(() => ({
     compressSession: createEmptyCompressSessionState(),
+    convertSession: createEmptyConvertSessionState(),
     creatorSession: createEmptyCreatorSessionState(),
     currentView: initialView,
     draftSettings: copySettings(settings),
@@ -341,6 +346,7 @@ const createWebappRootController = (options: ControllerOptions) => {
       const state = store.getState();
       setState({
         compressSession: createEmptyCompressSessionState(),
+        convertSession: createEmptyConvertSessionState(),
         creatorSession: createEmptyCreatorSessionState(),
         draftSettings: copySettings(state.settings),
         patcherSession: createEmptyPatcherSessionState(),
@@ -352,6 +358,37 @@ const createWebappRootController = (options: ControllerOptions) => {
         trimSession: createEmptyTrimSessionState(),
         validation: emptyValidation(),
       });
+    },
+    resetView(view: WebappView) {
+      switch (view) {
+        case "compress":
+          setState({ compressSession: createEmptyCompressSessionState() });
+          break;
+        case "convert":
+          setState({ convertSession: createEmptyConvertSessionState() });
+          break;
+        case "creator":
+          setState({ creatorSession: createEmptyCreatorSessionState() });
+          break;
+        case "patcher":
+        case "weave":
+          setState({ patcherSession: createEmptyPatcherSessionState() });
+          break;
+        case "ppf-undo":
+          setState({ ppfUndoSession: createEmptyPpfUndoSessionState() });
+          break;
+        case "playlist":
+          setState({ playlistSession: createEmptyPlaylistSessionState() });
+          break;
+        case "save-editor":
+          setState({ saveEditorSession: createEmptySaveEditorSessionState() });
+          break;
+        case "trim":
+          setState({ trimSession: createEmptyTrimSessionState() });
+          break;
+        default:
+          break;
+      }
     },
     restoreDefaults() {
       const draftSettings = getDefaultSettings();
@@ -470,6 +507,15 @@ const createWebappRootController = (options: ControllerOptions) => {
         draftSettings: { ...state.draftSettings, onboardingEnabled: enabled },
       });
     },
+    setSupportPromptEnabled(enabled: boolean) {
+      const state = store.getState();
+      if (state.settings.supportPromptEnabled === enabled) return;
+      const nextSettings = { ...copySettings(state.settings), supportPromptEnabled: enabled };
+      persistSettings(nextSettings);
+      applyCommittedSettings(nextSettings, {
+        draftSettings: { ...state.draftSettings, supportPromptEnabled: enabled },
+      });
+    },
     setDetailedViewEnabled(enabled: boolean) {
       const state = store.getState();
       if (state.settings.detailedViewEnabled === enabled) return;
@@ -529,6 +575,11 @@ const createWebappRootController = (options: ControllerOptions) => {
       const nextActive = !!active;
       if (store.getState().compressSession.active === nextActive) return;
       setState({ compressSession: { active: nextActive } });
+    },
+    setConvertSessionState(active: unknown) {
+      const nextActive = !!active;
+      if (store.getState().convertSession.active === nextActive) return;
+      setState({ convertSession: { active: nextActive } });
     },
     setSaveEditorSessionState(active: unknown) {
       const nextActive = !!active;

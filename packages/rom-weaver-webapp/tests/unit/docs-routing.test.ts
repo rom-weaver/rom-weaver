@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -186,6 +187,15 @@ describe("translated conversion guides", () => {
     expect(ENGLISH_DOC_SOURCES.some((source) => source.locale)).toBe(false);
     expect(readDocsSlugFromPathname("/docs/pt-br/extract-chd")).toBe("docs/pt-br/extract-chd");
     expect(readDocsSlugFromPathname("/docs/extract-chd")).toBe("docs/extract-chd");
+  });
+
+  it("links every translated page from the docs index", () => {
+    const docsIndex = readFileSync(path.resolve(import.meta.dirname, "../../../../docs/README.md"), "utf8");
+    const translatedFiles = DOC_SOURCES.filter((source) => source.locale).map((source) => source.file);
+    expect(translatedFiles.length).toBeGreaterThan(0);
+    for (const file of translatedFiles) {
+      expect(docsIndex, `docs/README.md should link ${file}`).toContain(`](${file})`);
+    }
   });
 
   it.each(englishGuides)("links all translations of %s to one another", (slug) => {

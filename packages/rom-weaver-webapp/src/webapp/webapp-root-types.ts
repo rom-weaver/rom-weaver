@@ -43,6 +43,7 @@ type WebappRootProps = {
   state: {
     creatorSession: CreatorSessionState;
     compressSession: { active: boolean };
+    convertSession: { active: boolean };
     currentView: WebappView;
     patcherSession: PatcherSessionState;
     ppfUndoSession: { active: boolean };
@@ -83,6 +84,7 @@ type WebappRootProps = {
     onOfflineCopyEnabledChange: (enabled: boolean) => void;
     onOpenSettings: () => void;
     onReset: () => void;
+    onResetView?: (view: WebappView) => void;
     onCloseSettings: () => void;
     onReloadUpdate: () => void;
     onRestoreDefaults: () => void;
@@ -105,6 +107,7 @@ type WebappRootProps = {
     onPpfUndoSessionChange: (active: boolean) => void;
     onPlaylistSessionChange: (active: boolean) => void;
     onCompressSessionChange: (active: boolean) => void;
+    onConvertSessionChange: (active: boolean) => void;
     onSaveEditorSessionChange: (active: boolean) => void;
   };
 };

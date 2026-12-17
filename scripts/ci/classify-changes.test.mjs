@@ -485,7 +485,6 @@ test("dependency and CI changes select their broader checks", () => {
   });
   for (const path of [
     ".github/workflows/ci.yml",
-    ".github/workflows/emulator-runtime.yml",
     "scripts/ci/mise-disable-tools.mjs",
   ]) {
     assert.deepEqual(
@@ -1065,4 +1064,13 @@ test("narrowing never selects a job the pull request diff did not", () => {
 test("a job runs when both diffs select it", () => {
   const rust = classifyChanges(["crates/rom-weaver-core/src/lib.rs"], false, "pull_request");
   assert.equal(narrowSelection(rust, rust).rust, true);
+});
+
+test("the emulator runtime workflow selects its own job and repo lint, not every stack", () => {
+  const result = classify(".github/workflows/emulator-runtime.yml");
+  assert.equal(result.emulator_runtime, "true");
+  assert.equal(result.repo_lint, "true");
+  for (const key of ["full", "rust", "webapp", "docker_cli", "docker_webapp", "security"]) {
+    assert.equal(result[key], "false", key);
+  }
 });

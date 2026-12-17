@@ -54,6 +54,8 @@ type PatcherOutputState = {
   /** Editable compress panel (codec/level/codec-lists) for the selected format, or null when uncompressed. */
   compress?: CompressPanelModel | null;
   pendingDownloadFileName: string | null;
+  /** The pending output was already saved once, so its button offers to download it again. */
+  pendingDownloadSaved?: boolean;
   sizeSummary: OutputSizeSummaryViewModel;
   disabled: boolean;
   applyButton: OutputApplyButtonState;

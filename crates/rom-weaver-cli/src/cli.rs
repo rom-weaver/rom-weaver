@@ -11,9 +11,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use clap::{ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
 #[cfg(not(target_arch = "wasm32"))]
 use rom_weaver_app::{
-    Commands, LogLevel, PATCH_APPLY_AFTER_HELP, PATCH_APPLY_LONG_ABOUT, PatchApplyCommand,
-    PatchCommands, RomWeaverRunOutputOptions, RunCommandOptions, WeaveCommands, run_command,
-    run_command_outcome,
+    Commands, LogLevel, PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP,
+    PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCommands,
+    RomWeaverRunOutputOptions, RunCommandOptions, WeaveCommands, run_command, run_command_outcome,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use rom_weaver_core::{
@@ -296,6 +296,8 @@ enum CliCommand {
         about = "Apply one or more patches to a ROM, in order (same as `patch apply`)",
         long_about = PATCH_APPLY_LONG_ABOUT,
         after_help = PATCH_APPLY_AFTER_HELP,
+        after_long_help = PATCH_APPLY_AFTER_LONG_HELP,
+        help_template = PATCH_APPLY_HELP_TEMPLATE,
     )]
     Weave(Box<PatchApplyCommand>),
     #[command(
@@ -370,6 +372,14 @@ pub fn cli_command() -> clap::Command {
     if !io::stdout().is_terminal() {
         command = command.term_width(0);
     }
+    let command = command
+        .mut_subcommand("patch", |patch| {
+            patch.mut_subcommand("apply", crate::command_args::shorten_patch_apply_help)
+        })
+        .mut_subcommand(
+            "legacy-weave-apply",
+            crate::command_args::shorten_patch_apply_help,
+        );
     crate::streams::decorate(crate::cli_inputs::decorate(command.mut_subcommand(
         "checksum",
         |command| {
@@ -939,7 +949,10 @@ fn pin_piped_help_layout(command: clap::Command, probe: &mut clap::Command) -> c
         } else {
             "Options"
         });
-        if headings.iter().any(|known| known == heading) {
+        // clap shows a next-line arg in `-h` even when it hides it from short
+        // help, so leave the short-help-hidden ones alone; `--help` lays every
+        // arg out on the next line anyway.
+        if headings.iter().any(|known| known == heading) && !arg.is_hide_short_help_set() {
             arg.next_line_help(true)
         } else {
             arg
@@ -979,6 +992,40 @@ fn parse_with_piped_help_layout(
     (pinned, parsed)
 }
 
+/// Returns why `checksum --digest` cannot run with these arguments, if it cannot.
+///
+/// `--digest` prints one bare digest, so it needs human output, one input file
+/// and exactly one algorithm.
+#[cfg(not(target_arch = "wasm32"))]
+fn digest_argument_conflict(cli: &Cli, mode: OutputMode) -> Option<&'static str> {
+    if mode.is_json() || cli.dry_run {
+        return Some("--digest cannot be used with --json, --jsonl, or --dry-run");
+    }
+    let CliCommand::App(Commands::Checksum(command)) = &cli.command else {
+        return None;
+    };
+    if !command.more_inputs.is_empty() {
+        return Some("--digest takes one input file; drop --digest to hash several files");
+    }
+    if command.algo.len() != 1 {
+        return Some("--digest requires exactly one algorithm; use --algo ALGO");
+    }
+    None
+}
+
+/// Returns why `checksum` cannot read stdin for these inputs: stdin can be read only once.
+#[cfg(not(target_arch = "wasm32"))]
+fn checksum_stdin_conflict(cli: &Cli) -> Option<&'static str> {
+    let CliCommand::App(Commands::Checksum(command)) = &cli.command else {
+        return None;
+    };
+    let stdin_inputs = std::iter::once(&command.input)
+        .chain(&command.more_inputs)
+        .filter(|path| *path == std::path::Path::new("-"))
+        .count();
+    (stdin_inputs > 1).then_some("stdin can be used only once; give one input -")
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     // Patch header options bind by argument index, so parsing MUST preserve
@@ -1003,24 +1050,15 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     let digest = matches
         .subcommand_matches("checksum")
         .is_some_and(|matches| matches.get_flag("digest"));
-    if digest && (mode.is_json() || cli.dry_run) {
+    let conflict = if digest {
+        digest_argument_conflict(&cli, mode)
+    } else {
+        None
+    };
+    if let Some(message) = conflict.or_else(|| checksum_stdin_conflict(&cli)) {
         return print_argument_result(
-            matched_subcommand_mut(&mut parser, &matches).error(
-                clap::error::ErrorKind::ArgumentConflict,
-                "--digest cannot be used with --json, --jsonl, or --dry-run",
-            ),
-            mode,
-        );
-    }
-    if digest
-        && let CliCommand::App(Commands::Checksum(command)) = &cli.command
-        && command.algo.len() != 1
-    {
-        return print_argument_result(
-            matched_subcommand_mut(&mut parser, &matches).error(
-                clap::error::ErrorKind::ArgumentConflict,
-                "--digest requires exactly one algorithm; use --algo ALGO",
-            ),
+            matched_subcommand_mut(&mut parser, &matches)
+                .error(clap::error::ErrorKind::ArgumentConflict, message),
             mode,
         );
     }
@@ -1852,8 +1890,8 @@ mod tests {
             let end = EXPECTED_SECTIONS
                 .get(index + 1)
                 .and_then(|(next_heading, _)| help.find(next_heading))
-                .or_else(|| help.find("Example:"))
-                .expect("end of help section");
+                .or_else(|| help.find("Global options:"))
+                .unwrap_or(help.len());
             let section = &help[position..end];
             for flag in *flags {
                 assert!(
@@ -1872,6 +1910,10 @@ mod tests {
         assert!(input < patch && patch < output, "basic task order");
         assert_eq!(help.matches("Example:").count(), 1);
         assert!(help.contains("rom-weaver patch apply -i game.sfc --patch hack.bps"));
+        assert!(
+            help.find("Example:").expect("example") < help.find("Options:").expect("options"),
+            "the example must come before the options"
+        );
     }
 
     #[test]

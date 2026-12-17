@@ -217,11 +217,12 @@ test("the sitemap contains each indexable workflow once and excludes beta tools"
     "weave-rom-patches",
     "file-checksum",
     "create-rom-patch",
+    "convert-files",
     "extract-files",
     "identify-rom",
     "ppf-undo",
     "create-m3u-playlist",
-    "play-rom",
+    "rom-emulator",
     "trim-rom",
     "rom-save-editor",
   ]) {
@@ -284,6 +285,7 @@ test("workflow Markdown includes task instructions and limits from the published
     [WORKFLOW_SEO_ROUTES.weave, "Build the patch recipe", "Choose what to include"],
     [WORKFLOW_SEO_ROUTES.checksum, "Calculate checksums", "If no checksum matches"],
     [WORKFLOW_SEO_ROUTES.compress, "Choose an output", "A supported input is not necessarily a supported output."],
+    [WORKFLOW_SEO_ROUTES.convert, "Choose the output", "Convert does not chain steps."],
     [WORKFLOW_SEO_ROUTES.extract, "Extract an archive", "Extract opens one archive per run."],
     [WORKFLOW_SEO_ROUTES.identify, "Identify a file", "It does not prove that your file is corrupt."],
     [WORKFLOW_SEO_ROUTES["ppf-undo"], "Restore the saved bytes", "If the patch lacks undo data"],
@@ -396,8 +398,10 @@ test("renamed workflows emit only descriptive canonical URLs", () => {
     ["weave", "weave-rom-patches", "weave-patches"],
     ["checksum", "file-checksum", "checksum"],
     ["compress", "compress-files", "compress"],
+    ["convert", "convert-files", "convert"],
+    ["convert", "convert-files", "convert-rom"],
     ["extract", "extract-files", "extract"],
-    ["test", "play-rom", "test-rom"],
+    ["test", "rom-emulator", "play-rom"],
   ]) {
     const route = WORKFLOW_SEO_ROUTES[view];
     assert.equal(route.slug, slug);

@@ -25,7 +25,10 @@ type VfsOutputRef = {
 
 type RetainedRuntimeOutput = Pick<VfsOutputRef, "fileName" | "mediaType" | "path" | "size" | "vfs"> & {
   dispose: () => Promise<void>;
+  /** An owned copy that stays readable after `dispose`. */
   getBlob: () => Promise<Blob>;
+  /** A disk-backed view without a copy, readable only until `dispose`. */
+  getFile?: () => Promise<Blob>;
 };
 
 type VfsStat = {

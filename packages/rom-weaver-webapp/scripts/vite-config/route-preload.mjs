@@ -16,6 +16,7 @@ const WORKFLOW_ROUTE_MODULES = {
   creator: "src/public/react/create-patch-form.tsx",
   checksum: "src/webapp/components/checksum-form.tsx",
   compress: "src/webapp/components/compress-form.tsx",
+  convert: "src/webapp/components/convert-form.tsx",
   docs: "src/webapp/docs-page.tsx",
   extract: "src/webapp/components/extract-form.tsx",
   identify: "src/webapp/components/identify-form.tsx",

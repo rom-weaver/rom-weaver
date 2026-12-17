@@ -178,6 +178,12 @@ const DOC_SOURCES = Object.freeze([
   }),
   Object.freeze({
     audience: "browser",
+    file: "how-to/convert-files-browser.md",
+    label: "Convert ROMs and disc images (browser)",
+    slug: "docs/convert-files-browser",
+  }),
+  Object.freeze({
+    audience: "browser",
     file: "how-to/convert-rvz-to-iso-browser.md",
     label: "Decompress RVZ to ISO (browser)",
     slug: "docs/convert-rvz-to-iso",
@@ -579,6 +585,7 @@ const HOW_TO_NAVIGATION_GROUPS = Object.freeze({
   "docs/cli-save": "Saves",
   "docs/cli-trim": "ROM checks",
   "docs/convert-patch-format": "Patching & weaves",
+  "docs/convert-files-browser": "Conversion & files",
   "docs/convert-roms-browser": "Conversion & files",
   "docs/convert-rvz-to-iso": "Disc images & playlists",
   "docs/convert-to-chd": "Disc images & playlists",

@@ -86,6 +86,7 @@ export const renderPrerenderedShells = async ({ buildInfo, channel, channelLabel
         "creator",
         "checksum",
         "compress",
+        "convert",
         "identify",
         "extract",
         "trim",

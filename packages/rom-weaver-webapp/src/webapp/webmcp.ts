@@ -25,6 +25,7 @@ const workflowPages = {
   creator: "create-rom-patch",
   weave: "weave-rom-patches",
   compress: "compress-files",
+  convert: "convert-files",
   extract: "extract-files",
   checksum: "file-checksum",
   identify: "identify-rom",
@@ -32,7 +33,7 @@ const workflowPages = {
   "ppf-undo": "ppf-undo",
   playlist: "create-m3u-playlist",
   "save-editor": "rom-save-editor",
-  test: "play-rom",
+  test: "rom-emulator",
 };
 const alphaWorkflowPages = Object.entries(workflowPages).filter(([view]) =>
   ALPHA_WORKFLOW_VIEWS.has(view as WebappView),

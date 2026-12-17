@@ -30,6 +30,8 @@ test("Mobile Safari file inputs use the file-only accept fallback", () => {
   expect(accept.unifiedApply).toContain(".zip");
   expect(accept.unifiedApply).not.toContain(".ips");
   expect(accept.unifiedRom).toBe(accept.unifiedApply);
+  // Any-file pickers get the same list so iOS opens Files instead of the photo menu.
+  expect(accept.anyFile).toBe(accept.unifiedApply);
 });
 
 test("desktop apply file inputs accept xdelta compatibility extensions", () => {
@@ -44,4 +46,5 @@ test("desktop apply file inputs accept xdelta compatibility extensions", () => {
   expect(accept.unifiedApply).toContain(".delta");
   expect(accept.unifiedApply).toContain(".dat");
   expect(accept.unifiedRom).not.toContain(".xdelta");
+  expect(accept.anyFile).toBeUndefined();
 });

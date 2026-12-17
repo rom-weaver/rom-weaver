@@ -473,6 +473,15 @@ const getIngestOutputBlob = async (
   return adapter.getBlob(output);
 };
 
+/** The output's stored bytes without a copy. The caller MUST keep the output until it has finished reading them. */
+const getIngestOutputFile = async (
+  output: Parameters<NonNullable<typeof browserRuntime.publicOutput>["getBlob"]>[0],
+) => {
+  const adapter = browserRuntime.publicOutput;
+  if (!adapter) throw new Error("The rom-weaver output adapter is unavailable.");
+  return adapter.getFile ? adapter.getFile(output) : adapter.getBlob(output);
+};
+
 let runtimePreloadKey = "";
 let runtimePreloadPromise = Promise.resolve();
 const resolveRuntimePreloadThreads = (threads: BrowserRuntimePreloadOptions["threads"]) => {
@@ -669,6 +678,7 @@ export {
   CreateWorkflow,
   getCreatePatchFormatCandidates,
   getIngestOutputBlob,
+  getIngestOutputFile,
   identifyChecks,
   identifyHash,
   identifyName,

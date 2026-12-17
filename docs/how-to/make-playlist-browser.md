@@ -64,6 +64,8 @@ Use this when the discs are already where your frontend reads them.
 
 The **in folder** format needs Chrome or Edge on a computer, the game's folder opened, and every disc in that folder itself. Other browsers do not list it; download the ZIP or the `.m3u` instead.
 
+This format changes the folder you open. **Keep the names** only adds the playlist. **Rename discs and save playlist** renames your original disc and track files and rewrites their `.cue` or `.gdi` sheets. To leave the originals untouched, choose **Keep the names** or download the ZIP, which renames copies. [When your original files change](../explanation/local-first.md#when-your-original-files-change) explains the difference.
+
 1. Select **Open game folder**, or drop the game's folder on the page. Allow the browser to change files in that folder when it asks. The folder shows as one card. Its **Files** list marks discs `Disc N`, tracks `track`, and other files `not used`. **can rename here** appears when the browser can write the folder.
 2. In **Output**, choose **in folder** as the format.
 3. Choose **Rename** > **Keep the names** and select **Save playlist into folder**. To rename the discs as well, see [Rename the discs](#rename-the-discs).
@@ -96,6 +98,8 @@ Before renaming, the page checks the folder again. Nothing is renamed when:
 - a disc is an `.mds` image (which can name its `.mdf` internally);
 - another file already has one of the new names;
 - a file changed after the list was shown.
+
+<a id="recover-an-interrupted-rename"></a>
 
 If a rename fails partway, the page puts the files back under their old names and names any file it could not. Keep the tab open until the rename finishes. If the tab closes during a rename, the folder can be left half renamed:
 

@@ -3,23 +3,43 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setWorkbenchActivity } from "../../src/lib/activity-store.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
-import { SupportPrompt } from "../../src/webapp/components/support-prompt.tsx";
+import { SUPPORT_PROMPT_OFF_EVENT, SupportPrompt } from "../../src/webapp/components/support-prompt.tsx";
 
 const WORKFLOW = "support-prompt-test";
 const OTHER_WORKFLOW = "support-prompt-other";
 
+const promptTree = (supportPromptEnabled?: boolean, confirmExternalNavigation?: (href: string) => Promise<boolean>) => (
+  <RomWeaverSettingsProvider settings={supportPromptEnabled === undefined ? {} : { supportPromptEnabled }}>
+    <SupportPrompt confirmExternalNavigation={confirmExternalNavigation} />
+  </RomWeaverSettingsProvider>
+);
+
 const renderPrompt = (confirmExternalNavigation?: (href: string) => Promise<boolean>) =>
-  render(
-    <RomWeaverSettingsProvider settings={{}}>
-      <SupportPrompt confirmExternalNavigation={confirmExternalNavigation} />
-    </RomWeaverSettingsProvider>,
-  );
+  render(promptTree(undefined, confirmExternalNavigation));
 
 const prompt = () => screen.getByTestId("rom-weaver-support-prompt");
 
 type State = "done" | "failed" | "idle" | "ready" | "running";
 
 const publish = (state: State, workflow = WORKFLOW) => act(() => setWorkbenchActivity(workflow, { state }));
+
+// Output cards as the page holds them: one in a hidden tool, one showing a finished download.
+const mountOutputCards = () => {
+  const hiddenTool = document.body.appendChild(document.createElement("div"));
+  hiddenTool.hidden = true;
+  hiddenTool.innerHTML = `<div class="card outcard"><div class="support-prompt-slot"></div></div>`;
+  const card = document.body.appendChild(document.createElement("div"));
+  card.className = "card outcard";
+  card.innerHTML = `<button class="download-btn" type="button">Patched .nes</button><div class="support-prompt-slot"></div>`;
+  vi.spyOn(card, "getClientRects").mockReturnValue([new DOMRect(0, 0, 360, 120)] as unknown as DOMRectList);
+  return {
+    remove: () => {
+      hiddenTool.remove();
+      card.remove();
+    },
+    slot: card.querySelector(".support-prompt-slot"),
+  };
+};
 
 const clickAndSettle = async (element: HTMLElement) => {
   await act(async () => {
@@ -53,12 +73,10 @@ describe("SupportPrompt", () => {
     publish("running");
     publish("done");
     expect(prompt().hidden).toBe(false);
-    expect(screen.getByRole("link", { name: "Star it" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Star" }).getAttribute("href")).toBe(
       "https://github.com/rom-weaver/rom-weaver/",
     );
-    expect(screen.getByRole("link", { name: "Buy coffee" }).getAttribute("href")).toBe(
-      "https://ko-fi.com/brandonocasey",
-    );
+    expect(screen.getByRole("link", { name: "Coffee" }).getAttribute("href")).toBe("https://ko-fi.com/brandonocasey");
 
     publish("running");
     expect(prompt().hidden).toBe(true);
@@ -115,7 +133,7 @@ describe("SupportPrompt", () => {
 
   it.each([
     ["a window refocus keeps it", "Dismiss", true],
-    ["entering from the page body drops it", "Buy coffee", false],
+    ["entering from the page body drops it", "Coffee", false],
   ])("tracks where focus came from: %s", (_, reentry, returns) => {
     const origin = document.body.appendChild(document.createElement("button"));
     renderPrompt();
@@ -147,8 +165,8 @@ describe("SupportPrompt", () => {
 
   it.each([
     ["Don’t ask", undefined, () => screen.getByRole("button", { name: "Don’t ask" })],
-    ["following a link", undefined, () => screen.getByRole("link", { name: "Buy coffee" })],
-    ["confirming the leave-page question", async () => true, () => screen.getByRole("link", { name: "Star it" })],
+    ["following a link", undefined, () => screen.getByRole("link", { name: "Coffee" })],
+    ["confirming the leave-page question", async () => true, () => screen.getByRole("link", { name: "Star" })],
   ])("never returns after %s, including after a reload", async (_, confirm, control) => {
     renderPrompt(confirm);
     publish("running");
@@ -171,7 +189,7 @@ describe("SupportPrompt", () => {
     renderPrompt(async () => false);
     publish("running");
     publish("done");
-    await clickAndSettle(screen.getByRole("link", { name: "Buy coffee" }));
+    await clickAndSettle(screen.getByRole("link", { name: "Coffee" }));
     expect(window.open).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
 
@@ -179,5 +197,66 @@ describe("SupportPrompt", () => {
     publish("running");
     publish("done");
     expect(prompt().hidden).toBe(false);
+  });
+
+  it("sits under the finished download, scrolled into view", () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const cards = mountOutputCards();
+    renderPrompt();
+    publish("running");
+    publish("done");
+    expect(prompt().parentElement).toBe(cards.slot);
+    expect(prompt().classList.contains("is-inline")).toBe(true);
+    expect(prompt().hidden).toBe(false);
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: "nearest" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(prompt().hidden).toBe(true);
+    cards.remove();
+  });
+
+  it("floats when no output card shows", () => {
+    renderPrompt();
+    publish("running");
+    publish("done");
+    expect(prompt().classList.contains("is-inline")).toBe(false);
+    expect(prompt().hidden).toBe(false);
+  });
+
+  it("stays away while the Settings switch is off, and asks again once it is back on", () => {
+    const view = render(promptTree(false));
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(true);
+
+    localStorage.setItem("rom-weaver-support-prompt-done", "kofi");
+    view.rerender(promptTree(true));
+    expect(localStorage.getItem("rom-weaver-support-prompt-done")).toBeNull();
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(false);
+
+    view.rerender(promptTree(false));
+    expect(prompt().hidden).toBe(true);
+  });
+
+  it("turns the Settings switch off with Don’t ask, and after a Don’t ask from before it existed", () => {
+    const off = vi.fn();
+    window.addEventListener(SUPPORT_PROMPT_OFF_EVENT, off);
+    renderPrompt();
+    publish("running");
+    publish("done");
+    fireEvent.click(screen.getByRole("button", { name: "Don’t ask" }));
+    expect(off).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    renderPrompt();
+    expect(off).toHaveBeenCalledTimes(2);
+
+    cleanup();
+    localStorage.setItem("rom-weaver-support-prompt-done", "star");
+    renderPrompt();
+    expect(off).toHaveBeenCalledTimes(2);
+    window.removeEventListener(SUPPORT_PROMPT_OFF_EVENT, off);
   });
 });

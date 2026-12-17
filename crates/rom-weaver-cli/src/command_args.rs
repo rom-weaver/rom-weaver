@@ -98,9 +98,59 @@ DCP needs a Dreamcast .cue or .gdi input. It rebuilds the whole disc, so it
 cannot be combined with other patches, cheats (--code or --cheat), or with
 the header and checksum options.";
 
-pub const PATCH_APPLY_AFTER_HELP: &str = "\
+// One copy of the example for both help forms; `concat!` only takes literals.
+macro_rules! patch_apply_example {
+    () => {
+        "\
 Example:
-  rom-weaver patch apply -i game.sfc --patch hack.bps -o hacked.sfc";
+  rom-weaver patch apply -i game.sfc --patch hack.bps -o hacked.sfc"
+    };
+}
+
+pub const PATCH_APPLY_AFTER_HELP: &str = concat!(
+    patch_apply_example!(),
+    "\n\nThese are the common options. Run with --help for every option."
+);
+
+pub const PATCH_APPLY_AFTER_LONG_HELP: &str = patch_apply_example!();
+
+/// Puts the example (the after-help text) right under the usage line, ahead of
+/// the option groups, so a first-time reader sees a working command first.
+pub const PATCH_APPLY_HELP_TEMPLATE: &str = "\
+{before-help}{about-with-newline}
+{usage-heading} {usage}{after-help}
+
+{all-args}";
+
+/// The `patch apply` options `-h` keeps; `--help` lists the rest. These cover
+/// the ROM, the patches, the output, and the archive picks most runs need.
+#[cfg(not(target_arch = "wasm32"))]
+pub const PATCH_APPLY_SHORT_HELP_ARGS: &[&str] = &[
+    "input",
+    "file",
+    "patches",
+    "output",
+    "no_compress",
+    "compress_format",
+    "select",
+    "patch_select",
+    "bundle",
+    "expect_in",
+    "force",
+];
+
+/// Hide every `patch apply` option outside [`PATCH_APPLY_SHORT_HELP_ARGS`]
+/// from `-h`. They all stay in `--help`, man pages, and completions.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn shorten_patch_apply_help(command: clap::Command) -> clap::Command {
+    command.mut_args(|arg| {
+        if PATCH_APPLY_SHORT_HELP_ARGS.contains(&arg.get_id().as_str()) {
+            arg
+        } else {
+            arg.hide_short_help(true)
+        }
+    })
+}
 
 /// Shared wording for the archive-lookup flags. Every command that can reach
 /// inside a container takes the same four, so they read the same everywhere.
@@ -298,6 +348,23 @@ fn cheat_system_parser(value: &str) -> std::result::Result<String, String> {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub const CHECKSUM_ALGO_HELP: &str = "Which checksum to compute (repeatable, comma-separable)";
+
+/// `checksum --start`/`--length` byte counts: decimal, or hexadecimal with a
+/// `0x` prefix, since ROM documentation usually gives offsets in hex.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn parse_byte_count(value: &str) -> std::result::Result<u64, String> {
+    let trimmed = value.trim();
+    let parsed = match trimmed
+        .strip_prefix("0x")
+        .or_else(|| trimmed.strip_prefix("0X"))
+    {
+        Some(hex) => u64::from_str_radix(hex, 16),
+        None => trimmed.parse::<u64>(),
+    };
+    parsed.map_err(|error| {
+        format!("{error}; expected a byte count in decimal or in hexadecimal with a 0x prefix")
+    })
+}
 
 /// The `--patch-*` metadata flags on `weave create` all bind positionally to
 /// the `--patch` before them, so every one of them repeats the same rule. This
@@ -584,6 +651,12 @@ pub struct ChecksumCommand {
         )
     )]
     pub input: PathBuf,
+    /// Further files from a native `checksum FILE FILE...` run, hashed after `input` in order.
+    /// Native-only: the positional alias fills it, and it never crosses the wasm boundary.
+    #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub more_inputs: Vec<PathBuf>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -650,7 +723,8 @@ pub struct ChecksumCommand {
         arg(
             long,
             value_name = "BYTE",
-            help = "Start hashing at this byte offset, counting from 0"
+            value_parser = parse_byte_count,
+            help = "Start hashing at this byte offset, counting from 0; decimal, or hexadecimal with 0x (0x200)"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -660,11 +734,25 @@ pub struct ChecksumCommand {
         arg(
             long,
             value_name = "BYTES",
-            help = "How many bytes to hash from --start. Defaults to the rest of the file"
+            value_parser = parse_byte_count,
+            help = "How many bytes to hash from --start, in decimal or 0x hexadecimal. Defaults to the rest of the file"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub length: Option<u64>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "expect-in",
+            value_name = "ALGO=HEX",
+            value_delimiter = ',',
+            value_parser = crate::expect_tokens::validate_expect_token,
+            help = "Fail unless the hashed bytes have this checksum, as in crc32=1234abcd (repeatable, comma-separable)"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub expect_in: Vec<String>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -2131,7 +2219,16 @@ pub struct PatchValidateCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Report the order the patches would run in and what each would be checked against, without reading the ROM more than needed"
+            help = "Report the order the patches would run in and what each would be checked against, without reading the ROM more than needed. Exits 0 when planning succeeds, even if a patch fails",
+            long_help = "\
+Report the order the patches would run in, what each would be checked against,
+and a passed, failed, or deferred verdict for each, without reading the ROM
+more than needed.
+
+The exit status reports whether planning succeeded, not whether the patches
+passed: a failed verdict still exits 0. Read the verdicts from the summary, or
+from details.patch_validation under --json. To make the exit status depend on
+the patches, run without --plan."
         )
     )]
     #[serde(default)]
