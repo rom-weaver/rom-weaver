@@ -288,7 +288,9 @@ describe("descriptive URL migration", () => {
     ["convert", "convert-files", "convert"],
     ["convert-rom", "convert-files", "convert"],
     ["extract", "extract-files", "extract"],
-    ["test-rom", "play-rom", "test"],
+    ["test-rom", "rom-emulator", "test"],
+    ["play", "rom-emulator", "test"],
+    ["play-rom", "rom-emulator", "test"],
   ] as const)("preserves %s aliases and selects %s canonically", (legacy, canonical, view) => {
     for (const prefix of ["/", "/roms/"]) {
       appBase.path = prefix;

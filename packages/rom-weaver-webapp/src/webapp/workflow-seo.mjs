@@ -85,9 +85,9 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   test: Object.freeze({
     description:
-      "Play local ROMs and test patched games online with EmulatorJS. Supports NES, SNES, Game Boy, GBA, N64, DS, and PlayStation in your browser. No uploads.",
-    slug: "play-rom",
-    title: `Play and Test ROMs Online: Browser Emulator | ${SITE_NAME}`,
+      "Emulate, play, and test local ROMs and patched games online with EmulatorJS. Supports NES, SNES, Game Boy, GBA, N64, DS, and PlayStation. No uploads.",
+    slug: "rom-emulator",
+    title: `ROM Emulator Online: Play and Test ROMs in Browser | ${SITE_NAME}`,
   }),
 });
 
@@ -161,7 +161,7 @@ const LEGACY_WORKFLOW_ROUTES = {
   create: "create-rom-patch",
   "create-patch": "create-rom-patch",
   identify: "identify-rom",
-  test: "play-rom",
+  test: "rom-emulator",
   trim: "trim-rom",
   weave: "weave-rom-patches",
   "apply-patches": "apply-rom-patches",
@@ -172,7 +172,9 @@ const LEGACY_WORKFLOW_ROUTES = {
   convert: "convert-files",
   "convert-rom": "convert-files",
   extract: "extract-files",
-  "test-rom": "play-rom",
+  "test-rom": "rom-emulator",
+  play: "rom-emulator",
+  "play-rom": "rom-emulator",
 };
 
 export {

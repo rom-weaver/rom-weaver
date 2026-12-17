@@ -183,7 +183,7 @@ describe("createWebappRootController over the vanilla store", () => {
   });
 
   it("routes the Test workflow", () => {
-    window.history.replaceState({}, "", "/play-rom");
+    window.history.replaceState({}, "", "/rom-emulator");
     const controller = createController();
 
     expect(controller.getState().currentView).toBe("test");
@@ -191,7 +191,7 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(controller.selectView("patcher")).toBe("patcher");
     expect(window.location.pathname).toBe("/apply-rom-patches");
     expect(controller.selectView("test")).toBe("test");
-    expect(window.location.pathname).toBe("/play-rom");
+    expect(window.location.pathname).toBe("/rom-emulator");
   });
 
   it("resolves a candidate URL without changing the current browser path", () => {

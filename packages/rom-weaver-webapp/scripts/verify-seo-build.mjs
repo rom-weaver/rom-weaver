@@ -80,7 +80,7 @@ const checksumHtml = read("file-checksum.html");
 const compressHtml = read("compress-files.html");
 const extractHtml = read("extract-files.html");
 const identifyHtml = read("identify-rom.html");
-const testHtml = read("play-rom.html");
+const testHtml = read("rom-emulator.html");
 const headers = read("_headers");
 const swsConfig = fs.readFileSync(path.join(packageDir, "sws.toml"), "utf8");
 const installScript = read("install.sh");
@@ -188,7 +188,7 @@ for (const route of [
   "compress-files",
   "convert-files",
   "extract-files",
-  "play-rom",
+  "rom-emulator",
   "apply-patches",
   "weave-patches",
   "checksum",
@@ -412,7 +412,9 @@ for (const [legacy, canonical] of [
   ["convert", "convert-files"],
   ["convert-rom", "convert-files"],
   ["extract", "extract-files"],
-  ["test-rom", "play-rom"],
+  ["test-rom", "rom-emulator"],
+  ["play", "rom-emulator"],
+  ["play-rom", "rom-emulator"],
 ]) {
   for (const suffix of ["", "/", ".html", "/index.html", ".md"]) {
     const destination = `/${canonical}${suffix === ".md" ? ".md" : ""}`;
@@ -853,7 +855,7 @@ for (const [route, panel] of Object.entries({
   "create-m3u-playlist": "panel-playlist",
   "ppf-undo": "panel-ppf-undo",
   "rom-save-editor": "panel-save-editor",
-  "play-rom": "panel-test",
+  "rom-emulator": "panel-test",
   "trim-rom": "panel-trim",
   "whats-new": "panel-whats-new",
   tools: "panel-ppf-undo",
@@ -873,7 +875,9 @@ for (const [legacy, canonical] of Object.entries({
   convert: "convert-files",
   "convert-rom": "convert-files",
   extract: "extract-files",
-  "test-rom": "play-rom",
+  "test-rom": "rom-emulator",
+  play: "rom-emulator",
+  "play-rom": "rom-emulator",
   apply: "apply-rom-patches",
   "apply-patch": "apply-rom-patches",
   bundle: "weave-rom-patches",
@@ -881,7 +885,7 @@ for (const [legacy, canonical] of Object.entries({
   create: "create-rom-patch",
   "create-patch": "create-rom-patch",
   identify: "identify-rom",
-  test: "play-rom",
+  test: "rom-emulator",
   trim: "trim-rom",
   weave: "weave-rom-patches",
 })) {

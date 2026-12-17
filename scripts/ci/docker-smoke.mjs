@@ -188,7 +188,9 @@ const routes = {
   checksum: "file-checksum",
   compress: "compress-files",
   extract: "extract-files",
-  "test-rom": "play-rom",
+  "test-rom": "rom-emulator",
+  play: "rom-emulator",
+  "play-rom": "rom-emulator",
 
   apply: "apply-rom-patches",
   "apply-patch": "apply-rom-patches",
@@ -198,7 +200,7 @@ const routes = {
   create: "create-rom-patch",
   "create-patch": "create-rom-patch",
   identify: "identify-rom",
-  test: "play-rom",
+  test: "rom-emulator",
   trim: "trim-rom",
 };
 const queries = [
@@ -345,7 +347,7 @@ async function checkAppBaseRoutes(context, origin, prefix) {
     for (const [route, selector] of [
       ["/", "#panel-home"],
       ["/apply-rom-patches", "#rom-weaver-input-file-unified"],
-      ["/play-rom", "#panel-test"],
+      ["/rom-emulator", "#panel-test"],
       ["/no-such-route", ".not-found-home"],
     ]) {
       const url = `${origin}${prefix}${route}`;

@@ -216,27 +216,27 @@ kind = 301
 
 [[advanced.redirects]]
 source = "/test"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test/"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test.html"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test/index.html"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test.md"
-destination = "/play-rom.md"
+destination = "/rom-emulator.md"
 kind = 301
 
 [[advanced.redirects]]
@@ -491,27 +491,77 @@ kind = 301
 
 [[advanced.redirects]]
 source = "/test-rom"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test-rom/"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test-rom.html"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test-rom/index.html"
-destination = "/play-rom"
+destination = "/rom-emulator"
 kind = 301
 
 [[advanced.redirects]]
 source = "/test-rom.md"
-destination = "/play-rom.md"
+destination = "/rom-emulator.md"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play/"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play/index.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play.md"
+destination = "/rom-emulator.md"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play-rom"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play-rom/"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play-rom.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play-rom/index.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/play-rom.md"
+destination = "/rom-emulator.md"
 kind = 301
 
 # Cross-origin isolation - required for SharedArrayBuffer (wasm threads).

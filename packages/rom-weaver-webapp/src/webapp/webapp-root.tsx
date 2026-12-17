@@ -214,11 +214,11 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   {
     dock: true,
     group: "roms",
-    href: "play-rom",
+    href: "rom-emulator",
     icon: <Gamepad aria-hidden="true" />,
     id: "test",
-    label: "Play ROM",
-    railLabel: "Play",
+    label: "ROM Emulator",
+    railLabel: "Emulator",
   },
   {
     group: "roms",

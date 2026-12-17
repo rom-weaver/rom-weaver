@@ -60,7 +60,7 @@ const LINK_AUDIT_WORKFLOW_ROUTES = [
   "compress-files",
   "convert-files",
   "extract-files",
-  "play-rom",
+  "rom-emulator",
   "apply-patches",
   "apply-cheats",
   "create-rom-patch",
@@ -541,7 +541,9 @@ const LEGACY_ROUTE_REDIRECTS = [
   ["convert", "convert-files"],
   ["convert-rom", "convert-files"],
   ["extract", "extract-files"],
-  ["test-rom", "play-rom"],
+  ["test-rom", "rom-emulator"],
+  ["play", "rom-emulator"],
+  ["play-rom", "rom-emulator"],
 ];
 const LINK_AUDIT_PAGE_CONCURRENCY = 6;
 
