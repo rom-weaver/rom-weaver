@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StartOverButton, StartOverProvider } from "../../../src/public/react/components/ds/start-over.tsx";
+import { createWebappRootController } from "../../../src/webapp/webapp-controller.ts";
 
 afterEach(cleanup);
 
@@ -61,5 +62,23 @@ describe("StartOverButton", () => {
       </StartOverProvider>,
     );
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("webappController.resetView", () => {
+  it("resets only the requested view session and leaves other sessions intact", () => {
+    const controller = createWebappRootController({ storage: null });
+    controller.setCompressSessionState(true);
+    controller.setConvertSessionState(true);
+    controller.setPatcherInputState([{ fileName: "game.sfc" }]);
+
+    controller.resetView("convert");
+    expect(controller.getState().convertSession.active).toBe(false);
+    expect(controller.getState().compressSession.active).toBe(true);
+    expect(controller.getState().patcherSession.romFilePresent).toBe(true);
+
+    controller.resetView("weave");
+    expect(controller.getState().patcherSession.romFilePresent).toBe(false);
+    expect(controller.getState().compressSession.active).toBe(true);
   });
 });

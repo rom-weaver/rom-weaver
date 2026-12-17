@@ -33,8 +33,6 @@ import {
 } from "../../public/react/settings-context.tsx";
 import { OutputCard } from "../../public/react/components/ds/output-card.tsx";
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
-
-const isPpfUndoLocked = (busy: boolean, opening: boolean) => busy || opening;
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
 import { buildCompressPanel } from "../../public/react/compress-options.ts";
 import { createOutputOptions } from "../../public/react/output-view-model.ts";
@@ -93,6 +91,8 @@ const StagedInputStep = ({
     )}
   </StepSection>
 );
+
+const isPpfUndoLocked = (busy: boolean, opening: boolean) => busy || opening;
 
 type PpfUndoFormProps = {
   onSessionChange: (active: boolean) => void;

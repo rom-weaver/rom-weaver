@@ -54,7 +54,7 @@ ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc imag
 
 The format picker offers outputs that match the selected inputs. Renaming a filename extension does not convert its contents.
 
-After downloading, select **Clear and start over** to clear the staged files and finished output while keeping your saved settings.
+Select **Clear and start over** to clear staged files and output while keeping saved settings.
 
 Compress does not apply patches. Use [Apply](apply-rom-patches.md) when you need to change ROM contents.
 

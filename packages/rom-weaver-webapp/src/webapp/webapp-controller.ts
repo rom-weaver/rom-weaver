@@ -371,6 +371,7 @@ const createWebappRootController = (options: ControllerOptions) => {
           setState({ creatorSession: createEmptyCreatorSessionState() });
           break;
         case "patcher":
+        case "weave":
           setState({ patcherSession: createEmptyPatcherSessionState() });
           break;
         case "ppf-undo":
