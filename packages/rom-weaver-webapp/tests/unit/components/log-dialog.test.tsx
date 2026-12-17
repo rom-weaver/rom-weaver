@@ -214,7 +214,7 @@ describe("LogDialog", () => {
     expect(onTabChange).toHaveBeenCalledWith("offline");
   });
 
-  it("offers debug and trace only with Advanced on", () => {
+  it("offers every log level regardless of Advanced", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{}}>
         <LogDialog initialTab="logs" onClose={() => undefined} onLevelChange={() => undefined} open={false} />
@@ -223,7 +223,7 @@ describe("LogDialog", () => {
     const levels = () =>
       Array.from(container.querySelectorAll(".loglevel option"), (option) => option.getAttribute("value"));
 
-    expect(levels()).toEqual(["off", "error", "warn", "info"]);
+    expect(levels()).toEqual(["off", "error", "warn", "info", "debug", "trace"]);
     expect(container.querySelector(".tracelog")?.classList.contains("no-caller")).toBe(true);
     fireEvent.click(container.querySelector("#console-advanced-desktop") as HTMLButtonElement);
     expect(levels()).toEqual(["off", "error", "warn", "info", "debug", "trace"]);

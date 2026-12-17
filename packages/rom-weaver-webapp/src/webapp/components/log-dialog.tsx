@@ -262,8 +262,6 @@ const TAB_ICONS = {
   settings: Settings,
   storage: HardDrive,
 } as const;
-// Levels that only matter when chasing a bug; the select offers them with Advanced on.
-const ADVANCED_LOG_LEVELS: ReadonlySet<LogLevel> = new Set<LogLevel>(["debug", "trace"]);
 
 /** How long to keep looking for a deep-linked field while its lazy panel loads. */
 const FOCUS_HINT_MAX_FRAMES = 90;
@@ -1065,12 +1063,10 @@ const LogViewToggle = ({
 );
 
 const LogLevelSelect = ({
-  advanced,
   currentLevel,
   localizer,
   onLevelChange,
 }: {
-  advanced: boolean;
   currentLevel: LogLevel;
   localizer: Localizer;
   onLevelChange: (level: string) => void;
@@ -1083,13 +1079,11 @@ const LogLevelSelect = ({
       onChange={(event) => onLevelChange(event.currentTarget.value)}
       value={currentLevel}
     >
-      {LOG_LEVELS.filter((value) => advanced || value === currentLevel || !ADVANCED_LOG_LEVELS.has(value)).map(
-        (value) => (
-          <option key={value} value={value}>
-            {`level: ${value}`}
-          </option>
-        ),
-      )}
+      {LOG_LEVELS.map((value) => (
+        <option key={value} value={value}>
+          {`level: ${value}`}
+        </option>
+      ))}
     </DropdownSelect>
   </label>
 );
@@ -1587,12 +1581,7 @@ const LogsStoragePanel = ({
               <RefreshCw aria-hidden="true" className={opfsLoading ? "spin" : undefined} />
             </button>
           ) : (
-            <LogLevelSelect
-              advanced={advanced}
-              currentLevel={currentLevel}
-              localizer={localizer}
-              onLevelChange={onLevelChange}
-            />
+            <LogLevelSelect currentLevel={currentLevel} localizer={localizer} onLevelChange={onLevelChange} />
           )}
           <LogExportActions
             copyFeedback={copyFeedback}
