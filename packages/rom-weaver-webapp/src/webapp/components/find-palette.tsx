@@ -5,6 +5,7 @@ import type { Localizer } from "../../presentation/localization/index.ts";
 import { RomSearchResultSummary } from "../../public/react/components/ds/rom-expectation-card.tsx";
 import type { FindAction, FindEntry, FindIndex, FindKind, FindResult, FindSources } from "../find-index.ts";
 import { createFindIndex, loadGuideRoutes, loadIdentifyFindEntries, searchFind } from "../find-index.ts";
+import { findSearchToken } from "../docs-search.mjs";
 import { focusMainLanding } from "../focus-main.ts";
 
 const KIND_MESSAGE: Record<
@@ -19,6 +20,24 @@ const KIND_MESSAGE: Record<
 
 /** The key shown beside Find. `/` is the web's search key; ⌘K / Ctrl+K stays a silent alias. */
 const FIND_SHORTCUT_HINT = "/";
+
+/** Text with the part that matched the query highlighted, so a reader sees why the result is here. */
+const MarkedText = ({ className, query, text }: { className: string; query: string; text: string }) => {
+  const match = findSearchToken(text, query);
+  return (
+    <span className={className}>
+      {match ? (
+        <>
+          {text.slice(0, match.index)}
+          <mark className="find-match">{match.text}</mark>
+          {text.slice(match.index + match.text.length)}
+        </>
+      ) : (
+        text
+      )}
+    </span>
+  );
+};
 
 const isPlainActivation = (event: React.MouseEvent) =>
   event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
@@ -240,8 +259,10 @@ const FindPalette = ({
               ) : (
                 <>
                   <span className={`find-kind is-${entry.kind}`}>{localizer.message(KIND_MESSAGE[entry.kind])}</span>
-                  <span className="find-label">{entry.label}</span>
-                  {entry.hint ? <span className="find-hint">{entry.hint}</span> : null}
+                  <MarkedText className="find-label" query={query} text={entry.label} />
+                  {entry.hint ? <MarkedText className="find-hint" query={query} text={entry.hint} /> : null}
+                  {result.exact ? <span className="find-exact">{localizer.message("ui.find.exactMatch")}</span> : null}
+                  {entry.excerpt ? <MarkedText className="find-excerpt" query={query} text={entry.excerpt} /> : null}
                 </>
               );
             if (entry.href)

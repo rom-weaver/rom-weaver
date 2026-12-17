@@ -3130,6 +3130,11 @@ msgstr "Abre el archivo comprimido."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.errorRecovery.fixGuide"
+msgstr "Pasos para solucionarlo (se abre en una pestaña nueva)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.archiveGuide"
 msgstr "Guía para extraer archivos (se abre en una pestaña nueva)"
 
@@ -4447,6 +4452,11 @@ msgstr "No se sube nada"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.empty"
 msgstr "Nada coincide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.exactMatch"
+msgstr "Coincidencia exacta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

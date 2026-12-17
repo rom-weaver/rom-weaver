@@ -1506,6 +1506,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.errorRecovery.cliGuide",
     message: "Get started with the CLI (opens in a new tab)",
   }),
+  "ui.errorRecovery.fixGuide": msg({
+    id: "ui.errorRecovery.fixGuide",
+    message: "Steps to fix this (opens in a new tab)",
+  }),
   "ui.errorRecovery.archiveGuide": msg({
     id: "ui.errorRecovery.archiveGuide",
     message: "Extract files guide (opens in a new tab)",
@@ -1888,6 +1892,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.env.threads": msg({ id: "ui.env.threads", message: "threads" }),
   "ui.env.thread": msg({ id: "ui.env.thread", message: "thread" }),
   "ui.find.empty": msg({ id: "ui.find.empty", message: "Nothing matches" }),
+  "ui.find.exactMatch": msg({ id: "ui.find.exactMatch", message: "Exact match" }),
   "ui.find.weaveHint": msg({
     id: "ui.find.weaveHint",
     message: "Build patch weaves and optionally apply them.",
