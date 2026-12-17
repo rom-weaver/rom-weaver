@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { n64OrderExtension, romHeaderActions } from "../../src/lib/rom-header/rom-header-actions.ts";
+import type { RomHeaderInfo } from "../../src/wasm/generated/rom-weaver-rust-types.d.ts";
+
+const info = (fields: Partial<RomHeaderInfo> & Pick<RomHeaderInfo, "system">): RomHeaderInfo => ({
+  header_offset: 0,
+  system_name: fields.system,
+  ...fields,
+});
+
+describe("romHeaderActions", () => {
+  it("offers to remove a SNES copier header and names the copy .sfc", () => {
+    const actions = romHeaderActions(
+      info({
+        removable_header: { bytes: 512, kept_by_default: false, kind: "snes-copier", nsrt: false },
+        system: "snes",
+      }),
+      "Game.smc",
+    );
+    expect(actions).toEqual([{ edit: { tool: "header-remove" }, id: "header-remove", outputName: "Game.sfc" }]);
+  });
+
+  it("keeps the extension when the copy would take the input's own name", () => {
+    const actions = romHeaderActions(
+      info({ removable_header: { bytes: 16, kept_by_default: true, kind: "ines", nsrt: false }, system: "nes" }),
+      "Game.nes",
+    );
+    expect(actions.map((action) => action.outputName)).toEqual(["Game (no header).nes"]);
+  });
+
+  it("offers a blank copier header for a headerless SNES ROM", () => {
+    expect(romHeaderActions(info({ system: "snes" }), "Game.sfc")).toEqual([
+      { edit: { blank: "snes", tool: "header-add" }, id: "header-add", outputName: "Game.smc" },
+    ]);
+  });
+
+  it("offers a checksum fix only when the checksum is wrong", () => {
+    const wrong = info({ checksum: { expected: "0x1234", stored: "0x0000", valid: false }, system: "game-boy" });
+    const right = info({ checksum: { stored: "0x1234", valid: true }, system: "game-boy" });
+    expect(romHeaderActions(wrong, "Game.gb")).toEqual([
+      { edit: { tool: "repair-checksum" }, id: "repair-checksum", outputName: "Game (fixed checksum).gb" },
+    ]);
+    expect(romHeaderActions(right, "Game.gb")).toEqual([]);
+  });
+
+  it("offers the two other byte orders for an N64 ROM", () => {
+    const actions = romHeaderActions(info({ byte_order: "byte-swapped", system: "n64" }), "Game.v64");
+    expect(actions).toEqual([
+      { edit: { to: "z64", tool: "n64-byte-order" }, id: "n64-byte-order-z64", outputName: "Game.z64" },
+      { edit: { to: "n64", tool: "n64-byte-order" }, id: "n64-byte-order-n64", outputName: "Game.n64" },
+    ]);
+  });
+});
+
+describe("n64OrderExtension", () => {
+  it("names each byte order by its file extension", () => {
+    expect(n64OrderExtension("big-endian")).toBe("z64");
+    expect(n64OrderExtension("byte-swapped")).toBe("v64");
+    expect(n64OrderExtension("little-endian")).toBe("n64");
+    expect(n64OrderExtension(undefined)).toBeUndefined();
+  });
+});

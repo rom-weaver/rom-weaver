@@ -112,3 +112,6 @@ mod pbp;
 
 #[path = "cli_smoke/patch_robustness.rs"]
 mod patch_robustness;
+
+#[path = "cli_smoke/rom_header.rs"]
+mod rom_header;

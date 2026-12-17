@@ -9,7 +9,7 @@ use clap::{
     parser::ValueSource,
 };
 
-use crate::{Commands, ToolsCommands};
+use crate::{Commands, RomCommands, ToolsCommands};
 
 const FILE: &str = "file";
 const INPUT_FORMS: &str = "input_forms";
@@ -24,7 +24,15 @@ pub(crate) fn decorate(command: Command) -> Command {
         .mut_subcommand("identify", decorate_identify)
         .mut_subcommand("compress", decorate_many)
         .mut_subcommand("trim", decorate_many)
-        .mut_subcommand("tools", |tools| tools.mut_subcommand("lpl", decorate_many))
+        .mut_subcommand("rom", |rom| rom.mut_subcommand("info", decorate_scalar))
+        .mut_subcommand("tools", |tools| {
+            tools
+                .mut_subcommand("lpl", decorate_many)
+                .mut_subcommand("header-remove", decorate_scalar)
+                .mut_subcommand("header-add", decorate_scalar)
+                .mut_subcommand("n64-byte-order", decorate_scalar)
+                .mut_subcommand("repair-checksum", decorate_scalar)
+        })
 }
 
 pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<(), Error> {
@@ -46,6 +54,21 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
             Some((_, lpl_matches)) => resolve_many(&mut args.input, lpl_matches),
             None => Ok(()),
         },
+        Commands::Rom(RomCommands::Info(args)) => {
+            resolve_nested_scalar(&mut args.input, command_matches)
+        }
+        Commands::Tools(ToolsCommands::HeaderRemove(args)) => {
+            resolve_nested_scalar(&mut args.input, command_matches)
+        }
+        Commands::Tools(ToolsCommands::HeaderAdd(args)) => {
+            resolve_nested_scalar(&mut args.input, command_matches)
+        }
+        Commands::Tools(ToolsCommands::N64ByteOrder(args)) => {
+            resolve_nested_scalar(&mut args.input, command_matches)
+        }
+        Commands::Tools(ToolsCommands::RepairChecksum(args)) => {
+            resolve_nested_scalar(&mut args.input, command_matches)
+        }
         _ => Ok(()),
     }
 }
@@ -128,6 +151,14 @@ fn resolve_checksum(
     }
     *more_inputs = files.cloned().collect();
     Ok(())
+}
+
+/// Resolves the positional alias of a subcommand nested one level down, such as `rom info`.
+fn resolve_nested_scalar(input: &mut PathBuf, matches: &ArgMatches) -> Result<(), Error> {
+    match matches.subcommand() {
+        Some((_, nested)) => resolve_scalar(input, nested),
+        None => Ok(()),
+    }
 }
 
 fn resolve_optional(input: &mut Option<PathBuf>, matches: &ArgMatches) -> Result<(), Error> {
