@@ -58,6 +58,7 @@ const LINK_AUDIT_WORKFLOW_ROUTES = [
   "rom-save-editor",
   "file-checksum",
   "compress-files",
+  "convert-files",
   "extract-files",
   "play-rom",
   "apply-patches",
@@ -537,6 +538,8 @@ const LEGACY_ROUTE_REDIRECTS = [
   ["save-editor", "rom-save-editor"],
   ["checksum", "file-checksum"],
   ["compress", "compress-files"],
+  ["convert", "convert-files"],
+  ["convert-rom", "convert-files"],
   ["extract", "extract-files"],
   ["test-rom", "play-rom"],
 ];

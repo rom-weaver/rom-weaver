@@ -595,6 +595,26 @@ msgstr "Acerca de comprimir ROM e imágenes de disco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertTitle"
+msgstr "Acerca de convertir ROM e imágenes de disco"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody1"
+msgstr "Convierte ROM e imágenes de disco sin comprimir a CHD, RVZ, Z3DS, ZIP o 7z, o descomprime contenedores a archivos sin procesar en un solo paso."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody2"
+msgstr "Arrastra un archivo ISO, BIN/CUE, GDI o 3DS para elegir un formato comprimido, o un CHD, RVZ, Z3DS, WBFS o archivo para extraer su contenido sin procesar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody3"
+msgstr "Todo se ejecuta localmente en tu navegador sin subidas. Para archivar varios archivos o filtrar entradas de archivo, usa Comprimir o Extraer."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.createTitle"
 msgstr "Acerca de crear parches de ROM"
 
@@ -2000,6 +2020,46 @@ msgstr "Comprimir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.convertThesis"
+msgstr "Convierte ROMs e imágenes de disco en un solo paso."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertDescription"
+msgstr "Comprime ISO, BIN/CUE o GDI a CHD, ISO de GameCube o Wii a RVZ y ROMs de 3DS a Z3DS. Devuelve CHD, RVZ, Z3DS y archivos comprimidos a archivos sin comprimir."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.drop"
+msgstr "Suelta una ROM o una imagen de disco para convertirla"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.tap"
+msgstr "Toca para añadir una ROM o una imagen de disco que convertir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.local"
+msgstr "Los archivos sin comprimir se comprimen al formato que elijas. Los archivos comprimidos se extraen a archivos sin comprimir."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.raw"
+msgstr "Sin comprimir / extraído"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.running"
+msgstr "Convirtiendo…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.run"
+msgstr "Convertir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
 msgstr "Comprimir"
 
@@ -2017,6 +2077,11 @@ msgstr "Comprimir y convertir ROMs"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr "Comprimir puede escribir {formats}. El resto son solo de extracción."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.toolConvert"
+msgstr "Convertir ROMs e imágenes de disco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5312,6 +5377,11 @@ msgstr "Lee la guía de sumas de verificación"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.compressGuide"
 msgstr "Lee la guía de Compress"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertGuide"
+msgstr "Lee la guía de Convert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

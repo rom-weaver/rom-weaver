@@ -35,14 +35,16 @@ describe("DocsConvertPicker", () => {
     expect(container.querySelector("input[type=file]")?.hasAttribute("accept")).toBe(false);
   });
 
-  it("offers every file to mobile Safari, which ignores extension-only lists", async () => {
+  it.each(["docs/convert-to-rvz", "docs/trim-roms-browser"])("opens Files on mobile Safari for %s", async (slug) => {
     const agent = vi.spyOn(window.navigator, "userAgent", "get");
     agent.mockReturnValue(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
     );
     try {
-      const { container } = renderPicker("docs/convert-to-rvz");
-      await waitFor(() => expect(container.querySelector("input[type=file]")?.hasAttribute("accept")).toBe(false));
+      // Every file stays pickable, but through Files rather than the photo menu an unset `accept` opens.
+      const { container } = renderPicker(slug);
+      const accept = () => container.querySelector("input[type=file]")?.getAttribute("accept");
+      await waitFor(() => expect(accept()).toContain("application/octet-stream"));
     } finally {
       agent.mockRestore();
     }

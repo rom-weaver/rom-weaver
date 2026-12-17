@@ -213,6 +213,36 @@ describe("HomePage", () => {
     expect(picked.map((batch) => batch.map((file) => file.name))).toEqual([["game.sfc", "hack.ips"]]);
   });
 
+  it("leaves the picker open to any file on desktop", () => {
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <HomePage baseUrl="https://example.com/" />
+      </RomWeaverSettingsProvider>,
+    );
+    expect(container.querySelector("#home-file-input")?.hasAttribute("accept")).toBe(false);
+  });
+
+  it("sends mobile Safari straight to Files instead of the photo menu", async () => {
+    // With no `accept`, iOS opens Photo Library / Take Photo / Choose Files; a file-only list opens Files.
+    vi.stubGlobal(
+      "navigator",
+      navigatorWith({
+        maxTouchPoints: 5,
+        platform: "iPhone",
+        userAgent:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+      }),
+    );
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <HomePage baseUrl="https://example.com/" />
+      </RomWeaverSettingsProvider>,
+    );
+    const accept = () => container.querySelector("#home-file-input")?.getAttribute("accept");
+    await waitFor(() => expect(accept()).toContain("application/octet-stream"));
+    expect(accept()).not.toMatch(/image|video/);
+  });
+
   it("falls back to root-relative routes when the base URL is invalid", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>

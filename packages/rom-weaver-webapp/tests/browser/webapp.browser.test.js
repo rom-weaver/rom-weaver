@@ -634,6 +634,11 @@ test("WebappRoot lists every workflow in the nav, with Beta on Save Editor", asy
   expect(navRow("Save Editor").querySelector(".nav-alpha")).toBeNull();
   expect(navRow("Playlist")).toBeTruthy();
   expect(navRow("Playlist").querySelector(".nav-alpha")).toBeNull();
+  // Convert sits beside Compress and Extract, which stay their own pages.
+  expect(navRow("Compress")).toBeTruthy();
+  expect(navRow("Extract")).toBeTruthy();
+  navRow("Convert").click();
+  await expect.poll(() => document.querySelector("#convert-input-picker") !== null).toBe(true);
   expect(navRow("Identify")).toBeTruthy();
   navRow("Identify").click();
   await expect.poll(() => document.querySelector("#identify-input-picker") !== null).toBe(true);

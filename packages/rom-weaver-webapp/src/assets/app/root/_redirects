@@ -114,6 +114,16 @@
 /compress.html /compress-files 301
 /compress/index.html /compress-files 301
 /compress.md /compress-files.md 301
+/convert /convert-files 301
+/convert/ /convert-files 301
+/convert.html /convert-files 301
+/convert/index.html /convert-files 301
+/convert.md /convert-files.md 301
+/convert-rom /convert-files 301
+/convert-rom/ /convert-files 301
+/convert-rom.html /convert-files 301
+/convert-rom/index.html /convert-files 301
+/convert-rom.md /convert-files.md 301
 /extract /extract-files 301
 /extract/ /extract-files 301
 /extract.html /extract-files 301

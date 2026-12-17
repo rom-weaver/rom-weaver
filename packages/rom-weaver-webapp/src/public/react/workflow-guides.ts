@@ -12,6 +12,7 @@ const WORKFLOW_GUIDES = {
   weave: { path: "docs/create-bundles", label: "ui.hero.weaveGuide" },
   checksum: { path: "docs/checksum-roms-browser", label: "ui.hero.checksumGuide" },
   compress: { path: "docs/convert-roms-browser", label: "ui.hero.compressGuide" },
+  convert: { path: "docs/convert-files-browser", label: "ui.hero.convertGuide" },
   create: { path: "docs/create-rom-patches", label: "ui.hero.createGuide" },
   extract: { path: "docs/extract-files-browser", label: "ui.hero.extractGuide" },
   identify: { path: "docs/identify-roms-browser", label: "ui.hero.identifyGuide" },
