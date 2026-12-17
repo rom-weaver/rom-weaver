@@ -10,6 +10,7 @@ import type { ParsedWeaveChecks } from "../../types/weave.ts";
 import { RelatedStrip } from "../../webapp/components/related-strip.tsx";
 import { getCheatHeaderStripConflict } from "../../lib/cheats/header-guard.ts";
 import { ApplyPatchListStep } from "./apply-patch-list-step.tsx";
+import { ReviewOutputShortcut } from "./apply-review-output-shortcut.tsx";
 import type { CheatStackRenderState } from "./components/cheat-database-section.tsx";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { buildOutputCompressionPanel } from "./components/ds/compress-panel.tsx";
@@ -1043,8 +1044,14 @@ function ApplyWorkflowFormView({
     );
   }
 
+  // On a wide screen the Apply page keeps the output step beside the game and
+  // patches (webapp-modals.css), so a long patch list never pushes it away.
+  const splitOutput = !(weavePage || createPage || workflowEmpty);
   return (
-    <section className={formReady ? "panel form-ready" : "panel"} id="rom-weaver-container">
+    <section
+      className={`panel${formReady ? " form-ready" : ""}${splitOutput ? " apply-split" : ""}`}
+      id="rom-weaver-container"
+    >
       <UnifiedDropZone
         accept={fileInputAccept.unifiedApply}
         addLabel={localizer.message(romInputs.length ? "ui.apply.add.replaceOrPatches" : "ui.apply.add.romOrPatches")}
@@ -1299,6 +1306,19 @@ function ApplyWorkflowFormView({
             />
           ) : null}
           {applyDone && onSelectTab ? <RelatedStrip entryKey="patcher" onSelectTab={onSelectTab} /> : null}
+          {weavePage || createPage ? null : (
+            <ReviewOutputShortcut
+              ready={
+                romInputs.length > 0 &&
+                pendingDrops.length === 0 &&
+                !inputsStaging &&
+                !running &&
+                !applyDone &&
+                !sampleTutorial &&
+                !outputState.applyButton.disabled
+              }
+            />
+          )}
         </>
       )}
 

@@ -192,6 +192,12 @@ const FileProgress = ({ onCancel, cancelLabel, id, run, ...progress }: FileProgr
 };
 
 type DownloadMeta = {
+  /**
+   * Visible action that leads the face, such as "Download again" once the output was
+   * saved. It replaces the screen-reader-only "Download" prefix, and the format moves
+   * to the detail line beside the size.
+   */
+  action?: string;
   format?: string;
   name?: string;
   ratio?: string;
@@ -203,14 +209,16 @@ type DownloadMeta = {
 
 const RunButtonDownloadSummary = ({ download }: { download: DownloadMeta }) => {
   const localizer = useUiLocalizer();
+  const kind = download.action || download.format;
+  const detail = download.action ? [download.format, download.size].filter(Boolean).join(" · ") : download.size;
   return (
     <>
-      <span className="sr-only">{localizer.message("ui.common.download")} </span>
-      {download.format ? <span className="dl-kind mono dl-fmt">{download.format}</span> : null}
+      {download.action ? null : <span className="sr-only">{localizer.message("ui.common.download")} </span>}
+      {kind ? <span className="dl-kind mono dl-fmt">{kind}</span> : null}
       {download.name ? <span className="dl-delta mono dl-name">{download.name}</span> : null}
-      {download.size ? (
+      {detail ? (
         <span className="dl-size mono dl-sz">
-          {download.size}
+          {detail}
           {download.savedSize ? (
             <> &middot; {localizer.message("ui.output.savedSize", { size: download.savedSize })}</>
           ) : null}

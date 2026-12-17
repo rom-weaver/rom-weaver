@@ -56,11 +56,17 @@ function PatcherPrimaryAction({
         ? `${sizeTransition} (${summary.ratio})`
         : sizeTransition
       : undefined;
+    // Apply & download already saved the file once (or a later tap did), so the button says it
+    // downloads another copy rather than looking like the first download.
+    const saved = !!state.pendingDownloadSaved;
     return (
       <RunButton
-        ariaLabel={localizer.message("ui.output.downloadFile", { name: state.pendingDownloadFileName })}
+        ariaLabel={localizer.message(saved ? "ui.output.downloadFileAgain" : "ui.output.downloadFile", {
+          name: state.pendingDownloadFileName,
+        })}
         disabled={state.applyButton.disabled}
         download={{
+          ...(saved ? { action: localizer.message("ui.output.downloadAgain") } : {}),
           format: localizer.message("ui.output.patchedFormat", { format: kind }),
           size: sizeText,
           total: totalTime,

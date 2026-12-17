@@ -209,9 +209,12 @@ const { ApplyPatchForm } = await import("../../src/public/react/apply-patch-form
 const { RomWeaverSettingsProvider, toApplyWorkflowSettings, useApplySettings } =
   await import("../../src/public/react/settings-context.tsx");
 
-const renderForm = (props: Parameters<typeof ApplyPatchForm>[0] = {}) =>
+const renderForm = (
+  props: Parameters<typeof ApplyPatchForm>[0] = {},
+  settings: Parameters<typeof RomWeaverSettingsProvider>[0]["settings"] = {},
+) =>
   render(
-    <RomWeaverSettingsProvider settings={{}}>
+    <RomWeaverSettingsProvider settings={settings}>
       <ApplyPatchForm {...props} />
     </RomWeaverSettingsProvider>,
   );
@@ -657,7 +660,11 @@ describe("ApplyPatchForm - staging a dropped ROM", () => {
     await vi.waitFor(() => expect(latestFakeWorkflow?.run).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(onApplyComplete).toHaveBeenCalledOnce());
     expect(latestFakeWorkflow?.setOutputName).toHaveBeenCalledWith("custom-output");
-    expect(container.textContent).toContain("Download Patched");
+    // Apply already saved the output automatically, so the button offers another copy.
+    expect(container.textContent).toContain("Download againPatched");
+    expect(container.querySelector("#rom-weaver-button-apply")?.getAttribute("aria-label")).toMatch(
+      /^Download custom-output\.bin\S* again$/,
+    );
     expect(container.textContent).toContain("custom-output.bin");
   });
 
@@ -739,6 +746,28 @@ describe("ApplyPatchForm - staging a dropped ROM", () => {
     await vi.waitFor(() => expect(latestFakeWorkflow?.clearInput).toHaveBeenCalled());
   });
 
+  it("labels the download button 'Download again' only once the output was saved", async () => {
+    const file = new File(["rom-bytes"], "game.bin", { type: "application/octet-stream" });
+    const { container } = renderForm({}, { postApplyDownloadBehavior: "show" });
+    const fileInput = container.querySelector("#rom-weaver-input-file-unified") as HTMLInputElement;
+    await act(async () => {
+      Object.defineProperty(fileInput, "files", { configurable: true, value: [file] });
+      fireEvent.change(fileInput);
+    });
+    await vi.waitFor(() => expect(container.querySelector("#rom-weaver-button-apply")).toBeTruthy());
+    const applyButton = container.querySelector("#rom-weaver-button-apply") as HTMLButtonElement;
+    await vi.waitFor(() => expect(applyButton.disabled).toBe(false));
+    await act(async () => fireEvent.click(applyButton));
+    // "With a button" leaves the first save to the user, so the face is a plain download.
+    await vi.waitFor(() => expect(container.textContent).toContain("Download Patched"));
+    const download = () => container.querySelector("#rom-weaver-button-apply") as HTMLButtonElement;
+    expect(download().getAttribute("aria-label")).not.toMatch(/again$/);
+
+    await act(async () => fireEvent.click(download()));
+    await vi.waitFor(() => expect(container.textContent).toContain("Download againPatched"));
+    expect(download().getAttribute("aria-label")).toBe("Download game-patched.bin again");
+  });
+
   it("downloads a completed Apply output again and reports the failure", async () => {
     const file = new File(["rom-bytes"], "game.bin", { type: "application/octet-stream" });
     const { container } = renderForm();
@@ -755,7 +784,7 @@ describe("ApplyPatchForm - staging a dropped ROM", () => {
     // The run replaces the primary action with the progress panel, which carries
     // the progress id and not the button id, so the button is only queryable
     // again once the output has landed.
-    await vi.waitFor(() => expect(container.textContent).toContain("Download Patched"));
+    await vi.waitFor(() => expect(container.textContent).toContain("Download againPatched"));
 
     latestFakeWorkflow?.__setSaveError(new Error("download failed"));
     const download = container.querySelector("#rom-weaver-button-apply") as HTMLButtonElement;

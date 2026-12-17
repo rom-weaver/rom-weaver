@@ -128,6 +128,8 @@ type LocalPatcherSessionState = {
   patchProgressByKey: Record<string, InputProgress>;
   patchStaging: boolean;
   pendingDownloadFileName: string | null;
+  /** The pending output has been saved at least once (automatically or by a tap). */
+  pendingDownloadSaved: boolean;
   progress: InputProgress | null;
   romInputs: RomInputRowState[];
 };

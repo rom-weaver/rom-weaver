@@ -620,6 +620,29 @@ html:has(.rw-modal) {
   min-height: 0;
   padding: 2px;
 }
+/* A finger gets a 44px square on each patch card's position and menu buttons
+   without growing the 24px chrome. Each halo is centred on its button, and the gap
+   between the two buttons widens until the halos meet, so a tap near the middle
+   lands on exactly one of them and dragging the position button never opens the
+   menu. The halo belongs to the button, so it carries the drag as well. */
+@media (pointer: coarse) {
+  .rw-app #rom-weaver-list-patch-stack > .card.patch .card-btns {
+    --patch-btn-gap: max(var(--sp-s), calc(44px - var(--ctrl-h)));
+    gap: var(--patch-btn-gap);
+  }
+  .rw-app #rom-weaver-list-patch-stack > .card.patch :is(.phandle, .patch-menu-btn) {
+    position: relative;
+  }
+  .rw-app #rom-weaver-list-patch-stack > .card.patch :is(.phandle, .patch-menu-btn)::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    content: "";
+    translate: -50% -50%;
+  }
+}
 /* Pair patch cards on wide screens while keeping workflow stages linear. */
 @media (min-width: 1100px) {
   .rw-app #rom-weaver-container > * {
@@ -635,6 +658,34 @@ html:has(.rw-modal) {
   }
   .rw-app #rom-weaver-list-patch-stack > .card.patch:only-child {
     grid-column: 1 / -1;
+  }
+}
+/* The Apply page keeps the game and patches on the left and pins the output step
+   (filename, format, options and Apply) on the right, so it is in view as soon as
+   the files are in and stays in reach down a long patch list. The drop zone and
+   anything after the steps still span both columns. The left column is too narrow
+   to pair patch cards, so they stack again. */
+@media (min-width: 1200px) {
+  .rw-app #rom-weaver-container.apply-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+    column-gap: var(--sp-xl);
+    align-items: start;
+  }
+  .rw-app #rom-weaver-container.apply-split > * {
+    grid-column: 1 / -1;
+  }
+  .rw-app #rom-weaver-container.apply-split > :is(#rom-weaver-row-file-rom, #rom-weaver-row-patch-stack) {
+    grid-column: 1;
+  }
+  .rw-app #rom-weaver-container.apply-split > #rom-weaver-row-output-file-name {
+    position: sticky;
+    top: var(--sp-m);
+    grid-row: 2 / span 2;
+    grid-column: 2;
+  }
+  .rw-app #rom-weaver-container.apply-split #rom-weaver-list-patch-stack.patch-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

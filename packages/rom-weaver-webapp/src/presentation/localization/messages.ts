@@ -471,6 +471,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Replace the ROM or add patches",
   }),
   "ui.apply.add.romOrPatches": msg({ id: "ui.apply.add.romOrPatches", message: "Add the ROM or patches" }),
+  "ui.apply.reviewOutput": msg({ id: "ui.apply.reviewOutput", message: "Review output" }),
   "ui.apply.archive.info.apply": msg({
     id: "ui.apply.archive.info.apply",
     message: "The weave supplies instructions and verification data; rom-weaver still applies the patches.",
@@ -1325,7 +1326,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "Apply is blocked by a failed patch check. Fix the patch or ROM, or tick “Apply anyway” where it is offered.",
   }),
   "ui.output.cancelApply": msg({ id: "ui.output.cancelApply", message: "Cancel applying" }),
+  "ui.output.downloadAgain": msg({ id: "ui.output.downloadAgain", message: "Download again" }),
   "ui.output.downloadFile": msg({ id: "ui.output.downloadFile", message: "Download {name}" }),
+  "ui.output.downloadFileAgain": msg({ id: "ui.output.downloadFileAgain", message: "Download {name} again" }),
   "ui.output.patchedFormat": msg({ id: "ui.output.patchedFormat", message: "Patched {format}" }),
   "ui.output.savedSize": msg({ id: "ui.output.savedSize", message: "saved {size}" }),
   "ui.patch.actions": msg({ id: "ui.patch.actions", message: "Patch actions" }),
