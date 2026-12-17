@@ -351,6 +351,7 @@ const LITERAL_PREFIX_BONUS = 3;
 // among those, a heading naming it and then repeated use decide.
 const FLAG_SCORE = 6;
 const FLAG_LABEL_BONUS = 1;
+const FLAG_REFERENCE_BONUS = 1.5;
 const FLAG_REPEAT_BONUS = 0.25;
 const FLAG_REPEAT_LIMIT = 4;
 
@@ -453,8 +454,12 @@ const searchDocs = (routes, query, limit = 8) => {
         );
         if (literal.flag) {
           const repeats = countLiteral(literalText(entry), literal) - 1;
+          const inReference = route.slug === "docs/cli" ? FLAG_REFERENCE_BONUS : 0;
           score =
-            FLAG_SCORE + (inLabel ? FLAG_LABEL_BONUS : 0) + FLAG_REPEAT_BONUS * Math.min(repeats, FLAG_REPEAT_LIMIT);
+            FLAG_SCORE +
+            inReference +
+            (inLabel ? FLAG_LABEL_BONUS : 0) +
+            FLAG_REPEAT_BONUS * Math.min(repeats, FLAG_REPEAT_LIMIT);
         } else score += inLabel ? LITERAL_LABEL_BONUS : LITERAL_TEXT_BONUS;
       } else if (literalMatch) score += LITERAL_PREFIX_BONUS;
       matches.push({ entry, literalMatch, route, routeIndex, entryIndex, score });
