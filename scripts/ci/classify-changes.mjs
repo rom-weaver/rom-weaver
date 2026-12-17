@@ -300,7 +300,7 @@ export function ciWorkflowRegions(text) {
   return regions;
 }
 
-// A hook exports GIT_DIR and friends; with an explicit `cwd`, git must read that repository instead.
+// A git hook exports `GIT_DIR` and other `GIT_*` variables; with an explicit `cwd`, git must read that repository instead.
 const gitEnv = (cwd) =>
   cwd ? Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))) : process.env;
 
