@@ -442,6 +442,42 @@ const HEADLESS_AUDIO_CONTEXT_SCRIPT = `
         window.webkitAudioContext = RomWeaverBootCheckAudioContext;
       })();`;
 
+/**
+ * Copy the dolphin core's "[dolphin-perf]" speed lines into the page's console,
+ * which the app log records. The core prints them from its worker threads, and a
+ * worker's console never reaches the page. So each core worker starts through a
+ * small script that also posts those lines to a BroadcastChannel, and this frame
+ * repeats them on the parent page's console.
+ */
+const FORWARD_DOLPHIN_PERF_LINES = `
+      (() => {
+        const NativeWorker = window.Worker;
+        if (!NativeWorker || typeof BroadcastChannel !== "function") return;
+        const channelName = "rom-weaver-dolphin-perf-" + Math.random().toString(36).slice(2);
+        const workerHook = (name) => {
+          const channel = new BroadcastChannel(name);
+          const info = console.info;
+          console.info = function (...args) {
+            info.apply(console, args);
+            if (typeof args[0] === "string" && args[0].startsWith("[dolphin-perf]")) channel.postMessage(args[0]);
+          };
+        };
+        new BroadcastChannel(channelName).onmessage = (event) => {
+          try {
+            window.parent.console.info(event.data);
+          } catch {}
+        };
+        function RomWeaverWorker(url, options) {
+          const isCoreThread = options && typeof options.name === "string" && options.name.startsWith("em-pthread") && options.type !== "module";
+          if (!isCoreThread) return new NativeWorker(url, options);
+          const boot = "(" + workerHook + ")(" + JSON.stringify(channelName) + ");importScripts(" + JSON.stringify(String(url)) + ");";
+          return new NativeWorker(URL.createObjectURL(new Blob([boot], { type: "text/javascript" })), options);
+        }
+        RomWeaverWorker.prototype = NativeWorker.prototype;
+        Object.setPrototypeOf(RomWeaverWorker, NativeWorker);
+        window.Worker = RomWeaverWorker;
+      })();`;
+
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${PREPARE_EMULATORJS}</script>
@@ -452,6 +488,11 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${LABEL_MENU_BUTTONS}</script>`
     }
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${
+      core === "dolphin"
+        ? `
+    <script>${FORWARD_DOLPHIN_PERF_LINES}</script>`
+        : ""
+    }${
       options.headless
         ? ""
         : `

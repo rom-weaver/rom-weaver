@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, onTestFinished, test } from "vitest";
 import { server } from "vitest/browser";
 import { runEmulatorBootCheck } from "../../src/public/react/components/emulator-boot-check.ts";
 import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
@@ -42,6 +42,17 @@ test(
     const errors = [];
     const onError = (event) => errors.push(event.message);
     window.addEventListener("error", onError);
+    // The core prints its speed line from a worker thread. The player repeats it on this page's
+    // console, which the app log records.
+    const perfLines = [];
+    const nativeInfo = console.info;
+    console.info = (...args) => {
+      if (typeof args[0] === "string" && args[0].startsWith("[dolphin-perf]")) perfLines.push(args[0]);
+      nativeInfo.apply(console, args);
+    };
+    onTestFinished(() => {
+      console.info = nativeInfo;
+    });
     mountTestView();
     selectFileInputs(document.getElementById("emulator-test-file-input"), [new File([await readDol()], "gxtest.dol")]);
 
@@ -55,6 +66,8 @@ test(
     expect(player.EJS_dolphinBootFailure).toBeUndefined();
     expect(player.EJS_emulator.gameManager.FS.readdir("/home/web_user/retroarch/system/")).toContain("dolphin-emu");
     expect(errors).toEqual([]);
+    await expect.poll(() => perfLines.length, { timeout: 20_000 }).toBeGreaterThan(0);
+    expect(perfLines[0]).toMatch(/^\[dolphin-perf\] game speed \d+%/);
   },
   CASE_TIMEOUT_MS,
 );
