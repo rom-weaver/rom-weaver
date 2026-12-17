@@ -320,6 +320,15 @@
     flex: none;
   }
 }
+@media (max-width: 360px) {
+  .rw-app .support-prompt-actions {
+    flex-wrap: wrap;
+  }
+}
+/* Must follow .is-inline (and its media query) so a dismissed inline prompt collapses out of flow. */
+.rw-app .support-prompt.is-inline[hidden] {
+  display: none;
+}
 /* The star twinkles once after the card lands. */
 .rw-app .support-prompt.is-open .support-prompt-star svg {
   animation: support-star-twinkle 0.7s var(--ease) 0.45s both;

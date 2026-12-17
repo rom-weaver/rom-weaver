@@ -147,10 +147,11 @@ const SupportPrompt = ({
     setFinished(true);
     if (reason === "never") turnOffSupportPromptSetting();
   };
+  const inline = Boolean(slot?.isConnected);
   const card = (
     <aside
       aria-label={localizer.message("ui.support.promptLabel")}
-      className={join("support-prompt", slot && "is-inline", open && "is-open")}
+      className={join("support-prompt", inline && "is-inline", open && "is-open")}
       data-testid="rom-weaver-support-prompt"
       hidden={!open}
       inert={!open}
@@ -182,7 +183,7 @@ const SupportPrompt = ({
       <BannerDismissButton label={localizer.message("ui.common.dismiss")} onDismiss={close} />
     </aside>
   );
-  return slot?.isConnected ? createPortal(card, slot) : card;
+  return inline && slot ? createPortal(card, slot) : card;
 };
 
 export { SUPPORT_PROMPT_OFF_EVENT, SupportPrompt };
