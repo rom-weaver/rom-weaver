@@ -709,7 +709,73 @@ renames: Array<PlaylistRename>,
  */
 bundle: Array<PlaylistBundleFile>, };
 
-export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand } | { "type": "msu1", "args": Msu1Command } | { "type": "lpl", "args": LplCommand };
+export type BlankCopierHeader = "snes" | "pce";
+
+export type N64ByteOrderTarget = "z64" | "v64" | "n64";
+
+export type HeaderRemoveCommand = { input: string, output: string, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
+
+export type HeaderAddCommand = { input: string, output: string, from?: string, blank?: BlankCopierHeader, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
+
+export type N64ByteOrderCommand = { input: string, output: string, to: N64ByteOrderTarget, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
+
+export type RepairChecksumCommand = { input: string, output: string, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
+
+export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand } | { "type": "msu1", "args": Msu1Command } | { "type": "lpl", "args": LplCommand } | { "type": "header-remove", "args": HeaderRemoveCommand } | { "type": "header-add", "args": HeaderAddCommand } | { "type": "n64-byte-order", "args": N64ByteOrderCommand } | { "type": "repair-checksum", "args": RepairChecksumCommand };
+
+export type RomInfoCommand = { input: string, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, };
+
+export type RomCommands = { "type": "info", "args": RomInfoCommand };
+
+export type RomRemovableHeader = {
+/**
+ * Stable id: `ines`, `fwnes`, `a78`, `lnx`, `snes-copier`, `game-doctor` or `pce-copier`.
+ */
+kind: string, bytes: number,
+/**
+ * Whether `patch apply --output-header auto` keeps this header on its output.
+ */
+kept_by_default: boolean,
+/**
+ * An SNES copier header that carries NSRT dump metadata.
+ */
+nsrt: boolean, };
+
+export type RomHeaderChecksum = {
+/**
+ * The value stored in the header, as hex.
+ */
+stored: string,
+/**
+ * The value the ROM's bytes give, as hex. Missing when it could not be computed.
+ */
+expected?: string, valid: boolean, };
+
+export type RomHeaderField = { name: string, value: string, };
+
+export type RomHeaderInfo = {
+/**
+ * Stable system id: `nes`, `fds`, `snes`, `game-boy`, `game-boy-color`, `gba`, `n64`, `nds`,
+ * `mega-drive`, `master-system`, `game-gear`, `atari-7800`, `atari-lynx`,
+ * `neo-geo-pocket`, `neo-geo-pocket-color` or `virtual-boy`.
+ */
+system: string, system_name: string,
+/**
+ * Where the internal header starts in the file.
+ */
+header_offset: number, removable_header?: RomRemovableHeader, title?: string, game_code?: string, maker?: string, region?: string, version?: string,
+/**
+ * The mapper, map mode, or cartridge hardware.
+ */
+cartridge_type?: string, save_type?: string,
+/**
+ * The ROM size the header declares.
+ */
+rom_size_bytes?: number, save_size_bytes?: number,
+/**
+ * N64 only: the byte order the file is stored in (`big-endian` is `.z64`).
+ */
+byte_order?: N64ByteOrder, checksum?: RomHeaderChecksum, fields?: Array<RomHeaderField>, };
 
 export type SaveGameFile = {
 /**
@@ -1099,7 +1165,7 @@ bundle_create?: WeaveCreateResult & BundleCreateResult,
  */
 weave_create?: WeaveCreateResult & BundleCreateResult, };
 
-export type Commands = { "type": "probe", "args": ProbeCommand } | { "type": "extract", "args": ExtractCommand } | { "type": "checksum", "args": ChecksumCommand } | { "type": "identify", "args": IdentifyCommand } | { "type": "ingest", "args": IngestCommand } | { "type": "playlist", "args": PlaylistCommand } | { "type": "cheat", "args": CheatCommand } | { "type": "compress", "args": CompressCommand } | { "type": "trim", "args": TrimCommand } | { "type": "patch", "args": PatchCommands } | { "type": "weave", "args": WeaveCommands } | { "type": "save", "args": SaveCommands } | { "type": "tools", "args": ToolsCommands } | { "type": "plan-extract-batch", "args": PlanExtractBatchCommand } | { type: "bundle"; args: BundleCommands };
+export type Commands = { "type": "probe", "args": ProbeCommand } | { "type": "extract", "args": ExtractCommand } | { "type": "checksum", "args": ChecksumCommand } | { "type": "identify", "args": IdentifyCommand } | { "type": "ingest", "args": IngestCommand } | { "type": "playlist", "args": PlaylistCommand } | { "type": "cheat", "args": CheatCommand } | { "type": "compress", "args": CompressCommand } | { "type": "trim", "args": TrimCommand } | { "type": "patch", "args": PatchCommands } | { "type": "weave", "args": WeaveCommands } | { "type": "save", "args": SaveCommands } | { "type": "rom", "args": RomCommands } | { "type": "tools", "args": ToolsCommands } | { "type": "plan-extract-batch", "args": PlanExtractBatchCommand } | { type: "bundle"; args: BundleCommands };
 
 export type RomWeaverRunOutputOptions = { json?: boolean, progress?: boolean, log_level?: LogLevel, dep_trace?: boolean, interactive_selection_enabled?: boolean,
 /**

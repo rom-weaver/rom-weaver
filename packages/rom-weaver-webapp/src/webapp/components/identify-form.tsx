@@ -34,6 +34,7 @@ import type { CheatRomIdentity } from "../../lib/cheats/index.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { IdentifyCheatInspection } from "./identify-cheat-inspection.tsx";
 import { IdentifyLplJob } from "./identify-lpl-job.tsx";
+import { IdentifyRomHeaderJob } from "./identify-rom-header-job.tsx";
 
 type IdentifyEntry = {
   busy: boolean;
@@ -506,6 +507,7 @@ const IdentifyForm = ({
                   </Notice>
                 ) : null,
               )}
+              <IdentifyRomHeaderJob files={entries} />
               <IdentifyLplJob files={entries} />
             </>
           }

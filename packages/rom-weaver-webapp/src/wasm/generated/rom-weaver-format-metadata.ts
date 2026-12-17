@@ -2577,8 +2577,13 @@ export const ROM_WEAVER_THREADED_COMMANDS = [
   "patch/create",
   "patch/validate",
   "playlist",
+  "rom/info",
+  "tools/header-add",
+  "tools/header-remove",
   "tools/lpl",
+  "tools/n64-byte-order",
   "tools/ppf-undo",
+  "tools/repair-checksum",
   "trim",
   "weave/create",
   "weave/parse"

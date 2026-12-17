@@ -75,6 +75,26 @@ impl CliApp {
             Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
             Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
             Commands::Tools(ToolsCommands::Lpl(args)) => Some(self.plan_lpl_dry_run(args)),
+            Commands::Rom(RomCommands::Info(args)) => Some(self.plan_read_only_input(
+                Self::command_name(command),
+                OperationFamily::Command,
+                &args.input,
+            )),
+            Commands::Tools(ToolsCommands::HeaderRemove(args)) => {
+                Some(self.plan_header_tool_dry_run(command, &args.input, None, &args.output))
+            }
+            Commands::Tools(ToolsCommands::HeaderAdd(args)) => Some(self.plan_header_tool_dry_run(
+                command,
+                &args.input,
+                args.from.as_deref(),
+                &args.output,
+            )),
+            Commands::Tools(ToolsCommands::N64ByteOrder(args)) => {
+                Some(self.plan_header_tool_dry_run(command, &args.input, None, &args.output))
+            }
+            Commands::Tools(ToolsCommands::RepairChecksum(args)) => {
+                Some(self.plan_header_tool_dry_run(command, &args.input, None, &args.output))
+            }
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
@@ -630,6 +650,41 @@ impl CliApp {
             download.into_iter().collect(),
             vec![
                 "database contents and remote Redump data are not inspected during dry run"
+                    .to_string(),
+            ],
+        )
+    }
+
+    /// Plans a `tools header-*`, `n64-byte-order` or `repair-checksum` run: the inputs must be
+    /// readable and the output must not be one of them. The header itself is not read.
+    fn plan_header_tool_dry_run(
+        &self,
+        command: &Commands,
+        input: &Path,
+        extra: Option<&Path>,
+        output: &Path,
+    ) -> AppRunOutcome {
+        let command = Self::command_name(command);
+        for path in std::iter::once(input).chain(extra) {
+            if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Command, path)
+            {
+                return outcome;
+            }
+            if crate::path_access::paths_refer_to_same_file(path, output) {
+                return self.plan_failed(
+                    command,
+                    OperationFamily::Command,
+                    "--output and an input resolve to the same file; choose a different --output path",
+                );
+            }
+        }
+        self.plan_succeeded(
+            command,
+            OperationFamily::Command,
+            &format!("dry run: would write `{}`; nothing written", output.display()),
+            vec![output.display().to_string()],
+            vec![
+                "archive members, the ROM header, and destination access are not validated during dry run"
                     .to_string(),
             ],
         )

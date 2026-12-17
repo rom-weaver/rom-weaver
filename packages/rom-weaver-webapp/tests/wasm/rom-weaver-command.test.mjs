@@ -26,6 +26,7 @@ describe("rom-weaver command boundary helpers", () => {
       "patch",
       "weave",
       "save",
+      "rom",
       "tools",
       "plan-extract-batch",
       "bundle",

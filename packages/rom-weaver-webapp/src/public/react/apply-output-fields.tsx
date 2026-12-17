@@ -555,14 +555,20 @@ export const SecondaryOutputJob = ({
   hash,
   id,
   label,
+  onOpen,
 }: {
   children: ReactNode;
   hash?: string;
   id: string;
   label: string;
+  /** Called when the drawer opens, so a job can start its work then. */
+  onOpen?: () => void;
 }) => {
   const localizer = useUiLocalizer();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (open) onOpen?.();
+  }, [onOpen, open]);
   const headingRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (typeof window === "undefined" || !hash) return;

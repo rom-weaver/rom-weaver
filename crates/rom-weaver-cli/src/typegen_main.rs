@@ -1,23 +1,26 @@
 use std::{collections::BTreeMap, env, fs, path::Path};
 
 use rom_weaver_app::{
-    BUNDLE_BASE_FILE_NAME, CheatCommand, CheatCommandResult, CheatKind, CheatPatchSnapshot,
-    CheatRecord, CheatResolution, CheatSystem, CheatTarget, CheatWrite, CheatWriteConflict,
-    ChecksumCommand, ClassifiedCheatRecord, CommandResultDetails, Commands, CompressCommand,
-    CompressionLevelProfile, ExtractCommand, ExtractStepDetails, ExtractedFileEntry, FilterKind,
-    IdentifyCommand, IdentifyComponent, IdentifyDatabaseCommands, IdentifyDatabaseDirCommand,
+    BUNDLE_BASE_FILE_NAME, BlankCopierHeader, CheatCommand, CheatCommandResult, CheatKind,
+    CheatPatchSnapshot, CheatRecord, CheatResolution, CheatSystem, CheatTarget, CheatWrite,
+    CheatWriteConflict, ChecksumCommand, ClassifiedCheatRecord, CommandResultDetails, Commands,
+    CompressCommand, CompressionLevelProfile, ExtractCommand, ExtractStepDetails,
+    ExtractedFileEntry, FilterKind, HeaderAddCommand, HeaderRemoveCommand, IdentifyCommand,
+    IdentifyComponent, IdentifyDatabaseCommands, IdentifyDatabaseDirCommand,
     IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand, IdentifyDatabaseInfo,
     IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
     IdentifyEvidence, IdentifyLookupResult, IdentifyMedia, IdentifyProvenance, IdentifyResult,
     IdentifyStatus, IdentifySubcommands, IdentifyTitleMatch, IdentifyTitleSearchMatch,
     IdentifyTitleSearchResult, IngestCommand, IngestKind, IngestResult, IngestRomAsset, LogLevel,
     LplCommand, Msu1Command, Msu1PackPlan, Msu1PlannedFile, Msu1TrackProblem, N64ByteOrder,
-    OutputEnforceableEntry, PatchApplyCommand, PatchApplyHeaderMode, PatchApplyOutputHeaderMode,
-    PatchBasisMode, PatchBasisSource, PatchCommands, PatchCreateCommand, PatchDescriptor,
-    PatchInputBasis, PatchInputMatch, PatchInputVerdict, PatchN64ByteOrderMode, PatchPlanVerdict,
-    PatchValidateCommand, PatchValidationPlan, PlanExtractBatchCommand, PlaylistBundleFile,
-    PlaylistCommand, PlaylistDryRunPlan, PlaylistLayout, PlaylistPlannedDisc, PlaylistRename,
-    PpfUndoCommand, ProbeCommand, RetroArchPlaylist, RetroArchPlaylistItem,
+    N64ByteOrderCommand, N64ByteOrderTarget, OutputEnforceableEntry, PatchApplyCommand,
+    PatchApplyHeaderMode, PatchApplyOutputHeaderMode, PatchBasisMode, PatchBasisSource,
+    PatchCommands, PatchCreateCommand, PatchDescriptor, PatchInputBasis, PatchInputMatch,
+    PatchInputVerdict, PatchN64ByteOrderMode, PatchPlanVerdict, PatchValidateCommand,
+    PatchValidationPlan, PlanExtractBatchCommand, PlaylistBundleFile, PlaylistCommand,
+    PlaylistDryRunPlan, PlaylistLayout, PlaylistPlannedDisc, PlaylistRename, PpfUndoCommand,
+    ProbeCommand, RepairChecksumCommand, RetroArchPlaylist, RetroArchPlaylistItem, RomCommands,
+    RomHeaderChecksum, RomHeaderField, RomHeaderInfo, RomInfoCommand, RomRemovableHeader,
     RomWeaverRunOutputOptions, RomWeaverRunRequest, RomWeaverWeave, SaveCommands,
     SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
     SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, ToolsCommands, TrimCommand,
@@ -279,7 +282,19 @@ fn render_types() -> String {
         export_decl::<PlaylistBundleFile>(&config),
         export_decl::<PlaylistPlannedDisc>(&config),
         export_decl::<PlaylistDryRunPlan>(&config),
+        export_decl::<BlankCopierHeader>(&config),
+        export_decl::<N64ByteOrderTarget>(&config),
+        export_decl::<HeaderRemoveCommand>(&config),
+        export_decl::<HeaderAddCommand>(&config),
+        export_decl::<N64ByteOrderCommand>(&config),
+        export_decl::<RepairChecksumCommand>(&config),
         export_decl::<ToolsCommands>(&config),
+        export_decl::<RomInfoCommand>(&config),
+        export_decl::<RomCommands>(&config),
+        export_decl::<RomRemovableHeader>(&config),
+        export_decl::<RomHeaderChecksum>(&config),
+        export_decl::<RomHeaderField>(&config),
+        export_decl::<RomHeaderInfo>(&config),
         export_decl::<SaveGameFile>(&config),
         export_decl::<SaveGameVariant>(&config),
         export_decl::<SaveGameIdentity>(&config),
@@ -451,6 +466,7 @@ fn render_command_types() -> String {
         render_command_discriminant::<WeaveCommands>(&config, "Bundle", "bundle command"),
         render_command_discriminant::<SaveCommands>(&config, "Save", "save command"),
         render_command_discriminant::<ToolsCommands>(&config, "Tools", "tools command"),
+        render_command_discriminant::<RomCommands>(&config, "Rom", "rom command"),
     ];
     format!(
         "{COMMAND_TYPES_HEADER}{}\n\n{}\n",
@@ -822,11 +838,12 @@ fn threaded_commands_value() -> Value {
     }
     let config = ts_rs::Config::default();
     let root = cli_command();
-    let nested: [(&str, Vec<String>); 4] = [
+    let nested: [(&str, Vec<String>); 5] = [
         ("patch", tagged_enum_type_literals::<PatchCommands>(&config)),
         ("weave", tagged_enum_type_literals::<WeaveCommands>(&config)),
         ("tools", tagged_enum_type_literals::<ToolsCommands>(&config)),
         ("save", tagged_enum_type_literals::<SaveCommands>(&config)),
+        ("rom", tagged_enum_type_literals::<RomCommands>(&config)),
     ];
     let mut paths = Vec::new();
     for name in tagged_enum_type_literals::<Commands>(&config) {

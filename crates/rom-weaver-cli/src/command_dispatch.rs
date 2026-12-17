@@ -88,6 +88,7 @@ impl CliApp {
                 self.run_save(SaveCommands::Create(args))
             }
             Commands::Save(command) => self.run_save(command),
+            Commands::Rom(command) => self.run_rom(command),
             Commands::Tools(command) => self.run_tools(command),
             Commands::PlanExtractBatch(args) => self.run_plan_extract_batch(args),
         }
@@ -121,6 +122,11 @@ impl CliApp {
             Commands::Tools(ToolsCommands::PpfUndo(_)) => "tools-ppf-undo",
             Commands::Tools(ToolsCommands::Msu1(_)) => "tools-msu1",
             Commands::Tools(ToolsCommands::Lpl(_)) => "tools-lpl",
+            Commands::Rom(RomCommands::Info(_)) => "rom-info",
+            Commands::Tools(ToolsCommands::HeaderRemove(_)) => "tools-header-remove",
+            Commands::Tools(ToolsCommands::HeaderAdd(_)) => "tools-header-add",
+            Commands::Tools(ToolsCommands::N64ByteOrder(_)) => "tools-n64-byte-order",
+            Commands::Tools(ToolsCommands::RepairChecksum(_)) => "tools-repair-checksum",
             Commands::PlanExtractBatch(_) => "plan-extract-batch",
         }
     }
