@@ -564,6 +564,56 @@ source = "/play-rom.md"
 destination = "/rom-emulator.md"
 kind = 301
 
+[[advanced.redirects]]
+source = "/emulate"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulate/"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulate.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulate/index.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulate.md"
+destination = "/rom-emulator.md"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulator"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulator/"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulator.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulator/index.html"
+destination = "/rom-emulator"
+kind = 301
+
+[[advanced.redirects]]
+source = "/emulator.md"
+destination = "/rom-emulator.md"
+kind = 301
+
 # Cross-origin isolation - required for SharedArrayBuffer (wasm threads).
 # Applied to every response so it survives a TLS-terminating reverse proxy.
 [[advanced.headers]]

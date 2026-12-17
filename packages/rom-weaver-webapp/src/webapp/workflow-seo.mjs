@@ -175,6 +175,8 @@ const LEGACY_WORKFLOW_ROUTES = {
   "test-rom": "rom-emulator",
   play: "rom-emulator",
   "play-rom": "rom-emulator",
+  emulate: "rom-emulator",
+  emulator: "rom-emulator",
 };
 
 export {

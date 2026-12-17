@@ -415,6 +415,8 @@ for (const [legacy, canonical] of [
   ["test-rom", "rom-emulator"],
   ["play", "rom-emulator"],
   ["play-rom", "rom-emulator"],
+  ["emulate", "rom-emulator"],
+  ["emulator", "rom-emulator"],
 ]) {
   for (const suffix of ["", "/", ".html", "/index.html", ".md"]) {
     const destination = `/${canonical}${suffix === ".md" ? ".md" : ""}`;
@@ -878,6 +880,8 @@ for (const [legacy, canonical] of Object.entries({
   "test-rom": "rom-emulator",
   play: "rom-emulator",
   "play-rom": "rom-emulator",
+  emulate: "rom-emulator",
+  emulator: "rom-emulator",
   apply: "apply-rom-patches",
   "apply-patch": "apply-rom-patches",
   bundle: "weave-rom-patches",

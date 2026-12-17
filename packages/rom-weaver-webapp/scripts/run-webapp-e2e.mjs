@@ -544,6 +544,8 @@ const LEGACY_ROUTE_REDIRECTS = [
   ["test-rom", "rom-emulator"],
   ["play", "rom-emulator"],
   ["play-rom", "rom-emulator"],
+  ["emulate", "rom-emulator"],
+  ["emulator", "rom-emulator"],
 ];
 const LINK_AUDIT_PAGE_CONCURRENCY = 6;
 

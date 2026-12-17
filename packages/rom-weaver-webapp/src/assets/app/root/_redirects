@@ -144,3 +144,13 @@
 /play-rom.html /rom-emulator 301
 /play-rom/index.html /rom-emulator 301
 /play-rom.md /rom-emulator.md 301
+/emulate /rom-emulator 301
+/emulate/ /rom-emulator 301
+/emulate.html /rom-emulator 301
+/emulate/index.html /rom-emulator 301
+/emulate.md /rom-emulator.md 301
+/emulator /rom-emulator 301
+/emulator/ /rom-emulator 301
+/emulator.html /rom-emulator 301
+/emulator/index.html /rom-emulator 301
+/emulator.md /rom-emulator.md 301

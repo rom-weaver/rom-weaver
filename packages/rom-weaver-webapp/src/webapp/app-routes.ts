@@ -36,6 +36,8 @@ const ROUTE_SLUG_TO_VIEW: Record<string, WebappView> = {
   "rom-emulator": "test",
   "play-rom": "test",
   play: "test",
+  emulate: "test",
+  emulator: "test",
   "apply-cheats": "patcher",
   "create-rom-cheat-patch": "creator",
   "create-rom-patch": "creator",

@@ -191,6 +191,8 @@ const routes = {
   "test-rom": "rom-emulator",
   play: "rom-emulator",
   "play-rom": "rom-emulator",
+  emulate: "rom-emulator",
+  emulator: "rom-emulator",
 
   apply: "apply-rom-patches",
   "apply-patch": "apply-rom-patches",
