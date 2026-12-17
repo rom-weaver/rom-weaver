@@ -121,6 +121,38 @@
     content: none;
   }
 }
+/* "Download again" leads with the action, so the format and size sit on the line under it at
+   every width; wrapping them beside the longer label would start a row with the separator. */
+.rw-app .download-btn:has(> .dl-action) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px var(--sp-m);
+  justify-items: start;
+  text-align: start;
+}
+.rw-app .download-btn:has(> .dl-action) > svg {
+  grid-row: 1 / 3;
+}
+.rw-app .download-btn .dl-action {
+  grid-area: 1 / 2;
+}
+.rw-app .download-btn:has(> .dl-action) .dl-total {
+  grid-area: 1 / 3;
+  justify-self: end;
+  margin-inline-start: 0;
+}
+.rw-app .download-btn:has(> .dl-action) :is(.dl-size, .dl-delta) {
+  grid-area: 2 / 2 / auto / 4;
+}
+.rw-app .download-btn:has(> .dl-action) .dl-delta + .dl-size {
+  grid-row: 3;
+}
+.rw-app .download-btn:has(> .dl-action):has(> .dl-delta):has(> .dl-size) > svg {
+  grid-row: 1 / 4;
+}
+.rw-app .download-btn:has(> .dl-action) :is(.dl-size, .dl-delta)::before {
+  content: none;
+}
 .rw-app .step-meta .rb {
   gap: var(--sp-xs);
 }
