@@ -3811,7 +3811,7 @@ msgstr "layout differs"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.exit"
-msgstr "Leave the guide"
+msgstr "Exit guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

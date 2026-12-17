@@ -33,6 +33,7 @@ const TutorialSection = ({ children, id, label }: { children?: ReactNode; id: st
       </div>
       <button
         aria-expanded={menuOpen}
+        aria-haspopup="menu"
         className="patch-menu-btn"
         onClick={() => setMenuOpen((current) => !current)}
         type="button"
@@ -208,7 +209,7 @@ it("removes the guide query when the tutorial ends", () => {
     </div>,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Leave the guide" }));
+  fireEvent.click(screen.getByRole("button", { name: "Exit guide" }));
   expect(window.location.search).toBe("");
   expect(onClose).toHaveBeenCalledOnce();
 });
@@ -473,6 +474,57 @@ describe("sample tutorial", () => {
     guide.focus();
     fireEvent.keyDown(guide, { bubbles: true, key: "Escape" });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("closes on Escape from a control in the highlighted row once nothing there is open", async () => {
+    const onClose = vi.fn();
+    renderGuidedWorkbench({ onClose });
+
+    const target = document.querySelector("#tutorial-first") as HTMLElement;
+    const menu = target.querySelector(".patch-menu-btn") as HTMLButtonElement;
+    await waitFor(() => expect(menu.getAttribute("aria-expanded")).toBe("true"));
+    fireEvent.click(menu);
+    await waitFor(() => expect(menu.getAttribute("aria-expanded")).toBe("false"));
+
+    const drawer = target.querySelector(".cks-head") as HTMLButtonElement;
+    fireEvent.click(drawer);
+    expect(drawer.getAttribute("aria-expanded")).toBe("true");
+    drawer.focus();
+    fireEvent.keyDown(drawer, { bubbles: true, key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("leaves Escape to a text field in the highlighted row", async () => {
+    const onClose = vi.fn();
+    renderGuidedWorkbench({ onClose });
+
+    const target = document.querySelector("#tutorial-first") as HTMLElement;
+    await waitFor(() => expect(target.classList.contains("sample-tutorial-target")).toBe(true));
+    const field = document.createElement("input");
+    field.type = "text";
+    target.append(field);
+    field.focus();
+    fireEvent.keyDown(field, { bubbles: true, key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    field.remove();
+  });
+
+  it("does not leave when Escape shuts a row menu during the same keypress", async () => {
+    const onClose = vi.fn();
+    renderGuidedWorkbench({ onClose });
+
+    const target = document.querySelector("#tutorial-first") as HTMLElement;
+    const menu = target.querySelector(".patch-menu-btn") as HTMLButtonElement;
+    await waitFor(() => expect(menu.getAttribute("aria-expanded")).toBe("true"));
+    // The real menu closes itself on Escape before the event reaches window.
+    const shut = (event: KeyboardEvent) => {
+      if (event.key === "Escape") menu.setAttribute("aria-expanded", "false");
+    };
+    menu.addEventListener("keydown", shut);
+    menu.focus();
+    fireEvent.keyDown(menu, { bubbles: true, key: "Escape" });
+    menu.removeEventListener("keydown", shut);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("anchors the card under its row on desktop", async () => {

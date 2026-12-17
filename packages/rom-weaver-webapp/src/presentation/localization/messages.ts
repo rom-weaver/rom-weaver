@@ -1423,7 +1423,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tutorial.reenable": msg({ id: "ui.tutorial.reenable", message: "Turn them back on in Settings" }),
   "ui.tutorial.done": msg({ id: "ui.tutorial.done", message: "Done" }),
   "ui.tutorial.endHint": msg({ id: "ui.tutorial.endHint", message: "Esc or ✕ leaves the guide." }),
-  "ui.tutorial.exit": msg({ id: "ui.tutorial.exit", message: "Leave the guide" }),
+  "ui.tutorial.exit": msg({ id: "ui.tutorial.exit", message: "Exit guide" }),
   "ui.tutorial.instructions": msg({ id: "ui.tutorial.instructions", message: "Practice run steps" }),
   "ui.tutorial.less": msg({ id: "ui.tutorial.less", message: "Less" }),
   "ui.tutorial.more": msg({ id: "ui.tutorial.more", message: "More" }),

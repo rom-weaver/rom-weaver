@@ -348,6 +348,39 @@ const TutorialInputDemo = () => {
   );
 };
 
+/** Fields where Escape edits or cancels input rather than leaving anything. */
+const TEXT_ENTRY_SELECTOR = [
+  'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])',
+  "select",
+  "textarea",
+  '[contenteditable]:not([contenteditable="false"])',
+].join(", ");
+/** Open popups that close on Escape themselves: menus, listboxes and dialogs.
+    A plain disclosure such as a drawer head is not one - Escape never shuts it.
+    Closed menus here carry `hidden`, which the check below skips. */
+const ESCAPE_OWNER_SELECTOR = [
+  '[aria-haspopup]:not([aria-haspopup="false"])[aria-expanded="true"]',
+  '[role="menu"]',
+  '[role="listbox"]',
+  "dialog[open]",
+  "details.patch-menu[open]",
+].join(", ");
+
+/**
+ * Whether Escape from `active` should leave the guide: it sits in the row or
+ * lifted control the step highlights, it is not a text field, and nothing on
+ * the page is open that Escape ought to close first. Without this, a reader who
+ * pressed a button in the row the guide pointed them to found Escape dead.
+ */
+const escapeLeavesFromRow = (active: Element | null) => {
+  if (!active?.closest(".sample-tutorial-target, .sample-tutorial-lift")) return false;
+  if (active.matches(TEXT_ENTRY_SELECTOR)) return false;
+  for (const owner of document.querySelectorAll(ESCAPE_OWNER_SELECTOR)) {
+    if (!owner.closest("[hidden], .sample-tutorial-dialog")) return false;
+  }
+  return true;
+};
+
 const bindFinalCta = (cta: HTMLElement | null, final: boolean, onEnd: () => void) => {
   if (!(cta && final)) return null;
   cta.addEventListener("click", onEnd);
@@ -878,18 +911,31 @@ const SampleTutorial = ({
   }, [advanceFrom, beginMove, error, live, stepIndex, stepLocked]);
 
   useEffect(() => {
+    // Read before the page's own handlers run: a menu's Escape handler shuts it
+    // during the same keypress, and a check made afterwards would see no open
+    // menu and leave the guide too, on the press meant only for the menu.
+    let leavesFromRow = false;
+    const noteRowEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") leavesFromRow = escapeLeavesFromRow(document.activeElement);
+    };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       // Escape belongs to whatever the user is inside: menus, popovers, and the
       // inline reorder editor all own it, and the guide opens some of them
-      // itself. Only claim it while the guide holds focus (or nothing does).
+      // itself. Claim it while the guide holds focus (or nothing does), and
+      // from the highlighted row the step asks the reader to use, as long as
+      // nothing there is open or being typed into.
       const active = document.activeElement;
       const idle = !active || active === document.body;
-      if (!(idle || dialogRef.current?.contains(active))) return;
+      if (!(idle || dialogRef.current?.contains(active) || leavesFromRow)) return;
       onClose();
     };
+    window.addEventListener("keydown", noteRowEscape, true);
     window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("keydown", noteRowEscape, true);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
   }, [onClose]);
 
   useEffect(() => {
@@ -1265,10 +1311,13 @@ const SampleTutorial = ({
         role="dialog"
         tabIndex={-1}
       >
+        {/* Filled and bordered so leaving reads as a control on every step, not
+            an easy-to-miss corner glyph. */}
         <button
           aria-label={localizer.message("ui.tutorial.exit")}
           className="sample-tutorial-exit"
           onClick={endGuide}
+          title={localizer.message("ui.tutorial.exit")}
           type="button"
         >
           <X aria-hidden="true" />

@@ -1080,40 +1080,52 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
     var(--overlay-shadow);
   animation: sample-tutorial-dialog-in 0.22s var(--ease) both;
 }
+/* Leaving is offered on every step as a filled, bordered close button in the
+   card's top corner, level with the step kicker. It looks 36px square; the
+   ::before pad brings the touch target to 44px without growing the card. */
 .rw-app .sample-tutorial-exit {
   position: absolute;
-  top: var(--sp-s);
-  right: var(--sp-s);
+  top: var(--sp-l);
+  right: var(--sp-l);
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  color: var(--ink-3);
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--ink-2);
   cursor: pointer;
-  background: transparent;
-  border: 1px solid transparent;
+  background: var(--well);
+  border: 1px solid var(--seam-strong);
   border-radius: var(--r-s);
+  transition:
+    color 0.18s,
+    border-color 0.18s;
+}
+.rw-app .sample-tutorial-exit::before {
+  position: absolute;
+  inset: -5px;
+  content: "";
 }
 @media (hover: hover) {
   .rw-app .sample-tutorial-exit:hover {
     color: var(--ink);
-    background: var(--well);
-    border-color: var(--seam-strong);
+    border-color: var(--ink-4);
   }
 }
 .rw-app .sample-tutorial-exit:active {
   color: var(--ink);
-  background: var(--well);
-  border-color: var(--seam-strong);
+  border-color: var(--ink-4);
 }
 .rw-app .sample-tutorial-exit:focus-visible {
   color: var(--ink);
-  border-color: var(--thread);
+  outline: 2px solid var(--thread);
+  outline-offset: 2px;
 }
 .rw-app .sample-tutorial-exit svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.25;
 }
 .rw-app .sample-tutorial-dialog[data-placement="top"] {
   top: max(18px, env(safe-area-inset-top));
@@ -1147,15 +1159,14 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   grid-column: 2;
 }
 .rw-app .sample-tutorial-kicker-row {
-  /* The ✕ sits in the corner this row and the title share, so the card needs
-     no strip of padding above them. */
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-xs) var(--sp-m);
   align-items: center;
-  /* The ✕ sits in the corner this row and the title share, so the card needs
-     no strip of padding above them. */
-  padding-inline-end: 32px;
+  /* The close button shares this row's band: the row is at least as tall as
+     the button, so the title starts below it, and leaves room for it at the end. */
+  min-height: 36px;
+  padding-inline-end: 48px;
   margin-block-end: var(--sp-xs);
 }
 .rw-app .sample-tutorial-pips {
@@ -1481,8 +1492,11 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   .rw-app .sample-tutorial-copy-area {
     grid-column: 1;
   }
+  .rw-app .sample-tutorial-exit {
+    top: var(--sp-m);
+    right: var(--sp-m);
+  }
   .rw-app .sample-tutorial-copy h2 {
-    padding-inline-end: 32px;
     font-size: 1rem;
   }
   .rw-app .sample-tutorial-copy p {

@@ -3811,7 +3811,7 @@ msgstr "Layout weicht ab"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.exit"
-msgstr "Anleitung verlassen"
+msgstr "Anleitung beenden"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

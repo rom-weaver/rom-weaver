@@ -598,7 +598,7 @@ describe("EmulatorTestView", () => {
     render(withSettings(<EmulatorTestView />));
     fireEvent.click(screen.getByRole("button", { name: /Play a practice ROM/ }));
     fireEvent.click(screen.getByRole("link", { name: "Start a practice run" }));
-    fireEvent.click(screen.getByRole("button", { name: "Leave the guide" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exit guide" }));
     fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
       target: { files: [new File(["local"], "local.nes")] },
     });
