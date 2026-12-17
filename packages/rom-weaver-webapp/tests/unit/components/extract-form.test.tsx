@@ -327,15 +327,15 @@ describe("ExtractForm", () => {
     expect(archive.saveAs).toHaveBeenCalledTimes(4);
   });
 
-  it("reports a staged file as ready from the moment it is added until the form is removed", async () => {
+  it("reports running while extracting, done once outputs appear, and idle when removed", async () => {
     runtime.extract.mockResolvedValue({ outputs: [output("game.sfc"), output("docs/readme.txt")] });
     const view = render(<ExtractForm />);
     expect(getWorkbenchActivity().state).toBe("idle");
 
     addFile(new File(["zip"], "game.zip"));
-    expect(getWorkbenchActivity().state).toBe("ready");
+    expect(getWorkbenchActivity().state).toBe("running");
     expect(await screen.findByText("docs › readme.txt")).toBeTruthy();
-    expect(getWorkbenchActivity().state).toBe("ready");
+    expect(getWorkbenchActivity().state).toBe("done");
 
     view.unmount();
     expect(getWorkbenchActivity().state).toBe("idle");
