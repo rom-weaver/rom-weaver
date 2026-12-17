@@ -20,6 +20,7 @@ import {
 } from "../../../src/public/react/emulator-session-store.ts";
 import type { EmulatorSessionEntry } from "../../../src/public/react/emulator-session-store.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+import { clearEmulatorSavePreview, PS2_MEMORY_CARD_ID } from "../../../src/storage/browser/emulator-saves.ts";
 import { navigatorWith } from "../navigator-test-utils.ts";
 
 const emulatorAudioMocks = vi.hoisted(() => ({
@@ -182,6 +183,44 @@ describe("EmulatorTestView", () => {
     );
     act(() => releaseLargeEntries());
     expect(getEmulatorSessionState().entries).toEqual([]);
+  });
+
+  it("boots a PS2 disc with a .ps2 card dropped with it or onto it, instead of holding the card for a later ROM", async () => {
+    const { createObjectUrl } = stubObjectUrls();
+    // PCSX2's .ps2 file: 16,384 pages of 528 bytes.
+    const cardBytes = 16_384 * 528;
+    let cards = 0;
+    createObjectUrl.mockImplementation((blob: Blob) => {
+      if (blob.size !== cardBytes) return "blob:disc";
+      cards += 1;
+      return `blob:card-${cards}`;
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+    loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
+      blob,
+      checksum: "b".repeat(40),
+      fileName,
+      platform: "Sony PlayStation 2",
+    }));
+    const card = new File([new Uint8Array(cardBytes).fill(1)], "Memory Card 1.ps2");
+
+    const frameQuery = async () => {
+      const frame = await screen.findByTitle("TabStationToo test for game.chd");
+      return new NativeURL(frame.getAttribute("src") ?? "", "https://app.test/").searchParams;
+    };
+
+    const view = render(
+      withSettings(<EmulatorTestView pageDrop={{ files: [new File(["disc"], "game.chd"), card], id: 1 }} />),
+    );
+
+    expect((await frameQuery()).get("disc")).toBe("blob:disc");
+    expect((await frameQuery()).get("card")).toBe("blob:card-1");
+    // A card dropped alone restarts the running PS2 game with it.
+    view.rerender(withSettings(<EmulatorTestView pageDrop={{ files: [card], id: 2 }} />));
+    await waitFor(async () => expect((await frameQuery()).get("card")).toBe("blob:card-2"));
+    expect(pendingSaveMocks.stagePendingTestSave).not.toHaveBeenCalled();
+    clearEmulatorSavePreview(PS2_MEMORY_CARD_ID);
   });
 
   it("opens a matching uploaded ROM with the saved upload", async () => {

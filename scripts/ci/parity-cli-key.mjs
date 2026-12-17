@@ -35,6 +35,7 @@ export const KEY_PATHS = [
   ".github/workflows/parity.yml",
   "scripts/install-jwasm.sh",
   "packages/rom-weaver-webapp/scripts/ensure-emulatorjs.mjs",
+  "packages/rom-weaver-webapp/scripts/ensure-tabstationtoo.mjs",
   "scripts/run-main.mjs",
   "scripts/ci/install-system-dependencies.mjs",
   "scripts/ci/mise-disable-tools.mjs",

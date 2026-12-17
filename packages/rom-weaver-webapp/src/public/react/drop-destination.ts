@@ -64,8 +64,11 @@ type DropRedirect = {
   to: DropDestination;
 };
 
-/** Matches the raw saves the Save editor reads; wrapped formats need its conversion first. */
-const SAVE_NAME = /\.(?:sav|srm|sra|eep|fla|mpk|mcr|mcd)$/i;
+/**
+ * Matches the raw saves the Save editor reads, and PS2 memory cards, which the PS2 player takes whole; other
+ * wrapped formats need the Save editor's conversion first.
+ */
+const SAVE_NAME = /\.(?:sav|srm|sra|eep|fla|mpk|mcr|mcd|ps2)$/i;
 /**
  * The backups Saves & storage exports; `getCompressedFileName` turns the JSON name into the ZIP one. Browsers
  * download a repeat export as `name (1).zip`, so a counter MAY follow the marker.

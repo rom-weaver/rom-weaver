@@ -36,6 +36,7 @@ import { routeDocumentCandidates } from "./pwa/route-documents.ts";
 import { createServiceWorkerCachePolicy, findStaleServiceWorkerCaches } from "./pwa/service-worker-cache-policy.ts";
 
 declare const __EMULATORJS_VERSION__: string;
+declare const __TAB_STATION_TOO_VERSION__: string;
 // Paths the host redirects (from `_redirects`); the build injects them.
 declare const __REDIRECT_SOURCE_PATHS__: string[];
 declare const __IDENTIFY_OPTIONAL_PACK_GROUPS__: Array<{
@@ -83,7 +84,8 @@ const PRECACHE_NAME = cacheNames.precache;
 const RUNTIME_CACHE_NAME = cacheNames.runtime;
 const MANAGED_CACHE_PREFIX = `${cacheNames.prefix}-${PRECACHE_ID}-`;
 const EMULATORJS_CACHE_PREFIX = `${MANAGED_CACHE_PREFIX}emulatorjs-`;
-const EMULATORJS_CACHE_NAME = `${EMULATORJS_CACHE_PREFIX}${__EMULATORJS_VERSION__}`;
+// One cache, named for both players' versions, holds their files, so a new version of either replaces it.
+const EMULATORJS_CACHE_NAME = `${EMULATORJS_CACHE_PREFIX}${__EMULATORJS_VERSION__}+${__TAB_STATION_TOO_VERSION__}`;
 const IDENTIFY_OPTIONAL_CACHE_NAME = `${MANAGED_CACHE_PREFIX}identify-optional`;
 const DEFERRED_CACHE_NAME = `${MANAGED_CACHE_PREFIX}app-deferred`;
 const OUTGOING_BUILD_CACHE_NAME = `${MANAGED_CACHE_PREFIX}outgoing-build`;
@@ -263,11 +265,16 @@ const getAppBasePath = () => {
 const APP_BASE_PATH = getAppBasePath().replace(/\/?$/, "/");
 const EMULATORJS_MANIFEST_PATH = `${APP_BASE_PATH}emulatorjs/manifest.json`;
 const EMULATORJS_DATA_PATH_PREFIX = `${APP_BASE_PATH}emulatorjs/data/`;
+const TAB_STATION_TOO_PATH_PREFIX = `${APP_BASE_PATH}tabstationtoo/`;
+
+const isTabStationTooPath = (url: URL) => url.pathname.startsWith(TAB_STATION_TOO_PATH_PREFIX);
 
 const isEmulatorJsAssetRequest = (request: Request, url: URL) =>
   request.method === "GET" &&
   isSameOriginRequest(url) &&
-  (url.pathname === EMULATORJS_MANIFEST_PATH || url.pathname.startsWith(EMULATORJS_DATA_PATH_PREFIX));
+  (url.pathname === EMULATORJS_MANIFEST_PATH ||
+    url.pathname.startsWith(EMULATORJS_DATA_PATH_PREFIX) ||
+    isTabStationTooPath(url));
 
 const isManifestRequest = (request: Request, url: URL) =>
   request.destination === "manifest" || MANIFEST_PATH_REGEX.test(url.pathname);
@@ -858,11 +865,14 @@ const serveBuildInfo = async ({ event, request }: { event: unknown; request: Req
 
 // `maximumFileSizeToCacheInBytes` below governs only the precache. Runtime
 // EmulatorJS assets use this dedicated cache and are intentionally unaffected.
-const serveEmulatorJsAsset = async ({ request }: { request: Request }) => {
+const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: URL }) => {
   const credentialless = await ensureCoepModeHydrated();
   const generation = offlineCopyPolicy.token();
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
-  const cachedResponse = await cache.match(request);
+  // The Test page frames the PS2 player with a query that differs on every play, so its files are
+  // stored and found without one.
+  const cacheKey = isTabStationTooPath(url) ? `${url.origin}${url.pathname}` : request;
+  const cachedResponse = await cache.match(cacheKey);
   if (cachedResponse) {
     return withCrossOriginIsolationHeaders(cachedResponse, credentialless) || cachedResponse;
   }
@@ -873,7 +883,7 @@ const serveEmulatorJsAsset = async ({ request }: { request: Request }) => {
       async () =>
         cacheWithDownloadLog(
           cache,
-          request,
+          cacheKey,
           await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
           logServiceWorker,
         ),
@@ -1038,6 +1048,15 @@ registerRoute(
 const offlineWarmup = createOfflineWarmup({
   emulatorJsCacheName: EMULATORJS_CACHE_NAME,
   emulatorJsVersion: __EMULATORJS_VERSION__,
+  extraPlayers: [
+    {
+      assetBase: "tabstationtoo/",
+      label: "TabStationToo",
+      manifestPath: "tabstationtoo/manifest.json",
+      namePrefix: "tabstationtoo/",
+      version: __TAB_STATION_TOO_VERSION__,
+    },
+  ],
   fetchForWarmup,
   // On-demand pack serves and settings-triggered installs block a waiting
   // user, so they fetch without the low-priority hint.

@@ -287,14 +287,16 @@ jobs:
         if: steps.release-pr.outputs.found == 'true'
         run: node scripts/wasm/verify-wasm-artifact.mjs packages/rom-weaver-webapp/src/wasm
 
-      # The build's ensure-emulatorjs step hash-checks every vendored file
-      # against the lock, so a restored cache skips the CDN fetch.
-      - name: Cache EmulatorJS vendor drop
+      # The build's ensure steps hash-check every vendored file against the
+      # locks, so a restored cache skips the downloads.
+      - name: Cache emulator player vendor drops
         if: steps.release-pr.outputs.found == 'true'
         uses: actions/cache@v6
         with:
-          path: packages/rom-weaver-webapp/vendor/emulatorjs/data
-          key: emulatorjs-${{ hashFiles('packages/rom-weaver-webapp/vendor/emulatorjs.lock.json') }}
+          path: |
+            packages/rom-weaver-webapp/vendor/emulatorjs/data
+            packages/rom-weaver-webapp/vendor/tabstationtoo
+          key: emulator-players-${{ hashFiles('packages/rom-weaver-webapp/vendor/emulatorjs.lock.json', 'packages/rom-weaver-webapp/vendor/tabstationtoo.lock.json') }}
 
       - name: Build production webapp for docs screenshots
         if: steps.release-pr.outputs.found == 'true'
@@ -656,13 +658,15 @@ jobs:
       # commit on beta.rom-weaver.com. Keyed off the hyphen, like the rest of
       # the prerelease routing (the GitHub prerelease flag, the npm dist-tag,
       # and the docker series tags). The label follows the channel on its own.
-      # The build's ensure-emulatorjs step hash-checks every vendored file
-      # against the lock, so a restored cache skips the CDN fetch.
-      - name: Cache EmulatorJS vendor drop
+      # The build's ensure steps hash-check every vendored file against the
+      # locks, so a restored cache skips the downloads.
+      - name: Cache emulator player vendor drops
         uses: actions/cache@v6
         with:
-          path: packages/rom-weaver-webapp/vendor/emulatorjs/data
-          key: emulatorjs-${{ hashFiles('packages/rom-weaver-webapp/vendor/emulatorjs.lock.json') }}
+          path: |
+            packages/rom-weaver-webapp/vendor/emulatorjs/data
+            packages/rom-weaver-webapp/vendor/tabstationtoo
+          key: emulator-players-${{ hashFiles('packages/rom-weaver-webapp/vendor/emulatorjs.lock.json', 'packages/rom-weaver-webapp/vendor/tabstationtoo.lock.json') }}
 
       - name: Package static webapp release asset
         env:

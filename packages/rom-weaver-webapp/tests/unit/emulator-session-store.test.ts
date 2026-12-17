@@ -26,6 +26,12 @@ vi.mock("../../src/public/react/components/emulator-load-rom.ts", () => ({
 
 import { setWorkbenchActivity } from "../../src/lib/activity-store.ts";
 import {
+  configureEmulatorSaveStorage,
+  PS2_MEMORY_CARD_ID,
+  readPs2MemoryCard,
+  setEmulatorSavePreview,
+} from "../../src/storage/browser/emulator-saves.ts";
+import {
   addEntry,
   clearApplyEntries,
   dismissClosedGameNotice,
@@ -80,6 +86,16 @@ describe("emulator session store", () => {
     expect(getEmulatorSessionState()).toMatchObject({ currentGameId: "second", entries: [second] });
     disposeEntry("second");
     expect(secondDispose).toHaveBeenCalledOnce();
+  });
+
+  it("ends a PS2 memory card preview with its game, so the next PS2 game plays the stored card", async () => {
+    setEmulatorSavePreview(PS2_MEMORY_CARD_ID, new Uint8Array([1]));
+    addEntry(entry({ checksum: "b".repeat(40), core: "tabstationtoo", fileName: "game.chd", id: "ps2" }));
+    disposeEntry("ps2");
+    configureEmulatorSaveStorage(false);
+    onTestFinished(() => configureEmulatorSaveStorage(true));
+
+    expect((await readPs2MemoryCard()).byteLength).toBe(16_384 * 528);
   });
 
   it("adds and replaces an entry with the same id", () => {
