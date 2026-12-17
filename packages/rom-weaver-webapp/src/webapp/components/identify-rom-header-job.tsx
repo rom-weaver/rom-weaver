@@ -220,7 +220,7 @@ export const IdentifyRomHeaderJob = ({ files }: { files: readonly RomHeaderFile[
   return (
     <SecondaryOutputJob id="rom-weaver-rom-header-job" label={localizer.message("ui.romHeader.title")} onOpen={onOpen}>
       <p>{localizer.message("ui.romHeader.description")}</p>
-      <div className="ckrows">
+      <div className="ckrows rom-header-fields">
         {files.map(({ file, id }) => (
           <HeaderReport
             file={file}

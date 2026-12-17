@@ -320,6 +320,9 @@
   flex-wrap: wrap;
   gap: var(--sp-s);
 }
+.rw-app .rom-header-actions {
+  padding-block: var(--sp-s);
+}
 .rw-app .weave-rom-option {
   align-self: end;
 }
