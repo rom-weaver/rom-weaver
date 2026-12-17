@@ -32,6 +32,9 @@ compress-zlib-vendored = ["compress-zlib"]
 compress-zstd = []
 compress-zstd-vendored = ["compress-zstd"]
 libarchive-write-extra = []
+# Regenerates the checked-in libarchive bindings under libarchive/bindings/ with bindgen
+# (needs libclang). See docs/development/vendor-code.md#rust-bindings.
+regenerate-bindings = ["dep:bindgen"]
 threading = ["dep:crossbeam-channel", "dep:crossbeam-utils"]
 
 [dependencies]
@@ -106,13 +109,10 @@ zstd-sys = { workspace = true, features = ["zstdmt"] }
 liblzma-sys = { workspace = true, features = ["parallel"] }
 zstd-sys = { workspace = true, features = ["zstdmt"] }
 
-[target.'cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32")))'.dependencies]
-openssl-sys = { version = "0.9.80", features = ["vendored"] }
-
 [build-dependencies]
 diffy = { version = "0.5.2", default-features = false }
 serde_json.workspace = true
-bindgen = "0.73.1"
+bindgen = { version = "0.73.1", optional = true }
 cc = "1"
 cmake = "0.1.58"
 path-slash = "0.2.1"

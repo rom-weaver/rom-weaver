@@ -10,6 +10,7 @@
 - [Patch queues and updates](#patch-queues-and-updates)
 - [`libarchive`, inlined into `rom-weaver-containers`](#libarchive-inlined-into-rom-weaver-containers)
   - [Refreshing the snapshot](#refreshing-the-snapshot)
+  - [Rust bindings](#rust-bindings)
   - [Going back to upstream](#going-back-to-upstream)
 - [LZMA SDK, inlined into `rom-weaver-containers`](#lzma-sdk-inlined-into-rom-weaver-containers)
   - [One 7z LZMA backend policy](#one-7z-lzma-backend-policy)
@@ -102,6 +103,18 @@ The queue includes threaded bzip2, ZIP Zstd tuning, WASI zlib allocators, LZMA2 
 `libarchive/patches/7zip_solid_block.c` holds project-owned accessors for extraction scheduling: an entry's solid block and the decoder memory that block declares. Its append adapter is recorded in the manifest. The accessors live in the 7zip reader's translation unit because the struct they read is private; their declarations remain in `src/libarchive/read.rs`.
 
 The dictionary-cap patch sizes each LZMA1/LZMA2 dictionary from the folder's output instead of its declared size, on both the SDK and liblzma paths. A match never reaches past the bytes already produced, so output is unchanged, and a folder that declares a dictionary larger than a 1 GiB WebAssembly memory still decodes when its data fits.
+
+### Rust bindings
+
+The Rust declarations for libarchive's API are checked in under `crates/rom-weaver-containers/libarchive/bindings/`, so ordinary builds need neither bindgen nor libclang. `native.rs` serves every native target. `wasm32.rs` and `wasm32-write-extra.rs` serve wasm, where the allowlist names only the functions the trimmed WASI build compiles, with and without the `libarchive-write-extra` feature. Types that differ between platforms (`mode_t`, `dev_t`, `time_t`, `wchar_t`, `FILE`, `stat`) come from `libc` through a prelude in `libarchive/build.rs`, which is why one file fits every target. libarchive 3.x declares `mode_t` as `unsigned short` on Windows, and the prelude maps it that way.
+
+Regenerate all three files after updating the vendored snapshot or changing `libarchive/wrapper.h` or the bindgen settings. Each command needs libclang; the wasm ones also need the WASI SDK:
+
+```sh
+cargo build -p rom-weaver-containers --features regenerate-bindings
+mise exec -- cargo check -p rom-weaver-containers --target wasm32-wasip1-threads --lib --features regenerate-bindings
+mise exec -- cargo check -p rom-weaver-containers --target wasm32-wasip1-threads --lib --features regenerate-bindings,libarchive-write-extra
+```
 
 ### Going back to upstream
 

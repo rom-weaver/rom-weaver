@@ -242,7 +242,7 @@ changes ─────┼── docker (0-4 legs) ───┼── gate
 
   **Shared with the release.** Both the target list ([`.github/cli-platforms.json`](#githubcli-platformsjson)) and the build itself ([`.github/actions/build-cli-platform`](#githubactionsbuild-cli-platform)) are shared with the release fan-out. So this job cannot cover a different set of targets - or build them differently - than the one that ships.
 
-  **Compiler cache.** Native Cargo legs also use sccache with a persisted GitHub Actions store per platform package. Main populates it; pull requests and release jobs restore it read-only. Unchanged workspace crate compilations can be reused even though rust-cache removes their target artifacts. Cross-rs legs do not use the host wrapper, and the release profile and final fat-LTO link stay the same; compiler-cache statistics show the actual reuse.
+  **Compiler cache.** Native Cargo legs also use sccache with a persisted GitHub Actions store per platform package. Main populates it; pull requests and release jobs restore it read-only. Unchanged workspace crate compilations can be reused even though rust-cache removes their target artifacts. Cross-rs legs do not use the host wrapper, and the release profile and final thin-LTO link stay the same; compiler-cache statistics show the actual reuse.
 - **`emulator-runtime`** calls `emulator-runtime.yml` for:
   - runtime build changes;
   - the CLI code that drives the runtime (`emulator_runtime`, `rom_test`, and `source_resolution.rs`);
