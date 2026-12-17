@@ -587,3 +587,115 @@ fn checksum_rejects_stdin_listed_twice() {
     let stdin = command_stdout_with_stdin(&["checksum", &source, "-", "-a", "crc32"], b"abc", 0);
     assert!(String::from_utf8_lossy(&stdin).contains("352441c2"));
 }
+
+#[test]
+fn checksum_expect_in_mismatch_names_the_variant_that_matches() {
+    let temp = setup_temp_dir();
+    let input = temp.child("game.nes");
+    let mut bytes = vec![0_u8; 16 + 16_384];
+    bytes[..4].copy_from_slice(b"NES\x1a");
+    bytes[4] = 1;
+    fs::write(input.path(), bytes).expect("NES fixture");
+    let path = input.path().to_str().expect("path");
+    let report = parse_single_json_line(&command_stdout(
+        &["checksum", path, "-a", "crc32", "--json"],
+        0,
+    ));
+    let raw = report["details"]["checksums"]["crc32"]
+        .as_str()
+        .expect("raw crc32");
+    let headerless = report["details"]["checksum_variants"]
+        .as_array()
+        .expect("variants")
+        .iter()
+        .find(|variant| variant["id"] == "remove-header")
+        .expect("header-removed variant");
+    let label = headerless["label"].as_str().expect("variant label");
+    let headerless_crc = headerless["checksums"]["crc32"]
+        .as_str()
+        .expect("headerless crc32");
+    assert_ne!(raw, headerless_crc);
+
+    let expectation = format!("crc32={headerless_crc}");
+    let output = command_output_with_env(&["checksum", path, "--expect-in", &expectation], &[], 1);
+    assert!(output.stdout.is_empty(), "a failed check prints no digests");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains(&format!(
+            "expected {headerless_crc}, actual {raw}; the {label} variant has the expected checksum"
+        )),
+        "{stderr}"
+    );
+
+    // A wrong digest that no variant has gets no variant hint.
+    let output =
+        command_output_with_env(&["checksum", path, "--expect-in", "crc32=00000000"], &[], 1);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("checksum mismatch for crc32"), "{stderr}");
+    assert!(!stderr.contains("variant has the expected"), "{stderr}");
+}
+
+#[test]
+fn checksum_expect_in_applies_to_every_file_in_a_multi_file_run() {
+    let source = repo_fixture("tests/fixtures/vcdiff/secondary-source.bin");
+    let target = repo_fixture("tests/fixtures/vcdiff/secondary-target.bin");
+    assert_eq!(
+        human_stdout(
+            &[
+                "checksum",
+                &source,
+                &source,
+                "-a",
+                "crc32",
+                "--expect-in",
+                "crc32=29142303",
+            ],
+            0,
+        ),
+        format!(
+            "File   {source}\nCRC32  29142303\nVerified  CRC32 matches\n\n\
+             File   {source}\nCRC32  29142303\nVerified  CRC32 matches\n"
+        )
+    );
+
+    // The first file that does not match fails the run and is named.
+    let output = command_output_with_env(
+        &[
+            "checksum",
+            &source,
+            &target,
+            "-a",
+            "crc32",
+            "--expect-in",
+            "crc32=29142303",
+        ],
+        &[],
+        1,
+    );
+    assert!(output.stdout.is_empty(), "a failed check prints no digests");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains(&format!("{target}: ")), "{stderr}");
+    assert!(
+        stderr.contains("expected 29142303, actual 221d2d6c"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("checksum.expect_in_mismatch"), "{stderr}");
+}
+
+#[test]
+fn multi_file_checksum_names_the_archive_member_it_hashed() {
+    let zip = repo_fixture("packages/rom-weaver-webapp/tests/fixtures/archives/one-rom.zip");
+    let plain = repo_fixture("tests/fixtures/vcdiff/secondary-source.bin");
+    assert_eq!(
+        human_stdout(&["checksum", &zip, &plain, "-a", "crc32"], 0),
+        format!("File   {zip} → game.bin\nCRC32  c6fb1252\n\nFile   {plain}\nCRC32  29142303\n")
+    );
+    // --no-extract hashes the archive itself, so no member is named.
+    assert_eq!(
+        human_stdout(
+            &["checksum", &zip, &plain, "-a", "crc32", "--no-extract"],
+            0
+        ),
+        format!("File   {zip}\nCRC32  40d01973\n\nFile   {plain}\nCRC32  29142303\n")
+    );
+}
