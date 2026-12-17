@@ -265,4 +265,3 @@ describe("SupportPrompt", () => {
     window.removeEventListener(SUPPORT_PROMPT_OFF_EVENT, off);
   });
 });
-});
