@@ -478,6 +478,52 @@ const FORWARD_DOLPHIN_PERF_LINES = `
         window.Worker = RomWeaverWorker;
       })();`;
 
+/**
+ * EmulatorJS 4.2.3 has no GameCube control scheme, so the dolphin core would get
+ * its generic touch gamepad and generic names in the controls menu. This sets a
+ * GameCube touch layout and gives the menu's rows the names of the buttons the
+ * core reads them as. The names are swapped in only while EmulatorJS builds that
+ * menu, as soon as its script has loaded and before the loader creates the player.
+ */
+const GAMECUBE_CONTROLS = `
+      (() => {
+        window.EJS_VirtualGamepadSettings = [
+          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
+          { type: "button", text: "B", id: "b", location: "right", left: -35, top: 95, bold: true, input_value: 0 },
+          { type: "button", text: "X", id: "x", location: "right", left: 78, top: 42, bold: true, input_value: 9 },
+          { type: "button", text: "Y", id: "y", location: "right", left: 8, top: 0, bold: true, input_value: 1 },
+          { type: "zone", id: "stick", location: "left", left: "50%", top: "-35%", joystickInput: true, inputValues: [16, 17, 18, 19] },
+          { type: "dpad", id: "dpad", location: "left", left: "50%", top: "62%", joystickInput: false, inputValues: [4, 5, 6, 7] },
+          { type: "zone", id: "cstick", location: "right", left: "-95%", top: "85%", joystickInput: true, inputValues: [20, 21, 22, 23] },
+          { type: "button", text: "Start", id: "start", location: "center", left: 30, top: -10, fontSize: 15, block: true, input_value: 3 },
+          { type: "button", text: "L", id: "l", location: "top", left: 10, top: -40, bold: true, block: true, input_value: 12 },
+          { type: "button", text: "R", id: "r", location: "top", right: 10, top: -40, bold: true, block: true, input_value: 13 },
+          { type: "button", text: "Z", id: "z", location: "top", right: 10, bold: true, block: true, input_value: 11 },
+          { type: "button", text: "Fast", id: "speed_fast", location: "center", left: -35, top: 50, fontSize: 15, block: true, input_value: 27 },
+          { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },
+        ];
+        const gameCubeNames = {
+          SELECT: "TRIFORCE COIN", L: "TRIFORCE TEST", R: "Z", L2: "L", R2: "R", L3: "L ANALOG", R3: "R ANALOG",
+          "L STICK UP": "STICK UP", "L STICK DOWN": "STICK DOWN", "L STICK LEFT": "STICK LEFT", "L STICK RIGHT": "STICK RIGHT",
+          "R STICK UP": "C-STICK UP", "R STICK DOWN": "C-STICK DOWN", "R STICK LEFT": "C-STICK LEFT", "R STICK RIGHT": "C-STICK RIGHT",
+        };
+        const nameControls = () => {
+          if (typeof EmulatorJS !== "function") return;
+          document.removeEventListener("load", nameControls, true);
+          const createControlSettingMenu = EmulatorJS.prototype.createControlSettingMenu;
+          EmulatorJS.prototype.createControlSettingMenu = function () {
+            const localization = this.localization;
+            this.localization = (text, log) => localization.call(this, gameCubeNames[text] ?? text, log);
+            try {
+              return createControlSettingMenu.call(this);
+            } finally {
+              delete this.localization;
+            }
+          };
+        };
+        document.addEventListener("load", nameControls, true);
+      })();`;
+
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${PREPARE_EMULATORJS}</script>
@@ -490,7 +536,8 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${
       core === "dolphin"
         ? `
-    <script>${FORWARD_DOLPHIN_PERF_LINES}</script>`
+    <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
+    <script>${GAMECUBE_CONTROLS}</script>`
         : ""
     }${
       options.headless

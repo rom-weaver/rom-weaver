@@ -66,6 +66,16 @@ test(
     expect(player.EJS_dolphinBootFailure).toBeUndefined();
     expect(player.EJS_emulator.gameManager.FS.readdir("/home/web_user/retroarch/system/")).toContain("dolphin-emu");
     expect(errors).toEqual([]);
+    const controlNames = [...player.EJS_emulator.controlMenu.querySelectorAll("[data-label]")].map((row) =>
+      row.getAttribute("data-label"),
+    );
+    expect(controlNames).toEqual(expect.arrayContaining(["Z", "L", "R", "STICK UP", "C-STICK UP"]));
+    expect(controlNames).not.toContain("L2");
+    const touchButtons = [...player.EJS_emulator.virtualGamepad.querySelectorAll(".ejs_virtualGamepad_button")].map(
+      (button) => button.textContent,
+    );
+    expect(touchButtons).toEqual(expect.arrayContaining(["A", "B", "X", "Y", "L", "R", "Z", "Start"]));
+
     await expect.poll(() => perfLines.length, { timeout: 20_000 }).toBeGreaterThan(0);
     expect(perfLines[0]).toMatch(/^\[dolphin-perf\] game speed \d+%/);
   },
