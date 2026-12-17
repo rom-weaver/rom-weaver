@@ -3,17 +3,22 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setWorkbenchActivity } from "../../src/lib/activity-store.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
-import { SupportPrompt } from "../../src/webapp/components/support-prompt.tsx";
+import { SUPPORT_PROMPT_OFF_EVENT, SupportPrompt } from "../../src/webapp/components/support-prompt.tsx";
 
 const WORKFLOW = "support-prompt-test";
 const OTHER_WORKFLOW = "support-prompt-other";
 
+const promptTree = (
+  supportPromptEnabled?: boolean,
+  confirmExternalNavigation?: (href: string) => Promise<boolean>,
+) => (
+  <RomWeaverSettingsProvider settings={supportPromptEnabled === undefined ? {} : { supportPromptEnabled }}>
+    <SupportPrompt confirmExternalNavigation={confirmExternalNavigation} />
+  </RomWeaverSettingsProvider>
+);
+
 const renderPrompt = (confirmExternalNavigation?: (href: string) => Promise<boolean>) =>
-  render(
-    <RomWeaverSettingsProvider settings={{}}>
-      <SupportPrompt confirmExternalNavigation={confirmExternalNavigation} />
-    </RomWeaverSettingsProvider>,
-  );
+  render(promptTree(undefined, confirmExternalNavigation));
 
 const prompt = () => screen.getByTestId("rom-weaver-support-prompt");
 
@@ -39,12 +44,6 @@ const mountOutputCards = () => {
   };
 };
 
-const stubPhone = (phone: boolean) =>
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn((query: string) => ({ matches: phone && query.includes("max-width") })),
-  );
-
 const clickAndSettle = async (element: HTMLElement) => {
   await act(async () => {
     fireEvent.click(element);
@@ -62,7 +61,6 @@ describe("SupportPrompt", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
     publish("idle");
     publish("idle", OTHER_WORKFLOW);
   });
@@ -206,8 +204,7 @@ describe("SupportPrompt", () => {
     expect(prompt().hidden).toBe(false);
   });
 
-  it("sits under the finished download on phones, scrolled into view", () => {
-    stubPhone(true);
+  it("sits under the finished download, scrolled into view", () => {
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
     const cards = mountOutputCards();
     renderPrompt();
@@ -223,20 +220,49 @@ describe("SupportPrompt", () => {
     cards.remove();
   });
 
-  it("floats on wider screens, and on phones when no output card shows", () => {
-    stubPhone(false);
-    const cards = mountOutputCards();
+  it("floats when no output card shows", () => {
     renderPrompt();
-    publish("running");
-    publish("done");
-    expect(prompt().parentElement).not.toBe(cards.slot);
-    expect(prompt().classList.contains("is-inline")).toBe(false);
-    cards.remove();
-
-    stubPhone(true);
     publish("running");
     publish("done");
     expect(prompt().classList.contains("is-inline")).toBe(false);
     expect(prompt().hidden).toBe(false);
   });
+
+  it("stays away while the Settings switch is off, and asks again once it is back on", () => {
+    const view = render(promptTree(false));
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(true);
+
+    localStorage.setItem("rom-weaver-support-prompt-done", "kofi");
+    view.rerender(promptTree(true));
+    expect(localStorage.getItem("rom-weaver-support-prompt-done")).toBeNull();
+    publish("running");
+    publish("done");
+    expect(prompt().hidden).toBe(false);
+
+    view.rerender(promptTree(false));
+    expect(prompt().hidden).toBe(true);
+  });
+
+  it("turns the Settings switch off with Don’t ask, and after a Don’t ask from before it existed", () => {
+    const off = vi.fn();
+    window.addEventListener(SUPPORT_PROMPT_OFF_EVENT, off);
+    renderPrompt();
+    publish("running");
+    publish("done");
+    fireEvent.click(screen.getByRole("button", { name: "Don’t ask" }));
+    expect(off).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    renderPrompt();
+    expect(off).toHaveBeenCalledTimes(2);
+
+    cleanup();
+    localStorage.setItem("rom-weaver-support-prompt-done", "star");
+    renderPrompt();
+    expect(off).toHaveBeenCalledTimes(2);
+    window.removeEventListener(SUPPORT_PROMPT_OFF_EVENT, off);
+  });
+});
 });

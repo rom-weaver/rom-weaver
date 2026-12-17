@@ -3730,6 +3730,11 @@ msgstr "Offline-Kopie behalten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.supportPromptEnabled"
+msgstr "Nach einem Durchlauf um Unterstützung bitten"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.discsKeep"
 msgstr "Unverändert lassen"
 

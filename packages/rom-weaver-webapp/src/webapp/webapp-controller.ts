@@ -507,6 +507,15 @@ const createWebappRootController = (options: ControllerOptions) => {
         draftSettings: { ...state.draftSettings, onboardingEnabled: enabled },
       });
     },
+    setSupportPromptEnabled(enabled: boolean) {
+      const state = store.getState();
+      if (state.settings.supportPromptEnabled === enabled) return;
+      const nextSettings = { ...copySettings(state.settings), supportPromptEnabled: enabled };
+      persistSettings(nextSettings);
+      applyCommittedSettings(nextSettings, {
+        draftSettings: { ...state.draftSettings, supportPromptEnabled: enabled },
+      });
+    },
     setDetailedViewEnabled(enabled: boolean) {
       const state = store.getState();
       if (state.settings.detailedViewEnabled === enabled) return;

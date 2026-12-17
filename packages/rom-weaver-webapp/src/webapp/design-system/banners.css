@@ -177,10 +177,10 @@
   }
 }
 /* ── the support prompt ──
-   A corner card shown after a successful run. Floats so it stays visible while
-   the page scrolls. Phones show it inside the output card, under the download
-   it follows (.is-inline); a tool with no output card puts it at the top,
-   where a bottom card would cover the download button. */
+   A card shown after a successful run, inside the output card under the
+   download it follows (.is-inline). A tool with no output card floats it in
+   the corner instead, or at the top on phones, where a bottom card would
+   cover the download button. */
 .rw-app .support-prompt {
   --support-prompt-from: 16px;
   position: fixed;
@@ -236,18 +236,16 @@
 .rw-app .support-prompt-slot {
   display: contents;
 }
-@media (max-width: 999px) {
-  .rw-app .support-prompt.is-inline {
-    --support-prompt-from: -8px;
-    position: relative;
-    inset: auto;
-    z-index: auto;
-    inline-size: auto;
-    padding: var(--sp-m) var(--sp-s) var(--sp-m) calc(var(--sp-m) + 8px);
-    scroll-margin-block-end: calc(var(--dock-h, 0px) + var(--sp-m));
-    border-color: color-mix(in oklab, var(--thread) 45%, var(--seam));
-    box-shadow: none;
-  }
+.rw-app .support-prompt.is-inline {
+  --support-prompt-from: -8px;
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  inline-size: auto;
+  padding: var(--sp-m) var(--sp-s) var(--sp-m) calc(var(--sp-m) + 8px);
+  scroll-margin-block-end: calc(var(--dock-h, 0px) + var(--sp-m));
+  border-color: color-mix(in oklab, var(--thread) 45%, var(--seam));
+  box-shadow: none;
 }
 .rw-app .support-prompt-text {
   margin: 0;

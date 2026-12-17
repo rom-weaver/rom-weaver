@@ -1665,6 +1665,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Show practice-run links",
   }),
   "settings.offlineCopyEnabled": msg({ id: "settings.offlineCopyEnabled", message: "Keep an offline copy" }),
+  "settings.supportPromptEnabled": msg({
+    id: "settings.supportPromptEnabled",
+    message: "Ask for support after a run",
+  }),
   "settings.offlineCopyHelp": msg({
     id: "settings.offlineCopyHelp",
     message: "Automatically download the app for offline use unless data saver is on.",

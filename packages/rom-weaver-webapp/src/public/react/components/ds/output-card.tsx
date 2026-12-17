@@ -231,7 +231,7 @@ const OutputCard = ({
         </Drawer>
       ) : null}
       {action}
-      {/* Phones show the support prompt here, under the download it follows (support-prompt.tsx).
+      {/* The support prompt shows here, under the download it follows (support-prompt.tsx).
           Only with an action, so an integrated options drawer stays the card's last child. */}
       {action ? <div className="support-prompt-slot" /> : null}
     </div>
