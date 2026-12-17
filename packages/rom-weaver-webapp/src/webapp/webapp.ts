@@ -681,6 +681,7 @@ const renderWebappRoot = (): undefined => {
           await cleanup;
         })();
       },
+      onResetView: (view) => webappController.resetView(view),
       onRestoreDefaults: () => webappController.restoreDefaults(),
       onSaveClose: () => {
         webappController.saveDraftSettings();

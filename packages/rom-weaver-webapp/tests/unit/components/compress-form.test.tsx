@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { subscribeWorkbenchRunFinish } from "../../../src/lib/activity-store.ts";
 import { CompressForm } from "../../../src/webapp/components/compress-form.tsx";
+import { StartOverProvider } from "../../../src/public/react/components/ds/start-over.tsx";
 import { ContainerInputRejectedError } from "../../../src/webapp/compress-service.ts";
 import type { ApplyWorkflowOptions } from "../../../src/types/workflow-runtime-types.ts";
 
@@ -19,9 +20,9 @@ vi.mock("../../../src/webapp/compress-service.ts", async (importOriginal) => ({
 }));
 vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: {} }));
 
-const makeOutput = () => ({
+const makeOutput = (fileName = "release.zip") => ({
   dispose: vi.fn(async () => undefined),
-  fileName: "release.zip",
+  fileName,
   saveAs: vi.fn(async () => undefined),
   size: 100,
 });
@@ -191,6 +192,28 @@ describe("CompressForm", () => {
     await ready();
     expect((screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement).value).toBe("zip");
     expect(screen.queryByRole("option", { name: ".chd" })).toBeNull();
+  });
+
+  describe("clear and start over", () => {
+    it("offers Clear and start over after compression finishes and calls onStartOver once confirmed", async () => {
+      const onStartOver = vi.fn();
+      service.compressFiles.mockResolvedValueOnce(makeOutput("game.zip"));
+      render(
+        <StartOverProvider onStartOver={onStartOver}>
+          <CompressForm />
+        </StartOverProvider>,
+      );
+      addFiles([new File(["rom"], "game.sfc")]);
+      await ready();
+      expect(screen.queryByRole("button", { name: "Clear and start over" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      await screen.findByRole("button", { name: /Download/ });
+      const startOverButton = screen.getByRole("button", { name: "Clear and start over" });
+      fireEvent.click(startOverButton);
+      expect(onStartOver).not.toHaveBeenCalled();
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Clear and start over" }));
+      expect(onStartOver).toHaveBeenCalledOnce();
+    });
   });
 
   describe("a requested CHD", () => {

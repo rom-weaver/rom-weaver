@@ -84,6 +84,7 @@ type WebappRootProps = {
     onOfflineCopyEnabledChange: (enabled: boolean) => void;
     onOpenSettings: () => void;
     onReset: () => void;
+    onResetView?: (view: WebappView) => void;
     onCloseSettings: () => void;
     onReloadUpdate: () => void;
     onRestoreDefaults: () => void;

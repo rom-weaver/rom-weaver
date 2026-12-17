@@ -14,6 +14,7 @@ import { ChecksumList, ChecksumRow, PendingChecksumRow } from "../../public/reac
 import { FileProgress, Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
 import { FileCard, RemoveButton } from "../../public/react/components/ds/file-card.tsx";
 import { DropZone, InfoPopover, StepSection } from "../../public/react/components/ds/layout.tsx";
+import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import {
   StageStatus,
   stageBarValue,
@@ -821,6 +822,10 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
               {missNotice.message}
             </Notice>
           ) : null}
+          <StartOverButton
+            disabled={calculating || staging}
+            show={files.length > 0 && !calculating && !staging && !missing.length}
+          />
         </StepSection>
       )}
       {errors.map((entry) => (
