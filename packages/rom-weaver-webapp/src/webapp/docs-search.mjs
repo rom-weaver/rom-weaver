@@ -359,13 +359,11 @@ const HEADING_MATCH_SCORE = 0.85;
 const matchOffset = (entry, query, queryTokens, required, literalMatch) => {
   if (literalMatch) {
     const offset = normalizeLiteral(entry.text, true).map[literalMatch.index] ?? 0;
-    // A literal that is the heading itself shows as the result's label, so excerpt what follows it.
     const heading = headingAt(entry, offset);
-    if (heading && offset < heading.offset + heading.label.length) {
-      const excerptAt = Math.min(entry.text.length, heading.offset + heading.label.length + 1);
-      return { excerptAt, floor: excerptAt, offset };
-    }
-    return { excerptAt: offset, offset };
+    if (!heading) return { excerptAt: offset, offset };
+    // The heading shows as the result's label, so the excerpt never repeats it.
+    const floor = Math.min(entry.text.length, heading.offset + heading.label.length + 1);
+    return { excerptAt: Math.max(offset, floor), floor, offset };
   }
   let best = null;
   for (const heading of entry.headings ?? []) {

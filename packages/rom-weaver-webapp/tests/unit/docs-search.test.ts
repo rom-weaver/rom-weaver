@@ -190,6 +190,7 @@ describe("docs search", () => {
       const [first] = searchDocs([indexedCliRoute], query);
       expect(first?.entry.id).toBe("recover-from-errors");
       expect(first?.heading).toMatchObject({ id: "browser-storage-is-full", label: "Browser storage is full" });
+      expect(first?.snippet).not.toContain("storage is full");
     }
     const [memory] = searchDocs([indexedCliRoute], "There wasn't enough memory to finish this.");
     expect(memory?.heading?.id).toBe("there-wasnt-enough-memory-to-finish-this");
