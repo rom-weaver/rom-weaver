@@ -6,7 +6,7 @@
     "compression/extractzip.js": "3cc825428724213acd43d30552a78008e0869b2326de17dee240dbff9ee2f629",
     "compression/libunrar.js": "bc35b98ec95020ec047f4762de3e66629741eee3826022195498d2a1e0fc102c",
     "compression/libunrar.wasm": "e4ea9bd0b13a9767916b424469e30205f47f267ecd9125ed56fb9ff0b9bc1b58",
-    "cores/dolphin-thread-wasm.data": "064522107a65b7dd514cd353d128943f0c64b4946d261d573096057a51bdbbf2",
+    "cores/dolphin-thread-wasm.data": "52cdb3fecb0a3d03b43427fdc4fe0a6ecff9ca1f5abefeb750828eef8ebd7c63",
     "cores/fceumm-thread-wasm.data": "4ad3b222c51963a95f3f44d9c99910766d54402658bf252e8ce4813b58465e2a",
     "cores/gambatte-thread-wasm.data": "7fd8f7d94fde1e2eea02659b0bd7679b5621b60f1ff0ea4c8b02753759ba1686",
     "cores/genesis_plus_gx-thread-wasm.data": "2455919c32bbde27b6d74eadf7694ea4d137c149ce2fa7d279e54e9bee993132",
@@ -19,7 +19,7 @@
     "cores/ppsspp-assets.zip": "046f52792a06e3b6d07c8ff3961f11271102080760be4b2c38b1a3260054bad4",
     "cores/ppsspp-thread-wasm.data": "cb46c33a3a8444b707f7a03fe00414d916ab55a41e85fbf0c59611aa643252da",
     "cores/prosystem-thread-wasm.data": "05ea70fc9656b0fb2027284e652c2291b5bbb6a028a5f7257a1f2bd1b7ddc743",
-    "cores/reports/dolphin.json": "cf41cd1c1a077b797be8b580859f5a41db587e9a8a58b992bdd92eb87f2c5b35",
+    "cores/reports/dolphin.json": "c2ffbf1a29555f08281deb62b3bdadde2d2df4da3f0bfcf4b656ba5ef6caacab",
     "cores/reports/fceumm.json": "13dbbfba0ea1bea087c97c38f47dd49c3fb8f16c3f5ed5678dd75d352b737132",
     "cores/reports/gambatte.json": "a240a47bd6b2a38a6c46ee63c80bdcd24befbd50474453df4898d49282bd5f57",
     "cores/reports/genesis_plus_gx.json": "5936a8ce8d7f010d5bfdd8c3bba2b2414f103b3a703121e56f2724b24dbe7ff3",
@@ -36,7 +36,7 @@
     "cores/smsplus-thread-wasm.data": "5963db32e75f485c5c6913918ef7b057fe50fea7cff00993e1e4eaf35403b56d",
     "cores/snes9x-thread-wasm.data": "a42f3e39f4608ef65edaf7f803f1245bab9103c19417dbc3e4d00c5b09861bb4",
     "cores/yabause-wasm.data": "ab253ac263bd98e3124e2ca45ff581e97673426ed06ecec0025333060cd8127c",
-    "dolphin/dolphin-sys.zip": "ae8a56d792eeb554e0f1e5bc067a25fd7978324123b7ed91f5aeddf29312e287",
+    "dolphin/dolphin-sys.zip": "bc2bb4c3900923f00dabf1db719af6f28fa6140328990be19cd7ba3f0cf0d00a",
     "emulator.min.css": "16406c60b2dc3b04ae9b115e308613e6f567a0cc7068e21d9d0c1e5030fb395e",
     "emulator.min.js": "6aec3fd7bb2721255801b0a6af02e47e78b05e28a1822b1f213aacbd348abaee",
     "loader.js": "69e0903bf1e2f62ced78895e7e511fa26e11316f7eb734925c35e919ba1287b2",
@@ -63,8 +63,8 @@
     "version.json": "d8991427000a96fb97daefdb62178071e9bbff911760706148e584ae8d69f9e7"
   },
   "sources": {
-    "cores/dolphin-thread-wasm.data": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.3/dolphin-thread-wasm.data",
-    "cores/reports/dolphin.json": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.3/dolphin.json",
-    "dolphin/dolphin-sys.zip": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.3/dolphin-sys.zip"
+    "cores/dolphin-thread-wasm.data": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.4/dolphin-thread-wasm.data",
+    "cores/reports/dolphin.json": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.4/dolphin.json",
+    "dolphin/dolphin-sys.zip": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.4/dolphin-sys.zip"
   }
 }
