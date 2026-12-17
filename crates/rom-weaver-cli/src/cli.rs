@@ -980,6 +980,26 @@ fn parse_with_piped_help_layout(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+/// Returns why `checksum --digest` cannot run with these arguments, if it cannot.
+///
+/// `--digest` prints one bare digest, so it needs human output, one input file
+/// and exactly one algorithm.
+fn digest_argument_conflict(cli: &Cli, mode: OutputMode) -> Option<&'static str> {
+    if mode.is_json() || cli.dry_run {
+        return Some("--digest cannot be used with --json, --jsonl, or --dry-run");
+    }
+    let CliCommand::App(Commands::Checksum(command)) = &cli.command else {
+        return None;
+    };
+    if !command.more_inputs.is_empty() {
+        return Some("--digest takes one input file; drop --digest to hash several files");
+    }
+    if command.algo.len() != 1 {
+        return Some("--digest requires exactly one algorithm; use --algo ALGO");
+    }
+    None
+}
+
 fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     // Patch header options bind by argument index, so parsing MUST preserve
     // the raw matches as well as the derived command.
@@ -1003,36 +1023,10 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     let digest = matches
         .subcommand_matches("checksum")
         .is_some_and(|matches| matches.get_flag("digest"));
-    if digest && (mode.is_json() || cli.dry_run) {
+    if digest && let Some(message) = digest_argument_conflict(&cli, mode) {
         return print_argument_result(
-            matched_subcommand_mut(&mut parser, &matches).error(
-                clap::error::ErrorKind::ArgumentConflict,
-                "--digest cannot be used with --json, --jsonl, or --dry-run",
-            ),
-            mode,
-        );
-    }
-    if digest
-        && let CliCommand::App(Commands::Checksum(command)) = &cli.command
-        && !command.more_inputs.is_empty()
-    {
-        return print_argument_result(
-            matched_subcommand_mut(&mut parser, &matches).error(
-                clap::error::ErrorKind::ArgumentConflict,
-                "--digest takes one input file; drop --digest to hash several files",
-            ),
-            mode,
-        );
-    }
-    if digest
-        && let CliCommand::App(Commands::Checksum(command)) = &cli.command
-        && command.algo.len() != 1
-    {
-        return print_argument_result(
-            matched_subcommand_mut(&mut parser, &matches).error(
-                clap::error::ErrorKind::ArgumentConflict,
-                "--digest requires exactly one algorithm; use --algo ALGO",
-            ),
+            matched_subcommand_mut(&mut parser, &matches)
+                .error(clap::error::ErrorKind::ArgumentConflict, message),
             mode,
         );
     }
