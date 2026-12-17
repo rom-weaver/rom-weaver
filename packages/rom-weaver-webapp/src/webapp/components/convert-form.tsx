@@ -97,7 +97,7 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
   const source = current?.source ?? null;
   const formatOptions = createOutputOptions(formats, source, { [RAW_OUTPUT]: localizer.message("ui.convert.raw") });
   const panel = isRaw ? null : buildCompressPanel(format, activeSettings, source);
-  // A raw extract is named after the file it extracts, not a loose file that precedes it.
+  // A raw extract is named after its source file, not an earlier loose file.
   const nameFile = (isRaw ? selectConvertExtractSource(files)?.file : undefined) ?? files[0];
   const generatedName = getFileNameWithoutExtension(nameFile?.name || "converted");
   const typedName = sanitizeTypedOutputName(outputName);

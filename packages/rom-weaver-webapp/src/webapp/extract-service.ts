@@ -10,7 +10,7 @@ type ExtractSelection = { file: File; companions: File[]; skipped: string[] };
 const isChd = (file: File): boolean => /\.chd$/i.test(file.name);
 const isNfsPart = (file: File): boolean => /^hif_\d{6}\.nfs$/i.test(file.name);
 const isNfsKey = (file: File): boolean => /^htk\.bin$/i.test(file.name);
-// FAT32 split WBFS sets continue `game.wbfs` in `game.wbf1`, `game.wbf2`, ...; the reader finds them beside the first part.
+// FAT32 split Wii Backup File System (WBFS) sets continue `game.wbfs` in `game.wbf1`, `game.wbf2`, ...; the reader finds them beside the first part.
 const wbfsStem = (file: File): string | undefined => /^(.+)\.wbf(?:s|\d+)$/i.exec(file.name)?.[1]?.toLowerCase();
 const isWbfsContinuation = (file: File, stem: string): boolean =>
   /\.wbf\d+$/i.test(file.name) && wbfsStem(file) === stem;
@@ -51,8 +51,8 @@ const skippedNotice = (localizer: Localizer, used: File, skipped: string[]): str
 const wbfsSizeMessage = (localizer: Localizer, file: File, actual: number, expected: number): string =>
   localizer.message(actual < expected ? "ui.extract.wbfsShort" : "ui.extract.wbfsLong", { name: file.name });
 
-// The runtime names the file by its internal storage path, so the engine's coded failures get a message that
-// names the user's file. A WBFS size mismatch carries the sizes of the last (split-aware) attempt.
+// The runtime names the file by its internal storage path. Map the engine's coded failures to a message
+// that names the user's file. A Wii Backup File System (WBFS) size mismatch carries the sizes of the last (split-aware) attempt.
 const extractErrorMessage = (localizer: Localizer, cause: unknown, file?: File): string => {
   const message = cause instanceof Error ? cause.message : String(cause);
   if (!file) return message;
@@ -64,8 +64,8 @@ const extractErrorMessage = (localizer: Localizer, cause: unknown, file?: File):
   return message;
 };
 
-// Runtime labels are log text, so the form shows its own label and takes only the percent. An event
-// without a percent keeps the last one for the same label, so the bar does not flicker to indeterminate.
+// Runtime labels are log text. The form shows its own label and takes only the percent. An event with no
+// percent reuses the last one for that label. The bar then stays determinate.
 const nextProgress = (previous: ExtractProgress | null, label: string, percent?: number | null): ExtractProgress => {
   if (typeof percent === "number") return { label, percent };
   return { label, percent: previous?.label === label ? previous.percent : null };
@@ -80,7 +80,7 @@ const isNestedExtract = (event: ProgressEvent): boolean =>
   event.details.runtimeStage === "nested-extract";
 
 const outputPath = (output: PublicOutput): string => output.relativePath || output.fileName;
-// A CD in a CHD extracts to a CUE sheet and its BIN tracks, which only work downloaded together.
+// A CHD of a CD extracts to a CUE sheet and BIN tracks. Those work only when downloaded together.
 const isCdSheetWithTracks = (source: File, outputs: PublicOutput[]): boolean =>
   isChd(source) &&
   outputs.some((output) => /\.cue$/i.test(output.fileName)) &&

@@ -22,7 +22,7 @@ type ValidatedInputOptions<Format extends string> = {
 
 /**
  * Probe the staged files once and offer the formats that suit them. Files that fail validation still
- * offer `unvalidatedFormats`, because they can be archived anyway; the failure goes to `onError`.
+ * offer `unvalidatedFormats`, since they can be archived anyway. The failure goes to `onError`.
  */
 const useValidatedInputs = <Format extends string>(
   files: File[],

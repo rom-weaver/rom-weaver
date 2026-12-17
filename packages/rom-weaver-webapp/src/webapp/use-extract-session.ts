@@ -115,7 +115,7 @@ const useExtractSession = (localizer: Localizer) => {
     [clearOutputs, localizer],
   );
 
-  // A multi-track CD CHD can extract as one BIN or as one BIN per track, so ask before extracting it.
+  // A multi-track CD CHD can extract as one BIN or one BIN per track. Ask before extracting it.
   const startExtract = useCallback(
     async (file: File, companions: File[] = []) => {
       if (!isChd(file)) {
@@ -177,9 +177,9 @@ const useExtractSession = (localizer: Localizer) => {
     setError(localizer.message("ui.extract.cancelled"));
   };
 
-  // One file downloads as itself, under `names.single` when given; several download together as one
-  // uncompressed ZIP named `names.zip`. The ZIP's write also saves it, not interactively. `downloadZip` is the
-  // tap that saves it again (#1893).
+  // One file downloads under its own name, or `names.single` when given. Several files download together as
+  // one uncompressed ZIP named `names.zip`. The ZIP's write also saves it, not interactively. `downloadZip`
+  // saves it again (#1893).
   const download = async (ids: string[], names: DownloadNames) => {
     if (downloadBusy) return;
     const { chosen, key } = choose(ids);

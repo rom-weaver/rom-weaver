@@ -59,7 +59,7 @@ test("extracts a compressed archive to raw files by default, one file as itself"
   const root = mount(createElement(ConvertForm));
   try {
     await stage(ONE_ROM_ZIP);
-    // An archive is not rewrapped in ZIP or 7z; extracting is its single hop.
+    // An archive is not rewrapped in ZIP or 7z; extracting is its only step.
     expect(formatOptions()).toEqual(["none"]);
     expect(document.querySelector(FORMAT).selectedOptions[0]?.textContent).toBe("Raw / extracted");
 

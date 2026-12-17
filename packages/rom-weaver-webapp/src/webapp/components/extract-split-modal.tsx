@@ -3,7 +3,7 @@ import { SelectionTree } from "../../public/react/components/ds/selection.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 
 type ExtractSplitModalProps = {
-  /** The CHD awaiting a choice; the modal is closed while this is `null`. */
+  /** The Compressed Hunks of Data (CHD) file awaiting a choice; the modal is closed while this is `null`. */
   file: File | null;
   onCancel: () => void;
   onChoose: (file: File, splitBin: boolean) => void;

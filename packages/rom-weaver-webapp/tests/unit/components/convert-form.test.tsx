@@ -71,7 +71,7 @@ describe("ConvertForm", () => {
       [expect.objectContaining({ name: "game.sfc" })],
       expect.objectContaining({ output: expect.objectContaining({ compression: "7z", outputName: "release" }) }),
       expect.anything(),
-      // The staging probe rides along so the run does not probe the file again.
+      // The run reuses the staging probe, so it does not probe the file again.
       expect.objectContaining({ files: [expect.objectContaining({ name: "game.sfc" })] }),
     );
     expect(runtime.extract).not.toHaveBeenCalled();

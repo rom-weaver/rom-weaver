@@ -13,7 +13,7 @@ const RAW_OUTPUT = "none";
 
 type ConvertFormat = typeof RAW_OUTPUT | ReturnType<typeof getCompressFormats>[number];
 
-/** Whether a staged set holds a compressed or container file, which Convert extracts rather than compresses. */
+/** Whether a staged set holds a compressed or container file. Convert extracts such a file rather than compressing it. */
 const isCompressedSet = (files: File[]): boolean => files.some(isOpenableCompressInput);
 
 /** Compressed inputs can extract or convert directly to a different supported ROM format. */

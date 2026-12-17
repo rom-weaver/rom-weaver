@@ -91,7 +91,7 @@ const CONTAINER_REJECTION_MESSAGES = {
   z3ds: "ui.compress.z3dsNeeds3ds",
 } as const;
 
-/** The message a form shows for a failed compress run, naming the file a content-only container refused. */
+/** The message a form shows when a compress run fails. It names the file a content-only container refused. */
 const compressErrorMessage = (localizer: Localizer, cause: unknown): string => {
   if (cause instanceof ContainerInputRejectedError)
     return localizer.message(CONTAINER_REJECTION_MESSAGES[cause.format], { name: cause.fileName });
