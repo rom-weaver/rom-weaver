@@ -8,10 +8,7 @@ import { SUPPORT_PROMPT_OFF_EVENT, SupportPrompt } from "../../src/webapp/compon
 const WORKFLOW = "support-prompt-test";
 const OTHER_WORKFLOW = "support-prompt-other";
 
-const promptTree = (
-  supportPromptEnabled?: boolean,
-  confirmExternalNavigation?: (href: string) => Promise<boolean>,
-) => (
+const promptTree = (supportPromptEnabled?: boolean, confirmExternalNavigation?: (href: string) => Promise<boolean>) => (
   <RomWeaverSettingsProvider settings={supportPromptEnabled === undefined ? {} : { supportPromptEnabled }}>
     <SupportPrompt confirmExternalNavigation={confirmExternalNavigation} />
   </RomWeaverSettingsProvider>

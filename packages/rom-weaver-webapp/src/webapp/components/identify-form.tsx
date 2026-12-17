@@ -511,6 +511,7 @@ const IdentifyForm = ({
                 ) : null,
               )}
               <IdentifyLplJob files={entries} />
+              <div className="support-prompt-slot" />
             </>
           }
           fault={romStepFault}
@@ -573,7 +574,12 @@ const IdentifyForm = ({
            hold it; the ROM that verifies it is added in step 1 like any other
            input. The search stays under the card as the refine row until then. */
         <WorkflowRomInputStep
-          afterItems={errorBlock}
+          afterItems={
+            <>
+              {errorBlock}
+              <div className="support-prompt-slot" />
+            </>
+          }
           emptyState={
             <>
               <RomExpectationCard

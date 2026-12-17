@@ -75,12 +75,11 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
     pageDrop.onConsumed?.();
   }, [pageDrop, stageFiles]);
 
-  // A staged source reports as ready, so a hidden tab does not reload over it. Runs and outputs follow
-  // the source, which stays until the form is removed.
   useEffect(() => {
-    setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { state: source ? "ready" : "idle" });
-    return () => setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { state: "idle" });
-  }, [source]);
+    const state = busy ? "running" : error ? "failed" : outputs.length ? "done" : source ? "ready" : "idle";
+    setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { saving: downloadBusy && !busy, state });
+  }, [busy, downloadBusy, error, outputs.length, source]);
+  useEffect(() => () => setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { state: "idle" }), []);
 
   const download = (ids: string[]) => (source ? session.download(ids, { zip: zipName(source) }) : undefined);
   const downloadZip = () => (source ? session.downloadZip(zipName(source)) : undefined);
@@ -216,6 +215,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
                   </RunButton>
                 </>
               ) : null}
+              <div className="support-prompt-slot" />
             </>
           ) : null}
           {canRetry ? (
