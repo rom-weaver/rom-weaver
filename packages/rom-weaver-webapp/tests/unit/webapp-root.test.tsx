@@ -829,7 +829,7 @@ describe("page-level drag and drop", () => {
       document.dispatchEvent(drop);
     });
     expect(drop.defaultPrevented).toBe(true);
-    await waitFor(() => expect(within(container).queryByRole("button", { name: /ROM Emulator/ })).toBeTruthy());
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /Emulate/ })).toBeTruthy());
     expect(called("onSelectView")).not.toHaveBeenCalled();
     fireEvent.click(within(container).getByRole("button", { name: /Apply Patches/ }));
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));

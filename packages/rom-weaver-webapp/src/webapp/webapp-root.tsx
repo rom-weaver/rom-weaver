@@ -1440,6 +1440,7 @@ function WebappRoot({
             <Suspense fallback={null}>
               <DropRouteDialog
                 key={dropRoute.id}
+                iconFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.icon}
                 labelFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.label ?? view}
                 onCancel={() => {
                   setDropRoute(null);

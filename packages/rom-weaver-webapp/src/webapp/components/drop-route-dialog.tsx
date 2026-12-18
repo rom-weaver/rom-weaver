@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { createLogger } from "../../lib/logging.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { Modal } from "../../public/react/components/ds/modal.tsx";
@@ -43,6 +43,8 @@ type RouteQuestion = { options: RouteOption[]; subtitle: string; title: string }
 
 type DropRouteDialogProps = {
   /** The nav label of a workflow that has no route-specific name here. */
+  /** The workflow's navigation icon, shown beside its choice. */
+  iconFor?: (view: WebappView) => ReactNode;
   labelFor: (view: WebappView) => string;
   onCancel: () => void;
   onDeliver: (view: WebappView, files: File[]) => void;
@@ -135,7 +137,7 @@ const askRedirect = (from: WebappView, counts: DropCounts, build: QuestionBuilde
   ]);
 };
 
-const DropRouteDialog = ({ labelFor, onCancel, onDeliver, request }: DropRouteDialogProps) => {
+const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: DropRouteDialogProps) => {
   const localizer = useUiLocalizer();
   const page = (view: WebappView) => {
     const id = PAGE_NAMES[view];
@@ -173,9 +175,16 @@ const DropRouteDialog = ({ labelFor, onCancel, onDeliver, request }: DropRouteDi
   // When every page can use every file, the only question is where to go.
   if (question.options.every(fitsEvery)) {
     return (
-      <Modal onClose={onCancel} open subtitle={question.subtitle} title={question.title} variant="select-modal">
+      <Modal
+        onClose={onCancel}
+        open
+        subtitle={question.subtitle}
+        title={question.title}
+        variant="select-modal route-modal"
+      >
         <SelectionTree
           items={question.options.map((choice) => ({
+            icon: iconFor?.(choice.view),
             id: choice.view,
             name: choice.label,
             note: choice.note,
@@ -193,7 +202,13 @@ const DropRouteDialog = ({ labelFor, onCancel, onDeliver, request }: DropRouteDi
   // Otherwise the page and its files are one choice: switching page re-checks the files it uses
   // (the checklist re-seeds when its defaults change), and any file can still be brought along.
   return (
-    <Modal onClose={onCancel} open subtitle={question.subtitle} title={question.title} variant="select-modal">
+    <Modal
+      onClose={onCancel}
+      open
+      subtitle={question.subtitle}
+      title={question.title}
+      variant="select-modal route-modal"
+    >
       {question.options.length > 1 ? (
         <fieldset className="seg seg-fit">
           <legend className="sr-only">{question.title}</legend>

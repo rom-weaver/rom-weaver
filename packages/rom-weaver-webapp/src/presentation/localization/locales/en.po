@@ -5871,7 +5871,7 @@ msgstr "ROM database: {name}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeTest"
-msgstr "ROM Emulator"
+msgstr "Emulate"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
