@@ -8,14 +8,13 @@ import { SUPPORT_PROMPT_OFF_EVENT, SupportPrompt } from "../../src/webapp/compon
 const WORKFLOW = "support-prompt-test";
 const OTHER_WORKFLOW = "support-prompt-other";
 
-const promptTree = (supportPromptEnabled?: boolean, confirmExternalNavigation?: (href: string) => Promise<boolean>) => (
+const promptTree = (supportPromptEnabled?: boolean) => (
   <RomWeaverSettingsProvider settings={supportPromptEnabled === undefined ? {} : { supportPromptEnabled }}>
-    <SupportPrompt confirmExternalNavigation={confirmExternalNavigation} />
+    <SupportPrompt />
   </RomWeaverSettingsProvider>
 );
 
-const renderPrompt = (confirmExternalNavigation?: (href: string) => Promise<boolean>) =>
-  render(promptTree(undefined, confirmExternalNavigation));
+const renderPrompt = () => render(promptTree());
 
 const prompt = () => screen.getByTestId("rom-weaver-support-prompt");
 
@@ -164,11 +163,11 @@ describe("SupportPrompt", () => {
   });
 
   it.each([
-    ["Don’t ask", undefined, () => screen.getByRole("button", { name: "Don’t ask" })],
-    ["following a link", undefined, () => screen.getByRole("link", { name: "Coffee" })],
-    ["confirming the leave-page question", async () => true, () => screen.getByRole("link", { name: "Star" })],
-  ])("never returns after %s, including after a reload", async (_, confirm, control) => {
-    renderPrompt(confirm);
+    ["Don’t ask", () => screen.getByRole("button", { name: "Don’t ask" })],
+    ["following the Coffee link", () => screen.getByRole("link", { name: "Coffee" })],
+    ["following the Star link", () => screen.getByRole("link", { name: "Star" })],
+  ])("never returns after %s, including after a reload", async (_, control) => {
+    renderPrompt();
     publish("running");
     publish("done");
     await clickAndSettle(control());
@@ -183,20 +182,6 @@ describe("SupportPrompt", () => {
     publish("running");
     publish("done");
     expect(prompt().hidden).toBe(true);
-  });
-
-  it("keeps asking when the leave-page question is declined", async () => {
-    renderPrompt(async () => false);
-    publish("running");
-    publish("done");
-    await clickAndSettle(screen.getByRole("link", { name: "Coffee" }));
-    expect(window.open).not.toHaveBeenCalled();
-    expect(localStorage.length).toBe(0);
-
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    publish("running");
-    publish("done");
-    expect(prompt().hidden).toBe(false);
   });
 
   it("sits under the finished download, scrolled into view", () => {
