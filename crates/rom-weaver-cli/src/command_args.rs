@@ -152,6 +152,14 @@ pub fn shorten_patch_apply_help(command: clap::Command) -> clap::Command {
     })
 }
 
+/// Help for `--parent` on commands that read a CHD.
+#[cfg(not(target_arch = "wasm32"))]
+pub const CHD_PARENT_READ_HELP: &str = "Parent CHD of a differential CHD input, which stores only what differs from it. Needed to read the input's data";
+
+/// Help for `--parent` on `compress`.
+#[cfg(not(target_arch = "wasm32"))]
+pub const CHD_PARENT_CREATE_HELP: &str = "Write a differential CHD that stores only what differs from this parent CHD. The parent needs the same hunk and unit size";
+
 /// Shared wording for the archive-lookup flags. Every command that can reach
 /// inside a container takes the same four, so they read the same everywhere.
 #[cfg(not(target_arch = "wasm32"))]
@@ -499,6 +507,13 @@ pub struct ProbeCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub trim_members: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long = "parent", value_name = "CHD", help = CHD_PARENT_READ_HELP)
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub parent: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -558,6 +573,13 @@ pub struct ExtractCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub split_bin: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long = "parent", value_name = "CHD", help = CHD_PARENT_READ_HELP)
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub parent: Option<PathBuf>,
     #[cfg_attr(not(target_arch = "wasm32"), arg(long, help = NO_IGNORE_HELP))]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
@@ -1152,6 +1174,13 @@ pub struct CompressCommand {
     #[serde(default = "default_max_compression_level")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub level: CompressionLevelProfile,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long = "parent", value_name = "CHD", help = CHD_PARENT_CREATE_HELP)
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub parent: Option<PathBuf>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -3746,6 +3775,42 @@ Without :level, a codec follows the --compress-level profile."
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub force: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+pub struct ChdVerifyCommand {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "CHD",
+            help = "The CHD to check"
+        )
+    )]
+    pub input: PathBuf,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long = "parent", value_name = "CHD", help = CHD_PARENT_READ_HELP)
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub parent: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'j',
+            long,
+            default_value = "auto",
+            value_name = "auto|N",
+            help = THREADS_HELP
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub threads: ThreadBudget,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

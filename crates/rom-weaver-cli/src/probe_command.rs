@@ -5,6 +5,8 @@ struct ProbeContainerOptions {
     no_ignore: bool,
     split_bin: bool,
     trim_members: bool,
+    /// Parent of a differential CHD input; only the CHD probe takes it.
+    parent: Option<PathBuf>,
 }
 
 impl CliApp {
@@ -39,6 +41,7 @@ impl CliApp {
                 },
             split_bin,
             trim_members,
+            parent,
         } = args;
         // Trim members are reported for the input itself, so it must not be extracted first.
         let no_extract = no_extract || trim_members;
@@ -52,13 +55,16 @@ impl CliApp {
             no_ignore,
             split_bin,
             trim_members,
+            parent = ?parent.as_ref().map(|path| path.display().to_string()),
             "starting probe command"
         );
         let context = self.context(ThreadBudget::Fixed(1));
-        if let Some(report) =
-            self.require_readable_file(OperationFamily::Command, None, &source, None)
-        {
-            return self.finish("probe", report);
+        for path in std::iter::once(&source).chain(parent.as_ref()) {
+            if let Some(report) =
+                self.require_readable_file(OperationFamily::Command, None, path, None)
+            {
+                return self.finish("probe", report);
+            }
         }
 
         let ResolvedChecksumSource {
@@ -106,6 +112,7 @@ impl CliApp {
             no_ignore,
             split_bin,
             trim_members,
+            parent,
         };
         let mut report = self.probe_resolved_source(
             &probe_source,
@@ -198,6 +205,42 @@ impl CliApp {
         Self::append_recommended_compress_label(report, recommendation)
     }
 
+    /// `--parent` names the parent of a differential CHD, so it is refused for any other input
+    /// rather than silently ignored.
+    pub(super) fn reject_chd_parent_for_non_chd(
+        command: &str,
+        handler: Option<&dyn ContainerHandler>,
+        parent: Option<&Path>,
+        source: &Path,
+    ) -> Option<OperationReport> {
+        let parent = parent?;
+        let format = handler.map(|handler| handler.descriptor().name);
+        if format.is_some_and(|name| name == rom_weaver_containers::chd::CHD.name) {
+            return None;
+        }
+        debug!(
+            command,
+            source = %source.display(),
+            parent = %parent.display(),
+            format,
+            "--parent refused for a non-CHD input"
+        );
+        Some(OperationReport::failed(
+            OperationFamily::Container,
+            format.map(str::to_string),
+            "validate",
+            format!(
+                "--parent applies only to a CHD input, but `{}` {}",
+                source.display(),
+                format.map_or_else(
+                    || "is not a recognized container".to_string(),
+                    |name| format!("was read as {name}")
+                )
+            ),
+            None,
+        ))
+    }
+
     /// Tries each probe surface in priority order and returns the first report.
     fn probe_resolved_source(
         &self,
@@ -206,6 +249,14 @@ impl CliApp {
         options: &ProbeContainerOptions,
         probe_recommendation: Option<&CompressFormatRecommendation>,
     ) -> OperationReport {
+        if let Some(report) = Self::reject_chd_parent_for_non_chd(
+            "probe",
+            self.containers.probe(probe_source).as_deref(),
+            options.parent.as_deref(),
+            probe_source,
+        ) {
+            return report;
+        }
         if let Some(handler) = self.containers.probe(probe_source) {
             return self.probe_container_source(
                 handler.as_ref(),
@@ -326,6 +377,7 @@ impl CliApp {
         let request = ContainerProbeRequest {
             source: probe_source.to_path_buf(),
             split_bin: options.split_bin,
+            parent: options.parent.clone(),
         };
         let report = handler
             .probe_details(&request, context)

@@ -146,6 +146,7 @@ impl CliApp {
             let probe_request = ContainerProbeRequest {
                 source: source.clone(),
                 split_bin: false,
+                parent: None,
             };
             if let Err(error) = handler.probe_details(&probe_request, context) {
                 if (!kind_filter.patch || kind_filter.rom)

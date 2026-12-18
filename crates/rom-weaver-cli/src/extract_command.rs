@@ -30,6 +30,8 @@ struct ExtractRun<'a> {
     ignore_common_files: bool,
     overwrite: bool,
     no_nested_extract: bool,
+    /// Parent of a differential CHD input (`--parent`).
+    parent: Option<&'a Path>,
     context: &'a OperationContext,
 }
 
@@ -84,6 +86,7 @@ impl CliApp {
             filter: _,
             output: out_dir,
             split_bin,
+            parent,
             no_ignore,
             no_nested_extract,
             force,
@@ -132,6 +135,27 @@ impl CliApp {
                 return self.finish("extract", *report);
             }
         };
+        if let Some(parent) = parent.as_deref() {
+            let refusal = self
+                .require_readable_file(
+                    OperationFamily::Container,
+                    None,
+                    parent,
+                    context.single_thread_execution(),
+                )
+                .or_else(|| {
+                    Self::reject_chd_parent_for_non_chd(
+                        "extract",
+                        Some(handler.as_ref()),
+                        Some(parent),
+                        &source,
+                    )
+                });
+            if let Some(report) = refusal {
+                remove_created_empty_dirs(&created_dirs);
+                return self.finish("extract", report);
+            }
+        }
 
         let (extract_split_bin, split_bin_warning) =
             if split_bin && !handler.descriptor().matches_name("chd") {
@@ -154,6 +178,7 @@ impl CliApp {
             ignore_common_files: !no_ignore,
             overwrite: force,
             no_nested_extract,
+            parent: parent.as_deref(),
             context: &context,
         };
         let mut report = self.run_extract_stages(&run, selections, split_bin_warning);
@@ -313,6 +338,7 @@ impl CliApp {
                     overwrite: run.overwrite,
                     source_label: "extract input",
                     allow_multi_select: true,
+                    parent: run.parent,
                 },
                 run.context,
             )

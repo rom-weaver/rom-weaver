@@ -13,6 +13,8 @@ pub(super) struct SelectionExtract<'a> {
     pub(super) overwrite: bool,
     pub(super) source_label: &'a str,
     pub(super) allow_multi_select: bool,
+    /// Parent of a differential CHD source (`extract --parent`); `None` everywhere else.
+    pub(super) parent: Option<&'a Path>,
 }
 
 #[derive(Clone, Copy)]
@@ -247,6 +249,7 @@ impl CliApp {
             overwrite,
             source_label,
             allow_multi_select,
+            parent,
         } = extract;
         let expanded_selections = if selections.iter().any(|name| name.ends_with(".nfs")) {
             trace!(
@@ -258,6 +261,7 @@ impl CliApp {
                 &ContainerProbeRequest {
                     source: source.to_path_buf(),
                     split_bin,
+                    parent: None,
                 },
                 context,
             )?;
@@ -277,7 +281,7 @@ impl CliApp {
             split_bin,
             ignore_common_files,
             overwrite,
-            parent: None,
+            parent: parent.map(Path::to_path_buf),
             containing_archive: None,
         };
         match self.extract_container(handler, &request, context) {
@@ -314,7 +318,7 @@ impl CliApp {
                     split_bin,
                     ignore_common_files,
                     overwrite,
-                    parent: None,
+                    parent: parent.map(Path::to_path_buf),
                     containing_archive: None,
                 };
                 self.extract_container(handler, &retry_request, context)
@@ -350,6 +354,7 @@ impl CliApp {
                 &ContainerProbeRequest {
                     source: source.to_path_buf(),
                     split_bin,
+                    parent: None,
                 },
                 context,
             )
@@ -595,6 +600,7 @@ impl CliApp {
                 &ContainerProbeRequest {
                     source: source.to_path_buf(),
                     split_bin: false,
+                    parent: None,
                 },
                 context,
             )

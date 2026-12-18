@@ -1241,6 +1241,7 @@ fn concurrent_extract_keeps_wii_wia_hash_warnings_with_their_source() {
             filter: Vec::new(),
             output: temp.child(format!("out-{index}")).path().to_path_buf(),
             split_bin: false,
+            parent: None,
             no_ignore: false,
             no_nested_extract: true,
             force: false,

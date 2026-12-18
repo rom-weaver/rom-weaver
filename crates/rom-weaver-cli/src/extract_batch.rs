@@ -238,6 +238,7 @@ mod tests {
                 output: archive.clone(),
                 codec: Vec::new(),
                 level: CompressionLevelProfile::default(),
+                parent: None,
                 force: false,
                 dry_run: false,
                 threads: ThreadBudget::Fixed(1),
@@ -269,6 +270,7 @@ mod tests {
                 filter: Vec::new(),
                 output: out.join(stem),
                 split_bin: false,
+                parent: None,
                 no_ignore: false,
                 no_nested_extract: false,
                 // Batch waves write into per-job output dirs; keep the old

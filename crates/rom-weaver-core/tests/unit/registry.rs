@@ -299,6 +299,7 @@ fn guard_probe_request() -> ContainerProbeRequest {
     ContainerProbeRequest {
         source: PathBuf::from("x.guard"),
         split_bin: false,
+        parent: None,
     }
 }
 

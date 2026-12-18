@@ -19,17 +19,22 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         context: &OperationContext,
     ) -> Result<OperationReport> {
         let execution = context.plan_threads(ThreadCapability::single_threaded());
-        let chd = ChdReadSession::open(&request.source, None)?;
+        let parent = request.parent.as_deref();
+        let chd = ChdReadSession::open(&request.source, parent)?;
         let header = chd.header();
         let media_kind = chd.media_kind();
         let sha1 = self.header_sha1_hex(header);
         let raw_sha1 = self.header_raw_sha1_hex(header);
-        let digest_suffix = match (&sha1, &raw_sha1) {
+        let parent_sha1 = self.sha1_hex_from_optional(header.parent_sha1);
+        let mut digest_suffix = match (&sha1, &raw_sha1) {
             (Some(sha1), Some(raw_sha1)) => format!(", sha1={sha1}, raw_sha1={raw_sha1}"),
             (Some(sha1), None) => format!(", sha1={sha1}"),
             (None, Some(raw_sha1)) => format!(", raw_sha1={raw_sha1}"),
             (None, None) => String::new(),
         };
+        if let Some(parent_sha1) = &parent_sha1 {
+            digest_suffix.push_str(&format!(", parent_sha1={parent_sha1}"));
+        }
         let mut report = OperationReport::succeeded(
             OperationFamily::Container,
             Some(CHD.name.to_string()),
@@ -58,12 +63,15 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         if let Some(raw_sha1) = raw_sha1 {
             chd_details.insert("raw_sha1".to_string(), json!(raw_sha1));
         }
+        if let Some(parent_sha1) = parent_sha1 {
+            chd_details.insert("parent_sha1".to_string(), json!(parent_sha1));
+        }
         details.insert("chd".to_string(), Value::Object(chd_details));
         // The session holds a parsed hunk map; release it before the identity probe parses its own.
         drop(chd);
         // Same platform detection as the nod/z3ds probes, so hosts can stage
         // the right identify database before hashing an opaque CHD.
-        self.probe_rom_identity(&request.source, header, media_kind)
+        self.probe_rom_identity(&request.source, parent, header, media_kind)
             .write_into(&mut details);
         report.details = Some(Value::Object(details));
         Ok(report)
@@ -184,6 +192,7 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         // provenance lives on `request.containing_archive`, so a non-parented CHD nested inside an
         // archive no longer mistakes its container for a parent CHD.
         let chd = ChdReadSession::open(&request.source, request.parent.as_deref())?;
+        chd.require_parent_for_decode()?;
         let media_kind = chd.media_kind();
         if request.split_bin && media_kind != ChdMediaKind::CdRom {
             return Err(RomWeaverError::Validation(format!(
