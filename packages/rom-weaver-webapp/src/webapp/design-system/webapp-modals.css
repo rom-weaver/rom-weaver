@@ -217,6 +217,12 @@ html:has(.rw-modal) {
     flex-wrap: nowrap;
   }
 }
+/* Below about 375px the title no longer fits beside the close button, so it wraps. */
+@media (max-width: 374px) {
+  .rw-modal.route-modal .modal-title {
+    white-space: normal;
+  }
+}
 /* Support: large link rows, the first in the thread colour. */
 .rw-modal.support-modal .rw-modal-card {
   width: min(460px, 100%);
