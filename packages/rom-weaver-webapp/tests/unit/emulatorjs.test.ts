@@ -690,6 +690,9 @@ describe("createEmulatorDocument", () => {
   it.each([
     { core: "psx", gameName: "game.chd", onDemand: true },
     { core: "segaSaturn", gameName: "game.iso", onDemand: true },
+    { core: "dolphin", gameName: "game.iso", onDemand: true },
+    { core: "dolphin", gameName: "game.rvz", onDemand: true },
+    { core: "dolphin", gameName: "game.zip", onDemand: false },
     { core: "psx", gameName: "game.zip", onDemand: false },
     { core: "psp", gameName: "game.iso", onDemand: false },
     { core: "snes", gameName: "game", onDemand: false },

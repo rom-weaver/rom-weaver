@@ -352,10 +352,11 @@ const READ_GAME_ON_DEMAND = `
       })();`;
 
 /**
- * These cores open the disc by path and read only the sectors they need.
+ * These cores open the disc by path and read only the sectors they need. Dolphin reads
+ * GameCube discs and RVZ/WIA/GCZ/CISO containers the same way; a 1.4 GB disc held whole crashes iOS.
  * PPSSPP, the PSP core, is left out because it reads the whole image anyway.
  */
-const ON_DEMAND_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
+const ON_DEMAND_CORES: ReadonlySet<string> = new Set(["dolphin", "psx", "segaSaturn"]);
 
 /** A `.zip` keeps the single buffer because the core unpacks it whole. */
 const gameFileScript = (gameName: string, core: string) =>
