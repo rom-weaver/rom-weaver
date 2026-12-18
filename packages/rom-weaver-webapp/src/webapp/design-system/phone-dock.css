@@ -181,3 +181,21 @@
     padding-inline: 10px;
   }
 }
+
+/* "Review output" floats just above the phone dock while a long patch list has
+   pushed the Apply button off the screen; its component only renders it while
+   the dock is up, and the min-width rule is a backstop for the desktop rail.
+   It sits under the dock (1000) and the menu sheet's scrim (999), which cover it. */
+.rw-app .btn.review-output {
+  position: fixed;
+  inset-block-end: calc(var(--dock-h) + var(--sp-s));
+  inset-inline-end: max(var(--sp-m), var(--safe-r));
+  z-index: 998;
+  min-height: 44px;
+  box-shadow: var(--overlay-shadow);
+}
+@media (min-width: 1000px) {
+  .rw-app .btn.review-output {
+    display: none;
+  }
+}

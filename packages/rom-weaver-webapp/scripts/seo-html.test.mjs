@@ -222,7 +222,7 @@ test("the sitemap contains each indexable workflow once and excludes beta tools"
     "identify-rom",
     "ppf-undo",
     "create-m3u-playlist",
-    "play-rom",
+    "rom-emulator",
     "trim-rom",
     "rom-save-editor",
   ]) {
@@ -401,7 +401,7 @@ test("renamed workflows emit only descriptive canonical URLs", () => {
     ["convert", "convert-files", "convert"],
     ["convert", "convert-files", "convert-rom"],
     ["extract", "extract-files", "extract"],
-    ["test", "play-rom", "test-rom"],
+    ["test", "rom-emulator", "play-rom"],
   ]) {
     const route = WORKFLOW_SEO_ROUTES[view];
     assert.equal(route.slug, slug);

@@ -270,7 +270,7 @@ export const writeChannelPages = (
     ["convert-files", convertHtml],
     ["extract-files", extractHtml],
     ["identify-rom", identifyHtml],
-    ["play-rom", testHtml],
+    ["rom-emulator", testHtml],
     ["trim-rom", trimHtml],
     ["ppf-undo", ppfUndoHtml],
     ["create-m3u-playlist", playlistHtml],

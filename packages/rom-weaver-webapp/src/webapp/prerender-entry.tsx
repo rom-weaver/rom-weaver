@@ -45,6 +45,7 @@ const createPrerenderActions = (): WebappRootProps["actions"] => ({
   onPatcherSettingsChange: noop,
   onReloadUpdate: noop,
   onReset: noop,
+  onResetView: noop,
   onRestoreDefaults: noop,
   onSaveClose: noop,
   onSelectView: noop,

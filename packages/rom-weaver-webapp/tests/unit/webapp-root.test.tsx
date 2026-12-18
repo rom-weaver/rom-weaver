@@ -288,7 +288,7 @@ describe("the workbench shell", () => {
     const { container } = await renderRoot({ currentView: "docs" });
 
     // A bare slug would resolve under /docs/<guide> and 404.
-    for (const href of ["/apply-rom-patches", "/create-rom-patch", "/identify-rom", "/play-rom"]) {
+    for (const href of ["/apply-rom-patches", "/create-rom-patch", "/identify-rom", "/rom-emulator"]) {
       expect(container.querySelector(`a[href="${href}"]`), href).not.toBeNull();
     }
     expect(container.querySelector('a[href="apply-rom-patches"]')).toBeNull();
@@ -829,7 +829,7 @@ describe("page-level drag and drop", () => {
       document.dispatchEvent(drop);
     });
     expect(drop.defaultPrevented).toBe(true);
-    await waitFor(() => expect(within(container).queryByRole("button", { name: /Play ROM/ })).toBeTruthy());
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /ROM Emulator/ })).toBeTruthy());
     expect(called("onSelectView")).not.toHaveBeenCalled();
     fireEvent.click(within(container).getByRole("button", { name: /Apply Patches/ }));
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
@@ -1348,7 +1348,7 @@ describe("the phone dock", () => {
     // The modal makes the page's dock inert, so the console repeats it with Menu reading Close.
     const consoleDock = container.querySelector(".log-dlg .dock") as HTMLElement;
     const slots = Array.from(consoleDock.querySelectorAll(".dock-tab")).map((slot) => slot.textContent);
-    expect(slots).toEqual(["Apply", "Create", "Identify", "Play", "Close"]);
+    expect(slots).toEqual(["Apply", "Create", "Identify", "Emulator", "Close"]);
     fireEvent.click(consoleDock.querySelector(".dock-menu") as HTMLButtonElement);
     await waitFor(() => expect(container.querySelector(".log-dlg")).toBeNull());
   });

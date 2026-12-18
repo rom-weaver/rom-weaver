@@ -105,6 +105,7 @@ export default defineConfig(({ command, mode }) => {
       transformer: "lightningcss",
     },
     define: {
+      __EMULATORJS_FILES__: JSON.stringify(emulatorJsLock.files),
       __EMULATORJS_VERSION__: JSON.stringify(emulatorJsLock.version),
       __IDENTIFY_MANIFEST_FILES__: JSON.stringify(identifyManifestFiles),
       __IDENTIFY_OPTIONAL_PACK_GROUPS__: JSON.stringify(identifyOptionalPackGroups),

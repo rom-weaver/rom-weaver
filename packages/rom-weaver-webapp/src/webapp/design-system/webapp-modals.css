@@ -620,6 +620,29 @@ html:has(.rw-modal) {
   min-height: 0;
   padding: 2px;
 }
+/* A finger gets a 44px square on each patch card's position and menu buttons
+   without growing the 24px chrome. Each halo is centred on its button, and the gap
+   between the two buttons widens until the halos meet, so a tap near the middle
+   lands on exactly one of them and dragging the position button never opens the
+   menu. The halo belongs to the button, so it carries the drag as well. */
+@media (pointer: coarse) {
+  .rw-app #rom-weaver-list-patch-stack > .card.patch .card-btns {
+    --patch-btn-gap: max(var(--sp-s), calc(44px - var(--ctrl-h)));
+    gap: var(--patch-btn-gap);
+  }
+  .rw-app #rom-weaver-list-patch-stack > .card.patch :is(.phandle, .patch-menu-btn) {
+    position: relative;
+  }
+  .rw-app #rom-weaver-list-patch-stack > .card.patch :is(.phandle, .patch-menu-btn)::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    content: "";
+    translate: -50% -50%;
+  }
+}
 /* Pair patch cards on wide screens while keeping workflow stages linear. */
 @media (min-width: 1100px) {
   .rw-app #rom-weaver-container > * {

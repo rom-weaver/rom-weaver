@@ -790,22 +790,27 @@ impl CliApp {
         }
 
         let handler_failed = |error: RomWeaverError| {
-            Box::new(match error {
-                RomWeaverError::Unsupported(op) => OperationReport::unsupported(
-                    OperationFamily::Patch,
-                    Some(handler.descriptor().name.to_string()),
-                    "validate",
-                    op.to_string(),
-                    context.single_thread_execution(),
-                ),
-                error => OperationReport::failed_with_error(
-                    OperationFamily::Patch,
-                    Some(handler.descriptor().name.to_string()),
-                    "validate",
-                    error,
-                    context.single_thread_execution(),
-                ),
-            })
+            Box::new(Self::name_failed_chain_patch(
+                match error {
+                    RomWeaverError::Unsupported(op) => OperationReport::unsupported(
+                        OperationFamily::Patch,
+                        Some(handler.descriptor().name.to_string()),
+                        "validate",
+                        op.to_string(),
+                        context.single_thread_execution(),
+                    ),
+                    error => OperationReport::failed_with_error(
+                        OperationFamily::Patch,
+                        Some(handler.descriptor().name.to_string()),
+                        "validate",
+                        error,
+                        context.single_thread_execution(),
+                    ),
+                },
+                index,
+                patch_count,
+                patch_path,
+            ))
         };
         let mut validate_output = None;
         let report = if patch_count == 1 && !(enforce_checks && !declared_output.is_empty()) {
@@ -865,7 +870,12 @@ impl CliApp {
             if let Some(error_kind) = error_kind {
                 failure = failure.with_error_kind(error_kind);
             }
-            return Err(Box::new(failure));
+            return Err(Box::new(Self::name_failed_chain_patch(
+                failure,
+                index,
+                patch_count,
+                patch_path,
+            )));
         }
         let mut report = report;
         Self::lift_handler_label_warnings(&mut report);
@@ -903,6 +913,33 @@ impl CliApp {
             chain.current_input = output;
         }
         Ok(format)
+    }
+
+    /// Prefix a failed chain step with its position and file, as `patch apply`
+    /// does, so a multi-patch chain says which patch failed. A single patch
+    /// keeps the bare message.
+    fn name_failed_chain_patch(
+        mut report: OperationReport,
+        index: usize,
+        patch_count: usize,
+        patch_path: &Path,
+    ) -> OperationReport {
+        if patch_count > 1 {
+            debug!(
+                index,
+                patch_count,
+                patch = %patch_path.display(),
+                "naming the failed patch in a validate chain"
+            );
+            report.label = format!(
+                "patch {}/{} (`{}`): {}",
+                index + 1,
+                patch_count,
+                patch_path.display(),
+                report.label
+            );
+        }
+        report
     }
 
     /// Validate each patch independently against the ORIGINAL prepared input (no

@@ -6,7 +6,7 @@ import { getSettingsLabel } from "../presentation/settings.ts";
 import { createLogger } from "../lib/logging.ts";
 import { lookupExpectedRom, searchExpectedRomTitles } from "../lib/apply/expected-rom-lookup.ts";
 import type { WorkflowTab } from "./components/shell.tsx";
-import { searchDocs } from "./docs-search.mjs";
+import { isFlagQuery, searchDocs } from "./docs-search.mjs";
 import { SETTINGS_FIELD_METADATA, SETTINGS_PANEL_SECTIONS } from "./settings/settings-metadata.ts";
 import { identifyHashAlgorithm } from "../types/identify.ts";
 import type { RomLookupSelection } from "../public/react/use-rom-lookup.ts";
@@ -33,6 +33,8 @@ type FindAction =
  */
 type FindEntry = {
   action: FindAction;
+  /** A guide result's matching text, so similar results can be told apart. */
+  excerpt?: string;
   /** Short context shown beside the label: a settings section, a guide's title. */
   hint: string;
   href?: string;
@@ -42,7 +44,8 @@ type FindEntry = {
   label: string;
 };
 
-type FindResult = { entry: FindEntry; score: number };
+/** `exact` marks a result whose text holds the query as written, such as the exact CLI flag. */
+type FindResult = { entry: FindEntry; exact?: boolean; score: number };
 
 type FindIndex = {
   /** Where the app is served; guide results from the search resolve against it. */
@@ -112,8 +115,9 @@ const KIND_LIMIT: Record<FindKind, number> = { tool: 4, app: 4, setting: 4, guid
 
 // These terms mirror the browser workflows and the CLI spellings. Keep a CLI-
 // only command on its guide instead of sending it to a similar browser tool.
-const TOOL_FIND_DETAILS: Record<string, { hint: MessageId; keywords: string }> = {
+const TOOL_FIND_DETAILS: Record<string, { flags?: string; hint: MessageId; keywords: string }> = {
   checksum: {
+    flags: "--expect-in, --expect-out",
     hint: "ui.hero.checksumDescription",
     keywords: "checksum hash verify CRC32 MD5 SHA-1 SHA1 SHA-256 SHA256 BLAKE3 CRC32C CRC16 Adler-32",
   },
@@ -200,6 +204,7 @@ const createStaticEntries = ({ baseHref, githubHref, localizer, supportHref, tab
     const details = TOOL_FIND_DETAILS[tab.id];
     return {
       action: { type: "view", view: tab.id },
+      excerpt: details?.flags,
       hint: details ? message(details.hint) : tab.alpha ? message("ui.tools.alpha") : "",
       href: tab.href,
       id: `tool:${tab.id}`,
@@ -328,19 +333,26 @@ const createFindIndex = (sources: FindSources, guides: readonly GuideRoute[] = [
   return { baseHref: sources.baseHref || "/", browse, entries, guides };
 };
 
+/**
+ * A guide match opens the closest heading above the matching text (an `<h3>`
+ * option list inside a long reference section, say) and shows that text.
+ */
 const guideResult = (match: ReturnType<typeof searchDocs>[number], query: string, baseHref: string): FindResult => {
   const highlight = new URLSearchParams({ highlight: query.trim() });
-  const anchor = match.entry.id ? `#${match.entry.id}` : "";
+  const targetId = match.heading?.id ?? match.entry.id;
+  const anchor = targetId ? `#${targetId}` : "";
   return {
     entry: {
       action: { type: "view", view: "docs" },
+      excerpt: match.snippet,
       hint: match.route.title,
       href: appPathHref(`${match.route.slug}?${highlight}${anchor}`, baseHref),
       id: `guide:${match.route.slug}${anchor}`,
       keywords: "",
       kind: "guide",
-      label: match.entry.label,
+      label: match.heading?.label ?? match.entry.label,
     },
+    exact: match.exact,
     score: match.score,
   };
 };
@@ -348,21 +360,33 @@ const guideResult = (match: ReturnType<typeof searchDocs>[number], query: string
 /**
  * Rank by kind first - tools, then the app's own surfaces and settings, then
  * guides - and by score inside each kind, capped per kind so a common word
- * in forty guides cannot bury the one tool that matches.
+ * in forty guides cannot bury the one tool that matches. A CLI flag query puts
+ * its exact matches ahead of every kind.
  */
 const searchFind = (index: FindIndex, query: string): FindResult[] => {
   if (!query.trim()) return index.browse.map((entry) => ({ entry, score: 1 }));
   const byId = new Map(index.entries.map((entry) => [entry.id, entry]));
+  const exactFirst = isFlagQuery(query);
   const staticMatches = searchDocs(index.entries.map(toRoute), query, 32).flatMap((match) => {
     const entry = byId.get(match.route.slug);
-    return entry ? [{ entry, score: match.score }] : [];
+    if (!entry) return [];
+    const resolved = entry.excerpt && !exactFirst ? { ...entry, excerpt: undefined } : entry;
+    return [{ entry: resolved, exact: match.exact, score: match.score }];
   });
   const guideMatches = searchDocs(index.guides, query, KIND_LIMIT.guide).map((match) =>
     guideResult(match, query, index.baseHref),
   );
   const counts: Record<FindKind, number> = { app: 0, guide: 0, setting: 0, tool: 0 };
+  // A flag such as `--expect-in` is looked up to find where it is documented, so
+  // a result that holds it as written goes above one that only shares its words.
+  const exactRank = (result: FindResult) => (exactFirst && result.exact ? 0 : 1);
   return [...staticMatches, ...guideMatches]
-    .sort((left, right) => KIND_ORDER[left.entry.kind] - KIND_ORDER[right.entry.kind] || right.score - left.score)
+    .sort(
+      (left, right) =>
+        exactRank(left) - exactRank(right) ||
+        KIND_ORDER[left.entry.kind] - KIND_ORDER[right.entry.kind] ||
+        right.score - left.score,
+    )
     .filter((result) => {
       const kind = result.entry.kind === "setting" ? "app" : result.entry.kind;
       counts[kind] += 1;

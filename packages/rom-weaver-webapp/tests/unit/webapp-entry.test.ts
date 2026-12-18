@@ -815,6 +815,16 @@ describe("settings actions", () => {
 
     expect(latest().state.settings.onboardingEnabled).toBe(false);
   });
+
+  it("turns the support prompt off when it is told not to ask", async () => {
+    await loadWebapp();
+    expect(latest().state.settings.supportPromptEnabled).toBe(true);
+
+    window.dispatchEvent(new CustomEvent("rom-weaver:support-prompt-off"));
+    await flush();
+
+    expect(latest().state.settings.supportPromptEnabled).toBe(false);
+  });
 });
 
 describe("session actions", () => {

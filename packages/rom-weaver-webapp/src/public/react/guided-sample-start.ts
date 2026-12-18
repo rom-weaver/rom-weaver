@@ -17,7 +17,7 @@ const GUIDED_SAMPLE_HREFS = {
   weave: "/weave-rom-patches?guide=weave",
   create: "/create-rom-patch?guide=create",
   "create-cheats": "/create-rom-patch?guide=create-cheats",
-  test: "/play-rom?guide=play",
+  test: "/rom-emulator?guide=play",
 } as const;
 
 const readGuidedSampleFromSearch = (search: string): GuidedSample | null => {

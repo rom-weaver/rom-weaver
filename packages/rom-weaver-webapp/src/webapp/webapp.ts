@@ -16,6 +16,7 @@ import {
 import { getBrowserStorageEstimateState } from "../storage/browser/browser-storage-estimate.ts";
 import { listKeptRoms } from "../storage/browser/kept-roms.ts";
 import { setByteUnitSystem } from "../presentation/formatting/index.ts";
+import { SUPPORT_PROMPT_OFF_EVENT } from "./components/support-prompt.tsx";
 import { resetBrowserTransientOpfs, startBrowserOpfsBootCleanup } from "../storage/browser/browser-opfs-cleanup.ts";
 import { markRomWeaverRunnerStale, resetRomWeaverRunner } from "../workers/rom-weaver/runner-control.ts";
 import { APP_BUILD_VERSION, APP_VERSION, COMMIT_HASH, DIRTY_HASH, GIT_BRANCH } from "./build-version.ts";
@@ -681,6 +682,7 @@ const renderWebappRoot = (): undefined => {
           await cleanup;
         })();
       },
+      onResetView: (view) => webappController.resetView(view),
       onRestoreDefaults: () => webappController.restoreDefaults(),
       onSaveClose: () => {
         webappController.saveDraftSettings();
@@ -780,6 +782,8 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   // "Hide practice-run links" on the sample link persists through the
   // settings so the Settings panel checkbox can bring it back.
   window.addEventListener(ONBOARDING_DISMISS_EVENT, () => webappController.setOnboardingEnabled(false));
+  // "Don't ask" on the support prompt does the same, so its Settings switch can bring it back.
+  window.addEventListener(SUPPORT_PROMPT_OFF_EVENT, () => webappController.setSupportPromptEnabled(false));
   // A real page unload - reload, address bar, closing the tab - is the one
   // exit the app cannot soft-navigate. Everything else that could lose staged
   // work already asks first; this was the hole. The browser writes its own
