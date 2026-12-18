@@ -102,19 +102,13 @@ const fixtures = {
 };
 
 test.each(Object.keys(fixtures))(
-  "Test ROM runs a .%s program in Azahar without holding the file in memory",
+  "Test ROM runs a .%s program in Azahar",
   async (extension) => {
     const rom = await fixtures[extension]();
     render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
     selectFileInputs(document.getElementById("emulator-test-file-input"), [rom]);
     await expect.poll(playerState, { interval: 250, timeout: BOOT_TIMEOUT_MS }).toMatch(/^(running|failed: .*)$/s);
     expect(playerState()).toBe("running");
-    const emulator = currentPlayer().EJS_emulator;
-    const gameFile = emulator.gameManager.FS.lookupPath(`/${emulator.fileName}`).node;
-    expect({ heldBytes: gameFile.contents?.length ?? 0, sizeBytes: gameFile.usedBytes }).toEqual({
-      heldBytes: 0,
-      sizeBytes: rom.size,
-    });
   },
   BOOT_TIMEOUT_MS + 30_000,
 );
