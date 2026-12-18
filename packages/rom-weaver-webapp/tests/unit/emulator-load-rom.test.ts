@@ -571,13 +571,31 @@ describe("GameCube and Wii discs", () => {
     },
   );
 
-  it("names the save from the disc ID and the container size", async () => {
-    workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo GameCube"));
-    const first = await loadEmulatorRom(new Blob(["abcd"]), "a.rvz");
-    const sameDisc = await loadEmulatorRom(new Blob(["wxyz"]), "b.rvz");
-    const otherSize = await loadEmulatorRom(new Blob(["abcde"]), "a.rvz");
-    expect(sameDisc.checksum).toBe(first.checksum);
-    expect(otherSize.checksum).not.toBe(first.checksum);
+  describe("save identity", () => {
+    const DISC_BYTES = 9 * 1024 * 1024;
+    const disc = (change?: { offset: number }) => {
+      const bytes = new Uint8Array(DISC_BYTES);
+      if (change) bytes[change.offset] = 0xff;
+      return new Blob([bytes]);
+    };
+    const checksumOf = async (blob: Blob) => {
+      workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo GameCube"));
+      return (await loadEmulatorRom(blob, "game.iso")).checksum;
+    };
+
+    it("is the same for the same bytes under another name", async () => {
+      workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo GameCube"));
+      const renamed = await loadEmulatorRom(disc(), "renamed.rvz");
+      expect(renamed.checksum).toBe(await checksumOf(disc()));
+    });
+
+    it.each([
+      ["a byte in the disc header", disc({ offset: 0x420 })],
+      ["a byte in the first sampled piece", disc({ offset: 8 * 1024 * 1024 })],
+      ["one more byte", new Blob([new Uint8Array(DISC_BYTES + 1)])],
+    ])("changes for %s", async (_change, changed) => {
+      expect(await checksumOf(changed)).not.toBe(await checksumOf(disc()));
+    });
   });
 
   it("does not extract a Wii RVZ either, so Test can refuse it by platform", async () => {

@@ -100,17 +100,32 @@ const loadEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom,
   return { blob, checksum, fileName, ...(probe.platform ? { platform: probe.platform } : {}) };
 };
 
-const sha1Hex = async (text: string): Promise<string> =>
-  Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text))), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
+/** The start of the file: the disc header and apploader, or a container's header and block tables. */
+const DISC_IDENTITY_HEAD_BYTES = 8 * 1024 * 1024;
+const DISC_IDENTITY_PIECES = 64;
+const DISC_IDENTITY_PIECE_BYTES = 64 * 1024;
+
+/**
+ * SHA-1 of the disc ID, the file size, the first 8 MiB and 64 evenly spaced 64 KiB pieces after it. It reads
+ * about 12 MiB, so a patch that changes only bytes outside those pieces keeps the original's identity.
+ */
+const directDiscChecksum = async (blob: Blob, gameId: string): Promise<string> => {
+  const parts: BlobPart[] = [`${gameId}:${blob.size}:`, blob.slice(0, DISC_IDENTITY_HEAD_BYTES)];
+  const tailBytes = blob.size - DISC_IDENTITY_HEAD_BYTES;
+  for (let piece = 0; tailBytes > 0 && piece < DISC_IDENTITY_PIECES; piece += 1) {
+    const start = DISC_IDENTITY_HEAD_BYTES + Math.floor((piece * tailBytes) / DISC_IDENTITY_PIECES);
+    parts.push(blob.slice(start, start + DISC_IDENTITY_PIECE_BYTES));
+  }
+  const digest = await crypto.subtle.digest("SHA-1", await new Blob(parts).arrayBuffer());
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
 
 /**
  * A GameCube disc (ISO, GCM or a compressed container) goes to the dolphin core
  * as-is. Extracting a container would expand it to 1.4 GB, and a SHA-1 of the
- * whole disc would hold up boot, so the save is named from the disc ID and the
- * file size instead. A Wii disc also skips both. Returns `undefined` for other
- * files, such as a PlayStation ISO, which then take the usual path.
+ * whole disc would hold up boot, so the save is named from a sampled hash
+ * instead. A Wii disc also skips both. Returns `undefined` for other files,
+ * such as a PlayStation ISO, which then take the usual path.
  */
 const loadEmulatorDirectDisc = async (
   blob: Blob,
@@ -129,7 +144,7 @@ const loadEmulatorDirectDisc = async (
   if (!(probe?.platform && probe.gameId)) return undefined;
   const isDisc = getEmulatorJsCore(probe.platform) === "dolphin" || isWiiPlatform(probe.platform);
   if (!isDisc) return undefined;
-  const checksum = await sha1Hex(`${probe.gameId}:${blob.size}`);
+  const checksum = await directDiscChecksum(blob, probe.gameId);
   return { blob, checksum, fileName, platform: probe.platform };
 };
 

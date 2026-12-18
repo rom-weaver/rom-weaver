@@ -295,7 +295,7 @@ The Test page supports these platforms:
 
 The core reads the disc on demand in 1 MiB pieces, so no whole copy of it is held in memory. EmulatorJS keeps no cache copy of it (`EJS_CacheLimit = 0`).
 
-A GameCube disc skips the whole-disc SHA-1, in a container or not. Its save identity is the SHA-1 of its six-character disc ID and its byte size.
+A GameCube disc skips the whole-disc SHA-1, in a container or not. Its save identity is a SHA-1 of its disc ID, its byte size, its first 8 MiB, and 64 evenly spaced 64 KiB pieces. A patch that changes only bytes outside those pieces shares the original's saves.
 
 The core needs the system zip `dolphin-sys.zip` for its fonts, settings, and shaders. rom-weaver serves it from its own origin. EmulatorJS unpacks it into the core's system folder before start.
 
