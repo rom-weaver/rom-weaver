@@ -303,7 +303,7 @@ The core needs WebGL 2, like every core. It runs threaded, so it needs a cross-o
 
 The core is GPL-2.0-or-later. Its source and licence notices are linked from the [core notice](https://rom-weaver.com/emulatorjs/NOTICE) and [About](../legal/about.md).
 
-When the core cannot boot a disc, it reports a failure message and shuts itself down. The Apply boot check shows that message under its **Blank or crashed** result. A disc that fails after the 15-second boot-check limit reports **Timed out** instead. Homebrew and one commercial game have been tested; other commercial games may not run.
+When the core cannot boot a disc, it reports a failure message and shuts itself down. The Apply boot check shows that message under its **Blank or crashed** result. The boot check gives a GameCube disc 45 seconds to draw a picture, instead of the usual 15. Homebrew and one commercial game have been tested; other commercial games may not run.
 
 PBP boot is verified with the real cores on legal homebrew: single-disc and two-disc PS1 PBPs (including disc switching through the core's disc menu) and an empty-`DATA.PSAR` PSP `EBOOT.PBP`. The run used headless Chromium on Linux. [PBP emulator verification](../development/emulator-pbp-verification.md) lists the fixtures, revisions, and observed limits.
 

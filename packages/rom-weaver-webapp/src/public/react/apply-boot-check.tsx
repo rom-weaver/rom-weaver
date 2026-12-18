@@ -9,7 +9,7 @@ import {
   restoreBootCheckAudioContext,
   takeBootCheckAudioContext,
 } from "./boot-check-audio.ts";
-import { runEmulatorBootCheck, type BootCheckOutcome } from "./components/emulator-boot-check.ts";
+import { bootCheckTimeoutMs, runEmulatorBootCheck, type BootCheckOutcome } from "./components/emulator-boot-check.ts";
 import { type LoadedEmulatorRom, loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 import {
   emulatorAssetUrl,
@@ -24,7 +24,6 @@ import { setVerifyBootAfterApplyOverride, useVerifyBootAfterApplyValue } from ".
 import { useLatestRef } from "./use-latest-ref.ts";
 
 const logger = createLogger("apply-boot-check");
-const BOOT_CHECK_TIMEOUT_MS = 15_000;
 
 type ApplyOutput = BrowserApplyResult["output"];
 type BootCheckState = BootCheckOutcome | { status: "checking" };
@@ -120,7 +119,6 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
         fileName: loaded.fileName,
         rom: loaded.blob,
         signal,
-        timeoutMs: BOOT_CHECK_TIMEOUT_MS,
       });
     };
     void run()
@@ -199,6 +197,7 @@ export const VerifyBootField = ({
 const describeResult = (
   state: BootCheckState,
   localizer: ReturnType<typeof useUiLocalizer>,
+  core: string | undefined,
 ): { label: string; note?: string } => {
   if (state.status === "checking") return { label: localizer.message("ui.apply.verifyBoot.checking") };
   if (state.status === "boots") return { label: localizer.message("ui.apply.verifyBoot.boots") };
@@ -206,7 +205,7 @@ const describeResult = (
     return { label: localizer.message("ui.apply.verifyBoot.error", { message: state.detail }) };
   }
   if (state.status === "timeout") {
-    const seconds = Math.round(BOOT_CHECK_TIMEOUT_MS / 1000);
+    const seconds = Math.round(bootCheckTimeoutMs(core) / 1000);
     return {
       label: localizer.message("ui.apply.verifyBoot.timedOut"),
       note: localizer.message("ui.apply.verifyBoot.timeout", { seconds }),
@@ -245,7 +244,7 @@ export const BootCheckStatus = ({
   const localizer = useUiLocalizer();
   const state = useBootCheck({ core, enabled, output, owner, platform });
   if (!state) return null;
-  const { label, note } = describeResult(state, localizer);
+  const { label, note } = describeResult(state, localizer, core);
   const Icon = STATUS_ICONS[state.status];
   return (
     <p aria-live="polite" className="boot-check" data-state={state.status} id="rom-weaver-boot-check" role="status">

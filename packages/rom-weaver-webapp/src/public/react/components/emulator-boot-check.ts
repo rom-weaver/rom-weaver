@@ -7,6 +7,10 @@ const logger = createLogger("emulator-boot-check");
 /** A frame counts as a picture when its colours are not one flat fill. */
 const MIN_MINORITY_RATIO = 0.001;
 const DEFAULT_TIMEOUT_MS = 15_000;
+/** Dolphin translates game code as it first runs, so a disc can stay black for seconds before its first picture. */
+const DOLPHIN_TIMEOUT_MS = 45_000;
+const bootCheckTimeoutMs = (core: string | undefined): number =>
+  core === "dolphin" ? DOLPHIN_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 const DEFAULT_MIN_FRAMES = 60;
 const POLL_INTERVAL_MS = 100;
 const SAMPLE_INTERVAL_MS = 250;
@@ -304,7 +308,7 @@ const runEmulatorBootCheck = async ({
   rom,
   signal,
   systemZipUrl,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
+  timeoutMs = bootCheckTimeoutMs(core),
 }: BootCheckOptions): Promise<BootCheckOutcome> => {
   if (signal?.aborted) throw abortError();
   const { gameId, gameName } = createEmulatorGameIdentity({ checksum, core, fileName });
@@ -343,4 +347,4 @@ const runEmulatorBootCheck = async ({
 };
 
 export type { BootCheckOutcome };
-export { isBootFrame, runEmulatorBootCheck, sampleBootFrames, summarizeFrameColors };
+export { bootCheckTimeoutMs, isBootFrame, runEmulatorBootCheck, sampleBootFrames, summarizeFrameColors };
