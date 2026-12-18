@@ -368,9 +368,11 @@ const READ_GAME_ON_DEMAND = `
  */
 const ON_DEMAND_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
 
-/** A `.zip` keeps the single buffer because the core unpacks it whole. */
+/** A 3DS game has no disc extension. A `.zip` keeps the single buffer because the core unpacks it whole. */
 const gameFileScript = (gameName: string, core: string) =>
-  ON_DEMAND_CORES.has(core) && /\.(?!zip$)[a-z0-9]+$/.test(gameName) ? READ_GAME_ON_DEMAND : OWN_GAME_BUFFER;
+  core === "3ds" || (ON_DEMAND_CORES.has(core) && /\.(?!zip$)[a-z0-9]+$/.test(gameName))
+    ? READ_GAME_ON_DEMAND
+    : OWN_GAME_BUFFER;
 
 /**
  * Azahar keeps drawing black frames after it fails to load a game and says why

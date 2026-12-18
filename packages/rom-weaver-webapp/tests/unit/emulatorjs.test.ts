@@ -703,6 +703,8 @@ describe("createEmulatorDocument", () => {
     { core: "psx", gameName: "game.zip", onDemand: false },
     { core: "psp", gameName: "game.iso", onDemand: false },
     { core: "snes", gameName: "game", onDemand: false },
+    { core: "3ds", gameName: "game.cci", onDemand: true },
+    { core: "3ds", gameName: "game", onDemand: true },
   ])("reads $gameName on $core on demand: $onDemand", ({ core, gameName, onDemand }) => {
     expect(readGameFileScript("blob:game", gameName, core).includes("XMLHttpRequest")).toBe(onDemand);
   });
