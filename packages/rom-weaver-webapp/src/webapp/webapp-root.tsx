@@ -1227,7 +1227,7 @@ function WebappRoot({
             <UrlSessionBanner onRetry={urlSessionBoot.retry} state={urlSessionBoot.state} />
             <PausedGameBanner active={state.currentView !== "test"} onOpenTest={() => handleSelectTab("test")} />
             <ActivityWakeLock pageHasPendingChanges={pageHasPendingChanges} />
-            <SupportPrompt confirmExternalNavigation={actions.onConfirmExternalNavigation} />
+            <SupportPrompt />
             <main className={notFound ? "workbench is-not-found" : "workbench"} id="main-content" tabIndex={-1}>
               {notFound ? (
                 <NotFoundPage onSelectTab={handleSelectTab} />
@@ -1435,7 +1435,7 @@ function WebappRoot({
               />
             </Suspense>
           ) : null}
-          <SupportDialogHost confirmExternalNavigation={actions.onConfirmExternalNavigation} />
+          <SupportDialogHost />
           {dropRoute ? (
             <Suspense fallback={null}>
               <DropRouteDialog

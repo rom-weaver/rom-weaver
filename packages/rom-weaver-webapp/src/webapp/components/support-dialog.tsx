@@ -1,19 +1,10 @@
 import { ExternalLink } from "lucide-react";
 import { Modal } from "../../public/react/components/ds/modal.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
-import { guardExternalClick } from "./runtime-status.tsx";
 import { SUPPORT_OPTIONS } from "./support-options.ts";
 
 /** The ways to support the project. Each is a link that opens in a new tab. */
-const SupportDialog = ({
-  confirmExternalNavigation,
-  onClose,
-  open,
-}: {
-  confirmExternalNavigation?: (href: string) => Promise<boolean>;
-  onClose: () => void;
-  open: boolean;
-}) => {
+const SupportDialog = ({ onClose, open }: { onClose: () => void; open: boolean }) => {
   const localizer = useUiLocalizer();
   return (
     <Modal
@@ -29,7 +20,6 @@ const SupportDialog = ({
             <a
               className={index === 0 ? "support-option is-featured" : "support-option"}
               href={option.href}
-              onClick={(event) => guardExternalClick(event, option.href, confirmExternalNavigation)}
               rel="noreferrer"
               target="_blank"
             >
