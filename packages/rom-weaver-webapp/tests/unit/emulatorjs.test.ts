@@ -640,14 +640,17 @@ describe("createEmulatorDocument", () => {
     expect(readGameFileScript("blob:game", gameName, core).includes("XMLHttpRequest")).toBe(onDemand);
   });
 
-  it("leaves EmulatorJS loading alone for a game URL the app no longer holds", () => {
+  it.each([
+    { core: "psx", gameName: "game.chd" },
+    { core: "nes", gameName: "game" },
+  ])("leaves EmulatorJS loading alone for a $core game URL the app no longer holds", ({ core, gameName }) => {
     const gameUrl = createEmulatorGameUrl(new Blob([new Uint8Array([1])]));
     revokeEmulatorGameUrl(gameUrl);
     const nativeFetch = vi.fn();
     const window: Record<string, unknown> = { EJS_gameUrl: gameUrl, fetch: nativeFetch };
     window.parent = globalThis;
 
-    runInNewContext(readGameFileScript(gameUrl, "game.chd", "psx"), { window });
+    runInNewContext(readGameFileScript(gameUrl, gameName, core), { window });
 
     expect(window.fetch).toBe(nativeFetch);
     expect(Object.getOwnPropertyDescriptor(window, "EJS_emulator")).toBeUndefined();
