@@ -847,6 +847,8 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".ecm",
     ".pbp",
     ".gcz",
+    ".gcm",
+    ".dol",
     ".wbfs",
     ".wia",
     ".tgc",

@@ -122,6 +122,25 @@ describe("sampleBootFrames", () => {
     expect(outcome).toMatchObject({ reason: "failed-to-start", status: "blank" });
   });
 
+  it("reports the core's own boot failure at once instead of waiting for the deadline", async () => {
+    const started = Date.now();
+    const outcome = await sampleBootFrames({
+      ...fast,
+      bootFailureOf: () => "The disc has no boot program.",
+      deadline: started + 10_000,
+      decode,
+      emulatorOf: () => undefined,
+    });
+    expect(outcome).toEqual({
+      detail: "The disc has no boot program.",
+      frames: 0,
+      reason: "failed-to-start",
+      samples: 0,
+      status: "blank",
+    });
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
   it("reports an error when the capture is not a PNG", async () => {
     const { emulator } = player([new Uint8Array([1, 2, 3])]);
     const outcome = await sampleBootFrames({

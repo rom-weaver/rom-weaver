@@ -74,6 +74,38 @@ fn rvz_probe_reports_succeeded() {
 }
 
 #[test]
+fn raw_nintendo_disc_probe_reports_its_header() {
+    let temp = setup_temp_dir();
+    let gamecube = build_test_gamecube_iso(0x6000);
+    let mut wii = gamecube.clone();
+    wii[0x1C..0x20].fill(0);
+    wii[0x18..0x1C].copy_from_slice(&[0x5D, 0x1C, 0x9E, 0xA3]);
+    for (name, bytes, platform) in [
+        ("disc.iso", &gamecube, "Nintendo GameCube"),
+        ("disc.gcm", &gamecube, "Nintendo GameCube"),
+        ("wii.iso", &wii, "Nintendo Wii"),
+    ] {
+        fs::write(temp.child(name).path(), bytes).expect("disc fixture");
+        let output = command_stdout(
+            &[
+                "probe",
+                "--input",
+                temp.child(name).path().to_str().expect("path"),
+                "--no-extract",
+                "--jsonl",
+            ],
+            0,
+        );
+
+        let json = parse_single_json_line(&output);
+        assert_eq!(json["format"], "rom-identity", "{name}");
+        assert_eq!(json["details"]["platform"], platform, "{name}");
+        assert_eq!(json["details"]["game_id"], "RWTEST", "{name}");
+        assert_eq!(json["details"]["title"], "rom-weaver-test", "{name}");
+    }
+}
+
+#[test]
 fn rvz_compress_and_extract_round_trips() {
     let temp = setup_temp_dir();
     let iso_bytes = build_test_gamecube_iso(4 * 1024 * 1024);

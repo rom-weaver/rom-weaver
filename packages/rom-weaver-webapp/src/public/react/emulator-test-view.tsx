@@ -59,6 +59,8 @@ import {
   hasFdsDiskSignature,
   hasWebgl2,
   fdsStartOf,
+  isWiiPlatform,
+  emulatorSystemZipUrl,
 } from "./components/emulatorjs.ts";
 import { isSaveFileName } from "./drop-destination.ts";
 import { ROM_FILE_EXTENSIONS } from "./file-classification.ts";
@@ -527,7 +529,9 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           // The new pick replaces the session even when it cannot play, so drop the previous game's player.
           if (currentGameId) disposeEntry(currentGameId);
           setError({
-            detail: "No emulator core is available for this file. Choose a supported ROM.",
+            detail: isWiiPlatform(loaded.platform)
+              ? "Wii discs are not supported. Only GameCube discs can be played."
+              : "No emulator core is available for this file. Choose a supported ROM.",
             summary: `Cannot play ${loaded.fileName}.`,
           });
           return false;
@@ -1214,6 +1218,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                         saveId: currentIdentity.saveId,
                         gameLabel: currentGame.fileName,
                         biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
+                        systemZipUrl: emulatorSystemZipUrl(currentCore),
                         msu1Files: gameUrlState?.msu1Files,
                       })}
                       title={`EmulatorJS test for ${currentGame.fileName}`}

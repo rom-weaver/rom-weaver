@@ -21,6 +21,7 @@
   "create-workflow.browser.test.js": 8.2,
   "disc-kind-detection.browser.test.js": 2.8,
   "dropped-files.browser.test.js": 2.8,
+  "emulator-dolphin.browser.test.js": 9.1,
   "emulator-pbp.browser.test.js": 18,
   "emulator-save-session.browser.test.js": 4.2,
   "emulator-saves.browser.test.js": 3.6,

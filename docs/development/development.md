@@ -164,6 +164,14 @@ node scripts/ensure-emulatorjs.mjs
 node scripts/run-browser-tests.mjs tests/browser/verify-boot.browser.test.js
 ```
 
+`tests/browser/emulator-dolphin.browser.test.js` boots a GameCube homebrew DOL (`gxtest`, GPL-2.0-or-later, from a pinned commit of [gamecube-webgpu](https://github.com/alishobeiri/gamecube-webgpu)). The DOL is not committed. The `test:browser` scripts download it into the ignored `packages/rom-weaver-webapp/vendor/test-roms/` and check its pinned SHA-256; CI does the same in the `webapp-browser` job. A missing DOL fails the test, so fetch it before you run the file alone:
+
+```bash
+cd packages/rom-weaver-webapp
+node scripts/ensure-gamecube-test-dol.mjs
+node scripts/run-browser-tests.mjs tests/browser/emulator-dolphin.browser.test.js
+```
+
 The fast end-to-end gate is also available separately:
 
 ```bash
