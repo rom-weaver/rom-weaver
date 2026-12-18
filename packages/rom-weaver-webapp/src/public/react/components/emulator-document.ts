@@ -221,11 +221,8 @@ const PREPARE_EMULATORJS = `
       })();`;
 
 /**
- * The shared part of the two game-file scripts below. EmulatorJS only calls
- * `arrayBuffer()` on the game response and then writes that buffer to its file
- * system, so `hookGameFile` answers the fetch of `EJS_gameUrl` with
- * `fetchBuffer()` and passes the write of that buffer to `writeGame`. A script
- * that uses it MUST run after `EJS_gameUrl` is set and before `loader.js`.
+ * `hookGameFile` replaces EmulatorJS's read of the game URL and its write of that game to its file system.
+ * A script that uses it MUST run after `EJS_gameUrl` is set and before `loader.js`.
  */
 const HOOK_GAME_FILE = `
         const games = window.parent !== window ? window.parent.__romWeaverEmulatorGames : null;
@@ -277,14 +274,8 @@ const OWN_GAME_BUFFER = `
       })();`;
 
 /**
- * Leave the game in the app's Blob and give the core an empty file whose
- * reads pull 1 MiB pieces of the Blob as the core asks for them, so a disc
- * is never held in memory whole. The file system runs on the page's main
- * thread and reads are synchronous, and a synchronous request for a `blob:`
- * URL is the only way to read a Blob there. Such a request can only return
- * text: the `x-user-defined` charset keeps each byte in a character's low 8
- * bits, and the leading space keeps the browser from taking the first bytes
- * of a piece for a byte order mark.
+ * The core's reads pull 1 MiB pieces from the app's Blob, so no disc is held in memory whole.
+ * The file system reads on the main thread, where only a synchronous `blob:` request can read a Blob.
  */
 const READ_GAME_ON_DEMAND = `
       (() => {${HOOK_GAME_FILE}
@@ -294,10 +285,12 @@ const READ_GAME_ON_DEMAND = `
         const pieces = new Map();
         const readPiece = (index) => {
           const size = Math.min(PIECE_BYTES, game.size - index * PIECE_BYTES);
+          // The leading space keeps the browser from stripping a byte order mark.
           const url = URL.createObjectURL(new Blob([' ', game.slice(index * PIECE_BYTES, index * PIECE_BYTES + size)]));
           try {
             const request = new XMLHttpRequest();
             request.open('GET', url, false);
+            // A synchronous request returns only text; this charset keeps each byte in a character's low 8 bits.
             request.overrideMimeType('text/plain; charset=x-user-defined');
             request.send();
             const text = request.responseText;
@@ -336,7 +329,7 @@ const READ_GAME_ON_DEMAND = `
             writeFile.call(FS, path, new Uint8Array(0));
             const node = FS.lookupPath(path).node;
             node.usedBytes = game.size;
-            // The file system reports only an ErrnoError to the core as a failed read; any other error can leave a core thread waiting on the read.
+            // The file system reports only an ErrnoError as a failed read. Any other error can leave a core thread waiting.
             const read = (stream, target, targetOffset, length, position) => {
               try {
                 return copyGameBytes(target, targetOffset, length, position);
@@ -351,9 +344,8 @@ const READ_GAME_ON_DEMAND = `
       })();`;
 
 /**
- * The cores measured to use less memory when their disc image is read on
- * demand: they open it by path and read only the sectors they need. ppsspp
- * is left out because it reads the whole image through the reader anyway.
+ * These cores open the disc by path and read only the sectors they need.
+ * PPSSPP, the PSP core, is left out because it reads the whole image anyway.
  */
 const ON_DEMAND_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
 
