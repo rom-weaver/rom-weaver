@@ -42,9 +42,9 @@ type RouteOption = { label: string; note: string; page: string; view: WebappView
 type RouteQuestion = { options: RouteOption[]; subtitle: string; title: string };
 
 type DropRouteDialogProps = {
-  /** The nav label of a workflow that has no route-specific name here. */
   /** The workflow's navigation icon, shown beside its choice. */
   iconFor?: (view: WebappView) => ReactNode;
+  /** The nav label of a workflow that has no route-specific name here. */
   labelFor: (view: WebappView) => string;
   onCancel: () => void;
   onDeliver: (view: WebappView, files: File[]) => void;
@@ -202,13 +202,7 @@ const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: Dr
   // Otherwise the page and its files are one choice: switching page re-checks the files it uses
   // (the checklist re-seeds when its defaults change), and any file can still be brought along.
   return (
-    <Modal
-      onClose={onCancel}
-      open
-      subtitle={question.subtitle}
-      title={question.title}
-      variant="select-modal route-modal"
-    >
+    <Modal onClose={onCancel} open subtitle={question.subtitle} title={question.title} variant="select-modal">
       {question.options.length > 1 ? (
         <fieldset className="seg seg-fit">
           <legend className="sr-only">{question.title}</legend>

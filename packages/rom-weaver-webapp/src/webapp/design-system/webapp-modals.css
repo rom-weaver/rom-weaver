@@ -112,9 +112,6 @@ html:has(.rw-modal) {
   padding: var(--sp-m) var(--sp-l);
   padding-inline-end: calc(var(--sp-l) + 24px);
   border-radius: var(--r-l);
-  transition:
-    border-color 0.15s,
-    background 0.15s;
 }
 .rw-modal.route-modal .pick-row::after {
   position: absolute;
@@ -176,22 +173,20 @@ html:has(.rw-modal) {
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .rw-modal.route-modal .pick-row,
   .rw-modal.route-modal .pick-row::after {
     transition: none;
   }
 }
-/* Phones: the dialog title and subtitle, each row's name, and its note stay on one line, so
-   the type, icon, and padding shrink to fit instead of truncating. */
+/* Phones: the dialog title and each row's name stay on one line, so the type, icon, and padding
+   shrink to fit instead of truncating. A subtitle or note too long for the row wraps, so no text
+   is lost. */
 @media (max-width: 599px) {
   .rw-modal.route-modal .modal-title,
-  .rw-modal.route-modal .modal-sub,
-  .rw-modal.route-modal .pick-name,
-  .rw-modal.route-modal .pick-note {
+  .rw-modal.route-modal .pick-name {
     white-space: nowrap;
   }
   .rw-modal.route-modal .modal-title {
-    font-size: 0.95rem;
+    font-size: 0.8rem;
   }
   .rw-modal.route-modal .modal-sub,
   .rw-modal.route-modal .pick-note {
