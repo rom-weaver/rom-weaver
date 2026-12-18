@@ -525,8 +525,8 @@ describe("createEmulatorDocument", () => {
     expect(emulator.getCoreSettings()).toBe(saved);
   });
 
-  const readGameBufferScript = (gameUrl: string) => {
-    const document = createEmulatorDocument("/emulatorjs/data/", gameUrl, "game.chd", "psx");
+  const readGameFileScript = (gameUrl: string, gameName: string, core: string) => {
+    const document = createEmulatorDocument("/emulatorjs/data/", gameUrl, gameName, core);
     const start = document.indexOf("Object.defineProperty(window, 'EJS_emulator'");
     expect(start).toBeGreaterThan(-1);
     expect(start).toBeLessThan(document.indexOf("loader.js"));
@@ -542,14 +542,14 @@ describe("createEmulatorDocument", () => {
     window.parent = globalThis;
 
     try {
-      runInNewContext(readGameBufferScript(gameUrl), { window });
+      runInNewContext(readGameFileScript(gameUrl, "game.zip", "psx"), { window });
       const buffer = await (await (window.fetch as typeof fetch)(gameUrl)).arrayBuffer();
       await (window.fetch as typeof fetch)("/emulatorjs/data/cores/pcsx_rearmed-thread-wasm.data");
       window.EJS_emulator = { on: (event: string, listener: (fs: unknown) => void) => listeners.set(event, listener) };
       const writeFile = vi.fn();
       const FS = { writeFile };
       listeners.get("saveDatabaseLoaded")?.(FS);
-      FS.writeFile("game.chd", new Uint8Array(buffer));
+      FS.writeFile("game.zip", new Uint8Array(buffer));
       FS.writeFile("bios.bin", new Uint8Array(4), { flags: "w" });
 
       expect(new Uint8Array(buffer)).toEqual(new Uint8Array([1, 2, 3]));
@@ -561,6 +561,85 @@ describe("createEmulatorDocument", () => {
     }
   });
 
+  it("leaves a PlayStation disc in its Blob and reads it in pieces as the core asks", async () => {
+    const PIECE_BYTES = 1_048_576;
+    const source = new Uint8Array(PIECE_BYTES * 2 + 5).map((_, index) => (index * 7) & 0xff);
+    const game = { size: source.length, slice: (start: number, end: number) => source.subarray(start, end) };
+    let failReads = false;
+    class FakeBlob {
+      constructor(readonly parts: [string, Uint8Array]) {}
+    }
+    class FakeRequest {
+      responseText = "";
+      private blob?: FakeBlob;
+      open(_method: string, blob: FakeBlob) {
+        this.blob = blob;
+      }
+      overrideMimeType = vi.fn();
+      send() {
+        const [lead, bytes] = this.blob?.parts ?? ["", new Uint8Array(0)];
+        // The x-user-defined charset maps a byte of 0x80 or more to U+F780..U+F7FF.
+        const text = Array.from(bytes, (byte) => String.fromCharCode(byte < 0x80 ? byte : 0xf700 | byte)).join("");
+        this.responseText = failReads ? "" : lead + text;
+      }
+    }
+    class ErrnoError {
+      constructor(readonly errno: number) {}
+    }
+    const listeners = new Map<string, (fs: unknown) => void>();
+    const window: Record<string, unknown> = {
+      EJS_gameUrl: "blob:game",
+      fetch: vi.fn(),
+      parent: { __romWeaverEmulatorGames: { get: () => game } },
+    };
+    const context = {
+      Blob: FakeBlob,
+      console: { error: vi.fn() },
+      URL: { createObjectURL: (blob: FakeBlob) => blob, revokeObjectURL: vi.fn() },
+      window,
+      XMLHttpRequest: FakeRequest,
+    };
+
+    runInNewContext(readGameFileScript("blob:game", "game.chd", "psx"), context);
+    const buffer = await (await (window.fetch as typeof fetch)("blob:game")).arrayBuffer();
+    window.EJS_emulator = { on: (event: string, listener: (fs: unknown) => void) => listeners.set(event, listener) };
+    const node: { stream_ops: { read: (...args: unknown[]) => number }; usedBytes: number } = {
+      stream_ops: { read: () => 0 },
+      usedBytes: 0,
+    };
+    const writeFile = vi.fn();
+    const FS = { ErrnoError, lookupPath: () => ({ node }), writeFile };
+    listeners.get("saveDatabaseLoaded")?.(FS);
+    FS.writeFile("game.chd", new Uint8Array(buffer));
+
+    expect(writeFile.mock.calls[0]?.[1]).toHaveLength(0);
+    expect(node.usedBytes).toBe(source.length);
+    const target = new Uint8Array(12);
+    expect(node.stream_ops.read({}, target, 2, 10, PIECE_BYTES - 3)).toBe(10);
+    expect([...target]).toEqual([0, 0, ...source.subarray(PIECE_BYTES - 3, PIECE_BYTES + 7)]);
+
+    failReads = true;
+    expect(node.stream_ops.read({}, target, 0, 1, 0)).toBe(1);
+    expect(() => node.stream_ops.read({}, target, 0, 9, source.length - 2)).toThrow(
+      expect.objectContaining({ errno: 29 }),
+    );
+    expect(context.console.error).toHaveBeenCalledOnce();
+
+    failReads = false;
+    expect(node.stream_ops.read({}, target, 0, 9, source.length - 2)).toBe(2);
+    expect([...target.subarray(0, 2)]).toEqual([...source.subarray(source.length - 2)]);
+  });
+
+  it.each([
+    { core: "psx", gameName: "game.chd", onDemand: true },
+    { core: "segaSaturn", gameName: "game.iso", onDemand: true },
+    { core: "psx", gameName: "game.zip", onDemand: false },
+    { core: "psp", gameName: "game.iso", onDemand: false },
+    { core: "snes", gameName: "game", onDemand: false },
+  ])("reads $gameName on $core on demand: $onDemand", ({ core, gameName, onDemand }) => {
+    expect(readGameFileScript("blob:game", gameName, core).includes("XMLHttpRequest")).toBe(onDemand);
+  });
+
   it("leaves EmulatorJS loading alone for a game URL the app no longer holds", () => {
     const gameUrl = createEmulatorGameUrl(new Blob([new Uint8Array([1])]));
     revokeEmulatorGameUrl(gameUrl);
@@ -568,7 +647,7 @@ describe("createEmulatorDocument", () => {
     const window: Record<string, unknown> = { EJS_gameUrl: gameUrl, fetch: nativeFetch };
     window.parent = globalThis;
 
-    runInNewContext(readGameBufferScript(gameUrl), { window });
+    runInNewContext(readGameFileScript(gameUrl, "game.chd", "psx"), { window });
 
     expect(window.fetch).toBe(nativeFetch);
     expect(Object.getOwnPropertyDescriptor(window, "EJS_emulator")).toBeUndefined();

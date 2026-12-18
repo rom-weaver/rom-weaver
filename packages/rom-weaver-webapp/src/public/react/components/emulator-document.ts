@@ -318,7 +318,7 @@ const READ_GAME_ON_DEMAND = `
           if (pieces.size > MAX_KEPT_PIECES) pieces.delete(pieces.keys().next().value);
           return piece;
         };
-        const readGame = (stream, target, targetOffset, length, position) => {
+        const copyGameBytes = (target, targetOffset, length, position) => {
           const end = Math.min(position + length, game.size);
           for (let cursor = position; cursor < end; ) {
             const index = Math.floor(cursor / PIECE_BYTES);
@@ -329,24 +329,37 @@ const READ_GAME_ON_DEMAND = `
           }
           return Math.max(0, end - position);
         };
+        const EIO = 29;
         hookGameFile(
           () => Promise.resolve(new ArrayBuffer(1)),
           (FS, writeFile, path) => {
             writeFile.call(FS, path, new Uint8Array(0));
             const node = FS.lookupPath(path).node;
             node.usedBytes = game.size;
-            node.stream_ops = { ...node.stream_ops, read: readGame };
+            // The file system reports only an ErrnoError to the core as a failed read; any other error can leave a core thread waiting on the read.
+            const read = (stream, target, targetOffset, length, position) => {
+              try {
+                return copyGameBytes(target, targetOffset, length, position);
+              } catch (error) {
+                console.error('Could not read the game file.', error);
+                throw new FS.ErrnoError(EIO);
+              }
+            };
+            node.stream_ops = { ...node.stream_ops, read };
           },
         );
       })();`;
 
 /**
- * A disc image is read on demand: disc cores open it by path and read the
- * sectors they need. A `.zip` is left out because the core unpacks it whole,
- * and a cartridge because RetroArch loads it into memory in one read.
+ * The cores measured to use less memory when their disc image is read on
+ * demand: they open it by path and read only the sectors they need. ppsspp
+ * is left out because it reads the whole image through the reader anyway.
  */
-const gameFileScript = (gameName: string) =>
-  /\.(?!zip$)[a-z0-9]+$/.test(gameName) ? READ_GAME_ON_DEMAND : OWN_GAME_BUFFER;
+const ON_DEMAND_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
+
+/** A `.zip` keeps the single buffer because the core unpacks it whole. */
+const gameFileScript = (gameName: string, core: string) =>
+  ON_DEMAND_CORES.has(core) && /\.(?!zip$)[a-z0-9]+$/.test(gameName) ? READ_GAME_ON_DEMAND : OWN_GAME_BUFFER;
 
 /**
  * EmulatorJS builds its bar buttons from an icon plus a text span that its
@@ -524,7 +537,7 @@ const HEADLESS_AUDIO_CONTEXT_SCRIPT = `
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${PREPARE_EMULATORJS}</script>
-    <script>${gameFileScript(gameName)}</script>${
+    <script>${gameFileScript(gameName, core)}</script>${
       options.headless
         ? ""
         : `
