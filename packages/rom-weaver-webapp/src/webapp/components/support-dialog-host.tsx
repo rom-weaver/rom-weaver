@@ -22,11 +22,7 @@ const subscribe = (listener: () => void) => {
 const openSupportDialog = () => setSupportDialogOpen(true);
 
 /** Renders the support dialog while it is open; mount it once. */
-const SupportDialogHost = ({
-  confirmExternalNavigation,
-}: {
-  confirmExternalNavigation?: (href: string) => Promise<boolean>;
-}) => {
+const SupportDialogHost = () => {
   const open = useSyncExternalStore(
     subscribe,
     () => supportDialogOpen,
@@ -35,11 +31,7 @@ const SupportDialogHost = ({
   if (!open) return null;
   return (
     <Suspense fallback={null}>
-      <SupportDialog
-        confirmExternalNavigation={confirmExternalNavigation}
-        onClose={() => setSupportDialogOpen(false)}
-        open
-      />
+      <SupportDialog onClose={() => setSupportDialogOpen(false)} open />
     </Suspense>
   );
 };

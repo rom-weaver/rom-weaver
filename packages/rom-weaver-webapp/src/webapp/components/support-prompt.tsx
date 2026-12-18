@@ -5,7 +5,6 @@ import { createLogger } from "../../lib/logging.ts";
 import { join } from "../../public/react/components/ds/cx.ts";
 import { prefersReducedMotion } from "../../public/react/components/ds/flat-transition.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/settings-context.tsx";
-import { guardExternalClick } from "./runtime-status.tsx";
 import { BannerDismissButton, useReturnFocus } from "./shell.tsx";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { SUPPORT_OPTIONS, type SupportOptionId } from "./support-options.ts";
@@ -90,11 +89,7 @@ const findInlineSlot = (): HTMLElement | null => {
  * Offers a Ko-fi tip and a GitHub star after a successful run. Dismiss hides it until the
  * next one; "Don't ask", a link or the Settings switch ends it.
  */
-const SupportPrompt = ({
-  confirmExternalNavigation,
-}: {
-  confirmExternalNavigation?: (href: string) => Promise<boolean>;
-}) => {
+const SupportPrompt = () => {
   const localizer = useUiLocalizer();
   const enabled = useRomWeaverSettings().supportPromptEnabled !== false;
   const [open, setOpen] = useState(false);
@@ -130,12 +125,6 @@ const SupportPrompt = ({
     placed?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "nearest" });
   }, [open, slot]);
 
-  // Finishes only once the link really opens, not when the leave-page question is declined.
-  const confirmThenFinish = async (href: string, reason: SupportOptionId) => {
-    const accepted = confirmExternalNavigation ? await confirmExternalNavigation(href) : true;
-    if (accepted) finish(reason);
-    return accepted;
-  };
   // Stays mounted after it finishes, so the closing transition can play.
   const close = () => {
     returnFocus();
@@ -168,7 +157,7 @@ const SupportPrompt = ({
             className={`btn slim support-prompt-${option.id}${index === 0 ? " primary" : ""}`}
             href={option.href}
             key={option.id}
-            onClick={(event) => guardExternalClick(event, option.href, (href) => confirmThenFinish(href, option.id))}
+            onClick={() => finish(option.id)}
             rel="noreferrer"
             target="_blank"
           >
