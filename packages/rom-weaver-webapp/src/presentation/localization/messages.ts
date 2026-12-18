@@ -1866,7 +1866,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.routeMixedTitle": msg({ id: "ui.drop.routeMixedTitle", message: "Where should these go?" }),
   "ui.drop.routeRomBody": msg({ id: "ui.drop.routeRomBody", message: "Patch it, or play it as it is." }),
   "ui.drop.routeRomTitle": msg({ id: "ui.drop.routeRomTitle", message: "What do you want to do with this ROM?" }),
-  "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "ROM Emulator" }),
+  "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "Emulate" }),
   "ui.drop.routeWeaveBody": msg({ id: "ui.drop.routeWeaveBody", message: "Apply its patches, or edit the recipe." }),
   "ui.drop.routeWeaveTitle": msg({ id: "ui.drop.routeWeaveTitle", message: "What do you want to do with this weave?" }),
   "ui.drop.stayOn": msg({ id: "ui.drop.stayOn", message: "Stay on {page}" }),
