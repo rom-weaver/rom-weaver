@@ -667,11 +667,13 @@ const createEmulatorDocument = (
     : "";
   // Dolphin reads the disc on demand, so EmulatorJS must not cache a whole copy in IndexedDB.
   const cacheLimit = core === "dolphin" ? "      EJS_CacheLimit = 0;\n" : "";
+  // EmulatorJS hides its menu bar below the player. `overflow: clip` keeps that overflow from scrolling the
+  // player up, which pushed the top touch buttons off screen.
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block}</style>
+    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}</style>
   </head>
   <body>
     <div id="game"></div>

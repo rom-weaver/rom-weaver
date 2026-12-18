@@ -75,6 +75,19 @@ test(
       (button) => button.textContent,
     );
     expect(touchButtons).toEqual(expect.arrayContaining(["A", "B", "X", "Y", "L", "R", "Z", "Start"]));
+    // EmulatorJS parks its hidden menu bar below the player; the player must not scroll to it, or the
+    // top touch buttons move off screen. This page has none of the app styles that show the player's
+    // dialog inline and size its frame, so the test does both.
+    player.frameElement.closest("dialog").style.display = "block";
+    player.frameElement.style.cssText = "display:block;width:640px;height:360px";
+    const game = player.document.getElementById("game");
+    const overflow = player.document.createElement("div");
+    overflow.style.height = "600px";
+    game.append(overflow);
+    game.scrollTop = game.scrollHeight;
+    expect(game.clientHeight).toBe(360);
+    expect(game.scrollTop).toBe(0);
+    overflow.remove();
 
     await expect.poll(() => perfLines.length, { timeout: 20_000 }).toBeGreaterThan(0);
     expect(perfLines[0]).toMatch(/^\[dolphin-perf\] game speed \d+%/);
