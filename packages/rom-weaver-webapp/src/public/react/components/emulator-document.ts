@@ -221,45 +221,132 @@ const PREPARE_EMULATORJS = `
       })();`;
 
 /**
+ * The shared part of the two game-file scripts below. EmulatorJS only calls
+ * `arrayBuffer()` on the game response and then writes that buffer to its file
+ * system, so `hookGameFile` answers the fetch of `EJS_gameUrl` with
+ * `fetchBuffer()` and passes the write of that buffer to `writeGame`. A script
+ * that uses it MUST run after `EJS_gameUrl` is set and before `loader.js`.
+ */
+const HOOK_GAME_FILE = `
+        const games = window.parent !== window ? window.parent.__romWeaverEmulatorGames : null;
+        const game = games ? games.get(window.EJS_gameUrl) : null;
+        const hookGameFile = (fetchBuffer, writeGame) => {
+          const fetched = new WeakSet();
+          const nativeFetch = window.fetch;
+          window.fetch = function (input) {
+            if (input !== window.EJS_gameUrl) return nativeFetch.apply(this, arguments);
+            return Promise.resolve({
+              arrayBuffer: () => fetchBuffer().then((buffer) => {
+                fetched.add(buffer);
+                return buffer;
+              }),
+            });
+          };
+          let emulator;
+          Object.defineProperty(window, 'EJS_emulator', {
+            configurable: true,
+            get: () => emulator,
+            set: (value) => {
+              emulator = value;
+              if (!value || typeof value.on !== 'function') return;
+              value.on('saveDatabaseLoaded', (FS) => {
+                const writeFile = FS.writeFile;
+                FS.writeFile = (path, data, options) =>
+                  data && fetched.has(data.buffer)
+                    ? writeGame(FS, writeFile, path, data, options)
+                    : writeFile.call(FS, path, data, options);
+              });
+            },
+          });
+        };`;
+
+/**
  * Hand EmulatorJS the game from the app's Blob in one read and let its file
  * system keep that buffer. Left alone, EmulatorJS reads the `blob:` game URL
  * with `fetch().arrayBuffer()`, which WebKit holds twice while reading, and
  * then copies the bytes into MEMFS. For a 464 MB disc that is about 1.4 GB at
- * once, past what iOS lets one tab use, so the tab crashes. EmulatorJS only
- * calls `arrayBuffer()` on the game response. The script MUST run after
- * `EJS_gameUrl` is set and before `loader.js`.
+ * once, past what iOS lets one tab use, so the tab crashes.
  */
 const OWN_GAME_BUFFER = `
-      (() => {
-        const games = window.parent !== window ? window.parent.__romWeaverEmulatorGames : null;
-        const game = games ? games.get(window.EJS_gameUrl) : null;
+      (() => {${HOOK_GAME_FILE}
         if (!game) return;
-        const owned = new WeakSet();
-        const nativeFetch = window.fetch;
-        window.fetch = function (input) {
-          if (input !== window.EJS_gameUrl) return nativeFetch.apply(this, arguments);
-          return Promise.resolve({
-            arrayBuffer: () => game.arrayBuffer().then((buffer) => {
-              owned.add(buffer);
-              return buffer;
-            }),
-          });
-        };
-        let emulator;
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (!value || typeof value.on !== 'function') return;
-            value.on('saveDatabaseLoaded', (FS) => {
-              const writeFile = FS.writeFile;
-              FS.writeFile = (path, data, options) =>
-                writeFile.call(FS, path, data, data && owned.has(data.buffer) ? { ...options, canOwn: true } : options);
-            });
-          },
-        });
+        hookGameFile(
+          () => game.arrayBuffer(),
+          (FS, writeFile, path, data, options) => writeFile.call(FS, path, data, { ...options, canOwn: true }),
+        );
       })();`;
+
+/**
+ * Leave the game in the app's Blob and give the core an empty file whose
+ * reads pull 1 MiB pieces of the Blob as the core asks for them, so a disc
+ * is never held in memory whole. The file system runs on the page's main
+ * thread and reads are synchronous, and a synchronous request for a `blob:`
+ * URL is the only way to read a Blob there. Such a request can only return
+ * text: the `x-user-defined` charset keeps each byte in a character's low 8
+ * bits, and the leading space keeps the browser from taking the first bytes
+ * of a piece for a byte order mark.
+ */
+const READ_GAME_ON_DEMAND = `
+      (() => {${HOOK_GAME_FILE}
+        if (!game) return;
+        const PIECE_BYTES = 1048576;
+        const MAX_KEPT_PIECES = 16;
+        const pieces = new Map();
+        const readPiece = (index) => {
+          const size = Math.min(PIECE_BYTES, game.size - index * PIECE_BYTES);
+          const url = URL.createObjectURL(new Blob([' ', game.slice(index * PIECE_BYTES, index * PIECE_BYTES + size)]));
+          try {
+            const request = new XMLHttpRequest();
+            request.open('GET', url, false);
+            request.overrideMimeType('text/plain; charset=x-user-defined');
+            request.send();
+            const text = request.responseText;
+            if (text.length !== size + 1) {
+              throw new Error('Read ' + (text.length - 1) + ' of ' + size + ' bytes of game piece ' + index + '.');
+            }
+            const piece = new Uint8Array(size);
+            for (let offset = 0; offset < size; offset += 1) piece[offset] = text.charCodeAt(offset + 1) & 0xff;
+            return piece;
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        };
+        const keptPiece = (index) => {
+          const piece = pieces.get(index) || readPiece(index);
+          pieces.delete(index);
+          pieces.set(index, piece);
+          if (pieces.size > MAX_KEPT_PIECES) pieces.delete(pieces.keys().next().value);
+          return piece;
+        };
+        const readGame = (stream, target, targetOffset, length, position) => {
+          const end = Math.min(position + length, game.size);
+          for (let cursor = position; cursor < end; ) {
+            const index = Math.floor(cursor / PIECE_BYTES);
+            const start = cursor - index * PIECE_BYTES;
+            const bytes = keptPiece(index).subarray(start, start + end - cursor);
+            target.set(bytes, targetOffset + cursor - position);
+            cursor += bytes.length;
+          }
+          return Math.max(0, end - position);
+        };
+        hookGameFile(
+          () => Promise.resolve(new ArrayBuffer(1)),
+          (FS, writeFile, path) => {
+            writeFile.call(FS, path, new Uint8Array(0));
+            const node = FS.lookupPath(path).node;
+            node.usedBytes = game.size;
+            node.stream_ops = { ...node.stream_ops, read: readGame };
+          },
+        );
+      })();`;
+
+/**
+ * A disc image is read on demand: disc cores open it by path and read the
+ * sectors they need. A `.zip` is left out because the core unpacks it whole,
+ * and a cartridge because RetroArch loads it into memory in one read.
+ */
+const gameFileScript = (gameName: string) =>
+  /\.(?!zip$)[a-z0-9]+$/.test(gameName) ? READ_GAME_ON_DEMAND : OWN_GAME_BUFFER;
 
 /**
  * EmulatorJS builds its bar buttons from an icon plus a text span that its
@@ -437,7 +524,7 @@ const HEADLESS_AUDIO_CONTEXT_SCRIPT = `
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${PREPARE_EMULATORJS}</script>
-    <script>${OWN_GAME_BUFFER}</script>${
+    <script>${gameFileScript(gameName)}</script>${
       options.headless
         ? ""
         : `
