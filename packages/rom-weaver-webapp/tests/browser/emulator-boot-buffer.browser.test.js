@@ -90,7 +90,7 @@ test("the boot check leaves a disc image in its Blob and reads it in pieces", as
   const PIECE_BYTES = 1_048_576;
   const bytes = new Uint8Array(PIECE_BYTES * 2 + 123);
   for (let index = 0; index < bytes.length; index += 1) bytes[index] = (index * 7 + (index >> 8)) & 0xff;
-  // A piece that starts with a byte order mark is the one a text read can corrupt.
+  // A piece starting with a byte order mark is what a text read corrupts.
   bytes.set([0xef, 0xbb, 0xbf], PIECE_BYTES);
   bytes.set([0xff, 0xfe], PIECE_BYTES * 2);
   const rom = new Blob([bytes]);
