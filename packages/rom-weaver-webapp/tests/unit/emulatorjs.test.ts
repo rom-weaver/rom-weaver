@@ -25,6 +25,18 @@ describe("getEmulatorJsCore", () => {
     expect(getEmulatorJsCore("nds")).toBe("nds");
     expect(getEmulatorJsCore("snes")).toBe("snes");
   });
+  it("maps Nintendo 3DS platforms and file extensions to the 3ds core", () => {
+    expect(getEmulatorJsCore("Nintendo 3DS")).toBe("3ds");
+    for (const ext of ["3ds", "3dsx", "cci", "cxi", "z3dsx", "zcci", "zcxi"])
+      expect(getEmulatorJsCore(undefined, `game.${ext}`)).toBe("3ds");
+  });
+
+  it("gives an installable 3DS package no core, even when its platform names the 3DS", () => {
+    for (const ext of ["cia", "zcia", "CIA"]) {
+      expect(getEmulatorJsCore(undefined, `game.${ext}`)).toBeUndefined();
+      expect(getEmulatorJsCore("Nintendo 3DS", `game.${ext}`)).toBeUndefined();
+    }
+  });
   it("prefers the detected platform", () => {
     expect(getEmulatorJsCore("Nintendo Entertainment System", "game.sfc")).toBe("nes");
   });
@@ -57,19 +69,24 @@ describe("getEmulatorJsAspectRatio", () => {
     expect(getEmulatorJsAspectRatio("nds")).toBe("2 / 3");
   });
 
+  it("stacks the 3DS screens portrait", () => {
+    expect(getEmulatorJsAspectRatio("3ds")).toBe("5 / 6");
+  });
+
   it("falls back to 4:3 for consoles and unknown cores", () => {
     expect(getEmulatorJsAspectRatio("nes")).toBe("4 / 3");
     expect(getEmulatorJsAspectRatio(undefined)).toBe("4 / 3");
   });
 
   it("covers every core the app can select", () => {
-    const cores = ["atari7800", "gb", "gba", "lynx", "n64", "nds", "nes", "psp", "psx"];
+    const cores = ["3ds", "atari7800", "gb", "gba", "lynx", "n64", "nds", "nes", "psp", "psx"];
     for (const core of cores) expect(getEmulatorJsAspectRatio(core)).toMatch(/^\d+ \/ \d+$/);
   });
 });
 
 /** The libretro core EmulatorJS 4.2.3 picks first for each system the app can select. */
 const EMULATORJS_SYSTEM_CORES: Readonly<Record<string, string>> = {
+  "3ds": "azahar",
   atari7800: "prosystem",
   gb: "gambatte",
   gba: "mgba",
@@ -478,6 +495,56 @@ describe("createEmulatorDocument", () => {
     expect(start).toBeLessThan(document.indexOf("loader.js"));
   });
 
+  it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "abc.zcci", "3ds", { saveId: "abc" });
+    const scripts = [...documentNodes(parseDocument(document))]
+      .filter(
+        (node) => node.tagName === "script" && node.sourceCodeLocation?.startTag && node.sourceCodeLocation.endTag,
+      )
+      .map((node) =>
+        document.slice(node.sourceCodeLocation.startTag.endOffset, node.sourceCodeLocation.endTag.startOffset),
+      )
+      .filter((body) => body.includes("Object.defineProperty(window, 'EmulatorJS'"));
+    const posted: unknown[] = [];
+    const logged: string[] = [];
+    const fakeConsole = { log: (...args: unknown[]) => logged.push(args.join(" ")) };
+    const window: { EmulatorJS?: typeof FakeEmulatorJS; parent: { postMessage: (data: unknown) => void } } = {
+      parent: { postMessage: (data) => posted.push(data) },
+    };
+    class FakeEmulatorJS {
+      debug = false;
+      debugAtStart: boolean | undefined;
+      startGame() {
+        this.debugAtStart = this.debug;
+        return "started";
+      }
+    }
+    const context = { console: fakeConsole, window };
+    for (const script of scripts) runInNewContext(script, context);
+    window.EmulatorJS = FakeEmulatorJS;
+    const emulator = new window.EmulatorJS();
+
+    expect(scripts).toHaveLength(2);
+    expect(emulator.startGame()).toBe("started");
+    expect(emulator.debugAtStart).toBe(true);
+    fakeConsole.log("[WARN] [GL]: Could not get screen dimensions.");
+    fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!");
+    fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Failed to load ROM!");
+    expect(posted).toEqual([
+      {
+        gameId: "abc",
+        kind: "core-error",
+        message: "Failed to obtain loader for specified ROM!",
+        source: "rom-weaver-emulator",
+      },
+    ]);
+    expect(logged).toEqual([
+      "[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!",
+      "[INFO] [Environ]: SET_MESSAGE: Failed to load ROM!",
+    ]);
+    expect(createEmulatorDocument("/data/", "blob:game", "game.nes", "nes")).not.toContain("core-error");
+  });
+
   it("skips the pinned disk menu's initial selection while forwarding real disc changes", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.pbp", "psx");
     const start = document.indexOf("Object.defineProperty(window, 'EmulatorJS'");
@@ -636,6 +703,8 @@ describe("createEmulatorDocument", () => {
     { core: "psx", gameName: "game.zip", onDemand: false },
     { core: "psp", gameName: "game.iso", onDemand: false },
     { core: "snes", gameName: "game", onDemand: false },
+    { core: "3ds", gameName: "game.cci", onDemand: true },
+    { core: "3ds", gameName: "game", onDemand: true },
   ])("reads $gameName on $core on demand: $onDemand", ({ core, gameName, onDemand }) => {
     expect(readGameFileScript("blob:game", gameName, core).includes("XMLHttpRequest")).toBe(onDemand);
   });
@@ -654,6 +723,25 @@ describe("createEmulatorDocument", () => {
 
     expect(window.fetch).toBe(nativeFetch);
     expect(Object.getOwnPropertyDescriptor(window, "EJS_emulator")).toBeUndefined();
+  });
+
+  it("names the game file after the game name, which EmulatorJS takes from the URL's last segment", async () => {
+    const gameUrl = createEmulatorGameUrl(new Blob([new Uint8Array([1, 2, 3])]));
+    const nativeFetch = vi.fn();
+    try {
+      const emulatorGameUrl = `${gameUrl}#/game.zip`;
+      const document = createEmulatorDocument("/emulatorjs/data/", gameUrl, "game.zip", "psx");
+      expect(document).toContain(`EJS_gameUrl = ${JSON.stringify(emulatorGameUrl)};`);
+      expect(emulatorGameUrl.split("/").pop()).toBe("game.zip");
+      const window: Record<string, unknown> = { EJS_gameUrl: emulatorGameUrl, fetch: nativeFetch };
+      window.parent = globalThis;
+      runInNewContext(readGameFileScript(gameUrl, "game.zip", "psx"), { window });
+      const buffer = await (await (window.fetch as typeof fetch)(emulatorGameUrl)).arrayBuffer();
+      expect(new Uint8Array(buffer)).toEqual(new Uint8Array([1, 2, 3]));
+      expect(nativeFetch).not.toHaveBeenCalled();
+    } finally {
+      revokeEmulatorGameUrl(gameUrl);
+    }
   });
 });
 
@@ -692,6 +780,20 @@ describe("emulator game identity", () => {
     (core) => {
       const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
       expect(createEmulatorGameIdentity({ checksum, core, fileName: "Game.bin" }).gameName).toBe(checksum);
+    },
+  );
+
+  it.each(["3ds", "cci", "cxi", "3dsx", "zcci", "zcxi", "z3dsx"])(
+    "keeps the .%s extension of a 3DS game, which Azahar needs to pick its loader",
+    (extension) => {
+      const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
+      const identity = createEmulatorGameIdentity({
+        checksum,
+        core: "3ds",
+        fileName: `Game.${extension.toUpperCase()}`,
+      });
+      expect(identity.gameName).toBe(`${checksum}.${extension}`);
+      expect(identity.saveId).toBe(checksum);
     },
   );
 

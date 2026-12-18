@@ -36,7 +36,7 @@ const hashString = (value: string): number => {
 /**
  * Disc image and bundle extensions the vendored disc cores (pcsx_rearmed, yabause,
  * genesis_plus_gx, ppsspp) read or EmulatorJS acts on. EmulatorJS names the
- * file it writes into the core after `EJS_gameName`, picks its loader and
+ * file it writes into the core after the game name (`emulatorGameUrl`), picks its loader and
  * invents a `MODE1/2352` cue sheet from that name, so a disc MUST keep its
  * real extension or a 2048-byte-sector ISO is misread.
  */
@@ -63,12 +63,31 @@ const DISC_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
  */
 const BIN_DISC_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
 
+/**
+ * Azahar identifies a plain cartridge image by its contents but picks the loader
+ * for a compressed .zcci or .zcxi from the extension alone, so a 3DS game keeps
+ * its extension or the core reports that it has no loader and shows a black screen.
+ */
+const AZAHAR_EXTENSIONS: ReadonlySet<string> = new Set([
+  "3ds",
+  "3dsx",
+  "app",
+  "axf",
+  "cci",
+  "cxi",
+  "elf",
+  "z3dsx",
+  "zcci",
+  "zcxi",
+]);
+
 const discImageSuffix = (fileName: string | undefined, core: string | undefined): string => {
   const extension = (fileName || "")
     .trim()
     .match(/\.([a-z0-9]+)$/i)?.[1]
     ?.toLowerCase();
   if (!extension) return "";
+  if (core === "3ds") return AZAHAR_EXTENSIONS.has(extension) ? `.${extension}` : "";
   if (extension === "bin") return core && BIN_DISC_CORES.has(core) ? ".bin" : "";
   return DISC_IMAGE_EXTENSIONS.has(extension) ? `.${extension}` : "";
 };
@@ -226,7 +245,7 @@ const PREPARE_EMULATORJS = `
  */
 const HOOK_GAME_FILE = `
         const games = window.parent !== window ? window.parent.__romWeaverEmulatorGames : null;
-        const game = games ? games.get(window.EJS_gameUrl) : null;
+        const game = games ? games.get(String(window.EJS_gameUrl).split('#')[0]) : null;
         const hookGameFile = (fetchBuffer, writeGame) => {
           const fetched = new WeakSet();
           const nativeFetch = window.fetch;
@@ -349,9 +368,52 @@ const READ_GAME_ON_DEMAND = `
  */
 const ON_DEMAND_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
 
-/** A `.zip` keeps the single buffer because the core unpacks it whole. */
+/** A 3DS game has no disc extension. A `.zip` keeps the single buffer because the core unpacks it whole. */
 const gameFileScript = (gameName: string, core: string) =>
-  ON_DEMAND_CORES.has(core) && /\.(?!zip$)[a-z0-9]+$/.test(gameName) ? READ_GAME_ON_DEMAND : OWN_GAME_BUFFER;
+  core === "3ds" || (ON_DEMAND_CORES.has(core) && /\.(?!zip$)[a-z0-9]+$/.test(gameName))
+    ? READ_GAME_ON_DEMAND
+    : OWN_GAME_BUFFER;
+
+/**
+ * Azahar keeps drawing black frames after it fails to load a game and says why
+ * only in RetroArch's log, which EmulatorJS prints only in debug mode. Debug
+ * goes on as the core starts (EmulatorJS reads it live and adds RetroArch's
+ * `-v` in `startGame`), RetroArch's per-frame screen-size line is dropped, and
+ * the core's first load error is kept on `window.__romWeaverCoreError` and
+ * sent to the page. The script MUST run after `PREPARE_EMULATORJS` and before
+ * `loader.js`.
+ */
+const createReportCoreErrors = (gameId: string) => `
+      (() => {
+        const failure = /(Failed to obtain loader.*|Failed to load ROM.*|The game that you are trying to load must be decrypted.*|Error while loading ROM.*|The ROM format is not supported.*|GBA Virtual Console titles are not supported.*|CPUCore not initialized.*|Failed to determine system mode.*|Azahar was unable to locate a 3DS system archive.*|Fatal Error encountered.*|Failed to set HW renderer.*)/;
+        const noise = /Could not get screen dimensions/;
+        const log = console.log;
+        console.log = function () {
+          const line = Array.prototype.map.call(arguments, String).join(' ');
+          if (noise.test(line)) return;
+          const found = !window.__romWeaverCoreError && line.match(failure);
+          if (found) {
+            window.__romWeaverCoreError = found[1].trim();
+            window.parent.postMessage({ source: 'rom-weaver-emulator', kind: 'core-error', gameId: ${toScriptString(gameId)}, message: window.__romWeaverCoreError }, '*');
+          }
+          return log.apply(this, arguments);
+        };
+        const accessor = Object.getOwnPropertyDescriptor(window, 'EmulatorJS');
+        Object.defineProperty(window, 'EmulatorJS', {
+          configurable: true,
+          get: accessor.get,
+          set: (value) => {
+            if (value && typeof value.prototype?.startGame === 'function') {
+              const startGame = value.prototype.startGame;
+              value.prototype.startGame = function () {
+                this.debug = true;
+                return startGame.apply(this, arguments);
+              };
+            }
+            accessor.set(value);
+          },
+        });
+      })();`;
 
 /**
  * EmulatorJS builds its bar buttons from an icon plus a text span that its
@@ -528,7 +590,12 @@ const HEADLESS_AUDIO_CONTEXT_SCRIPT = `
 
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
-    <script>${PREPARE_EMULATORJS}</script>
+    <script>${PREPARE_EMULATORJS}</script>${
+      core === "3ds"
+        ? `
+    <script>${createReportCoreErrors(options.saveId || gameName)}</script>`
+        : ""
+    }
     <script>${gameFileScript(gameName, core)}</script>${
       options.headless
         ? ""
@@ -552,17 +619,22 @@ const createEmulatorDocument = (
   options: EmulatorDocumentOptions = {},
 ) => {
   const threads = !SINGLE_THREADED_CORES.has(core);
+  // The EmulatorJS nightly names the file it writes into the core after the last `/` segment of a
+  // non-http game URL, which for a bare `blob:` URL is its random id. Snes9x looks for MSU-1 files
+  // next to that file and a disc core reads its type from the extension, so the fragment carries
+  // the game name. Fetching a blob URL ignores the fragment.
+  const emulatorGameUrl = gameUrl.startsWith("blob:") ? `${gameUrl.split("#")[0]}#/${gameName}` : gameUrl;
   const coreDefaults = Object.entries(CORE_DEFAULT_OPTIONS[core] ?? {})
     .map(([key, value]) => `, ${key}: ${toScriptString(value)}`)
     .join("");
-  // EmulatorJS 4.2.3 writes external URL responses as ArrayBuffers, which MEMFS treats as empty.
-  // Passing a same-frame Blob makes it return a Uint8Array that MEMFS writes.
+  // The EmulatorJS nightly loader writes `data.files[0].bytes` of each external file, which its
+  // downloader only builds for URLs. A Blob value takes another path and leaves nothing to write.
   const externalFiles =
     core === "snes" && options.msu1Files
       ? `      EJS_externalFiles = Object.fromEntries(Object.entries(JSON.parse(${toScriptString(JSON.stringify(options.msu1Files))})).map(([path, url]) => {
         const source = window.parent.__romWeaverEmulatorGames.get(url);
         if (!source) throw new Error('Missing MSU-1 file: ' + path);
-        return [path, new Blob([source])];
+        return [path, URL.createObjectURL(new Blob([source]))];
       }));\n`
       : "";
   return `<!doctype html>
@@ -596,7 +668,7 @@ const createEmulatorDocument = (
       EJS_player = '#game';
       EJS_core = ${toScriptString(core)};
       EJS_gameName = ${toScriptString(gameName)};
-      EJS_gameUrl = ${toScriptString(gameUrl)};
+      EJS_gameUrl = ${toScriptString(emulatorGameUrl)};
       EJS_pathtodata = ${toScriptString(dataUrl)};
 ${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}    </script>${playerBridgeScripts(gameName, core, options)}
     <script src="${dataUrl}loader.js"></script>
