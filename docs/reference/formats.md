@@ -293,9 +293,9 @@ The Test page supports these platforms:
 - `.dol` executables, which select the core by extension.
 - `.rvz`, `.wia`, `.gcz`, and `.ciso` containers, which reach the core without extraction when the probe reports a GameCube or Wii disc.
 
-The core reads the whole disc into memory. EmulatorJS keeps no cache copy of it (`EJS_CacheLimit = 0`).
+The core reads the disc on demand in 1 MiB pieces, so no whole copy of it is held in memory. EmulatorJS keeps no cache copy of it (`EJS_CacheLimit = 0`).
 
-A compressed container has no whole-disc SHA-1. Its save identity is the SHA-1 of its six-character disc ID and its byte size.
+A GameCube disc skips the whole-disc SHA-1, in a container or not. Its save identity is the SHA-1 of its six-character disc ID and its byte size.
 
 The core needs the system zip `dolphin-sys.zip` for its fonts, settings, and shaders. rom-weaver serves it from its own origin. EmulatorJS unpacks it into the core's system folder before start.
 
@@ -303,7 +303,7 @@ The core needs WebGL 2, like every core. It runs threaded, so it needs a cross-o
 
 The core is GPL-2.0-or-later. Its source and licence notices are linked from the [core notice](https://rom-weaver.com/emulatorjs/NOTICE) and [About](../legal/about.md).
 
-When the core cannot boot a disc, it reports a failure message and shuts itself down. The Apply boot check shows that message under its **Blank or crashed** result. A disc that fails after the 15-second boot-check limit reports **Timed out** instead. Only homebrew has been tested; commercial games may not run.
+When the core cannot boot a disc, it reports a failure message and shuts itself down. The Apply boot check shows that message under its **Blank or crashed** result. A disc that fails after the 15-second boot-check limit reports **Timed out** instead. Homebrew and one commercial game have been tested; other commercial games may not run.
 
 PBP boot is verified with the real cores on legal homebrew: single-disc and two-disc PS1 PBPs (including disc switching through the core's disc menu) and an empty-`DATA.PSAR` PSP `EBOOT.PBP`. The run used headless Chromium on Linux. [PBP emulator verification](../development/emulator-pbp-verification.md) lists the fixtures, revisions, and observed limits.
 

@@ -665,7 +665,7 @@ const createEmulatorDocument = (
   const systemFiles = options.systemZipUrl
     ? `      EJS_externalFiles = { ${toScriptString(DOLPHIN_SYSTEM_DIR)}: ${toScriptString(options.systemZipUrl)} };\n`
     : "";
-  // Dolphin reads the whole disc, so EmulatorJS must not also cache it in IndexedDB.
+  // Dolphin reads the disc on demand, so EmulatorJS must not cache a whole copy in IndexedDB.
   const cacheLimit = core === "dolphin" ? "      EJS_CacheLimit = 0;\n" : "";
   return `<!doctype html>
 <html lang="en">
