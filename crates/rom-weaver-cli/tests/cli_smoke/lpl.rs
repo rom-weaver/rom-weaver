@@ -108,15 +108,9 @@ fn tools_lpl_lists_each_game_under_its_identified_name() {
 
     assert_eq!(json["command"], "tools-lpl", "{json}");
     assert_eq!(json["status"], "succeeded", "{json}");
-    // Emitted paths are reported canonical and `/`-separated (`emitted_path_key`), so compare
-    // against that form of the requested output: `/private/var` on macOS, `D:/..` on Windows.
-    let emitted_output = rom_weaver_core::emitted_path_key(
-        &fs::canonicalize(&output)
-            .expect("playlist output")
-            .to_string_lossy(),
-    );
     assert_eq!(
-        json["details"]["emitted_files"][0]["path"], emitted_output,
+        json["details"]["emitted_files"][0]["path"],
+        expected_event_path(&output),
         "{json}"
     );
     assert_eq!(
