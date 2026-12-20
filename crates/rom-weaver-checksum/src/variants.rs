@@ -2058,4 +2058,18 @@ mod tests {
         payload[600_000..600_010].copy_from_slice(&patch);
         assert_eq!(overlaid["crc32"], crc32_hex(&payload));
     }
+
+    #[test]
+    fn hash_thread_budget_is_split_across_every_active_variant() {
+        // Raw, the inline fix-header, and three byte orders share the budget: 20 / 5 = 4 workers.
+        let rom = build_n64_rom();
+        let algorithms = ["crc32", "md5", "sha1", "sha256", "blake3"].map(String::from);
+        let mut engine =
+            StreamingVariantChecksums::new(&algorithms, rom.len() as u64, Some("a.z64"), 20)
+                .expect("engine");
+        engine.update(&rom).expect("update");
+        let output = engine.finalize().expect("finalize");
+        assert!(output.raw_timing.threaded);
+        assert_eq!(output.raw_timing.workers, 4);
+    }
 }
