@@ -1207,3 +1207,134 @@ fn parse_honors_patch_integrity_policy_without_skipping_structure() {
         .expect_err("Ignore must still reject malformed structure");
     assert!(error.to_string().contains("too small"), "{error}");
 }
+
+#[test]
+fn a_patch_of_exactly_magic_plus_footer_is_parsed_not_rejected_as_too_small() {
+    let temp = TestDir::new();
+    let path = temp.child("sixteen.ups");
+    let mut bytes = b"UPS1".to_vec();
+    bytes.extend_from_slice(&[0; 12]);
+    fs::write(&path, bytes).expect("fixture");
+    let error = super::parse_ups_file_with_checksum_validation(&path, false)
+        .expect_err("no sizes before the footer");
+    assert!(
+        !error.to_string().contains("too small"),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn prepared_ranges_read_only_the_source_bytes_that_exist() {
+    let temp = TestDir::new();
+    let source_path = temp.child("source.bin");
+    fs::write(&source_path, b"abc").expect("source");
+    let source = std::sync::Arc::new(
+        rom_weaver_core::SharedBlockCacheReader::open(&source_path, 16, 1).expect("source reader"),
+    );
+    let change = super::UpsChange {
+        offset: 1,
+        xor_bytes: vec![1, 2, 3, 4],
+    };
+    let prepared = super::prepare_ups_write(&change, 3, 5, &source, 0..4).expect("short source");
+    assert_eq!(prepared.offset, 1);
+    assert_eq!(prepared.data, [b'b' ^ 1, b'c' ^ 2, 3, 4]);
+}
+
+fn collect_changes(source: &[u8], target: &[u8], start: u64, end: u64) -> Vec<(u64, Vec<u8>)> {
+    let temp = TestDir::new();
+    let source_path = temp.child("source.bin");
+    let target_path = temp.child("target.bin");
+    fs::write(&source_path, source).expect("source");
+    fs::write(&target_path, target).expect("target");
+    super::collect_ups_chunk_changes(
+        &source_path,
+        source.len() as u64,
+        &target_path,
+        target.len() as u64,
+        start,
+        end,
+    )
+    .expect("changes")
+    .into_iter()
+    .map(|change| (change.offset, change.xor_bytes))
+    .collect()
+}
+
+#[test]
+fn a_chunk_scan_stops_at_its_end_offset() {
+    let block = 64 * 1024;
+    let source = vec![0u8; block + 20];
+    let mut target = source.clone();
+    target[5] = 1;
+    target[block + 15] = 2;
+    assert_eq!(
+        collect_changes(&source, &target, 0, block as u64 + 10),
+        [(5, vec![1])]
+    );
+}
+
+#[test]
+fn a_chunk_scan_zero_fills_stale_bytes_past_a_short_target() {
+    let block = 64 * 1024;
+    let source = vec![0xAA_u8; block + 4];
+    let target = vec![0xAA_u8; block + 2];
+    assert_eq!(
+        collect_changes(&source, &target, 0, block as u64 + 4),
+        [(block as u64 + 2, vec![0xAA, 0xAA])]
+    );
+}
+
+fn streaming_changes(source: &[u8], target: &[u8]) -> Vec<(u64, Vec<u8>)> {
+    let temp = TestDir::new();
+    let source_path = temp.child("source.bin");
+    let target_path = temp.child("target.bin");
+    let patch_path = temp.child("patch.ups");
+    fs::write(&source_path, source).expect("source");
+    fs::write(&target_path, target).expect("target");
+    let created = super::create_ups_patch_streaming(&source_path, &target_path).expect("create");
+    fs::write(&patch_path, created.bytes).expect("patch");
+    super::parse_ups_file_with_checksum_validation(&patch_path, true)
+        .expect("parse")
+        .changes
+        .into_iter()
+        .map(|change| (change.offset, change.xor_bytes))
+        .collect()
+}
+
+#[test]
+fn streaming_create_zero_fills_stale_bytes_past_the_shorter_input() {
+    let block = 64 * 1024;
+    let longer = vec![0xAA_u8; block + 4];
+    let shorter = vec![0xAA_u8; block + 2];
+    let expected = [(block as u64 + 2, vec![0xAA, 0xAA])];
+    assert_eq!(streaming_changes(&shorter, &longer), expected);
+    assert_eq!(streaming_changes(&longer, &shorter), expected);
+}
+
+#[test]
+fn create_plans_one_scan_thread_per_four_mebibytes_of_input() {
+    const CHUNK: usize = 4 * 1024 * 1024;
+    let temp = TestDir::new();
+    let source_path = temp.child("plan-source.bin");
+    let target_path = temp.child("plan-target.bin");
+    fs::write(&source_path, vec![1u8; 8]).expect("source");
+    for (target_len, expected_threads) in [(CHUNK, 1), (CHUNK + 1, 2)] {
+        fs::write(&target_path, vec![7u8; target_len]).expect("target");
+        let report = UpsPatchHandler::new(&UPS)
+            .create(
+                &PatchCreateRequest {
+                    original: source_path.clone(),
+                    modified: target_path.clone(),
+                    output: temp.child(&format!("plan-{target_len}.ups")),
+                    format: "UPS".into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("create");
+        let execution = report.thread_execution.expect("thread execution");
+        assert_eq!(
+            execution.effective_threads, expected_threads,
+            "{target_len}"
+        );
+    }
+}
