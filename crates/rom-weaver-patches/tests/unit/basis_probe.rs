@@ -2,10 +2,14 @@ use std::{fs, path::Path};
 
 use rom_weaver_core::{PatchCreateRequest, PatchHandler};
 
-use super::{BasisEvidence, BasisProbe, PatchBasis, decide_basis, probe_patch_basis};
+use super::{
+    BasisEvidence, BasisProbe, PatchBasis, accumulate_edges, accumulate_geometry, decide_basis,
+    probe_patch_basis,
+};
 use crate::{
     IPS,
-    ips::IpsPatchHandler,
+    ips::{IpsPatchHandler, IpsProbeRecord},
+    probe_reader::ProbeReader,
     test_support::{TestDir, test_context_with_threads},
 };
 
@@ -371,4 +375,122 @@ fn too_few_comparable_records_leaves_the_edge_rule_silent() {
         decision.reason(),
         "too few records lie inside both candidates to compare edges"
     );
+}
+
+#[test]
+fn the_edge_rule_needs_eight_comparable_records_on_each_candidate() {
+    for (raw_records, headerless_records) in [(7, 8), (8, 7), (0, 8), (8, 0)] {
+        let mut probe = alike_probe(8, 0);
+        probe.raw.comparable_records = raw_records;
+        probe.headerless.comparable_records = headerless_records;
+        probe.headerless.untrimmed_records = 4;
+        let decision = decide_basis(&probe);
+        assert_eq!(decision.basis(), None, "{raw_records}/{headerless_records}");
+        assert_eq!(
+            decision.reason(),
+            "too few records lie inside both candidates to compare edges"
+        );
+    }
+
+    let mut probe = alike_probe(8, 0);
+    probe.headerless.untrimmed_records = 4;
+    assert_eq!(decide_basis(&probe).basis(), Some(PatchBasis::Raw));
+}
+
+#[test]
+fn only_the_first_4096_records_are_compared_for_edges() {
+    let temp = TestDir::new();
+    let rom = headered_rom(11);
+    let records: Vec<(u32, Vec<u8>)> = (0..4097_u32)
+        .map(|index| (0x1000 + index * 4, vec![0xAA]))
+        .collect();
+    let rom_path = temp.child("rom.sfc");
+    let patch_path = temp.child("update.ips");
+    fs::write(&rom_path, &rom).expect("rom fixture");
+    fs::write(&patch_path, build_ips(&records, None)).expect("patch fixture");
+
+    let probe = probe_patch_basis(&patch_path, &rom_path, HEADER_LEN as u64, true)
+        .expect("probe")
+        .expect("patch is IPS and the header leaves a headerless candidate");
+    assert_eq!(probe.records, 4097);
+    assert_eq!(probe.raw.comparable_records, 4096);
+    assert_eq!(probe.headerless.comparable_records, 4096);
+}
+
+fn evidence_for(source_len: u64) -> BasisEvidence {
+    BasisEvidence {
+        source_len,
+        ..BasisEvidence::default()
+    }
+}
+
+fn record(offset: u64, len: u64, first: u8, last: u8) -> IpsProbeRecord {
+    IpsProbeRecord {
+        offset,
+        len,
+        first,
+        last,
+    }
+}
+
+#[test]
+fn geometry_counts_gaps_past_the_end_and_writes_below_the_header() {
+    let mut evidence = evidence_for(10);
+    accumulate_geometry(&mut evidence, &record(10, 1, 0, 0), 4);
+    assert_eq!((evidence.gap_records, evidence.header_writes), (0, 0));
+    accumulate_geometry(&mut evidence, &record(11, 1, 0, 0), 4);
+    assert_eq!((evidence.gap_records, evidence.header_writes), (1, 0));
+    accumulate_geometry(&mut evidence, &record(3, 1, 0, 0), 4);
+    assert_eq!((evidence.gap_records, evidence.header_writes), (1, 1));
+    accumulate_geometry(&mut evidence, &record(4, 1, 0, 0), 4);
+    assert_eq!((evidence.gap_records, evidence.header_writes), (1, 1));
+    accumulate_geometry(&mut evidence, &record(0, 1, 0, 0), 0);
+    assert_eq!((evidence.gap_records, evidence.header_writes), (1, 1));
+}
+
+#[test]
+fn edges_compare_only_records_wholly_inside_the_source() {
+    let temp = TestDir::new();
+    let path = temp.child("source.bin");
+    fs::write(&path, [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]).expect("fixture");
+    let mut source = ProbeReader::open(&path).expect("open");
+
+    let mut evidence = evidence_for(10);
+    // Ends exactly at the source end: comparable, last byte 19 matches.
+    accumulate_edges(&mut evidence, &record(8, 2, 0, 19), 0, &mut source).expect("edges");
+    assert_eq!(
+        (evidence.comparable_records, evidence.untrimmed_records),
+        (1, 1)
+    );
+    // One byte past the end: skipped.
+    accumulate_edges(&mut evidence, &record(9, 2, 19, 19), 0, &mut source).expect("edges");
+    assert_eq!(
+        (evidence.comparable_records, evidence.untrimmed_records),
+        (1, 1)
+    );
+    // Zero-length record: skipped.
+    accumulate_edges(&mut evidence, &record(5, 0, 15, 15), 0, &mut source).expect("edges");
+    assert_eq!(
+        (evidence.comparable_records, evidence.untrimmed_records),
+        (1, 1)
+    );
+}
+
+#[test]
+fn edges_read_the_first_and_last_byte_of_the_record_span() {
+    let temp = TestDir::new();
+    let path = temp.child("source.bin");
+    fs::write(&path, [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]).expect("fixture");
+    let mut source = ProbeReader::open(&path).expect("open");
+
+    let mut evidence = evidence_for(10);
+    // Record spans 2..5: only the last byte (14 at offset 4) matches.
+    accumulate_edges(&mut evidence, &record(2, 3, 0, 14), 0, &mut source).expect("edges");
+    assert_eq!(evidence.untrimmed_records, 1);
+    // Neither edge matches the bytes just outside or inside the span.
+    accumulate_edges(&mut evidence, &record(2, 3, 13, 15), 0, &mut source).expect("edges");
+    assert_eq!(evidence.untrimmed_records, 1);
+    // The base offset shifts the span: offsets 1..3 land on file bytes 3..5.
+    accumulate_edges(&mut evidence, &record(1, 2, 0, 14), 2, &mut source).expect("edges");
+    assert_eq!(evidence.untrimmed_records, 2);
 }
