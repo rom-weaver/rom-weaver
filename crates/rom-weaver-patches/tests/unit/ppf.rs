@@ -13,7 +13,8 @@ use super::{
     CREATE_THREAD_SCAN_CHUNK_BYTES, FILE_ID_BEGIN_MARKER, FILE_ID_END_MARKER, FileIdTrailerKind,
     PPF_HEADER_MIN_SIZE, PPF_VALIDATION_BLOCK_SIZE, PPF2_BLOCKCHECK_OFFSET, PpfPatchHandler,
     PpfRecord, PpfVersion, collect_ppf_chunk_diff_runs, collect_ppf_chunk_diff_runs_from_bytes,
-    parse_ppf_bytes, parse_ppf_file, undo_ppf,
+    detect_file_id_len_from_footer_magic_path, parse_ppf_bytes, parse_ppf_file,
+    parse_records_v1_v2_from_path, parse_records_v3_from_path, undo_ppf,
 };
 use crate::{
     PPF, read_original_modified_chunk,
@@ -2818,4 +2819,186 @@ fn apply_rejects_a_corrupt_ppf3_offset_that_would_write_terabytes() {
         &test_context_with_threads(&temp, 2),
     );
     crate::test_support::assert_implausible_output_rejected(result, &output_path);
+}
+
+fn parse_file_ok(bytes: &[u8]) -> super::ParsedPpfPatch {
+    let temp = TestDir::new();
+    let patch_path = temp.child("valid.ppf");
+    fs::write(&patch_path, bytes).expect("write patch");
+    parse_ppf_file(&patch_path).expect("parse should accept the patch")
+}
+
+#[test]
+fn parse_file_accepts_a_ppf2_patch_that_is_only_the_validation_header() {
+    let bytes = build_ppf2_patch("v2 header only", 8, &sample_block(), Vec::new());
+    assert_eq!(bytes.len(), 1084);
+    assert!(parse_file_ok(&bytes).records.is_empty());
+}
+
+#[test]
+fn parse_file_accepts_a_ppf2_patch_whose_payload_is_only_the_file_id_trailer() {
+    let mut bytes = build_ppf2_patch("v2 id only", 8, &sample_block(), Vec::new());
+    append_ppf2_file_id_diz_trailer(&mut bytes, "id");
+    assert!(parse_file_ok(&bytes).records.is_empty());
+}
+
+#[test]
+fn parse_file_accepts_a_ppf3_patch_that_is_only_the_blockcheck_header() {
+    let bytes = build_ppf3_patch(
+        "v3 header only",
+        0,
+        true,
+        false,
+        Some(&sample_block()),
+        Vec::new(),
+    );
+    assert_eq!(bytes.len(), 1084);
+    assert!(parse_file_ok(&bytes).records.is_empty());
+}
+
+#[test]
+fn a_ppf1_record_may_be_exactly_five_bytes_long() {
+    let bytes = build_ppf1_patch(
+        "empty record",
+        vec![V1V2Record {
+            offset: 3,
+            data: Vec::new(),
+        }],
+    );
+    let parsed = parse_file_ok(&bytes);
+    assert_eq!(parsed.records.len(), 1);
+    assert_eq!(parsed.records[0].offset, 3);
+    assert!(parsed.records[0].data.is_empty());
+}
+
+#[test]
+fn records_at_the_exact_end_of_the_payload_are_read_by_the_path_parsers() {
+    let temp = TestDir::new();
+    let v12 = temp.child("v12.bin");
+    fs::write(&v12, [7, 0, 0, 0, 0]).expect("fixture");
+    let records = parse_records_v1_v2_from_path(&v12, 0, 5).expect("five-byte record");
+    assert_eq!((records[0].offset, records[0].data.len()), (7, 0));
+
+    let v3 = temp.child("v3.bin");
+    let mut bytes = i64::MAX.to_le_bytes().to_vec();
+    bytes.extend_from_slice(&[1, 0xEE]);
+    fs::write(&v3, &bytes).expect("fixture");
+    let records =
+        parse_records_v3_from_path(&v3, 0, bytes.len() as u64, false).expect("max offset");
+    assert_eq!(records[0].offset, i64::MAX as u64);
+    assert_eq!(records[0].data, [0xEE]);
+}
+
+#[test]
+fn the_file_id_footer_may_fill_the_whole_patch() {
+    let temp = TestDir::new();
+    let path = temp.child("footer.bin");
+    // A bare ".DIZ" plus a zero length is shorter than the 38-byte trailer overhead.
+    fs::write(&path, b".DIZ\0\0").expect("fixture");
+    let error = detect_file_id_len_from_footer_magic_path(&path, 6, 2, 38, "PPF2")
+        .expect_err("overhead exceeds the file");
+    assert!(
+        error
+            .to_string()
+            .contains("PPF2 file_id length exceeded patch size"),
+        "{error}"
+    );
+
+    let mut exact = vec![0u8; 32];
+    exact.extend_from_slice(b".DIZ\0\0");
+    fs::write(&path, &exact).expect("fixture");
+    assert_eq!(
+        detect_file_id_len_from_footer_magic_path(&path, 38, 2, 38, "PPF2").expect("exact fit"),
+        38
+    );
+}
+
+#[test]
+fn undo_creates_missing_output_directories() {
+    let temp = TestDir::new();
+    let input_path = temp.child("input.bin");
+    let patch_path = temp.child("update.ppf");
+    let applied_path = temp.child("applied.bin");
+    let restored_path = temp.child("nested").join("deeper").join("restored.bin");
+
+    let (original, _already_patched, block, record) = ppf3_blockcheck_overlap_fixture();
+    fs::write(&input_path, &original).expect("fixture");
+    fs::write(
+        &patch_path,
+        build_ppf3_patch("PPF3 undo", 1, true, true, Some(&block), vec![record]),
+    )
+    .expect("fixture");
+    PpfPatchHandler::new(&PPF)
+        .apply(
+            &PatchApplyRequest {
+                input: input_path,
+                patches: vec![patch_path.clone()],
+                output: applied_path.clone(),
+            },
+            &test_context_with_threads(&temp, 1),
+        )
+        .expect("apply");
+
+    undo_ppf(&applied_path, &patch_path, &restored_path).expect("undo into a new directory");
+    assert_eq!(fs::read(restored_path).expect("restored output"), original);
+}
+
+#[test]
+fn streaming_create_ignores_stale_buffer_bytes_past_a_short_original() {
+    let temp = TestDir::new();
+    let original_path = temp.child("stale-original.bin");
+    let modified_path = temp.child("stale-modified.bin");
+    let patch_path = temp.child("stale.ppf");
+    let block = 64 * 1024;
+    // The second chunk reads two original bytes, leaving 0xAA from chunk one behind them.
+    let original = vec![0xAA_u8; block + 2];
+    let mut modified = original.clone();
+    modified.extend_from_slice(&[0xAA, 0xAA]);
+    fs::write(&original_path, &original).expect("fixture");
+    fs::write(&modified_path, &modified).expect("fixture");
+
+    PpfPatchHandler::new(&PPF)
+        .create(
+            &PatchCreateRequest {
+                original: original_path,
+                modified: modified_path,
+                output: patch_path.clone(),
+                format: "PPF".into(),
+            },
+            &test_context_with_threads(&temp, 1),
+        )
+        .expect("create");
+
+    let parsed = parse_ppf_file(&patch_path).expect("parse created patch");
+    assert_eq!(parsed.records.len(), 1);
+    assert_eq!(parsed.records[0].offset, block as u64 + 2);
+    assert_eq!(parsed.records[0].data, [0xAA, 0xAA]);
+}
+
+#[test]
+fn create_plans_one_scan_thread_per_four_mebibytes_of_target() {
+    const CHUNK: usize = 4 * 1024 * 1024;
+    let temp = TestDir::new();
+    let original_path = temp.child("plan-original.bin");
+    let modified_path = temp.child("plan-modified.bin");
+    fs::write(&original_path, vec![1u8; 8]).expect("original");
+    for (target_len, expected_threads) in [(CHUNK, 1), (CHUNK + 1, 2)] {
+        fs::write(&modified_path, vec![7u8; target_len]).expect("modified");
+        let report = PpfPatchHandler::new(&PPF)
+            .create(
+                &PatchCreateRequest {
+                    original: original_path.clone(),
+                    modified: modified_path.clone(),
+                    output: temp.child(&format!("plan-{target_len}.ppf")),
+                    format: "PPF".into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("create");
+        let execution = report.thread_execution.expect("thread execution");
+        assert_eq!(
+            execution.effective_threads, expected_threads,
+            "{target_len}"
+        );
+    }
 }
