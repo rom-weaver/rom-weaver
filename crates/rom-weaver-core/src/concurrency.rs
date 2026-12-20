@@ -265,6 +265,14 @@ mod tests {
     }
 
     #[test]
+    fn resolve_memory_ceiling_scales_total_and_treats_zero_as_unknown() {
+        // 1000 * 0.5 = 500, inside [100, 10000]; sum or quotient would give 1000 or 2000.
+        assert_eq!(resolve_memory_ceiling(Some(1000), 0.5, 100, 10_000, 7), 500);
+        // A zero total is unknown, so the fallback applies rather than the clamped zero.
+        assert_eq!(resolve_memory_ceiling(Some(0), 0.5, 100, 10_000, 700), 700);
+    }
+
+    #[test]
     fn working_set_estimate_uses_base_for_unknown_and_scales_otherwise() {
         assert_eq!(working_set_estimate(0, 2.0, 16 * MB), 16 * MB);
         assert_eq!(

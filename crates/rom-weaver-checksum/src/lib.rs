@@ -18,6 +18,10 @@ mod variants;
 #[path = "../tests/unit/trace_capture.rs"]
 pub(crate) mod trace_capture;
 
+#[cfg(test)]
+#[path = "../tests/unit/test_deadline.rs"]
+pub(crate) mod test_deadline;
+
 pub use engine::*;
 pub use ra_dispatch::{
     MAX_RA_CARTRIDGE_BYTES, has_disc_rule, ra_cartridge_capture_bytes, ra_hash_cartridge_bytes,

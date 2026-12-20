@@ -2,7 +2,7 @@ use std::{cell::Cell, collections::BTreeMap, io};
 
 use md5::{Digest, Md5};
 
-use super::ra_hash_disc;
+use super::{has_disc_rule, ra_hash_disc};
 use crate::platform_detection::{DiscSectorSource, platform};
 
 const SECTOR: usize = 2048;
@@ -518,4 +518,24 @@ fn dreamcast_bias_check_reads_the_sector_one_bias_below_the_root() {
         ra_hash_disc(platform::DREAMCAST, &disc),
         Some(pattern_md5(&ip, 24, 2100))
     );
+}
+
+#[test]
+fn disc_rules_exist_only_for_the_hashable_disc_platforms() {
+    for supported in [
+        platform::PS1,
+        platform::PS2,
+        platform::PSP,
+        platform::SATURN,
+        platform::SEGA_CD,
+        platform::DREAMCAST,
+        platform::PCE_CD,
+        platform::GAMECUBE,
+    ] {
+        assert!(has_disc_rule(supported), "{supported}");
+    }
+    // Wii data is encrypted and cartridges have no disc rule.
+    for unsupported in [platform::WII, platform::NES, "unknown"] {
+        assert!(!has_disc_rule(unsupported), "{unsupported}");
+    }
 }
