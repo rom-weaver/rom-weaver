@@ -10,7 +10,10 @@ use super::{
 use crate::shared::threading::parallel_chunked_capability;
 use crate::{
     PAT,
-    test_support::{TestDir, test_context_with_threads},
+    test_support::{
+        TestDir, assert_streaming_and_parallel_round_trips, finishes_within_deadline,
+        test_context_with_threads,
+    },
 };
 
 #[test]
@@ -570,21 +573,24 @@ fn apply_pat_text(
     TestDir,
     std::path::PathBuf,
 ) {
-    let temp = TestDir::new();
-    let source = temp.child("source.bin");
-    let patch = temp.child("candidate.pat");
-    let output = temp.child("output.bin");
-    fs::write(&source, b"abc").expect("fixture");
-    fs::write(&patch, patch_text).expect("fixture");
-    let result = PatPatchHandler::new(&PAT).apply(
-        &PatchApplyRequest {
-            input: source,
-            patches: vec![patch],
-            output: output.clone(),
-        },
-        &test_context_with_threads(&temp, 1),
-    );
-    (result, temp, output)
+    let patch_text = patch_text.to_vec();
+    finishes_within_deadline(move || {
+        let temp = TestDir::new();
+        let source = temp.child("source.bin");
+        let patch = temp.child("candidate.pat");
+        let output = temp.child("output.bin");
+        fs::write(&source, b"abc").expect("fixture");
+        fs::write(&patch, &patch_text).expect("fixture");
+        let result = PatPatchHandler::new(&PAT).apply(
+            &PatchApplyRequest {
+                input: source,
+                patches: vec![patch],
+                output: output.clone(),
+            },
+            &test_context_with_threads(&temp, 1),
+        );
+        (result, temp, output)
+    })
 }
 
 #[test]
@@ -847,4 +853,34 @@ fn parallel_create_rejects_inputs_longer_than_2_pow_32_bytes() {
             .contains("PAT create supports offsets up to 0xFFFFFFFF"),
         "unexpected error: {error}"
     );
+}
+
+#[test]
+fn text_patches_parse_and_apply_to_the_end_of_their_input() {
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.child("source.bin");
+        let patch = temp.child("parse.pat");
+        let output = temp.child("output.bin");
+        fs::write(&source, b"abc").expect("fixture");
+        fs::write(&patch, b"00000000 61 41\n00000002 63 43\n").expect("fixture");
+        PatPatchHandler::new(&PAT)
+            .apply(
+                &PatchApplyRequest {
+                    input: source,
+                    patches: vec![patch],
+                    output: output.clone(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("apply");
+        assert_eq!(fs::read(output).expect("output"), b"AbC");
+    });
+}
+
+#[test]
+fn create_round_trips_on_the_streaming_and_the_parallel_scan_paths() {
+    finishes_within_deadline(|| {
+        assert_streaming_and_parallel_round_trips(&PatPatchHandler::new(&PAT), "PAT", "pat");
+    });
 }
