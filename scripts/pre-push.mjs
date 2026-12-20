@@ -7,7 +7,7 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
@@ -84,25 +84,54 @@ function changedSinceBase(remote) {
   return changedPathsBetween(mergeBase, "HEAD");
 }
 
-// Identifies the state the steps build: the plan, HEAD's tree, uncommitted tracked changes, and
-// untracked unignored files. Ignored files, installed dependencies, and toolchains are not part of it.
-export function checkedStateKey({ steps, tree, trackedDiff, untracked }) {
+const FILE_CHUNK_BYTES = 1 << 20;
+const GIT_OUTPUT_LIMIT_BYTES = 1 << 29;
+
+const sha256 = (data) => createHash("sha256").update(data).digest("hex");
+
+// Reads in chunks because readFileSync refuses files over 2 GiB.
+function hashFile(file) {
   const hash = createHash("sha256");
-  hash.update(JSON.stringify([steps, tree, untracked.map(([path]) => path)]));
-  hash.update(trackedDiff);
-  for (const [, content] of untracked) if (content) hash.update(content);
+  const buffer = Buffer.allocUnsafe(FILE_CHUNK_BYTES);
+  const fd = openSync(file, "r");
+  try {
+    for (let bytes = readSync(fd, buffer); bytes > 0; bytes = readSync(fd, buffer)) hash.update(buffer.subarray(0, bytes));
+  } finally {
+    closeSync(fd);
+  }
   return hash.digest("hex");
 }
 
+const untrackedDigest = (root, path) => (statSync(join(root, path), { throwIfNoEntry: false })?.isFile() ? hashFile(join(root, path)) : "");
+
+// Identifies the state the steps build: the plan, HEAD's tree, uncommitted tracked changes, and
+// untracked unignored files. Ignored files, installed dependencies, and toolchains are not part of it.
+// Each input is a string or digest, so the JSON framing keeps neighbouring inputs from running together.
+export function checkedStateKey({ steps, tree, trackedDiffDigest, untracked }) {
+  return sha256(JSON.stringify([steps, tree, trackedDiffDigest, untracked]));
+}
+
+const gitBytes = (root, args) => execFileSync("git", args, { cwd: root, maxBuffer: GIT_OUTPUT_LIMIT_BYTES });
+
 function readCheckedState(steps, root) {
-  const run = (args) => execFileSync("git", args, { cwd: root, maxBuffer: 1 << 29 });
-  const paths = run(["ls-files", "--others", "--exclude-standard", "-z"]).toString().split("\0").filter(Boolean);
+  const paths = gitBytes(root, ["ls-files", "--others", "--exclude-standard", "-z"]).toString().split("\0").filter(Boolean);
   return checkedStateKey({
     steps,
     tree: git(["rev-parse", "HEAD^{tree}"]),
-    trackedDiff: run(["diff", "HEAD", "--binary"]),
-    untracked: paths.map((path) => [path, statSync(join(root, path), { throwIfNoEntry: false })?.isFile() ? readFileSync(join(root, path)) : undefined]),
+    // The user's diff.external and textconv settings would change the bytes, so skip them.
+    trackedDiffDigest: sha256(gitBytes(root, ["diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv"])),
+    untracked: paths.map((path) => [path, untrackedDigest(root, path)]),
   });
+}
+
+// The key only enables a skip, so failing to compute it must not stop the push.
+function tryReadCheckedState(steps, root, log) {
+  try {
+    return readCheckedState(steps, root);
+  } catch (error) {
+    log(`warning: could not fingerprint the checked state (${error.message}); running the checks`);
+    return undefined;
+  }
 }
 
 // One stamp per checkout, outside the repository, so a worktree's passing run never counts for another.
@@ -117,12 +146,31 @@ function readStamp(file) {
   }
 }
 
+function recordPass(stamp, key, log) {
+  try {
+    mkdirSync(dirname(stamp), { recursive: true });
+    writeFileSync(stamp, `${key}\n`);
+  } catch (error) {
+    log(`warning: could not record the passing run (${error.message}); the next push reruns the checks`);
+  }
+}
+
 // A synchronous read of fd 0 fails with EAGAIN when the pipe git or lefthook
 // hands over is non-blocking; the stream API waits for the data instead.
 async function readStdin() {
   let text = "";
   for await (const chunk of process.stdin) text += chunk;
   return text;
+}
+
+function runStep(step, root, env, log) {
+  log(`${step.label}: ${step.command} ${step.args.join(" ")}`);
+  try {
+    const npmCli = step.command === "npm" && process.platform === "win32" ? resolveNpmCli({ env }) : undefined;
+    execFileSync(npmCli ? process.execPath : step.command, npmCli ? [npmCli, ...step.args] : step.args, { cwd: root, stdio: "inherit", env: { ...env, ...step.env } });
+  } catch (error) {
+    throw new Error(`${step.label} failed (${error.message.split("\n")[0]}); fix it, or push with --no-verify to skip these checks`);
+  }
 }
 
 export async function main(argv = process.argv.slice(2), env = process.env) {
@@ -144,26 +192,13 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   if (git(["status", "--porcelain", "--untracked-files=no"])) log("warning: uncommitted changes are part of the checked bundle");
   const root = git(["rev-parse", "--show-toplevel"]);
   const stamp = stampFile(root, env);
-  const key = readCheckedState(plan.steps, root);
-  if (readStamp(stamp) === key) {
+  const key = tryReadCheckedState(plan.steps, root, log);
+  if (key && readStamp(stamp) === key) {
     log("skipped bundle checks: this exact tree already passed them");
     return;
   }
-  for (const step of plan.steps) {
-    log(`${step.label}: ${step.command} ${step.args.join(" ")}`);
-    try {
-      const npmCli = step.command === "npm" && process.platform === "win32" ? resolveNpmCli({ env }) : undefined;
-      execFileSync(npmCli ? process.execPath : step.command, npmCli ? [npmCli, ...step.args] : step.args, { cwd: root, stdio: "inherit", env: { ...env, ...step.env } });
-    } catch (error) {
-      throw new Error(`${step.label} failed (${error.message.split("\n")[0]}); fix it, or push with --no-verify to skip these checks`);
-    }
-  }
-  try {
-    mkdirSync(dirname(stamp), { recursive: true });
-    writeFileSync(stamp, `${key}\n`);
-  } catch (error) {
-    log(`warning: could not record the passing run (${error.message}); the next push reruns the checks`);
-  }
+  for (const step of plan.steps) runStep(step, root, env, log);
+  if (key) recordPass(stamp, key, log);
   if (plan.browser && env.ROM_WEAVER_PRE_PUSH_E2E !== "1")
     log("UI change: run the affected browser tests from docs/development/reproduce-ci-locally.md#prevent-repeat-failures, or push with ROM_WEAVER_PRE_PUSH_E2E=1 to add the accessibility E2E on this bundle");
 }
