@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { A11Y_STEP, planPrePush, PRODUCTION_BUNDLE_STEPS, pushedCommits, WEBAPP_BUNDLE_STEPS } from "./pre-push.mjs";
+import { A11Y_STEP, checkedStateKey, planPrePush, PRODUCTION_BUNDLE_STEPS, pushedCommits, WEBAPP_BUNDLE_STEPS } from "./pre-push.mjs";
 import { git, isolatedEnv } from "./test-git.mjs";
 
 const HEAD = "a".repeat(40);
@@ -124,48 +124,137 @@ test("the Windows hook runs npm's JavaScript entrypoint with the production bund
   }
 });
 
-test("a pushed non-ASCII webapp path runs the bundle checks", () => {
+// A scratch repo whose one commit past origin/main changes a webapp file, so the hook selects the bundle steps.
+function scratchWebappRepo(dir, fileName) {
+  const repo = join(dir, "repo");
+  const sourceDir = join(repo, "packages", "rom-weaver-webapp", "src");
+  mkdirSync(sourceDir, { recursive: true });
+  git(repo, "init", "-q");
+  writeFileSync(join(repo, "README.md"), "base\n");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "base");
+  git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  const webapp = join(sourceDir, fileName);
+  writeFileSync(webapp, "export {};\n");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "webapp");
+  return { repo, webapp, head: git(repo, "rev-parse", "HEAD") };
+}
+
+// npm runs a recording script that fails when `failFile` exists, and mise does nothing, so no real build starts.
+function hookRunner(dir, { repo, head }) {
+  const calls = join(dir, "calls.jsonl");
+  const failFile = join(dir, "fail");
+  const cli = join(dir, "npm-cli.cjs");
+  const preload = join(dir, "preload.mjs");
+  writeFileSync(cli, `const fs = require("node:fs"); fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)) + "\\n"); if (fs.existsSync(${JSON.stringify(failFile)})) process.exit(1);`);
+  writeFileSync(preload, `
+    import childProcess from "node:child_process";
+    import { syncBuiltinESMExports } from "node:module";
+    const original = childProcess.execFileSync;
+    childProcess.execFileSync = (command, args, options) => {
+      if (command === "mise") return "";
+      if (command === "npm") return original(process.execPath, [${JSON.stringify(cli)}, ...args], options);
+      return original(command, args, options);
+    };
+    syncBuiltinESMExports();
+  `);
+  return {
+    run: ({ fail = false } = {}) => {
+      if (fail) writeFileSync(failFile, "");
+      else rmSync(failFile, { force: true });
+      return spawnSync(process.execPath, ["--import", preload, fileURLToPath(new URL("./pre-push.mjs", import.meta.url)), "origin"], {
+        cwd: repo,
+        encoding: "utf8",
+        input: `refs/heads/feat ${head} refs/heads/feat ${ZERO}\n`,
+        env: isolatedEnv({ npm_execpath: cli, XDG_STATE_HOME: join(dir, "state") }),
+      });
+    },
+    npmRuns: () => readFileSync(calls, "utf8").trim().split("\n").map((line) => JSON.parse(line)),
+  };
+}
+
+function withScratchDir(body) {
   const dir = mkdtempSync(join(tmpdir(), "rom-weaver-pre-push-"));
   try {
-    const repo = join(dir, "repo");
-    mkdirSync(join(repo, "packages", "rom-weaver-webapp", "src"), { recursive: true });
-    git(repo, "init", "-q");
-    writeFileSync(join(repo, "README.md"), "base\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "base");
-    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
-    git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
-    writeFileSync(join(repo, "packages", "rom-weaver-webapp", "src", "näme.ts"), "export {};\n");
-    git(repo, "add", "-A");
-    git(repo, "commit", "-q", "-m", "webapp");
-    const head = git(repo, "rev-parse", "HEAD");
-
-    // npm runs a recording script, and mise does nothing, so no real build starts.
-    const calls = join(dir, "calls.jsonl");
-    const cli = join(dir, "npm-cli.cjs");
-    const preload = join(dir, "preload.mjs");
-    writeFileSync(cli, `require("node:fs").appendFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)) + "\\n");`);
-    writeFileSync(preload, `
-      import childProcess from "node:child_process";
-      import { syncBuiltinESMExports } from "node:module";
-      const original = childProcess.execFileSync;
-      childProcess.execFileSync = (command, args, options) => {
-        if (command === "mise") return "";
-        if (command === "npm") return original(process.execPath, [${JSON.stringify(cli)}, ...args], options);
-        return original(command, args, options);
-      };
-      syncBuiltinESMExports();
-    `);
-    const result = spawnSync(process.execPath, ["--import", preload, fileURLToPath(new URL("./pre-push.mjs", import.meta.url)), "origin"], {
-      cwd: repo,
-      encoding: "utf8",
-      input: `refs/heads/feat ${head} refs/heads/feat ${ZERO}\n`,
-      env: isolatedEnv({ npm_execpath: cli }),
-    });
-    assert.equal(result.status, 0, result.stderr);
-    const observed = readFileSync(calls, "utf8").trim().split("\n").map((line) => JSON.parse(line));
-    assert.deepEqual(observed[0], ["--prefix", "packages/rom-weaver-webapp", "run", "build"], result.stderr);
+    body(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test("a pushed non-ASCII webapp path runs the bundle checks", () =>
+  withScratchDir((dir) => {
+    const hook = hookRunner(dir, scratchWebappRepo(dir, "näme.ts"));
+    const result = hook.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(hook.npmRuns()[0], ["--prefix", "packages/rom-weaver-webapp", "run", "build"], result.stderr);
+  }));
+
+test("the checked-state key follows every input the steps build", () => {
+  const base = { steps: WEBAPP_BUNDLE_STEPS, tree: HEAD, trackedDiffDigest: "d1", untracked: [["a.ts", "h1"], ["b.ts", "h2"]] };
+  const key = checkedStateKey(base);
+  assert.equal(checkedStateKey({ ...base }), key);
+  for (const change of [
+    { steps: [...WEBAPP_BUNDLE_STEPS, A11Y_STEP] },
+    { tree: OTHER },
+    { trackedDiffDigest: "d2" },
+    { untracked: [["a.ts", "h1"], ["b.ts", "h3"]] },
+    { untracked: [["a.ts", "h1"], ["c.ts", "h2"]] },
+    { untracked: [["a.ts", "h1"]] },
+    { untracked: [["a.ts", "h1h2"], ["b.ts", ""]] },
+  ]) assert.notEqual(checkedStateKey({ ...base, ...change }), key, JSON.stringify(change));
 });
+
+test("a push of a tree that already passed skips the checks until the tree changes", () =>
+  withScratchDir((dir) => {
+    const scratch = scratchWebappRepo(dir, "app.ts");
+    const hook = hookRunner(dir, scratch);
+    const push = () => {
+      const result = hook.run();
+      assert.equal(result.status, 0, result.stderr);
+      return result.stderr;
+    };
+
+    push();
+    assert.equal(hook.npmRuns().length, 2);
+    assert.match(push(), /already passed/);
+    assert.equal(hook.npmRuns().length, 2);
+
+    // An external diff tool that prints nothing must not hide the edit from the key.
+    git(scratch.repo, "config", "diff.external", "true");
+    writeFileSync(scratch.webapp, "export const changed = 1;\n");
+    push();
+    assert.equal(hook.npmRuns().length, 4);
+    writeFileSync(join(scratch.repo, "untracked.ts"), "export {};\n");
+    push();
+    assert.equal(hook.npmRuns().length, 6);
+  }));
+
+test("a failed run records no pass, so the next push reruns the checks", () =>
+  withScratchDir((dir) => {
+    const hook = hookRunner(dir, scratchWebappRepo(dir, "app.ts"));
+    const failed = hook.run({ fail: true });
+    assert.equal(failed.status, 1, failed.stderr);
+    assert.equal(hook.npmRuns().length, 1);
+    const retried = hook.run();
+    assert.equal(retried.status, 0, retried.stderr);
+    assert.doesNotMatch(retried.stderr, /already passed/);
+    assert.equal(hook.npmRuns().length, 3);
+  }));
+
+// quality-reason: root and Windows ignore file modes, so no file can be made unreadable there.
+const canLockFiles = process.platform !== "win32" && process.getuid?.() !== 0;
+
+test("an unreadable untracked file warns and still runs the checks", { skip: !canLockFiles }, () =>
+  withScratchDir((dir) => {
+    const scratch = scratchWebappRepo(dir, "app.ts");
+    const hook = hookRunner(dir, scratch);
+    writeFileSync(join(scratch.repo, "locked.bin"), "x");
+    chmodSync(join(scratch.repo, "locked.bin"), 0o000);
+    const result = hook.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /could not fingerprint/);
+    assert.equal(hook.npmRuns().length, 2);
+  }));
