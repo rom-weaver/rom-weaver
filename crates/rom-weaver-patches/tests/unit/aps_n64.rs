@@ -6,11 +6,13 @@ use rom_weaver_core::{
 };
 
 use super::{
-    APS_N64_CART_ID_OFFSET, APS_N64_CRC_OFFSET, APS_N64_MODE, ApsN64PatchHandler,
-    create_aps_patch_bytes, parse_aps_bytes,
+    APS_N64_CART_ID_OFFSET, APS_N64_CRC_OFFSET, APS_N64_MODE, ApsDiffRun, ApsN64PatchHandler,
+    ApsRecord, create_aps_patch_bytes, create_aps_patch_with_records, encode_runs_as_aps_records,
+    parse_aps_bytes, parse_aps_file,
 };
 use crate::{
     APS,
+    shared::runs::{AdjacentRun, merge_adjacent_runs},
     test_support::{TestDir, report_endpoints, test_context_with_threads},
 };
 
@@ -1342,4 +1344,227 @@ fn parse_rejects_unknown_patch_types_and_encoding_methods() {
             .expect_err("validate must reject");
         assert!(error.to_string().contains(expected), "{error}");
     }
+}
+
+fn describe_aps_records(records: &[ApsRecord]) -> Vec<String> {
+    records
+        .iter()
+        .map(|record| match record {
+            ApsRecord::Simple { offset, data } => format!("simple {offset} {data:?}"),
+            ApsRecord::Rle {
+                offset,
+                byte,
+                length,
+            } => format!("rle {offset} {byte} x{length}"),
+        })
+        .collect()
+}
+
+#[test]
+fn a_patch_between_53_and_60_bytes_is_too_small_for_a_header() {
+    let temp = TestDir::new();
+    let path = temp.child("short-header.aps");
+    let mut bytes = vec![0u8; 60];
+    bytes[..5].copy_from_slice(b"APS10");
+    fs::write(&path, &bytes).expect("fixture");
+    let message = parse_aps_file(&path).expect_err("short file").to_string();
+    assert!(
+        message.contains("APS patch is too small to contain a valid header"),
+        "{message}"
+    );
+    let message = parse_aps_bytes(&bytes)
+        .expect_err("short bytes")
+        .to_string();
+    assert!(
+        message.contains("APS patch is too small to contain a valid header"),
+        "{message}"
+    );
+
+    bytes.push(0);
+    fs::write(&path, &bytes).expect("fixture");
+    let parsed = parse_aps_file(&path).expect("header-only patch");
+    assert!(parsed.records.is_empty());
+}
+
+#[test]
+fn a_trailing_five_byte_rle_record_header_reports_the_missing_rle_fields() {
+    let temp = TestDir::new();
+    let path = temp.child("five-byte-tail.aps");
+    let mut bytes = build_aps_patch(0, None, 10, vec![]);
+    bytes.extend_from_slice(&[0, 0, 0, 0, 0]);
+    fs::write(&path, bytes).expect("fixture");
+    let message = parse_aps_file(&path).expect_err("tail").to_string();
+    assert!(
+        message.contains("APS RLE record exceeded patch bounds"),
+        "{message}"
+    );
+}
+
+#[test]
+fn records_ending_exactly_at_the_output_size_apply_on_every_path() {
+    let simple = vec![
+        TestRecord::Simple {
+            offset: 0,
+            data: b"Q".to_vec(),
+        },
+        TestRecord::Simple {
+            offset: 8,
+            data: b"XY".to_vec(),
+        },
+    ];
+    let rle = vec![
+        TestRecord::Simple {
+            offset: 0,
+            data: b"Q".to_vec(),
+        },
+        TestRecord::Rle {
+            offset: 6,
+            byte: b'Z',
+            length: 4,
+        },
+    ];
+    let cases = [(simple, b"QbcdefghXY"), (rle, b"QbcdefZZZZ")];
+    // (threads, in-memory cap): default in-memory, serial streaming, parallel streaming.
+    let modes = [(1, None), (1, Some(0)), (4, Some(0))];
+    for (records, expected) in cases {
+        for (threads, limit) in modes {
+            let temp = TestDir::new();
+            let input = temp.child("input.bin");
+            let patch = temp.child("update.aps");
+            let output = temp.child("output.bin");
+            fs::write(&input, b"abcdefghij").expect("fixture");
+            fs::write(&patch, build_aps_patch(0, None, 10, records.clone())).expect("fixture");
+            let mut context = test_context_with_threads(&temp, threads);
+            if let Some(limit) = limit {
+                context = context.with_patch_apply_in_memory_limit(limit);
+            }
+            let handler = ApsN64PatchHandler::new(&APS);
+            handler
+                .apply(
+                    &PatchApplyRequest {
+                        input: input.clone(),
+                        patches: vec![patch.clone()],
+                        output: output.clone(),
+                    },
+                    &context,
+                )
+                .expect("a record ending at the output size is in range");
+            assert_eq!(fs::read(&output).expect("output"), expected);
+            handler
+                .validate(
+                    &PatchValidateRequest {
+                        input,
+                        patches: vec![patch],
+                    },
+                    &context,
+                )
+                .expect("validate");
+        }
+    }
+}
+
+#[test]
+fn rle_and_simple_records_are_chosen_by_run_length_and_content() {
+    let runs = vec![
+        ApsDiffRun {
+            offset: 0,
+            bytes: vec![7],
+        },
+        ApsDiffRun {
+            offset: 10,
+            bytes: vec![7, 7],
+        },
+        ApsDiffRun {
+            offset: 20,
+            bytes: vec![7, 7, 7],
+        },
+        ApsDiffRun {
+            offset: 30,
+            bytes: vec![7, 7, 8],
+        },
+        ApsDiffRun {
+            offset: 40,
+            bytes: vec![8, 7, 7],
+        },
+    ];
+    assert_eq!(
+        describe_aps_records(&encode_runs_as_aps_records(runs).expect("records")),
+        [
+            "simple 0 [7]",
+            "simple 10 [7, 7]",
+            "rle 20 7 x3",
+            "simple 30 [7, 7, 8]",
+            "simple 40 [8, 7, 7]",
+        ]
+    );
+}
+
+#[test]
+fn a_record_may_carry_exactly_255_data_bytes() {
+    let created = create_aps_patch_with_records(
+        None,
+        300,
+        vec![ApsRecord::Simple {
+            offset: 4,
+            data: vec![9; 255],
+        }],
+    )
+    .expect("255-byte record");
+    let record = &created.bytes[created.bytes.len() - 260..];
+    assert_eq!(&record[..5], [4, 0, 0, 0, 255]);
+    assert!(record[5..].iter().all(|byte| *byte == 9));
+
+    let error = create_aps_patch_with_records(
+        None,
+        300,
+        vec![ApsRecord::Simple {
+            offset: 4,
+            data: vec![9; 256],
+        }],
+    )
+    .expect_err("256-byte record");
+    assert!(
+        error
+            .to_string()
+            .contains("APS record length exceeded 255 bytes"),
+        "{error}"
+    );
+}
+
+#[test]
+fn diff_runs_report_their_span_and_merge_when_adjacent() {
+    let run = ApsDiffRun {
+        offset: 7,
+        bytes: vec![1, 2, 3],
+    };
+    assert_eq!(AdjacentRun::start(&run), 7);
+    assert_eq!(AdjacentRun::end(&run).expect("end"), 10);
+    assert_eq!(run.end().expect("end"), 10);
+
+    let merged = merge_adjacent_runs(vec![
+        vec![ApsDiffRun {
+            offset: 2,
+            bytes: vec![1, 2],
+        }],
+        vec![
+            ApsDiffRun {
+                offset: 4,
+                bytes: vec![3],
+            },
+            ApsDiffRun {
+                offset: 9,
+                bytes: vec![4],
+            },
+        ],
+    ])
+    .expect("merge");
+    assert_eq!(merged.len(), 2);
+    assert_eq!(
+        (merged[0].offset, merged[0].bytes.as_slice()),
+        (2, &[1, 2, 3][..])
+    );
+    assert_eq!(
+        (merged[1].offset, merged[1].bytes.as_slice()),
+        (9, &[4][..])
+    );
 }
