@@ -3,8 +3,8 @@ use std::{
     fs::{self, File},
     io::{Cursor, Write},
     path::{Path, PathBuf},
+    sync::Arc,
     sync::atomic::{AtomicU64, Ordering},
-    sync::{Arc, mpsc},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -1852,7 +1852,6 @@ fn collect_stream_partial_lengths(len: u64, workers: usize) -> (Vec<usize>, Vec<
         .set_len(len)
         .expect("sparse fixture");
     let root = temp.path().to_path_buf();
-    let (sender, receiver) = mpsc::channel();
     within_deadline(move || {
         let context = checksum_context(&root, ThreadBudget::Fixed(workers));
         let (_, pool) = context
@@ -1876,9 +1875,8 @@ fn collect_stream_partial_lengths(len: u64, workers: usize) -> (Vec<usize>, Vec<
             .into_iter()
             .map(|partial| partial.expect("partial"))
             .collect::<Vec<_>>();
-        sender.send((lengths, reports)).expect("send results");
-    });
-    receiver.recv().expect("results")
+        (lengths, reports)
+    })
 }
 
 #[test]
