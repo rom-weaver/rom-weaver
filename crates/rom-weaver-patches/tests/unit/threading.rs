@@ -1001,7 +1001,8 @@ fn a_lone_whole_write_is_prepared_on_the_calling_thread() {
         .expect("pool");
     let caller = std::thread::current().id();
     let mut output = Cursor::new(Vec::new());
-    super::WholeWritePipeline::new(
+    super::apply_batched_whole_writes(
+        &mut output,
         &[0u8],
         WholeWriteBatchOptions {
             pool: Some(&pool),
@@ -1021,7 +1022,6 @@ fn a_lone_whole_write_is_prepared_on_the_calling_thread() {
             })
         },
     )
-    .run(&mut output, u64::MAX)
     .expect("single slot stays serial");
     assert_eq!(output.into_inner(), [9]);
 }

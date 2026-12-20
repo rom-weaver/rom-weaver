@@ -3,8 +3,7 @@ use std::{fs, path::Path};
 use rom_weaver_core::{PatchCreateRequest, PatchHandler};
 
 use super::{
-    BasisEvidence, BasisProbe, PatchBasis, accumulate_edges, accumulate_geometry, decide_basis,
-    probe_patch_basis,
+    BasisEvidence, BasisProbe, PatchBasis, accumulate_edges, decide_basis, probe_patch_basis,
 };
 use crate::{
     IPS,
@@ -433,19 +432,46 @@ fn record(offset: u64, len: u64, first: u8, last: u8) -> IpsProbeRecord {
     }
 }
 
+/// Probes a 14-byte ROM with a 4-byte header (raw source 14 bytes, headerless 10) patched by one
+/// record of `len` bytes at `offset`, with `first` and `last` as its edge bytes.
+fn probe_one_record(offset: u32, len: usize, first: u8, last: u8, rom: &[u8]) -> BasisProbe {
+    let temp = TestDir::new();
+    let rom_path = temp.child("rom.sfc");
+    let patch_path = temp.child("update.ips");
+    let mut data = vec![0xEE; len];
+    data[0] = first;
+    data[len - 1] = last;
+    fs::write(&rom_path, rom).expect("rom fixture");
+    fs::write(&patch_path, build_ips(&[(offset, data)], None)).expect("patch fixture");
+    probe_patch_basis(&patch_path, &rom_path, 4, true)
+        .expect("probe")
+        .expect("patch is IPS and the header leaves a headerless candidate")
+}
+
 #[test]
 fn geometry_counts_gaps_past_the_end_and_writes_below_the_header() {
-    let mut evidence = evidence_for(10);
-    accumulate_geometry(&mut evidence, &record(10, 1, 0, 0), 4);
-    assert_eq!((evidence.gap_records, evidence.header_writes), (0, 0));
-    accumulate_geometry(&mut evidence, &record(11, 1, 0, 0), 4);
-    assert_eq!((evidence.gap_records, evidence.header_writes), (1, 0));
-    accumulate_geometry(&mut evidence, &record(3, 1, 0, 0), 4);
-    assert_eq!((evidence.gap_records, evidence.header_writes), (1, 1));
-    accumulate_geometry(&mut evidence, &record(4, 1, 0, 0), 4);
-    assert_eq!((evidence.gap_records, evidence.header_writes), (1, 1));
-    accumulate_geometry(&mut evidence, &record(0, 1, 0, 0), 0);
-    assert_eq!((evidence.gap_records, evidence.header_writes), (1, 1));
+    let rom = [0u8; 14];
+    // (offset, raw gaps, raw header writes, headerless gaps)
+    for (offset, raw_gaps, raw_header_writes, headerless_gaps) in [
+        (3, 0, 1, 0),
+        (4, 0, 0, 0),
+        (10, 0, 0, 0),
+        (11, 0, 0, 1),
+        (14, 0, 0, 1),
+        (15, 1, 0, 1),
+    ] {
+        let probe = probe_one_record(offset, 1, 0, 0, &rom);
+        assert_eq!(
+            (
+                probe.raw.gap_records,
+                probe.raw.header_writes,
+                probe.headerless.gap_records,
+                probe.headerless.header_writes,
+            ),
+            (raw_gaps, raw_header_writes, headerless_gaps, 0),
+            "offset {offset}"
+        );
+    }
 }
 
 #[test]
@@ -478,19 +504,29 @@ fn edges_compare_only_records_wholly_inside_the_source() {
 
 #[test]
 fn edges_read_the_first_and_last_byte_of_the_record_span() {
-    let temp = TestDir::new();
-    let path = temp.child("source.bin");
-    fs::write(&path, [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]).expect("fixture");
-    let mut source = ProbeReader::open(&path).expect("open");
-
-    let mut evidence = evidence_for(10);
-    // Record spans 2..5: only the last byte (14 at offset 4) matches.
-    accumulate_edges(&mut evidence, &record(2, 3, 0, 14), 0, &mut source).expect("edges");
-    assert_eq!(evidence.untrimmed_records, 1);
+    // Byte i of the 12-byte ROM is 10 + i; the headerless candidate starts 2 bytes in.
+    let rom: Vec<u8> = (10..22).collect();
+    let untrimmed = |offset, len, first, last| {
+        let temp = TestDir::new();
+        let rom_path = temp.child("rom.sfc");
+        let patch_path = temp.child("update.ips");
+        let mut data = vec![0xEE; len];
+        data[0] = first;
+        data[len - 1] = last;
+        fs::write(&rom_path, &rom).expect("rom fixture");
+        fs::write(&patch_path, build_ips(&[(offset, data)], None)).expect("patch fixture");
+        let probe = probe_patch_basis(&patch_path, &rom_path, 2, true)
+            .expect("probe")
+            .expect("probe applies");
+        (
+            probe.raw.untrimmed_records,
+            probe.headerless.untrimmed_records,
+        )
+    };
+    // Record spans 2..5: only the last byte (14 at offset 4) matches the raw ROM.
+    assert_eq!(untrimmed(2, 3, 0, 14), (1, 0));
     // Neither edge matches the bytes just outside or inside the span.
-    accumulate_edges(&mut evidence, &record(2, 3, 13, 15), 0, &mut source).expect("edges");
-    assert_eq!(evidence.untrimmed_records, 1);
-    // The base offset shifts the span: offsets 1..3 land on file bytes 3..5.
-    accumulate_edges(&mut evidence, &record(1, 2, 0, 14), 2, &mut source).expect("edges");
-    assert_eq!(evidence.untrimmed_records, 2);
+    assert_eq!(untrimmed(2, 3, 13, 15), (0, 0));
+    // The headerless candidate shifts the span: offsets 1..3 land on file bytes 3..5.
+    assert_eq!(untrimmed(1, 2, 0, 14), (0, 1));
 }
