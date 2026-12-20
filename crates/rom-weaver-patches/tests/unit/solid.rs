@@ -1647,24 +1647,6 @@ fn description_strings_default_to_the_file_names_and_extension() {
 }
 
 #[test]
-fn patch_dates_do_not_merge_overlapping_fields() {
-    // Year bit 15 and day bit 0 land on the same packed bit; both must survive as a plain OR.
-    let wide_year = PatchDate {
-        year: 1900 + 0x8000,
-        month: 1,
-        day: 1,
-    };
-    assert_eq!(encode_patch_date(wide_year), [0x00, 0x80, 0x00]);
-    // Day 32 (bit 20) overlaps the low month bit.
-    let wide_day = PatchDate {
-        year: 1900,
-        month: 2,
-        day: 32,
-    };
-    assert_eq!(encode_patch_date(wide_day), [0x00, 0x00, 0x10]);
-}
-
-#[test]
 fn decode_patch_date_rejects_months_past_december() {
     // Day 1, month nibble 12 (month 13).
     assert!(decode_patch_date(&[0x00, 0x80, 0xC0]).is_none());

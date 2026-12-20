@@ -2418,7 +2418,7 @@ mod audit_alloc_guard_tests {
 #[cfg(test)]
 mod recode_progress_tests {
     use super::*;
-    use rom_weaver_core::{CancellationToken, RecordingProgressSink};
+    use rom_weaver_core::RecordingProgressSink;
 
     /// `CreateRecodeProgress` fields are private to this module, so the recode band is checked here.
     #[test]
@@ -2445,13 +2445,7 @@ mod recode_progress_tests {
         assert_eq!(baseline.parsed.windows.len(), 4);
 
         let sink = Arc::new(RecordingProgressSink::default());
-        let context = OperationContext::new_with_private_temp_root(
-            ThreadBudget::Fixed(1),
-            &temp,
-            "rom-weaver-recode-progress-context",
-            sink.clone(),
-            CancellationToken::new(),
-        );
+        let context = crate::test_support::test_context_with_sink(1, sink.clone());
         let progress = CreateProgress::new(&context, "xdelta");
         recode_loaded_patch_with_xdelta_options(
             &baseline,
