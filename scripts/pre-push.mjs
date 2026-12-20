@@ -104,9 +104,8 @@ function hashFile(file) {
 
 const untrackedDigest = (root, path) => (statSync(join(root, path), { throwIfNoEntry: false })?.isFile() ? hashFile(join(root, path)) : "");
 
-// Identifies the state the steps build: the plan, HEAD's tree, uncommitted tracked changes, and
-// untracked unignored files. Ignored files, installed dependencies, and toolchains are not part of it.
-// Each input is a string or digest, so the JSON framing keeps neighbouring inputs from running together.
+// Identifies the state the steps build: the plan, HEAD's tree, uncommitted tracked changes, and untracked unignored files; dependencies and toolchains are not included.
+// Each input is a string or digest, so JSON framing keeps neighbouring inputs from running together.
 export function checkedStateKey({ steps, tree, trackedDiffDigest, untracked }) {
   return sha256(JSON.stringify([steps, tree, trackedDiffDigest, untracked]));
 }
