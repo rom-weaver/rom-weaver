@@ -1330,7 +1330,7 @@ mod tests {
     }
 
     #[test]
-    fn every_optional_field_and_component_presence_combination_round_trips() {
+    fn game_and_component_fields_round_trip() {
         let mut full = game();
         full.name = "Full".to_string();
         full.upstream_source = UpstreamSource::NoIntro;
@@ -1663,28 +1663,7 @@ mod tests {
             vec![game()],
         )
         .expect("pack encodes");
-        let members = read_members_with_magic(&bytes, PACK_V1_MAGIC, "RWFP1").unwrap();
-        let mut members = members.into_iter().collect::<Vec<_>>();
-        members.sort_by(|left, right| left.0.cmp(&right.0));
-        let mut corrupt = PACK_V1_MAGIC.to_vec();
-        corrupt.extend_from_slice(&(members.len() as u32).to_le_bytes());
-        for (name, value) in &members {
-            let value = if name == "routes.bin" {
-                b"RWR5\x01\x00".as_slice()
-            } else {
-                value
-            };
-            corrupt.extend_from_slice(&(name.len() as u16).to_le_bytes());
-            corrupt.extend_from_slice(&(value.len() as u64).to_le_bytes());
-            corrupt.extend_from_slice(name.as_bytes());
-        }
-        for (name, value) in members {
-            corrupt.extend_from_slice(if name == "routes.bin" {
-                b"RWR5\x01\x00"
-            } else {
-                value
-            });
-        }
+        let corrupt = replace_member(&bytes, "routes.bin", b"RWR5\x01\x00");
         assert!(
             ArtifactPack::parse(&corrupt)
                 .unwrap_err()
