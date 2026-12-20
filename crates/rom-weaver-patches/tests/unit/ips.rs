@@ -2585,7 +2585,7 @@ fn rle_split_search_applies_the_edge_and_middle_thresholds_exactly() {
 }
 
 #[test]
-fn coalescing_merges_directly_adjacent_runs_without_reading_a_gap() {
+fn coalescing_merges_directly_adjacent_runs_and_reads_a_gap_only_between_separated_ones() {
     let temp = TestDir::new();
     let modified = temp.child("adjacent.bin");
     fs::write(&modified, b"ABCDEF").expect("fixture");

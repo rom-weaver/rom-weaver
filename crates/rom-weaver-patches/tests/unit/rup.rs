@@ -3280,7 +3280,7 @@ fn unif_chunk_headers_report_the_id_length_and_data_offset() {
         read_unif_chunk_header(&mut file, 9, 16).expect("short"),
         None
     );
-    // A header with exactly eight bytes left still has to fit its declared payload.
+    // A chunk whose declared payload runs past the end of the file is rejected.
     let error = read_unif_chunk_header(&mut file, 5, 15).expect_err("payload past the end");
     assert!(
         error
@@ -3497,13 +3497,12 @@ fn overflow_data_is_written_in_chunks_after_the_source_size() {
     let mut file = typed_rup_file(b"abcd", b"abcd", 0);
     file.overflow_mode = Some(RupOverflowMode::Append);
     file.overflow_data = tail.iter().map(|byte| byte ^ 0xff).collect();
-    let output = OpenOptions::new()
+    let mut output = OpenOptions::new()
         .read(true)
         .write(true)
         .open(&output_path)
         .expect("output");
 
-    let mut output = output;
     finishes_within_deadline(move || {
         apply_overflow_in_place(&file, false, 4 + chunk + 12, &mut output).expect("overflow");
     });

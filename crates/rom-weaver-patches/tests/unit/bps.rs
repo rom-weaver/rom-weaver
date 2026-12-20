@@ -3296,7 +3296,7 @@ fn low_memory_rank_lookup_matches_the_reverse_index_for_every_suffix() {
 #[test]
 fn target_copies_report_progress_once_per_copy_chunk() {
     // 100 000 repeated bytes tile in 32 KiB chunks; a 40 000-byte period copies in 32 KiB chunks.
-    let cases: [(Vec<u8>, Vec<TestAction>, [f32; 3]); 2] = [
+    let cases: [(Vec<u8>, Vec<TestAction>, Vec<f32>); 2] = [
         (
             vec![b'Z'; 100_000],
             vec![
@@ -3306,7 +3306,7 @@ fn target_copies_report_progress_once_per_copy_chunk() {
                     relative_offset: 0,
                 },
             ],
-            [32.0, 65.0, 98.0],
+            vec![32.0, 65.0, 98.0, 100.0],
         ),
         (
             [patterned_tail(40_000), patterned_tail(40_000)].concat(),
@@ -3317,10 +3317,10 @@ fn target_copies_report_progress_once_per_copy_chunk() {
                     relative_offset: 0,
                 },
             ],
-            [50.0, 90.0, 100.0],
+            vec![50.0, 90.0, 100.0],
         ),
     ];
-    for (index, (target, actions, leading)) in cases.into_iter().enumerate() {
+    for (index, (target, actions, expected)) in cases.into_iter().enumerate() {
         let temp = TestDir::new();
         let input = temp.child("input.bin");
         let patch = temp.child("update.bps");
@@ -3353,10 +3353,6 @@ fn target_copies_report_progress_once_per_copy_chunk() {
             .iter()
             .filter_map(|event| event.percent)
             .collect();
-        let mut expected = leading.to_vec();
-        if index == 0 {
-            expected.push(100.0);
-        }
         assert_eq!(percents, expected, "case {index}");
     }
 }
