@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { A11Y_STEP, planPrePush, PRODUCTION_BUNDLE_STEPS, pushedCommits, WEBAPP_BUNDLE_STEPS } from "./pre-push.mjs";
+import { A11Y_STEP, checkedStateKey, planPrePush, PRODUCTION_BUNDLE_STEPS, pushedCommits, WEBAPP_BUNDLE_STEPS } from "./pre-push.mjs";
 import { git, isolatedEnv } from "./test-git.mjs";
 
 const HEAD = "a".repeat(40);
@@ -160,11 +160,85 @@ test("a pushed non-ASCII webapp path runs the bundle checks", () => {
       cwd: repo,
       encoding: "utf8",
       input: `refs/heads/feat ${head} refs/heads/feat ${ZERO}\n`,
-      env: isolatedEnv({ npm_execpath: cli }),
+      env: isolatedEnv({ npm_execpath: cli, XDG_STATE_HOME: join(dir, "state") }),
     });
     assert.equal(result.status, 0, result.stderr);
     const observed = readFileSync(calls, "utf8").trim().split("\n").map((line) => JSON.parse(line));
     assert.deepEqual(observed[0], ["--prefix", "packages/rom-weaver-webapp", "run", "build"], result.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the checked-state key follows every input the steps build", () => {
+  const base = { steps: WEBAPP_BUNDLE_STEPS, tree: HEAD, trackedDiff: "", untracked: [["a.ts", Buffer.from("x")]] };
+  const key = checkedStateKey(base);
+  assert.equal(checkedStateKey({ ...base }), key);
+  for (const change of [
+    { steps: [...WEBAPP_BUNDLE_STEPS, A11Y_STEP] },
+    { tree: OTHER },
+    { trackedDiff: "diff" },
+    { untracked: [["a.ts", Buffer.from("y")]] },
+    { untracked: [["b.ts", Buffer.from("x")]] },
+    { untracked: [] },
+  ]) assert.notEqual(checkedStateKey({ ...base, ...change }), key, JSON.stringify(Object.keys(change)));
+});
+
+test("a push of a tree that already passed skips the checks until the tree changes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "rom-weaver-pre-push-"));
+  try {
+    const repo = join(dir, "repo");
+    mkdirSync(join(repo, "packages", "rom-weaver-webapp", "src"), { recursive: true });
+    git(repo, "init", "-q");
+    writeFileSync(join(repo, "README.md"), "base\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "base");
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+    git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+    const webapp = join(repo, "packages", "rom-weaver-webapp", "src", "app.ts");
+    writeFileSync(webapp, "export {};\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "webapp");
+    const head = git(repo, "rev-parse", "HEAD");
+
+    const calls = join(dir, "calls.jsonl");
+    const cli = join(dir, "npm-cli.cjs");
+    const preload = join(dir, "preload.mjs");
+    writeFileSync(cli, `require("node:fs").appendFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)) + "\\n");`);
+    writeFileSync(preload, `
+      import childProcess from "node:child_process";
+      import { syncBuiltinESMExports } from "node:module";
+      const original = childProcess.execFileSync;
+      childProcess.execFileSync = (command, args, options) => {
+        if (command === "mise") return "";
+        if (command === "npm") return original(process.execPath, [${JSON.stringify(cli)}, ...args], options);
+        return original(command, args, options);
+      };
+      syncBuiltinESMExports();
+    `);
+    const push = () => {
+      const result = spawnSync(process.execPath, ["--import", preload, fileURLToPath(new URL("./pre-push.mjs", import.meta.url)), "origin"], {
+        cwd: repo,
+        encoding: "utf8",
+        input: `refs/heads/feat ${head} refs/heads/feat ${ZERO}\n`,
+        env: isolatedEnv({ npm_execpath: cli, XDG_STATE_HOME: join(dir, "state") }),
+      });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stderr;
+    };
+    const npmRuns = () => readFileSync(calls, "utf8").trim().split("\n").length;
+
+    push();
+    assert.equal(npmRuns(), 2);
+    assert.match(push(), /already passed/);
+    assert.equal(npmRuns(), 2);
+
+    writeFileSync(webapp, "export const changed = 1;\n");
+    push();
+    assert.equal(npmRuns(), 4);
+    writeFileSync(join(repo, "untracked.ts"), "export {};\n");
+    push();
+    assert.equal(npmRuns(), 6);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
