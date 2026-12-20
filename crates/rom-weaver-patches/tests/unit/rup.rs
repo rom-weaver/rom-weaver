@@ -2152,6 +2152,32 @@ fn snes_deinterleave_detection_reads_the_lo_and_hi_rom_headers() {
 }
 
 #[test]
+fn snes_deinterleave_detection_reduces_a_high_map_mode_byte_without_overflowing() {
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 1);
+
+    // The map-mode byte is reduced modulo 0x10; adding 0x10 instead would overflow a u8.
+    let lo = temp.child("lo-high.sfc");
+    let mut bytes = vec![0u8; 0x8000];
+    bytes[0x7fd5] = 0xff;
+    bytes[0x7fdc..0x7fde].copy_from_slice(&0x1234u16.to_le_bytes());
+    bytes[0x7fde..0x7fe0].copy_from_slice(&0xedcbu16.to_le_bytes());
+    fs::write(&lo, &bytes).expect("lo fixture");
+    assert!(snes_payload_needs_deinterleave(&lo, &context).expect("lo header"));
+
+    let hi = temp.child("hi-high.sfc");
+    let mut hi_bytes = vec![0u8; 0x10000];
+    hi_bytes[0xffd5] = 0xff;
+    hi_bytes[0xffdc..0xffde].copy_from_slice(&0x1234u16.to_le_bytes());
+    hi_bytes[0xffde..0xffe0].copy_from_slice(&0xedcbu16.to_le_bytes());
+    fs::write(&hi, &hi_bytes).expect("hi fixture");
+    assert!(!snes_payload_needs_deinterleave(&hi, &context).expect("hi header"));
+    hi_bytes[0xffdc..0xffe0].fill(0);
+    fs::write(&hi, &hi_bytes).expect("unchecksummed hi fixture");
+    assert!(!snes_payload_needs_deinterleave(&hi, &context).expect("unchecksummed hi header"));
+}
+
+#[test]
 fn unif_chunk_headers_stop_at_a_short_tail_and_reject_oversized_lengths() {
     let temp = TestDir::new();
     let short = temp.child("short-tail.unif");
