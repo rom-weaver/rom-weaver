@@ -18,7 +18,7 @@ use super::{
 };
 use crate::{
     HDIFFPATCH,
-    test_support::{TestDir, test_context_with_threads},
+    test_support::{TestDir, finishes_within_deadline, test_context_with_threads},
 };
 
 #[test]
@@ -3050,27 +3050,6 @@ fn hdiffsf20_rejects_header_sizes_the_reference_refuses() {
             message.contains("HDIFFSF20_HEADER_SIZES_INCONSISTENT"),
             "{label}: {message}"
         );
-    }
-}
-
-/// Runs `work` on its own thread. A loop that stops making progress ends the test process
-/// after 20 seconds, so a hang fails fast instead of stalling the suite. A panic in `work`
-/// is re-raised so it fails only its own test.
-fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
-    let (sender, receiver) = std::sync::mpsc::channel();
-    let worker = std::thread::spawn(move || {
-        let _ = sender.send(work());
-    });
-    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
-        Ok(value) => value,
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-            eprintln!("work did not finish within 20 seconds");
-            std::process::exit(101)
-        }
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => match worker.join() {
-            Err(payload) => std::panic::resume_unwind(payload),
-            Ok(()) => panic!("worker ended without a result"),
-        },
     }
 }
 

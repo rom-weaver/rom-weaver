@@ -9,6 +9,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use crate::test_support::finishes_within_deadline;
 use oxidelta::compress::secondary::SecondaryCompression;
 use rom_weaver_core::{CancellationToken, NoopProgressSink, PatchChecksumValidation, ThreadBudget};
 
@@ -4491,27 +4492,6 @@ fn create_progress_events_describe_a_running_patch_create() {
     assert_eq!(event.stage, "create");
     assert_eq!(event.label, "creating xdelta patch");
     assert_eq!(event.status, rom_weaver_core::OperationStatus::Running);
-}
-
-/// Runs `work` on its own thread. A loop that stops making progress ends the test process
-/// after 20 seconds, so a hang fails fast instead of stalling the suite. A panic in `work`
-/// is re-raised so it fails only its own test.
-fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
-    let (sender, receiver) = std::sync::mpsc::channel();
-    let worker = std::thread::spawn(move || {
-        let _ = sender.send(work());
-    });
-    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
-        Ok(value) => value,
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-            eprintln!("work did not finish within 20 seconds");
-            std::process::exit(101)
-        }
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => match worker.join() {
-            Err(payload) => std::panic::resume_unwind(payload),
-            Ok(()) => panic!("worker ended without a result"),
-        },
-    }
 }
 
 fn recording_context(
