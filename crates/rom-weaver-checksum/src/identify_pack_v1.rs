@@ -1365,7 +1365,7 @@ mod tests {
         let mut sharing = game();
         sharing.name = "Sharing".to_string();
         sharing.components = vec![with_track.clone()];
-        // Zero-size and non-discriminating or crc-less hashes must stay out of the routes.
+        // Zero-size, non-discriminating, or crc-less hashes MUST stay out of the routes.
         let mut unrouted = game();
         unrouted.name = "Unrouted".to_string();
         let empty = component("00000005", 0);
@@ -1464,7 +1464,7 @@ mod tests {
             .remove("games.bin")
             .unwrap()
             .to_vec();
-        // With no optional fields the row ends with: component count, provenance set id, tag set id.
+        // With no optional fields, the row ends: component count, provenance set id, tag set id.
         let tail = games.len() - 3;
         assert_eq!(&games[tail..], &[1, 0, 0]);
         for set_offset in [1, 2] {
