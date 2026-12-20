@@ -1424,8 +1424,8 @@ fn records_ending_exactly_at_the_output_size_apply_on_every_path() {
         },
     ];
     let cases = [(simple, b"QbcdefghXY"), (rle, b"QbcdefZZZZ")];
-    // (threads, in-memory cap): default in-memory, serial streaming, parallel streaming.
-    let modes = [(1, None), (1, Some(0)), (4, Some(0))];
+    // (threads, in-memory cap): in-memory, serial streaming, parallel streaming.
+    let modes = [(1, Some(1 << 24)), (1, Some(0)), (4, Some(0))];
     for (records, expected) in cases {
         for (threads, limit) in modes {
             let temp = TestDir::new();
