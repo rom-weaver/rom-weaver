@@ -11,17 +11,20 @@ use rom_weaver_core::{
 
 use super::{
     COPIER_HEADER_SIZE, GAME_BOY_BANK_SIZE, LYNX_HEADER_SIZE, NES_INES_HEADER_SIZE, PCE_BANK_SIZE,
-    RUP_COMMAND_END, RUP_COMMAND_OPEN_NEW_FILE, RUP_COMMAND_XOR_RECORD, RUP_HEADER_SIZE, RupFile,
-    RupMetadata, RupOverflowMode, RupPatchHandler, RupPreparedRecord, RupPreparedTask, RupRecord,
-    SMD_BLOCK_SIZE, SNES_BANK_SIZE, apply_rup_prepared_records, apply_xor_records_in_place,
+    ParsedRupPatch, RUP_COMMAND_END, RUP_COMMAND_OPEN_NEW_FILE, RUP_COMMAND_XOR_RECORD,
+    RUP_HEADER_SIZE, RupFile, RupMetadata, RupOverflowMode, RupPatchHandler, RupPreparedRecord,
+    RupPreparedTask, RupRecord, RupSelectedFile, SMD_BLOCK_SIZE, SNES_BANK_SIZE,
+    apply_overflow_in_place, apply_rup_prepared_records, apply_xor_records_in_place,
     build_rup_prepared_tasks, build_xor_records, collect_rup_chunk_records,
-    collect_rup_records_parallel, copy_exact_bytes, copy_unif_payload_chunks,
-    create_rup_patch_bytes, create_rup_patch_parallel, current_utc_yyyymmdd,
-    deinterleave_smd_block, deinterleave_snes_payload, encode_rup_patch, format_md5_hex,
+    collect_rup_records_parallel, copy_cancellable, copy_exact_bytes, copy_unif_payload_chunks,
+    create_rup_patch_bytes, create_rup_patch_parallel, create_rup_patch_streaming,
+    current_utc_yyyymmdd, deinterleave_smd_block, deinterleave_snes_halves,
+    deinterleave_snes_payload, encode_rup_patch, format_md5_hex, identity_normalized_input,
     is_unif_payload_chunk, md5_bytes, normalize_rup_input, parallel_chunked_capability,
-    parse_rup_bytes, prepare_rup_write_task, push_vlv, read_unif_chunk_header, read_xor_suffix,
-    rebuild_unif_payload, snes_payload_needs_deinterleave, validate_rup_ranges, write_fixed_string,
-    write_n64_big_endian_to_temp, write_smd_deinterleaved_to_temp,
+    parse_rup_bytes, prepare_rup_write_task, push_vlv, read_bytes_at, read_unif_chunk_header,
+    read_xor_suffix, rebuild_unif_payload, rup_chain_may_continue, snes_payload_needs_deinterleave,
+    validate_rup_ranges, write_fixed_string, write_n64_big_endian_to_temp,
+    write_smd_deinterleaved_to_temp,
 };
 use crate::{
     RUP,
@@ -3140,4 +3143,666 @@ fn apply_accepts_vlvs_padded_beyond_eight_bytes() {
         apply_rup_fixture(&temp, &patch, source, &test_context_with_threads(&temp, 1))
             .expect("padded VLVs apply");
     assert_eq!(output, target);
+}
+
+/// Runs `work` on a helper thread. A loop that never ends would also hang the test harness,
+/// so a missed deadline exits the whole test process.
+fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
+        Ok(value) => value,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            eprintln!("work did not finish within 20 seconds");
+            std::process::exit(101)
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => panic!("work panicked"),
+    }
+}
+
+#[test]
+fn normalization_deinterleaves_smd_dumps_for_master_system_images() {
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 1);
+    let path = temp.child("game.sms");
+    let payload: Vec<u8> = (0..0x4000).map(|index| (index * 7 % 256) as u8).collect();
+    let mut header = vec![0u8; 0x200];
+    header[8] = 0xaa;
+    header[9] = 0xbb;
+    fs::write(&path, [header, smd_interleave_block(&payload)].concat()).expect("fixture");
+
+    let (normalized_path, normalized_bytes, identity) = finishes_within_deadline({
+        let path = path.clone();
+        move || {
+            let normalized =
+                normalize_rup_input(&path, &rup_file_of_type(6), &context).expect("normalize");
+            (
+                normalized.path.clone(),
+                fs::read(&normalized.path).expect("payload"),
+                normalized.reconstruction.is_identity(),
+            )
+        }
+    });
+    assert_ne!(normalized_path, path);
+    assert_eq!(normalized_bytes, payload);
+    assert!(identity);
+}
+
+#[test]
+fn normalization_accepts_inputs_that_are_exactly_as_long_as_their_header() {
+    let temp = TestDir::new();
+    let mut ines = b"NES\x1a".to_vec();
+    ines.resize(NES_INES_HEADER_SIZE as usize, 0);
+    let mut unif = b"UNIF".to_vec();
+    unif.resize(0x20, 0);
+    let mut smd = vec![0u8; COPIER_HEADER_SIZE as usize];
+    smd[8] = 0xaa;
+    smd[9] = 0xbb;
+    let snes = vec![0u8; COPIER_HEADER_SIZE as usize];
+    let cases = [
+        ("ines.nes", ines, 1u8),
+        ("unif.nes", unif, 1),
+        ("smd.bin", smd, 7),
+        ("snes.sfc", snes, 3),
+    ];
+    let paths: Vec<_> = cases
+        .into_iter()
+        .map(|(name, bytes, rom_type)| {
+            let path = temp.child(name);
+            fs::write(&path, bytes).expect("fixture");
+            (path, rom_type)
+        })
+        .collect();
+    let context = test_context_with_threads(&temp, 1);
+
+    let payload_lens = finishes_within_deadline(move || {
+        paths
+            .iter()
+            .map(|(path, rom_type)| {
+                let normalized = normalize_rup_input(path, &rup_file_of_type(*rom_type), &context)
+                    .expect("a header-only input has an empty payload");
+                fs::metadata(&normalized.path).expect("payload").len()
+            })
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(payload_lens, [0, 0, 0, 0]);
+}
+
+#[test]
+fn normalization_leaves_plain_nes_inputs_that_only_resemble_a_copier_or_unif_header() {
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 1);
+    let mut half_marker = vec![0x11u8; 0x40];
+    half_marker[8] = 0xaa;
+    let mut other_half = vec![0x11u8; 0x40];
+    other_half[9] = 0xbb;
+    for (name, bytes) in [
+        ("half-marker.nes", half_marker),
+        ("other-half.nes", other_half),
+        ("short.nes", vec![0x11u8; 2]),
+        ("plain.nes", vec![0x11u8; 0x40]),
+    ] {
+        let path = temp.child(name);
+        fs::write(&path, bytes).expect("fixture");
+        let normalized =
+            normalize_rup_input(&path, &rup_file_of_type(1), &context).expect("normalize");
+        assert_eq!(normalized.path, path, "{name}");
+        assert!(normalized.reconstruction.is_identity(), "{name}");
+    }
+}
+
+#[test]
+fn unif_chunk_headers_report_the_id_length_and_data_offset() {
+    let temp = TestDir::new();
+    let path = temp.child("chunks.bin");
+    let mut bytes = vec![0xEEu8; 5];
+    push_unif_chunk(&mut bytes, b"CHR1", b"xyz");
+    fs::write(&path, &bytes).expect("fixture");
+    let mut file = File::open(&path).expect("open");
+
+    assert_eq!(
+        read_unif_chunk_header(&mut file, 5, 16).expect("header"),
+        Some((*b"CHR1", 3, 13))
+    );
+    assert_eq!(
+        read_unif_chunk_header(&mut file, 9, 16).expect("short"),
+        None
+    );
+    // A header with exactly eight bytes left still has to fit its declared payload.
+    let error = read_unif_chunk_header(&mut file, 5, 15).expect_err("payload past the end");
+    assert!(
+        error
+            .to_string()
+            .contains("chunk length exceeded file size"),
+        "{error}"
+    );
+}
+
+#[test]
+fn unif_normalization_walks_every_chunk_and_rejects_a_truncated_last_one() {
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 1);
+    let mut good = unif_fixture(b"PRG1", b"CHR1");
+    push_unif_chunk(&mut good, b"MIRR", b"\x01");
+    let good_path = temp.child("good.unif");
+    fs::write(&good_path, &good).expect("fixture");
+    let mut truncated = unif_fixture(b"PRG1", b"CHR1");
+    truncated.extend_from_slice(b"PRG1");
+    truncated.extend_from_slice(&1u32.to_le_bytes());
+    let truncated_path = temp.child("truncated.unif");
+    fs::write(&truncated_path, &truncated).expect("fixture");
+
+    let (payload, message) = finishes_within_deadline(move || {
+        let normalized =
+            normalize_rup_input(&good_path, &rup_file_of_type(1), &context).expect("normalize");
+        let payload = fs::read(&normalized.path).expect("payload");
+        let error = normalize_rup_input(&truncated_path, &rup_file_of_type(1), &context)
+            .expect_err("a chunk header with no payload should fail");
+        (payload, error.to_string())
+    });
+    assert_eq!(payload, b"PRG1CHR1");
+    assert!(
+        message.contains("chunk length exceeded file size"),
+        "{message}"
+    );
+}
+
+#[test]
+fn unif_payload_rebuild_accepts_a_template_with_no_chunks() {
+    let temp = TestDir::new();
+    let template_path = temp.child("template.unif");
+    let normalized_path = temp.child("normalized.bin");
+    let mut template = b"UNIF".to_vec();
+    template.resize(0x20, 0);
+    fs::write(&template_path, &template).expect("fixture");
+    fs::write(&normalized_path, b"").expect("fixture");
+    let mut output = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&template_path)
+        .expect("template");
+    let mut normalized = File::open(&normalized_path).expect("normalized");
+
+    rebuild_unif_payload(&mut output, &mut normalized).expect("rebuild");
+    assert_eq!(fs::read(&template_path).expect("output"), template);
+
+    let mut short = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&template_path)
+        .expect("template");
+    short.set_len(0x1f).expect("shrink");
+    let error = rebuild_unif_payload(&mut short, &mut normalized).expect_err("too short");
+    assert!(error.to_string().contains("at least 0x20 bytes"), "{error}");
+}
+
+#[test]
+fn unif_payload_copy_accepts_a_file_that_is_exactly_the_header_size() {
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 1);
+    let path = temp.child("header-only.unif");
+    let mut bytes = b"UNIF".to_vec();
+    bytes.resize(0x20, 0);
+    fs::write(&path, &bytes).expect("fixture");
+    let output_path = temp.child("payload.bin");
+    finishes_within_deadline(move || {
+        let mut input = File::open(&path).expect("input");
+        let mut output = File::create(&output_path).expect("output");
+        copy_unif_payload_chunks(&mut input, &mut output, &context).expect("copy");
+        assert_eq!(fs::metadata(&output_path).expect("payload").len(), 0);
+    });
+}
+
+#[test]
+fn snes_half_deinterleave_swaps_the_halves_of_even_bank_counts_only() {
+    let bank = SNES_BANK_SIZE as usize;
+    let banks = |fills: &[u8], tail: &[u8]| {
+        let mut bytes: Vec<u8> = fills.iter().flat_map(|fill| vec![*fill; bank]).collect();
+        bytes.extend_from_slice(tail);
+        bytes
+    };
+
+    let four = banks(&[1, 2, 3, 4], b"tail");
+    assert_eq!(
+        deinterleave_snes_halves(&four),
+        banks(&[3, 1, 4, 2], b"tail")
+    );
+    let three = banks(&[1, 2, 3], b"");
+    assert_eq!(deinterleave_snes_halves(&three), three);
+    let one = banks(&[1], b"x");
+    assert_eq!(deinterleave_snes_halves(&one), one);
+    assert_eq!(deinterleave_snes_halves(b"short"), b"short");
+}
+
+#[test]
+fn byte_range_reads_succeed_up_to_the_last_byte_of_the_file() {
+    let temp = TestDir::new();
+    let path = temp.child("range.bin");
+    fs::write(&path, b"abcdefgh").expect("fixture");
+
+    assert_eq!(
+        read_bytes_at(&path, 4, 4).expect("tail"),
+        Some(b"efgh".to_vec())
+    );
+    assert_eq!(read_bytes_at(&path, 5, 4).expect("past the end"), None);
+    assert_eq!(read_bytes_at(&path, u64::MAX, 4).expect("overflow"), None);
+}
+
+#[test]
+fn copy_cancellable_reads_sixty_four_kibibyte_chunks_until_the_input_ends() {
+    struct RecordedRead {
+        remaining: usize,
+        request_lens: Vec<usize>,
+    }
+    impl Read for RecordedRead {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            self.request_lens.push(buffer.len());
+            let len = self.remaining.min(buffer.len());
+            buffer[..len].fill(7);
+            self.remaining -= len;
+            Ok(len)
+        }
+    }
+
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 1);
+    let (copied, requests) = finishes_within_deadline(move || {
+        let mut input = RecordedRead {
+            remaining: 65_536 + 3,
+            request_lens: Vec::new(),
+        };
+        let mut output = Vec::new();
+        copy_cancellable(&mut input, &mut output, &context).expect("copy");
+        (output.len(), input.request_lens)
+    });
+    assert_eq!(copied, 65_539);
+    assert_eq!(requests[0], 65_536);
+    assert!(requests.len() >= 2);
+}
+
+#[test]
+fn n64_normalization_swaps_each_byte_order_to_big_endian_and_finishes() {
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 1);
+    let swapped = temp.child("swapped.n64");
+    let little = temp.child("little.n64");
+    fs::write(&swapped, [0x37, 0x80, 0x40, 0x12, 0xaa, 0x55]).expect("fixture");
+    fs::write(&little, [0x40, 0x12, 0x37, 0x80]).expect("fixture");
+
+    let (from_swapped, from_little) = finishes_within_deadline(move || {
+        let from_swapped =
+            write_n64_big_endian_to_temp(&swapped, &context, N64ByteOrder::ByteSwapped)
+                .expect("swapped");
+        let from_little =
+            write_n64_big_endian_to_temp(&little, &context, N64ByteOrder::LittleEndian)
+                .expect("little");
+        (
+            fs::read(from_swapped).expect("swapped output"),
+            fs::read(from_little).expect("little output"),
+        )
+    });
+    assert_eq!(from_swapped, [0x80, 0x37, 0x12, 0x40, 0x55, 0xaa]);
+    assert_eq!(from_little, [0x80, 0x37, 0x12, 0x40]);
+}
+
+#[test]
+fn prepared_records_zero_fill_each_chunk_past_the_end_of_the_input() {
+    let temp = TestDir::new();
+    let input_path = temp.child("long-input.bin");
+    let chunk = super::RUP_IO_BUFFER_SIZE;
+    fs::write(&input_path, vec![0xffu8; chunk + 4]).expect("input");
+    let context = test_context_with_threads(&temp, 1);
+    let mut file = typed_rup_file(b"", b"", 0);
+    file.records.push(RupRecord {
+        offset: 0,
+        xor: vec![0x0f; chunk + 8],
+    });
+
+    let prepared = finishes_within_deadline(move || {
+        prepare_rup_write_task(
+            &RupPreparedTask { index: 0 },
+            &file,
+            &input_path,
+            (chunk + 4) as u64,
+            chunk + 8,
+            &context,
+        )
+        .expect("prepare")
+    });
+
+    let mut expected = vec![0xf0u8; chunk + 4];
+    expected.extend_from_slice(&[0x0f; 4]);
+    assert_eq!(prepared.bytes, expected);
+}
+
+#[test]
+fn overflow_data_is_written_in_chunks_after_the_source_size() {
+    let temp = TestDir::new();
+    let output_path = temp.child("overflow.bin");
+    let chunk = super::RUP_IO_BUFFER_SIZE;
+    let tail: Vec<u8> = (0..chunk + 10).map(|index| (index % 251) as u8).collect();
+    fs::write(&output_path, vec![0x55u8; 4 + chunk + 12]).expect("fixture");
+    let mut file = typed_rup_file(b"abcd", b"abcd", 0);
+    file.overflow_mode = Some(RupOverflowMode::Append);
+    file.overflow_data = tail.iter().map(|byte| byte ^ 0xff).collect();
+    let output = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&output_path)
+        .expect("output");
+
+    let mut output = output;
+    finishes_within_deadline(move || {
+        apply_overflow_in_place(&file, false, 4 + chunk + 12, &mut output).expect("overflow");
+    });
+
+    let written = fs::read(&output_path).expect("output");
+    assert_eq!(&written[..4], &[0x55; 4]);
+    assert_eq!(&written[4..4 + chunk + 10], tail.as_slice());
+    assert_eq!(&written[4 + chunk + 10..], &[0x55; 2]);
+}
+
+#[test]
+fn overflow_data_is_rejected_only_when_it_runs_past_the_output() {
+    let temp = TestDir::new();
+    let output_path = temp.child("overflow.bin");
+    fs::write(&output_path, [0x55u8; 8]).expect("fixture");
+    let mut file = typed_rup_file(b"abcd", b"abcd", 0);
+    file.overflow_mode = Some(RupOverflowMode::Append);
+    file.overflow_data = vec![0xaa; 2];
+    let mut output = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&output_path)
+        .expect("output");
+
+    apply_overflow_in_place(&file, false, 8, &mut output).expect("fits with room to spare");
+    apply_overflow_in_place(&file, false, 6, &mut output).expect("fits exactly");
+    let error = apply_overflow_in_place(&file, false, 5, &mut output)
+        .expect_err("one byte past the output");
+    assert!(
+        error.to_string().contains("exceeded declared output size"),
+        "{error}"
+    );
+    assert_eq!(
+        fs::read(&output_path).expect("output"),
+        [0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55]
+    );
+}
+
+fn selected_file<'a>(
+    file: &'a RupFile,
+    variant: usize,
+    path: &std::path::Path,
+) -> RupSelectedFile<'a> {
+    RupSelectedFile {
+        variant,
+        file,
+        undo: false,
+        normalized_input: identity_normalized_input(path),
+    }
+}
+
+#[test]
+fn chain_continues_only_for_later_entries_that_accept_the_produced_output() {
+    let temp = TestDir::new();
+    let path = temp.child("input.bin");
+    let unchanged = typed_rup_file(b"aaaa", b"aaaa", 0);
+    let first = typed_rup_file(b"aaaa", b"bbbb", 0);
+    let next = typed_rup_file(b"bbbb", b"cccc", 0);
+    let unrelated = typed_rup_file(b"xxxx", b"yyyy", 0);
+    let other_type = typed_rup_file(b"xxxx", b"yyyy", 3);
+
+    let alone = ParsedRupPatch {
+        files: vec![unchanged],
+    };
+    assert!(!rup_chain_may_continue(
+        &alone,
+        &selected_file(&alone.files[0], 0, &path)
+    ));
+    let chained = ParsedRupPatch {
+        files: vec![first, next],
+    };
+    assert!(rup_chain_may_continue(
+        &chained,
+        &selected_file(&chained.files[0], 0, &path)
+    ));
+    assert!(!rup_chain_may_continue(
+        &chained,
+        &selected_file(&chained.files[1], 1, &path)
+    ));
+    let broken = ParsedRupPatch {
+        files: vec![typed_rup_file(b"aaaa", b"bbbb", 0), unrelated],
+    };
+    assert!(!rup_chain_may_continue(
+        &broken,
+        &selected_file(&broken.files[0], 0, &path)
+    ));
+    let retyped = ParsedRupPatch {
+        files: vec![typed_rup_file(b"aaaa", b"bbbb", 0), other_type],
+    };
+    assert!(rup_chain_may_continue(
+        &retyped,
+        &selected_file(&retyped.files[0], 0, &path)
+    ));
+}
+
+#[test]
+fn apply_label_reports_skipped_validation_unless_source_and_target_are_checked() {
+    let temp = TestDir::new();
+    let input_path = temp.child("input.bin");
+    let patch_path = temp.child("update.rup");
+    fs::write(&input_path, b"hello old world").expect("fixture");
+    fs::write(
+        &patch_path,
+        typed_rup_patch(b"hello old world", b"hello new world", 0),
+    )
+    .expect("fixture");
+
+    for (source, target) in [(true, true), (true, false), (false, true)] {
+        let output_path = temp.child("output.bin");
+        let context = test_context_with_threads(&temp, 1)
+            .with_patch_check_scopes(PatchCheckScopes {
+                patch_integrity: true,
+                source,
+                target,
+            })
+            .with_patch_endpoint_selection(PatchEndpointSelection {
+                variant: 0,
+                direction: PatchApplyDirection::Forward,
+            });
+        let report = RupPatchHandler::new(&RUP)
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path.clone(),
+                    patches: vec![patch_path.clone()],
+                    output: output_path.clone(),
+                },
+                &context,
+            )
+            .expect("apply");
+        assert_eq!(
+            report.label.contains("; checksum validation skipped"),
+            !(source && target),
+            "scopes ({source}, {target}): {}",
+            report.label
+        );
+        assert_eq!(fs::read(output_path).expect("output"), b"hello new world");
+    }
+}
+
+#[test]
+fn apply_rebuilds_headers_and_unif_chunks_around_the_normalized_output() {
+    let temp = TestDir::new();
+    let ines_source = temp.child("source.nes");
+    let unif_source = temp.child("source.unif");
+    let patch = temp.child("update.rup");
+    let mut ines = b"NES\x1a".to_vec();
+    ines.resize(16, 0);
+    let ines_input = [ines.clone(), b"PRG1".to_vec()].concat();
+    let ines_output = [ines, b"PRG2".to_vec()].concat();
+    fs::write(&ines_source, &ines_input).expect("fixture");
+    fs::write(&unif_source, unif_fixture(b"PRG1", b"CHR1")).expect("fixture");
+    fs::write(&patch, typed_rup_patch(b"PRG1", b"PRG2", 1)).expect("fixture");
+    let unif_patch = temp.child("unif.rup");
+    fs::write(&unif_patch, typed_rup_patch(b"PRG1CHR1", b"PRG2CHR2", 1)).expect("fixture");
+    let ines_destination = temp.child("out.nes");
+    let unif_destination = temp.child("out.unif");
+    let context = test_context_with_threads(&temp, 1);
+
+    finishes_within_deadline({
+        let ines_destination = ines_destination.clone();
+        let unif_destination = unif_destination.clone();
+        move || {
+            let handler = RupPatchHandler::new(&RUP);
+            for (input, patch, output) in [
+                (ines_source, patch, ines_destination),
+                (unif_source, unif_patch, unif_destination),
+            ] {
+                handler
+                    .apply(
+                        &PatchApplyRequest {
+                            input,
+                            patches: vec![patch],
+                            output,
+                        },
+                        &context,
+                    )
+                    .expect("apply");
+            }
+        }
+    });
+
+    assert_eq!(fs::read(ines_destination).expect("ines"), ines_output);
+    assert_eq!(
+        fs::read(unif_destination).expect("unif"),
+        unif_fixture(b"PRG2", b"CHR2")
+    );
+}
+
+fn patterned_pair(len: usize, changed_from: usize) -> (Vec<u8>, Vec<u8>) {
+    let source: Vec<u8> = (0..len).map(|index| (index % 251) as u8).collect();
+    let mut target = source.clone();
+    for byte in &mut target[changed_from..] {
+        *byte ^= 0x5a;
+    }
+    (source, target)
+}
+
+#[test]
+fn streaming_create_scans_a_second_chunk_and_counts_its_records() {
+    let temp = TestDir::new();
+    let original = temp.child("original.bin");
+    let modified = temp.child("modified.bin");
+    let chunk = super::RUP_IO_BUFFER_SIZE;
+    let (source, mut target) = patterned_pair(chunk + 10, chunk + 2);
+    target[3] ^= 0x01;
+    fs::write(&original, &source).expect("fixture");
+    fs::write(&modified, &target).expect("fixture");
+
+    let created = finishes_within_deadline(move || {
+        create_rup_patch_streaming(&original, &modified).expect("create")
+    });
+    let parsed = parse_rup_bytes(&created.bytes).expect("parse");
+    let records = &parsed.files[0].records;
+    assert_eq!(created.record_count, 2);
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[0].offset, 3);
+    assert_eq!(records[0].xor, [0x01]);
+    assert_eq!(records[1].offset, (chunk + 2) as u64);
+    assert_eq!(records[1].xor, [0x5a; 8]);
+    assert_eq!(parsed.files[0].overflow_mode, None);
+}
+
+#[test]
+fn streaming_create_encodes_a_minify_overflow_for_a_shrinking_target() {
+    let temp = TestDir::new();
+    let original = temp.child("original.bin");
+    let modified = temp.child("modified.bin");
+    fs::write(&original, b"long-source-bytes").expect("fixture");
+    fs::write(&modified, b"short").expect("fixture");
+
+    let created = create_rup_patch_streaming(&original, &modified).expect("create");
+    let parsed = parse_rup_bytes(&created.bytes).expect("parse");
+    assert_eq!(parsed.files[0].overflow_mode, Some(RupOverflowMode::Minify));
+    assert_eq!(
+        parsed.files[0].overflow_data,
+        b"source-bytes"
+            .iter()
+            .map(|byte| byte ^ 0xff)
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn equal_sized_inputs_create_patches_without_an_overflow_block() {
+    let temp = TestDir::new();
+    let original = temp.child("original.bin");
+    let modified = temp.child("modified.bin");
+    fs::write(&original, b"abcdefgh").expect("fixture");
+    fs::write(&modified, b"abcdXfgY").expect("fixture");
+    let context = test_context_with_threads(&temp, 2);
+    let (_, pool) = context
+        .build_pool(parallel_chunked_capability(8, 4 * 1024 * 1024))
+        .expect("pool");
+
+    let streaming = create_rup_patch_streaming(&original, &modified).expect("streaming");
+    let parallel = finishes_within_deadline(move || {
+        create_rup_patch_parallel(&original, &modified, &pool).expect("parallel")
+    });
+    for created in [streaming, parallel] {
+        let parsed = parse_rup_bytes(&created.bytes).expect("parse");
+        assert_eq!(parsed.files[0].overflow_mode, None);
+        assert!(parsed.files[0].overflow_data.is_empty());
+        assert_eq!(created.record_count, 2);
+        assert_eq!(parsed.files[0].records[0].offset, 4);
+        assert_eq!(parsed.files[0].records[1].offset, 7);
+    }
+}
+
+#[test]
+fn chunk_record_collection_starts_reading_the_source_at_the_chunk_start() {
+    let temp = TestDir::new();
+    let source = temp.child("source.bin");
+    let target = temp.child("target.bin");
+    fs::write(&source, b"abcdefgh").expect("source");
+    fs::write(&target, b"abcdefXh").expect("target");
+
+    let records = finishes_within_deadline(move || {
+        collect_rup_chunk_records(&source, 8, &target, 8, 4, 8).expect("chunk records")
+    });
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].offset, 6);
+    assert_eq!(records[0].xor, [b'g' ^ b'X']);
+}
+
+#[test]
+fn chunk_record_collection_zero_pads_every_chunk_that_runs_past_the_source() {
+    let temp = TestDir::new();
+    let source = temp.child("source.bin");
+    let target = temp.child("target.bin");
+    let chunk = super::RUP_IO_BUFFER_SIZE;
+    fs::write(&source, vec![0xffu8; chunk + 4]).expect("source");
+    let mut target_bytes = vec![0x00u8; chunk + 8];
+    target_bytes[chunk + 5] = 0x01;
+    fs::write(&target, &target_bytes).expect("target");
+
+    let records = finishes_within_deadline(move || {
+        collect_rup_chunk_records(
+            &source,
+            (chunk + 4) as u64,
+            &target,
+            (chunk + 8) as u64,
+            0,
+            (chunk + 8) as u64,
+        )
+        .expect("chunk records")
+    });
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[0].offset, 0);
+    assert_eq!(records[0].xor, vec![0xff; chunk + 4]);
+    assert_eq!(records[1].offset, (chunk + 5) as u64);
+    assert_eq!(records[1].xor, [0x01]);
 }
