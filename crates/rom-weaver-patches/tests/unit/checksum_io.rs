@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, fs};
 
 use super::{crc32_path_cached, crc32_prefix, crc32_slice, read_footer, read_u32_le};
-use crate::test_support::{TestDir, test_context_with_threads};
+use crate::test_support::{TestDir, finishes_within_deadline, test_context_with_threads};
 
 fn seeded(context: &rom_weaver_core::OperationContext, path: &std::path::Path, value: &str) {
     let mut checksums = BTreeMap::new();
@@ -96,4 +96,18 @@ fn a_footer_is_read_from_its_offset() {
         matches!(error, rom_weaver_core::RomWeaverError::Io(_)),
         "unexpected error: {error}"
     );
+}
+
+#[test]
+fn a_prefix_checksum_stops_after_the_requested_length() {
+    let crc = finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let path = temp.child("prefix.bin");
+        fs::write(&path, b"123456789tail").expect("fixture");
+        let whole_buffers = crc32_prefix(&path, 9, 3, "overflow").expect("prefix");
+        let one_buffer = crc32_prefix(&path, 9, 64, "overflow").expect("prefix");
+        let empty = crc32_prefix(&path, 0, 4, "overflow").expect("empty prefix");
+        (whole_buffers, one_buffer, empty)
+    });
+    assert_eq!(crc, (0xCBF4_3926, 0xCBF4_3926, 0));
 }
