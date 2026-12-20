@@ -2709,20 +2709,17 @@ fn a_refused_reservation_is_coded_as_out_of_memory() {
 }
 
 /// Runs `work` on a helper thread. A loop that never ends would also hang the test harness,
-/// so a missed deadline or a panic in `work` exits the whole test process.
+/// so a missed deadline exits the whole test process. A panic in `work` is re-raised.
 fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let _ = sender.send(work());
+        let _ = sender.send(std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)));
     });
     match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
-        Ok(value) => value,
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+        Ok(Ok(value)) => value,
+        Ok(Err(payload)) => std::panic::resume_unwind(payload),
+        Err(_) => {
             eprintln!("work did not finish within 20 seconds");
-            std::process::exit(101)
-        }
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-            eprintln!("work panicked");
             std::process::exit(101)
         }
     }
