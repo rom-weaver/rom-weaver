@@ -245,6 +245,30 @@ mod tests {
     }
 
     #[test]
+    fn multi_selection_range_bounds_are_exact() {
+        let selected = |indexes: &[usize]| ParsedSelectionListInput::Selected(indexes.to_vec());
+        // A single-item range and a range ending at the last candidate are valid.
+        assert_eq!(parse_selection_list_input("2-2", 4), selected(&[1]));
+        assert_eq!(
+            parse_selection_list_input("1-4", 4),
+            selected(&[0, 1, 2, 3])
+        );
+        // A reversed range stays invalid even when another token is valid.
+        assert_eq!(
+            parse_selection_list_input("3-1,2", 4),
+            ParsedSelectionListInput::Invalid
+        );
+        // Ranges starting or ending outside 1..=count are invalid.
+        for input in ["0-2", "2-0", "0-0", "1-5", "3-9", "5-6"] {
+            assert_eq!(
+                parse_selection_list_input(input, 4),
+                ParsedSelectionListInput::Invalid,
+                "{input}"
+            );
+        }
+    }
+
+    #[test]
     fn noninteractive_prompter_always_declines() {
         let prompter = NoninteractivePrompter;
         let candidates = [super::PromptCandidate {
