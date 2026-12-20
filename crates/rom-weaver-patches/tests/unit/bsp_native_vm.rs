@@ -7,7 +7,7 @@ use super::{
     BSP_MAX_MESSAGE_BUFFER_LEN, BSP_MAX_REPORTED_MESSAGES, BSP_MAX_STACK_LEN, BspVm, PatchSpace,
     StepControl, VmFileBuffer, apply_bsp_patch_file_native, apply_bsp_patch_file_native_from_path,
 };
-use crate::test_support::TestDir;
+use crate::test_support::{TestDir, finishes_within_deadline};
 
 /// Distinct sentinel values loaded into variables 0-3 so a decoded "variable"
 /// parameter can be told apart from a literal word in the same position.
@@ -1576,8 +1576,10 @@ fn file_reads_that_end_exactly_at_the_end_of_the_file_succeed() {
 #[test]
 fn fill_writes_every_chunk_of_a_run_longer_than_one_io_chunk() {
     let count = u32::try_from(super::FILE_IO_CHUNK_BYTES).expect("fits") + 3;
-    let (end, output) = run_vm_with_output(&[], &[0x11, 0x22], |vm| {
-        vm.fill_file_pattern(2, &[0x7F], count).expect("fill")
+    let (end, output) = finishes_within_deadline(move || {
+        run_vm_with_output(&[], &[0x11, 0x22], |vm| {
+            vm.fill_file_pattern(2, &[0x7F], count).expect("fill")
+        })
     });
     assert_eq!(end, 2 + count);
     assert_eq!(output.len(), 2 + count as usize);
@@ -1587,16 +1589,65 @@ fn fill_writes_every_chunk_of_a_run_longer_than_one_io_chunk() {
 
 #[test]
 fn xor_range_longer_than_one_io_chunk_xors_each_byte_once() {
-    let temp = TestDir::new();
-    let path = temp.child("big.bin");
     let len = super::FILE_IO_CHUNK_BYTES + 10;
-    fs::write(&path, vec![0x0Fu8; len + 7]).expect("fixture");
-    let mut buffer = VmFileBuffer::open(&path).expect("open");
-    buffer.xor_range(5, &vec![0xF0u8; len]).expect("xor");
-    let bytes = buffer.read_vec_at(0, len + 7).expect("read back");
+    let bytes = finishes_within_deadline(move || {
+        let temp = TestDir::new();
+        let path = temp.child("big.bin");
+        fs::write(&path, vec![0x0Fu8; len + 7]).expect("fixture");
+        let mut buffer = VmFileBuffer::open(&path).expect("open");
+        buffer.xor_range(5, &vec![0xF0u8; len]).expect("xor");
+        buffer.read_vec_at(0, len + 7).expect("read back")
+    });
     assert!(bytes[..5].iter().all(|byte| *byte == 0x0F));
     assert!(bytes[5..5 + len].iter().all(|byte| *byte == 0xFF));
     assert!(bytes[5 + len..].iter().all(|byte| *byte == 0x0F));
+}
+
+#[test]
+fn sha1_of_an_empty_and_a_short_file_is_the_reference_digest() {
+    const EMPTY_SHA1: [u8; 20] = [
+        0xDA, 0x39, 0xA3, 0xEE, 0x5E, 0x6B, 0x4B, 0x0D, 0x32, 0x55, 0xBF, 0xEF, 0x95, 0x60, 0x18,
+        0x90, 0xAF, 0xD8, 0x07, 0x09,
+    ];
+    const ABC_SHA1: [u8; 20] = [
+        0xA9, 0x99, 0x3E, 0x36, 0x47, 0x06, 0x81, 0x6A, 0xBA, 0x3E, 0x25, 0x71, 0x78, 0x50, 0xC2,
+        0x6C, 0x9C, 0xD0, 0xD8, 0x9D,
+    ];
+    let (empty, abc) = finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let mut digests = Vec::new();
+        for (name, content) in [("empty.bin", &b""[..]), ("abc.bin", &b"abc"[..])] {
+            let path = temp.child(name);
+            fs::write(&path, content).expect("fixture");
+            let mut buffer = VmFileBuffer::open(&path).expect("open");
+            digests.push(buffer.sha1_digest().expect("digest"));
+        }
+        (digests[0], digests[1])
+    });
+    assert_eq!(empty, EMPTY_SHA1);
+    assert_eq!(abc, ABC_SHA1);
+}
+
+#[test]
+fn a_counting_loop_runs_until_its_variable_reaches_zero() {
+    // v0 = 3; loop: v0 -= 1; if v0 != 0 jump to the decrement; exit 0.
+    let script = [
+        0x84, 0x00, 0x03, 0x00, 0x00, 0x00, // set v0, 3
+        0x9F, 0x00, // dec v0
+        0x5A, 0x00, 0x06, 0x00, 0x00, 0x00, // jump to 6 if v0 != 0
+        0x06, 0x00, 0x00, 0x00, 0x00, // exit 0
+    ];
+    let (outcome_is_success, variable) = finishes_within_deadline(move || {
+        let temp = TestDir::new();
+        let (mut vm, _) = open_vm(&temp, &script, &[0u8; 4]);
+        let outcome = vm.execute().expect("script runs");
+        (
+            matches!(outcome, super::VmOutcome::Success),
+            vm.top_frame().variables[0],
+        )
+    });
+    assert!(outcome_is_success);
+    assert_eq!(variable, 0);
 }
 
 #[test]
