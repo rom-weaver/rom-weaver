@@ -16,8 +16,8 @@ use super::{
 use crate::{
     DPS,
     test_support::{
-        RoundTripCase, TestDir, assert_round_trip, finishes_within_deadline, report_endpoints,
-        test_context_with_threads,
+        RoundTripCase, TestDir, assert_round_trip, assert_scan_threads_follow_four_mebibyte_chunks,
+        finishes_within_deadline, report_endpoints, test_context_with_threads,
     },
 };
 
@@ -1688,31 +1688,7 @@ fn chunk_scan_limits_the_source_read_to_the_bytes_left_after_its_start() {
 
 #[test]
 fn create_plans_one_scan_thread_per_four_mebibytes_of_target() {
-    const CHUNK: usize = 4 * 1024 * 1024;
-    let temp = TestDir::new();
-    let source_path = temp.child("plan-source.bin");
-    let target_path = temp.child("plan-target.bin");
-    fs::write(&source_path, vec![0u8; 8]).expect("source");
-    let handler = DpsPatchHandler::new(&DPS);
-    for (target_len, expected_threads) in [(CHUNK, 1), (CHUNK + 1, 2)] {
-        fs::write(&target_path, vec![7u8; target_len]).expect("target");
-        let report = handler
-            .create(
-                &PatchCreateRequest {
-                    original: source_path.clone(),
-                    modified: target_path.clone(),
-                    output: temp.child(&format!("plan-{target_len}.dps")),
-                    format: "dps".into(),
-                },
-                &test_context_with_threads(&temp, 8),
-            )
-            .expect("create");
-        let execution = report.thread_execution.expect("thread execution");
-        assert_eq!(
-            execution.effective_threads, expected_threads,
-            "{target_len}"
-        );
-    }
+    assert_scan_threads_follow_four_mebibyte_chunks(&DpsPatchHandler::new(&DPS), "dps", "dps");
 }
 
 #[test]

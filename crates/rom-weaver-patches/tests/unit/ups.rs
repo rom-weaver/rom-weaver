@@ -9,8 +9,9 @@ use super::{UpsPatchHandler, create_ups_patch_bytes, parse_ups_bytes};
 use crate::{
     UPS,
     test_support::{
-        RoundTripCase, TestDir, assert_round_trip, assert_streaming_and_parallel_round_trips,
-        finishes_within_deadline, test_context_with_threads,
+        RoundTripCase, TestDir, assert_round_trip, assert_scan_threads_follow_four_mebibyte_chunks,
+        assert_streaming_and_parallel_round_trips, finishes_within_deadline,
+        test_context_with_threads,
     },
 };
 
@@ -1327,30 +1328,7 @@ fn streaming_create_zero_fills_stale_bytes_past_the_shorter_input() {
 
 #[test]
 fn create_plans_one_scan_thread_per_four_mebibytes_of_input() {
-    const CHUNK: usize = 4 * 1024 * 1024;
-    let temp = TestDir::new();
-    let source_path = temp.child("plan-source.bin");
-    let target_path = temp.child("plan-target.bin");
-    fs::write(&source_path, vec![1u8; 8]).expect("source");
-    for (target_len, expected_threads) in [(CHUNK, 1), (CHUNK + 1, 2)] {
-        fs::write(&target_path, vec![7u8; target_len]).expect("target");
-        let report = UpsPatchHandler::new(&UPS)
-            .create(
-                &PatchCreateRequest {
-                    original: source_path.clone(),
-                    modified: target_path.clone(),
-                    output: temp.child(&format!("plan-{target_len}.ups")),
-                    format: "UPS".into(),
-                },
-                &test_context_with_threads(&temp, 8),
-            )
-            .expect("create");
-        let execution = report.thread_execution.expect("thread execution");
-        assert_eq!(
-            execution.effective_threads, expected_threads,
-            "{target_len}"
-        );
-    }
+    assert_scan_threads_follow_four_mebibyte_chunks(&UpsPatchHandler::new(&UPS), "UPS", "ups");
 }
 
 #[test]

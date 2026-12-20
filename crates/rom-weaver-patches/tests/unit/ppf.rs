@@ -19,7 +19,8 @@ use super::{
 use crate::{
     PPF, read_original_modified_chunk,
     test_support::{
-        TestDir, assert_streaming_and_parallel_round_trips, finishes_within_deadline,
+        TestDir, assert_scan_threads_follow_four_mebibyte_chunks,
+        assert_streaming_and_parallel_round_trips, finishes_within_deadline,
         test_context_with_threads,
     },
 };
@@ -2980,30 +2981,7 @@ fn streaming_create_ignores_stale_buffer_bytes_past_a_short_original() {
 
 #[test]
 fn create_plans_one_scan_thread_per_four_mebibytes_of_target() {
-    const CHUNK: usize = 4 * 1024 * 1024;
-    let temp = TestDir::new();
-    let original_path = temp.child("plan-original.bin");
-    let modified_path = temp.child("plan-modified.bin");
-    fs::write(&original_path, vec![1u8; 8]).expect("original");
-    for (target_len, expected_threads) in [(CHUNK, 1), (CHUNK + 1, 2)] {
-        fs::write(&modified_path, vec![7u8; target_len]).expect("modified");
-        let report = PpfPatchHandler::new(&PPF)
-            .create(
-                &PatchCreateRequest {
-                    original: original_path.clone(),
-                    modified: modified_path.clone(),
-                    output: temp.child(&format!("plan-{target_len}.ppf")),
-                    format: "PPF".into(),
-                },
-                &test_context_with_threads(&temp, 8),
-            )
-            .expect("create");
-        let execution = report.thread_execution.expect("thread execution");
-        assert_eq!(
-            execution.effective_threads, expected_threads,
-            "{target_len}"
-        );
-    }
+    assert_scan_threads_follow_four_mebibyte_chunks(&PpfPatchHandler::new(&PPF), "PPF", "ppf");
 }
 
 #[test]

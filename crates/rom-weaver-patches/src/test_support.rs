@@ -1,5 +1,6 @@
 use std::{
     env, fs,
+    io::Write,
     path::{Path, PathBuf},
     sync::Arc,
     sync::atomic::{AtomicU64, Ordering},
@@ -324,7 +325,12 @@ pub(crate) fn finishes_within_deadline<T: Send + 'static>(
             value
         }
         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-            eprintln!("work did not finish within 20 seconds");
+            // Written to the real stderr: libtest captures `eprintln!` and the exit discards it.
+            let _ = writeln!(
+                std::io::stderr(),
+                "test `{}`: work did not finish within 20 seconds",
+                std::thread::current().name().unwrap_or("<unnamed>")
+            );
             std::process::exit(101)
         }
         Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => match worker.join() {
@@ -352,5 +358,38 @@ pub(crate) fn assert_streaming_and_parallel_round_trips(
         case.patch_extension = patch_extension;
         case.create_threads = threads;
         assert_round_trip(handler, &case);
+    }
+}
+
+/// Calls `create` with 8 threads on an 8-byte original and a target of one 4 MiB scan chunk, then
+/// one byte more, and asserts the scan used 1 thread, then 2.
+pub(crate) fn assert_scan_threads_follow_four_mebibyte_chunks(
+    handler: &dyn PatchHandler,
+    format: &str,
+    patch_extension: &str,
+) {
+    const CHUNK: usize = 4 * 1024 * 1024;
+    let temp = TestDir::new();
+    let original_path = temp.child("plan-original.bin");
+    let modified_path = temp.child("plan-modified.bin");
+    fs::write(&original_path, vec![1u8; 8]).expect("original");
+    for (target_len, expected_threads) in [(CHUNK, 1), (CHUNK + 1, 2)] {
+        fs::write(&modified_path, vec![7u8; target_len]).expect("modified");
+        let report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path.clone(),
+                    modified: modified_path.clone(),
+                    output: temp.child(&format!("plan-{target_len}.{patch_extension}")),
+                    format: format.into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("create");
+        let execution = report.thread_execution.expect("thread execution");
+        assert_eq!(
+            execution.effective_threads, expected_threads,
+            "{target_len}"
+        );
     }
 }
