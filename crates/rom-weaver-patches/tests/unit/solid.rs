@@ -1589,3 +1589,308 @@ fn apply_read_only_input_0464() {
         0o464,
     );
 }
+
+/// Runs `work` on its own thread so a scan that stops making progress fails the test
+/// instead of hanging the suite.
+fn finishes_within_ten_seconds<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    receiver
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("scan did not finish")
+}
+
+#[test]
+fn parse_rejects_every_length_below_the_minimum_header() {
+    let temp = TestDir::new();
+    let full = assemble_solid(0x01, 0, &[]);
+    for len in 0..23 {
+        assert_both_err_contains(
+            parse_solid_both(&temp, &format!("short-{len}.solid"), &full[..len]),
+            "too small to contain a valid header",
+        );
+    }
+    // 23 bytes clears the size check and fails later, while reading the MD5.
+    assert_both_err_contains(
+        parse_solid_both(&temp, "short-23.solid", &full[..23]),
+        "ended unexpectedly while reading binary data",
+    );
+}
+
+#[test]
+fn parse_accepts_a_description_string_of_exactly_the_maximum_length() {
+    let temp = TestDir::new();
+    let mut bytes = solid_header_prefix(0x01, 0);
+    bytes.extend(std::iter::repeat_n(b'x', SOLID_MAX_DESCRIPTION_LEN));
+    bytes.extend_from_slice(b"\0b\0c\0");
+
+    let (file_result, bytes_result) = parse_solid_both(&temp, "max-description.solid", &bytes);
+    for parsed in [
+        file_result.expect("file parser"),
+        bytes_result.expect("bytes parser"),
+    ] {
+        assert_eq!(
+            parsed.descriptions[0],
+            "x".repeat(SOLID_MAX_DESCRIPTION_LEN)
+        );
+        assert_eq!(parsed.descriptions[1], "b");
+    }
+
+    let mut output = Vec::new();
+    write_description_string(&mut output, &"x".repeat(SOLID_MAX_DESCRIPTION_LEN))
+        .expect("maximum length is allowed");
+    assert_eq!(output.len(), SOLID_MAX_DESCRIPTION_LEN + 1);
+}
+
+#[test]
+fn description_strings_default_to_the_file_names_and_extension() {
+    let defaults = build_description_strings(
+        Path::new("dir/Zelda.gba"),
+        Path::new("out/hack.solid"),
+        None,
+    );
+    assert_eq!(defaults.values, ["gba", "Zelda", "hack"]);
+    assert!(!defaults.patch_info_flag);
+
+    let bare = build_description_strings(Path::new("/"), Path::new("/"), None);
+    assert_eq!(bare.values, ["bin", "input", "patch"]);
+}
+
+#[test]
+fn patch_dates_do_not_merge_overlapping_fields() {
+    // Year bit 15 and day bit 0 land on the same packed bit; both must survive as a plain OR.
+    let wide_year = PatchDate {
+        year: 1900 + 0x8000,
+        month: 1,
+        day: 1,
+    };
+    assert_eq!(encode_patch_date(wide_year), [0x00, 0x80, 0x00]);
+    // Day 32 (bit 20) overlaps the low month bit.
+    let wide_day = PatchDate {
+        year: 1900,
+        month: 2,
+        day: 32,
+    };
+    assert_eq!(encode_patch_date(wide_day), [0x00, 0x00, 0x10]);
+}
+
+#[test]
+fn decode_patch_date_rejects_months_past_december() {
+    // Day 1, month nibble 12 (month 13).
+    assert!(decode_patch_date(&[0x00, 0x80, 0xC0]).is_none());
+    // Day 1, month nibble 11 (month 12).
+    let december = decode_patch_date(&[0x00, 0x80, 0xB0]).expect("december");
+    assert_eq!((december.month, december.day), (12, 1));
+}
+
+#[test]
+fn create_keeps_small_equal_length_patches_plain() {
+    let temp = TestDir::new();
+    let original = temp.child("same-len-original.bin");
+    let modified = temp.child("same-len-modified.bin");
+    let patch = temp.child("same-len.solid");
+    fs::write(&original, b"ABCD").expect("original");
+    fs::write(&modified, b"ABXD").expect("modified");
+
+    let report = SolidPatchHandler::new(&SOLID)
+        .create(
+            &PatchCreateRequest {
+                original,
+                modified,
+                output: patch.clone(),
+                format: "solid".into(),
+            },
+            &test_context_with_threads(&temp, 1),
+        )
+        .expect("create");
+
+    assert!(
+        report.label.ends_with("with 1 primitive"),
+        "{}",
+        report.label
+    );
+    let bytes = fs::read(&patch).expect("patch");
+    assert_eq!(bytes[3] & (BIG_FILE_FLAG | MOD_ACTION_MASK), 0);
+    let parsed = parse_solid_patch_bytes(&bytes).expect("parse");
+    assert!(matches!(parsed.resize, ResizeAction::None));
+}
+
+#[test]
+fn create_labels_zero_and_several_primitives_in_the_plural() {
+    let temp = TestDir::new();
+    let original = temp.child("plural-original.bin");
+    let modified = temp.child("plural-modified.bin");
+    fs::write(&original, b"ABCD").expect("original");
+    let handler = SolidPatchHandler::new(&SOLID);
+    for (target, suffix) in [
+        (&b"ABCD"[..], "with 0 primitives"),
+        (b"XBXD", "with 2 primitives"),
+    ] {
+        fs::write(&modified, target).expect("modified");
+        let report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original.clone(),
+                    modified: modified.clone(),
+                    output: temp.child("plural.solid"),
+                    format: "solid".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create");
+        assert!(report.label.ends_with(suffix), "{}", report.label);
+    }
+}
+
+#[test]
+fn create_uses_one_scan_chunk_for_inputs_below_the_chunk_size() {
+    let temp = TestDir::new();
+    let original = temp.child("two-mib-original.bin");
+    let modified = temp.child("two-mib-modified.bin");
+    let source = vec![0x11u8; 2 * 1024 * 1024];
+    let mut target = source.clone();
+    target[1_500_000] = 0x22;
+    fs::write(&original, &source).expect("original");
+    fs::write(&modified, &target).expect("modified");
+
+    let report = SolidPatchHandler::new(&SOLID)
+        .create(
+            &PatchCreateRequest {
+                original,
+                modified,
+                output: temp.child("two-mib.solid"),
+                format: "solid".into(),
+            },
+            &test_context_with_threads(&temp, 8),
+        )
+        .expect("create");
+
+    assert!(!report.thread_execution.expect("execution").used_parallelism);
+}
+
+#[test]
+fn apply_extends_the_output_to_an_empty_write_past_the_source() {
+    // One RLE primitive of length 0 at base address 16: the output still reaches that address.
+    let patch = assemble_solid(0x01, 1, &[0x00, 0x00, 0x10, 0x00, 0x00, 0x07]);
+    let mut expected = b"AB".to_vec();
+    expected.extend_from_slice(&[0u8; 14]);
+    assert_eq!(apply_and_validate_solid(b"AB", &patch), expected);
+}
+
+#[test]
+fn chunk_scans_skip_the_suffix_when_nothing_is_appended() {
+    let temp = TestDir::new();
+    let original = temp.child("none-original.bin");
+    let modified = temp.child("none-modified.bin");
+    let context = test_context_with_threads(&temp, 4);
+    let (_, pool) = context
+        .build_pool(parallel_chunked_capability(
+            2,
+            CREATE_THREAD_SCAN_CHUNK_BYTES as u64,
+        ))
+        .expect("pool");
+
+    // Empty modified file: nothing to emit even when a suffix is requested.
+    fs::write(&original, b"AB").expect("original");
+    fs::write(&modified, b"").expect("modified");
+    assert!(
+        collect_created_chunks_sequential_from_paths(&original, 2, &modified, 0, true, &context)
+            .expect("sequential")
+            .is_empty()
+    );
+    assert!(
+        collect_created_chunks_parallel_from_paths(
+            &original, 2, &modified, 0, true, &pool, &context
+        )
+        .expect("parallel")
+        .is_empty()
+    );
+
+    // Empty original with a suffix switched off: nothing is emitted either.
+    fs::write(&original, b"").expect("original");
+    fs::write(&modified, b"ABC").expect("modified");
+    assert!(
+        collect_created_chunks_parallel_from_paths(
+            &original, 0, &modified, 3, false, &pool, &context
+        )
+        .expect("parallel")
+        .is_empty()
+    );
+
+    // Equal lengths have no suffix: only the differing byte is reported.
+    fs::write(&original, b"AB").expect("original");
+    fs::write(&modified, b"XB").expect("modified");
+    let expected = vec![(0u64, b"X".to_vec())];
+    assert_eq!(
+        collect_created_chunks_sequential_from_paths(&original, 2, &modified, 2, true, &context)
+            .expect("sequential"),
+        expected
+    );
+    assert_eq!(
+        collect_created_chunks_parallel_from_paths(
+            &original, 2, &modified, 2, true, &pool, &context
+        )
+        .expect("parallel"),
+        expected
+    );
+}
+
+#[test]
+fn chunk_scans_stop_after_the_last_byte() {
+    let temp = TestDir::new();
+    let original = temp.child("end-original.bin");
+    let modified = temp.child("end-modified.bin");
+    fs::write(&original, b"AB").expect("original");
+    fs::write(&modified, b"XY").expect("modified");
+    let expected = vec![(0u64, b"XY".to_vec())];
+
+    let (sequential_original, sequential_modified) = (original.clone(), modified.clone());
+    let sequential_context = test_context_with_threads(&temp, 1);
+    assert_eq!(
+        finishes_within_ten_seconds(move || {
+            collect_created_chunks_sequential_from_paths(
+                &sequential_original,
+                2,
+                &sequential_modified,
+                2,
+                true,
+                &sequential_context,
+            )
+            .expect("sequential")
+        }),
+        expected
+    );
+    assert_eq!(
+        finishes_within_ten_seconds(move || {
+            collect_created_chunk_ranges_from_file_chunk(&original, 2, &modified, 2, 0)
+                .expect("range")
+        }),
+        expected
+    );
+}
+
+#[test]
+fn read_solid_suffix_stops_after_the_last_byte() {
+    let temp = TestDir::new();
+    let path = temp.child("suffix-end.bin");
+    fs::write(&path, b"abcdef").expect("fixture");
+
+    let suffix = finishes_within_ten_seconds(move || read_solid_suffix(&path, 2, 5).expect("read"));
+    assert_eq!(suffix, b"cde");
+}
+
+#[test]
+fn read_solid_suffix_reports_a_short_file_without_reserving_its_offsets() {
+    let temp = TestDir::new();
+    let path = temp.child("suffix-short.bin");
+    fs::write(&path, b"abcdef").expect("fixture");
+    let start = 1u64 << 62;
+
+    let error = read_solid_suffix(&path, start, start + 4).expect_err("range is past the end");
+    assert!(
+        matches!(error, RomWeaverError::Io(_)),
+        "unexpected error: {error}"
+    );
+}
