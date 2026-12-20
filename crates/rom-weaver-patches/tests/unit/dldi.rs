@@ -1,8 +1,9 @@
 use std::fs;
 
 use rom_weaver_core::{
+    BlockCacheReader, DEFAULT_BLOCK_CACHE_MAX_BLOCKS, DEFAULT_BLOCK_CACHE_SIZE_BYTES,
     OperationStatus, PatchApplyRequest, PatchCreateRequest, PatchHandler, PatchValidateRequest,
-    ProbeConfidence,
+    ProbeConfidence, ThreadCapability,
 };
 
 use super::{
@@ -10,7 +11,9 @@ use super::{
     DO_DRIVER_SIZE, DO_FIX_SECTIONS, DO_FRIENDLY_NAME, DO_GLUE_END, DO_GLUE_START, DO_GOT_END,
     DO_GOT_START, DO_MAGIC_STRING, DO_READ_SECTORS, DO_SHUTDOWN, DO_STARTUP, DO_TEXT_START,
     DO_VERSION, DO_WRITE_SECTORS, DldiPatchHandler, FIX_ALL, FIX_BSS, FIX_GLUE, FIX_GOT,
-    THREAD_WORK_CHUNK_BYTES,
+    PointerRelocation, THREAD_WORK_CHUNK_BYTES, dldi_apply_thread_capability,
+    dldi_create_thread_capability, find_dldi_slot_in_reader, parse_dldi_bytes,
+    read_dldi_header_for_apply_from_path, relocate_pointer_range, slot_range,
 };
 use crate::{
     DLDI,
@@ -1011,4 +1014,293 @@ fn apply_tolerates_empty_inverted_and_oversized_section_ranges() {
     let slot = &output[slot_offset..slot_offset + 0x100];
     assert!(slot[0xE0..0xF0].iter().all(|byte| *byte == 0x7F));
     assert!(slot[0xF0..0x100].iter().all(|byte| *byte == 0));
+}
+
+fn validate_label(temp: &TestDir, input: &[u8], patch: &[u8]) -> String {
+    let input_path = temp.child("validate-input.nds");
+    let patch_path = temp.child("validate-driver.dldi");
+    fs::write(&input_path, input).expect("fixture");
+    fs::write(&patch_path, patch).expect("fixture");
+    DldiPatchHandler::new(&DLDI)
+        .validate(
+            &PatchValidateRequest {
+                input: input_path,
+                patches: vec![patch_path],
+            },
+            &test_context_with_threads(temp, 1),
+        )
+        .expect("validate")
+        .label
+}
+
+#[test]
+fn a_slot_that_exactly_fits_the_driver_and_the_file_needs_no_warning() {
+    let temp = TestDir::new();
+    let slot_offset = 0x200;
+    let mut input = build_test_app_with_slot(slot_offset, 8, 0x0200_0000, "Default driver");
+    input.truncate(slot_offset + 0x100);
+    let patch = build_test_dldi_driver(8, 0xBF80_0000u32 as i32, "Test Driver", FIX_ALL);
+
+    let label = validate_label(&temp, &input, &patch);
+    assert_eq!(
+        label,
+        "validated DLDI driver `Test Driver` for `Default driver` at 0x00000200"
+    );
+    let output = apply_dldi(&temp, &input, &patch);
+    assert_eq!(output.len(), input.len());
+    assert_eq!(output[slot_offset + DO_DRIVER_SIZE], 8);
+}
+
+#[test]
+fn validate_propagates_coded_errors_other_than_a_missing_slot() {
+    let temp = TestDir::new();
+    let input_path = temp.child("huge-input.nds");
+    let patch_path = temp.child("huge-driver.dldi");
+    fs::write(
+        &input_path,
+        build_test_app_with_slot(0x200, 12, 0x0200_0000, "Default driver"),
+    )
+    .expect("fixture");
+    let mut patch = build_test_dldi_driver(8, 0xBF80_0000u32 as i32, "Test Driver", FIX_ALL);
+    patch[DO_DRIVER_SIZE] = 40;
+    fs::write(&patch_path, &patch).expect("fixture");
+
+    let error = DldiPatchHandler::new(&DLDI)
+        .validate(
+            &PatchValidateRequest {
+                input: input_path,
+                patches: vec![patch_path],
+            },
+            &test_context_with_threads(&temp, 1),
+        )
+        .expect_err("an implausible driver size is not a missing slot");
+    assert_eq!(
+        error.code(),
+        Some(crate::VALIDATION_CODE_PATCH_OUTPUT_IMPLAUSIBLE),
+        "{error}"
+    );
+}
+
+#[test]
+fn create_accepts_a_modified_section_that_ends_exactly_at_the_end_of_the_file() {
+    let temp = TestDir::new();
+    let slot_offset = 0x200;
+    let mut original = build_test_app_with_slot(slot_offset, 8, 0x0200_0000, "Original");
+    original.truncate(slot_offset + 0x100);
+    let mut modified = original.clone();
+    let driver = build_test_dldi_driver(8, 0x0200_0000, "Modified", FIX_ALL);
+    modified[slot_offset..].copy_from_slice(&driver);
+    let original_path = temp.child("exact-original.nds");
+    let modified_path = temp.child("exact-modified.nds");
+    let output_path = temp.child("exact.dldi");
+    fs::write(&original_path, &original).expect("original");
+    fs::write(&modified_path, &modified).expect("modified");
+
+    DldiPatchHandler::new(&DLDI)
+        .create(
+            &PatchCreateRequest {
+                original: original_path,
+                modified: modified_path,
+                output: output_path.clone(),
+                format: "DLDI".into(),
+            },
+            &test_context_with_threads(&temp, 1),
+        )
+        .expect("a section ending at the file end is in bounds");
+    assert_eq!(fs::read(output_path).expect("patch").len(), 0x100);
+}
+
+#[test]
+fn create_rejects_a_modified_section_that_runs_past_the_end_of_the_file() {
+    let temp = TestDir::new();
+    let slot_offset = 0x200;
+    let original = build_test_app_with_slot(slot_offset, 8, 0x0200_0000, "Original");
+    let mut modified = original.clone();
+    modified.truncate(slot_offset + 0xFF);
+    let message = dldi_create_error(&temp, "short-modified", &original, &modified);
+    assert!(
+        message.contains("modified DLDI section exceeded input length"),
+        "{message}"
+    );
+}
+
+#[test]
+fn each_fix_flag_relocates_only_its_own_section() {
+    let slot_offset = 0x200;
+    let base = 0xBF80_0000u32 as i32;
+    let mem_offset = 0x0200_0000;
+    let input = build_test_app_with_slot(slot_offset, 12, mem_offset, "Stub");
+    // FIX_ALL walks only text..data_end, so shrink it below the glue and GOT tables.
+    let patch_with = |flags| {
+        let mut patch = build_test_dldi_driver(8, base, "Flags", flags);
+        write_i32(&mut patch, DO_DATA_END, base + 0x90);
+        patch
+    };
+    // (flags, glue pointer at 0xA0 relocated, GOT pointer at 0xA8 relocated)
+    for (flags, glue, got) in [
+        (FIX_ALL, false, false),
+        (FIX_GLUE, true, false),
+        (FIX_GOT, false, true),
+    ] {
+        let output = apply_dldi(&TestDir::new(), &input, &patch_with(flags));
+        let expected = |relocated: bool, original: i32| {
+            if relocated {
+                mem_offset + (original - base)
+            } else {
+                original
+            }
+        };
+        assert_eq!(
+            read_slot_i32(&output, slot_offset, 0xA0),
+            expected(glue, base + 0x80),
+            "glue pointer with flags {flags:#x}"
+        );
+        assert_eq!(
+            read_slot_i32(&output, slot_offset, 0xA8),
+            expected(got, base + 0x84),
+            "GOT pointer with flags {flags:#x}"
+        );
+    }
+}
+
+#[test]
+fn a_header_only_driver_of_exactly_128_bytes_parses() {
+    let temp = TestDir::new();
+    let patch_path = temp.child("header-only.dldi");
+    fs::write(&patch_path, build_dldi_header_block()).expect("fixture");
+    let report = DldiPatchHandler::new(&DLDI)
+        .parse(&patch_path, &test_context_with_threads(&temp, 1))
+        .expect("parse");
+    assert!(report.label.contains("(128 byte(s))"), "{}", report.label);
+}
+
+#[test]
+fn strict_parsing_accepts_a_driver_buffer_exactly_as_long_as_it_declares() {
+    let driver = build_test_dldi_driver(8, 0xBF80_0000u32 as i32, "Exact", FIX_ALL);
+    assert_eq!(
+        parse_dldi_bytes(&driver, "patch")
+            .expect("exact")
+            .driver_size_bytes,
+        256
+    );
+    let mut longer = driver.clone();
+    longer.extend_from_slice(&[0; 44]);
+    assert_eq!(
+        parse_dldi_bytes(&longer, "patch")
+            .expect("longer")
+            .driver_size_bytes,
+        256
+    );
+    let error = parse_dldi_bytes(&driver[..255], "patch").expect_err("one byte short");
+    assert_eq!(
+        error.to_string(),
+        "validation failed: patch declares 256 byte(s), but only 255 byte(s) are available"
+    );
+}
+
+#[test]
+fn pointer_relocation_covers_the_last_word_and_excludes_the_end_address() {
+    let ddmem_start = 0x1000_i32;
+    let word = |value: i32| value.to_le_bytes();
+    let mut patch = Vec::new();
+    patch.extend_from_slice(&word(ddmem_start + 4));
+    patch.extend_from_slice(&word(ddmem_start + 16));
+    let mut slot = Vec::new();
+    slot.extend_from_slice(&[0; 4]);
+    slot.extend_from_slice(&word(0x1100));
+    slot.extend_from_slice(&word(0x10FC));
+    slot.extend_from_slice(&word(0x1000));
+
+    relocate_pointer_range(
+        &mut slot,
+        &patch,
+        PointerRelocation {
+            start_offset: 0,
+            end_offset: 4,
+            ddmem_start: i64::from(ddmem_start),
+            ddmem_end: 0x1100,
+            relocation: 0x20,
+            section_label: "test range",
+        },
+    )
+    .expect("relocate");
+
+    let words: Vec<i32> = slot
+        .chunks_exact(4)
+        .map(|chunk| i32::from_le_bytes(chunk.try_into().expect("word")))
+        .collect();
+    assert_eq!(words, [0, 0x1100, 0x111C, 0x1020]);
+}
+
+#[test]
+fn slot_ranges_accept_zero_and_equal_bounds_and_reject_negative_or_inverted_ones() {
+    assert_eq!(slot_range(0, 4, "test").expect("zero start"), (0, 4));
+    assert_eq!(slot_range(0, 0, "test").expect("empty"), (0, 0));
+    assert_eq!(slot_range(3, 3, "test").expect("equal"), (3, 3));
+    for (start, end) in [(-1, 4), (4, -1), (-2, -1)] {
+        assert_eq!(
+            slot_range(start, end, "test")
+                .expect_err("negative")
+                .to_string(),
+            "validation failed: test range resolved to a negative offset",
+            "{start}..{end}"
+        );
+    }
+    for (start, end) in [(4, 0), (5, 3)] {
+        assert_eq!(
+            slot_range(start, end, "test")
+                .expect_err("inverted")
+                .to_string(),
+            "validation failed: test range is inverted",
+            "{start}..{end}"
+        );
+    }
+}
+
+#[test]
+fn a_header_near_the_end_of_the_file_reads_only_the_bytes_that_exist() {
+    let temp = TestDir::new();
+    let path = temp.child("near-end.nds");
+    fs::write(&path, vec![0u8; 0x200]).expect("fixture");
+    let error = read_dldi_header_for_apply_from_path(&path, 0x1C0, 0x200).expect_err("short");
+    assert_eq!(
+        error.to_string(),
+        "validation failed: modified DLDI section is too small to contain a valid DLDI header"
+    );
+}
+
+#[test]
+fn slot_search_covers_a_file_that_is_exactly_the_magic() {
+    let temp = TestDir::new();
+    let path = temp.child("magic-only.bin");
+    let open = |path: &std::path::Path| {
+        BlockCacheReader::open(
+            path,
+            DEFAULT_BLOCK_CACHE_SIZE_BYTES,
+            DEFAULT_BLOCK_CACHE_MAX_BLOCKS,
+        )
+        .expect("reader")
+    };
+    fs::write(&path, DLDI_MAGIC).expect("fixture");
+    assert_eq!(
+        find_dldi_slot_in_reader(&mut open(&path), DLDI_MAGIC.len() as u64).expect("search"),
+        Some(0)
+    );
+    fs::write(&path, &DLDI_MAGIC[..DLDI_MAGIC.len() - 1]).expect("fixture");
+    assert_eq!(
+        find_dldi_slot_in_reader(&mut open(&path), DLDI_MAGIC.len() as u64 - 1).expect("search"),
+        None
+    );
+}
+
+#[test]
+fn work_chunks_are_four_mebibytes_for_apply_and_create_planning() {
+    const CHUNK: usize = 4 * 1024 * 1024;
+    let capability = |threads| ThreadCapability::Parallel {
+        max_threads: Some(threads),
+    };
+    assert_eq!(dldi_apply_thread_capability(CHUNK), capability(1));
+    assert_eq!(dldi_apply_thread_capability(CHUNK + 1), capability(2));
+    assert_eq!(dldi_create_thread_capability(CHUNK, 10), capability(1));
+    assert_eq!(dldi_create_thread_capability(10, CHUNK + 1), capability(2));
 }

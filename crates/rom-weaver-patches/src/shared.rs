@@ -77,4 +77,54 @@ mod tests {
         assert_eq!(civil_from_days(-1), (1969, 12, 31));
         assert_eq!(civil_from_days(0), (1970, 1, 1));
     }
+
+    fn is_leap(year: i32) -> bool {
+        year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    }
+
+    fn days_in_month(year: i32, month: u32) -> u32 {
+        match month {
+            2 if is_leap(year) => 29,
+            2 => 28,
+            4 | 6 | 9 | 11 => 30,
+            _ => 31,
+        }
+    }
+
+    // 0000-03-01 is day -719_468; walk a day at a time and compare each date.
+    #[test]
+    fn civil_date_matches_a_day_by_day_calendar_walk_across_eras() {
+        let (mut year, mut month, mut day) = (0_i32, 3_u32, 1_u32);
+        for days in -719_468_i64..(-719_468 + 600_000) {
+            assert_eq!(civil_from_days(days), (year, month, day), "day {days}");
+            day += 1;
+            if day > days_in_month(year, month) {
+                day = 1;
+                month += 1;
+                if month > 12 {
+                    month = 1;
+                    year += 1;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn civil_date_matches_a_backward_calendar_walk_before_year_zero() {
+        let (mut year, mut month, mut day) = (0_i32, 2_u32, 29_u32);
+        for days in ((-719_469 - 300_000)..=-719_469_i64).rev() {
+            assert_eq!(civil_from_days(days), (year, month, day), "day {days}");
+            if day == 1 {
+                if month == 1 {
+                    month = 12;
+                    year -= 1;
+                } else {
+                    month -= 1;
+                }
+                day = days_in_month(year, month);
+            } else {
+                day -= 1;
+            }
+        }
+    }
 }
