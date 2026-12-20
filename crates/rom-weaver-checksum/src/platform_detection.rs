@@ -314,6 +314,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_deadline::within_deadline;
 
     /// A flat in-memory disc image addressed in 2048-byte sectors.
     struct MemoryDisc {
@@ -555,13 +556,15 @@ mod tests {
 
     #[test]
     fn root_directory_longer_than_one_sector_is_fully_scanned() {
-        let mut disc = psp_disc();
-        let root = dir_record(&[0x00], 18, 2 * SECTOR_BYTES as u32);
-        disc.write(PVD_LBA as usize, 156, &root);
-        // Sector 18 is empty; the PSP marker sits in the second directory sector.
-        disc.write(18, 0, &[0u8; 64]);
-        disc.write(19, 0, &dir_record(b"PSP_GAME", 20, 64));
-        assert_eq!(detect_disc_platform(&disc), Some(platform::PSP));
+        within_deadline(|| {
+            let mut disc = psp_disc();
+            let root = dir_record(&[0x00], 18, 2 * SECTOR_BYTES as u32);
+            disc.write(PVD_LBA as usize, 156, &root);
+            // Sector 18 is empty; the PSP marker sits in the second directory sector.
+            disc.write(18, 0, &[0u8; 64]);
+            disc.write(19, 0, &dir_record(b"PSP_GAME", 20, 64));
+            assert_eq!(detect_disc_platform(&disc), Some(platform::PSP));
+        });
     }
 
     /// A root sector of 34-byte filler records followed by one 42-byte `record`

@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     sync::{Arc, mpsc},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use crc32fast::Hasher as Crc32Hasher;
@@ -33,6 +33,7 @@ use super::{
     execute_plan, gf2_matrix_square_u16, gf2_matrix_times_u16, map_range, parallel_max_threads,
     partition_algorithms, plan_checksum, supported_algorithms, tuned_chunk_size,
 };
+use crate::test_deadline::within_deadline;
 use crate::{
     ALGORITHM_TABLE, BARE_FILENAME_ALGORITHMS, checksum_hex_len, parallel_hashing_pays_off,
     standard_algorithm_for_hex_len,
@@ -123,17 +124,6 @@ fn write_patterned_file(path: &Path, len: usize) {
         file.write_all(&pattern[..chunk]).expect("write fixture");
         remaining -= chunk;
     }
-}
-
-/// Mutated loops can spin forever, so run the body on a thread and fail on timeout.
-fn within_deadline<T: Send + 'static>(body: impl FnOnce() -> T + Send + 'static) -> T {
-    let (done, finished) = mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = done.send(body());
-    });
-    finished
-        .recv_timeout(Duration::from_secs(90))
-        .expect("checksum helper hung or panicked")
 }
 
 fn chunk_boundaries(data_len: usize, split_hints: &[u16]) -> Vec<usize> {
@@ -2217,7 +2207,8 @@ proptest! {
             b = (b + a) % 65521;
         }
         prop_assert_eq!(combine_crc32c_partials(crc32c_parts).expect("combine"), crc32c_reference);
-        prop_assert_eq!(combine_crc16_partials(crc16_parts).expect("combine"), crc16_reference);
+        let crc16_combined = within_deadline(move || combine_crc16_partials(crc16_parts).expect("combine"));
+        prop_assert_eq!(crc16_combined, crc16_reference);
         prop_assert_eq!(combine_adler32_partials(adler_parts).expect("combine"), (b << 16) | a);
     }
 }
