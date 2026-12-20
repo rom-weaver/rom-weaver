@@ -29,7 +29,8 @@ use super::{
 use crate::{
     RUP,
     test_support::{
-        TestDir, report_endpoints, test_context_with_threads, test_context_with_threads_named,
+        TestDir, finishes_within_deadline, report_endpoints, test_context_with_threads,
+        test_context_with_threads_named,
     },
 };
 
@@ -3169,23 +3170,6 @@ fn apply_accepts_vlvs_padded_beyond_eight_bytes() {
         apply_rup_fixture(&temp, &patch, source, &test_context_with_threads(&temp, 1))
             .expect("padded VLVs apply");
     assert_eq!(output, target);
-}
-
-/// Runs `work` on a helper thread. A loop that never ends would also hang the test harness,
-/// so a missed deadline exits the whole test process. A panic in `work` is re-raised.
-fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
-    let (sender, receiver) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = sender.send(std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)));
-    });
-    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
-        Ok(Ok(value)) => value,
-        Ok(Err(payload)) => std::panic::resume_unwind(payload),
-        Err(_) => {
-            eprintln!("work did not finish within 20 seconds");
-            std::process::exit(101)
-        }
-    }
 }
 
 #[test]

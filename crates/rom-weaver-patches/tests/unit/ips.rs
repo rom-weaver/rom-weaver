@@ -25,7 +25,7 @@ use super::{
 use crate::{
     EBP, IPS, IPS32,
     shared::runs::merge_adjacent_runs,
-    test_support::{TestDir, test_context_with_threads_named},
+    test_support::{TestDir, finishes_within_deadline, test_context_with_threads_named},
 };
 
 #[derive(Debug)]
@@ -2412,23 +2412,6 @@ fn ips_file_parse_sniffs_large_ebp_metadata_and_rejects_past_the_limit() {
         .parse(&over, &context)
         .expect_err("oversized trailer is rejected");
     assert!(error.to_string().contains("trailing byte(s)"), "{error}");
-}
-
-/// Runs `work` on a helper thread. A loop that never ends would also hang the test harness,
-/// so a missed deadline exits the whole test process. A panic in `work` is re-raised.
-fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
-    let (sender, receiver) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = sender.send(std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)));
-    });
-    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
-        Ok(Ok(value)) => value,
-        Ok(Err(payload)) => std::panic::resume_unwind(payload),
-        Err(_) => {
-            eprintln!("work did not finish within 20 seconds");
-            std::process::exit(101)
-        }
-    }
 }
 
 const EOF_OFFSET: u32 = IPS_RESERVED_EOF_OFFSET as u32;
