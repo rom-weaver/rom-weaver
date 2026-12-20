@@ -7,12 +7,14 @@ use std::{
 use rom_weaver_core::{
     DEFAULT_BLOCK_CACHE_MAX_BLOCKS, DEFAULT_BLOCK_CACHE_SIZE_BYTES, PatchApplyRequest,
     PatchCreateRequest, PatchHandler, PatchValidateRequest, ProbeConfidence, RomWeaverError,
-    SharedBlockCacheReader, UnsupportedOp,
+    SharedBlockCacheReader, ThreadCapability, UnsupportedOp,
 };
 
 use super::{
-    HdiffCompression, HdiffPatchHandler, apply_hdiff13, apply_hdiffsf20,
-    build_uncompressed_hdiff13_patch, write_var_u64,
+    HdiffCompression, HdiffPatchHandler, HdiffSf20RleDecoder, ParsedHdiff13, ParsedHdiffSf20,
+    apply_hdiff13, apply_hdiffsf20, build_uncompressed_hdiff13_patch, decode_hdiff_varint,
+    hdiff13_apply_thread_capability, hdiffsf20_apply_thread_capability, read_rle_varint,
+    read_u8_slice, read_var_u64, read_var_u64_tagged_slice, write_var_u64,
 };
 use crate::{
     HDIFFPATCH,
@@ -3049,4 +3051,206 @@ fn hdiffsf20_rejects_header_sizes_the_reference_refuses() {
             "{label}: {message}"
         );
     }
+}
+
+/// Runs `work` on its own thread so a decoder that stops making progress fails the test
+/// instead of hanging the suite.
+fn finishes_within_ten_seconds<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    receiver
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("decoder did not finish")
+}
+
+#[test]
+fn apply_hdiff13_cover_copy_finishes_after_the_last_old_byte() {
+    let source = vec![0x5au8; 1024];
+    let patch = build_identity_hdiff13_patch_with_cover_and_rle(&source);
+    let expected = source.clone();
+
+    let output = finishes_within_ten_seconds(move || {
+        let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
+        let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
+            panic!("expected hdiff13");
+        };
+        apply_hdiff13(&source, &parsed.bytes, &header).expect("apply")
+    });
+    assert_eq!(output, expected);
+}
+
+fn hdiff13_header_with_chunks(chunk_sizes: [u64; 4]) -> ParsedHdiff13 {
+    ParsedHdiff13 {
+        compression: HdiffCompression::NoComp,
+        old_data_size: 0,
+        new_data_size: 0,
+        cover_count: 0,
+        cover_buf_size: chunk_sizes[0],
+        compress_cover_buf_size: 0,
+        rle_ctrl_buf_size: chunk_sizes[1],
+        compress_rle_ctrl_buf_size: 0,
+        rle_code_buf_size: chunk_sizes[2],
+        compress_rle_code_buf_size: 0,
+        new_data_diff_size: chunk_sizes[3],
+        compress_new_data_diff_size: 0,
+        header_end: 0,
+    }
+}
+
+#[test]
+fn hdiff13_thread_capability_needs_two_non_empty_chunks() {
+    assert_eq!(
+        hdiff13_apply_thread_capability(&hdiff13_header_with_chunks([0, 0, 0, 0])),
+        ThreadCapability::single_threaded()
+    );
+    assert_eq!(
+        hdiff13_apply_thread_capability(&hdiff13_header_with_chunks([0, 9, 0, 0])),
+        ThreadCapability::single_threaded()
+    );
+    assert_eq!(
+        hdiff13_apply_thread_capability(&hdiff13_header_with_chunks([3, 9, 0, 0])),
+        ThreadCapability::parallel(Some(2))
+    );
+    assert_eq!(
+        hdiff13_apply_thread_capability(&hdiff13_header_with_chunks([3, 9, 1, 4])),
+        ThreadCapability::parallel(Some(4))
+    );
+}
+
+#[test]
+fn hdiffsf20_thread_capability_needs_two_covers_and_caps_at_64() {
+    let header = |cover_count| ParsedHdiffSf20 {
+        compression: HdiffCompression::NoComp,
+        old_data_size: 0,
+        new_data_size: 0,
+        cover_count,
+        step_mem_size: 0,
+        uncompressed_size: 0,
+        compressed_size: 0,
+        diff_data_pos: 0,
+    };
+    assert_eq!(
+        hdiffsf20_apply_thread_capability(&header(1)),
+        ThreadCapability::single_threaded()
+    );
+    assert_eq!(
+        hdiffsf20_apply_thread_capability(&header(2)),
+        ThreadCapability::parallel(Some(2))
+    );
+    assert_eq!(
+        hdiffsf20_apply_thread_capability(&header(100)),
+        ThreadCapability::parallel(Some(64))
+    );
+}
+
+#[test]
+fn sf20_rle_decoder_keeps_a_zero_run_longer_than_the_target() {
+    // Zero run of 1, value run of 1 (0xAA), then a zero run of 5 that spans two calls.
+    let (first, second) = finishes_within_ten_seconds(|| {
+        let bytes = [0x01, 0x01, 0xAA, 0x05];
+        let mut decoder = HdiffSf20RleDecoder::new(&bytes);
+        let mut first = [0u8; 3];
+        decoder.add(&mut first).expect("first add");
+        let mut second = [9u8; 4];
+        decoder.add(&mut second).expect("second add");
+        (first, second)
+    });
+    assert_eq!(first, [0x00, 0xAA, 0x00]);
+    assert_eq!(second, [9, 9, 9, 9]);
+}
+
+#[test]
+fn sf20_rle_decoder_keeps_a_value_run_longer_than_the_target() {
+    // Zero run of 1, then a value run of 5 that spans two calls.
+    let (first, second) = finishes_within_ten_seconds(|| {
+        let bytes = [0x01, 0x05, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E];
+        let mut decoder = HdiffSf20RleDecoder::new(&bytes);
+        let mut first = [1u8; 3];
+        decoder.add(&mut first).expect("first add");
+        let mut second = [1u8; 3];
+        decoder.add(&mut second).expect("second add");
+        (first, second)
+    });
+    assert_eq!(first, [0x01, 0x0B, 0x0C]);
+    assert_eq!(second, [0x0D, 0x0E, 0x0F]);
+}
+
+#[test]
+fn sf20_rle_decoder_does_not_read_past_a_fully_consumed_target() {
+    let result = finishes_within_ten_seconds(|| {
+        let bytes = [0x00, 0x02, 0x07, 0x08];
+        let mut decoder = HdiffSf20RleDecoder::new(&bytes);
+        let mut target = [0u8; 2];
+        decoder.add(&mut target).expect("add");
+        // An empty target needs nothing, so the exhausted stream is not read.
+        decoder.add(&mut []).expect("empty add");
+        target
+    });
+    assert_eq!(result, [0x07, 0x08]);
+}
+
+#[test]
+fn slice_readers_return_bytes_and_advance_the_index() {
+    let mut index = 0usize;
+    assert_eq!(
+        read_u8_slice(&[7, 8], &mut index, "probe").expect("first"),
+        7
+    );
+    assert_eq!(index, 1);
+    assert_eq!(
+        read_u8_slice(&[7, 8], &mut index, "probe").expect("second"),
+        8
+    );
+    assert_eq!(index, 2);
+    let error = read_u8_slice(&[7, 8], &mut index, "probe").expect_err("past the end");
+    assert!(
+        error.to_string().contains("HDIFF_READ_UNEXPECTED_EOF"),
+        "{error}"
+    );
+
+    // 0x81 carries a continuation bit and payload 1; 0x00 ends the value: 1 << 7.
+    let mut index = 0usize;
+    assert_eq!(
+        read_var_u64(&[0x81, 0x00, 0x7F], &mut index, "probe").expect("varint"),
+        128
+    );
+    assert_eq!(index, 2);
+    let mut index = 0usize;
+    assert_eq!(
+        read_rle_varint(&[0x81, 0x00], &mut index, "probe").expect("rle varint"),
+        128
+    );
+    // Two tag bits, so 0b0110_0001 is tag 01, continuation, payload 1; then 0x05.
+    let mut index = 0usize;
+    assert_eq!(
+        read_var_u64_tagged_slice(&[0x05], &mut index, 2, 0b0110_0001, "probe").expect("tagged"),
+        (1 << 7) | 5
+    );
+    assert_eq!(index, 1);
+}
+
+#[test]
+fn hdiff_varint_reads_the_first_byte_only_without_tag_bits() {
+    let untagged = decode_hdiff_varint(0, 0xFF, || Ok(0x05)).expect("untagged");
+    assert_eq!(untagged, 5);
+
+    // With tag bits the caller already supplied the first byte; reading again is a bug.
+    let tagged = decode_hdiff_varint(3, 0b0100_0011, || {
+        Err(RomWeaverError::Validation(
+            "first byte must not be read".into(),
+        ))
+    })
+    .expect("tagged");
+    assert_eq!(tagged, 3);
+
+    // Six tag bits leave one payload bit and a continuation bit.
+    let widest = decode_hdiff_varint(6, 0b1100_0001, || Ok(0)).expect("six tag bits");
+    assert_eq!(widest, 1);
+    let error = decode_hdiff_varint(7, 0, || Ok(0)).expect_err("seven tag bits");
+    assert!(
+        error.to_string().contains("tag_bits must be <= 6"),
+        "{error}"
+    );
 }
