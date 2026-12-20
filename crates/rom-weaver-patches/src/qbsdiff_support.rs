@@ -9,3 +9,7 @@ pub(crate) fn qbsdiff_thread_capability(target_len: usize) -> ThreadCapability {
         ThreadCapability::single_threaded()
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/qbsdiff_support.rs"]
+mod tests;
