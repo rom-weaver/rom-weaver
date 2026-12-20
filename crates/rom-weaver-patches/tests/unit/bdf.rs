@@ -8,7 +8,10 @@ use bzip2::{Compression, write::BzEncoder};
 use qbsdiff::{Bsdiff, Bspatch, ParallelScheme};
 use rom_weaver_core::{PatchApplyRequest, PatchCreateRequest, PatchHandler, PatchValidateRequest};
 
-use super::BdfPatchHandler;
+use super::{
+    BdfPatchHandler, BsdiffWritePlanKind, collect_bsdiff_write_plans,
+    parse_bsdiff_patch_layout_from_path, qbsdiff_parallel_scheme,
+};
 use crate::{
     BDF_BSDIFF40,
     test_support::{RoundTripCase, TestDir, assert_round_trip, test_context_with_threads},
@@ -864,4 +867,95 @@ fn split_extra_payload_uses_the_record_offset_plus_the_piece_offset() {
     assert_eq!(first.data, b"ABC");
     assert_eq!(second.offset, 14);
     assert_eq!(second.data, b"DEFG");
+}
+
+#[test]
+fn qbsdiff_searches_in_parallel_only_with_more_than_one_thread() {
+    assert_eq!(qbsdiff_parallel_scheme(0), ParallelScheme::Never);
+    assert_eq!(qbsdiff_parallel_scheme(1), ParallelScheme::Never);
+    assert_eq!(qbsdiff_parallel_scheme(2), ParallelScheme::NumJobs(2));
+    assert_eq!(qbsdiff_parallel_scheme(8), ParallelScheme::NumJobs(8));
+}
+
+#[test]
+fn a_patch_that_is_only_the_32_byte_header_has_empty_sections() {
+    let temp = TestDir::new();
+    let patch_path = temp.child("header-only.bdf");
+    fs::write(&patch_path, build_raw_bsdiff_patch(&[], &[], &[], 0)).expect("fixture");
+    assert_eq!(fs::metadata(&patch_path).expect("metadata").len(), 32);
+
+    let layout = parse_bsdiff_patch_layout_from_path(&patch_path).expect("layout");
+    assert_eq!(
+        (
+            layout.control_offset,
+            layout.control_len,
+            layout.delta_offset,
+            layout.delta_len,
+            layout.extra_offset,
+            layout.extra_len,
+            layout.target_len_hint,
+        ),
+        (32, 0, 32, 0, 32, 0, 0)
+    );
+}
+
+#[test]
+fn zero_length_add_and_copy_runs_produce_no_write_plans() {
+    let mut control = Vec::new();
+    for (add, copy, seek) in [(0_i64, 3_i64, 0_i64), (2, 0, 0)] {
+        for value in [add, copy, seek] {
+            control.extend_from_slice(&super::encode_bsdiff_i64(value));
+        }
+    }
+    let (writes, delta_offset, extra_offset, output_offset) =
+        collect_bsdiff_write_plans(&bzip2_encode(&control), 8).expect("plans");
+    assert_eq!((delta_offset, extra_offset, output_offset), (2, 3, 5));
+    assert_eq!(writes.len(), 2);
+    assert_eq!(writes[0].output_offset, 0);
+    assert!(matches!(
+        writes[0].kind,
+        BsdiffWritePlanKind::Copy {
+            extra_offset: 0,
+            len: 3
+        }
+    ));
+    assert_eq!(writes[1].output_offset, 3);
+    assert!(matches!(
+        writes[1].kind,
+        BsdiffWritePlanKind::Add {
+            source_offset: 0,
+            delta_offset: 0,
+            len: 2
+        }
+    ));
+}
+
+#[test]
+fn create_rejects_a_source_one_byte_past_the_qbsdiff_limit() {
+    let temp = TestDir::new();
+    let original = temp.child("huge-original.bin");
+    let modified = temp.child("modified.bin");
+    fs::File::create(&original)
+        .expect("original")
+        .set_len(i32::MAX as u64 + 1)
+        .expect("sparse length");
+    fs::write(&modified, b"abc").expect("modified");
+
+    let error = BdfPatchHandler::new(&BDF_BSDIFF40)
+        .create(
+            &PatchCreateRequest {
+                original,
+                modified,
+                output: temp.child("huge.bdf"),
+                format: "bdf".into(),
+            },
+            &test_context_with_threads(&temp, 1),
+        )
+        .expect_err("source past the limit");
+    assert!(
+        error
+            .to_string()
+            .contains("BSDIFF40 source exceeds maximum supported size of 2147483647 byte(s)"),
+        "unexpected error: {error}"
+    );
 }
