@@ -9,7 +9,7 @@ use std::{
 
 use rom_weaver_core::{
     CancellationToken, NoopProgressSink, OperationContext, OperationReport, PatchApplyRequest,
-    PatchChecksumValidation, PatchCreateRequest, PatchHandler, ThreadBudget,
+    PatchChecksumValidation, PatchCreateRequest, PatchHandler, ProgressSink, ThreadBudget,
 };
 
 static NEXT_TEST_DIR_ID: AtomicU64 = AtomicU64::new(0);
@@ -50,6 +50,20 @@ impl Drop for TestDir {
 
 pub(crate) fn test_context_with_threads(temp: &TestDir, threads: usize) -> OperationContext {
     test_context_with_threads_named(temp, threads, "temp")
+}
+
+/// A context with a private temp root under the system temp dir that reports progress to `sink`.
+pub(crate) fn test_context_with_sink(
+    threads: usize,
+    sink: Arc<dyn ProgressSink>,
+) -> OperationContext {
+    OperationContext::new_with_private_temp_root(
+        ThreadBudget::Fixed(threads),
+        &env::temp_dir(),
+        "rom-weaver-patches-tests-context",
+        sink,
+        CancellationToken::new(),
+    )
 }
 
 /// The normalized `details.patch.endpoints` array of a parse/describe report.

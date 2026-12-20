@@ -9,8 +9,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use crate::test_support::{finishes_within_deadline, test_context_with_sink};
 use oxidelta::compress::secondary::SecondaryCompression;
-use rom_weaver_core::{CancellationToken, NoopProgressSink, PatchChecksumValidation, ThreadBudget};
+use rom_weaver_core::{NoopProgressSink, PatchChecksumValidation, ThreadBudget};
 
 static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -1366,14 +1367,8 @@ fn create_xdelta_patch_mode_none_disables_secondary_candidates() {
     fs::write(&modified_path, &expected).expect("write modified");
 
     let sink = Arc::new(rom_weaver_core::RecordingProgressSink::default());
-    let context = OperationContext::new_with_private_temp_root(
-        ThreadBudget::Fixed(8),
-        &std::env::temp_dir(),
-        "rom-weaver-vcdiff-tests-context",
-        sink.clone(),
-        CancellationToken::new(),
-    )
-    .with_xdelta_secondary_mode(rom_weaver_core::XdeltaSecondaryMode::None);
+    let context = test_context_with_sink(8, sink.clone())
+        .with_xdelta_secondary_mode(rom_weaver_core::XdeltaSecondaryMode::None);
     let handler = VcdiffPatchHandler::new(&crate::xdelta::XDELTA);
     let report = handler
         .create(
@@ -2613,13 +2608,7 @@ fn test_context() -> OperationContext {
 }
 
 fn test_context_with_threads(threads: usize) -> OperationContext {
-    OperationContext::new_with_private_temp_root(
-        ThreadBudget::Fixed(threads),
-        &std::env::temp_dir(),
-        "rom-weaver-vcdiff-tests-context",
-        Arc::new(NoopProgressSink),
-        CancellationToken::new(),
-    )
+    test_context_with_sink(threads, Arc::new(NoopProgressSink))
 }
 
 fn fixture_path(name: &str) -> PathBuf {
@@ -4472,13 +4461,7 @@ fn native_compress_options_follow_the_descriptor() {
 #[test]
 fn create_progress_events_describe_a_running_patch_create() {
     let sink = Arc::new(rom_weaver_core::RecordingProgressSink::default());
-    let context = OperationContext::new_with_private_temp_root(
-        ThreadBudget::Fixed(1),
-        &std::env::temp_dir(),
-        "rom-weaver-vcdiff-tests-context",
-        sink.clone(),
-        CancellationToken::new(),
-    );
+    let context = test_context_with_sink(1, sink.clone());
 
     CreateProgress::new(&context, "xdelta").emit_overall(50.0);
 
@@ -4491,4 +4474,1070 @@ fn create_progress_events_describe_a_running_patch_create() {
     assert_eq!(event.stage, "create");
     assert_eq!(event.label, "creating xdelta patch");
     assert_eq!(event.status, rom_weaver_core::OperationStatus::Running);
+}
+
+fn recording_context(
+    threads: usize,
+) -> (
+    OperationContext,
+    Arc<rom_weaver_core::RecordingProgressSink>,
+) {
+    let sink = Arc::new(rom_weaver_core::RecordingProgressSink::default());
+    let context = test_context_with_sink(threads, sink.clone());
+    (context, sink)
+}
+
+fn create_percents(
+    descriptor: &'static FormatDescriptor,
+    context: &OperationContext,
+    sink: &rom_weaver_core::RecordingProgressSink,
+    (source, target): (&[u8], &[u8]),
+) -> Vec<f32> {
+    let temp = create_temp_dir();
+    let input_path = temp.join("input.bin");
+    let modified_path = temp.join("modified.bin");
+    fs::write(&input_path, source).expect("write input");
+    fs::write(&modified_path, target).expect("write modified");
+    VcdiffPatchHandler::new(descriptor)
+        .create(
+            &PatchCreateRequest {
+                original: input_path,
+                modified: modified_path,
+                output: temp.join("update.patch"),
+                format: descriptor.name.into(),
+            },
+            context,
+        )
+        .expect("create patch");
+    sink.snapshot()
+        .iter()
+        .filter(|event| event.command == "patch-create")
+        .filter_map(|event| event.percent)
+        .collect()
+}
+
+#[test]
+fn parse_label_lists_checksums_only_when_declared() {
+    let input = b"abcabcabcabc";
+    let expected = b"abcabcZZabcabc";
+    let window = |checksum: Option<u32>| TestWindow {
+        win_indicator: if checksum.is_some() {
+            WIN_SOURCE | WIN_CHECKSUM
+        } else {
+            WIN_SOURCE
+        },
+        source_segment_size: Some(input.len() as u64),
+        source_segment_position: Some(0),
+        target_window_size: expected.len() as u64,
+        checksum,
+        data: b"ZZ".to_vec(),
+        inst: vec![22, 3, 22],
+        addr: encode_all_varints(&[0, 6]),
+    };
+    let temp = create_temp_dir();
+    let plain_path = temp.join("plain.vcdiff");
+    let checked_path = temp.join("checked.xdelta");
+    fs::write(
+        &plain_path,
+        build_patch(TestPatch {
+            windows: vec![window(None)],
+            ..Default::default()
+        }),
+    )
+    .expect("write plain patch");
+    fs::write(
+        &checked_path,
+        build_patch(TestPatch {
+            header_flags: HDR_APP_HEADER,
+            app_header: b"xdelta-test".to_vec(),
+            windows: vec![window(Some(adler32(expected)))],
+            ..Default::default()
+        }),
+    )
+    .expect("write checked patch");
+
+    let plain = VcdiffPatchHandler::new(&crate::xdelta::VCDIFF)
+        .parse(&plain_path, &test_context())
+        .expect("parse plain");
+    assert_eq!(plain.label, "parsed VCDIFF patch with 1 window(s)");
+    let checked = VcdiffPatchHandler::new(&crate::xdelta::XDELTA)
+        .parse(&checked_path, &test_context())
+        .expect("parse checked");
+    assert_eq!(
+        checked.label,
+        "parsed xdelta patch with 1 window(s); 1 window checksum(s) declared; application header declared"
+    );
+}
+
+#[test]
+fn vcdiff_create_reports_one_progress_band_up_to_the_finalize_percent() {
+    // Plain VCDIFF runs no secondary recode, so the diff owns the whole bar.
+    let (context, sink) = recording_context(1);
+    let percents = create_percents(
+        &crate::xdelta::VCDIFF,
+        &context,
+        &sink,
+        (b"hello old world", b"hello new world"),
+    );
+    assert_eq!(percents, vec![CREATE_FINALIZE_PERCENT as f32]);
+}
+
+#[test]
+fn xdelta_create_with_two_secondary_candidates_reports_the_diff_and_recode_bands() {
+    let (source, target) = generated_secondary_source_and_target();
+    let (context, sink) = recording_context(1);
+    let context = context.with_xdelta_secondary_mode(rom_weaver_core::XdeltaSecondaryMode::Auto);
+    let percents = create_percents(&crate::xdelta::XDELTA, &context, &sink, (&source, &target));
+    assert_eq!(
+        percents,
+        vec![
+            CREATE_ENCODE_BAND_END as f32,
+            CREATE_SECONDARY_RECODE_BAND_END as f32,
+            CREATE_FINALIZE_PERCENT as f32,
+        ]
+    );
+}
+
+#[test]
+fn xdelta_create_with_one_secondary_candidate_reports_progress_for_each_window() {
+    // Two windows (8 MiB, then the rest): the first covers 8 / 9.03 of the 35-percent diff band,
+    // and the single LZMA candidate then reports each window in turn.
+    let (source, target) = generated_large_streaming_source_and_target();
+    let (context, sink) = recording_context(1);
+    let context = context.with_xdelta_secondary_mode(rom_weaver_core::XdeltaSecondaryMode::Lzma);
+    let percents = create_percents(&crate::xdelta::XDELTA, &context, &sink, (&source, &target));
+    assert_eq!(percents, vec![31.0, 35.0, 65.0, 95.0, 98.0]);
+}
+
+/// A window whose three sections sit back to back, each filled from `sections`, plus the
+/// patch bytes holding them.
+fn window_over_sections(delta_indicator: u8, sections: [&[u8]; 3]) -> (WindowIndex, Vec<u8>) {
+    let mut window = empty_window_index();
+    window.delta_indicator = delta_indicator;
+    let mut bytes = Vec::new();
+    for (start, len, section) in [
+        (&mut window.data_start, &mut window.data_len, sections[0]),
+        (&mut window.inst_start, &mut window.inst_len, sections[1]),
+        (&mut window.addr_start, &mut window.addr_len, sections[2]),
+    ] {
+        *start = bytes.len() as u64;
+        *len = section.len() as u64;
+        bytes.extend_from_slice(section);
+    }
+    (window, bytes)
+}
+
+#[test]
+fn lzma_section_detection_follows_the_first_compressed_section() {
+    let mut lzma = Vec::new();
+    encode_varint_raw(&mut lzma, 16);
+    lzma.extend_from_slice(XZ_MAGIC_BYTES);
+    let plain: &[u8] = b"plain-section";
+    let temp = create_temp_dir();
+    let uses_lzma = |window, bytes: Vec<u8>| {
+        let path = temp.join("sections.bin");
+        fs::write(&path, bytes).expect("write sections");
+        let parsed = ParsedPatch {
+            secondary_compressor_id: Some(XDELTA_LZMA_SECONDARY_ID),
+            custom_code_table: None,
+            app_header: None,
+            windows: vec![window],
+        };
+        patch_uses_xdelta_lzma_sections(&parsed, &path).expect("detect")
+    };
+
+    // Only the flagged section is compressed; the other two hold bytes that are not LZMA.
+    for (indicator, sections) in [
+        (DELTA_DATA_COMP, [lzma.as_slice(), plain, plain]),
+        (DELTA_INST_COMP, [plain, lzma.as_slice(), plain]),
+        (DELTA_ADDR_COMP, [plain, plain, lzma.as_slice()]),
+    ] {
+        let (window, bytes) = window_over_sections(indicator, sections);
+        assert!(uses_lzma(window, bytes), "indicator {indicator:#04x}");
+    }
+
+    // The same bytes with no compression flag are never read as LZMA.
+    let (window, bytes) = window_over_sections(0, [lzma.as_slice(), lzma.as_slice(), &lzma]);
+    assert!(!uses_lzma(window, bytes));
+}
+
+#[test]
+fn richer_thread_execution_keeps_the_first_on_a_tie() {
+    let narrow_first = ThreadCapability::single_threaded().negotiate(ThreadBudget::Fixed(4));
+    let narrow_second = ThreadCapability::single_threaded().negotiate(ThreadBudget::Fixed(1));
+    let wide = ThreadCapability::parallel(None).negotiate(ThreadBudget::Fixed(4));
+    assert_eq!(
+        narrow_first.effective_threads,
+        narrow_second.effective_threads
+    );
+
+    assert_eq!(
+        richer_thread_execution(narrow_first.clone(), narrow_second.clone()),
+        narrow_first
+    );
+    assert_eq!(
+        richer_thread_execution(narrow_second.clone(), wide.clone()),
+        wide
+    );
+    assert_eq!(richer_thread_execution(wide.clone(), narrow_second), wide);
+}
+
+#[test]
+fn elapsed_ms_measures_the_time_since_the_start() {
+    let start = SystemTime::now() - std::time::Duration::from_secs(5);
+    let elapsed = elapsed_ms(start);
+    assert!((5_000..60_000).contains(&elapsed), "{elapsed}");
+}
+
+#[test]
+fn create_progress_reports_bands_and_the_negotiated_execution() {
+    let (context, sink) = recording_context(1);
+    let progress = CreateProgress::new(&context, "xdelta");
+    let execution = ThreadCapability::parallel(None).negotiate(ThreadBudget::Fixed(3));
+    progress.set_execution(&execution);
+
+    // 1 of 4 through the 10..20 band, then an empty band that counts as complete.
+    progress.emit_band(10.0, 20.0, 1, 4);
+    progress.emit_band(30.0, 40.0, 7, 0);
+    // Completed work beyond the total is clamped to the end of the band.
+    progress.emit_band(50.0, 60.0, 9, 3);
+
+    let events = sink.snapshot();
+    let percents: Vec<_> = events.iter().map(|event| event.percent).collect();
+    assert_eq!(percents, [Some(12.0), Some(40.0), Some(60.0)]);
+    for event in &events {
+        assert_eq!(event.requested_threads, Some(3));
+        assert_eq!(event.effective_threads, Some(3));
+        assert_eq!(event.used_parallelism, Some(true));
+    }
+}
+
+#[test]
+fn candidate_efficiency_requires_saving_more_than_the_minimum() {
+    assert!(xdelta_secondary_candidate_is_efficient(10, 7));
+    assert!(!xdelta_secondary_candidate_is_efficient(10, 8));
+    assert!(!xdelta_secondary_candidate_is_efficient(10, 9));
+    assert!(!xdelta_secondary_candidate_is_efficient(1, 0));
+}
+
+#[test]
+fn fgk_secondary_skips_sections_below_the_minimum_input() {
+    let (below, below_compressed) =
+        maybe_compress_xdelta_fgk_section(&[7u8; XDELTA_SECONDARY_MIN_INPUT - 1]).expect("below");
+    assert_eq!(below.as_ref(), &[7u8; XDELTA_SECONDARY_MIN_INPUT - 1]);
+    assert!(!below_compressed);
+
+    // Ten equal bytes shrink to a length varint plus three coded bytes.
+    let (at_minimum, at_minimum_compressed) =
+        maybe_compress_xdelta_fgk_section(&[7u8; XDELTA_SECONDARY_MIN_INPUT]).expect("minimum");
+    assert!(at_minimum_compressed);
+    assert_eq!(at_minimum.len(), 4);
+    assert_eq!(at_minimum[0], XDELTA_SECONDARY_MIN_INPUT as u8);
+}
+
+#[test]
+fn varint_len_counts_base128_groups() {
+    let lengths =
+        finishes_within_deadline(|| [0u64, 1, 127, 128, 16_383, 16_384, u64::MAX].map(varint_len));
+    assert_eq!(lengths, [1, 1, 1, 2, 2, 3, 10]);
+}
+
+#[test]
+fn read_source_window_clips_to_the_source_end() {
+    let temp = create_temp_dir();
+    let path = temp.join("source.bin");
+    fs::write(&path, b"0123456789").expect("write source");
+    let mut source = File::open(&path).expect("open source");
+
+    assert_eq!(
+        read_source_window(&mut source, 4, 100, 10).expect("tail"),
+        b"456789"
+    );
+    assert_eq!(
+        read_source_window(&mut source, 4, 3, 10).expect("inner"),
+        b"456"
+    );
+    assert!(
+        read_source_window(&mut source, 10, 5, 10)
+            .expect("at end")
+            .is_empty()
+    );
+    assert!(
+        read_source_window(&mut source, 12, 5, 10)
+            .expect("past end")
+            .is_empty()
+    );
+    assert!(
+        read_source_window(&mut source, 2, 0, 10)
+            .expect("empty")
+            .is_empty()
+    );
+}
+
+#[test]
+fn read_next_chunk_returns_the_bytes_read_until_end_of_file() {
+    let temp = create_temp_dir();
+    let path = temp.join("target.bin");
+    fs::write(&path, b"0123456789").expect("write target");
+    let mut reader = BufReader::new(File::open(&path).expect("open target"));
+    let mut buffer = vec![0u8; 4];
+
+    assert_eq!(
+        read_next_chunk(&mut reader, &mut buffer).expect("first"),
+        10
+    );
+    assert_eq!(buffer, b"0123456789");
+    assert_eq!(
+        read_next_chunk(&mut reader, &mut buffer).expect("second"),
+        0
+    );
+    assert!(buffer.is_empty());
+}
+
+#[test]
+fn native_window_copies_from_an_indexed_source() {
+    let source: Vec<u8> = (0..64u8)
+        .map(|byte| byte.wrapping_mul(37).wrapping_add(11))
+        .collect();
+    let options = create_native_compress_options(&crate::xdelta::VCDIFF, false);
+
+    let window = build_native_window(&source, 0, &source, &options).expect("window");
+
+    // win_indicator VCD_SOURCE, source size 64 at offset 0, delta length 8, target size 64,
+    // delta indicator 0, data/inst/addr lengths 0/2/1, then COPY size 64 from address 0.
+    assert_eq!(
+        window,
+        [
+            0x01, 0x40, 0x00, 0x08, 0x40, 0x00, 0x00, 0x02, 0x01, 0x13, 0x40, 0x00
+        ]
+    );
+}
+
+#[test]
+fn sequential_native_encoding_ends_at_the_end_of_the_target() {
+    let output = finishes_within_deadline(|| {
+        let temp = create_temp_dir();
+        let source_path = temp.join("source.bin");
+        let target_path = temp.join("target.bin");
+        let output_path = temp.join("patch.vcdiff");
+        fs::write(&source_path, b"").expect("write source");
+        fs::write(&target_path, b"").expect("write target");
+        encode_patch_with_native_streaming(
+            &source_path,
+            &target_path,
+            &output_path,
+            create_native_compress_options(&crate::xdelta::VCDIFF, false),
+        )
+        .expect("encode");
+        fs::read(output_path).expect("read patch")
+    });
+    assert_eq!(
+        output,
+        [
+            0xD6, 0xC3, 0xC4, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00
+        ]
+    );
+}
+
+#[test]
+fn native_window_header_sets_the_source_target_and_checksum_flags() {
+    let mut window = empty_window_index();
+    window.source_kind = Some(WindowSourceKind::Source);
+    window.checksum = Some(7);
+    assert_eq!(
+        build_native_window_header(&window, 9).win_ind,
+        VCD_SOURCE | VCD_ADLER32
+    );
+
+    window.source_kind = Some(WindowSourceKind::Target);
+    window.checksum = None;
+    assert_eq!(build_native_window_header(&window, 9).win_ind, VCD_TARGET);
+
+    window.source_kind = None;
+    assert_eq!(build_native_window_header(&window, 9).win_ind, 0);
+}
+
+#[test]
+fn optional_byte_reads_report_end_of_input_but_not_other_errors() {
+    struct Failing(std::io::ErrorKind);
+    impl Read for Failing {
+        fn read(&mut self, _buffer: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::from(self.0))
+        }
+    }
+
+    assert_eq!(
+        read_optional_u8(&mut Cursor::new(vec![9u8])).expect("byte"),
+        Some(9)
+    );
+    assert_eq!(
+        read_optional_u8(&mut Cursor::new(Vec::new())).expect("eof"),
+        None
+    );
+    let error = read_optional_u8(&mut Failing(std::io::ErrorKind::PermissionDenied))
+        .expect_err("a non-EOF error is not an end of input");
+    assert!(matches!(error, RomWeaverError::Io(_)), "{error}");
+}
+
+#[test]
+fn read_varint_counts_the_bytes_it_consumed() {
+    // 0x81 0x00 is (1 << 7) | 0, two bytes; the trailing byte is not consumed.
+    let mut reader = Cursor::new(vec![0x81, 0x00, 0x05]);
+    assert_eq!(read_varint(&mut reader).expect("varint"), (128, 2));
+    assert_eq!(read_varint(&mut reader).expect("next varint"), (5, 1));
+}
+
+/// Reference total of a Huffman code: the sum of every merged weight, which is the same for
+/// every tie-break.
+fn optimal_huffman_bits(frequencies: &[u32]) -> usize {
+    let mut weights: Vec<usize> = frequencies
+        .iter()
+        .filter(|frequency| **frequency != 0)
+        .map(|frequency| *frequency as usize)
+        .collect();
+    let mut total = 0;
+    while weights.len() > 1 {
+        weights.sort_unstable();
+        let merged = weights[0] + weights[1];
+        total += merged;
+        weights.drain(..2);
+        weights.push(merged);
+    }
+    total
+}
+
+#[test]
+fn djw_prefix_lengths_break_ties_toward_the_shallower_node() {
+    // Weights 1,1,2,2: merging the two leaves of weight 2 before the depth-1 node of weight 2
+    // keeps the tree balanced.
+    assert_eq!(
+        finishes_within_deadline(|| djw_build_prefix_lengths(&[1, 1, 2, 2], 15).expect("lengths")),
+        (vec![2, 2, 2, 2], 12)
+    );
+    assert_eq!(
+        finishes_within_deadline(|| djw_build_prefix_lengths(&[5, 1, 1, 2], 15).expect("lengths")),
+        (vec![1, 3, 3, 2], 15)
+    );
+}
+
+#[test]
+fn djw_prefix_lengths_halve_frequencies_until_the_limit_holds() {
+    // Unlimited lengths are 5,5,4,3,2,1; the third halving round (f / 2 + 1, applied to the
+    // already halved weights) is the first to fit in three bits.
+    assert_eq!(
+        finishes_within_deadline(
+            || djw_build_prefix_lengths(&[1, 1, 2, 4, 8, 16], 3).expect("lengths")
+        ),
+        (vec![3, 3, 3, 3, 2, 2], 34)
+    );
+}
+
+#[test]
+fn djw_prefix_lengths_give_a_lone_symbol_a_partner() {
+    // The partner is the first symbol, or the last one when the first is the lone symbol.
+    assert_eq!(
+        finishes_within_deadline(|| djw_build_prefix_lengths(&[0, 0, 7, 0], 15).expect("lone")),
+        (vec![1, 0, 1, 0], 8)
+    );
+    assert_eq!(
+        finishes_within_deadline(
+            || djw_build_prefix_lengths(&[3, 0, 0, 0], 15).expect("lone first")
+        ),
+        (vec![1, 0, 0, 1], 4)
+    );
+    assert!(djw_build_prefix_lengths(&[0, 0], 15).is_err());
+}
+
+#[test]
+fn djw_prefix_lengths_are_optimal_complete_prefix_codes() {
+    let mut seed = 0x2468_ace1u32;
+    let mut next = || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        seed >> 8
+    };
+    for round in 0..40 {
+        let size = 2 + (next() % 38) as usize;
+        let frequencies: Vec<u32> = (0..size)
+            .map(|_| {
+                if next() % 4 == 0 {
+                    0
+                } else {
+                    1 + next() % 1_000
+                }
+            })
+            .collect();
+        if frequencies
+            .iter()
+            .filter(|frequency| **frequency != 0)
+            .count()
+            < 2
+        {
+            continue;
+        }
+        let (lengths, total_bits) = finishes_within_deadline({
+            let frequencies = frequencies.clone();
+            move || djw_build_prefix_lengths(&frequencies, 20).expect("lengths")
+        });
+
+        assert_eq!(
+            total_bits,
+            optimal_huffman_bits(&frequencies),
+            "round {round}"
+        );
+        let coded: usize = lengths
+            .iter()
+            .zip(&frequencies)
+            .map(|(length, frequency)| usize::from(*length) * *frequency as usize)
+            .sum();
+        assert_eq!(coded, total_bits, "round {round}");
+        let kraft: usize = lengths
+            .iter()
+            .filter(|length| **length != 0)
+            .map(|length| 1usize << (20 - usize::from(*length)))
+            .sum();
+        assert_eq!(kraft, 1 << 20, "round {round}: code must be complete");
+        for (length, frequency) in lengths.iter().zip(&frequencies) {
+            assert_eq!(*length == 0, *frequency == 0, "round {round}");
+        }
+    }
+}
+
+#[test]
+fn djw_codes_follow_canonical_order_within_the_length_limit() {
+    // Length 1: symbol 1 gets 0; length 2: symbol 0 gets 0b10; length 3: symbols 2, 3 get 0b110, 0b111.
+    assert_eq!(
+        djw_build_codes_from_lengths(&[2, 1, 3, 3], 4).expect("codes"),
+        [0b10, 0b0, 0b110, 0b111]
+    );
+    // A length equal to the limit is allowed; one above it is not.
+    assert!(djw_build_codes_from_lengths(&[1, 3, 3, 2], 3).is_ok());
+    assert!(
+        djw_build_codes_from_lengths(&[1, 4, 4, 2], 3)
+            .expect_err("over the limit")
+            .to_string()
+            .contains("exceeded configured maximum")
+    );
+    assert!(
+        djw_build_codes_from_lengths(&[0, 0], 3)
+            .expect_err("no symbols")
+            .to_string()
+            .contains("no symbols")
+    );
+}
+
+#[test]
+fn djw_mtf_encoding_accepts_the_last_symbol_of_the_declared_range() {
+    // Symbol 1 sits at MTF position 1, so it encodes as 2; two symbols leave room up to 2.
+    let mut prefix = DjwPrefix::new(vec![1]);
+    let mut frequencies = [0u32; 4];
+    djw_compute_mtf_1_2(&mut prefix, &mut [0, 1], &mut frequencies, 1).expect("in range");
+    assert_eq!(prefix.mcount, 1);
+    assert_eq!(prefix.mtfsym[0], 2);
+    assert_eq!(frequencies, [0, 0, 1, 0]);
+
+    let mut too_far = DjwPrefix::new(vec![1]);
+    let error = djw_compute_mtf_1_2(&mut too_far, &mut [0, 5, 1], &mut frequencies, 1)
+        .expect_err("position 2 encodes as 3, past the declared range");
+    assert!(
+        error.to_string().contains("exceeded expected range"),
+        "{error}"
+    );
+}
+
+#[test]
+fn djw_group_boundaries_select_the_documented_group_counts() {
+    for (kind, cases) in [
+        (
+            DjwSectionKind::Data,
+            vec![
+                (999, (1, 0)),
+                (1_000, (2, 10)),
+                (3_999, (2, 10)),
+                (4_000, (3, 10)),
+                (6_999, (3, 10)),
+                (7_000, (4, 10)),
+                (9_999, (4, 10)),
+                (10_000, (5, 10)),
+                (24_999, (5, 10)),
+                (25_000, (7, 20)),
+                (49_999, (7, 20)),
+                (50_000, (8, 30)),
+                (99_999, (8, 30)),
+                (100_000, (8, 70)),
+            ],
+        ),
+        (
+            DjwSectionKind::Inst,
+            vec![
+                (6_999, (1, 0)),
+                (7_000, (2, 50)),
+                (9_999, (2, 50)),
+                (10_000, (3, 50)),
+                (24_999, (3, 50)),
+                (25_000, (6, 40)),
+                (49_999, (6, 40)),
+                (50_000, (8, 40)),
+            ],
+        ),
+        (
+            DjwSectionKind::Addr,
+            vec![
+                (8_999, (1, 0)),
+                (9_000, (2, 130)),
+                (24_999, (2, 130)),
+                (25_000, (3, 130)),
+                (49_999, (3, 130)),
+                (50_000, (5, 130)),
+                (99_999, (5, 130)),
+                (100_000, (7, 130)),
+            ],
+        ),
+    ] {
+        for (size, expected) in cases {
+            assert_eq!(
+                djw_select_groups_and_sector_size(size, kind).expect("selection"),
+                expected,
+                "size {size}"
+            );
+        }
+    }
+}
+
+#[test]
+fn djw_seed_frequencies_split_the_alphabet_evenly_across_groups() {
+    let seeded = djw_seed_group_frequencies(3);
+    // 256 symbols over 3 groups: [0, 85), [85, 170) and [170, 256).
+    for (group, (first, last)) in [(0usize, 84usize), (85, 169), (170, 255)]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(seeded[group][first], 8, "group {group} first");
+        assert_eq!(seeded[group][last], 8, "group {group} last");
+        assert_eq!(
+            seeded[group].iter().filter(|value| **value == 8).count(),
+            last - first + 1,
+            "group {group}"
+        );
+    }
+    assert_eq!(seeded[0][85], 0);
+    assert_eq!(seeded[1][84], 0);
+    assert_eq!(seeded[1][170], 0);
+    assert_eq!(seeded[2][169], 0);
+    assert!(
+        seeded
+            .iter()
+            .flatten()
+            .all(|value| *value == 0 || *value == 8)
+    );
+
+    let halves = djw_seed_group_frequencies(2);
+    assert_eq!(halves[0][127], 8);
+    assert_eq!(halves[0][128], 0);
+    assert_eq!(halves[1][128], 8);
+}
+
+#[test]
+fn djw_smoothing_gives_used_symbols_a_minimum_weight() {
+    let mut real = [0u32; DJW_ALPHABET_SIZE];
+    real[5] = 3;
+    real[9] = 4;
+    let mut groups = vec![[0u32; DJW_ALPHABET_SIZE]; 2];
+    groups[0][9] = 20;
+    groups[1][6] = 4;
+
+    djw_smooth_group_frequencies(&mut groups, &real);
+
+    for group in &groups {
+        assert_eq!(group[5], 1, "unused-by-group symbol that the section uses");
+    }
+    assert_eq!(groups[0][9], 20, "an existing weight is kept");
+    assert_eq!(groups[1][9], 1);
+    assert_eq!(
+        groups[0][6], 0,
+        "a symbol the section never uses stays at zero"
+    );
+    assert_eq!(groups[1][6], 4);
+    assert_eq!(groups[0][7], 0);
+}
+
+#[test]
+fn djw_group_code_tables_cover_symbols_the_section_uses() {
+    let mut real = [0u32; DJW_ALPHABET_SIZE];
+    real[b'A' as usize] = 5;
+    real[b'B' as usize] = 2;
+    real[b'D' as usize] = 100;
+    let mut group = [0u32; DJW_ALPHABET_SIZE];
+    group[b'A' as usize] = 5;
+    group[b'D' as usize] = 100;
+
+    let (lengths, codes) = djw_build_group_code_tables(&[group], &real).expect("tables");
+
+    // B is added with weight 1: it pairs with A under D, which keeps its full weight.
+    assert_eq!(lengths[0][b'D' as usize], 1);
+    assert_eq!(lengths[0][b'A' as usize], 2);
+    assert_eq!(lengths[0][b'B' as usize], 2);
+    assert_eq!(lengths[0].iter().filter(|length| **length != 0).count(), 3);
+    assert_eq!(codes[0][b'D' as usize], 0);
+}
+
+#[test]
+fn djw_sector_choice_prefers_the_first_valid_group_on_ties() {
+    let mut a_and_b = vec![0u8; DJW_ALPHABET_SIZE];
+    a_and_b[b'a' as usize] = 1;
+    a_and_b[b'b' as usize] = 1;
+    let mut only_a = vec![0u8; DJW_ALPHABET_SIZE];
+    only_a[b'a' as usize] = 1;
+
+    let mut selected = [9u8; 1];
+    djw_choose_best_sector_groups(b"ab", 2, &[a_and_b.clone(), a_and_b.clone()], &mut selected)
+        .expect("equal costs");
+    assert_eq!(selected, [0]);
+
+    // The first group has no code for 'b', so the second wins even though it costs more.
+    djw_choose_best_sector_groups(b"ab", 2, &[only_a, a_and_b], &mut selected)
+        .expect("one invalid group");
+    assert_eq!(selected, [1]);
+}
+
+#[test]
+fn djw_compress_uses_several_groups_for_sections_over_the_threshold() {
+    // 1,000 bytes is the first Data size that selects two groups; 999 stays at one.
+    let section: Vec<u8> = (0..1_000u32)
+        .map(|index| {
+            if index < 500 {
+                (index % 7) as u8
+            } else {
+                200 + (index % 5) as u8
+            }
+        })
+        .collect();
+    for (len, expected_groups) in [(1_000usize, 2usize), (999, 1)] {
+        let (compressed, decoded) = finishes_within_deadline({
+            let section = section[..len].to_vec();
+            move || {
+                let compressed =
+                    xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress");
+                let decoded = decode_djw_secondary(&compressed, section.len()).expect("decode");
+                (compressed, decoded)
+            }
+        });
+        let mut state = DjwBitState::decode_init();
+        let mut position = 0;
+        let groups = decode_djw_bits(&mut state, &compressed, &mut position, DJW_GROUP_BITS)
+            .expect("group bits")
+            + 1;
+        assert_eq!(groups, expected_groups, "length {len}");
+        assert_eq!(decoded, &section[..len]);
+    }
+}
+
+#[test]
+fn djw_round_trips_finish_for_every_frequency_shape() {
+    let fibonacci_weights = {
+        let (mut previous, mut current) = (1usize, 1usize);
+        let mut section = Vec::new();
+        for symbol in 0..22u8 {
+            section.extend(std::iter::repeat_n(symbol, previous));
+            (previous, current) = (current, previous + current);
+        }
+        section
+    };
+    let sections: Vec<Vec<u8>> = vec![
+        vec![7u8; 40],
+        b"abababababababab".to_vec(),
+        b"abracadabra abracadabra".to_vec(),
+        (0..=255u8).cycle().take(2_000).collect(),
+        fibonacci_weights,
+    ];
+    for section in sections {
+        let round_tripped = finishes_within_deadline({
+            let section = section.clone();
+            move || {
+                let compressed =
+                    xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress");
+                decode_djw_secondary(&compressed, section.len()).expect("decode")
+            }
+        });
+        assert_eq!(round_tripped, section);
+    }
+}
+
+#[test]
+fn djw_decoder_bounds_the_declared_output_by_the_packed_input() {
+    // Two packed bytes can yield at most 16 symbols: 16 passes the bound check, 17 does not.
+    let at_bound = decode_djw_secondary(&[0, 0], 16).expect_err("zero bits are not a stream");
+    assert!(!at_bound.to_string().contains("packed byte"), "{at_bound}");
+    let over = decode_djw_secondary(&[0, 0], 17).expect_err("over the bound");
+    assert!(over.to_string().contains("at most 16"), "{over}");
+}
+
+#[test]
+fn djw_code_length_table_accepts_the_largest_declared_count() {
+    // 4 bits of 15 declare 22 code lengths, the whole table; each length is 4 bits.
+    let mut writer = DjwBitWriter::new();
+    writer.write_bits(DJW_EXTRA_CODE_BITS, 15).expect("count");
+    for index in 0..DJW_TOTAL_CODES {
+        writer
+            .write_bits(DJW_CLCLEN_BITS, if index < 2 { 1 } else { 0 })
+            .expect("length");
+    }
+    let bytes = writer.finish();
+
+    let mut state = DjwBitState::decode_init();
+    let mut position = 0;
+    let mut mtf = [0u8; DJW_TOTAL_CODES];
+    decode_djw_clclen_table(&mut state, &bytes, &mut position, &mut mtf)
+        .expect("22 code lengths fit the table");
+    assert_eq!(position, bytes.len());
+}
+
+#[test]
+fn fgk_compress_reproduces_the_reference_fixture_sections() {
+    // The fixture comes from xdelta3 itself, so these payloads are the reference encoding.
+    let bytes = fs::read(fixture_path("secondary-fgk-legacy.xdelta")).expect("read fixture");
+    let parsed = parse_patch(&mut Cursor::new(&bytes)).expect("parse fixture");
+    assert_eq!(parsed.windows.len(), 1);
+    let window = &parsed.windows[0];
+    let mut compared = 0;
+    for (flag, start, len) in [
+        (DELTA_DATA_COMP, window.data_start, window.data_len),
+        (DELTA_INST_COMP, window.inst_start, window.inst_len),
+        (DELTA_ADDR_COMP, window.addr_start, window.addr_len),
+    ] {
+        assert_ne!(
+            window.delta_indicator & flag,
+            0,
+            "fixture section is compressed"
+        );
+        let section = bytes[start as usize..(start + len) as usize].to_vec();
+        let (plain_size, prefix_len) = decode_varint_raw(&section).expect("size prefix");
+        let (recompressed, plain) = finishes_within_deadline({
+            let section = section.clone();
+            move || {
+                let plain = decode_xdelta_fgk_section_if_flag(&section, true).expect("decode");
+                (xdelta_fgk_compress(&plain).expect("compress"), plain)
+            }
+        });
+        assert_eq!(plain.len() as u64, plain_size);
+        assert_eq!(recompressed, section[prefix_len..]);
+        compared += 1;
+    }
+    assert_eq!(compared, 3);
+}
+
+#[test]
+fn fgk_section_decoding_only_touches_flagged_sections() {
+    let bytes = fs::read(fixture_path("secondary-fgk-legacy.xdelta")).expect("read fixture");
+    let parsed = parse_patch(&mut Cursor::new(&bytes)).expect("parse fixture");
+    let window = &parsed.windows[0];
+    let section = |start: u64, len: u64| bytes[start as usize..(start + len) as usize].to_vec();
+    let data = section(window.data_start, window.data_len);
+    let inst = section(window.inst_start, window.inst_len);
+    let addr = section(window.addr_start, window.addr_len);
+    let plain_data = decode_xdelta_fgk_section_if_flag(&data, true).expect("data");
+    let plain_inst = decode_xdelta_fgk_section_if_flag(&inst, true).expect("inst");
+    let plain_addr = decode_xdelta_fgk_section_if_flag(&addr, true).expect("addr");
+
+    // Only the instruction section is flagged: the other two come back untouched.
+    let (data_out, inst_out, addr_out) =
+        try_decode_xdelta_fgk_sections(&data, &inst, &addr, DELTA_INST_COMP).expect("inst only");
+    assert_eq!(
+        (data_out, inst_out, addr_out),
+        (data.clone(), plain_inst, addr.clone())
+    );
+
+    let (data_out, inst_out, addr_out) =
+        try_decode_xdelta_fgk_sections(&data, &inst, &addr, DELTA_DATA_COMP | DELTA_ADDR_COMP)
+            .expect("data and addr");
+    assert_eq!(
+        (data_out, inst_out, addr_out),
+        (plain_data, inst, plain_addr)
+    );
+}
+
+#[test]
+fn lzma_encoder_compresses_from_the_minimum_input_length() {
+    let mut encoders = XdeltaLzmaSectionEncoders::new().expect("encoders");
+    let below = vec![b'x'; XDELTA_SECONDARY_MIN_INPUT - 1];
+    let (kept, compressed) = encoders.encode_data(&below).expect("below minimum");
+    assert_eq!((kept.as_ref(), compressed), (below.as_slice(), false));
+
+    let at_minimum = vec![b'x'; XDELTA_SECONDARY_MIN_INPUT];
+    let (candidate, compressed) = encoders.encode_data(&at_minimum).expect("at minimum");
+    assert!(compressed);
+    let (size, prefix_len) = decode_varint_raw(&candidate).expect("size prefix");
+    assert_eq!(size, XDELTA_SECONDARY_MIN_INPUT as u64);
+    assert!(candidate[prefix_len..].starts_with(XZ_MAGIC_BYTES));
+}
+
+#[test]
+fn lzma_sections_round_trip_when_the_output_spans_several_buffers() {
+    // Incompressible bytes make the encoder emit far more than one 16 KiB output buffer.
+    let mut seed = 0x1357_9bdfu32;
+    let section: Vec<u8> = (0..100_000)
+        .map(|_| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 24) as u8
+        })
+        .collect();
+    let mut encoders = XdeltaLzmaSectionEncoders::new().expect("encoders");
+    let (candidate, compressed) = encoders.encode_data(&section).expect("encode");
+    assert!(compressed);
+    assert!(candidate.len() > 16 * 1024);
+
+    let mut decoder = XdeltaLzmaSectionDecoder::new();
+    let decoded = decode_xdelta_lzma_section_with_state(&candidate, true, &mut decoder, 200_000)
+        .expect("decode");
+    assert_eq!(decoded, section);
+}
+
+#[test]
+fn lzma_decoder_allows_a_section_exactly_at_the_ceiling() {
+    let section = b"abcabcabcabcabcabc".to_vec();
+    let mut encoders = XdeltaLzmaSectionEncoders::new().expect("encoders");
+    let (candidate, _) = encoders.encode_data(&section).expect("encode");
+    let (_, prefix_len) = decode_varint_raw(&candidate).expect("size prefix");
+    let payload = &candidate[prefix_len..];
+
+    let decoded = XdeltaLzmaSectionDecoder::new()
+        .decode(payload, section.len(), section.len())
+        .expect("at the ceiling");
+    assert_eq!(decoded, section);
+    let error = XdeltaLzmaSectionDecoder::new()
+        .decode(payload, section.len(), section.len() - 1)
+        .expect_err("one past the ceiling");
+    assert!(error.to_string().contains("bounds it to 17"), "{error}");
+}
+
+#[test]
+fn lzma_window_sections_decode_only_the_flagged_ones() {
+    let section = b"abcabcabcabcabcabc".to_vec();
+    let mut encoders = XdeltaLzmaSectionEncoders::new().expect("encoders");
+    let (candidate, _) = encoders.encode_data(&section).expect("encode");
+    let raw: &[u8] = b"raw-section-bytes";
+
+    let (data, inst, addr) = XdeltaLzmaSectionDecoders::new()
+        .decode_sections(raw, &candidate, raw, DELTA_INST_COMP, 1_000)
+        .expect("inst only");
+    assert_eq!(
+        (data.as_slice(), inst.as_slice(), addr.as_slice()),
+        (raw, section.as_slice(), raw)
+    );
+}
+
+#[test]
+fn lzma_window_ceiling_is_sixteen_times_the_target_plus_sixty_four_kib() {
+    // A 10-byte target window bounds each section to 16 * 10 + 64 KiB = 65,696 bytes.
+    let decode = |decoded_len: usize| {
+        let section = vec![b'a'; decoded_len];
+        let mut encoders = XdeltaLzmaSectionEncoders::new().expect("encoders");
+        let (candidate, _) = encoders.encode_data(&section).expect("encode");
+        let patch =
+            build_secondary_data_add_patch(XDELTA_LZMA_SECONDARY_ID, 10, candidate.into_owned());
+        let parsed = parse_patch(&mut Cursor::new(&patch)).expect("parse");
+        decode_window_with_xdelta_lzma_sections(
+            &mut Cursor::new(&patch),
+            &parsed.windows[0],
+            &mut XdeltaLzmaSectionDecoders::new(),
+            &[],
+            false,
+        )
+        .expect_err("the data section never matches the window's instructions")
+        .to_string()
+    };
+
+    let over = decode(65_697);
+    assert!(
+        over.contains("65697-byte section but the window bounds it to 65696"),
+        "{over}"
+    );
+    let at_ceiling = decode(65_696);
+    assert!(!at_ceiling.contains("window bounds it"), "{at_ceiling}");
+}
+
+#[test]
+fn lzma_decoder_reports_corrupt_payloads() {
+    let error = XdeltaLzmaSectionDecoder::new()
+        .decode(&[0xFF; 32], 8, 100)
+        .expect_err("not an xz stream");
+    assert!(
+        error
+            .to_string()
+            .contains("xdelta lzma secondary decode failed"),
+        "{error}"
+    );
+}
+
+#[test]
+fn djw_selectors_skip_sectors_whose_earlier_twin_used_group_zero() {
+    // The block repeats every 256 sectors of ten bytes, so the repeated selectors are the ones
+    // the format omits when the selector 256 sectors earlier was group 0.
+    let block: Vec<u8> = (0..2_560u32)
+        .map(|index| match index / 854 {
+            0 => (index % 3) as u8,
+            1 => 100 + (index % 5) as u8,
+            _ => 200 + (index % 7) as u8,
+        })
+        .collect();
+    let section: Vec<u8> = block.iter().copied().cycle().take(7_680).collect();
+
+    let round_tripped = finishes_within_deadline({
+        let section = section.clone();
+        move || {
+            let compressed = xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress");
+            decode_djw_secondary(&compressed, section.len()).expect("decode")
+        }
+    });
+    assert_eq!(round_tripped, section);
+}
+
+#[test]
+fn native_window_finds_a_distant_match_through_the_source_index() {
+    let mut seed = 0x2468_ace1u32;
+    let source: Vec<u8> = (0..100_000)
+        .map(|_| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 24) as u8
+        })
+        .collect();
+    let target = &source[50_000..60_000];
+    let options = create_native_compress_options(&crate::xdelta::VCDIFF, false);
+
+    let window = build_native_window(&source, 0, target, &options).expect("window");
+
+    // One COPY instruction; literal bytes would make the window at least as long as the target.
+    assert!(window.len() < 64, "window is {} bytes", window.len());
+}
+
+#[test]
+fn djw_decoder_applies_an_xdelta3_patch_that_uses_every_byte_value() {
+    // `xdelta3 -e -S djw` output for 6,256 skewed bytes that use all 256 values. The window's
+    // Adler-32 is checked on apply, so a wrong decode fails instead of returning other bytes.
+    let patch = fs::read(fixture_path("secondary-djw-256-symbols.xdelta")).expect("read fixture");
+
+    let output = finishes_within_deadline(move || {
+        crate::xdelta::apply_patch_bytes(b"", &patch).expect("apply xdelta3 djw patch")
+    });
+
+    assert_eq!(output.len(), 6_256);
+    assert_eq!(&output[..256], (0..=255u8).collect::<Vec<u8>>().as_slice());
+    let mut seen = [false; 256];
+    for byte in &output {
+        seen[usize::from(*byte)] = true;
+    }
+    assert!(seen.iter().all(|present| *present));
+}
+
+#[test]
+fn djw_prefix_lengths_resolve_equal_weight_ties_like_xdelta3() {
+    // Three weight-1 symbols tie. xdelta3's heap merges the first two inserted, leaving symbol 2
+    // (the third) at depth 2 beside the weight-3 symbol at depth 1.
+    assert_eq!(
+        finishes_within_deadline(|| djw_build_prefix_lengths(&[1, 1, 1, 3], 15).expect("lengths")),
+        (vec![3, 3, 2, 1], 11)
+    );
+    assert_eq!(
+        finishes_within_deadline(|| djw_build_prefix_lengths(&[2, 2, 2], 15).expect("lengths")),
+        (vec![2, 1, 2], 10)
+    );
 }

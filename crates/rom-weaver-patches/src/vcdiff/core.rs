@@ -2414,3 +2414,54 @@ mod audit_alloc_guard_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod recode_progress_tests {
+    use super::*;
+    use rom_weaver_core::RecordingProgressSink;
+
+    /// `CreateRecodeProgress` fields are private to this module, so the recode band is checked here.
+    #[test]
+    fn recode_reports_each_completed_window_across_its_band() {
+        let temp =
+            std::env::temp_dir().join(format!("rom-weaver-recode-progress-{}", std::process::id()));
+        fs::create_dir_all(&temp).expect("create temp dir");
+        let source_path = temp.join("source.bin");
+        let target_path = temp.join("target.bin");
+        let baseline_path = temp.join("baseline.vcdiff");
+        let recoded_path = temp.join("recoded.xdelta");
+        let source: Vec<u8> = (0..=255u8).collect();
+        let mut target = source.clone();
+        target[100] ^= 0xFF;
+        fs::write(&source_path, &source).expect("write source");
+        fs::write(&target_path, &target).expect("write target");
+        let options = CompressOptions {
+            window_size: 64,
+            ..create_native_compress_options(&XDELTA, false)
+        };
+        encode_patch_native(&source_path, &target_path, &baseline_path, options, None)
+            .expect("encode baseline");
+        let baseline = load_patch_for_xdelta_recode(&baseline_path).expect("load baseline");
+        assert_eq!(baseline.parsed.windows.len(), 4);
+
+        let sink = Arc::new(RecordingProgressSink::default());
+        let context = crate::test_support::test_context_with_sink(1, sink.clone());
+        let progress = CreateProgress::new(&context, "xdelta");
+        recode_loaded_patch_with_xdelta_options(
+            &baseline,
+            &recoded_path,
+            None,
+            Some(b"header"),
+            Some(&CreateRecodeProgress {
+                progress: &progress,
+                band_start: 0.0,
+                band_end: 100.0,
+            }),
+        )
+        .expect("recode");
+
+        let percents: Vec<_> = sink.snapshot().iter().map(|event| event.percent).collect();
+        assert_eq!(percents, [Some(25.0), Some(50.0), Some(75.0), Some(100.0)]);
+        let _ = fs::remove_dir_all(&temp);
+    }
+}
