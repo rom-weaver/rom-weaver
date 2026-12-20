@@ -1891,6 +1891,23 @@ fn read_solid_suffix_stops_after_the_last_byte() {
 }
 
 #[test]
+fn read_solid_suffix_sizes_its_buffer_from_the_range_length_not_the_offsets() {
+    let temp = TestDir::new();
+    let path = temp.child("suffix-far.bin");
+    fs::write(&path, b"abcdef").expect("fixture");
+
+    // A far offset with a tiny range must reserve only the range length. Summing the offsets
+    // instead would request a multi-terabyte buffer and abort the process.
+    assert_eq!(read_solid_suffix(&path, 0, 3).expect("from zero"), b"abc");
+    let start = 1u64 << 40;
+    let error = read_solid_suffix(&path, start, start + 4).expect_err("range is past the end");
+    assert!(
+        matches!(error, RomWeaverError::Io(_)),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
 fn read_solid_suffix_reports_a_file_shorter_than_the_range() {
     let temp = TestDir::new();
     let path = temp.child("suffix-short.bin");
