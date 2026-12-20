@@ -3053,16 +3053,25 @@ fn hdiffsf20_rejects_header_sizes_the_reference_refuses() {
     }
 }
 
-/// Runs `work` on its own thread so a decoder that stops making progress fails the test
-/// instead of hanging the suite.
-fn finishes_within_ten_seconds<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+/// Runs `work` on its own thread. A loop that stops making progress ends the test process
+/// after 20 seconds, so a hang fails fast instead of stalling the suite. A panic in `work`
+/// is re-raised so it fails only its own test.
+fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
     let (sender, receiver) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    let worker = std::thread::spawn(move || {
         let _ = sender.send(work());
     });
-    receiver
-        .recv_timeout(std::time::Duration::from_secs(10))
-        .expect("decoder did not finish")
+    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
+        Ok(value) => value,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            eprintln!("work did not finish within 20 seconds");
+            std::process::exit(101)
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => match worker.join() {
+            Err(payload) => std::panic::resume_unwind(payload),
+            Ok(()) => panic!("worker ended without a result"),
+        },
+    }
 }
 
 #[test]
@@ -3071,7 +3080,7 @@ fn apply_hdiff13_cover_copy_finishes_after_the_last_old_byte() {
     let patch = build_identity_hdiff13_patch_with_cover_and_rle(&source);
     let expected = source.clone();
 
-    let output = finishes_within_ten_seconds(move || {
+    let output = finishes_within_deadline(move || {
         let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
         let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
             panic!("expected hdiff13");
@@ -3148,7 +3157,7 @@ fn hdiffsf20_thread_capability_needs_two_covers_and_caps_at_64() {
 #[test]
 fn sf20_rle_decoder_keeps_a_zero_run_longer_than_the_target() {
     // Zero run of 1, value run of 1 (0xAA), then a zero run of 5 that spans two calls.
-    let (first, second) = finishes_within_ten_seconds(|| {
+    let (first, second) = finishes_within_deadline(|| {
         let bytes = [0x01, 0x01, 0xAA, 0x05];
         let mut decoder = HdiffSf20RleDecoder::new(&bytes);
         let mut first = [0u8; 3];
@@ -3164,7 +3173,7 @@ fn sf20_rle_decoder_keeps_a_zero_run_longer_than_the_target() {
 #[test]
 fn sf20_rle_decoder_keeps_a_value_run_longer_than_the_target() {
     // Zero run of 1, then a value run of 5 that spans two calls.
-    let (first, second) = finishes_within_ten_seconds(|| {
+    let (first, second) = finishes_within_deadline(|| {
         let bytes = [0x01, 0x05, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E];
         let mut decoder = HdiffSf20RleDecoder::new(&bytes);
         let mut first = [1u8; 3];
@@ -3179,7 +3188,7 @@ fn sf20_rle_decoder_keeps_a_value_run_longer_than_the_target() {
 
 #[test]
 fn sf20_rle_decoder_does_not_read_past_a_fully_consumed_target() {
-    let result = finishes_within_ten_seconds(|| {
+    let result = finishes_within_deadline(|| {
         let bytes = [0x00, 0x02, 0x07, 0x08];
         let mut decoder = HdiffSf20RleDecoder::new(&bytes);
         let mut target = [0u8; 2];

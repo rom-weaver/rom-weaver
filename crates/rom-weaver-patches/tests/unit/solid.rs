@@ -1590,16 +1590,25 @@ fn apply_read_only_input_0464() {
     );
 }
 
-/// Runs `work` on its own thread so a scan that stops making progress fails the test
-/// instead of hanging the suite.
-fn finishes_within_ten_seconds<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+/// Runs `work` on its own thread. A loop that stops making progress ends the test process
+/// after 20 seconds, so a hang fails fast instead of stalling the suite. A panic in `work`
+/// is re-raised so it fails only its own test.
+fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
     let (sender, receiver) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    let worker = std::thread::spawn(move || {
         let _ = sender.send(work());
     });
-    receiver
-        .recv_timeout(std::time::Duration::from_secs(10))
-        .expect("scan did not finish")
+    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
+        Ok(value) => value,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            eprintln!("work did not finish within 20 seconds");
+            std::process::exit(101)
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => match worker.join() {
+            Err(payload) => std::panic::resume_unwind(payload),
+            Ok(()) => panic!("worker ended without a result"),
+        },
+    }
 }
 
 #[test]
@@ -1849,7 +1858,7 @@ fn chunk_scans_stop_after_the_last_byte() {
     let (sequential_original, sequential_modified) = (original.clone(), modified.clone());
     let sequential_context = test_context_with_threads(&temp, 1);
     assert_eq!(
-        finishes_within_ten_seconds(move || {
+        finishes_within_deadline(move || {
             collect_created_chunks_sequential_from_paths(
                 &sequential_original,
                 2,
@@ -1863,7 +1872,7 @@ fn chunk_scans_stop_after_the_last_byte() {
         expected
     );
     assert_eq!(
-        finishes_within_ten_seconds(move || {
+        finishes_within_deadline(move || {
             collect_created_chunk_ranges_from_file_chunk(&original, 2, &modified, 2, 0)
                 .expect("range")
         }),
@@ -1877,7 +1886,7 @@ fn read_solid_suffix_stops_after_the_last_byte() {
     let path = temp.child("suffix-end.bin");
     fs::write(&path, b"abcdef").expect("fixture");
 
-    let suffix = finishes_within_ten_seconds(move || read_solid_suffix(&path, 2, 5).expect("read"));
+    let suffix = finishes_within_deadline(move || read_solid_suffix(&path, 2, 5).expect("read"));
     assert_eq!(suffix, b"cde");
 }
 

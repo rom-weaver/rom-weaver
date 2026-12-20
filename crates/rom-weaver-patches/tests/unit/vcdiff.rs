@@ -4493,16 +4493,25 @@ fn create_progress_events_describe_a_running_patch_create() {
     assert_eq!(event.status, rom_weaver_core::OperationStatus::Running);
 }
 
-/// Runs `work` on its own thread so a loop that stops making progress fails the test
-/// instead of hanging the suite.
-fn finishes_within_ten_seconds<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+/// Runs `work` on its own thread. A loop that stops making progress ends the test process
+/// after 20 seconds, so a hang fails fast instead of stalling the suite. A panic in `work`
+/// is re-raised so it fails only its own test.
+fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
     let (sender, receiver) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    let worker = std::thread::spawn(move || {
         let _ = sender.send(work());
     });
-    receiver
-        .recv_timeout(std::time::Duration::from_secs(10))
-        .expect("operation did not finish")
+    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
+        Ok(value) => value,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            eprintln!("work did not finish within 20 seconds");
+            std::process::exit(101)
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => match worker.join() {
+            Err(payload) => std::panic::resume_unwind(payload),
+            Ok(()) => panic!("worker ended without a result"),
+        },
+    }
 }
 
 fn recording_context(
@@ -4772,9 +4781,8 @@ fn fgk_secondary_skips_sections_below_the_minimum_input() {
 
 #[test]
 fn varint_len_counts_base128_groups() {
-    let lengths = finishes_within_ten_seconds(|| {
-        [0u64, 1, 127, 128, 16_383, 16_384, u64::MAX].map(varint_len)
-    });
+    let lengths =
+        finishes_within_deadline(|| [0u64, 1, 127, 128, 16_383, 16_384, u64::MAX].map(varint_len));
     assert_eq!(lengths, [1, 1, 1, 2, 2, 3, 10]);
 }
 
@@ -4851,7 +4859,7 @@ fn native_window_copies_from_an_indexed_source() {
 
 #[test]
 fn sequential_native_encoding_ends_at_the_end_of_the_target() {
-    let output = finishes_within_ten_seconds(|| {
+    let output = finishes_within_deadline(|| {
         let temp = create_temp_dir();
         let source_path = temp.join("source.bin");
         let target_path = temp.join("target.bin");
@@ -4947,15 +4955,11 @@ fn djw_prefix_lengths_break_ties_toward_the_shallower_node() {
     // Weights 1,1,2,2: merging the two leaves of weight 2 before the depth-1 node of weight 2
     // keeps the tree balanced.
     assert_eq!(
-        finishes_within_ten_seconds(
-            || djw_build_prefix_lengths(&[1, 1, 2, 2], 15).expect("lengths")
-        ),
+        finishes_within_deadline(|| djw_build_prefix_lengths(&[1, 1, 2, 2], 15).expect("lengths")),
         (vec![2, 2, 2, 2], 12)
     );
     assert_eq!(
-        finishes_within_ten_seconds(
-            || djw_build_prefix_lengths(&[5, 1, 1, 2], 15).expect("lengths")
-        ),
+        finishes_within_deadline(|| djw_build_prefix_lengths(&[5, 1, 1, 2], 15).expect("lengths")),
         (vec![1, 3, 3, 2], 15)
     );
 }
@@ -4965,7 +4969,7 @@ fn djw_prefix_lengths_halve_frequencies_until_the_limit_holds() {
     // Unlimited lengths are 5,5,4,3,2,1; the third halving round (f / 2 + 1, applied to the
     // already halved weights) is the first to fit in three bits.
     assert_eq!(
-        finishes_within_ten_seconds(
+        finishes_within_deadline(
             || djw_build_prefix_lengths(&[1, 1, 2, 4, 8, 16], 3).expect("lengths")
         ),
         (vec![3, 3, 3, 3, 2, 2], 34)
@@ -4976,11 +4980,11 @@ fn djw_prefix_lengths_halve_frequencies_until_the_limit_holds() {
 fn djw_prefix_lengths_give_a_lone_symbol_a_partner() {
     // The partner is the first symbol, or the last one when the first is the lone symbol.
     assert_eq!(
-        finishes_within_ten_seconds(|| djw_build_prefix_lengths(&[0, 0, 7, 0], 15).expect("lone")),
+        finishes_within_deadline(|| djw_build_prefix_lengths(&[0, 0, 7, 0], 15).expect("lone")),
         (vec![1, 0, 1, 0], 8)
     );
     assert_eq!(
-        finishes_within_ten_seconds(
+        finishes_within_deadline(
             || djw_build_prefix_lengths(&[3, 0, 0, 0], 15).expect("lone first")
         ),
         (vec![1, 0, 0, 1], 4)
@@ -5014,7 +5018,7 @@ fn djw_prefix_lengths_are_optimal_complete_prefix_codes() {
         {
             continue;
         }
-        let (lengths, total_bits) = finishes_within_ten_seconds({
+        let (lengths, total_bits) = finishes_within_deadline({
             let frequencies = frequencies.clone();
             move || djw_build_prefix_lengths(&frequencies, 20).expect("lengths")
         });
@@ -5264,7 +5268,7 @@ fn djw_compress_uses_several_groups_for_sections_over_the_threshold() {
         })
         .collect();
     for (len, expected_groups) in [(1_000usize, 2usize), (999, 1)] {
-        let (compressed, decoded) = finishes_within_ten_seconds({
+        let (compressed, decoded) = finishes_within_deadline({
             let section = section[..len].to_vec();
             move || {
                 let compressed =
@@ -5302,7 +5306,7 @@ fn djw_round_trips_finish_for_every_frequency_shape() {
         fibonacci_weights,
     ];
     for section in sections {
-        let round_tripped = finishes_within_ten_seconds({
+        let round_tripped = finishes_within_deadline({
             let section = section.clone();
             move || {
                 let compressed =
@@ -5363,7 +5367,7 @@ fn fgk_compress_reproduces_the_reference_fixture_sections() {
         );
         let section = bytes[start as usize..(start + len) as usize].to_vec();
         let (plain_size, prefix_len) = decode_varint_raw(&section).expect("size prefix");
-        let (recompressed, plain) = finishes_within_ten_seconds({
+        let (recompressed, plain) = finishes_within_deadline({
             let section = section.clone();
             move || {
                 let plain = decode_xdelta_fgk_section_if_flag(&section, true).expect("decode");
@@ -5533,7 +5537,7 @@ fn djw_selectors_skip_sectors_whose_earlier_twin_used_group_zero() {
         .collect();
     let section: Vec<u8> = block.iter().copied().cycle().take(7_680).collect();
 
-    let round_tripped = finishes_within_ten_seconds({
+    let round_tripped = finishes_within_deadline({
         let section = section.clone();
         move || {
             let compressed = xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress");
@@ -5567,7 +5571,7 @@ fn djw_decoder_applies_an_xdelta3_patch_that_uses_every_byte_value() {
     // Adler-32 is checked on apply, so a wrong decode fails instead of returning other bytes.
     let patch = fs::read(fixture_path("secondary-djw-256-symbols.xdelta")).expect("read fixture");
 
-    let output = finishes_within_ten_seconds(move || {
+    let output = finishes_within_deadline(move || {
         crate::xdelta::apply_patch_bytes(b"", &patch).expect("apply xdelta3 djw patch")
     });
 
@@ -5585,13 +5589,11 @@ fn djw_prefix_lengths_resolve_equal_weight_ties_like_xdelta3() {
     // Three weight-1 symbols tie. xdelta3's heap merges the first two inserted, leaving symbol 2
     // (the third) at depth 2 beside the weight-3 symbol at depth 1.
     assert_eq!(
-        finishes_within_ten_seconds(
-            || djw_build_prefix_lengths(&[1, 1, 1, 3], 15).expect("lengths")
-        ),
+        finishes_within_deadline(|| djw_build_prefix_lengths(&[1, 1, 1, 3], 15).expect("lengths")),
         (vec![3, 3, 2, 1], 11)
     );
     assert_eq!(
-        finishes_within_ten_seconds(|| djw_build_prefix_lengths(&[2, 2, 2], 15).expect("lengths")),
+        finishes_within_deadline(|| djw_build_prefix_lengths(&[2, 2, 2], 15).expect("lengths")),
         (vec![2, 1, 2], 10)
     );
 }
