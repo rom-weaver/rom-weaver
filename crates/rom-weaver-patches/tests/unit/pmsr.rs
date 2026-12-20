@@ -12,9 +12,18 @@ use super::{CREATE_SCAN_CHUNK_BYTES, PmsrPatchHandler, create_pmsr_patch_bytes, 
 use crate::{
     MOD,
     test_support::{
-        RoundTripCase, TestDir, assert_round_trip, report_endpoints, test_context_with_threads,
+        RoundTripCase, TestDir, assert_round_trip, finishes_within_deadline, report_endpoints,
+        test_context_with_threads,
     },
 };
+
+fn streaming_create(
+    original: &Path,
+    modified: &Path,
+) -> rom_weaver_core::Result<super::CreatedPmsrPatch> {
+    let (original, modified) = (original.to_path_buf(), modified.to_path_buf());
+    finishes_within_deadline(move || super::create_pmsr_patch_streaming(&original, &modified))
+}
 
 #[test]
 fn parse_rejects_invalid_header() {
@@ -824,8 +833,7 @@ fn streaming_create_rejects_shrinking_outputs() {
     fs::write(&original_path, b"\x01\x02\x03\x04").expect("fixture");
     fs::write(&modified_path, b"\x01\x02").expect("fixture");
 
-    let error = super::create_pmsr_patch_streaming(&original_path, &modified_path)
-        .expect_err("shrinking output");
+    let error = streaming_create(&original_path, &modified_path).expect_err("shrinking output");
     assert!(
         error
             .to_string()
@@ -841,8 +849,7 @@ fn streaming_create_flushes_a_run_that_reaches_the_end_of_input() {
     fs::write(&original_path, b"\x01\x02\x03").expect("fixture");
     fs::write(&modified_path, b"\x01\xAA\xBB").expect("fixture");
 
-    let created =
-        super::create_pmsr_patch_streaming(&original_path, &modified_path).expect("create");
+    let created = streaming_create(&original_path, &modified_path).expect("create");
     let parsed = parse_pmsr_bytes(&created.bytes).expect("parse created");
     assert_eq!(parsed.records.len(), 1);
     assert_eq!(parsed.records[0].offset, 1);
@@ -857,8 +864,7 @@ fn streaming_create_treats_an_empty_original_as_zero_bytes() {
     fs::write(&original_path, b"").expect("fixture");
     fs::write(&modified_path, b"\x00\x05\x00").expect("fixture");
 
-    let created =
-        super::create_pmsr_patch_streaming(&original_path, &modified_path).expect("create");
+    let created = streaming_create(&original_path, &modified_path).expect("create");
     let parsed = parse_pmsr_bytes(&created.bytes).expect("parse created");
     assert_eq!(parsed.records.len(), 2);
     assert_eq!(parsed.records[0].offset, 1);
@@ -1128,8 +1134,7 @@ fn streaming_create_ignores_stale_buffer_bytes_past_a_short_original() {
     fs::write(&original_path, &original).expect("fixture");
     fs::write(&modified_path, &modified).expect("fixture");
 
-    let created =
-        super::create_pmsr_patch_streaming(&original_path, &modified_path).expect("create");
+    let created = streaming_create(&original_path, &modified_path).expect("create");
     let parsed = parse_pmsr_bytes(&created.bytes).expect("parse created");
     assert_eq!(parsed.records.len(), 1);
     assert_eq!(parsed.records[0].offset, block as u64 + 2);
