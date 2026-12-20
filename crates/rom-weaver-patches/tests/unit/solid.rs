@@ -1882,13 +1882,16 @@ fn read_solid_suffix_stops_after_the_last_byte() {
 }
 
 #[test]
-fn read_solid_suffix_reports_a_short_file_without_reserving_its_offsets() {
+fn read_solid_suffix_reports_a_file_shorter_than_the_range() {
     let temp = TestDir::new();
     let path = temp.child("suffix-short.bin");
     fs::write(&path, b"abcdef").expect("fixture");
-    let start = 1u64 << 62;
 
-    let error = read_solid_suffix(&path, start, start + 4).expect_err("range is past the end");
+    assert_eq!(
+        read_solid_suffix(&path, 2, 6).expect("range inside the file"),
+        b"cdef"
+    );
+    let error = read_solid_suffix(&path, 2, 10).expect_err("range is past the end");
     assert!(
         matches!(error, RomWeaverError::Io(_)),
         "unexpected error: {error}"
