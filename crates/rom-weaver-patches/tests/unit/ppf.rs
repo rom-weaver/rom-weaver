@@ -18,7 +18,10 @@ use super::{
 };
 use crate::{
     PPF, read_original_modified_chunk,
-    test_support::{TestDir, test_context_with_threads},
+    test_support::{
+        TestDir, assert_streaming_and_parallel_round_trips, finishes_within_deadline,
+        test_context_with_threads,
+    },
 };
 
 /// Regression: when the modified file grows past the original, every new byte -- including a
@@ -3001,4 +3004,11 @@ fn create_plans_one_scan_thread_per_four_mebibytes_of_target() {
             "{target_len}"
         );
     }
+}
+
+#[test]
+fn create_round_trips_on_the_streaming_and_the_parallel_scan_paths() {
+    finishes_within_deadline(|| {
+        assert_streaming_and_parallel_round_trips(&PpfPatchHandler::new(&PPF), "PPF", "ppf");
+    });
 }

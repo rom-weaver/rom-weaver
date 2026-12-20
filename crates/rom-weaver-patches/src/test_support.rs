@@ -307,3 +307,50 @@ pub(crate) fn assert_implausible_output_rejected(
     }
     assert!(!output.exists(), "no output may be left behind");
 }
+
+/// Runs `work` on a helper thread and returns its result. A loop that stops advancing would hang
+/// the whole test run, so a missed 20 s deadline ends the test process. A panic in `work`
+/// is re-raised, so an ordinary assertion failure fails only its own test.
+pub(crate) fn finishes_within_deadline<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> T {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
+        Ok(value) => {
+            worker.join().expect("worker finished after sending");
+            value
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            eprintln!("work did not finish within 20 seconds");
+            std::process::exit(101)
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => match worker.join() {
+            Err(panic) => std::panic::resume_unwind(panic),
+            Ok(()) => panic!("worker ended without a result"),
+        },
+    }
+}
+
+/// Round-trips a target a few bytes longer than the 4 MiB scan chunk through `create` with one
+/// thread (streaming scan) and with eight (chunked parallel scan), then applies each patch.
+pub(crate) fn assert_streaming_and_parallel_round_trips(
+    handler: &dyn PatchHandler,
+    format: &str,
+    patch_extension: &str,
+) {
+    const CHUNK: usize = 4 * 1024 * 1024;
+    let source = vec![1u8; CHUNK + 16];
+    let mut target = source.clone();
+    for position in [3, CHUNK - 1, CHUNK, CHUNK + 9] {
+        target[position] = 7;
+    }
+    for threads in [1, 8] {
+        let mut case = RoundTripCase::new(&source, &target, format);
+        case.patch_extension = patch_extension;
+        case.create_threads = threads;
+        assert_round_trip(handler, &case);
+    }
+}
