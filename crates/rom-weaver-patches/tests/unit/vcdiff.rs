@@ -5560,3 +5560,38 @@ fn native_window_finds_a_distant_match_through_the_source_index() {
     // One COPY instruction; literal bytes would make the window at least as long as the target.
     assert!(window.len() < 64, "window is {} bytes", window.len());
 }
+
+#[test]
+fn djw_decoder_applies_an_xdelta3_patch_that_uses_every_byte_value() {
+    // `xdelta3 -e -S djw` output for 6,256 skewed bytes that use all 256 values. The window's
+    // Adler-32 is checked on apply, so a wrong decode fails instead of returning other bytes.
+    let patch = fs::read(fixture_path("secondary-djw-256-symbols.xdelta")).expect("read fixture");
+
+    let output = finishes_within_ten_seconds(move || {
+        crate::xdelta::apply_patch_bytes(b"", &patch).expect("apply xdelta3 djw patch")
+    });
+
+    assert_eq!(output.len(), 6_256);
+    assert_eq!(&output[..256], (0..=255u8).collect::<Vec<u8>>().as_slice());
+    let mut seen = [false; 256];
+    for byte in &output {
+        seen[usize::from(*byte)] = true;
+    }
+    assert!(seen.iter().all(|present| *present));
+}
+
+#[test]
+fn djw_prefix_lengths_resolve_equal_weight_ties_like_xdelta3() {
+    // Three weight-1 symbols tie. xdelta3's heap merges the first two inserted, leaving symbol 2
+    // (the third) at depth 2 beside the weight-3 symbol at depth 1.
+    assert_eq!(
+        finishes_within_ten_seconds(
+            || djw_build_prefix_lengths(&[1, 1, 1, 3], 15).expect("lengths")
+        ),
+        (vec![3, 3, 2, 1], 11)
+    );
+    assert_eq!(
+        finishes_within_ten_seconds(|| djw_build_prefix_lengths(&[2, 2, 2], 15).expect("lengths")),
+        (vec![2, 1, 2], 10)
+    );
+}
