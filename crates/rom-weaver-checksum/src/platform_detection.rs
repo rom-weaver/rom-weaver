@@ -506,4 +506,106 @@ mod tests {
 
         assert!(detect_disc_platform_candidates(&MemoryDisc::with_sectors(32)).is_empty());
     }
+
+    /// Serves sector 16 cut down to `pvd_len` bytes.
+    struct TruncatedPvd {
+        disc: MemoryDisc,
+        pvd_len: usize,
+    }
+
+    impl DiscSectorSource for TruncatedPvd {
+        fn read_sectors(&self, lba: u64, count: u32) -> io::Result<Vec<u8>> {
+            let mut bytes = self.disc.read_sectors(lba, count)?;
+            if lba == PVD_LBA {
+                bytes.truncate(self.pvd_len);
+            }
+            Ok(bytes)
+        }
+    }
+
+    fn psp_disc() -> MemoryDisc {
+        iso_with_root(&[dir_record(b"PSP_GAME", 20, 64)])
+    }
+
+    #[test]
+    fn pvd_must_be_at_least_190_bytes() {
+        let accepted = TruncatedPvd {
+            disc: psp_disc(),
+            pvd_len: 190,
+        };
+        assert_eq!(detect_disc_platform(&accepted), Some(platform::PSP));
+        // 189 bytes still hold the root record fields, so only the length check rejects it.
+        let rejected = TruncatedPvd {
+            disc: psp_disc(),
+            pvd_len: 189,
+        };
+        assert_eq!(detect_disc_platform(&rejected), None);
+    }
+
+    #[test]
+    fn pvd_needs_type_one_and_the_cd001_identifier() {
+        let mut wrong_type = psp_disc();
+        wrong_type.write(PVD_LBA as usize, 0, &[2]);
+        assert_eq!(detect_disc_platform(&wrong_type), None);
+
+        let mut wrong_magic = psp_disc();
+        wrong_magic.write(PVD_LBA as usize, 1, b"CD002");
+        assert_eq!(detect_disc_platform(&wrong_magic), None);
+    }
+
+    #[test]
+    fn root_directory_longer_than_one_sector_is_fully_scanned() {
+        let mut disc = psp_disc();
+        let root = dir_record(&[0x00], 18, 2 * SECTOR_BYTES as u32);
+        disc.write(PVD_LBA as usize, 156, &root);
+        // Sector 18 is empty; the PSP marker sits in the second directory sector.
+        disc.write(18, 0, &[0u8; 64]);
+        disc.write(19, 0, &dir_record(b"PSP_GAME", 20, 64));
+        assert_eq!(detect_disc_platform(&disc), Some(platform::PSP));
+    }
+
+    /// A root sector of 34-byte filler records followed by one 42-byte `record`
+    /// that ends exactly at the sector end.
+    fn disc_with_trailing_record(record: &[u8]) -> MemoryDisc {
+        assert_eq!(record.len(), 42);
+        let mut disc = MemoryDisc::with_sectors(32);
+        let filler = dir_record(&[0x00], 18, SECTOR_BYTES as u32);
+        let start = SECTOR_BYTES - record.len();
+        for index in 0..start / filler.len() {
+            disc.write(18, index * filler.len(), &filler);
+        }
+        disc.write(18, start, record);
+        disc
+    }
+
+    fn directory_names(disc: &MemoryDisc) -> Vec<Vec<u8>> {
+        read_directory(disc, 18, SECTOR_BYTES as u32)
+            .expect("directory")
+            .into_iter()
+            .map(|entry| entry.name)
+            .filter(|name| name != &[0x00])
+            .collect()
+    }
+
+    #[test]
+    fn record_ending_exactly_at_the_buffer_end_is_kept() {
+        let disc = disc_with_trailing_record(&dir_record(b"PSP_GAME", 20, 64));
+        assert_eq!(directory_names(&disc), [b"PSP_GAME".to_vec()]);
+    }
+
+    #[test]
+    fn record_declaring_a_length_past_the_buffer_end_is_dropped() {
+        let mut record = dir_record(b"PSP_GAME", 20, 64);
+        record[0] = 50;
+        let disc = disc_with_trailing_record(&record);
+        assert!(directory_names(&disc).is_empty());
+    }
+
+    #[test]
+    fn record_whose_name_runs_past_the_buffer_end_is_skipped() {
+        let mut record = dir_record(b"PSP_GAME", 20, 64);
+        record[32] = 200;
+        let disc = disc_with_trailing_record(&record);
+        assert!(directory_names(&disc).is_empty());
+    }
 }
