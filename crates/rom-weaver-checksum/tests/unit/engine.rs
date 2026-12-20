@@ -3,9 +3,9 @@ use std::{
     fs::{self, File},
     io::{Cursor, Write},
     path::{Path, PathBuf},
-    sync::Arc,
     sync::atomic::{AtomicU64, Ordering},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::{Arc, mpsc},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use crc32fast::Hasher as Crc32Hasher;
@@ -31,7 +31,7 @@ use super::{
     compute_parallel_crc32, compute_parallel_crc32c, compute_parallel_fanout, compute_sequential,
     compute_sequential_stream, crc16_arc_combine, crc32_parallel_chunk_size, crc32c_append,
     execute_plan, gf2_matrix_square_u16, gf2_matrix_times_u16, map_range, parallel_max_threads,
-    partition_algorithms, plan_checksum, supported_algorithms,
+    partition_algorithms, plan_checksum, supported_algorithms, tuned_chunk_size,
 };
 use crate::{
     ALGORITHM_TABLE, BARE_FILENAME_ALGORITHMS, checksum_hex_len, parallel_hashing_pays_off,
@@ -123,6 +123,18 @@ fn write_patterned_file(path: &Path, len: usize) {
         file.write_all(&pattern[..chunk]).expect("write fixture");
         remaining -= chunk;
     }
+}
+
+/// Mutated loops can spin forever, so run the body on a thread and fail on timeout.
+fn within_deadline(body: impl FnOnce() + Send + 'static) {
+    let (done, finished) = mpsc::channel();
+    std::thread::spawn(move || {
+        body();
+        let _ = done.send(());
+    });
+    finished
+        .recv_timeout(Duration::from_secs(20))
+        .expect("checksum helper hung or panicked");
 }
 
 fn chunk_boundaries(data_len: usize, split_hints: &[u16]) -> Vec<usize> {
@@ -899,6 +911,24 @@ fn crc16_arc_combine_matches_known_concatenation() {
 }
 
 #[test]
+fn crc16_arc_combine_of_every_split_reaches_the_arc_check_value() {
+    // CRC-16/ARC of "123456789" is 0xBB3D.
+    let message = b"123456789";
+    for split in 1..message.len() {
+        let (first, second) = message.split_at(split);
+        let mut state1 = Crc16State::<ARC>::new();
+        state1.update(first);
+        let mut state2 = Crc16State::<ARC>::new();
+        state2.update(second);
+        assert_eq!(
+            crc16_arc_combine(state1.get(), state2.get(), second.len()),
+            0xBB3D,
+            "split at {split}"
+        );
+    }
+}
+
+#[test]
 fn crc16_arc_combine_len2_zero_returns_crc1_unchanged() {
     assert_eq!(crc16_arc_combine(0x1234, 0x5678, 0), 0x1234);
 }
@@ -916,6 +946,35 @@ fn adler32_combine_matches_known_concatenation() {
 }
 
 #[test]
+fn adler32_combine_of_every_split_reaches_the_known_checksum() {
+    // Adler-32 of "Wikipedia" is 0x11E60398.
+    let message = b"Wikipedia";
+    for split in 1..message.len() {
+        let (first, second) = message.split_at(split);
+        assert_eq!(
+            adler32_combine(
+                adler32_checksum(first),
+                adler32_checksum(second),
+                second.len()
+            ),
+            0x11E6_0398,
+            "split at {split}"
+        );
+    }
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn adler32_combine_reduces_a_maximal_length_without_overflow() {
+    // Adler-32 of "ab" is 0x012600c4 and of "cd" is 0x012c00c8; the length
+    // only enters the high half, as (2^64 - 1) mod 65521 times (a1 - 1).
+    assert_eq!(
+        adler32_combine(0x0126_00c4, 0x012c_00c8, usize::MAX),
+        0xac5c_018b
+    );
+}
+
+#[test]
 fn adler32_combine_len2_zero_returns_adler1_unchanged() {
     assert_eq!(adler32_combine(0xdead_beef, 0x1234_5678, 0), 0xdead_beef);
 }
@@ -930,8 +989,26 @@ fn gf2_matrix_square_u16_of_zero_matrix_is_zero() {
 
 #[test]
 fn gf2_matrix_times_u16_of_zero_vector_is_zero() {
-    let mat = [0xffffu16; CRC16_GF2_DIM];
-    assert_eq!(gf2_matrix_times_u16(&mat, 0), 0);
+    within_deadline(|| {
+        let mat = [0xffffu16; CRC16_GF2_DIM];
+        assert_eq!(gf2_matrix_times_u16(&mat, 0), 0);
+    });
+}
+
+#[test]
+fn gf2_matrix_times_u16_xors_the_rows_selected_by_set_bits() {
+    within_deadline(|| {
+        let mut mat = [0u16; CRC16_GF2_DIM];
+        for (index, row) in mat.iter_mut().enumerate() {
+            *row = 0x0101 << (index % 8);
+        }
+        // Bits 0, 2 and 15 select rows 0, 2 and 15.
+        assert_eq!(
+            gf2_matrix_times_u16(&mat, 0b1000_0000_0000_0101),
+            0x0101 ^ 0x0404 ^ 0x8080
+        );
+        assert_eq!(gf2_matrix_times_u16(&mat, 0x0002), 0x0202);
+    });
 }
 
 #[test]
@@ -1635,6 +1712,154 @@ fn map_range_returns_none_for_a_missing_source() {
     let temp = TestDir::new();
     let missing = temp.path().join("absent.bin");
     assert!(map_range(&missing, &whole_file_range(16)).is_none());
+}
+
+#[test]
+fn map_range_serves_exactly_the_eager_limit_and_streams_beyond_it() {
+    let temp = TestDir::new();
+    let source = temp.path().join("eager-limit.bin");
+    File::create(&source)
+        .expect("fixture")
+        .set_len(MAX_EAGER_MAP_RANGE_BYTES + 1)
+        .expect("sparse fixture");
+
+    let at_limit = map_range(&source, &whole_file_range(MAX_EAGER_MAP_RANGE_BYTES))
+        .expect("a range at the limit is mapped");
+    assert_eq!(at_limit.bytes().len() as u64, 32 * 1024 * 1024);
+    assert!(
+        map_range(&source, &whole_file_range(MAX_EAGER_MAP_RANGE_BYTES + 1)).is_none(),
+        "one byte past the limit must stream"
+    );
+}
+
+#[test]
+fn tuned_chunk_size_divides_the_range_across_workers_and_clamps() {
+    const MIB: u64 = 1024 * 1024;
+    let cases: &[(u64, usize, usize)] = &[
+        // 64 MiB / (4 workers * 8 chunks) = 2 MiB.
+        (64 * MIB, 4, 2 * 1024 * 1024),
+        (8 * MIB, 1, 1024 * 1024),
+        (0, 0, 256 * 1024),
+        (1024 * 1024, 4, 256 * 1024),
+        (1 << 40, 1, 4 * 1024 * 1024),
+    ];
+    for &(range_len, workers, expected) in cases {
+        assert_eq!(
+            tuned_chunk_size(range_len, workers),
+            expected,
+            "{range_len} bytes over {workers} workers"
+        );
+    }
+}
+
+#[test]
+fn crc32_parallel_chunk_size_splits_evenly_and_caps_at_four_mib() {
+    assert_eq!(crc32_parallel_chunk_size(10, 3), 4);
+    assert_eq!(crc32_parallel_chunk_size(0, 4), 1);
+    assert_eq!(crc32_parallel_chunk_size(1 << 40, 4), 4 * 1024 * 1024);
+}
+
+#[test]
+fn planner_fans_out_multiple_algorithms_from_exactly_eight_mib() {
+    let algorithms =
+        super::resolve_algorithms(&["crc32".into(), "md5".into()]).expect("algorithms");
+    let plan_for = |len: u64| plan_checksum(&algorithms, &whole_file_range(len));
+    assert_eq!(plan_for(8 * 1024 * 1024 - 1).mode, ChecksumMode::Sequential);
+    assert_eq!(plan_for(8 * 1024 * 1024).mode, ChecksumMode::ParallelFanout);
+}
+
+#[test]
+fn parallel_blake3_streams_a_range_that_is_not_a_chunk_multiple() {
+    let temp = TestDir::new();
+    let source = temp.path().join("blake3-tail.bin");
+    // One minimum chunk plus a 100-byte tail.
+    write_patterned_file(&source, 256 * 1024 + 100);
+    let bytes = fs::read(&source).expect("read fixture");
+    let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
+    let (execution, pool) = context
+        .build_pool(ThreadCapability::parallel(None))
+        .expect("pool");
+    let range = whole_file_range(bytes.len() as u64);
+    let mut noop = |_: ChecksumProgress| {};
+    let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+
+    let streamed = compute_parallel_blake3(
+        None,
+        &source,
+        &range,
+        &pool,
+        &execution,
+        context.cancel(),
+        &mut progress,
+    )
+    .expect("streamed blake3");
+
+    assert_eq!(
+        streamed.get("blake3").expect("blake3"),
+        &blake3::hash(&bytes).to_hex().to_string()
+    );
+}
+
+/// Runs the streaming collector over a patterned file and returns each partial's
+/// length with the processed-byte count of every progress report.
+fn collect_stream_partial_lengths(len: u64, workers: usize) -> (Vec<usize>, Vec<u64>) {
+    let temp = TestDir::new();
+    let source = temp.path().join("stream-partials.bin");
+    File::create(&source)
+        .expect("fixture")
+        .set_len(len)
+        .expect("sparse fixture");
+    let root = temp.path().to_path_buf();
+    let (sender, receiver) = mpsc::channel();
+    within_deadline(move || {
+        let context = checksum_context(&root, ThreadBudget::Fixed(workers));
+        let (_, pool) = context
+            .build_pool(ThreadCapability::parallel(None))
+            .expect("pool");
+        let range = whole_file_range(len);
+        let mut reports = Vec::new();
+        let mut record = |progress: ChecksumProgress| reports.push(progress.processed_bytes);
+        let mut tracker = ChecksumProgressTracker::new(len, &mut record);
+        let partials = collect_parallel_partials_stream(
+            &source,
+            &range,
+            workers,
+            &pool,
+            context.cancel(),
+            &mut tracker,
+            |chunk: &[u8]| chunk.len(),
+        )
+        .expect("streamed partials");
+        let lengths = partials
+            .into_iter()
+            .map(|partial| partial.expect("partial"))
+            .collect::<Vec<_>>();
+        sender.send((lengths, reports)).expect("send results");
+    });
+    receiver.recv().expect("results")
+}
+
+#[test]
+fn stream_partials_split_the_range_into_one_chunk_per_worker() {
+    let (lengths, reports) = collect_stream_partial_lengths(1000, 3);
+    assert_eq!(lengths, [334, 334, 332]);
+    assert_eq!(reports, [1000]);
+}
+
+#[test]
+fn stream_partials_stop_reading_once_the_range_is_consumed() {
+    // Two 1-byte chunks for three workers: the batch never fills.
+    let (lengths, reports) = collect_stream_partial_lengths(2, 3);
+    assert_eq!(lengths, [1, 1]);
+    assert_eq!(reports, [2]);
+}
+
+#[test]
+fn stream_partials_report_progress_once_per_batch_of_worker_count_chunks() {
+    // One worker and a range just over the 4 MiB chunk cap gives two batches.
+    let (lengths, reports) = collect_stream_partial_lengths(4 * 1024 * 1024 + 10, 1);
+    assert_eq!(lengths, [4 * 1024 * 1024, 10]);
+    assert_eq!(reports, [4 * 1024 * 1024, 4 * 1024 * 1024 + 10]);
 }
 
 // --- planning.rs: plan selection and dispatch --------------------------------
