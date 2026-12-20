@@ -8,7 +8,10 @@ use rom_weaver_core::{
 use super::{UpsPatchHandler, create_ups_patch_bytes, parse_ups_bytes};
 use crate::{
     UPS,
-    test_support::{RoundTripCase, TestDir, assert_round_trip, test_context_with_threads},
+    test_support::{
+        RoundTripCase, TestDir, assert_round_trip, assert_streaming_and_parallel_round_trips,
+        finishes_within_deadline, test_context_with_threads,
+    },
 };
 
 #[test]
@@ -932,37 +935,39 @@ fn apply_without_source_checks_falls_back_to_the_target_size_and_to_equal_sizes(
 
 #[test]
 fn apply_drops_xor_bytes_past_the_output_length() {
-    let temp = TestDir::new();
-    let source = b"ABCDEFGH";
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source = b"ABCDEFGH";
 
-    // Both the single-threaded and the pooled apply path must drop the excess
-    // bytes and let the target checksum judge the result.
-    for (name, records, target) in out_of_range_record_cases() {
-        for threads in [1usize, 4] {
-            let source_path = temp.child(&format!("oob-source-{name}-{threads}.bin"));
-            let patch_path = temp.child(&format!("oob-{name}-{threads}.ups"));
-            let output_path = temp.child(&format!("oob-output-{name}-{threads}.bin"));
-            fs::write(&source_path, source).expect("source fixture");
-            fs::write(&patch_path, build_ups_patch(source, target, &records))
-                .expect("patch fixture");
+        // Both the single-threaded and the pooled apply path must drop the excess
+        // bytes and let the target checksum judge the result.
+        for (name, records, target) in out_of_range_record_cases() {
+            for threads in [1usize, 4] {
+                let source_path = temp.child(&format!("oob-source-{name}-{threads}.bin"));
+                let patch_path = temp.child(&format!("oob-{name}-{threads}.ups"));
+                let output_path = temp.child(&format!("oob-output-{name}-{threads}.bin"));
+                fs::write(&source_path, source).expect("source fixture");
+                fs::write(&patch_path, build_ups_patch(source, target, &records))
+                    .expect("patch fixture");
 
-            UpsPatchHandler::new(&UPS)
-                .apply(
-                    &PatchApplyRequest {
-                        input: source_path,
-                        patches: vec![patch_path],
-                        output: output_path.clone(),
-                    },
-                    &test_context_with_threads(&temp, threads),
-                )
-                .unwrap_or_else(|error| panic!("{name} at {threads} thread(s): {error}"));
-            assert_eq!(
-                fs::read(output_path).expect("output"),
-                target,
-                "{name} at {threads} thread(s)"
-            );
+                UpsPatchHandler::new(&UPS)
+                    .apply(
+                        &PatchApplyRequest {
+                            input: source_path,
+                            patches: vec![patch_path],
+                            output: output_path.clone(),
+                        },
+                        &test_context_with_threads(&temp, threads),
+                    )
+                    .unwrap_or_else(|error| panic!("{name} at {threads} thread(s): {error}"));
+                assert_eq!(
+                    fs::read(output_path).expect("output"),
+                    target,
+                    "{name} at {threads} thread(s)"
+                );
+            }
         }
-    }
+    });
 }
 
 #[test]
@@ -1246,14 +1251,17 @@ fn collect_changes(source: &[u8], target: &[u8], start: u64, end: u64) -> Vec<(u
     let target_path = temp.child("target.bin");
     fs::write(&source_path, source).expect("source");
     fs::write(&target_path, target).expect("target");
-    super::collect_ups_chunk_changes(
-        &source_path,
-        source.len() as u64,
-        &target_path,
-        target.len() as u64,
-        start,
-        end,
-    )
+    let (source_len, target_len) = (source.len() as u64, target.len() as u64);
+    finishes_within_deadline(move || {
+        super::collect_ups_chunk_changes(
+            &source_path,
+            source_len,
+            &target_path,
+            target_len,
+            start,
+            end,
+        )
+    })
     .expect("changes")
     .into_iter()
     .map(|change| (change.offset, change.xor_bytes))
@@ -1291,7 +1299,13 @@ fn streaming_changes(source: &[u8], target: &[u8]) -> Vec<(u64, Vec<u8>)> {
     let patch_path = temp.child("patch.ups");
     fs::write(&source_path, source).expect("source");
     fs::write(&target_path, target).expect("target");
-    let created = super::create_ups_patch_streaming(&source_path, &target_path).expect("create");
+    let created = {
+        let (source_path, target_path) = (source_path.clone(), target_path.clone());
+        finishes_within_deadline(move || {
+            super::create_ups_patch_streaming(&source_path, &target_path)
+        })
+    }
+    .expect("create");
     fs::write(&patch_path, created.bytes).expect("patch");
     super::parse_ups_file_with_checksum_validation(&patch_path, true)
         .expect("parse")
@@ -1337,4 +1351,16 @@ fn create_plans_one_scan_thread_per_four_mebibytes_of_input() {
             "{target_len}"
         );
     }
+}
+
+#[test]
+fn create_round_trips_on_the_streaming_and_the_parallel_scan_paths() {
+    finishes_within_deadline(|| {
+        assert_streaming_and_parallel_round_trips(&UpsPatchHandler::new(&UPS), "UPS", "ups");
+    });
+}
+
+#[test]
+fn streaming_create_of_two_empty_files_has_no_changes() {
+    assert_eq!(streaming_changes(b"", b""), []);
 }
