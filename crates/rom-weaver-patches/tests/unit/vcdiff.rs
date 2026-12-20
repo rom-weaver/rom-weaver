@@ -5542,3 +5542,21 @@ fn djw_selectors_skip_sectors_whose_earlier_twin_used_group_zero() {
     });
     assert_eq!(round_tripped, section);
 }
+
+#[test]
+fn native_window_finds_a_distant_match_through_the_source_index() {
+    let mut seed = 0x2468_ace1u32;
+    let source: Vec<u8> = (0..100_000)
+        .map(|_| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 24) as u8
+        })
+        .collect();
+    let target = &source[50_000..60_000];
+    let options = create_native_compress_options(&crate::xdelta::VCDIFF, false);
+
+    let window = build_native_window(&source, 0, target, &options).expect("window");
+
+    // One COPY instruction; literal bytes would make the window at least as long as the target.
+    assert!(window.len() < 64, "window is {} bytes", window.len());
+}
