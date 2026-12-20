@@ -3146,7 +3146,7 @@ fn apply_accepts_vlvs_padded_beyond_eight_bytes() {
 }
 
 /// Runs `work` on a helper thread. A loop that never ends would also hang the test harness,
-/// so a missed deadline exits the whole test process.
+/// so a missed deadline or a panic in `work` exits the whole test process.
 fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -3158,7 +3158,10 @@ fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send +
             eprintln!("work did not finish within 20 seconds");
             std::process::exit(101)
         }
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => panic!("work panicked"),
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+            eprintln!("work panicked");
+            std::process::exit(101)
+        }
     }
 }
 
