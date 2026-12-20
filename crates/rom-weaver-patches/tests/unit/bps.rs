@@ -1,26 +1,29 @@
 use std::{
+    cmp::Ordering,
     fs,
-    io::{BufWriter, Write},
+    io::{BufWriter, Seek, SeekFrom, Write},
     sync::Arc,
 };
 
 use rom_weaver_core::{
     CancellationToken, OperationContext, OperationFamily, OperationStatus, PatchApplyRequest,
     PatchCheckScopes, PatchChecksumValidation, PatchCreateRequest, PatchHandler,
-    PatchValidateRequest, RecordingProgressSink, ThreadBudget,
+    PatchValidateRequest, RecordingProgressSink, SharedBlockCacheReader, ThreadBudget,
+    ThreadCapability,
 };
 
 use super::{
     BPS_CREATE_MAX_COMBINED_INPUT_BYTES, BPS_CREATE_MEMORY_LIMIT_BYTES, BPS_MAGIC,
     BPS_PARALLEL_WRITE_CHUNK_SIZE, BpsAction, BpsApplyProgress, BpsCombinedSuffixMatcher,
     BpsCreateData, BpsCreateMatch, BpsCreateMode, BpsCreateProgress, BpsPatchHandler,
-    BpsSuffixIndexMode, ParsedBpsPatch, PreparedBpsWrite, adjust_relative_offset,
-    apply_patch_actions, apply_patch_actions_in_memory, apply_prepared_bps_writes,
-    bps_create_copy_match_is_worth, bps_create_estimated_low_memory_suffix_bytes,
-    bps_create_estimated_suffix_memory_bytes, bps_create_inputs_fit, bps_create_match_is_worth,
-    bps_create_suffix_index_mode, bps_create_usize_len, bps_parallel_batch_end, bps_varint_len,
-    collect_parallel_bps_write_plans, common_prefix_len_limited, copy_target_range, crc32_bytes,
-    encode_action_header, encode_signed_offset, initial_bps_sorted_target_len,
+    BpsSuffixIndexMode, BpsWritePlan, BpsWritePlanKind, ParsedBpsPatch, PreparedBpsWrite,
+    PreparedBpsWrites, adjust_relative_offset, apply_parallel_bps_writes, apply_patch_actions,
+    apply_patch_actions_in_memory, apply_prepared_bps_writes, bps_create_copy_match_is_worth,
+    bps_create_estimated_low_memory_suffix_bytes, bps_create_estimated_suffix_memory_bytes,
+    bps_create_inputs_fit, bps_create_match_is_worth, bps_create_suffix_index_mode,
+    bps_create_usize_len, bps_parallel_batch_end, bps_varint_len, collect_parallel_bps_write_plans,
+    common_prefix_len, common_prefix_len_limited, compare_bps_suffixes, copy_target_range,
+    crc32_bytes, encode_action_header, encode_signed_offset, initial_bps_sorted_target_len,
     next_bps_sorted_target_len, parse_bps_bytes, parse_bps_bytes_with_checksum_validation,
     push_varint, read_bps_create_data, repeated_byte_run_len, try_reserve_exact,
     validate_output_file,
@@ -2703,4 +2706,673 @@ fn a_refused_reservation_is_coded_as_out_of_memory() {
             .contains("BPS test buffer allocation failed"),
         "{error}"
     );
+}
+
+/// Runs `work` on a helper thread. A loop that never ends would also hang the test harness,
+/// so a missed deadline exits the whole test process.
+fn finishes_within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
+        Ok(value) => value,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            eprintln!("work did not finish within 20 seconds");
+            std::process::exit(101)
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => panic!("work panicked"),
+    }
+}
+
+#[test]
+fn common_prefix_scans_stop_at_the_first_differing_byte_in_words_and_tails() {
+    let left: Vec<u8> = (1..=21).collect();
+    let mut right = left.clone();
+    finishes_within_deadline(move || {
+        assert_eq!(common_prefix_len(&left, 0, &left, 0), 21);
+        right[11] = 0xff;
+        assert_eq!(common_prefix_len(&left, 0, &right, 0), 11);
+        right[11] = 12;
+        right[2] = 0xff;
+        assert_eq!(common_prefix_len(&left, 0, &right, 0), 2);
+        right[2] = 3;
+        right[20] = 0xff;
+        assert_eq!(common_prefix_len(&left, 0, &right, 0), 20);
+        assert_eq!(common_prefix_len(&[9, 1, 2, 3], 1, &[7, 7, 1, 2, 3], 2), 3);
+        assert_eq!(common_prefix_len(&[1, 2], 2, &[1, 2], 0), 0);
+        assert_eq!(common_prefix_len(&[1, 2], 0, &[1, 2], 2), 0);
+
+        let periodic: Vec<u8> = (0..24).map(|index| (index % 4) as u8 + 1).collect();
+        assert_eq!(common_prefix_len_limited(&periodic, 4, 0, 100), 20);
+        assert_eq!(common_prefix_len_limited(&periodic, 0, 4, 18), 18);
+        assert_eq!(common_prefix_len_limited(&periodic, 0, 1, 18), 0);
+        let mut broken = periodic.clone();
+        broken[13] = 0xff;
+        assert_eq!(common_prefix_len_limited(&broken, 0, 4, 20), 9);
+        assert_eq!(common_prefix_len_limited(&broken, 0, 8, 16), 5);
+
+        let mut run = vec![7u8; 19];
+        run.push(8);
+        assert_eq!(repeated_byte_run_len(&run, 0), 19);
+        assert_eq!(repeated_byte_run_len(&run, 5), 14);
+        assert_eq!(repeated_byte_run_len(&run, 19), 1);
+        assert_eq!(repeated_byte_run_len(&[3, 3, 3], 0), 3);
+    });
+}
+
+#[test]
+fn suffix_comparison_orders_a_prefix_suffix_before_its_extension() {
+    assert_eq!(compare_bps_suffixes(b"abab", 0, 2), Ordering::Greater);
+    assert_eq!(compare_bps_suffixes(b"abab", 2, 0), Ordering::Less);
+    assert_eq!(compare_bps_suffixes(b"abab", 1, 1), Ordering::Equal);
+    assert_eq!(compare_bps_suffixes(b"abcabd", 0, 3), Ordering::Less);
+    assert_eq!(compare_bps_suffixes(b"abcabd", 3, 0), Ordering::Greater);
+    let long: Vec<u8> = (0..20).map(|index| (index % 5) as u8).collect();
+    assert_eq!(compare_bps_suffixes(&long, 0, 5), Ordering::Greater);
+    assert_eq!(compare_bps_suffixes(&long, 5, 0), Ordering::Less);
+}
+
+#[test]
+fn sorted_target_window_stops_shrinking_at_exact_boundaries() {
+    // A quarter of the target equal to the source does not shrink the window.
+    assert_eq!(initial_bps_sorted_target_len(512, 2048), 2048);
+    assert_eq!(initial_bps_sorted_target_len(511, 2048), 512);
+    // A window of exactly 1024 bytes is never shrunk.
+    assert_eq!(initial_bps_sorted_target_len(0, 1024), 1024);
+    assert_eq!(initial_bps_sorted_target_len(0, 1025), 256);
+    // A window that already covers the target stays put.
+    finishes_within_deadline(|| {
+        assert_eq!(next_bps_sorted_target_len(8000, 8192, 8192), 8192);
+        assert_eq!(next_bps_sorted_target_len(7936, 7936, 8192), 8192);
+    });
+}
+
+#[test]
+fn parallel_batches_split_on_the_byte_limit_and_always_take_one_plan() {
+    finishes_within_deadline(|| {
+        let plans: Vec<_> = (0..3)
+            .map(|index| BpsWritePlan {
+                output_offset: index * 4,
+                kind: BpsWritePlanKind::Literal(&[0u8; 4]),
+            })
+            .collect();
+        assert_eq!(bps_parallel_batch_end(&plans, 0, 8), 2);
+        assert_eq!(bps_parallel_batch_end(&plans, 2, 8), 3);
+        assert_eq!(bps_parallel_batch_end(&plans, 0, 7), 1);
+        assert_eq!(bps_parallel_batch_end(&plans, 0, 2), 1);
+        assert_eq!(bps_parallel_batch_end(&plans, 1, 2), 2);
+        assert_eq!(bps_parallel_batch_end(&plans, 3, 8), 3);
+    });
+}
+
+#[test]
+fn ordered_writes_track_the_cumulative_output_position() {
+    let temp = TestDir::new();
+    let output_path = temp.child("ordered.bin");
+    fs::write(&output_path, [0u8; 16]).expect("fixture");
+    let context = test_context_with_threads(&temp, 1);
+    let mut progress = BpsApplyProgress::new(&context, "BPS", 16);
+    let mut output = open_output(&output_path);
+    output.seek(SeekFrom::Start(5)).expect("seek");
+
+    let mut writer = BufWriter::new(&mut output);
+    let mut current_pos = 5;
+    apply_prepared_bps_writes(
+        &mut writer,
+        &[
+            PreparedBpsWrite {
+                output_offset: 5,
+                data: std::borrow::Cow::Borrowed(b"abc"),
+            },
+            PreparedBpsWrite {
+                output_offset: 8,
+                data: std::borrow::Cow::Borrowed(b"de"),
+            },
+        ],
+        &mut current_pos,
+        &mut progress,
+    )
+    .expect("ordered writes");
+    writer.flush().expect("flush");
+    drop(writer);
+    drop(output);
+
+    assert_eq!(current_pos, 10);
+    assert_eq!(
+        fs::read(&output_path).expect("output"),
+        b"\0\0\0\0\0abcde\0\0\0\0\0\0"
+    );
+}
+
+#[test]
+fn streaming_source_copies_seek_when_the_next_copy_is_not_contiguous() {
+    let temp = TestDir::new();
+    let source = b"abcdefghij".to_vec();
+    let target = b"abdegh".to_vec();
+    let patch = parse_bps_bytes(&build_bps_patch(
+        &source,
+        &target,
+        vec![
+            TestAction::SourceRead(2),
+            TestAction::SourceCopy {
+                length: 2,
+                relative_offset: 3,
+            },
+            TestAction::SourceCopy {
+                length: 2,
+                relative_offset: 1,
+            },
+        ],
+    ))
+    .expect("parse");
+    let output_path = temp.child("streaming.bin");
+    let mut output = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(&output_path)
+        .expect("output");
+    let context = test_context_with_threads(&temp, 1);
+    finishes_within_deadline(move || {
+        apply_patch_actions(
+            &patch,
+            &mut std::io::Cursor::new(source),
+            &mut output,
+            &context,
+            "BPS",
+        )
+        .expect("apply");
+    });
+    assert_eq!(fs::read(output_path).expect("output"), target);
+}
+
+#[test]
+fn in_memory_apply_tracks_source_and_target_copy_offsets() {
+    let temp = TestDir::new();
+    let source = b"abcdefghij".to_vec();
+    let target = b"degh".to_vec();
+    let patch = parse_bps_bytes(&build_bps_patch(
+        &source,
+        &target,
+        vec![
+            TestAction::SourceCopy {
+                length: 2,
+                relative_offset: 3,
+            },
+            TestAction::SourceCopy {
+                length: 2,
+                relative_offset: 1,
+            },
+        ],
+    ))
+    .expect("parse");
+    let context = test_context_with_threads(&temp, 1);
+    let output = finishes_within_deadline(move || {
+        let mut output = vec![0u8; target.len()];
+        apply_patch_actions_in_memory(&patch, &source, &mut output, &context, "BPS")
+            .expect("apply");
+        output
+    });
+    assert_eq!(output, b"degh");
+
+    let target = b"abcbcbcbc".to_vec();
+    let patch = parse_bps_bytes(&build_bps_patch(
+        b"",
+        &target,
+        vec![
+            TestAction::TargetRead(b"abc".to_vec()),
+            TestAction::TargetCopy {
+                length: 6,
+                relative_offset: 1,
+            },
+        ],
+    ))
+    .expect("parse");
+    let context = test_context_with_threads(&temp, 1);
+    let output = finishes_within_deadline(move || {
+        let mut output = vec![0u8; target.len()];
+        apply_patch_actions_in_memory(&patch, b"", &mut output, &context, "BPS").expect("apply");
+        output
+    });
+    assert_eq!(output, b"abcbcbcbc");
+}
+
+#[test]
+fn parallel_writes_zero_fill_the_source_range_past_the_declared_source_length() {
+    let temp = TestDir::new();
+    let input = temp.child("input.bin");
+    fs::write(&input, b"ABCDEFGH").expect("fixture");
+    let output_path = temp.child("output.bin");
+    fs::write(&output_path, [0u8; 8]).expect("fixture");
+    let context = test_context_with_threads(&temp, 2);
+    let (_, pool) = context
+        .build_pool(ThreadCapability::parallel(None))
+        .expect("pool");
+    let source = std::sync::Arc::new(
+        SharedBlockCacheReader::open(&input, 1024, 4).expect("shared source reader"),
+    );
+    let data = b"xy";
+    let prepared = PreparedBpsWrites {
+        plans: vec![
+            BpsWritePlan {
+                output_offset: 0,
+                kind: BpsWritePlanKind::SourceRange {
+                    source_offset: 2,
+                    len: 6,
+                },
+            },
+            BpsWritePlan {
+                output_offset: 6,
+                kind: BpsWritePlanKind::Literal(data),
+            },
+        ],
+        source,
+        source_len: 4,
+        pool,
+    };
+    let mut output = open_output(&output_path);
+    finishes_within_deadline(move || {
+        let mut progress = BpsApplyProgress::new(&context, "BPS", 8);
+        apply_parallel_bps_writes(&mut output, prepared, &context, &mut progress)
+            .expect("parallel writes");
+    });
+    assert_eq!(fs::read(output_path).expect("output"), b"CD\0\0\0\0xy");
+}
+
+#[test]
+fn parallel_apply_reports_progress_for_every_literal_chunk() {
+    const MIB: usize = 1024 * 1024;
+    let temp = TestDir::new();
+    let input = temp.child("input.bin");
+    let patch = temp.child("update.bps");
+    let output = temp.child("output.bin");
+    let literal = vec![0x5a; 8 * MIB + 1];
+    fs::write(&input, b"A").expect("fixture");
+    fs::write(
+        &patch,
+        build_bps_patch(
+            b"A",
+            &literal,
+            vec![TestAction::TargetRead(literal.clone())],
+        ),
+    )
+    .expect("fixture");
+    let sink = Arc::new(RecordingProgressSink::default());
+    let context = OperationContext::new(
+        ThreadBudget::Fixed(2),
+        temp.child("progress-temp"),
+        sink.clone(),
+        CancellationToken::new(),
+    )
+    .with_patch_apply_in_memory_limit(0);
+
+    BpsPatchHandler::new(&BPS)
+        .apply(
+            &PatchApplyRequest {
+                input,
+                patches: vec![patch],
+                output: output.clone(),
+            },
+            &context,
+        )
+        .expect("apply");
+
+    assert_eq!(fs::read(output).expect("output"), literal);
+    // Only the chunked parallel writer reports each 4 MiB literal chunk separately.
+    let percents: Vec<_> = sink.snapshot().iter().map(|event| event.percent).collect();
+    assert_eq!(percents, [Some(49.0), Some(99.0), Some(100.0)]);
+}
+
+fn created_bps_bytes(source: &[u8], target: &[u8]) -> Vec<u8> {
+    let temp = TestDir::new();
+    let original = temp.child("original.bin");
+    let modified = temp.child("modified.bin");
+    let patch = temp.child("update.bps");
+    fs::write(&original, source).expect("fixture");
+    fs::write(&modified, target).expect("fixture");
+    BpsPatchHandler::new(&BPS)
+        .create(
+            &PatchCreateRequest {
+                original,
+                modified,
+                output: patch.clone(),
+                format: "BPS".into(),
+            },
+            &test_context_with_threads(&temp, 1),
+        )
+        .expect("create");
+    fs::read(patch).expect("patch")
+}
+
+#[test]
+fn create_prefers_a_source_read_over_an_equally_long_source_copy() {
+    // Both "abcd" copies tie at four bytes; the in-place source read is the cheaper action.
+    assert_eq!(
+        created_bps_bytes(b"abcdZabcdY", b"abcdX"),
+        build_bps_patch(
+            b"abcdZabcdY",
+            b"abcdX",
+            vec![
+                TestAction::SourceRead(4),
+                TestAction::TargetRead(b"X".to_vec()),
+            ],
+        )
+    );
+}
+
+#[test]
+fn create_run_length_copy_beats_a_shorter_source_read() {
+    let source = [&[b'Z'; 8][..], b"q"].concat();
+    assert_eq!(
+        created_bps_bytes(&source, &[b'Z'; 16]),
+        build_bps_patch(
+            &source,
+            &[b'Z'; 16],
+            vec![
+                TestAction::TargetRead(b"Z".to_vec()),
+                TestAction::TargetCopy {
+                    length: 15,
+                    relative_offset: 0,
+                },
+            ],
+        )
+    );
+}
+
+#[test]
+fn create_keeps_a_source_read_that_ties_the_run_length_copy() {
+    let source = [&[b'Z'; 7][..], b"q"].concat();
+    assert_eq!(
+        created_bps_bytes(&source, &[b'Z'; 8]),
+        build_bps_patch(
+            &source,
+            &[b'Z'; 8],
+            vec![
+                TestAction::SourceRead(7),
+                TestAction::TargetRead(b"Z".to_vec()),
+            ],
+        )
+    );
+}
+
+#[test]
+fn create_uses_run_length_copies_only_for_runs_longer_than_four_bytes() {
+    assert_eq!(
+        created_bps_bytes(b"", b"ZZZZ"),
+        build_bps_patch(b"", b"ZZZZ", vec![TestAction::TargetRead(b"ZZZZ".to_vec())])
+    );
+    assert_eq!(
+        created_bps_bytes(b"", b"xyZZpq"),
+        build_bps_patch(
+            b"",
+            b"xyZZpq",
+            vec![TestAction::TargetRead(b"xyZZpq".to_vec())]
+        )
+    );
+    assert_eq!(
+        created_bps_bytes(b"", b"ZZZZZ"),
+        build_bps_patch(
+            b"",
+            b"ZZZZZ",
+            vec![
+                TestAction::TargetRead(b"Z".to_vec()),
+                TestAction::TargetCopy {
+                    length: 4,
+                    relative_offset: 0,
+                },
+            ],
+        )
+    );
+}
+
+#[test]
+fn create_drops_a_copy_that_costs_more_than_the_pending_literal_it_splits() {
+    assert_eq!(
+        created_bps_bytes(b"", b"abcXabc"),
+        build_bps_patch(
+            b"",
+            b"abcXabc",
+            vec![TestAction::TargetRead(b"abcXabc".to_vec())]
+        )
+    );
+}
+
+fn matcher_progress<'a>(context: &'a OperationContext, target_len: usize) -> BpsCreateProgress<'a> {
+    BpsCreateProgress::new(context, "BPS", target_len as u64)
+}
+
+#[test]
+fn matcher_reindexes_only_when_the_write_offset_nears_the_window_end() {
+    let temp = TestDir::new();
+    let data = matcher_fixture(&patterned_tail(8192), &patterned_tail(64));
+    let context = test_context_with_threads(&temp, 1);
+    let mut progress = matcher_progress(&context, 8192);
+    let mut matcher = BpsCombinedSuffixMatcher::new(
+        &data,
+        BpsSuffixIndexMode::FastReverse,
+        &context,
+        &mut progress,
+    )
+    .expect("matcher");
+    assert_eq!(matcher.sorted_target_len, 512);
+
+    matcher
+        .ensure_indexed(255, &context, &mut progress)
+        .expect("ensure");
+    assert_eq!(matcher.sorted_target_len, 512);
+    matcher
+        .ensure_indexed(256, &context, &mut progress)
+        .expect("ensure");
+    assert_eq!(matcher.sorted_target_len, 2051);
+    matcher
+        .ensure_indexed(1794, &context, &mut progress)
+        .expect("ensure");
+    assert_eq!(matcher.sorted_target_len, 2051);
+    matcher
+        .ensure_indexed(1795, &context, &mut progress)
+        .expect("ensure");
+    assert_eq!(matcher.sorted_target_len, 8192);
+    matcher
+        .ensure_indexed(8000, &context, &mut progress)
+        .expect("ensure");
+    assert_eq!(matcher.sorted_target_len, 8192);
+}
+
+// Joined "banana": sorted suffix positions are [6, 5, 3, 1, 0, 4, 2], with the empty
+// suffix first, so the ranks of positions 0 to 5 are [4, 3, 6, 2, 5, 1].
+#[test]
+fn matcher_ranks_each_suffix_in_both_index_modes() {
+    let temp = TestDir::new();
+    let data = matcher_fixture(b"ban", b"ana");
+    let context = test_context_with_threads(&temp, 1);
+    let mut progress = matcher_progress(&context, 3);
+    for mode in [
+        BpsSuffixIndexMode::FastReverse,
+        BpsSuffixIndexMode::LowMemory,
+    ] {
+        let matcher =
+            BpsCombinedSuffixMatcher::new(&data, mode, &context, &mut progress).expect("matcher");
+        let ranks: Vec<usize> = (0..6)
+            .map(|offset| matcher.rank_for_output_offset(offset).expect("rank"))
+            .collect();
+        assert_eq!(ranks, [4, 3, 6, 2, 5, 1], "{mode:?}");
+    }
+}
+
+#[test]
+fn low_memory_rank_lookup_fails_when_the_suffix_is_missing() {
+    let temp = TestDir::new();
+    let data = matcher_fixture(b"ban", b"ana");
+    let context = test_context_with_threads(&temp, 1);
+    let message = finishes_within_deadline(move || {
+        let mut progress = matcher_progress(&context, 3);
+        let mut matcher = BpsCombinedSuffixMatcher::new(
+            &data,
+            BpsSuffixIndexMode::LowMemory,
+            &context,
+            &mut progress,
+        )
+        .expect("matcher");
+        matcher.sorted.retain(|&position| position != 2);
+        matcher
+            .find_suffix_rank(2)
+            .expect_err("a missing suffix should fail")
+            .to_string()
+    });
+    assert!(
+        message.contains("lower-memory suffix lookup lost the current target suffix"),
+        "{message}"
+    );
+}
+
+#[test]
+fn matcher_neighbour_search_skips_positions_that_are_not_written_yet() {
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 1);
+    finishes_within_deadline(move || {
+        let data = matcher_fixture(b"ban", b"ana");
+        let mut progress = matcher_progress(&context, 3);
+        let matcher = BpsCombinedSuffixMatcher::new(
+            &data,
+            BpsSuffixIndexMode::FastReverse,
+            &context,
+            &mut progress,
+        )
+        .expect("matcher");
+        // Sorted positions are [6, 5, 3, 1, 0, 4, 2]; at offset 0 only 3 to 5 are legal.
+        assert_eq!(matcher.nearest_legal(4, -1, 0), Some(3));
+        assert_eq!(matcher.nearest_legal(3, 1, 0), Some(4));
+        assert_eq!(matcher.nearest_legal(3, -1, 0), Some(3));
+        assert_eq!(matcher.nearest_legal(5, -1, 0), Some(3));
+        assert_eq!(matcher.nearest_legal(6, 1, 0), None);
+        assert_eq!(matcher.nearest_legal(1, -1, 0), None);
+        assert_eq!(matcher.nearest_legal(2, 1, 1), Some(0));
+        assert_eq!(matcher.nearest_legal(5, -1, 2), Some(0));
+    });
+}
+
+#[test]
+fn matcher_prefers_the_previous_neighbour_when_both_tie() {
+    let temp = TestDir::new();
+    let data = matcher_fixture(b"abcdM", b"abcdAabcdZ");
+    let context = test_context_with_threads(&temp, 1);
+    let mut progress = matcher_progress(&context, 5);
+    let matcher = BpsCombinedSuffixMatcher::new(
+        &data,
+        BpsSuffixIndexMode::FastReverse,
+        &context,
+        &mut progress,
+    )
+    .expect("matcher");
+    assert_eq!(
+        matcher.find(0).expect("candidate"),
+        BpsCreateMatch {
+            mode: BpsCreateMode::SourceRead,
+            offset: 0,
+            len: 4
+        }
+    );
+}
+
+#[test]
+fn low_memory_rank_lookup_matches_the_reverse_index_for_every_suffix() {
+    let temp = TestDir::new();
+    let target = b"abcabcZZabcabcYYYYabcabc".to_vec();
+    let source = b"----abcabc----YYYYabcabc".to_vec();
+    let data = matcher_fixture(&target, &source);
+    let context = test_context_with_threads(&temp, 1);
+    finishes_within_deadline(move || {
+        let mut progress = matcher_progress(&context, target.len());
+        let fast = BpsCombinedSuffixMatcher::new(
+            &data,
+            BpsSuffixIndexMode::FastReverse,
+            &context,
+            &mut progress,
+        )
+        .expect("fast matcher");
+        let low = BpsCombinedSuffixMatcher::new(
+            &data,
+            BpsSuffixIndexMode::LowMemory,
+            &context,
+            &mut progress,
+        )
+        .expect("low-memory matcher");
+        for offset in 0..target.len() + source.len() {
+            assert_eq!(
+                low.find_suffix_rank(offset).expect("low rank"),
+                fast.rank_for_output_offset(offset).expect("fast rank"),
+                "rank mismatch at {offset}"
+            );
+        }
+    });
+}
+
+#[test]
+fn target_copies_report_progress_once_per_copy_chunk() {
+    // 100 000 repeated bytes tile in 32 KiB chunks; a 40 000-byte period copies in 32 KiB chunks.
+    let cases: [(Vec<u8>, Vec<TestAction>, [f32; 3]); 2] = [
+        (
+            vec![b'Z'; 100_000],
+            vec![
+                TestAction::TargetRead(b"Z".to_vec()),
+                TestAction::TargetCopy {
+                    length: 99_999,
+                    relative_offset: 0,
+                },
+            ],
+            [32.0, 65.0, 98.0],
+        ),
+        (
+            [patterned_tail(40_000), patterned_tail(40_000)].concat(),
+            vec![
+                TestAction::TargetRead(patterned_tail(40_000)),
+                TestAction::TargetCopy {
+                    length: 40_000,
+                    relative_offset: 0,
+                },
+            ],
+            [50.0, 90.0, 100.0],
+        ),
+    ];
+    for (index, (target, actions, leading)) in cases.into_iter().enumerate() {
+        let temp = TestDir::new();
+        let input = temp.child("input.bin");
+        let patch = temp.child("update.bps");
+        let output = temp.child("output.bin");
+        fs::write(&input, b"").expect("fixture");
+        fs::write(&patch, build_bps_patch(b"", &target, actions)).expect("fixture");
+        let sink = Arc::new(RecordingProgressSink::default());
+        let context = OperationContext::new(
+            ThreadBudget::Fixed(1),
+            temp.child("progress-temp"),
+            sink.clone(),
+            CancellationToken::new(),
+        )
+        .with_patch_apply_in_memory_limit(0);
+
+        BpsPatchHandler::new(&BPS)
+            .apply(
+                &PatchApplyRequest {
+                    input,
+                    patches: vec![patch],
+                    output: output.clone(),
+                },
+                &context,
+            )
+            .expect("apply");
+
+        assert_eq!(fs::read(output).expect("output"), target);
+        let percents: Vec<_> = sink
+            .snapshot()
+            .iter()
+            .filter_map(|event| event.percent)
+            .collect();
+        let mut expected = leading.to_vec();
+        if index == 0 {
+            expected.push(100.0);
+        }
+        assert_eq!(percents, expected, "case {index}");
+    }
 }
