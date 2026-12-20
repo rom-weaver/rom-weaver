@@ -5,7 +5,7 @@ use rom_weaver_core::{PatchApplyRequest, PatchCreateRequest, PatchHandler, Patch
 use super::{
     PatPatchHandler, build_pat_parse_label, collect_pat_chunk_records_for_chunk,
     create_pat_patch_parallel, create_pat_patch_streaming, has_pat_record_signature,
-    parse_pat_file, parse_pat_record,
+    parse_pat_file, parse_pat_record, pat_create_chunk_count,
 };
 use crate::shared::threading::parallel_chunked_capability;
 use crate::{
@@ -763,4 +763,88 @@ fn apply_keeps_titles_and_headers_silent() {
         );
         assert_eq!(fs::read(output).expect("output"), b"aBc", "{line}");
     }
+}
+
+#[test]
+fn record_lines_up_to_4096_bytes_parse_and_longer_lines_are_skipped() {
+    let record = "00000001 62 42";
+    let at_limit = format!("{record}{}\n", " ".repeat(4096 - record.len() - 1));
+    let past_limit = format!("{record}{}\n", " ".repeat(4096 - record.len()));
+    assert_eq!(at_limit.len(), 4096);
+    assert_eq!(past_limit.len(), 4097);
+
+    let temp = TestDir::new();
+    let path = temp.child("limit.pat");
+    fs::write(&path, format!("{at_limit}{past_limit}")).expect("fixture");
+    let parsed = parse_pat_file(&path).expect("parse");
+    assert_eq!(parsed.records.len(), 1);
+    assert_eq!(parsed.skipped_lines, [2]);
+}
+
+#[test]
+fn scan_chunks_are_four_mebibytes() {
+    const CHUNK: u64 = 4 * 1024 * 1024;
+    assert_eq!(pat_create_chunk_count(CHUNK), 1);
+    assert_eq!(pat_create_chunk_count(CHUNK + 1), 2);
+    assert_eq!(pat_create_chunk_count(3 * CHUNK), 3);
+}
+
+#[test]
+fn apply_labels_a_skipped_record_only_when_one_was_skipped() {
+    let (result, _temp, _output) = apply_pat_text(b"00000000 61 41\n00000002 78 79\n");
+    assert_eq!(
+        result.expect("apply").label,
+        "applied PAT patch with 2 record(s): 1 forward / 0 reverse; warning=PAT skipped 1 record(s) from candidate.pat due to unexpected input byte"
+    );
+    let (result, _temp, _output) = apply_pat_text(b"00000000 61 41\n");
+    assert_eq!(
+        result.expect("apply").label,
+        "applied PAT patch with 1 record(s): 1 forward / 0 reverse"
+    );
+}
+
+#[test]
+fn validate_omits_the_skip_warning_when_every_record_matches() {
+    let temp = TestDir::new();
+    let source = temp.child("validate-clean-source.bin");
+    let patch = temp.child("validate-clean.pat");
+    fs::write(&source, b"abc").expect("fixture");
+    fs::write(&patch, "00000000 61 41\n").expect("fixture");
+    let report = PatPatchHandler::new(&PAT)
+        .validate(
+            &PatchValidateRequest {
+                input: source,
+                patches: vec![patch],
+            },
+            &test_context_with_threads(&temp, 1),
+        )
+        .expect("validate");
+    assert_eq!(
+        report.label,
+        "validated PAT patch source with 1 record(s): 1 forward / 0 reverse"
+    );
+}
+
+#[test]
+fn parallel_create_rejects_inputs_longer_than_2_pow_32_bytes() {
+    let temp = TestDir::new();
+    let original = temp.child("sparse-original.bin");
+    let modified = temp.child("sparse-modified.bin");
+    for path in [&original, &modified] {
+        fs::File::create(path)
+            .expect("sparse file")
+            .set_len((1 << 32) + 1)
+            .expect("sparse length");
+    }
+    let context = test_context_with_threads(&temp, 4);
+    let (_, pool) = context
+        .build_pool(parallel_chunked_capability(1 << 32, 4 * 1024 * 1024))
+        .expect("pool");
+    let error = create_pat_patch_parallel(&original, &modified, &pool).expect_err("too long");
+    assert!(
+        error
+            .to_string()
+            .contains("PAT create supports offsets up to 0xFFFFFFFF"),
+        "unexpected error: {error}"
+    );
 }
