@@ -131,6 +131,9 @@ pub(super) fn xdelta_djw_compress_multi_group(
     };
     let (group_lengths, selected_groups) =
         djw_evolve_group_tables(section, sector_size, &real_freq, initial_lengths)?;
+    if djw_group_tables_have_unreachable_symbols(&group_lengths) {
+        return Ok(None);
+    }
     let group_codes = group_lengths
         .iter()
         .map(|lengths| djw_build_codes_from_lengths(lengths, DJW_MAX_CODELEN))
@@ -245,11 +248,25 @@ pub(super) fn djw_initial_group_lengths(
     Some(tables)
 }
 
+/// True when a group gives a symbol a code while the group before it leaves
+/// that symbol at zero length. Code-length halving in one group causes this,
+/// and the prefix coder cannot encode such tables (xdelta3 writes an
+/// undecodable stream for them), so the caller retries with fewer groups.
+fn djw_group_tables_have_unreachable_symbols(group_lengths: &[Vec<u8>]) -> bool {
+    group_lengths.windows(2).any(|pair| {
+        pair[0]
+            .iter()
+            .zip(&pair[1])
+            .any(|(&previous, &current)| previous == 0 && current != 0)
+    })
+}
+
 /// Refines the group tables and per-sector group choices like xdelta3: pick
 /// the cheapest group for each sector, rebuild each group's lengths from the
 /// sectors it won, and stop once a pass saves fewer than `DJW_MIN_IMPROVEMENT`
-/// bits or after `DJW_MAX_ITER` passes. The returned selectors pair with the
-/// returned (final-pass) tables.
+/// bits or after `DJW_MAX_ITER` passes. A pass that costs more bits wraps to
+/// a large saving, as in xdelta3, so it does not stop the loop. The returned
+/// selectors pair with the returned (final-pass) tables.
 pub(super) fn djw_evolve_group_tables(
     section: &[u8],
     sector_size: usize,
@@ -292,16 +309,13 @@ fn djw_assign_sectors_to_groups(
 ) -> Result<Vec<[u32; DJW_ALPHABET_SIZE]>> {
     let mut group_frequencies = vec![[0u32; DJW_ALPHABET_SIZE]; group_lengths.len()];
     for (sector, selected) in section.chunks(sector_size).zip(selected_groups) {
-        let sector_cost = |lengths: &Vec<u8>| -> usize {
-            sector
-                .iter()
-                .map(|&byte| usize::from(lengths[usize::from(byte)]))
-                .sum()
-        };
         let mut winner = 0usize;
         let mut winner_cost = usize::MAX;
         for (group, lengths) in group_lengths.iter().enumerate() {
-            let cost = sector_cost(lengths);
+            let cost: usize = sector
+                .iter()
+                .map(|&byte| usize::from(lengths[usize::from(byte)]))
+                .sum();
             if cost < winner_cost {
                 winner = group;
                 winner_cost = cost;

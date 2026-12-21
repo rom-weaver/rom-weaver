@@ -2848,6 +2848,110 @@ fn djw_multi_group_encoder_output_decodes_for_every_group_count() {
     }
 }
 
+fn lcg_next(state: &mut u64) -> u64 {
+    *state = state
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
+    *state >> 33
+}
+
+fn lcg_shuffle(bytes: &mut [u8], seed: u64) {
+    let mut state = seed;
+    for index in (1..bytes.len()).rev() {
+        let pick = (lcg_next(&mut state) % (index as u64 + 1)) as usize;
+        bytes.swap(index, pick);
+    }
+}
+
+/// `first_symbol..` get counts that grow by `ratio` per symbol (weights
+/// `ratio^(i % period)`), summing to about `total`, in shuffled order.
+fn weighted_symbols(
+    first_symbol: u8,
+    symbols: usize,
+    ratio: f64,
+    period: usize,
+    total: f64,
+    seed: u64,
+) -> Vec<u8> {
+    let mut weight = 1.0f64;
+    let weights: Vec<f64> = (0..symbols)
+        .map(|index| {
+            if index % period == 0 {
+                weight = 1.0;
+            }
+            let current = weight;
+            weight *= ratio;
+            current
+        })
+        .collect();
+    let sum: f64 = weights.iter().sum();
+    let mut bytes = Vec::new();
+    for (index, weight) in weights.iter().enumerate() {
+        let count = ((total * weight / sum) as usize).max(1);
+        bytes.resize(bytes.len() + count, first_symbol + index as u8);
+    }
+    lcg_shuffle(&mut bytes, seed);
+    bytes
+}
+
+#[test]
+fn djw_multi_group_falls_back_when_a_later_group_needs_halving_alone() {
+    // A steep byte distribution in a few sectors forces code-length halving in
+    // one group, which gives every unused byte a code there while the group
+    // before it keeps zero-length codes. xdelta3 writes an undecodable stream
+    // for this shape, so the encoder retries with fewer groups instead.
+    let steep = weighted_symbols(32, 16, 1.7, 16, 160_000.0, 1);
+    let flat = weighted_symbols(156, 19, 1.5, 7, 10_000.0, 2);
+    let sector_size = 70;
+    let mut section = Vec::with_capacity(steep.len() + flat.len());
+    let mut steep_chunks = steep.chunks(sector_size);
+    let mut flat_chunks = flat.chunks(sector_size);
+    loop {
+        let (a, b) = (steep_chunks.next(), flat_chunks.next());
+        if a.is_none() && b.is_none() {
+            break;
+        }
+        section.extend_from_slice(a.unwrap_or_default());
+        section.extend_from_slice(b.unwrap_or_default());
+    }
+    let (groups, selected_sector_size) =
+        djw_select_groups_and_sector_size(section.len(), DjwSectionKind::Data)
+            .expect("select groups");
+    assert_eq!((groups, selected_sector_size), (8, sector_size));
+
+    let payload = xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress djw");
+    let decoded = decode_djw_secondary(&payload, section.len()).expect("decode djw");
+    assert_eq!(decoded, section);
+}
+
+#[test]
+fn djw_group_refinement_keeps_iterating_after_a_worse_pass() {
+    // On this section the second refinement pass costs more bits than the
+    // first. xdelta3 computes the saving with unsigned wrap-around, so that
+    // pass still counts as an improvement and refinement continues.
+    let mut state = 133u64;
+    let pool_count = 2 + (lcg_next(&mut state) % 5) as usize;
+    let pools: Vec<Vec<u8>> = (0..pool_count)
+        .map(|_| {
+            let len = 1 + (lcg_next(&mut state) % 12) as usize;
+            (0..len)
+                .map(|_| (lcg_next(&mut state) % 256) as u8)
+                .collect()
+        })
+        .collect();
+    let mut section = Vec::new();
+    for _ in 0..100 {
+        let pool = &pools[(lcg_next(&mut state) % pool_count as u64) as usize];
+        for _ in 0..10 {
+            section.push(pool[(lcg_next(&mut state) % pool.len() as u64) as usize]);
+        }
+    }
+    let payload = xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress djw");
+    assert_eq!(payload.len(), 484, "pinned compressed size");
+    let decoded = decode_djw_secondary(&payload, section.len()).expect("decode djw");
+    assert_eq!(decoded, section);
+}
+
 #[test]
 fn decode_secondary_djw_rejects_trailing_input() {
     let original = b"repeat repeat repeat repeat".to_vec();
