@@ -2821,9 +2821,8 @@ fn decode_secondary_djw_round_trips_multi_group() {
 
 #[test]
 fn djw_multi_group_encoder_output_decodes_for_every_group_count() {
-    // `xdelta_djw_compress` self-checks the multi-group encoder and silently
-    // falls back to one group, so only a direct call proves the bitstream the
-    // multi-group path writes is the one `decode_djw_secondary` reads.
+    // Calls the multi-group encoder directly so the chosen group count and
+    // sector size are known, and checks `decode_djw_secondary` reads its bitstream.
     for size in [1_500usize, 5_000, 8_000, 12_000, 30_000, 60_000] {
         let mut section = Vec::with_capacity(size);
         for index in 0..size {
@@ -2840,12 +2839,122 @@ fn djw_multi_group_encoder_output_decodes_for_every_group_count() {
         assert!(groups > 1, "{size} bytes must select more than one group");
 
         let payload = xdelta_djw_compress_multi_group(&section, groups, sector_size)
-            .expect("multi-group compress");
+            .expect("multi-group compress")
+            .expect("groups fit the input");
         let decoded = decode_djw_secondary(&payload, section.len()).unwrap_or_else(|error| {
             panic!("decode {groups}-group payload for {size} bytes: {error}")
         });
         assert_eq!(decoded, section, "round trip failed for {size} bytes");
     }
+}
+
+fn lcg_next(state: &mut u64) -> u64 {
+    *state = state
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
+    *state >> 33
+}
+
+fn lcg_shuffle(bytes: &mut [u8], seed: u64) {
+    let mut state = seed;
+    for index in (1..bytes.len()).rev() {
+        let pick = (lcg_next(&mut state) % (index as u64 + 1)) as usize;
+        bytes.swap(index, pick);
+    }
+}
+
+/// `first_symbol..` get counts that grow by `ratio` per symbol (weights
+/// `ratio^(i % period)`), summing to about `total`, in shuffled order.
+fn weighted_symbols(
+    first_symbol: u8,
+    symbols: usize,
+    ratio: f64,
+    period: usize,
+    total: f64,
+    seed: u64,
+) -> Vec<u8> {
+    let mut weight = 1.0f64;
+    let weights: Vec<f64> = (0..symbols)
+        .map(|index| {
+            if index % period == 0 {
+                weight = 1.0;
+            }
+            let current = weight;
+            weight *= ratio;
+            current
+        })
+        .collect();
+    let sum: f64 = weights.iter().sum();
+    let mut bytes = Vec::new();
+    for (index, weight) in weights.iter().enumerate() {
+        let count = ((total * weight / sum) as usize).max(1);
+        bytes.resize(bytes.len() + count, first_symbol + index as u8);
+    }
+    lcg_shuffle(&mut bytes, seed);
+    bytes
+}
+
+#[test]
+fn djw_multi_group_falls_back_when_a_later_group_needs_halving_alone() {
+    // A steep byte distribution in a few sectors forces code-length halving in
+    // one group, which gives every unused byte a code there while the group
+    // before it keeps zero-length codes. xdelta3 writes an undecodable stream
+    // for this shape, so the encoder retries with fewer groups instead.
+    let steep = weighted_symbols(32, 16, 1.7, 16, 160_000.0, 1);
+    let flat = weighted_symbols(156, 19, 1.5, 7, 10_000.0, 2);
+    let sector_size = 70;
+    let mut section = Vec::with_capacity(steep.len() + flat.len());
+    let mut steep_chunks = steep.chunks(sector_size);
+    let mut flat_chunks = flat.chunks(sector_size);
+    loop {
+        let (a, b) = (steep_chunks.next(), flat_chunks.next());
+        if a.is_none() && b.is_none() {
+            break;
+        }
+        section.extend_from_slice(a.unwrap_or_default());
+        section.extend_from_slice(b.unwrap_or_default());
+    }
+    let (groups, selected_sector_size) =
+        djw_select_groups_and_sector_size(section.len(), DjwSectionKind::Data)
+            .expect("select groups");
+    assert_eq!((groups, selected_sector_size), (8, sector_size));
+    assert!(
+        xdelta_djw_compress_multi_group(&section, groups, selected_sector_size)
+            .expect("encode")
+            .is_none()
+    );
+
+    let payload = xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress djw");
+    let decoded = decode_djw_secondary(&payload, section.len()).expect("decode djw");
+    assert_eq!(decoded, section);
+}
+
+#[test]
+fn djw_group_refinement_keeps_iterating_after_a_worse_pass() {
+    // On this section the second refinement pass costs more bits than the
+    // first. xdelta3 computes the saving with unsigned wrap-around, so that
+    // pass still counts as an improvement and refinement continues.
+    let mut state = 133u64;
+    let pool_count = 2 + (lcg_next(&mut state) % 5) as usize;
+    let pools: Vec<Vec<u8>> = (0..pool_count)
+        .map(|_| {
+            let len = 1 + (lcg_next(&mut state) % 12) as usize;
+            (0..len)
+                .map(|_| (lcg_next(&mut state) % 256) as u8)
+                .collect()
+        })
+        .collect();
+    let mut section = Vec::new();
+    for _ in 0..100 {
+        let pool = &pools[(lcg_next(&mut state) % pool_count as u64) as usize];
+        for _ in 0..10 {
+            section.push(pool[(lcg_next(&mut state) % pool.len() as u64) as usize]);
+        }
+    }
+    let payload = xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress djw");
+    assert_eq!(payload.len(), 484, "pinned compressed size");
+    let decoded = decode_djw_secondary(&payload, section.len()).expect("decode djw");
+    assert_eq!(decoded, section);
 }
 
 #[test]
@@ -3145,46 +3254,6 @@ fn xdelta_djw_compress_multi_group_rejects_invalid_parameters() {
     let oversized = xdelta_djw_compress_multi_group(&section, 2, DJW_SECTORSZ_MAX + 5)
         .expect_err("a sector size over the maximum must be rejected");
     assert!(format!("{oversized}").contains("invalid sector size"));
-}
-
-#[test]
-fn djw_choose_best_sector_groups_validates_its_inputs() {
-    let section = vec![1u8; 40];
-    let lengths = vec![vec![1u8; DJW_ALPHABET_SIZE]];
-
-    let mut mis_sized = vec![0u8; 3];
-    let error = djw_choose_best_sector_groups(&section, 10, &lengths, &mut mis_sized)
-        .expect_err("a mis-sized selector vector must be rejected");
-    assert!(format!("{error}").contains("wrong size"));
-
-    let mut selected = vec![0u8; 4];
-    let empty = djw_choose_best_sector_groups(&section, 10, &[], &mut selected)
-        .expect_err("an empty code table list must be rejected");
-    assert!(format!("{empty}").contains("no group code tables"));
-}
-
-#[test]
-fn djw_choose_best_sector_groups_skips_a_group_missing_a_symbol_code() {
-    // Group 0 carries no code for byte 5, so both sectors must fall to group 1
-    // even though its codes are twice as long.
-    let mut first = vec![1u8; DJW_ALPHABET_SIZE];
-    first[5] = 0;
-    let second = vec![2u8; DJW_ALPHABET_SIZE];
-
-    let section = vec![5u8; 20];
-    let mut selected = vec![0u8; 2];
-    djw_choose_best_sector_groups(&section, 10, &[first, second], &mut selected)
-        .expect("choose sector groups");
-    assert_eq!(selected, vec![1u8, 1u8]);
-}
-
-#[test]
-fn djw_rebuild_group_frequencies_rejects_an_out_of_range_selector() {
-    let section = vec![3u8; 20];
-    let mut frequencies = djw_seed_group_frequencies(2);
-    let error = djw_rebuild_group_frequencies(&section, 10, &[0u8, 4u8], &mut frequencies)
-        .expect_err("an out-of-range selector must be rejected");
-    assert!(format!("{error}").contains("invalid group index 4"));
 }
 
 #[test]
@@ -4923,27 +4992,30 @@ fn djw_prefix_lengths_break_ties_toward_the_shallower_node() {
 #[test]
 fn djw_prefix_lengths_halve_frequencies_until_the_limit_holds() {
     // Unlimited lengths are 5,5,4,3,2,1; the third halving round (f / 2 + 1, applied to the
-    // already halved weights) is the first to fit in three bits.
+    // already halved weights) is the first to fit in three bits. The returned bit total weighs
+    // the lengths by the caller's original frequencies, as xdelta3's `djw_build_prefix` does:
+    // 3*1 + 3*1 + 3*2 + 3*4 + 2*8 + 2*16.
     assert_eq!(
         finishes_within_deadline(
             || djw_build_prefix_lengths(&[1, 1, 2, 4, 8, 16], 3).expect("lengths")
         ),
-        (vec![3, 3, 3, 3, 2, 2], 34)
+        (vec![3, 3, 3, 3, 2, 2], 72)
     );
 }
 
 #[test]
 fn djw_prefix_lengths_give_a_lone_symbol_a_partner() {
-    // The partner is the first symbol, or the last one when the first is the lone symbol.
+    // The partner is the first symbol, or the last one when the first is the lone symbol. The
+    // partner's invented weight is not charged to the bit total.
     assert_eq!(
         finishes_within_deadline(|| djw_build_prefix_lengths(&[0, 0, 7, 0], 15).expect("lone")),
-        (vec![1, 0, 1, 0], 8)
+        (vec![1, 0, 1, 0], 7)
     );
     assert_eq!(
         finishes_within_deadline(
             || djw_build_prefix_lengths(&[3, 0, 0, 0], 15).expect("lone first")
         ),
-        (vec![1, 0, 0, 1], 4)
+        (vec![1, 0, 0, 1], 3)
     );
     assert!(djw_build_prefix_lengths(&[0, 0], 15).is_err());
 }
@@ -5104,99 +5176,32 @@ fn djw_group_boundaries_select_the_documented_group_counts() {
 }
 
 #[test]
-fn djw_seed_frequencies_split_the_alphabet_evenly_across_groups() {
-    let seeded = djw_seed_group_frequencies(3);
-    // 256 symbols over 3 groups: [0, 85), [85, 170) and [170, 256).
-    for (group, (first, last)) in [(0usize, 84usize), (85, 169), (170, 255)]
-        .into_iter()
-        .enumerate()
-    {
-        assert_eq!(seeded[group][first], 8, "group {group} first");
-        assert_eq!(seeded[group][last], 8, "group {group} last");
-        assert_eq!(
-            seeded[group].iter().filter(|value| **value == 8).count(),
-            last - first + 1,
-            "group {group}"
-        );
+fn djw_initial_group_lengths_split_the_input_by_byte_value_like_xdelta3() {
+    // 4 bytes each of values 10, 20, 30 and 40 over two groups. Group 0's goal is 8, which the
+    // running sum reaches after consuming symbol 20, so xdelta3 gives it symbols 0..=21 (the
+    // loop's post-increment makes the range one symbol longer than the symbols consumed).
+    // Group 1's goal is the remaining 8; it starts at symbol 22.
+    let mut real = [0u32; DJW_ALPHABET_SIZE];
+    for symbol in [10, 20, 30, 40] {
+        real[symbol] = 4;
     }
-    assert_eq!(seeded[0][85], 0);
-    assert_eq!(seeded[1][84], 0);
-    assert_eq!(seeded[1][170], 0);
-    assert_eq!(seeded[2][169], 0);
+    let tables = djw_initial_group_lengths(&real, 16, 2).expect("tables");
+    let ones = |table: &Vec<u8>| -> Vec<usize> {
+        (0..DJW_ALPHABET_SIZE)
+            .filter(|&symbol| table[symbol] == 1)
+            .collect()
+    };
+    assert_eq!(ones(&tables[0]), (0..=21).collect::<Vec<_>>());
+    assert_eq!(ones(&tables[1]), (22..=41).collect::<Vec<_>>());
     assert!(
-        seeded
+        tables
             .iter()
             .flatten()
-            .all(|value| *value == 0 || *value == 8)
+            .all(|&length| length == 1 || length == 16)
     );
 
-    let halves = djw_seed_group_frequencies(2);
-    assert_eq!(halves[0][127], 8);
-    assert_eq!(halves[0][128], 0);
-    assert_eq!(halves[1][128], 8);
-}
-
-#[test]
-fn djw_smoothing_gives_used_symbols_a_minimum_weight() {
-    let mut real = [0u32; DJW_ALPHABET_SIZE];
-    real[5] = 3;
-    real[9] = 4;
-    let mut groups = vec![[0u32; DJW_ALPHABET_SIZE]; 2];
-    groups[0][9] = 20;
-    groups[1][6] = 4;
-
-    djw_smooth_group_frequencies(&mut groups, &real);
-
-    for group in &groups {
-        assert_eq!(group[5], 1, "unused-by-group symbol that the section uses");
-    }
-    assert_eq!(groups[0][9], 20, "an existing weight is kept");
-    assert_eq!(groups[1][9], 1);
-    assert_eq!(
-        groups[0][6], 0,
-        "a symbol the section never uses stays at zero"
-    );
-    assert_eq!(groups[1][6], 4);
-    assert_eq!(groups[0][7], 0);
-}
-
-#[test]
-fn djw_group_code_tables_cover_symbols_the_section_uses() {
-    let mut real = [0u32; DJW_ALPHABET_SIZE];
-    real[b'A' as usize] = 5;
-    real[b'B' as usize] = 2;
-    real[b'D' as usize] = 100;
-    let mut group = [0u32; DJW_ALPHABET_SIZE];
-    group[b'A' as usize] = 5;
-    group[b'D' as usize] = 100;
-
-    let (lengths, codes) = djw_build_group_code_tables(&[group], &real).expect("tables");
-
-    // B is added with weight 1: it pairs with A under D, which keeps its full weight.
-    assert_eq!(lengths[0][b'D' as usize], 1);
-    assert_eq!(lengths[0][b'A' as usize], 2);
-    assert_eq!(lengths[0][b'B' as usize], 2);
-    assert_eq!(lengths[0].iter().filter(|length| **length != 0).count(), 3);
-    assert_eq!(codes[0][b'D' as usize], 0);
-}
-
-#[test]
-fn djw_sector_choice_prefers_the_first_valid_group_on_ties() {
-    let mut a_and_b = vec![0u8; DJW_ALPHABET_SIZE];
-    a_and_b[b'a' as usize] = 1;
-    a_and_b[b'b' as usize] = 1;
-    let mut only_a = vec![0u8; DJW_ALPHABET_SIZE];
-    only_a[b'a' as usize] = 1;
-
-    let mut selected = [9u8; 1];
-    djw_choose_best_sector_groups(b"ab", 2, &[a_and_b.clone(), a_and_b.clone()], &mut selected)
-        .expect("equal costs");
-    assert_eq!(selected, [0]);
-
-    // The first group has no code for 'b', so the second wins even though it costs more.
-    djw_choose_best_sector_groups(b"ab", 2, &[only_a, a_and_b], &mut selected)
-        .expect("one invalid group");
-    assert_eq!(selected, [1]);
+    // A group whose share of the input is empty cannot be built.
+    assert!(djw_initial_group_lengths(&real, 16, 17).is_none());
 }
 
 #[test]
@@ -5526,6 +5531,124 @@ fn djw_decoder_applies_an_xdelta3_patch_that_uses_every_byte_value() {
         seen[usize::from(*byte)] = true;
     }
     assert!(seen.iter().all(|present| *present));
+}
+
+#[test]
+fn djw_encoder_matches_xdelta3_multi_group_output_byte_for_byte() {
+    // Each pair is a pure-ADD data section (`xdelta3 -S none`) and the payload `xdelta3 3.2.2
+    // -S djw9` compresses it to, minus the leading size varint. Level 9 is what turns on
+    // multi-group coding for the data section; plain `-S djw` is single-group.
+    for name in ["djw-skewed-3000", "djw-skewed-6256"] {
+        let section = fs::read(fixture_path(&format!("{name}.raw"))).expect("read raw section");
+        let expected = fs::read(fixture_path(&format!("{name}.djw9"))).expect("read djw payload");
+
+        let actual = finishes_within_deadline(move || {
+            xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress djw")
+        });
+
+        assert!(
+            actual == expected,
+            "{name}: encoder output differs from xdelta3"
+        );
+    }
+}
+
+/// Returns the raw bytes and the secondary payload of each section the patch compressed.
+fn djw_secondary_sections(patch: &[u8]) -> Vec<(DjwSectionKind, Vec<u8>, Vec<u8>)> {
+    let parsed = parse_patch(&mut Cursor::new(patch)).expect("parse patch");
+    let mut sections = Vec::new();
+    for window in &parsed.windows {
+        for (flag, kind, start, len) in [
+            (
+                DELTA_DATA_COMP,
+                DjwSectionKind::Data,
+                window.data_start,
+                window.data_len,
+            ),
+            (
+                DELTA_INST_COMP,
+                DjwSectionKind::Inst,
+                window.inst_start,
+                window.inst_len,
+            ),
+            (
+                DELTA_ADDR_COMP,
+                DjwSectionKind::Addr,
+                window.addr_start,
+                window.addr_len,
+            ),
+        ] {
+            if window.delta_indicator & flag == 0 {
+                continue;
+            }
+            let section = &patch[start as usize..(start + len) as usize];
+            let (size, prefix_len) = decode_varint_raw(section).expect("section size");
+            let payload = section[prefix_len..].to_vec();
+            let raw = decode_djw_secondary(&payload, size as usize).expect("decode section");
+            sections.push((kind, raw, payload));
+        }
+    }
+    sections
+}
+
+#[test]
+fn djw_encoder_matches_xdelta3_djw9_patch_sections_byte_for_byte() {
+    // Patches from `xdelta3 3.2.2 -e -9 -N -S djw9` with an empty source. Each section's raw bytes
+    // come from this crate's decoder, so the check is re-encoding them to the payload xdelta3 wrote.
+    // The cases: 7 groups; the 6-pass cap with an instruction section; a 3-group request that
+    // drops to a single group because a group's share of the input is empty.
+    let cases = [
+        ("djw9-seven-groups.xdelta", 7usize),
+        ("djw9-six-passes.xdelta", 5),
+        ("djw9-dropped-group.xdelta", 1),
+    ];
+    for (name, expected_groups) in cases {
+        let patch = fs::read(fixture_path(name)).expect("read patch fixture");
+        let sections = djw_secondary_sections(&patch);
+        assert!(
+            sections.len() >= 2,
+            "{name}: expected data and instruction sections"
+        );
+        for (kind, raw, payload) in sections {
+            // The 3-bit group count is written most significant bit first from bit 0 up.
+            let first = payload[0];
+            let written_groups =
+                usize::from(((first & 1) << 2) | (first & 2) | ((first >> 2) & 1)) + 1;
+            let actual = finishes_within_deadline(move || {
+                xdelta_djw_compress(&raw, kind).expect("compress djw")
+            });
+            assert!(
+                actual == payload,
+                "{name}: section output differs from xdelta3"
+            );
+            if matches!(kind, DjwSectionKind::Data) {
+                assert_eq!(written_groups, expected_groups, "{name}: group count");
+            }
+        }
+    }
+}
+
+#[test]
+fn djw_encoder_round_trips_a_group_that_needs_code_length_halving() {
+    // Fibonacci-weighted byte counts force a code deeper than DJW_MAX_CODELEN, so the length
+    // builder halves the counts of the busiest group. xdelta3 3.2.2 writes a stream it cannot decode
+    // for this shape (it drops zero lengths per group where its decoder skips by the previous
+    // group), so only the round trip is checked here.
+    let mut section = Vec::new();
+    let (mut a, mut b) = (1usize, 1usize);
+    for symbol in 0..23u8 {
+        section.extend(std::iter::repeat_n(40 + symbol, a));
+        (a, b) = (b, a + b);
+    }
+    lcg_shuffle(&mut section, 0x2545_f491_4f6c_dd1d);
+
+    let payload = finishes_within_deadline({
+        let section = section.clone();
+        move || xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress djw")
+    });
+    let decoded = decode_djw_secondary(&payload, section.len()).expect("decode djw");
+
+    assert!(decoded == section, "round trip changed the section");
 }
 
 #[test]
