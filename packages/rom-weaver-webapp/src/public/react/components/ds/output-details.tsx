@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Drawer, DrawerReadout } from "./drawer.tsx";
 
 type OutputDetailsValues = {
-  /** Input size. The header size line drops it when it matches the output size; the Original size row lists it whenever known. */
+  /** Formatted input size; unset when unknown. */
   fromSize?: string;
   size?: string;
   ratio?: string;
@@ -55,7 +55,7 @@ const OutputDetailsRows = ({ compressTiming, fromSize, ratio, size, totalTiming 
 /** Header chips and body of the Details drawer. */
 type OutputDetailsPanel = { readouts: ReactNode; children: ReactNode };
 
-/** A second drawer after Options for the read-only results of a finished run; renders nothing without a panel. */
+/** Read-only drawer for a finished run's results, after Options. Renders nothing without a panel. */
 const OutputDetailsDrawer = ({ details }: { details?: OutputDetailsPanel | null }) => {
   const localizer = useUiLocalizer();
   if (!details) return null;

@@ -187,7 +187,7 @@ const createEmptyPatcherOutputState = ({
 });
 
 export type { PatcherOutputState, PatchStackItemState, PatchStackState };
-/** The "from → to (ratio)" size line; the output size alone when the input size is unknown or unchanged. */
+/** "from → to" when both sizes are known and differ, else the output size. The ratio trails in parentheses when present. */
 const formatDownloadSizeText = (summary: PatcherOutputState["downloadSummary"]): string | undefined => {
   const transition =
     summary?.fromSize && summary.size && summary.fromSize !== summary.size

@@ -202,7 +202,7 @@ type DownloadMeta = {
   ratio?: string;
   savedSize?: string;
   size?: string;
-  /** Value pushed to the button's right edge, such as the total wall time or the final size. */
+  /** Value pushed to the button's right edge, such as the total time or final size. */
   total?: string;
 };
 
