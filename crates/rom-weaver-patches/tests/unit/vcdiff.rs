@@ -2918,6 +2918,11 @@ fn djw_multi_group_falls_back_when_a_later_group_needs_halving_alone() {
         djw_select_groups_and_sector_size(section.len(), DjwSectionKind::Data)
             .expect("select groups");
     assert_eq!((groups, selected_sector_size), (8, sector_size));
+    assert!(
+        xdelta_djw_compress_multi_group(&section, groups, selected_sector_size)
+            .expect("encode")
+            .is_none()
+    );
 
     let payload = xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress djw");
     let decoded = decode_djw_secondary(&payload, section.len()).expect("decode djw");
@@ -5635,13 +5640,7 @@ fn djw_encoder_round_trips_a_group_that_needs_code_length_halving() {
         section.extend(std::iter::repeat_n(40 + symbol, a));
         (a, b) = (b, a + b);
     }
-    let mut seed = 0x2545_f491_4f6c_dd1du64;
-    for index in (1..section.len()).rev() {
-        seed = seed
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        section.swap(index, (seed >> 33) as usize % (index + 1));
-    }
+    lcg_shuffle(&mut section, 0x2545_f491_4f6c_dd1d);
 
     let payload = finishes_within_deadline({
         let section = section.clone();
