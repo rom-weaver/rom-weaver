@@ -106,7 +106,7 @@ describe("RunButton", () => {
     const { container } = render(
       <RunButton
         ariaLabel="Download game.zip again"
-        download={{ action: "Download zip again", format: "Patched .zip", size: "10.2 KB" }}
+        download={{ action: "Download zip again", total: "10.2 KB" }}
         id="run-1"
       />,
     );

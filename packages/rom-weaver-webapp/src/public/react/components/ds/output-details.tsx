@@ -1,8 +1,9 @@
 import { useUiLocalizer } from "../../settings-context.tsx";
-import { DrawerReadout } from "./drawer.tsx";
+import type { ReactNode } from "react";
+import { Drawer, DrawerReadout } from "./drawer.tsx";
 
 type OutputDetailsValues = {
-  /** Input size, shown when it differs from the output size. */
+  /** Input size. The header size line drops it when it matches the output size; the Original size row lists it whenever known. */
   fromSize?: string;
   size?: string;
   ratio?: string;
@@ -51,4 +52,24 @@ const OutputDetailsRows = ({ compressTiming, fromSize, ratio, size, totalTiming 
   );
 };
 
-export { OutputDetailsReadouts, OutputDetailsRows, type OutputDetailsValues };
+/** Header chips and body of the Details drawer. */
+type OutputDetailsPanel = { readouts: ReactNode; children: ReactNode };
+
+/** A second drawer after Options for the read-only results of a finished run; renders nothing without a panel. */
+const OutputDetailsDrawer = ({ details }: { details?: OutputDetailsPanel | null }) => {
+  const localizer = useUiLocalizer();
+  if (!details) return null;
+  return (
+    <Drawer
+      bodyClassName="optsbody"
+      className="outopts outdetails"
+      integrated
+      label={localizer.message("ui.output.details")}
+      readouts={details.readouts}
+    >
+      {details.children}
+    </Drawer>
+  );
+};
+
+export { OutputDetailsDrawer, OutputDetailsReadouts, OutputDetailsRows, type OutputDetailsPanel };

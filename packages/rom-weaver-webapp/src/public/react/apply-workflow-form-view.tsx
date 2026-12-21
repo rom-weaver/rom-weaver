@@ -14,10 +14,8 @@ import { ReviewOutputShortcut } from "./apply-review-output-shortcut.tsx";
 import type { CheatStackRenderState } from "./components/cheat-database-section.tsx";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { buildOutputCompressionPanel } from "./components/ds/compress-panel.tsx";
-import { DrawerReadout } from "./components/ds/drawer.tsx";
-import { formatDownloadSizeText } from "./patcher-presentation.ts";
 import { Notice } from "./components/ds/feedback.tsx";
-import { OutputDetailsReadouts, OutputDetailsRows, type OutputDetailsValues } from "./components/ds/output-details.tsx";
+import { buildApplyOutputDetails, buildTotalTimeReadout } from "./apply-output-details.tsx";
 import {
   databaseOnlyChecks,
   ROM_LOOKUP_MESSAGES,
@@ -967,14 +965,6 @@ function ApplyWorkflowFormView({
       outputFileName={outputState.pendingDownloadFileName || outputState.displayFileName}
     />
   );
-  const outputDetails: OutputDetailsValues = {
-    compressTiming: outputState.compressTiming || undefined,
-    fromSize: outputState.downloadSummary?.fromSize,
-    ratio: outputState.downloadSummary?.ratio,
-    size: outputState.downloadSummary?.size,
-    sizeText: formatDownloadSizeText(outputState.downloadSummary),
-    totalTiming: outputState.totalTiming || undefined,
-  };
   const applyOutputProps: OutputCardProps = {
     action: renderOutputAction,
     compress: buildOutputCompressionPanel({
@@ -984,18 +974,9 @@ function ApplyWorkflowFormView({
       fields: outputState.compress?.fields,
       note: outputState.compress?.note,
       onFieldChange: (key, value, updates) => controllers.output.setOutputCompressOption?.(key, value, updates),
-      readouts: outputState.totalTiming ? (
-        <DrawerReadout label={localizer.message("ui.output.total")} time>
-          {outputState.totalTiming}
-        </DrawerReadout>
-      ) : null,
+      readouts: buildTotalTimeReadout(outputState.totalTiming, localizer),
     }),
-    details: outputState.downloadSummary
-      ? {
-          children: <OutputDetailsRows {...outputDetails} />,
-          readouts: <OutputDetailsReadouts {...outputDetails} />,
-        }
-      : null,
+    details: buildApplyOutputDetails(outputState),
     disabled: outputDisabled,
     fileName: outputState.displayFileName,
     fileNameId: "rom-weaver-input-output-file-name",

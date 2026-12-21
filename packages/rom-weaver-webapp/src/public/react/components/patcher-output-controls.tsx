@@ -2,11 +2,12 @@ import { Download, Stamp, TriangleAlert } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useUiLocalizer } from "../settings-context.tsx";
 import { RunButton } from "../components/ds/feedback.tsx";
-import { stripLeadingExtensionDot } from "../../../lib/path-utils.ts";
 import { formatDownloadSizeText, type PatcherOutputState } from "../patcher-presentation.ts";
 import { ProgressActionButton } from "./progress-action-button.tsx";
 
 const BLOCKED_REASON_ID = "rom-weaver-apply-blocked-reason";
+/** A format label may list several extensions (".bin/.cue"); each loses its leading dot. */
+const LEADING_EXTENSION_DOT = /(^|\/)\./g;
 
 type OutputController = {
   subscribe: (listener: () => void) => () => void;
@@ -58,8 +59,10 @@ function PatcherPrimaryAction({
         download={
           saved
             ? {
-                action: localizer.message("ui.output.downloadFormatAgain", { format: stripLeadingExtensionDot(kind) }),
-                size: summary?.size,
+                action: localizer.message("ui.output.downloadFormatAgain", {
+                  format: kind.replace(LEADING_EXTENSION_DOT, "$1"),
+                }),
+                total: summary?.size,
               }
             : {
                 format: localizer.message("ui.output.patchedFormat", { format: kind }),

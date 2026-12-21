@@ -6,6 +6,7 @@ import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
 import { Drawer } from "./drawer.tsx";
 import { DropdownSelect } from "./dropdown-select.tsx";
+import { OutputDetailsDrawer, type OutputDetailsPanel } from "./output-details.tsx";
 
 /**
  * Output section: the filename field grouped with a format selector, an
@@ -30,8 +31,6 @@ type OutputCompressPanel = {
   formatId?: string;
   onFormatChange?: (value: string) => void;
 };
-/** A second, separate drawer after Options for read-only results (sizes and times). */
-type OutputDetailsPanel = { readouts: ReactNode; children: ReactNode };
 type OutputCardProps = {
   className?: string;
   fileName: string;
@@ -234,17 +233,7 @@ const OutputCard = ({
           </div>
         </Drawer>
       ) : null}
-      {details ? (
-        <Drawer
-          bodyClassName="optsbody"
-          className="outopts outdetails"
-          integrated
-          label={localizer.message("ui.output.details")}
-          readouts={details.readouts}
-        >
-          {details.children}
-        </Drawer>
-      ) : null}
+      <OutputDetailsDrawer details={details} />
       {action}
       {/* The support prompt shows here, under the download it follows (support-prompt.tsx).
           Only with an action, so an integrated options drawer stays the card's last child. */}
