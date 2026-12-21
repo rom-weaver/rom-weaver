@@ -665,7 +665,7 @@ impl Drop for XdeltaLzmaSectionEncoder {
 }
 
 /// An lzma failure; an allocation failure is coded so the webapp gives memory guidance.
-fn lzma_status_error(context: &str, status: liblzma_sys::lzma_ret) -> RomWeaverError {
+pub(super) fn lzma_status_error(context: &str, status: liblzma_sys::lzma_ret) -> RomWeaverError {
     let message = format!("{context}: {}", lzma_status_name(status));
     if status == liblzma_sys::LZMA_MEM_ERROR {
         RomWeaverError::coded(rom_weaver_core::ERROR_CODE_RESOURCE_OUT_OF_MEMORY, message)

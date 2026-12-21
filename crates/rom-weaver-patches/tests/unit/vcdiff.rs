@@ -5664,3 +5664,19 @@ fn djw_prefix_lengths_resolve_equal_weight_ties_like_xdelta3() {
         (vec![2, 1, 2], 10)
     );
 }
+
+#[test]
+fn lzma_status_error_codes_only_allocation_failures() {
+    use liblzma_sys as lzma_sys;
+
+    let memory = lzma_status_error("ctx", lzma_sys::LZMA_MEM_ERROR);
+    assert_eq!(
+        memory.code(),
+        Some(rom_weaver_core::ERROR_CODE_RESOURCE_OUT_OF_MEMORY)
+    );
+    assert!(memory.to_string().contains("ctx: memory allocation failed"));
+
+    let data = lzma_status_error("ctx", lzma_sys::LZMA_DATA_ERROR);
+    assert_eq!(data.code(), None);
+    assert!(data.to_string().contains("ctx: input data error"));
+}
