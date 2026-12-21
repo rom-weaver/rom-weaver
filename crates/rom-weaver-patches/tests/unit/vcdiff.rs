@@ -5680,3 +5680,27 @@ fn lzma_status_error_codes_only_allocation_failures() {
     assert_eq!(data.code(), None);
     assert!(data.to_string().contains("ctx: input data error"));
 }
+
+#[test]
+fn decode_secondary_init_djw_clen_mtf_leaves_a_buffer_one_short_untouched() {
+    let mut one_short = [0xAAu8; DJW_MAX_CODELEN];
+    init_djw_clen_mtf(&mut one_short);
+    assert_eq!(one_short, [0xAAu8; DJW_MAX_CODELEN]);
+}
+
+#[test]
+fn decode_djw_symbol_rejects_an_offset_past_the_table_symbols() {
+    // The one-bit code 1 maps to offset 1, one past the single symbol in the table.
+    let table = DjwDecodeTable {
+        inorder: vec![7],
+        base: vec![0, 0],
+        limit: vec![0, 1],
+        min_len: 1,
+        max_len: 1,
+    };
+    let mut state = DjwBitState::decode_init();
+    let mut pos = 0usize;
+    let error = decode_djw_symbol(&mut state, &[0x01], &mut pos, &table, DJW_ALPHABET_SIZE)
+        .expect_err("an offset past the table must be rejected");
+    assert!(format!("{error}").contains("invalid symbol"));
+}
