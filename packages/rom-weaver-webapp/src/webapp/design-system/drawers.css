@@ -428,6 +428,25 @@
     transparent 3px 5px
   );
 }
+/* Details drawer body: label and value per line. */
+.rw-app .outdetails-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-xs);
+  margin: 0;
+}
+.rw-app .outdetails-rows > div {
+  display: flex;
+  gap: var(--sp-m);
+  justify-content: space-between;
+}
+.rw-app .outdetails-rows dt {
+  color: var(--ink-3);
+}
+.rw-app .outdetails-rows dd {
+  margin: 0;
+  font-weight: 600;
+}
 /* Output options show each value with its label in the header. */
 .rw-app .outopts > .cks-head {
   flex-wrap: wrap;

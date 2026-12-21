@@ -105,6 +105,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.output.downloadAgain"
+#~ msgstr "Erneut herunterladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -2065,6 +2070,11 @@ msgstr "Komprimiere deine Dateien."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.compressTime"
+msgstr "Komprimierungszeit"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.discsCompress"
 msgstr "Zu CHD oder RVZ komprimieren"
 
@@ -2480,6 +2490,11 @@ msgstr "Detailliert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.details"
+msgstr "Details"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.detectAuto"
 msgstr "Automatisch erkennen"
 
@@ -2625,6 +2640,11 @@ msgstr "{fileName} herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.downloadFormatAgain"
+msgstr "{format} erneut herunterladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.downloadRom"
 msgstr "{format}-ROM-Weave herunterladen"
 
@@ -2672,11 +2692,6 @@ msgstr "Download nach Anwenden"
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
 msgstr "Download nach Anwenden"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.output.downloadAgain"
-msgstr "Erneut herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2910,6 +2925,11 @@ msgstr "Die Bearbeitung verändert nie die Datei, die du hinzufügst. Verwende e
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.routeTest"
+msgstr "ROM testen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeTest"
 msgstr "ROM testen"
 
@@ -3025,11 +3045,6 @@ msgstr "Alles läuft lokal im Browser ohne Uploads. Für Mehrdatei-Archive oder 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.convertBody3"
-msgstr "Alles läuft lokal im Browser ohne Uploads. Für Mehrdatei-Archive oder das Filtern von Archiveinträgen nutze Komprimieren oder Entpacken."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.evidence"
 msgstr "Nachweise"
 
@@ -3037,6 +3052,11 @@ msgstr "Nachweise"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.quality.exact"
 msgstr "Exakte Übereinstimmung"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.exactMatch"
+msgstr "Exakter Treffer"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3122,11 +3142,6 @@ msgstr "Dateien extrahieren"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.extractThesis"
 msgstr "Das Archiv öffnen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.errorRecovery.fixGuide"
-msgstr "Schritte zur Behebung (öffnet in einem neuen Tab)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3237,6 +3252,11 @@ msgstr "Filtern"
 #: src/presentation/localization/messages.ts
 msgid "ui.log.filterLabel"
 msgstr "Protokoll filtern"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.finalSize"
+msgstr "Endgröße"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4450,11 +4470,6 @@ msgstr "Nichts passt"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.find.exactMatch"
-msgstr "Exakter Treffer"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.tryIt"
 msgstr "Für diesen Durchlauf musst du nichts hinzufügen. Weiter."
 
@@ -4767,6 +4782,11 @@ msgstr "auto (Original-ROM)"
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.autoBase"
 msgstr "Original-ROM (automatisch)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.originalSize"
+msgstr "Originalgröße"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5370,6 +5390,11 @@ msgstr "{label} um {step} erhöhen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.ratio"
+msgstr "Verhältnis"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.raw"
 msgstr "Roh / entpackt"
 
@@ -5867,11 +5892,6 @@ msgstr "ROM-Cheat"
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.detailIdentifyGroup"
 msgstr "ROM-Datenbank: {name}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.routeTest"
-msgstr "ROM testen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6432,6 +6452,11 @@ msgstr "Bei {page} bleiben"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.step"
 msgstr "Schritt {step} von {total}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.errorRecovery.fixGuide"
+msgstr "Schritte zur Behebung (öffnet in einem neuen Tab)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7195,8 +7220,18 @@ msgstr "Werkzeuge für diese Anleitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.total"
+msgstr "Gesamt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.total"
 msgstr "GESAMT"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.totalTime"
+msgstr "Gesamtzeit"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -56,3 +56,18 @@ describe("apply action state agreement", () => {
     expect(reason?.textContent).toBe("Cheat header conflict");
   });
 });
+
+describe("saved output button", () => {
+  it.each([
+    { format: ".rvz", label: "Download rvz again" },
+    { format: ".bin/.cue", label: "Download bin/cue again" },
+  ])("reads $label for the format $format, with the size at the right edge", ({ format, label }) => {
+    const { controller, state } = controllerFor({ blocked: false, disabled: false });
+    state.pendingDownloadFileName = "game.rvz";
+    state.pendingDownloadSaved = true;
+    state.downloadSummary = { format, size: "157.9 MB" };
+    const { container } = render(<PatcherPrimaryAction controller={controller} />);
+    expect(container.querySelector(".dl-kind")?.textContent).toBe(label);
+    expect(container.querySelector(".dl-total")?.textContent).toBe("157.9 MB");
+  });
+});
