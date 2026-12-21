@@ -2821,9 +2821,8 @@ fn decode_secondary_djw_round_trips_multi_group() {
 
 #[test]
 fn djw_multi_group_encoder_output_decodes_for_every_group_count() {
-    // `xdelta_djw_compress` self-checks the multi-group encoder and silently
-    // falls back to one group, so only a direct call proves the bitstream the
-    // multi-group path writes is the one `decode_djw_secondary` reads.
+    // Calls the multi-group encoder directly so the chosen group count and
+    // sector size are known, and checks `decode_djw_secondary` reads its bitstream.
     for size in [1_500usize, 5_000, 8_000, 12_000, 30_000, 60_000] {
         let mut section = Vec::with_capacity(size);
         for index in 0..size {
@@ -5443,6 +5442,110 @@ fn djw_encoder_matches_xdelta3_multi_group_output_byte_for_byte() {
             "{name}: encoder output differs from xdelta3"
         );
     }
+}
+
+/// Returns the raw bytes and the secondary payload of each section the patch compressed.
+fn djw_secondary_sections(patch: &[u8]) -> Vec<(DjwSectionKind, Vec<u8>, Vec<u8>)> {
+    let parsed = parse_patch(&mut Cursor::new(patch)).expect("parse patch");
+    let mut sections = Vec::new();
+    for window in &parsed.windows {
+        for (flag, kind, start, len) in [
+            (
+                DELTA_DATA_COMP,
+                DjwSectionKind::Data,
+                window.data_start,
+                window.data_len,
+            ),
+            (
+                DELTA_INST_COMP,
+                DjwSectionKind::Inst,
+                window.inst_start,
+                window.inst_len,
+            ),
+            (
+                DELTA_ADDR_COMP,
+                DjwSectionKind::Addr,
+                window.addr_start,
+                window.addr_len,
+            ),
+        ] {
+            if window.delta_indicator & flag == 0 {
+                continue;
+            }
+            let section = &patch[start as usize..(start + len) as usize];
+            let (size, prefix_len) = decode_varint_raw(section).expect("section size");
+            let payload = section[prefix_len..].to_vec();
+            let raw = decode_djw_secondary(&payload, size as usize).expect("decode section");
+            sections.push((kind, raw, payload));
+        }
+    }
+    sections
+}
+
+#[test]
+fn djw_encoder_matches_xdelta3_djw9_patch_sections_byte_for_byte() {
+    // Patches from `xdelta3 3.2.2 -e -9 -N -S djw9` with an empty source. Each section's raw bytes
+    // come from this crate's decoder, so the check is re-encoding them to the payload xdelta3 wrote.
+    // The cases: 7 groups; the 6-pass cap with an instruction section; a 3-group request that
+    // drops to a single group because a group's share of the input is empty.
+    let cases = [
+        ("djw9-seven-groups.xdelta", 7usize),
+        ("djw9-six-passes.xdelta", 5),
+        ("djw9-dropped-group.xdelta", 1),
+    ];
+    for (name, expected_groups) in cases {
+        let patch = fs::read(fixture_path(name)).expect("read patch fixture");
+        let sections = djw_secondary_sections(&patch);
+        assert!(
+            sections.len() >= 2,
+            "{name}: expected data and instruction sections"
+        );
+        for (kind, raw, payload) in sections {
+            // The 3-bit group count is written most significant bit first from bit 0 up.
+            let first = payload[0];
+            let written_groups =
+                usize::from(((first & 1) << 2) | (first & 2) | ((first >> 2) & 1)) + 1;
+            let actual = finishes_within_deadline(move || {
+                xdelta_djw_compress(&raw, kind).expect("compress djw")
+            });
+            assert!(
+                actual == payload,
+                "{name}: section output differs from xdelta3"
+            );
+            if matches!(kind, DjwSectionKind::Data) {
+                assert_eq!(written_groups, expected_groups, "{name}: group count");
+            }
+        }
+    }
+}
+
+#[test]
+fn djw_encoder_round_trips_a_group_that_needs_code_length_halving() {
+    // Fibonacci-weighted byte counts force a code deeper than DJW_MAX_CODELEN, so the length
+    // builder halves the counts of the busiest group. xdelta3 3.2.2 writes a stream it cannot decode
+    // for this shape (it drops zero lengths per group where its decoder skips by the previous
+    // group), so only the round trip is checked here.
+    let mut section = Vec::new();
+    let (mut a, mut b) = (1usize, 1usize);
+    for symbol in 0..23u8 {
+        section.extend(std::iter::repeat_n(40 + symbol, a));
+        (a, b) = (b, a + b);
+    }
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    for index in (1..section.len()).rev() {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        section.swap(index, (seed >> 33) as usize % (index + 1));
+    }
+
+    let payload = finishes_within_deadline({
+        let section = section.clone();
+        move || xdelta_djw_compress(&section, DjwSectionKind::Data).expect("compress djw")
+    });
+    let decoded = decode_djw_secondary(&payload, section.len()).expect("decode djw");
+
+    assert!(decoded == section, "round trip changed the section");
 }
 
 #[test]

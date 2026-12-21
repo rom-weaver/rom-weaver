@@ -256,50 +256,20 @@ pub(super) fn djw_evolve_group_tables(
     real_frequencies: &[u32; DJW_ALPHABET_SIZE],
     mut group_lengths: Vec<Vec<u8>>,
 ) -> Result<(Vec<Vec<u8>>, Vec<u8>)> {
-    let groups = group_lengths.len();
     let mut selected_groups = vec![0u8; section.len().div_ceil(sector_size)];
     let mut best_bits = 0usize;
     for iteration in 1.. {
-        let mut group_frequencies = vec![[0u32; DJW_ALPHABET_SIZE]; groups];
-        for (sector, selected) in section.chunks(sector_size).zip(&mut selected_groups) {
-            let mut winner = 0usize;
-            let mut winner_cost = usize::MAX;
-            for (group, lengths) in group_lengths.iter().enumerate() {
-                let cost: usize = sector
-                    .iter()
-                    .map(|&b| usize::from(lengths[usize::from(b)]))
-                    .sum();
-                if cost < winner_cost {
-                    winner = group;
-                    winner_cost = cost;
-                }
-            }
-            *selected = u8::try_from(winner).map_err(|_| {
-                RomWeaverError::Validation("xdelta djw winner index exceeded u8".into())
-            })?;
-            for &byte in sector {
-                group_frequencies[winner][usize::from(byte)] += 1;
-            }
-        }
-
-        let mut output_bits = 0usize;
-        for (lengths, frequencies) in group_lengths.iter_mut().zip(&mut group_frequencies) {
-            // A symbol present in the input needs a code in every group, so
-            // unused ones get a placeholder count whose bits are not charged.
-            let mut placeholders = Vec::new();
-            for (symbol, count) in frequencies.iter_mut().enumerate() {
-                if *count == 0 && real_frequencies[symbol] != 0 {
-                    *count = 1;
-                    placeholders.push(symbol);
-                }
-            }
-            let (built, bits) = djw_build_prefix_lengths(frequencies, DJW_MAX_CODELEN)?;
-            output_bits += bits;
-            for symbol in placeholders {
-                output_bits -= usize::from(built[symbol]);
-            }
-            *lengths = built;
-        }
+        let mut group_frequencies = djw_assign_sectors_to_groups(
+            section,
+            sector_size,
+            &group_lengths,
+            &mut selected_groups,
+        )?;
+        let output_bits = djw_rebuild_group_lengths(
+            &mut group_lengths,
+            &mut group_frequencies,
+            real_frequencies,
+        )?;
 
         // Unsigned wrap-around matches xdelta3: a pass that got worse keeps iterating.
         let improvement = best_bits.wrapping_sub(output_bits);
@@ -310,6 +280,69 @@ pub(super) fn djw_evolve_group_tables(
         break;
     }
     Ok((group_lengths, selected_groups))
+}
+
+/// Writes the cheapest group for each sector into `selected_groups` (the first
+/// group wins ties) and returns the byte counts of the sectors each group won.
+fn djw_assign_sectors_to_groups(
+    section: &[u8],
+    sector_size: usize,
+    group_lengths: &[Vec<u8>],
+    selected_groups: &mut [u8],
+) -> Result<Vec<[u32; DJW_ALPHABET_SIZE]>> {
+    let mut group_frequencies = vec![[0u32; DJW_ALPHABET_SIZE]; group_lengths.len()];
+    for (sector, selected) in section.chunks(sector_size).zip(selected_groups) {
+        let sector_cost = |lengths: &Vec<u8>| -> usize {
+            sector
+                .iter()
+                .map(|&byte| usize::from(lengths[usize::from(byte)]))
+                .sum()
+        };
+        let mut winner = 0usize;
+        let mut winner_cost = usize::MAX;
+        for (group, lengths) in group_lengths.iter().enumerate() {
+            let cost = sector_cost(lengths);
+            if cost < winner_cost {
+                winner = group;
+                winner_cost = cost;
+            }
+        }
+        *selected = u8::try_from(winner).map_err(|_| {
+            RomWeaverError::Validation("xdelta djw winner index exceeded u8".into())
+        })?;
+        for &byte in sector {
+            group_frequencies[winner][usize::from(byte)] += 1;
+        }
+    }
+    Ok(group_frequencies)
+}
+
+/// Replaces each group's code lengths with ones built from the bytes it won and
+/// returns the total encoded bits. A symbol present in the input needs a code
+/// in every group, so unused ones get a placeholder count whose bits are not
+/// charged.
+fn djw_rebuild_group_lengths(
+    group_lengths: &mut [Vec<u8>],
+    group_frequencies: &mut [[u32; DJW_ALPHABET_SIZE]],
+    real_frequencies: &[u32; DJW_ALPHABET_SIZE],
+) -> Result<usize> {
+    let mut output_bits = 0usize;
+    for (lengths, frequencies) in group_lengths.iter_mut().zip(group_frequencies) {
+        let mut placeholders = Vec::new();
+        for (symbol, count) in frequencies.iter_mut().enumerate() {
+            if *count == 0 && real_frequencies[symbol] != 0 {
+                *count = 1;
+                placeholders.push(symbol);
+            }
+        }
+        let (built, bits) = djw_build_prefix_lengths(frequencies, DJW_MAX_CODELEN)?;
+        output_bits += bits;
+        for symbol in placeholders {
+            output_bits -= usize::from(built[symbol]);
+        }
+        *lengths = built;
+    }
+    Ok(output_bits)
 }
 
 pub(super) fn xdelta_fgk_compress(section: &[u8]) -> Result<Vec<u8>> {
