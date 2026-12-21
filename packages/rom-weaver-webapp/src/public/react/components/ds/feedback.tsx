@@ -194,8 +194,8 @@ const FileProgress = ({ onCancel, cancelLabel, id, run, ...progress }: FileProgr
 type DownloadMeta = {
   /**
    * Visible action that leads the face, such as "Download again" once the output was
-   * saved. It replaces the screen-reader-only "Download" prefix, and the format moves
-   * to the detail line beside the size.
+   * saved. It replaces the screen-reader-only "Download" prefix, and the size sits at
+   * the button's right edge instead of on a detail line.
    */
   action?: string;
   format?: string;
@@ -210,7 +210,8 @@ type DownloadMeta = {
 const RunButtonDownloadSummary = ({ download }: { download: DownloadMeta }) => {
   const localizer = useUiLocalizer();
   const kind = download.action || download.format;
-  const detail = download.action ? [download.format, download.size].filter(Boolean).join(" · ") : download.size;
+  const detail = download.action ? undefined : download.size;
+  const total = download.action ? download.size : download.total;
   return (
     <>
       {download.action ? null : <span className="sr-only">{localizer.message("ui.common.download")} </span>}
@@ -225,9 +226,9 @@ const RunButtonDownloadSummary = ({ download }: { download: DownloadMeta }) => {
           {download.ratio ? <> &middot; {download.ratio}</> : null}
         </span>
       ) : null}
-      {download.total ? (
+      {total ? (
         <span className="dl-total mono">
-          <b>{download.total}</b>
+          <b>{total}</b>
         </span>
       ) : null}
     </>

@@ -30,6 +30,8 @@ type OutputCompressPanel = {
   formatId?: string;
   onFormatChange?: (value: string) => void;
 };
+/** A second, separate drawer after Options for read-only results (sizes and times). */
+type OutputDetailsPanel = { readouts: ReactNode; children: ReactNode };
 type OutputCardProps = {
   className?: string;
   fileName: string;
@@ -45,6 +47,7 @@ type OutputCardProps = {
   formatLabel?: string;
   formatId?: string;
   compress?: OutputCompressPanel | null;
+  details?: OutputDetailsPanel | null;
   disabled?: boolean;
   action?: ReactNode;
   /**
@@ -105,6 +108,7 @@ const OutputCard = ({
   formatLabel,
   formatId,
   compress,
+  details,
   disabled,
   action,
   nameSource,
@@ -228,6 +232,17 @@ const OutputCard = ({
               <div className="optsgroup opts-extra-fields">{compress.extraChildren}</div>
             ) : null}
           </div>
+        </Drawer>
+      ) : null}
+      {details ? (
+        <Drawer
+          bodyClassName="optsbody"
+          className="outopts outdetails"
+          integrated
+          label={localizer.message("ui.output.details")}
+          readouts={details.readouts}
+        >
+          {details.children}
         </Drawer>
       ) : null}
       {action}

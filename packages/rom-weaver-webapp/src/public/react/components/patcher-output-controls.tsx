@@ -2,7 +2,8 @@ import { Download, Stamp, TriangleAlert } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useUiLocalizer } from "../settings-context.tsx";
 import { RunButton } from "../components/ds/feedback.tsx";
-import type { PatcherOutputState } from "../patcher-presentation.ts";
+import { stripLeadingExtensionDot } from "../../../lib/path-utils.ts";
+import { formatDownloadSizeText, type PatcherOutputState } from "../patcher-presentation.ts";
 import { ProgressActionButton } from "./progress-action-button.tsx";
 
 const BLOCKED_REASON_ID = "rom-weaver-apply-blocked-reason";
@@ -44,18 +45,7 @@ function PatcherPrimaryAction({
     const extension = (state.pendingDownloadFileName.match(/\.([^.]+)$/)?.[1] || "").toLowerCase();
     const summary = state.downloadSummary;
     const kind = summary?.format || extension || localizer.message("ui.common.file");
-    // Show the size as a "from → to" transition (matching the extract badges)
-    // when the input size is known and differs from the output; otherwise the
-    // output size alone. The compression ratio trails in parentheses.
-    const sizeTransition =
-      summary?.fromSize && summary.size && summary.fromSize !== summary.size
-        ? `${summary.fromSize} → ${summary.size}`
-        : summary?.size;
-    const sizeText = sizeTransition
-      ? summary?.ratio
-        ? `${sizeTransition} (${summary.ratio})`
-        : sizeTransition
-      : undefined;
+    const sizeText = formatDownloadSizeText(summary);
     // Apply & download already saved the file once (or a later tap did), so the button says it
     // downloads another copy rather than looking like the first download.
     const saved = !!state.pendingDownloadSaved;
@@ -65,12 +55,18 @@ function PatcherPrimaryAction({
           name: state.pendingDownloadFileName,
         })}
         disabled={state.applyButton.disabled}
-        download={{
-          ...(saved ? { action: localizer.message("ui.output.downloadAgain") } : {}),
-          format: localizer.message("ui.output.patchedFormat", { format: kind }),
-          size: sizeText,
-          total: totalTime,
-        }}
+        download={
+          saved
+            ? {
+                action: localizer.message("ui.output.downloadFormatAgain", { format: stripLeadingExtensionDot(kind) }),
+                size: summary?.size,
+              }
+            : {
+                format: localizer.message("ui.output.patchedFormat", { format: kind }),
+                size: sizeText,
+                total: totalTime,
+              }
+        }
         icon={<Download aria-hidden="true" />}
         id="rom-weaver-button-apply"
         onClick={() => controller.runPrimaryAction()}
