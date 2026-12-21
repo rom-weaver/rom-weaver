@@ -6,13 +6,12 @@ pub(super) fn xdelta_djw_compress(section: &[u8], section_kind: DjwSectionKind) 
         ));
     }
 
-    let (groups, sector_size) = djw_select_groups_and_sector_size(section.len(), section_kind)?;
-    if groups > 1
-        && let Ok(compressed) = xdelta_djw_compress_multi_group(section, groups, sector_size)
-        && let Ok(decoded) = decode_djw_secondary(&compressed, section.len())
-        && decoded == section
-    {
-        return Ok(compressed);
+    let (mut groups, sector_size) = djw_select_groups_and_sector_size(section.len(), section_kind)?;
+    while groups > 1 {
+        if let Some(compressed) = xdelta_djw_compress_multi_group(section, groups, sector_size)? {
+            return Ok(compressed);
+        }
+        groups -= 1;
     }
 
     let frequencies = djw_count_byte_frequencies(section);
@@ -112,7 +111,7 @@ pub(super) fn xdelta_djw_compress_multi_group(
     section: &[u8],
     groups: usize,
     sector_size: usize,
-) -> Result<Vec<u8>> {
+) -> Result<Option<Vec<u8>>> {
     if groups <= 1 || groups > DJW_MAX_GROUPS {
         return Err(RomWeaverError::Validation(
             "xdelta djw encoder received an invalid group count".into(),
@@ -126,20 +125,16 @@ pub(super) fn xdelta_djw_compress_multi_group(
         ));
     }
 
-    let sectors = 1 + (section.len() - 1) / sector_size;
     let real_freq = djw_count_byte_frequencies(section);
-    let mut selected_groups = vec![0u8; sectors];
-    let mut group_freq = djw_seed_group_frequencies(groups);
-    djw_smooth_group_frequencies(&mut group_freq, &real_freq);
-
-    for _ in 0..3 {
-        let (group_lengths, _) = djw_build_group_code_tables(&group_freq, &real_freq)?;
-        djw_choose_best_sector_groups(section, sector_size, &group_lengths, &mut selected_groups)?;
-        djw_rebuild_group_frequencies(section, sector_size, &selected_groups, &mut group_freq)?;
-        djw_smooth_group_frequencies(&mut group_freq, &real_freq);
-    }
-
-    let (group_lengths, group_codes) = djw_build_group_code_tables(&group_freq, &real_freq)?;
+    let Some(initial_lengths) = djw_initial_group_lengths(&real_freq, section.len(), groups) else {
+        return Ok(None);
+    };
+    let (group_lengths, selected_groups) =
+        djw_evolve_group_tables(section, sector_size, &real_freq, initial_lengths)?;
+    let group_codes = group_lengths
+        .iter()
+        .map(|lengths| djw_build_codes_from_lengths(lengths, DJW_MAX_CODELEN))
+        .collect::<Result<Vec<_>>>()?;
     let mut writer = DjwBitWriter::new();
     writer.write_bits(DJW_GROUP_BITS, groups - 1)?;
     writer.write_bits(DJW_SECTORSZ_BITS, (sector_size / DJW_SECTORSZ_MULT) - 1)?;
@@ -207,128 +202,114 @@ pub(super) fn xdelta_djw_compress_multi_group(
         ));
     }
 
-    Ok(writer.finish())
+    Ok(Some(writer.finish()))
 }
 
-pub(super) fn djw_seed_group_frequencies(groups: usize) -> Vec<[u32; DJW_ALPHABET_SIZE]> {
-    let mut frequencies = vec![[0u32; DJW_ALPHABET_SIZE]; groups];
-    for (group_index, group_frequencies) in frequencies.iter_mut().enumerate() {
-        let start = (group_index * DJW_ALPHABET_SIZE) / groups;
-        let end = ((group_index + 1) * DJW_ALPHABET_SIZE) / groups;
-        for value in group_frequencies.iter_mut().take(end).skip(start) {
-            *value = 8;
-        }
-    }
-    frequencies
-}
-
-pub(super) fn djw_smooth_group_frequencies(
-    group_frequencies: &mut [[u32; DJW_ALPHABET_SIZE]],
+/// Builds the starting code-length tables the way xdelta3 does: each group's
+/// table favors a contiguous slice of the byte range holding about an equal
+/// share of the input. Returns `None` when a group's share would be empty, so
+/// the caller retries with one group fewer.
+pub(super) fn djw_initial_group_lengths(
     real_frequencies: &[u32; DJW_ALPHABET_SIZE],
-) {
-    for group in group_frequencies.iter_mut() {
-        for symbol in 0..DJW_ALPHABET_SIZE {
-            if real_frequencies[symbol] != 0 && group[symbol] == 0 {
-                group[symbol] = 1;
-            }
+    input_len: usize,
+    groups: usize,
+) -> Option<Vec<Vec<u8>>> {
+    let mut left = input_len;
+    let mut first_symbol = 0usize;
+    let mut next_symbol = 0usize;
+    let mut tables = Vec::with_capacity(groups);
+    for group in 0..groups {
+        let goal = left / (groups - group);
+        if goal == 0 {
+            return None;
         }
+        let mut sum = 0usize;
+        while sum < goal {
+            sum += real_frequencies[next_symbol] as usize;
+            next_symbol += 1;
+        }
+        tables.push(
+            (0..DJW_ALPHABET_SIZE)
+                .map(|symbol| {
+                    if (first_symbol..=next_symbol).contains(&symbol) {
+                        1
+                    } else {
+                        16
+                    }
+                })
+                .collect(),
+        );
+        left -= sum;
+        first_symbol = next_symbol + 1;
     }
+    Some(tables)
 }
 
-pub(super) type DjwGroupCodeTables = (Vec<Vec<u8>>, Vec<Vec<usize>>);
-
-pub(super) fn djw_build_group_code_tables(
-    group_frequencies: &[[u32; DJW_ALPHABET_SIZE]],
-    real_frequencies: &[u32; DJW_ALPHABET_SIZE],
-) -> Result<DjwGroupCodeTables> {
-    let mut lengths = Vec::with_capacity(group_frequencies.len());
-    let mut codes = Vec::with_capacity(group_frequencies.len());
-    for group in group_frequencies {
-        let mut adjusted = *group;
-        for symbol in 0..DJW_ALPHABET_SIZE {
-            if adjusted[symbol] == 0 && real_frequencies[symbol] != 0 {
-                adjusted[symbol] = 1;
-            }
-        }
-        let (group_lengths, _) = djw_build_prefix_lengths(&adjusted, DJW_MAX_CODELEN)?;
-        let group_codes = djw_build_codes_from_lengths(&group_lengths, DJW_MAX_CODELEN)?;
-        lengths.push(group_lengths);
-        codes.push(group_codes);
-    }
-    Ok((lengths, codes))
-}
-
-pub(super) fn djw_choose_best_sector_groups(
+/// Refines the group tables and per-sector group choices like xdelta3: pick
+/// the cheapest group for each sector, rebuild each group's lengths from the
+/// sectors it won, and stop once a pass saves fewer than `DJW_MIN_IMPROVEMENT`
+/// bits or after `DJW_MAX_ITER` passes. The returned selectors pair with the
+/// returned (final-pass) tables.
+pub(super) fn djw_evolve_group_tables(
     section: &[u8],
     sector_size: usize,
-    group_lengths: &[Vec<u8>],
-    selected_groups: &mut [u8],
-) -> Result<()> {
-    let expected_sectors = 1 + (section.len() - 1) / sector_size;
-    if selected_groups.len() != expected_sectors {
-        return Err(RomWeaverError::Validation(
-            "xdelta djw selector vector has the wrong size".into(),
-        ));
-    }
-    if group_lengths.is_empty() {
-        return Err(RomWeaverError::Validation(
-            "xdelta djw encoder has no group code tables".into(),
-        ));
-    }
-
-    for (sector_index, sector) in section.chunks(sector_size).enumerate() {
-        let mut winner = 0usize;
-        let mut winner_cost = usize::MAX;
-
-        for (group_index, lengths) in group_lengths.iter().enumerate() {
-            let mut cost = 0usize;
-            let mut valid = true;
-            for &symbol in sector {
-                let bits = usize::from(lengths[usize::from(symbol)]);
-                if bits == 0 {
-                    valid = false;
-                    break;
+    real_frequencies: &[u32; DJW_ALPHABET_SIZE],
+    mut group_lengths: Vec<Vec<u8>>,
+) -> Result<(Vec<Vec<u8>>, Vec<u8>)> {
+    let groups = group_lengths.len();
+    let mut selected_groups = vec![0u8; section.len().div_ceil(sector_size)];
+    let mut best_bits = 0usize;
+    for iteration in 1.. {
+        let mut group_frequencies = vec![[0u32; DJW_ALPHABET_SIZE]; groups];
+        for (sector, selected) in section.chunks(sector_size).zip(&mut selected_groups) {
+            let mut winner = 0usize;
+            let mut winner_cost = usize::MAX;
+            for (group, lengths) in group_lengths.iter().enumerate() {
+                let cost: usize = sector
+                    .iter()
+                    .map(|&b| usize::from(lengths[usize::from(b)]))
+                    .sum();
+                if cost < winner_cost {
+                    winner = group;
+                    winner_cost = cost;
                 }
-                cost = cost.saturating_add(bits);
             }
-            if valid && cost < winner_cost {
-                winner = group_index;
-                winner_cost = cost;
+            *selected = u8::try_from(winner).map_err(|_| {
+                RomWeaverError::Validation("xdelta djw winner index exceeded u8".into())
+            })?;
+            for &byte in sector {
+                group_frequencies[winner][usize::from(byte)] += 1;
             }
         }
 
-        selected_groups[sector_index] = u8::try_from(winner).map_err(|_| {
-            RomWeaverError::Validation("xdelta djw winner index exceeded u8".into())
-        })?;
-    }
-
-    Ok(())
-}
-
-pub(super) fn djw_rebuild_group_frequencies(
-    section: &[u8],
-    sector_size: usize,
-    selected_groups: &[u8],
-    group_frequencies: &mut [[u32; DJW_ALPHABET_SIZE]],
-) -> Result<()> {
-    for group in group_frequencies.iter_mut() {
-        group.fill(0);
-    }
-
-    for (sector_index, sector) in section.chunks(sector_size).enumerate() {
-        let group_index = usize::from(selected_groups[sector_index]);
-        let group = group_frequencies.get_mut(group_index).ok_or_else(|| {
-            RomWeaverError::Validation(format!(
-                "xdelta djw selector chose invalid group index {group_index}"
-            ))
-        })?;
-        for &symbol in sector {
-            let slot = &mut group[usize::from(symbol)];
-            *slot = slot.saturating_add(1);
+        let mut output_bits = 0usize;
+        for (lengths, frequencies) in group_lengths.iter_mut().zip(&mut group_frequencies) {
+            // A symbol present in the input needs a code in every group, so
+            // unused ones get a placeholder count whose bits are not charged.
+            let mut placeholders = Vec::new();
+            for (symbol, count) in frequencies.iter_mut().enumerate() {
+                if *count == 0 && real_frequencies[symbol] != 0 {
+                    *count = 1;
+                    placeholders.push(symbol);
+                }
+            }
+            let (built, bits) = djw_build_prefix_lengths(frequencies, DJW_MAX_CODELEN)?;
+            output_bits += bits;
+            for symbol in placeholders {
+                output_bits -= usize::from(built[symbol]);
+            }
+            *lengths = built;
         }
-    }
 
-    Ok(())
+        // Unsigned wrap-around matches xdelta3: a pass that got worse keeps iterating.
+        let improvement = best_bits.wrapping_sub(output_bits);
+        if iteration == 1 || (iteration < DJW_MAX_ITER && improvement >= DJW_MIN_IMPROVEMENT) {
+            best_bits = output_bits;
+            continue;
+        }
+        break;
+    }
+    Ok((group_lengths, selected_groups))
 }
 
 pub(super) fn xdelta_fgk_compress(section: &[u8]) -> Result<Vec<u8>> {
