@@ -410,6 +410,11 @@ type RoutedEvent = {
   waitUntil?: (promise: Promise<unknown>) => void;
 };
 
+const failCacheWrites = async (harness: Harness, cacheName: string) => {
+  const cache = await harness.cacheStorage.open(cacheName);
+  vi.spyOn(cache, "put").mockRejectedValue(new DOMException("Quota exceeded.", "QuotaExceededError"));
+};
+
 const routed = (harness: Harness, route: CapturedRoute, request: Request, event?: RoutedEvent) => {
   const url = new URL(request.url);
   if (!route.match({ request, url })) throw new Error(`Route did not match ${request.url}`);
@@ -934,6 +939,42 @@ describe("network-first handler", () => {
 
     expect(response.status).toBe(503);
     expect(harness.cacheStorage.caches.get(RUNTIME_CACHE_NAME)?.entries.size ?? 0).toBe(0);
+  });
+
+  it("serves the network response over a stale copy when storage is full", async () => {
+    const harness = await loadWorker({
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(RUNTIME_CACHE_NAME);
+        await cache.put(new Request(`${APP_ORIGIN}/index.html`), new Response("stale", { status: 200 }));
+      },
+    });
+    await failCacheWrites(harness, RUNTIME_CACHE_NAME);
+    harness.fetchStub.handlers.set(`${APP_ORIGIN}/index.html`, () => new Response("fresh", { status: 200 }));
+
+    const response = await routed(harness, harness.networkFirstRoute, new Request(`${APP_ORIGIN}/index.html`));
+
+    await expect(response.text()).resolves.toBe("fresh");
+  });
+
+  it("falls back to a cached response when the connection drops mid-download", async () => {
+    const harness = await loadWorker({
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(RUNTIME_CACHE_NAME);
+        await cache.put(new Request(`${APP_ORIGIN}/index.html`), new Response("cached", { status: 200 }));
+      },
+    });
+    const cache = await harness.cacheStorage.open(RUNTIME_CACHE_NAME);
+    // The Cache API reads the whole body during put and rejects when that read fails.
+    vi.spyOn(cache, "put").mockImplementation(async (_request, response) => {
+      await response.arrayBuffer();
+    });
+    const dropped = () =>
+      new ReadableStream({ pull: (controller) => controller.error(new TypeError("network error")) });
+    harness.fetchStub.handlers.set(`${APP_ORIGIN}/index.html`, () => new Response(dropped(), { status: 200 }));
+
+    const response = await routed(harness, harness.networkFirstRoute, new Request(`${APP_ORIGIN}/index.html`));
+
+    await expect(response.text()).resolves.toBe("cached");
   });
 
   it("falls back to a cached response when the network is unreachable", async () => {
@@ -2004,6 +2045,18 @@ describe("EmulatorJS route", () => {
 
     await expect(response.text()).resolves.toBe("core");
     expect(harness.fetchStub.stub).not.toHaveBeenCalled();
+  });
+
+  it("serves a downloaded EmulatorJS asset when storage is full", async () => {
+    const harness = await loadWorker();
+    await failCacheWrites(harness, EMULATORJS_CACHE_NAME);
+    const url = `${APP_ORIGIN}/emulatorjs/data/core.wasm`;
+    harness.fetchStub.handlers.set(url, () => new Response("core", { status: 200 }));
+
+    const response = await routed(harness, harness.emulatorJsRoute, new Request(url));
+
+    await expect(response.text()).resolves.toBe("core");
+    expect(response.headers.get("Cross-Origin-Embedder-Policy")).toBe("credentialless");
   });
 
   it("downloads and caches a missing EmulatorJS asset with omitted credentials", async () => {
