@@ -4,7 +4,8 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
     sync::atomic::{AtomicU64, Ordering},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::{Once, OnceLock},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use rom_weaver_core::{
@@ -13,6 +14,44 @@ use rom_weaver_core::{
 };
 
 static NEXT_TEST_DIR_ID: AtomicU64 = AtomicU64::new(0);
+static TEST_CLOCK: OnceLock<Instant> = OnceLock::new();
+static LAST_TEST_ACTIVITY_MILLIS: AtomicU64 = AtomicU64::new(0);
+static STALL_WATCHDOG: Once = Once::new();
+
+/// A test that loops forever occupies one of the few test threads, and enough of them keep every
+/// later test, including ones with their own deadline, from starting. The first `TestDir`
+/// starts a watchdog that ends the process when no `TestDir` has been created or dropped for
+/// this long; a healthy run finishes a test every few milliseconds.
+const STALL_LIMIT: Duration = Duration::from_secs(45);
+
+fn test_clock() -> Instant {
+    *TEST_CLOCK.get_or_init(Instant::now)
+}
+
+fn note_test_activity() {
+    let elapsed = u64::try_from(test_clock().elapsed().as_millis()).unwrap_or(u64::MAX);
+    LAST_TEST_ACTIVITY_MILLIS.store(elapsed, Ordering::Relaxed);
+}
+
+fn start_stall_watchdog() {
+    STALL_WATCHDOG.call_once(|| {
+        std::thread::spawn(|| {
+            loop {
+                std::thread::sleep(Duration::from_secs(1));
+                let last = Duration::from_millis(LAST_TEST_ACTIVITY_MILLIS.load(Ordering::Relaxed));
+                if test_clock().elapsed().saturating_sub(last) > STALL_LIMIT {
+                    // Written to the real stderr: libtest captures `eprintln!` and the exit discards it.
+                    let _ = writeln!(
+                        std::io::stderr(),
+                        "no test started or finished for {} seconds; a test is stuck in a loop",
+                        STALL_LIMIT.as_secs()
+                    );
+                    std::process::exit(101);
+                }
+            }
+        });
+    });
+}
 
 pub(crate) struct TestDir {
     path: PathBuf,
@@ -24,6 +63,8 @@ impl TestDir {
             .duration_since(UNIX_EPOCH)
             .expect("time")
             .as_nanos();
+        start_stall_watchdog();
+        note_test_activity();
         let sequence = NEXT_TEST_DIR_ID.fetch_add(1, Ordering::Relaxed);
         let path = env::temp_dir().join(format!(
             "rom-weaver-patches-tests-{}-{timestamp}-{sequence}",
@@ -45,6 +86,7 @@ impl TestDir {
 impl Drop for TestDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.path);
+        note_test_activity();
     }
 }
 
