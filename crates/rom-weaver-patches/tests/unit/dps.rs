@@ -1288,6 +1288,7 @@ fn parallel_record_collection_returns_nothing_for_an_empty_target() {
 
 /// A source that passes `fs::metadata` with a non-zero length but fails every read, so a create
 /// that gets past its size guard stops at once instead of scanning a multi-GiB sparse target.
+#[cfg(unix)]
 fn unreadable_source(temp: &TestDir) -> std::path::PathBuf {
     let source_dir = temp.child("unreadable-source");
     fs::create_dir(&source_dir).expect("source dir");
@@ -1310,7 +1311,8 @@ const OVERSIZED_TARGET_MESSAGE: &str = "DPS create does not support oversized ta
 #[test]
 fn parallel_create_rejects_an_oversized_target_declaration() {
     let temp = TestDir::new();
-    let source_path = unreadable_source(&temp);
+    let source_path = temp.child("source.bin");
+    fs::write(&source_path, b"test").expect("source");
     // Sparse file just past u32::MAX: only its length matters to the guard.
     let target_path = sparse_target(&temp, u64::from(u32::MAX) + 1);
 
@@ -1329,7 +1331,8 @@ fn parallel_create_rejects_an_oversized_target_declaration() {
 #[test]
 fn streaming_create_rejects_an_oversized_target_declaration() {
     let temp = TestDir::new();
-    let source_path = unreadable_source(&temp);
+    let source_path = temp.child("source.bin");
+    fs::write(&source_path, b"test").expect("source");
     let target_path = sparse_target(&temp, u64::from(u32::MAX) + 1);
 
     let error = streaming_records(&source_path, &target_path).expect_err("oversized target");
@@ -1339,6 +1342,8 @@ fn streaming_create_rejects_an_oversized_target_declaration() {
     );
 }
 
+// quality-reason: only Unix reports a non-zero length for the unreadable directory source.
+#[cfg(unix)]
 #[test]
 fn streaming_create_accepts_a_target_of_exactly_u32_max_bytes() {
     let temp = TestDir::new();

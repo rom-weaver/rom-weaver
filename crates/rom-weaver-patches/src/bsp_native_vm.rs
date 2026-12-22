@@ -1789,8 +1789,6 @@ impl<'pool> BspVm<'pool> {
     }
 }
 
-/// An interactive menu is a limit of this patcher, not a fault of the ROM, so it is `Unsupported`
-/// and callers must not offer a different ROM or a checksum override as the fix.
 /// Whether `steps` executed instructions have run past the `budget`.
 fn step_budget_exceeded(steps: u64, budget: u64) -> bool {
     steps > budget
@@ -1801,6 +1799,8 @@ fn pattern_units_per_chunk(unit: usize) -> usize {
     (FILE_IO_CHUNK_BYTES / unit).max(1)
 }
 
+/// An interactive menu is a limit of this patcher, not a fault of the ROM, so it is `Unsupported`
+/// and callers must not offer a different ROM or a checksum override as the fix.
 fn vm_execution_error(message: &str) -> RomWeaverError {
     if message == INTERACTIVE_MENU_UNSUPPORTED {
         return RomWeaverError::Unsupported(UnsupportedOp::BspInteractiveMenu);

@@ -164,6 +164,8 @@ export function runMutation(
         ...env,
         ...linuxTestRunnerEnv(env, platform),
         CARGO_BUILD_JOBS: env.CARGO_BUILD_JOBS ?? "4",
+        // Ends a test run stuck in a mutated loop before the 120s mutant timeout.
+        ROM_WEAVER_TEST_STALL_SECS: env.ROM_WEAVER_TEST_STALL_SECS ?? "90",
         TMPDIR: output,
         TMP: output,
         TEMP: output,
