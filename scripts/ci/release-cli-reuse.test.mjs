@@ -168,7 +168,7 @@ test("the release builds from source unless the CI binary is pinned to the relea
     assert.ok(reuse.run.indexOf(order[index - 1]) < reuse.run.indexOf(order[index]), `${order[index - 1]} before ${order[index]}`);
   assert.ok(!reuse.run.includes("cli-release-binary.mjs install"), "only the binary comes from the artifact");
   assert.equal(reuseAction.outputs.reused.value, "${{ steps.reuse.outputs.reused }}");
-  // Every job that reuses a CI binary does it through this one action, and only when the plan found a run.
+  // Both jobs reuse a CI binary only through this action, and only when the plan found a run.
   for (const name of ["platform-build", "platform-reuse-darwin"]) {
     const jobSteps = build.jobs[name].steps;
     const use = jobSteps.find((step) => step.uses === "./.github/actions/reuse-ci-binary");

@@ -234,11 +234,9 @@ jobs:
           overwrite: true
           retention-days: 7
 
-  # Darwin packages whose CI binary verifies are staged here, on Linux: verifying and staging a
-  # binary never runs it, so it needs no macOS runner. A leg reports `reused-<package>` only
-  # after its package artifact is uploaded; any other outcome (no CI binary, a failed check, a
-  # failed step) leaves the output empty and platform-build-macos builds that package from source.
-  # Each leg sets only its own output; GitHub keeps the last non-empty value per name.
+  # Staging a verified CI binary never runs it, so the Darwin packages need no macOS runner here.
+  # Each leg sets only its own `reused-<package>`, after the upload: GitHub keeps the last
+  # non-empty value per name, and platform-build-macos builds every package without one.
   platform-reuse-darwin:
     name: Reuse ${{ matrix.package }}
     needs: plan
@@ -299,8 +297,8 @@ jobs:
           PACKAGE: ${{ matrix.package }}
         run: echo "reused-$PACKAGE=true" >> "$GITHUB_OUTPUT"
 
-  # Decides which Darwin packages still need a source build. Runs even when the reuse job failed,
-  # so a broken reuse leg degrades to a macOS build instead of a failed release.
+  # Decides which Darwin packages still need a source build. It MUST run even
+  # when the reuse job failed.
   platform-build-macos-plan:
     name: Plan macOS builds
     needs: [plan, platform-reuse-darwin]
@@ -323,9 +321,8 @@ jobs:
           REUSED: ${{ toJSON(needs.platform-reuse-darwin.outputs) }}
         run: node scripts/ci/darwin-release-plan.mjs fallback
 
-  # The only build job here that requests a macOS runner, and only for a Darwin package without a
-  # verified CI binary. The compile runs on the build runner so the deployment-target check in the
-  # build action sees the real toolchain.
+  # Builds only the Darwin packages without a verified CI binary. The compile runs on the build
+  # runner so the build action's deployment-target check sees the real toolchain.
   platform-build-macos:
     name: Build ${{ matrix.package }} on macOS
     needs: [plan, platform-build-macos-plan]
@@ -369,9 +366,8 @@ jobs:
 
   platform-dry-run:
     name: Dry-run publish ${{ matrix.package }}
-    # Runs only when every package was built: platform-build succeeded and each Darwin package came
-    # from the Linux reuse job (plan counts zero fallbacks, so the macOS build is skipped) or from
-    # a successful macOS build.
+    # Runs only when every package was built. A skipped macOS build counts only when the plan
+    # listed no package for it.
     needs: [plan, platform-build, platform-build-macos-plan, platform-build-macos]
     if: >-
       ${{ !cancelled()

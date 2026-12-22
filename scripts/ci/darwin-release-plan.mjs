@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 
-// Routes the release's Darwin packages so a macOS runner is requested only when a package has to
-// be compiled. Verifying and staging a CI-built binary never runs it, so that path runs on Linux;
-// only a source build needs macOS.
+// Routes the release's Darwin packages so only a source build requests a macOS build runner.
+// Staging a CI-built binary never runs it, so that path runs on Linux.
 //
 //   split     MATRIX (the full platform matrix JSON) -> `build` (every non-Darwin entry) and
 //             `darwin` (the Darwin entries), each a JSON array for a job matrix `include`.
 //   fallback  DARWIN (that array) and REUSED (the `needs.<reuse job>.outputs` JSON) -> `matrix`
 //             (the Darwin entries whose output `reused-<package>` is not exactly "true") and
 //             `count`. A reuse job that failed, was skipped, or staged nothing reports no output,
-//             so its package lands in the fallback and is built from source.
+//             so the fallback builds its package from source.
 
 import { appendFileSync } from "node:fs";
 import process from "node:process";

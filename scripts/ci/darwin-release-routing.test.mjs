@@ -127,7 +127,7 @@ test("a failed reuse leg still leads to a macOS build", () => {
   const stepMinutes = reuse.steps.reduce((total, step) => total + step["timeout-minutes"], 0);
   assert.ok(stepMinutes < reuse["timeout-minutes"], "a hung step fails the leg before the job limit cancels it");
   const fallback = build["platform-build-macos"].if;
-  // GitHub adds an implicit success() over the whole chain to a condition without a status function.
+  // Without a status function, GitHub applies success() to the whole dependency chain.
   assert.match(fallback, /!cancelled\(\)/u);
   const runs = (result, count) =>
     evaluate(fallback, { needs: { "platform-build-macos-plan": { result, outputs: { count } } } });
