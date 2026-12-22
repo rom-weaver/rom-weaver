@@ -24,7 +24,6 @@ mod archive_selection;
 mod cheat;
 mod checksum;
 mod compress;
-mod defaults;
 mod extract;
 #[cfg(not(target_arch = "wasm32"))]
 mod help_text;
@@ -32,6 +31,8 @@ mod identify;
 mod ingest;
 mod msu1;
 mod patch_apply;
+#[cfg(not(target_arch = "wasm32"))]
+mod patch_binding;
 mod patch_create;
 mod patch_validate;
 mod playlist;
@@ -49,7 +50,6 @@ pub use archive_selection::*;
 pub use cheat::*;
 pub use checksum::*;
 pub use compress::*;
-use defaults::*;
 pub use extract::*;
 #[cfg(not(target_arch = "wasm32"))]
 pub use help_text::*;
@@ -57,6 +57,8 @@ pub use identify::*;
 pub use ingest::*;
 pub use msu1::*;
 pub use patch_apply::*;
+#[cfg(not(target_arch = "wasm32"))]
+use patch_binding::*;
 pub use patch_create::*;
 pub use patch_validate::*;
 pub use playlist::*;

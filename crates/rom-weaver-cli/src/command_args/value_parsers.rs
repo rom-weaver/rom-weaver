@@ -5,11 +5,9 @@ use super::*;
 /// still reaches the handler, which explains *why* it cannot be written
 /// (extract-only vs not registered). A hard possible-value check here would
 /// replace those with a bare "invalid value".
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 pub struct CreateFormatValueParser;
 
-#[cfg(not(target_arch = "wasm32"))]
 impl clap::builder::TypedValueParser for CreateFormatValueParser {
     type Value = String;
 
@@ -52,11 +50,9 @@ impl clap::builder::TypedValueParser for CreateFormatValueParser {
 /// validation so JSON operation errors use the normal command envelope.
 /// Wrapping [`clap::builder::PossibleValuesParser`] keeps completion names
 /// discoverable without turning invalid values into clap parse failures.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone)]
 pub struct CodecValueParser;
 
-#[cfg(not(target_arch = "wasm32"))]
 impl clap::builder::TypedValueParser for CodecValueParser {
     type Value = String;
 
@@ -98,13 +94,11 @@ impl clap::builder::TypedValueParser for CodecValueParser {
 /// clap's possible-value set for a plain checksum-algorithm argument, taken
 /// straight from the checksum registry so help, completions, and did-you-mean
 /// track the real list.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn checksum_algorithm_parser() -> clap::builder::PossibleValuesParser {
     clap::builder::PossibleValuesParser::new(supported_algorithms())
 }
 
 /// Like [`checksum_algorithm_parser`], plus `ra`: only `checksum --algo` computes it.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn checksum_command_algorithm_parser() -> clap::builder::PossibleValuesParser {
     clap::builder::PossibleValuesParser::new(
         supported_algorithms()
