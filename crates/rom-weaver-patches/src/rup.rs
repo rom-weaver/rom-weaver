@@ -1488,7 +1488,6 @@ fn is_unif_payload_chunk(chunk_id: &[u8; 4]) -> bool {
 }
 
 /// Only an odd map mode beside a valid checksum pair at 0x7fdc marks a dump as interleaved.
-/// The 0xffdc checks all return `false`, like those branches of `sfam_read` in NINJA 2.0.
 fn snes_payload_needs_deinterleave(input_path: &Path, context: &OperationContext) -> Result<bool> {
     let payload = read_file_cancellable(input_path, context)?;
     // Bytes 0x7fd5..0x7fe0: map mode, 0x7fdc inverse checksum, 0x7fde checksum.
