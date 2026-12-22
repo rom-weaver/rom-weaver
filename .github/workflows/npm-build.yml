@@ -235,13 +235,15 @@ jobs:
           retention-days: 7
 
   # Darwin packages whose CI binary verifies are staged here, on Linux: verifying and staging a
-  # binary never runs it, so no macOS runner is requested. A leg reports `reused-<package>` only
+  # binary never runs it, so it needs no macOS runner. A leg reports `reused-<package>` only
   # after its package artifact is uploaded; any other outcome (no CI binary, a failed check, a
   # failed step) leaves the output empty and platform-build-macos builds that package from source.
   # Each leg sets only its own output; GitHub keeps the last non-empty value per name.
   platform-reuse-darwin:
     name: Reuse ${{ matrix.package }}
     needs: plan
+    # A failed leg MUST NOT fail the release: platform-build-macos builds its package instead.
+    continue-on-error: true
     permissions:
       contents: read
       actions: read
@@ -315,13 +317,17 @@ jobs:
           REUSED: ${{ toJSON(needs.platform-reuse-darwin.outputs) }}
         run: node scripts/ci/darwin-release-plan.mjs fallback
 
-  # The only job here that requests a macOS runner, and only for a Darwin package without a
+  # The only build job here that requests a macOS runner, and only for a Darwin package without a
   # verified CI binary. The compile runs on the build runner so the deployment-target check in the
   # build action sees the real toolchain.
   platform-build-macos:
     name: Build ${{ matrix.package }} on macOS
     needs: [plan, platform-build-macos-plan]
-    if: ${{ needs.platform-build-macos-plan.outputs.count != '0' }}
+    # Without a status function, a failed reuse leg would skip this job too.
+    if: >-
+      ${{ !cancelled()
+      && needs.platform-build-macos-plan.result == 'success'
+      && needs.platform-build-macos-plan.outputs.count != '0' }}
     permissions:
       contents: read
     strategy:

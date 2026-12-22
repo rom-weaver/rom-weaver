@@ -177,10 +177,10 @@ test("the release builds from source unless the CI binary is pinned to the relea
     assert.equal(use.with["ci-run-id"], "${{ matrix.ci_run_id }}", name);
   }
   const jobSteps = build.jobs["platform-build"].steps;
-  const names = jobSteps.map((step) => step.name ?? step.uses);
+  const reuseIndex = jobSteps.findIndex((step) => step.uses === "./.github/actions/reuse-ci-binary");
   const compile = jobSteps.find((step) => step.uses === "./.github/actions/build-cli-platform");
   assert.equal(compile.if, "steps.reuse.outputs.reused != 'true'");
-  assert.ok(names.indexOf("Reuse the binary CI built") < names.indexOf(compile.name ?? compile.uses));
+  assert.ok(reuseIndex !== -1 && reuseIndex < jobSteps.indexOf(compile), "reuse runs before the compile");
   assert.deepEqual(build.jobs["platform-build"].permissions, { contents: "read", actions: "read", attestations: "read" });
 });
 

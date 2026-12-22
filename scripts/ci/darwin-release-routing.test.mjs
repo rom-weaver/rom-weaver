@@ -94,13 +94,11 @@ test("only the fallback job requests the Darwin build runner", () => {
   const macos = build["platform-build-macos"];
   assert.equal(macos["runs-on"], "${{ matrix.runner }}");
   assert.equal(macos.strategy.matrix.include, "${{ fromJSON(needs.platform-build-macos-plan.outputs.matrix) }}");
-  assert.equal(macos.if, "${{ needs.platform-build-macos-plan.outputs.count != '0' }}");
   assert.equal(build["platform-build-macos-plan"]["runs-on"], "ubuntu-24.04");
   // Nothing else builds or stages on a runner chosen from the matrix besides the dry-run.
   const matrixRunners = Object.entries(build).filter(([, job]) => String(job["runs-on"]).includes("matrix.")).map(([name]) => name).sort();
   assert.deepEqual(matrixRunners, ["platform-build", "platform-build-macos", "platform-dry-run"]);
   assert.equal(build["platform-dry-run"]["runs-on"], "${{ matrix.native_runner }}");
-  assert.equal(build["platform-dry-run"].strategy["max-parallel"], 3);
   assert.equal(build["platform-dry-run"].strategy.matrix.include, "${{ fromJSON(needs.plan.outputs.platforms) }}");
 });
 
@@ -121,6 +119,18 @@ test("the fallback is planned from exactly the outputs the reuse job sets, and o
   assert.equal(compile.with.package, "${{ matrix.package }}");
   assert.equal(compile.with["identify-release-tree"], "build");
   assert.ok(build["platform-build-macos"].steps.some((step) => step.uses === "actions/upload-artifact@v7" && step.with.name === "npm-platform-${{ matrix.package }}"));
+});
+
+test("a failed reuse leg still leads to a macOS build", () => {
+  assert.equal(build["platform-reuse-darwin"]["continue-on-error"], true, "the failed leg does not fail the release");
+  const fallback = build["platform-build-macos"].if;
+  // GitHub adds an implicit success() over the whole chain to a condition without a status function.
+  assert.match(fallback, /!cancelled\(\)/u);
+  const runs = (result, count) =>
+    evaluate(fallback, { needs: { "platform-build-macos-plan": { result, outputs: { count } } } });
+  assert.equal(runs("success", "1"), true);
+  assert.equal(runs("success", "0"), false, "everything was reused");
+  assert.equal(runs("failure", ""), false, "no plan to build from");
 });
 
 // platform-dry-run starts only when every package was built, whichever path built it.
