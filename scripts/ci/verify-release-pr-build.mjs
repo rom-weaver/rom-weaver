@@ -18,11 +18,11 @@ import { parseArgs } from "node:util";
 
 import { certIdentityFor, sourceRefFor, verifyArgs } from "./fetch-verified-wasm.mjs";
 
-const OIDC_ISSUER = "https://token.actions.githubusercontent.com";
+export const OIDC_ISSUER = "https://token.actions.githubusercontent.com";
 const PR_NUMBER = /^[1-9][0-9]*$/u;
-const COMMIT = /^[0-9a-f]{40}$/u;
+export const COMMIT = /^[0-9a-f]{40}$/u;
 
-const gh = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
+export const gh = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
 
 export function verifyReleasePrBuild({ repository, serverUrl, pullRequest, tree, buildJson, files, runGh = gh }) {
   if (!PR_NUMBER.test(pullRequest ?? "")) throw new Error("no release pull request number");

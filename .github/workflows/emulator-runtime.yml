@@ -48,7 +48,7 @@ on:
       cached:
         description: "'true' when the build job tested the published runtime."
         value: ${{ jobs.key.outputs.cached }}
-      # The id of each platform's upload on a release pull request run, for ci.yml to attest.
+      # The id of each platform's upload, for ci.yml to sign on main and the release pull request.
       # The names MUST cover scripts/emulator-runtime/sources.json.
       artifact-darwin-arm64:
         value: ${{ jobs.build.outputs.artifact-darwin-arm64 }}
@@ -538,7 +538,7 @@ jobs:
 
       - name: Record the runtime upload
         id: runtime-id
-        if: inputs.release-pr && steps.runtime-upload.outputs.artifact-id != ''
+        if: steps.runtime-upload.outputs.artifact-id != ''
         env:
           PLATFORM: ${{ matrix.platform }}
           ARTIFACT_ID: ${{ steps.runtime-upload.outputs.artifact-id }}

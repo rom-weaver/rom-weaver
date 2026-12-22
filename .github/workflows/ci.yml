@@ -1890,10 +1890,27 @@ jobs:
             scripts
           persist-credentials: false
 
+      # By id, never by name, as in `emulator-runtime-attest`: this job signs what it downloads.
+      - name: Select the emulator runtimes
+        id: runtimes
+        shell: bash
+        env:
+          ARTIFACTS: ${{ toJSON(needs.emulator-runtime.outputs) }}
+        run: |
+          set -euo pipefail
+          # Empty `artifact-ids` would download every artifact in the run, so no platform is an error.
+          ids=$(jq -r --argjson artifacts "$ARTIFACTS" '
+            .platforms
+            | if length == 0 then error("no platforms") else . end
+            | [.[] | ($artifacts["artifact-" + .] // "") as $id
+              | if ($id | test("^[1-9][0-9]*$")) then $id else error("no artifact id for \(.)") end]
+            | join(",")' scripts/emulator-runtime/sources.json)
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+
       - name: Download emulator runtimes
         uses: actions/download-artifact@v8
         with:
-          pattern: emulator-runtime-*
+          artifact-ids: ${{ steps.runtimes.outputs.ids }}
           path: target/emulator-artifacts
           merge-multiple: true
 

@@ -101,14 +101,15 @@ test("the release pull request reuses only a complete published runtime that ver
   assert.equal(step.env.RELEASE_PR, "${{ inputs.release-pr }}");
   assert.equal(step.env.KEY, "${{ steps.key.outputs.key }}");
   assert.equal(runtimeWorkflow.jobs.key.permissions.attestations, "read");
-  assert.equal(ciJobs["emulator-runtime"].permissions.attestations, "read", "a called workflow gets no more than its caller");
+  for (const caller of [ciJobs["emulator-runtime"], releaseJobs["emulator-runtime"]])
+    assert.equal(caller.permissions.attestations, "read", "a called workflow gets no more than its caller");
   const complete = runtimeFiles(PLATFORMS);
   const cached = ({ verifies = true, names = complete, releasePr = "true", reuse = "true" }) => {
     const directory = makeTempDir("emulator-lookup-");
     mkdirSync(join(directory, "scripts", "emulator-runtime"), { recursive: true });
     mkdirSync(join(directory, "scripts", "ci"));
     writeFileSync(join(directory, "scripts", "emulator-runtime", "sources.json"), JSON.stringify({ platforms: PLATFORMS }));
-    writeFileSync(join(directory, "scripts", "ci", "published-runtime-manifest.mjs"), `process.exitCode = ${verifies ? 0 : 1};\n`);
+    writeFileSync(join(directory, "scripts", "ci", "published-runtime-manifest.mjs"), `process.exitCode = ${verifies} && process.argv.slice(2).join(" ") === "verify --key test --tag emulator-runtime-ci-test" ? 0 : 1;\n`);
     writeFileSync(join(directory, "names"), `${names.join("\n")}\n`);
     writeFileSync(join(directory, "gh"), '#!/bin/sh\ncat "$ASSET_NAMES"\n');
     chmodSync(join(directory, "gh"), 0o755);
@@ -145,6 +146,14 @@ test("main signs the manifest before it publishes the runtimes", () => {
   const sign = index(({ uses }) => uses === "./.github/actions/attest-retry");
   const publish = index(({ name }) => name === "Create runtime release");
   assert.ok(write >= 0 && write < sign && sign < publish);
+  assert.equal(steps[write].run, 'node scripts/ci/published-runtime-manifest.mjs write --key "$KEY" --source "$GITHUB_SHA" --directory target/emulator-artifacts');
+  assert.equal(steps[write].env.KEY, "${{ needs.emulator-runtime.outputs.key }}");
+  const select = ({ id }) => id === "runtimes";
+  assert.equal(steps.find(select).run, attest.steps.find(select).run, "both signing jobs select uploads the same way");
+  const download = steps.find(({ uses }) => uses?.startsWith("actions/download-artifact@"));
+  assert.equal(download.with.pattern, undefined, "never by name");
+  assert.equal(download.with["artifact-ids"], "${{ steps.runtimes.outputs.ids }}");
+  assert.equal(runtimeWorkflow.jobs.build.steps.find(({ id }) => id === "runtime-id").if, "steps.runtime-upload.outputs.artifact-id != ''");
   assert.equal(steps[sign].with["subject-path"], `target/emulator-artifacts/${RUNTIME_MANIFEST}`);
   assert.match(condition, /github\.ref == 'refs\/heads\/main'/u);
   assert.equal(permissions["id-token"], "write");

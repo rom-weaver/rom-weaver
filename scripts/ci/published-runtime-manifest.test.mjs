@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -67,6 +67,10 @@ test("a planted, replaced, or older runtime does not verify", async () => {
 test("the manifest covers exactly the runtime files", async () => {
   const { directory } = await publish();
   await writeManifest({ key: KEY, source: SOURCE, directory, platforms: PLATFORMS });
+  const [first] = runtimeFiles(PLATFORMS);
+  rmSync(join(directory, first));
+  await assert.rejects(writeManifest({ key: KEY, source: SOURCE, directory, platforms: PLATFORMS }), new RegExp(`missing files: ${first}; unexpected files: none$`, "u"));
+  writeFileSync(join(directory, first), first);
   writeFileSync(join(directory, "extra"), "");
-  await assert.rejects(writeManifest({ key: KEY, source: SOURCE, directory, platforms: PLATFORMS }), /unexpected files/u);
+  await assert.rejects(writeManifest({ key: KEY, source: SOURCE, directory, platforms: PLATFORMS }), /missing files: none; unexpected files: extra$/u);
 });

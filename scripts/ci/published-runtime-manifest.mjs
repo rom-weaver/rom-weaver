@@ -16,7 +16,6 @@
 //        published-runtime-manifest.mjs verify --key <key> --tag <tag>
 // Env (verify): GITHUB_REPOSITORY, GITHUB_SERVER_URL, GH_TOKEN
 
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,13 +26,10 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { certIdentityFor, sourceRefFor, verifyArgs } from "./fetch-verified-wasm.mjs";
+import { COMMIT, gh, OIDC_ISSUER } from "./verify-release-pr-build.mjs";
 
 export const RUNTIME_MANIFEST = "emulator-runtime-manifest.json";
-const OIDC_ISSUER = "https://token.actions.githubusercontent.com";
-const COMMIT = /^[0-9a-f]{40}$/u;
 const SOURCES = new URL("../emulator-runtime/sources.json", import.meta.url);
-
-const gh = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
 
 export const runtimeFiles = (platforms) =>
   platforms.flatMap((platform) => [
@@ -59,7 +55,9 @@ export async function writeManifest({ key, source, directory, platforms = readPl
   if (!COMMIT.test(source ?? "")) throw new Error("no source commit");
   const expected = runtimeFiles(platforms).sort();
   const found = readdirSync(directory).filter((name) => name !== RUNTIME_MANIFEST).sort();
-  if (found.join("\n") !== expected.join("\n")) throw new Error(`unexpected files: ${found.join(", ")}`);
+  const missing = expected.filter((name) => !found.includes(name));
+  const unexpected = found.filter((name) => !expected.includes(name));
+  if (missing.length || unexpected.length) throw new Error(`missing files: ${missing.join(", ") || "none"}; unexpected files: ${unexpected.join(", ") || "none"}`);
   const files = Object.fromEntries(await Promise.all(expected.map(async (name) => [name, await digestOf(join(directory, name))])));
   const path = join(directory, RUNTIME_MANIFEST);
   writeFileSync(path, `${JSON.stringify({ key, source, files }, null, 2)}\n`);
