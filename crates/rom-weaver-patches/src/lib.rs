@@ -35,6 +35,7 @@ use std::{
     sync::Arc,
 };
 
+use crate::shared::checked::bytes_available;
 use crate::xdelta::VcdiffPatchHandler;
 use aps_n64::ApsN64PatchHandler;
 use apsgba::ApsGbaPatchHandler;
@@ -199,12 +200,7 @@ pub(crate) fn read_original_modified_chunk(
     })?;
 
     let mut original_bytes = vec![0u8; chunk_len];
-    let readable =
-        usize::try_from(original_len.saturating_sub(start).min(end - start)).map_err(|_| {
-            RomWeaverError::Validation(
-                "create chunk original readable length exceeded usize".into(),
-            )
-        })?;
+    let readable = bytes_available(original_len, start, chunk_len);
     if readable > 0 {
         let mut f = fs::File::open(original_path)?;
         f.seek(SeekFrom::Start(start))?;

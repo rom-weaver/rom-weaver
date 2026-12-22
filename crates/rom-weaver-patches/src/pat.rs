@@ -650,7 +650,7 @@ fn create_pat_patch_streaming(
             let source_byte = original_buffer[index];
             let modified_byte = modified_buffer[index];
             if source_byte != modified_byte {
-                ensure_pat_offset_supported(offset, u64::from(u32::MAX))?;
+                ensure_pat_offset_supported(offset)?;
 
                 records.push(PatRecord {
                     offset,
@@ -685,19 +685,14 @@ fn create_pat_patch(
     }
 }
 
-/// Rejects a record offset above `max_offset`, the largest offset a PAT line can hold.
-fn ensure_pat_offset_supported(offset: u64, max_offset: u64) -> Result<()> {
-    if offset > max_offset {
+/// Rejects a record offset above `u32::MAX`, the largest offset a PAT line can hold.
+fn ensure_pat_offset_supported(offset: u64) -> Result<()> {
+    if offset > u64::from(u32::MAX) {
         return Err(RomWeaverError::Validation(
             "PAT create supports offsets up to 0xFFFFFFFF".into(),
         ));
     }
     Ok(())
-}
-
-/// Rejects an input whose last byte offset (`len - 1`) is above `max_offset`.
-fn ensure_pat_len_supported(len: u64, max_offset: u64) -> Result<()> {
-    ensure_pat_offset_supported(len.saturating_sub(1), max_offset)
 }
 
 fn create_pat_patch_parallel(
@@ -712,7 +707,7 @@ fn create_pat_patch_parallel(
             "PAT create requires equal input lengths (original: {original_len}, modified: {modified_len})"
         )));
     }
-    ensure_pat_len_supported(original_len, u64::from(u32::MAX))?;
+    ensure_pat_offset_supported(original_len.saturating_sub(1))?;
 
     if original_len == 0 {
         return Ok(CreatedPatPatch {

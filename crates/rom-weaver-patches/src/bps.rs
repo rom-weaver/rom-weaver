@@ -21,6 +21,7 @@ use rom_weaver_core::{
 use suffix_array::SuffixArray;
 use tracing::{debug, trace};
 
+use crate::shared::checked::bytes_available;
 use crate::shared::checksum_io::{crc32_path_cached, crc32_prefix, crc32_slice, read_u32_le};
 use crate::shared::labels::{byuu_metadata_report, byuu_parse_report};
 use crate::shared::threading::{
@@ -1950,14 +1951,8 @@ fn apply_parallel_bps_writes(
                                 )
                             })?;
                             let mut bytes = vec![0u8; range_len];
-                            let readable = usize::try_from(
-                                prepared.source_len.saturating_sub(*source_offset).min(*len),
-                            )
-                            .map_err(|_| {
-                                RomWeaverError::Validation(
-                                    "BPS source readable length exceeded addressable memory".into(),
-                                )
-                            })?;
+                            let readable =
+                                bytes_available(prepared.source_len, *source_offset, range_len);
                             read_parallel_bps_source_range(
                                 &prepared.source,
                                 *source_offset,

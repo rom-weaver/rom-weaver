@@ -1359,21 +1359,6 @@ fn streaming_create_accepts_a_target_of_exactly_u32_max_bytes() {
 }
 
 #[test]
-fn target_length_limit_is_inclusive() {
-    super::ensure_dps_target_len_supported(10, 10).expect("at the limit");
-    let error = super::ensure_dps_target_len_supported(11, 10).expect_err("past the limit");
-    assert!(
-        error.to_string().contains(OVERSIZED_TARGET_MESSAGE),
-        "{error}"
-    );
-}
-
-#[test]
-fn scan_buffers_are_64_kib() {
-    assert_eq!(super::DPS_IO_BUFFER_SIZE, 64 * 1024);
-}
-
-#[test]
 fn apply_accepts_a_zero_length_copy_record_on_both_thread_paths() {
     let temp = TestDir::new();
     let source_path = temp.child("source.bin");

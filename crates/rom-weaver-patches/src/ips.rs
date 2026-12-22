@@ -16,6 +16,7 @@ use rom_weaver_core::{
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use tracing::{debug, trace};
 
+use crate::shared::checked::bytes_available;
 use crate::shared::labels::append_warning_labels;
 use crate::shared::runs::{AdjacentRun, merge_adjacent_runs};
 use crate::shared::threading::{
@@ -1030,12 +1031,7 @@ fn create_ips_patch_streaming(
             })?;
         modified.read_exact(&mut modified_buffer[..chunk_len])?;
 
-        let original_bytes = usize::try_from(
-            original_len.saturating_sub(offset).min(chunk_len as u64),
-        )
-        .map_err(|_| {
-            RomWeaverError::Validation("IPS original chunk exceeded addressable memory".into())
-        })?;
+        let original_bytes = bytes_available(original_len, offset, chunk_len);
         original.read_exact(&mut original_buffer[..original_bytes])?;
 
         for index in 0..chunk_len {

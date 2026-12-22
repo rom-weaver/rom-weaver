@@ -49,11 +49,6 @@ const CREATED_BASE_ADDR_FIELD: u8 = 7; // 8-byte base address deltas.
 const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 0x40_0000;
 const CREATE_IO_BUFFER_SIZE: usize = 0x1_0000;
 
-/// Whether any of `values` is strictly greater than `limit`.
-fn any_exceeds(values: [u64; 3], limit: u64) -> bool {
-    values.iter().any(|&value| value > limit)
-}
-
 fn solid_validation_code(code: &'static str) -> ValidationCodeError {
     ValidationCodeError::new(code)
 }
@@ -284,10 +279,10 @@ impl PatchHandler for SolidPatchHandler {
             execution.used_parallelism,
             context,
         )?;
-        let uses_big_fields = any_exceeds(
-            [original_len, modified_len, primitives.len() as u64],
-            u64::from(u32::MAX),
-        );
+        let big_field_limit = u64::from(u32::MAX);
+        let uses_big_fields = original_len > big_field_limit
+            || modified_len > big_field_limit
+            || primitives.len() as u64 > big_field_limit;
         let addr_param =
             build_created_addr_param(mod_action, uses_big_fields, descriptions.patch_info_flag);
         let primitive_count = primitives.len() as u64;

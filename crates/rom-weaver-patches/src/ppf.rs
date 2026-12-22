@@ -15,7 +15,7 @@ use rom_weaver_core::{
 use crate::checksum_validation_suffix;
 #[cfg(test)]
 use crate::shared::checked::read_u16_le;
-use crate::shared::checked::read_u32_le;
+use crate::shared::checked::{bytes_available, read_u32_le};
 use crate::shared::labels::append_warning_labels;
 use crate::shared::runs::{AdjacentRun, merge_adjacent_runs};
 use crate::shared::threading::{
@@ -838,10 +838,7 @@ fn collect_ppf_chunk_diff_runs(
             })?;
         modified.read_exact(&mut modified_buffer[..chunk_len])?;
 
-        let original_chunk_len = usize::try_from(
-            original_len.saturating_sub(absolute).min(chunk_len as u64),
-        )
-        .map_err(|_| RomWeaverError::Validation("PPF create source chunk exceeded usize".into()))?;
+        let original_chunk_len = bytes_available(original_len, absolute, chunk_len);
         original.read_exact(&mut original_buffer[..original_chunk_len])?;
 
         for index in 0..chunk_len {

@@ -15,6 +15,7 @@ use rom_weaver_core::{
 };
 
 use crate::checksum_validation_suffix;
+use crate::shared::checked::bytes_available;
 use crate::shared::endpoints::{PatchEndpointSide, PatchEndpointVariant, attach_patch_endpoints};
 use crate::shared::labels::append_warning_labels;
 use crate::shared::threading::{
@@ -842,14 +843,14 @@ fn parse_dps_bytes(bytes: &[u8], mode: DpsParseMode) -> Result<ParsedDpsPatch> {
     })
 }
 
-/// Rejects a create target longer than `max_supported` bytes, the largest offset a DPS record holds.
-fn ensure_dps_target_len_supported(target_len: u64, max_supported: u32) -> Result<()> {
-    if target_len > u64::from(max_supported) {
+/// Rejects a create target longer than `u32::MAX` bytes, the largest offset a DPS record holds.
+fn ensure_dps_target_len_supported(target_len: u64) -> Result<()> {
+    if target_len > u64::from(u32::MAX) {
         return Err(RomWeaverError::ValidationCode(
             dps_validation_code("DPS_CREATE_TARGET_EXCEEDED_U32_MAX")
                 .with_message("DPS create does not support oversized targets")
                 .with_field("target_len", target_len)
-                .with_field("max_supported", max_supported),
+                .with_field("max_supported", u32::MAX),
         ));
     }
     Ok(())
@@ -858,7 +859,7 @@ fn ensure_dps_target_len_supported(target_len: u64, max_supported: u32) -> Resul
 fn create_dps_records_streaming(source_path: &Path, target_path: &Path) -> Result<Vec<DpsRecord>> {
     let source_len = fs::metadata(source_path)?.len();
     let target_len = fs::metadata(target_path)?.len();
-    ensure_dps_target_len_supported(target_len, u32::MAX)?;
+    ensure_dps_target_len_supported(target_len)?;
 
     let mut source = BufReader::new(File::open(source_path)?);
     let mut target = BufReader::new(File::open(target_path)?);
@@ -923,7 +924,7 @@ fn create_dps_records_parallel(
     let source_len = fs::metadata(source_path)?.len();
     let target_len = fs::metadata(target_path)?.len();
 
-    ensure_dps_target_len_supported(target_len, u32::MAX)?;
+    ensure_dps_target_len_supported(target_len)?;
 
     collect_dps_records_parallel(source_path, source_len, target_path, target_len, pool)
 }
@@ -991,10 +992,7 @@ fn collect_dps_chunk_records(
             usize::try_from((end - absolute).min(DPS_IO_BUFFER_SIZE as u64)).map_err(|_| {
                 RomWeaverError::Validation("DPS target chunk length exceeded usize".into())
             })?;
-        let source_chunk_len = usize::try_from(
-            source_len.saturating_sub(absolute).min(chunk_len as u64),
-        )
-        .map_err(|_| RomWeaverError::Validation("DPS source chunk length exceeded usize".into()))?;
+        let source_chunk_len = bytes_available(source_len, absolute, chunk_len);
         source.read_exact(&mut source_buffer[..source_chunk_len])?;
         target.read_exact(&mut target_buffer[..chunk_len])?;
 

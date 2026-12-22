@@ -8,7 +8,7 @@ use std::{
 
 use tracing::{debug, trace};
 
-use crate::shared::checked::{checked_add, checked_add_usize};
+use crate::shared::checked::{bytes_available, checked_add, checked_add_usize};
 use crate::shared::checksum_io::{crc32_path_cached, crc32_prefix, read_u32_le};
 use crate::shared::labels::byuu_parse_report;
 use crate::shared::threading::{
@@ -482,11 +482,6 @@ fn writable_xor_len(change: &UpsChange, output_len: u64) -> usize {
     usize::try_from(room).map_or(change.xor_bytes.len(), |room| {
         room.min(change.xor_bytes.len())
     })
-}
-
-/// Bytes of a `size`-byte stream still available from `offset`, capped at `want`.
-fn bytes_available(size: u64, offset: u64, want: usize) -> usize {
-    usize::try_from(size.saturating_sub(offset)).map_or(want, |available| available.min(want))
 }
 
 fn apply_changes_from_input(
