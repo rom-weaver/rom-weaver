@@ -7,6 +7,7 @@ import { replaceBetween, replaceMetaContent } from "../../src/webapp/escape-html
 import { ROOT_BASE_TAG } from "../../src/webapp/pwa/document-base.mjs";
 import { DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
 import {
+  createSocialImageMetadata,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
   WHATS_NEW_ROUTE,
@@ -36,6 +37,7 @@ export const createPageRouteHtml = (html, route, channel, channelLabel) => {
     ["property", "og:url", canonicalUrl],
     ["name", "twitter:title", title],
     ["name", "twitter:description", route.description],
+    ...createSocialImageMetadata(route.slug, title),
   ]) {
     routeHtml = replaceMetaContent(routeHtml, attribute, name, content);
   }

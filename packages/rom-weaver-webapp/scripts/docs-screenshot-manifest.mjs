@@ -63,6 +63,76 @@ const DOCS_SCREENSHOT_CASES = [
     route: "/apply-rom-patches?guide=apply",
     target: "#rom-weaver-row-patch-stack",
   },
+  {
+    docsRoute: "docs/apply-bps-patch",
+    name: "patch-bps",
+    route: "/apply-rom-patches",
+    samples: "patch",
+    target: "#rom-weaver-row-patch-stack",
+  },
+  {
+    docsRoute: "docs/apply-ips-patch",
+    name: "patch-ips",
+    route: "/apply-rom-patches",
+    samples: "patch",
+    target: "#rom-weaver-row-patch-stack",
+  },
+  {
+    docsRoute: "docs/apply-ups-patch",
+    name: "patch-ups",
+    route: "/apply-rom-patches",
+    samples: "patch",
+    target: "#rom-weaver-row-patch-stack",
+  },
+  {
+    docsRoute: "docs/apply-xdelta-patch",
+    name: "patch-xdelta",
+    route: "/apply-rom-patches",
+    samples: "patch",
+    target: "#rom-weaver-row-patch-stack",
+  },
+  {
+    docsRoute: "docs/convert-to-chd",
+    name: "compress-chd",
+    route: "/compress-files",
+    samples: "compress",
+    target: "#compress-container",
+  },
+  {
+    docsRoute: "docs/convert-to-rvz",
+    name: "compress-rvz",
+    route: "/compress-files",
+    samples: "compress",
+    target: "#compress-container",
+  },
+  {
+    docsRoute: "docs/convert-to-z3ds",
+    name: "compress-z3ds",
+    route: "/compress-files",
+    samples: "compress",
+    target: "#compress-container",
+  },
+  {
+    docsRoute: "docs/extract-chd",
+    name: "extract-chd",
+    route: "/extract-files",
+    samples: "extract",
+    target: "#extract-container",
+  },
+  {
+    docsRoute: "docs/convert-rvz-to-iso",
+    name: "extract-rvz",
+    route: "/extract-files",
+    samples: "extract",
+    target: "#extract-container",
+  },
+  {
+    docsRoute: "docs/extract-z3ds",
+    name: "extract-z3ds",
+    route: "/extract-files",
+    samples: "extract",
+    target: "#extract-container",
+  },
   // The README shows this whole first screen; no docs guide embeds it.
   {
     dismissGuide: true,
@@ -88,6 +158,8 @@ const waitForDocsScreenshotReady = async (page, captureCase) => {
     await page.locator(IDENTIFY_STEP).waitFor({ state: "visible" });
     await page.locator(PRACTICE_FILES_BUTTON).click();
   }
+  // Cases with files of their own show the target only once prepareScreenshot has added them.
+  if (captureCase.samples) return;
   await page.locator(captureCase.target).first().waitFor({ state: "visible" });
 };
 

@@ -12,7 +12,7 @@ import {
   OPENAPI_PATH,
   WEBAPP_URL_SESSION_DOC_PATH,
 } from "../src/webapp/api-catalog.mjs";
-import { isLegalDocRoute, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
+import { DOC_SOURCES, isLegalDocRoute, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
 import { escapeHtml } from "../src/webapp/escape-html.mjs";
 import {
   BUILD_INFO_GLOBAL,
@@ -29,6 +29,7 @@ import {
   LEGACY_WORKFLOW_ROUTES,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
+  WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
   WORKFLOW_SEO_ROUTES,
 } from "../src/webapp/workflow-seo.mjs";
@@ -829,6 +830,28 @@ const bundledScripts = fs
 for (const script of bundledScripts) {
   if (read(script).includes("markedjs/marked"))
     throw new Error(`${script} bundles the Markdown parser; guides must be rendered at build time`);
+}
+
+// Every indexable page MUST name a preview image that ships, and share none but the home card.
+const socialImages = new Set();
+for (const { slug } of [
+  ...Object.values(WORKFLOW_SEO_ROUTES),
+  ...Object.values(WORKFLOW_ENTRY_ROUTES),
+  WHATS_NEW_ROUTE,
+  ...DOC_SOURCES,
+]) {
+  const html = read(slug ? `${slug}/index.html` : "index.html");
+  const image = /property="og:image" content="https:\/\/rom-weaver\.com\/([^"]+)"/.exec(html)?.[1];
+  if (!(image && fs.existsSync(path.join(distDir, image))))
+    throw new Error(`${slug || "home"} og:image is missing: ${image}`);
+  assertIncludes(
+    html,
+    `name="twitter:image" content="https://rom-weaver.com/${image}"`,
+    `${slug || "home"} twitter:image`,
+  );
+  if (image !== "social-preview.png" && socialImages.has(image))
+    throw new Error(`${slug} shares ${image} with another page`);
+  socialImages.add(image);
 }
 
 for (const [slug, title] of [["whats-new", "What's new | rom-weaver"]]) {

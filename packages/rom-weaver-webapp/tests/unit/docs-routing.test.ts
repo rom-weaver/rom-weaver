@@ -172,11 +172,16 @@ describe("groupDocNavigationRoutes", () => {
   });
 });
 
-describe("translated conversion guides", () => {
+describe("translated guides", () => {
   const translations = DOC_SOURCES.filter((source) => source.locale === "pt-BR");
-  const englishGuides = ["docs/extract-chd", "docs/convert-to-chd", "docs/convert-rvz-to-iso"];
+  const englishGuides = [
+    "docs/extract-chd",
+    "docs/convert-to-chd",
+    "docs/convert-rvz-to-iso",
+    "docs/apply-rom-patches",
+  ];
 
-  it("translates the three conversion guides under docs/pt-br/", () => {
+  it("translates the conversion and Apply guides under docs/pt-br/", () => {
     expect(translations.map((source) => source.englishSlug)).toEqual(englishGuides);
     expect(translations.map((source) => source.slug)).toEqual(
       englishGuides.map((slug) => slug.replace("docs/", "docs/pt-br/")),
