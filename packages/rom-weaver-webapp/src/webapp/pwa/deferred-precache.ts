@@ -163,6 +163,21 @@ const createDeferredPrecache = ({
     return (await caches.open(cacheName)).match(file.key);
   };
 
+  /** Caches `response` as `file` and reports it. Returns false when the offline copy was turned off or reset. */
+  const storeFile = async (
+    cache: Cache,
+    file: (typeof files)[number],
+    { response, byteLength, generation }: { response: Response; byteLength: number; generation: number | undefined },
+  ) => {
+    const write = () => cacheWithDownloadLog(cache, file.key, response, log);
+    if (!policy) await write();
+    else if (!(await policy.write(write, generation))) return false;
+    transferSizes.forget(file.key);
+    for (const listener of progressListeners) listener(file.key, file.sizeBytes ?? byteLength);
+    for (const listener of cachedListeners) listener();
+    return true;
+  };
+
   const serve = async (
     url: string,
     onBytes?: (delta: number) => void,
@@ -216,14 +231,7 @@ const createDeferredPrecache = ({
           isMultiplexedHost ??= isMultiplexedResponse(file.downloadUrl);
           const complete = bufferedResponse(response, buffer, encodedSizeOf(file.downloadUrl));
           if (selectEntries && !(await requiredFiles()).some((required) => required.key === file.key)) return complete;
-          const stored = policy
-            ? await policy.write(() => cacheWithDownloadLog(cache, file.key, complete.clone(), log), generation)
-            : (await cacheWithDownloadLog(cache, file.key, complete.clone(), log), true);
-          if (stored) {
-            transferSizes.forget(file.key);
-            for (const listener of progressListeners) listener(file.key, file.sizeBytes ?? buffer.byteLength);
-            for (const listener of cachedListeners) listener();
-          }
+          await storeFile(cache, file, { response: complete.clone(), byteLength: buffer.byteLength, generation });
           return complete;
         })(),
       };
@@ -243,10 +251,10 @@ const createDeferredPrecache = ({
     missing: readonly (typeof files)[number][],
     { generation, shouldContinue }: { generation: number | undefined; shouldContinue: () => boolean },
   ) => {
-    const response = await download(new Request(new URL(packUrl, scope)));
-    if (!response.ok) throw new Error(`Offline page pack download failed with HTTP ${response.status}: ${packUrl}`);
-    const htmlByUrl = (await response.json()) as Record<string, unknown>;
-    const source = new Response(null, { headers: packedPageHeaders(response) });
+    const pack = await download(new Request(new URL(packUrl, scope)));
+    if (!pack.ok) throw new Error(`Offline page pack download failed with HTTP ${pack.status}: ${packUrl}`);
+    const htmlByUrl = (await pack.json()) as Record<string, unknown>;
+    const source = new Response(null, { headers: packedPageHeaders(pack) });
     const cache = await caches.open(cacheName);
     const encoder = new TextEncoder();
     for (const page of missing.filter((file) => file.pack === packUrl)) {
@@ -254,13 +262,8 @@ const createDeferredPrecache = ({
       const html = htmlByUrl[page.entryUrl];
       if (typeof html !== "string") throw new Error(`Offline page pack ${packUrl} has no page ${page.entryUrl}`);
       const body = encoder.encode(html);
-      const complete = bufferedResponse(source, body.buffer, page.transferSizeBytes);
-      const write = () => cacheWithDownloadLog(cache, page.key, complete, log);
-      if (!policy) await write();
-      else if (!(await policy.write(write, generation))) return;
-      transferSizes.forget(page.key);
-      for (const listener of progressListeners) listener(page.key, page.sizeBytes ?? body.byteLength);
-      for (const listener of cachedListeners) listener();
+      const response = bufferedResponse(source, body.buffer, page.transferSizeBytes);
+      if (!(await storeFile(cache, page, { response, byteLength: body.byteLength, generation }))) return;
     }
   };
 

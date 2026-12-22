@@ -98,7 +98,8 @@ export const writeBrotliSidecars = () => {
         "/.well-known/ai-catalog.json",
         "/.well-known/ard.json",
       ].sort();
-      const exclude = ["/docs/*.md"];
+      // The offline copy fetches every screenshot, and `/docs/*` would run a metered Function for each.
+      const exclude = ["/docs/*.md", "/docs/screenshots/*"];
       if (include.length + exclude.length > PAGES_ROUTES_MAX_INCLUDES) {
         throw new Error(
           `${include.length + exclude.length} function routes exceed the ${PAGES_ROUTES_MAX_INCLUDES} budget`,
