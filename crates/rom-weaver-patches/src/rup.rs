@@ -2107,6 +2107,23 @@ fn create_rup_patch_bytes(original: &[u8], modified: &[u8]) -> Result<CreatedRup
     })
 }
 
+/// Reads `reader` to the end, hashing the bytes and appending each one XOR 0xFF to `overflow_data`.
+fn read_inverted_overflow(
+    reader: &mut impl Read,
+    buffer: &mut [u8],
+    md5: &mut Md5,
+    overflow_data: &mut Vec<u8>,
+) -> Result<()> {
+    loop {
+        let read = reader.read(buffer)?;
+        if read == 0 {
+            return Ok(());
+        }
+        md5.update(&buffer[..read]);
+        overflow_data.extend(buffer[..read].iter().map(|byte| byte ^ 0xff));
+    }
+}
+
 fn create_rup_patch_streaming(
     original_path: &Path,
     modified_path: &Path,
@@ -2167,35 +2184,21 @@ fn create_rup_patch_streaming(
     let mut overflow_data = Vec::new();
     let overflow_mode = match source_file_size.cmp(&target_file_size) {
         Ordering::Less => {
-            loop {
-                let read = modified.read(&mut target_buffer)?;
-                if read == 0 {
-                    break;
-                }
-                target_md5.update(&target_buffer[..read]);
-                overflow_data.extend(
-                    target_buffer[..read]
-                        .iter()
-                        .copied()
-                        .map(|byte| byte ^ 0xff),
-                );
-            }
+            read_inverted_overflow(
+                &mut modified,
+                &mut target_buffer,
+                &mut target_md5,
+                &mut overflow_data,
+            )?;
             Some(RupOverflowMode::Append)
         }
         Ordering::Greater => {
-            loop {
-                let read = original.read(&mut source_buffer)?;
-                if read == 0 {
-                    break;
-                }
-                source_md5.update(&source_buffer[..read]);
-                overflow_data.extend(
-                    source_buffer[..read]
-                        .iter()
-                        .copied()
-                        .map(|byte| byte ^ 0xff),
-                );
-            }
+            read_inverted_overflow(
+                &mut original,
+                &mut source_buffer,
+                &mut source_md5,
+                &mut overflow_data,
+            )?;
             Some(RupOverflowMode::Minify)
         }
         Ordering::Equal => None,

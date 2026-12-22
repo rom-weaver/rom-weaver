@@ -5714,31 +5714,42 @@ fn fgk_code_length_after(alphabet_size: usize, prefix: &[usize], next: usize) ->
     encoder.fgk_encode_data(next).expect("fgk encode next")
 }
 
+/// Every symbol sequence over `alphabet_size` symbols of length 1 through `max_length`.
+fn fgk_prefixes(alphabet_size: usize, max_length: u32) -> Vec<Vec<usize>> {
+    (1..=max_length)
+        .flat_map(|length| {
+            (0..alphabet_size.pow(length)).map(move |index| {
+                (0..length)
+                    .map(|digit| (index / alphabet_size.pow(digit)) % alphabet_size)
+                    .collect()
+            })
+        })
+        .collect()
+}
+
 /// Adaptive Huffman keeps heavier symbols on codes no longer than lighter ones. The branch that
 /// links the last zero-weight symbol decides whether it shares a weight block, so a wrong
 /// choice breaks this order once the alphabet is nearly used up.
 #[test]
 fn fgk_codes_never_give_a_heavier_symbol_a_longer_code() {
     let alphabet_size = 3usize;
-    for length in 1..=4u32 {
-        for index in 0..alphabet_size.pow(length) {
-            let prefix: Vec<usize> = (0..length)
-                .map(|digit| (index / alphabet_size.pow(digit)) % alphabet_size)
-                .collect();
-            let counts: Vec<usize> = (0..alphabet_size)
-                .map(|symbol| prefix.iter().filter(|&&seen| seen == symbol).count())
-                .collect();
-            for heavy in (0..alphabet_size).filter(|&symbol| counts[symbol] > 0) {
-                for light in (0..alphabet_size).filter(|&symbol| counts[symbol] > 0) {
-                    if counts[heavy] > counts[light] {
-                        assert!(
-                            fgk_code_length_after(alphabet_size, &prefix, heavy)
-                                <= fgk_code_length_after(alphabet_size, &prefix, light),
-                            "after {prefix:?} symbol {heavy} outweighs {light} but has a longer code"
-                        );
-                    }
-                }
-            }
+    for prefix in fgk_prefixes(alphabet_size, 4) {
+        let counts: Vec<usize> = (0..alphabet_size)
+            .map(|symbol| prefix.iter().filter(|&&seen| seen == symbol).count())
+            .collect();
+        let seen_symbols: Vec<usize> = (0..alphabet_size)
+            .filter(|&symbol| counts[symbol] > 0)
+            .collect();
+        let weighted_pairs = seen_symbols
+            .iter()
+            .flat_map(|&heavy| seen_symbols.iter().map(move |&light| (heavy, light)))
+            .filter(|&(heavy, light)| counts[heavy] > counts[light]);
+        for (heavy, light) in weighted_pairs {
+            assert!(
+                fgk_code_length_after(alphabet_size, &prefix, heavy)
+                    <= fgk_code_length_after(alphabet_size, &prefix, light),
+                "after {prefix:?} symbol {heavy} outweighs {light} but has a longer code"
+            );
         }
     }
 }
