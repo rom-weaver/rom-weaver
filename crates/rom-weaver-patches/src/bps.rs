@@ -776,7 +776,7 @@ fn apply_patch_actions(
                     source_pos = output_offset;
                 }
                 let mut remaining = *length;
-                while remaining > 0 {
+                while remaining != 0 {
                     let chunk = remaining.min(copy_buffer.len() as u64) as usize;
                     source.read_exact(&mut copy_buffer[..chunk])?;
                     output.write_all(&copy_buffer[..chunk])?;
@@ -817,7 +817,7 @@ fn apply_patch_actions(
                     source_pos = start;
                 }
                 let mut remaining = *length;
-                while remaining > 0 {
+                while remaining != 0 {
                     let chunk = remaining.min(copy_buffer.len() as u64) as usize;
                     source.read_exact(&mut copy_buffer[..chunk])?;
                     output.write_all(&copy_buffer[..chunk])?;
