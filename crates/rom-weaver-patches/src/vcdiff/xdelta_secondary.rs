@@ -550,9 +550,18 @@ pub(super) struct XdeltaLzmaSectionEncoder {
 
 impl XdeltaLzmaSectionEncoder {
     pub(super) fn new() -> Result<Self> {
+        Self::with_allocator(None)
+    }
+
+    /// `allocator` replaces liblzma's default allocator for this stream, which lets a caller
+    /// observe every allocation the stream makes and releases.
+    pub(super) fn with_allocator(
+        allocator: Option<&'static liblzma_sys::lzma_allocator>,
+    ) -> Result<Self> {
         use liblzma_sys as lzma_sys;
 
         let mut stream = unsafe { std::mem::zeroed::<lzma_sys::lzma_stream>() };
+        stream.allocator = allocator.map_or(std::ptr::null(), std::ptr::from_ref);
         let mut options = Box::new(unsafe { std::mem::zeroed::<lzma_sys::lzma_options_lzma>() });
         let preset_status =
             unsafe { lzma_sys::lzma_lzma_preset(&mut *options, XDELTA_LZMA_PRESET) };
