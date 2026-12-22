@@ -10,6 +10,7 @@ import { chromium } from "playwright";
 import { createFirstSampleAssets } from "./first-sample-assets.mjs";
 import { mapConcurrently } from "./map-concurrently.mjs";
 import { decodeRgba } from "./optimize-png.mjs";
+import { createPracticeCci, createPracticeCueBin, createPracticeGamecubeIso } from "./practice-files.mjs";
 import { SCREENSHOT_DIR, syncDocsScreenshotSizes } from "./sync-docs-screenshot-sizes.mjs";
 import {
   DOCS_SCREENSHOT_CASES,
@@ -21,6 +22,7 @@ import {
 
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO_ROOT = path.resolve(PACKAGE_DIR, "../..");
+const SAMPLES_DIR = path.join(REPO_ROOT, "docs", "samples");
 const OUTPUT_DIR = path.resolve(
   process.env.ROM_WEAVER_SCREENSHOT_OUTPUT || path.join(REPO_ROOT, "docs", "screenshots"),
 );
@@ -125,6 +127,48 @@ const captureScreen = async (page) => {
   return { shot: await page.screenshot({ animations: "disabled", type: "png" }) };
 };
 
+const readSample = (file) => fs.readFileSync(path.join(SAMPLES_DIR, file));
+
+// The files each format case adds, by case name: `[name, bytes]` pairs.
+const FORMAT_CASE_FILES = {
+  "compress-chd": createPracticeCueBin,
+  "compress-rvz": () => [["practice-disc.iso", createPracticeGamecubeIso()]],
+  "compress-z3ds": () => [["practice-cartridge.cci", createPracticeCci()]],
+  "extract-chd": () => [["practice-disc.chd", readSample("compressed-disc/practice-disc.chd")]],
+  "extract-rvz": () => [["practice-disc.rvz", readSample("practice-discs/practice-disc.rvz")]],
+  "extract-z3ds": () => [["practice-cartridge.zcci", readSample("practice-discs/practice-cartridge.zcci")]],
+  ...Object.fromEntries(
+    ["bps", "ips", "ups", "xdelta"].map((format) => [
+      `patch-${format}`,
+      () => [
+        ["hello-world.nes", createFirstSampleAssets().originalRom],
+        [`hello-to-rom.${format}`, readSample(`practice-patches/hello-to-rom.${format}`)],
+      ],
+    ]),
+  ),
+};
+
+const prepareFormatCase = async (page, { name, samples, target }) => {
+  const files = FORMAT_CASE_FILES[name]().map(([fileName, buffer]) => ({
+    buffer,
+    mimeType: "application/octet-stream",
+    name: fileName,
+  }));
+  const picker = samples === "patch" ? 'input[type="file"]' : `#${samples}-input-picker`;
+  await page.locator(picker).first().setInputFiles(files);
+  // The tip prompt is not part of the workflow, and the masthead sits inside the crop's padding.
+  await page.addStyleTag({ content: ".support-prompt-slot{display:none}.topbar{visibility:hidden}" });
+  await page.locator(target).first().waitFor({ state: "visible" });
+  if (samples === "patch") {
+    await page.locator('button[title^="Ready to apply"]').waitFor();
+  } else if (samples === "extract") {
+    await page.getByRole("button", { name: /^Download \d+ files?/ }).waitFor();
+  } else {
+    // The format picker selects the disc's own format once the file is read.
+    await page.getByRole("button", { name: "Compress", exact: true }).waitFor();
+  }
+};
+
 const prepareScreenshot = async (page, name) => {
   if (name === "identify-checks") {
     await page.locator("#identify-input-picker").setInputFiles({
@@ -182,7 +226,8 @@ const loadCaptureState = async (page, captureCase) => {
     await exitGuide.evaluate((button) => button.click());
     await exitGuide.waitFor({ state: "detached" });
   }
-  await prepareScreenshot(page, captureCase.name);
+  if (captureCase.samples) await prepareFormatCase(page, captureCase);
+  else await prepareScreenshot(page, captureCase.name);
   await waitForStableContent(page, captureCase);
   await assertNoDevBadge(page);
   await page.locator(".skip-link").evaluate((element) => element.setAttribute("hidden", ""));

@@ -8,6 +8,7 @@ Apply an xdelta patch to a ROM or disc image online with rom-weaver's [Apply](ht
 - [What do you need?](#what-do-you-need)
 - [Apply the xdelta patch](#apply-the-xdelta-patch)
 - [Check the source file](#check-the-source-file)
+- [Try it with practice files](#try-it-with-practice-files)
 - [Patch a disc image](#patch-a-disc-image)
 - [Related](#related)
 
@@ -29,6 +30,22 @@ Apply an xdelta patch to a ROM or disc image online with rom-weaver's [Apply](ht
 
 The download is named after the source file and the patch, such as `game [hack].bin`. Your original file stays unchanged.
 
+<figure class="docs-screenshot">
+  <picture data-docs-screenshot-theme="light">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-xdelta-mobile-light.avif" width="1170" height="872">
+    <source type="image/avif" srcset="../screenshots/patch-xdelta-desktop-light.avif" width="1770" height="643">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-xdelta-mobile-light.webp" width="1170" height="872">
+    <img src="../screenshots/patch-xdelta-desktop-light.webp" alt="Apply patch card for an xdelta patch in the light theme" width="1770" height="643">
+  </picture>
+  <picture data-docs-screenshot-theme="dark">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-xdelta-mobile-dark.avif" width="1170" height="872">
+    <source type="image/avif" srcset="../screenshots/patch-xdelta-desktop-dark.avif" width="1770" height="643">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-xdelta-mobile-dark.webp" width="1170" height="872">
+    <img src="../screenshots/patch-xdelta-desktop-dark.webp" alt="Apply patch card for an xdelta patch in the dark theme" width="1770" height="643">
+  </picture>
+  <figcaption>An xdelta patch card after its checks finish.</figcaption>
+</figure>
+
 ## Check the source file
 
 An xdelta patch has no fixed checksum of the file it expects unless the author used xdelta3's armor option. What it catches depends on how the author made it.
@@ -40,6 +57,15 @@ An xdelta patch has no fixed checksum of the file it expects unless the author u
 For patches without armor, a dashed circle means the patch only applies, so compare the author's checksum yourself. Add it as an input check on the patch card, as in [Check the ROM yourself](apply-ips-patch-browser.md#check-the-rom-yourself). A wrong file then fails the check.
 
 After a failed check, [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists the causes. A fresh file dropped into **Inputs** replaces the wrong one.
+
+## Try it with practice files
+
+1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.xdelta](../samples/practice-patches/hello-to-rom.xdelta), a 88-byte patch.
+2. Add both to [Apply](https://rom-weaver.com/apply-rom-patches).
+3. Compare the ROM card's CRC32 with `3e30b9b3`.
+4. Choose **Apply & download**.
+
+The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is still 24,592 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `888a122bc19f2146fb459420f99166b3649a7029`.
 
 ## Patch a disc image
 

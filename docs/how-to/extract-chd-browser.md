@@ -9,6 +9,7 @@ Decompress CHD locally in your browser with this CHD to ISO converter, without u
 
 - [Extract the disc](#extract-the-disc)
 - [Download the disc files](#download-the-disc-files)
+- [If the conversion fails](#if-the-conversion-fails)
 - [Check the result and storage](#check-the-result-and-storage)
 
 <!-- END doctoc -->
@@ -24,6 +25,22 @@ On this page, use **Choose a CHD or RVZ file**, or drop the file here. Either op
 
 Extract accepts one archive or disc image. Cancel from the progress bar; select **Extract again** to restart.
 
+<figure class="docs-screenshot">
+  <picture data-docs-screenshot-theme="light">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-chd-mobile-light.avif" width="1170" height="1790">
+    <source type="image/avif" srcset="../screenshots/extract-chd-desktop-light.avif" width="1770" height="1176">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-chd-mobile-light.webp" width="1170" height="1790">
+    <img src="../screenshots/extract-chd-desktop-light.webp" alt="Extract with a practice CHD and its disc files in the light theme" width="1770" height="1176">
+  </picture>
+  <picture data-docs-screenshot-theme="dark">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-chd-mobile-dark.avif" width="1170" height="1790">
+    <source type="image/avif" srcset="../screenshots/extract-chd-desktop-dark.avif" width="1770" height="1176">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-chd-mobile-dark.webp" width="1170" height="1790">
+    <img src="../screenshots/extract-chd-desktop-dark.webp" alt="Extract with a practice CHD and its disc files in the dark theme" width="1770" height="1176">
+  </picture>
+  <figcaption>The practice CHD and the files Extract wrote from it.</figcaption>
+</figure>
+
 ## Download the disc files
 
 1. For a DVD, select the ISO and choose **Download 1 file**.
@@ -33,6 +50,15 @@ Extract accepts one archive or disc image. Cancel from the progress bar; select 
 5. Unpack the ZIP before opening the disc in your emulator.
 
 Keep the CUE or GDI sheet and tracks together with their original filenames. Use the output in **Files**. Not every CHD converts to ISO; renaming BIN to ISO does not convert its sectors.
+
+## If the conversion fails
+
+| What you see | What to do |
+| --- | --- |
+| **is not an archive or disc image that Extract can open** | The file is not a CHD inside, whatever its name says. Get the original `.chd` again. |
+| The CHD fails to open | The file is usually incomplete. Compare its size or checksum with the source, then copy or download it again. |
+| You expected an ISO but got BIN/CUE | The CHD holds a CD, not a DVD. Open the `.cue` in your emulator. |
+| The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native extraction](work-with-archives.md). |
 
 ## Check the result and storage
 

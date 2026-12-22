@@ -1,5 +1,5 @@
 import { readExtensionlessRoutePath } from "./app-route-path.mjs";
-import { SITE_NAME } from "./workflow-seo.mjs";
+import { createSocialImageMetadata, SITE_NAME } from "./workflow-seo.mjs";
 
 const SITE_ORIGIN = "https://rom-weaver.com";
 
@@ -23,6 +23,12 @@ const SITE_SAMPLE_PATHS = Object.freeze([
   "docs/samples/compressed-disc/practice-disc.chd",
   "docs/samples/compressed-disc/01-first.bps",
   "docs/samples/compressed-disc/02-second.bps",
+  "docs/samples/practice-patches/hello-to-rom.bps",
+  "docs/samples/practice-patches/hello-to-rom.ips",
+  "docs/samples/practice-patches/hello-to-rom.ups",
+  "docs/samples/practice-patches/hello-to-rom.xdelta",
+  "docs/samples/practice-discs/practice-disc.rvz",
+  "docs/samples/practice-discs/practice-cartridge.zcci",
 ]);
 
 /** @param {string} repositoryPath path from the repository root, without a leading slash */
@@ -474,6 +480,14 @@ const DOC_SOURCES = Object.freeze([
   }),
   Object.freeze({
     audience: "browser",
+    englishSlug: "docs/apply-rom-patches",
+    file: "pt-br/how-to/apply-rom-patches.md",
+    label: "Aplicar patches em uma ROM (navegador)",
+    locale: "pt-BR",
+    slug: "docs/pt-br/apply-rom-patches",
+  }),
+  Object.freeze({
+    audience: "browser",
     englishSlug: "docs/extract-chd",
     file: "id/how-to/extract-chd-browser.md",
     label: "Ekstrak CHD ke ISO, BIN/CUE, atau GDI",
@@ -495,6 +509,14 @@ const DOC_SOURCES = Object.freeze([
     label: "Ubah RVZ ke ISO",
     locale: "id",
     slug: "docs/id/convert-rvz-to-iso",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/apply-rom-patches",
+    file: "id/how-to/apply-rom-patches.md",
+    label: "Terapkan patch ROM",
+    locale: "id",
+    slug: "docs/id/apply-rom-patches",
   }),
 ]);
 
@@ -674,6 +696,7 @@ const createDocsSeoMetadata = (route, channelLabel = "") => {
     ["property", "og:url", canonicalUrl],
     ["name", "twitter:title", title],
     ["name", "twitter:description", route.description],
+    ...createSocialImageMetadata(route.slug, title),
   ];
   return {
     canonicalUrl,

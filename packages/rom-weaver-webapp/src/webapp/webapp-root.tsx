@@ -118,7 +118,13 @@ import {
   TrimPatchRoute,
   WhatsNewPageRoute,
 } from "./workflow-routes.tsx";
-import { activeWorkflowEntry, WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES, withChannelBadge } from "./workflow-seo.mjs";
+import {
+  activeWorkflowEntry,
+  createSocialImageMetadata,
+  WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_SEO_ROUTES,
+  withChannelBadge,
+} from "./workflow-seo.mjs";
 
 const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   {
@@ -286,6 +292,9 @@ const syncWorkflowSeoMetadata = (view: WebappView, workflowEntry: WebappRootProp
   document
     .querySelector<HTMLMetaElement>('meta[name="twitter:description"]')
     ?.setAttribute("content", route.description);
+  for (const [attribute, name, content] of createSocialImageMetadata(route.slug, title)) {
+    document.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)?.setAttribute("content", content);
+  }
   document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonicalUrl);
 };
 
