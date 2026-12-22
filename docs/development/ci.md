@@ -132,9 +132,9 @@ changes ── changed paths -> rust / rust_lint / webapp / webapp_browser / web
              ├── rust-windows ──┤   (macOS and Windows on full native runs)
              └── cli-platforms ─┘   (9 release targets nightly; 1 on PRs and main pushes)
 
-         ┌── webapp-static ───────┐
-         │   (+ lint, unit tests) │
-         ├── webapp-lighthouse ───┤ (skipped on PRs that cannot change the bundle)
+changes ──── webapp-static ───── gate (lint, unit tests; does not wait for wasm)
+
+         ┌── webapp-lighthouse ───┐ (skipped on PRs that cannot change the bundle)
          ├── webapp-browser ──────┼── gate
          ├── webapp-wasm-browser ─┤ (runtime inputs only)
          ├── webapp-e2e ──────────┤
@@ -175,7 +175,7 @@ changes ─────┼── docker (0-4 legs) ───┼── gate
 | `emulator-runtime-attest` | Attests the release pull request's emulator runtimes so `release.yml` can verify and reuse them | not required; `CI gate` waits for it |
 | `quality-fast`, `quality-reference` | Nightly architecture, verification, and pinned-reference checks | `CI gate` (nightly and release PR) |
 | `quality-analysis` | Mutation and fuzz signals on nightly and manual runs | not required (advisory) |
-| `webapp-static`, `webapp-lighthouse`, `webapp-browser`, `webapp-wasm-browser`, `webapp-e2e`, `webapp-webkit-e2e` | Webapp lint, unit, browser, and E2E suites and the Lighthouse audit, on the prebuilt module | `CI gate` |
+| `webapp-static`, `webapp-lighthouse`, `webapp-browser`, `webapp-wasm-browser`, `webapp-e2e`, `webapp-webkit-e2e` | Webapp lint, unit, browser, and E2E suites and the Lighthouse audit; all but `webapp-static` use the prebuilt module | `CI gate` |
 | `wait-webapp-bundle` | On a tag push, waits for `main`'s `save-webapp-bundle` so deploy legs can reuse its tested bundle | not required |
 | `deploy` | Cloudflare Pages deployments | not required |
 | `gate` | Asserts every gating job against its selection flag; reports `CI gate` | branch protection |

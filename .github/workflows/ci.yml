@@ -1959,13 +1959,14 @@ jobs:
           cargo-cache: "false"
           webapp-deps: "true"
 
+      # Vite reads the identify index while loading the config for lint, and the
+      # attribution script below lists the sources of that data.
+      - uses: ./.github/actions/download-identify-data
+
       # The docs pages, the unit tests, and knip read the generated notices. Generating
       # them takes seconds, so this job does not wait for the `wasm` build.
       - name: Generate webapp attribution
         run: node scripts/gen-third-party-licenses.mjs packages/rom-weaver-webapp/src/wasm --target webapp
-
-      # Vite reads the identify index while loading the config for lint.
-      - uses: ./.github/actions/download-identify-data
 
       # Root script tests, webapp script tests, unit tests, and the channel icon
       # determinism check run concurrently (output buffered per command, every exit
