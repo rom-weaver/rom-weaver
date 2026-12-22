@@ -95,7 +95,8 @@ describe("CompressForm", () => {
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
     const download = await screen.findByRole("button", { name: /Download/ });
-    expect(finished).toHaveBeenCalledOnce();
+    // The form reports the finish in an effect that can run after the button appears.
+    await waitFor(() => expect(finished).toHaveBeenCalledOnce());
 
     fireEvent.click(download);
     await waitFor(() => expect((download as HTMLButtonElement).disabled).toBe(false));
