@@ -22,6 +22,7 @@ const ciJobs = workflow("ci.yml").jobs;
 const attest = ciJobs["emulator-runtime-attest"];
 const releaseJobs = workflow("release.yml").jobs;
 const reuseJob = releaseJobs["emulator-runtime-reuse"];
+const selectStep = load(readFileSync(new URL("../../.github/actions/select-emulator-runtimes/action.yml", import.meta.url), "utf8")).runs.steps[0];
 const PLATFORMS = JSON.parse(readFileSync(new URL("../emulator-runtime/sources.json", import.meta.url), "utf8")).platforms;
 const REPOSITORY = "rom-weaver/rom-weaver";
 const RELEASE = `${RELEASE_PR_BRANCH_PREFIX}cli`;
@@ -148,15 +149,22 @@ test("main signs the manifest before it publishes the runtimes", () => {
   assert.ok(write >= 0 && write < sign && sign < publish);
   assert.equal(steps[write].run, 'node scripts/ci/published-runtime-manifest.mjs write --key "$KEY" --source "$GITHUB_SHA" --directory target/emulator-artifacts');
   assert.equal(steps[write].env.KEY, "${{ needs.emulator-runtime.outputs.key }}");
-  const select = ({ id }) => id === "runtimes";
-  assert.equal(steps.find(select).run, attest.steps.find(select).run, "both signing jobs select uploads the same way");
-  const download = steps.find(({ uses }) => uses?.startsWith("actions/download-artifact@"));
-  assert.equal(download.with.pattern, undefined, "never by name");
-  assert.equal(download.with["artifact-ids"], "${{ steps.runtimes.outputs.ids }}");
   assert.equal(runtimeWorkflow.jobs.build.steps.find(({ id }) => id === "runtime-id").if, "steps.runtime-upload.outputs.artifact-id != ''");
   assert.equal(steps[sign].with["subject-path"], `target/emulator-artifacts/${RUNTIME_MANIFEST}`);
   assert.match(condition, /github\.ref == 'refs\/heads\/main'/u);
   assert.equal(permissions["id-token"], "write");
+});
+
+test("every job that signs or ships runtimes selects them by upload id", () => {
+  for (const job of [attest, ciJobs["emulator-runtime-publish"], releaseJobs["publish-emulator-runtime"]]) {
+    const select = job.steps.find(({ id }) => id === "runtimes");
+    assert.equal(select.uses, "./.github/actions/select-emulator-runtimes");
+    assert.equal(select.with.artifacts, "${{ toJSON(needs.emulator-runtime.outputs) }}");
+    for (const { with: inputs } of job.steps.filter(({ uses }) => uses?.startsWith("actions/download-artifact@"))) {
+      assert.equal(inputs.pattern, undefined);
+      assert.match(inputs["artifact-ids"], /^\$\{\{ (steps\.runtimes\.outputs\.ids|needs\.emulator-runtime-reuse\.outputs\.artifact-ids) \}\}$/u);
+    }
+  }
 });
 
 test("the attest job holds the only signing token and runs no repository code", () => {
@@ -165,8 +173,8 @@ test("the attest job holds the only signing token and runs no repository code", 
   assert.deepEqual(attest.permissions, { contents: "read", attestations: "write", "artifact-metadata": "write", "id-token": "write" });
   assert.equal(attest["continue-on-error"], true, "an attestation outage must not fail CI");
   const scripts = attest.steps.filter((step) => step.run);
-  assert.deepEqual(scripts.map((step) => step.name), ["Select the release runtimes"]);
-  assert.doesNotMatch(scripts[0].run, /node|npm|cargo|scripts\/ci/u);
+  assert.deepEqual(scripts, []);
+  assert.doesNotMatch(selectStep.run, /node|npm|cargo|scripts\/ci/u);
   const download = attest.steps.find((step) => step.uses?.startsWith("actions/download-artifact@"));
   assert.equal(download.with.pattern, undefined, "never by name: any job in the run can replace or add an artifact by name");
   assert.equal(download.with["artifact-ids"], "${{ steps.runtimes.outputs.ids }}");
@@ -193,8 +201,7 @@ function selectRuntimes(platforms, artifacts) {
   writeFileSync(join(directory, "scripts", "emulator-runtime", "sources.json"), JSON.stringify({ platforms }));
   const output = join(directory, "output");
   writeFileSync(output, "");
-  const step = attest.steps.find((candidate) => candidate.id === "runtimes");
-  const result = spawnSync("bash", ["-c", step.run], { cwd: directory, encoding: "utf8", env: { ...cleanEnv(), GITHUB_OUTPUT: output, ARTIFACTS: JSON.stringify(artifacts) } });
+  const result = spawnSync("bash", ["-c", selectStep.run], { cwd: directory, encoding: "utf8", env: { ...cleanEnv(), GITHUB_OUTPUT: output, ARTIFACTS: JSON.stringify(artifacts) } });
   return { status: result.status, output: readFileSync(output, "utf8").trim() };
 }
 

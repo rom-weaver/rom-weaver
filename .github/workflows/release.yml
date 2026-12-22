@@ -882,11 +882,18 @@ jobs:
           path: target/emulator-release
           merge-multiple: true
 
+      - name: Select the built emulator runtime
+        id: runtimes
+        if: needs.emulator-runtime-reuse.outputs.artifact-ids == ''
+        uses: ./.github/actions/select-emulator-runtimes
+        with:
+          artifacts: ${{ toJSON(needs.emulator-runtime.outputs) }}
+
       - name: Download emulator runtime
         if: needs.emulator-runtime-reuse.outputs.artifact-ids == ''
         uses: actions/download-artifact@v8
         with:
-          pattern: emulator-runtime-*
+          artifact-ids: ${{ steps.runtimes.outputs.ids }}
           path: target/emulator-release
           merge-multiple: true
 
