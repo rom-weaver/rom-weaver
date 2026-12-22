@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.29.1](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.29.1) (2026-12-22)
+
+### Highlights
+
+#### Fixes
+
+* Finish installing the app for offline use instead of stopping partway and retrying forever ([#2166](https://github.com/rom-weaver/rom-weaver/issues/2166))
+
+<details>
+<summary>All changes</summary>
+
+[Compare v0.29.0...v0.29.1](https://github.com/rom-weaver/rom-weaver/compare/v0.29.0...v0.29.1)
+
+### Bug Fixes
+
+* **webapp:** let the offline install finish ([#2166](https://github.com/rom-weaver/rom-weaver/issues/2166)) ([65ecb23](https://github.com/rom-weaver/rom-weaver/commit/65ecb239457794601003c02372498b77791a5b19))
+
+### Documentation
+
+* **patches:** explain snes interleave detection ([#2168](https://github.com/rom-weaver/rom-weaver/issues/2168)) ([73d6365](https://github.com/rom-weaver/rom-weaver/commit/73d63656ff9ce6945ef7d58cf8bb7298a1745347))
+
+### Dependencies
+
+* bump cc from 1.14.0 to 1.15.0 in the rust-dependencies group ([#2164](https://github.com/rom-weaver/rom-weaver/issues/2164)) ([576d1e2](https://github.com/rom-weaver/rom-weaver/commit/576d1e23192caab60a2addd13be2ce8688ed9874))
+
+<details>
+<summary>Internal</summary>
+
+* **cli:** split four large command files into modules ([#2159](https://github.com/rom-weaver/rom-weaver/issues/2159)) ([c125650](https://github.com/rom-weaver/rom-weaver/commit/c125650cf085e56b5a67f534e077bc91ed36380b))
+* **emulator-runtime:** reuse published runtimes on release PRs ([#2158](https://github.com/rom-weaver/rom-weaver/issues/2158)) ([efe2a0f](https://github.com/rom-weaver/rom-weaver/commit/efe2a0ff55e1ede74389b4ec3ccf4c2a98a14c1d))
+* **release:** stage and publish darwin packages on Linux unless a source build is needed ([#2161](https://github.com/rom-weaver/rom-weaver/issues/2161)) ([9211b14](https://github.com/rom-weaver/rom-weaver/commit/9211b1463ae6adcf140189c18bf6d99e26bba679))
+* **wasm:** reuse main's signed module on the release pull request ([#2169](https://github.com/rom-weaver/rom-weaver/issues/2169)) ([59032b7](https://github.com/rom-weaver/rom-weaver/commit/59032b7c55cc78c3e55eacb48aa326415ee4d1d1))
+</details>
+</details>
+
 ## [0.29.0](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.29.0) (2026-12-22)
 
 ### Highlights
