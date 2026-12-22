@@ -72,6 +72,68 @@ test("only this repository's release pull request into main uploads runtimes and
   assert.equal(uploads("push", undefined, false), true, "main does");
 });
 
+test("the release pull request reuses the published runtime on every platform; the nightly builds it", () => {
+  const { reuse, ...inputs } = ciJobs["emulator-runtime"].with;
+  const evaluateWith = (expression, event, outputs) => evaluate(expression, { github: pullRequestContext({ event }), needs: { changes: { outputs } } });
+  const releasePr = { full_native: "true", release_pr: "true" };
+  assert.equal(evaluateWith(reuse, "pull_request", releasePr), true);
+  assert.equal(evaluateWith(inputs["skip-macos-when-reused"], "pull_request", releasePr), false);
+  assert.equal(evaluateWith(inputs["skip-rosetta-when-reused"], "pull_request", releasePr), false);
+  assert.equal(evaluateWith(reuse, "schedule", { full_native: "true", release_pr: "false" }), false, "the nightly builds from source");
+  assert.equal(evaluateWith(reuse, "push", { full_native: "false", release_pr: "false" }), true);
+
+  const step = (match) => runtimeWorkflow.jobs.build.steps.find(match);
+  const context = (releasePrInput) => ({
+    github: { event_name: "pull_request", event: { action: "synchronize" } },
+    needs: { key: { outputs: { cached: "true" } } },
+    inputs: { "release-pr": releasePrInput },
+  });
+  const upload = step(({ id }) => id === "runtime-upload").if;
+  assert.equal(evaluate(upload, context(true)), true, "a reused runtime is uploaded for the release");
+  assert.equal(evaluate(upload, context(false)), false);
+  assert.equal(evaluate(step(({ name }) => name === "Record the runtime's source commit").if, context(true)), true);
+});
+
+test("the release pull request reuses only a complete, immutable published runtime", () => {
+  const lookup = runtimeWorkflow.jobs.key.steps.find(({ id }) => id === "lookup").run;
+  const complete = PLATFORMS.flatMap((platform) => [
+    `rom-weaver-emulator-${platform}.tar.gz`,
+    `rom-weaver-emulator-${platform}.tar.gz.sha256`,
+    `rom-weaver-emulator-sources-${platform}.tar.gz`,
+  ]);
+  const cached = ({ immutable = true, names = complete, releasePr = "true", reuse = "true" }) => {
+    const directory = makeTempDir("emulator-lookup-");
+    mkdirSync(join(directory, "scripts", "emulator-runtime"), { recursive: true });
+    writeFileSync(join(directory, "scripts", "emulator-runtime", "sources.json"), JSON.stringify({ platforms: PLATFORMS }));
+    writeFileSync(join(directory, "release.json"), JSON.stringify({ immutable, assets: names.map((name) => ({ name })) }));
+    writeFileSync(join(directory, "gh"), '#!/bin/sh\ncat "$RELEASE_JSON"\n');
+    chmodSync(join(directory, "gh"), 0o755);
+    const output = join(directory, "output");
+    writeFileSync(output, "");
+    const result = spawnSync("bash", ["-e", "-c", lookup], {
+      cwd: directory,
+      encoding: "utf8",
+      env: {
+        ...cleanEnv(),
+        PATH: `${directory}:${process.env.PATH}`,
+        RELEASE_JSON: join(directory, "release.json"),
+        GITHUB_OUTPUT: output,
+        GITHUB_REPOSITORY: REPOSITORY,
+        RELEASE_PR: releasePr,
+        REUSE: reuse,
+        TAG: "emulator-runtime-ci-test",
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(output, "utf8").trim();
+  };
+  assert.equal(cached({}), "cached=true");
+  assert.equal(cached({ immutable: false }), "cached=false", "a replaceable runtime is never shipped");
+  assert.equal(cached({ immutable: false, releasePr: "false" }), "cached=true", "other runs only test it");
+  assert.equal(cached({ names: complete.slice(1) }), "cached=false");
+  assert.equal(cached({ reuse: "false" }), "cached=false");
+});
+
 test("the attest job holds the only signing token and runs no repository code", () => {
   assert.deepEqual(runtimeWorkflow.jobs.build.permissions, { contents: "read" }, "build scripts run in the legs");
   assert.ok(!JSON.stringify(runtimeWorkflow.jobs.build.steps).includes("attest"), "the legs attest nothing");

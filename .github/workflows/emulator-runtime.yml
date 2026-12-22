@@ -32,8 +32,9 @@ on:
         type: boolean
       release-pr:
         description: >-
-          The caller is this repository's release pull request into main. Upload what it builds,
-          with the commit it was built from, for the release to reuse.
+          The caller is this repository's release pull request into main. Upload the runtime it
+          tested, built or reused, with the commit it tested, for the release to reuse. Reuse
+          only an immutable published runtime.
         required: false
         default: false
         type: boolean
@@ -111,6 +112,7 @@ jobs:
         id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_PR: ${{ inputs.release-pr }}
           REUSE: ${{ inputs.reuse }}
           TAG: ${{ steps.key.outputs.tag }}
         run: |
@@ -125,8 +127,15 @@ jobs:
             :
           # gh release view reports any failed lookup as "release not found".
           # Read the release directly and treat only HTTP 404 as missing.
-          elif assets=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name' 2>"$err"); then
+          elif release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" 2>"$err"); then
             cached=true
+            assets=$(jq -r '.assets[].name' <<<"$release")
+            # The release ships what its pull request reuses, so nobody may be
+            # able to replace those assets after main published them.
+            if [ "$RELEASE_PR" = true ] && [ "$(jq -r '.immutable' <<<"$release")" != true ]; then
+              cached=false
+              echo "::warning::$TAG is not immutable, so the runtime is built."
+            fi
             for platform in $platforms; do
               for name in \
                 "rom-weaver-emulator-$platform.tar.gz" \
@@ -497,7 +506,7 @@ jobs:
       # The release checks this commit's tree and the archives' attestations, which name it, before
       # it reuses them. Only the release pull request's upload carries it.
       - name: Record the runtime's source commit
-        if: inputs.release-pr && needs.key.outputs.cached != 'true'
+        if: inputs.release-pr
         run: >-
           printf '{"sourceSha":"%s"}\n' "$(git rev-parse HEAD)"
           > target/emulator-artifacts/build.json
@@ -510,8 +519,9 @@ jobs:
       - name: Upload emulator runtime
         id: runtime-upload
         if: >-
-          needs.key.outputs.cached != 'true' &&
-          (inputs.release-pr || !(github.event_name == 'pull_request' && github.event.action != 'closed'))
+          inputs.release-pr ||
+          (needs.key.outputs.cached != 'true' &&
+          !(github.event_name == 'pull_request' && github.event.action != 'closed'))
         uses: actions/upload-artifact@v7
         with:
           name: emulator-runtime-${{ matrix.platform }}

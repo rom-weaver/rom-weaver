@@ -1791,9 +1791,10 @@ jobs:
       contents: read
     uses: ./.github/workflows/emulator-runtime.yml
     with:
-      # The nightly and the release pull request build from source. Toolchain
-      # drift then shows up before a release.
-      reuse: ${{ needs.changes.outputs.full_native != 'true' }}
+      # The nightly builds from source, so toolchain drift shows up there. The
+      # release pull request tests and ships the runtime main published for the
+      # same inputs, on every platform, and builds it only when there is none.
+      reuse: ${{ needs.changes.outputs.full_native != 'true' || needs.changes.outputs.release_pr == 'true' }}
       # macOS runners are the scarcest: a pull request that reuses the
       # published runtime skips both darwin legs, which main runs on merge.
       skip-macos-when-reused: ${{ github.event_name == 'pull_request' && needs.changes.outputs.full_native != 'true' }}
@@ -1802,7 +1803,7 @@ jobs:
       skip-rosetta-when-reused: ${{ github.event_name == 'push' && needs.changes.outputs.full_native != 'true' }}
       release-pr: ${{ needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main' }}
 
-  # Signs the runtimes `emulator-runtime` uploaded on the release pull request, as
+  # Signs the runtimes `emulator-runtime` built or reused on the release pull request, as
   # `cli-release-attest` does for the CLI binaries. Best effort: without a signature the release
   # builds the runtimes itself.
   emulator-runtime-attest:
