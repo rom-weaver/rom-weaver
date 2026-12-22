@@ -33,7 +33,7 @@ const SOLID_MAX_DESCRIPTION_COUNT: usize = 7;
 /// `primitiveCount`.
 const SOLID_MIN_PRIMITIVE_BYTES: u64 = 2;
 /// Magic, version, addrParam, source MD5 and date.
-const SOLID_MIN_HEADER_LEN: usize = SOLID_MAGIC.len() + 2 + SOLID_MD5_LEN + SOLID_DATE_LEN;
+const SOLID_MIN_HEADER_LEN: usize = SOLID_MAGIC.len() + 1 + 1 + SOLID_MD5_LEN + SOLID_DATE_LEN;
 
 const BASE_ADDR_SIZE_MASK: u8 = 0b0000_0111;
 const BIG_FILE_FLAG: u8 = 0b0000_1000;
@@ -47,7 +47,7 @@ const MOD_ACTION_TRUNCATE: u8 = 2;
 
 const CREATED_BASE_ADDR_FIELD: u8 = 7; // 8-byte base address deltas.
 const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 0x40_0000;
-const CREATE_IO_BUFFER_SIZE: usize = 64 * 1024;
+const CREATE_IO_BUFFER_SIZE: usize = 0x1_0000;
 
 /// Whether any of `values` is strictly greater than `limit`.
 fn any_exceeds(values: [u64; 3], limit: u64) -> bool {

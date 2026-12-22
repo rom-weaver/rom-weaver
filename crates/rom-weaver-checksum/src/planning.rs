@@ -90,9 +90,7 @@ pub(super) fn plan_checksum(algorithms: &[Algorithm], range: &ResolvedRange) -> 
     {
         let max_threads =
             parallel_max_threads(range.len, entry.min_bytes_per_thread, entry.max_threads);
-        if max_threads > 1 {
-            return ChecksumPlan::parallel(entry.mode, max_threads);
-        }
+        return ChecksumPlan::parallel(entry.mode, max_threads);
     }
 
     if algorithms.len() > 1 && range.len >= FANOUT_PARALLEL_THRESHOLD {

@@ -28,7 +28,7 @@ use rom_weaver_core::{
 
 const UPS_MAGIC: &[u8; 4] = b"UPS1";
 const UPS_FOOTER_SIZE: usize = 12;
-const UPS_IO_BUFFER_SIZE: usize = 64 * 1024;
+const UPS_IO_BUFFER_SIZE: usize = 0x1_0000;
 const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 0x40_0000;
 
 pub struct UpsPatchHandler {

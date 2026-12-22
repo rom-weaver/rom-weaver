@@ -189,6 +189,18 @@ pub(super) const PARALLEL_SINGLE_ALGORITHM_TABLE: &[ParallelSingleAlgorithm] = &
         max_threads: BLAKE3_PARALLEL_MAX_THREADS,
     },
 ];
+
+// A range at or above `threshold` always yields two or more worker threads, so the planner
+// never selects a parallel mode for a single thread.
+const _: () = {
+    let mut index = 0;
+    while index < PARALLEL_SINGLE_ALGORITHM_TABLE.len() {
+        let entry = &PARALLEL_SINGLE_ALGORITHM_TABLE[index];
+        assert!(entry.threshold >= 2 * entry.min_bytes_per_thread);
+        assert!(entry.max_threads >= 2);
+        index += 1;
+    }
+};
 pub(super) const ADLER32_MODULO: u64 = 65_521;
 pub(super) const CRC16_GF2_DIM: usize = 16;
 pub(super) const CRC16_ARC_REFLECTED_POLY: u16 = 0xA001;
