@@ -66,14 +66,15 @@ const assertNoDevBadge = async (page) => {
 
 // Practice files start checking after their cards render, so a quiet moment
 // before the checks begin is not a settled page; wait for the patch verdicts.
-// A passed patch check shows a "Ready to apply" check mark rather than a chip.
+// A passed patch check shows a "Ready to apply" check mark rather than a chip; patches without
+// checksums, such as the IPS practice files, title it "Ready to apply, nothing compared".
 const waitForStableContent = (page, { practiceFiles = false } = {}) =>
   page.waitForFunction(
     (waitForPatchChecks) => {
       const text = document.body.innerText;
       const patchChecksPending =
         waitForPatchChecks &&
-        (!document.querySelector('button[title="Ready to apply"]') ||
+        (!document.querySelector('button[title^="Ready to apply"]') ||
           /Not checked yet|Checking(?:…|\.\.\.)/.test(text));
       if (/(Reading|Checksumming)(?:…|\.\.\.)/.test(text) || patchChecksPending) {
         globalThis.__romWeaverScreenshotStableAt = undefined;
