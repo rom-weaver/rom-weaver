@@ -543,8 +543,8 @@ fn encode_component_tables(
     for (hash_id, component) in components {
         component_bytes.extend(enc(*hash_id as u64));
         let presence = u8::from(component.filename.is_some())
-            | (u8::from(component.track.is_some()) << 1)
-            | (u8::from(component.session.is_some()) << 2);
+            + (u8::from(component.track.is_some()) << 1)
+            + (u8::from(component.session.is_some()) << 2);
         component_bytes.push(presence);
         if let Some(filename) = &component.filename {
             component_bytes.extend(enc(strings[filename] as u64));
@@ -556,7 +556,7 @@ fn encode_component_tables(
             component_bytes.extend(enc(session as u64));
         }
         component_bytes.push(role(component.role));
-        component_bytes.push((component.required as u8) | ((component.discriminating as u8) << 1));
+        component_bytes.push((component.required as u8) + ((component.discriminating as u8) << 1));
     }
     let mut owner_bytes = b"RWO5\x01".to_vec();
     owner_bytes.extend(enc(hash_count as u64));
@@ -1421,6 +1421,40 @@ mod tests {
         assert_eq!(
             ArtifactPack::parse(&dated).unwrap().generation_date(),
             Some("2026-01-02")
+        );
+    }
+
+    #[test]
+    fn required_and_discriminating_flags_round_trip_in_every_combination() {
+        let mut flags_game = game();
+        flags_game.components = Vec::new();
+        for (index, (required, discriminating)) in
+            [(false, false), (true, false), (false, true), (true, true)]
+                .into_iter()
+                .enumerate()
+        {
+            let mut flagged = component(&format!("0000001{index}"), 8);
+            flagged.required = required;
+            flagged.discriminating = discriminating;
+            flags_game.components.push(flagged);
+        }
+        let encoded = encode(
+            "Test",
+            IdentifySource::Redump,
+            "profile-1",
+            &json!([{"source": "no-intro"}]),
+            vec![flags_game],
+        )
+        .expect("pack encodes");
+        let pack = ArtifactPack::parse(&encoded).expect("pack parses");
+        let flags: Vec<_> = pack.games()[0]
+            .components
+            .iter()
+            .map(|component| (component.required, component.discriminating))
+            .collect();
+        assert_eq!(
+            flags,
+            [(false, false), (true, false), (false, true), (true, true)]
         );
     }
 

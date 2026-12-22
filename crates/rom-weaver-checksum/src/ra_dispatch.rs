@@ -61,11 +61,7 @@ impl DiscSectorSource for FileDisc {
         for index in 0..count {
             let start = (lba + index) * frame as u64 + data_offset as u64;
             file.seek(SeekFrom::Start(start))?;
-            let before = out.len();
             file.take(USER_SECTOR_BYTES as u64).read_to_end(&mut out)?;
-            if out.len() - before < USER_SECTOR_BYTES {
-                break;
-            }
         }
         Ok(out)
     }

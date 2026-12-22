@@ -130,7 +130,7 @@ pub(super) fn execute_plan(
         used_parallelism = execution.used_parallelism,
         "checksum execution thread plan resolved"
     );
-    if !execution.used_parallelism || execution.effective_threads == 1 {
+    if !execution.used_parallelism {
         let computed = compute_sequential(
             mapped.as_ref(),
             source,

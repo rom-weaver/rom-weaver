@@ -157,13 +157,15 @@ pub fn copy_input_to_output(input: &Path, output: &Path) -> Result<File> {
             .io_op(IoOp::Inspect, output)?
             .permissions();
         #[cfg(unix)]
-        let needs_permissions = permissions.mode() & 0o600 != 0o600;
+        let writable_mode = permissions.mode() | 0o600;
+        #[cfg(unix)]
+        let needs_permissions = writable_mode != permissions.mode();
         #[cfg(not(unix))]
         let needs_permissions = permissions.readonly();
         if needs_permissions {
             #[cfg(unix)]
             {
-                permissions.set_mode(permissions.mode() | 0o600);
+                permissions.set_mode(writable_mode);
             }
             #[cfg(not(unix))]
             {
@@ -197,17 +199,16 @@ pub(crate) fn read_original_modified_chunk(
     })?;
 
     let mut original_bytes = vec![0u8; chunk_len];
-    if start < original_len {
-        let readable = usize::try_from((original_len - start).min(end - start)).map_err(|_| {
+    let readable =
+        usize::try_from(original_len.saturating_sub(start).min(end - start)).map_err(|_| {
             RomWeaverError::Validation(
                 "create chunk original readable length exceeded usize".into(),
             )
         })?;
-        if readable > 0 {
-            let mut f = fs::File::open(original_path)?;
-            f.seek(SeekFrom::Start(start))?;
-            f.read_exact(&mut original_bytes[..readable])?;
-        }
+    if readable > 0 {
+        let mut f = fs::File::open(original_path)?;
+        f.seek(SeekFrom::Start(start))?;
+        f.read_exact(&mut original_bytes[..readable])?;
     }
 
     let mut modified_bytes = vec![0u8; chunk_len];
