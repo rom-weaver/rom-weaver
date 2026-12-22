@@ -1,6 +1,6 @@
 use std::{
     borrow::Cow,
-    cmp::Ordering,
+    cmp::{Ordering, max_by_key},
     fs::{self, File, OpenOptions},
     io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write},
     path::Path,
@@ -754,7 +754,6 @@ fn apply_patch_actions(
     let mut target_relative_offset = 0i128;
     let mut progress = BpsApplyProgress::new(context, format_name, patch.target_size);
     let mut source_pos = 0u64;
-    let mut output_pos = 0u64;
     // Heap-allocated (4 MiB would overflow a wasm thread stack as an array) and sized
     // for bulk OPFS I/O in the wasm serial path.
     let mut copy_buffer = vec![0u8; APPLY_STREAM_BUFFER_SIZE];
@@ -775,10 +774,6 @@ fn apply_patch_actions(
                     source.seek(SeekFrom::Start(output_offset))?;
                     source_pos = output_offset;
                 }
-                if output_pos != output_offset {
-                    output.seek(SeekFrom::Start(output_offset))?;
-                    output_pos = output_offset;
-                }
                 let mut remaining = *length;
                 while remaining > 0 {
                     let chunk = remaining.min(copy_buffer.len() as u64) as usize;
@@ -787,20 +782,15 @@ fn apply_patch_actions(
                     remaining -= chunk as u64;
                     output_offset += chunk as u64;
                     source_pos += chunk as u64;
-                    output_pos += chunk as u64;
                     progress.report(output_offset);
                 }
             }
             BpsAction::TargetRead { data } => {
-                if output_pos != output_offset {
-                    output.seek(SeekFrom::Start(output_offset))?;
-                }
                 output.write_all(data)?;
                 let len = data.len() as u64;
                 output_offset = output_offset.checked_add(len).ok_or_else(|| {
                     RomWeaverError::Validation("BPS output offset overflowed".into())
                 })?;
-                output_pos = output_offset;
                 progress.report(output_offset);
             }
             BpsAction::SourceCopy {
@@ -825,10 +815,6 @@ fn apply_patch_actions(
                     source.seek(SeekFrom::Start(start))?;
                     source_pos = start;
                 }
-                if output_pos != output_offset {
-                    output.seek(SeekFrom::Start(output_offset))?;
-                    output_pos = output_offset;
-                }
                 let mut remaining = *length;
                 while remaining > 0 {
                     let chunk = remaining.min(copy_buffer.len() as u64) as usize;
@@ -837,7 +823,6 @@ fn apply_patch_actions(
                     remaining -= chunk as u64;
                     output_offset += chunk as u64;
                     source_pos += chunk as u64;
-                    output_pos += chunk as u64;
                     progress.report(output_offset);
                 }
                 source_relative_offset = i128::from(end);
@@ -858,7 +843,6 @@ fn apply_patch_actions(
                     )));
                 }
                 copy_target_range(output, &mut output_offset, start, *length, &mut progress)?;
-                output_pos = output_offset;
                 target_relative_offset =
                     i128::from(start.checked_add(*length).ok_or_else(|| {
                         RomWeaverError::Validation("BPS target-copy length overflowed".into())
@@ -1043,23 +1027,14 @@ fn create_bps_patch_in_memory(
         context.cancel().check()?;
         combined_matcher.ensure_indexed(output_offset, context, &mut progress)?;
 
-        let mut best_mode = BpsCreateMode::TargetRead;
-        let mut best_len = 0usize;
-        let mut best_offset = 0usize;
-
         let source_read_len = common_prefix_len(source, output_offset, target, output_offset);
-        if source_read_len > best_len {
-            best_mode = BpsCreateMode::SourceRead;
-            best_len = source_read_len;
-            best_offset = output_offset;
-        }
-
         let candidate = combined_matcher.find(output_offset)?;
-        if candidate.len > best_len {
-            best_mode = candidate.mode;
-            best_len = candidate.len;
-            best_offset = candidate.offset;
-        }
+        // On equal lengths `max_by_key` keeps its second argument, so a source read wins a tie.
+        let (mut best_mode, mut best_len, best_offset) = max_by_key(
+            (candidate.mode, candidate.len, candidate.offset),
+            (BpsCreateMode::SourceRead, source_read_len, output_offset),
+            |&(_, len, _)| len,
+        );
 
         let rle_len = repeated_byte_run_len(target, output_offset);
         if rle_len > BPS_MIN_COPY_LENGTH && rle_len - 1 > best_len {
@@ -1274,14 +1249,9 @@ impl<'a> BpsCombinedSuffixMatcher<'a> {
         context: &OperationContext,
         progress: &mut BpsCreateProgress<'_>,
     ) -> Result<()> {
-        if output_offset.saturating_add(BPS_CREATE_INDEX_TAIL_BYTES) < self.sorted_target_len
-            || self.sorted_target_len >= self.data.target_len
+        if let Some(next_len) =
+            next_bps_sorted_target_len(output_offset, self.sorted_target_len, self.data.target_len)
         {
-            return Ok(());
-        }
-        let next_len =
-            next_bps_sorted_target_len(output_offset, self.sorted_target_len, self.data.target_len);
-        if next_len > self.sorted_target_len {
             self.reindex(next_len, context, progress)?;
         }
         Ok(())
@@ -1330,13 +1300,14 @@ impl<'a> BpsCombinedSuffixMatcher<'a> {
             let mut reverse = Vec::new();
             try_reserve_exact(&mut reverse, self.sorted.len(), "BPS suffix reverse index")?;
             reverse.resize(self.sorted.len(), 0u32);
-            for (rank, &position) in self.sorted.iter().enumerate() {
-                if rank % COPY_BUFFER_SIZE == 0 {
-                    context.cancel().check()?;
+            // `joined_len` was checked against `u32::MAX`, so every rank fits in a `u32`.
+            let mut rank = 0u32;
+            for ranked_positions in self.sorted.chunks(COPY_BUFFER_SIZE) {
+                context.cancel().check()?;
+                for &position in ranked_positions {
+                    reverse[position as usize] = rank;
+                    rank += 1;
                 }
-                reverse[position as usize] = u32::try_from(rank).map_err(|_| {
-                    RomWeaverError::Validation("BPS suffix-array rank exceeded u32".into())
-                })?;
             }
             self.reverse = reverse;
         }
@@ -1660,18 +1631,30 @@ fn initial_bps_sorted_target_len(source_len: usize, target_len: usize) -> usize 
     sorted_len
 }
 
-fn next_bps_sorted_target_len(output_offset: usize, sorted_len: usize, target_len: usize) -> usize {
-    let mut next_len = sorted_len;
-    while output_offset.saturating_add(BPS_CREATE_INDEX_TAIL_BYTES) >= next_len
-        && next_len < target_len
-    {
-        next_len = next_len
-            .checked_mul(4)
+/// The grown index length once `output_offset` nears the end of the indexed target prefix,
+/// or `None` while the current prefix still covers it.
+fn next_bps_sorted_target_len(
+    output_offset: usize,
+    sorted_len: usize,
+    target_len: usize,
+) -> Option<usize> {
+    let needs_growth = |len: usize| {
+        output_offset.saturating_add(BPS_CREATE_INDEX_TAIL_BYTES) >= len && len < target_len
+    };
+    let grow = |len: usize| {
+        len.checked_mul(4)
             .and_then(|value| value.checked_add(3))
             .unwrap_or(target_len)
-            .min(target_len);
+            .min(target_len)
+    };
+    if !needs_growth(sorted_len) {
+        return None;
     }
-    next_len
+    let mut next_len = grow(sorted_len);
+    while needs_growth(next_len) {
+        next_len = grow(next_len);
+    }
+    Some(next_len)
 }
 
 fn common_prefix_len(left: &[u8], left_offset: usize, right: &[u8], right_offset: usize) -> usize {
@@ -1967,24 +1950,19 @@ fn apply_parallel_bps_writes(
                                 )
                             })?;
                             let mut bytes = vec![0u8; range_len];
-                            if *source_offset < prepared.source_len {
-                                let readable = usize::try_from(
-                                    (prepared.source_len - *source_offset).min(*len),
+                            let readable = usize::try_from(
+                                prepared.source_len.saturating_sub(*source_offset).min(*len),
+                            )
+                            .map_err(|_| {
+                                RomWeaverError::Validation(
+                                    "BPS source readable length exceeded addressable memory".into(),
                                 )
-                                .map_err(|_| {
-                                    RomWeaverError::Validation(
-                                        "BPS source readable length exceeded addressable memory"
-                                            .into(),
-                                    )
-                                })?;
-                                if readable > 0 {
-                                    read_parallel_bps_source_range(
-                                        &prepared.source,
-                                        *source_offset,
-                                        &mut bytes[..readable],
-                                    )?;
-                                }
-                            }
+                            })?;
+                            read_parallel_bps_source_range(
+                                &prepared.source,
+                                *source_offset,
+                                &mut bytes[..readable],
+                            )?;
                             Cow::Owned(bytes)
                         }
                     };

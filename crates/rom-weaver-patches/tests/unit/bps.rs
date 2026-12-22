@@ -797,9 +797,9 @@ fn create_reports_progress_during_suffix_indexing_and_output() {
 #[test]
 fn sorted_target_window_grows_like_flips() {
     assert_eq!(initial_bps_sorted_target_len(64, 8192), 512);
-    assert_eq!(next_bps_sorted_target_len(128, 512, 8192), 512);
-    assert_eq!(next_bps_sorted_target_len(256, 512, 8192), 2051);
-    assert_eq!(next_bps_sorted_target_len(2048, 2051, 8192), 8192);
+    assert_eq!(next_bps_sorted_target_len(128, 512, 8192), None);
+    assert_eq!(next_bps_sorted_target_len(256, 512, 8192), Some(2051));
+    assert_eq!(next_bps_sorted_target_len(2048, 2051, 8192), Some(8192));
 }
 
 #[test]
@@ -2769,8 +2769,8 @@ fn sorted_target_window_stops_shrinking_at_exact_boundaries() {
     assert_eq!(initial_bps_sorted_target_len(0, 1025), 256);
     // A window that already covers the target stays put.
     finishes_within_deadline(|| {
-        assert_eq!(next_bps_sorted_target_len(8000, 8192, 8192), 8192);
-        assert_eq!(next_bps_sorted_target_len(7936, 7936, 8192), 8192);
+        assert_eq!(next_bps_sorted_target_len(8000, 8192, 8192), None);
+        assert_eq!(next_bps_sorted_target_len(7936, 7936, 8192), Some(8192));
     });
 }
 
