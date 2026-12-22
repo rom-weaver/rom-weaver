@@ -1,5 +1,5 @@
-//! Header transitions for `patch apply`: header stripping decisions, output header
-//! resolution, extension swaps, and per-step header changes.
+//! Header changes for `patch apply`: stripping decisions, output header resolution,
+//! extension swaps, per-step changes.
 
 use super::*;
 

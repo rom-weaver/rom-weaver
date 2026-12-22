@@ -1,5 +1,5 @@
-//! Step metadata for `patch apply`: per-step selector and id validation,
-//! normalization, and merging of declared steps.
+//! Step metadata for `patch apply`: validating per-step selectors and ids, normalizing,
+//! and merging declared steps.
 
 use super::*;
 

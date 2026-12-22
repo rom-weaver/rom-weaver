@@ -1,4 +1,4 @@
-//! N64 byte-order resolution and transitions for `patch apply`.
+//! Nintendo 64 byte-order resolution and transitions for `patch apply`.
 
 use super::*;
 

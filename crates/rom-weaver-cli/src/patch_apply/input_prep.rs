@@ -1,5 +1,5 @@
-//! Input preparation for `patch apply`: parsing options, preparing the chain's
-//! ROM and disc inputs, and resolving the first step's input.
+//! Input preparation for `patch apply`. Parses options, prepares the chain's ROM and
+//! disc inputs, and resolves the first step's input.
 
 use super::*;
 
