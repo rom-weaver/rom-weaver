@@ -193,6 +193,51 @@ fn checksum_reports_auto_thread_mode() {
 }
 
 #[test]
+fn checksum_reports_thread_fallback_when_thread_pool_build_fails() {
+    let temp = setup_temp_dir();
+    let input = temp.child("large.bin");
+    fs::write(input.path(), vec![0x5au8; 8 * 1024 * 1024]).expect("fixture");
+
+    let output = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .env("ROM_WEAVER_TEST_THREAD_POOL_FAIL", "multi")
+        .args([
+            "checksum",
+            "--input",
+            input.path().to_str().expect("path"),
+            "--algo",
+            "crc32",
+            "--algo",
+            "md5",
+            "--algo",
+            "sha1",
+            "--threads",
+            "8",
+            "--start",
+            "0",
+            "--json",
+        ])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+
+    let json = parse_single_json_line(&output);
+    assert_eq!(json["status"], "succeeded");
+    assert_eq!(json["effective_threads"], 1);
+    assert_eq!(json["used_parallelism"], false);
+    assert_eq!(json["thread_fallback"], true);
+    let reason = json["thread_fallback_reason"]
+        .as_str()
+        .expect("thread fallback reason");
+    assert!(
+        reason.contains("forced thread pool build failure"),
+        "{reason}"
+    );
+}
+
+#[test]
 fn checksum_reports_small_files_as_single_threaded_in_every_event() {
     let temp = setup_temp_dir();
     temp.child("sample.bin")

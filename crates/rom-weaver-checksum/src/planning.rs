@@ -147,7 +147,7 @@ pub(super) fn execute_plan(
         return Ok((execution, computed));
     }
 
-    let (_, pool) = context.build_pool(plan.capability.clone())?;
+    let (execution, pool) = context.build_pool(plan.capability.clone())?;
     let computed = match plan.mode {
         ChecksumMode::Sequential => compute_sequential(
             mapped.as_ref(),
