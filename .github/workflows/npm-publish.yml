@@ -52,9 +52,12 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(inputs.platforms) }}
-    # Publishes the binary it just proved runs here, so the same native host as
-    # the dry-run above.
-    runs-on: ${{ matrix.native_runner }}
+    # Publishes the binary the dry-run proved runs on its target's oldest OS, so the same native
+    # host, except Darwin: publishing only restores the executable bit, packs, uploads, and
+    # attests, none of which runs the binary or needs macOS, so those legs take a Linux runner
+    # instead of waiting for a macOS one. npm-build.yml's `platform-dry-run` still runs every
+    # Darwin binary on macOS first.
+    runs-on: ${{ startsWith(matrix.package, 'darwin-') && 'ubuntu-24.04' || matrix.native_runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
