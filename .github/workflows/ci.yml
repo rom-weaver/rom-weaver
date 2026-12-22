@@ -1984,14 +1984,22 @@ jobs:
   # one with the CPU-bound unit tests; the two then overlap rather than queue.
   # A pull request audits only when the bundle can differ from main's; the
   # `lighthouse` flag fails open for every build and CI input.
+  #
+  # The direct WASM/browser contract then runs on the same runner, after the audit so
+  # the two never compete for CPU. UI-only changes cannot affect that layer, so the
+  # `wasm_runtime` flag selects it only for Rust, runtime, worker, and build inputs.
   webapp-lighthouse:
-    name: Webapp (Lighthouse)
+    name: Webapp (Lighthouse + WASM browser)
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     needs: [changes, wasm]
     if: >-
       github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true'
-      && needs.changes.outputs.lighthouse == 'true'
+      && (needs.changes.outputs.lighthouse == 'true' || needs.changes.outputs.wasm_runtime == 'true')
+    # The gate checks each half on its own, so a skipped half cannot pass as a run one.
+    outputs:
+      lighthouse: ${{ steps.performance.outcome }}
+      wasm-browser: ${{ steps.wasm-browser.outcome }}
     permissions:
       contents: read
       statuses: write
@@ -2030,11 +2038,12 @@ jobs:
       # ordered before this job in any case.
       - name: Lighthouse gates
         id: performance
+        if: needs.changes.outputs.lighthouse == 'true'
         run: npm --prefix packages/rom-weaver-webapp run audit:lighthouse
 
       - name: Upload Lighthouse reports
         id: lighthouse-reports
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.lighthouse == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: lighthouse-reports
@@ -2095,6 +2104,15 @@ jobs:
             --field description="$description" \
             --field target_url="$LIGHTHOUSE_REPORT_URL"
 
+      - name: Browser tests (wasm)
+        id: wasm-browser
+        if: ${{ !cancelled() && needs.changes.outputs.wasm_runtime == 'true' }}
+        env:
+          # ubuntu-24.04 already ships Chrome, so this job does not need to
+          # download Playwright's Chromium or install its system dependencies.
+          ROM_WEAVER_SYSTEM_CHROME: "1"
+        run: npm --prefix packages/rom-weaver-webapp run test:browser:wasm
+
   # Sharded because the suite is CPU-bound on a 4-core runner. The matrix job's
   # result is the worst shard's, so the gate reads it unchanged.
   webapp-browser:
@@ -2134,40 +2152,6 @@ jobs:
           ROM_WEAVER_SYSTEM_CHROME: "1"
           BROWSER_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: npm --prefix packages/rom-weaver-webapp run test:browser
-
-  # The direct WASM/browser contract. UI-only changes cannot affect this layer,
-  # so the classifier skips the whole runner for them; Rust, runtime, worker,
-  # storage, dependency, fixture, and CI inputs select it conservatively.
-  webapp-wasm-browser:
-    name: Webapp (WASM browser)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    needs: [changes, wasm]
-    if: >-
-      github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true'
-      && needs.changes.outputs.wasm_runtime == 'true'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - uses: ./.github/actions/setup-build-env
-        with:
-          tools: node
-          cargo-cache: "false"
-          webapp-deps: "true"
-
-      - name: Download WASM artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: wasm-prod
-          path: packages/rom-weaver-webapp/src/wasm
-
-      - name: Browser tests (wasm)
-        env:
-          # ubuntu-24.04 already ships Chrome, so this job does not need to
-          # download Playwright's Chromium or install its system dependencies.
-          ROM_WEAVER_SYSTEM_CHROME: "1"
-        run: npm --prefix packages/rom-weaver-webapp run test:browser:wasm
 
   # Chromium journeys, accessibility states, and the channel-icon drift check.
   # This stays selected for every webapp change: it has caught regressions in
@@ -2303,7 +2287,6 @@ jobs:
         webapp-static,
         webapp-lighthouse,
         webapp-browser,
-        webapp-wasm-browser,
         webapp-e2e,
         webapp-webkit-e2e,
         wasm-attest,
@@ -2406,6 +2389,7 @@ jobs:
           '${{ needs.changes.result }}'
           '${{ needs.changes.outputs.webapp == 'true' && needs.changes.outputs.lighthouse == 'true' }}'
           'webapp-lighthouse=${{ needs.webapp-lighthouse.result }}'
+          'lighthouse-audit=${{ needs.webapp-lighthouse.outputs.lighthouse || needs.webapp-lighthouse.result }}'
 
       # A pull request that changes only published guide Markdown skips these.
       - name: Verify webapp browser jobs
@@ -2431,7 +2415,7 @@ jobs:
           node scripts/ci/assert-jobs.mjs
           '${{ needs.changes.result }}'
           '${{ needs.changes.outputs.wasm_runtime }}'
-          'webapp-wasm-browser=${{ needs.webapp-wasm-browser.result }}'
+          'webapp-wasm-browser=${{ needs.webapp-lighthouse.outputs.wasm-browser || needs.webapp-lighthouse.result }}'
 
   # Saves the bundle the whole suite passed. The reuse rule is in
   # scripts/ci/reuse-webapp-bundle.mjs.
