@@ -11,9 +11,7 @@ use super::{
     apply_batched_writes, chunk_count_for_len, chunk_count_for_len_checked,
     parallel_write_batch_bytes, scan_create_chunks,
 };
-use crate::test_support::{
-    TestDir, assert_runs_off_rayon_global_pool, finishes_within_deadline, test_context_with_threads,
-};
+use crate::test_support::{TestDir, finishes_within_deadline, test_context_with_threads};
 
 #[test]
 fn oversized_records_flush_before_the_next_batch_is_prepared() {
@@ -1095,16 +1093,12 @@ fn parallel_whole_writes_raise_the_stop_flag_when_they_finish() {
 
 #[test]
 fn inline_pool_scans_create_chunks_off_rayon_global_pool() {
-    assert_runs_off_rayon_global_pool(
-        "shared::threading::tests::inline_pool_scans_create_chunks_off_rayon_global_pool",
-        || {
-            let temp = TestDir::new();
-            let context = test_context_with_threads(&temp, 1);
-            let execution = context.plan_threads(ThreadCapability::parallel(Some(64)));
-            assert!(!execution.used_parallelism);
-            let pool = SharedThreadPool::with_execution(&execution).expect("inline pool");
-            let scanned = scan_create_chunks(8, &pool, |index| Ok(index * 2)).expect("scan");
-            assert_eq!(scanned, [0, 2, 4, 6, 8, 10, 12, 14]);
-        },
-    );
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 1);
+    let execution = context.plan_threads(ThreadCapability::parallel(Some(64)));
+    assert!(!execution.used_parallelism);
+    let pool = SharedThreadPool::with_execution(&execution).expect("inline pool");
+    let workers =
+        scan_create_chunks(8, &pool, |_| Ok(rayon::current_thread_index())).expect("scan");
+    assert_eq!(workers, [None; 8]);
 }

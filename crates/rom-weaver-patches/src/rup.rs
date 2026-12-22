@@ -21,6 +21,7 @@ use rom_weaver_core::{
 };
 
 use crate::checksum_validation_suffix;
+use crate::shared::checked::bytes_available;
 #[cfg(test)]
 use crate::shared::checked::checked_add_usize;
 use crate::shared::endpoints::{PatchEndpointSide, PatchEndpointVariant, attach_patch_endpoints};
@@ -1898,10 +1899,7 @@ fn prepare_rup_write_task(
         context.cancel().check()?;
         let chunk_len = remaining.min(buffer.len());
 
-        let readable_u64 = input_len.saturating_sub(write_offset).min(chunk_len as u64);
-        let readable = usize::try_from(readable_u64).map_err(|_| {
-            RomWeaverError::Validation("RUP readable chunk length exceeded usize".into())
-        })?;
+        let readable = bytes_available(input_len, write_offset, chunk_len);
 
         input.seek(SeekFrom::Start(write_offset))?;
         input.read_exact(&mut buffer[..readable])?;
