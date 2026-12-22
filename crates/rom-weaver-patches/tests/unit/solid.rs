@@ -86,22 +86,24 @@ fn create_and_apply_round_trip_for_truncate_case() {
 
 #[test]
 fn create_and_apply_round_trip_for_expand_case() {
-    let handler = SolidPatchHandler::new(&SOLID);
-    assert_round_trip(
-        &handler,
-        &RoundTripCase {
-            patch_extension: "solid",
-            create_threads: 2,
-            apply_threads: 1,
-            in_root: true,
-            patch_assert: Some(|patch_bytes| {
-                assert_eq!(&patch_bytes[..SOLID_MAGIC.len()], SOLID_MAGIC);
-                let addr_param = patch_bytes[SOLID_MAGIC.len() + 1];
-                assert_eq!((addr_param & MOD_ACTION_MASK) >> 4, MOD_ACTION_EXPAND);
-            }),
-            ..RoundTripCase::new(b"ABCDEF", b"ABXCDEFZ", "solid")
-        },
-    );
+    finishes_within_deadline(|| {
+        let handler = SolidPatchHandler::new(&SOLID);
+        assert_round_trip(
+            &handler,
+            &RoundTripCase {
+                patch_extension: "solid",
+                create_threads: 2,
+                apply_threads: 1,
+                in_root: true,
+                patch_assert: Some(|patch_bytes| {
+                    assert_eq!(&patch_bytes[..SOLID_MAGIC.len()], SOLID_MAGIC);
+                    let addr_param = patch_bytes[SOLID_MAGIC.len() + 1];
+                    assert_eq!((addr_param & MOD_ACTION_MASK) >> 4, MOD_ACTION_EXPAND);
+                }),
+                ..RoundTripCase::new(b"ABCDEF", b"ABXCDEFZ", "solid")
+            },
+        );
+    });
 }
 
 #[test]
@@ -170,88 +172,90 @@ fn create_is_deterministic_across_thread_budgets() {
 
 #[test]
 fn create_is_deterministic_when_diff_crosses_chunk_boundary_and_expands_suffix() {
-    let temp = TestDir::new();
-    let original = temp.child("old-boundary.bin");
-    let modified = temp.child("new-boundary.bin");
-    let single_patch = temp.child("single/boundary.solid");
-    let parallel_patch = temp.child("parallel/boundary.solid");
-    let output = temp.child("output-boundary.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original = temp.child("old-boundary.bin");
+        let modified = temp.child("new-boundary.bin");
+        let single_patch = temp.child("single/boundary.solid");
+        let parallel_patch = temp.child("parallel/boundary.solid");
+        let output = temp.child("output-boundary.bin");
 
-    let original_len = super::CREATE_THREAD_SCAN_CHUNK_BYTES + 8;
-    let mut source = vec![0u8; original_len];
-    for (index, byte) in source.iter_mut().enumerate() {
-        *byte = ((index * 3) & 0xff) as u8;
-    }
-    let mut target = source.clone();
-    target.resize(original_len + 32, 0);
-    let run_start = super::CREATE_THREAD_SCAN_CHUNK_BYTES - 4;
-    for (index, byte) in target.iter_mut().enumerate().skip(run_start) {
-        *byte = ((index * 13 + 5) & 0xff) as u8;
-    }
+        let original_len = super::CREATE_THREAD_SCAN_CHUNK_BYTES + 8;
+        let mut source = vec![0u8; original_len];
+        for (index, byte) in source.iter_mut().enumerate() {
+            *byte = ((index * 3) & 0xff) as u8;
+        }
+        let mut target = source.clone();
+        target.resize(original_len + 32, 0);
+        let run_start = super::CREATE_THREAD_SCAN_CHUNK_BYTES - 4;
+        for (index, byte) in target.iter_mut().enumerate().skip(run_start) {
+            *byte = ((index * 13 + 5) & 0xff) as u8;
+        }
 
-    fs::write(&original, &source).expect("source");
-    fs::write(&modified, &target).expect("target");
+        fs::write(&original, &source).expect("source");
+        fs::write(&modified, &target).expect("target");
 
-    let handler = SolidPatchHandler::new(&SOLID);
-    let single_report = handler
-        .create(
-            &PatchCreateRequest {
-                original: original.clone(),
-                modified: modified.clone(),
-                output: single_patch.clone(),
-                format: "solid".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("single create");
-    let parallel_report = handler
-        .create(
-            &PatchCreateRequest {
-                original: original.clone(),
-                modified: modified.clone(),
-                output: parallel_patch.clone(),
-                format: "solid".into(),
-            },
-            &test_context_with_threads(&temp, 8),
-        )
-        .expect("parallel create");
+        let handler = SolidPatchHandler::new(&SOLID);
+        let single_report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original.clone(),
+                    modified: modified.clone(),
+                    output: single_patch.clone(),
+                    format: "solid".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("single create");
+        let parallel_report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original.clone(),
+                    modified: modified.clone(),
+                    output: parallel_patch.clone(),
+                    format: "solid".into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("parallel create");
 
-    assert!(
-        !single_report
-            .thread_execution
-            .expect("single execution")
-            .used_parallelism
-    );
-    assert!(
-        parallel_report
-            .thread_execution
-            .expect("parallel execution")
-            .used_parallelism
-    );
-    assert_eq!(
-        fs::read(&single_patch).expect("single patch"),
-        fs::read(&parallel_patch).expect("parallel patch")
-    );
+        assert!(
+            !single_report
+                .thread_execution
+                .expect("single execution")
+                .used_parallelism
+        );
+        assert!(
+            parallel_report
+                .thread_execution
+                .expect("parallel execution")
+                .used_parallelism
+        );
+        assert_eq!(
+            fs::read(&single_patch).expect("single patch"),
+            fs::read(&parallel_patch).expect("parallel patch")
+        );
 
-    let patch_bytes = fs::read(&parallel_patch).expect("patch bytes");
-    let parsed = parse_solid_patch_bytes(&patch_bytes).expect("parse");
-    match parsed.resize {
-        ResizeAction::Expand { size, .. } => assert_eq!(size, 32),
-        _ => panic!("expected expand resize action"),
-    }
-    assert_eq!(parsed.expansion_data.len(), 32);
+        let patch_bytes = fs::read(&parallel_patch).expect("patch bytes");
+        let parsed = parse_solid_patch_bytes(&patch_bytes).expect("parse");
+        match parsed.resize {
+            ResizeAction::Expand { size, .. } => assert_eq!(size, 32),
+            _ => panic!("expected expand resize action"),
+        }
+        assert_eq!(parsed.expansion_data.len(), 32);
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: original,
-                patches: vec![parallel_patch],
-                output: output.clone(),
-            },
-            &test_context_with_threads(&temp, 2),
-        )
-        .expect("apply");
-    assert_eq!(fs::read(output).expect("output"), target);
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: original,
+                    patches: vec![parallel_patch],
+                    output: output.clone(),
+                },
+                &test_context_with_threads(&temp, 2),
+            )
+            .expect("apply");
+        assert_eq!(fs::read(output).expect("output"), target);
+    });
 }
 
 #[test]
@@ -414,41 +418,43 @@ fn create_can_override_basic_metadata_without_extended_header() {
 
 #[test]
 fn apply_rejects_md5_mismatch() {
-    let temp = TestDir::new();
-    let original = temp.child("old.bin");
-    let modified = temp.child("new.bin");
-    let patch = temp.child("update.solid");
-    let wrong_input = temp.child("wrong.bin");
-    let output = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original = temp.child("old.bin");
+        let modified = temp.child("new.bin");
+        let patch = temp.child("update.solid");
+        let wrong_input = temp.child("wrong.bin");
+        let output = temp.child("output.bin");
 
-    fs::write(&original, b"ABCDEFGH").expect("fixture");
-    fs::write(&modified, b"ABCXEFGH").expect("fixture");
-    fs::write(&wrong_input, b"XXXXXXXX").expect("fixture");
+        fs::write(&original, b"ABCDEFGH").expect("fixture");
+        fs::write(&modified, b"ABCXEFGH").expect("fixture");
+        fs::write(&wrong_input, b"XXXXXXXX").expect("fixture");
 
-    let handler = SolidPatchHandler::new(&SOLID);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original,
-                modified,
-                output: patch.clone(),
-                format: "solid".into(),
-            },
-            &test_context_with_threads(&temp, 2),
-        )
-        .expect("create");
+        let handler = SolidPatchHandler::new(&SOLID);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original,
+                    modified,
+                    output: patch.clone(),
+                    format: "solid".into(),
+                },
+                &test_context_with_threads(&temp, 2),
+            )
+            .expect("create");
 
-    let error = handler
-        .apply(
-            &PatchApplyRequest {
-                input: wrong_input,
-                patches: vec![patch],
-                output,
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect_err("apply should fail");
-    assert!(error.to_string().contains("MD5 mismatch"));
+        let error = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: wrong_input,
+                    patches: vec![patch],
+                    output,
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect_err("apply should fail");
+        assert!(error.to_string().contains("MD5 mismatch"));
+    });
 }
 
 #[test]
@@ -886,36 +892,38 @@ fn apply_and_validate_reject_an_implausibly_large_zero_filled_output() {
 
 #[test]
 fn parse_reports_label_for_expand_patch() {
-    let temp = TestDir::new();
-    let original = temp.child("old.bin");
-    let modified = temp.child("new.bin");
-    let patch = temp.child("expand.solid");
-    fs::write(&original, b"ABCDEF").expect("source");
-    fs::write(&modified, b"ABCDEFGH").expect("target"); // pure append -> expand by 2
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original = temp.child("old.bin");
+        let modified = temp.child("new.bin");
+        let patch = temp.child("expand.solid");
+        fs::write(&original, b"ABCDEF").expect("source");
+        fs::write(&modified, b"ABCDEFGH").expect("target"); // pure append -> expand by 2
 
-    let handler = SolidPatchHandler::new(&SOLID);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: original.clone(),
-                modified,
-                output: patch.clone(),
-                format: "solid".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create");
+        let handler = SolidPatchHandler::new(&SOLID);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: original.clone(),
+                    modified,
+                    output: patch.clone(),
+                    format: "solid".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create");
 
-    let report = handler
-        .parse(&patch, &test_context_with_threads(&temp, 1))
-        .expect("parse");
-    assert!(
-        report.label.contains("expand at 6 for 2 byte(s)"),
-        "{}",
-        report.label
-    );
-    assert!(report.label.contains("created "), "{}", report.label);
-    assert!(report.label.contains("source md5"), "{}", report.label);
+        let report = handler
+            .parse(&patch, &test_context_with_threads(&temp, 1))
+            .expect("parse");
+        assert!(
+            report.label.contains("expand at 6 for 2 byte(s)"),
+            "{}",
+            report.label
+        );
+        assert!(report.label.contains("created "), "{}", report.label);
+        assert!(report.label.contains("source md5"), "{}", report.label);
+    });
 }
 
 #[test]
@@ -1499,39 +1507,41 @@ fn sequential_chunk_scan_emits_suffixes_only_when_asked() {
 
 #[test]
 fn parallel_chunk_scan_merges_a_suffix_that_continues_the_last_run() {
-    let temp = TestDir::new();
-    let original = temp.child("par-original.bin");
-    let modified = temp.child("par-modified.bin");
-    let context = test_context_with_threads(&temp, 4);
-    let (_, pool) = context
-        .build_pool(parallel_chunked_capability(
-            3,
-            CREATE_THREAD_SCAN_CHUNK_BYTES as u64,
-        ))
-        .expect("pool");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original = temp.child("par-original.bin");
+        let modified = temp.child("par-modified.bin");
+        let context = test_context_with_threads(&temp, 4);
+        let (_, pool) = context
+            .build_pool(parallel_chunked_capability(
+                3,
+                CREATE_THREAD_SCAN_CHUNK_BYTES as u64,
+            ))
+            .expect("pool");
 
-    fs::write(&original, b"").expect("empty original");
-    fs::write(&modified, b"ABC").expect("modified");
-    let empty_source = collect_created_chunks_parallel_from_paths(
-        &original, 0, &modified, 3, true, &pool, &context,
-    )
-    .expect("suffix only");
-    assert_eq!(empty_source, vec![(0u64, b"ABC".to_vec())]);
+        fs::write(&original, b"").expect("empty original");
+        fs::write(&modified, b"ABC").expect("modified");
+        let empty_source = collect_created_chunks_parallel_from_paths(
+            &original, 0, &modified, 3, true, &pool, &context,
+        )
+        .expect("suffix only");
+        assert_eq!(empty_source, vec![(0u64, b"ABC".to_vec())]);
 
-    fs::write(&original, b"AB").expect("original");
-    fs::write(&modified, b"AXC").expect("adjacent diff");
-    let merged = collect_created_chunks_parallel_from_paths(
-        &original, 2, &modified, 3, true, &pool, &context,
-    )
-    .expect("merged suffix");
-    assert_eq!(merged, vec![(1u64, b"XC".to_vec())]);
+        fs::write(&original, b"AB").expect("original");
+        fs::write(&modified, b"AXC").expect("adjacent diff");
+        let merged = collect_created_chunks_parallel_from_paths(
+            &original, 2, &modified, 3, true, &pool, &context,
+        )
+        .expect("merged suffix");
+        assert_eq!(merged, vec![(1u64, b"XC".to_vec())]);
 
-    fs::write(&modified, b"XBC").expect("detached diff");
-    let detached = collect_created_chunks_parallel_from_paths(
-        &original, 2, &modified, 3, true, &pool, &context,
-    )
-    .expect("detached suffix");
-    assert_eq!(detached, vec![(0u64, b"X".to_vec()), (2u64, b"C".to_vec())]);
+        fs::write(&modified, b"XBC").expect("detached diff");
+        let detached = collect_created_chunks_parallel_from_paths(
+            &original, 2, &modified, 3, true, &pool, &context,
+        )
+        .expect("detached suffix");
+        assert_eq!(detached, vec![(0u64, b"X".to_vec()), (2u64, b"C".to_vec())]);
+    });
 }
 
 #[test]
@@ -1555,66 +1565,70 @@ fn parallel_chunk_range_scan_is_empty_past_the_shared_length() {
 #[cfg(unix)]
 #[test]
 fn apply_read_only_input_0444() {
-    let temp = TestDir::new();
-    let source = b"abcdefghij";
-    let target = b"aXcdYfghZj";
-    let original = temp.child("source.bin");
-    let modified = temp.child("target.bin");
-    let patch = temp.child("update.solid");
-    fs::write(&original, source).expect("source");
-    fs::write(&modified, target).expect("target");
-    let handler = SolidPatchHandler::new(&SOLID);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original,
-                modified,
-                output: patch.clone(),
-                format: "solid".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create patch");
-    crate::test_support::assert_read_only_input_apply(
-        &handler,
-        source,
-        &fs::read(patch).expect("patch"),
-        target,
-        0o444,
-    );
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source = b"abcdefghij";
+        let target = b"aXcdYfghZj";
+        let original = temp.child("source.bin");
+        let modified = temp.child("target.bin");
+        let patch = temp.child("update.solid");
+        fs::write(&original, source).expect("source");
+        fs::write(&modified, target).expect("target");
+        let handler = SolidPatchHandler::new(&SOLID);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original,
+                    modified,
+                    output: patch.clone(),
+                    format: "solid".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create patch");
+        crate::test_support::assert_read_only_input_apply(
+            &handler,
+            source,
+            &fs::read(patch).expect("patch"),
+            target,
+            0o444,
+        );
+    });
 }
 
 // quality-reason: Unix owner permissions MUST be checked independently of group write bits.
 #[cfg(unix)]
 #[test]
 fn apply_read_only_input_0464() {
-    let temp = TestDir::new();
-    let source = b"abcdefghij";
-    let target = b"aXcdYfghZj";
-    let original = temp.child("source.bin");
-    let modified = temp.child("target.bin");
-    let patch = temp.child("update.solid");
-    fs::write(&original, source).expect("source");
-    fs::write(&modified, target).expect("target");
-    let handler = SolidPatchHandler::new(&SOLID);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original,
-                modified,
-                output: patch.clone(),
-                format: "solid".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create patch");
-    crate::test_support::assert_read_only_input_apply(
-        &handler,
-        source,
-        &fs::read(patch).expect("patch"),
-        target,
-        0o464,
-    );
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source = b"abcdefghij";
+        let target = b"aXcdYfghZj";
+        let original = temp.child("source.bin");
+        let modified = temp.child("target.bin");
+        let patch = temp.child("update.solid");
+        fs::write(&original, source).expect("source");
+        fs::write(&modified, target).expect("target");
+        let handler = SolidPatchHandler::new(&SOLID);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original,
+                    modified,
+                    output: patch.clone(),
+                    format: "solid".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create patch");
+        crate::test_support::assert_read_only_input_apply(
+            &handler,
+            source,
+            &fs::read(patch).expect("patch"),
+            target,
+            0o464,
+        );
+    });
 }
 
 #[test]
@@ -1778,60 +1792,66 @@ fn apply_extends_the_output_to_an_empty_write_past_the_source() {
 
 #[test]
 fn chunk_scans_skip_the_suffix_when_nothing_is_appended() {
-    let temp = TestDir::new();
-    let original = temp.child("none-original.bin");
-    let modified = temp.child("none-modified.bin");
-    let context = test_context_with_threads(&temp, 4);
-    let (_, pool) = context
-        .build_pool(parallel_chunked_capability(
-            2,
-            CREATE_THREAD_SCAN_CHUNK_BYTES as u64,
-        ))
-        .expect("pool");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original = temp.child("none-original.bin");
+        let modified = temp.child("none-modified.bin");
+        let context = test_context_with_threads(&temp, 4);
+        let (_, pool) = context
+            .build_pool(parallel_chunked_capability(
+                2,
+                CREATE_THREAD_SCAN_CHUNK_BYTES as u64,
+            ))
+            .expect("pool");
 
-    // Empty modified file: nothing to emit even when a suffix is requested.
-    fs::write(&original, b"AB").expect("original");
-    fs::write(&modified, b"").expect("modified");
-    assert!(
-        collect_created_chunks_sequential_from_paths(&original, 2, &modified, 0, true, &context)
+        // Empty modified file: nothing to emit even when a suffix is requested.
+        fs::write(&original, b"AB").expect("original");
+        fs::write(&modified, b"").expect("modified");
+        assert!(
+            collect_created_chunks_sequential_from_paths(
+                &original, 2, &modified, 0, true, &context
+            )
             .expect("sequential")
             .is_empty()
-    );
-    assert!(
-        collect_created_chunks_parallel_from_paths(
-            &original, 2, &modified, 0, true, &pool, &context
-        )
-        .expect("parallel")
-        .is_empty()
-    );
+        );
+        assert!(
+            collect_created_chunks_parallel_from_paths(
+                &original, 2, &modified, 0, true, &pool, &context
+            )
+            .expect("parallel")
+            .is_empty()
+        );
 
-    // Empty original with a suffix switched off: nothing is emitted either.
-    fs::write(&original, b"").expect("original");
-    fs::write(&modified, b"ABC").expect("modified");
-    assert!(
-        collect_created_chunks_parallel_from_paths(
-            &original, 0, &modified, 3, false, &pool, &context
-        )
-        .expect("parallel")
-        .is_empty()
-    );
+        // Empty original with a suffix switched off: nothing is emitted either.
+        fs::write(&original, b"").expect("original");
+        fs::write(&modified, b"ABC").expect("modified");
+        assert!(
+            collect_created_chunks_parallel_from_paths(
+                &original, 0, &modified, 3, false, &pool, &context
+            )
+            .expect("parallel")
+            .is_empty()
+        );
 
-    // Equal lengths have no suffix: only the differing byte is reported.
-    fs::write(&original, b"AB").expect("original");
-    fs::write(&modified, b"XB").expect("modified");
-    let expected = vec![(0u64, b"X".to_vec())];
-    assert_eq!(
-        collect_created_chunks_sequential_from_paths(&original, 2, &modified, 2, true, &context)
+        // Equal lengths have no suffix: only the differing byte is reported.
+        fs::write(&original, b"AB").expect("original");
+        fs::write(&modified, b"XB").expect("modified");
+        let expected = vec![(0u64, b"X".to_vec())];
+        assert_eq!(
+            collect_created_chunks_sequential_from_paths(
+                &original, 2, &modified, 2, true, &context
+            )
             .expect("sequential"),
-        expected
-    );
-    assert_eq!(
-        collect_created_chunks_parallel_from_paths(
-            &original, 2, &modified, 2, true, &pool, &context
-        )
-        .expect("parallel"),
-        expected
-    );
+            expected
+        );
+        assert_eq!(
+            collect_created_chunks_parallel_from_paths(
+                &original, 2, &modified, 2, true, &pool, &context
+            )
+            .expect("parallel"),
+            expected
+        );
+    });
 }
 
 #[test]
