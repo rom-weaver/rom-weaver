@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { injectManifest } from "workbox-build";
@@ -19,6 +20,36 @@ const writePrecacheSizes = (distDir) => (manifestEntries) => {
   }
   fs.writeFileSync(path.join(distDir, PRECACHE_SIZES_FILENAME), `${JSON.stringify(sizes)}\n`);
   return { manifest: manifestEntries };
+};
+
+const PAGE_PACK_PATTERN = /^offline-pages-[0-9a-f]{16}\.json$/;
+
+/**
+ * Writes the HTML of every deferred page to one hashed `assets/offline-pages-*.json`, keyed by entry URL.
+ * Fetching a page by its own URL runs a Pages Function, and those requests are metered; the pack is static.
+ */
+const packDeferredPages = (distDir) => (entries) => {
+  const assetsDir = path.join(distDir, "assets");
+  // A restamp rewrites the pages, so the pack of the previous stamp is stale.
+  for (const name of fs.readdirSync(assetsDir)) {
+    if (PAGE_PACK_PATTERN.test(name)) fs.rmSync(path.join(assetsDir, name));
+  }
+  const pages = entries.filter((entry) => !entry.install && entry.url.endsWith("/index.html"));
+  if (!pages.length) return { manifest: entries };
+  const json = JSON.stringify(
+    Object.fromEntries(pages.map(({ url }) => [url, fs.readFileSync(path.join(distDir, url), "utf8")])),
+  );
+  const pack = `assets/offline-pages-${createHash("sha256").update(json).digest("hex").slice(0, 16)}.json`;
+  const packPath = path.join(distDir, pack);
+  fs.writeFileSync(packPath, json);
+  // Each page's download size is its share of the compressed pack.
+  const transferShare = expectedTransferBytes(packPath) / pages.reduce((sum, { sizeBytes }) => sum + sizeBytes, 0);
+  const packed = new Set(pages);
+  return {
+    manifest: entries.map((entry) =>
+      packed.has(entry) ? { ...entry, pack, transferSizeBytes: Math.round(entry.sizeBytes * transferShare) } : entry,
+    ),
+  };
 };
 
 const preparePrecacheEntries = (distDir) => (entries) => {
@@ -52,6 +83,7 @@ export const injectPrecacheManifest = async ({ distDir, swDest, swSrc }) => {
       "assets/identify-cheats-*.json.br",
       "assets/identify-title-index.json",
       "assets/identify-title-index.json.br",
+      "assets/offline-pages-*.json",
     ],
     globPatterns: [
       // Every route ships its own prerendered document, so precache them all:
@@ -94,6 +126,7 @@ export const injectPrecacheManifest = async ({ distDir, swDest, swSrc }) => {
     manifestTransforms: [
       (entries) => revisionUnhashedAssets()(entries, undefined, distDir),
       preparePrecacheEntries(distDir),
+      packDeferredPages(distDir),
       writePrecacheSizes(distDir),
     ],
     // Large WASM entries MUST remain in the deferred manifest for the offline installer.

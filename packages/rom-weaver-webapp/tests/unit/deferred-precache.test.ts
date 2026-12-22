@@ -661,6 +661,81 @@ describe("deferred precache", () => {
     expect(download).toHaveBeenCalledTimes(2);
   });
 
+  describe("page pack", () => {
+    const PACK = "assets/offline-pages-0123456789abcdef.json";
+    const packedEntries = [
+      { pack: PACK, revision: "a", sizeBytes: 6, transferSizeBytes: 2, url: "docs/index.html" },
+      { pack: PACK, revision: "b", sizeBytes: 7, transferSizeBytes: 3, url: "weave/index.html" },
+      { revision: "c", sizeBytes: 1, url: "assets/one.js" },
+    ];
+    const packResponse = (pages: Record<string, string>) =>
+      Response.json(pages, {
+        headers: {
+          "Cache-Control": "public, max-age=31536000, immutable",
+          "Cross-Origin-Embedder-Policy": "require-corp",
+          ETag: '"pack"',
+        },
+      });
+    const pages = { "docs/index.html": "<docs>", "weave/index.html": "<wéave" };
+    const createQueue = (packBody: () => Response, policy?: ReturnType<typeof createOfflineCopyPolicy>) => {
+      const fetched: string[] = [];
+      const queue = createDeferredPrecache({
+        cacheName: CACHE_NAME,
+        download: async (request) => {
+          fetched.push(request.url);
+          return request.url.endsWith(".json") ? packBody() : new Response("x");
+        },
+        entries: packedEntries,
+        policy,
+        scope: SCOPE,
+      });
+      return { fetched, queue };
+    };
+
+    it("stores every page from one request, as HTML with the host's site headers", async () => {
+      const { fetched, queue } = createQueue(() => packResponse(pages));
+      const progress: number[] = [];
+      while (await queue.runNextBatch((bytes) => progress.push(bytes)));
+
+      expect(fetched).toEqual([`${SCOPE}${PACK}`, `${SCOPE}assets/one.js`]);
+      const page = await queue.match("weave/index.html");
+      expect(await page?.text()).toBe("<wéave");
+      expect(Object.fromEntries(page?.headers ?? [])).toMatchObject({
+        "cache-control": "no-cache",
+        "content-type": "text/html; charset=utf-8",
+        "cross-origin-embedder-policy": "require-corp",
+      });
+      expect(page?.headers.has("etag")).toBe(false);
+      expect(await queue.isComplete()).toBe(true);
+      expect(await queue.state()).toMatchObject({ cachedBytes: 6, totalBytes: 6, transferredBytes: 6 });
+      expect(progress).toContain(5);
+    });
+
+    it.each([
+      ["an HTTP error", () => new Response("", { status: 404 }), /HTTP 404/],
+      ["a missing page", () => packResponse({ "docs/index.html": "<docs>" }), /no page weave\/index\.html/],
+    ])("fails on %s and finishes on a retry", async (_name, badPack, message) => {
+      let body = badPack;
+      const { queue } = createQueue(() => body());
+      await expect(queue.runNextBatch()).rejects.toThrow(message);
+      expect(await queue.isComplete()).toBe(false);
+      body = () => packResponse(pages);
+      while (await queue.runNextBatch());
+      expect(await queue.isComplete()).toBe(true);
+    });
+
+    it("stores no page when the offline copy is removed during the download", async () => {
+      const policy = createOfflineCopyPolicy("policy", SCOPE);
+      const { queue } = createQueue(() => packResponse(pages), policy);
+      const { queue: removed } = createQueue(() => {
+        void policy.setEnabled(false);
+        return packResponse(pages);
+      }, policy);
+      await removed.runNextBatch();
+      expect((await queue.state()).cachedFiles).toBe(0);
+    });
+  });
+
   it("fetches the root document without a revision query", async () => {
     const download = vi.fn(async (_request: Request) => new Response("root"));
     const queue = createDeferredPrecache({
