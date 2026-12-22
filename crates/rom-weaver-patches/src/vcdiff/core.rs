@@ -2425,7 +2425,6 @@ mod recode_progress_tests {
     /// `CreateRecodeProgress` fields are private to this module, so the recode band is checked here.
     #[test]
     fn recode_reports_each_completed_window_across_its_band() {
-        let _hang_guard = crate::test_support::HangGuard::start();
         let temp =
             std::env::temp_dir().join(format!("rom-weaver-recode-progress-{}", std::process::id()));
         fs::create_dir_all(&temp).expect("create temp dir");

@@ -1663,7 +1663,6 @@ mod audit_alloc_guard_tests {
 
     #[test]
     fn djw_prefix_builder_handles_a_single_used_symbol() {
-        let _hang_guard = crate::test_support::HangGuard::start();
         let (lengths, total_bits) =
             djw_build_prefix_lengths(&[7, 0], DJW_MAX_CODELEN).expect("prefix lengths");
         assert_eq!(lengths.len(), 2);

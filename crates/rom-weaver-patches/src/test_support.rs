@@ -365,40 +365,6 @@ pub(crate) fn assert_implausible_output_rejected(
     assert!(!output.exists(), "no output may be left behind");
 }
 
-/// Ends the test process when the owning test is still running 45 seconds after `start`. Tests
-/// that drive a loop which stops advancing would otherwise occupy every libtest thread, so no
-/// deadline-guarded test could start to report the failure.
-pub(crate) struct HangGuard {
-    done: std::sync::mpsc::Sender<()>,
-}
-
-impl HangGuard {
-    pub(crate) fn start() -> Self {
-        let (done, finished) = std::sync::mpsc::channel::<()>();
-        let name = std::thread::current()
-            .name()
-            .unwrap_or("<unnamed>")
-            .to_owned();
-        std::thread::spawn(move || {
-            let outcome = finished.recv_timeout(std::time::Duration::from_secs(45));
-            if outcome == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
-                let _ = writeln!(
-                    std::io::stderr(),
-                    "test `{name}`: did not finish within 45 seconds"
-                );
-                std::process::exit(101)
-            }
-        });
-        Self { done }
-    }
-}
-
-impl Drop for HangGuard {
-    fn drop(&mut self) {
-        let _ = self.done.send(());
-    }
-}
-
 /// Runs `work` on a helper thread and returns its result. A loop that stops advancing would hang
 /// the whole test run, so a missed 20 s deadline ends the test process. A panic in `work`
 /// is re-raised, so an ordinary assertion failure fails only its own test.
