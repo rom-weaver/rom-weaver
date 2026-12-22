@@ -9,7 +9,7 @@ use crate::{
     IPS,
     ips::{IpsPatchHandler, IpsProbeRecord},
     probe_reader::ProbeReader,
-    test_support::{TestDir, test_context_with_threads},
+    test_support::{TestDir, captured_events, test_context_with_threads},
 };
 
 const HEADER_LEN: usize = 512;
@@ -414,6 +414,32 @@ fn only_the_first_4096_records_are_compared_for_edges() {
     assert_eq!(probe.records, 4097);
     assert_eq!(probe.raw.comparable_records, 4096);
     assert_eq!(probe.headerless.comparable_records, 4096);
+}
+
+#[test]
+fn the_sampling_notice_is_logged_only_when_records_exceed_the_comparison_cap() {
+    let rom = headered_rom(12);
+    for (record_count, logged) in [(3_u32, false), (4096, false), (4097, true)] {
+        let temp = TestDir::new();
+        let records: Vec<(u32, Vec<u8>)> = (0..record_count)
+            .map(|index| (0x1000 + index * 4, vec![0xAA]))
+            .collect();
+        let rom_path = temp.child("rom.sfc");
+        let patch_path = temp.child("update.ips");
+        fs::write(&rom_path, &rom).expect("rom fixture");
+        fs::write(&patch_path, build_ips(&records, None)).expect("patch fixture");
+
+        let (probe, events) =
+            captured_events(|| probe_patch_basis(&patch_path, &rom_path, HEADER_LEN as u64, true));
+        probe.expect("probe").expect("patch is IPS");
+        assert_eq!(
+            events
+                .iter()
+                .any(|event| event.contains("comparing only the first records")),
+            logged,
+            "{record_count} records: {events:?}"
+        );
+    }
 }
 
 fn evidence_for(source_len: u64) -> BasisEvidence {

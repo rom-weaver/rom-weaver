@@ -1992,4 +1992,34 @@ mod tests {
         assert_eq!(outcome.matches.len(), 1);
         assert_eq!(outcome.matches[0].name, "Second Game");
     }
+
+    #[test]
+    fn hash_scopes_encode_as_their_own_byte_and_only_other_scopes_carry_a_string_id() {
+        let key = |size: u64, scope: &str| -> HashKey {
+            (
+                size,
+                scope.to_string(),
+                Some("00000001".to_string()),
+                None,
+                None,
+                None,
+            )
+        };
+        let mut hashes = HashIds::new();
+        hashes.insert(key(1, "full_file"), 0);
+        hashes.insert(key(3, "track_file"), 1);
+        hashes.insert(key(3, "zone"), 2);
+        let strings = BTreeMap::from([("zone".to_string(), 7u32)]);
+        assert_eq!(
+            encode_hashes(&hashes, &strings),
+            [
+                b"RWH5\x01".as_slice(),
+                &[3],
+                &[1, 0, 1, 0, 0, 0, 1],
+                &[2, 1, 1, 0, 0, 0, 1],
+                &[0, 255, 7, 1, 0, 0, 0, 1],
+            ]
+            .concat()
+        );
+    }
 }

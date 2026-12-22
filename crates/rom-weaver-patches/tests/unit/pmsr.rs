@@ -189,56 +189,58 @@ fn create_uses_parallel_threads_for_large_input() {
 
 #[test]
 fn apply_uses_parallel_threads_for_non_overlapping_records() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source.bin");
-    let target_path = temp.child("target.bin");
-    let patch_path = temp.child("update.mod");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source.bin");
+        let target_path = temp.child("target.bin");
+        let patch_path = temp.child("update.mod");
+        let output_path = temp.child("output.bin");
 
-    let len = 512 * 1024 + 13;
-    let mut source = vec![0u8; len];
-    for (index, byte) in source.iter_mut().enumerate() {
-        *byte = ((index * 9 + (index >> 1)) & 0xff) as u8;
-    }
-    let mut target = source.clone();
-    for index in (0..target.len()).step_by(701) {
-        target[index] ^= 0x5A;
-    }
+        let len = 512 * 1024 + 13;
+        let mut source = vec![0u8; len];
+        for (index, byte) in source.iter_mut().enumerate() {
+            *byte = ((index * 9 + (index >> 1)) & 0xff) as u8;
+        }
+        let mut target = source.clone();
+        for index in (0..target.len()).step_by(701) {
+            target[index] ^= 0x5A;
+        }
 
-    fs::write(&source_path, &source).expect("source");
-    fs::write(&target_path, &target).expect("target");
+        fs::write(&source_path, &source).expect("source");
+        fs::write(&target_path, &target).expect("target");
 
-    let handler = PmsrPatchHandler::new(&MOD);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: source_path.clone(),
-                modified: target_path,
-                output: patch_path.clone(),
-                format: "MOD".into(),
-            },
-            &test_context_with_threads(&temp, 4),
-        )
-        .expect("create");
+        let handler = PmsrPatchHandler::new(&MOD);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: source_path.clone(),
+                    modified: target_path,
+                    output: patch_path.clone(),
+                    format: "MOD".into(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("create");
 
-    let report = handler
-        .apply(
-            &PatchApplyRequest {
-                input: source_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 8)
-                .with_patch_checksum_validation(PatchChecksumValidation::Ignore),
-        )
-        .expect("apply");
-    let execution = report.thread_execution.expect("thread execution");
-    assert_eq!(execution.requested_threads, 8);
-    // The test context forces streaming apply; non-overlapping records parallelize (matches the name)
-    assert!(execution.used_parallelism);
-    assert!(execution.effective_threads > 1);
-    assert!(!execution.thread_fallback);
-    assert_eq!(fs::read(output_path).expect("output"), target);
+        let report = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: source_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 8)
+                    .with_patch_checksum_validation(PatchChecksumValidation::Ignore),
+            )
+            .expect("apply");
+        let execution = report.thread_execution.expect("thread execution");
+        assert_eq!(execution.requested_threads, 8);
+        // The test context forces streaming apply; non-overlapping records parallelize (matches the name)
+        assert!(execution.used_parallelism);
+        assert!(execution.effective_threads > 1);
+        assert!(!execution.thread_fallback);
+        assert_eq!(fs::read(output_path).expect("output"), target);
+    });
 }
 
 #[test]
@@ -1139,4 +1141,9 @@ fn streaming_create_ignores_stale_buffer_bytes_past_a_short_original() {
     assert_eq!(parsed.records.len(), 1);
     assert_eq!(parsed.records[0].offset, block as u64 + 2);
     assert_eq!(parsed.records[0].data, b"\xAA\xAA");
+}
+
+#[test]
+fn the_io_buffer_is_64_kib() {
+    assert_eq!(super::PMSR_IO_BUFFER_SIZE, 64 * 1024);
 }

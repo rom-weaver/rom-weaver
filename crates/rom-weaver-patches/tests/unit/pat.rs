@@ -884,3 +884,8 @@ fn create_round_trips_on_the_streaming_and_the_parallel_scan_paths() {
         assert_streaming_and_parallel_round_trips(&PatPatchHandler::new(&PAT), "PAT", "pat");
     });
 }
+
+#[test]
+fn the_scan_buffer_is_64_kib() {
+    assert_eq!(super::PAT_SCAN_BUFFER_SIZE, 64 * 1024);
+}

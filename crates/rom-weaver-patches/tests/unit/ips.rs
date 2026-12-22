@@ -1113,36 +1113,38 @@ fn parse_accepts_ips32_records_past_24bit_limit() {
 
 #[test]
 fn apply_round_trips_for_ips32_patch() {
-    let temp = TestDir::new();
-    let input_path = temp.child("input.bin");
-    let patch_path = temp.child("update.ips32");
-    let output_path = temp.child("output.bin");
-    write_sparse_bytes(&input_path, 0x0100_0002, 0x0100_0000, b"ab");
-    fs::write(
-        &patch_path,
-        build_ips32_patch(vec![TestIpsRecord::Literal {
-            offset: 0x0100_0001,
-            data: b"Z".to_vec(),
-        }]),
-    )
-    .expect("fixture");
-
-    let handler = IpsPatchHandler::new_ips32(&IPS32);
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: input_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 4),
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let input_path = temp.child("input.bin");
+        let patch_path = temp.child("update.ips32");
+        let output_path = temp.child("output.bin");
+        write_sparse_bytes(&input_path, 0x0100_0002, 0x0100_0000, b"ab");
+        fs::write(
+            &patch_path,
+            build_ips32_patch(vec![TestIpsRecord::Literal {
+                offset: 0x0100_0001,
+                data: b"Z".to_vec(),
+            }]),
         )
-        .expect("apply");
+        .expect("fixture");
 
-    let output = fs::read(&output_path).expect("output");
-    assert_eq!(output.len(), 0x0100_0002);
-    assert_eq!(output[0x0100_0000], b'a');
-    assert_eq!(output[0x0100_0001], b'Z');
+        let handler = IpsPatchHandler::new_ips32(&IPS32);
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("apply");
+
+        let output = fs::read(&output_path).expect("output");
+        assert_eq!(output.len(), 0x0100_0002);
+        assert_eq!(output[0x0100_0000], b'a');
+        assert_eq!(output[0x0100_0001], b'Z');
+    });
 }
 
 #[test]

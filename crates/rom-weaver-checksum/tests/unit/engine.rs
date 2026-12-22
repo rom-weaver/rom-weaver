@@ -22,13 +22,14 @@ use super::{
     CRC32_PARALLEL_MIN_BYTES_PER_THREAD, CRC32_PARALLEL_THRESHOLD,
     CRC32C_PARALLEL_MIN_BYTES_PER_THREAD, CRC32C_PARALLEL_THRESHOLD, ChecksumMode, ChecksumPlan,
     ChecksumProgress, ChecksumProgressTracker, ChecksumSourceRef, Crc16State,
-    FANOUT_PARALLEL_THRESHOLD, MAX_EAGER_MAP_RANGE_BYTES, MappedRange, NativeChecksumEngine,
-    ResolvedRange, STREAMING_PARALLEL_THRESHOLD, StreamingChecksum, StreamingChecksumTiming,
-    adler32_checksum, adler32_combine, checksum_reader_values_with_progress,
-    collect_parallel_partials_mapped, collect_parallel_partials_stream, combine_adler32_partials,
-    combine_crc16_partials, combine_crc32_partials, combine_crc32c_partials,
-    compute_parallel_adler32, compute_parallel_blake3, compute_parallel_crc16,
-    compute_parallel_crc32, compute_parallel_crc32c, compute_parallel_fanout, compute_sequential,
+    FANOUT_PARALLEL_THRESHOLD, MAX_EAGER_MAP_RANGE_BYTES, MD5_IO_BUFFER_SIZE, MappedRange,
+    NativeChecksumEngine, ResolvedRange, STREAMING_PARALLEL_THRESHOLD, StreamingChecksum,
+    StreamingChecksumTiming, adler32_checksum, adler32_combine,
+    checksum_reader_values_with_progress, collect_parallel_partials_mapped,
+    collect_parallel_partials_stream, combine_adler32_partials, combine_crc16_partials,
+    combine_crc32_partials, combine_crc32c_partials, compute_parallel_adler32,
+    compute_parallel_blake3, compute_parallel_crc16, compute_parallel_crc32,
+    compute_parallel_crc32c, compute_parallel_fanout, compute_sequential,
     compute_sequential_stream, crc16_arc_combine, crc32_parallel_chunk_size, crc32c_append,
     execute_plan, gf2_matrix_square_u16, gf2_matrix_times_u16, map_range, parallel_max_threads,
     partition_algorithms, plan_checksum, supported_algorithms, tuned_chunk_size,
@@ -359,6 +360,21 @@ fn large_multi_algorithm_request_uses_parallel_fanout() {
         assert_eq!(execution.effective_threads, 3);
         assert!(execution.used_parallelism);
     });
+}
+
+#[test]
+fn parallelism_cut_offs_and_the_md5_buffer_have_their_documented_sizes() {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        assert_eq!(FANOUT_PARALLEL_THRESHOLD, 8 * 1024 * 1024);
+        assert_eq!(STREAMING_PARALLEL_THRESHOLD, 1024 * 1024);
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        assert_eq!(FANOUT_PARALLEL_THRESHOLD, 24 * 1024 * 1024);
+        assert_eq!(STREAMING_PARALLEL_THRESHOLD, 3 * 1024 * 1024);
+    }
+    assert_eq!(MD5_IO_BUFFER_SIZE, 64 * 1024);
 }
 
 #[test]

@@ -11,7 +11,7 @@ use crate::{
     IPS,
     ips::{IpsPatchHandler, IpsProbeRecord},
     probe_reader::ProbeReader,
-    test_support::{TestDir, test_context_with_threads},
+    test_support::{TestDir, captured_events, test_context_with_threads},
 };
 
 const BIG_ENDIAN_MAGIC: [u8; 4] = [0x80, 0x37, 0x12, 0x40];
@@ -565,6 +565,55 @@ fn only_the_first_4096_records_are_compared_for_edges() {
     let probe = probe_paths(&temp, &big_endian_rom(14), &build_ips(&records)).expect("probe");
     assert_eq!(probe.records, 4097);
     assert_eq!(probe.evidence[0].comparable_records, 4096);
+}
+
+#[test]
+fn the_sampling_notice_is_logged_only_when_records_exceed_the_comparison_cap() {
+    for (record_count, logged) in [(3_u32, false), (4096, false), (4097, true)] {
+        let temp = TestDir::new();
+        let records: Vec<(u32, Vec<u8>)> = (0..record_count)
+            .map(|index| (0x100 + index * 4, vec![0xAA]))
+            .collect();
+        let (probe, events) =
+            captured_events(|| probe_paths(&temp, &big_endian_rom(15), &build_ips(&records)));
+        probe.expect("probe");
+        assert_eq!(
+            events
+                .iter()
+                .any(|event| event.contains("comparing only the first records")),
+            logged,
+            "{record_count} records: {events:?}"
+        );
+    }
+}
+
+/// Decides `probe` and reports which of the two magic-rule diagnostics were logged.
+fn magic_rule_diagnostics(probe: &N64OrderProbe) -> (bool, bool) {
+    let (_, events) = captured_events(|| decide_n64_order(probe));
+    let logged = |needle: &str| events.iter().any(|event| event.contains(needle));
+    (
+        logged("is no N64 magic in any order"),
+        logged("is a valid magic in more than one order"),
+    )
+}
+
+#[test]
+fn the_magic_rule_logs_why_it_stayed_silent() {
+    let mut differs = alike_probe(12, 0);
+    differs.evidence[1].magic = N64MagicEvidence::Differs;
+    assert_eq!(magic_rule_diagnostics(&differs), (true, false));
+
+    let unwritten = alike_probe(12, 0);
+    assert_eq!(magic_rule_diagnostics(&unwritten), (false, false));
+
+    let mut two = alike_probe(12, 0);
+    two.evidence[0].magic = N64MagicEvidence::Matches;
+    two.evidence[1].magic = N64MagicEvidence::Matches;
+    assert_eq!(magic_rule_diagnostics(&two), (false, true));
+
+    let mut one = alike_probe(12, 0);
+    one.evidence[2].magic = N64MagicEvidence::Matches;
+    assert_eq!(magic_rule_diagnostics(&one), (false, false));
 }
 
 fn probe_record(offset: u64, len: u64) -> IpsProbeRecord {

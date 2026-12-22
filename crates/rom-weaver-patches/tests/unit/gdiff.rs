@@ -704,3 +704,8 @@ fn split_data_command_reads_from_the_payload_offset_plus_the_piece_offset() {
     assert_eq!(second.offset, 23);
     assert_eq!(second.data, b"DEFG");
 }
+
+#[test]
+fn the_io_buffer_is_64_kib() {
+    assert_eq!(super::GDIFF_IO_BUFFER_SIZE, 64 * 1024);
+}

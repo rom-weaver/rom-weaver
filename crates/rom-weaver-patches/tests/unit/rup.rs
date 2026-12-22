@@ -2816,20 +2816,22 @@ fn parse_ends_endpoint_chains_at_an_entry_with_equal_source_and_target_checksums
 
 #[test]
 fn apply_chains_entries_whose_size_changes() {
-    let first = b"ab";
-    let second = b"abcd";
-    let third = b"abXd";
-    let patch = chained_rup_patch(&[
-        create_rup_patch_bytes(first, second).expect("grow").bytes,
-        create_rup_patch_bytes(second, third).expect("edit").bytes,
-    ]);
-    let temp = TestDir::new();
-    let context = test_context_with_threads(&temp, 1);
+    finishes_within_deadline(|| {
+        let first = b"ab";
+        let second = b"abcd";
+        let third = b"abXd";
+        let patch = chained_rup_patch(&[
+            create_rup_patch_bytes(first, second).expect("grow").bytes,
+            create_rup_patch_bytes(second, third).expect("edit").bytes,
+        ]);
+        let temp = TestDir::new();
+        let context = test_context_with_threads(&temp, 1);
 
-    let (_, forward) = apply_rup_fixture(&temp, &patch, first, &context).expect("forward");
-    assert_eq!(forward, third);
-    let (_, undone) = apply_rup_fixture(&temp, &patch, third, &context).expect("undo");
-    assert_eq!(undone, first);
+        let (_, forward) = apply_rup_fixture(&temp, &patch, first, &context).expect("forward");
+        assert_eq!(forward, third);
+        let (_, undone) = apply_rup_fixture(&temp, &patch, third, &context).expect("undo");
+        assert_eq!(undone, first);
+    });
 }
 
 fn validate_rup_fixture(

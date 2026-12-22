@@ -323,50 +323,52 @@ fn apply_fails_when_input_checksum_does_not_match() {
 
 #[test]
 fn apply_can_ignore_patch_checksum_mismatch() {
-    let temp = TestDir::new();
-    let input_path = temp.child("input.bin");
-    let patch_path = temp.child("update.bps");
-    let output_path = temp.child("output.bin");
-    let source = b"hello old world";
-    let target = b"hello new world";
-    fs::write(&input_path, source).expect("fixture");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let input_path = temp.child("input.bin");
+        let patch_path = temp.child("update.bps");
+        let output_path = temp.child("output.bin");
+        let source = b"hello old world";
+        let target = b"hello new world";
+        fs::write(&input_path, source).expect("fixture");
 
-    let mut patch = build_bps_patch(
-        source,
-        target,
-        vec![TestAction::TargetRead(target.to_vec())],
-    );
-    let footer_index = patch.len().checked_sub(1).expect("patch footer");
-    patch[footer_index] ^= 0x01;
-    fs::write(&patch_path, patch).expect("fixture");
+        let mut patch = build_bps_patch(
+            source,
+            target,
+            vec![TestAction::TargetRead(target.to_vec())],
+        );
+        let footer_index = patch.len().checked_sub(1).expect("patch footer");
+        patch[footer_index] ^= 0x01;
+        fs::write(&patch_path, patch).expect("fixture");
 
-    let handler = BpsPatchHandler::new(&BPS);
+        let handler = BpsPatchHandler::new(&BPS);
 
-    let strict_error = handler
-        .apply(
-            &PatchApplyRequest {
-                input: input_path.clone(),
-                patches: vec![patch_path.clone()],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect_err("strict patch checksum validation should fail");
-    assert!(strict_error.to_string().contains("Patch checksum invalid"));
+        let strict_error = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path.clone(),
+                    patches: vec![patch_path.clone()],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect_err("strict patch checksum validation should fail");
+        assert!(strict_error.to_string().contains("Patch checksum invalid"));
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: input_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 1)
-                .with_patch_checksum_validation(PatchChecksumValidation::Ignore),
-        )
-        .expect("ignore checksum validation should apply patch");
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 1)
+                    .with_patch_checksum_validation(PatchChecksumValidation::Ignore),
+            )
+            .expect("ignore checksum validation should apply patch");
 
-    assert_eq!(fs::read(output_path).expect("output"), target);
+        assert_eq!(fs::read(output_path).expect("output"), target);
+    });
 }
 
 #[test]
