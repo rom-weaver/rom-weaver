@@ -5,7 +5,7 @@ use rom_weaver_core::{
     PatchValidateRequest, ProbeConfidence,
 };
 
-use super::{UpsPatchHandler, create_ups_patch_bytes, parse_ups_bytes};
+use super::{UpsPatchHandler, bytes_available, create_ups_patch_bytes, parse_ups_bytes};
 use crate::{
     UPS,
     test_support::{
@@ -1343,4 +1343,13 @@ fn create_round_trips_on_the_streaming_and_the_parallel_scan_paths() {
 #[test]
 fn streaming_create_of_two_empty_files_has_no_changes() {
     assert_eq!(streaming_changes(b"", b""), []);
+}
+
+#[test]
+fn bytes_available_caps_at_remaining_and_wanted_bytes() {
+    assert_eq!(bytes_available(10, 4, 100), 6);
+    assert_eq!(bytes_available(10, 4, 3), 3);
+    assert_eq!(bytes_available(10, 10, 5), 0);
+    assert_eq!(bytes_available(10, 11, 5), 0);
+    assert_eq!(bytes_available(u64::MAX, 0, 7), 7);
 }

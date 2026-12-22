@@ -227,16 +227,12 @@ fn render_hdiff_patch<W: Write>(
                 thread_capability,
                 true,
                 |pool| {
-                    // `pool.size()` always matches the negotiated
-                    // `effective_threads`, so chunk-level parallelism stays
-                    // disabled after a single-thread pool fallback.
-                    let chunk_parallel = pool.size() > 1;
                     pool.install(|| {
                         read_hdiff13_chunks_from_patch_reader(
                             &patch_reader,
                             patch_len,
                             &header,
-                            chunk_parallel,
+                            true,
                         )
                     })
                 },
@@ -272,17 +268,13 @@ fn render_hdiff_patch<W: Write>(
                 thread_capability,
                 true,
                 |pool| {
-                    // `pool.size()` always matches the negotiated
-                    // `effective_threads`, so step-level parallelism stays
-                    // disabled after a single-thread pool fallback.
-                    let step_parallel = pool.size() > 1;
                     pool.install(|| {
                         apply_hdiffsf20_with_step_parallelism_from_reader(
                             &old_data,
                             &patch_reader,
                             patch_len,
                             &header,
-                            step_parallel,
+                            true,
                         )
                     })
                     .map(|apply| (apply, true))
@@ -1902,20 +1894,18 @@ fn render_hdiffsf20_step(
     let mut rle_decoder = HdiffSf20RleDecoder::new(rle_bytes);
 
     for cover in &step.covers {
-        if cover.gap_len > 0 {
-            if gap_bytes.len().saturating_sub(gap_index) < cover.gap_len {
-                return Err(RomWeaverError::Validation(
-                    "HDIFFSF20 step gap bytes ended unexpectedly".into(),
-                ));
-            }
-            let end = position + cover.gap_len;
-            let target = output.get_mut(position..end).ok_or_else(|| {
-                RomWeaverError::Validation("HDIFFSF20 step output exceeded target size".into())
-            })?;
-            target.copy_from_slice(&gap_bytes[gap_index..gap_index + cover.gap_len]);
-            gap_index += cover.gap_len;
-            position = end;
+        if gap_bytes.len().saturating_sub(gap_index) < cover.gap_len {
+            return Err(RomWeaverError::Validation(
+                "HDIFFSF20 step gap bytes ended unexpectedly".into(),
+            ));
         }
+        let end = position + cover.gap_len;
+        let target = output.get_mut(position..end).ok_or_else(|| {
+            RomWeaverError::Validation("HDIFFSF20 step output exceeded target size".into())
+        })?;
+        target.copy_from_slice(&gap_bytes[gap_index..gap_index + cover.gap_len]);
+        gap_index += cover.gap_len;
+        position = end;
 
         let old_end = cover
             .old_start
@@ -2240,7 +2230,7 @@ fn decode_lzma2_dict_size(property: u8, label: &'static str) -> Result<u32> {
     }
 
     let shift = bits / 2 + 11;
-    let size = (2 | (bits & 1)).checked_shl(shift).ok_or_else(|| {
+    let size = (2 + (bits & 1)).checked_shl(shift).ok_or_else(|| {
         RomWeaverError::ValidationCode(
             hdiff_validation_code("HDIFF_LZMA2_DICTIONARY_SIZE_OVERFLOW")
                 .with_field("label", label)
@@ -2352,35 +2342,31 @@ impl<'a> HdiffRleDecoder<'a> {
         len: usize,
     ) -> Result<()> {
         let set_step = self.set_length.min(len - *offset);
-        if set_step > 0 {
-            if let Some(target) = target.as_deref_mut()
-                && self.set_value != 0
-            {
-                for byte in &mut target[*offset..*offset + set_step] {
-                    *byte = byte.wrapping_add(self.set_value);
-                }
+        if let Some(target) = target.as_deref_mut()
+            && self.set_value != 0
+        {
+            for byte in &mut target[*offset..*offset + set_step] {
+                *byte = byte.wrapping_add(self.set_value);
             }
-            self.set_length -= set_step;
-            *offset += set_step;
         }
+        self.set_length -= set_step;
+        *offset += set_step;
 
         let copy_step = self.copy_length.min(len - *offset);
-        if copy_step > 0 {
-            if self.code.len() - self.code_index < copy_step {
-                return Err(RomWeaverError::Validation(
-                    "HDiffPatch rle_code ended unexpectedly".into(),
-                ));
-            }
-            if let Some(target) = target.as_deref_mut() {
-                let source = &self.code[self.code_index..self.code_index + copy_step];
-                for (dst, src) in target[*offset..*offset + copy_step].iter_mut().zip(source) {
-                    *dst = dst.wrapping_add(*src);
-                }
-            }
-            self.code_index += copy_step;
-            self.copy_length -= copy_step;
-            *offset += copy_step;
+        if self.code.len() - self.code_index < copy_step {
+            return Err(RomWeaverError::Validation(
+                "HDiffPatch rle_code ended unexpectedly".into(),
+            ));
         }
+        if let Some(target) = target.as_deref_mut() {
+            let source = &self.code[self.code_index..self.code_index + copy_step];
+            for (dst, src) in target[*offset..*offset + copy_step].iter_mut().zip(source) {
+                *dst = dst.wrapping_add(*src);
+            }
+        }
+        self.code_index += copy_step;
+        self.copy_length -= copy_step;
+        *offset += copy_step;
         Ok(())
     }
 }
@@ -2556,7 +2542,7 @@ fn decode_hdiff_varint(
             ));
         }
         let byte = read_byte()?;
-        value = (value << 7) | u64::from(byte & 0x7f);
+        value = (value << 7) + u64::from(byte & 0x7f);
         if (byte & 0x80) == 0 {
             break;
         }

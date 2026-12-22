@@ -196,11 +196,12 @@ impl VmFileBuffer {
 
     fn ensure_size(&mut self, size: u32) -> VmResult<()> {
         let size = usize::try_from(size).map_err(|_| "file buffer size overflow".to_string())?;
-        if self.len < size {
+        let grown = self.len.max(size);
+        if grown != self.len {
             self.file
-                .set_len(size as u64)
+                .set_len(grown as u64)
                 .map_err(|error| format!("failed to grow BSP file buffer: {error}"))?;
-            self.len = size;
+            self.len = grown;
         }
         Ok(())
     }
@@ -390,7 +391,7 @@ impl<'pool> BspVm<'pool> {
         let mut steps = 0u64;
         loop {
             steps += 1;
-            if steps > budget {
+            if step_budget_exceeded(steps, budget) {
                 return Err(format!(
                     "BSP script exceeded its instruction budget of {budget} steps (possible infinite loop)"
                 ));
@@ -540,17 +541,13 @@ impl<'pool> BspVm<'pool> {
             ));
         }
         let frame = self.top_frame_mut();
-        if target < frame.stack.len() {
-            while frame.stack.len() > target {
-                frame.stack.pop_front();
-            }
-            return Ok(());
-        }
-        let additional = target - frame.stack.len();
+        let current = frame.stack.len();
+        frame.stack.drain(..current.saturating_sub(target));
+        let additional = target.saturating_sub(current);
         frame.stack.try_reserve(additional).map_err(|error| {
             format!("BSP resizeStack could not allocate {additional} stack entries: {error}")
         })?;
-        while frame.stack.len() < target {
+        for _ in 0..additional {
             frame.stack.push_front(0);
         }
         Ok(())
@@ -602,7 +599,7 @@ impl<'pool> BspVm<'pool> {
             .ok_or_else(|| "file position overflow".to_string())?;
         self.ensure_file_size(end as u32)?;
 
-        let units_per_chunk = (FILE_IO_CHUNK_BYTES / unit).max(1);
+        let units_per_chunk = pattern_units_per_chunk(unit);
         let mut buffer = Vec::with_capacity(units_per_chunk * unit);
         for _ in 0..units_per_chunk {
             buffer.extend_from_slice(pattern);
@@ -1446,9 +1443,6 @@ impl<'pool> BspVm<'pool> {
             0xA0 | 0xA1 => self.buffer_string(args[0]),
             0xA2 | 0xA3 => {
                 let character = args[0];
-                if character > 0x10FFFF || (character & 0xFFFF_F800) == 0xD800 {
-                    return Err("invalid Unicode character".to_string());
-                }
                 if character > 0 {
                     let c = char::from_u32(character)
                         .ok_or_else(|| "invalid Unicode character".to_string())?;
@@ -1692,7 +1686,7 @@ impl<'pool> BspVm<'pool> {
         let mut result = 0u32;
         let mut remaining = bytes;
         while remaining > 0 {
-            result = (result << 8) | (self.ips_next_byte(current_address)? as u32);
+            result = (result << 8) + u32::from(self.ips_next_byte(current_address)?);
             remaining -= 1;
         }
         Ok(result)
@@ -1797,6 +1791,16 @@ impl<'pool> BspVm<'pool> {
 
 /// An interactive menu is a limit of this patcher, not a fault of the ROM, so it is `Unsupported`
 /// and callers must not offer a different ROM or a checksum override as the fix.
+/// Whether `steps` executed instructions have run past the `budget`.
+fn step_budget_exceeded(steps: u64, budget: u64) -> bool {
+    steps > budget
+}
+
+/// Pattern repetitions per I/O chunk when filling, at least one.
+fn pattern_units_per_chunk(unit: usize) -> usize {
+    (FILE_IO_CHUNK_BYTES / unit).max(1)
+}
+
 fn vm_execution_error(message: &str) -> RomWeaverError {
     if message == INTERACTIVE_MENU_UNSUPPORTED {
         return RomWeaverError::Unsupported(UnsupportedOp::BspInteractiveMenu);
