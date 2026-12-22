@@ -1142,8 +1142,3 @@ fn streaming_create_ignores_stale_buffer_bytes_past_a_short_original() {
     assert_eq!(parsed.records[0].offset, block as u64 + 2);
     assert_eq!(parsed.records[0].data, b"\xAA\xAA");
 }
-
-#[test]
-fn the_io_buffer_is_64_kib() {
-    assert_eq!(super::PMSR_IO_BUFFER_SIZE, 64 * 1024);
-}

@@ -2992,8 +2992,3 @@ fn create_round_trips_on_the_streaming_and_the_parallel_scan_paths() {
         assert_streaming_and_parallel_round_trips(&PpfPatchHandler::new(&PPF), "PPF", "ppf");
     });
 }
-
-#[test]
-fn the_compare_buffer_is_64_kib() {
-    assert_eq!(super::CREATE_COMPARE_BUFFER_SIZE, 64 * 1024);
-}

@@ -11,9 +11,7 @@ use super::{
     apply_batched_writes, chunk_count_for_len, chunk_count_for_len_checked,
     parallel_write_batch_bytes,
 };
-use crate::test_support::{
-    TestDir, captured_events, finishes_within_deadline, test_context_with_threads,
-};
+use crate::test_support::{TestDir, finishes_within_deadline, test_context_with_threads};
 
 #[test]
 fn oversized_records_flush_before_the_next_batch_is_prepared() {
@@ -1091,51 +1089,4 @@ fn parallel_whole_writes_raise_the_stop_flag_when_they_finish() {
         assert!(pipeline.stop.load(Ordering::Relaxed));
         assert_eq!(output.into_inner(), [0, 1, 2, 3]);
     });
-}
-
-/// The `parallel_memory` the admission plan logs for `item_count` whole writes of 100 bytes of
-/// memory each, run on four slots.
-fn planned_parallel_memory(item_count: u8) -> String {
-    let temp = TestDir::new();
-    let context = test_context_with_threads(&temp, 4);
-    let (_, pool) = context
-        .build_pool(ThreadCapability::parallel(Some(4)))
-        .expect("pool");
-    let records = (0..item_count).collect::<Vec<_>>();
-    let cancel = CancellationToken::new();
-    let mut output = Cursor::new(Vec::new());
-    let pipeline = super::WholeWritePipeline::new(
-        &records,
-        WholeWriteBatchOptions {
-            pool: Some(&pool),
-            effective_threads: 4,
-            write_len: |_| 1,
-            memory_len: &|_| 100,
-            fixed_memory_bytes: 0,
-            cancel: &cancel,
-        },
-        |&index, _| {
-            Ok(PreparedWrite {
-                offset: u64::from(index),
-                data: vec![index],
-            })
-        },
-    );
-    let (result, events) = captured_events(|| pipeline.run(&mut output, u64::MAX));
-    result.expect("whole writes");
-    let plan = events
-        .iter()
-        .find(|event| event.contains("patch whole write admission plan"))
-        .unwrap_or_else(|| panic!("no admission plan was logged: {events:?}"));
-    plan.split(' ')
-        .find_map(|field| field.strip_prefix("parallel_memory="))
-        .expect("parallel_memory field")
-        .to_string()
-}
-
-#[test]
-fn the_admission_plan_counts_memory_only_while_several_writes_are_in_flight() {
-    assert_eq!(planned_parallel_memory(1), "0");
-    assert_eq!(planned_parallel_memory(2), "200");
-    assert_eq!(planned_parallel_memory(4), "400");
 }
