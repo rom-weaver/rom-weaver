@@ -318,11 +318,16 @@ const captureOne = async (launchOptions, job) => {
   const outputName = `${job.captureCase.name}-${job.viewport.name}-${job.theme}`;
   const startedAt = performance.now();
   const { crop, shot } = await captureInOwnBrowser(launchOptions, { ...job, outputName });
-  const cropped = await runImageMagick(
-    ["png:-", ...(crop ? ["-crop", crop, "+repage"] : []), "-depth", "8", "PNG24:-"],
-    shot,
-  );
-  await writeEncodedImages(cropped, outputName);
+  try {
+    const cropped = await runImageMagick(
+      ["png:-", ...(crop ? ["-crop", crop, "+repage"] : []), "-depth", "8", "PNG24:-"],
+      shot,
+    );
+    await writeEncodedImages(cropped, outputName);
+  } catch (error) {
+    process.stderr.write(`Crop or encode failed: ${outputName}\n`);
+    throw error;
+  }
   console.log(
     `Captured ${path.relative(PACKAGE_DIR, path.join(OUTPUT_DIR, outputName))}.{${CAPTURE_EXTENSION_LIST}} in ${Math.round(performance.now() - startedAt)}ms`,
   );

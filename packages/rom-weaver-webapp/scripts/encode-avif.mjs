@@ -12,15 +12,16 @@ const encodePng = async ({ png, quality }) => {
 
 /**
  * Encodes an 8-bit PNG as AVIF on a worker thread. The encoder is synchronous and can run for
- * many seconds, which would freeze every browser the calling thread drives.
+ * many seconds, freezing the browsers its thread drives.
  */
 export const encodeAvifInWorker = (png, { quality }) =>
   new Promise((resolve, reject) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: { png, quality } });
     worker.once("message", (avif) => resolve(Buffer.from(avif)));
     worker.once("error", reject);
-    // Settles nothing after a message or an error; it covers a worker that exits without either.
+    // Without this, a worker that exits with no message or error would hang the promise.
     worker.once("exit", (code) => reject(new Error(`AVIF encoder worker exited with code ${code} and no image`)));
   });
 
+// Runs only in the worker that encodeAvifInWorker starts.
 if (!isMainThread) parentPort.postMessage(await encodePng(workerData));
