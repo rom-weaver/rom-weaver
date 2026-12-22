@@ -8021,15 +8021,16 @@ fn patch_apply_hpatchz_sf20_stays_serial_when_thread_pool_build_fails() {
     assert_eq!(apply_json["effective_threads"], 1);
     assert_eq!(apply_json["used_parallelism"], false);
     assert_eq!(apply_json["thread_fallback"], true);
-    // A two-step payload only reports this reason when step parallelism was
-    // skipped; running it on Rayon's global pool would leave the pool-build
-    // reason in place.
+    // The two-step payload has independent steps, so the only fallback cause is
+    // the pool build failure, and it MUST be the reported reason.
+    let reason = apply_json["thread_fallback_reason"]
+        .as_str()
+        .expect("thread fallback reason");
     assert!(
-        apply_json["thread_fallback_reason"]
-            .as_str()
-            .expect("thread fallback reason")
-            .contains("no independent step-level parallel work")
+        reason.contains("forced thread pool build failure"),
+        "{reason}"
     );
+    assert!(!reason.contains("step-level"), "{reason}");
     assert_eq!(apply_json["status"], "succeeded");
     assert_eq!(fs::read(output.path()).expect("output"), source);
 }
