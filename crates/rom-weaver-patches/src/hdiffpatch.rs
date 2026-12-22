@@ -227,12 +227,14 @@ fn render_hdiff_patch<W: Write>(
                 thread_capability,
                 true,
                 |pool| {
+                    // An inline pool (single-thread fallback) must not fan out onto Rayon's global pool.
+                    let chunk_parallel = pool.size() > 1;
                     pool.install(|| {
                         read_hdiff13_chunks_from_patch_reader(
                             &patch_reader,
                             patch_len,
                             &header,
-                            true,
+                            chunk_parallel,
                         )
                     })
                 },
@@ -268,13 +270,14 @@ fn render_hdiff_patch<W: Write>(
                 thread_capability,
                 true,
                 |pool| {
+                    let step_parallel = pool.size() > 1;
                     pool.install(|| {
                         apply_hdiffsf20_with_step_parallelism_from_reader(
                             &old_data,
                             &patch_reader,
                             patch_len,
                             &header,
-                            true,
+                            step_parallel,
                         )
                     })
                     .map(|apply| (apply, true))

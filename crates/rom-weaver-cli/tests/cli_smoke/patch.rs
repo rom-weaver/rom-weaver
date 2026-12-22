@@ -7980,6 +7980,61 @@ fn patch_apply_hpatchz_sf20_reports_parallel_execution_for_multi_step_payload() 
 }
 
 #[test]
+fn patch_apply_hpatchz_sf20_stays_serial_when_thread_pool_build_fails() {
+    let temp = setup_temp_dir();
+    let input = temp.child("input.bin");
+    let patch = temp.child("update.hpatchz");
+    let output = temp.child("output.bin");
+    let source = vec![0x6bu8; 1024];
+    fs::write(input.path(), &source).expect("fixture");
+    fs::write(
+        patch.path(),
+        build_hdiffsf20_nocomp_identity_two_steps(&source),
+    )
+    .expect("fixture");
+
+    let apply_output = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .env("ROM_WEAVER_TEST_THREAD_POOL_FAIL", "multi")
+        .args([
+            "patch",
+            "apply",
+            "--input",
+            input.path().to_str().expect("path"),
+            "--patch",
+            patch.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--threads",
+            "8",
+            "--no-compress",
+            "--jsonl",
+        ])
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+
+    let apply_json = parse_single_json_line(&apply_output);
+    assert_eq!(apply_json["format"], "HDiffPatch/HPatchZ");
+    assert_eq!(apply_json["effective_threads"], 1);
+    assert_eq!(apply_json["used_parallelism"], false);
+    assert_eq!(apply_json["thread_fallback"], true);
+    // A two-step payload only reports this reason when step parallelism was
+    // skipped; running it on Rayon's global pool would leave the pool-build
+    // reason in place.
+    assert!(
+        apply_json["thread_fallback_reason"]
+            .as_str()
+            .expect("thread fallback reason")
+            .contains("no independent step-level parallel work")
+    );
+    assert_eq!(apply_json["status"], "succeeded");
+    assert_eq!(fs::read(output.path()).expect("output"), source);
+}
+
+#[test]
 fn patch_apply_hpatchz_sf20_reports_parallel_fallback_for_single_step_payload() {
     let temp = setup_temp_dir();
     let input = temp.child("input.bin");
