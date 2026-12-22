@@ -145,6 +145,7 @@ const DOCS_SCREENSHOT_CASES = [
 ];
 const PRACTICE_FILES_BUTTON = ".sample-tutorial-actions .btn.primary";
 const IDENTIFY_STEP = '.sample-tutorial-dialog[data-step="2"]:not([data-moving])';
+const FILES_LOADED_STEP = '.sample-tutorial-dialog[data-step="3"]:not([data-moving])';
 const waitForDocsScreenshotReady = async (page, captureCase) => {
   await page.locator("body").waitFor({ state: "visible" });
   if (captureCase.dismissGuide) {
@@ -157,6 +158,8 @@ const waitForDocsScreenshotReady = async (page, captureCase) => {
     await page.locator(PRACTICE_FILES_BUTTON).click();
     await page.locator(IDENTIFY_STEP).waitFor({ state: "visible" });
     await page.locator(PRACTICE_FILES_BUTTON).click();
+    // The empty patch row is already visible, and leaving the guide early cancels the download.
+    await page.locator(FILES_LOADED_STEP).waitFor({ state: "visible" });
   }
   // Cases with files of their own show the target only once prepareFormatCase has added them.
   if (captureCase.samples) return;

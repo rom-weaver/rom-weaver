@@ -5,11 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import avifEncode, { init as initAvif } from "@jsquash/avif/encode.js";
 import { chromium } from "playwright";
+import { encodeAvifInWorker } from "./encode-avif.mjs";
 import { createFirstSampleAssets } from "./first-sample-assets.mjs";
 import { mapConcurrently } from "./map-concurrently.mjs";
-import { decodeRgba } from "./optimize-png.mjs";
 import { createPracticeCci, createPracticeCueBin, createPracticeGamecubeIso } from "./practice-files.mjs";
 import { SCREENSHOT_DIR, syncDocsScreenshotSizes } from "./sync-docs-screenshot-sizes.mjs";
 import {
@@ -38,6 +37,7 @@ const IMAGE_MAGICK = ["magick", "convert"].find(
 const CAPTURE_EXTENSION_LIST = DOCS_SCREENSHOT_FORMATS.map(({ extension }) => extension).join(",");
 // GitHub's ubuntu-24.04 runners have four cores.
 const PARALLEL_CAPTURES = 4;
+const CAPTURE_TIMEOUT_MS = 90_000;
 const IMAGE_MAGICK_MAX_BUFFER_BYTES = 64 * 1024 * 1024;
 
 if (!IMAGE_MAGICK)
@@ -84,7 +84,7 @@ const waitForStableContent = (page, { practiceFiles = false } = {}) =>
       return performance.now() - globalThis.__romWeaverScreenshotStableAt >= 500;
     },
     practiceFiles,
-    { polling: 50, timeout: 30_000 },
+    { polling: 50 },
   );
 
 const captureRegion = async (page, selector) => {
@@ -239,18 +239,19 @@ const loadCaptureState = async (page, captureCase) => {
   }
 };
 
+const encodeImage = (extension, cropped) =>
+  extension === "avif"
+    ? encodeAvifInWorker(cropped, { quality: 80 })
+    : runImageMagick(["png:-", "-define", "webp:lossless=true", "-define", "webp:method=6", "webp:-"], cropped);
+
 const writeEncodedImages = async (cropped, outputName) => {
-  for (const { extension } of DOCS_SCREENSHOT_FORMATS) {
-    const image =
-      extension === "avif"
-        ? Buffer.from(await avifEncode(decodeRgba(cropped), { quality: 80 }))
-        : await runImageMagick(
-            ["png:-", "-define", "webp:lossless=true", "-define", "webp:method=6", "webp:-"],
-            cropped,
-          );
-    if (!image.length) throw new Error(`Screenshot encoder returned no ${extension} data for ${outputName}`);
-    fs.writeFileSync(path.join(OUTPUT_DIR, `${outputName}.${extension}`), image);
-  }
+  await Promise.all(
+    DOCS_SCREENSHOT_FORMATS.map(async ({ extension }) => {
+      const image = await encodeImage(extension, cropped);
+      if (!image.length) throw new Error(`Screenshot encoder returned no ${extension} data for ${outputName}`);
+      fs.writeFileSync(path.join(OUTPUT_DIR, `${outputName}.${extension}`), image);
+    }),
+  );
 };
 
 const reportCaptureFailure = async (page, { outputName, startedAt, target, diagnostics }) => {
@@ -268,7 +269,8 @@ const reportCaptureFailure = async (page, { outputName, startedAt, target, diagn
   );
 };
 
-const captureOne = async (browser, { captureCase, theme, viewport }) => {
+// Returns the uncropped PNG and its crop region.
+const captureShot = async (browser, { captureCase, outputName, theme, viewport }) => {
   const context = await browser.newContext({
     colorScheme: theme,
     deviceScaleFactor: viewport.deviceScaleFactor,
@@ -277,8 +279,8 @@ const captureOne = async (browser, { captureCase, theme, viewport }) => {
     isMobile: viewport.isMobile,
     viewport: viewport.viewport,
   });
+  context.setDefaultTimeout(CAPTURE_TIMEOUT_MS);
   const page = await context.newPage();
-  const outputName = `${captureCase.name}-${viewport.name}-${theme}`;
   const startedAt = performance.now();
   const diagnostics = [];
   const recordDiagnostic = (message) => {
@@ -292,17 +294,7 @@ const captureOne = async (browser, { captureCase, theme, viewport }) => {
   console.log(`Capturing ${outputName}: ${pageUrl(captureCase.route)}`);
   try {
     await loadCaptureState(page, captureCase);
-    const { crop, shot } = captureCase.fullScreen
-      ? await captureScreen(page)
-      : await captureRegion(page, captureCase.target);
-    const cropped = await runImageMagick(
-      ["png:-", ...(crop ? ["-crop", crop, "+repage"] : []), "-depth", "8", "PNG24:-"],
-      shot,
-    );
-    await writeEncodedImages(cropped, outputName);
-    console.log(
-      `Captured ${path.relative(PACKAGE_DIR, path.join(OUTPUT_DIR, outputName))}.{${CAPTURE_EXTENSION_LIST}} in ${Math.round(performance.now() - startedAt)}ms`,
-    );
+    return captureCase.fullScreen ? await captureScreen(page) : await captureRegion(page, captureCase.target);
   } catch (error) {
     await reportCaptureFailure(page, { outputName, startedAt, target: captureCase.target, diagnostics });
     throw error;
@@ -316,19 +308,33 @@ const captureOne = async (browser, { captureCase, theme, viewport }) => {
 const captureInOwnBrowser = async (launchOptions, job) => {
   const browser = await chromium.launch(launchOptions);
   try {
-    await captureOne(browser, job);
+    return await captureShot(browser, job);
   } finally {
     await browser.close();
   }
 };
 
+const captureOne = async (launchOptions, job) => {
+  const outputName = `${job.captureCase.name}-${job.viewport.name}-${job.theme}`;
+  const startedAt = performance.now();
+  const { crop, shot } = await captureInOwnBrowser(launchOptions, { ...job, outputName });
+  try {
+    const cropped = await runImageMagick(
+      ["png:-", ...(crop ? ["-crop", crop, "+repage"] : []), "-depth", "8", "PNG24:-"],
+      shot,
+    );
+    await writeEncodedImages(cropped, outputName);
+  } catch (error) {
+    process.stderr.write(`Crop or encode failed: ${outputName}\n`);
+    throw error;
+  }
+  console.log(
+    `Captured ${path.relative(PACKAGE_DIR, path.join(OUTPUT_DIR, outputName))}.{${CAPTURE_EXTENSION_LIST}} in ${Math.round(performance.now() - startedAt)}ms`,
+  );
+};
+
 const capture = async () => {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
-  await initAvif(
-    await WebAssembly.compile(
-      fs.readFileSync(path.join(PACKAGE_DIR, "node_modules/@jsquash/avif/codec/enc/avif_enc.wasm")),
-    ),
-  );
   const launchOptions = {
     ...(process.env.ROM_WEAVER_SYSTEM_CHROME === "1" ? { channel: "chrome" } : {}),
     headless: true,
@@ -339,7 +345,7 @@ const capture = async () => {
   await mapConcurrently(CAPTURE_JOBS, PARALLEL_CAPTURES, async (job) => {
     if (failure) return;
     try {
-      await captureInOwnBrowser(launchOptions, job);
+      await captureOne(launchOptions, job);
     } catch (error) {
       failure ??= error;
     }
