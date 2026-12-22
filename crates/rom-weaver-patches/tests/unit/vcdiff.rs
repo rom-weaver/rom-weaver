@@ -9,7 +9,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use crate::test_support::{finishes_within_deadline, test_context_with_sink};
+use crate::test_support::{HangGuard, finishes_within_deadline, test_context_with_sink};
 use oxidelta::compress::secondary::SecondaryCompression;
 use rom_weaver_core::{NoopProgressSink, PatchChecksumValidation, ThreadBudget};
 
@@ -1048,6 +1048,7 @@ fn create_vcdiff_patch_round_trips() {
 
 #[test]
 fn apply_patch_bytes_round_trips_in_memory() {
+    let _hang_guard = HangGuard::start();
     let input = b"hello old world, this is the source payload";
     let expected = b"hello new world, this is the modified payload!";
 
@@ -1173,6 +1174,7 @@ fn create_xdelta_patch_defaults_to_lzma_secondary_when_it_is_smaller() {
 
 #[test]
 fn create_xdelta_patch_mode_auto_compares_djw_and_lzma_candidates() {
+    let _hang_guard = HangGuard::start();
     let (input, expected) = generated_secondary_source_and_target();
 
     let temp = create_temp_dir();
@@ -1297,6 +1299,7 @@ fn create_xdelta_patch_from_empty_source(
 /// first one tried (DJW, then LZMA) keeps a tie.
 #[test]
 fn create_xdelta_patch_picks_the_smallest_candidate_and_keeps_ties_with_the_earlier_one() {
+    let _hang_guard = HangGuard::start();
     use rom_weaver_core::XdeltaSecondaryMode as Mode;
     // (label, family, length, mode, expected secondary id)
     let cases: [(&str, u8, usize, Mode, Option<u8>); 5] = [
@@ -1572,6 +1575,7 @@ fn create_xdelta_patch_mode_lzma_only_uses_lzma_secondary() {
 
 #[test]
 fn create_xdelta_patch_supports_explicit_djw_and_fgk_secondary_modes() {
+    let _hang_guard = HangGuard::start();
     for (mode, expected_id) in [
         (
             rom_weaver_core::XdeltaSecondaryMode::Djw,
@@ -1626,6 +1630,7 @@ fn create_xdelta_patch_supports_explicit_djw_and_fgk_secondary_modes() {
 
 #[test]
 fn create_xdelta_patch_forced_fgk_handles_a_promoted_zero_weight_parent() {
+    let _hang_guard = HangGuard::start();
     // 0,1,0,2,2,1,1 is the shortest symbol sequence that sends the FGK model through the
     // promote branch for the parent of the remaining zeros; it must not fail a forced `fgk`.
     let expected = [0u8, 1, 0, 2, 2, 1, 1, 0, 1, 2, 0, 1];
@@ -1758,6 +1763,7 @@ fn create_empty_target_patch(
 
 #[test]
 fn create_patch_for_an_empty_target_emits_one_empty_window() {
+    let _hang_guard = HangGuard::start();
     for (descriptor, format, extension, checksummed) in [
         (&crate::xdelta::VCDIFF, "VCDIFF", "vcdiff", false),
         (&crate::xdelta::XDELTA, "xdelta", "xdelta", true),
@@ -2056,6 +2062,7 @@ fn create_xdelta_patch_can_skip_checksums_via_context_toggle() {
 
 #[test]
 fn apply_supports_oxidelta_style_lzma_secondary_patch() {
+    let _hang_guard = HangGuard::start();
     let (input, expected) = generated_secondary_source_and_target();
 
     let temp = create_temp_dir();
@@ -2108,6 +2115,7 @@ fn apply_supports_oxidelta_style_lzma_secondary_patch() {
 
 #[test]
 fn apply_supports_stateful_xdelta_lzma_secondary_across_windows() {
+    let _hang_guard = HangGuard::start();
     let chunks = [b"abc".repeat(12), b"def".repeat(12)];
     let mut encoders = XdeltaLzmaSectionEncoders::new().expect("lzma encoders");
     let mut windows = Vec::new();
@@ -2155,6 +2163,7 @@ fn apply_supports_stateful_xdelta_lzma_secondary_across_windows() {
 
 #[test]
 fn apply_patch_bytes_rejects_xdelta_lzma_sections() {
+    let _hang_guard = HangGuard::start();
     let mut encoders = XdeltaLzmaSectionEncoders::new().expect("lzma encoders");
     let data = b"abc".repeat(12);
     let (compressed, compressed_flag) = encoders.encode_data(&data).expect("compress data");
@@ -2172,6 +2181,7 @@ fn apply_patch_bytes_rejects_xdelta_lzma_sections() {
 
 #[test]
 fn recode_supports_all_xdelta_secondary_encoders() {
+    let _hang_guard = HangGuard::start();
     let (input, expected) = generated_secondary_source_and_target();
     let temp = create_temp_dir();
     let input_path = temp.join("input.bin");
@@ -2229,6 +2239,7 @@ fn recode_supports_all_xdelta_secondary_encoders() {
 
 #[test]
 fn apply_fails_for_mismatched_djw_header_and_lzma_payload() {
+    let _hang_guard = HangGuard::start();
     let mut patch =
         fs::read(fixture_path("secondary-djw.xdelta")).expect("read secondary patch fixture");
     patch[5] = XDELTA_DJW_SECONDARY_ID;
@@ -2271,6 +2282,7 @@ fn apply_fails_for_mismatched_djw_header_and_lzma_payload() {
 
 #[test]
 fn apply_supports_legacy_djw_fixture() {
+    let _hang_guard = HangGuard::start();
     let temp = create_temp_dir();
     let input_path = temp.join("source.bin");
     let patch_path = temp.join("update.xdelta");
@@ -2527,6 +2539,7 @@ fn apply_fails_for_corrupted_secondary_stream() {
 
 #[test]
 fn apply_fails_for_trailing_secondary_payload_bytes() {
+    let _hang_guard = HangGuard::start();
     for secondary_id in [XDELTA_DJW_SECONDARY_ID, XDELTA_FGK_SECONDARY_ID] {
         let expected = b"ZZ";
         let compressed_payload = match secondary_id {
@@ -2803,6 +2816,7 @@ fn decode_secondary_djw_round_trips_single_group() {
 
 #[test]
 fn decode_secondary_djw_round_trips_multi_group() {
+    let _hang_guard = HangGuard::start();
     // A ~1.5 KiB Data section drives the multi-group selector path: two
     // alternating byte populations make per-sector group selection worthwhile.
     let mut section = Vec::with_capacity(1_500);
@@ -3064,6 +3078,7 @@ fn decode_secondary_djw_count_byte_frequencies_counts_bytes() {
 
 #[test]
 fn decode_secondary_djw_build_prefix_lengths_handles_empty_and_single_symbol() {
+    let _hang_guard = HangGuard::start();
     let empty =
         djw_build_prefix_lengths(&[], DJW_MAX_CODELEN).expect_err("empty frequencies must fail");
     assert!(format!("{empty}").contains("empty frequency"));
@@ -3110,6 +3125,7 @@ fn decode_secondary_fgk_round_trips() {
 
 #[test]
 fn xdelta_fgk_compress_matches_the_reference_when_a_zero_weight_parent_is_promoted() {
+    let _hang_guard = HangGuard::start();
     // Each input drives the FGK tree through xdelta3-fgk.h's "parent of the remaining zeros"
     // promote branch (the branch is skipped or taken differently by a wrong condition, which
     // changes the code lengths). Expected bytes come from an independent transliteration of
@@ -3421,6 +3437,7 @@ fn djw_build_prefix_lengths_rejects_a_frequency_sum_overflow() {
 
 #[test]
 fn djw_build_prefix_lengths_rescales_until_codes_fit_the_limit() {
+    let _hang_guard = HangGuard::start();
     // The first tree puts the two rarest symbols at depth 3; the builder halves
     // the frequencies until every code fits the 2-bit limit.
     let (lengths, total_bits) =
@@ -4159,6 +4176,7 @@ fn apply_rejects_unconsumed_section_bytes_on_every_decode_path() {
 
 #[test]
 fn apply_rejects_unconsumed_bytes_in_decompressed_secondary_sections() {
+    let _hang_guard = HangGuard::start();
     // A DJW-compressed data section that expands to 4 bytes while the ADD uses only 3.
     let (data_source, _) = generated_secondary_source_and_target();
     let unused_tail_data: Vec<u8> = data_source[..4].to_vec();
@@ -4290,6 +4308,7 @@ fn apply_rejects_windows_declaring_an_implausible_total_output() {
 // xdelta3 3.2 and later leave the FGK decoder out by default).
 #[test]
 fn create_xdelta_patch_mode_auto_never_selects_fgk() {
+    let _hang_guard = HangGuard::start();
     let words: [&[u8]; 6] = [
         b"alpha ",
         b"beta ",
@@ -4411,6 +4430,7 @@ fn create_xdelta_patch_forced_secondary_candidate_failure_fails_the_create() {
 // Under `auto` the failing candidate is skipped with a warning and the remaining one wins.
 #[test]
 fn create_xdelta_patch_auto_warns_and_keeps_the_remaining_secondary_candidate() {
+    let _hang_guard = HangGuard::start();
     let context =
         test_context().with_xdelta_secondary_mode(rom_weaver_core::XdeltaSecondaryMode::Auto);
     block_secondary_candidate(&context, XDELTA_LZMA_SECONDARY_ID);
@@ -5593,6 +5613,7 @@ fn djw_secondary_sections(patch: &[u8]) -> Vec<(DjwSectionKind, Vec<u8>, Vec<u8>
 
 #[test]
 fn djw_encoder_matches_xdelta3_djw9_patch_sections_byte_for_byte() {
+    let _hang_guard = HangGuard::start();
     // Patches from `xdelta3 3.2.2 -e -9 -N -S djw9` with an empty source. Each section's raw bytes
     // come from this crate's decoder, so the check is re-encoding them to the payload xdelta3 wrote.
     // The cases: 7 groups; the 6-pass cap with an instruction section; a 3-group request that
@@ -5703,4 +5724,42 @@ fn decode_djw_symbol_rejects_an_offset_past_the_table_symbols() {
     let error = decode_djw_symbol(&mut state, &[0x01], &mut pos, &table, DJW_ALPHABET_SIZE)
         .expect_err("an offset past the table must be rejected");
     assert!(format!("{error}").contains("invalid symbol"));
+}
+
+/// Bits the encoder spends on `next` after it has coded `prefix`.
+fn fgk_code_length_after(alphabet_size: usize, prefix: &[usize], next: usize) -> usize {
+    let mut encoder = FgkState::new(alphabet_size).expect("fgk encoder");
+    for &symbol in prefix {
+        encoder.fgk_encode_data(symbol).expect("fgk encode prefix");
+    }
+    encoder.fgk_encode_data(next).expect("fgk encode next")
+}
+
+/// Adaptive Huffman keeps heavier symbols on codes no longer than lighter ones. The branch that
+/// links the last zero-weight symbol decides whether it shares a weight block, so a wrong
+/// choice breaks this order once the alphabet is nearly used up.
+#[test]
+fn fgk_codes_never_give_a_heavier_symbol_a_longer_code() {
+    let alphabet_size = 3usize;
+    for length in 1..=4u32 {
+        for index in 0..alphabet_size.pow(length) {
+            let prefix: Vec<usize> = (0..length)
+                .map(|digit| (index / alphabet_size.pow(digit)) % alphabet_size)
+                .collect();
+            let counts: Vec<usize> = (0..alphabet_size)
+                .map(|symbol| prefix.iter().filter(|&&seen| seen == symbol).count())
+                .collect();
+            for heavy in (0..alphabet_size).filter(|&symbol| counts[symbol] > 0) {
+                for light in (0..alphabet_size).filter(|&symbol| counts[symbol] > 0) {
+                    if counts[heavy] > counts[light] {
+                        assert!(
+                            fgk_code_length_after(alphabet_size, &prefix, heavy)
+                                <= fgk_code_length_after(alphabet_size, &prefix, light),
+                            "after {prefix:?} symbol {heavy} outweighs {light} but has a longer code"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }
