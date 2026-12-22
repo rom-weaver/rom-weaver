@@ -270,3 +270,11 @@ game assets, and the patch tends to get compressed again downstream anyway."
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub force: bool,
 }
+
+fn default_xdelta_secondary() -> String {
+    // No in-patch secondary compression by default (this also matches xdelta3, which only compresses
+    // when you pass `-S`). The patch's literal sections are frequently already-compressed disc assets
+    // where LZMA burns tens of seconds for a few percent, and the patch is typically re-compressed
+    // downstream anyway. Callers wanting a self-contained compressed patch can pass `lzma`.
+    XdeltaSecondaryMode::None.to_string()
+}

@@ -26,6 +26,7 @@ mod checksum;
 mod compress;
 mod defaults;
 mod extract;
+#[cfg(not(target_arch = "wasm32"))]
 mod help_text;
 mod identify;
 mod ingest;
@@ -39,6 +40,7 @@ mod probe;
 mod save;
 mod setup;
 mod trim;
+#[cfg(not(target_arch = "wasm32"))]
 mod value_parsers;
 mod weave_create;
 mod weave_parse;
@@ -49,6 +51,7 @@ pub use checksum::*;
 pub use compress::*;
 use defaults::*;
 pub use extract::*;
+#[cfg(not(target_arch = "wasm32"))]
 pub use help_text::*;
 pub use identify::*;
 pub use ingest::*;
@@ -62,6 +65,7 @@ pub use probe::*;
 pub use save::*;
 pub use setup::*;
 pub use trim::*;
+#[cfg(not(target_arch = "wasm32"))]
 pub use value_parsers::*;
 pub use weave_create::*;
 pub use weave_parse::*;

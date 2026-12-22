@@ -162,3 +162,10 @@ pub struct ChecksumCommand {
 }
 
 filter_accessors!(ChecksumCommand);
+
+fn default_checksum_algorithms() -> Vec<String> {
+    ["crc32", "md5", "sha1"]
+        .into_iter()
+        .map(String::from)
+        .collect()
+}

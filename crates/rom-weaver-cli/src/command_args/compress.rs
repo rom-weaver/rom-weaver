@@ -106,3 +106,7 @@ pub struct CompressCommand {
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub threads: ThreadBudget,
 }
+
+const fn default_max_compression_level() -> CompressionLevelProfile {
+    CompressionLevelProfile::Max
+}

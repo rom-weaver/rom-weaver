@@ -186,3 +186,13 @@ impl TrimCommand {
                 .any(|kind| matches!(kind, FilterKind::Rom))
     }
 }
+
+const fn default_true() -> bool {
+    true
+}
+
+/// `trim` filters to ROM-looking files by default; its siblings default to no
+/// filter at all.
+fn default_rom_filter_kinds() -> Vec<FilterKind> {
+    vec![FilterKind::Rom]
+}
