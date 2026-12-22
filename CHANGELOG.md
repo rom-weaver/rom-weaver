@@ -1,7 +1,41 @@
 # Changelog
 
-## [0.29.0](https://github.com/rom-weaver/rom-weaver/compare/v0.28.0...v0.29.0) (2026-12-22)
+## [0.29.0](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.29.0) (2026-12-22)
 
+### Highlights
+
+#### New features
+
+* Play MSU-1 games in Test ROM, check their audio, rename audio packs to match the patched ROM, and bundle packs in archives and weaves (#2020, #2000)
+* Convert discs straight from guides and Home, and decode ECM disc images (#2012, #2032)
+* Write RetroArch playlists for identified games from the Identify page or `tools lpl` ([#2035](https://github.com/rom-weaver/rom-weaver/issues/2035))
+* Try patching with built-in sample files from the Apply guide and the empty Apply menu ([#2011](https://github.com/rom-weaver/rom-weaver/issues/2011))
+* Hash several files at once with `checksum`, verify against a checksum list, use hex offsets, and name archive members ([#2117](https://github.com/rom-weaver/rom-weaver/issues/2117))
+* Get the RetroAchievements hash on the Checksum page ([#2029](https://github.com/rom-weaver/rom-weaver/issues/2029))
+* Reset any finished tool with Clear and start over ([#2098](https://github.com/rom-weaver/rom-weaver/issues/2098))
+* Turn off the support prompt in settings; it now appears under the download button ([#2124](https://github.com/rom-weaver/rom-weaver/issues/2124))
+
+#### Improvements
+
+* Redesigned home page built around a single file drop, with a Test ROM button on input cards (#2097, #2049)
+* Apply keeps its button in reach and says "Download again" after finishing (#2120, #2142)
+* PlayStation and Saturn discs load on demand in the Test player, and the stored ROM is played without a memory copy (#2130, #2109)
+* Follow browser format guides with screenshots and fixes for common errors, and check your steps with practice files in most of them ([#2156](https://github.com/rom-weaver/rom-weaver/issues/2156))
+* Use the Apply page in Brazilian Portuguese, and read the Apply and converter guides in Brazilian Portuguese and Indonesian (#2156, #2013, #2043)
+* Links to each tool and guide show their own titled preview card when shared ([#2156](https://github.com/rom-weaver/rom-weaver/issues/2156))
+
+#### Fixes
+
+* Patches made with the xdelta3 format now match xdelta3's output on tested inputs ([#2141](https://github.com/rom-weaver/rom-weaver/issues/2141))
+* The Test player refreshes cached emulator files when they change ([#2129](https://github.com/rom-weaver/rom-weaver/issues/2129))
+* Compress selects the right format for the ROM you drop ([#2042](https://github.com/rom-weaver/rom-weaver/issues/2042))
+* Home's picker opens Files instead of the photo menu on iOS ([#2114](https://github.com/rom-weaver/rom-weaver/issues/2114))
+* CLI JSON errors keep their specific error codes, and `checksum` fails when no requested hash is computed (#2083, #2086)
+
+<details>
+<summary>All changes</summary>
+
+[Compare v0.28.0...v0.29.0](https://github.com/rom-weaver/rom-weaver/compare/v0.28.0...v0.29.0)
 
 ### Features
 
@@ -25,7 +59,6 @@
 * **webapp:** use Play shorthand while keeping Play and Test SEO ([#2050](https://github.com/rom-weaver/rom-weaver/issues/2050)) ([2268e11](https://github.com/rom-weaver/rom-weaver/commit/2268e11b91047697752ea4a421864eb9843af7a9))
 * write RetroArch playlists for identified games ([#2035](https://github.com/rom-weaver/rom-weaver/issues/2035)) ([1be2f7d](https://github.com/rom-weaver/rom-weaver/commit/1be2f7d075fa259ba1df843886552767d6d50492))
 
-
 ### User Experience
 
 * **cli:** clarify patch apply and validate errors, help, and ROM argument ([#2118](https://github.com/rom-weaver/rom-weaver/issues/2118)) ([ad8045f](https://github.com/rom-weaver/rom-weaver/commit/ad8045f740b823b711ca979407895672cf9666f5))
@@ -39,7 +72,6 @@
 * **webapp:** shorten the download again button ([#2142](https://github.com/rom-weaver/rom-weaver/issues/2142)) ([ccf4538](https://github.com/rom-weaver/rom-weaver/commit/ccf4538e550fe06e6bd9da25a6f7d16e2ad15ea3))
 * **webapp:** span landing hero title above diagram on desktop ([#2090](https://github.com/rom-weaver/rom-weaver/issues/2090)) ([f2e765e](https://github.com/rom-weaver/rom-weaver/commit/f2e765e981ea7a2689ef44d057f0d1d0d0f83080))
 * **webapp:** tighten Apply empty hero, run button, and status cues ([#2034](https://github.com/rom-weaver/rom-weaver/issues/2034)) ([4eaf322](https://github.com/rom-weaver/rom-weaver/commit/4eaf322c2e86f442d48a6529d0c7051728edc04d))
-
 
 ### Bug Fixes
 
@@ -58,11 +90,9 @@
 * **webapp:** separate docs inline code from links and scroll the outline ([#2031](https://github.com/rom-weaver/rom-weaver/issues/2031)) ([41ac62b](https://github.com/rom-weaver/rom-weaver/commit/41ac62bb2400d53f1f7928dd61c8bde95aafc008))
 * **webapp:** warm dark-mode surfaces and soften light-mode warp stripes ([#2033](https://github.com/rom-weaver/rom-weaver/issues/2033)) ([927d82a](https://github.com/rom-weaver/rom-weaver/commit/927d82a9abbe2ed852e264b98fa30ed8770305df))
 
-
 ### Localization
 
 * **webapp:** add Brazilian Portuguese converters ([#2013](https://github.com/rom-weaver/rom-weaver/issues/2013)) ([b0450a3](https://github.com/rom-weaver/rom-weaver/commit/b0450a3aacffe62ba0fd399d4d1500b572ae64a4))
-
 
 ### Performance Improvements
 
@@ -70,17 +100,14 @@
 * **webapp:** play the stored ROM file instead of a memory copy ([#2109](https://github.com/rom-weaver/rom-weaver/issues/2109)) ([b2e9358](https://github.com/rom-weaver/rom-weaver/commit/b2e93585f8a9c7917d88a13ba5b24028fdc5db52))
 * **webapp:** trim idle desktop runners after a quiet period ([#2108](https://github.com/rom-weaver/rom-weaver/issues/2108)) ([15ef499](https://github.com/rom-weaver/rom-weaver/commit/15ef499f7ac17c90333db73cb99302db97ad60e9))
 
-
 ### Documentation
 
 * fix feature map, file safety, RA hash, MSU-1 and save ID gaps ([#2116](https://github.com/rom-weaver/rom-weaver/issues/2116)) ([5cf0aa6](https://github.com/rom-weaver/rom-weaver/commit/5cf0aa6ba531e6997119860233bab2f582d93803))
 * **seo:** expand 10 short doc meta descriptions ([#2107](https://github.com/rom-weaver/rom-weaver/issues/2107)) ([98c3c1e](https://github.com/rom-weaver/rom-weaver/commit/98c3c1eaafc09d4dba806360e3e6fd559c1bf445))
 
-
 ### Developer Experience
 
 * **hooks:** skip pre-push checks on an already-checked tree ([#2137](https://github.com/rom-weaver/rom-weaver/issues/2137)) ([c7d6d20](https://github.com/rom-weaver/rom-weaver/commit/c7d6d2003f7b410da31baaa2961a4b6ea95f8734))
-
 
 ### Dependencies
 
@@ -98,8 +125,8 @@
 * bump the rust-dependencies group with 5 updates ([#2145](https://github.com/rom-weaver/rom-weaver/issues/2145)) ([2219002](https://github.com/rom-weaver/rom-weaver/commit/22190025df28f01f41675120bf0e08141562cb6a))
 * bump vite from 8.4.1 to 8.4.2 in /packages/rom-weaver-webapp in the build-toolchain group ([#2036](https://github.com/rom-weaver/rom-weaver/issues/2036)) ([bb8ff78](https://github.com/rom-weaver/rom-weaver/commit/bb8ff78a617d58b26eb7e80079870306de482a52))
 
-
-### Internal
+<details>
+<summary>Internal</summary>
 
 * build Intel macOS runtime on Apple Silicon ([#2004](https://github.com/rom-weaver/rom-weaver/issues/2004)) ([2ba24cf](https://github.com/rom-weaver/rom-weaver/commit/2ba24cf912eb980cd12dc41ec0fdf4f58c440e69))
 * cache Model Context Protocol discovery documents at the edge ([#2008](https://github.com/rom-weaver/rom-weaver/issues/2008)) ([4d4d003](https://github.com/rom-weaver/rom-weaver/commit/4d4d00359ba92b97e5d0677d9cb2b39775b36fe6))
@@ -133,6 +160,8 @@
 * skip the rosetta emulator leg on pull requests that reuse the runtime ([#2094](https://github.com/rom-weaver/rom-weaver/issues/2094)) ([8acbb1e](https://github.com/rom-weaver/rom-weaver/commit/8acbb1ead544f90c9c50c50e9d6cee10c2ffdb05))
 * **webapp:** accept uncompared patch checks in captures ([#2157](https://github.com/rom-weaver/rom-weaver/issues/2157)) ([0c18f55](https://github.com/rom-weaver/rom-weaver/commit/0c18f55ae1ad8dded7325b19b8ec7964122e866f))
 * **webapp:** run the Pages asset Function for the wasm only ([#2018](https://github.com/rom-weaver/rom-weaver/issues/2018)) ([c061894](https://github.com/rom-weaver/rom-weaver/commit/c06189428fd0dbcc0837ef20f2a2334bdc996dc3))
+</details>
+</details>
 
 ## [0.28.0](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.28.0) (2026-12-11)
 
