@@ -3,23 +3,6 @@
 use super::*;
 
 impl CliApp {
-    /// Discover RetroArch-style sidecar patches beside the input, or yield an
-    /// empty set when this run does not look for them (explicit patches were
-    /// given, cheats supply the work, or the input is a disc).
-    pub(super) fn discover_patch_apply_sidecars_for_run(
-        &self,
-        discover: bool,
-        input: &Path,
-        select: &[String],
-        no_ignore: bool,
-        context: &OperationContext,
-    ) -> Result<DiscoveredPatchApplySidecars> {
-        if !discover {
-            return Ok(DiscoveredPatchApplySidecars::default());
-        }
-        self.discover_patch_apply_sidecars(input, select, no_ignore, context)
-    }
-
     fn patch_apply_dry_run_source_is_unresolved(&self, args: &PatchApplyCommand) -> bool {
         let input = args.input.as_path();
         // With --no-extract the archive is the ROM itself, so no member is chosen later.

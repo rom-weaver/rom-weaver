@@ -117,4 +117,26 @@ impl CliApp {
         }
         Ok(())
     }
+
+    pub(super) fn append_patch_apply_repair_notes(
+        report: &mut OperationReport,
+        finalized: PatchApplyFinalizeResult,
+    ) {
+        if finalized.repaired_profiles.len() == 1 {
+            report.label = format!(
+                "{}; repaired checksum ({})",
+                report.label, finalized.repaired_profiles[0]
+            );
+        } else if !finalized.repaired_profiles.is_empty() {
+            report.label = format!(
+                "{}; repaired headers ({})",
+                report.label,
+                finalized.repaired_profiles.join(", ")
+            );
+        }
+        if let Some(repair_warning) = finalized.repair_warning {
+            report.label = format!("{}; warning={repair_warning}", report.label);
+            Self::append_report_warnings(report, [repair_warning]);
+        }
+    }
 }
