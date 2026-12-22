@@ -379,74 +379,78 @@ fn apply_reports_single_thread_execution_when_no_chunk_has_data() {
 
 #[test]
 fn apply_hdiffsf20_reports_parallel_execution_for_multi_step_patch() {
-    let temp = TestDir::new();
-    let input_path = temp.child("source.bin");
-    let patch_path = temp.child("patch.hpatchz");
-    let output_path = temp.child("output.bin");
-    let source = vec![0x5au8; 1024];
-    fs::write(&input_path, &source).expect("source");
-    fs::write(
-        &patch_path,
-        build_hdiffsf20_nocomp_identity_two_steps(&source),
-    )
-    .expect("patch");
-
-    let handler = HdiffPatchHandler::new(&HDIFFPATCH);
-    let report = handler
-        .apply(
-            &PatchApplyRequest {
-                input: input_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 8),
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let input_path = temp.child("source.bin");
+        let patch_path = temp.child("patch.hpatchz");
+        let output_path = temp.child("output.bin");
+        let source = vec![0x5au8; 1024];
+        fs::write(&input_path, &source).expect("source");
+        fs::write(
+            &patch_path,
+            build_hdiffsf20_nocomp_identity_two_steps(&source),
         )
-        .expect("apply");
+        .expect("patch");
 
-    let execution = report.thread_execution.expect("thread execution");
-    assert!(execution.used_parallelism);
-    assert!(execution.effective_threads > 1);
-    assert_eq!(fs::read(output_path).expect("output"), source);
+        let handler = HdiffPatchHandler::new(&HDIFFPATCH);
+        let report = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("apply");
+
+        let execution = report.thread_execution.expect("thread execution");
+        assert!(execution.used_parallelism);
+        assert!(execution.effective_threads > 1);
+        assert_eq!(fs::read(output_path).expect("output"), source);
+    });
 }
 
 #[test]
 fn apply_hdiffsf20_reports_parallel_fallback_for_single_step_patch() {
-    let temp = TestDir::new();
-    let input_path = temp.child("source.bin");
-    let patch_path = temp.child("patch.hpatchz");
-    let output_path = temp.child("output.bin");
-    let source = vec![0x33u8; 1024];
-    fs::write(&input_path, &source).expect("source");
-    fs::write(
-        &patch_path,
-        build_hdiffsf20_nocomp_identity_single_step_two_covers(&source),
-    )
-    .expect("patch");
-
-    let handler = HdiffPatchHandler::new(&HDIFFPATCH);
-    let report = handler
-        .apply(
-            &PatchApplyRequest {
-                input: input_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 8),
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let input_path = temp.child("source.bin");
+        let patch_path = temp.child("patch.hpatchz");
+        let output_path = temp.child("output.bin");
+        let source = vec![0x33u8; 1024];
+        fs::write(&input_path, &source).expect("source");
+        fs::write(
+            &patch_path,
+            build_hdiffsf20_nocomp_identity_single_step_two_covers(&source),
         )
-        .expect("apply");
+        .expect("patch");
 
-    let execution = report.thread_execution.expect("thread execution");
-    assert!(!execution.used_parallelism);
-    assert!(execution.thread_fallback);
-    assert!(
-        execution
-            .thread_fallback_reason
-            .as_deref()
-            .unwrap_or_default()
-            .contains("no independent step-level parallel work")
-    );
-    assert_eq!(execution.effective_threads, 1);
-    assert_eq!(fs::read(output_path).expect("output"), source);
+        let handler = HdiffPatchHandler::new(&HDIFFPATCH);
+        let report = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("apply");
+
+        let execution = report.thread_execution.expect("thread execution");
+        assert!(!execution.used_parallelism);
+        assert!(execution.thread_fallback);
+        assert!(
+            execution
+                .thread_fallback_reason
+                .as_deref()
+                .unwrap_or_default()
+                .contains("no independent step-level parallel work")
+        );
+        assert_eq!(execution.effective_threads, 1);
+        assert_eq!(fs::read(output_path).expect("output"), source);
+    });
 }
 
 fn fixture_path(name: &str) -> PathBuf {
@@ -485,29 +489,31 @@ fn apply_upstream_hdiff13_codec_fixtures() {
 
 #[test]
 fn apply_upstream_hdiffsf20_zstd_fixture() {
-    let source = fs::read(fixture_path("source.bin")).expect("source fixture");
-    let expected = fs::read(fixture_path("target.bin")).expect("target fixture");
-    let patch = fs::read(fixture_path("upstream-hdiffsf20-zstd.hpatchz")).expect("fixture");
-    let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse fixture");
+    finishes_within_deadline(|| {
+        let source = fs::read(fixture_path("source.bin")).expect("source fixture");
+        let expected = fs::read(fixture_path("target.bin")).expect("target fixture");
+        let patch = fs::read(fixture_path("upstream-hdiffsf20-zstd.hpatchz")).expect("fixture");
+        let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse fixture");
 
-    let super::ParsedPatchVariant::SingleStream20(header) = parsed.variant else {
-        panic!("expected HDIFFSF20 variant");
-    };
-    assert_eq!(header.compression.as_str(), "zstd");
+        let super::ParsedPatchVariant::SingleStream20(header) = parsed.variant else {
+            panic!("expected HDIFFSF20 variant");
+        };
+        assert_eq!(header.compression.as_str(), "zstd");
 
-    let output = apply_hdiffsf20(&source, &parsed.bytes, &header).expect("apply");
-    assert_eq!(output, expected);
+        let output = apply_hdiffsf20(&source, &parsed.bytes, &header).expect("apply");
+        assert_eq!(output, expected);
 
-    // The handler reads the compressor name through the file parser.
-    for threads in [1, 4] {
-        let output = apply_patch_file(
-            &fixture_path("source.bin"),
-            &fixture_path("upstream-hdiffsf20-zstd.hpatchz"),
-            threads,
-        )
-        .unwrap_or_else(|error| panic!("{threads} thread(s): {error}"));
-        assert_eq!(output, expected, "{threads} thread(s)");
-    }
+        // The handler reads the compressor name through the file parser.
+        for threads in [1, 4] {
+            let output = apply_patch_file(
+                &fixture_path("source.bin"),
+                &fixture_path("upstream-hdiffsf20-zstd.hpatchz"),
+                threads,
+            )
+            .unwrap_or_else(|error| panic!("{threads} thread(s): {error}"));
+            assert_eq!(output, expected, "{threads} thread(s)");
+        }
+    });
 }
 
 #[test]
@@ -697,36 +703,38 @@ fn build_hdiffsf20_single_cover_value_rle(source: &[u8], deltas: &[u8]) -> Vec<u
 
 #[test]
 fn apply_hdiffsf20_value_phase_rle_from_temp_file() {
-    let temp = TestDir::new();
-    let input_path = temp.child("source.bin");
-    let patch_path = temp.child("patch.hpatchz");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let input_path = temp.child("source.bin");
+        let patch_path = temp.child("patch.hpatchz");
+        let output_path = temp.child("output.bin");
 
-    let source = vec![0x10u8, 0x20, 0x30, 0x40];
-    let deltas = [1u8, 2, 3, 4];
-    let expected = vec![0x11u8, 0x22, 0x33, 0x44];
+        let source = vec![0x10u8, 0x20, 0x30, 0x40];
+        let deltas = [1u8, 2, 3, 4];
+        let expected = vec![0x11u8, 0x22, 0x33, 0x44];
 
-    fs::write(&input_path, &source).expect("source");
-    fs::write(
-        &patch_path,
-        build_hdiffsf20_single_cover_value_rle(&source, &deltas),
-    )
-    .expect("patch");
-
-    let handler = HdiffPatchHandler::new(&HDIFFPATCH);
-    let report = handler
-        .apply(
-            &PatchApplyRequest {
-                input: input_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 4),
+        fs::write(&input_path, &source).expect("source");
+        fs::write(
+            &patch_path,
+            build_hdiffsf20_single_cover_value_rle(&source, &deltas),
         )
-        .expect("apply");
+        .expect("patch");
 
-    assert!(report.label.contains("applied"), "label: {}", report.label);
-    assert_eq!(fs::read(output_path).expect("output"), expected);
+        let handler = HdiffPatchHandler::new(&HDIFFPATCH);
+        let report = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("apply");
+
+        assert!(report.label.contains("applied"), "label: {}", report.label);
+        assert_eq!(fs::read(output_path).expect("output"), expected);
+    });
 }
 
 #[test]
