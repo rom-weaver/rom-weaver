@@ -467,7 +467,7 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     )
       result.webapp = true;
 
-    // Every path the `webapp-wasm-browser` suite can observe. The source and
+    // Every path the WASM browser suite can observe. The source and
     // fixture entries are not a judgement call: `wasm-runtime-coverage.test.mjs`
     // walks the suite's own import and `new URL(..., import.meta.url)` graph and
     // fails if anything reachable from it is not selected here.
