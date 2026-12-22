@@ -1204,6 +1204,10 @@ fn collect_ips_diff_runs_from_bytes(
     Ok(runs)
 }
 
+/// Joins scanned runs into records the way the single-thread streaming scan
+/// does: gaps up to `UNCHANGED_GAP_COALESCE_LIMIT` are bridged and each record
+/// is cut once it holds `MAX_IPS_RECORD_LEN` bytes, so output never depends on
+/// how the scan was chunked.
 fn coalesce_ips_diff_runs(
     runs: Vec<IpsDiffRun>,
     modified_path: &Path,
@@ -1214,9 +1218,8 @@ fn coalesce_ips_diff_runs(
     let mut current: Option<IpsDiffRun> = None;
 
     for run in runs {
-        let run = protect_reserved_run_start(run, &mut modified, flavor)?;
-        let Some(active) = current.as_mut() else {
-            current = Some(run);
+        let Some(mut active) = current.take() else {
+            current = Some(start_record(run, &mut modified, flavor, &mut coalesced)?);
             continue;
         };
 
@@ -1230,31 +1233,70 @@ fn coalesce_ips_diff_runs(
         let gap_len = usize::try_from(run.offset - active_end).map_err(|_| {
             RomWeaverError::Validation("IPS diff run gap exceeded addressable memory".into())
         })?;
-        let merged_len = active
-            .bytes
-            .len()
-            .checked_add(gap_len)
-            .and_then(|len| len.checked_add(run.bytes.len()))
-            .ok_or_else(|| {
-                RomWeaverError::Validation("IPS coalesced diff run length overflowed".into())
-            })?;
+        let room = MAX_IPS_RECORD_LEN - active.bytes.len();
+        if gap_len > UNCHANGED_GAP_COALESCE_LIMIT || gap_len >= room {
+            coalesced.push(active);
+            current = Some(start_record(run, &mut modified, flavor, &mut coalesced)?);
+            continue;
+        }
 
-        if gap_len <= UNCHANGED_GAP_COALESCE_LIMIT && merged_len <= MAX_IPS_RECORD_LEN {
-            let mut gap = vec![0u8; gap_len];
-            modified.seek(SeekFrom::Start(active_end))?;
-            modified.read_exact(&mut gap)?;
-            active.bytes.extend_from_slice(&gap);
-            active.bytes.extend_from_slice(&run.bytes);
+        let mut gap = vec![0u8; gap_len];
+        modified.seek(SeekFrom::Start(active_end))?;
+        modified.read_exact(&mut gap)?;
+        active.bytes.extend_from_slice(&gap);
+
+        let IpsDiffRun { offset, mut bytes } = run;
+        let overflow = bytes.split_off(bytes.len().min(room - gap_len));
+        let overflow_offset = offset + bytes.len() as u64;
+        active.bytes.extend_from_slice(&bytes);
+        if overflow.is_empty() {
+            current = Some(active);
         } else {
-            coalesced.push(current.take().expect("active run exists"));
-            current = Some(run);
+            coalesced.push(active);
+            let overflow = IpsDiffRun {
+                offset: overflow_offset,
+                bytes: overflow,
+            };
+            current = Some(start_record(
+                overflow,
+                &mut modified,
+                flavor,
+                &mut coalesced,
+            )?);
         }
     }
 
-    if let Some(run) = current {
-        coalesced.push(run);
-    }
+    coalesced.extend(current);
     Ok(coalesced)
+}
+
+/// Starts a new record at `run`, pushing every full-size record the run
+/// fills and returning the final, still extendable one.
+fn start_record(
+    run: IpsDiffRun,
+    modified: &mut File,
+    flavor: IpsFlavor,
+    full_records: &mut Vec<IpsDiffRun>,
+) -> Result<IpsDiffRun> {
+    let mut record = protect_reserved_run_start(run, modified, flavor)?;
+    while record.bytes.len() > MAX_IPS_RECORD_LEN {
+        let rest = record.bytes.split_off(MAX_IPS_RECORD_LEN);
+        let rest_offset = checked_add(
+            record.offset,
+            MAX_IPS_RECORD_LEN as u64,
+            "IPS record offset",
+        )?;
+        full_records.push(record);
+        record = protect_reserved_run_start(
+            IpsDiffRun {
+                offset: rest_offset,
+                bytes: rest,
+            },
+            modified,
+            flavor,
+        )?;
+    }
+    Ok(record)
 }
 
 fn protect_reserved_run_start(

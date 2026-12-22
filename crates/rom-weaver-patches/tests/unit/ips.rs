@@ -13,14 +13,14 @@ use super::{
     IPS_RESERVED_EOF_OFFSET, IPS32_EOF, IPS32_MAGIC, IPS32_RESERVED_EOF_OFFSET, IpsCreateResult,
     IpsDiffRun, IpsFileParser, IpsFlavor, IpsPatchHandler, IpsProbeRecord, IpsRecordData,
     JsonValue, MAX_IPS_OFFSET, MAX_IPS_RECORD_LEN, MAX_IPS32_OFFSET, OUTPUT_CHUNK_SIZE,
-    adjust_record_len_for_reserved_offset, checked_add, coalesce_ips_diff_runs,
-    collect_ips_diff_runs_from_bytes, create_ips_patch_streaming, find_next_rle_split, flavor_name,
-    ips_create_chunk_count, ips_create_thread_capability, max_parallel_chunks, parse_ebp_metadata,
-    parse_ips_bytes, parse_ips_bytes_with_validation, parse_ips_file, probe_ips_records,
-    read_u24 as decode_u24, read_u32 as decode_u32, records_overlap, repeated_prefix_len,
-    truncate_size_required, validate_ips_create_flips_limits, warn_if_records_exceed_truncate_size,
-    write_diff_run_records, write_ips_runs_to_output, write_literal_record, write_offset,
-    write_optimized_record_window, write_rle_record,
+    UNCHANGED_GAP_COALESCE_LIMIT, adjust_record_len_for_reserved_offset, checked_add,
+    coalesce_ips_diff_runs, collect_ips_diff_runs_from_bytes, create_ips_patch_streaming,
+    find_next_rle_split, flavor_name, ips_create_chunk_count, ips_create_thread_capability,
+    max_parallel_chunks, parse_ebp_metadata, parse_ips_bytes, parse_ips_bytes_with_validation,
+    parse_ips_file, probe_ips_records, read_u24 as decode_u24, read_u32 as decode_u32,
+    records_overlap, repeated_prefix_len, truncate_size_required, validate_ips_create_flips_limits,
+    warn_if_records_exceed_truncate_size, write_diff_run_records, write_ips_runs_to_output,
+    write_literal_record, write_offset, write_optimized_record_window, write_rle_record,
 };
 use crate::{
     EBP, IPS, IPS32,
@@ -2684,6 +2684,75 @@ fn streaming_create_compares_a_second_chunk_when_the_original_ends_inside_it() {
             None
         )
     );
+}
+
+#[test]
+fn create_output_is_identical_at_every_thread_count() {
+    // The changed span straddles the scan chunk boundary and is one byte
+    // longer than a record, with an unchanged byte near its end, so record
+    // splitting must not depend on how the scan was chunked.
+    const SPAN_LEN: usize = MAX_IPS_RECORD_LEN + 1;
+    let span_start = CREATE_SCAN_CHUNK_BYTES - SPAN_LEN / 2;
+    let total_len = CREATE_SCAN_CHUNK_BYTES + CREATE_SCAN_CHUNK_BYTES / 2;
+    let original = vec![0u8; total_len];
+    let mut modified = original.clone();
+    for (index, byte) in modified[span_start..span_start + SPAN_LEN]
+        .iter_mut()
+        .enumerate()
+    {
+        *byte = (index % 251) as u8 + 1;
+    }
+    modified[span_start + SPAN_LEN - 185] = 0;
+    // Runs separated by small unchanged gaps, with the combined length
+    // below, at, and above the record cap.
+    let mut offset = 100_000;
+    for (first_len, gap_len, second_len) in [
+        (60_000, UNCHANGED_GAP_COALESCE_LIMIT, 10_000),
+        (MAX_IPS_RECORD_LEN, 3, 100),
+        (MAX_IPS_RECORD_LEN + 10, 3, 100),
+        (10, UNCHANGED_GAP_COALESCE_LIMIT + 1, 10),
+    ] {
+        modified[offset..offset + first_len].fill(0x5A);
+        offset += first_len + gap_len;
+        modified[offset..offset + second_len].fill(0xA5);
+        offset += second_len + 100_000;
+    }
+
+    for (format, handler) in [
+        ("IPS", IpsPatchHandler::new(&IPS)),
+        ("IPS32", IpsPatchHandler::new_ips32(&IPS32)),
+        ("EBP", IpsPatchHandler::new_ebp(&EBP)),
+    ] {
+        let temp = TestDir::new();
+        let original_path = temp.child("original.bin");
+        let modified_path = temp.child("modified.bin");
+        fs::write(&original_path, &original).expect("fixture");
+        fs::write(&modified_path, &modified).expect("fixture");
+
+        let create_with_threads = |threads: usize| {
+            let patch_path = temp.child(&format!("{format}-{threads}.patch"));
+            handler
+                .create(
+                    &PatchCreateRequest {
+                        original: original_path.clone(),
+                        modified: modified_path.clone(),
+                        output: patch_path.clone(),
+                        format: format.into(),
+                    },
+                    &test_context_with_threads(&temp, threads),
+                )
+                .expect("create");
+            fs::read(patch_path).expect("patch")
+        };
+
+        let single_thread = create_with_threads(1);
+        for threads in [2, 3, 8] {
+            assert!(
+                create_with_threads(threads) == single_thread,
+                "{format} create output differs between 1 and {threads} threads"
+            );
+        }
+    }
 }
 
 #[test]
