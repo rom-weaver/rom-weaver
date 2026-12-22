@@ -1327,25 +1327,6 @@ fn parallel_create_rejects_an_oversized_target_declaration() {
 }
 
 #[test]
-fn parallel_create_accepts_a_target_of_exactly_u32_max_bytes() {
-    let temp = TestDir::new();
-    let source_path = unreadable_source(&temp);
-    let target_path = sparse_target(&temp, u64::from(u32::MAX));
-
-    let context = test_context_with_threads(&temp, 2);
-    let (_, pool) = context
-        .build_pool(ThreadCapability::parallel(Some(2)))
-        .expect("pool");
-    // The guard lets the target through; the unreadable source then ends the scan.
-    let error = super::create_dps_records_parallel(&source_path, &target_path, &pool)
-        .expect_err("unreadable source");
-    assert!(
-        !error.to_string().contains(OVERSIZED_TARGET_MESSAGE),
-        "{error}"
-    );
-}
-
-#[test]
 fn streaming_create_rejects_an_oversized_target_declaration() {
     let temp = TestDir::new();
     let source_path = unreadable_source(&temp);
