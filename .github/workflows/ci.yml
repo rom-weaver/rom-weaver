@@ -1066,11 +1066,23 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
         run: node scripts/ci/fetch-verified-wasm.mjs
 
+      # The release pull request changes only versions and docs, so main usually built and signed the
+      # same module already. This checks main's signature and compares the module's inputs, and
+      # installs nothing unless both match; the source build below then runs.
+      - name: Reuse the WASM module main signed
+        id: main-wasm
+        if: env.RELEASE_PR_WASM == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/reuse-main-wasm.mjs
+
       # Keep the hit and miss setup explicit. GitHub expressions cannot use
       # an empty string as the true side of an &&/|| conditional because the
       # empty value falls through to the miss-only input.
       - name: Set up cached WASM environment
-        if: steps.wasm-cache.outputs.cache-hit == 'true' || steps.tag-wasm.outputs.verified == 'true'
+        if: steps.wasm-cache.outputs.cache-hit == 'true' || steps.tag-wasm.outputs.verified == 'true' || steps.main-wasm.outputs.verified == 'true'
         uses: ./.github/actions/setup-build-env
         with:
           tools: node rust
@@ -1080,7 +1092,7 @@ jobs:
           cache-restore: ${{ env.RELEASE_PR_WASM != 'true' }}
 
       - name: Set up WASM build environment
-        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true'
+        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && steps.main-wasm.outputs.verified != 'true'
         uses: ./.github/actions/setup-build-env
         with:
           tools: node rust binaryen
@@ -1123,7 +1135,7 @@ jobs:
       # The separate non-linking Rust check denies warnings.
       - name: Build production WASM
         id: wasm-build
-        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true'
+        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && steps.main-wasm.outputs.verified != 'true'
         env:
           CARGO_LOG: cargo::core::compiler::fingerprint=info
         run: /usr/bin/time -v mise run build-wasm-prod

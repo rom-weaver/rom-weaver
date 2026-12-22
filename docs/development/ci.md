@@ -27,6 +27,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
   - [`scripts/ci/resolve-wasm-run.mjs`](#scriptsciresolve-wasm-runmjs)
   - [`scripts/ci/resolve-tag-release-pull.mjs`](#scriptsciresolve-tag-release-pullmjs)
   - [`scripts/ci/fetch-verified-wasm.mjs`](#scriptscifetch-verified-wasmmjs)
+  - [`scripts/ci/reuse-main-wasm.mjs`](#scriptscireuse-main-wasmmjs)
   - [`scripts/ci/wasm-manifest.mjs`](#scriptsciwasm-manifestmjs)
   - [`scripts/ci/rerun-infra-failures.mjs`](#scriptscirerun-infra-failuresmjs)
   - [`scripts/ci/nightly-alert.mjs`](#scriptscinightly-alertmjs)
@@ -614,7 +615,20 @@ Tries each candidate run in `RUN_IDS`, newest first, and installs the first that
 
 The release job needs `actions: read` and `attestations: read` (and `contents` for the commit lookups, `pull-requests` to read the release pull request); `static-webapp` already holds `attestations: write`.
 
-The release pull request's `wasm` run restores no cache at all (`RELEASE_PR_WASM` in `ci.yml`; `restore` in `wasm-cache`, `cache-restore` in `setup-build-env`, which also turns off mise's tool cache). Anyone who can push to or retarget that pull request can write its cache scope, and a poisoned module, target, compiler, tool, or `node_modules` entry would otherwise be built into the module that run signs as the clean commit's. Equal trees only prove the sources; without caches they are also what the module was compiled from. Other jobs in that run still restore caches, and any job in a run can replace an artifact by name, so `wasm-attest` downloads `wasm-prod` by the artifact id the `wasm` job reports as an output, which no other job can change; a replaced artifact has a new id, so nothing is signed and the release builds from source. One input still comes from another job: the attribution files copy the libretro license text from the `identify-data` artifact, which the `changes` job restores from the cache.
+The release pull request's `wasm` run restores no cache at all (`RELEASE_PR_WASM` in `ci.yml`; `restore` in `wasm-cache`, `cache-restore` in `setup-build-env`, which also turns off mise's tool cache). Anyone who can push to or retarget that pull request can write its cache scope, and a poisoned module, target, compiler, tool, or `node_modules` entry would otherwise be built into the module that run signs as the clean commit's. Equal trees only prove the sources; without caches they are also what the module was compiled from. The job first tries to [reuse the module `main` signed](#scriptscireuse-main-wasmmjs), which comes from a signed artifact, not a cache. Other jobs in that run still restore caches, and any job in a run can replace an artifact by name, so `wasm-attest` downloads `wasm-prod` by the artifact id the `wasm` job reports as an output, which no other job can change; a replaced artifact has a new id, so nothing is signed and the release builds from source. One input still comes from another job: the attribution files copy the libretro license text from the `identify-data` artifact, which the `changes` job restores from the cache.
+
+### `scripts/ci/reuse-main-wasm.mjs`
+
+Saves the release pull request's `wasm` job the ~6.5-minute compile. Its tree never equals `main`'s, because it changes versions, the changelog, and screenshots. The module depends on none of those.
+
+The script lists the newest successful CI runs of `main` and installs the first module that passes these checks:
+
+- The module's inputs are equal at both commits. `scripts/wasm/wasm-cache-basis.sh` prints them for a commit, and the [`wasm-cache`](#githubactionswasm-cache) key hashes the same output.
+- Every check in [`fetch-verified-wasm.mjs`](#scriptscifetch-verified-wasmmjs) passes, except the tree comparison that the inputs replace. Only `push` and `workflow_dispatch` runs of `main` qualify.
+
+It installs only the module files. The job generates the attribution files from its own checkout. When no run qualifies, the job compiles the module without caches.
+
+A reused module was built by `main`, which restores its own caches. Pull requests cannot write those caches.
 
 ### `scripts/ci/wasm-manifest.mjs`
 
