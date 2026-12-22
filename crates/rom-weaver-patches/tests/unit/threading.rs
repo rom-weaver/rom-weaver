@@ -1,10 +1,10 @@
 use std::{
     fs,
     io::{self, Cursor, Seek, SeekFrom, Write},
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
-use rom_weaver_core::{CancellationToken, RomWeaverError, ThreadCapability};
+use rom_weaver_core::{CancellationToken, RomWeaverError, SharedThreadPool, ThreadCapability};
 
 use super::{
     PARALLEL_WRITE_CHUNK_BYTES, PreparedWrite, WholeWriteBatchOptions, apply_batched_whole_writes,
@@ -174,6 +174,36 @@ fn assert_serial_batch_sizes(lengths: &[usize], expected_batches: &[usize]) {
     assert_eq!(pending_bytes.load(Ordering::SeqCst), 0);
     assert_eq!(output.batch_sizes, expected_batches);
     assert_eq!(output.output.into_inner(), expected);
+}
+
+#[test]
+fn inline_pool_prepares_batched_writes_off_the_global_rayon_pool() {
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let context = test_context_with_threads(&temp, 1);
+        let execution = context.plan_threads(ThreadCapability::parallel(Some(64)));
+        assert!(!execution.used_parallelism);
+        let pool = SharedThreadPool::with_execution(&execution).expect("inline pool");
+        let ran_on_rayon_worker = AtomicBool::new(false);
+        let mut output = Cursor::new(Vec::new());
+        apply_batched_writes(
+            &mut output,
+            &[1usize; 64],
+            Some(&pool),
+            |&len| len,
+            |_, range| {
+                if rayon::current_thread_index().is_some() {
+                    ran_on_rayon_worker.store(true, Ordering::SeqCst);
+                }
+                Ok(PreparedWrite {
+                    offset: range.start as u64,
+                    data: vec![1; range.len().max(1)],
+                })
+            },
+        )
+        .expect("batched writes");
+        assert!(!ran_on_rayon_worker.load(Ordering::SeqCst));
+    });
 }
 
 #[test]

@@ -113,6 +113,10 @@ pub(crate) fn pool_map<I: Sync, T: Send>(
     items: &[I],
     map: impl Fn(&I) -> Result<T> + Sync + Send,
 ) -> Result<Vec<T>> {
+    if pool.size() <= 1 {
+        // An inline pool must not fan out onto Rayon's global pool.
+        return items.iter().map(map).collect();
+    }
     pool.install(|| items.par_iter().map(&map).collect::<Result<Vec<_>>>())
 }
 
@@ -504,6 +508,9 @@ pub(crate) fn scan_create_chunks<T: Send>(
     pool: &SharedThreadPool,
     scan_chunk_by_index: impl Fn(usize) -> Result<T> + Sync + Send,
 ) -> Result<Vec<T>> {
+    if pool.size() <= 1 {
+        return (0..chunk_count).map(scan_chunk_by_index).collect();
+    }
     pool.install(|| {
         (0..chunk_count)
             .into_par_iter()
