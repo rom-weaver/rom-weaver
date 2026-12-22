@@ -5,7 +5,7 @@ import { APP_VERSION } from "../../src/webapp/build-version.ts";
 import { WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES, withChannelBadge } from "../../src/webapp/workflow-seo.mjs";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { createEmptyVitePageUpdateState, getPageUpdateState } from "../../src/webapp/page-update-state.ts";
 import { createServiceWorkerCacheState } from "../../src/webapp/pwa/service-worker-cache-state.ts";
@@ -809,6 +809,19 @@ describe("the What's new route", () => {
 });
 
 describe("page-level drag and drop", () => {
+  // The route dialog is a lazy chunk, and React holds a first Suspense reveal back by up to 300ms. Opening it
+  // once here keeps that cost out of the first case's 1s waitFor.
+  beforeAll(async () => {
+    const { container } = await renderRoot({ currentView: "docs" });
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["rom"], "warmup.sfc")]));
+    });
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /Emulate/ })).toBeTruthy(), {
+      timeout: 30000,
+    });
+    cleanup();
+  });
+
   it.each([
     { currentView: "docs" as const },
     { currentView: "whats-new" as const },
