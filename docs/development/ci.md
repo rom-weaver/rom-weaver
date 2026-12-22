@@ -396,7 +396,11 @@ A fourth rule caches the MCP discovery documents for their one-hour `max-age`. T
 
 The ruleset read retries HTTP 5xx responses up to three attempts, waiting one then two seconds, with a 30-second timeout per read. Permanent errors and writes are not retried. Both steps skip with a notice until setup is complete. Add `CLOUDFLARE_ZONE_ID` (the `rom-weaver.com` zone) as a repository secret, and grant `CLOUDFLARE_API_TOKEN` `Zone -> Cache Rules -> Edit` and `Zone -> Cache Purge -> Purge`.
 
-Production deploys also notify [IndexNow](https://www.indexnow.org/) engines such as Bing. `scripts/ci/indexnow.mjs` saves the live sitemap before the deploy. After the purge, it submits each page that was added, removed, or given a new `<lastmod>`. The key in `src/assets/app/root/indexnow-key.txt` is public: the site serves it at `/<key>.txt` to prove ownership. It retries a late key file or a busy endpoint twice. A submission that still fails is not sent again, and leaves a failed step but never fails the deploy. Google does not use IndexNow.
+Production deploys also notify [IndexNow](https://www.indexnow.org/) engines such as Bing, but not Google. `scripts/ci/indexnow.mjs` saves the live sitemap before the deploy. After the purge, it submits each added, removed, or re-dated page.
+
+The key in `src/assets/app/root/indexnow-key.txt` is public. The site serves it at `/<key>.txt` to prove ownership.
+
+The script retries a late key file or a busy endpoint twice. A submission that still fails is not sent again. Its step fails, and the deploy continues.
 
 `pages.dev` previews sit outside the zone, so preview traffic stays per-request - fine, it is internal. A `caches.default` lookup inside a function would not reduce the bill (the invocation is counted whether or not it hits cache). Function usage and over-limit behavior depend on the account plan and fail-open setting; see [Cloudflare Pages Functions pricing](https://developers.cloudflare.com/pages/functions/pricing/) for current limits and charges.
 

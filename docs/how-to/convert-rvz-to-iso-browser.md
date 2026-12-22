@@ -45,7 +45,7 @@ Extract accepts one archive or disc image at a time. Add another file only after
 
 ## Try it with a practice disc
 
-Save [practice-disc.rvz](../samples/practice-discs/practice-disc.rvz) and add it to Extract. This 2,728-byte file holds a synthetic GameCube image, not a game, so an emulator cannot start it.
+Save [practice-disc.rvz](../samples/practice-discs/practice-disc.rvz) and add it to Extract. This 2,728-byte file is a synthetic GameCube image, not a game. An emulator cannot start it.
 
 Extract writes `practice-disc.iso` at 1,048,576 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `cdb3b5b9a22d56bb13987dbb408ef961a19b9761`.
 

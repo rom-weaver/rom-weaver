@@ -76,7 +76,7 @@ If the card shows **Patch file is damaged**, download the patch again. Then open
 
 1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.bps](../samples/practice-patches/hello-to-rom.bps), a 34-byte patch.
 2. Add both to [Apply](https://rom-weaver.com/apply-rom-patches).
-3. Read the **Checks** line. It shows a check mark, because the patch expects CRC32 `3e30b9b3` and the ROM has it.
+3. Read the **Checks** line. It shows a check mark: the patch expects CRC32 `3e30b9b3`, and the ROM has it.
 4. Choose **Apply & download**.
 
 The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is still 24,592 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `888a122bc19f2146fb459420f99166b3649a7029`.

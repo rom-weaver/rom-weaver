@@ -1,8 +1,6 @@
 /**
- * Synthetic files behind the format guides' practice files and screenshots. None holds game data:
- * each disc and cartridge is a valid header over a repeating byte pattern.
- *
- * `docs/samples/` holds the compressed counterparts, made from these bytes with the rom-weaver CLI.
+ * Synthetic files for the format guides and their screenshots: each is a valid header over a
+ * repeating byte pattern, not game data. `docs/samples/` holds the compressed counterparts.
  */
 
 const PATTERN_LENGTH = 251;

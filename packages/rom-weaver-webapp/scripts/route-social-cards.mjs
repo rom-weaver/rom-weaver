@@ -1,8 +1,6 @@
 /**
  * The per-page social cards: which routes get one, and the page each is drawn from.
- *
- * `generate-channel-icons.mjs` rasterizes them. They are PNG only, because that is the format
- * every link-preview crawler reads.
+ * `generate-channel-icons.mjs` rasterizes them as PNG, which every link-preview crawler reads.
  */
 
 import fs from "node:fs";

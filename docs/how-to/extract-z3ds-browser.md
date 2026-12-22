@@ -47,7 +47,7 @@ If your compressed file is inside ZIP or 7z, you can add that archive instead. E
 
 ## Try it with a practice cartridge
 
-Save [practice-cartridge.zcci](../samples/practice-discs/practice-cartridge.zcci) and add it to Extract. This 484-byte file holds a synthetic cartridge image, not a game, so an emulator cannot start it.
+Save [practice-cartridge.zcci](../samples/practice-discs/practice-cartridge.zcci) and add it to Extract. This 484-byte file is a synthetic cartridge image, not a game. An emulator cannot start it.
 
 Extract writes `practice-cartridge.cci` at 1,048,576 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `71a452b2343241da261b0efb08603f1a9b1e3c1c`.
 
