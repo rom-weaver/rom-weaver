@@ -5753,3 +5753,66 @@ fn fgk_codes_never_give_a_heavier_symbol_a_longer_code() {
         }
     }
 }
+
+/// Counts the bytes an lzma stream holds; `opaque` points at the counter.
+mod counting_lzma_allocator {
+    use std::alloc::{Layout, alloc_zeroed, dealloc};
+    use std::ffi::c_void;
+    use std::sync::atomic::{AtomicIsize, Ordering};
+
+    const HEADER: usize = 16;
+
+    unsafe extern "C" fn alloc_counted(
+        opaque: *mut c_void,
+        count: usize,
+        size: usize,
+    ) -> *mut c_void {
+        let total = count * size + HEADER;
+        let layout = Layout::from_size_align(total, HEADER).expect("layout");
+        let base = unsafe { alloc_zeroed(layout) };
+        unsafe {
+            base.cast::<usize>().write(total);
+            (*opaque.cast::<AtomicIsize>()).fetch_add(total as isize, Ordering::SeqCst);
+            base.add(HEADER).cast()
+        }
+    }
+
+    unsafe extern "C" fn free_counted(opaque: *mut c_void, pointer: *mut c_void) {
+        if pointer.is_null() {
+            return;
+        }
+        let base = unsafe { pointer.cast::<u8>().sub(HEADER) };
+        let total = unsafe { base.cast::<usize>().read() };
+        unsafe {
+            (*opaque.cast::<AtomicIsize>()).fetch_sub(total as isize, Ordering::SeqCst);
+            dealloc(
+                base,
+                Layout::from_size_align(total, HEADER).expect("layout"),
+            );
+        }
+    }
+
+    pub(super) fn leak() -> (&'static liblzma_sys::lzma_allocator, &'static AtomicIsize) {
+        let live: &'static AtomicIsize = Box::leak(Box::new(AtomicIsize::new(0)));
+        let allocator = Box::leak(Box::new(liblzma_sys::lzma_allocator {
+            alloc: Some(alloc_counted),
+            free: Some(free_counted),
+            opaque: std::ptr::from_ref(live).cast_mut().cast(),
+        }));
+        (allocator, live)
+    }
+}
+
+#[test]
+fn dropping_an_xdelta_lzma_encoder_releases_every_liblzma_allocation() {
+    let (allocator, live_bytes) = counting_lzma_allocator::leak();
+    let mut encoder = XdeltaLzmaSectionEncoder::with_allocator(Some(allocator)).expect("encoder");
+    let (_, compressed) = encoder.encode(&b"abc".repeat(12)).expect("encode");
+    assert!(compressed);
+    assert!(
+        live_bytes.load(std::sync::atomic::Ordering::SeqCst) > 0,
+        "an open stream holds liblzma allocations"
+    );
+    drop(encoder);
+    assert_eq!(live_bytes.load(std::sync::atomic::Ordering::SeqCst), 0);
+}

@@ -227,14 +227,12 @@ fn render_hdiff_patch<W: Write>(
                 thread_capability,
                 true,
                 |pool| {
-                    // An inline pool (single-thread fallback) must not fan out onto Rayon's global pool.
-                    let chunk_parallel = pool.size() > 1;
                     pool.install(|| {
                         read_hdiff13_chunks_from_patch_reader(
                             &patch_reader,
                             patch_len,
                             &header,
-                            chunk_parallel,
+                            true,
                         )
                     })
                 },
@@ -263,24 +261,20 @@ fn render_hdiff_patch<W: Write>(
             );
 
             let thread_capability = hdiffsf20_apply_thread_capability(&header);
-            // The serial branch never reports a step-parallelism fallback, so
-            // each branch tags whether the parallel path ran.
-            let (mut execution, (apply, ran_parallel)) = run_with_optional_pool(
+            let (mut execution, apply) = run_with_optional_pool(
                 context,
                 thread_capability,
                 true,
                 |pool| {
-                    let step_parallel = pool.size() > 1;
                     pool.install(|| {
                         apply_hdiffsf20_with_step_parallelism_from_reader(
                             &old_data,
                             &patch_reader,
                             patch_len,
                             &header,
-                            step_parallel,
+                            true,
                         )
                     })
-                    .map(|apply| (apply, true))
                 },
                 || {
                     apply_hdiffsf20_with_step_parallelism_from_reader(
@@ -290,10 +284,10 @@ fn render_hdiff_patch<W: Write>(
                         &header,
                         false,
                     )
-                    .map(|apply| (apply, false))
                 },
             )?;
-            if ran_parallel && !apply.used_parallelism {
+            // A failed pool build already set the fallback reason; keep it.
+            if execution.used_parallelism && !apply.used_parallelism {
                 execution.apply_pool_fallback(
                     "HDIFFSF20 payload had no independent step-level parallel work".to_string(),
                 );
