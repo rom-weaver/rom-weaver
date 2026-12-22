@@ -373,6 +373,42 @@ pub(crate) fn assert_implausible_output_rejected(
     assert!(!output.exists(), "no output may be left behind");
 }
 
+const NO_GLOBAL_RAYON_ENV: &str = "ROM_WEAVER_TEST_NO_GLOBAL_RAYON";
+
+/// Runs `body` in a child copy of this test binary whose rayon global pool parks every
+/// worker before it takes a job, so any work pushed onto it blocks until the deadline ends the child. `test_name` is
+/// this test's name as libtest lists it. The child owns the process-wide pool, which keeps this
+/// independent of the other tests in the parent.
+pub(crate) fn assert_runs_off_rayon_global_pool(
+    test_name: &str,
+    body: impl FnOnce() + Send + 'static,
+) {
+    if std::env::var_os(NO_GLOBAL_RAYON_ENV).is_some() {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(2)
+            .start_handler(|_| {
+                loop {
+                    std::thread::park();
+                }
+            })
+            .build_global()
+            .expect("the child process has not used rayon yet");
+        finishes_within_deadline(body);
+        return;
+    }
+    let output = std::process::Command::new(std::env::current_exe().expect("test executable"))
+        .args([test_name, "--exact", "--nocapture", "--test-threads=1"])
+        .env(NO_GLOBAL_RAYON_ENV, "1")
+        .output()
+        .expect("spawn the test binary");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "child run of `{test_name}` failed\n{stdout}\n{stderr}"
+    );
+}
+
 /// Runs `work` on a helper thread and returns its result. A loop that stops advancing would hang
 /// the whole test run, so a missed 20 s deadline ends the test process. A panic in `work`
 /// is re-raised, so an ordinary assertion failure fails only its own test.

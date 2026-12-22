@@ -391,7 +391,7 @@ impl<'pool> BspVm<'pool> {
         let mut steps = 0u64;
         loop {
             steps += 1;
-            if steps > budget {
+            if step_budget_exceeded(steps, budget) {
                 return Err(format!(
                     "BSP script exceeded its instruction budget of {budget} steps (possible infinite loop)"
                 ));
@@ -1787,6 +1787,11 @@ impl<'pool> BspVm<'pool> {
     fn output_len(&self) -> usize {
         self.file_buffer.len()
     }
+}
+
+/// Whether `steps` executed instructions have run past the `budget`.
+fn step_budget_exceeded(steps: u64, budget: u64) -> bool {
+    steps > budget
 }
 
 /// Pattern repetitions per I/O chunk when filling, at least one.

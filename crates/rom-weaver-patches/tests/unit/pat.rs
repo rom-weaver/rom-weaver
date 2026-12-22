@@ -4,8 +4,9 @@ use rom_weaver_core::{PatchApplyRequest, PatchCreateRequest, PatchHandler, Patch
 
 use super::{
     PatPatchHandler, build_pat_parse_label, collect_pat_chunk_records_for_chunk,
-    create_pat_patch_parallel, create_pat_patch_streaming, has_pat_record_signature,
-    parse_pat_file, parse_pat_record, pat_create_chunk_count,
+    create_pat_patch_parallel, create_pat_patch_streaming, ensure_pat_len_supported,
+    ensure_pat_offset_supported, has_pat_record_signature, parse_pat_file, parse_pat_record,
+    pat_create_chunk_count,
 };
 use crate::shared::threading::parallel_chunked_capability;
 use crate::{
@@ -883,4 +884,13 @@ fn create_round_trips_on_the_streaming_and_the_parallel_scan_paths() {
     finishes_within_deadline(|| {
         assert_streaming_and_parallel_round_trips(&PatPatchHandler::new(&PAT), "PAT", "pat");
     });
+}
+
+#[test]
+fn offset_limits_are_inclusive() {
+    ensure_pat_offset_supported(10, 10).expect("offset at the limit");
+    ensure_pat_offset_supported(11, 10).expect_err("offset past the limit");
+    ensure_pat_len_supported(0, 10).expect("empty input");
+    ensure_pat_len_supported(11, 10).expect("last offset at the limit");
+    ensure_pat_len_supported(12, 10).expect_err("last offset past the limit");
 }

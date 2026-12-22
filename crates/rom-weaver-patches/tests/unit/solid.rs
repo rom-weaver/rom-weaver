@@ -1937,6 +1937,15 @@ fn created_addr_param_has_exact_bytes_for_every_flag_combination() {
 }
 
 #[test]
+fn any_exceeds_is_strictly_greater_for_each_value() {
+    assert!(!any_exceeds([5, 5, 5], 5));
+    assert!(any_exceeds([6, 0, 0], 5));
+    assert!(any_exceeds([0, 6, 0], 5));
+    assert!(any_exceeds([0, 0, 6], 5));
+    assert!(!any_exceeds([0, 0, 0], 0));
+}
+
+#[test]
 fn primitive_capacity_is_capped_by_what_the_remaining_bytes_can_hold() {
     assert_eq!(primitive_capacity(100, 20), 10);
     assert_eq!(primitive_capacity(100, 21), 10);

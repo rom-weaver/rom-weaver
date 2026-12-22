@@ -843,14 +843,14 @@ fn parse_dps_bytes(bytes: &[u8], mode: DpsParseMode) -> Result<ParsedDpsPatch> {
     })
 }
 
-/// Rejects a create target longer than `u32::MAX` bytes, the largest offset a DPS record holds.
-fn ensure_dps_target_len_supported(target_len: u64) -> Result<()> {
-    if target_len > u64::from(u32::MAX) {
+/// Rejects a create target longer than `max_supported` bytes, the largest offset a DPS record holds.
+fn ensure_dps_target_len_supported(target_len: u64, max_supported: u32) -> Result<()> {
+    if target_len > u64::from(max_supported) {
         return Err(RomWeaverError::ValidationCode(
             dps_validation_code("DPS_CREATE_TARGET_EXCEEDED_U32_MAX")
                 .with_message("DPS create does not support oversized targets")
                 .with_field("target_len", target_len)
-                .with_field("max_supported", u32::MAX),
+                .with_field("max_supported", max_supported),
         ));
     }
     Ok(())
@@ -859,7 +859,7 @@ fn ensure_dps_target_len_supported(target_len: u64) -> Result<()> {
 fn create_dps_records_streaming(source_path: &Path, target_path: &Path) -> Result<Vec<DpsRecord>> {
     let source_len = fs::metadata(source_path)?.len();
     let target_len = fs::metadata(target_path)?.len();
-    ensure_dps_target_len_supported(target_len)?;
+    ensure_dps_target_len_supported(target_len, u32::MAX)?;
 
     let mut source = BufReader::new(File::open(source_path)?);
     let mut target = BufReader::new(File::open(target_path)?);
@@ -924,7 +924,7 @@ fn create_dps_records_parallel(
     let source_len = fs::metadata(source_path)?.len();
     let target_len = fs::metadata(target_path)?.len();
 
-    ensure_dps_target_len_supported(target_len)?;
+    ensure_dps_target_len_supported(target_len, u32::MAX)?;
 
     collect_dps_records_parallel(source_path, source_len, target_path, target_len, pool)
 }

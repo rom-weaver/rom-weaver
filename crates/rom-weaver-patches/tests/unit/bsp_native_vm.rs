@@ -6,7 +6,7 @@ use rom_weaver_core::{CancellationToken, RomWeaverError};
 use super::{
     BSP_MAX_MESSAGE_BUFFER_LEN, BSP_MAX_REPORTED_MESSAGES, BSP_MAX_STACK_LEN, BspVm,
     FILE_IO_CHUNK_BYTES, PatchSpace, StepControl, VmFileBuffer, apply_bsp_patch_file_native,
-    apply_bsp_patch_file_native_from_path, pattern_units_per_chunk,
+    apply_bsp_patch_file_native_from_path, pattern_units_per_chunk, step_budget_exceeded,
 };
 use crate::test_support::{TestDir, finishes_within_deadline};
 
@@ -1691,6 +1691,13 @@ fn cancellation_is_polled_on_every_4096th_step_only() {
             assert!(result.is_ok(), "{nops} no-ops: {result:?}");
         }
     }
+}
+
+#[test]
+fn step_budget_is_exceeded_only_past_the_limit() {
+    assert!(!step_budget_exceeded(4, 5));
+    assert!(!step_budget_exceeded(5, 5));
+    assert!(step_budget_exceeded(6, 5));
 }
 
 #[test]
