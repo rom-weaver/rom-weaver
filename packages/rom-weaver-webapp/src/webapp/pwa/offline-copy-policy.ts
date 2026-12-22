@@ -1,17 +1,20 @@
 type OfflineCopyPolicy = ReturnType<typeof createOfflineCopyPolicy>;
 
-const isStorageFullError = (error: unknown) => (error as { name?: unknown } | null)?.name === "QuotaExceededError";
-
 /**
  * Runs an offline copy `write` for a response the page is waiting on. Resolves to undefined when
- * storage is full, so the page still gets the response. Other errors reject.
+ * storage is full, so the page still gets the response, and passes that error to `onStorageFull`.
+ * Other errors reject.
  */
-const writeIfRoom = async <T>(write: () => Promise<T>): Promise<T | undefined> => {
+const writeIfRoom = async <T>(
+  write: () => Promise<T>,
+  onStorageFull?: (error: unknown) => void,
+): Promise<T | undefined> => {
   try {
     return await write();
   } catch (error) {
-    if (isStorageFullError(error)) return undefined;
-    throw error;
+    if ((error as { name?: unknown } | null)?.name !== "QuotaExceededError") throw error;
+    onStorageFull?.(error);
+    return undefined;
   }
 };
 
@@ -75,5 +78,5 @@ const createOfflineCopyPolicy = (cacheName: string, scope: string) => {
   return { hydrate, isEnabled, setEnabled, token, write };
 };
 
-export { createOfflineCopyPolicy, isStorageFullError, writeIfRoom };
+export { createOfflineCopyPolicy, writeIfRoom };
 export type { OfflineCopyPolicy };

@@ -8,7 +8,7 @@ import {
 import { ROUND_SMALL_FILE_BYTES, takeDownloadBatch } from "./download-batch.ts";
 import { installCredit, installWeight, type InstallWeighted } from "./install-weight.ts";
 import { cacheWithDownloadLog } from "./offline-download-log.ts";
-import { isStorageFullError, type OfflineCopyPolicy } from "./offline-copy-policy.ts";
+import { type OfflineCopyPolicy, writeIfRoom } from "./offline-copy-policy.ts";
 import { PRECACHE_REQUEST_HEADER } from "./precache-request-header.mjs";
 
 // Chrome opens at most 6 connections per host over HTTP/1.1.
@@ -179,6 +179,34 @@ const createDeferredPrecache = ({
     return true;
   };
 
+  const isCurrent = async (generation: number | undefined) =>
+    !policy || (generation === policy.token() && (await policy.isEnabled()));
+
+  const downloadAndStore = async (
+    file: (typeof files)[number],
+    { cache, entry, generation }: { cache: Cache; entry: InFlight; generation: number | undefined },
+  ): Promise<ObtainedFile> => {
+    const downloaded = await download(createDownloadRequest(file));
+    if (!downloaded.ok) throw new Error(`Offline app download failed with HTTP ${downloaded.status}: ${file.url}`);
+    const buffer = await readWithByteProgress(downloaded, (delta) => {
+      if (policy && generation !== policy.token()) return;
+      entry.loadedBytes += delta;
+      for (const listener of entry.listeners) listener(delta);
+      for (const listener of progressListeners) listener(file.key, entry.loadedBytes);
+    });
+    isMultiplexedHost ??= isMultiplexedResponse(file.downloadUrl);
+    const response = bufferedResponse(downloaded, buffer, encodedSizeOf(file.downloadUrl));
+    if (selectEntries && !(await requiredFiles()).some((required) => required.key === file.key)) return { response };
+    let storageError: unknown;
+    await writeIfRoom(
+      () => storeFile(cache, file, { response: response.clone(), byteLength: buffer.byteLength, generation }),
+      (error) => {
+        storageError = error;
+      },
+    );
+    return { response, storageError };
+  };
+
   /** Gets a file from the cache or the network. `storageError` is set when full storage kept the download from being cached. */
   const obtain = async (
     url: string,
@@ -186,11 +214,7 @@ const createDeferredPrecache = ({
   ): Promise<ObtainedFile> => {
     const file = find(url);
     if (!file) throw new Error(`Unknown offline app file: ${url}`);
-    if (
-      policy &&
-      backgroundGeneration !== undefined &&
-      (backgroundGeneration !== policy.token() || !(await policy.isEnabled()))
-    )
+    if (backgroundGeneration !== undefined && !(await isCurrent(backgroundGeneration)))
       return { response: Response.error() };
     if (policy && !(await policy.isEnabled())) {
       return { response: await download(createDownloadRequest(file)) };
@@ -203,11 +227,7 @@ const createDeferredPrecache = ({
       for (const listener of cachedListeners) listener();
       return { response: cached };
     }
-    if (
-      policy &&
-      backgroundGeneration !== undefined &&
-      (backgroundGeneration !== policy.token() || !(await policy.isEnabled()))
-    )
+    if (backgroundGeneration !== undefined && !(await isCurrent(backgroundGeneration)))
       return { response: Response.error() };
     let pending = inFlight.get(file.key);
     if (pending) {
@@ -220,27 +240,7 @@ const createDeferredPrecache = ({
       const entry: InFlight = {
         listeners: new Set(onBytes ? [onBytes] : []),
         loadedBytes: 0,
-        promise: (async () => {
-          const response = await download(createDownloadRequest(file));
-          if (!response.ok) throw new Error(`Offline app download failed with HTTP ${response.status}: ${file.url}`);
-          const buffer = await readWithByteProgress(response, (delta) => {
-            if (policy && generation !== policy.token()) return;
-            entry.loadedBytes += delta;
-            for (const listener of entry.listeners) listener(delta);
-            for (const listener of progressListeners) listener(file.key, entry.loadedBytes);
-          });
-          isMultiplexedHost ??= isMultiplexedResponse(file.downloadUrl);
-          const complete = bufferedResponse(response, buffer, encodedSizeOf(file.downloadUrl));
-          if (selectEntries && !(await requiredFiles()).some((required) => required.key === file.key))
-            return { response: complete };
-          try {
-            await storeFile(cache, file, { response: complete.clone(), byteLength: buffer.byteLength, generation });
-          } catch (storageError) {
-            if (!isStorageFullError(storageError)) throw storageError;
-            return { response: complete, storageError };
-          }
-          return { response: complete };
-        })(),
+        promise: Promise.resolve().then(() => downloadAndStore(file, { cache, entry, generation })),
       };
       pending = entry;
       inFlight.set(file.key, pending);
@@ -290,9 +290,8 @@ const createDeferredPrecache = ({
   ) => {
     let next = 0;
     let failed = false;
-    const isCurrent = async () => !policy || (generation === policy.token() && (await policy.isEnabled()));
     const run = async () => {
-      while (!failed && shouldContinue() && (await isCurrent())) {
+      while (!failed && shouldContinue() && (await isCurrent(generation))) {
         const file = batch[next++];
         if (!file) return;
         try {
