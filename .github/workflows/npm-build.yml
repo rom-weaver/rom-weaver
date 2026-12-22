@@ -257,15 +257,19 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.darwin) }}
     runs-on: ubuntu-24.04
+    # A job that hits its own limit is cancelled, which `continue-on-error` does not cover. The step
+    # limits MUST total less than this one, so a hang fails the leg instead.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           ref: ${{ inputs.sha || format('v{0}', inputs.version) }}
 
       - name: Reuse the binary CI built
         id: reuse
         if: matrix.ci_run_id != ''
+        timeout-minutes: 10
         uses: ./.github/actions/reuse-ci-binary
         with:
           package: ${{ matrix.package }}
@@ -277,6 +281,7 @@ jobs:
 
       - name: Upload platform package
         if: steps.reuse.outputs.reused == 'true'
+        timeout-minutes: 4
         uses: actions/upload-artifact@v7
         with:
           name: npm-platform-${{ matrix.package }}
@@ -288,6 +293,7 @@ jobs:
       - name: Mark the package as built
         id: mark
         if: steps.reuse.outputs.reused == 'true'
+        timeout-minutes: 1
         shell: bash
         env:
           PACKAGE: ${{ matrix.package }}

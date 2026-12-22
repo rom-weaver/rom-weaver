@@ -123,6 +123,9 @@ test("the fallback is planned from exactly the outputs the reuse job sets, and o
 
 test("a failed reuse leg still leads to a macOS build", () => {
   assert.equal(build["platform-reuse-darwin"]["continue-on-error"], true, "the failed leg does not fail the release");
+  const reuse = build["platform-reuse-darwin"];
+  const stepMinutes = reuse.steps.reduce((total, step) => total + step["timeout-minutes"], 0);
+  assert.ok(stepMinutes < reuse["timeout-minutes"], "a hung step fails the leg before the job limit cancels it");
   const fallback = build["platform-build-macos"].if;
   // GitHub adds an implicit success() over the whole chain to a condition without a status function.
   assert.match(fallback, /!cancelled\(\)/u);
