@@ -142,8 +142,8 @@ jobs:
           elif ! grep -q '(HTTP 404)' "$err"; then
             echo "::warning::Could not read $TAG, so the runtime is built: $(tr '\n' ' ' <"$err")"
           fi
-          # The release ships what its pull request reuses, so main must have
-          # built it. Any run that is not explicitly another caller checks.
+          # The release ships what its pull request reuses, so main MUST have
+          # built it. An unset RELEASE_PR checks too.
           if [ "$cached" = true ] && [ "$RELEASE_PR" != false ] &&
             ! node scripts/ci/published-runtime-manifest.mjs verify --key "$KEY" --tag "$TAG"; then
             cached=false

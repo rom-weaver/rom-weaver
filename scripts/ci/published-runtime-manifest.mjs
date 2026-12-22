@@ -2,11 +2,10 @@
 
 // The signed list of the files in an `emulator-runtime-ci-<key>` prerelease.
 //
-// `write` runs in ci.yml's `emulator-runtime-publish` on main, which signs the manifest and
+// `write` runs in ci.yml's `emulator-runtime-publish` on main. That job signs the manifest and
 // publishes it beside the runtimes. `verify` runs on the release pull request, whose reused
 // runtimes the release ships. Anyone with write access can create a prerelease under the next
-// runtime key, and it is immutable at once, so immutability alone does not show that main built
-// the files. The runtimes count only when:
+// runtime key. It is immutable at once, so immutability does not show that main built the files. The runtimes count only when:
 //   - the prerelease is immutable, so its files cannot change after this check;
 //   - main's ci.yml signed the manifest, on a GitHub-hosted runner;
 //   - the manifest names this runtime key, so an older signed set cannot stand in for it;
