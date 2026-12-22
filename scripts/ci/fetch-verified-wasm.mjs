@@ -36,7 +36,7 @@ import { checkManifest, MANIFEST_NAME } from "./wasm-manifest.mjs";
 
 export const WASM_DIRECTORY = "packages/rom-weaver-webapp/src/wasm";
 const SHA = /^[0-9a-f]{40}$/u;
-const gh = (args, env) => execFileSync("gh", args, { encoding: "utf8", env }).trim();
+export const gh = (args, env) => execFileSync("gh", args, { encoding: "utf8", env }).trim();
 
 export const sourceRefFor = ({ event, prNumber }) => (MAIN_EVENTS.has(event) ? `refs/heads/${DEFAULT_BRANCH}` : `refs/pull/${prNumber}/merge`);
 
@@ -137,18 +137,22 @@ export function fetchVerifiedWasm({ repository, runId, prNumber = "", expectedSh
   return { files: files.length, sourceDigest };
 }
 
-// Tries each candidate run, newest first, until one verifies; throws every failure otherwise.
-export function fetchFirstVerifiedWasm({ runIds, workDir, ...options }) {
+// Returns the first run id that `attempt` accepts, with its result; throws every failure otherwise.
+export function firstVerifiedRun(runIds, attempt) {
   const failures = [];
-  for (const [index, runId] of runIds.entries()) {
+  for (const runId of runIds) {
     try {
-      return { runId, ...fetchVerifiedWasm({ ...options, runId, workDir: join(workDir, String(index)) }) };
+      return { runId, ...attempt(runId) };
     } catch (error) {
       failures.push(`run ${runId}: ${String(error.message).split("\n")[0]}`);
     }
   }
   throw new Error(failures.length ? failures.join("; ") : "no candidate run");
 }
+
+// Tries each candidate run, newest first, until one verifies.
+export const fetchFirstVerifiedWasm = ({ runIds, workDir, ...options }) =>
+  firstVerifiedRun(runIds, (runId) => fetchVerifiedWasm({ ...options, runId, workDir: join(workDir, runId) }));
 
 export const parseRunIds = (value) => String(value ?? "").split(/\s+/u).filter(Boolean);
 

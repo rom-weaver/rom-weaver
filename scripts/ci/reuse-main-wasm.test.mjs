@@ -84,11 +84,11 @@ test("installs nothing when no run of main provably built the same module", () =
     "no attestation": [{ unsigned: [MAIN] }, /no matching attestation/u],
     "altered module": [{ artifact: { ...ARTIFACT, "rom-weaver-app.wasm": "altered" }, signed: ARTIFACT }, /rom-weaver-app\.wasm/u],
     "missing module file": [{ artifact: { NOTICE: "notice" } }, /lacks rom-weaver-app\.wasm/u],
-    "pull request run": [{ runs: [mainRun({ event: "pull_request" })] }, /no trusted run/u],
-    "other branch": [{ runs: [mainRun({ head_branch: "feature" })] }, /no trusted run/u],
-    "other workflow": [{ runs: [mainRun({ path: ".github/workflows/other.yml" })] }, /no trusted run/u],
-    "failed run": [{ runs: [mainRun({ conclusion: "failure" })] }, /no trusted run/u],
-    "no runs": [{ runs: [] }, /no trusted run/u],
+    "pull request run": [{ runs: [mainRun({ event: "pull_request" })] }, /no candidate run/u],
+    "other branch": [{ runs: [mainRun({ head_branch: "feature" })] }, /no candidate run/u],
+    "other workflow": [{ runs: [mainRun({ path: ".github/workflows/other.yml" })] }, /no candidate run/u],
+    "failed run": [{ runs: [mainRun({ conclusion: "failure" })] }, /no candidate run/u],
+    "no runs": [{ runs: [] }, /no candidate run/u],
   };
   for (const [name, [setup, error]] of Object.entries(cases)) {
     const { destination, run } = reuse(setup);
