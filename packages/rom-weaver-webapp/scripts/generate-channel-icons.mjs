@@ -32,6 +32,8 @@ import {
   renderFavicon,
 } from "../src/webapp/brand-mark-assets.mjs";
 import { assertSamePixels, decodeRgba, optimizePng } from "./optimize-png.mjs";
+import { readRouteSocialCards, renderRouteSocialCardHtml } from "./route-social-cards.mjs";
+import { ROUTE_SOCIAL_CARD_SIZE } from "../src/webapp/workflow-seo.mjs";
 import { encodeAvif, encodeWebp } from "./social-preview-encoders.mjs";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -90,6 +92,7 @@ const RENDER_INPUT_PATHS = [
   fileURLToPath(import.meta.url),
   path.join(rootDir, "package-lock.json"),
   path.join(rootDir, "scripts", "optimize-png.mjs"),
+  path.join(rootDir, "scripts", "route-social-cards.mjs"),
   path.join(rootDir, "scripts", "social-preview-encoders.mjs"),
   path.join(rootDir, "src", "webapp", "accent-palette.mjs"),
   path.join(rootDir, "src", "webapp", "brand-mark-assets.mjs"),
@@ -107,6 +110,8 @@ const renderInputsDigest = (browserVersion) => {
   for (const inputPath of RENDER_INPUT_PATHS) {
     hash.update(`${path.relative(rootDir, inputPath)} ${sha256(fs.readFileSync(inputPath))}\n`);
   }
+  // The card titles, not the guides they come from: editing a guide's body MUST NOT re-render the cards.
+  hash.update(JSON.stringify([ROUTE_SOCIAL_CARD_SIZE, readRouteSocialCards()]));
   return hash.digest("hex");
 };
 
@@ -301,6 +306,23 @@ const renderSocialPreviews = async (page, outputDir, emit) => {
   }
 };
 
+const renderRouteSocialCards = async (page, outputDir, emit) => {
+  const accent = ACCENTS.find((entry) => entry.value === DEFAULT_ACCENT);
+  const brandMark = renderBrandMark(readBrandMaster(), { accent, viewBox: BRAND_MARK_TIGHT_VIEWBOX });
+  await page.setViewportSize(ROUTE_SOCIAL_CARD_SIZE);
+  console.log("social");
+  for (const card of readRouteSocialCards()) {
+    await page.setContent(renderRouteSocialCardHtml(card, { accentColor: accent.swatch, brandMark }));
+    await page.locator("img").evaluate((img) => img.decode());
+    const overflows = await page.evaluate(
+      () => document.body.scrollHeight > window.innerHeight || document.body.scrollWidth > window.innerWidth,
+    );
+    if (overflows) throw new Error(`${card.path}: title does not fit its social card: ${card.title}`);
+    // Not optimized: that takes most of the render time to save about 12 KB on an image only crawlers fetch.
+    emit(path.join(outputDir, card.path), await page.screenshot({ type: "png" }));
+  }
+};
+
 const renderLogoVariants = (variantRoot, emit) => {
   const logo = readBrandMaster();
   for (const accent of ACCENTS) {
@@ -350,6 +372,7 @@ const main = async () => {
     const page = await browser.newPage({ deviceScaleFactor: 1 });
     await renderChannelIcons(page, path.join(outputDir, "channel-icons"), emit);
     await renderSocialPreviews(page, outputDir, emit);
+    await renderRouteSocialCards(page, outputDir, emit);
     renderLogoVariants(path.join(outputDir, "logo-variants"), emit);
   } finally {
     await browser.close();

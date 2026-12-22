@@ -359,6 +359,37 @@ const createWebappRootController = (options: ControllerOptions) => {
         validation: emptyValidation(),
       });
     },
+    resetView(view: WebappView) {
+      switch (view) {
+        case "compress":
+          setState({ compressSession: createEmptyCompressSessionState() });
+          break;
+        case "convert":
+          setState({ convertSession: createEmptyConvertSessionState() });
+          break;
+        case "creator":
+          setState({ creatorSession: createEmptyCreatorSessionState() });
+          break;
+        case "patcher":
+        case "weave":
+          setState({ patcherSession: createEmptyPatcherSessionState() });
+          break;
+        case "ppf-undo":
+          setState({ ppfUndoSession: createEmptyPpfUndoSessionState() });
+          break;
+        case "playlist":
+          setState({ playlistSession: createEmptyPlaylistSessionState() });
+          break;
+        case "save-editor":
+          setState({ saveEditorSession: createEmptySaveEditorSessionState() });
+          break;
+        case "trim":
+          setState({ trimSession: createEmptyTrimSessionState() });
+          break;
+        default:
+          break;
+      }
+    },
     restoreDefaults() {
       const draftSettings = getDefaultSettings();
       // Theme and accent apply immediately everywhere else in the dialog, so resetting them does too.
@@ -474,6 +505,15 @@ const createWebappRootController = (options: ControllerOptions) => {
       persistSettings(nextSettings);
       applyCommittedSettings(nextSettings, {
         draftSettings: { ...state.draftSettings, onboardingEnabled: enabled },
+      });
+    },
+    setSupportPromptEnabled(enabled: boolean) {
+      const state = store.getState();
+      if (state.settings.supportPromptEnabled === enabled) return;
+      const nextSettings = { ...copySettings(state.settings), supportPromptEnabled: enabled };
+      persistSettings(nextSettings);
+      applyCommittedSettings(nextSettings, {
+        draftSettings: { ...state.draftSettings, supportPromptEnabled: enabled },
       });
     },
     setDetailedViewEnabled(enabled: boolean) {

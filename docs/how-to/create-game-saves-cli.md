@@ -30,7 +30,17 @@ Inspect the generated file:
 rom-weaver save inspect link.srm
 ```
 
-The file contains one `LINK` slot with three hearts and no acquired equipment. The other two slots are empty. Fresh generation is unavailable for games that have no verified initializer. The other fresh IDs are `super-mario-64-canonical-eeprom-mario-a`, `mario-kart-64`, and `goldeneye-007-canonical-eeprom-file-1`.
+The file contains one `LINK` slot with three hearts and no acquired equipment. The other two slots are empty.
+
+`save list-games` marks seven IDs as `fresh or template`. They cover five games:
+
+- Super Mario World: `super-mario-world` or `super-mario-world-schema`
+- The Legend of Zelda: A Link to the Past: `zelda-a-link-to-the-past` or `zelda-a-link-to-the-past-file-1-schema`
+- Super Mario 64: `super-mario-64-canonical-eeprom-mario-a`
+- Mario Kart 64: `mario-kart-64`
+- GoldenEye 007: `goldeneye-007-canonical-eeprom-file-1`
+
+The two Super Mario World IDs write identical bytes, and so do the two A Link to the Past IDs. They differ in what later edits can change. Use the File 1 ID, the one that ends in `-schema`, to edit only File 1 and its backup and preserve the other files. For A Link to the Past, the File 1 ID takes raw numeric codes and name glyphs instead of named equipment and inventory choices. The [save generation reference](../reference/save-editor.md#save-generation) compares both choices. Every other ID requires a template.
 
 Create a fresh Super Mario World file with its checked initial overworld state:
 

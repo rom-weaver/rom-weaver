@@ -1,5 +1,6 @@
 use std::{
     env, fs,
+    io::Write,
     path::{Path, PathBuf},
     sync::Arc,
     sync::atomic::{AtomicU64, Ordering},
@@ -8,7 +9,7 @@ use std::{
 
 use rom_weaver_core::{
     CancellationToken, NoopProgressSink, OperationContext, OperationReport, PatchApplyRequest,
-    PatchChecksumValidation, PatchCreateRequest, PatchHandler, ThreadBudget,
+    PatchChecksumValidation, PatchCreateRequest, PatchHandler, ProgressSink, ThreadBudget,
 };
 
 static NEXT_TEST_DIR_ID: AtomicU64 = AtomicU64::new(0);
@@ -49,6 +50,20 @@ impl Drop for TestDir {
 
 pub(crate) fn test_context_with_threads(temp: &TestDir, threads: usize) -> OperationContext {
     test_context_with_threads_named(temp, threads, "temp")
+}
+
+/// A context with a private temp root under the system temp dir that reports progress to `sink`.
+pub(crate) fn test_context_with_sink(
+    threads: usize,
+    sink: Arc<dyn ProgressSink>,
+) -> OperationContext {
+    OperationContext::new_with_private_temp_root(
+        ThreadBudget::Fixed(threads),
+        &env::temp_dir(),
+        "rom-weaver-patches-tests-context",
+        sink,
+        CancellationToken::new(),
+    )
 }
 
 /// The normalized `details.patch.endpoints` array of a parse/describe report.
@@ -306,4 +321,89 @@ pub(crate) fn assert_implausible_output_rejected(
         other => panic!("expected the implausible-output validation error, got {other:?}"),
     }
     assert!(!output.exists(), "no output may be left behind");
+}
+
+/// Runs `work` on a helper thread and returns its result. A loop that stops advancing would hang
+/// the whole test run, so a missed 20 s deadline ends the test process. A panic in `work`
+/// is re-raised, so an ordinary assertion failure fails only its own test.
+pub(crate) fn finishes_within_deadline<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> T {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
+        Ok(value) => {
+            worker.join().expect("worker finished after sending");
+            value
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            // Written to the real stderr: libtest captures `eprintln!` and the exit discards it.
+            let _ = writeln!(
+                std::io::stderr(),
+                "test `{}`: work did not finish within 20 seconds",
+                std::thread::current().name().unwrap_or("<unnamed>")
+            );
+            std::process::exit(101)
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => match worker.join() {
+            Err(panic) => std::panic::resume_unwind(panic),
+            Ok(()) => panic!("worker ended without a result"),
+        },
+    }
+}
+
+/// Round-trips a target a few bytes longer than the 4 MiB scan chunk through `create` with one
+/// thread (streaming scan) and with eight (chunked parallel scan), then applies each patch.
+pub(crate) fn assert_streaming_and_parallel_round_trips(
+    handler: &dyn PatchHandler,
+    format: &str,
+    patch_extension: &str,
+) {
+    const CHUNK: usize = 4 * 1024 * 1024;
+    let source = vec![1u8; CHUNK + 16];
+    let mut target = source.clone();
+    for position in [3, CHUNK - 1, CHUNK, CHUNK + 9] {
+        target[position] = 7;
+    }
+    for threads in [1, 8] {
+        let mut case = RoundTripCase::new(&source, &target, format);
+        case.patch_extension = patch_extension;
+        case.create_threads = threads;
+        assert_round_trip(handler, &case);
+    }
+}
+
+/// Calls `create` with 8 threads on an 8-byte original and a target of one 4 MiB scan chunk, then
+/// one byte more, and asserts the scan used 1 thread, then 2.
+pub(crate) fn assert_scan_threads_follow_four_mebibyte_chunks(
+    handler: &dyn PatchHandler,
+    format: &str,
+    patch_extension: &str,
+) {
+    const CHUNK: usize = 4 * 1024 * 1024;
+    let temp = TestDir::new();
+    let original_path = temp.child("plan-original.bin");
+    let modified_path = temp.child("plan-modified.bin");
+    fs::write(&original_path, vec![1u8; 8]).expect("original");
+    for (target_len, expected_threads) in [(CHUNK, 1), (CHUNK + 1, 2)] {
+        fs::write(&modified_path, vec![7u8; target_len]).expect("modified");
+        let report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path.clone(),
+                    modified: modified_path.clone(),
+                    output: temp.child(&format!("plan-{target_len}.{patch_extension}")),
+                    format: format.into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("create");
+        let execution = report.thread_execution.expect("thread execution");
+        assert_eq!(
+            execution.effective_threads, expected_threads,
+            "{target_len}"
+        );
+    }
 }

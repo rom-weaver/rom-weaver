@@ -162,6 +162,28 @@ describe("Find", () => {
     expect(container.querySelector(".find-palette")).toBeNull();
   });
 
+  it("highlights the matched text in a result", () => {
+    const { container, getByRole } = render(withSettings(<Masthead {...props} />));
+    fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
+    fireEvent.change(findInput(container), { target: { value: "crea" } });
+
+    const first = getByRole("listbox", { name: "Find" }).querySelector('[role="option"]');
+    expect(first?.querySelector(".find-label mark.find-match")?.textContent).toBe("Create");
+    expect(first?.querySelector(".find-exact")).toBeNull();
+  });
+
+  it("labels a guide that holds the exact flag and puts it first", async () => {
+    const { container, getByRole } = render(withSettings(<Masthead {...props} />));
+    fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
+    fireEvent.change(findInput(container), { target: { value: "--expect-in" } });
+
+    await vi.waitFor(() => {
+      const first = getByRole("listbox", { name: "Find" }).querySelector('[role="option"]');
+      expect(first?.querySelector(".find-exact")?.textContent).toBe("Exact match");
+      expect(first?.querySelector(".find-excerpt mark.find-match")?.textContent).toBe("--expect-in");
+    });
+  });
+
   it("moves focus to the main landmark after activating a result", async () => {
     const main = document.createElement("main");
     main.id = "main-content";

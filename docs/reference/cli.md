@@ -80,9 +80,9 @@ Every rom-weaver command and global flag, the archive-selection options, the pat
 | `completions` | Print a tab-completion script for your shell. |
 | `man` | Print one generated manpage or install all generated manpages. |
 
-`-h` prints a one-line summary of each option; `--help` prints the full explanation, including the extra detail on flags like `--patch-header`.
+`-h` prints a one-line summary of each option; `--help` prints the full explanation, including the extra detail on flags like `--patch-header`. `patch apply -h` shows its example first. It lists only the common options. `--help` lists every option.
 
-`probe`, `checksum`, `identify`, `extract`, and `ingest` accept one positional `FILE` instead of `-i`/`--input`. Supplying both forms is an error. `compress`, `trim`, and `tools lpl` accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
+`probe`, `checksum`, `identify`, `extract`, `ingest`, `patch apply`, `patch validate`, and `cheat list` accept one positional `FILE` instead of `-i`/`--input`. Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, and `tools lpl` accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
 
 `trim` searches folder inputs recursively; `--no-recursive` limits it to each folder's top level.
 
@@ -191,7 +191,7 @@ Examples are in [Use an archive pipeline](../how-to/work-with-archives.md#use-an
 `probe`, `extract`, `identify`, `checksum`, `trim`, `weave parse`, and the patching commands open archives automatically. Five flags control archive selection:
 
 - `-s`/`--select` picks which file to use, by exact name, folder, or glob. On `patch apply` and `patch validate` it applies to the input and to every `--patch` archive alike.
-- `--patch-select` picks the file inside the `--patch` archive it follows, overriding `--select` for that patch. `patch apply`, `patch validate`, and `tools ppf-undo` accept it (`patch apply` and `patch validate` repeat it once per `--patch`, in order). It is the only way to pick different files from an archive input and an archive patch in one command.
+- `--patch-select` picks the file inside the `--patch` archive it follows, overriding `--select` for that patch. `patch apply`, `patch validate`, and `tools ppf-undo` accept it (`patch apply` and `patch validate` repeat it once per `--patch`, in order). It is the only way to pick different files from an archive input and an archive patch in one command. When a patch archive without its own `--patch-select` lacks the `--select` name, the error suggests `--patch-select` for that patch.
 - `--filter rom` selects ROM candidates; `--filter patch` selects patches. Known extensions determine candidates; stream wrappers use their inferred payload names. The flag accepts repeated or comma-separated values (`--filter rom,patch`).
 - `--no-ignore` also considers the files normally skipped: text documents with extensions such as `.txt`, `.nfo`, and `.markdown`, documentation files such as `README`, `LICENSE`, and `README.md`, images, checksum sidecars, and OS clutter such as `.DS_Store`.
 - `--no-extract` skips all of this and works on the file itself.
@@ -238,8 +238,11 @@ The command uses a matching optional runtime containing headless RetroArch and l
 | `--core ID` | Select an installed core. Without this option, exactly one core must accept the input extension. |
 | `--system-dir DIR` | Copy user-supplied firmware and core assets into the isolated system directory. |
 | `--select NAME` | Select an archive member by exact name, prefix, or glob. |
+| `--msu1 PACK` | Attach an MSU-1 audio pack: a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat for each file. Requires a SNES core. Replaces the automatic pack. |
 
 Archives are extracted completely before input selection. CUE, GDI, and M3U inputs copy relative companion files recursively. Companion references must stay inside the source directory. Staging accepts at most 1,024 companion files and eight reference levels. Disc sheets and playlists have a 1 MiB text limit.
+
+Without `--msu1`, a SNES test attaches the files beside the input that follow its name: `<name>.msu` with its `<name>-N.pcm` tracks, else `<name>.msu1`. Either pack is copied into the isolated workspace under the input's name.
 
 The system directory accepts regular files and directories only. It rejects symbolic links, traversal, more than 4,096 entries, more than 512 MiB, and nesting deeper than 16 directories. The command fails when a selected core's required firmware paths remain missing.
 
@@ -374,11 +377,15 @@ The internal `ingest` command also identifies each ROM asset. It identifies a pa
 
 `checksum` computes CRC32, MD5, and SHA-1 when `--algo` is omitted. Passing `--algo` replaces that default set; repeat the flag or separate values with commas to compute multiple algorithms.
 
-Human checksum output includes the primary digests and each applicable variant digest. `--probe` also reports the detected platform or disc format and ROM header details.
+`checksum` takes one `-i, --input` file, or one or more `FILE` arguments. Several files are hashed in the order given with the same options. Human output prints one block per file, each led by a `File` line naming it, and otherwise matching that file's single-file output. JSON output puts each file's details, plus its `path` and `label`, in `details.files`. The first file that fails stops the run, and the error names that file.
 
-Native `checksum --digest --algo ALGO` prints only the primary checksum in lowercase, followed by one newline. It requires exactly one algorithm. It prints no filename, label, variant checksums, color, or elapsed time. `--quiet` retains the digest; progress and errors use stderr. A failed operation prints no digest. `--digest` conflicts with `--json`, `--jsonl`, and `--dry-run`.
+Human checksum output includes the primary digests and each applicable variant digest. When the hashed bytes come from inside an archive, a `Source` line names the archive and the member, as in `one-rom.zip → game.bin`. With `--no-extract`, the `Source` line names the input alone. `--probe` also reports the detected platform or disc format and ROM header details.
 
-`--start BYTE` and `--length BYTES` hash a byte range. `--no-trim-fix` skips the extra checksums that show how a trimmable ROM hashes trimmed or untrimmed; `identify` accepts it too.
+Native `checksum --digest --algo ALGO` prints only the primary checksum in lowercase, followed by one newline. It requires exactly one algorithm and one input file. It prints no filename, label, variant checksums, color, or elapsed time. `--quiet` retains the digest; progress and errors use stderr. A failed operation prints no digest. `--digest` conflicts with `--json`, `--jsonl`, and `--dry-run`.
+
+`--start BYTE` and `--length BYTES` hash a byte range. Both take a decimal count, or a hexadecimal one with a `0x` prefix, so `--start 0x200` equals `--start 512`. `--no-trim-fix` skips the extra checksums that show how a trimmable ROM hashes trimmed or untrimmed; `identify` accepts it too.
+
+`--expect-in ALGO=HEX` fails unless the hashed bytes have that checksum, using the [expected input checksum syntax](#checksum-flags) of the patch commands. It is repeatable and comma-separable, and accepts checksum tokens only. An expected algorithm missing from `--algo` is computed too. The comparison uses the primary checksum of the hashed bytes, after archive extraction and within any `--start`/`--length` range. A mismatch exits 1 with error code `checksum.expect_in_mismatch` and names the algorithm, the expected value, and the actual value; when a variant digest has the expected value, the message names that variant. A match adds a `Verified` line to human output and `details.verified_checksums` to JSON. Without `--expect-in`, output is unchanged.
 
 `--digest` retains the normal input semantics: archives open automatically, `--no-extract` hashes the archive bytes, and `--start`/`--length` select a byte range. It is not a checksum-file verification mode.
 
@@ -535,7 +542,9 @@ The recipe is [Bake cheat codes into a ROM](../how-to/bake-cheat-codes.md).
 
 ### Validation
 
-`patch validate` parses and checks the patch chain without keeping an output ROM. It can write temporary files while applying patches. It verifies the checksums available in each format; formats without result checks cannot establish that the output matches the author's intent.
+`patch validate` parses and checks the patch chain without keeping an output ROM. It can write temporary files while applying patches. It verifies the checksums available in each format; formats without result checks cannot establish that the output matches the author's intent. When a chain of more than one patch fails, the error names the failing patch and its position. An example is ``patch 2/2 (`followup.bps`): ...``. `patch apply` uses the same form.
+
+With `--dry-run`, `patch validate` validates no patches. It only checks that the ROM and patches can be read. It says that no patches were validated and exits `0`.
 
 - `--expect-in` adds a check on the ROM itself, and accepts a checksum (`ALGO=HEX`), an exact size (`size=N`), or a minimum size (`min-size=N`).
 - `--strip-header` and `--n64-byte-order` put the ROM in the form the patches expect before checking; N64 byte order defaults to matching the patch's source CRC32.

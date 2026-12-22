@@ -77,6 +77,7 @@ const BOOLEAN_SETTINGS_FIELDS = [
   "alphaToolsEnabled",
   "detailedViewEnabled",
   "onboardingEnabled",
+  "supportPromptEnabled",
   "offlineCopyEnabled",
   "emulatorSaveStorageEnabled",
   "keepTestedRomsEnabled",
@@ -397,6 +398,7 @@ const readGroupedStoredSettings = (source: Record<string, unknown>): Record<stri
     emulatorSaveStorageEnabled: commonSettings.emulatorSaveStorageEnabled,
     keepTestedRomsEnabled: commonSettings.keepTestedRomsEnabled,
     onboardingEnabled: commonSettings.onboardingEnabled,
+    supportPromptEnabled: commonSettings.supportPromptEnabled,
     offlineCopyEnabled: commonSettings.offlineCopyEnabled,
     accent: commonSettings.accent,
     byteUnits: commonSettings.byteUnits,
@@ -498,6 +500,9 @@ const restoreStoredApplySettings = (settings: SettingsState, loadedSettings: Rec
 
   const onboardingEnabled = readStoredField(storedBooleanSchema, loadedSettings.onboardingEnabled);
   if (onboardingEnabled !== undefined) settings.onboardingEnabled = onboardingEnabled;
+
+  const supportPromptEnabled = readStoredField(storedBooleanSchema, loadedSettings.supportPromptEnabled);
+  if (supportPromptEnabled !== undefined) settings.supportPromptEnabled = supportPromptEnabled;
 
   const offlineCopyEnabled = readStoredField(storedBooleanSchema, loadedSettings.offlineCopyEnabled);
   if (offlineCopyEnabled !== undefined) settings.offlineCopyEnabled = offlineCopyEnabled;
@@ -644,6 +649,7 @@ const serializeSettingsForStorage = (source?: SettingsState | null): string | nu
       fieldKey === "emulatorSaveStorageEnabled" ||
       fieldKey === "keepTestedRomsEnabled" ||
       fieldKey === "onboardingEnabled" ||
+      fieldKey === "supportPromptEnabled" ||
       fieldKey === "offlineCopyEnabled" ||
       fieldKey === "language" ||
       fieldKey === "byteUnits" ||

@@ -43,9 +43,9 @@ const OFFLINE_PAGES = [
   { expectedView: "ppf-undo", label: "tools legacy directory document", path: "tools/index.html" },
   { expectedView: "test", label: "test directory", path: "test/" },
   { expectedView: "test", label: "test directory document", path: "test/index.html" },
-  { expectedView: "test", label: "test canonical", path: "play-rom" },
-  { expectedView: "test", label: "test canonical directory", path: "play-rom/" },
-  { expectedView: "test", label: "test canonical document", path: "play-rom/index.html" },
+  { expectedView: "test", label: "test canonical", path: "rom-emulator" },
+  { expectedView: "test", label: "test canonical directory", path: "rom-emulator/" },
+  { expectedView: "test", label: "test canonical document", path: "rom-emulator/index.html" },
   { expectedNotFound: true, label: "not found", path: "404.html" },
 ];
 // The worker answers a path the build lacks with the 404 page and a 404 status, not a 200.

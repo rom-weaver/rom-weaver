@@ -35,7 +35,13 @@ impl CliApp {
                 Some(self.plan_read_only_input("probe", OperationFamily::Command, &args.input))
             }
             Commands::Checksum(args) => {
-                Some(self.plan_read_only_input("checksum", OperationFamily::Command, &args.input))
+                // Check every input in order, as the real run reads them.
+                let unreadable = std::iter::once(&args.input)
+                    .chain(&args.more_inputs)
+                    .find_map(|input| {
+                        self.plan_readable_file("checksum", OperationFamily::Command, input)
+                    });
+                Some(unreadable.unwrap_or_else(|| self.read_only_dry_run("checksum")))
             }
             Commands::Cheat(args) => {
                 Some(self.plan_read_only_input("cheat", OperationFamily::Patch, &args.input))
@@ -664,7 +670,24 @@ impl CliApp {
                 return outcome;
             }
         }
-        self.read_only_dry_run(command)
+        // A dry run only checks that the files can be read. Say so outright, so a
+        // script reading exit 0 does not mistake it for a passing validation.
+        trace!(
+            patches = args.patches.len(),
+            "patch validate dry run: inputs readable, no patches validated"
+        );
+        self.plan_report(
+            command,
+            OperationFamily::Command,
+            "dry run: patch-validate only checked that the ROM and patches can be read; no patches were validated",
+            PlanReportOptions {
+                read_only: true,
+                notes: vec![
+                    "no patches were validated; run without --dry-run to validate them".to_string(),
+                ],
+                ..PlanReportOptions::default()
+            },
+        )
     }
 
     /// Plans the readability check for an input that must be a single file, so a

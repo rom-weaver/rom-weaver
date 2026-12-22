@@ -37,6 +37,8 @@ declare module "virtual:rom-weaver-docs" {
 declare module "virtual:rom-weaver-docs-search" {
   /** One searchable block of a guide: the intro (`id: null`) or one `<h2>` section. */
   export type DocSearchEntry = {
+    /** `<h3>`-`<h6>` headings inside the block; `offset` is where each label starts in `text`. */
+    headings?: readonly { id: string; label: string; offset: number }[];
     id: string | null;
     label: string;
     text: string;

@@ -54,6 +54,8 @@ type PatcherOutputState = {
   /** Editable compress panel (codec/level/codec-lists) for the selected format, or null when uncompressed. */
   compress?: CompressPanelModel | null;
   pendingDownloadFileName: string | null;
+  /** The pending output was already saved once, so its button offers to download it again. */
+  pendingDownloadSaved?: boolean;
   sizeSummary: OutputSizeSummaryViewModel;
   disabled: boolean;
   applyButton: OutputApplyButtonState;
@@ -185,4 +187,14 @@ const createEmptyPatcherOutputState = ({
 });
 
 export type { PatcherOutputState, PatchStackItemState, PatchStackState };
-export { createEmptyPatcherOutputState, createOutputSizeSummary };
+/** "from → to" when both sizes are known and differ, else the output size. The ratio trails in parentheses when present. */
+const formatDownloadSizeText = (summary: PatcherOutputState["downloadSummary"]): string | undefined => {
+  const transition =
+    summary?.fromSize && summary.size && summary.fromSize !== summary.size
+      ? `${summary.fromSize} → ${summary.size}`
+      : summary?.size;
+  if (!transition) return undefined;
+  return summary?.ratio ? `${transition} (${summary.ratio})` : transition;
+};
+
+export { createEmptyPatcherOutputState, createOutputSizeSummary, formatDownloadSizeText };

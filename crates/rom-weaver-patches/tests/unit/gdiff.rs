@@ -11,7 +11,10 @@ use super::{
 use crate::shared::threading::parallel_chunked_capability;
 use crate::{
     GDIFF,
-    test_support::{RoundTripCase, TestDir, assert_round_trip, test_context_with_threads},
+    test_support::{
+        RoundTripCase, TestDir, assert_round_trip, finishes_within_deadline,
+        test_context_with_threads,
+    },
 };
 
 enum TestGdiffCommand {
@@ -74,32 +77,36 @@ fn parse_rejects_invalid_magic() {
 
 #[test]
 fn apply_supports_copy_and_data_commands() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source.bin");
-    let patch_path = temp.child("update.gdiff");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source.bin");
+        let patch_path = temp.child("update.gdiff");
+        let output_path = temp.child("output.bin");
 
-    fs::write(&source_path, b"abcdefgh").expect("fixture");
-    let patch = build_test_gdiff_patch(vec![
-        TestGdiffCommand::Copy { offset: 0, len: 2 },
-        TestGdiffCommand::Data(b"XY".to_vec()),
-        TestGdiffCommand::Copy { offset: 4, len: 4 },
-    ]);
-    fs::write(&patch_path, patch).expect("fixture");
+        fs::write(&source_path, b"abcdefgh").expect("fixture");
+        let patch = build_test_gdiff_patch(vec![
+            TestGdiffCommand::Copy { offset: 0, len: 2 },
+            TestGdiffCommand::Data(b"XY".to_vec()),
+            TestGdiffCommand::Copy { offset: 4, len: 4 },
+        ]);
+        fs::write(&patch_path, patch).expect("fixture");
 
-    let handler = GdiffPatchHandler::new(&GDIFF);
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: source_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 2),
-        )
-        .expect("apply");
+        let handler = GdiffPatchHandler::new(&GDIFF);
+        for threads in [1, 2] {
+            handler
+                .apply(
+                    &PatchApplyRequest {
+                        input: source_path.clone(),
+                        patches: vec![patch_path.clone()],
+                        output: output_path.clone(),
+                    },
+                    &test_context_with_threads(&temp, threads),
+                )
+                .expect("apply");
 
-    assert_eq!(fs::read(output_path).expect("output"), b"abXYefgh");
+            assert_eq!(fs::read(&output_path).expect("output"), b"abXYefgh");
+        }
+    });
 }
 
 #[test]
@@ -421,25 +428,27 @@ fn every_copy_opcode_addresses_the_same_source_range() {
 
 #[test]
 fn validate_checks_every_copy_range_without_writing_output() {
-    let temp = TestDir::new();
-    let source_path = temp.child("validate-source.bin");
-    let patch_path = temp.child("validate.gdiff");
-    fs::write(&source_path, b"abcdefgh").expect("fixture");
-    fs::write(&patch_path, patch_with_copy_opcode(249)).expect("fixture");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("validate-source.bin");
+        let patch_path = temp.child("validate.gdiff");
+        fs::write(&source_path, b"abcdefgh").expect("fixture");
+        fs::write(&patch_path, patch_with_copy_opcode(249)).expect("fixture");
 
-    let report = GdiffPatchHandler::new(&GDIFF)
-        .validate(
-            &PatchValidateRequest {
-                input: source_path,
-                patches: vec![patch_path],
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("validate");
-    assert_eq!(
-        report.label,
-        "validated GDIFF patch source with 2 command(s): 1 copy / 1 data; output would be 6 byte(s)"
-    );
+        let report = GdiffPatchHandler::new(&GDIFF)
+            .validate(
+                &PatchValidateRequest {
+                    input: source_path,
+                    patches: vec![patch_path],
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("validate");
+        assert_eq!(
+            report.label,
+            "validated GDIFF patch source with 2 command(s): 1 copy / 1 data; output would be 6 byte(s)"
+        );
+    });
 }
 
 #[test]

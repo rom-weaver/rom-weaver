@@ -12,7 +12,7 @@ import {
   OPENAPI_PATH,
   WEBAPP_URL_SESSION_DOC_PATH,
 } from "../src/webapp/api-catalog.mjs";
-import { isLegalDocRoute, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
+import { DOC_SOURCES, isLegalDocRoute, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
 import { escapeHtml } from "../src/webapp/escape-html.mjs";
 import {
   BUILD_INFO_GLOBAL,
@@ -29,6 +29,7 @@ import {
   LEGACY_WORKFLOW_ROUTES,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
+  WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
   WORKFLOW_SEO_ROUTES,
 } from "../src/webapp/workflow-seo.mjs";
@@ -80,7 +81,7 @@ const checksumHtml = read("file-checksum.html");
 const compressHtml = read("compress-files.html");
 const extractHtml = read("extract-files.html");
 const identifyHtml = read("identify-rom.html");
-const testHtml = read("play-rom.html");
+const testHtml = read("rom-emulator.html");
 const headers = read("_headers");
 const swsConfig = fs.readFileSync(path.join(packageDir, "sws.toml"), "utf8");
 const installScript = read("install.sh");
@@ -188,7 +189,7 @@ for (const route of [
   "compress-files",
   "convert-files",
   "extract-files",
-  "play-rom",
+  "rom-emulator",
   "apply-patches",
   "weave-patches",
   "checksum",
@@ -412,7 +413,11 @@ for (const [legacy, canonical] of [
   ["convert", "convert-files"],
   ["convert-rom", "convert-files"],
   ["extract", "extract-files"],
-  ["test-rom", "play-rom"],
+  ["test-rom", "rom-emulator"],
+  ["play", "rom-emulator"],
+  ["play-rom", "rom-emulator"],
+  ["emulate", "rom-emulator"],
+  ["emulator", "rom-emulator"],
 ]) {
   for (const suffix of ["", "/", ".html", "/index.html", ".md"]) {
     const destination = `/${canonical}${suffix === ".md" ? ".md" : ""}`;
@@ -827,6 +832,28 @@ for (const script of bundledScripts) {
     throw new Error(`${script} bundles the Markdown parser; guides must be rendered at build time`);
 }
 
+// Every indexable page MUST name a preview image that ships, and share none but the home card.
+const socialImages = new Set();
+for (const { slug } of [
+  ...Object.values(WORKFLOW_SEO_ROUTES),
+  ...Object.values(WORKFLOW_ENTRY_ROUTES),
+  WHATS_NEW_ROUTE,
+  ...DOC_SOURCES,
+]) {
+  const html = read(slug ? `${slug}/index.html` : "index.html");
+  const image = /property="og:image" content="https:\/\/rom-weaver\.com\/([^"]+)"/.exec(html)?.[1];
+  if (!(image && fs.existsSync(path.join(distDir, image))))
+    throw new Error(`${slug || "home"} og:image is missing: ${image}`);
+  assertIncludes(
+    html,
+    `name="twitter:image" content="https://rom-weaver.com/${image}"`,
+    `${slug || "home"} twitter:image`,
+  );
+  if (image !== "social-preview.png" && socialImages.has(image))
+    throw new Error(`${slug} shares ${image} with another page`);
+  socialImages.add(image);
+}
+
 for (const [slug, title] of [["whats-new", "What's new | rom-weaver"]]) {
   const html = read(`${slug}/index.html`);
   assertIncludes(html, `<title>${title}`, `${slug} title`);
@@ -853,7 +880,7 @@ for (const [route, panel] of Object.entries({
   "create-m3u-playlist": "panel-playlist",
   "ppf-undo": "panel-ppf-undo",
   "rom-save-editor": "panel-save-editor",
-  "play-rom": "panel-test",
+  "rom-emulator": "panel-test",
   "trim-rom": "panel-trim",
   "whats-new": "panel-whats-new",
   tools: "panel-ppf-undo",
@@ -873,7 +900,11 @@ for (const [legacy, canonical] of Object.entries({
   convert: "convert-files",
   "convert-rom": "convert-files",
   extract: "extract-files",
-  "test-rom": "play-rom",
+  "test-rom": "rom-emulator",
+  play: "rom-emulator",
+  "play-rom": "rom-emulator",
+  emulate: "rom-emulator",
+  emulator: "rom-emulator",
   apply: "apply-rom-patches",
   "apply-patch": "apply-rom-patches",
   bundle: "weave-rom-patches",
@@ -881,7 +912,7 @@ for (const [legacy, canonical] of Object.entries({
   create: "create-rom-patch",
   "create-patch": "create-rom-patch",
   identify: "identify-rom",
-  test: "play-rom",
+  test: "rom-emulator",
   trim: "trim-rom",
   weave: "weave-rom-patches",
 })) {

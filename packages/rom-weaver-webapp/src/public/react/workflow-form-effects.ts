@@ -139,9 +139,13 @@ const useWorkbenchActivity = (workflowId: string, { busy, queued, completed }: W
     if (busy || queued) setWorkbenchActivity(workflowId, { state: "running" });
     else if (completed) setWorkbenchActivity(workflowId, { state: "done" });
     else setWorkbenchActivity(workflowId, { state: "idle" });
-    // Activity persists after unmount; callers MUST settle or clear their slot
-    // before removing a form during a run.
   }, [workflowId, busy, queued, completed]);
+  useEffect(
+    () => () => {
+      setWorkbenchActivity(workflowId, { state: "idle" });
+    },
+    [workflowId],
+  );
 };
 
 /**

@@ -77,7 +77,7 @@ describe("ui catalog", () => {
     }
   });
 
-  it("translates the conversion journey for pt-br and leaves other chrome in English", () => {
+  it("translates the conversion and Apply journeys for pt-br and leaves other chrome in English", () => {
     const en = createLocalizer("en");
     const pt = createLocalizer("pt-br");
     expect(pt.message("ui.compress.run")).toBe("Compactar");
@@ -85,8 +85,9 @@ describe("ui catalog", () => {
     expect(pt.messageCount("ui.extract.downloadFiles", 1)).toBe("Baixar 1 arquivo");
     expect(pt.messageCount("ui.extract.downloadFiles", 3)).toBe("Baixar 3 arquivos como ZIP");
     expect(pt.message("ui.errorRecovery.memory")).toMatch(/^Feche outras abas/);
-    // Outside the conversion journey nothing is translated yet, so it reads as English rather than a raw id.
-    expect(pt.message("ui.step.apply")).toBe(en.message("ui.step.apply"));
+    expect(pt.message("ui.step.apply")).toBe("Aplicar");
+    // Other pages are not translated yet, so they read as English rather than a raw id.
+    expect(pt.message("ui.nav.docs")).toBe(en.message("ui.nav.docs"));
   });
 
   it("translates the chrome for es/de instead of echoing English", () => {

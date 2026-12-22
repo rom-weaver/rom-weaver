@@ -98,3 +98,17 @@ pub struct PackGame {
     pub parent: Option<String>,
     pub components: Vec<PackComponent>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::PackComponent;
+
+    #[test]
+    fn component_without_a_hash_scope_defaults_to_the_full_file() {
+        let component: PackComponent = serde_json::from_str(
+            r#"{"role":"primary_payload","ordinal":0,"size":8,"required":true,"discriminating":false}"#,
+        )
+        .expect("component");
+        assert_eq!(component.hash_scope, "full_file");
+    }
+}

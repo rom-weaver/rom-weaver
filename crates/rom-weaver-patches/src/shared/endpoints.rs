@@ -102,3 +102,53 @@ pub(crate) fn attach_patch_endpoints(
         serde_json::to_value(&variants).expect("endpoint variants serialize"),
     );
 }
+
+#[cfg(test)]
+mod tests {
+    use rom_weaver_core::OperationFamily;
+
+    use super::*;
+
+    #[test]
+    fn variants_with_nothing_on_either_side_leave_the_report_unchanged() {
+        let mut report = OperationReport::succeeded(
+            OperationFamily::Patch,
+            Some("fmt".to_string()),
+            "parse",
+            "parsed",
+            None,
+            None,
+        );
+        attach_patch_endpoints(
+            &mut report,
+            "fmt",
+            vec![PatchEndpointVariant::new(
+                PatchEndpointSide::default(),
+                PatchEndpointSide::default(),
+            )],
+        );
+        assert!(report.details.is_none());
+    }
+
+    #[test]
+    fn a_variant_with_one_populated_side_is_kept() {
+        let mut report = OperationReport::succeeded(
+            OperationFamily::Patch,
+            Some("fmt".to_string()),
+            "parse",
+            "parsed",
+            None,
+            None,
+        );
+        attach_patch_endpoints(
+            &mut report,
+            "fmt",
+            vec![PatchEndpointVariant::new(
+                PatchEndpointSide::default(),
+                PatchEndpointSide::sized(7),
+            )],
+        );
+        let details = report.details.expect("details");
+        assert_eq!(details["patch"]["endpoints"][0]["output"]["size"], 7);
+    }
+}

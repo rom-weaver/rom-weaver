@@ -1132,6 +1132,7 @@ impl CliApp {
         } = options;
         let mut checksum_report = self.run_checksum_inner_for_identify(ChecksumCommand {
             input: input.clone(),
+            more_inputs: Vec::new(),
             algo: vec!["crc32".to_string(), "md5".to_string(), "sha1".to_string()],
             select,
             filter,
@@ -1140,6 +1141,7 @@ impl CliApp {
             no_trim_fix,
             start: None,
             length: None,
+            expect_in: Vec::new(),
             probe: false,
             threads,
         });

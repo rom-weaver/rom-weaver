@@ -7,6 +7,7 @@ import { replaceBetween, replaceMetaContent } from "../../src/webapp/escape-html
 import { ROOT_BASE_TAG } from "../../src/webapp/pwa/document-base.mjs";
 import { DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
 import {
+  createSocialImageMetadata,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
   WHATS_NEW_ROUTE,
@@ -36,6 +37,7 @@ export const createPageRouteHtml = (html, route, channel, channelLabel) => {
     ["property", "og:url", canonicalUrl],
     ["name", "twitter:title", title],
     ["name", "twitter:description", route.description],
+    ...createSocialImageMetadata(route.slug, title),
   ]) {
     routeHtml = replaceMetaContent(routeHtml, attribute, name, content);
   }
@@ -212,7 +214,7 @@ export const WORKFLOW_ROUTE_LASTMOD_SOURCES = Object.freeze({
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
   ],
-  "play-rom": [
+  "rom-emulator": [
     "src/public/react/emulator-test-view.tsx",
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
@@ -325,7 +327,7 @@ const WORKFLOW_MARKDOWN_GUIDES = {
     slug: "docs/trim-roms-browser",
     sections: ["Open Trim", "Save a trimmed copy", "Restore padding"],
   },
-  "play-rom": {
+  "rom-emulator": {
     slug: "docs/play-roms",
     sections: ["Check platform support", "Load a ROM", "Fix a game that does not start"],
   },

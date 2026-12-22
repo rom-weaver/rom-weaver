@@ -106,12 +106,16 @@ vi.mock("workbox-precaching", () => ({
   precacheAndRoute: hoisted.precacheAndRoute,
 }));
 
-vi.mock("../../src/webapp/offline-warmup.ts", () => ({
-  createOfflineWarmup: (config: unknown) => {
-    hoisted.warmup.config = config as WarmupConfig;
-    return hoisted.warmup.instance;
-  },
-}));
+vi.mock("../../src/webapp/offline-warmup.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/webapp/offline-warmup.ts")>();
+  return {
+    ...actual,
+    createOfflineWarmup: (config: unknown) => {
+      hoisted.warmup.config = config as WarmupConfig;
+      return hoisted.warmup.instance;
+    },
+  };
+});
 
 const APP_ORIGIN = "https://app.test";
 const APP_SCOPE = `${APP_ORIGIN}/`;
@@ -120,7 +124,7 @@ const SW_HREF = `${APP_ORIGIN}/rom-weaver-service-worker.js?build=${BUILD_TOKEN}
 const EMULATORJS_VERSION = "4.2.3";
 const PRECACHE_NAME = "precache-rom-weaver";
 const RUNTIME_CACHE_NAME = `precache-rom-weaver-runtime-${BUILD_TOKEN}`;
-const EMULATORJS_CACHE_NAME = `precache-rom-weaver-emulatorjs-${EMULATORJS_VERSION}`;
+const EMULATORJS_CACHE_NAME = "precache-rom-weaver-emulatorjs";
 const IDENTIFY_CACHE_NAME = "precache-rom-weaver-identify-optional";
 const DEFERRED_CACHE_NAME = "precache-rom-weaver-app-deferred";
 const OUTGOING_BUILD_CACHE_NAME = "precache-rom-weaver-outgoing-build";
@@ -337,6 +341,7 @@ const requireRoute = (index: number): CapturedRoute => {
 
 const loadWorker = async (
   options: {
+    emulatorJsFiles?: Record<string, string>;
     hasActiveWorker?: boolean;
     href?: string;
     manifest?: PrecacheManifestEntry[];
@@ -367,6 +372,7 @@ const loadWorker = async (
   vi.stubGlobal("self", scope);
   vi.stubGlobal("caches", cacheStorage);
   vi.stubGlobal("fetch", fetchStub.stub);
+  vi.stubGlobal("__EMULATORJS_FILES__", options.emulatorJsFiles ?? {});
   vi.stubGlobal("__EMULATORJS_VERSION__", EMULATORJS_VERSION);
   // The test build defines the real list as a global, so fail-closed needs an explicit undefined.
   if (options.omitRedirectList) vi.stubGlobal("__REDIRECT_SOURCE_PATHS__", undefined);
@@ -2033,6 +2039,66 @@ describe("EmulatorJS route", () => {
 
     expect(response.status).toBe(404);
     expect(harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.entries.size ?? 0).toBe(0);
+  });
+
+  it("re-fetches a cached EmulatorJS core when its locked SHA-256 changed", async () => {
+    const harness = await loadWorker({
+      emulatorJsFiles: { "cores/snes9x-thread-wasm.data": "new-hash" },
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+        await cache.put(
+          new Request(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`),
+          new Response("old-core", { headers: { "x-rom-weaver-emulatorjs-sha256": "old-hash" }, status: 200 }),
+        );
+      },
+    });
+    harness.fetchStub.handlers.set(
+      `${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`,
+      () => new Response("new-core", { status: 200 }),
+    );
+
+    const response = await routed(
+      harness,
+      harness.emulatorJsRoute,
+      new Request(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`),
+    );
+
+    await expect(response.text()).resolves.toBe("new-core");
+    const stored = await harness.cacheStorage.caches
+      .get(EMULATORJS_CACHE_NAME)
+      ?.match(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`);
+    expect(stored?.headers.get("x-rom-weaver-emulatorjs-sha256")).toBe("new-hash");
+  });
+
+  it("removes only changed or deleted EmulatorJS files on activate and keeps unchanged cores", async () => {
+    const harness = await loadWorker({
+      emulatorJsFiles: {
+        "cores/fceumm-thread-wasm.data": "same-hash",
+        "cores/snes9x-thread-wasm.data": "updated-hash",
+      },
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+        await cache.put(
+          new Request(`${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`),
+          new Response("nes-core", { headers: { "x-rom-weaver-emulatorjs-sha256": "same-hash" }, status: 200 }),
+        );
+        await cache.put(
+          new Request(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`),
+          new Response("old-snes", { headers: { "x-rom-weaver-emulatorjs-sha256": "old-hash" }, status: 200 }),
+        );
+        await cache.put(
+          new Request(`${APP_ORIGIN}/emulatorjs/data/cores/removed-wasm.data`),
+          new Response("removed", { headers: { "x-rom-weaver-emulatorjs-sha256": "gone-hash" }, status: 200 }),
+        );
+      },
+    });
+
+    await dispatch(harness.scope, "activate");
+
+    const cache = harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME);
+    expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`)).toBeDefined();
+    expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`)).toBeUndefined();
+    expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/removed-wasm.data`)).toBeUndefined();
   });
 });
 

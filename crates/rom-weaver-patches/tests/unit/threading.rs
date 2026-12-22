@@ -8,38 +8,41 @@ use rom_weaver_core::{CancellationToken, RomWeaverError, ThreadCapability};
 
 use super::{
     PARALLEL_WRITE_CHUNK_BYTES, PreparedWrite, WholeWriteBatchOptions, apply_batched_whole_writes,
-    apply_batched_writes, parallel_write_batch_bytes,
+    apply_batched_writes, chunk_count_for_len, chunk_count_for_len_checked,
+    parallel_write_batch_bytes,
 };
-use crate::test_support::{TestDir, test_context_with_threads};
+use crate::test_support::{TestDir, finishes_within_deadline, test_context_with_threads};
 
 #[test]
 fn oversized_records_flush_before_the_next_batch_is_prepared() {
-    let temp = TestDir::new();
-    let context = test_context_with_threads(&temp, 2);
-    let (_, pool) = context
-        .build_pool(ThreadCapability::parallel(Some(2)))
-        .expect("pool");
-    let limit = parallel_write_batch_bytes(pool.size());
-    let len = limit * 2 + 17;
-    let output_path = temp.child("bounded.bin");
-    let mut output = fs::File::create(&output_path).expect("output");
-    apply_batched_writes(
-        &mut output,
-        &[len],
-        Some(&pool),
-        |&len| len,
-        |_, range| {
-            assert!(range.len() <= PARALLEL_WRITE_CHUNK_BYTES);
-            let completed = (range.start / limit) * limit;
-            assert!(fs::metadata(&output_path).expect("metadata").len() >= completed as u64);
-            Ok(PreparedWrite {
-                offset: range.start as u64,
-                data: vec![0x5a; range.len()],
-            })
-        },
-    )
-    .expect("bounded apply");
-    assert_eq!(fs::read(output_path).expect("output"), vec![0x5a; len]);
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let context = test_context_with_threads(&temp, 2);
+        let (_, pool) = context
+            .build_pool(ThreadCapability::parallel(Some(2)))
+            .expect("pool");
+        let limit = parallel_write_batch_bytes(pool.size());
+        let len = limit * 2 + 17;
+        let output_path = temp.child("bounded.bin");
+        let mut output = fs::File::create(&output_path).expect("output");
+        apply_batched_writes(
+            &mut output,
+            &[len],
+            Some(&pool),
+            |&len| len,
+            |_, range| {
+                assert!(range.len() <= PARALLEL_WRITE_CHUNK_BYTES);
+                let completed = (range.start / limit) * limit;
+                assert!(fs::metadata(&output_path).expect("metadata").len() >= completed as u64);
+                Ok(PreparedWrite {
+                    offset: range.start as u64,
+                    data: vec![0x5a; range.len()],
+                })
+            },
+        )
+        .expect("bounded apply");
+        assert_eq!(fs::read(output_path).expect("output"), vec![0x5a; len]);
+    });
 }
 
 #[test]
@@ -968,4 +971,92 @@ fn cancellation_during_positioning_is_checked_immediately_before_write() {
     .expect_err("cancel during seek");
     assert!(matches!(error, RomWeaverError::Cancelled));
     assert!(output.bytes.into_inner().is_empty());
+}
+
+#[test]
+fn chunk_counts_round_up_and_treat_empty_input_as_one_chunk() {
+    finishes_within_deadline(|| {
+        for (len, chunk_bytes, expected) in [(0, 4, 1), (1, 4, 1), (4, 4, 1), (5, 4, 2), (10, 4, 3)]
+        {
+            assert_eq!(
+                chunk_count_for_len(len, chunk_bytes),
+                expected,
+                "{len}/{chunk_bytes}"
+            );
+            assert_eq!(
+                chunk_count_for_len_checked(len, chunk_bytes, "overflow").expect("count"),
+                expected,
+                "{len}/{chunk_bytes}"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_lone_whole_write_is_prepared_on_the_calling_thread() {
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 4);
+    let (_, pool) = context
+        .build_pool(ThreadCapability::parallel(Some(4)))
+        .expect("pool");
+    let caller = std::thread::current().id();
+    let mut output = Cursor::new(Vec::new());
+    super::apply_batched_whole_writes(
+        &mut output,
+        &[0u8],
+        WholeWriteBatchOptions {
+            pool: Some(&pool),
+            effective_threads: 4,
+            write_len: |_| 1,
+            memory_len: &|_| 0,
+            fixed_memory_bytes: 0,
+            cancel: &CancellationToken::new(),
+        },
+        |_, _| {
+            if std::thread::current().id() != caller {
+                return Err(RomWeaverError::Validation("prepared off thread".into()));
+            }
+            Ok(PreparedWrite {
+                offset: 0,
+                data: vec![9],
+            })
+        },
+    )
+    .expect("single slot stays serial");
+    assert_eq!(output.into_inner(), [9]);
+}
+
+#[test]
+fn parallel_whole_writes_raise_the_stop_flag_when_they_finish() {
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let context = test_context_with_threads(&temp, 4);
+        let (_, pool) = context
+            .build_pool(ThreadCapability::parallel(Some(4)))
+            .expect("pool");
+        let records = [0u8, 1, 2, 3];
+        let mut output = Cursor::new(Vec::new());
+        let cancel = CancellationToken::new();
+        let pipeline = super::WholeWritePipeline::new(
+            &records,
+            WholeWriteBatchOptions {
+                pool: Some(&pool),
+                effective_threads: 4,
+                write_len: |_| 1,
+                memory_len: &|_| 0,
+                fixed_memory_bytes: 0,
+                cancel: &cancel,
+            },
+            |&index, _| {
+                Ok(PreparedWrite {
+                    offset: u64::from(index),
+                    data: vec![index],
+                })
+            },
+        );
+        assert!(!pipeline.stop.load(Ordering::Relaxed));
+        pipeline.run(&mut output, u64::MAX).expect("parallel run");
+        assert!(pipeline.stop.load(Ordering::Relaxed));
+        assert_eq!(output.into_inner(), [0, 1, 2, 3]);
+    });
 }

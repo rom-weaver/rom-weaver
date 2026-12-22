@@ -9,6 +9,7 @@ Apply a BPS patch to a ROM online with rom-weaver's [Apply](https://rom-weaver.c
 - [Apply the BPS patch](#apply-the-bps-patch)
 - [What a BPS patch checks](#what-a-bps-patch-checks)
 - [If the checks fail](#if-the-checks-fail)
+- [Try it with practice files](#try-it-with-practice-files)
 - [Test the patched ROM](#test-the-patched-rom)
 - [Related](#related)
 
@@ -30,6 +31,22 @@ A ZIP or 7z that holds either file works as it is.
 5. Choose **Apply & download** and save the patched ROM.
 
 The download is named after the ROM and the patch, such as `game [hack].sfc`. Your original ROM stays unchanged. [Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) covers the filename, ZIP or 7z output, and other options.
+
+<figure class="docs-screenshot">
+  <picture data-docs-screenshot-theme="light">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-bps-mobile-light.avif" width="1170" height="872">
+    <source type="image/avif" srcset="../screenshots/patch-bps-desktop-light.avif" width="1770" height="778">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-bps-mobile-light.webp" width="1170" height="872">
+    <img src="../screenshots/patch-bps-desktop-light.webp" alt="Apply patch card for a BPS patch whose checks match the ROM in the light theme" width="1770" height="778">
+  </picture>
+  <picture data-docs-screenshot-theme="dark">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-bps-mobile-dark.avif" width="1170" height="1048">
+    <source type="image/avif" srcset="../screenshots/patch-bps-desktop-dark.avif" width="1770" height="643">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-bps-mobile-dark.webp" width="1170" height="1048">
+    <img src="../screenshots/patch-bps-desktop-dark.webp" alt="Apply patch card for a BPS patch whose checks match the ROM in the dark theme" width="1770" height="643">
+  </picture>
+  <figcaption>A BPS patch with matching checks, ready to apply.</figcaption>
+</figure>
 
 ## What a BPS patch checks
 
@@ -54,6 +71,15 @@ The usual causes are the wrong region or revision, or a copy that is already pat
 **Apply anyway despite patch and ROM check mismatch** skips the check. It does not repair the ROM, so the result may not work.
 
 If the card shows **Patch file is damaged**, download the patch again. Then open the card's **Patch actions** menu and choose **Replace patch**. Apply cannot check the ROM against a damaged patch.
+
+## Try it with practice files
+
+1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.bps](../samples/practice-patches/hello-to-rom.bps), a 34-byte patch.
+2. Add both to [Apply](https://rom-weaver.com/apply-rom-patches).
+3. Read the **Checks** line. It shows a check mark: the patch expects CRC32 `3e30b9b3`, and the ROM has it.
+4. Choose **Apply & download**.
+
+The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is still 24,592 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `888a122bc19f2146fb459420f99166b3649a7029`.
 
 ## Test the patched ROM
 

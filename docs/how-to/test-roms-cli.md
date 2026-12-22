@@ -9,6 +9,7 @@ Native testing supports Linux x86-64 with GNU libc 2.39 or later, macOS on Intel
 
 - [Install the runtime](#install-the-runtime)
 - [Run a smoke test](#run-a-smoke-test)
+- [Attach an MSU-1 audio pack](#attach-an-msu-1-audio-pack)
 
 <!-- END doctoc -->
 
@@ -110,3 +111,23 @@ rom-weaver --json test game.nes --frames 600 --screenshot frame.png
 Use `--dry-run` to show the input, requested runtime directory, and planned screenshot without reading, downloading, writing, or starting the emulator.
 
 See the [`test` and `emulator` reference](../reference/cli.md#native-rom-testing) for every option and result field.
+
+## Attach an MSU-1 audio pack
+
+For a Super Nintendo ROM, the CLI attaches an MSU-1 audio pack that sits beside the ROM under the ROM's name. Beside `Game.sfc`, it looks for `Game.msu` and attaches it with its `Game-N.pcm` tracks. Without `Game.msu`, it attaches `Game.msu1`. Tracks without `Game.msu`, and a pack under another name, are not attached.
+
+Pass `--msu1` to attach a pack under any name. It takes a pack folder, a `.zip` or `.msu1` archive, or the `.msu` and `.pcm` files, one per `--msu1`:
+
+```sh
+rom-weaver test Game.sfc --msu1 "Game MSU-1 pack/" --screenshot frame.png
+```
+
+An explicit pack replaces the pack beside the ROM completely; the two are never mixed. The CLI copies the pack into its private workspace under the ROM's name and leaves your files as they are. `--msu1` with a ROM for another system fails.
+
+The test does not report missing or damaged tracks. Check the pack first with a dry run of `tools msu1`, which lists them and writes nothing:
+
+```sh
+rom-weaver tools msu1 --dry-run -i "Game MSU-1 pack/" --rom Game.sfc
+```
+
+A passing test shows that the game started with the pack attached. The screenshot shows no audio, so it does not show that the tracks play. Listen in an emulator to check playback.

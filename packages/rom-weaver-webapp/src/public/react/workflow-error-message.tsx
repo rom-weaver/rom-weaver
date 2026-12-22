@@ -1,7 +1,25 @@
+import { STORAGE_FULL_MESSAGE_REGEX } from "../../lib/errors.ts";
 import { getDisplayedErrorCode } from "../../presentation/errors.ts";
 import { resolveAssetUrl } from "./asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "./settings-context.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
+
+/** Recovery steps for errors readers paste into Find, in the browser app guide. */
+const FIX_GUIDE_SECTIONS = {
+  archive: "docs/browser-settings#this-archive-is-damaged-or-unsupported",
+  memory: "docs/browser-settings#there-wasnt-enough-memory-to-finish-this",
+  storage: "docs/browser-settings#browser-storage-is-full",
+} as const;
+
+const FixGuideLink = ({ section }: { section: keyof typeof FIX_GUIDE_SECTIONS }) => {
+  const localizer = useUiLocalizer();
+  const assetBaseUrl = useRomWeaverAssetBaseUrl();
+  return (
+    <a href={resolveAssetUrl(assetBaseUrl, FIX_GUIDE_SECTIONS[section])} target="_blank" rel="noreferrer">
+      {localizer.message("ui.errorRecovery.fixGuide")}
+    </a>
+  );
+};
 
 /**
  * Display coded workflow errors with recovery guidance. The workflow code comes from `code`, else from the
@@ -22,10 +40,11 @@ const WorkflowErrorMessage = ({
   const code = getDisplayedErrorCode(message, codeProp);
   const archiveDepth = code === "ARCHIVE_DEPTH_EXCEEDED";
   const memory = code === "OUT_OF_MEMORY";
+  const storageFull = code ? code === "STORAGE_FULL" : STORAGE_FULL_MESSAGE_REGEX.test(message);
   if (code === "ARCHIVE_READ_FAILED") {
     return (
       <>
-        {localizer.message("ui.errorRecovery.archiveRead")}
+        {localizer.message("ui.errorRecovery.archiveRead")} <FixGuideLink section="archive" />
         <details>
           <summary>{localizer.message("ui.errorRecovery.details")}</summary>
           {message}
@@ -44,6 +63,12 @@ const WorkflowErrorMessage = ({
     <>
       {message}
       <StorageFullRecovery code={code} message={message} onRetry={onRetry} />
+      {storageFull ? (
+        <>
+          <br />
+          <FixGuideLink section="storage" />
+        </>
+      ) : null}
       {recovery ? (
         <>
           <br />
@@ -55,6 +80,12 @@ const WorkflowErrorMessage = ({
           >
             {localizer.message(memory ? "ui.errorRecovery.cliGuide" : "ui.errorRecovery.archiveGuide")}
           </a>
+          {memory ? (
+            <>
+              {" "}
+              <FixGuideLink section="memory" />
+            </>
+          ) : null}
         </>
       ) : null}
     </>

@@ -1,5 +1,6 @@
 import { RotateCcw, Save, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type InputHTMLAttributes } from "react";
+import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import {
   clearPendingTestSave,
   listEmulatorSaves,
@@ -33,6 +34,7 @@ import { FileCard } from "../../public/react/components/ds/file-card.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { StepSection } from "../../public/react/components/ds/layout.tsx";
 import { WorkflowOutputStep } from "../../public/react/components/ds/workflow-output-step.tsx";
+import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { getEmulatorJsCore } from "../../public/react/components/emulatorjs.ts";
@@ -474,6 +476,11 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   useEffect(() => {
     onSessionChange(Boolean(source || document || output || Object.keys(values).length));
   }, [document, onSessionChange, output, source, values]);
+  useEffect(() => {
+    const state = busy ? "running" : error ? "failed" : output ? "done" : source || document ? "ready" : "idle";
+    setWorkbenchActivity("save-editor", { state });
+  }, [busy, document, error, output, source]);
+  useEffect(() => () => setWorkbenchActivity("save-editor", { state: "idle" }), []);
   useEffect(
     () => () => {
       requestAbortRef.current?.abort();
@@ -1534,6 +1541,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                     undoAvailable={undoAvailable}
                   />
                 ) : null}
+                <StartOverButton disabled={busy} show={!!output} />
               </>
             }
             title={localizer.message("ui.cheats.write")}

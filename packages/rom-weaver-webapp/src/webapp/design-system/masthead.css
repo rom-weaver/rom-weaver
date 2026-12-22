@@ -808,14 +808,19 @@
   min-block-size: var(--topbar-h);
   padding-block: var(--sp-xs);
 }
-.rw-app .topbar-find {
-  display: flex;
+.rw-app .topbar-find-wrap {
+  position: relative;
   /* The one box that reaches everything spans the bar: it grows into whatever
      the tool cluster leaves, and `min-inline-size: 0` lets it shrink past the
      label's intrinsic width so a narrow bar ellipsizes instead of overflowing. */
   flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.rw-app .topbar-find {
+  display: flex;
   gap: var(--sp-s);
   align-items: center;
+  inline-size: 100%;
   min-inline-size: 0;
   block-size: 32px;
   padding-inline: 10px;

@@ -1746,4 +1746,330 @@ mod tests {
         assert!(detect_strippable_rom_header(&ines, 16, Some(".nes")).is_some());
         assert!(detect_strippable_rom_header(&ines, 15, Some(".nes")).is_none());
     }
+
+    const N64_FIXED_ROM_CRC32: &str = "a7605600";
+
+    fn crc32_hex(bytes: &[u8]) -> String {
+        format!("{:08x}", crc32fast::hash(bytes))
+    }
+
+    fn crc32_only() -> Vec<String> {
+        vec!["crc32".to_string()]
+    }
+
+    fn row_for<'a>(output: &'a VariantOutput, id: &str) -> &'a VariantRow {
+        output
+            .rows
+            .iter()
+            .find(|row| row.id == id)
+            .unwrap_or_else(|| panic!("row {id}"))
+    }
+
+    #[test]
+    fn fix_header_prefix_cap_is_64_mib() {
+        assert_eq!(FIX_HEADER_PREFIX_CAP, 67_108_864);
+    }
+
+    #[test]
+    fn remove_header_row_hashes_exactly_the_payload() {
+        let payload = (0..4096)
+            .map(|index| (index % 251) as u8)
+            .collect::<Vec<_>>();
+        let mut rom = vec![0u8; 512];
+        rom.extend_from_slice(&payload);
+        let mut engine =
+            StreamingVariantChecksums::new(&crc32_only(), rom.len() as u64, Some("a.smc"), 1)
+                .expect("engine");
+        engine.update(&rom).expect("update");
+        let output = engine.finalize().expect("finalize");
+        assert_eq!(
+            row_for(&output, "remove-header").checksums["crc32"],
+            crc32_hex(&payload)
+        );
+        assert_eq!(row_for(&output, "raw").checksums["crc32"], crc32_hex(&rom));
+    }
+
+    fn remove_header_transforms(rom: &[u8], name: &str) -> Value {
+        let mut engine =
+            StreamingVariantChecksums::new(&crc32_only(), rom.len() as u64, Some(name), 1)
+                .expect("engine");
+        engine.update(rom).expect("update");
+        let output = engine.finalize().expect("finalize");
+        row_for(&output, "remove-header").transforms["removeHeader"].clone()
+    }
+
+    #[test]
+    fn remove_header_retention_follows_kind_or_nsrt_metadata() {
+        // A plain SNES copier header is dropped on output.
+        let plain = copier_headered_snes(1024);
+        assert_eq!(
+            remove_header_transforms(&plain, "a.smc")["retainOnOutput"],
+            json!(false)
+        );
+        // An NSRT signature inside the header keeps it.
+        let mut nsrt = copier_headered_snes(1024);
+        nsrt[0x1e8..0x1ec].copy_from_slice(b"NSRT");
+        assert_eq!(
+            remove_header_transforms(&nsrt, "a.smc")["retainOnOutput"],
+            json!(true)
+        );
+        // An iNES header is retained by kind without any NSRT bytes.
+        let mut ines = vec![0u8; 16 + 1024];
+        ines[..4].copy_from_slice(b"NES\x1A");
+        let transforms = remove_header_transforms(&ines, "a.nes");
+        assert_eq!(transforms["retainOnOutput"], json!(true));
+        assert_eq!(transforms["strippedBytes"], json!(16));
+        assert_eq!(transforms["profile"], json!("No-Intro_NES.xml"));
+    }
+
+    #[test]
+    fn plan_is_available_once_the_header_scan_window_is_buffered() {
+        let rom = build_n64_rom();
+        let mut engine =
+            StreamingVariantChecksums::new(&crc32_only(), rom.len() as u64, Some("a.z64"), 1)
+                .expect("engine");
+        engine
+            .update(&rom[..ROM_HEADER_SCAN_BYTES - 1])
+            .expect("update");
+        assert!(engine.take_planned_variants().is_none());
+        engine
+            .update(&rom[ROM_HEADER_SCAN_BYTES - 1..ROM_HEADER_SCAN_BYTES])
+            .expect("update");
+        assert!(engine.take_planned_variants().is_some());
+    }
+
+    #[test]
+    fn n64_fix_header_row_hashes_the_rom_with_repaired_checksums() {
+        let rom = build_n64_rom();
+        let mut engine =
+            StreamingVariantChecksums::new(&crc32_only(), rom.len() as u64, Some("a.z64"), 1)
+                .expect("engine");
+        for chunk in rom.chunks(ROM_HEADER_SCAN_BYTES) {
+            engine.update(chunk).expect("update");
+        }
+        let output = engine.finalize().expect("finalize");
+        let row = row_for(&output, "fix-header");
+        assert_eq!(row.checksums["crc32"], N64_FIXED_ROM_CRC32);
+        assert_eq!(
+            row.transforms["fixChecksum"]["repairedProfiles"],
+            json!(["n64"])
+        );
+        assert_eq!(row_for(&output, "raw").checksums["crc32"], crc32_hex(&rom));
+    }
+
+    fn n64_with_bootcode_trailer(trailer: [u8; 4]) -> Vec<u8> {
+        let mut rom = vec![0u8; 0x101000];
+        rom[..4].copy_from_slice(&N64_BIG_ENDIAN_MAGIC);
+        rom[0x0FFC..0x1000].copy_from_slice(&trailer);
+        rom
+    }
+
+    #[test]
+    fn n64_repair_is_planned_for_cic_6102_and_skipped_for_other_chips() {
+        // Trailer bytes force the bootcode IEEE CRC-32 to 0x90BB6CB5 (6102) or 0x98BC2C86 (6105).
+        let cic_6102 = n64_with_bootcode_trailer([0x89, 0x26, 0x79, 0xfb]);
+        assert_eq!(
+            detect_n64_cic(&cic_6102, N64ByteOrder::BigEndian),
+            Some(N64Cic::Cic6102)
+        );
+        assert!(plan_n64_repair(&cic_6102, cic_6102.len() as u64).is_some());
+
+        let cic_6105 = n64_with_bootcode_trailer([0x8f, 0xe6, 0x5e, 0x21]);
+        assert_eq!(
+            detect_n64_cic(&cic_6105, N64ByteOrder::BigEndian),
+            Some(N64Cic::Cic6105)
+        );
+        assert!(plan_n64_repair(&cic_6105, cic_6105.len() as u64).is_none());
+    }
+
+    fn sega_header() -> Vec<u8> {
+        let mut header = vec![0u8; 0x400];
+        header[0x100..0x104].copy_from_slice(b"SEGA");
+        header
+    }
+
+    #[test]
+    fn genesis_fix_header_warns_only_past_the_prefix_cap() {
+        let plan_at = |total_len: u64| {
+            StreamingVariantChecksums::new(&crc32_only(), total_len, Some("a.md"), 1)
+                .expect("engine")
+                .plan_fix_header(&sega_header())
+                .expect("plan")
+                .expect("sega repair")
+        };
+        let at_cap = plan_at(FIX_HEADER_PREFIX_CAP);
+        assert!(at_cap.deferred);
+        assert!(!at_cap.cap_exceeded);
+        let past_cap = plan_at(FIX_HEADER_PREFIX_CAP + 1);
+        assert!(past_cap.deferred);
+        assert!(past_cap.cap_exceeded);
+    }
+
+    /// A fix-header over `flush_offset` bytes that patches one GBA-style byte.
+    fn gba_fix_header(flush_offset: u64, patch_offset: u64) -> FixHeader {
+        FixHeader {
+            checksum: StreamingChecksum::new(&crc32_only()).expect("checksum"),
+            flush_offset,
+            deferred: false,
+            cap_exceeded: false,
+            flushed: false,
+            prefix: Vec::new(),
+            gba: Some(GbaRepair {
+                offset: patch_offset,
+                corrected: 0xFF,
+            }),
+            sega: None,
+            n64: None,
+        }
+    }
+
+    fn fix_header_crc32(fix: FixHeader) -> String {
+        let FixHeaderOutcome::Row(row) = fix.into_output(1).expect("output") else {
+            panic!("expected an inline row");
+        };
+        row.checksums["crc32"].clone()
+    }
+
+    #[test]
+    fn fix_header_patches_a_byte_after_the_first_buffered_chunk() {
+        let mut fix = gba_fix_header(8, 6);
+        fix.feed(0, &[1, 2, 3, 4]).expect("feed");
+        fix.feed(4, &[5, 6, 7, 8]).expect("feed");
+        assert_eq!(
+            fix_header_crc32(fix),
+            crc32_hex(&[1, 2, 3, 4, 5, 6, 0xFF, 8])
+        );
+    }
+
+    #[test]
+    fn fix_header_splits_a_chunk_that_crosses_the_flush_offset() {
+        let mut fix = gba_fix_header(6, 5);
+        fix.feed(0, &[1, 2, 3, 4]).expect("feed");
+        fix.feed(4, &[5, 6, 7, 8]).expect("feed");
+        assert_eq!(
+            fix_header_crc32(fix),
+            crc32_hex(&[1, 2, 3, 4, 5, 0xFF, 7, 8])
+        );
+    }
+
+    #[test]
+    fn fix_header_flushes_a_stream_that_ends_before_the_flush_offset() {
+        let mut fix = gba_fix_header(8, 2);
+        fix.feed(0, &[1, 2, 3, 4]).expect("feed");
+        assert_eq!(fix_header_crc32(fix), crc32_hex(&[1, 2, 0xFF, 4]));
+    }
+
+    fn n64_fix_header(old_crc1: u32, old_crc2: u32) -> FixHeader {
+        let mut accumulator = N64Accumulator::new(N64ByteOrder::BigEndian, 0, 12);
+        let mut words = Vec::new();
+        for word in [0xFFFF_FFF0u32, 0x1234_5678, 0x8000_0001] {
+            words.extend_from_slice(&word.to_be_bytes());
+        }
+        accumulator.feed(0, &words);
+        FixHeader {
+            checksum: None,
+            flush_offset: 12,
+            deferred: false,
+            cap_exceeded: false,
+            flushed: false,
+            prefix: Vec::new(),
+            gba: None,
+            sega: None,
+            n64: Some(N64Repair {
+                crc1_offset: 0x10,
+                crc2_offset: 0x14,
+                old_crc1,
+                old_crc2,
+                accumulator,
+            }),
+        }
+    }
+
+    #[test]
+    fn n64_patches_only_the_crc_words_that_differ() {
+        // The accumulated pair is (0xe7350dce, 0xa4f61f04).
+        let only_second = n64_fix_header(0xe735_0dce, 0).resolve_patches();
+        assert_eq!(
+            only_second,
+            BTreeMap::from([(0x14, vec![0xa4, 0xf6, 0x1f, 0x04])])
+        );
+        let only_first = n64_fix_header(0, 0xa4f6_1f04).resolve_patches();
+        assert_eq!(
+            only_first,
+            BTreeMap::from([(0x10, vec![0xe7, 0x35, 0x0d, 0xce])])
+        );
+        assert!(
+            n64_fix_header(0xe735_0dce, 0xa4f6_1f04)
+                .resolve_patches()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn repaired_profiles_list_every_repair_that_produced_a_patch() {
+        let fix = n64_fix_header(0, 0);
+        let patches = fix.resolve_patches();
+        assert_eq!(fix.repaired_profiles(&patches), ["n64"]);
+
+        let mut gba = gba_fix_header(8, 6);
+        gba.n64 = fix.n64;
+        let patches = gba.resolve_patches();
+        assert_eq!(gba.repaired_profiles(&patches), ["gba", "n64"]);
+    }
+
+    #[test]
+    fn n64_accumulator_only_consumes_bytes_inside_its_window() {
+        let mut acc = N64Accumulator::new(N64ByteOrder::BigEndian, 4, 16);
+        let mut bytes = vec![0xAA; 4];
+        for word in [0xFFFF_FFF0u32, 0x1234_5678, 0x8000_0001] {
+            bytes.extend_from_slice(&word.to_be_bytes());
+        }
+        bytes.extend_from_slice(&[0xBB; 4]);
+        acc.feed(0, &bytes);
+        assert_eq!(acc.crc_pair(), (0xe735_0dce, 0xa4f6_1f04));
+    }
+
+    #[test]
+    fn n64_accumulator_tracks_carries_and_equal_comparisons() {
+        // Values from an independent n64crc round-function model.
+        let mut zero_word = N64Accumulator::new(N64ByteOrder::BigEndian, 0, 4);
+        zero_word.feed(0, &[0, 0, 0, 0]);
+        assert_eq!(zero_word.crc_pair(), (0xf8ca_4ddc, 0xf194_9bb8));
+
+        let mut seed_word = N64Accumulator::new(N64ByteOrder::BigEndian, 0, 4);
+        seed_word.feed(0, &0xF8CA_4DDCu32.to_be_bytes());
+        assert_eq!(seed_word.crc_pair(), (0x095e_d665, 0x10a5_6440));
+    }
+
+    #[test]
+    fn overlay_skips_patches_that_end_before_a_later_chunk() {
+        let mut payload = (0..(1024 * 1024 + 16))
+            .map(|index| (index % 251) as u8)
+            .collect::<Vec<_>>();
+        let patch = (1u8..=10).collect::<Vec<_>>();
+        let patches = BTreeMap::from([(600_000u64, patch.clone())]);
+        let overlaid = overlay_checksums(
+            &mut Cursor::new(payload.clone()),
+            &crc32_only(),
+            &patches,
+            1,
+        )
+        .expect("overlay");
+        payload[600_000..600_010].copy_from_slice(&patch);
+        assert_eq!(overlaid["crc32"], crc32_hex(&payload));
+    }
+
+    #[test]
+    fn hash_thread_budget_is_split_across_every_active_variant() {
+        // Raw, the inline fix-header, and three byte orders share the budget: 20 / 5 = 4 workers.
+        let rom = build_n64_rom();
+        let algorithms = ["crc32", "md5", "sha1", "sha256", "blake3"].map(String::from);
+        let mut engine =
+            StreamingVariantChecksums::new(&algorithms, rom.len() as u64, Some("a.z64"), 20)
+                .expect("engine");
+        engine.update(&rom).expect("update");
+        let output = engine.finalize().expect("finalize");
+        assert!(output.raw_timing.threaded);
+        assert_eq!(output.raw_timing.workers, 4);
+    }
 }

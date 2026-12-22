@@ -148,6 +148,7 @@ const useLocalApplyPatchFormSession = ({
     setPatchProgressByKey,
     setPatchStaging,
     setPendingDownloadFileName,
+    setPendingDownloadSaved,
     setProgress,
     setRomInputs,
   } = session;
@@ -168,14 +169,23 @@ const useLocalApplyPatchFormSession = ({
     patchProgressByKey,
     patchStaging,
     pendingDownloadFileName,
+    pendingDownloadSaved,
     progress,
     romInputs,
   } = localState;
   const [applyQueued, setApplyQueued] = useState(false);
   const [patchValidationPending, setPatchValidationPending] = useState(false);
   const [patchChangePending, setPatchChangePending] = useState(false);
-  const { disposeActiveCleanup: disposeActiveOutputCleanup, rememberActiveCleanup: rememberActiveOutputCleanup } =
+  const ownsApplyOutputRef = useRef(false);
+  const { disposeActiveCleanup: disposeActiveOutputCleanup, rememberActiveCleanup: rawRememberActiveOutputCleanup } =
     useDisposableCleanup();
+  const rememberActiveOutputCleanup = useCallback(
+    (cleanup: (() => void | Promise<void>) | null | undefined) => {
+      ownsApplyOutputRef.current = Boolean(cleanup);
+      rawRememberActiveOutputCleanup(cleanup);
+    },
+    [rawRememberActiveOutputCleanup],
+  );
   const { abortActiveOperation, activeAbortControllerRef, rememberAbortController } = useActiveAbortController();
   const pendingDownloadFileNameRef = useRef<string | null>(null);
   const pendingDownloadResultRef = useRef<ApplyWorkflowResult | null>(null);
@@ -304,7 +314,8 @@ const useLocalApplyPatchFormSession = ({
     pendingDownloadFileNameRef.current = null;
     pendingDownloadResultRef.current = null;
     setPendingDownloadFileName(null);
-  }, [setPendingDownloadFileName]);
+    setPendingDownloadSaved(false);
+  }, [setPendingDownloadFileName, setPendingDownloadSaved]);
   const resetCompletedOutputState = useCallback(() => {
     setCompletedApplyTimeMs(null);
     setCompletedCompressionTimeMs(null);
@@ -456,7 +467,10 @@ const useLocalApplyPatchFormSession = ({
   const disposeActiveOutput = useCallback(() => {
     clearPendingDownload();
     disposeActiveOutputCleanup();
-    clearApplyEntries();
+    if (ownsApplyOutputRef.current) {
+      ownsApplyOutputRef.current = false;
+      clearApplyEntries();
+    }
   }, [clearPendingDownload, disposeActiveOutputCleanup]);
 
   const clearActiveApplyProgress = useCallback(() => {
@@ -614,6 +628,7 @@ const useLocalApplyPatchFormSession = ({
         outputNameEdited,
         outputOptions,
         pendingDownloadFileName,
+        pendingDownloadSaved,
         progress,
         selectedOutputOptionLabel,
         totalTimingText,
@@ -640,6 +655,7 @@ const useLocalApplyPatchFormSession = ({
       formatPending,
       hasPendingDownload,
       pendingDownloadFileName,
+      pendingDownloadSaved,
       outputOptions,
       outputName,
       outputNameEdited,
@@ -1321,6 +1337,15 @@ const useLocalApplyPatchFormSession = ({
     }),
     [patchStackActions, localStackStoreController],
   );
+  // Every save of the pending output - the automatic one after Apply and each later tap - marks it
+  // saved, so the button can say "Download again" instead of looking like the first download.
+  const downloadOutputAndMarkSaved = useCallback<typeof downloadOutput>(
+    async (result, fileName, options) => {
+      await downloadOutput(result, fileName, options);
+      if (pendingDownloadResultRef.current === result) setPendingDownloadSaved(true);
+    },
+    [downloadOutput, setPendingDownloadSaved],
+  );
   const applyDownloadOrchestration = useApplyDownloadOrchestration({
     lifecycle: {
       cancelActiveOperation,
@@ -1367,7 +1392,7 @@ const useLocalApplyPatchFormSession = ({
       resolvedThreads,
     },
     session,
-    workflow: { applyPatches, downloadOutput, onApplyComplete, onError, onProgress },
+    workflow: { applyPatches, downloadOutput: downloadOutputAndMarkSaved, onApplyComplete, onError, onProgress },
   });
   const localOutputController = useMemo(
     () => ({

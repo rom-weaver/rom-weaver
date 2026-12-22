@@ -678,20 +678,30 @@ const Masthead = ({
           that change this browser rather than the app. No destinations, so
           nothing in the app is listed in two navigations. */}
         <div className="topbar">
-          <button
-            aria-controls="find-palette"
-            aria-expanded={findOpen}
-            aria-haspopup="dialog"
-            aria-keyshortcuts="/ Control+K Meta+K"
-            className="topbar-find"
-            onClick={() => setFindOpen((open) => !open)}
-            ref={findTriggerRef}
-            type="button"
-          >
-            <Search aria-hidden="true" />
-            <span className="topbar-find-text">{localizer.message("ui.find.placeholder")}</span>
-            <kbd>{FIND_SHORTCUT_HINT}</kbd>
-          </button>
+          <div className="topbar-find-wrap">
+            <button
+              aria-controls="find-palette"
+              aria-expanded={findOpen}
+              aria-haspopup="dialog"
+              aria-keyshortcuts="/ Control+K Meta+K"
+              className="topbar-find"
+              onClick={() => setFindOpen((open) => !open)}
+              ref={findTriggerRef}
+              type="button"
+            >
+              <Search aria-hidden="true" />
+              <span className="topbar-find-text">{localizer.message("ui.find.placeholder")}</span>
+              <kbd>{FIND_SHORTCUT_HINT}</kbd>
+            </button>
+            <FindPalette
+              localizer={localizer}
+              onAction={onFindAction}
+              onClose={closeFind}
+              open={findOpen}
+              sources={findSources}
+              triggerRef={findTriggerRef}
+            />
+          </div>
           <div className="topbar-tools">
             {projectTiles}
             <span aria-hidden="true" className="tool-separator" />
@@ -701,14 +711,6 @@ const Masthead = ({
           </div>
         </div>
       </header>
-      <FindPalette
-        localizer={localizer}
-        onAction={onFindAction}
-        onClose={closeFind}
-        open={findOpen}
-        sources={findSources}
-        triggerRef={findTriggerRef}
-      />
       {previewPhoneOverlay ? (
         <span className="phone-overlay-runtime" data-sw={runtimeState} hidden={menuOpen || findOpen}>
           <StatusChip

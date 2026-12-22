@@ -95,6 +95,134 @@ html:has(.rw-modal) {
 .rw-modal.select-modal .modal-body {
   padding-block-start: var(--sp-s);
 }
+/* Drop route dialog: roomy choice cards with a sans label and a chevron. */
+.rw-modal.route-modal .rw-modal-card {
+  width: min(480px, 100%);
+}
+.rw-modal.route-modal .modal-body {
+  padding-block-end: var(--sp-xl);
+}
+.rw-modal.route-modal .picklist {
+  gap: var(--sp-m);
+  margin-block-start: var(--sp-xs);
+}
+.rw-modal.route-modal .pick-row {
+  align-items: center;
+  min-block-size: 64px;
+  padding: var(--sp-m) var(--sp-l);
+  padding-inline-end: calc(var(--sp-l) + 24px);
+  border-radius: var(--r-l);
+}
+.rw-modal.route-modal .pick-row::after {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--sp-l);
+  width: 8px;
+  height: 8px;
+  content: "";
+  border: solid var(--ink-3);
+  border-width: 2px 2px 0 0;
+  transform: translateY(-50%) rotate(45deg);
+  transition:
+    border-color 0.15s,
+    translate 0.15s var(--ease);
+}
+.rw-modal.route-modal .pick-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--thread-text);
+  background: color-mix(in oklab, var(--thread) 16%, var(--plate));
+  border-radius: var(--r-m);
+}
+.rw-modal.route-modal .pick-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.rw-modal.route-modal .pick-row .pick-name {
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.rw-modal.route-modal .pick-row .pick-note {
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+@media (hover: hover) {
+  .rw-modal.route-modal .pick-row:hover {
+    background: color-mix(in oklab, var(--thread) 8%, var(--plate-2));
+    border-color: var(--thread);
+  }
+  .rw-modal.route-modal .pick-row:hover::after {
+    border-color: var(--thread-text);
+    translate: 3px 0;
+  }
+}
+.rw-modal.route-modal .pick-row:active {
+  background: color-mix(in oklab, var(--thread) 8%, var(--plate-2));
+  border-color: var(--thread);
+}
+.rw-modal.route-modal .pick-row:active::after {
+  border-color: var(--thread-text);
+}
+.rw-modal.route-modal .pick-row:focus-visible {
+  outline: 2px solid var(--thread-text);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rw-modal.route-modal .pick-row::after {
+    transition: none;
+  }
+}
+/* Phones: the dialog title and each row's name stay on one line, so the type, icon, and padding
+   shrink to fit instead of truncating. A subtitle or note too long for the row wraps, so no text
+   is lost. */
+@media (max-width: 599px) {
+  .rw-modal.route-modal .modal-title,
+  .rw-modal.route-modal .pick-name {
+    white-space: nowrap;
+  }
+  .rw-modal.route-modal .modal-title {
+    font-size: 0.8rem;
+  }
+  .rw-modal.route-modal .modal-sub,
+  .rw-modal.route-modal .pick-note {
+    font-size: 0.74rem;
+  }
+  .rw-modal.route-modal .pick-row {
+    gap: var(--sp-s);
+    padding: var(--sp-s) var(--sp-m);
+    padding-inline-end: calc(var(--sp-m) + 16px);
+  }
+  .rw-modal.route-modal .pick-row::after {
+    inset-inline-end: var(--sp-m);
+    width: 6px;
+    height: 6px;
+  }
+  .rw-modal.route-modal .pick-row .pick-name {
+    font-size: 0.92rem;
+  }
+  .rw-modal.route-modal .pick-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .rw-modal.route-modal .pick-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+  .rw-modal.route-modal .pick-meta {
+    flex-wrap: nowrap;
+  }
+}
+/* Below about 375px the title no longer fits beside the close button, so it wraps. */
+@media (max-width: 374px) {
+  .rw-modal.route-modal .modal-title {
+    white-space: normal;
+  }
+}
 /* Support: large link rows, the first in the thread colour. */
 .rw-modal.support-modal .rw-modal-card {
   width: min(460px, 100%);
@@ -619,6 +747,29 @@ html:has(.rw-modal) {
   height: var(--ctrl-h);
   min-height: 0;
   padding: 2px;
+}
+/* A finger gets a 44px square on each patch card's position and menu buttons
+   without growing the 24px chrome. Each halo is centred on its button, and the gap
+   between the two buttons widens until the halos meet, so a tap near the middle
+   lands on exactly one of them and dragging the position button never opens the
+   menu. The halo belongs to the button, so it carries the drag as well. */
+@media (pointer: coarse) {
+  .rw-app #rom-weaver-list-patch-stack > .card.patch .card-btns {
+    --patch-btn-gap: max(var(--sp-s), calc(44px - var(--ctrl-h)));
+    gap: var(--patch-btn-gap);
+  }
+  .rw-app #rom-weaver-list-patch-stack > .card.patch :is(.phandle, .patch-menu-btn) {
+    position: relative;
+  }
+  .rw-app #rom-weaver-list-patch-stack > .card.patch :is(.phandle, .patch-menu-btn)::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    content: "";
+    translate: -50% -50%;
+  }
 }
 /* Pair patch cards on wide screens while keeping workflow stages linear. */
 @media (min-width: 1100px) {

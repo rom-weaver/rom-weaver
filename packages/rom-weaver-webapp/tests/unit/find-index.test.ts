@@ -46,6 +46,17 @@ const GUIDES = [
   },
 ];
 
+const FLAG_GUIDE = {
+  description: "Check the ROM before patching",
+  label: "Apply patches from the CLI",
+  searchEntries: [
+    { id: "verify", label: "Verify the ROM", text: "Pass --expect-in to check the ROM before patching." },
+  ],
+  sections: [],
+  slug: "docs/apply-patches-from-the-cli",
+  title: "Apply patches from the CLI",
+};
+
 const sources = {
   supportHref: "/docs/support",
   githubHref: "https://example.com/repo",
@@ -161,6 +172,15 @@ describe("searchFind", () => {
     const index = createFindIndex({ ...sources, baseHref: "https://example.com/rom-weaver/" }, GUIDES);
     const guide = searchFind(index, "mismatch").find((result) => result.entry.kind === "guide");
     expect(guide?.entry.href).toBe("/rom-weaver/docs/fix-checksum-errors?highlight=mismatch");
+  });
+
+  it("puts a guide holding the exact flag above a tool that only shares its words", () => {
+    const checksumTab = { href: "checksum", icon: null, id: "checksum", label: "Checksum" };
+    const index = createFindIndex({ ...sources, tabs: [...TABS, checksumTab] }, [...GUIDES, FLAG_GUIDE]);
+    const [first, ...rest] = searchFind(index, "--expect-in");
+    expect(first).toMatchObject({ exact: true, entry: { kind: "guide", label: "Verify the ROM" } });
+    expect(rest.some((result) => result.entry.kind === "tool" && !result.exact)).toBe(true);
+    expect(searchFind(index, "checksum")[0]?.entry.kind).toBe("tool");
   });
 
   it("links a guide hit to the guide with the query highlighted", () => {

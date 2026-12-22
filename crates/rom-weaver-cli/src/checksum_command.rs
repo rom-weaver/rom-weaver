@@ -1,22 +1,49 @@
 use super::checksum_streaming::ChecksumStreamOptions;
 use super::*;
 
+/// `checksum --expect-in` found a different checksum. No webapp branch reads it,
+/// so it stays local.
+const CHECKSUM_EXPECT_IN_MISMATCH: &str = "checksum.expect_in_mismatch";
+
 impl CliApp {
-    pub(super) fn run_checksum(&self, mut args: ChecksumCommand) -> AppRunOutcome {
+    pub(super) fn run_checksum(&self, args: ChecksumCommand) -> AppRunOutcome {
+        let report = if args.more_inputs.is_empty() {
+            self.checksum_file_report(args)
+        } else {
+            self.checksum_files_report(args)
+        };
+        self.finish("checksum", report)
+    }
+
+    /// The finished report for one input: hash it, then apply the `--probe` and
+    /// `--expect-in` gates.
+    fn checksum_file_report(&self, mut args: ChecksumCommand) -> OperationReport {
+        let expected = match parse_expect_tokens(&args.expect_in, "--expect-in", false) {
+            Ok(spec) => spec.checksums,
+            Err(error) => return self.checksum_error_report("validate", error, None),
+        };
+        // Every expected algorithm MUST be computed so it can be compared.
+        for algorithm in expected.keys() {
+            if !args
+                .algo
+                .iter()
+                .any(|requested| requested.eq_ignore_ascii_case(algorithm))
+            {
+                trace!(%algorithm, "adding --expect-in algorithm to the computed set");
+                args.algo.push(algorithm.clone());
+            }
+        }
         let _stdin_guard = match crate::stdin_input::spool_stdin_if_dash(&mut args.input) {
             Ok(guard) => guard,
             Err(error) => {
-                return self.finish(
-                    "checksum",
-                    OperationReport::failed(
-                        OperationFamily::Checksum,
-                        Some(self.checksum.name().to_string()),
-                        "read",
-                        format!("failed to read stdin input: {error}"),
-                        None,
-                    )
-                    .with_error(&error),
-                );
+                return OperationReport::failed(
+                    OperationFamily::Checksum,
+                    Some(self.checksum.name().to_string()),
+                    "read",
+                    format!("failed to read stdin input: {error}"),
+                    None,
+                )
+                .with_error(&error);
             }
         };
         let probe = args.probe;
@@ -25,7 +52,154 @@ impl CliApp {
         if probe {
             report = Self::apply_checksum_probe_gate(report);
         }
-        self.finish("checksum", report)
+        Self::apply_checksum_expectations(report, &expected)
+    }
+
+    /// `checksum FILE FILE...`: hashes each file in input order with the same options and
+    /// reports them together under `details.files`, each entry carrying the single-file
+    /// details plus its `path` and `label`. The first file that fails fails the run, and
+    /// its message names that file.
+    fn checksum_files_report(&self, args: ChecksumCommand) -> OperationReport {
+        let inputs: Vec<PathBuf> = std::iter::once(args.input.clone())
+            .chain(args.more_inputs.iter().cloned())
+            .collect();
+        trace!(input_count = inputs.len(), "starting multi-file checksum");
+        let mut files = Vec::with_capacity(inputs.len());
+        let mut warnings = Vec::new();
+        let mut thread_execution = None;
+        for path in &inputs {
+            let file_args = ChecksumCommand {
+                input: path.clone(),
+                more_inputs: Vec::new(),
+                ..args.clone()
+            };
+            let mut report = self.checksum_file_report(file_args);
+            if report.status != OperationStatus::Succeeded {
+                debug!(path = %path.display(), "multi-file checksum stopped at a failed file");
+                report.label = format!("{}: {}", path.display(), report.label);
+                return report;
+            }
+            let mut details = operation_report_details(&mut report);
+            if let Some(file_warnings) = details.get("warnings").and_then(Value::as_array) {
+                warnings.extend(
+                    file_warnings
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(|warning| json!(format!("{}: {warning}", path.display()))),
+                );
+            }
+            details.insert("path".to_string(), json!(path.to_string_lossy()));
+            details.insert("label".to_string(), json!(report.label));
+            files.push(Value::Object(details));
+            thread_execution = report.thread_execution;
+        }
+        let mut report = OperationReport::succeeded(
+            OperationFamily::Checksum,
+            Some(self.checksum.name().to_string()),
+            "checksum",
+            format!("checksummed {} files", files.len()),
+            Some(100.0),
+            thread_execution,
+        );
+        let mut details = Map::new();
+        details.insert("files".to_string(), Value::Array(files));
+        if !warnings.is_empty() {
+            details.insert("warnings".to_string(), Value::Array(warnings));
+        }
+        report.details = Some(Value::Object(details));
+        report
+    }
+
+    /// `--expect-in`: fails a succeeded report whose primary checksum differs from an
+    /// expected value, naming both; records the verified values otherwise.
+    fn apply_checksum_expectations(
+        mut report: OperationReport,
+        expected: &BTreeMap<String, String>,
+    ) -> OperationReport {
+        if expected.is_empty() || report.status != OperationStatus::Succeeded {
+            return report;
+        }
+        let details = report.details.as_ref().and_then(Value::as_object);
+        let actual = details
+            .and_then(|map| map.get("checksums"))
+            .and_then(Value::as_object);
+        for (algorithm, expected_value) in expected {
+            let Some(actual_value) = actual
+                .and_then(|checksums| checksums.get(algorithm))
+                .and_then(Value::as_str)
+                .map(str::to_ascii_lowercase)
+            else {
+                return OperationReport::failed(
+                    report.family,
+                    report.format,
+                    "verify",
+                    format!("--expect-in names `{algorithm}`, but it was not computed"),
+                    report.thread_execution,
+                );
+            };
+            if &actual_value == expected_value {
+                continue;
+            }
+            debug!(%algorithm, %expected_value, %actual_value, "checksum --expect-in mismatch");
+            let mut message = format!(
+                "checksum mismatch for {algorithm}; expected {expected_value}, actual {actual_value}"
+            );
+            if let Some(variant) = details
+                .and_then(|map| Self::matching_checksum_variant(map, algorithm, expected_value))
+            {
+                message.push_str(&format!(
+                    "; the {variant} variant has the expected checksum"
+                ));
+            }
+            // The message already names the algorithm and both values.
+            let error = RomWeaverError::coded(CHECKSUM_EXPECT_IN_MISMATCH, message);
+            return OperationReport::failed_with_error(
+                report.family,
+                report.format,
+                "verify",
+                error,
+                report.thread_execution,
+            );
+        }
+        let rendered = expected
+            .iter()
+            .map(|(algorithm, value)| format!("{algorithm}={value}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        report
+            .label
+            .push_str(&format!("; expected checksum(s) verified ({rendered})"));
+        let mut details = operation_report_details(&mut report);
+        details.insert("verified_checksums".to_string(), json!(expected));
+        report.details = Some(Value::Object(details));
+        report
+    }
+
+    /// The label of a non-raw checksum variant whose `algorithm` digest is `expected`.
+    fn matching_checksum_variant(
+        details: &Map<String, Value>,
+        algorithm: &str,
+        expected: &str,
+    ) -> Option<String> {
+        details
+            .get("checksum_variants")?
+            .as_array()?
+            .iter()
+            .filter(|variant| variant.get("id").and_then(Value::as_str) != Some("raw"))
+            .find(|variant| {
+                variant
+                    .get("checksums")
+                    .and_then(|checksums| checksums.get(algorithm))
+                    .and_then(Value::as_str)
+                    .is_some_and(|digest| digest.eq_ignore_ascii_case(expected))
+            })
+            .and_then(|variant| {
+                variant
+                    .get("label")
+                    .or_else(|| variant.get("id"))
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
     }
 
     /// Compute the checksum report (every path returns the report instead of finishing,
@@ -63,6 +237,8 @@ impl CliApp {
         );
         let ChecksumCommand {
             input: source,
+            // `run_checksum` hashes each extra input in its own inner run.
+            more_inputs: _,
             algo,
             select,
             filter: _,
@@ -73,6 +249,7 @@ impl CliApp {
             length,
             // Consumed by the `run_checksum` wrapper before the inner body runs.
             probe: _,
+            expect_in: _,
             threads,
         } = args;
         let kind_filter = Self::archive_entry_kind_filter(rom_filter, patch_filter);

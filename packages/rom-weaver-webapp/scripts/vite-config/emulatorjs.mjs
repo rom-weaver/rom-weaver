@@ -48,6 +48,7 @@ const createEmulatorJsManifest = (assetRoot) => ({
     }
     return {
       path: relativePath,
+      sha256: emulatorJsLock.files[relativePath],
       sizeBytes: fs.statSync(sourcePath).size,
       transferSizeBytes: expectedTransferBytes(sourcePath),
     };

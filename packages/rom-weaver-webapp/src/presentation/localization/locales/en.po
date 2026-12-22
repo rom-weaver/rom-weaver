@@ -105,6 +105,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.output.downloadAgain"
+#~ msgstr "Download again"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -540,8 +545,8 @@ msgstr "A setting has a value rom-weaver can't use. Check Settings, or press Res
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.support.promptDetail"
-msgstr "A star or a coffee helps keep it going."
+msgid "ui.support.promptDetailShort"
+msgstr "A tip or a star helps keep it free."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -597,21 +602,6 @@ msgstr "About compressing ROMs and disc images"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertTitle"
 msgstr "About converting ROMs and disc images"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.convertBody1"
-msgstr "Convert raw ROMs and disc images to CHD, RVZ, Z3DS, ZIP, or 7z, or unpack compressed containers back to raw files in one step."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.convertBody2"
-msgstr "Drop a raw ISO, BIN/CUE, GDI, or 3DS file to pick a compressed target format, or drop a CHD, RVZ, Z3DS, WBFS, or archive to extract its raw payload."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.convertBody3"
-msgstr "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1125,6 +1115,11 @@ msgstr "As is"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.supportPromptEnabled"
+msgstr "Ask for support after a run"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.author"
 msgstr "Author"
 
@@ -1312,11 +1307,6 @@ msgstr "Build patch weaves and optionally apply them."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkEdit"
 msgstr "Bulk edit"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.support.coffeeShort"
-msgstr "Buy coffee"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1900,8 +1890,18 @@ msgstr "Clear all"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.workflow.startOver"
+msgstr "Clear and start over"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.clearExpectedRom"
 msgstr "Clear the expected ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.workflow.startOverTitle"
+msgstr "Clear this page?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1947,6 +1947,11 @@ msgstr "Codecs"
 #: src/presentation/localization/messages.ts
 msgid "ui.console.advancedHint"
 msgstr "Codecs, threads, raw file lists"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.coffeeShort"
+msgstr "Coffee"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2020,46 +2025,6 @@ msgstr "Compress"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.convertThesis"
-msgstr "Convert ROMs and disc images in one step."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.convertDescription"
-msgstr "Compress ISO, BIN/CUE, or GDI to CHD, GameCube or Wii ISO to RVZ, and 3DS ROMs to Z3DS. Turn CHD, RVZ, Z3DS, and archives back into raw files."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.convert.drop"
-msgstr "Drop a ROM or disc image to convert it"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.convert.tap"
-msgstr "Tap to add a ROM or disc image to convert"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.convert.local"
-msgstr "Raw files compress to the format you pick. Compressed files and archives extract to raw files."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.convert.raw"
-msgstr "Raw / extracted"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.convert.running"
-msgstr "Converting…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.convert.run"
-msgstr "Convert"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
 msgstr "Compress"
 
@@ -2080,11 +2045,6 @@ msgstr "Compress can write {formats}. The rest are extract-only."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.docs.toolConvert"
-msgstr "Convert ROMs and disc images"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.compress.xisoTrimNotice"
 msgstr "Compress cannot write XISO images, but Trim can rebuild this Xbox disc image as an XISO."
 
@@ -2100,8 +2060,18 @@ msgstr "Compress ISO, BIN/CUE, or GDI disc images to CHD, and GameCube or Wii IS
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.convertDescription"
+msgstr "Compress ISO, BIN/CUE, or GDI to CHD, GameCube or Wii ISO to RVZ, and 3DS ROMs to Z3DS. Turn CHD, RVZ, Z3DS, and archives back into raw files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.compressThesis"
 msgstr "Compress ROMs and disc images."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.compressTime"
+msgstr "Compress time"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2170,6 +2140,11 @@ msgstr "Controls whether the patched output carries the ROM's copier header."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.run"
+msgstr "Convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeConvert"
 msgstr "Convert"
 
@@ -2182,6 +2157,26 @@ msgstr "Convert GameCube and Wii ISO images to RVZ, the compressed format Dolphi
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeDiscBody"
 msgstr "Convert it, or use it as it is."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody1"
+msgstr "Convert raw ROMs and disc images to CHD, RVZ, Z3DS, ZIP, or 7z, or unpack compressed containers back to raw files in one step."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.toolConvert"
+msgstr "Convert ROMs and disc images"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertThesis"
+msgstr "Convert ROMs and disc images in one step."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.running"
+msgstr "Converting…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2495,6 +2490,11 @@ msgstr "Detailed"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.details"
+msgstr "Details"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.detectAuto"
 msgstr "Detect automatically"
 
@@ -2640,6 +2640,11 @@ msgstr "Download {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.downloadFormatAgain"
+msgstr "Download {format} again"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.downloadRom"
 msgstr "Download {format} ROM weave"
 
@@ -2657,6 +2662,11 @@ msgstr "Download {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.downloadFile"
 msgstr "Download {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.downloadFileAgain"
+msgstr "Download {name} again"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2770,8 +2780,18 @@ msgstr "Drop a game save to edit it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody2"
+msgstr "Drop a raw ISO, BIN/CUE, GDI, or 3DS file to pick a compressed target format, or drop a CHD, RVZ, Z3DS, WBFS, or archive to extract its raw payload."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.body"
 msgstr "Drop a ROM and its patches here: single files, a folder, a ZIP or 7z archive, or a weave. rom-weaver sorts each file onto the right card."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.drop"
+msgstr "Drop a ROM or disc image to convert it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2905,6 +2925,21 @@ msgstr "Editing never changes the file you add. Use a raw game save, not an emul
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.routeTest"
+msgstr "Emulate"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routeTest"
+msgstr "Emulate a ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.testDescription"
+msgstr "Emulate, play, and test local ROMs and patched games in your browser. Open a ROM, ZIP, or 7z file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.wrappers"
 msgstr "Emulator and memory card wrappers"
 
@@ -3005,12 +3040,22 @@ msgstr "Every result is a new file."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertBody3"
+msgstr "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.evidence"
 msgstr "Evidence"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.quality.exact"
+msgstr "Exact match"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.exactMatch"
 msgstr "Exact match"
 
 #. js-lingui-explicit-id
@@ -3207,6 +3252,11 @@ msgstr "Filter"
 #: src/presentation/localization/messages.ts
 msgid "ui.log.filterLabel"
 msgstr "Filter log"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.finalSize"
+msgstr "Final size"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4735,6 +4785,11 @@ msgstr "Original ROM (detected)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.originalSize"
+msgstr "Original size"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginals"
 msgstr "Originals stay as they were"
 
@@ -5130,11 +5185,6 @@ msgstr "Play a ROM in your browser with EmulatorJS to check that a game or a fre
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.testThesis"
-msgstr "Play and test your ROM online."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Play it"
 
@@ -5142,16 +5192,6 @@ msgstr "Play it"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestRom"
 msgstr "Play it as it is."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testDescription"
-msgstr "Play local ROMs and test patched games in your browser. Open a ROM, ZIP, or 7z file."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.routeTest"
-msgstr "Play ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5350,6 +5390,21 @@ msgstr "Raise {label} by {step}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.ratio"
+msgstr "Ratio"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.raw"
+msgstr "Raw / extracted"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.local"
+msgstr "Raw files compress to the format you pick. Compressed files and archives extract to raw files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.raw"
 msgstr "Raw game saves"
 
@@ -5390,6 +5445,11 @@ msgstr "Read the Create guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.testGuide"
+msgstr "Read the Emulator guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.extractGuide"
 msgstr "Read the Extract guide"
 
@@ -5402,11 +5462,6 @@ msgstr "Read the full FAQ"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.identifyGuide"
 msgstr "Read the Identify guide"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testGuide"
-msgstr "Read the Play guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5815,6 +5870,11 @@ msgstr "Retry loading games"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.reviewOutput"
+msgstr "Review output"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.revision"
 msgstr "Revision"
 
@@ -5832,6 +5892,11 @@ msgstr "ROM cheat"
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.detailIdentifyGroup"
 msgstr "ROM database: {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.testThesis"
+msgstr "ROM emulator online: play and test your ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5922,6 +5987,11 @@ msgstr "rom-weaver is a free, open-source ROM patcher and ROM toolkit that runs 
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.readyDesc"
 msgstr "rom-weaver is cached in this browser for offline use. When you are online, it can fetch newer content."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.promptDetail"
+msgstr "rom-weaver is free - a tip or star helps."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6331,7 +6401,7 @@ msgstr "Standard"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.support.starShort"
-msgstr "Star it"
+msgstr "Star"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6382,6 +6452,11 @@ msgstr "Stay on {page}"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.step"
 msgstr "Step {step} of {total}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.errorRecovery.fixGuide"
+msgstr "Steps to fix this (opens in a new tab)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6525,6 +6600,11 @@ msgstr "Tap to add a ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.tap"
+msgstr "Tap to add a ROM or disc image to convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.tap"
 msgstr "Tap to add an archive or disc image"
 
@@ -6557,11 +6637,6 @@ msgstr "Technical details"
 #: src/presentation/localization/messages.ts
 msgid "ui.log.tabTest"
 msgstr "Test"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeTest"
-msgstr "Test a ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7020,13 +7095,13 @@ msgstr "This build, what's new, and licenses."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.splitSubtitle"
-msgstr "This CHD holds a CD with more than one track. Choose how to write the tracks."
+msgid "ui.extract.cdHelp"
+msgstr "This CHD contains a CD. Its tracks are BIN files, and the CUE sheet describes their order. Emulators need that sheet and every track, so a CD is not a single ISO. Select the CUE and all tracks, then download the ZIP. Unzip them together and open the CUE in your emulator."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.cdHelp"
-msgstr "This CHD contains a CD. Its tracks are BIN files, and the CUE sheet describes their order. Emulators need that sheet and every track, so a CD is not a single ISO. Select the CUE and all tracks, then download the ZIP. Unzip them together and open the CUE in your emulator."
+msgid "ui.extract.splitSubtitle"
+msgstr "This CHD holds a CD with more than one track. Choose how to write the tracks."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7067,6 +7142,11 @@ msgstr "This patch file is damaged or in a format rom-weaver doesn't support."
 #: src/presentation/localization/messages.ts
 msgid "error.PATCH_TARGET_MISMATCH"
 msgstr "This patch was made for a different ROM. Choose the ROM it expects."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.workflow.startOverBody"
+msgstr "This removes the files and results on this page. Your saved settings and other tabs are kept."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7140,8 +7220,18 @@ msgstr "Tools for this guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.total"
+msgstr "Total"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.total"
 msgstr "TOTAL"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.totalTime"
+msgstr "Total time"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

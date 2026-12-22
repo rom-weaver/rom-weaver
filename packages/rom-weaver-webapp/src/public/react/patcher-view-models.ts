@@ -241,6 +241,7 @@ interface OutputViewStateInput {
   outputNameEdited: boolean;
   outputOptions: OutputOption[];
   pendingDownloadFileName: string | null;
+  pendingDownloadSaved?: boolean;
   progress: InputProgress | null;
   selectedOutputOptionLabel: string | undefined;
   totalTimingText: string;
@@ -269,6 +270,7 @@ const buildOutputViewState = ({
   outputNameEdited,
   outputOptions,
   pendingDownloadFileName,
+  pendingDownloadSaved = false,
   progress,
   selectedOutputOptionLabel,
   totalTimingText,
@@ -313,6 +315,7 @@ const buildOutputViewState = ({
   options: outputOptions,
   outputHeader: activeSettings.output?.header || "auto",
   pendingDownloadFileName,
+  pendingDownloadSaved: hasPendingDownload && pendingDownloadSaved,
   resolvedOutputName: effectiveResolvedOutputName,
   sizeSummary: completedSizeSummary,
   totalTiming: totalTimingText,
