@@ -29,7 +29,7 @@ import { createCoalescedRefresh, createOfflineProgressReporter } from "./pwa/off
 import { prioritizePrecacheInstallRequest } from "./pwa/fetch-priority.ts";
 import { createDeferredPrecache } from "./pwa/deferred-precache.ts";
 import { type InstallWeighted, installCredit, installWeight } from "./pwa/install-weight.ts";
-import { createOfflineCopyPolicy } from "./pwa/offline-copy-policy.ts";
+import { createOfflineCopyPolicy, writeIfRoom } from "./pwa/offline-copy-policy.ts";
 import { createDocsImagePolicy } from "./pwa/docs-image-format.ts";
 import { cacheWithDownloadLog, fetchWithDownloadLog, observeDownloadTimings } from "./pwa/offline-download-log.ts";
 import {
@@ -558,16 +558,6 @@ const toCredentiallessNoCorsRequest = (request: Request, credentialless = coepCr
   return new Request(request, { credentials: "omit" });
 };
 
-// Full storage MUST NOT cost the page a response it already has. Other errors still reject, since a
-// connection dropped mid-body also fails the write and its caller falls back to the saved copy.
-const writeOfflineCopyIfRoom = async (operation: () => Promise<unknown>, generation: number) => {
-  try {
-    await offlineCopyPolicy.write(operation, generation);
-  } catch (error) {
-    if ((error as { name?: unknown } | null)?.name !== "QuotaExceededError") throw error;
-  }
-};
-
 // `onHeaders` fires once the response headers arrive, before the body is buffered for the cache.
 // A navigation's `preload` is the browser's own request for it; fetch only when it produced no response.
 const fetchAndUpdateCache = async (
@@ -588,15 +578,17 @@ const fetchAndUpdateCache = async (
   // nothing about isolation.
   if (fetchedResponse.ok && offlineCopyRequestedEnabled && (await offlineCopyPolicy.isEnabled())) {
     const cache = await caches.open(RUNTIME_CACHE_NAME);
-    await writeOfflineCopyIfRoom(
-      async () =>
-        cacheWithDownloadLog(
-          cache,
-          request,
-          await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
-          logServiceWorker,
-        ),
-      generation,
+    await writeIfRoom(() =>
+      offlineCopyPolicy.write(
+        async () =>
+          cacheWithDownloadLog(
+            cache,
+            request,
+            await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
+            logServiceWorker,
+          ),
+        generation,
+      ),
     );
   }
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
@@ -906,15 +898,17 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
 
   const fetchedResponse = await fetchForInteractive(toCredentiallessNoCorsRequest(request, credentialless));
   if (fetchedResponse.ok && offlineCopyRequestedEnabled) {
-    await writeOfflineCopyIfRoom(
-      async () =>
-        cacheWithDownloadLog(
-          cache,
-          request,
-          withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
-          logServiceWorker,
-        ),
-      generation,
+    await writeIfRoom(() =>
+      offlineCopyPolicy.write(
+        async () =>
+          cacheWithDownloadLog(
+            cache,
+            request,
+            withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
+            logServiceWorker,
+          ),
+        generation,
+      ),
     );
   }
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;

@@ -61,6 +61,34 @@ afterEach(() => {
 });
 
 describe("deferred precache", () => {
+  it("serves a file it cannot store when storage is full, but fails the background download it shares", async () => {
+    const cache = await cacheStorage.open(CACHE_NAME);
+    vi.spyOn(cache, "put").mockRejectedValue(new DOMException("Quota exceeded.", "QuotaExceededError"));
+    let respond: (response: Response) => void = () => undefined;
+    const download = vi.fn(() => new Promise<Response>((resolve) => (respond = resolve)));
+    const queue = createDeferredPrecache({
+      cacheName: CACHE_NAME,
+      entries: entries.slice(0, 1),
+      scope: SCOPE,
+      policy: createOfflineCopyPolicy("policy", SCOPE),
+      download,
+    });
+
+    const background = queue.runNextBatch().then(
+      () => "stored",
+      (error: Error) => error.name,
+    );
+    await vi.waitFor(() => expect(download).toHaveBeenCalled());
+    const served = queue.serve("assets/one.js");
+    // The page request MUST join the pending download before it completes.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    respond(new Response("one"));
+
+    await expect((await served).text()).resolves.toBe("one");
+    await expect(background).resolves.toBe("QuotaExceededError");
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["avif", "webp"] as const)(
     "downloads only %s for paired screenshots and preserves the choice after restart",
     async (format) => {

@@ -1,5 +1,20 @@
 type OfflineCopyPolicy = ReturnType<typeof createOfflineCopyPolicy>;
 
+const isStorageFullError = (error: unknown) => (error as { name?: unknown } | null)?.name === "QuotaExceededError";
+
+/**
+ * Runs an offline copy `write` for a response the page is waiting on. Resolves to undefined when
+ * storage is full, so the page still gets the response. Other errors reject.
+ */
+const writeIfRoom = async <T>(write: () => Promise<T>): Promise<T | undefined> => {
+  try {
+    return await write();
+  } catch (error) {
+    if (isStorageFullError(error)) return undefined;
+    throw error;
+  }
+};
+
 const createOfflineCopyPolicy = (cacheName: string, scope: string) => {
   const preferenceUrl = new URL("/__rom-weaver-offline-copy-enabled__", scope).href;
   let enabled = true;
@@ -60,5 +75,5 @@ const createOfflineCopyPolicy = (cacheName: string, scope: string) => {
   return { hydrate, isEnabled, setEnabled, token, write };
 };
 
-export { createOfflineCopyPolicy };
+export { createOfflineCopyPolicy, isStorageFullError, writeIfRoom };
 export type { OfflineCopyPolicy };
