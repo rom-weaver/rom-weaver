@@ -105,11 +105,8 @@ pub(super) fn decode_djw_secondary(input: &[u8], output_size: usize) -> Result<V
     }
 
     for &selected_group in selected_groups.iter().take(sectors) {
-        let group_index = if groups > 1 {
-            usize::from(selected_group)
-        } else {
-            0
-        };
+        // `selected_groups` stays zeroed when there is a single group.
+        let group_index = usize::from(selected_group);
         let table = group_tables.get(group_index).ok_or_else(|| {
             RomWeaverError::Validation(format!(
                 "xdelta djw secondary decoder selected invalid group index {group_index}"
@@ -1569,6 +1566,7 @@ pub(super) fn decode_xdelta_fgk_section_if_flag(
 #[cfg(test)]
 mod audit_alloc_guard_tests {
     use super::*;
+    use crate::test_support::finishes_within_deadline;
 
     #[test]
     fn djw_rejects_zero_declared_output() {
@@ -1660,11 +1658,13 @@ mod audit_alloc_guard_tests {
 
     #[test]
     fn djw_prefix_builder_handles_a_single_used_symbol() {
-        let (lengths, total_bits) =
-            djw_build_prefix_lengths(&[7, 0], DJW_MAX_CODELEN).expect("prefix lengths");
-        assert_eq!(lengths.len(), 2);
-        assert!(lengths.iter().all(|length| *length > 0));
-        assert!(total_bits > 0);
+        finishes_within_deadline(|| {
+            let (lengths, total_bits) =
+                djw_build_prefix_lengths(&[7, 0], DJW_MAX_CODELEN).expect("prefix lengths");
+            assert_eq!(lengths.len(), 2);
+            assert!(lengths.iter().all(|length| *length > 0));
+            assert!(total_bits > 0);
+        });
     }
 
     #[test]
