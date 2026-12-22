@@ -745,7 +745,7 @@ jobs:
       cache-save: false
       build-parallel: ${{ needs.semver-plan.outputs.skipped == 'true' && 5 || 3 }}
 
-  # The release pull request's CI built and tested the four runtimes from this tree. This job outputs
+  # The release pull request's CI tested the four runtimes with this tree, built there or by main. This job outputs
   # their artifact ids only when every archive verifies; otherwise `emulator-runtime` builds them.
   emulator-runtime-reuse:
     name: Reuse release pull request emulator runtimes
@@ -827,7 +827,7 @@ jobs:
           if reuse; then
             echo "run-id=$RUN_ID" >> "$GITHUB_OUTPUT"
             echo "artifact-ids=$ARTIFACT_IDS" >> "$GITHUB_OUTPUT"
-            echo "- Emulator runtimes: reused the ones built by [CI run $RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Emulator runtimes: reused the ones tested by [CI run $RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::The release pull request's emulator runtimes did not verify for tree $tree; building from source"
           fi
@@ -842,6 +842,7 @@ jobs:
       needs.emulator-runtime-reuse.outputs.artifact-ids == ''
     permissions:
       contents: read
+      attestations: read
     uses: ./.github/workflows/emulator-runtime.yml
     with:
       sha: ${{ needs.release.outputs.sha }}

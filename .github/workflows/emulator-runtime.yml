@@ -34,7 +34,7 @@ on:
         description: >-
           The caller is this repository's release pull request into main. Upload the runtime it
           tested, built or reused, with the commit it tested, for the release to reuse. Reuse
-          only an immutable published runtime.
+          only a published runtime that is immutable and that main signed.
         required: false
         default: false
         type: boolean
@@ -76,6 +76,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      attestations: read
     outputs:
       key: ${{ steps.key.outputs.key }}
       tag: ${{ steps.key.outputs.tag }}
@@ -112,6 +113,7 @@ jobs:
         id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
+          KEY: ${{ steps.key.outputs.key }}
           RELEASE_PR: ${{ inputs.release-pr }}
           REUSE: ${{ inputs.reuse }}
           TAG: ${{ steps.key.outputs.tag }}
@@ -127,15 +129,8 @@ jobs:
             :
           # gh release view reports any failed lookup as "release not found".
           # Read the release directly and treat only HTTP 404 as missing.
-          elif release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" 2>"$err"); then
+          elif assets=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name' 2>"$err"); then
             cached=true
-            assets=$(jq -r '.assets[].name' <<<"$release")
-            # The release ships what its pull request reuses, so nobody may be
-            # able to replace those assets after main published them.
-            if [ "$RELEASE_PR" = true ] && [ "$(jq -r '.immutable' <<<"$release")" != true ]; then
-              cached=false
-              echo "::warning::$TAG is not immutable, so the runtime is built."
-            fi
             for platform in $platforms; do
               for name in \
                 "rom-weaver-emulator-$platform.tar.gz" \
@@ -146,6 +141,13 @@ jobs:
             done
           elif ! grep -q '(HTTP 404)' "$err"; then
             echo "::warning::Could not read $TAG, so the runtime is built: $(tr '\n' ' ' <"$err")"
+          fi
+          # The release ships what its pull request reuses, so main must have
+          # built it. Any run that is not explicitly another caller checks.
+          if [ "$cached" = true ] && [ "$RELEASE_PR" != false ] &&
+            ! node scripts/ci/published-runtime-manifest.mjs verify --key "$KEY" --tag "$TAG"; then
+            cached=false
+            echo "::warning::$TAG did not verify as main's build, so the runtime is built."
           fi
           echo "Runtime release $TAG reusable: $cached"
           echo "cached=$cached" >> "$GITHUB_OUTPUT"
@@ -159,7 +161,7 @@ jobs:
           SKIP_MACOS: ${{ inputs.skip-macos-when-reused }}
           SKIP_ROSETTA: ${{ inputs.skip-rosetta-when-reused }}
           # runtime-key: begin
-          # runtime-key revision: 1
+          # runtime-key revision: 2
           LEGS: |
             [
               {"platform": "linux-x64-gnu", "runner": "ubuntu-24.04", "binary": "rom-weaver"},
