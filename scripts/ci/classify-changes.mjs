@@ -215,7 +215,7 @@ const EMPTY = {
   // `webapp-webkit-e2e`, on the scarce macOS runners: `webapp_browser` minus
   // pushes to main and pull requests that change no WebKit-specific input.
   webkit_e2e: false,
-  // The `webapp-lighthouse` job. Every event but a pull request
+  // The audit in the `webapp-lighthouse` job. Every event but a pull request
   // audits; a pull request audits when a bundle input changed.
   lighthouse: false,
   wasm_runtime: false,
