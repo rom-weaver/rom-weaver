@@ -158,7 +158,7 @@ const waitForDocsScreenshotReady = async (page, captureCase) => {
     await page.locator(IDENTIFY_STEP).waitFor({ state: "visible" });
     await page.locator(PRACTICE_FILES_BUTTON).click();
   }
-  // Cases with files of their own show the target only once prepareScreenshot has added them.
+  // Cases with files of their own show the target only once prepareFormatCase has added them.
   if (captureCase.samples) return;
   await page.locator(captureCase.target).first().waitFor({ state: "visible" });
 };

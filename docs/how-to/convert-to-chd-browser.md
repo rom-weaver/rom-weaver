@@ -10,6 +10,7 @@ Compress ISO or BIN/CUE disc images to CHD locally in your browser. Use this CHD
 - [Add the disc](#add-the-disc)
 - [Create the CHD](#create-the-chd)
 - [Convert a BIN/CUE disc to CHD](#convert-a-bincue-disc-to-chd)
+- [If the conversion fails](#if-the-conversion-fails)
 - [Check compatibility and storage](#check-compatibility-and-storage)
 
 <!-- END doctoc -->
@@ -59,7 +60,7 @@ For an image inside ZIP or 7z, add the archive to Compress. Select the ISO or th
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-chd-mobile-dark.webp" width="1170" height="1382">
     <img src="../screenshots/compress-chd-desktop-dark.webp" alt="Compress with a cue sheet, its BIN track, and CHD selected in the dark theme" width="1770" height="1209">
   </picture>
-  <figcaption>A practice cue sheet and its track, with **CHD** selected.</figcaption>
+  <figcaption>A practice cue sheet and its track, with CHD selected.</figcaption>
 </figure>
 
 ## Convert a BIN/CUE disc to CHD
@@ -81,6 +82,14 @@ The cue sheet names and orders the tracks. If **CHD** is missing, check the file
 - Rename tracks that share a base name, and update the sheet to match.
 - Remove a second sheet and any file the sheet does not name.
 - Add the `.cue` when you added only a `.bin`.
+
+## If the conversion fails
+
+| What you see | What to do |
+| --- | --- |
+| **CHD** is missing from **Output** | For a CD, check the [cue sheet and its tracks](#convert-a-bincue-disc-to-chd). For an ISO, the size must be a whole number of 2048- or 2352-byte sectors, so an incomplete copy can fail. |
+| A `.bin` offers only **ZIP** and **7z** | Add its `.cue` sheet. A cartridge BIN cannot become a CHD. |
+| The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native compression](work-with-archives.md#create-a-chd-from-a-cuebin-set). |
 
 ## Check compatibility and storage
 

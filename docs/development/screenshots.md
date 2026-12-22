@@ -50,7 +50,7 @@ The webapp build deploys only screenshots a docs page shows. Images only the REA
 
 The manual cheat capture demonstrates the controls, not a useful cheat for the homebrew ROM. The save capture changes a generated Zelda save; it includes no game ROM.
 
-The format captures use the practice patches and discs in `docs/samples/`. [practice-files.mjs](../../packages/rom-weaver-webapp/scripts/practice-files.mjs) generates the uncompressed originals. They hold a header and a byte pattern, not a game.
+The patch and extract captures use the practice files in `docs/samples/`. The compress captures use the uncompressed originals, which [practice-files.mjs](../../packages/rom-weaver-webapp/scripts/practice-files.mjs) generates. They hold a header and a byte pattern, not a game.
 
 ## Apply patches
 
