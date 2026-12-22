@@ -1431,6 +1431,33 @@ fn patch_dates_round_trip_and_reject_unusable_encodings() {
 }
 
 #[test]
+fn encode_patch_date_merges_fields_that_share_a_bit() {
+    // The year field is 15 bits wide, so year 1900 + 0x8000 sets the first day bit too.
+    let year_overlaps_day = PatchDate {
+        year: 1900 + 0x8000,
+        month: 1,
+        day: 1,
+    };
+    assert_eq!(encode_patch_date(year_overlaps_day), [0x00, 0x80, 0x00]);
+
+    // Day 32 spills into bit 20, the first month bit.
+    let day_overlaps_month = PatchDate {
+        year: 1900,
+        month: 2,
+        day: 32,
+    };
+    assert_eq!(encode_patch_date(day_overlaps_month), [0x00, 0x00, 0x10]);
+}
+
+#[test]
+fn file_parser_reports_the_bytes_left_after_each_read() {
+    let mut parser = SolidFileParser::new(std::io::Cursor::new(vec![0u8; 10]), 10);
+    assert_eq!(parser.remaining(), 10);
+    parser.read_exact(4, "probe").expect("read");
+    assert_eq!(parser.remaining(), 6);
+}
+
+#[test]
 fn created_addr_param_encodes_flags_and_mod_action() {
     let full = build_created_addr_param(MOD_ACTION_EXPAND, true, true);
     assert_eq!(full & BASE_ADDR_SIZE_MASK, CREATED_BASE_ADDR_FIELD);
@@ -1882,5 +1909,64 @@ fn read_solid_suffix_reports_a_file_shorter_than_the_range() {
     assert!(
         matches!(error, RomWeaverError::Io(_)),
         "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn created_addr_param_has_exact_bytes_for_every_flag_combination() {
+    assert_eq!(
+        build_created_addr_param(MOD_ACTION_NONE, false, false),
+        0x07
+    );
+    assert_eq!(
+        build_created_addr_param(MOD_ACTION_NONE, true, false),
+        0x07 | BIG_FILE_FLAG
+    );
+    assert_eq!(
+        build_created_addr_param(MOD_ACTION_NONE, false, true),
+        0x07 | PATCH_INFO_FLAG
+    );
+    assert_eq!(
+        build_created_addr_param(MOD_ACTION_TRUNCATE, true, true),
+        0x07 | 0x20 | BIG_FILE_FLAG | PATCH_INFO_FLAG
+    );
+    assert_eq!(
+        build_created_addr_param(MOD_ACTION_EXPAND, false, false),
+        0x17
+    );
+}
+
+#[test]
+fn any_exceeds_is_strictly_greater_for_each_value() {
+    assert!(!any_exceeds([5, 5, 5], 5));
+    assert!(any_exceeds([6, 0, 0], 5));
+    assert!(any_exceeds([0, 6, 0], 5));
+    assert!(any_exceeds([0, 0, 6], 5));
+    assert!(!any_exceeds([0, 0, 0], 0));
+}
+
+#[test]
+fn primitive_capacity_is_capped_by_what_the_remaining_bytes_can_hold() {
+    assert_eq!(primitive_capacity(100, 20), 10);
+    assert_eq!(primitive_capacity(100, 21), 10);
+    assert_eq!(primitive_capacity(4, 20), 4);
+    assert_eq!(primitive_capacity(7, 0), 0);
+}
+
+#[test]
+fn patch_date_bytes_are_little_endian_fields() {
+    let date = PatchDate {
+        year: 1901,
+        month: 2,
+        day: 3,
+    };
+    let packed = 1 | (3 << 15) | (1 << 20);
+    assert_eq!(
+        encode_patch_date(date),
+        [packed as u8, (packed >> 8) as u8, (packed >> 16) as u8]
+    );
+    assert_eq!(
+        decode_patch_date(&[packed as u8, (packed >> 8) as u8, (packed >> 16) as u8]),
+        Some(date)
     );
 }

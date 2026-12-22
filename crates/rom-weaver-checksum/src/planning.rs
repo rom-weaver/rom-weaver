@@ -90,9 +90,7 @@ pub(super) fn plan_checksum(algorithms: &[Algorithm], range: &ResolvedRange) -> 
     {
         let max_threads =
             parallel_max_threads(range.len, entry.min_bytes_per_thread, entry.max_threads);
-        if max_threads > 1 {
-            return ChecksumPlan::parallel(entry.mode, max_threads);
-        }
+        return ChecksumPlan::parallel(entry.mode, max_threads);
     }
 
     if algorithms.len() > 1 && range.len >= FANOUT_PARALLEL_THRESHOLD {
@@ -130,7 +128,7 @@ pub(super) fn execute_plan(
         used_parallelism = execution.used_parallelism,
         "checksum execution thread plan resolved"
     );
-    if !execution.used_parallelism || execution.effective_threads == 1 {
+    if !execution.used_parallelism {
         let computed = compute_sequential(
             mapped.as_ref(),
             source,

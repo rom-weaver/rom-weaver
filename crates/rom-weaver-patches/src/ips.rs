@@ -16,6 +16,7 @@ use rom_weaver_core::{
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use tracing::{debug, trace};
 
+use crate::shared::checked::bytes_available;
 use crate::shared::labels::append_warning_labels;
 use crate::shared::runs::{AdjacentRun, merge_adjacent_runs};
 use crate::shared::threading::{
@@ -27,7 +28,7 @@ const IPS_MAGIC: &[u8; 5] = b"PATCH";
 const IPS_EOF: &[u8; 3] = b"EOF";
 const IPS32_MAGIC: &[u8; 5] = b"IPS32";
 const IPS32_EOF: &[u8; 4] = b"EEOF";
-const COMPARE_BUFFER_SIZE: usize = 64 * 1024;
+const COMPARE_BUFFER_SIZE: usize = 0x1_0000;
 const OUTPUT_CHUNK_SIZE: u64 = 2 * 1024 * 1024;
 const CREATE_SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
 const MAX_IPS_RECORD_LEN: usize = u16::MAX as usize;
@@ -679,9 +680,6 @@ fn collect_ips_prefix_writes(records: &[IpsRecord]) -> [Option<u8>; IPS_PROBE_PR
     let mut prefix = [None; IPS_PROBE_PREFIX_BYTES];
     let prefix_end = IPS_PROBE_PREFIX_BYTES as u64;
     for record in records {
-        if record.offset >= prefix_end || record.len == 0 {
-            continue;
-        }
         let end = record.offset.saturating_add(record.len).min(prefix_end);
         for offset in record.offset..end {
             let index = offset as usize;
@@ -1033,19 +1031,8 @@ fn create_ips_patch_streaming(
             })?;
         modified.read_exact(&mut modified_buffer[..chunk_len])?;
 
-        let original_bytes = if offset >= original_len {
-            0
-        } else {
-            usize::try_from((original_len - offset).min(chunk_len as u64)).map_err(|_| {
-                RomWeaverError::Validation("IPS original chunk exceeded addressable memory".into())
-            })?
-        };
-        if original_bytes > 0 {
-            original.read_exact(&mut original_buffer[..original_bytes])?;
-        }
-        if original_bytes < chunk_len {
-            original_buffer[original_bytes..chunk_len].fill(0);
-        }
+        let original_bytes = bytes_available(original_len, offset, chunk_len);
+        original.read_exact(&mut original_buffer[..original_bytes])?;
 
         for index in 0..chunk_len {
             let original_byte = original_buffer[index];
@@ -1253,12 +1240,10 @@ fn coalesce_ips_diff_runs(
             })?;
 
         if gap_len <= UNCHANGED_GAP_COALESCE_LIMIT && merged_len <= MAX_IPS_RECORD_LEN {
-            if gap_len > 0 {
-                let mut gap = vec![0u8; gap_len];
-                modified.seek(SeekFrom::Start(active_end))?;
-                modified.read_exact(&mut gap)?;
-                active.bytes.extend_from_slice(&gap);
-            }
+            let mut gap = vec![0u8; gap_len];
+            modified.seek(SeekFrom::Start(active_end))?;
+            modified.read_exact(&mut gap)?;
+            active.bytes.extend_from_slice(&gap);
             active.bytes.extend_from_slice(&run.bytes);
         } else {
             coalesced.push(current.take().expect("active run exists"));
@@ -1374,8 +1359,8 @@ fn write_optimized_record_window(
 
 fn find_next_rle_split(bytes: &[u8]) -> Option<(usize, usize)> {
     let mut index = 0usize;
-    while index < bytes.len() {
-        let len = repeated_prefix_len(&bytes[index..]);
+    for run in bytes.chunk_by(|left, right| left == right) {
+        let len = run.len();
         if len >= MIN_RLE_RECORD_LEN {
             let at_start = index == 0;
             let at_end = index + len == bytes.len();
@@ -1388,7 +1373,7 @@ fn find_next_rle_split(bytes: &[u8]) -> Option<(usize, usize)> {
                 return Some((index, len));
             }
         }
-        index += len.max(1);
+        index += len;
     }
     None
 }
@@ -1422,7 +1407,7 @@ fn adjust_record_len_for_reserved_offset(
         if desired_len > 1 {
             return Ok(desired_len - 1);
         }
-        if available_len > desired_len && desired_len < MAX_IPS_RECORD_LEN {
+        if available_len > desired_len {
             return Ok(desired_len + 1);
         }
         return Err(RomWeaverError::Validation(format!(
@@ -1863,14 +1848,11 @@ fn checked_add(left: u64, right: u64, label: &str) -> Result<u64> {
 }
 
 fn read_u24(bytes: &[u8]) -> u32 {
-    (u32::from(bytes[0]) << 16) | (u32::from(bytes[1]) << 8) | u32::from(bytes[2])
+    u32::from_be_bytes([0, bytes[0], bytes[1], bytes[2]])
 }
 
 fn read_u32(bytes: &[u8]) -> u32 {
-    (u32::from(bytes[0]) << 24)
-        | (u32::from(bytes[1]) << 16)
-        | (u32::from(bytes[2]) << 8)
-        | u32::from(bytes[3])
+    u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
 
 #[cfg(test)]

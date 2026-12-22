@@ -693,19 +693,17 @@ fn apply_aps_records_in_memory(
                         "APS RLE record exceeded output size".into(),
                     ));
                 }
-                if *length > 0 {
-                    let start = usize::try_from(*offset).map_err(|_| {
-                        RomWeaverError::Validation(
-                            "APS RLE record offset exceeded addressable memory".into(),
-                        )
-                    })?;
-                    let end = usize::try_from(end).map_err(|_| {
-                        RomWeaverError::Validation(
-                            "APS RLE record end exceeded addressable memory".into(),
-                        )
-                    })?;
-                    output[start..end].fill(*byte);
-                }
+                let start = usize::try_from(*offset).map_err(|_| {
+                    RomWeaverError::Validation(
+                        "APS RLE record offset exceeded addressable memory".into(),
+                    )
+                })?;
+                let end = usize::try_from(end).map_err(|_| {
+                    RomWeaverError::Validation(
+                        "APS RLE record end exceeded addressable memory".into(),
+                    )
+                })?;
+                output[start..end].fill(*byte);
             }
         }
     }

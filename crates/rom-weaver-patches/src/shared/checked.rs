@@ -16,6 +16,11 @@ pub(crate) fn checked_add_usize(lhs: usize, rhs: usize, label: &str) -> Result<u
         .ok_or_else(|| RomWeaverError::Validation(format!("{label} overflowed")))
 }
 
+/// Bytes of a `size`-byte stream still available from `offset`, capped at `want`.
+pub(crate) fn bytes_available(size: u64, offset: u64, want: usize) -> usize {
+    usize::try_from(size.saturating_sub(offset)).map_or(want, |available| available.min(want))
+}
+
 /// Copy `N` bytes of `bytes` at `offset`, failing with `"u{bits} read overflowed"` or
 /// `"u{bits} read exceeded patch bounds"`.
 fn read_array_at<const N: usize>(bytes: &[u8], offset: usize) -> Result<[u8; N]> {

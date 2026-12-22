@@ -272,7 +272,7 @@ pub(crate) fn read_directory(
         if record_len == 0 {
             // No more records in this sector; advance to the next boundary.
             let next = (pos / SECTOR_BYTES + 1) * SECTOR_BYTES;
-            if next <= pos || next >= buffer.len() {
+            if next >= buffer.len() {
                 break;
             }
             pos = next;
