@@ -202,6 +202,19 @@ describe("DocsPage", () => {
         DOC_ROUTES.map(async (route) => [route.slug, (await DOC_PAGE_LOADERS[route.slug]()).html] as const),
       ),
     );
+    // Parse each target page once: the CLI reference alone is linked from dozens of
+    // places, and re-parsing it into a fresh DOM per link exhausts the worker's heap.
+    const idsOf = new Map<string, readonly string[]>();
+    const idsFor = (slug: string) => {
+      let ids = idsOf.get(slug);
+      if (!ids) {
+        const target = document.createElement("template");
+        target.innerHTML = htmlOf.get(slug) ?? "";
+        ids = [...target.content.querySelectorAll<HTMLElement>("[id]")].map((element) => element.id);
+        idsOf.set(slug, ids);
+      }
+      return ids;
+    };
     for (const route of DOC_ROUTES) {
       const source = document.createElement("template");
       source.innerHTML = htmlOf.get(route.slug) ?? "";
@@ -210,12 +223,10 @@ describe("DocsPage", () => {
         const targetRoute = routes.get(targetUrl.pathname);
         if (!(targetRoute && targetUrl.hash)) continue;
 
-        const target = document.createElement("template");
-        target.innerHTML = htmlOf.get(targetRoute.slug) ?? "";
-        const ids = [...target.content.querySelectorAll<HTMLElement>("[id]")].map((element) => element.id);
-        expect(ids, `${route.slug} links to missing ${targetUrl.pathname}${targetUrl.hash}`).toContain(
-          decodeURIComponent(targetUrl.hash.slice(1)),
-        );
+        expect(
+          idsFor(targetRoute.slug),
+          `${route.slug} links to missing ${targetUrl.pathname}${targetUrl.hash}`,
+        ).toContain(decodeURIComponent(targetUrl.hash.slice(1)));
       }
     }
   });
