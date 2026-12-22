@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints every input of the WASM module at COMMIT, with the workspace's own version pinned. Equal
-# output means an equal module: .github/actions/wasm-cache hashes it into the cache key, and
+# output means an equal module. .github/actions/wasm-cache hashes it into the cache key.
 # scripts/ci/reuse-main-wasm.mjs compares it between two commits.
 #
 # Usage: wasm-cache-basis.sh COMMIT

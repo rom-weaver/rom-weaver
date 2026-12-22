@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
-// Installs the WASM module that a run of main signed, for the release pull request. Its tree differs
-// from main's by versions and docs, so this compares the module's own inputs, which ignore both,
-// instead of the whole tree. fetch-verified-wasm.mjs makes every other check.
+// Installs the WASM module that a run of main signed, for the release pull request. Versions and docs
+// make their trees differ, so this compares the module's inputs instead.
+// fetch-verified-wasm.mjs makes every other check.
 
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";

@@ -1066,9 +1066,8 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
         run: node scripts/ci/fetch-verified-wasm.mjs
 
-      # The release pull request changes only versions and docs, so main usually built and signed the
-      # same module already. This checks main's signature and compares the module's inputs, and
-      # installs nothing unless both match; the source build below then runs.
+      # The release pull request changes only versions and docs, so main usually signed the same
+      # module. Without a matching signature and inputs, the source build below runs.
       - name: Reuse the WASM module main signed
         id: main-wasm
         if: env.RELEASE_PR_WASM == 'true'
