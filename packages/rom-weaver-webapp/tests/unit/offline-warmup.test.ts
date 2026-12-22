@@ -178,6 +178,17 @@ describe("offline warm-up (service worker side)", () => {
     expect(fetchedUrls(fetcher).filter((url) => !url.endsWith("manifest.json"))).toEqual([]);
   });
 
+  it("serves a pack it cannot store when storage is full", async () => {
+    const group = (await buildGroups())[0];
+    const warmup = await createWarmupWithOptionalGroup(createFetcher());
+    const cache = await cacheStorage.open(IDENTIFY_CACHE);
+    vi.spyOn(cache, "put").mockRejectedValue(new DOMException("Quota exceeded.", "QuotaExceededError"));
+
+    const response = await warmup.serveOptionalIdentifyPack(new Request(new URL(group.packs[0].url, SCOPE).href));
+
+    await expect(response.text()).resolves.toBe(PACK_BODY);
+  });
+
   it("serves a pack online without caching while disabled and restores the selected group on download", async () => {
     const policy = createOfflineCopyPolicy("offline-policy", SCOPE);
     const fetcher = createFetcher();

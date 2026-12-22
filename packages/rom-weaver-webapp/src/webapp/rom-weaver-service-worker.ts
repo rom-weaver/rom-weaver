@@ -29,7 +29,7 @@ import { createCoalescedRefresh, createOfflineProgressReporter } from "./pwa/off
 import { prioritizePrecacheInstallRequest } from "./pwa/fetch-priority.ts";
 import { createDeferredPrecache } from "./pwa/deferred-precache.ts";
 import { type InstallWeighted, installCredit, installWeight } from "./pwa/install-weight.ts";
-import { createOfflineCopyPolicy } from "./pwa/offline-copy-policy.ts";
+import { createOfflineCopyPolicy, writeIfRoom } from "./pwa/offline-copy-policy.ts";
 import { createDocsImagePolicy } from "./pwa/docs-image-format.ts";
 import { cacheWithDownloadLog, fetchWithDownloadLog, observeDownloadTimings } from "./pwa/offline-download-log.ts";
 import {
@@ -578,15 +578,17 @@ const fetchAndUpdateCache = async (
   // nothing about isolation.
   if (fetchedResponse.ok && offlineCopyRequestedEnabled && (await offlineCopyPolicy.isEnabled())) {
     const cache = await caches.open(RUNTIME_CACHE_NAME);
-    await offlineCopyPolicy.write(
-      async () =>
-        cacheWithDownloadLog(
-          cache,
-          request,
-          await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
-          logServiceWorker,
-        ),
-      generation,
+    await writeIfRoom(() =>
+      offlineCopyPolicy.write(
+        async () =>
+          cacheWithDownloadLog(
+            cache,
+            request,
+            await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
+            logServiceWorker,
+          ),
+        generation,
+      ),
     );
   }
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
@@ -896,15 +898,17 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
 
   const fetchedResponse = await fetchForInteractive(toCredentiallessNoCorsRequest(request, credentialless));
   if (fetchedResponse.ok && offlineCopyRequestedEnabled) {
-    await offlineCopyPolicy.write(
-      async () =>
-        cacheWithDownloadLog(
-          cache,
-          request,
-          withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
-          logServiceWorker,
-        ),
-      generation,
+    await writeIfRoom(() =>
+      offlineCopyPolicy.write(
+        async () =>
+          cacheWithDownloadLog(
+            cache,
+            request,
+            withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
+            logServiceWorker,
+          ),
+        generation,
+      ),
     );
   }
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;

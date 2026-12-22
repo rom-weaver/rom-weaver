@@ -14,7 +14,7 @@ import {
   readWithByteProgress,
 } from "./pwa/response-encoded-size.ts";
 import { cacheWithDownloadLog } from "./pwa/offline-download-log.ts";
-import type { OfflineCopyPolicy } from "./pwa/offline-copy-policy.ts";
+import { type OfflineCopyPolicy, writeIfRoom } from "./pwa/offline-copy-policy.ts";
 import { ROUND_SMALL_FILE_BYTES, takeDownloadBatch } from "./pwa/download-batch.ts";
 import { installWeight, weightedByteProgress } from "./pwa/install-weight.ts";
 
@@ -1079,9 +1079,8 @@ const createOfflineWarmup = ({
       log,
     );
     if (cache) {
-      const stored = policy
-        ? await policy.write(() => cacheWithDownloadLog(cache, packRequest, response.clone(), log), generation)
-        : (await cacheWithDownloadLog(cache, packRequest, response.clone(), log), true);
+      const write = () => cacheWithDownloadLog(cache, packRequest, response.clone(), log);
+      const stored = await writeIfRoom(async () => (policy ? policy.write(write, generation) : (await write(), true)));
       if (stored) transferSizes.forget(packRequest.url);
     }
     return response;
