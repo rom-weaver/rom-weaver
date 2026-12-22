@@ -9,6 +9,8 @@ Compress a GameCube or Wii ISO to RVZ with local browser compression. Use this R
 
 - [Add the ISO](#add-the-iso)
 - [Create the RVZ](#create-the-rvz)
+- [Try it with a practice disc](#try-it-with-a-practice-disc)
+- [If the conversion fails](#if-the-conversion-fails)
 - [Check the result](#check-the-result)
 
 <!-- END doctoc -->
@@ -36,6 +38,36 @@ Block size defaults to 131072 bytes. Enter a power of two from 32768 to 10737418
 If RVZ is unavailable, check that **Inputs** contains only one compatible disc image. Multiple files offer archive output instead. An `.iso` that rom-weaver does not recognise as a GameCube or Wii disc, such as a DVD image, is not offered RVZ.
 
 Keep the page open until compression and download finish. To stop compression, use the cancel control on the progress bar.
+
+<figure class="docs-screenshot">
+  <picture data-docs-screenshot-theme="light">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-rvz-mobile-light.avif" width="1170" height="1207">
+    <source type="image/avif" srcset="../screenshots/compress-rvz-desktop-light.avif" width="1770" height="1034">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-rvz-mobile-light.webp" width="1170" height="1207">
+    <img src="../screenshots/compress-rvz-desktop-light.webp" alt="Compress with a practice GameCube ISO and RVZ selected in the light theme" width="1770" height="1034">
+  </picture>
+  <picture data-docs-screenshot-theme="dark">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-rvz-mobile-dark.avif" width="1170" height="1207">
+    <source type="image/avif" srcset="../screenshots/compress-rvz-desktop-dark.avif" width="1770" height="1034">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-rvz-mobile-dark.webp" width="1170" height="1207">
+    <img src="../screenshots/compress-rvz-desktop-dark.webp" alt="Compress with a practice GameCube ISO and RVZ selected in the dark theme" width="1770" height="1034">
+  </picture>
+  <figcaption>A practice GameCube ISO with RVZ selected.</figcaption>
+</figure>
+
+## Try it with a practice disc
+
+Extract [practice-disc.rvz](../samples/practice-discs/practice-disc.rvz) to get `practice-disc.iso`, a 1,048,576-byte synthetic GameCube image. Add the ISO to Compress and choose **RVZ**.
+
+Extract your new RVZ and check the ISO again. Its SHA-1 is `cdb3b5b9a22d56bb13987dbb408ef961a19b9761` both times, because RVZ is lossless.
+
+## If the conversion fails
+
+| What you see | What to do |
+| --- | --- |
+| **RVZ** is missing from **Output** | Keep one disc image in **Inputs**. The ISO must hold a GameCube or Wii disc, whatever its name says. |
+| The disc is from another console | Use [CHD](convert-to-chd-browser.md) for a CD or DVD image. |
+| The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native compression](work-with-archives.md#compress-a-rom-or-disc-image-instead). |
 
 ## Check the result
 

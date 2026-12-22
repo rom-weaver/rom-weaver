@@ -71,11 +71,13 @@ describe("createDocsRouteHtml", () => {
       "docs/pt-br/extract-chd",
       "docs/pt-br/convert-to-chd",
       "docs/pt-br/convert-rvz-to-iso",
+      "docs/pt-br/apply-rom-patches",
     ]);
     expect(portuguese.map((doc) => doc.title)).toEqual([
       "Converter CHD em ISO, BIN/CUE ou GDI online",
       "Converter ISO ou BIN/CUE em CHD online",
       "Converter RVZ em ISO online",
+      "Aplicar patch em ROM online: BPS, IPS, UPS e xdelta",
     ]);
   });
 

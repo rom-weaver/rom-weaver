@@ -663,7 +663,7 @@ export function edgeCases() {
     "identify-rom",
     "weave-rom-patches",
     "ppf-undo",
-    "play-rom",
+    "rom-emulator",
     "rom-save-editor",
     "whats-new",
     "docs",

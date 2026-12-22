@@ -16,9 +16,28 @@ use super::{
 use crate::{
     DPS,
     test_support::{
-        RoundTripCase, TestDir, assert_round_trip, report_endpoints, test_context_with_threads,
+        RoundTripCase, TestDir, assert_round_trip, assert_scan_threads_follow_four_mebibyte_chunks,
+        finishes_within_deadline, report_endpoints, test_context_with_threads,
     },
 };
+
+fn streaming_records(source: &Path, target: &Path) -> rom_weaver_core::Result<Vec<DpsRecord>> {
+    let (source, target) = (source.to_path_buf(), target.to_path_buf());
+    finishes_within_deadline(move || super::create_dps_records_streaming(&source, &target))
+}
+
+fn chunk_records(
+    source: &Path,
+    source_len: u64,
+    target: &Path,
+    start: u64,
+    end: u64,
+) -> rom_weaver_core::Result<Vec<DpsRecord>> {
+    let (source, target) = (source.to_path_buf(), target.to_path_buf());
+    finishes_within_deadline(move || {
+        super::collect_dps_chunk_records(&source, source_len, &target, start, end)
+    })
+}
 
 #[test]
 fn parse_reports_normalized_size_endpoints() {
@@ -752,8 +771,7 @@ fn create_dps_records_streaming_emits_copy_and_embedded_records() {
     fs::write(&source_path, b"abcdefgh").expect("source");
     fs::write(&target_path, b"abXYefgh").expect("target");
 
-    let records =
-        super::create_dps_records_streaming(&source_path, &target_path).expect("streaming records");
+    let records = streaming_records(&source_path, &target_path).expect("streaming records");
 
     assert_eq!(records.len(), 3);
     match &records[0] {
@@ -792,8 +810,7 @@ fn collect_dps_chunk_records_treats_bytes_past_source_as_embedded() {
     fs::write(&source_path, b"abcd").expect("source");
     fs::write(&target_path, b"abcdEFGH").expect("target");
 
-    let records = super::collect_dps_chunk_records(&source_path, 4, &target_path, 0, 8)
-        .expect("chunk records");
+    let records = chunk_records(&source_path, 4, &target_path, 0, 8).expect("chunk records");
 
     assert_eq!(records.len(), 2);
     match &records[0] {
@@ -1302,8 +1319,7 @@ fn streaming_create_rejects_an_oversized_target_declaration() {
         .set_len(u64::from(u32::MAX) + 1)
         .expect("set len");
 
-    let error = super::create_dps_records_streaming(&source_path, &target_path)
-        .expect_err("oversized target");
+    let error = streaming_records(&source_path, &target_path).expect_err("oversized target");
     assert!(
         error
             .to_string()
@@ -1565,4 +1581,160 @@ fn apply_and_validate_warn_when_the_unstable_flag_is_set() {
         }
         assert_eq!(fs::read(temp.child("flag.out")).expect("output"), b"X");
     }
+}
+
+fn describe_records(records: &[DpsRecord]) -> Vec<String> {
+    records
+        .iter()
+        .map(|record| match record {
+            DpsRecord::CopyFromSource {
+                output_offset,
+                source_offset,
+                length,
+            } => format!("copy out={output_offset} src={source_offset} len={length}"),
+            DpsRecord::EmbeddedData {
+                output_offset,
+                data,
+            } => format!("data out={output_offset} {data:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn parse_file_reads_each_header_field_from_its_own_offset() {
+    let temp = TestDir::new();
+    let patch_path = temp.child("header.dps");
+    let records = vec![DpsRecord::EmbeddedData {
+        output_offset: 0,
+        data: b"Z".to_vec(),
+    }];
+    let bytes = encode_dps_patch(
+        &records,
+        DpsHeaderMetadata {
+            patch_name: "NAME-FIELD",
+            patch_author: "AUTHOR-FIELD",
+            patch_version_text: "VERSION-3.1.4",
+            patch_flag: 1,
+        },
+        0x0A0B_0C0D,
+    )
+    .expect("patch");
+    fs::write(&patch_path, bytes).expect("fixture");
+
+    let parsed = super::parse_dps_file(&patch_path, DpsParseMode::Strict).expect("parse");
+    assert_eq!(parsed.patch_name, "NAME-FIELD");
+    assert_eq!(parsed.patch_author, "AUTHOR-FIELD");
+    assert_eq!(parsed.patch_version_text, "VERSION-3.1.4");
+    assert_eq!(parsed.patch_flag, 1);
+    assert_eq!(parsed.source_size, 0x0A0B_0C0D);
+}
+
+#[test]
+fn streaming_create_treats_a_target_byte_past_the_source_as_embedded_data() {
+    let temp = TestDir::new();
+    let source_path = temp.child("past-source.bin");
+    let target_path = temp.child("past-target.bin");
+    fs::write(&source_path, b"AB").expect("source");
+    fs::write(&target_path, [b'A', b'B', 0, b'X']).expect("target");
+
+    let records = streaming_records(&source_path, &target_path).expect("records");
+    assert_eq!(
+        describe_records(&records),
+        ["copy out=0 src=0 len=2", "data out=2 [0, 88]"]
+    );
+}
+
+#[test]
+fn chunk_scan_treats_a_target_byte_past_the_source_as_embedded_data() {
+    let temp = TestDir::new();
+    let source_path = temp.child("past-chunk-source.bin");
+    let target_path = temp.child("past-chunk-target.bin");
+    fs::write(&source_path, b"AB").expect("source");
+    fs::write(&target_path, [b'A', b'B', 0, b'X']).expect("target");
+
+    let records = chunk_records(&source_path, 2, &target_path, 0, 4).expect("records");
+    assert_eq!(
+        describe_records(&records),
+        ["copy out=0 src=0 len=2", "data out=2 [0, 88]"]
+    );
+}
+
+#[test]
+fn chunk_scan_starting_inside_the_source_reads_the_source_from_that_offset() {
+    let temp = TestDir::new();
+    let source_path = temp.child("mid-source.bin");
+    let target_path = temp.child("mid-target.bin");
+    fs::write(&source_path, b"ABCDEF").expect("source");
+    fs::write(&target_path, b"ABCDEF").expect("target");
+
+    let records = chunk_records(&source_path, 6, &target_path, 2, 6).expect("records");
+    assert_eq!(describe_records(&records), ["copy out=2 src=2 len=4"]);
+}
+
+#[test]
+fn chunk_scan_limits_the_source_read_to_the_bytes_left_after_its_start() {
+    let temp = TestDir::new();
+    let source_path = temp.child("short-source.bin");
+    let target_path = temp.child("short-target.bin");
+    fs::write(&source_path, b"ABC").expect("source");
+    fs::write(&target_path, b"ABCDEF").expect("target");
+
+    let records = chunk_records(&source_path, 3, &target_path, 1, 6).expect("records");
+    assert_eq!(
+        describe_records(&records),
+        ["copy out=1 src=1 len=2", "data out=3 [68, 69, 70]"]
+    );
+}
+
+#[test]
+fn create_plans_one_scan_thread_per_four_mebibytes_of_target() {
+    assert_scan_threads_follow_four_mebibyte_chunks(&DpsPatchHandler::new(&DPS), "dps", "dps");
+}
+
+#[test]
+fn streaming_apply_copies_source_ranges_and_embedded_data() {
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("copy-source.bin");
+        let patch_path = temp.child("copy.dps");
+        fs::write(&source_path, b"ABCD").expect("source");
+        let records = vec![
+            DpsRecord::CopyFromSource {
+                output_offset: 0,
+                source_offset: 0,
+                length: 4,
+            },
+            DpsRecord::EmbeddedData {
+                output_offset: 4,
+                data: b"XY".to_vec(),
+            },
+        ];
+        let bytes = encode_dps_patch(
+            &records,
+            DpsHeaderMetadata {
+                patch_name: "copy.dps",
+                patch_author: "test",
+                patch_version_text: "1",
+                patch_flag: 0,
+            },
+            4,
+        )
+        .expect("patch");
+        fs::write(&patch_path, bytes).expect("fixture");
+        let handler = DpsPatchHandler::new(&DPS);
+        for threads in [1, 4] {
+            let output_path = temp.child(&format!("copy-output-{threads}.bin"));
+            handler
+                .apply(
+                    &PatchApplyRequest {
+                        input: source_path.clone(),
+                        patches: vec![patch_path.clone()],
+                        output: output_path.clone(),
+                    },
+                    &test_context_with_threads(&temp, threads).with_patch_apply_in_memory_limit(0),
+                )
+                .expect("apply");
+            assert_eq!(fs::read(&output_path).expect("output"), b"ABCDXY");
+        }
+    });
 }

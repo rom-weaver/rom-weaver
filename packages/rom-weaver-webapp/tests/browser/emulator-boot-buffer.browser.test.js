@@ -85,3 +85,44 @@ test.each(["abort", "error"])("the boot check releases its registered ROM and UR
     frame?.remove();
   }
 });
+
+test("the boot check leaves a disc image in its Blob and reads it in pieces", async () => {
+  const PIECE_BYTES = 1_048_576;
+  const bytes = new Uint8Array(PIECE_BYTES * 2 + 123);
+  for (let index = 0; index < bytes.length; index += 1) bytes[index] = (index * 7 + (index >> 8)) & 0xff;
+  // A piece starting with a byte order mark is what a text read corrupts.
+  bytes.set([0xef, 0xbb, 0xbf], PIECE_BYTES);
+  bytes.set([0xff, 0xfe], PIECE_BYTES * 2);
+  const rom = new Blob([bytes]);
+  const controller = new AbortController();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const check = runEmulatorBootCheck({
+    ...bootOptions,
+    core: "psx",
+    fileName: "disc.bin",
+    host,
+    rom,
+    signal: controller.signal,
+    timeoutMs: 60_000,
+  });
+  const frame = host.querySelector("iframe");
+  const gameFile = () => {
+    const emulator = frame.contentWindow?.EJS_emulator;
+    const FS = emulator?.gameManager?.FS;
+    const path = `/${emulator?.fileName}`;
+    if (!FS?.analyzePath(path).exists) return null;
+    const read = FS.readFile(path);
+    return {
+      heldBytes: FS.lookupPath(path).node.contents?.length ?? 0,
+      readsSourceBytes: read.length === bytes.length && read.every((byte, index) => byte === bytes[index]),
+    };
+  };
+  try {
+    await expect.poll(gameFile, { timeout: 60_000 }).toEqual({ heldBytes: 0, readsSourceBytes: true });
+  } finally {
+    controller.abort();
+    await check.catch(() => undefined);
+    host.remove();
+  }
+}, 120_000);

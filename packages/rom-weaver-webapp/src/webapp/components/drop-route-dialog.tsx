@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { createLogger } from "../../lib/logging.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { Modal } from "../../public/react/components/ds/modal.tsx";
@@ -42,6 +42,8 @@ type RouteOption = { label: string; note: string; page: string; view: WebappView
 type RouteQuestion = { options: RouteOption[]; subtitle: string; title: string };
 
 type DropRouteDialogProps = {
+  /** The workflow's navigation icon, shown beside its choice. */
+  iconFor?: (view: WebappView) => ReactNode;
   /** The nav label of a workflow that has no route-specific name here. */
   labelFor: (view: WebappView) => string;
   onCancel: () => void;
@@ -135,7 +137,7 @@ const askRedirect = (from: WebappView, counts: DropCounts, build: QuestionBuilde
   ]);
 };
 
-const DropRouteDialog = ({ labelFor, onCancel, onDeliver, request }: DropRouteDialogProps) => {
+const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: DropRouteDialogProps) => {
   const localizer = useUiLocalizer();
   const page = (view: WebappView) => {
     const id = PAGE_NAMES[view];
@@ -173,9 +175,16 @@ const DropRouteDialog = ({ labelFor, onCancel, onDeliver, request }: DropRouteDi
   // When every page can use every file, the only question is where to go.
   if (question.options.every(fitsEvery)) {
     return (
-      <Modal onClose={onCancel} open subtitle={question.subtitle} title={question.title} variant="select-modal">
+      <Modal
+        onClose={onCancel}
+        open
+        subtitle={question.subtitle}
+        title={question.title}
+        variant="select-modal route-modal"
+      >
         <SelectionTree
           items={question.options.map((choice) => ({
+            icon: iconFor?.(choice.view),
             id: choice.view,
             name: choice.label,
             note: choice.note,

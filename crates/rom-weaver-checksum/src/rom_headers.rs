@@ -530,4 +530,114 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn every_header_reports_its_profile_name_and_output_policy() {
+        let expected: [(KnownRomHeader, &str, bool); 17] = [
+            (KnownRomHeader::A78, "No-Intro_A7800.xml", true),
+            (KnownRomHeader::Lnx, "No-Intro_LNX.xml", true),
+            (KnownRomHeader::Nes, "No-Intro_NES.xml", true),
+            (KnownRomHeader::Fds, "No-Intro_FDS.xml", true),
+            (KnownRomHeader::SnesCopier, "SNES_COPIER_HEADER", false),
+            (KnownRomHeader::PceCopier, "PCE_COPIER_HEADER", false),
+            (KnownRomHeader::SmcZero, "SMC", false),
+            (KnownRomHeader::SmcGameDoctor1, "SMC_GAME_DOCTOR_1", false),
+            (KnownRomHeader::SmcGameDoctor2, "SMC_GAME_DOCTOR_2", false),
+            (KnownRomHeader::GameBoy, "Game Boy", true),
+            (KnownRomHeader::Gba, "Game Boy Advance", true),
+            (KnownRomHeader::MegaDrive, "Sega Mega Drive / Genesis", true),
+            (KnownRomHeader::SmsTmr, "SMS/GG_TMR_SEGA", true),
+            (KnownRomHeader::N64, "Nintendo 64", true),
+            (KnownRomHeader::Nds, "Nintendo DS", true),
+            (KnownRomHeader::NeoGeoPocket, "Neo Geo Pocket", true),
+            (KnownRomHeader::Msx, "MSX AB", true),
+        ];
+        for (header, name, retained) in expected {
+            let matched = KnownRomHeaderMatch {
+                header,
+                stripped_bytes: None,
+            };
+            assert_eq!(matched.profile_name(), name);
+            assert_eq!(header.retained_on_output(), retained, "{name}");
+        }
+    }
+
+    #[test]
+    fn copier_and_console_specific_extensions_are_recognised() {
+        assert!(KnownRomHeader::N64.matches_extension(".V64"));
+        assert!(KnownRomHeader::Nds.matches_extension(".srl"));
+        assert!(!KnownRomHeader::Gba.matches_extension(".srl"));
+        assert!(!KnownRomHeader::Nes.matches_extension(".v64"));
+        assert!(KnownRomHeader::SnesCopier.matches_extension(".fig"));
+        assert!(!KnownRomHeader::N64.matches_extension(".srl"));
+    }
+
+    #[test]
+    fn signatures_match_at_exactly_the_required_prefix_length() {
+        // SWC ID bytes end at offset 11, so an 11-byte prefix is long enough.
+        let mut swc = [0u8; 11];
+        swc[SWC_ID_OFFSET..].copy_from_slice(&SWC_ID_MAGIC);
+        assert!(KnownRomHeader::SnesCopier.signature_matches(&swc));
+        assert!(!KnownRomHeader::SnesCopier.signature_matches(&swc[..10]));
+
+        let mut a78 = [0u8; 10];
+        a78[1..].copy_from_slice(&A78_HEADER_MAGIC);
+        assert!(KnownRomHeader::A78.signature_matches(&a78));
+        assert!(!KnownRomHeader::A78.signature_matches(&a78[..9]));
+    }
+
+    #[test]
+    fn mega_drive_sega_tag_matches_at_either_offset() {
+        let mut at_100 = vec![0u8; 0x105];
+        at_100[0x100..0x104].copy_from_slice(b"SEGA");
+        let mut at_101 = vec![0u8; 0x105];
+        at_101[0x101..0x105].copy_from_slice(b"SEGA");
+        assert!(KnownRomHeader::MegaDrive.signature_matches(&at_100));
+        assert!(KnownRomHeader::MegaDrive.signature_matches(&at_101));
+        assert!(!KnownRomHeader::MegaDrive.signature_matches(&[0u8; 0x105]));
+    }
+
+    #[test]
+    fn n64_matches_each_byte_order_alone_and_msx_needs_ab() {
+        for magic in [
+            [0x80, 0x37, 0x12, 0x40],
+            [0x40, 0x12, 0x37, 0x80],
+            [0x37, 0x80, 0x40, 0x12],
+        ] {
+            assert!(
+                KnownRomHeader::N64.signature_matches(&magic),
+                "{magic:02x?}"
+            );
+        }
+        assert!(!KnownRomHeader::N64.signature_matches(&[0x12, 0x34, 0x56, 0x78]));
+        assert!(KnownRomHeader::Msx.signature_matches(b"AB"));
+        assert!(!KnownRomHeader::Msx.signature_matches(b"XY"));
+    }
+
+    #[test]
+    fn size_based_copier_detection_needs_matching_extension_and_modulus() {
+        let prefix = [0xFFu8; 16];
+        let detect = |extension: &str, total_len: u64| {
+            detect_size_based_copier_header(&prefix, Some(extension), total_len)
+                .map(|matched| matched.header)
+        };
+        // SNES: 512 mod 1024 with .smc/.sfc.
+        assert_eq!(detect(".smc", 33_280), Some(KnownRomHeader::SnesCopier));
+        assert_eq!(detect(".smc", 33_281), None);
+        // PCE: 512 mod 8192 with .pce/.tg16 only.
+        assert_eq!(detect(".pce", 8_192 + 512), Some(KnownRomHeader::PceCopier));
+        assert_eq!(
+            detect(".tg16", 8_192 + 512),
+            Some(KnownRomHeader::PceCopier)
+        );
+        assert_eq!(detect(".pce", 1_024 + 512), None);
+        assert_eq!(detect(".pce", 4 * 1024 * 1024), None);
+        assert_eq!(
+            detect(".smc", 8_192 + 512 + 1_024),
+            Some(KnownRomHeader::SnesCopier)
+        );
+        assert_eq!(detect(".bin", 33_280), None);
+        // At or below the header size there is nothing to strip.
+        assert_eq!(detect(".smc", 512), None);
+    }
 }

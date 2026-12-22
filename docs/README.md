@@ -35,7 +35,7 @@ Start in the browser. No account, installation, or commercial game is needed for
 
 Prefer the terminal? Start with [Install the CLI](how-to/install-cli.md), then [your first CLI apply](tutorials/cli-first-weave.md).
 
-Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply), [Create](https://rom-weaver.com/create-rom-patch?guide=create), [Weave](https://rom-weaver.com/weave-rom-patches?guide=weave), and [Play](https://rom-weaver.com/play-rom?guide=play), plus cheat runs for [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) and [Create](https://rom-weaver.com/create-rom-patch?guide=create-cheats). Guided Apply waits for you to add files, and its **Continue** uses the practice files when you have none. [Guided practice runs](reference/guided-runs.md) lists what each run covers and where it starts.
+Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply), [Create](https://rom-weaver.com/create-rom-patch?guide=create), [Weave](https://rom-weaver.com/weave-rom-patches?guide=weave), and [ROM Emulator](https://rom-weaver.com/rom-emulator?guide=play), plus cheat runs for [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) and [Create](https://rom-weaver.com/create-rom-patch?guide=create-cheats). Guided Apply waits for you to add files, and its **Continue** uses the practice files when you have none. [Guided practice runs](reference/guided-runs.md) lists what each run covers and where it starts.
 
 ## Choose a task
 
@@ -106,9 +106,11 @@ Procedures for specific tasks.
 - [Converter CHD em ISO, BIN/CUE ou GDI (português do Brasil)](pt-br/how-to/extract-chd-browser.md)
 - [Converter ISO ou BIN/CUE em CHD (português do Brasil)](pt-br/how-to/convert-to-chd-browser.md)
 - [Converter RVZ em ISO (português do Brasil)](pt-br/how-to/convert-rvz-to-iso-browser.md)
+- [Aplicar um patch em uma ROM (português do Brasil)](pt-br/how-to/apply-rom-patches.md)
 - [Ubah CHD ke ISO, BIN/CUE, atau GDI (Bahasa Indonesia)](id/how-to/extract-chd-browser.md)
 - [Ubah ISO atau BIN/CUE ke CHD (Bahasa Indonesia)](id/how-to/convert-to-chd-browser.md)
 - [Ubah RVZ ke ISO (Bahasa Indonesia)](id/how-to/convert-rvz-to-iso-browser.md)
+- [Menerapkan patch ROM (Bahasa Indonesia)](id/how-to/apply-rom-patches.md)
 - [Compress GameCube or Wii ISO to RVZ](how-to/convert-to-rvz-browser.md)
 - [Compress 3DS ROMs to Z3DS or ZCCI](how-to/convert-to-z3ds-browser.md)
 - [Decompress Z3DS or ZCCI to CCI](how-to/extract-z3ds-browser.md)

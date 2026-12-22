@@ -4,6 +4,7 @@ import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { InlineProgress, Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
 import { StepSection } from "../../public/react/components/ds/layout.tsx";
+import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { SelectionCheckList, type SelectionItem } from "../../public/react/components/ds/selection.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
@@ -74,12 +75,11 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
     pageDrop.onConsumed?.();
   }, [pageDrop, stageFiles]);
 
-  // A staged source reports as ready, so a hidden tab does not reload over it. Runs and outputs follow
-  // the source, which stays until the form is removed.
   useEffect(() => {
-    setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { state: source ? "ready" : "idle" });
-    return () => setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { state: "idle" });
-  }, [source]);
+    const state = busy ? "running" : error ? "failed" : outputs.length ? "done" : source ? "ready" : "idle";
+    setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { saving: downloadBusy && !busy, state });
+  }, [busy, downloadBusy, error, outputs.length, source]);
+  useEffect(() => () => setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { state: "idle" }), []);
 
   const download = (ids: string[]) => (source ? session.download(ids, { zip: zipName(source) }) : undefined);
   const downloadZip = () => (source ? session.downloadZip(zipName(source)) : undefined);
@@ -215,6 +215,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
                   </RunButton>
                 </>
               ) : null}
+              <div className="support-prompt-slot" />
             </>
           ) : null}
           {canRetry ? (
@@ -225,6 +226,7 @@ const ExtractForm = ({ pageDrop }: ExtractFormProps) => {
               {localizer.message("ui.extract.again")}
             </RunButton>
           ) : null}
+          <StartOverButton disabled={downloadBusy || !!progress} show={outputs.length > 0 && !progress} />
         </StepSection>
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.file.files") }]} />

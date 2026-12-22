@@ -97,7 +97,7 @@
     justify-items: start;
     text-align: start;
   }
-  .rw-app .download-btn:has(> .dl-kind) > svg {
+  .rw-app .download-btn:has(> .dl-kind):has(> :is(.dl-size, .dl-delta)) > svg {
     grid-row: 1 / 3;
   }
   .rw-app .download-btn .dl-kind {

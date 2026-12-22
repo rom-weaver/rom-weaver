@@ -52,7 +52,7 @@ const HOME_TOOLS: readonly HomeTool[] = [
   { body: "ui.home.routePatchBody", slug: "apply-rom-patches", swatch: "weft-1", title: "ui.home.routePatch" },
   { body: "ui.home.routeEditedBody", slug: "create-rom-patch", swatch: "weft-2", title: "ui.home.routeEdited" },
   { body: "ui.home.routeWeaveBody", slug: "weave-rom-patches", swatch: "wefts", title: "ui.home.routeWeave" },
-  { body: "ui.home.routeTestBody", slug: "play-rom", swatch: "verified", title: "ui.home.routeTest" },
+  { body: "ui.home.routeTestBody", slug: "rom-emulator", swatch: "verified", title: "ui.home.routeTest" },
   { body: "ui.home.routeDiscBody", slug: "compress-files", swatch: "muted", title: "ui.home.routeDisc" },
   { body: "ui.home.routeExtractBody", slug: "extract-files", swatch: "muted", title: "ui.home.routeExtract" },
   { body: "ui.home.routeUnknownBody", slug: "identify-rom", swatch: "muted", title: "ui.home.routeUnknown" },

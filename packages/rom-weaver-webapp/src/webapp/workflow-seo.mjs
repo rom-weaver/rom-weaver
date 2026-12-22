@@ -85,9 +85,9 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   test: Object.freeze({
     description:
-      "Play local ROMs and test patched games online with EmulatorJS. Supports NES, SNES, Game Boy, GBA, N64, DS, and PlayStation in your browser. No uploads.",
-    slug: "play-rom",
-    title: `Play and Test ROMs Online: Browser Emulator | ${SITE_NAME}`,
+      "Emulate, play, and test local ROMs and patched games online with EmulatorJS. Supports NES, SNES, Game Boy, GBA, N64, DS, and PlayStation. No uploads.",
+    slug: "rom-emulator",
+    title: `ROM Emulator Online: Play and Test ROMs in Browser | ${SITE_NAME}`,
   }),
 });
 
@@ -107,6 +107,44 @@ const WORKFLOW_ENTRY_ROUTES = Object.freeze({
       "Create a ROM patch from supported cheat codes locally in your browser. Choose a patch format and download the patch without uploading your ROM.",
   }),
 });
+
+const ROUTE_SOCIAL_CARD_SIZE = Object.freeze({ height: 630, width: 1200 });
+
+/**
+ * Home keeps the site-wide card. Notices has no tracked source to read a title from.
+ *
+ * @param {string} slug
+ */
+const hasRouteSocialCard = (slug) => slug !== "" && slug !== "docs/notices";
+
+/** @param {string} slug */
+const routeSocialCardPath = (slug) => `social/${slug.replaceAll("/", "-")}.png`;
+
+/** Describes `social-preview.png`; index.html carries the same text. */
+const SITE_SOCIAL_IMAGE_ALT =
+  "rom-weaver: Your ROM workflow. One toolkit. Patch, Convert, Compress, Identify, Cheat, Edit saves, Play. rom-weaver.com.";
+
+/**
+ * The link-preview image tags of a page, as `[attribute, name, content]`.
+ *
+ * @param {string} slug
+ * @param {string} title
+ * @returns {Array<[string, string, string]>}
+ */
+const createSocialImageMetadata = (slug, title) => {
+  const own = hasRouteSocialCard(slug);
+  const image = `https://rom-weaver.com/${own ? routeSocialCardPath(slug) : "social-preview.png"}`;
+  const alt = own ? title : SITE_SOCIAL_IMAGE_ALT;
+  const { height, width } = own ? ROUTE_SOCIAL_CARD_SIZE : { height: 1280, width: 2560 };
+  return [
+    ["property", "og:image", image],
+    ["property", "og:image:width", String(width)],
+    ["property", "og:image:height", String(height)],
+    ["property", "og:image:alt", alt],
+    ["name", "twitter:image", image],
+    ["name", "twitter:image:alt", alt],
+  ];
+};
 
 /**
  * @param {string | undefined} pathname
@@ -161,7 +199,7 @@ const LEGACY_WORKFLOW_ROUTES = {
   create: "create-rom-patch",
   "create-patch": "create-rom-patch",
   identify: "identify-rom",
-  test: "play-rom",
+  test: "rom-emulator",
   trim: "trim-rom",
   weave: "weave-rom-patches",
   "apply-patches": "apply-rom-patches",
@@ -172,10 +210,18 @@ const LEGACY_WORKFLOW_ROUTES = {
   convert: "convert-files",
   "convert-rom": "convert-files",
   extract: "extract-files",
-  "test-rom": "play-rom",
+  "test-rom": "rom-emulator",
+  play: "rom-emulator",
+  "play-rom": "rom-emulator",
+  emulate: "rom-emulator",
+  emulator: "rom-emulator",
 };
 
 export {
+  createSocialImageMetadata,
+  hasRouteSocialCard,
+  ROUTE_SOCIAL_CARD_SIZE,
+  routeSocialCardPath,
   LEGACY_WORKFLOW_ROUTES,
   activeWorkflowEntry,
   WORKFLOW_ENTRY_ROUTES,

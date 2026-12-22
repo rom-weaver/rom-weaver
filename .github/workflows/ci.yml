@@ -1753,7 +1753,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Same version as the .config/mise.toml pin; this leg cannot use mise.
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-nextest@0.9.140
 
@@ -2614,6 +2614,12 @@ jobs:
           name: wasm-prod
           path: packages/rom-weaver-webapp/src/wasm
 
+      - name: Save the live sitemap for IndexNow
+        if: steps.freshness.outputs.fresh == 'true' && matrix.target.channel == 'prod'
+        id: live-sitemap
+        continue-on-error: true
+        run: node scripts/ci/indexnow.mjs snapshot "$RUNNER_TEMP/live-sitemap.xml"
+
       - name: Build and deploy
         if: steps.freshness.outputs.fresh == 'true'
         id: pages
@@ -2672,6 +2678,12 @@ jobs:
           CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
           DEPLOYMENT_DOMAIN: ${{ matrix.target.env }}
         run: node scripts/ci/purge-cloudflare-pages-cache.mjs
+
+      # Runs after the purge so engines fetch the new pages. A failed submission never fails the deploy.
+      - name: Submit changed pages to IndexNow
+        if: steps.freshness.outputs.fresh == 'true' && (success() && matrix.target.channel == 'prod' && steps.live-sitemap.outcome == 'success' && steps.pages.outputs.url != '')
+        continue-on-error: true
+        run: node scripts/ci/indexnow.mjs submit "$RUNNER_TEMP/live-sitemap.xml"
 
       - name: Delete superseded deployments for this pull request
         if: ${{ steps.freshness.outputs.fresh == 'true' && (!cancelled() && matrix.target.channel == 'preview') }}

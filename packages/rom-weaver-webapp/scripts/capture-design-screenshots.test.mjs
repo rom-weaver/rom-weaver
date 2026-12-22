@@ -28,11 +28,11 @@ test("guided captures wait for loaded sample data independently of tutorial copy
             [".sample-tutorial-actions .btn.primary", "click"],
           ]
         : []),
-      [captureCase.target, "visible"],
+      ...(captureCase.samples ? [] : [[captureCase.target, "visible"]]),
     ]);
     assert.equal("waitFor" in captureCase, false);
   }
-  assert.equal(DOCS_SCREENSHOT_CASES.length, 10);
+  assert.equal(DOCS_SCREENSHOT_CASES.length, 20);
 });
 
 test("a loading tutorial cannot advance to target capture", async () => {

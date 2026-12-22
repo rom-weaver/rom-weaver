@@ -5,8 +5,9 @@ use std::{
 };
 
 use super::{
-    PatchRegistry, explicitly_unsupported_patch_reason_for_name,
-    explicitly_unsupported_patch_reason_for_path,
+    IN_MEMORY_APPLY_LIMIT_BYTES, PatchRegistry, can_apply_in_memory, copy_input_to_output,
+    explicitly_unsupported_patch_reason_for_name, explicitly_unsupported_patch_reason_for_path,
+    read_original_modified_chunk,
 };
 use crate::test_support::{TestDir, test_context_with_threads};
 
@@ -1122,4 +1123,56 @@ fn unregistered_create_format_message_suggests_the_closest_create_format_for_a_t
         "{message}"
     );
     assert!(message.ends_with("; did you mean `BPS`?"), "{message}");
+}
+
+#[test]
+fn in_memory_apply_needs_both_lengths_within_the_limit() {
+    let limit = IN_MEMORY_APPLY_LIMIT_BYTES;
+    assert!(can_apply_in_memory(limit, limit));
+    assert!(!can_apply_in_memory(limit + 1, 0));
+    assert!(!can_apply_in_memory(0, limit + 1));
+}
+
+#[cfg(unix)]
+#[test]
+fn copied_read_only_inputs_gain_owner_read_write() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = TestDir::new();
+    let input = temp.child("input.bin");
+    let output = temp.child("output.bin");
+    fs::write(&input, b"abc").expect("input");
+    fs::set_permissions(&input, fs::Permissions::from_mode(0o400)).expect("chmod");
+    copy_input_to_output(&input, &output).expect("copy");
+    let mode = fs::metadata(&output)
+        .expect("metadata")
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o600, 0o600);
+    assert_eq!(fs::read(&output).expect("output"), b"abc");
+}
+
+#[test]
+fn original_bytes_stop_at_the_original_length_and_are_zero_filled() {
+    let temp = TestDir::new();
+    let original = temp.child("original.bin");
+    let modified = temp.child("modified.bin");
+    fs::write(&original, [1, 2, 3, 4, 5]).expect("original");
+    fs::write(&modified, [9, 8, 7, 6, 5, 4, 3, 2]).expect("modified");
+    let (original_bytes, modified_bytes) =
+        read_original_modified_chunk(&original, 5, &modified, 2, 6).expect("chunk");
+    assert_eq!(original_bytes, [3, 4, 5, 0]);
+    assert_eq!(modified_bytes, [7, 6, 5, 4]);
+}
+
+#[test]
+fn an_empty_chunk_never_opens_the_original() {
+    let temp = TestDir::new();
+    let missing = temp.child("missing.bin");
+    let modified = temp.child("modified.bin");
+    fs::write(&modified, [9, 8, 7]).expect("modified");
+    let (original_bytes, modified_bytes) =
+        read_original_modified_chunk(&missing, 5, &modified, 2, 2).expect("chunk");
+    assert!(original_bytes.is_empty());
+    assert!(modified_bytes.is_empty());
 }

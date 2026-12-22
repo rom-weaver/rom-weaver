@@ -176,8 +176,16 @@ const useLocalApplyPatchFormSession = ({
   const [applyQueued, setApplyQueued] = useState(false);
   const [patchValidationPending, setPatchValidationPending] = useState(false);
   const [patchChangePending, setPatchChangePending] = useState(false);
-  const { disposeActiveCleanup: disposeActiveOutputCleanup, rememberActiveCleanup: rememberActiveOutputCleanup } =
+  const ownsApplyOutputRef = useRef(false);
+  const { disposeActiveCleanup: disposeActiveOutputCleanup, rememberActiveCleanup: rawRememberActiveOutputCleanup } =
     useDisposableCleanup();
+  const rememberActiveOutputCleanup = useCallback(
+    (cleanup: (() => void | Promise<void>) | null | undefined) => {
+      ownsApplyOutputRef.current = Boolean(cleanup);
+      rawRememberActiveOutputCleanup(cleanup);
+    },
+    [rawRememberActiveOutputCleanup],
+  );
   const { abortActiveOperation, activeAbortControllerRef, rememberAbortController } = useActiveAbortController();
   const pendingDownloadFileNameRef = useRef<string | null>(null);
   const pendingDownloadResultRef = useRef<ApplyWorkflowResult | null>(null);
@@ -459,7 +467,10 @@ const useLocalApplyPatchFormSession = ({
   const disposeActiveOutput = useCallback(() => {
     clearPendingDownload();
     disposeActiveOutputCleanup();
-    clearApplyEntries();
+    if (ownsApplyOutputRef.current) {
+      ownsApplyOutputRef.current = false;
+      clearApplyEntries();
+    }
   }, [clearPendingDownload, disposeActiveOutputCleanup]);
 
   const clearActiveApplyProgress = useCallback(() => {

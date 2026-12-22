@@ -104,6 +104,10 @@ Before pushing webapp or published-doc changes, check the generated bundle, even
 
 The pre-push hook runs steps 1 and 2 when CI's change classifier (`scripts/ci/classify-changes.mjs`) selects the webapp build for the commits since the default branch. It skips them for other pushes and when the pushed commits are not the checked-out `HEAD`. The hook runs `build-wasm-fast`, which skips link-time optimization (LTO), wasm-opt, and Brotli quality 11. It keeps a module already built from the current inputs, such as a production one.
 
+It also skips both steps when the same checks already passed on the identical state. That state is the same plan, `HEAD` tree, uncommitted tracked changes, and untracked unignored files.
+
+The record lives under `$XDG_STATE_HOME/rom-weaver/pre-push` (default `~/.local/state`), one file per checkout. Delete it to force a rerun after changing dependencies or toolchains. The state does not track them.
+
 That module satisfies the guards but says nothing about size or speed. It does not prove that the production profile builds. Set `ROM_WEAVER_PRE_PUSH_WASM=prod` to build the production module instead. Another checkout's production module for the same inputs is copied, not rebuilt ([development guide](development.md#build-and-run-the-webapp)).
 
 Set `ROM_WEAVER_PRE_PUSH_E2E=1` to add `test:e2e:a11y` on the same bundle for UI changes, or push with `--no-verify` to skip the hook.

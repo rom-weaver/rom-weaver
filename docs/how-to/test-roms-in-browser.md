@@ -1,12 +1,12 @@
 # Play and test ROMs online: browser emulator
 
-Play local ROMs and test patched games before downloading them. Open [Play](https://rom-weaver.com/play-rom) to play local games through EmulatorJS. Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, and PlayStation games.
+Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS. Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, and PlayStation games.
 
 Your ROM stays on your device; no upload or account is required.
 
 To verify the exact file a patch requires, use [Checksum](checksum-roms-browser.md) to compare its hash with the author's expected value, or [Identify](identify-roms-browser.md) to look up a known game, region, and revision. Playing a game successfully does not verify its checksum.
 
-If you need a practice file, open [guided Play](https://rom-weaver.com/play-rom?guide=play). It loads a tiny homebrew NES ROM from this project.
+If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/rom-emulator?guide=play). It loads a tiny homebrew NES ROM from this project.
 
 <a id="play-and-test-a-rom-in-your-browser"></a>
 
@@ -35,7 +35,7 @@ If you need a practice file, open [guided Play](https://rom-weaver.com/play-rom?
 
 ## Load a ROM
 
-1. Open [Play](https://rom-weaver.com/play-rom).
+1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Drop a ROM onto **Load a game**, or select that area to choose a file.
 3. If the player shows **START GAME**, select it. Touch devices can require this tap before playback starts.
 4. Use the controls inside the emulator player.
@@ -143,7 +143,7 @@ Use the fullscreen button above the player to enter or leave fullscreen. On iPho
 
 Export a save before you clear browser data or move to another browser.
 
-1. Load the ROM on the [Play page](https://rom-weaver.com/play-rom).
+1. Load the ROM on the [ROM Emulator page](https://rom-weaver.com/rom-emulator).
 2. Create a save state or save the game's SRAM from the emulator menu.
 3. Open **Settings**, then select **Saves & storage**.
 4. Find the ROM under **Emulator saves**.
@@ -200,7 +200,7 @@ The setting starts off. It keeps original files, including compressed archives, 
 
 Select **Remove** on Test, or **Delete** beside the ROM's size in **Saves & storage**. These actions keep its save. Turning the setting off stops new copies and keeps existing ones.
 
-When storage fills, select **Open Saves & storage** in the job's error message. Delete unneeded kept ROMs, close **Saves & storage**, then select **Try again**. The app never evicts kept ROMs automatically.
+When storage fills, select **Open Saves & storage** in the job's error message. Delete unneeded kept ROMs, close **Saves & storage**, then select **Try again**. The app never evicts kept ROMs automatically. [Browser storage is full](browser-settings.md#browser-storage-is-full) lists other space you can free.
 
 Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to request persistent storage separately. Browsers can decline. Back up saves before clearing site data; see [Privacy](../legal/privacy.md#what-your-browser-stores) for browser-removal limits.
 
@@ -218,8 +218,8 @@ Use the **Delete** action in **Saves & storage** to remove one game. Use your br
 
 - **No emulator core for this system:** check [browser emulator support](../reference/formats.md#browser-emulator-support).
 - **WebGL 2 is required:** enable hardware acceleration or use a browser that supports WebGL 2.
-- **An archive does not load:** extract it yourself, then add the ROM file.
-- **A save does not appear:** load the same ROM bytes. rom-weaver uses the ROM's SHA-1 checksum to find its saves.
+- **An archive does not load:** extract it yourself, then add the ROM file. See [This archive is damaged or unsupported](browser-settings.md#this-archive-is-damaged-or-unsupported).
+- **A save does not appear:** load the same ROM bytes. rom-weaver uses the ROM's SHA-1 checksum to find its saves. See [A save won't load or doesn't appear](browser-settings.md#a-save-wont-load-or-doesnt-appear).
 - **An imported save does not load:** confirm that its SHA-1 matches the ROM shown in **Saves & storage**.
 - **The player has no sound on iPhone or iPad:** start the game inside the player. Safari requires that direct tap before it enables audio.
 

@@ -18,7 +18,7 @@ import {
 } from "./docs-routing.mjs";
 import { APP_BASE_PATH } from "./app-base.ts";
 import { appPathHref } from "./app-routes.ts";
-import { findSearchToken } from "./docs-search.mjs";
+import { findSearchLiteral, findSearchToken } from "./docs-search.mjs";
 import { AUTHORED_SAMPLE_BASE, rebaseRootUrls, retargetSampleUrls } from "./docs-sample-origin.ts";
 import { DocsBar } from "./docs-bar.tsx";
 import { focusMainLanding } from "./focus-main.ts";
@@ -490,7 +490,9 @@ const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: strin
     if (parent && afterHeading && beforeNextHeading) textNodes.push(textNode);
     node = walker.nextNode();
   }
-  for (const textNode of textNodes) {
+  // An exact flag or phrase anywhere in the section beats an earlier fuzzy word.
+  const literal = textNodes.find((textNode) => findSearchLiteral(textNode.nodeValue ?? "", query));
+  for (const textNode of literal ? [literal] : textNodes) {
     const match = findSearchToken(textNode.nodeValue ?? "", query);
     if (!match) continue;
     const mark = document.createElement("mark");

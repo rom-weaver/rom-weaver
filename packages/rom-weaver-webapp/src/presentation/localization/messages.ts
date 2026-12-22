@@ -51,6 +51,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.compress.z3dsNeeds3ds",
     message: "Z3DS only stores Nintendo 3DS files, and {name} is not one. Choose another output format.",
   }),
+  "ui.workflow.startOver": msg({ id: "ui.workflow.startOver", message: "Clear and start over" }),
+  "ui.workflow.startOverBody": msg({
+    id: "ui.workflow.startOverBody",
+    message: "This removes the files and results on this page. Your saved settings and other tabs are kept.",
+  }),
+  "ui.workflow.startOverTitle": msg({ id: "ui.workflow.startOverTitle", message: "Clear this page?" }),
   "ui.compress.run": msg({ id: "ui.compress.run", message: "Compress" }),
   "ui.hero.convertThesis": msg({ id: "ui.hero.convertThesis", message: "Convert ROMs and disc images in one step." }),
   "ui.hero.convertDescription": msg({
@@ -1337,7 +1343,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.routePatchBody",
     message: "Translations, fixes, and hacks. Add the game it changes.",
   }),
-  "ui.home.routeTest": msg({ id: "ui.home.routeTest", message: "Test a ROM" }),
+  "ui.home.routeTest": msg({ id: "ui.home.routeTest", message: "Emulate a ROM" }),
   "ui.home.routeTestBody": msg({
     id: "ui.home.routeTestBody",
     message: "Play supported games in this tab before you save anything.",
@@ -1362,7 +1368,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "Apply is blocked by a failed patch check. Fix the patch or ROM, or tick “Apply anyway” where it is offered.",
   }),
   "ui.output.cancelApply": msg({ id: "ui.output.cancelApply", message: "Cancel applying" }),
-  "ui.output.downloadAgain": msg({ id: "ui.output.downloadAgain", message: "Download again" }),
+  "ui.output.downloadFormatAgain": msg({ id: "ui.output.downloadFormatAgain", message: "Download {format} again" }),
+  "ui.output.details": msg({ id: "ui.output.details", message: "Details" }),
+  "ui.output.originalSize": msg({ id: "ui.output.originalSize", message: "Original size" }),
+  "ui.output.finalSize": msg({ id: "ui.output.finalSize", message: "Final size" }),
+  "ui.output.ratio": msg({ id: "ui.output.ratio", message: "Ratio" }),
+  "ui.output.compressTime": msg({ id: "ui.output.compressTime", message: "Compress time" }),
+  "ui.output.total": msg({ id: "ui.output.total", message: "Total" }),
+  "ui.output.totalTime": msg({ id: "ui.output.totalTime", message: "Total time" }),
   "ui.output.downloadFile": msg({ id: "ui.output.downloadFile", message: "Download {name}" }),
   "ui.output.downloadFileAgain": msg({ id: "ui.output.downloadFileAgain", message: "Download {name} again" }),
   "ui.output.patchedFormat": msg({ id: "ui.output.patchedFormat", message: "Patched {format}" }),
@@ -1536,6 +1549,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.errorRecovery.cliGuide",
     message: "Get started with the CLI (opens in a new tab)",
   }),
+  "ui.errorRecovery.fixGuide": msg({
+    id: "ui.errorRecovery.fixGuide",
+    message: "Steps to fix this (opens in a new tab)",
+  }),
   "ui.errorRecovery.archiveGuide": msg({
     id: "ui.errorRecovery.archiveGuide",
     message: "Extract files guide (opens in a new tab)",
@@ -1691,6 +1708,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Show practice-run links",
   }),
   "settings.offlineCopyEnabled": msg({ id: "settings.offlineCopyEnabled", message: "Keep an offline copy" }),
+  "settings.supportPromptEnabled": msg({
+    id: "settings.supportPromptEnabled",
+    message: "Ask for support after a run",
+  }),
   "settings.offlineCopyHelp": msg({
     id: "settings.offlineCopyHelp",
     message: "Automatically download the app for offline use unless data saver is on.",
@@ -1888,7 +1909,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.routeMixedTitle": msg({ id: "ui.drop.routeMixedTitle", message: "Where should these go?" }),
   "ui.drop.routeRomBody": msg({ id: "ui.drop.routeRomBody", message: "Patch it, or play it as it is." }),
   "ui.drop.routeRomTitle": msg({ id: "ui.drop.routeRomTitle", message: "What do you want to do with this ROM?" }),
-  "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "Play ROM" }),
+  "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "Emulate" }),
   "ui.drop.routeWeaveBody": msg({ id: "ui.drop.routeWeaveBody", message: "Apply its patches, or edit the recipe." }),
   "ui.drop.routeWeaveTitle": msg({ id: "ui.drop.routeWeaveTitle", message: "What do you want to do with this weave?" }),
   "ui.drop.stayOn": msg({ id: "ui.drop.stayOn", message: "Stay on {page}" }),
@@ -1918,6 +1939,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.env.threads": msg({ id: "ui.env.threads", message: "threads" }),
   "ui.env.thread": msg({ id: "ui.env.thread", message: "thread" }),
   "ui.find.empty": msg({ id: "ui.find.empty", message: "Nothing matches" }),
+  "ui.find.exactMatch": msg({ id: "ui.find.exactMatch", message: "Exact match" }),
   "ui.find.weaveHint": msg({
     id: "ui.find.weaveHint",
     message: "Build patch weaves and optionally apply them.",
@@ -1954,12 +1976,16 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.support.promptTitle": msg({ id: "ui.support.promptTitle", message: "Glad that worked." }),
   "ui.support.promptDetail": msg({
     id: "ui.support.promptDetail",
-    message: "A star or a coffee helps keep it going.",
+    message: "rom-weaver is free - a tip or star helps.",
+  }),
+  "ui.support.promptDetailShort": msg({
+    id: "ui.support.promptDetailShort",
+    message: "A tip or a star helps keep it free.",
   }),
   "ui.support.star": msg({ id: "ui.support.star", message: "Star on GitHub" }),
   "ui.support.coffee": msg({ id: "ui.support.coffee", message: "Buy me a coffee" }),
-  "ui.support.coffeeShort": msg({ id: "ui.support.coffeeShort", message: "Buy coffee" }),
-  "ui.support.starShort": msg({ id: "ui.support.starShort", message: "Star it" }),
+  "ui.support.coffeeShort": msg({ id: "ui.support.coffeeShort", message: "Coffee" }),
+  "ui.support.starShort": msg({ id: "ui.support.starShort", message: "Star" }),
   "ui.support.dialogSubtitle": msg({
     id: "ui.support.dialogSubtitle",
     message: "rom-weaver is free and maintained by one person. Each of these opens in a new tab.",
@@ -2076,7 +2102,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.playlistGuide": msg({ id: "ui.hero.playlistGuide", message: "Read the playlist guide" }),
   "ui.hero.saveGuide": msg({ id: "ui.hero.saveGuide", message: "Read the Save Editor guide" }),
   "ui.hero.searchChecksumGuide": msg({ id: "ui.hero.searchChecksumGuide", message: "Search by checksum" }),
-  "ui.hero.testGuide": msg({ id: "ui.hero.testGuide", message: "Read the Play guide" }),
+  "ui.hero.testGuide": msg({ id: "ui.hero.testGuide", message: "Read the Emulator guide" }),
   "ui.hero.trimGuide": msg({ id: "ui.hero.trimGuide", message: "Read the Trim guide" }),
   "ui.hero.extractDescription": msg({
     id: "ui.hero.extractDescription",
@@ -2108,7 +2134,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.testDescription": msg({
     id: "ui.hero.testDescription",
-    message: "Play local ROMs and test patched games in your browser. Open a ROM, ZIP, or 7z file.",
+    message: "Emulate, play, and test local ROMs and patched games in your browser. Open a ROM, ZIP, or 7z file.",
   }),
   "ui.hero.supportedFormats": msg({ id: "ui.hero.supportedFormats", message: "Supported formats" }),
   "ui.hero.howItWorks": msg({ id: "ui.hero.howItWorks", message: "How it works" }),
@@ -2491,7 +2517,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.testThesis": msg({
     id: "ui.hero.testThesis",
-    message: "Play and test your ROM online.",
+    message: "ROM emulator online: play and test your ROM.",
   }),
   "ui.hero.identifyThesis": msg({
     id: "ui.hero.identifyThesis",

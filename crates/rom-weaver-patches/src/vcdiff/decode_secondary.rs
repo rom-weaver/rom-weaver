@@ -633,7 +633,7 @@ pub(super) fn djw_build_prefix_lengths(
                     overflow = true;
                 }
                 total_bits = total_bits
-                    .checked_add(bits.saturating_mul(work_freq[i - 1] as usize))
+                    .checked_add(bits.saturating_mul(freq[i - 1] as usize))
                     .ok_or_else(|| {
                         RomWeaverError::Validation("xdelta djw total bit count overflowed".into())
                     })?;
