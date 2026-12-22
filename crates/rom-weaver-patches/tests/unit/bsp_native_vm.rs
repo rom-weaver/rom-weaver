@@ -1493,13 +1493,29 @@ fn jump_table_reads_an_entry_that_is_not_the_last_word() {
 
 #[test]
 fn resizing_the_stack_by_minus_its_length_empties_it() {
-    run_vm(&[], &[0u8; 4], |vm| {
-        assert_continue(step(vm, 0x08, &[7]));
-        assert_continue(step(vm, 0x08, &[8]));
-        assert_continue(step(vm, 0x8E, &[0xFFFF_FFFE]));
-        assert!(vm.top_frame().stack.is_empty());
-        assert_eq!(step_error(vm, 0x8E, &[0xFFFF_FFFF]), "stack underflow");
+    finishes_within_deadline(|| {
+        run_vm(&[], &[0u8; 4], |vm| {
+            assert_continue(step(vm, 0x08, &[7]));
+            assert_continue(step(vm, 0x08, &[8]));
+            assert_continue(step(vm, 0x8E, &[0xFFFF_FFFE]));
+            assert!(vm.top_frame().stack.is_empty());
+            assert_eq!(step_error(vm, 0x8E, &[0xFFFF_FFFF]), "stack underflow");
+        });
     });
+}
+
+#[test]
+fn xor_range_flips_every_byte_across_chunk_boundaries() {
+    let len = super::FILE_IO_CHUNK_BYTES + 3;
+    let xored = finishes_within_deadline(move || {
+        let temp = TestDir::new();
+        let path = temp.child("xor.bin");
+        fs::write(&path, vec![0x0Fu8; len]).expect("fixture");
+        let mut buffer = VmFileBuffer::open(&path).expect("open");
+        buffer.xor_range(0, &vec![0xFFu8; len]).expect("xor");
+        fs::read(&path).expect("xor output")
+    });
+    assert_eq!(xored, vec![0xF0u8; len]);
 }
 
 #[test]

@@ -2156,6 +2156,52 @@ fn sf20_rle_decoder_reports_a_value_buffer_that_ends_early() {
 }
 
 #[test]
+fn sf20_rle_decoder_skips_a_zero_run_then_adds_a_value_run() {
+    // zero run of 1, value run of 2 carrying [5, 6].
+    let target = finishes_within_deadline(|| {
+        let bytes = [1u8, 2, 5, 6];
+        let mut decoder = super::HdiffSf20RleDecoder::new(&bytes);
+        let mut target = [0u8; 3];
+        decoder.add(&mut target).expect("rle");
+        target
+    });
+    assert_eq!(target, [0, 5, 6]);
+}
+
+#[test]
+fn sf20_steps_must_start_at_or_after_the_previous_step_end() {
+    let limits = super::Sf20PlanLimits {
+        old_len: 0,
+        new_data_size: 0,
+        cover_count: 0,
+        step_mem_size: 0,
+    };
+    let mut parser = super::Sf20PlanParser::new(&[], limits);
+    parser.check_step_follows_previous(0).expect("first step");
+    parser.steps.push(super::Sf20StepPlan {
+        output_start: 4,
+        output_len: 6,
+        rle_range: 0..0,
+        gap_range: 0..0,
+        covers: Vec::new(),
+    });
+
+    let overlap = parser
+        .check_step_follows_previous(9)
+        .expect_err("start inside the previous step");
+    assert!(
+        overlap
+            .to_string()
+            .contains("HDIFFSF20 step output ranges overlapped"),
+        "{overlap}"
+    );
+    parser
+        .check_step_follows_previous(10)
+        .expect("adjacent step");
+    parser.check_step_follows_previous(15).expect("later step");
+}
+
+#[test]
 fn hdiff13_rle_reports_a_code_buffer_that_ends_early() {
     // rle_type 3 (copy) runs: 0xC3 is length 4, 0xC0 length 1, 0xC1 length 2.
     let cases: [(&str, &[u8], &[u8], usize); 2] = [

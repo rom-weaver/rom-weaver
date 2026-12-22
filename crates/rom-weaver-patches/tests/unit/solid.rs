@@ -1431,6 +1431,33 @@ fn patch_dates_round_trip_and_reject_unusable_encodings() {
 }
 
 #[test]
+fn encode_patch_date_merges_fields_that_share_a_bit() {
+    // The year field is 15 bits wide, so year 1900 + 0x8000 sets the first day bit too.
+    let year_overlaps_day = PatchDate {
+        year: 1900 + 0x8000,
+        month: 1,
+        day: 1,
+    };
+    assert_eq!(encode_patch_date(year_overlaps_day), [0x00, 0x80, 0x00]);
+
+    // Day 32 spills into bit 20, the first month bit.
+    let day_overlaps_month = PatchDate {
+        year: 1900,
+        month: 2,
+        day: 32,
+    };
+    assert_eq!(encode_patch_date(day_overlaps_month), [0x00, 0x00, 0x10]);
+}
+
+#[test]
+fn file_parser_reports_the_bytes_left_after_each_read() {
+    let mut parser = SolidFileParser::new(std::io::Cursor::new(vec![0u8; 10]), 10);
+    assert_eq!(parser.remaining(), 10);
+    parser.read_exact(4, "probe").expect("read");
+    assert_eq!(parser.remaining(), 6);
+}
+
+#[test]
 fn created_addr_param_encodes_flags_and_mod_action() {
     let full = build_created_addr_param(MOD_ACTION_EXPAND, true, true);
     assert_eq!(full & BASE_ADDR_SIZE_MASK, CREATED_BASE_ADDR_FIELD);
