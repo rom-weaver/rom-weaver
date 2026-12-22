@@ -1789,11 +1789,14 @@ jobs:
     if: github.ref_type != 'tag' && needs.changes.outputs.emulator_runtime == 'true'
     permissions:
       contents: read
+      # Checking that main signed the runtime a release pull request reuses.
+      attestations: read
     uses: ./.github/workflows/emulator-runtime.yml
     with:
-      # The nightly and the release pull request build from source. Toolchain
-      # drift then shows up before a release.
-      reuse: ${{ needs.changes.outputs.full_native != 'true' }}
+      # The nightly builds from source, so toolchain drift shows up there. The
+      # release pull request ships main's immutable, signed runtime for the same
+      # inputs, or builds one. A fork with the release branch name always builds.
+      reuse: ${{ needs.changes.outputs.full_native != 'true' || (needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main') }}
       # macOS runners are the scarcest: a pull request that reuses the
       # published runtime skips both darwin legs, which main runs on merge.
       skip-macos-when-reused: ${{ github.event_name == 'pull_request' && needs.changes.outputs.full_native != 'true' }}
@@ -1802,7 +1805,7 @@ jobs:
       skip-rosetta-when-reused: ${{ github.event_name == 'push' && needs.changes.outputs.full_native != 'true' }}
       release-pr: ${{ needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main' }}
 
-  # Signs the runtimes `emulator-runtime` uploaded on the release pull request, as
+  # Signs the runtimes `emulator-runtime` built or reused on the release pull request, as
   # `cli-release-attest` does for the CLI binaries. Best effort: without a signature the release
   # builds the runtimes itself.
   emulator-runtime-attest:
@@ -1833,19 +1836,9 @@ jobs:
       # Exactly the uploads each leg reported, never a name pattern, as in `cli-release-attest`.
       - name: Select the release runtimes
         id: runtimes
-        shell: bash
-        env:
-          ARTIFACTS: ${{ toJSON(needs.emulator-runtime.outputs) }}
-        run: |
-          set -euo pipefail
-          # Empty `artifact-ids` would download every artifact in the run, so no platform is an error.
-          ids=$(jq -r --argjson artifacts "$ARTIFACTS" '
-            .platforms
-            | if length == 0 then error("no platforms") else . end
-            | [.[] | ($artifacts["artifact-" + .] // "") as $id
-              | if ($id | test("^[1-9][0-9]*$")) then $id else error("no artifact id for \(.)") end]
-            | join(",")' scripts/emulator-runtime/sources.json)
-          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/select-emulator-runtimes
+        with:
+          artifacts: ${{ toJSON(needs.emulator-runtime.outputs) }}
 
       - name: Download the release runtimes
         uses: actions/download-artifact@v8
@@ -1873,13 +1866,42 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      attestations: write
+      artifact-metadata: write
+      id-token: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/actions
+            scripts
+          persist-credentials: false
+
+      # By id, never by name, as in `emulator-runtime-attest`: this job signs what it downloads.
+      - name: Select the emulator runtimes
+        id: runtimes
+        uses: ./.github/actions/select-emulator-runtimes
+        with:
+          artifacts: ${{ toJSON(needs.emulator-runtime.outputs) }}
+
       - name: Download emulator runtimes
         uses: actions/download-artifact@v8
         with:
-          pattern: emulator-runtime-*
+          artifact-ids: ${{ steps.runtimes.outputs.ids }}
           path: target/emulator-artifacts
           merge-multiple: true
+
+      # The release pull request ships a reused runtime only when main signed its manifest.
+      - name: Write the runtime manifest
+        env:
+          KEY: ${{ needs.emulator-runtime.outputs.key }}
+        run: node scripts/ci/published-runtime-manifest.mjs write --key "$KEY" --source "$GITHUB_SHA" --directory target/emulator-artifacts
+
+      - name: Attest the runtime manifest
+        uses: ./.github/actions/attest-retry
+        with:
+          subject-path: target/emulator-artifacts/emulator-runtime-manifest.json
 
       - name: Create runtime release
         env:

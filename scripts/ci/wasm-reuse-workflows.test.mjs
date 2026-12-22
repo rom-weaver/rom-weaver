@@ -112,9 +112,10 @@ test("release.yml never downloads wasm-prod directly; every reuse goes through t
   const runtimeDownload = step(runtimeJob, "Download emulator runtime");
   const inputs = Object.fromEntries(Object.entries(runtimeDownload.with).map(([name, value]) => [name.toLowerCase(), value]));
   assert.match(runtimeDownload.uses, /^actions\/download-artifact@/u);
-  assert.equal(inputs.pattern, "emulator-runtime-*");
+  assert.equal(inputs.pattern, undefined);
   assert.equal(inputs.name, undefined);
-  assert.equal(inputs["artifact-ids"], undefined);
+  assert.equal(inputs["artifact-ids"], "${{ steps.runtimes.outputs.ids }}");
+  assert.equal(runtimeJob.steps.find(({ id }) => id === "runtimes").uses, "./.github/actions/select-emulator-runtimes");
   assert.equal(runtimeDownload.run, undefined);
   // The emulator runtimes the release reuses download by the ids their verify step accepted.
   const reuseJob = jobs["emulator-runtime-reuse"];
