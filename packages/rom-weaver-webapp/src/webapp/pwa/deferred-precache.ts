@@ -19,7 +19,14 @@ const HTTP1_DOWNLOAD_CONCURRENCY = 5;
 const MULTIPLEXED_DOWNLOAD_CONCURRENCY = 8;
 const BATCH_FILE_LIMIT = 16;
 
-type DeferredEntry = { url: string; revision?: string | null; sizeBytes?: number; transferSizeBytes?: number };
+type DeferredEntry = {
+  url: string;
+  revision?: string | null;
+  sizeBytes?: number;
+  transferSizeBytes?: number;
+  /** URL of the JSON file that maps this page's `url`, and those of other pages, to its HTML. */
+  pack?: string;
+};
 
 type DeferredState = {
   cachedBytes: number;
@@ -28,6 +35,18 @@ type DeferredState = {
   totalFiles: number;
   transferredBytes: number;
   transferBytesIncomplete: boolean;
+};
+
+// These describe the pack's own bytes, not the pages in it.
+const PACK_ONLY_HEADERS = ["content-encoding", "content-length", "etag", "last-modified"];
+
+/** Headers for a page read from `packResponse`: the host's site-wide headers with a page's type and caching. */
+const packedPageHeaders = (packResponse: Response) => {
+  const headers = new Headers(packResponse.headers);
+  for (const name of PACK_ONLY_HEADERS) headers.delete(name);
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", "no-cache");
+  return headers;
 };
 
 const createDeferredPrecache = ({
@@ -62,7 +81,7 @@ const createDeferredPrecache = ({
     // The root page is purged on deploy and a query would make the middleware mark it no-store.
     const isRoot = downloadUrl.href === new URL(scope).href;
     if (isDirectory && !isRoot && entry.revision) downloadUrl.searchParams.set("__WB_REVISION__", entry.revision);
-    return { ...entry, downloadUrl: downloadUrl.href, isDirectory, key: key.href, url: url.href };
+    return { ...entry, entryUrl: entry.url, downloadUrl: downloadUrl.href, isDirectory, key: key.href, url: url.href };
   });
   const createDownloadRequest = (file: (typeof files)[number]) =>
     new Request(file.downloadUrl, {
@@ -144,6 +163,21 @@ const createDeferredPrecache = ({
     return (await caches.open(cacheName)).match(file.key);
   };
 
+  /** Caches `response` as `file` and reports it. Returns false when the offline copy was turned off or reset. */
+  const storeFile = async (
+    cache: Cache,
+    file: (typeof files)[number],
+    { response, byteLength, generation }: { response: Response; byteLength: number; generation: number | undefined },
+  ) => {
+    const write = () => cacheWithDownloadLog(cache, file.key, response, log);
+    if (!policy) await write();
+    else if (!(await policy.write(write, generation))) return false;
+    transferSizes.forget(file.key);
+    for (const listener of progressListeners) listener(file.key, file.sizeBytes ?? byteLength);
+    for (const listener of cachedListeners) listener();
+    return true;
+  };
+
   const serve = async (
     url: string,
     onBytes?: (delta: number) => void,
@@ -197,14 +231,7 @@ const createDeferredPrecache = ({
           isMultiplexedHost ??= isMultiplexedResponse(file.downloadUrl);
           const complete = bufferedResponse(response, buffer, encodedSizeOf(file.downloadUrl));
           if (selectEntries && !(await requiredFiles()).some((required) => required.key === file.key)) return complete;
-          const stored = policy
-            ? await policy.write(() => cacheWithDownloadLog(cache, file.key, complete.clone(), log), generation)
-            : (await cacheWithDownloadLog(cache, file.key, complete.clone(), log), true);
-          if (stored) {
-            transferSizes.forget(file.key);
-            for (const listener of progressListeners) listener(file.key, file.sizeBytes ?? buffer.byteLength);
-            for (const listener of cachedListeners) listener();
-          }
+          await storeFile(cache, file, { response: complete.clone(), byteLength: buffer.byteLength, generation });
           return complete;
         })(),
       };
@@ -215,6 +242,28 @@ const createDeferredPrecache = ({
       return (await pending.promise).clone();
     } finally {
       if (inFlight.get(file.key) === pending) inFlight.delete(file.key);
+    }
+  };
+
+  /** Downloads the `packUrl` file once and stores the pages among `missing` that it holds. Stops early like {@link downloadBatch}. */
+  const storePackedPages = async (
+    packUrl: string,
+    missing: readonly (typeof files)[number][],
+    { generation, shouldContinue }: { generation: number | undefined; shouldContinue: () => boolean },
+  ) => {
+    const pack = await download(new Request(new URL(packUrl, scope)));
+    if (!pack.ok) throw new Error(`Offline page pack download failed with HTTP ${pack.status}: ${packUrl}`);
+    const htmlByUrl = (await pack.json()) as Record<string, unknown>;
+    const source = new Response(null, { headers: packedPageHeaders(pack) });
+    const cache = await caches.open(cacheName);
+    const encoder = new TextEncoder();
+    for (const page of missing.filter((file) => file.pack === packUrl)) {
+      if (!shouldContinue()) return;
+      const html = htmlByUrl[page.entryUrl];
+      if (typeof html !== "string") throw new Error(`Offline page pack ${packUrl} has no page ${page.entryUrl}`);
+      const body = encoder.encode(html);
+      const response = bufferedResponse(source, body.buffer, page.transferSizeBytes);
+      if (!(await storeFile(cache, page, { response, byteLength: body.byteLength, generation }))) return;
     }
   };
 
@@ -250,6 +299,24 @@ const createDeferredPrecache = ({
     }
   };
 
+  /** Downloads one round of `missing`: the pages of one pack, or else a batch of single files. */
+  const downloadRound = async (
+    missing: readonly (typeof files)[number][],
+    generation: number | undefined,
+    shouldContinue: () => boolean,
+  ) => {
+    const packUrl = missing.find((file) => file.pack)?.pack;
+    if (packUrl) return storePackedPages(packUrl, missing, { generation, shouldContinue });
+    const started = missing.filter((file) => inFlight.has(file.key));
+    const batch = takeDownloadBatch([...started, ...missing.filter((file) => !inFlight.has(file.key))], {
+      byteBudget: roundSmallFileBytes,
+      minFiles: BATCH_FILE_LIMIT,
+      // A round's length is download time, so the budget counts what is downloaded.
+      sizeOf: installWeight,
+    });
+    await downloadBatch(batch, generation, shouldContinue);
+  };
+
   // A pump MUST observe all downloads, including app requests that start after its batch selection.
   const runNextBatch = async (
     onProgress?: (cachedBytes: number) => void,
@@ -282,16 +349,9 @@ const createDeferredPrecache = ({
       const { keys } = await openCacheWithKeys();
       cachedKeys = keys;
       const missing = required.filter((file) => !keys.has(file.key));
-      const started = missing.filter((file) => inFlight.has(file.key));
-      const batch = takeDownloadBatch([...started, ...missing.filter((file) => !inFlight.has(file.key))], {
-        byteBudget: roundSmallFileBytes,
-        minFiles: BATCH_FILE_LIMIT,
-        // A round's length is download time, so the budget counts what is downloaded.
-        sizeOf: installWeight,
-      });
-      if (batch.length > 0) report();
-      await downloadBatch(batch, generation, shouldContinue);
-      return batch.length > 0;
+      if (missing.length > 0) report();
+      await downloadRound(missing, generation, shouldContinue);
+      return missing.length > 0;
     } finally {
       if (onProgress) progressListeners.delete(onBytes);
       if (onCached) cachedListeners.delete(onCached);

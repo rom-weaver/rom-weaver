@@ -58,6 +58,7 @@ type OfflinePrecacheEntry = {
   install?: boolean;
   sizeBytes?: number;
   transferSizeBytes?: number;
+  pack?: string;
 };
 declare let self: ServiceWorkerGlobalScope;
 
