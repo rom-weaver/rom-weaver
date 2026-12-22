@@ -6,7 +6,7 @@ impl CliApp {
     /// group, checksummed in place, so the disc-group identify lookup can
     /// fingerprint the raw dump exactly like an extracted one. Returns `None`
     /// when the sheet parses but references no existing files.
-    fn ingest_bare_disc_sheet(
+    pub(super) fn ingest_bare_disc_sheet(
         &self,
         source: &Path,
         algorithms: &[String],
@@ -113,75 +113,6 @@ impl CliApp {
         rom_weaver_containers::chd::ChdContainerHandler.infer_auto_create_mode_label(path)
     }
 
-    pub(super) fn ingest_bare_source(
-        &self,
-        source: &Path,
-        input_name: Option<&str>,
-        algorithms: &[String],
-        context: &OperationContext,
-    ) -> Result<IngestOutcome> {
-        if let Some(outcome) = self.ingest_bare_disc_sheet(source, algorithms, context)? {
-            return Ok(outcome);
-        }
-        if self.is_patch_payload(source) {
-            let descriptor = self.build_patch_descriptor(source, input_name, None, context)?;
-            return Ok(IngestOutcome {
-                kind: IngestKind::Patch,
-                is_rom: false,
-                assets: Vec::new(),
-                patches: vec![descriptor],
-            });
-        }
-        // Bare ROM: checksum the source bytes in a single pass - no extraction, no copy.
-        // Resolve identity up front (bounded prefix read, no decode) so the recommended container is
-        // known before the hash rather than after it: a bare multi-GB disc image otherwise leaves the
-        // host guessing its output format for the entire checksum pass.
-        let identity = rom_weaver_checksum::detect_rom_identity_for_path(source);
-        let recommended_format = Self::rom_specific_recommended_format(
-            self.containers
-                .recommend_compress_format(source)
-                .format_name,
-        );
-        let chd_create_mode = Self::chd_create_mode_for_path(source);
-        self.emit_bare_identity_manifest(source, &identity, recommended_format, chd_create_mode);
-        let canonical = fs::canonicalize(source).unwrap_or_else(|_| source.to_path_buf());
-        let file_name = canonical
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let asset = IngestRomAsset {
-            path: Self::normalize_emitted_path_string(&canonical.to_string_lossy()),
-            file_name,
-            size_bytes: fs::metadata(source)?.len(),
-            kind: Self::infer_emitted_file_kind(&canonical).map(str::to_string),
-            checksums: BTreeMap::new(),
-            checksum_variants: Vec::new(),
-            identification: None,
-            platform: identity.platform.map(str::to_string),
-            disc_format: identity
-                .disc_format
-                .map(|medium| medium.label().to_string()),
-            ra_hash: None,
-            recommended_format: recommended_format.map(str::to_string),
-            chd_create_mode: chd_create_mode.map(str::to_string),
-            disc_group_id: None,
-            track_number: None,
-            track_checksums: Vec::new(),
-            cue_text: None,
-            gdi_text: None,
-            extract_time_ms: None,
-            copied_in_place: true,
-            checksum_ms: None,
-        };
-        let asset = self.fill_asset_checksums(asset, source, algorithms, context)?;
-        Ok(IngestOutcome {
-            kind: IngestKind::Rom,
-            is_rom: true,
-            assets: vec![asset],
-            patches: Vec::new(),
-        })
-    }
-
     pub(super) fn is_disc_sheet_file_name(file_name: &str) -> bool {
         let lower = file_name.to_ascii_lowercase();
         lower.ends_with(".cue") || lower.ends_with(".gdi")
@@ -268,6 +199,40 @@ impl CliApp {
             }
         }
         Ok(())
+    }
+
+    /// Expand a merged bin's `track_checksums` rows into per-track fingerprint
+    /// components. A malformed row (no hashes or zero size) is skipped.
+    fn track_checksum_components(asset: &IngestRomAsset) -> Vec<FingerprintComponent> {
+        asset
+            .track_checksums
+            .iter()
+            .filter_map(|row| {
+                let map = row.as_object()?;
+                let size = map.get("size_bytes").and_then(Value::as_u64)?;
+                let checksums = map.get("checksums").and_then(Value::as_object)?;
+                if size == 0 || checksums.is_empty() {
+                    return None;
+                }
+                let hash = |algorithm: &str| {
+                    checksums
+                        .get(algorithm)
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                };
+                Some(FingerprintComponent {
+                    role: ComponentRole::DataTrack,
+                    ordinal: map.get("track_number").and_then(Value::as_u64).unwrap_or(0) as u32,
+                    hash_scope: "track_file".to_string(),
+                    size,
+                    crc32: hash("crc32"),
+                    md5: hash("md5"),
+                    sha1: hash("sha1"),
+                    sha256: hash("sha256"),
+                    filename: None,
+                })
+            })
+            .collect()
     }
 
     pub(super) fn resolve_disc_group_media(assets: &mut [IngestRomAsset]) {

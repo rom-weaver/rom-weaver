@@ -258,4 +258,37 @@ impl CliApp {
             ..ProgressEvent::from_thread_execution(None)
         });
     }
+
+    fn json_u32(value: &Value) -> Option<u32> {
+        value.as_u64().and_then(|number| u32::try_from(number).ok())
+    }
+
+    fn source_checksum_variants(value: Option<&Value>) -> Vec<BTreeMap<String, String>> {
+        let Some(endpoints) = value.and_then(Value::as_array) else {
+            return Vec::new();
+        };
+        let mut variants = Vec::new();
+        for endpoint in endpoints {
+            let Some(checksums) = endpoint
+                .get("input")
+                .and_then(Value::as_object)
+                .and_then(|input| input.get("checksums"))
+                .and_then(Value::as_object)
+            else {
+                continue;
+            };
+            let checksums = checksums
+                .iter()
+                .filter_map(|(algorithm, value)| {
+                    value
+                        .as_str()
+                        .map(|value| (algorithm.to_ascii_lowercase(), value.to_ascii_lowercase()))
+                })
+                .collect::<BTreeMap<_, _>>();
+            if !checksums.is_empty() && !variants.contains(&checksums) {
+                variants.push(checksums);
+            }
+        }
+        variants
+    }
 }

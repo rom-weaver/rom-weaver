@@ -5,6 +5,8 @@ use super::identify_command::{IdentifyDatabaseSet, IdentifyStatus};
 use super::selection_resolution::{SelectionExtract, SelectionResolutionOptions};
 use super::*;
 
+#[path = "ingest_command/bare_source.rs"]
+mod bare_source;
 #[path = "ingest_command/container.rs"]
 mod container;
 #[path = "ingest_command/disc.rs"]
