@@ -1954,6 +1954,46 @@ describe("navigation requests", () => {
       );
     });
 
+    it("sends the launch timing to a page whose ID differs from the one its navigation reported", async () => {
+      const harness = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      await routed(harness, harness.networkFirstRoute, asNavigationRequest(GUIDE_URL), {
+        resultingClientId: "reported",
+      } as never);
+      const page = { id: "actual", postMessage: vi.fn() };
+      const ask = () =>
+        dispatch(harness.scope, "message", { data: { action: "flush-service-worker-log" }, ports: [], source: page });
+      await ask();
+      await ask();
+
+      const launchLines = page.postMessage.mock.calls.filter(
+        ([line]) => line.message === "launch page served from the offline copy",
+      );
+      expect(launchLines).toHaveLength(1);
+    });
+
+    it("stores the marker again when the same worker restores a removed offline copy", async () => {
+      const first = await loadCompleteWorker({ hasActiveWorker: true, redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      first.warmup.runNextUnit = async () => ({ bytes: 0, files: 0, ready: true });
+      await send(first, { action: "offline-warmup-pump" });
+      await settle();
+      const saved = new Map<string, FakeCache>();
+      for (const name of [PRECACHE_NAME, DEFERRED_CACHE_NAME]) saved.set(name, await asFakeCache(first, name));
+      await send(first, { action: "set-offline-copy-enabled", enabled: false });
+      await send(first, { action: "set-offline-copy-enabled", enabled: true });
+      for (const [name, cache] of saved) first.cacheStorage.caches.set(name, cache);
+      await send(first, { action: "offline-warmup-pump" });
+      await settle();
+      const restarted = await restartWorker(first);
+      setPrecache(guideEntries());
+      const listed = vi.spyOn(await asFakeCache(restarted, DEFERRED_CACHE_NAME), "keys");
+
+      await navigateToGuide(restarted);
+
+      expect(listed).not.toHaveBeenCalled();
+    });
+
     it("forgets the marker across a restart once the offline copy is removed", async () => {
       const first = await loadCompleteWorker({ hasActiveWorker: true, redirectSourcePaths: [] });
       setPrecache(guideEntries());

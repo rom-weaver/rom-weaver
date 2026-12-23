@@ -188,9 +188,14 @@ const flushServiceWorkerLogs = async (entry?: ServiceWorkerLogEntry) => {
   }
 };
 
-const logServiceWorker = (message: string, details?: Record<string, unknown>, level?: "info") => {
+const createServiceWorkerLogEntry = (message: string, details?: Record<string, unknown>, level?: "info") => {
   const entry: ServiceWorkerLogEntry = { details, level, message, timestamp: new Date().toISOString() };
   writeServiceWorkerConsole(entry);
+  return entry;
+};
+
+const logServiceWorker = (message: string, details?: Record<string, unknown>, level?: "info") => {
+  const entry = createServiceWorkerLogEntry(message, details, level);
   void flushServiceWorkerLogs(entry).catch(() => undefined);
 };
 
@@ -736,21 +741,17 @@ const LAUNCH_TIMING_LIMIT = 8;
 const recordLaunchTiming = (event: unknown, details: Record<string, unknown>) => {
   const clientId = getResultingClientId(event);
   if (!clientId) return;
-  const entry: ServiceWorkerLogEntry = {
-    details,
-    level: "info",
-    message: "launch page served from the offline copy",
-    timestamp: new Date().toISOString(),
-  };
-  writeServiceWorkerConsole(entry);
-  launchTimings.set(clientId, entry);
+  launchTimings.set(clientId, createServiceWorkerLogEntry("launch page served from the offline copy", details, "info"));
   const [oldest] = launchTimings.keys();
   if (oldest !== undefined && launchTimings.size > LAUNCH_TIMING_LIMIT) launchTimings.delete(oldest);
 };
 
 const sendLaunchTiming = (client: Client) => {
-  const entry = launchTimings.get(client.id);
-  if (entry && postServiceWorkerLog(client, entry, true)) launchTimings.delete(client.id);
+  // Older WebKit can give an isolated page another ID than its navigation reported. The page asks right
+  // after its launch, so the newest unclaimed timing is its own.
+  const key = launchTimings.has(client.id) ? client.id : [...launchTimings.keys()].at(-1);
+  const entry = key === undefined ? undefined : launchTimings.get(key);
+  if (key !== undefined && entry && postServiceWorkerLog(client, entry, true)) launchTimings.delete(key);
 };
 
 const NETWORK_TIMED_OUT = Symbol("network-timed-out");
@@ -1087,6 +1088,11 @@ const listOfflineCopyComplete = async () => {
 // Lists the files on a worker's first pump, which clears a marker that outlived them. After an
 // incomplete answer it lists again only once the copy is ready, not on every pump of an install.
 let offlineCopyVerification: "complete" | "incomplete" | undefined;
+// For callers about to remove files. The next pump then checks, and stores the marker again.
+const forgetOfflineCopyMarker = async () => {
+  offlineCopyVerification = undefined;
+  await completenessMarker.clear();
+};
 const verifyOfflineCopy = async ({ ready }: { ready: boolean }) => {
   if (!offlineCopyRequestedEnabled || offlineCopyVerification === "complete") return;
   if (offlineCopyVerification === "incomplete" && !ready) return;
@@ -1390,7 +1396,7 @@ const clearFileEntriesExcept = async (cacheName: string, keepUrl: string) => {
 };
 
 const removeOfflineCopyFiles = async () => {
-  await completenessMarker.clear();
+  await forgetOfflineCopyMarker();
   const names = await caches.keys();
   for (const name of names) {
     if (name === OFFLINE_POLICY_CACHE_NAME) continue;
@@ -1423,7 +1429,7 @@ const setOfflineCopyEnabled = (enabled: boolean, docImageFormat?: "avif" | "webp
       // Entries change with the format, so drop the memo now and again after the cleanup.
       invalidateOfflineCopyCompleteness();
       await appPumpChain;
-      await completenessMarker.clear();
+      await forgetOfflineCopyMarker();
       await deferredPrecache.cleanup();
       invalidateOfflineCopyCompleteness();
     }
@@ -1580,7 +1586,7 @@ self.addEventListener("activate", (event) => {
     runServiceWorkerPhase("activate", async () => {
       await runServiceWorkerPhase("restore isolation mode", () => ensureCoepModeHydrated());
       // The previous build's marker MUST go before its files do.
-      await runServiceWorkerPhase("clear offline copy marker", () => completenessMarker.clear());
+      await runServiceWorkerPhase("clear offline copy marker", () => forgetOfflineCopyMarker());
       const cachesToDelete = findStaleServiceWorkerCaches(await caches.keys(), CACHE_POLICY);
       logServiceWorker("activate event; deleting stale caches", {
         cachesToDelete,

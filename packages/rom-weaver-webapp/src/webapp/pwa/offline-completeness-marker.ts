@@ -1,4 +1,3 @@
-import { sha256Hex } from "../../lib/identify/sha256-hex.ts";
 import type { OfflineCopyPolicy } from "./offline-copy-policy.ts";
 
 type OfflineCompletenessMarkerOptions = {
@@ -11,7 +10,7 @@ type OfflineCompletenessMarkerOptions = {
 
 type MarkerToken = { epoch: number; generation: number };
 
-const digest = (keys: string[]) => sha256Hex(new TextEncoder().encode([...keys].sort().join("\n")));
+const fileList = (keys: string[]) => [...keys].sort().join("\n");
 
 /**
  * Remembers across worker restarts that the whole offline copy is cached. The stored value names the
@@ -28,14 +27,14 @@ const createOfflineCompletenessMarker = ({
 
   const matches = async () => {
     const stored = await (await caches.open(cacheName)).match(markerUrl);
-    return Boolean(stored) && (await stored?.text()) === (await digest(await requiredKeys()));
+    return Boolean(stored) && (await stored?.text()) === fileList(await requiredKeys());
   };
 
   /** Take before listing files. `store` ignores a listing that a clear has made stale. */
   const token = (): MarkerToken => ({ epoch, generation: policy.token() });
 
   const store = async (from: MarkerToken) => {
-    const value = await digest(await requiredKeys());
+    const value = fileList(await requiredKeys());
     if (from.epoch !== epoch) return;
     await policy.write(async () => {
       const cache = await caches.open(cacheName);
