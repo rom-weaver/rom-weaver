@@ -466,7 +466,7 @@
 .rw-app .home-tile-list {
   display: grid;
   /* At most four columns, so the twelve tools fill every row. */
-  grid-template-columns: repeat(auto-fill, minmax(max(215px, (100% - 36px) / 4), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(215px, (100% - 3 * 12px) / 4), 1fr));
   gap: 12px;
   padding: 0;
   margin: 0;
@@ -534,9 +534,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
   gap: 20px 24px;
-  margin-top: 28px;
+  margin-block: 28px 20px;
   font-size: 0.84rem;
-  color: var(--ink-3);
 }
 .rw-app .home-guides h3 {
   margin: 0 0 6px;
@@ -557,7 +556,6 @@
   min-height: 24px;
 }
 .rw-app .home-routes-more {
-  margin-top: 20px;
   font-size: 0.84rem;
   color: var(--ink-3);
 }
