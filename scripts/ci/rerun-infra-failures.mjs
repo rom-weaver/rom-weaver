@@ -20,7 +20,7 @@ export const INFRA_MESSAGES = [
 
 // A macOS shortage can outlast one rerun. The `if:` in rerun-infra-failures.yml
 // MUST allow the same attempts.
-export const MAX_RERUNS = 3;
+const MAX_RERUNS = 3;
 
 const FAILED_CONCLUSIONS = new Set(["failure", "cancelled", "timed_out"]);
 
