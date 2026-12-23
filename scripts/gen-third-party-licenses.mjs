@@ -590,14 +590,14 @@ function main() {
       ],
     },
     {
-    kind: "source",
-    name: "bucanero/apollo-ps3",
-    version: "4d0bb83d2011048a23f652259d241bf6c3395d60",
-    source:
-      "https://github.com/bucanero/apollo-ps3/blob/4d0bb83d2011048a23f652259d241bf6c3395d60/source/psv_resign.c",
-    license: "GPL-3.0",
-    licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-core/src/save/LICENSE-APOLLO-PS3")],
-  },
+      kind: "source",
+      name: "bucanero/apollo-ps3",
+      version: "4d0bb83d2011048a23f652259d241bf6c3395d60",
+      source:
+        "https://github.com/bucanero/apollo-ps3/blob/4d0bb83d2011048a23f652259d241bf6c3395d60/source/psv_resign.c",
+      license: "GPL-3.0",
+      licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-core/src/save/LICENSE-APOLLO-PS3")],
+    },
   ];
   const cliRows = [...cargo, ...source, ...identifyData];
   const rowsByScope = {
