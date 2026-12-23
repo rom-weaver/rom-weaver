@@ -172,7 +172,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 fn game() -> GameDefinition {
     let mut recognized = recognized_runtime(rules::Check::new(
         "dragon_warrior_save",
-        "this is not a USA Dragon Warrior save with a used adventure log",
+        "this is not a USA Dragon Warrior save with a used slot",
         |bytes| {
             OWNER_STRINGS
                 .iter()
@@ -187,9 +187,9 @@ fn game() -> GameDefinition {
     });
     GameDefinition {
         fields: (0..SLOT_COUNT).flat_map(slot_fields).collect(),
-        description: "Edits the three adventure logs of the USA cartridge save. An edit writes \
-            all 10 copies of the log with new CRCs. Level and base stats are not stored: the game \
-            computes them from experience and name, so renaming changes stats."
+        description: "Edits the three slots of the USA cartridge save. An edit writes \
+            all 10 copies of the slot with new checksums. Level and base stats are not stored: the game \
+            computes them from experience and name, so a new name can change stats."
             .into(),
         runtime: recognized,
         ..GameDefinition::new(
@@ -258,14 +258,14 @@ fn logical_crc(bytes: &[u8], base: usize) -> [u8; 2] {
     record_crc(|offset| bytes[base + swap_name_order(offset)])
 }
 
-// Reads the logical image, where an unused slot or one without a valid copy fails.
+// True when the slot is marked used and its logical record passes its CRC.
 fn is_used(bytes: &[u8], slot: usize) -> bool {
     let base = slot_base(slot);
     bytes[SLOT_FLAGS + slot] == SLOT_USED
         && bytes[base + CRC_OFFSET..base + RECORD_LENGTH] == logical_crc(bytes, base)
 }
 
-// Refuses a new Gwaelin conflict, then updates the CRC of an edited record.
+// Refuses an edit that leaves Gwaelin both carried and returned.
 fn linked_stores(slot: usize) -> Vec<rules::Store> {
     let base = slot_base(slot);
     let gwaelin = base + PLAYER_FLAGS;
@@ -277,12 +277,27 @@ fn linked_stores(slot: usize) -> Vec<rules::Store> {
             if conflicts(bytes[gwaelin]) && !conflicts(original[gwaelin]) {
                 return Err(validation(
                     "save_gwaelin_state",
-                    "Gwaelin cannot be both carried and returned",
+                    "Gwaelin cannot be both carried and returned to the castle",
                 ));
             }
             Ok(i64::from(bytes[gwaelin]))
         },
     )];
+    let hit_points = base + HIT_POINTS;
+    stores.push(byte_store_from_original(
+        hit_points,
+        None,
+        move |original, bytes| {
+            let cursed = bytes[base + ITEM_FLAGS] & CURSED_MASK != 0;
+            if cursed && bytes[hit_points] != original[hit_points] {
+                return Err(validation(
+                    "save_cursed_hit_points",
+                    "a cursed hero loads with 1 hit point, so hit points cannot be changed",
+                ));
+            }
+            Ok(i64::from(bytes[hit_points]))
+        },
+    ));
     stores.extend((0..2).map(|index| {
         byte_store_from_original(base + CRC_OFFSET + index, None, move |original, bytes| {
             let data = base..base + CRC_OFFSET;
@@ -342,8 +357,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
             .min(1)
             .max(MAX_HIT_POINTS),
             base,
-            // A cursed hero always loads with 1 hit point.
-            move |refills, cursed| !refills && !cursed,
+            move |refills, _| !refills,
         ),
         vital_field(
             field(
@@ -402,9 +416,8 @@ fn vital_field(
     base: usize,
     keeps_value: impl Fn(bool, bool) -> bool + Send + Sync + 'static,
 ) -> FieldDefinition {
-    let mut field = field.description(
-        "Read-only while loading the game would replace this value (refill or curse).".into(),
-    );
+    let mut field =
+        field.description("Read-only while loading the game would replace this value.".into());
     field.behavior.editable_when = Some(rules::Condition::new(move |bytes| {
         Ok(keeps_value(
             bytes[base + RESTART_STATUS] == RESTART_REFILLS,
@@ -414,12 +427,11 @@ fn vital_field(
     field
 }
 
-// Only the characters on the game's name entry screen; both sources give these codes.
+// The name entry screen accepts only these characters. Both sources list these codes.
 fn name_codec() -> text::TextCodec {
-    let mut codec = ascii_name_codec("", NAME_LENGTH.into(), 0x60, false, "name");
-    codec.mapping = text::TextMapping::Table {
-        ranges: Vec::new(),
-        glyphs: glyph_runs(&[
+    let mut codec = with_glyphs(
+        ascii_name_codec("", NAME_LENGTH.into(), 0x60, false, "name"),
+        &glyph_runs(&[
             (0x0a, "abcdefghijklmnopqrstuvwxyz"),
             (0x24, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
             (0x40, "'"),
@@ -427,11 +439,8 @@ fn name_codec() -> text::TextCodec {
             (0x4b, "?!"),
             (0x4e, ")("),
             (0x60, " "),
-        ])
-        .into_iter()
-        .collect(),
-        aliases: BTreeMap::new(),
-    };
+        ]),
+    );
     codec.trim_fill = true;
     // Names can hold a real `?`. Other codes MUST decode to a character no name accepts.
     codec.decode_invalid = text::DecodeInvalid::Replacement {
@@ -692,29 +701,51 @@ mod tests {
 
     #[test]
     fn hit_and_magic_points_are_read_only_while_loading_would_replace_them() {
-        // `(restart status, item flags, hit points editable, magic points editable)`
+        const READ_ONLY: Option<&str> = Some("save_field_read_only");
+        const CURSED: Option<&str> = Some("save_cursed_hit_points");
+        // `(restart status, item flags, hit points refusal, magic points refusal)`
         for (status, flags, hit, magic) in [
-            (0xab, 0x00, true, true),
-            (0x78, 0x00, false, false),
-            (0xab, 0x40, false, true),
-            (0xab, 0x80, false, true),
-            (0x78, 0x40, false, true),
+            (0xab, 0x00, None, None),
+            (0x78, 0x00, READ_ONLY, READ_ONLY),
+            (0xab, 0x40, CURSED, None),
+            (0xab, 0x80, CURSED, None),
+            (0x78, 0x40, READ_ONLY, None),
         ] {
             let mut bytes = fixture();
             let mut changed = record(&bytes, 0);
             changed[0x19] = status;
             changed[0x0b] = flags;
             store(&mut bytes, 0, changed);
-            for (name, editable) in [("hit_points", hit), ("magic_points", magic)] {
+            for (name, offset, refusal) in
+                [("hit_points", 0x17, hit), ("magic_points", 0x18, magic)]
+            {
                 let id = format!("slot_1.character.{name}");
+                let editable = refusal != READ_ONLY;
                 assert_eq!(
                     field(&bytes, &id).editable,
                     editable,
                     "{status:x} {flags:x}"
                 );
-                assert_eq!(run(&bytes, &[(&id, number(7))]).is_ok(), editable, "{id}");
+                let result = run(&bytes, &[(&id, number(7))]);
+                match refusal {
+                    Some(code) => assert_eq!(test_error_code(result), code, "{id} {flags:x}"),
+                    None => assert_eq!(record(&result.unwrap(), 0)[offset], 7, "{id}"),
+                }
             }
         }
+    }
+
+    #[test]
+    fn hit_points_follow_the_curse_of_the_edited_save() {
+        let belt = "slot_1.equipment.cursed_belt_worn";
+        let points = ("slot_1.character.hit_points", number(7));
+        let original = fixture();
+        let code = test_error_code(run(&original, &[(belt, flag(true)), points.clone()]));
+        assert_eq!(code, "save_cursed_hit_points");
+        let cursed = run(&original, &[(belt, flag(true))]).unwrap();
+        assert_eq!(record(&cursed, 0)[0x0b], 0x40);
+        let lifted = run(&cursed, &[(belt, flag(false)), points]).unwrap();
+        assert_eq!([record(&lifted, 0)[0x0b], record(&lifted, 0)[0x17]], [0, 7]);
     }
 
     #[test]
@@ -772,7 +803,8 @@ mod tests {
         for bytes in [unused, damaged] {
             assert!(recognized(&bytes));
             assert!(fields(&bytes).iter().all(|f| !f.id.starts_with("slot_2.")));
-            assert!(run(&bytes, &[("slot_2.character.gold", number(5))]).is_err());
+            let code = test_error_code(run(&bytes, &[("slot_2.character.gold", number(5))]));
+            assert_eq!(code, "save_field_unknown");
             let edited = run(&bytes, &[("slot_3.character.gold", number(5))]).unwrap();
             assert_eq!(&edited[..0x2e8], &bytes[..0x2e8]);
             assert_eq!(&edited[0x428..], &bytes[0x428..]);
@@ -800,20 +832,18 @@ mod tests {
             }
         }
         let cases = [
-            no_string,
-            no_used_slot,
-            no_valid_copy,
-            vec![0; 8192],
-            vec![0xff; 8192],
-            original[..8191].to_vec(),
-            [original.clone(), vec![0]].concat(),
+            (no_string, "dragon_warrior_save"),
+            (no_used_slot, "dragon_warrior_save"),
+            (no_valid_copy, "save_integrity_invalid"),
+            (vec![0; 8192], "save_integrity_invalid"),
+            (vec![0xff; 8192], "save_integrity_invalid"),
+            (original[..8191].to_vec(), "save_wrong_size"),
+            ([original.clone(), vec![0]].concat(), "save_wrong_size"),
         ];
-        for (index, bytes) in cases.iter().enumerate() {
+        for (index, (bytes, expected)) in cases.iter().enumerate() {
             assert!(!recognized(bytes), "case {index}");
-            assert!(
-                run(bytes, &[("slot_1.character.gold", number(5))]).is_err(),
-                "case {index}"
-            );
+            let code = test_error_code(run(bytes, &[("slot_1.character.gold", number(5))]));
+            assert_eq!(code, *expected, "case {index}");
         }
     }
 
