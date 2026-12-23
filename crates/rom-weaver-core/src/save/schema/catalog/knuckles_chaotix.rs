@@ -1,4 +1,4 @@
-use super::super::rules::{Check, Condition, ReadValue, Scalar, Store};
+use super::super::rules::{Check, Condition, Scalar, Store};
 use super::*;
 
 // Offsets, the checksum, and copy fallback follow the game code as disassembled (facts only, no license):
@@ -182,21 +182,20 @@ fn definition(size: usize) -> GameDefinition {
                     empty_if_no_signature: false,
                 }],
             }),
-            after_edit: vec![Store {
-                when: None,
-                destination: Scalar {
+            after_edit: vec![Store::new(
+                Scalar {
                     offset: CHECKSUM_OFFSET,
                     storage: Storage::U16Be,
                     mask: None,
                 },
-                value: ReadValue::new(|copy| Ok(i64::from(checksum(copy)))),
-            }],
+                |copy| Ok(i64::from(checksum(copy))),
+            )],
             ..recognized_runtime(check)
         },
         ..GameDefinition::new(
             format!("knuckles-chaotix-{size}"),
             "Knuckles' Chaotix".into(),
-            "genesis".into(),
+            "sega-32x".into(),
             size,
         )
     }

@@ -910,20 +910,7 @@ fn pak_layout() -> layout::Layout {
         }],
         ..Default::default()
     };
-    layout::Layout {
-        groups: vec![layout::Group {
-            id: "notes".into(),
-            logical_offset: 0,
-            logical_length: NOTES * NOTE_SIZE,
-            copies: layout::Copies::Fixed {
-                candidates: vec![notes],
-            },
-            selection: layout::Selection::FirstValid,
-            write: layout::WritePolicy::Selected,
-            empty: Vec::new(),
-            empty_if_no_signature: false,
-        }],
-    }
+    single_file_layout(NOTES * NOTE_SIZE, vec![notes])
 }
 
 fn sram_game() -> GameDefinition {

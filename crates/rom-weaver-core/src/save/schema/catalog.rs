@@ -75,7 +75,7 @@ fn build_block_releases(
 }
 
 // Maps `range` of an N64 save stored in native or 32-bit word-swapped order.
-// `has_order(bytes, swapped)` tells which order the file uses.
+// `has_order(bytes, swapped)` returns whether the file is in the order that `swapped` names.
 fn word_order_group(
     id: &str,
     range: std::ops::Range<usize>,

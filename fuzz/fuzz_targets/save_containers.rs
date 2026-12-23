@@ -33,6 +33,7 @@ const PAK_PREFIXES: &[&str] = &[
     "castlevania-europe-controller-pak",
     "castlevania-usa-controller-pak",
     "gex-64-enter-the-gecko",
+    "ogre-battle-64-person-of-lordly-caliber-controller-pak",
 ];
 const SATURN_PREFIXES: &[&str] = &["shining-"];
 const CARD_PREFIXES: &[&str] = &["tekken-2", "tekken-3"];
@@ -101,7 +102,8 @@ const PS2_CARD_ONE_IN: u8 = 16;
 /// fuzzer can still mutate any byte.
 const SERIALS: &[&[u8; 4]] = &[
     b"NETP", b"NETE", b"NETJ", b"NETF", b"NETD", b"NY2P", b"NY2E", b"NV3P", b"NV3E", b"NG5P",
-    b"NG5E", b"NG5J", b"NGME", b"NGMP", b"NBCE", b"NBCJ", b"ND3E", b"ND3P", b"NX2P", b"NX2E", b"NOBE", b"OTHR",
+    b"NG5E", b"NG5J", b"NGME", b"NGMP", b"NBCE", b"NBCJ", b"ND3E", b"ND3P", b"NX2P", b"NX2E",
+    b"OTHR",
 ];
 const SATURN_NAMES: &[&[u8]] = &[b"HOLY_ARK_", b"SFORCE31_", b"SFORCE32_", b"SFORCE33_"];
 
@@ -347,15 +349,19 @@ fn pak_header(stream: &mut Stream, bytes: &mut [u8]) {
     bytes[0x3e..0x40].copy_from_slice(&0xfff2u16.wrapping_sub(sum).to_be_bytes());
 }
 
-/// Writes the note at directory `entry` with a chain of 1 to 4 pages ending in the last-page
+/// Writes the note at directory `entry` with a chain of `length` pages ending in the last-page
 /// mark; a data bit breaks the chain.
-fn pak_note(stream: &mut Stream, bytes: &mut [u8], entry: usize, serial: &[u8; 4]) {
+fn pak_note(
+    stream: &mut Stream,
+    bytes: &mut [u8],
+    (entry, length): (usize, usize),
+    serial: &[u8; 4],
+) {
     let offset = 0x300 + entry * 0x20;
     bytes[offset..offset + 4].copy_from_slice(serial);
     let first = 5 + entry * 7;
     bytes[offset + 6..offset + 8].copy_from_slice(&(first as u16).to_be_bytes());
     stream.fill(&mut bytes[offset + 8..offset + 0x20]);
-    let length = 1 + usize::from(stream.byte()) % 4;
     let broken = stream.byte() % 11 == 0;
     for step in 0..length {
         let page = first + step;
@@ -386,12 +392,15 @@ fn pak(stream: &mut Stream) -> Vec<u8> {
             continue;
         }
         let serial_index = if duplicate && entry == 15 { 0 } else { entry };
-        pak_note(
-            stream,
-            &mut bytes,
-            entry,
-            SERIALS[(serial_index + rotate) % SERIALS.len()],
-        );
+        let length = 1 + usize::from(stream.byte()) % 4;
+        let serial = SERIALS[(serial_index + rotate) % SERIALS.len()];
+        pak_note(stream, &mut bytes, (entry, length), serial);
+    }
+    // Ogre Battle 64 reads only 25-page notes. They go last so that no other chain cuts them.
+    if stream.byte() % 4 == 0 {
+        for entry in [0, 4, 8] {
+            pak_note(stream, &mut bytes, (entry, 25), b"NOBE");
+        }
     }
     stream.fill(&mut bytes[0x500..]);
     bytes

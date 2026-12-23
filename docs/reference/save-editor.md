@@ -219,7 +219,7 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
 | 007: Agent Under Fire (GameCube) | 1 | Yes |
-| Final Fantasy Crystal Chronicles | 1 | Yes |
+| Final Fantasy Crystal Chronicles (GameCube) | 1 | Yes |
 | Luigi's Mansion | 1 | Yes |
 | Paper Mario: The Thousand-Year Door | 1 | Yes |
 | Resident Evil Zero | 3 | Yes |
@@ -486,7 +486,7 @@ A profile represents one fixed slot, player, region, or storage variant. Profile
 
 Controller Pak (`.mpk`) files are accepted for the games that list a Controller Pak size. The editor reads that game's note from the pak. The pak can be a 32 KiB pak or any of the four paks of a 128 KiB Mupen64Plus set. Edits go back into the same pages. Every other pak byte stays unchanged. A pak without that note, or with several, is rejected.
 
-Some games keep each save slot in its own note. Rayman 2 and Micro Machines 64 Turbo use up to three same-serial notes, Blast Corps four, and Holy Magic Century up to sixteen. Rayman 2, Micro Machines 64 Turbo, and Holy Magic Century reject a pak with more notes than slots. Mystical Ninja 2 and Castlevania keep their slots in regions of one note.
+Some games keep each save slot in its own note. Rayman 2 and Micro Machines 64 Turbo use up to three same-serial notes, Blast Corps and Ogre Battle 64 four, and Gex 64 and Holy Magic Century up to sixteen. Rayman 2, Micro Machines 64 Turbo, Ogre Battle 64, Gex 64, and Holy Magic Century reject a pak with more notes than slots. Mystical Ninja 2 and Castlevania keep their slots in regions of one note.
 
 Shining Force III (scenarios 1 to 3) and Shining the Holy Ark read one internal Sega Saturn backup RAM file. The image is 32 KiB, or 64 KiB with data on odd bytes. The profile names the file by text its name contains. When several files match, each is one slot, ordered by name; a slot with no file is rejected. Edits change only that slot's file data bytes, and every other backup RAM byte stays unchanged. External cartridge RAM and raw emulator hook files are not accepted.
 
