@@ -1,0 +1,67 @@
+name: WebKit Intel trial
+
+# Runs the WebKit E2E legs on Intel macOS against the bundle a main CI run
+# built. Three repeats per leg show queue time, duration, and flakes.
+on:
+  push:
+    branches: [ci/webkit-e2e-intel-trial]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  webkit:
+    name: WebKit Intel ${{ matrix.shard }} ${{ matrix.repeat }}
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [a11y-app, docs-journeys]
+        repeat: [1, 2, 3]
+    env:
+      ROM_WEAVER_E2E_USE_PREBUILT_DIST: "1"
+      ROM_WEAVER_CHANNEL: prod
+      SOURCE_RUN: "51356968855"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: node
+          cargo-cache: "false"
+          webapp-deps: "true"
+          emulatorjs-cache: "true"
+          playwright: "true"
+          playwright-browsers: webkit
+
+      - name: Download identify packs
+        uses: actions/download-artifact@v8
+        with:
+          name: identify-data
+          path: crates/rom-weaver-cli/data/identify
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+
+      - name: Download webapp bundle
+        uses: actions/download-artifact@v8
+        with:
+          name: webapp-dist
+          path: packages/rom-weaver-webapp/dist
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+
+      - name: Download WASM artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: wasm-prod
+          path: packages/rom-weaver-webapp/src/wasm
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+
+      - name: Webapp E2E (WebKit)
+        env:
+          ROM_WEAVER_SYSTEM_CHROME: "1"
+        run: npm --prefix packages/rom-weaver-webapp run test:e2e:webapp:webkit -- --${{ matrix.shard }}
