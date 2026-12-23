@@ -445,6 +445,7 @@ pub(in crate::save) mod ps1_resident_evil;
 pub(in crate::save) mod ps1_silent_hill;
 pub(in crate::save) mod ps1_single_block;
 pub(in crate::save) mod ps1_tekken_obfuscated;
+pub(in crate::save) mod ps1_yugioh_forbidden_memories;
 pub(in crate::save) mod ps2_007_agent_under_fire;
 mod ps2_checksum;
 pub(in crate::save) mod ps2_dead_or_alive_2;
@@ -616,6 +617,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(holy_magic_century::schemas());
             games.extend(mystical_ninja_starring_goemon::schemas());
             games.extend(ps1_tekken_obfuscated::schemas());
+            games.extend(ps1_yugioh_forbidden_memories::schemas());
             games.extend(shining_force_3::schemas());
             games.extend(shining_the_holy_ark::schemas());
             games.extend(rayman_2_the_great_escape::schemas());
