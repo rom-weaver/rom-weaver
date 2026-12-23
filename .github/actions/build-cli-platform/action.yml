@@ -202,13 +202,25 @@ runs:
     # matching MSVC toolchain on PATH - the cross-arch legs (arm64, x86) do not
     # get one otherwise. It only exports into its own cmd session, hence the
     # cargo invocation living inside the same block.
+    # crt-static links the Visual C++ runtime into the binary, because a clean
+    # Windows install has no VCRUNTIME140.dll. dumpbin proves the flag took.
     - name: Build release CLI
       if: runner.os == 'Windows'
       shell: cmd
+      env:
+        RUSTFLAGS: -C target-feature=+crt-static
+        BINARY: target\${{ inputs.target }}\release\${{ inputs.binary }}
       run: |
         for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VSINSTALL=%%i"
         call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" -arch=${{ inputs.msvc-arch }} -host_arch=${{ inputs.msvc-host }}
-        cargo build --locked --release --package rom-weaver-cli --target ${{ inputs.target }}
+        cargo build --locked --release --package rom-weaver-cli --target ${{ inputs.target }} || exit /b 1
+        dumpbin /nologo /dependents "%BINARY%" > "%RUNNER_TEMP%\dependents.txt" || exit /b 1
+        type "%RUNNER_TEMP%\dependents.txt"
+        findstr /i "vcruntime msvcp api-ms-win-crt" "%RUNNER_TEMP%\dependents.txt" && (
+          echo ::error::%BINARY% needs the Visual C++ runtime installed
+          exit /b 1
+        )
+        exit /b 0
 
     # rustc's own default deployment target differs per Darwin target and moves
     # with the toolchain, so read the floor back out of the Mach-O rather than
