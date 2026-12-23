@@ -64,9 +64,9 @@ test("the perf job times the parity CLI against the latest release", () => {
 });
 
 test("a release run for a merged pull request fails when no release was created", () => {
-  const guard = workflow("release.yml").jobs.release.steps.find(
-    ({ name }) => name === "Require a release for the merged pull request",
-  );
+  const { steps } = workflow("release.yml").jobs.release;
+  const guard = steps.find(({ name }) => name === "Require a release for the merged pull request");
+  assert.ok(steps.indexOf(guard) > steps.findIndex(({ id }) => id === "release"), "the guard reads the release step");
   const blocks = (event, created) =>
     runInNewContext(guard.if, {
       github: { event_name: event },
@@ -74,7 +74,7 @@ test("a release run for a merged pull request fails when no release was created"
     });
   assert.equal(blocks("pull_request", undefined), true);
   assert.equal(blocks("pull_request", "true"), false);
-  assert.equal(blocks("workflow_dispatch", undefined), false, "a dispatch only refreshes the pull request");
+  assert.equal(blocks("workflow_dispatch", undefined), false, "a dispatch usually has no release to create");
   const { status, stdout } = spawnSync("bash", ["-e", "-c", guard.run], {
     encoding: "utf8",
     env: { PATH: process.env.PATH, PR_NUMBER: "7" },

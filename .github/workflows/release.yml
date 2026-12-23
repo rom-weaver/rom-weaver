@@ -140,7 +140,7 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          echo "::error::Release Please created no release for pull request #$PR_NUMBER, so nothing would be published. See 'Recover a draft that a retry skips' in .github/RELEASING.md"
+          echo "::error::Release Please created no release for pull request #$PR_NUMBER, so this run cannot publish anything. See 'Recover a draft that a retry skips' in .github/RELEASING.md"
           exit 1
 
       - name: Resolve reusable artifact commit
