@@ -18,6 +18,7 @@ use saturn_backup_ram::{FileLookup, SaturnBackupFile};
 #[path = "../../tests/unit/schema_controller_pak.rs"]
 mod controller_pak_tests;
 pub mod layout;
+pub mod linked_sectors;
 pub mod rules;
 #[cfg(test)]
 mod rules_tests;
