@@ -465,7 +465,8 @@
 }
 .rw-app .home-tile-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  /* At most four columns, so the twelve tools fill every row. */
+  grid-template-columns: repeat(auto-fill, minmax(max(215px, (100% - 3 * 12px) / 4), 1fr));
   gap: 12px;
   padding: 0;
   margin: 0;
@@ -530,12 +531,24 @@
   text-wrap: pretty;
 }
 .rw-app .home-guides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 20px 24px;
+  margin-block: 28px 20px;
+  font-size: 0.84rem;
+}
+.rw-app .home-guides h3 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.rw-app .home-guides ul {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  margin-top: 18px;
-  font-size: 0.84rem;
-  color: var(--ink-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
 }
 .rw-app .home-guides a {
   display: inline-flex;
@@ -543,7 +556,6 @@
   min-height: 24px;
 }
 .rw-app .home-routes-more {
-  margin-top: 10px;
   font-size: 0.84rem;
   color: var(--ink-3);
 }
