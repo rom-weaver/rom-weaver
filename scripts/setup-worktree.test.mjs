@@ -7,7 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { IDENTIFY_DATA_DIR } from "./ensure-identify-data.mjs";
-import { copyIdentifyData, generateHookInputs, HOOK_CARGO_PRIMES, HOOK_INPUT_SCRIPTS, primeHookTargets, shouldPrime } from "./setup-worktree.mjs";
+import { copyIdentifyData, copyWasmArtifacts, generateHookInputs, HOOK_CARGO_PRIMES, HOOK_INPUT_SCRIPTS, primeHookTargets, shouldPrime } from "./setup-worktree.mjs";
 
 const hook = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../.config/lefthook.yml"), "utf8");
 
@@ -142,6 +142,38 @@ test("setup copies the main checkout's identify data that the webapp Vite config
   write(mainRoot, "nes.pack.br", "older");
   copyIdentifyData(mainRoot, root, isCurrent);
   assert.equal(read("nes.pack.br"), "pack", "current worktree data is never overwritten");
+});
+
+test("setup never labels a copied WASM module with a fingerprint its build did not record", (t) => {
+  const mainRoot = mkdtempSync(join(tmpdir(), "setup-worktree-main-"));
+  const root = mkdtempSync(join(tmpdir(), "setup-worktree-root-"));
+  t.after(() => {
+    rmSync(mainRoot, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  });
+  const wasmDir = "packages/rom-weaver-webapp/src/wasm";
+  const fingerprintFile = "rom-weaver-app.wasm.source.sha256";
+  for (const checkout of [mainRoot, root]) {
+    mkdirSync(join(checkout, wasmDir), { recursive: true });
+    mkdirSync(join(checkout, ".cargo"));
+    mkdirSync(join(checkout, ".config"));
+    for (const file of ["Cargo.lock", "Cargo.toml", ".cargo/config.toml", ".config/mise.toml"]) writeFileSync(join(checkout, file), "");
+  }
+  const read = (name) => readFileSync(join(root, wasmDir, name), "utf8");
+
+  writeFileSync(join(root, wasmDir, "rom-weaver-app.wasm"), "own");
+  writeFileSync(join(root, wasmDir, fingerprintFile), "own");
+  copyWasmArtifacts(mainRoot, root);
+  assert.equal(read(fingerprintFile), "own", "nothing to copy leaves the worktree's module and its fingerprint");
+
+  writeFileSync(join(mainRoot, wasmDir, "rom-weaver-app.wasm"), "main");
+  copyWasmArtifacts(mainRoot, root);
+  assert.equal(read("rom-weaver-app.wasm"), "main");
+  assert.equal(existsSync(join(root, wasmDir, fingerprintFile)), false);
+
+  writeFileSync(join(mainRoot, wasmDir, fingerprintFile), "recorded");
+  copyWasmArtifacts(mainRoot, root);
+  assert.equal(read(fingerprintFile), "recorded");
 });
 
 // Icon generation launches Chromium; a missing browser must not strand the checkout.

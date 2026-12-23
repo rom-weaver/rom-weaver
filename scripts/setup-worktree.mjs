@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 
 import { execFile, execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { hasCurrentData, IDENTIFY_DATA_DIR } from "./ensure-identify-data.mjs";
-import { createWasmSourceFingerprint } from "./wasm/wasm-source-fingerprint.mjs";
+import { createWasmSourceFingerprint, recordedSourceFingerprint, shouldBuildWasm } from "./wasm/wasm-source-fingerprint.mjs";
+
+const WASM_DIR = "packages/rom-weaver-webapp/src/wasm";
+const WASM_MODULE = "rom-weaver-app.wasm";
 
 const git = (args, cwd) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
@@ -87,6 +90,34 @@ export function copyIdentifyData(mainRoot, root, isCurrent = hasCurrentData) {
   process.stdout.write("  copied identify data from main checkout\n");
 }
 
+export function copyWasmArtifacts(mainRoot, root) {
+  const source = join(mainRoot, WASM_DIR);
+  const destination = join(root, WASM_DIR);
+  mkdirSync(destination, { recursive: true });
+  const module = join(destination, WASM_MODULE);
+  // A fingerprint left from an earlier module MUST NOT describe the copied one.
+  if (existsSync(join(source, WASM_MODULE))) rmSync(`${module}.source.sha256`, { force: true });
+  // Vite reads notices.md while loading its config, before lint, tests, or the dev server can start.
+  for (const artifact of [WASM_MODULE, `${WASM_MODULE}.br`, `${WASM_MODULE}.source.sha256`, "NOTICE", "WEBAPP_NOTICE", "notices.md"]) {
+    if (!existsSync(join(source, artifact))) continue;
+    cpSync(join(source, artifact), join(destination, artifact));
+    process.stdout.write(`  copied ${artifact} from main checkout\n`);
+  }
+  if (existsSync(join(source, "third_party"))) {
+    rmSync(join(destination, "third_party"), { recursive: true, force: true });
+    cpSync(join(source, "third_party"), join(destination, "third_party"), { recursive: true });
+    process.stdout.write("  copied third_party/ from main checkout\n");
+  }
+  const isStale = shouldBuildWasm({
+    artifactExists: existsSync(module),
+    recordedFingerprint: recordedSourceFingerprint(module),
+    sourceFingerprint: createWasmSourceFingerprint(root),
+  });
+  if (isStale) {
+    process.stdout.write("  the WASM module is missing or not known to match this checkout; run `mise run build-wasm-fast` before browser tests\n");
+  }
+}
+
 export async function main(cwd = process.cwd(), { prime = true, prune = true } = {}) {
   const { root, main: mainRoot } = worktreePaths(cwd);
   if (root === mainRoot) throw new Error("setup-worktree: run this from inside a worktree, not the main checkout");
@@ -96,25 +127,7 @@ export async function main(cwd = process.cwd(), { prime = true, prune = true } =
   process.stdout.write("setup-worktree: npm ci (packages/rom-weaver-webapp)\n");
   execFileSync("npm", ["ci", "--no-audit", "--no-fund", "--prefix", join(root, "packages/rom-weaver-webapp")], { stdio: "inherit" });
 
-  const source = join(mainRoot, "packages/rom-weaver-webapp/src/wasm");
-  const destination = join(root, "packages/rom-weaver-webapp/src/wasm");
-  mkdirSync(destination, { recursive: true });
-  // Vite reads notices.md while loading its config, before lint, tests, or the dev server can start.
-  for (const artifact of ["rom-weaver-app.wasm", "rom-weaver-app.wasm.br", "rom-weaver-app.wasm.source.sha256", "NOTICE", "WEBAPP_NOTICE", "notices.md"]) {
-    if (!existsSync(join(source, artifact))) continue;
-    cpSync(join(source, artifact), join(destination, artifact));
-    process.stdout.write(`  copied ${artifact} from main checkout\n`);
-  }
-  const sourceFingerprint = join(source, "rom-weaver-app.wasm.source.sha256");
-  if (existsSync(join(source, "rom-weaver-app.wasm")) && !existsSync(sourceFingerprint)) {
-    writeFileSync(join(destination, "rom-weaver-app.wasm.source.sha256"), `${createWasmSourceFingerprint(mainRoot)}\n`);
-    process.stdout.write("  recorded copied WASM source fingerprint\n");
-  }
-  if (existsSync(join(source, "third_party"))) {
-    rmSync(join(destination, "third_party"), { recursive: true, force: true });
-    cpSync(join(source, "third_party"), join(destination, "third_party"), { recursive: true });
-    process.stdout.write("  copied third_party/ from main checkout\n");
-  }
+  copyWasmArtifacts(mainRoot, root);
   copyIdentifyData(mainRoot, root);
   generateHookInputs(root);
   if (prime) {
