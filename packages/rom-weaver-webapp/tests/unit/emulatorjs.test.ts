@@ -106,7 +106,7 @@ describe("emulatorBiosUrl", () => {
   });
 
   it("starts Saturn with its bundled BIOS", () => {
-    expect(emulatorBiosUrl("segaSaturn", false)).toMatch(/\/emulatorjs\/bios\/saturn_bios\.bin\?sha256=[0-9a-f]{64}$/);
+    expect(emulatorBiosUrl("segaSaturn", false)).toMatch(/\/emulatorjs\/bios\/saturn_bios\.bin$/);
   });
 
   it("gives other cores no BIOS", () => {
@@ -285,6 +285,7 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain("ejs_threads: 'enabled'");
     expect(document).toContain("EJS_hideSettings = ['ejs_threads', 'webgl2Enabled']");
     expect(document).toContain("EJS_disableLocalStorage = false");
+    expect(document).toContain("EJS_disableDatabases = true");
     expect(document).toContain("EJS_onSaveState");
     expect(document).toContain("EJS_onSaveSave");
     expect(document).toContain("navigator.audioSession.type = 'playback'");

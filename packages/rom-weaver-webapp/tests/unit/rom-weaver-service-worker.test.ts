@@ -2153,6 +2153,35 @@ describe("EmulatorJS route", () => {
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`)).toBeUndefined();
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/removed-wasm.data`)).toBeUndefined();
   });
+
+  it.each(["onsuccess", "onblocked", "onerror"] as const)(
+    "activates and keeps save states when deleting EmulatorJS download databases ends in %s",
+    async (outcome) => {
+      const harness = await loadWorker();
+      const databases = new Set([
+        "EmulatorJS-bios",
+        "EmulatorJS-core",
+        "EmulatorJS-roms",
+        "EmulatorJS-states",
+        "rom-weaver-emulator-saves",
+      ]);
+      vi.stubGlobal("indexedDB", {
+        deleteDatabase: (name: string) => {
+          const request: Record<string, unknown> = { error: new Error("denied") };
+          queueMicrotask(() => {
+            if (outcome === "onsuccess") databases.delete(name);
+            (request[outcome] as () => void)();
+          });
+          return request;
+        },
+      });
+
+      await dispatch(harness.scope, "activate");
+
+      expect(harness.scope.clients.claim).toHaveBeenCalled();
+      if (outcome === "onsuccess") expect([...databases]).toEqual(["EmulatorJS-states", "rom-weaver-emulator-saves"]);
+    },
+  );
 });
 
 describe("identify pack route", () => {

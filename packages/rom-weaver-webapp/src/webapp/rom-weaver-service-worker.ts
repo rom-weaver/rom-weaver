@@ -955,6 +955,33 @@ const cleanEmulatorJsCache = async () => {
   logServiceWorker("cleaned stale emulatorjs cache entries", { removed });
 };
 
+// Download copies that EmulatorJS wrote while its own databases were enabled.
+// `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
+const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms"];
+
+/** Delete one database. A failure is logged, and a delete blocked by an open tab finishes when that tab closes. */
+const deleteDatabase = (name: string): Promise<void> =>
+  new Promise((resolve) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onblocked = () => {
+      logServiceWorker("emulatorjs database delete is waiting for an open tab", { name });
+      resolve();
+    };
+    request.onerror = () => {
+      logServiceWorker("emulatorjs database delete failed", { error: formatError(request.error), name });
+      resolve();
+    };
+  });
+
+const deleteEmulatorJsDownloadDatabases = async () => {
+  try {
+    await Promise.all(EMULATORJS_DOWNLOAD_DATABASES.map(deleteDatabase));
+  } catch (error) {
+    logServiceWorker("emulatorjs databases are unavailable", { error: formatError(error) });
+  }
+};
+
 registerRoute(({ request, url }) => isEmulatorJsAssetRequest(request, url), serveEmulatorJsAsset);
 
 /* Every pack now enters the same cache through the background warm-up, an
@@ -1080,7 +1107,7 @@ const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | und
     logServiceWorker("removed outgoing build files; no other tab runs them");
 };
 
-// EmulatorJS sends HEAD for a BIOS before using its IndexedDB copy, and stalls
+// EmulatorJS sends HEAD for a BIOS before downloading it, and stalls
 // startup when that HEAD fails or returns an error status. Answer from the
 // offline copy; when the file is not cached and the network cannot answer, an
 // empty 200 sends it on to the GET, which reports the error.
@@ -1445,6 +1472,7 @@ self.addEventListener("activate", (event) => {
       } else {
         await runServiceWorkerPhase("clear disabled offline copy", removeOfflineCopyFiles);
       }
+      await runServiceWorkerPhase("delete emulatorjs download databases", deleteEmulatorJsDownloadDatabases);
       await runServiceWorkerPhase("enable navigation preload", enableNavigationPreload);
       await runServiceWorkerPhase("claim clients", () => self.clients.claim());
       firstInstallInProgress = false;
