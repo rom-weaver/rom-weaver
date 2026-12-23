@@ -34,6 +34,12 @@ GoldenEye 007, Banjo-Tooie, Donkey Kong 64, and Pokémon Snap use Game Tools Col
 
 The PlayStation role-playing definitions for Final Fantasy IX, Final Fantasy Tactics, Kagero: Deception II, Resident Evil, and Silent Hill use Game Tools Collection revision [`15d71340c3f1717745139c2e0774510cd37dfbdd`](https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd). Their module comments link the exact source directory for each game. The Final Fantasy IX checksum is CRC-16/MCRF4XX from the [CRC catalogue](https://reveng.sourceforge.io/crc-catalogue/16.htm#crc.cat.crc-16-mcrf4xx).
 
+Chrono Cross uses Game Tools Collection revision [`40a7dbc6b3b34c05e06141f5312acacc8efbf434`](https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/chrono-cross/saveEditor). That revision defines its packed payload, preview copies, and checksum.
+
+Tony Hawk's Pro Skater 2 uses the layout and linked writes of [thps2-save-editor](https://github.com/ShuaLyons/thps2-save-editor/tree/1a08592fa4ed202aa0b7729ca51cd7128945e6db). That project is copyright 2026 shualyons and uses the [MIT License](LICENSE-THPS2-SAVE-EDITOR). Its module comment links the independent sources that confirm them.
+
+Yu-Gi-Oh! Forbidden Memories follows the save format described by the [memories-decomp](https://github.com/krystalgamer/memories-decomp/tree/364cba0e6cfb6718970b605383ddc8b9c2ddf26a) sources. No code is copied from that project.
+
 Blast Corps uses revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/blast-corps/saveEditor) of the same source. It accepts 512-byte EEPROM saves and has no fresh generation.
 
 Crash Bandicoot and Tales of Phantasia use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates) of the same source. Crash Bandicoot has three icon-frame variants per block and region. Tales of Phantasia is the Japan release and edits a subset of fields. Neither has fresh generation.

@@ -40,6 +40,40 @@ fn build(
         .collect()
 }
 
+/// Builds one profile per memory card block and release of a PS1 game whose releases share a
+/// layout. Releases are `(region, product)` pairs. `fields` receives a block, and `profile`
+/// receives block, region, and product and leaves the fields empty.
+///
+/// Only the first release of a block builds its fields, because every save command builds the whole
+/// catalog. The other releases share that list.
+fn build_block_releases(
+    releases: &[(&str, &'static str)],
+    codecs: BTreeMap<String, TextCodec>,
+    fields: impl Fn(usize) -> Vec<FieldDefinition>,
+    profile: impl Fn(usize, &str, &'static str) -> GameDefinition,
+) -> Vec<SchemaSaveHandler> {
+    (1..=playstation_card::BLOCKS)
+        .flat_map(|block| {
+            let mut block_fields = fields(block);
+            let games = releases
+                .iter()
+                .map(|(region, product)| {
+                    let mut game = profile(block, region, product);
+                    game.fields = std::mem::take(&mut block_fields);
+                    game
+                })
+                .collect();
+            let mut handlers = build(games, codecs.clone(), true);
+            if let Some((first, rest)) = handlers.split_first_mut() {
+                for handler in rest {
+                    handler.share_fields_of(first);
+                }
+            }
+            handlers
+        })
+        .collect()
+}
+
 // One record group: the first valid candidate is read and receives the edit.
 fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>) -> layout::Layout {
     layout::Layout {
@@ -437,6 +471,7 @@ pub(in crate::save) mod pokemon_snap;
 pub(in crate::save) mod pokemon_trading_card_game;
 #[cfg(test)]
 mod ps1_action_support;
+pub(in crate::save) mod ps1_chrono_cross;
 pub(in crate::save) mod ps1_final_fantasy;
 pub(in crate::save) mod ps1_final_fantasy_ix;
 pub(in crate::save) mod ps1_final_fantasy_tactics;
@@ -445,6 +480,8 @@ pub(in crate::save) mod ps1_resident_evil;
 pub(in crate::save) mod ps1_silent_hill;
 pub(in crate::save) mod ps1_single_block;
 pub(in crate::save) mod ps1_tekken_obfuscated;
+pub(in crate::save) mod ps1_tony_hawks_pro_skater_2;
+pub(in crate::save) mod ps1_yugioh_forbidden_memories;
 pub(in crate::save) mod ps2_007_agent_under_fire;
 mod ps2_checksum;
 pub(in crate::save) mod ps2_dead_or_alive_2;
@@ -593,6 +630,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(game_boy_camera::schemas());
             games.extend(kingdom_hearts_chain_of_memories::schemas());
             games.extend(banjo_kazooie::schemas());
+            games.extend(ps1_chrono_cross::schemas());
             games.extend(ps1_final_fantasy::schemas());
             games.extend(fire_emblem_the_blazing_blade::schemas());
             games.extend(azure_dreams::schemas());
@@ -601,6 +639,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(gran_turismo::schemas());
             games.extend(tomb_raider_ii_starring_lara_croft::schemas());
             games.extend(tony_hawk_s_skateboarding::schemas());
+            games.extend(ps1_tony_hawks_pro_skater_2::schemas());
             games.extend(mystical_ninja_2_starring_goemon::schemas());
             games.extend(mystical_ninja_2_starring_goemon::controller_pak_schemas());
             games.extend(goldeneye_007::schemas());
@@ -616,6 +655,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(holy_magic_century::schemas());
             games.extend(mystical_ninja_starring_goemon::schemas());
             games.extend(ps1_tekken_obfuscated::schemas());
+            games.extend(ps1_yugioh_forbidden_memories::schemas());
             games.extend(shining_force_3::schemas());
             games.extend(shining_the_holy_ark::schemas());
             games.extend(rayman_2_the_great_escape::schemas());

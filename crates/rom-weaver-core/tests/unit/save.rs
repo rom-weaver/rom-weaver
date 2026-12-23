@@ -344,6 +344,7 @@ fn registry_lists_every_game_with_format_metadata() {
         .map(str::to_owned),
     );
     expected.extend((1..=3).map(|slot| format!("banjo-kazooie-canonical-eeprom-file-{slot}")));
+    expected.extend(block_ids(&[("chrono-cross", &["usa", "japan"][..])]));
     expected.extend(block_ids(&[
         (
             "final-fantasy-vii",
@@ -400,6 +401,10 @@ fn registry_lists_every_game_with_format_metadata() {
                 .map(|region| format!("tony-hawk-s-skateboarding-{region}-block-{block}")),
         );
     }
+    expected.extend(block_ids(&[(
+        "tony-hawk-s-pro-skater-2",
+        &["usa", "europe"][..],
+    )]));
     expected.extend(
         ["options", "slot-1", "slot-2", "slot-3"]
             .map(|part| format!("mystical-ninja-2-starring-goemon-canonical-sram-japan-{part}")),
@@ -463,6 +468,12 @@ fn registry_lists_every_game_with_format_metadata() {
         ("tekken-2", &["europe", "usa", "japan"][..]),
         ("tekken-3", &["europe-australia", "usa", "japan"][..]),
     ]));
+    expected.extend(block_ids(&[(
+        "yugioh-forbidden-memories",
+        &[
+            "usa", "europe", "france", "germany", "italy", "spain", "japan",
+        ][..],
+    )]));
     expected.extend(
         [
             "shining-force-3-scenario-1",

@@ -66,7 +66,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1551 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1716 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -299,6 +299,7 @@ An unselected container lists every catalog game that has a complete save in it.
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
 | Castlevania: Symphony of the Night | 60 | No |
+| Chrono Cross | 30 | No |
 | Crash Bandicoot | 135 | No |
 | CTR: Crash Team Racing | 45 | No |
 | Final Fantasy IX | 105 | No |
@@ -317,7 +318,9 @@ An unselected container lists every catalog game that has a complete save in it.
 | Tekken 2 | 45 | Yes |
 | Tekken 3 | 45 | Yes |
 | Tomb Raider II Starring Lara Croft | 90 | No |
+| Tony Hawk's Pro Skater 2 | 30 | No |
 | Tony Hawk's Skateboarding | 45 | No |
+| Yu-Gi-Oh! Forbidden Memories | 105 | No |
 
 ### PlayStation Portable
 
@@ -441,7 +444,7 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1573 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1551 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1738 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1716 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, or PS1 card block:
 

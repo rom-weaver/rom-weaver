@@ -30,10 +30,13 @@ It also covers Resident Evil, Silent Hill, and Castlevania: Symphony of the Nigh
 | CTR: Crash Team Racing | Unlocks, Adventure progress, and options |
 | Tomb Raider II | Progression, level unlocks and secrets, and options |
 | Gran Turismo | Credits, days, and playtime |
+| Chrono Cross (US, Japan) | Gold, playtime, and each character's HP and stats |
+| Tony Hawk's Pro Skater 2 (US, Europe) | Career cash, goals, medals, decks, stats, gaps, cheats, and high scores |
+| Yu-Gi-Oh! Forbidden Memories (all regions) | Starchips, deck, and trunk cards |
 
-Other supported games: Crash Bandicoot, Grandia, Kagero: Deception II, Rayman, Tales of Phantasia, Tekken, Tekken 2, and Tony Hawk's Skateboarding. [Games by platform](../reference/save-editor.md#playstation) lists all 20. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game except Crash Bandicoot and Tales of Phantasia.
+Other supported games: Crash Bandicoot, Grandia, Kagero: Deception II, Rayman, Tales of Phantasia, Tekken, Tekken 2, and Tony Hawk's Skateboarding. [Games by platform](../reference/save-editor.md#playstation) lists all 23. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game except Crash Bandicoot and Tales of Phantasia.
 
-Chrono Cross is not supported.
+For Tony Hawk's Pro Skater 2, only career saves open. Park and replay saves do not.
 
 ## What do you need?
 

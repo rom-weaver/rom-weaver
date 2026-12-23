@@ -186,6 +186,17 @@ pub struct Store {
 }
 
 impl Store {
+    /// A store that always applies.
+    pub fn new(
+        destination: Scalar,
+        value: impl Fn(&[u8]) -> Result<i64> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            when: None,
+            destination,
+            value: ReadValue::new(value),
+        }
+    }
     pub fn validate(&self, size: usize) -> Result<()> {
         self.destination.validate(size)
     }
