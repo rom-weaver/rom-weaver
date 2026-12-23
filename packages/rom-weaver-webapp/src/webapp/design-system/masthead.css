@@ -877,9 +877,6 @@
   gap: 0;
   align-items: center;
 }
-.rw-app .phone-project-tools {
-  display: contents;
-}
 .rw-app .shell-head-tools > .tool-separator {
   align-self: center;
   block-size: 24px;
@@ -1590,24 +1587,18 @@
   .rw-app .scrim:not([hidden]) {
     display: block;
   }
-  @media (max-width: 449px) {
-    .rw-app .shell-head-tools {
-      gap: 0;
+  @media (max-width: 599px) {
+    .rw-app .shell-head-tools .tool {
+      width: 32px;
     }
+  }
+  @media (max-width: 449px) {
     .rw-app .brand-word {
       font-size: 1.2rem;
     }
     .rw-app .shell-head-tools > .tool-separator {
       margin-inline: 2px;
     }
-  }
-  @media (max-width: 599px) {
-    .rw-app .shell-head-tools .tool {
-      width: 32px;
-      height: 44px;
-    }
-  }
-  @media (max-width: 449px) {
     .rw-app .shell-head-tools .tool {
       width: 28px;
     }
@@ -1631,9 +1622,6 @@
     }
     .rw-app .brand-mark {
       width: 32px;
-    }
-    .rw-app .shell-head-tools .tool {
-      width: 28px;
     }
   }
   @media (max-width: 359px) {

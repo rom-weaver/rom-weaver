@@ -259,15 +259,16 @@ describe("Masthead", () => {
     expect(menu.textContent).toBe("Menu");
   });
 
-  it("spends Escape on the sheet when the open popover is the chrome's, not the sheet's", () => {
+  it("closes a header popover when the sheet opens, so Escape goes to the sheet", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
-    // Keyboard activation fires click with no pointerdown, so the top-bar
-    // popover is still mounted when the sheet opens over it. It is inert behind
-    // the sheet, so it MUST NOT claim the press the sheet is waiting for.
-    fireEvent.click(container.querySelector('.topbar-tools .tool[aria-label^="Theme"]') as HTMLButtonElement);
+    // Keyboard activation fires click with no pointerdown, so nothing else
+    // closes the popover, which would paint over the sheet.
+    fireEvent.click(container.querySelector('.shell-head-tools .tool[aria-label^="Theme"]') as HTMLButtonElement);
+    expect(container.querySelector('.shell-head-tools [role="menuitemradio"]')).toBeTruthy();
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
     const sheet = container.querySelector(".menu-sheet") as HTMLElement;
     expect(sheet.hidden).toBe(false);
+    expect(container.querySelector('.shell-head-tools [role="menuitemradio"]')).toBeNull();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(sheet.hidden).toBe(true);
   });
