@@ -832,7 +832,14 @@ registerRoute(
   async ({ event, request, url }) => {
     const isNavigation = isTopLevelNavigation(request, url);
     if (isNavigation) {
-      waitUntilEvent(event, removeOutgoingBuildFilesWithoutTabs(getResultingClientId(event)));
+      const newPageClientId = getResultingClientId(event);
+      waitUntilEvent(
+        event,
+        Promise.all([
+          removeOutgoingBuildFilesWithoutTabs(newPageClientId),
+          deleteEmulatorJsDownloadDatabasesOnce(newPageClientId),
+        ]),
+      );
     }
     try {
       if (!isNavigation || requestPrefersMarkdown(request)) {
@@ -955,33 +962,6 @@ const cleanEmulatorJsCache = async () => {
   logServiceWorker("cleaned stale emulatorjs cache entries", { removed });
 };
 
-// Download copies that EmulatorJS wrote while its own databases were enabled.
-// `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
-const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms"];
-
-/** Delete one database. A failure is logged, and a delete blocked by an open tab finishes when that tab closes. */
-const deleteDatabase = (name: string): Promise<void> =>
-  new Promise((resolve) => {
-    const request = indexedDB.deleteDatabase(name);
-    request.onsuccess = () => resolve();
-    request.onblocked = () => {
-      logServiceWorker("emulatorjs database delete is waiting for an open tab", { name });
-      resolve();
-    };
-    request.onerror = () => {
-      logServiceWorker("emulatorjs database delete failed", { error: formatError(request.error), name });
-      resolve();
-    };
-  });
-
-const deleteEmulatorJsDownloadDatabases = async () => {
-  try {
-    await Promise.all(EMULATORJS_DOWNLOAD_DATABASES.map(deleteDatabase));
-  } catch (error) {
-    logServiceWorker("emulatorjs databases are unavailable", { error: formatError(error) });
-  }
-};
-
 registerRoute(({ request, url }) => isEmulatorJsAssetRequest(request, url), serveEmulatorJsAsset);
 
 /* Every pack now enters the same cache through the background warm-up, an
@@ -1092,19 +1072,55 @@ const hasOtherWindowClient = async (newPageClientId: string | undefined) =>
   (await self.clients.matchAll({ type: "window" })).some((client) => client.id !== newPageClientId);
 
 // A reloading tab stays a window client until its new page commits. Wait for the new page to be
-// the only window client. Give up when another tab stays open.
-const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | undefined) => {
-  if (!(await caches.has(OUTGOING_BUILD_CACHE_NAME))) return;
+// the only window client. Resolves to false when another tab stays open.
+const waitForOtherTabsToClose = async (newPageClientId: string | undefined): Promise<boolean> => {
   const giveUpAt = Date.now() + OUTGOING_BUILD_CLEANUP_WAIT_MS;
   while (await hasOtherWindowClient(newPageClientId)) {
-    if (Date.now() >= giveUpAt) {
-      logServiceWorker("kept outgoing build files; another tab is still open");
-      return;
-    }
+    if (Date.now() >= giveUpAt) return false;
     await new Promise((resolve) => setTimeout(resolve, OUTGOING_BUILD_CLEANUP_POLL_MS));
+  }
+  return true;
+};
+
+const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | undefined) => {
+  if (!(await caches.has(OUTGOING_BUILD_CACHE_NAME))) return;
+  if (!(await waitForOtherTabsToClose(newPageClientId))) {
+    logServiceWorker("kept outgoing build files; another tab is still open");
+    return;
   }
   if (await caches.delete(OUTGOING_BUILD_CACHE_NAME))
     logServiceWorker("removed outgoing build files; no other tab runs them");
+};
+
+// Download copies that EmulatorJS wrote while its own databases were enabled.
+// `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
+const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms"];
+const EMULATORJS_DATABASES_DELETED_URL = new URL(
+  "/__rom-weaver-emulatorjs-databases-deleted__",
+  self.registration.scope,
+).href;
+
+const deleteDatabase = (name: string): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onblocked = () => reject(new Error(`${name} is open in another page.`));
+    request.onerror = () => reject(request.error ?? new Error(`${name} could not be deleted.`));
+  });
+
+// Runs once per browser. An open player never closes its databases, and a delete that waits for
+// one also holds up every later open, so this MUST NOT run while another tab is open.
+const deleteEmulatorJsDownloadDatabasesOnce = async (newPageClientId: string | undefined) => {
+  try {
+    const policyCache = await caches.open(OFFLINE_POLICY_CACHE_NAME);
+    if (await policyCache.match(EMULATORJS_DATABASES_DELETED_URL)) return;
+    if (!(await waitForOtherTabsToClose(newPageClientId))) return;
+    await Promise.all(EMULATORJS_DOWNLOAD_DATABASES.map(deleteDatabase));
+    await policyCache.put(EMULATORJS_DATABASES_DELETED_URL, new Response("true"));
+    logServiceWorker("deleted emulatorjs download databases");
+  } catch (error) {
+    logServiceWorker("emulatorjs download databases were not deleted", { error: formatError(error) });
+  }
 };
 
 // EmulatorJS sends HEAD for a BIOS before downloading it, and stalls
@@ -1472,7 +1488,6 @@ self.addEventListener("activate", (event) => {
       } else {
         await runServiceWorkerPhase("clear disabled offline copy", removeOfflineCopyFiles);
       }
-      await runServiceWorkerPhase("delete emulatorjs download databases", deleteEmulatorJsDownloadDatabases);
       await runServiceWorkerPhase("enable navigation preload", enableNavigationPreload);
       await runServiceWorkerPhase("claim clients", () => self.clients.claim());
       firstInstallInProgress = false;

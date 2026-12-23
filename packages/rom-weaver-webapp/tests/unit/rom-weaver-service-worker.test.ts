@@ -2153,35 +2153,6 @@ describe("EmulatorJS route", () => {
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`)).toBeUndefined();
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/removed-wasm.data`)).toBeUndefined();
   });
-
-  it.each(["onsuccess", "onblocked", "onerror"] as const)(
-    "activates and keeps save states when deleting EmulatorJS download databases ends in %s",
-    async (outcome) => {
-      const harness = await loadWorker();
-      const databases = new Set([
-        "EmulatorJS-bios",
-        "EmulatorJS-core",
-        "EmulatorJS-roms",
-        "EmulatorJS-states",
-        "rom-weaver-emulator-saves",
-      ]);
-      vi.stubGlobal("indexedDB", {
-        deleteDatabase: (name: string) => {
-          const request: Record<string, unknown> = { error: new Error("denied") };
-          queueMicrotask(() => {
-            if (outcome === "onsuccess") databases.delete(name);
-            (request[outcome] as () => void)();
-          });
-          return request;
-        },
-      });
-
-      await dispatch(harness.scope, "activate");
-
-      expect(harness.scope.clients.claim).toHaveBeenCalled();
-      if (outcome === "onsuccess") expect([...databases]).toEqual(["EmulatorJS-states", "rom-weaver-emulator-saves"]);
-    },
-  );
 });
 
 describe("identify pack route", () => {
@@ -2839,6 +2810,66 @@ describe("outgoing build files", () => {
       await Promise.all(pending);
 
       expect(keptUrls(harness)).toEqual([OLD_CHUNK_URL]);
+    });
+
+    describe("EmulatorJS download databases", () => {
+      type DeleteOutcome = "onsuccess" | "onblocked" | "onerror";
+      const stubDatabases = () => {
+        const databases = new Set(["EmulatorJS-bios", "EmulatorJS-core", "EmulatorJS-roms", "EmulatorJS-states"]);
+        const control: { outcome: DeleteOutcome; deletes: number } = { deletes: 0, outcome: "onsuccess" };
+        vi.stubGlobal("indexedDB", {
+          deleteDatabase: (name: string) => {
+            const request: Record<string, unknown> = { error: null };
+            control.deletes += 1;
+            queueMicrotask(() => {
+              if (control.outcome === "onsuccess") databases.delete(name);
+              (request[control.outcome] as () => void)();
+            });
+            return request;
+          },
+        });
+        return { control, databases };
+      };
+
+      it("deletes them once and keeps save states", async () => {
+        const harness = await loadWorker();
+        const { control, databases } = stubDatabases();
+        harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("new"));
+
+        await Promise.all(await loadPage(harness));
+        await Promise.all(await loadPage(harness));
+
+        expect([...databases]).toEqual(["EmulatorJS-states"]);
+        expect(control.deletes).toBe(3);
+      });
+
+      it("leaves them alone while another tab stays open, also on activate", async () => {
+        vi.useFakeTimers();
+        const harness = await loadWorker();
+        const { control } = stubDatabases();
+        harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("other"), tab("new"));
+
+        await dispatch(harness.scope, "activate");
+        const pending = await loadPage(harness);
+        await vi.advanceTimersByTimeAsync(6000);
+        await Promise.all(pending);
+
+        expect(control.deletes).toBe(0);
+      });
+
+      it.each(["onblocked", "onerror"] as const)("tries again on the next page load after %s", async (outcome) => {
+        const harness = await loadWorker();
+        const { control, databases } = stubDatabases();
+        harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("new"));
+
+        control.outcome = outcome;
+        await Promise.all(await loadPage(harness));
+        expect(databases.size).toBe(4);
+        control.outcome = "onsuccess";
+        await Promise.all(await loadPage(harness));
+
+        expect([...databases]).toEqual(["EmulatorJS-states"]);
+      });
     });
   });
 });
