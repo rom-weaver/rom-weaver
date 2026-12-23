@@ -46,6 +46,17 @@ test("release pull requests find the last nightly before the classifier runs", (
   assert.equal(evaluate(step.if, "push"), false);
 });
 
+test("the release notes check runs after Dependabot CI, which starts no push run", () => {
+  const { on, jobs } = workflow("release-notes-status.yml");
+  assert.deepEqual(on.workflow_run, {
+    workflows: [workflow("ci.yml").name],
+    types: ["completed"],
+    branches: ["dependabot/**"],
+  });
+  assert.equal(jobs.status.needs, "wait-for-merge");
+  assert.match(jobs.status.if, /!cancelled\(\)/u, "other events skip the wait, and the check still runs");
+});
+
 test("the perf job times the parity CLI against the latest release", () => {
   const { jobs } = workflow("parity.yml");
   assert.equal(jobs.perf.needs, "parity");

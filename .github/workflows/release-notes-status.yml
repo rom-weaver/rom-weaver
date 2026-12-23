@@ -9,7 +9,12 @@ on:
     types: [opened, reopened, synchronize, edited]
   push:
     branches: [main]
-  # Dependabot auto-merges use GITHUB_TOKEN, and GitHub starts no push run for them.
+  # Dependabot auto-merges use GITHUB_TOKEN, and GitHub starts no push run for them. They merge
+  # seconds after their CI passes. The schedule is a backup that GitHub can start hours late.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: ["dependabot/**"]
   schedule:
     - cron: "*/15 * * * *"
 
@@ -19,10 +24,21 @@ permissions:
   statuses: write
 
 jobs:
+  # A separate job, so a check joins the queue below only after the merge.
+  wait-for-merge:
+    name: Wait for the Dependabot merge
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: sleep 60
+
   status:
     name: Check release notes
+    needs: wait-for-merge
     # A title or body edit cannot change the result; a new base can.
-    if: github.event.action != 'edited' || github.event.changes.base != null
+    if: ${{ !cancelled() && (github.event.action != 'edited' || github.event.changes.base != null) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Skipped edits MUST NOT replace a queued check.
