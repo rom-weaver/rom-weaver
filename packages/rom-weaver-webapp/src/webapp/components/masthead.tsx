@@ -194,6 +194,8 @@ const Masthead = ({
   const openTools = useCallback((focusFind: boolean) => {
     flushSync(() => {
       setFindOpen(false);
+      // A header popover would paint over the sheet.
+      setOpenTool(null);
       setMenuMounted(true);
       setMenuOpen(true);
     });
@@ -660,6 +662,15 @@ const Masthead = ({
       onOpenSupport={onOpenSupport}
     />
   );
+  const headerTools = (scope: "desktop" | "phone") => (
+    <>
+      {projectTiles}
+      <span aria-hidden="true" className="tool-separator" />
+      <span className={`${scope}-runtime header-runtime`}>{headerStatus}</span>
+      {appearanceTiles(scope)}
+      {settingsTile}
+    </>
+  );
 
   return (
     <>
@@ -694,12 +705,8 @@ const Masthead = ({
                 </span>
                 {previewVersionStatus ? <span className="title-build-row">{buildFacts}</span> : null}
               </span>
-              {/* The phone header keeps only the status and Settings; project links, theme and
-                  accent live in the menu sheet, where each has room for a real touch target. */}
-              <div className="shell-head-tools">
-                <span className="phone-runtime header-runtime">{headerStatus}</span>
-                {settingsTile}
-              </div>
+              {/* The phone carries the same tools, in the same order, as the desktop top bar. */}
+              <div className="shell-head-tools">{headerTools("phone")}</div>
             </div>
           </div>
           {/* Desktop: every destination the app has, named, in one column. */}
@@ -742,13 +749,7 @@ const Masthead = ({
               triggerRef={findTriggerRef}
             />
           </div>
-          <div className="topbar-tools">
-            {projectTiles}
-            <span aria-hidden="true" className="tool-separator" />
-            <span className="desktop-runtime header-runtime">{headerStatus}</span>
-            {appearanceTiles("desktop")}
-            {settingsTile}
-          </div>
+          <div className="topbar-tools">{headerTools("desktop")}</div>
         </div>
       </header>
       {previewPhoneOverlay ? (
