@@ -526,6 +526,7 @@ pub(in crate::save) mod sonic_adventure_2_battle;
 pub(in crate::save) mod sonic_rush;
 mod soulcalibur_ii_cipher;
 pub(in crate::save) mod soulcalibur_ii_gamecube;
+pub(in crate::save) mod stranded_kids;
 pub(in crate::save) mod super_mario_64;
 pub(in crate::save) mod super_mario_galaxy;
 pub(in crate::save) mod super_mario_kart;
@@ -601,6 +602,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(donkey_kong_land::schemas());
             games.extend(f_zero_maximum_velocity::schemas());
             games.extend(pokemon_trading_card_game::schemas());
+            games.extend(stranded_kids::schemas());
             games.extend(wario_land_3::schemas());
             games.extend(zelda_oracle_of_ages::schemas());
             games.extend(zelda_oracle_of_seasons::schemas());
