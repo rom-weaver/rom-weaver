@@ -7,6 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { IDENTIFY_DATA_DIR } from "./ensure-identify-data.mjs";
+import { createWasmSourceFingerprint } from "./wasm/wasm-source-fingerprint.mjs";
 import { copyIdentifyData, copyWasmArtifacts, generateHookInputs, HOOK_CARGO_PRIMES, HOOK_INPUT_SCRIPTS, primeHookTargets, shouldPrime } from "./setup-worktree.mjs";
 
 const hook = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../.config/lefthook.yml"), "utf8");
@@ -160,20 +161,31 @@ test("setup never labels a copied WASM module with a fingerprint its build did n
     for (const file of ["Cargo.lock", "Cargo.toml", ".cargo/config.toml", ".config/mise.toml"]) writeFileSync(join(checkout, file), "");
   }
   const read = (name) => readFileSync(join(root, wasmDir, name), "utf8");
+  const leftovers = [fingerprintFile, "rom-weaver-app.wasm.prod.sha256", "rom-weaver-app.wasm.br"];
+  const setupOutput = () => {
+    const stdout = t.mock.method(process.stdout, "write", () => true);
+    try {
+      copyWasmArtifacts(mainRoot, root);
+      return stdout.mock.calls.map((call) => call.arguments[0]).join("");
+    } finally {
+      stdout.mock.restore();
+    }
+  };
 
   writeFileSync(join(root, wasmDir, "rom-weaver-app.wasm"), "own");
-  writeFileSync(join(root, wasmDir, fingerprintFile), "own");
-  copyWasmArtifacts(mainRoot, root);
+  for (const file of leftovers) writeFileSync(join(root, wasmDir, file), "own");
+  setupOutput();
   assert.equal(read(fingerprintFile), "own", "nothing to copy leaves the worktree's module and its fingerprint");
 
   writeFileSync(join(mainRoot, wasmDir, "rom-weaver-app.wasm"), "main");
-  copyWasmArtifacts(mainRoot, root);
+  assert.match(setupOutput(), /mise run build-wasm-fast/);
   assert.equal(read("rom-weaver-app.wasm"), "main");
-  assert.equal(existsSync(join(root, wasmDir, fingerprintFile)), false);
+  for (const file of leftovers) assert.equal(existsSync(join(root, wasmDir, file)), false, `${file} describes the replaced module`);
 
-  writeFileSync(join(mainRoot, wasmDir, fingerprintFile), "recorded");
-  copyWasmArtifacts(mainRoot, root);
-  assert.equal(read(fingerprintFile), "recorded");
+  const current = createWasmSourceFingerprint(root);
+  writeFileSync(join(mainRoot, wasmDir, fingerprintFile), current);
+  assert.doesNotMatch(setupOutput(), /mise run build-wasm-fast/);
+  assert.equal(read(fingerprintFile), current);
 });
 
 // Icon generation launches Chromium; a missing browser must not strand the checkout.

@@ -95,8 +95,10 @@ export function copyWasmArtifacts(mainRoot, root) {
   const destination = join(root, WASM_DIR);
   mkdirSync(destination, { recursive: true });
   const module = join(destination, WASM_MODULE);
-  // A fingerprint left from an earlier module MUST NOT describe the copied one.
-  if (existsSync(join(source, WASM_MODULE))) rmSync(`${module}.source.sha256`, { force: true });
+  // Fingerprints and Brotli output left from an earlier module MUST NOT stay beside the copied one.
+  if (existsSync(join(source, WASM_MODULE))) {
+    for (const suffix of [".br", ".source.sha256", ".prod.sha256"]) rmSync(`${module}${suffix}`, { force: true });
+  }
   // Vite reads notices.md while loading its config, before lint, tests, or the dev server can start.
   for (const artifact of [WASM_MODULE, `${WASM_MODULE}.br`, `${WASM_MODULE}.source.sha256`, "NOTICE", "WEBAPP_NOTICE", "notices.md"]) {
     if (!existsSync(join(source, artifact))) continue;
