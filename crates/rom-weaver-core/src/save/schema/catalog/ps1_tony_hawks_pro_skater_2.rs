@@ -1,6 +1,6 @@
 use super::playstation_card::{self, BLOCK_SIZE};
 use super::*;
-use rules::{Check, Condition, ReadValue, Scalar, Store};
+use rules::{Check, Condition, Scalar, Store};
 
 // Offsets and linked rules come from these sources and were checked against PS1 career saves made
 // by the US game. Career saves store no checksum.
@@ -12,6 +12,8 @@ use rules::{Check, Condition, ReadValue, Scalar, Store};
 // https://github.com/libretro/libretro-database/tree/f6732281e42e95caf5020b216f0af47234945901/cht
 // The Europe (SLES-02908) layout matches the save templates of tonyhax (WTFPL):
 // https://github.com/socram8888/tonyhax/tree/6c9d18ccbdfd3ffc3dc5f0eb373a50600199e208/entrypoints
+const RELEASES: [(&str, &str); 2] = [("usa", "SLUS-01066"), ("europe", "SLES-02908")];
+
 const MARKER: usize = 0x200;
 const CAREER_MARKER: [u8; 4] = [0x00, 0x28, 0x07, 0x00];
 const RECORDS: usize = 0x204;
@@ -249,15 +251,12 @@ fn store(
     storage: Storage,
     value: impl Fn(&[u8]) -> i64 + Send + Sync + 'static,
 ) -> Store {
-    Store {
-        when: None,
-        destination: Scalar {
-            offset,
-            storage,
-            mask: None,
-        },
-        value: ReadValue::new(move |bytes| Ok(value(bytes))),
-    }
+    let destination = Scalar {
+        offset,
+        storage,
+        mask: None,
+    };
+    Store::new(destination, move |bytes| Ok(value(bytes)))
 }
 
 /// Keeps a level's derived bit: "100% goals and cash" needs the other nine goals and every cash
@@ -653,13 +652,12 @@ fn codecs() -> BTreeMap<String, TextCodec> {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut games = Vec::new();
-    for block in 1..=15 {
-        for (region, product) in [("usa", "SLUS-01066"), ("europe", "SLES-02908")] {
-            games.push(profile(region, product, block));
-        }
-    }
-    build(games, codecs(), true)
+    (1..=15)
+        .flat_map(|block| {
+            let releases = RELEASES.map(|(region, product)| profile(region, product, block));
+            build_releases(releases.into(), codecs())
+        })
+        .collect()
 }
 
 #[cfg(test)]
