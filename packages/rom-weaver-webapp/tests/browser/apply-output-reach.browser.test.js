@@ -15,8 +15,8 @@ import {
 installPatcherTestHooks();
 
 /**
- * On a phone, a long patch list pushes the Apply button behind the dock; a
- * "Review output" shortcut above the dock moves to it. On every screen the
+ * A long patch list pushes the Apply button below the screen, or behind the
+ * phone dock; a floating "Review output" shortcut moves to it. On every screen the
  * Apply button spans the output card.
  */
 
@@ -82,6 +82,34 @@ test("offers 'Review output' above the phone dock and only moves to the Apply bu
   expect(document.getElementById("rom-weaver-progress-apply")).toBeNull();
   expect(applyButton().textContent).not.toContain("Download");
   await expect.poll(() => document.getElementById("rom-weaver-button-review-output")).toBeNull();
+});
+
+test("offers 'Review output' in the corner on a wide screen, clear of an open patch menu", async () => {
+  useRwApp();
+  await page.viewport(1280, 700);
+  await stageRomAndPatches(6);
+  const shortcut = () => document.getElementById("rom-weaver-button-review-output");
+  await expect.poll(shortcut, { timeout: 10000 }).toBeTruthy();
+  await expect.element(page.elementLocator(shortcut())).toBeVisible();
+  const corner = shortcut().getBoundingClientRect();
+  expect(corner.left).toBeGreaterThan(window.innerWidth / 2);
+  expect(corner.top).toBeGreaterThan(window.innerHeight / 2);
+  expect(corner.bottom).toBeLessThanOrEqual(window.innerHeight);
+
+  const menuButton = document.querySelector("#rom-weaver-list-patch-stack .patch-menu-btn");
+  menuButton.click();
+  await expect.poll(() => getComputedStyle(shortcut()).visibility).toBe("hidden");
+  menuButton.click();
+  await expect.poll(() => getComputedStyle(shortcut()).visibility).toBe("visible");
+
+  shortcut().click();
+  await expect
+    .poll(() => {
+      const button = applyButton().getBoundingClientRect();
+      return button.top >= 0 && button.bottom <= window.innerHeight;
+    })
+    .toBe(true);
+  expect(document.activeElement).toBe(applyButton());
 });
 
 test("the Apply button spans the output card on a wide screen", async () => {

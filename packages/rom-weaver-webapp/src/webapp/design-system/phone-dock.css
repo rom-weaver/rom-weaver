@@ -193,6 +193,10 @@
   min-height: 44px;
   box-shadow: var(--overlay-shadow);
 }
+/* It would cover the lower rows of a patch menu opened near it. */
+.rw-app:has(.patch-menu-btn.is-open, .patch-menu[open]) .btn.review-output {
+  visibility: hidden;
+}
 @media (min-width: 1000px) {
   .rw-app .btn.review-output {
     inset-block-end: var(--sp-xl);
