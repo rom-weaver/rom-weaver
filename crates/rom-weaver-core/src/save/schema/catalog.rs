@@ -41,8 +41,11 @@ fn build(
 }
 
 // Builds the releases of one game that share a layout and differ only in recognition.
-fn build_releases(games: Vec<GameDefinition>) -> Vec<SchemaSaveHandler> {
-    let mut handlers = build(games, BTreeMap::new(), true);
+fn build_releases(
+    games: Vec<GameDefinition>,
+    codecs: BTreeMap<String, TextCodec>,
+) -> Vec<SchemaSaveHandler> {
+    let mut handlers = build(games, codecs, true);
     SchemaSaveHandler::share_fields(&mut handlers);
     handlers
 }

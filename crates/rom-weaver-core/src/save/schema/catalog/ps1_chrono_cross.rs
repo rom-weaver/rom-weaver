@@ -94,22 +94,11 @@ fn packed_field(id: String, label: String, source: &Scalar) -> FieldDefinition {
     field
 }
 
-fn store(
-    destination: Scalar,
-    value: impl Fn(&[u8]) -> Result<i64> + Send + Sync + 'static,
-) -> Store {
-    Store {
-        when: None,
-        destination,
-        value: ReadValue::new(value),
-    }
-}
-
 fn character_fields(base: usize, index: usize, name: &str) -> Vec<FieldDefinition> {
     let entry = |first_bit, width| character_entry(base, index, first_bit, width);
     let linked_copy = |stat: &Stat| {
         let source = entry(stat.first_bit, stat.width);
-        store(entry(stat.linked_bit, stat.width), move |bytes| {
+        Store::new(entry(stat.linked_bit, stat.width), move |bytes| {
             source.read(bytes)
         })
     };
@@ -210,28 +199,31 @@ fn integrity(game: &mut GameDefinition, base: usize) {
     );
 }
 
-pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut games = Vec::new();
-    for block in 1..=15 {
-        let base = block * BLOCK_SIZE;
-        for (region, product) in RELEASES {
-            let mut game = playstation_card::definition(
-                "chrono-cross",
-                "Chrono Cross",
-                region,
-                product,
-                block,
-                1,
-                fields(base),
-            );
-            for (index, name) in CHARACTERS.into_iter().enumerate() {
-                game.runtime.after_edit.push(hp_rule(base, index, name));
-            }
-            integrity(&mut game, base);
-            games.push(game);
-        }
+fn profile(block: usize, region: &str, product: &'static str) -> GameDefinition {
+    let base = block * BLOCK_SIZE;
+    let mut game = playstation_card::definition(
+        "chrono-cross",
+        "Chrono Cross",
+        region,
+        product,
+        block,
+        1,
+        fields(base),
+    );
+    for (index, name) in CHARACTERS.into_iter().enumerate() {
+        game.runtime.after_edit.push(hp_rule(base, index, name));
     }
-    build(games, BTreeMap::new(), true)
+    integrity(&mut game, base);
+    game
+}
+
+pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
+    (1..=15)
+        .flat_map(|block| {
+            let releases = RELEASES.map(|(region, product)| profile(block, region, product));
+            build_releases(releases.into(), BTreeMap::new())
+        })
+        .collect()
 }
 
 #[cfg(test)]

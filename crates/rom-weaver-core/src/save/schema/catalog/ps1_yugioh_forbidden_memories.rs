@@ -250,7 +250,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     (1..=15)
         .flat_map(|block| {
             let releases = RELEASES.map(|(region, product)| profile(block, region, product));
-            build_releases(releases.into())
+            build_releases(releases.into(), BTreeMap::new())
         })
         .collect()
 }
