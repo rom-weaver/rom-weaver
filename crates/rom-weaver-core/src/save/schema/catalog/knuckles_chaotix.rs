@@ -3,13 +3,13 @@ use super::*;
 
 // Offsets, the checksum, and copy fallback follow the game code as disassembled (facts only, no license):
 // https://github.com/sonicretro/chaotix/blob/46300f42849ba83f440d4d7e06e70e5c88bb0674/src/main.asm
-// Value names also follow https://github.com/jcfieldsdev/chaotix-save-editor/blob/08326f7f3bf7d3e9e571f9448831d24d60353700/save%20format.md
+// Character names follow the disassembly. Act and time-of-day names also follow https://github.com/jcfieldsdev/chaotix-save-editor/blob/08326f7f3bf7d3e9e571f9448831d24d60353700/save%20format.md
 const COPY_SIZE: usize = 0x100;
 const CHECKSUM_OFFSET: usize = 2;
 const SLOT_BASES: [usize; 3] = [0x04, 0x24, 0x44];
 // The game treats a slot as unused when its Botanic Base act, the top three bits, is zero.
 const FIRST_ACT_BITS: u8 = 0xe0;
-// The data load screen has one digit for hours. Time is stored in 1/64 seconds.
+// The data load screen has one digit for hours (disassembly routine sub_8BEBD8). Time is stored in 1/64 seconds.
 const MAX_PLAY_TIME: i64 = 10 * 60 * 60 * 64 - 1;
 const MAX_SCORE: i64 = 9_999_999;
 
@@ -121,12 +121,12 @@ fn slot_fields(number: usize, base: usize) -> Vec<FieldDefinition> {
             .max(3),
         field(
             "state.time_changes_next",
-            "Time of day changes after the next stage",
+            "Time of day changes after the next act",
             2,
             Storage::Bit,
         )
         .bit(2),
-        // Values from 6 up mean all six Chaos Rings; the game wraps 11 back to 6.
+        // Values from 6 up mean all six Chaos Rings. After stage 11 the game returns to 6.
         field(
             "progress.special_stage",
             "Special stage (6 or more: all Chaos Rings)",
@@ -154,7 +154,7 @@ fn definition(size: usize) -> GameDefinition {
     let stride = size / (2 * COPY_SIZE);
     let check = Check::new(
         "knuckles_chaotix_checksum",
-        "no Knuckles' Chaotix save copy has a valid checksum",
+        "the save does not match the Knuckles' Chaotix checksum and fill pattern",
         |copy| has_valid_checksum(copy) && has_fill_pattern(copy),
     );
     let fields = SLOT_BASES
@@ -164,7 +164,7 @@ fn definition(size: usize) -> GameDefinition {
         .collect();
     GameDefinition {
         fields,
-        description: "Edits the used slots of Knuckles' Chaotix 32X SRAM, then writes both copies and their checksums. Requires a game-made template.".into(),
+        description: "Edits the used slots of Knuckles' Chaotix 32X SRAM, then writes both copies and their checksums. Requires a game-made save.".into(),
         runtime: runtime::Runtime {
             verifies_checksums: true,
             logical_size: Some(COPY_SIZE),
@@ -297,12 +297,39 @@ mod tests {
             assert!(!recognizes(file(&bad, &bad, stride)));
             assert!(!recognizes(file(&other, &other, stride)));
             assert!(run(&file(&bad, &bad, stride), &[]).is_err());
-            assert!(run(&file(&other, &other, stride), &[]).is_err());
+            let error = run(&file(&other, &other, stride), &[]).unwrap_err();
+            assert!(
+                error.to_string().contains("checksum and fill pattern"),
+                "{error}"
+            );
         }
         for size in [0, 256, 511, 513, 1023, 1025, 2048] {
             let mut bytes = file(&good, &good, 2);
             bytes.resize(size, 0);
             assert!(!recognizes(bytes), "{size}");
+        }
+    }
+
+    #[test]
+    fn decodes_each_character_value() {
+        for (byte, character) in [
+            (0x00, "Mighty"),
+            (0x40, "Knuckles"),
+            (0x60, "Vector"),
+            (0x80, "Charmy"),
+            (0xa0, "Heavy"),
+            (0xc0, "Bomb"),
+            (0xe0, "Espio"),
+        ] {
+            let mut template = copy();
+            template[0x06] = byte;
+            seal(&mut template);
+            let decoded = values(file(&template, &template, 1));
+            assert_eq!(
+                decoded["slot_1.state.character"],
+                name(character),
+                "{byte:#04x}"
+            );
         }
     }
 
@@ -435,7 +462,7 @@ mod tests {
     #[test]
     fn unused_slots_have_no_fields_and_do_not_block_edits() {
         let mut template = copy();
-        // A deleted slot: the game clears the first two acts and keeps the other bytes.
+        // A deleted slot: acts 1 and 2 are zero; other bytes may be stale.
         template[0x24..0x30].copy_from_slice(&SLOT_1);
         template[0x24..0x26].copy_from_slice(&[0x02, 0x52]);
         seal(&mut template);
