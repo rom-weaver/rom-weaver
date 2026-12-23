@@ -137,8 +137,7 @@ if (production) {
   assertExcludes(read("sitemap.xml"), ".md<", "sitemap Markdown URLs");
   assertExcludes(read("sitemap.xml"), ".json<", "sitemap JSON URLs");
 }
-// No catch-all slash redirect: the offline precache fetches `<slug>/` and needs that document
-// as is, and a splat rule can resolve a `//host/` path to another origin.
+// No catch-all slash redirect: a splat rule can resolve a `//host/` path to another origin.
 assertExcludes(
   redirects
     .split("\n")
@@ -161,13 +160,11 @@ for (const route of Object.values(WORKFLOW_SEO_ROUTES)) {
     throw new Error(`${route.slug || "home"} must have one descriptive workflow heading`);
   }
 
-  // The middleware sends the other workflow pages' alternate Link.
-  if (!route.slug) {
-    const pageLinks = matchPagesHeaders(parsePagesHeaders(headers), "/").Link?.join(", ") ?? "";
-    assertIncludes(pageLinks, '</index.md>; rel="alternate"; type="text/markdown"', "home Markdown header discovery");
-  } else if (!MARKDOWN_ROUTES.find(({ path: routePath }) => routePath === `/${route.slug}`)?.alternateLink) {
-    throw new Error(`${route.slug} needs a middleware Markdown alternate Link`);
-  }
+  assertIncludes(
+    matchPagesHeaders(parsePagesHeaders(headers), `/${route.slug}`).Link?.join(", ") ?? "",
+    `</${route.slug || "index"}.md>; rel="alternate"; type="text/markdown"`,
+    `${route.slug || "home"} Markdown header discovery`,
+  );
 
   assertIncludes(
     read(`${route.slug || "index"}.md`),

@@ -404,8 +404,14 @@ Both rules match a request when `text/markdown` comes first in `Accept`, or when
 
 | Rule | Also requires | Rewrites the path to |
 | --- | --- | --- |
-| Pages | no `.` in the path, no trailing `/`, and not under `/mcp` | `concat(http.request.uri.path, ".md")` |
+| Pages | the path condition below | `concat(http.request.uri.path, ".md")` |
 | Homepage | the path is `/` | `/index.md` |
+
+The path condition covers only pages that have a `.md` copy, because any other rewritten path returns 404. Add a new tool page here and in the dashboard; until then it serves HTML. `scripts/markdown-rewrite-rule.test.mjs` in the webapp checks this list.
+
+```text
+((starts_with(http.request.uri.path, "/docs/") and not http.request.uri.path contains "." and not ends_with(http.request.uri.path, "/")) or http.request.uri.path in {"/docs" "/weave-rom-patches" "/create-rom-patch" "/file-checksum" "/compress-files" "/convert-files" "/extract-files" "/identify-rom" "/apply-rom-patches" "/trim-rom" "/ppf-undo" "/create-m3u-playlist" "/rom-save-editor" "/rom-emulator" "/apply-cheats" "/create-rom-cheat-patch"})
+```
 
 The `Accept` condition is:
 
@@ -417,7 +423,7 @@ Production `.md` files carry `X-Robots-Tag: noindex`, so Markdown served at a pa
 
 #### Edge caching
 
-To answer more requests from the edge, the nightly deploy runs "Ensure zone cache rules for assets and negotiated pages" in `ci.yml`. It idempotently installs TTL Cache Rules on the prod, beta, and nightly domains. Rules for `/assets/*` and pages respect the origin TTL, and pages send `no-cache`. A third rule caches those older workers' `X-Rom-Weaver-Precache` directory fetches for one hour. They reduce Function requests only for URLs that are requested often from one location. On 2026-12-22 the edge answered 44% of the requests for URLs ending in `/` from cache. Clients without Brotli are the exception for the wasm: Pages sends their raw copy without `Vary`, so the function marks it `Cloudflare-CDN-Cache-Control: no-store` and runs for each of their requests that the edge cannot answer from a cached Brotli copy. After a custom-domain deploy, "Purge negotiated page cache after custom-domain deployment" clears cached negotiated pages so visitors see the update immediately. `/assets/*` needs no purge: every URL there is immutable, and each identify pack URL carries its own `sha256` query, so a rebuilt pack is a different URL.
+To answer more requests from the edge, the nightly deploy runs "Ensure zone cache rules for assets and negotiated pages" in `ci.yml`. It idempotently installs TTL Cache Rules on the prod, beta, and nightly domains. Rules for `/assets/*` and pages respect the origin TTL, and pages send `no-cache`. A third rule caches `X-Rom-Weaver-Precache` directory fetches for one hour. Only the homepage answers those directly; other pages redirect, and redirects are not cached. They reduce Function requests only for URLs that are requested often from one location. On 2026-12-22 the edge answered 44% of the requests for URLs ending in `/` from cache. Clients without Brotli are the exception for the wasm: Pages sends their raw copy without `Vary`, so the function marks it `Cloudflare-CDN-Cache-Control: no-store` and runs for each of their requests that the edge cannot answer from a cached Brotli copy. After a custom-domain deploy, "Purge negotiated page cache after custom-domain deployment" clears cached negotiated pages so visitors see the update immediately. `/assets/*` needs no purge: every URL there is immutable, and each identify pack URL carries its own `sha256` query, so a rebuilt pack is a different URL.
 
 A fourth rule caches the MCP discovery documents for their one-hour `max-age`. Those are `/.well-known/ard.json`, `/.well-known/ai-catalog.json`, `/.well-known/mcp/server-card.json`, and `/mcp/server-card`. Deploys do not purge them. After a release, the server card `version` can lag by up to an hour.
 

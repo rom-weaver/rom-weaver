@@ -6,9 +6,9 @@ import {
   brotliCompressFile,
   DEFAULT_BROTLI_CACHE_DIR,
 } from "../../../../scripts/wasm/brotli-compress.mjs";
-import { MARKDOWN_ROUTES } from "../../functions/markdown-routes.js";
 import { mapConcurrently } from "../map-concurrently.mjs";
 import { rootDir } from "./paths.mjs";
+import { slashRedirectTargets } from "./root-static-assets.mjs";
 
 // Every webapp bundle carries quality-11 brotli sidecars for immutable assets
 // where q11 saves at least 2%, for Docker and self-hosters to serve as static
@@ -19,10 +19,9 @@ import { rootDir } from "./paths.mjs";
 const SIDECAR_MIN_SAVINGS = 0.02;
 const PAGES_ROUTES_MAX_INCLUDES = 100;
 
-/** `_redirects` lines that send each page's trailing-slash URL to its canonical one. Pages keeps the query string. */
 const pageSlashRedirects = () =>
-  `\n# Trailing-slash duplicates of the published pages.\n${MARKDOWN_ROUTES.filter(({ path: route }) => route !== "/")
-    .map(({ path: route }) => `${route}/ ${route} 301\n`)
+  `\n# Trailing-slash duplicates of the published pages.\n${slashRedirectTargets()
+    .map((route) => `${route}/ ${route} 301\n`)
     .join("")}`;
 
 export const writeBrotliSidecars = () => {
