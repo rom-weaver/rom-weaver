@@ -69,60 +69,60 @@ const CHARACTERS: [(u8, &str); 43] = [
 
 // Class ID, name, and caps for power, skill, speed, defense, and resistance. IDs and caps come from
 // src/data_classes.c of the decompilation; Serenes Forest's maximum stats table agrees.
-const CLASSES: [(u8, &str, [i64; 5]); 80] = [
+const CLASSES: [(u8, &str, [i64; 5]); 82] = [
     (0x01, "Ephraim Lord", [20, 20, 20, 20, 20]),
     (0x02, "Eirika Lord", [20, 20, 20, 20, 20]),
-    (0x03, "Ephraim Master Lord", [27, 26, 24, 23, 23]),
-    (0x04, "Eirika Master Lord", [24, 29, 30, 22, 25]),
+    (0x03, "Great Lord (Ephraim)", [27, 26, 24, 23, 23]),
+    (0x04, "Great Lord (Eirika)", [24, 29, 30, 22, 25]),
     (0x05, "Cavalier", [20, 20, 20, 20, 20]),
-    (0x06, "Cavalier (F)", [20, 20, 20, 20, 20]),
+    (0x06, "Cavalier (female)", [20, 20, 20, 20, 20]),
     (0x07, "Paladin", [25, 26, 24, 25, 25]),
-    (0x08, "Paladin (F)", [23, 27, 25, 24, 26]),
+    (0x08, "Paladin (female)", [23, 27, 25, 24, 26]),
     (0x09, "Armor Knight", [20, 20, 20, 20, 20]),
-    (0x0a, "Armor Knight (F)", [20, 20, 20, 20, 20]),
+    (0x0a, "Armor Knight (female)", [20, 20, 20, 20, 20]),
     (0x0b, "General", [29, 27, 24, 30, 25]),
-    (0x0c, "General (F)", [27, 28, 25, 29, 26]),
+    (0x0c, "General (female)", [27, 28, 25, 29, 26]),
     (0x0d, "Thief", [20, 20, 20, 20, 20]),
     (0x0e, "Manakete", [20, 20, 20, 20, 20]),
     (0x0f, "Mercenary", [20, 20, 20, 20, 20]),
-    (0x10, "Mercenary (F)", [20, 20, 20, 20, 20]),
+    (0x10, "Mercenary (female)", [20, 20, 20, 20, 20]),
     (0x11, "Hero", [25, 30, 26, 25, 22]),
-    (0x12, "Hero (F)", [24, 30, 26, 24, 24]),
+    (0x12, "Hero (female)", [24, 30, 26, 24, 24]),
     (0x13, "Myrmidon", [20, 20, 20, 20, 20]),
-    (0x14, "Myrmidon (F)", [20, 20, 20, 20, 20]),
+    (0x14, "Myrmidon (female)", [20, 20, 20, 20, 20]),
     (0x15, "Swordmaster", [24, 29, 30, 22, 23]),
-    (0x16, "Swordmaster (F)", [22, 29, 30, 22, 25]),
+    (0x16, "Swordmaster (female)", [22, 29, 30, 22, 25]),
     (0x17, "Assassin", [20, 30, 30, 20, 20]),
-    (0x18, "Assassin (F)", [20, 30, 30, 20, 20]),
+    (0x18, "Assassin (female)", [20, 30, 30, 20, 20]),
     (0x19, "Archer", [20, 20, 20, 20, 20]),
-    (0x1a, "Archer (F)", [20, 20, 20, 20, 20]),
+    (0x1a, "Archer (female)", [20, 20, 20, 20, 20]),
     (0x1b, "Sniper", [25, 30, 28, 25, 23]),
-    (0x1c, "Sniper (F)", [24, 30, 29, 24, 24]),
+    (0x1c, "Sniper (female)", [24, 30, 29, 24, 24]),
     (0x1d, "Ranger", [25, 28, 30, 24, 23]),
-    (0x1e, "Ranger (F)", [23, 28, 30, 22, 25]),
+    (0x1e, "Ranger (female)", [23, 28, 30, 22, 25]),
     (0x1f, "Wyvern Rider", [20, 20, 20, 20, 20]),
-    (0x20, "Wyvern Rider (F)", [20, 20, 20, 20, 20]),
+    (0x20, "Wyvern Rider (female)", [20, 20, 20, 20, 20]),
     (0x21, "Wyvern Lord", [27, 25, 23, 28, 22]),
-    (0x22, "Wyvern Lord (F)", [25, 26, 24, 27, 23]),
+    (0x22, "Wyvern Lord (female)", [25, 26, 24, 27, 23]),
     (0x23, "Wyvern Knight", [25, 26, 28, 24, 22]),
-    (0x24, "Wyvern Knight (F)", [24, 27, 29, 23, 23]),
+    (0x24, "Wyvern Knight (female)", [24, 27, 29, 23, 23]),
     (0x25, "Mage", [20, 20, 20, 20, 20]),
-    (0x26, "Mage (F)", [20, 20, 20, 20, 20]),
+    (0x26, "Mage (female)", [20, 20, 20, 20, 20]),
     (0x27, "Sage", [28, 30, 26, 21, 25]),
-    (0x28, "Sage (F)", [30, 28, 26, 21, 25]),
+    (0x28, "Sage (female)", [30, 28, 26, 21, 25]),
     (0x29, "Mage Knight", [24, 26, 25, 24, 25]),
-    (0x2a, "Mage Knight (F)", [25, 24, 25, 24, 28]),
+    (0x2a, "Mage Knight (female)", [25, 24, 25, 24, 28]),
     (0x2b, "Bishop", [25, 26, 24, 22, 30]),
-    (0x2c, "Bishop (F)", [25, 25, 26, 21, 30]),
+    (0x2c, "Bishop (female)", [25, 25, 26, 21, 30]),
     (0x2d, "Shaman", [20, 20, 20, 20, 20]),
-    (0x2e, "Shaman (F)", [20, 20, 20, 20, 20]),
+    (0x2e, "Shaman (female)", [20, 20, 20, 20, 20]),
     (0x2f, "Druid", [29, 26, 26, 21, 28]),
-    (0x30, "Druid (F)", [29, 26, 26, 20, 29]),
+    (0x30, "Druid (female)", [29, 26, 26, 20, 29]),
     (0x31, "Summoner", [27, 27, 26, 20, 28]),
-    (0x32, "Summoner (F)", [27, 27, 26, 20, 28]),
+    (0x32, "Summoner (female)", [27, 27, 26, 20, 28]),
     (0x33, "Rogue", [20, 30, 30, 20, 20]),
     (0x35, "Great Knight", [28, 24, 24, 29, 25]),
-    (0x36, "Great Knight (F)", [26, 26, 25, 28, 26]),
+    (0x36, "Great Knight (female)", [26, 26, 25, 28, 26]),
     (0x37, "Recruit (2)", [20, 20, 20, 20, 20]),
     (0x38, "Journeyman (3)", [26, 29, 28, 23, 23]),
     (0x39, "Pupil (3)", [29, 28, 27, 21, 26]),
@@ -150,6 +150,8 @@ const CLASSES: [(u8, &str, [i64; 5]); 80] = [
     (0x4f, "Necromancer", [30, 25, 25, 30, 30]),
     (0x50, "Fleet", [20, 20, 20, 30, 20]),
     (0x51, "Phantom", [20, 20, 20, 0, 0]),
+    (0x7e, "Journeyman (2)", [20, 20, 20, 20, 20]),
+    (0x7f, "Pupil (2)", [20, 20, 20, 20, 20]),
 ];
 
 // The trainee classes Journeyman, Pupil, and Recruit stop at level 10.
@@ -279,8 +281,9 @@ fn game() -> GameDefinition {
         "Edits gold and each unit's level, experience, maximum HP, and stats in the three save ",
         "slots of a USA, Europe, or Japan save. The save does not record its region. Raw 32 KiB and ",
         "64 KiB saves and SharkPort exports are accepted. A unit at its level cap (20, or 10 for ",
-        "trainees) has no experience, shown as 127. Stat edits cannot pass the class cap, and the ",
-        "game lowers stored values above it. Names and classes are read-only; items, supports, ",
+        "Journeyman, Pupil, and Recruit) gains no experience, shown as 0. Stat edits cannot pass ",
+        "the class cap; a stored value above the cap stays until it is edited. Names and classes ",
+        "are read-only; items, supports, ",
         "weapon ranks, and flags are omitted. A suspended chapter keeps its own copy of these ",
         "values; restart the chapter to see edits. Requires a game-made template.",
     )
@@ -369,7 +372,7 @@ fn unit_rules(game: &mut GameDefinition, slot: usize, index: usize) {
     };
     let prefix = format!("slot_{}.unit_{:02}", slot + 1, index + 1);
     let label = format!("Slot {} unit {:02}", slot + 1, index + 1);
-    let name = |id: &str, offset: usize, choices: Vec<FieldChoice>| {
+    let identity_field = |id: &str, offset: usize, choices: Vec<FieldChoice>| {
         catalog_field(
             &format!("{prefix}.{id}"),
             &format!("{label} {id}"),
@@ -386,26 +389,16 @@ fn unit_rules(game: &mut GameDefinition, slot: usize, index: usize) {
             ..behavior.clone()
         })
     };
-    let choice = |id: u8, name: &str| FieldChoice {
-        name: name.into(),
-        value: i64::from(id),
-    };
-    game.fields.push(name(
+    game.fields.push(identity_field(
         "character",
         unit + CHARACTER_OFFSET,
-        CHARACTERS
-            .iter()
-            .map(|&(id, name)| choice(id, name))
-            .collect(),
+        choices(&CHARACTERS.map(|(id, name)| (name, i64::from(id)))),
     ));
     game.fields.push(
-        name(
+        identity_field(
             "class",
             unit,
-            CLASSES
-                .iter()
-                .map(|&(id, name, _)| choice(id, name))
-                .collect(),
+            choices(&CLASSES.map(|(id, name, _)| (name, i64::from(id)))),
         )
         .mask(u32::from(CLASS_MASK)),
     );
@@ -414,6 +407,10 @@ fn unit_rules(game: &mut GameDefinition, slot: usize, index: usize) {
         .chain(&CAPPED_STATS)
         .chain([&LUCK]);
     game.fields.extend(stats.map(|stat| {
+        let mut behavior = behavior.clone();
+        if stat.id == EXPERIENCE.id {
+            behavior.read = Some(shown_experience(unit));
+        }
         catalog_field(
             &format!("{prefix}.{}", stat.id),
             &format!("{label} {}", stat.label),
@@ -423,7 +420,7 @@ fn unit_rules(game: &mut GameDefinition, slot: usize, index: usize) {
         .mask(stat.mask)
         .min(stat.min)
         .max(stat.max)
-        .behavior(behavior.clone())
+        .behavior(behavior)
     }));
     game.runtime.after_edit.push(rules::Store {
         when: None,
@@ -441,6 +438,19 @@ fn level_cap(class: u8) -> i64 {
     } else {
         LEVEL.max
     }
+}
+
+// The stored "none" of a unit at its level cap shows as 0.
+fn shown_experience(unit: usize) -> rules::ReadValue {
+    rules::ReadValue::new(move |bytes| {
+        let experience = EXPERIENCE.scalar(unit).read(bytes)?;
+        let at_cap = LEVEL.scalar(unit).read(bytes)? == level_cap(bytes[unit] & CLASS_MASK);
+        Ok(if at_cap && experience == EXPERIENCE_NONE {
+            0
+        } else {
+            experience
+        })
+    })
 }
 
 // Refuses a changed value above the class cap. Stored values that are already above it stay.
@@ -463,7 +473,7 @@ fn check_class_caps(original: &[u8], edited: &[u8], unit: usize) -> Result<()> {
         if exceeds(stat, *cap)? {
             return Err(validation(
                 "save_stat_above_class_cap",
-                "a stat is above the class cap",
+                "power, skill, speed, defense, or resistance is above the class cap",
             ));
         }
     }
@@ -479,17 +489,23 @@ fn linked_experience(original: &[u8], edited: &[u8], unit: usize) -> Result<i64>
     let experience = EXPERIENCE.scalar(unit).read(edited)?;
     let level_changed = level != old_level;
     let experience_changed = experience != old_experience;
-    if experience_changed && level == cap {
-        return Err(validation(
-            "save_experience_at_level_cap",
-            "a unit at its level cap has no experience",
-        ));
+    if level == cap {
+        // An edit of 0 asks for the "none" that the field shows as 0.
+        if experience_changed && experience != 0 {
+            return Err(validation(
+                "save_experience_at_level_cap",
+                "a unit at its level cap has no experience",
+            ));
+        }
+        let stores_none = level_changed || experience_changed;
+        return Ok(if stores_none {
+            EXPERIENCE_NONE
+        } else {
+            experience
+        });
     }
-    Ok(match level_changed {
-        true if level == cap => EXPERIENCE_NONE,
-        true if old_experience == EXPERIENCE_NONE && !experience_changed => 0,
-        _ => experience,
-    })
+    let leaves_cap = level_changed && old_experience == EXPERIENCE_NONE && !experience_changed;
+    Ok(if leaves_cap { 0 } else { experience })
 }
 
 #[cfg(test)]
@@ -627,7 +643,7 @@ mod tests {
         assert!(!fields.keys().any(|id| id.starts_with("slot_2.")));
         for (id, name) in [
             ("slot_1.unit_01.character", "Eirika"),
-            ("slot_1.unit_01.class", "Eirika Master Lord"),
+            ("slot_1.unit_01.class", "Great Lord (Eirika)"),
             ("slot_1.unit_51.character", "Hayden"),
             ("slot_1.unit_51.class", "Hero"),
             ("slot_3.unit_01.character", "Ross"),
@@ -635,7 +651,7 @@ mod tests {
         ] {
             assert_eq!(fields[id], SaveValue::Enum(name.into()), "{id}");
         }
-        assert_eq!(fields["slot_1.unit_51.experience"], number(127));
+        assert_eq!(fields["slot_1.unit_51.experience"], number(0));
     }
 
     #[test]
@@ -643,10 +659,29 @@ mod tests {
         let bytes = template();
         let mut table = Vec::new();
         // Power, skill, speed, defense, and resistance caps of each unit's class.
-        for (prefix, unit, level_max, caps) in [
-            ("slot_1.unit_01", UNIT_1, 20, [24, 29, 30, 22, 25]),
-            ("slot_1.unit_51", UNIT_51, 20, [25, 30, 26, 25, 22]),
-            ("slot_3.unit_01", TRAINEE, 10, [20, 20, 20, 20, 20]),
+        // Then the experience stored after writing the lowest and the highest level.
+        for (prefix, unit, level_max, caps, experience) in [
+            (
+                "slot_1.unit_01",
+                UNIT_1,
+                20,
+                [24, 29, 30, 22, 25],
+                [40, 127],
+            ),
+            (
+                "slot_1.unit_51",
+                UNIT_51,
+                20,
+                [25, 30, 26, 25, 22],
+                [0, 127],
+            ),
+            (
+                "slot_3.unit_01",
+                TRAINEE,
+                10,
+                [20, 20, 20, 20, 20],
+                [50, 127],
+            ),
         ] {
             let [power, skill, speed, defense, resistance] = caps;
             for (name, bit, width, min, max) in [
@@ -659,30 +694,44 @@ mod tests {
                 ("resistance", 70, 5, 0, resistance),
                 ("luck", 75, 5, 0, 30),
             ] {
-                table.push((format!("{prefix}.{name}"), unit, (bit, width), min, max));
+                let linked = (name == "level").then_some(experience);
+                table.push((
+                    format!("{prefix}.{name}"),
+                    unit,
+                    (bit, width),
+                    [min, max],
+                    linked,
+                ));
             }
         }
-        for (id, unit, bits, min, max) in table {
-            for value in [min, max] {
+        for (id, unit, bits, [min, max], linked) in table {
+            for (index, value) in [min, max].into_iter().enumerate() {
                 let out = run(&bytes, &[(&id, number(value))]).unwrap();
                 let mut expected = bytes.clone();
                 put(&mut expected, unit, bits, value);
-                // A level edit also links experience, which has its own test.
-                if id.ends_with(".level") {
-                    let experience = fields(&out)[&id.replace(".level", ".experience")].clone();
-                    let SaveValue::U32(experience) = experience else {
-                        panic!("experience is a number");
-                    };
-                    put(&mut expected, unit, (12, 7), experience);
+                if let Some(experience) = linked {
+                    put(&mut expected, unit, (12, 7), experience[index]);
                 }
                 resign(&mut expected);
                 assert_eq!(out, expected, "{id} = {value}");
             }
-            let too_high = run(&bytes, &[(&id, number(max + 1))]);
-            assert!(too_high.is_err(), "{id} above {max}");
+            // A limit below the field's own range is a class rule.
+            let above = if id.ends_with(".level") && max < 20 {
+                "save_level_above_class_cap"
+            } else if bits.0 >= 50 && bits.0 <= 70 && max < 30 {
+                "save_stat_above_class_cap"
+            } else {
+                "save_value_range"
+            };
+            assert_eq!(
+                test_error_code(run(&bytes, &[(&id, number(max + 1))])),
+                above,
+                "{id} above {max}"
+            );
             if min > 0 {
-                assert!(
-                    run(&bytes, &[(&id, number(min - 1))]).is_err(),
+                assert_eq!(
+                    test_error_code(run(&bytes, &[(&id, number(min - 1))])),
+                    "save_value_range",
                     "{id} below {min}"
                 );
             }
@@ -694,7 +743,10 @@ mod tests {
                 resign(&mut expected);
                 assert_eq!(run(&bytes, &[(id, number(value))]).unwrap(), expected);
             }
-            assert!(run(&bytes, &[(id, number(1_000_000))]).is_err());
+            assert_eq!(
+                test_error_code(run(&bytes, &[(id, number(1_000_000))])),
+                "save_value_range"
+            );
         }
         for (id, unit) in [
             ("slot_1.unit_01.experience", UNIT_1),
@@ -706,10 +758,19 @@ mod tests {
                 resign(&mut expected);
                 assert_eq!(run(&bytes, &[(id, number(value))]).unwrap(), expected);
             }
-            assert!(run(&bytes, &[(id, number(100))]).is_err());
+            assert_eq!(
+                test_error_code(run(&bytes, &[(id, number(100))])),
+                "save_value_range"
+            );
         }
-        for id in ["slot_1.unit_01.character", "slot_1.unit_01.class"] {
-            assert!(run(&bytes, &[(id, SaveValue::Enum("Seth".into()))]).is_err());
+        for (id, name) in [
+            ("slot_1.unit_01.character", "Seth"),
+            ("slot_1.unit_01.class", "Hero"),
+        ] {
+            assert_eq!(
+                test_error_code(run(&bytes, &[(id, SaveValue::Enum(name.into()))])),
+                "save_field_read_only"
+            );
         }
     }
 
@@ -719,11 +780,13 @@ mod tests {
         let level = "slot_1.unit_01.level";
         let experience = "slot_1.unit_01.experience";
         let at_cap = run(&bytes, &[(level, number(20))]).unwrap();
-        assert_eq!(fields(&at_cap)[experience], number(127));
+        assert_eq!(fields(&at_cap)[experience], number(0));
+        let one_level = run(&bytes, &[(level, number(6))]).unwrap();
+        assert_eq!(fields(&one_level)[experience], number(40));
         let below = run(&at_cap, &[(level, number(19))]).unwrap();
         assert_eq!(fields(&below)[experience], number(0));
         let trainee = run(&bytes, &[("slot_3.unit_01.level", number(10))]).unwrap();
-        assert_eq!(fields(&trainee)["slot_3.unit_01.experience"], number(127));
+        assert_eq!(fields(&trainee)["slot_3.unit_01.experience"], number(0));
         for edits in [
             [(level, number(19)), (experience, number(55))],
             [(experience, number(55)), (level, number(19))],
@@ -742,6 +805,101 @@ mod tests {
                 "save_experience_at_level_cap"
             );
         }
+    }
+
+    #[test]
+    fn experience_at_the_level_cap_shows_as_zero_and_stays_stored_as_none() {
+        let bytes = template();
+        let experience = "slot_1.unit_51.experience";
+        // Writing the shown 0 beside a real edit keeps the stored 127.
+        let out = run(
+            &bytes,
+            &[(experience, number(0)), ("slot_1.unit_51.luck", number(1))],
+        )
+        .unwrap();
+        let mut expected = bytes.clone();
+        put(&mut expected, UNIT_51, (75, 5), 1);
+        resign(&mut expected);
+        assert_eq!(out, expected);
+        let out = run(
+            &bytes,
+            &[
+                ("slot_1.unit_01.level", number(20)),
+                ("slot_1.unit_01.experience", number(0)),
+            ],
+        )
+        .unwrap();
+        let mut expected = bytes.clone();
+        put(&mut expected, UNIT_1, (7, 5), 20);
+        put(&mut expected, UNIT_1, (12, 7), 127);
+        resign(&mut expected);
+        assert_eq!(out, expected);
+        // Below the cap, a stored 127 is not "none" and shows as it is.
+        let mut cheated = bytes;
+        put(&mut cheated, UNIT_1, (12, 7), 127);
+        resign(&mut cheated);
+        assert_eq!(fields(&cheated)["slot_1.unit_01.experience"], number(127));
+    }
+
+    #[test]
+    fn second_tier_trainees_are_named_and_capped() {
+        for (class, name) in [(0x7e, "Journeyman (2)"), (0x7f, "Pupil (2)")] {
+            let mut bytes = template();
+            put(&mut bytes, UNIT_1, (0, 7), class);
+            resign(&mut bytes);
+            assert_eq!(
+                fields(&bytes)["slot_1.unit_01.class"],
+                SaveValue::Enum(name.into())
+            );
+            assert_eq!(
+                test_error_code(run(&bytes, &[("slot_1.unit_01.power", number(21))])),
+                "save_stat_above_class_cap",
+                "{name}"
+            );
+            assert!(run(&bytes, &[("slot_1.unit_01.level", number(20))]).is_ok());
+        }
+    }
+
+    // A Blazing Blade save that its own schema accepts.
+    fn blazing_blade_save() -> Vec<u8> {
+        let mut bytes = template();
+        bytes[..8].copy_from_slice(b"AGB-FE7\0");
+        for slot in 0..3 {
+            let (record, start) = (0x64 + slot * 0x10, 0x3f2c + slot * 0xd8c);
+            bytes[record..record + 4].copy_from_slice(&0x1_1217u32.to_le_bytes());
+            let checksum = fire_emblem_block_checksum(&bytes, start..start + 0xd8c);
+            bytes[record + 12..record + 16].copy_from_slice(&checksum.to_le_bytes());
+        }
+        sign_header(&mut bytes);
+        bytes
+    }
+
+    fn sign_header(bytes: &mut [u8]) {
+        let checksum = fire_emblem_system_checksum(bytes);
+        bytes[0x60..0x62].copy_from_slice(&checksum.to_le_bytes());
+    }
+
+    #[test]
+    fn only_sacred_stones_saves_are_recognized() {
+        let (handler, _) = test_handler(schemas, 0);
+        let is_recognized = |bytes: Vec<u8>| {
+            matches!(
+                handler.recognize(&input(bytes)).outcome,
+                SaveRecognitionOutcome::Recognized { .. }
+            )
+        };
+        assert!(is_recognized(template()));
+        let mut renamed = template();
+        renamed[..8].copy_from_slice(b"AGB-FE7\0");
+        sign_header(&mut renamed);
+        assert!(!is_recognized(renamed));
+        let other = blazing_blade_save();
+        let blazing_blade = super::super::fire_emblem_the_blazing_blade::schemas;
+        let (other_handler, other_identity) = test_handler(blazing_blade, 0);
+        other_handler
+            .parse(&input(other.clone()), &other_identity)
+            .unwrap();
+        assert!(!is_recognized(other));
     }
 
     #[test]
@@ -788,7 +946,7 @@ mod tests {
         let fields = fields(&bytes);
         let edits: Vec<_> = fields
             .iter()
-            .filter(|(_, value)| matches!(value, SaveValue::U32(_)) && **value != number(127))
+            .filter(|(_, value)| matches!(value, SaveValue::U32(_)))
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
         assert_eq!(run(&bytes, &edits).unwrap(), bytes);
@@ -816,7 +974,10 @@ mod tests {
         let out = run(&damaged, &gold).unwrap();
         assert_eq!(out[0x64..0x84], damaged[0x64..0x84]);
         assert_eq!(out[0x3fc4..0x4d8c], damaged[0x3fc4..0x4d8c]);
-        assert!(run(&damaged, &[("slot_1.party.gold", number(1))]).is_err());
+        assert_eq!(
+            test_error_code(run(&damaged, &[("slot_1.party.gold", number(1))])),
+            "save_field_unknown"
+        );
         // The magic numbers, offset, and size of the slot 1 record.
         for offset in [0x64, 0x68, 0x6c, 0x6e] {
             let mut bad = template();
@@ -830,7 +991,11 @@ mod tests {
         for offset in [0, 8, 0xc, 0x20, 0x60] {
             let mut bad = template();
             bad[offset] ^= 0xff;
-            assert!(run(&bad, &gold).is_err(), "{offset:#x}");
+            assert_eq!(
+                test_error_code(run(&bad, &gold)),
+                "save_checksum",
+                "{offset:#x}"
+            );
         }
         let mut empty = template();
         empty[0x64..0x94].fill(0xff);
@@ -842,7 +1007,11 @@ mod tests {
         for size in [0, 0x7fff, 0x8001, 0x20000] {
             let mut bad = template();
             bad.resize(size, 0);
-            assert!(run(&bad, &gold).is_err(), "{size:#x}");
+            assert_eq!(
+                test_error_code(run(&bad, &gold)),
+                "save_wrong_size",
+                "{size:#x}"
+            );
         }
     }
 }
