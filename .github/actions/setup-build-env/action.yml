@@ -394,9 +394,9 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ steps.versions.outputs.playwright }}-${{ steps.versions.outputs.browsers }}
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.playwright }}-${{ steps.versions.outputs.browsers }}
         restore-keys: |
-          playwright-${{ runner.os }}-
+          playwright-${{ runner.os }}-${{ runner.arch }}-
 
     # The binaries restore from the cache; the apt-level libraries they link
     # against live outside it, so a hit still has to run `install-deps`.
@@ -419,7 +419,7 @@ runs:
       uses: actions/cache/save@v6
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ steps.versions.outputs.playwright }}-${{ steps.versions.outputs.browsers }}
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.playwright }}-${{ steps.versions.outputs.browsers }}
 
     # `.github/actions/identify-data` MUST stay the only definition of the
     # identify cache key, so the webapp jobs that run on every push keep the
