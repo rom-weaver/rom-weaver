@@ -496,7 +496,6 @@ const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
       // from the page, or make a sound.
       EJS_disableLocalStorage = true;
-      EJS_disableDatabases = true;
       EJS_noAutoFocus = true;
       EJS_volume = 0;
       EJS_startOnLoaded = true;`;
@@ -592,6 +591,8 @@ const createEmulatorDocument = (
       // Restart/Save State panel, so touch keeps the menu button as its only
       // route in.
       if (navigator.maxTouchPoints > 0) EJS_Buttons = { rightClick: false };${options.headless ? HEADLESS_CONFIG : playerConfigScript(gameName)}
+      // The service worker caches cores and BIOS files. This flag leaves save states on.
+      EJS_disableDatabases = true;
       EJS_gameID = ${options.gameId ?? hashString(gameName)};
       EJS_player = '#game';
       EJS_core = ${toScriptString(core)};
