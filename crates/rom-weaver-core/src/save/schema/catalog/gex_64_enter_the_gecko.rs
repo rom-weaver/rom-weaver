@@ -3,8 +3,10 @@ use super::*;
 
 // The note serials, letter alphabet, flag bits, lives range, and popcount key MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/gex-64-enter-the-gecko/saveEditor
-// Each note stores the game's password as 18 letter indexes. Its 90 bits are a key byte, then 10 bytes and 2 bits XORed with the key.
-// The key is the number of set bits in the plain data, so it is the only checksum. Remote totals are not stored.
+// Each note stores the game's password as 18 letter indexes of 5 bits each.
+// The key is the first 8 of those 90 bits. The other 82 are XORed with it.
+// The key counts the set bits of the plain data and is the only checksum.
+// Remote totals are not stored.
 const SLOTS: usize = 16;
 const NOTE_SIZE: usize = 0x100;
 const SAVE_SIZE: usize = SLOTS * NOTE_SIZE;
@@ -13,6 +15,12 @@ const LETTERS: usize = 18;
 const LETTER_BITS: usize = 5;
 /// The key byte and the XORed bytes. Only the top 2 bits of the last one reach a letter.
 const PASSWORD_BYTES: usize = 12;
+const PADDING_BITS: usize = PASSWORD_BYTES * 8 - LETTERS * LETTER_BITS;
+/// Bits of a letter byte above the letter itself, all zero in a valid note.
+const HIGH_BITS: usize = 8 - LETTER_BITS;
+/// The bytes after the password, which hold the high bits that the low bits of the last byte cannot.
+const HIGH_TAIL: std::ops::Range<usize> = PASSWORD_BYTES..LETTERS;
+const WIDE_BYTES: usize = size_of::<u128>();
 const LAST_BYTE: usize = PASSWORD_BYTES - 1;
 /// Bit 7 of the last byte is the lowest lives bit; bit 6 is padding.
 const LAST_DATA_MASK: u8 = 0x80;
@@ -23,41 +31,42 @@ const MAX_LIVES: i64 = 99;
 const REGIONS: [(&str, &str, &str); 2] = [("europe", "Europe", "NX2P"), ("usa", "USA", "NX2E")];
 
 // Level name and its number of red remotes, in flag order.
-const LEVELS: [(&str, &str, usize); 14] = [
-    ("out_of_toon", "Out of Toon", 3),
-    ("smellraiser", "Smellraiser", 3),
-    ("gecques_cousteau", "Gecques Cousteau", 3),
-    ("frankensteinfeld", "Frankensteinfeld", 3),
-    ("www_dotcom_com", "www.dotcom.com", 2),
-    ("mao_tse_tongue", "Mao Tse Tongue", 2),
-    ("the_umpire_strikes_out", "The Umpire Strikes Out", 2),
-    ("pangaea_90210", "Pangaea 90210", 2),
-    ("fine_tooning", "Fine Tooning", 2),
-    ("this_old_cave", "This Old Cave", 3),
-    ("honey_i_shrunk_the_gecko", "Honey I Shrunk the Gecko", 3),
-    ("pain_in_the_asteroids", "Pain in the Asteroids", 3),
-    ("samurai_night_fever", "Samurai Night Fever", 3),
-    ("no_weddings_and_a_funeral", "No Weddings and a Funeral", 1),
+const LEVELS: [(&str, usize); 14] = [
+    ("Out of Toon", 3),
+    ("Smellraiser", 3),
+    ("Gecques Cousteau", 3),
+    ("Frankensteinfeld", 3),
+    ("www.dotcom.com", 2),
+    ("Mao Tse Tongue", 2),
+    ("The Umpire Strikes Out", 2),
+    ("Pangaea 90210", 2),
+    ("Fine Tooning", 2),
+    ("This Old Cave", 3),
+    ("Honey I Shrunk the Gecko", 3),
+    ("Pain in the Asteroids", 3),
+    ("Samurai Night Fever", 3),
+    ("No Weddings and a Funeral", 1),
 ];
 
 // Bonus levels, then bosses, in flag order.
-const GOLD_REMOTES: [(&str, &str); 11] = [
-    ("aztec_2_step", "Aztec 2 Step"),
-    ("thursday_the_12th", "Thursday the 12th"),
-    ("in_drag_net", "In Drag Net"),
-    ("the_spy_who_loved_himself", "The Spy Who Loved Himself"),
-    ("lizard_in_a_china_shop", "Lizard in a China Shop"),
-    ("bugged_out", "Bugged Out"),
-    ("chips_and_dips", "Chips and Dips"),
-    ("gilligex_isle", "Gilligex Isle"),
-    ("mooshoo_pork", "Mooshoo Pork"),
-    ("gexzilla_vs_mecharez", "Gexzilla vs. Mecharez"),
-    ("channel_z", "Channel Z"),
+const GOLD_REMOTES: [&str; 11] = [
+    "Aztec 2 Step",
+    "Thursday the 12th",
+    "In Drag Net",
+    "The Spy Who Loved Himself",
+    "Lizard in a China Shop",
+    "Bugged Out",
+    "Chips and Dips",
+    "Gilligex Isle",
+    "Mooshoo Pork",
+    "Gexzilla vs. Mecharez",
+    "Channel Z",
 ];
 
 /// Every remote flag as `(id, label)`, in the order the flags are stored.
 fn remotes() -> Vec<(String, String)> {
-    let red = LEVELS.iter().flat_map(|(id, name, count)| {
+    let red = LEVELS.iter().flat_map(|(name, count)| {
+        let id = id_part(name);
         (1..=*count).map(move |number| {
             (
                 format!("{id}_red_remote_{number}"),
@@ -65,55 +74,62 @@ fn remotes() -> Vec<(String, String)> {
             )
         })
     });
-    let silver = LEVELS.iter().flat_map(|(id, name, _)| {
+    let silver = LEVELS.iter().flat_map(|(name, _)| {
         [("hidden", "Hidden"), ("reward", "Reward")].map(|(kind, title)| {
             (
-                format!("{id}_{kind}_remote"),
+                format!("{}_{kind}_remote", id_part(name)),
                 format!("{name}: {title} Silver Remote"),
             )
         })
     });
-    let gold = GOLD_REMOTES
-        .iter()
-        .map(|(id, name)| (format!("{id}_gold_remote"), format!("{name}: Gold Remote")));
+    let gold = GOLD_REMOTES.iter().map(|name| {
+        (
+            format!("{}_gold_remote", id_part(name)),
+            format!("{name}: Gold Remote"),
+        )
+    });
     red.chain(silver).chain(gold).collect()
 }
 
-/// Replaces a note's letters with the password bytes, key first. Letters outside the alphabet leave a nonzero tail that fails the check.
-fn decode_note(note: &mut [u8]) {
-    if note[..LETTERS]
-        .iter()
-        .any(|letter| *letter >= 1 << LETTER_BITS)
-    {
-        note[PASSWORD_BYTES..LETTERS].fill(0xff);
-        return;
-    }
-    let bits = note[..LETTERS].iter().fold(0u128, |bits, letter| {
-        bits << LETTER_BITS | u128::from(*letter)
-    });
-    let padded = bits << (PASSWORD_BYTES * 8 - LETTERS * LETTER_BITS);
-    let mut password = [0; PASSWORD_BYTES];
-    password.copy_from_slice(&padded.to_be_bytes()[16 - PASSWORD_BYTES..]);
+/// XORs the data bits after the key byte with the key. Applying it twice restores the input.
+fn xor_with_key(password: &mut [u8]) {
     let key = password[0];
     for byte in &mut password[1..LAST_BYTE] {
         *byte ^= key;
     }
     password[LAST_BYTE] ^= key & 0xc0;
-    note[..PASSWORD_BYTES].copy_from_slice(&password);
-    note[PASSWORD_BYTES..LETTERS].fill(0);
+}
+
+/// Replaces a note's letters with the password bytes, key first. Bits above each letter move after
+/// the data, so any note survives [`encode_note`] and a bad letter fails [`key_check`].
+fn decode_note(note: &mut [u8]) {
+    let (mut bits, mut high) = (0u128, 0u128);
+    for letter in &note[..LETTERS] {
+        bits = bits << LETTER_BITS | u128::from(*letter & ((1 << LETTER_BITS) - 1));
+        high = high << HIGH_BITS | u128::from(*letter >> LETTER_BITS);
+    }
+    let tail_bits = HIGH_TAIL.len() * 8;
+    let password = bits << PADDING_BITS | high >> tail_bits;
+    note[..PASSWORD_BYTES].copy_from_slice(&password.to_be_bytes()[WIDE_BYTES - PASSWORD_BYTES..]);
+    note[HIGH_TAIL].copy_from_slice(&high.to_be_bytes()[WIDE_BYTES - HIGH_TAIL.len()..]);
+    xor_with_key(&mut note[..PASSWORD_BYTES]);
 }
 
 fn encode_note(note: &mut [u8]) {
-    let key = note[0];
-    let mut wide = [0; 16];
-    wide[16 - PASSWORD_BYTES..].copy_from_slice(&note[..PASSWORD_BYTES]);
-    for byte in &mut wide[16 - PASSWORD_BYTES + 1..] {
-        *byte ^= key;
-    }
-    let bits = u128::from_be_bytes(wide) >> (PASSWORD_BYTES * 8 - LETTERS * LETTER_BITS);
+    xor_with_key(&mut note[..PASSWORD_BYTES]);
+    let mut wide = [0; WIDE_BYTES];
+    wide[WIDE_BYTES - PASSWORD_BYTES..].copy_from_slice(&note[..PASSWORD_BYTES]);
+    let password = u128::from_be_bytes(wide);
+    let mut wide = [0; WIDE_BYTES];
+    wide[WIDE_BYTES - HIGH_TAIL.len()..].copy_from_slice(&note[HIGH_TAIL]);
+    let tail_bits = HIGH_TAIL.len() * 8;
+    let high = (password & ((1 << PADDING_BITS) - 1)) << tail_bits | u128::from_be_bytes(wide);
+    let bits = password >> PADDING_BITS;
     for (index, letter) in note[..LETTERS].iter_mut().enumerate() {
-        let shift = (LETTERS - 1 - index) * LETTER_BITS;
-        *letter = (bits >> shift) as u8 & ((1 << LETTER_BITS) - 1);
+        let rest = LETTERS - 1 - index;
+        let low = (bits >> (rest * LETTER_BITS)) as u8 & ((1 << LETTER_BITS) - 1);
+        let top = (high >> (rest * HIGH_BITS)) as u8 & ((1 << HIGH_BITS) - 1);
+        *letter = top << LETTER_BITS | low;
     }
 }
 
@@ -140,7 +156,9 @@ fn key_check(base: usize) -> Check {
         "A Gex 64 password checksum or letter is invalid.",
         move |bytes| {
             let note = &bytes[base..base + NOTE_SIZE];
-            note[0] == key(note) && note[PASSWORD_BYTES..LETTERS] == [0; LETTERS - PASSWORD_BYTES]
+            let has_bad_letter = note[LAST_BYTE] & ((1 << PADDING_BITS) - 1) != 0
+                || note[HIGH_TAIL].iter().any(|byte| *byte != 0);
+            note[0] == key(note) && !has_bad_letter
         },
     )
 }
@@ -222,11 +240,11 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::save::schema::controller_pak::{ControllerPakNote, test_support::pak};
+    use crate::save::schema::controller_pak::test_support::{game_pak, pak};
 
     const ALPHABET: &str = "BCDFGHJKLMNPQRSTVWXYZ23456789>/!";
     const USA: usize = 1;
-    /// Published cheat passwords the game accepts, not produced by this code.
+    /// Published cheat passwords the game accepts.
     const ALL_REMOTES_99_LIVES: &str = "M758FQRW3J58FQRW4!";
     const ALL_REMOTES_5_LIVES: &str = "MX68KQ>Y3S68KQ>YW8";
     const ALL_REMOTES_127_LIVES: &str = "NJ4N>P2S274N>P2S28";
@@ -249,16 +267,6 @@ mod tests {
         let mut bytes: Vec<u8> = notes.concat();
         bytes.resize(SAVE_SIZE, 0);
         bytes
-    }
-
-    /// A pak holding a foreign note and then one page per Gex 64 note.
-    fn pak_with(serial: &str, notes: &[Vec<u8>]) -> Vec<u8> {
-        let pages: Vec<[usize; 1]> = (0..notes.len()).map(|index| [20 + index]).collect();
-        let mut entries: Vec<(&str, &[usize])> = vec![("OTHR", &[9])];
-        entries.extend(pages.iter().map(|page| (serial, page.as_slice())));
-        let empty = pak(&entries);
-        let found = ControllerPakNote::find_all(&empty, serial).unwrap();
-        ControllerPakNote::write_all(&found, &empty, &notes.concat()).unwrap()
     }
 
     fn input(bytes: Vec<u8>) -> SaveDetectionInput {
@@ -287,13 +295,6 @@ mod tests {
             .value
     }
 
-    fn error_code(bytes: &[u8]) -> String {
-        match run(bytes, &[]) {
-            Err(RomWeaverError::ValidationCode(error)) => error.code().to_owned(),
-            other => panic!("expected a validation code error, got {other:?}"),
-        }
-    }
-
     #[test]
     fn published_passwords_pass_the_checksum_and_decode_their_stated_effect() {
         for (password, lives) in [
@@ -315,7 +316,7 @@ mod tests {
         }
     }
 
-    /// Writes the 99 lives password from a fresh game, which proves the writer against the game's own letters.
+    /// Writes the 99 lives password from a fresh game.
     #[test]
     fn setting_every_field_writes_the_published_password() {
         let bytes = raw(&[fresh()]);
@@ -341,9 +342,27 @@ mod tests {
         );
     }
 
+    /// The note the game stores for plain password bytes: key first, the rest XORed with it.
+    fn stored_note(plain: [u8; 12]) -> Vec<u8> {
+        let bits: String = plain
+            .iter()
+            .enumerate()
+            .map(|(index, byte)| {
+                let key = if index == 0 { 0 } else { plain[0] };
+                format!("{:08b}", byte ^ key)
+            })
+            .collect();
+        let mut note: Vec<u8> = (0..18)
+            .map(|letter| u8::from_str_radix(&bits[letter * 5..letter * 5 + 5], 2).unwrap())
+            .collect();
+        // The XOR leaves the 6 unused bits of the last byte, which no letter reads.
+        note.resize(NOTE_SIZE, 0);
+        note
+    }
+
     #[test]
     fn fields_read_their_stored_bits() {
-        // Field, byte, bit of the decoded password, typed from the upstream template.
+        // Field, byte, bit of the plain password, typed from the upstream template.
         const TABLE: [(&str, usize, u8); 16] = [
             ("out_of_toon_red_remote_1", 0x1, 7),
             ("www_dotcom_com_red_remote_2", 0x2, 2),
@@ -362,18 +381,18 @@ mod tests {
             ("gexzilla_vs_mecharez_gold_remote", 0xa, 7),
             ("channel_z_gold_remote", 0xa, 6),
         ];
+        // Key 1, no remotes, and 4 lives.
+        const FRESH_PLAIN: [u8; 12] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0];
+        assert_eq!(stored_note(FRESH_PLAIN), fresh());
         let bytes = raw(&[fresh()]);
         for (id, offset, bit) in TABLE {
             let id = format!("slot_1.{id}");
             let set = run(&bytes, &[(&id, SaveValue::Bool(true))]).unwrap();
             assert_eq!(value(&set, &id), SaveValue::Bool(true), "{id}");
-            let mut plain = set.clone();
-            decode(&mut plain);
-            let mut expected = bytes.clone();
-            decode(&mut expected);
-            expected[offset] |= 1 << bit;
-            expected[0] += 1;
-            assert_eq!(plain, expected, "{id}");
+            let mut plain = FRESH_PLAIN;
+            plain[offset] |= 1 << bit;
+            plain[0] += 1;
+            assert_eq!(set, raw(&[stored_note(plain)]), "{id}");
             let cleared = run(&set, &[(&id, SaveValue::Bool(false))]).unwrap();
             assert_eq!(cleared, bytes, "{id}");
         }
@@ -397,7 +416,8 @@ mod tests {
         for (index, serial) in ["NX2P", "NX2E"].into_iter().enumerate() {
             let mut first = fresh();
             first[0x80] = 0x5a;
-            let original = pak_with(serial, &[first, note(ALL_REMOTES_127_LIVES)]);
+            let notes = [first, note(ALL_REMOTES_127_LIVES)].concat();
+            let original = game_pak(serial, &[20, 21], &notes);
             let (_, game) = test_handler(schemas, index);
             let input = SaveDetectionInput {
                 selected_game: Some(game.id),
@@ -426,27 +446,67 @@ mod tests {
     }
 
     #[test]
+    fn decoding_then_encoding_restores_any_note() {
+        // A letter outside the alphabet at each end, one that leaves the other letters zero, and all of them.
+        let mut notes: Vec<Vec<u8>> = [(0, 32), (LETTERS - 1, 0xff), (5, 0x41)]
+            .map(|(offset, letter)| {
+                let mut bad = fresh();
+                bad[offset] = letter;
+                bad
+            })
+            .into();
+        let mut lone = vec![0; NOTE_SIZE];
+        lone[0] = 32;
+        notes.extend([lone, vec![0xff; NOTE_SIZE], fresh()]);
+        for original in notes {
+            let mut bytes = original.clone();
+            decode(&mut bytes);
+            encode(&mut bytes);
+            assert_eq!(bytes, original);
+        }
+    }
+
+    #[test]
     fn damaged_missing_and_wrong_saves_are_rejected() {
         let good = raw(&[fresh()]);
         for (offset, byte) in [(0, 0x1f), (5, 1), (0, 32), (17, 0xff)] {
             let mut damaged = good.clone();
             damaged[offset] = byte;
-            assert_eq!(error_code(&damaged), "save_checksum_mismatch", "{offset}");
+            assert_eq!(
+                test_error_code(run(&damaged, &[])),
+                "save_checksum_mismatch",
+                "{offset}"
+            );
         }
-        // Without the marker, a bad letter after the first 12 would read as an all-zero password.
         let mut bad_tail = vec![0; NOTE_SIZE];
         bad_tail[17] = 32;
         let damaged = raw(&[fresh(), bad_tail]);
-        assert_eq!(error_code(&damaged), "save_checksum_mismatch");
-        assert_eq!(error_code(&vec![0; SAVE_SIZE]), "save_slots_empty");
-        for size in [NOTE_SIZE, SAVE_SIZE - 1, SAVE_SIZE + 1] {
-            assert_eq!(error_code(&vec![0; size]), "save_wrong_size", "{size}");
-        }
-        assert_eq!(error_code(&pak(&[("OTHR", &[9])])), "save_note_missing");
         assert_eq!(
-            error_code(&pak_with("NX2P", &[fresh()])),
+            test_error_code(run(&damaged, &[])),
+            "save_checksum_mismatch"
+        );
+        assert_eq!(
+            test_error_code(run(&vec![0; SAVE_SIZE], &[])),
+            "save_slots_empty"
+        );
+        for size in [NOTE_SIZE, SAVE_SIZE - 1, SAVE_SIZE + 1] {
+            assert_eq!(
+                test_error_code(run(&vec![0; size], &[])),
+                "save_wrong_size",
+                "{size}"
+            );
+        }
+        assert_eq!(
+            test_error_code(run(&pak(&[("OTHR", &[9])]), &[])),
             "save_note_missing"
         );
-        assert_eq!(error_code(&pak(&[("NX2E", &[20, 21])])), "save_wrong_size");
+        assert_eq!(
+            test_error_code(run(&game_pak("NX2P", &[20], &fresh()), &[])),
+            "save_note_missing"
+        );
+        assert_eq!(
+            test_error_code(run(&pak(&[("NX2E", &[20, 21])]), &[])),
+            "save_wrong_size"
+        );
     }
 }
