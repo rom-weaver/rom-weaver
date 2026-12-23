@@ -1,10 +1,12 @@
 use super::rules::{Check, Condition, ReadValue, Scalar, Store};
 use super::*;
 
-// Record layout, item names, packed field positions, name codec, checksums, and mod markers come from this MIT-licensed source.
-// https://github.com/rempred/LordlyCaliber/tree/c3a5055763ba54bf2858d54bcc9a1bc397f6aca7/native (engine/save_document.cpp, game/classes/save-format.c)
-// lfarroco/ogre-battle-64-recomp at 0bf0c90 (no license, facts only) and five real Controller Pak saves confirm them.
+// Record layout, item names, the name codec, checksums, and mod markers come from LordlyCaliber (MIT): https://github.com/rempred/LordlyCaliber/tree/c3a5055763ba54bf2858d54bcc9a1bc397f6aca7/native (engine/save_document.cpp, game/classes/save-format.c).
+// The packed bit positions come from rempred/OB64-Decomp (MIT): https://github.com/rempred/OB64-Decomp/tree/4a7b150ac4fea2dc79174f8ffa47779d0cdb35b7
+
+// lfarroco/ogre-battle-64-recomp at 0bf0c90 (no license, facts only) confirms the layout and checksums, and five real Controller Pak saves confirm the note checksum.
 // Stats, class, and worn equipment rest on one author, so they are not editable.
+
 const SRAM_SIZE: usize = 0x8000;
 const SRAM_SLOTS: [usize; 2] = [0x10, 0x1860];
 /// Word swapping needs one layout span per byte, and a candidate holds at most 4096.
@@ -50,8 +52,8 @@ const INVENTORY_BIT: usize = 44601;
 const INVENTORY: usize = 278;
 const ITEM_IDS: usize = 277;
 const MAX_ITEM_COUNT: i64 = 99;
-/// Expanded saves from LordlyCaliber mods mark their layout at these offsets or in a record.
-const MOD_MARKERS: [usize; 2] = [0x7bf8, 0x7cb8];
+/// Where LordlyCaliber mods put their layout markers and modded record signatures.
+const MOD_MARKERS: [usize; 6] = [0x14, 0x1884, 0x18c4, 0x7bf8, 0x7cb8, 0x7ff0];
 const MOD_PREFIX: &[u8] = b"LC0";
 /// A requested count and a requested flag per item, per slot, past the end of the save.
 /// `after_edit` applies them to the list and zeroes them again.
@@ -409,8 +411,8 @@ enum Names {
     Restore,
 }
 
-/// Rotates each character name to or from a byte boundary, so the text codec can edit it.
-/// The bits moved aside are unnamed bytes of the previous character. `flip` is 3 for word-swapped bytes.
+/// Rotates each character name to or from a byte boundary for the text codec, moving aside unnamed bits of the previous character.
+/// `flip` is 3 for word-swapped bytes.
 fn rotate_names(bytes: &mut [u8], record: usize, flip: usize, direction: Names) {
     for character in 1..=CHARACTERS {
         let shift = character * CHARACTER_BITS % 8;
@@ -609,7 +611,7 @@ impl Slot {
                 *free.ok_or_else(|| {
                     validation(
                         "save_inventory_full",
-                        "the equipment list has no free entry for another item",
+                        "the item list is full, so a new item cannot be added",
                     )
                 })? = (item, requested);
             }
@@ -693,19 +695,6 @@ impl Slot {
             })
     }
 
-    /// Clears the goth bits above the edited field, so the new value is the whole stored number.
-    fn goth_store(self) -> Store {
-        let low = GOTH_BIT + GOTH_BITS - GOTH_LOW_BITS;
-        let offset = self.bit(GOTH_BIT) / 8;
-        let high_mask = (1 << (GOTH_BITS - GOTH_LOW_BITS)) - 1;
-        byte_store_from_original(offset, Some(high_mask), move |original, bytes| {
-            if self.read(bytes, low, GOTH_LOW_BITS) == self.read(original, low, GOTH_LOW_BITS) {
-                return Ok(i64::from(u32::from(original[offset]) & high_mask));
-            }
-            Ok(0)
-        })
-    }
-
     fn field_id(&self, group: &str, name: &str) -> String {
         format!("slot_{}.{group}.{name}", self.number)
     }
@@ -752,6 +741,15 @@ impl Slot {
                 |_| true,
             )
             .max(MAX_GOTH);
+        // The stored number is wider than the field, so an edit clears the bits above it.
+        goth.behavior.on_edit = vec![Store::new(
+            Scalar {
+                offset: self.bit(GOTH_BIT) / 8,
+                storage: Storage::U8,
+                mask: Some((1 << (GOTH_BITS - GOTH_LOW_BITS)) - 1),
+            },
+            |_| Ok(0),
+        )];
         goth.behavior.read = Some(ReadValue::new(move |bytes| {
             Ok(i64::from(self.read(bytes, GOTH_BIT, GOTH_BITS)))
         }));
@@ -851,7 +849,6 @@ impl Slot {
 fn is_modded(bytes: &[u8]) -> bool {
     MOD_MARKERS
         .into_iter()
-        .chain(SRAM_SLOTS.map(|record| record + SIGNATURE_OFFSET))
         .any(|offset| bytes[offset..].starts_with(MOD_PREFIX))
 }
 
@@ -876,7 +873,6 @@ fn runtime_for(slots: &[Slot]) -> runtime::Runtime {
         .iter()
         .flat_map(|&slot| {
             slot.summary_stores()
-                .chain([slot.goth_store()])
                 .chain(slot.inventory_stores())
                 .chain([slot.checksum_store(0), slot.checksum_store(1)])
         })
@@ -925,7 +921,7 @@ fn sram_layout() -> layout::Layout {
     layout::Layout { groups }
 }
 
-/// The joined notes as stored; the layout only makes room for the scratch bytes.
+/// The joined notes as stored; `logical_size` adds zeroed room for the scratch bytes past them.
 fn pak_layout() -> layout::Layout {
     let notes = layout::Candidate {
         spans: vec![layout::Span {
@@ -968,7 +964,7 @@ fn sram_game() -> GameDefinition {
         0,
         Check::new(
             "save_unsupported_mod",
-            "Saves from expanded Ogre Battle 64 mods are not supported.",
+            "Saves from expanded LordlyCaliber mods of Ogre Battle 64 are not supported.",
             |bytes| !is_modded(bytes),
         ),
     );
@@ -1035,7 +1031,7 @@ fn pak_game() -> GameDefinition {
     }
 }
 
-// The game font is confirmed for letters, space, and apostrophe only.
+// Real saves hold letters, space, and apostrophe; the font for digits and punctuation is unconfirmed.
 fn name_codec() -> TextCodec {
     let mut codec = with_glyphs(
         ascii_name_codec("", NAME_LENGTH, 0, false, "character name"),
@@ -1266,7 +1262,7 @@ mod tests {
     }
 
     #[test]
-    fn names_of_every_length_keep_the_padding_and_every_other_byte() {
+    fn names_of_every_length_keep_the_padding_and_refuse_bad_names() {
         let original = sram();
         for (character, start) in [(1, "Magnus"), (2, "Leia"), (99, "Dio")] {
             let id = format!("slot_2.character_{character:02}.name");
@@ -1284,16 +1280,12 @@ mod tests {
             }
             for (name, code) in [
                 ("", "save_name_empty"),
-                ("Abcdefghijklm", "save_value_type"),
+                ("Abcdefghijklm", "save_name_length"),
                 ("Ab1", "save_name_charset"),
                 ("Ab?", "save_name_charset"),
             ] {
                 let result = run(SRAM, &original, &[(&id, text(name))]);
-                if code == "save_value_type" {
-                    assert!(result.is_err(), "{name}");
-                } else {
-                    assert_eq!(test_error_code(result), code, "{name}");
-                }
+                assert_eq!(test_error_code(result), code, "{name}");
             }
         }
     }
@@ -1405,16 +1397,23 @@ mod tests {
     #[test]
     fn counts_stop_at_the_wearers_and_keep_the_entry_at_zero() {
         let mut bytes = sram();
-        put(&mut bytes, 0x10, 3 * 301 + 104, (8, 5));
-        put(&mut bytes, 0x10, 3 * 301 + 236, (9, 7));
+        // With character 2's weapon, one wearer in each of the other three slots.
+        for (character, bit) in [(3, 236), (4, 245), (5, 254)] {
+            put(&mut bytes, 0x10, character * 301 + 104, (8, 5));
+            for worn in [227, 236, 245, 254] {
+                let item = if worn == bit { 7 } else { 0 };
+                put(&mut bytes, 0x10, character * 301 + worn, (9, item));
+            }
+        }
+        put_entry(&mut bytes, 0x10, 0, (7, 5));
         seal(&mut bytes, 0x10, 0x10);
         let notos = "slot_1.swords.notos";
-        assert!(run(SRAM, &bytes, &[(notos, number(2))]).is_ok());
+        assert!(run(SRAM, &bytes, &[(notos, number(4))]).is_ok());
         assert_eq!(
-            test_error_code(run(SRAM, &bytes, &[(notos, number(1))])),
+            test_error_code(run(SRAM, &bytes, &[(notos, number(3))])),
             "save_item_worn"
         );
-        // Already below the two wearers: raising it and other edits must still work.
+        // Already below the four wearers: raising it and other edits must still work.
         put_entry(&mut bytes, 0x10, 0, (7, 0));
         seal(&mut bytes, 0x10, 0x10);
         assert!(run(SRAM, &bytes, &[(notos, number(1))]).is_ok());
@@ -1427,7 +1426,7 @@ mod tests {
     }
 
     #[test]
-    fn a_full_list_refuses_a_new_item_and_keeps_odd_entries() {
+    fn a_full_list_refuses_a_new_item_and_keeps_unknown_entries() {
         let mut bytes = sram();
         // Unknown ID 300, then duplicates of item 2 up to the last entry.
         put_entry(&mut bytes, 0x10, 1, (300, 5));
@@ -1458,15 +1457,18 @@ mod tests {
 
     #[test]
     fn goth_above_the_field_is_shown_whole_and_replaced_whole() {
-        let mut bytes = sram();
-        put(&mut bytes, 0x10, 43130, (31, 0x7fff_ffff));
-        seal(&mut bytes, 0x10, 0x10);
         let id = "slot_1.army.goth";
-        assert_eq!(field(SRAM, &bytes, id).unwrap().value, number(0x7fff_ffff));
-        let chaos = run(SRAM, &bytes, &[("slot_1.army.chaos_frame", number(1))]).unwrap();
-        assert_eq!(get(&chaos, 0x10, 43130, 31), 0x7fff_ffff);
-        let output = run(SRAM, &bytes, &[(id, number(5))]).unwrap();
-        assert_eq!(get(&output, 0x10, 43130, 31), 5);
+        // The second value already holds the requested 5 in the field's own bits.
+        for stored in [0x7fff_ffff, 0x0200_0005] {
+            let mut bytes = sram();
+            put(&mut bytes, 0x10, 43130, (31, stored));
+            seal(&mut bytes, 0x10, 0x10);
+            assert_eq!(field(SRAM, &bytes, id).unwrap().value, number(stored));
+            let chaos = run(SRAM, &bytes, &[("slot_1.army.chaos_frame", number(1))]).unwrap();
+            assert_eq!(get(&chaos, 0x10, 43130, 31), stored);
+            let output = run(SRAM, &bytes, &[(id, number(5))]).unwrap();
+            assert_eq!(get(&output, 0x10, 43130, 31), 5);
+        }
     }
 
     #[test]
@@ -1495,7 +1497,10 @@ mod tests {
         damaged[0x1900] ^= 1;
         let mut unsigned = sram();
         unsigned[0x1864] ^= 1;
-        for bytes in [empty, damaged, unsigned] {
+        let mut unstamped = sram();
+        unstamped[0x186c..0x1870].fill(0);
+        seal(&mut unstamped, 0x1860, 0x1860);
+        for bytes in [empty, damaged, unsigned, unstamped] {
             assert!(field(SRAM, &bytes, "slot_2.army.goth").is_none());
             assert!(run(SRAM, &bytes, &[("slot_2.army.goth", number(1))]).is_err());
             let output = run(SRAM, &bytes, &[("slot_1.army.goth", number(1))]).unwrap();
@@ -1516,11 +1521,13 @@ mod tests {
             "save_checksum_mismatch"
         );
         for (offset, marker) in [
+            (0x14, b"LC05"),
+            (0x1884, b"LC05"),
+            (0x18c4, b"LC07"),
             (0x7bf8, b"LC05"),
-            (0x7bf8, b"LC06"),
             (0x7cb8, b"LC07"),
-            (0x7bf8, b"LC08"),
-            (0x1864, b"LC07"),
+            (0x7ff0, b"LC06"),
+            (0x7ff0, b"LC08"),
         ] {
             let mut modded = sram();
             modded[offset..offset + 4].copy_from_slice(marker);
