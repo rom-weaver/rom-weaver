@@ -298,6 +298,23 @@ fn linked_stores(slot: usize) -> Vec<rules::Store> {
             Ok(i64::from(bytes[hit_points]))
         },
     ));
+    // The field's `editable_when` sees the curse before the edit, which the same edit can lift.
+    let magic_points = base + MAGIC_POINTS;
+    stores.push(byte_store_from_original(
+        magic_points,
+        None,
+        move |original, bytes| {
+            let refills = bytes[base + RESTART_STATUS] == RESTART_REFILLS
+                && bytes[base + ITEM_FLAGS] & CURSED_MASK == 0;
+            if refills && bytes[magic_points] != original[magic_points] {
+                return Err(validation(
+                    "save_refilled_magic_points",
+                    "loading the game would refill the magic points, so they cannot be changed",
+                ));
+            }
+            Ok(i64::from(bytes[magic_points]))
+        },
+    ));
     stores.extend((0..2).map(|index| {
         byte_store_from_original(base + CRC_OFFSET + index, None, move |original, bytes| {
             let data = base..base + CRC_OFFSET;
@@ -746,6 +763,29 @@ mod tests {
         assert_eq!(record(&cursed, 0)[0x0b], 0x40);
         let lifted = run(&cursed, &[(belt, flag(false)), points]).unwrap();
         assert_eq!([record(&lifted, 0)[0x0b], record(&lifted, 0)[0x17]], [0, 7]);
+    }
+
+    #[test]
+    fn magic_points_follow_the_curse_of_the_edited_save() {
+        let lift = ("slot_1.equipment.cursed_belt_worn", flag(false));
+        let points = ("slot_1.character.magic_points", number(7));
+        let cursed = |status| {
+            let mut bytes = fixture();
+            let mut changed = record(&bytes, 0);
+            changed[0x19] = status;
+            changed[0x0b] = 0x40;
+            store(&mut bytes, 0, changed);
+            bytes
+        };
+        let refills = cursed(0x78);
+        let code = test_error_code(run(&refills, &[lift.clone(), points.clone()]));
+        assert_eq!(code, "save_refilled_magic_points");
+        let kept = run(&refills, std::slice::from_ref(&points)).unwrap();
+        assert_eq!([record(&kept, 0)[0x0b], record(&kept, 0)[0x18]], [0x40, 7]);
+        let lifted = run(&refills, std::slice::from_ref(&lift)).unwrap();
+        assert_eq!(record(&lifted, 0)[0x0b], 0);
+        let normal = run(&cursed(0xab), &[lift, points]).unwrap();
+        assert_eq!([record(&normal, 0)[0x0b], record(&normal, 0)[0x18]], [0, 7]);
     }
 
     #[test]
