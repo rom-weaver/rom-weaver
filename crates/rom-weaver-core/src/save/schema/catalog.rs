@@ -481,6 +481,7 @@ pub(in crate::save) mod muramasa_the_demon_blade;
 pub(in crate::save) mod mystic_quest_legend;
 pub(in crate::save) mod mystical_ninja_2_starring_goemon;
 pub(in crate::save) mod mystical_ninja_starring_goemon;
+pub(in crate::save) mod ogre_battle_64;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod paper_mario_the_thousand_year_door;
 pub(in crate::save) mod phantasy_star;
@@ -639,6 +640,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(blast_corps::controller_pak_schemas());
             games.extend(super_smash_bros::schemas());
             games.extend(ps1_single_block::schemas());
+            games.extend(ogre_battle_64::schemas());
             games.extend(paper_mario::schemas());
             games.extend(zelda_ocarina_of_time::schemas());
             games.extend(zelda_majoras_mask::schemas());

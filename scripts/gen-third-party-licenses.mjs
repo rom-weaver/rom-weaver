@@ -562,6 +562,20 @@ function main() {
       ],
     },
     {
+      kind: "data",
+      name: "rempred/LordlyCaliber",
+      version: "c3a5055763ba54bf2858d54bcc9a1bc397f6aca7",
+      source:
+        "https://github.com/rempred/LordlyCaliber/tree/c3a5055763ba54bf2858d54bcc9a1bc397f6aca7",
+      license: "MIT",
+      licenseFiles: [
+        path.join(
+          REPO_ROOT,
+          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-LORDLY-CALIBER",
+        ),
+      ],
+    },
+    {
       kind: "source",
       name: "bucanero/apollo-ps3",
       version: "4d0bb83d2011048a23f652259d241bf6c3395d60",
