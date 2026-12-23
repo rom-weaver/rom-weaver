@@ -9,7 +9,11 @@ on:
     types: [opened, reopened, synchronize, edited]
   push:
     branches: [main]
-  # Dependabot auto-merges use GITHUB_TOKEN, and GitHub starts no push run for them.
+  # Dependabot auto-merges use GITHUB_TOKEN, and GitHub starts no push run for them. They merge
+  # seconds after their CI passes. The schedule is a backup that GitHub can start hours late.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
   schedule:
     - cron: "*/15 * * * *"
 
@@ -21,15 +25,21 @@ permissions:
 jobs:
   status:
     name: Check release notes
-    # A title or body edit cannot change the result; a new base can.
-    if: github.event.action != 'edited' || github.event.changes.base != null
+    # Only Dependabot's CI runs matter here. A title or body edit cannot change the result; a new base can.
+    if: >-
+      (github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'dependabot/')) &&
+      (github.event.action != 'edited' || github.event.changes.base != null)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Skipped edits MUST NOT replace a queued check.
+    # Skipped runs MUST NOT replace a queued check, so this repeats the `if` above.
     concurrency:
-      group: release-notes-${{ (github.event.action != 'edited' || github.event.changes.base != null) && 'check' || github.run_id }}
+      group: release-notes-${{ (github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'dependabot/')) && (github.event.action != 'edited' || github.event.changes.base != null) && 'check' || github.run_id }}
       cancel-in-progress: false
     steps:
+      - name: Wait for the Dependabot merge
+        if: github.event_name == 'workflow_run'
+        run: sleep 60
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch || 'main' }}

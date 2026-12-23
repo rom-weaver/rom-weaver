@@ -60,7 +60,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 | --- | --- | --- | --- |
 | `ci.yml` | PR, push to `main`, `v*` tags, nightly 05:41 UTC, manual | **Yes** | Build, lint, test, deploy the webapp; nightly and the release PR also run fast quality signals and the full native matrix |
 | `pull-request.yml` | PR (open/reopen/sync/edit), PR comment | **Yes** | The required `CLA Signed` and `PR Title Lint` checks |
-| `release-notes-status.yml` | PR (open/reopen/sync/base change), push to `main`, every 15 min | **Yes** | The required `Release Notes Current` status: fails an open release pull request whose notes miss a change on `main` |
+| `release-notes-status.yml` | PR (open/reopen/sync/base change), push to `main`, a Dependabot CI run finishing, schedule | **Yes** | The required `Release Notes Current` status: fails an open release pull request whose notes miss a change on `main` |
 | `merge-conflicts.yml` | PR (open/reopen/sync/base change), branch push | No | Posts the `Merge Conflict Check` commit status for open pull requests |
 | `dependabot-auto-merge.yml` | Dependabot PR open/reopen/sync | No | Arm native squash auto-merge for patch and minor updates after required checks pass |
 | `codeql.yml` | nightly (04:23 UTC), manual | No | Static analysis into the Security tab |
