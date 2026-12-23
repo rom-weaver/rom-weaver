@@ -931,6 +931,34 @@ fn zero_length_add_and_copy_runs_produce_no_write_plans() {
 }
 
 #[test]
+fn create_accepts_a_source_of_exactly_the_qbsdiff_limit() {
+    let temp = TestDir::new();
+    let original = temp.child("limit-original.bin");
+    fs::File::create(&original)
+        .expect("original")
+        .set_len(i32::MAX as u64)
+        .expect("sparse length");
+
+    // The size guard lets the source through; the missing modified file then ends the create
+    // before any of the 2 GiB is read.
+    let error = BdfPatchHandler::new(&BDF_BSDIFF40)
+        .create(
+            &PatchCreateRequest {
+                original,
+                modified: temp.child("missing.bin"),
+                output: temp.child("limit.bdf"),
+                format: "bdf".into(),
+            },
+            &test_context_with_threads(&temp, 1),
+        )
+        .expect_err("missing modified file");
+    assert!(
+        !error.to_string().contains("exceeds maximum supported size"),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
 fn create_rejects_a_source_one_byte_past_the_qbsdiff_limit() {
     let temp = TestDir::new();
     let original = temp.child("huge-original.bin");

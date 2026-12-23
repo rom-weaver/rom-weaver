@@ -116,7 +116,7 @@ test("pull requests skip Lighthouse only through the shared classifier flag", ()
   const job = ci.jobs["webapp-lighthouse"];
   assert.equal(
     expression(job.if),
-    "github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true' && needs.changes.outputs.lighthouse == 'true'",
+    "github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true' && (needs.changes.outputs.lighthouse == 'true' || needs.changes.outputs.wasm_runtime == 'true')",
   );
   const verify = ci.jobs.gate.steps.find((step) => step.name === "Verify Lighthouse job");
   assert.match(
@@ -124,6 +124,20 @@ test("pull requests skip Lighthouse only through the shared classifier flag", ()
     /needs\.changes\.outputs\.webapp == 'true' && needs\.changes\.outputs\.lighthouse == 'true'.*webapp-lighthouse=\$\{\{ needs\.webapp-lighthouse\.result \}\}/u,
   );
   assert.equal(ci.jobs.changes.outputs.lighthouse, "${{ steps.classify.outputs.lighthouse }}");
+});
+
+test("the gate checks the Lighthouse audit and the WASM browser suite separately", () => {
+  // They share a runner, so the job's result alone would accept a run that skipped one of them.
+  const job = ci.jobs["webapp-lighthouse"];
+  for (const [output, step, flag, gateStep] of [
+    ["lighthouse", "performance", "lighthouse", "Verify Lighthouse job"],
+    ["wasm-browser", "wasm-browser", "wasm_runtime", "Verify WASM runtime jobs"],
+  ]) {
+    assert.equal(job.outputs[output], `\${{ steps.${step}.outcome }}`);
+    assert.ok(job.steps.find(({ id }) => id === step).if.includes(`needs.changes.outputs.${flag} == 'true'`));
+    const verify = gate.steps.find(({ name }) => name === gateStep);
+    assert.ok(verify.run.includes(`needs.webapp-lighthouse.outputs.${output} || needs.webapp-lighthouse.result`));
+  }
 });
 
 // `run-webapp-e2e.test.mjs` proves the matrix shards partition one WebKit run; a leg that

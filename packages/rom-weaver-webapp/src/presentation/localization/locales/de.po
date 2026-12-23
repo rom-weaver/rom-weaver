@@ -110,6 +110,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.guidesLabel"
+#~ msgstr "Anleitungen:"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -1650,6 +1655,11 @@ msgstr "Prüfsummen-Anleitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidesChecksums"
+msgstr "Prüfsummen-Anleitungen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.noMatch"
 msgstr "Prüfsumme stimmt nicht überein"
 
@@ -2172,6 +2182,11 @@ msgstr "ROMs und Disc-Images umwandeln"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.convertThesis"
 msgstr "ROMs und Disc-Images in einem Schritt umwandeln."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesConverting"
+msgstr "Anleitungen zum Konvertieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3492,11 +3507,6 @@ msgstr "Eingabeverarbeitung"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.howItWorks"
 msgstr "So funktioniert's"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.guidesLabel"
-msgstr "Anleitungen:"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5107,6 +5117,11 @@ msgstr "Patches gehören zu Anwenden und wurden ignoriert."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.archiveSupport"
 msgstr "Patches können aus unterstützten, auch verschachtelten Archiven gewählt werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesPatching"
+msgstr "Anleitungen zum Patchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

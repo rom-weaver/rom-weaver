@@ -202,35 +202,29 @@ describe("DocsPage", () => {
         DOC_ROUTES.map(async (route) => [route.slug, (await DOC_PAGE_LOADERS[route.slug]()).html] as const),
       ),
     );
-    // Each guide is parsed once: re-parsing the target page for every link kept
-    // hundreds of full DOM trees alive and ran the test worker out of memory.
     const idsOf = new Map<string, string[]>();
     const idsFor = (slug: string) => {
-      const cached = idsOf.get(slug);
-      if (cached) return cached;
-      const target = document.createElement("template");
-      target.innerHTML = htmlOf.get(slug) ?? "";
-      const ids = [...target.content.querySelectorAll<HTMLElement>("[id]")].map((element) => element.id);
-      target.innerHTML = "";
-      idsOf.set(slug, ids);
+      let ids = idsOf.get(slug);
+      if (!ids) {
+        const target = document.createElement("template");
+        target.innerHTML = htmlOf.get(slug) ?? "";
+        ids = [...target.content.querySelectorAll<HTMLElement>("[id]")].map((element) => element.id);
+        idsOf.set(slug, ids);
+      }
       return ids;
     };
     for (const route of DOC_ROUTES) {
       const source = document.createElement("template");
       source.innerHTML = htmlOf.get(route.slug) ?? "";
-      const hrefs = [...source.content.querySelectorAll<HTMLAnchorElement>("a[href*='#']")].map(
-        (link) => link.getAttribute("href") ?? "",
-      );
-      source.innerHTML = "";
-      for (const href of hrefs) {
-        const targetUrl = new URL(href, SITE_ORIGIN);
+      for (const link of source.content.querySelectorAll<HTMLAnchorElement>("a[href*='#']")) {
+        const targetUrl = new URL(link.getAttribute("href") ?? "", SITE_ORIGIN);
         const targetRoute = routes.get(targetUrl.pathname);
         if (!(targetRoute && targetUrl.hash)) continue;
 
-        const ids = idsFor(targetRoute.slug);
-        expect(ids, `${route.slug} links to missing ${targetUrl.pathname}${targetUrl.hash}`).toContain(
-          decodeURIComponent(targetUrl.hash.slice(1)),
-        );
+        expect(
+          idsFor(targetRoute.slug),
+          `${route.slug} links to missing ${targetUrl.pathname}${targetUrl.hash}`,
+        ).toContain(decodeURIComponent(targetUrl.hash.slice(1)));
       }
     }
   });

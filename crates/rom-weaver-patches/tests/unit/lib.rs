@@ -1176,3 +1176,17 @@ fn an_empty_chunk_never_opens_the_original() {
     assert!(original_bytes.is_empty());
     assert!(modified_bytes.is_empty());
 }
+
+#[test]
+fn a_chunk_starting_at_or_past_the_original_length_is_zero_filled_without_opening_it() {
+    let temp = TestDir::new();
+    let missing = temp.child("missing.bin");
+    let modified = temp.child("modified.bin");
+    fs::write(&modified, [9, 8, 7, 6, 5, 4, 3, 2]).expect("modified");
+    for start in [5, 6] {
+        let (original_bytes, modified_bytes) =
+            read_original_modified_chunk(&missing, 5, &modified, start, 8).expect("chunk");
+        assert_eq!(original_bytes, vec![0; 8 - start as usize]);
+        assert_eq!(modified_bytes.len(), 8 - start as usize);
+    }
+}

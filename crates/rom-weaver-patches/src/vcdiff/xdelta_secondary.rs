@@ -97,13 +97,6 @@ pub(super) fn djw_select_groups_and_sector_size(
     if groups == 1 {
         return Ok((1, 0));
     }
-    if !(DJW_SECTORSZ_MULT..=DJW_SECTORSZ_MAX).contains(&sector_size)
-        || !sector_size.is_multiple_of(DJW_SECTORSZ_MULT)
-    {
-        return Err(RomWeaverError::Validation(
-            "xdelta djw encoder selected an invalid sector size".into(),
-        ));
-    }
     Ok((groups, sector_size))
 }
 
@@ -557,9 +550,18 @@ pub(super) struct XdeltaLzmaSectionEncoder {
 
 impl XdeltaLzmaSectionEncoder {
     pub(super) fn new() -> Result<Self> {
+        Self::with_allocator(None)
+    }
+
+    /// `allocator` replaces liblzma's default allocator for this stream, which lets a caller
+    /// observe every allocation the stream makes and releases.
+    pub(super) fn with_allocator(
+        allocator: Option<&'static liblzma_sys::lzma_allocator>,
+    ) -> Result<Self> {
         use liblzma_sys as lzma_sys;
 
         let mut stream = unsafe { std::mem::zeroed::<lzma_sys::lzma_stream>() };
+        stream.allocator = allocator.map_or(std::ptr::null(), std::ptr::from_ref);
         let mut options = Box::new(unsafe { std::mem::zeroed::<lzma_sys::lzma_options_lzma>() });
         let preset_status =
             unsafe { lzma_sys::lzma_lzma_preset(&mut *options, XDELTA_LZMA_PRESET) };
@@ -627,7 +629,7 @@ impl XdeltaLzmaSectionEncoder {
 
         self.stream.next_in = section.as_ptr();
         self.stream.avail_in = section.len();
-        let mut output = [0u8; 16 * 1024];
+        let mut output = [0u8; 16_384];
 
         loop {
             self.stream.next_out = output.as_mut_ptr();
@@ -639,12 +641,8 @@ impl XdeltaLzmaSectionEncoder {
             self.output.extend_from_slice(&output[..written]);
 
             match status {
-                value if value == lzma_sys::LZMA_OK => {
-                    if self.stream.avail_in == 0 && self.stream.avail_out > 0 {
-                        return Ok(());
-                    }
-                }
-                value if value == lzma_sys::LZMA_STREAM_END => return Ok(()),
+                lzma_sys::LZMA_OK => {}
+                lzma_sys::LZMA_STREAM_END => return Ok(()),
                 other => {
                     return Err(lzma_status_error(
                         "xdelta lzma secondary encode failed",

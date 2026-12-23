@@ -40,9 +40,9 @@ The download is named after the ROM and the patch, such as `game [hack].sfc`. Yo
     <img src="../screenshots/patch-bps-desktop-light.webp" alt="Apply patch card for a BPS patch whose checks match the ROM in the light theme" width="1770" height="778">
   </picture>
   <picture data-docs-screenshot-theme="dark">
-    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-bps-mobile-dark.avif" width="1170" height="1048">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-bps-mobile-dark.avif" width="1170" height="872">
     <source type="image/avif" srcset="../screenshots/patch-bps-desktop-dark.avif" width="1770" height="643">
-    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-bps-mobile-dark.webp" width="1170" height="1048">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-bps-mobile-dark.webp" width="1170" height="872">
     <img src="../screenshots/patch-bps-desktop-dark.webp" alt="Apply patch card for a BPS patch whose checks match the ROM in the dark theme" width="1770" height="643">
   </picture>
   <figcaption>A BPS patch with matching checks, ready to apply.</figcaption>

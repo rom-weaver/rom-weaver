@@ -14,6 +14,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.guidesLabel"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", uma extensão de saída. O seletor de formato já adiciona a extensão; remova-a para evitar um nome duplicado."
 
@@ -1554,6 +1559,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidesChecksums"
+msgstr "Guias de checksums"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.noMatch"
 msgstr "Checksum divergente"
 
@@ -2076,6 +2086,11 @@ msgstr "Converter ROMs e imagens de disco"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.convertThesis"
 msgstr "Converta ROMs e imagens de disco em uma etapa."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesConverting"
+msgstr "Guias de conversão"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3395,11 +3410,6 @@ msgstr "Como os arquivos são abertos"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.howItWorks"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.guidesLabel"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -5011,6 +5021,11 @@ msgstr "Os patches são do Aplicar e foram ignorados."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.archiveSupport"
 msgstr "Os patches podem ser escolhidos em arquivos compactados compatíveis, inclusive aninhados."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesPatching"
+msgstr "Guias de patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

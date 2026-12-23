@@ -15,7 +15,7 @@ use rom_weaver_core::{
 use crate::checksum_validation_suffix;
 #[cfg(test)]
 use crate::shared::checked::read_u16_le;
-use crate::shared::checked::read_u32_le;
+use crate::shared::checked::{bytes_available, read_u32_le};
 use crate::shared::labels::append_warning_labels;
 use crate::shared::runs::{AdjacentRun, merge_adjacent_runs};
 use crate::shared::threading::{
@@ -631,9 +631,7 @@ fn create_ppf3_patch_streaming(
                     "PPF create original chunk length exceeded platform limits".into(),
                 )
             })?;
-        if original_chunk_len > 0 {
-            original.read_exact(&mut original_buffer[..original_chunk_len])?;
-        }
+        original.read_exact(&mut original_buffer[..original_chunk_len])?;
 
         for index in 0..chunk_len {
             let modified_byte = modified_buffer[index];
@@ -823,9 +821,7 @@ fn collect_ppf_chunk_diff_runs(
 ) -> Result<Vec<PpfDiffRun>> {
     let mut original = BufReader::new(File::open(original_path)?);
     let mut modified = BufReader::new(File::open(modified_path)?);
-    if start < original_len {
-        original.seek(SeekFrom::Start(start))?;
-    }
+    original.seek(SeekFrom::Start(start))?;
     modified.seek(SeekFrom::Start(start))?;
 
     let mut original_buffer = vec![0u8; CREATE_COMPARE_BUFFER_SIZE];
@@ -842,16 +838,8 @@ fn collect_ppf_chunk_diff_runs(
             })?;
         modified.read_exact(&mut modified_buffer[..chunk_len])?;
 
-        let original_chunk_len = if absolute >= original_len {
-            0
-        } else {
-            usize::try_from((original_len - absolute).min(chunk_len as u64)).map_err(|_| {
-                RomWeaverError::Validation("PPF create source chunk exceeded usize".into())
-            })?
-        };
-        if original_chunk_len > 0 {
-            original.read_exact(&mut original_buffer[..original_chunk_len])?;
-        }
+        let original_chunk_len = bytes_available(original_len, absolute, chunk_len);
+        original.read_exact(&mut original_buffer[..original_chunk_len])?;
 
         for index in 0..chunk_len {
             let differs = if index < original_chunk_len {
@@ -1021,10 +1009,8 @@ impl PpfRecordWriter {
             let present = data
                 .len()
                 .min(self.original_len.saturating_sub(offset) as usize);
-            if present > 0 {
-                original.seek(SeekFrom::Start(offset))?;
-                original.read_exact(&mut self.undo[..present])?;
-            }
+            original.seek(SeekFrom::Start(offset))?;
+            original.read_exact(&mut self.undo[..present])?;
         }
         write_ppf3_record(output, offset, data, &self.undo)
     }

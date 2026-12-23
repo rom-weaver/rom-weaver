@@ -671,6 +671,21 @@ fn should_drop_cmakelists_line(trimmed: &str, drop_entries: &HashSet<String>) ->
         && drop_entries.iter().any(|entry| trimmed.contains(entry))
 }
 
+fn configure_msvc(cmake_config: &mut cmake::Config) {
+    if env::var("CARGO_CFG_TARGET_ENV").unwrap() != "msvc" {
+        return;
+    }
+    cmake_config.generator("Ninja");
+    // CMake defaults to the DLL runtime and overrides the /MT flag that cmake-rs passes.
+    let target_features = env::var("CARGO_CFG_TARGET_FEATURE").unwrap_or_default();
+    if target_features
+        .split(',')
+        .any(|feature| feature == "crt-static")
+    {
+        cmake_config.define("CMAKE_MSVC_RUNTIME_LIBRARY", "MultiThreaded");
+    }
+}
+
 fn build_libarchive(libarchive_dir: &Path, lzma_glue_dir: &Path, target_sysroot: Option<&Path>) {
     // The 7z reader/writer compile against the glue header only - never the SDK
     // headers. The decoder is always available; the native LZMA2 encoder is a
@@ -792,9 +807,7 @@ fn build_libarchive(libarchive_dir: &Path, lzma_glue_dir: &Path, target_sysroot:
         .define("ZLIB_INCLUDE_DIR", env::var("DEP_Z_INCLUDE").unwrap())
         .define("ZLIB_LIBRARY", lib_path("DEP_Z_ROOT", ["lib"], "z"));
 
-    if env::var("CARGO_CFG_TARGET_ENV").unwrap() == "msvc" {
-        cmake_config.generator("Ninja");
-    }
+    configure_msvc(&mut cmake_config);
 
     let cmake_out = cmake_config.build();
     let build_root = cmake_out.join("build");

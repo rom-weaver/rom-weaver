@@ -5,7 +5,7 @@ use rom_weaver_core::{
     PatchValidateRequest, ProbeConfidence,
 };
 
-use super::{UpsPatchHandler, create_ups_patch_bytes, parse_ups_bytes};
+use super::{UpsPatchHandler, bytes_available, create_ups_patch_bytes, parse_ups_bytes};
 use crate::{
     UPS,
     test_support::{
@@ -118,60 +118,62 @@ fn apply_rejects_inputs_that_match_neither_side() {
 
 #[test]
 fn apply_can_ignore_patch_checksum_mismatch() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source.bin");
-    let target_path = temp.child("target.bin");
-    let patch_path = temp.child("update.ups");
-    let output_path = temp.child("output.bin");
-    fs::write(&source_path, b"hello old world").expect("fixture");
-    fs::write(&target_path, b"hello new world").expect("fixture");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source.bin");
+        let target_path = temp.child("target.bin");
+        let patch_path = temp.child("update.ups");
+        let output_path = temp.child("output.bin");
+        fs::write(&source_path, b"hello old world").expect("fixture");
+        fs::write(&target_path, b"hello new world").expect("fixture");
 
-    let handler = UpsPatchHandler::new(&UPS);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: source_path.clone(),
-                modified: target_path.clone(),
-                output: patch_path.clone(),
-                format: "UPS".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create");
+        let handler = UpsPatchHandler::new(&UPS);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: source_path.clone(),
+                    modified: target_path.clone(),
+                    output: patch_path.clone(),
+                    format: "UPS".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create");
 
-    let mut patch_bytes = fs::read(&patch_path).expect("patch bytes");
-    let footer_index = patch_bytes.len().checked_sub(1).expect("patch footer");
-    patch_bytes[footer_index] ^= 0x01;
-    fs::write(&patch_path, patch_bytes).expect("patch bytes");
+        let mut patch_bytes = fs::read(&patch_path).expect("patch bytes");
+        let footer_index = patch_bytes.len().checked_sub(1).expect("patch footer");
+        patch_bytes[footer_index] ^= 0x01;
+        fs::write(&patch_path, patch_bytes).expect("patch bytes");
 
-    let strict_error = handler
-        .apply(
-            &PatchApplyRequest {
-                input: source_path.clone(),
-                patches: vec![patch_path.clone()],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect_err("strict patch checksum validation should fail");
-    assert!(strict_error.to_string().contains("Patch checksum invalid"));
+        let strict_error = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: source_path.clone(),
+                    patches: vec![patch_path.clone()],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect_err("strict patch checksum validation should fail");
+        assert!(strict_error.to_string().contains("Patch checksum invalid"));
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: source_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 1)
-                .with_patch_checksum_validation(PatchChecksumValidation::Ignore),
-        )
-        .expect("ignore checksum validation should apply patch");
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: source_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 1)
+                    .with_patch_checksum_validation(PatchChecksumValidation::Ignore),
+            )
+            .expect("ignore checksum validation should apply patch");
 
-    assert_eq!(
-        fs::read(output_path).expect("output"),
-        fs::read(target_path).expect("target")
-    );
+        assert_eq!(
+            fs::read(output_path).expect("output"),
+            fs::read(target_path).expect("target")
+        );
+    });
 }
 
 #[test]
@@ -1341,4 +1343,13 @@ fn create_round_trips_on_the_streaming_and_the_parallel_scan_paths() {
 #[test]
 fn streaming_create_of_two_empty_files_has_no_changes() {
     assert_eq!(streaming_changes(b"", b""), []);
+}
+
+#[test]
+fn bytes_available_caps_at_remaining_and_wanted_bytes() {
+    assert_eq!(bytes_available(10, 4, 100), 6);
+    assert_eq!(bytes_available(10, 4, 3), 3);
+    assert_eq!(bytes_available(10, 10, 5), 0);
+    assert_eq!(bytes_available(10, 11, 5), 0);
+    assert_eq!(bytes_available(u64::MAX, 0, 7), 7);
 }

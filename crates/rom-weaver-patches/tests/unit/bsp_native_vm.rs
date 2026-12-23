@@ -4,8 +4,9 @@ use std::path::PathBuf;
 use rom_weaver_core::{CancellationToken, RomWeaverError};
 
 use super::{
-    BSP_MAX_MESSAGE_BUFFER_LEN, BSP_MAX_REPORTED_MESSAGES, BSP_MAX_STACK_LEN, BspVm, PatchSpace,
-    StepControl, VmFileBuffer, apply_bsp_patch_file_native, apply_bsp_patch_file_native_from_path,
+    BSP_MAX_MESSAGE_BUFFER_LEN, BSP_MAX_REPORTED_MESSAGES, BSP_MAX_STACK_LEN, BspVm,
+    FILE_IO_CHUNK_BYTES, PatchSpace, StepControl, VmFileBuffer, apply_bsp_patch_file_native,
+    apply_bsp_patch_file_native_from_path, pattern_units_per_chunk, step_budget_exceeded,
 };
 use crate::test_support::{TestDir, finishes_within_deadline};
 
@@ -1493,13 +1494,29 @@ fn jump_table_reads_an_entry_that_is_not_the_last_word() {
 
 #[test]
 fn resizing_the_stack_by_minus_its_length_empties_it() {
-    run_vm(&[], &[0u8; 4], |vm| {
-        assert_continue(step(vm, 0x08, &[7]));
-        assert_continue(step(vm, 0x08, &[8]));
-        assert_continue(step(vm, 0x8E, &[0xFFFF_FFFE]));
-        assert!(vm.top_frame().stack.is_empty());
-        assert_eq!(step_error(vm, 0x8E, &[0xFFFF_FFFF]), "stack underflow");
+    finishes_within_deadline(|| {
+        run_vm(&[], &[0u8; 4], |vm| {
+            assert_continue(step(vm, 0x08, &[7]));
+            assert_continue(step(vm, 0x08, &[8]));
+            assert_continue(step(vm, 0x8E, &[0xFFFF_FFFE]));
+            assert!(vm.top_frame().stack.is_empty());
+            assert_eq!(step_error(vm, 0x8E, &[0xFFFF_FFFF]), "stack underflow");
+        });
     });
+}
+
+#[test]
+fn xor_range_flips_every_byte_across_chunk_boundaries() {
+    let len = super::FILE_IO_CHUNK_BYTES + 3;
+    let xored = finishes_within_deadline(move || {
+        let temp = TestDir::new();
+        let path = temp.child("xor.bin");
+        fs::write(&path, vec![0x0Fu8; len]).expect("fixture");
+        let mut buffer = VmFileBuffer::open(&path).expect("open");
+        buffer.xor_range(0, &vec![0xFFu8; len]).expect("xor");
+        fs::read(&path).expect("xor output")
+    });
+    assert_eq!(xored, vec![0xF0u8; len]);
 }
 
 #[test]
@@ -1674,4 +1691,19 @@ fn cancellation_is_polled_on_every_4096th_step_only() {
             assert!(result.is_ok(), "{nops} no-ops: {result:?}");
         }
     }
+}
+
+#[test]
+fn step_budget_is_exceeded_only_past_the_limit() {
+    assert!(!step_budget_exceeded(4, 5));
+    assert!(!step_budget_exceeded(5, 5));
+    assert!(step_budget_exceeded(6, 5));
+}
+
+#[test]
+fn pattern_chunks_hold_as_many_whole_units_as_fit() {
+    assert_eq!(pattern_units_per_chunk(1), FILE_IO_CHUNK_BYTES);
+    assert_eq!(pattern_units_per_chunk(4), FILE_IO_CHUNK_BYTES / 4);
+    assert_eq!(pattern_units_per_chunk(3), FILE_IO_CHUNK_BYTES / 3);
+    assert_eq!(pattern_units_per_chunk(FILE_IO_CHUNK_BYTES + 1), 1);
 }

@@ -155,6 +155,20 @@ describe("offline warm-up (service worker side)", () => {
     expect(fetchedUrls(fetcher).filter((url) => url.includes("emulatorjs/data/"))).toHaveLength(3);
   });
 
+  it("finishes the install and keeps it ready after a worker restart when the lockfile has file digests", async () => {
+    const options = {
+      emulatorJsFiles: Object.fromEntries(manifest.files.map((file, index) => [file.path, `digest-${index}`])),
+      identifyOptionalGroups: [],
+    };
+    const warmup = await createWarmup(createFetcher(), options);
+    expect(await warmup.runNextUnit()).toMatchObject({ cachedFiles: 3, pendingUnits: 0, ready: true, totalFiles: 3 });
+
+    const restartedFetcher = createFetcher();
+    const restarted = await createWarmup(restartedFetcher, options);
+    expect(await restarted.getReadyState()).toMatchObject({ ready: true });
+    expect(fetchedUrls(restartedFetcher)).toEqual([]);
+  });
+
   it("does not download unrelated units for empty, unknown, or unselected group requests", async () => {
     const fetcher = createFetcher();
     const warmup = await createWarmup(fetcher);
@@ -162,6 +176,17 @@ describe("offline warm-up (service worker side)", () => {
       expect(await warmup.runNextUnit(undefined, groupIds)).toMatchObject({ unit: null, ready: false });
     }
     expect(fetchedUrls(fetcher).filter((url) => !url.endsWith("manifest.json"))).toEqual([]);
+  });
+
+  it("serves a pack it cannot store when storage is full", async () => {
+    const group = (await buildGroups())[0];
+    const warmup = await createWarmupWithOptionalGroup(createFetcher());
+    const cache = await cacheStorage.open(IDENTIFY_CACHE);
+    vi.spyOn(cache, "put").mockRejectedValue(new DOMException("Quota exceeded.", "QuotaExceededError"));
+
+    const response = await warmup.serveOptionalIdentifyPack(new Request(new URL(group.packs[0].url, SCOPE).href));
+
+    await expect(response.text()).resolves.toBe(PACK_BODY);
   });
 
   it("serves a pack online without caching while disabled and restores the selected group on download", async () => {

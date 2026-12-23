@@ -123,6 +123,12 @@ test("CI prepares identify data once and shares the artifact with every consumer
     const job = jobFor(name);
     assert.match(job, /uses: \.\/\.github\/actions\/download-identify-data/u, `${name} does not download identify data`);
   }
+  // The attribution script reads the identify index and fails without it.
+  const staticJob = jobFor("webapp-static");
+  assert.ok(
+    staticJob.indexOf("actions/download-identify-data") < staticJob.indexOf("gen-third-party-licenses.mjs"),
+    "webapp-static generates attribution before it downloads identify data",
+  );
   const cliPlatforms = jobFor("cli-platforms");
   assert.match(cliPlatforms, /identify-data-source: artifact/u);
   assert.match(jobFor("deploy"), /identify-data-source: artifact/u, "deploy does not use the identify artifact");

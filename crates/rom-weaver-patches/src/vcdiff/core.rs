@@ -13,17 +13,17 @@ pub(super) const VCDIFF_VERSION_STANDARD: u8 = 0x00;
 pub(super) const HDR_SECONDARY: u8 = 0x01;
 pub(super) const HDR_CODE_TABLE: u8 = 0x02;
 pub(super) const HDR_APP_HEADER: u8 = 0x04;
-pub(super) const HDR_KNOWN_MASK: u8 = HDR_SECONDARY | HDR_CODE_TABLE | HDR_APP_HEADER;
+pub(super) const HDR_KNOWN_MASK: u8 = 0x07;
 
 pub(super) const WIN_SOURCE: u8 = 0x01;
 pub(super) const WIN_TARGET: u8 = 0x02;
 pub(super) const WIN_CHECKSUM: u8 = 0x04;
-pub(super) const WIN_KNOWN_MASK: u8 = WIN_SOURCE | WIN_TARGET | WIN_CHECKSUM;
+pub(super) const WIN_KNOWN_MASK: u8 = 0x07;
 
 pub(super) const DELTA_DATA_COMP: u8 = 0x01;
 pub(super) const DELTA_INST_COMP: u8 = 0x02;
 pub(super) const DELTA_ADDR_COMP: u8 = 0x04;
-pub(super) const DELTA_KNOWN_MASK: u8 = DELTA_DATA_COMP | DELTA_INST_COMP | DELTA_ADDR_COMP;
+pub(super) const DELTA_KNOWN_MASK: u8 = 0x07;
 /// Largest target window the decoder accepts: xdelta3's `XD3_HARDMAXWINSIZE`. Windows that
 /// rom-weaver writes are 8 MiB.
 pub(super) const MAX_TARGET_WINDOW_SIZE: u64 = 1 << 26;
@@ -31,7 +31,7 @@ pub(super) const NATIVE_CHUNK_SIZE: usize = 64 * 1024;
 
 /// Output buffer for windowed VCDIFF apply paths. It coalesces per-window
 /// writes and avoids a seek for each window.
-pub(super) const APPLY_OUTPUT_BUFFER_BYTES: usize = 1024 * 1024;
+pub(super) const APPLY_OUTPUT_BUFFER_BYTES: usize = 1_048_576;
 pub(super) const XDELTA_SECONDARY_MIN_INPUT: usize = 10;
 pub(super) const XDELTA_SECONDARY_MIN_SAVINGS: usize = 2;
 pub(super) const XDELTA_DJW_SECONDARY_ID: u8 = 1;
@@ -1890,14 +1890,10 @@ fn split_mixed_runs(instructions: Vec<Instruction>, target: &[u8]) -> Vec<Instru
         };
         let covered = &target[target_pos..target_pos + len];
         target_pos += len;
-        if !is_run || covered.iter().all(|byte| *byte == covered[0]) {
+        if !is_run {
             result.push(instruction);
             continue;
         }
-        debug!(
-            target_offset = target_pos - len,
-            len, "VCDIFF create: splitting a merged run of differing bytes"
-        );
         result.extend(
             covered
                 .chunk_by(|left, right| left == right)
@@ -2063,19 +2059,16 @@ pub(super) fn recode_loaded_patch_with_xdelta_options(
             } else {
                 let (data_out, data_comp) = recode_window_section(
                     &sections.data,
-                    window.delta_indicator & DELTA_DATA_COMP != 0,
                     secondary_compressor_id,
                     DjwSectionKind::Data,
                 )?;
                 let (inst_out, inst_comp) = recode_window_section(
                     &sections.inst,
-                    window.delta_indicator & DELTA_INST_COMP != 0,
                     secondary_compressor_id,
                     DjwSectionKind::Inst,
                 )?;
                 let (addr_out, addr_comp) = recode_window_section(
                     &sections.addr,
-                    window.delta_indicator & DELTA_ADDR_COMP != 0,
                     secondary_compressor_id,
                     DjwSectionKind::Addr,
                 )?;
@@ -2141,18 +2134,13 @@ pub(super) fn recode_loaded_patch_with_xdelta_options(
 
 pub(super) fn recode_window_section(
     section: &[u8],
-    original_compressed: bool,
     secondary_compressor_id: Option<u8>,
     section_kind: DjwSectionKind,
 ) -> Result<(Cow<'_, [u8]>, bool)> {
     match secondary_compressor_id {
         Some(XDELTA_DJW_SECONDARY_ID) => maybe_compress_xdelta_djw_section(section, section_kind),
         Some(XDELTA_FGK_SECONDARY_ID) => maybe_compress_xdelta_fgk_section(section),
-        Some(_) => {
-            ensure_supported_secondary_compressor(secondary_compressor_id)?;
-            Ok((Cow::Borrowed(section), original_compressed))
-        }
-        None => Ok((Cow::Borrowed(section), original_compressed)),
+        _ => Ok((Cow::Borrowed(section), false)),
     }
 }
 
@@ -2323,7 +2311,7 @@ pub(super) fn maybe_compress_xdelta_djw_section(
     section: &[u8],
     section_kind: DjwSectionKind,
 ) -> Result<(Cow<'_, [u8]>, bool)> {
-    if section.len() < XDELTA_SECONDARY_MIN_INPUT {
+    if section.is_empty() {
         return Ok((Cow::Borrowed(section), false));
     }
 
@@ -2420,50 +2408,68 @@ mod audit_alloc_guard_tests {
 #[cfg(test)]
 mod recode_progress_tests {
     use super::*;
+    use crate::test_support::finishes_within_deadline;
     use rom_weaver_core::RecordingProgressSink;
 
     /// `CreateRecodeProgress` fields are private to this module, so the recode band is checked here.
     #[test]
     fn recode_reports_each_completed_window_across_its_band() {
-        let temp =
-            std::env::temp_dir().join(format!("rom-weaver-recode-progress-{}", std::process::id()));
-        fs::create_dir_all(&temp).expect("create temp dir");
-        let source_path = temp.join("source.bin");
-        let target_path = temp.join("target.bin");
-        let baseline_path = temp.join("baseline.vcdiff");
-        let recoded_path = temp.join("recoded.xdelta");
-        let source: Vec<u8> = (0..=255u8).collect();
-        let mut target = source.clone();
-        target[100] ^= 0xFF;
-        fs::write(&source_path, &source).expect("write source");
-        fs::write(&target_path, &target).expect("write target");
-        let options = CompressOptions {
-            window_size: 64,
-            ..create_native_compress_options(&XDELTA, false)
-        };
-        encode_patch_native(&source_path, &target_path, &baseline_path, options, None)
-            .expect("encode baseline");
-        let baseline = load_patch_for_xdelta_recode(&baseline_path).expect("load baseline");
-        assert_eq!(baseline.parsed.windows.len(), 4);
+        finishes_within_deadline(|| {
+            let temp = std::env::temp_dir()
+                .join(format!("rom-weaver-recode-progress-{}", std::process::id()));
+            fs::create_dir_all(&temp).expect("create temp dir");
+            let source_path = temp.join("source.bin");
+            let target_path = temp.join("target.bin");
+            let baseline_path = temp.join("baseline.vcdiff");
+            let recoded_path = temp.join("recoded.xdelta");
+            let source: Vec<u8> = (0..=255u8).collect();
+            let mut target = source.clone();
+            target[100] ^= 0xFF;
+            fs::write(&source_path, &source).expect("write source");
+            fs::write(&target_path, &target).expect("write target");
+            let options = CompressOptions {
+                window_size: 64,
+                ..create_native_compress_options(&XDELTA, false)
+            };
+            encode_patch_native(&source_path, &target_path, &baseline_path, options, None)
+                .expect("encode baseline");
+            let baseline = load_patch_for_xdelta_recode(&baseline_path).expect("load baseline");
+            assert_eq!(baseline.parsed.windows.len(), 4);
 
-        let sink = Arc::new(RecordingProgressSink::default());
-        let context = crate::test_support::test_context_with_sink(1, sink.clone());
-        let progress = CreateProgress::new(&context, "xdelta");
-        recode_loaded_patch_with_xdelta_options(
-            &baseline,
-            &recoded_path,
-            None,
-            Some(b"header"),
-            Some(&CreateRecodeProgress {
-                progress: &progress,
-                band_start: 0.0,
-                band_end: 100.0,
-            }),
-        )
-        .expect("recode");
+            let sink = Arc::new(RecordingProgressSink::default());
+            let context = crate::test_support::test_context_with_sink(1, sink.clone());
+            let progress = CreateProgress::new(&context, "xdelta");
+            recode_loaded_patch_with_xdelta_options(
+                &baseline,
+                &recoded_path,
+                None,
+                Some(b"header"),
+                Some(&CreateRecodeProgress {
+                    progress: &progress,
+                    band_start: 0.0,
+                    band_end: 100.0,
+                }),
+            )
+            .expect("recode");
 
-        let percents: Vec<_> = sink.snapshot().iter().map(|event| event.percent).collect();
-        assert_eq!(percents, [Some(25.0), Some(50.0), Some(75.0), Some(100.0)]);
-        let _ = fs::remove_dir_all(&temp);
+            let percents: Vec<_> = sink.snapshot().iter().map(|event| event.percent).collect();
+            assert_eq!(percents, [Some(25.0), Some(50.0), Some(75.0), Some(100.0)]);
+            let _ = fs::remove_dir_all(&temp);
+        });
+    }
+
+    #[test]
+    fn djw_section_is_left_uncompressed_when_too_small_to_shrink() {
+        finishes_within_deadline(|| {
+            for len in 0..XDELTA_SECONDARY_MIN_INPUT {
+                for section in [vec![0_u8; len], (0..len as u8).collect::<Vec<_>>()] {
+                    let (out, compressed) =
+                        maybe_compress_xdelta_djw_section(&section, DjwSectionKind::Data)
+                            .expect("small section");
+                    assert!(!compressed, "len {len}");
+                    assert_eq!(out.as_ref(), section.as_slice());
+                }
+            }
+        });
     }
 }

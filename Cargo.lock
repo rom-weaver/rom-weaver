@@ -430,9 +430,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.14.0"
+version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2c83b047f9bcb5587644e37662f4d130495e397921920a78a9f7508bb9f9fc9"
+checksum = "6bcc41d6ea6a5a81790848dd0b869637a838ca83a3947105d9d9e415cb25f915"
 dependencies = [
  "find-msvc-tools",
  "jobserver",
@@ -1784,7 +1784,7 @@ checksum = "323c417e1d9665a65b263ec744ba09030cfb277e9daa0b018a4ab62e57bc8189"
 
 [[package]]
 name = "rom-weaver-checksum"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "adler2",
  "blake3",
@@ -1804,7 +1804,7 @@ dependencies = [
 
 [[package]]
 name = "rom-weaver-cli"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "aes",
  "assert_cmd",
@@ -1846,7 +1846,7 @@ dependencies = [
 
 [[package]]
 name = "rom-weaver-containers"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "adler2",
  "aes",
@@ -1917,7 +1917,7 @@ dependencies = [
 
 [[package]]
 name = "rom-weaver-core"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "aes",
  "assert_fs",
@@ -1938,7 +1938,7 @@ dependencies = [
 
 [[package]]
 name = "rom-weaver-patches"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "bzip2",
  "crc32fast",

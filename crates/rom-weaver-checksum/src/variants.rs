@@ -2018,6 +2018,16 @@ mod tests {
     }
 
     #[test]
+    fn n64_is_a_repaired_profile_when_only_one_crc_word_was_patched() {
+        for (old_crc1, old_crc2) in [(0xe735_0dce, 0), (0, 0xa4f6_1f04)] {
+            let fix = n64_fix_header(old_crc1, old_crc2);
+            let patches = fix.resolve_patches();
+            assert_eq!(patches.len(), 1);
+            assert_eq!(fix.repaired_profiles(&patches), ["n64"]);
+        }
+    }
+
+    #[test]
     fn n64_accumulator_only_consumes_bytes_inside_its_window() {
         let mut acc = N64Accumulator::new(N64ByteOrder::BigEndian, 4, 16);
         let mut bytes = vec![0xAA; 4];

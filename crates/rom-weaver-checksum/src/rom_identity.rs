@@ -208,10 +208,10 @@ impl IdentityPrefix {
     /// length. Cheap once the cap is reached (length-only).
     pub fn push(&mut self, bytes: &[u8]) {
         self.consumed = self.consumed.saturating_add(bytes.len() as u64);
-        if self.buf.len() < DETECT_PREFIX_BYTES {
-            let take = (DETECT_PREFIX_BYTES - self.buf.len()).min(bytes.len());
-            self.buf.extend_from_slice(&bytes[..take]);
-        }
+        let take = DETECT_PREFIX_BYTES
+            .saturating_sub(self.buf.len())
+            .min(bytes.len());
+        self.buf.extend_from_slice(&bytes[..take]);
     }
 
     /// Whether bounded PBP header reads can recover an identity beyond the captured prefix.

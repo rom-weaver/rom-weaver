@@ -153,14 +153,6 @@ pub fn probe_patch_basis(
     };
 
     let compared = patch.records.len().min(MAX_COMPARED_RECORDS);
-    if patch.records.len() > compared {
-        debug!(
-            patch = %patch_path.display(),
-            records = patch.records.len(),
-            compared,
-            "basis probe: comparing only the first records; edge counts are a sample"
-        );
-    }
     for (index, record) in patch.records.iter().enumerate() {
         // Gap and header-write rules read no source bytes, so they stay exact
         // over every record even past the comparison cap.
@@ -182,8 +174,9 @@ pub fn probe_patch_basis(
     debug!(
         patch = %patch_path.display(),
         input = %input_path.display(),
+        compared,
         ?probe,
-        "basis probe: scored both candidates"
+        "basis probe: scored both candidates (edge counts sample the first records)"
     );
     Ok(Some(probe))
 }
@@ -195,7 +188,7 @@ fn accumulate_geometry(evidence: &mut BasisEvidence, record: &IpsProbeRecord, he
     if record.offset > evidence.source_len {
         evidence.gap_records += 1;
     }
-    if header_len > 0 && record.offset < header_len {
+    if record.offset < header_len {
         evidence.header_writes += 1;
     }
 }
