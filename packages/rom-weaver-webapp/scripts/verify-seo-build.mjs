@@ -149,6 +149,13 @@ assertExcludes(
 const authMarkdownHeaders = matchPagesHeaders(parsePagesHeaders(headers), "/auth.md");
 assertIncludes(authMarkdownHeaders["Content-Type"] ?? "", "text/markdown; charset=utf-8", "/auth.md content type");
 if (authMarkdownHeaders.Link) throw new Error("/auth.md must not carry a canonical Link");
+for (const { slug } of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+  assertIncludes(
+    matchPagesHeaders(parsePagesHeaders(headers), `/${slug}`).Link?.join(", ") ?? "",
+    `</${slug || "index"}.md>; rel="alternate"; type="text/markdown"`,
+    `${slug || "home"} Markdown header discovery`,
+  );
+}
 for (const route of Object.values(WORKFLOW_ENTRY_ROUTES)) {
   if (!hasDescriptiveHeading(read(`${route.slug}.html`), SITE_NAME)) {
     throw new Error(`${route.slug} must have one descriptive workflow heading`);
@@ -159,12 +166,6 @@ for (const route of Object.values(WORKFLOW_SEO_ROUTES)) {
   if (!hasDescriptiveHeading(html, SITE_NAME)) {
     throw new Error(`${route.slug || "home"} must have one descriptive workflow heading`);
   }
-
-  assertIncludes(
-    matchPagesHeaders(parsePagesHeaders(headers), `/${route.slug}`).Link?.join(", ") ?? "",
-    `</${route.slug || "index"}.md>; rel="alternate"; type="text/markdown"`,
-    `${route.slug || "home"} Markdown header discovery`,
-  );
 
   assertIncludes(
     read(`${route.slug || "index"}.md`),
