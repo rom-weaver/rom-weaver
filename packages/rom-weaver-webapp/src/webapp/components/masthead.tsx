@@ -694,10 +694,12 @@ const Masthead = ({
                 </span>
                 {previewVersionStatus ? <span className="title-build-row">{buildFacts}</span> : null}
               </span>
-              {/* The phone header keeps only the status and Settings; project links, theme and
-                  accent live in the menu sheet, where each has room for a real touch target. */}
+              {/* The phone carries the same tools, in the same order, as the desktop top bar. */}
               <div className="shell-head-tools">
+                <span className="phone-project-tools">{projectTiles}</span>
+                <span aria-hidden="true" className="tool-separator" />
                 <span className="phone-runtime header-runtime">{headerStatus}</span>
+                {appearanceTiles("phone")}
                 {settingsTile}
               </div>
             </div>
