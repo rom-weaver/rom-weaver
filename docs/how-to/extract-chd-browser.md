@@ -1,6 +1,6 @@
 # Convert CHD to ISO, BIN/CUE, or GDI online
 
-Decompress CHD locally in your browser with this CHD to ISO converter, without uploading the disc.
+Decompress CHD locally in your browser with this CHD to ISO converter, without uploading the disc. It also makes BIN/CUE and GDI.
 
 DVDs produce ISO, CDs BIN/CUE, and Dreamcast GD-ROMs GDI with tracks.
 

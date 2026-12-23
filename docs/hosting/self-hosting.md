@@ -1,6 +1,6 @@
 # Self-hosting the webapp
 
-rom-weaver is a static webapp. The browser-facing URL must use HTTPS (except for localhost).
+rom-weaver is a static webapp. The browser-facing URL must use HTTPS (except for localhost). A subdomain or subpath works.
 
 Host it on its own HTTPS subdomain or under a dedicated path such as `https://example.com/rom-weaver/`. A subdomain is the safest choice; a subpath is also supported because the build uses relative asset URLs and registers its service worker with a relative scope.
 

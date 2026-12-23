@@ -1,8 +1,8 @@
 # About rom-weaver
 
-rom-weaver patches, converts, and weaves ROMs and disc images.
+rom-weaver patches, converts, and weaves ROMs and disc images. It is free, open-source software that works on your own device.
 
-It is free and open-source software, it runs the same engine in your browser and on the command line, and it does the work on your own device.
+It runs the same engine in your browser and on the command line.
 
 <!-- START doctoc -->
 ## Table of contents
