@@ -449,6 +449,7 @@ pub(in crate::save) mod earthbound;
 pub(in crate::save) mod f_zero;
 pub(in crate::save) mod f_zero_maximum_velocity;
 pub(in crate::save) mod f_zero_x;
+pub(in crate::save) mod final_fantasy_crystal_chronicles;
 pub(in crate::save) mod final_fantasy_nes;
 pub(in crate::save) mod final_fantasy_vi;
 pub(in crate::save) mod fire_emblem_the_blazing_blade;
@@ -699,6 +700,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(super_smash_bros_melee::schemas());
             games.extend(agent_under_fire_gamecube::schemas());
             games.extend(zelda_twilight_princess_gamecube::schemas());
+            games.extend(final_fantasy_crystal_chronicles::schemas());
             games.extend(paper_mario_the_thousand_year_door::schemas());
             games.extend(marvel_vs_capcom_2_new_age_of_heroes::schemas());
             games.extend(super_mario_galaxy::schemas());
