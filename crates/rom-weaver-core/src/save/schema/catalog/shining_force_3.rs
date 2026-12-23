@@ -316,13 +316,6 @@ mod tests {
             .value
     }
 
-    fn error_code(result: Result<Option<Vec<u8>>>) -> String {
-        match result {
-            Err(RomWeaverError::ValidationCode(error)) => error.code().to_owned(),
-            other => panic!("expected a validation code error, got {other:?}"),
-        }
-    }
-
     #[test]
     fn each_scenario_edits_round_trip_in_plain_and_interleaved_images() {
         for (index, scenario) in SCENARIOS.iter().enumerate() {
@@ -445,7 +438,7 @@ mod tests {
                 let document = handler.parse(&input(index, bytes.clone()), &game).unwrap();
                 assert!(!document.integrity.issues.is_empty());
                 assert_eq!(
-                    error_code(apply(index, &bytes, &[edit("gold", 5)])),
+                    test_error_code(apply(index, &bytes, &[edit("gold", 5)])),
                     "save_integrity_invalid"
                 );
             }
@@ -456,7 +449,7 @@ mod tests {
     fn missing_and_short_files_are_rejected() {
         let scenario = &SCENARIOS[0];
         let wrong = image(&SCENARIOS[1], false);
-        assert_eq!(error_code(apply(0, &wrong, &[])), "save_file_missing");
+        assert_eq!(test_error_code(apply(0, &wrong, &[])), "save_file_missing");
         let short = ram(
             &[TestFile {
                 name: "SFORCE31_01",
@@ -466,7 +459,7 @@ mod tests {
             }],
             false,
         );
-        assert_eq!(error_code(apply(0, &short, &[])), "save_size_invalid");
+        assert_eq!(test_error_code(apply(0, &short, &[])), "save_size_invalid");
     }
 
     /// Two scenario 1 files, in name order `_2` then `_10`, with distinct gold.
@@ -571,7 +564,10 @@ mod tests {
             window(scenario),
             vec![0; 1],
         ] {
-            assert_eq!(error_code(apply(0, &bytes, &[])), "save_backup_ram_invalid");
+            assert_eq!(
+                test_error_code(apply(0, &bytes, &[])),
+                "save_backup_ram_invalid"
+            );
         }
     }
 }

@@ -517,16 +517,10 @@ fn edit_checks(slot_base: usize) -> Vec<rules::Check> {
     }
     vec![
         capacity_check("a character's HP or PP exceeds its maximum".into(), meters),
-        rules::Check::new(
+        packed_list_check(
             "earthbound_item_gap",
             "item lists cannot have an empty position before an item",
-            move |bytes| {
-                lists.iter().all(|&(start, length)| {
-                    bytes[start..start + length]
-                        .windows(2)
-                        .all(|pair| pair[0] != 0 || pair[1] == 0)
-                })
-            },
+            lists,
         ),
         rules::Check::new(
             "earthbound_empty_name",
