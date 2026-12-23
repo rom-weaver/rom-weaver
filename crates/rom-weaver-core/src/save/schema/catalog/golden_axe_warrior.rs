@@ -4,7 +4,7 @@ use super::*;
 // Field offsets, names, and font codes come from Game Tools Collection (MIT):
 // https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/golden-axe-warrior/saveEditor
 // spamkenny02-commits/goldenaxe has no license, so only its facts are used.
-// It copies each 592-byte slot without a checksum, and gives the limits and rules.
+// That project copies 592 bytes per slot without a checksum. It gives the limits and rules.
 // https://github.com/spamkenny02-commits/goldenaxe/tree/d8cbef3c9e8ac634e2d2f36e2c6cd5652c4ba5ef
 
 // Genesis Plus GX and Kega Fusion drop the last byte of 8 KiB SRAM.
@@ -258,19 +258,15 @@ fn name_check(index: usize) -> Check {
 // Slot checks skip empty slots, so this store refuses to empty a used one.
 fn keep_name(index: usize) -> rules::Store {
     let base = slot_base(index);
-    rules::Store {
-        when: None,
-        destination: scalar(base),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            if is_used(original, base) && !is_used(bytes, base) {
-                return Err(validation(
-                    "golden_axe_warrior_name",
-                    "a used Golden Axe Warrior slot needs a name",
-                ));
-            }
-            Ok(bytes[base].into())
-        }),
-    }
+    byte_store_from_original(base, None, move |original, bytes| {
+        if is_used(original, base) && !is_used(bytes, base) {
+            return Err(validation(
+                "golden_axe_warrior_name",
+                "a used Golden Axe Warrior slot needs a name",
+            ));
+        }
+        Ok(bytes[base].into())
+    })
 }
 
 fn slot_checks(index: usize) -> [Check; 3] {

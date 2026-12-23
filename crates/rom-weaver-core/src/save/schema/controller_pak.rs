@@ -177,7 +177,7 @@ pub(super) mod test_support {
         pak[0x3c..0x40].copy_from_slice(&checksum.to_be_bytes());
     }
 
-    /// A pak with one one-page note for `serial` in each of `pages`, holding `data`, and another
+    /// A pak with a one-page `serial` note in each of `pages`, holding `data`. It also has another
     /// game's note.
     pub(in crate::save) fn game_pak(serial: &str, pages: &[usize], data: &[u8]) -> Vec<u8> {
         let mut notes: Vec<(&str, &[usize])> = vec![("OTHR", &[60, 61])];

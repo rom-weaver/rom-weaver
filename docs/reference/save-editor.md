@@ -253,7 +253,7 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Golden Axe Warrior | 1 | Yes |
 | Phantasy Star | 10 | No |
 
-A Phantasy Star save does not record its region. Choose the profile that matches your cartridge. With the wrong region, the save name shows other characters or the save does not open.
+A Phantasy Star save does not record its region. With the other region's profile, the save name shows other characters or the save does not open.
 
 ### Sega Genesis
 
@@ -460,9 +460,11 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 The application includes every supported game definition in its default registry. The catalog contains 1768 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1746 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
-The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, or PS1 card block:
+The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, or PS1 card block:
 
-- Nintendo 64: Blast Corps (Controller Pak), Castlevania, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
+- Game Boy Color: Stranded Kids.
+- Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
+- Sega Master System: Golden Axe Warrior.
 - Sega Saturn: Shining Force III and Shining the Holy Ark.
 - PlayStation: Tekken 2 and Tekken 3.
 

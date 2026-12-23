@@ -799,7 +799,7 @@ impl OccupiedSlot {
     }
 }
 
-// Refuses an edit that leaves an empty (zero) byte before a filled one in a `(start, length)` list.
+// Refuses an edit that leaves a zero byte before a filled one. Lists are `(start, length)`.
 fn packed_list_check(code: &str, message: &str, lists: Vec<(usize, usize)>) -> rules::Check {
     rules::Check::new(code, message, move |bytes| {
         lists.iter().all(|&(start, length)| {
@@ -810,13 +810,20 @@ fn packed_list_check(code: &str, message: &str, lists: Vec<(usize, usize)>) -> r
     })
 }
 
-// Makes `field` a text field of `length` bytes that shows and accepts up to `max_chars` characters.
+// Makes `field` a text field of `length` bytes and up to `max_chars` characters.
 fn name_text(field: FieldDefinition, length: u8, max_chars: u8, codec: &str) -> FieldDefinition {
     field.length(length).text_codec(codec).presentation(
         field::Presentation::new(0, 0)
             .text_length(max_chars)
             .encoding(Some(codec)),
     )
+}
+
+// Expands `(first code, characters)` runs whose characters have consecutive codes.
+fn glyph_runs(runs: &[(u32, &'static str)]) -> Vec<(char, u32)> {
+    runs.iter()
+        .flat_map(|&(first, run)| run.chars().zip(first..))
+        .collect()
 }
 
 // Adds characters whose stored code is not their ASCII code.

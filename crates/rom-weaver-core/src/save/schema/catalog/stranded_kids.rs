@@ -1,4 +1,4 @@
-use super::super::rules::{Check, Condition, ReadValue, Scalar, Store};
+use super::super::rules::{Check, Condition, Store};
 use super::*;
 
 const SAVE_SIZE: usize = 0x8000;
@@ -19,7 +19,7 @@ const DAY: usize = 0x309;
 const SACK_COUNT: usize = 0x30b;
 const SACK: usize = 0xc1;
 const SACK_CAPACITY: usize = 12;
-// Item codes of the equipped tool and the worn cap, as the item menu holds them.
+// Item codes of the equipped tool and worn cap, as the item menu holds them.
 const EQUIPPED_ITEM: usize = 0xbe;
 const WORN_CAP: usize = 0x307;
 const LIFE: usize = 0x348;
@@ -220,13 +220,9 @@ const AREAS: [&str; 15] = [
     "Scorching Desert",
 ];
 
-fn name_codec(runs: &[(u32, &str)]) -> TextCodec {
-    let glyphs: Vec<_> = runs
-        .iter()
-        .flat_map(|&(first, run)| run.chars().zip(first..))
-        .collect();
+fn name_codec(runs: &[(u32, &'static str)]) -> TextCodec {
     let codec = ascii_name_codec("", usize::from(NAME_LENGTH), 0, true, "name");
-    let mut codec = with_glyphs(codec, &glyphs);
+    let mut codec = with_glyphs(codec, &glyph_runs(runs));
     codec.decode_invalid = text::DecodeInvalid::Replacement {
         character: char::REPLACEMENT_CHARACTER,
     };
@@ -271,23 +267,15 @@ fn sack_field(base: usize, index: usize) -> FieldDefinition {
 
 // Refuses an edit that empties the player name. A name that is already empty does not block other edits.
 fn keep_player_name(offset: usize) -> Store {
-    Store {
-        when: None,
-        destination: Scalar {
-            offset,
-            storage: Storage::U8,
-            mask: None,
-        },
-        value: ReadValue::with_original(move |original, bytes| {
-            if bytes[offset] == 0 && original[offset] != 0 {
-                return Err(validation(
-                    "save_name_empty",
-                    "the player name cannot be empty",
-                ));
-            }
-            Ok(i64::from(bytes[offset]))
-        }),
-    }
+    byte_store_from_original(offset, None, move |original, bytes| {
+        if bytes[offset] == 0 && original[offset] != 0 {
+            return Err(validation(
+                "save_name_empty",
+                "the player name cannot be empty",
+            ));
+        }
+        Ok(i64::from(bytes[offset]))
+    })
 }
 
 fn slot_fields(base: usize, slot: usize, codec: &str) -> Vec<FieldDefinition> {
@@ -365,7 +353,6 @@ fn slot_game(release: &Release, slot: usize) -> GameDefinition {
 }
 
 // Layout, glyphs, items and checksum (MIT): https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/stranded-kids/saveEditor
-// Checksums and offsets were confirmed against that project's USA, Europe and Japan sample saves.
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let games = RELEASES
         .iter()

@@ -99,6 +99,8 @@ These profiles require a game-made template. These games are recognized without 
 
 - Blast Corps (Controller Pak)
 - Castlevania (Nintendo 64)
+- Gex 64: Enter the Gecko
+- Golden Axe Warrior
 - Holy Magic Century
 - Majora's Mask
 - Micro Machines 64 Turbo
@@ -106,6 +108,7 @@ These profiles require a game-made template. These games are recognized without 
 - Rayman 2
 - Shining Force III
 - Shining the Holy Ark
+- Stranded Kids
 - Tekken 2
 - Tekken 3
 

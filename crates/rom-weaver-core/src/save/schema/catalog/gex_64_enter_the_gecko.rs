@@ -1,12 +1,10 @@
 use super::rules::Check;
 use super::*;
 
-// The note serials, letter alphabet, flag bits, lives range, and popcount key MUST follow this MIT-licensed source.
+// Serials, alphabet, flag bits, lives range, and key MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/gex-64-enter-the-gecko/saveEditor
 // Each note stores the game's password as 18 letter indexes of 5 bits each.
 // The key is the first 8 of those 90 bits. The other 82 are XORed with it.
-// The key counts the set bits of the plain data and is the only checksum.
-// Remote totals are not stored.
 const SLOTS: usize = 16;
 const NOTE_SIZE: usize = 0x100;
 const SAVE_SIZE: usize = SLOTS * NOTE_SIZE;
@@ -18,7 +16,7 @@ const PASSWORD_BYTES: usize = 12;
 const PADDING_BITS: usize = PASSWORD_BYTES * 8 - LETTERS * LETTER_BITS;
 /// Bits of a letter byte above the letter itself, all zero in a valid note.
 const HIGH_BITS: usize = 8 - LETTER_BITS;
-/// The bytes after the password, which hold the high bits that the low bits of the last byte cannot.
+/// The bytes after the password. They hold the high bits that the padding bits cannot.
 const HIGH_TAIL: std::ops::Range<usize> = PASSWORD_BYTES..LETTERS;
 const WIDE_BYTES: usize = size_of::<u128>();
 const LAST_BYTE: usize = PASSWORD_BYTES - 1;
@@ -101,7 +99,7 @@ fn xor_with_key(password: &mut [u8]) {
 }
 
 /// Replaces a note's letters with the password bytes, key first. Bits above each letter move after
-/// the data, so any note survives [`encode_note`] and a bad letter fails [`key_check`].
+/// the data. Any note survives [`encode_note`], and a bad letter fails [`key_check`].
 fn decode_note(note: &mut [u8]) {
     let (mut bits, mut high) = (0u128, 0u128);
     for letter in &note[..LETTERS] {
@@ -141,7 +139,7 @@ fn encode(bytes: &mut [u8]) {
     bytes.chunks_exact_mut(NOTE_SIZE).for_each(encode_note);
 }
 
-/// The key of a decoded note.
+/// The number of set bits in the plain data. It is the only checksum.
 fn key(note: &[u8]) -> u8 {
     let data: u32 = note[1..LAST_BYTE]
         .iter()

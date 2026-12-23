@@ -290,9 +290,9 @@ fn name_store(name: usize) -> rules::Store {
     byte_store_from_original(name, None, move |original, bytes| {
         let blank = bytes[tiles.clone()].iter().all(|&tile| tile == BLANK_TILE);
         if blank && bytes[tiles.clone()] != original[tiles.clone()] {
-            return Err(RomWeaverError::ValidationCode(
-                ValidationCodeError::new("phantasy_star_blank_name")
-                    .with_message("the save name cannot be blank"),
+            return Err(validation(
+                "phantasy_star_blank_name",
+                "the save name cannot be blank",
             ));
         }
         Ok(i64::from(bytes[name]))
@@ -313,7 +313,10 @@ fn game(release: Release, slot: usize) -> GameDefinition {
                 && bytes[name + NAME_FRAME..name + NAME_FRAME + frame.len()] == frame
         },
     );
-    let codes: Vec<u32> = name_glyphs(release).map(|(_, code)| code).collect();
+    let codes: Vec<u32> = glyph_runs(release.glyphs)
+        .into_iter()
+        .map(|(_, code)| code)
+        .collect();
     let font = Check::new(
         "phantasy_star_region",
         "the save name does not fit this release's font; choose the other release",
@@ -382,19 +385,12 @@ fn game(release: Release, slot: usize) -> GameDefinition {
     }
 }
 
-fn name_glyphs(release: Release) -> impl Iterator<Item = (char, u32)> {
-    release
-        .glyphs
-        .iter()
-        .flat_map(|&(first, run)| run.chars().zip(first..))
-}
-
 fn name_codec(release: Release) -> text::TextCodec {
     let mut codec = ascii_name_codec("", NAME_LENGTH.into(), 0xc0c0, false, "save name");
     codec.unit = text::TextUnit::U16Be;
     codec.mapping = text::TextMapping::Table {
         ranges: Vec::new(),
-        glyphs: name_glyphs(release).collect(),
+        glyphs: glyph_runs(release.glyphs).into_iter().collect(),
         aliases: BTreeMap::new(),
     };
     codec.trim_fill = true;
@@ -759,7 +755,7 @@ mod tests {
     fn refuses_only_edits_that_put_hp_or_mp_over_the_maximum() {
         let id = "phantasy-star-slot-1";
         let other = [("general.mesetas", number(9))];
-        // Alis has more HP and MP than her maximum of 20 and 8, alive and then dead.
+        // Alis exceeds her maximum HP and MP (20 and 8), alive and then dead.
         for alive in [1, 0] {
             let mut bytes = image(SAVE_SIZE);
             bytes[0x500..0x503].copy_from_slice(&[alive, 30, 12]);
