@@ -457,6 +457,7 @@ pub(in crate::save) mod ps1_silent_hill;
 pub(in crate::save) mod ps1_single_block;
 pub(in crate::save) mod ps1_tekken_obfuscated;
 pub(in crate::save) mod ps1_yugioh_forbidden_memories;
+pub(in crate::save) mod ps1_tony_hawks_pro_skater_2;
 pub(in crate::save) mod ps2_007_agent_under_fire;
 mod ps2_checksum;
 pub(in crate::save) mod ps2_dead_or_alive_2;
@@ -614,6 +615,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(gran_turismo::schemas());
             games.extend(tomb_raider_ii_starring_lara_croft::schemas());
             games.extend(tony_hawk_s_skateboarding::schemas());
+            games.extend(ps1_tony_hawks_pro_skater_2::schemas());
             games.extend(mystical_ninja_2_starring_goemon::schemas());
             games.extend(mystical_ninja_2_starring_goemon::controller_pak_schemas());
             games.extend(goldeneye_007::schemas());
