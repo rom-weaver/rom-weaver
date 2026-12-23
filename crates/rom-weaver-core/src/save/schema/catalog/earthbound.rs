@@ -70,28 +70,7 @@ const NAME_SYMBOLS: &str = " !$%'()*+,-./0123456789:;=?@\
 
 // Item names by ID, from
 // https://github.com/clickysteve/Oh-Mother-Earthbound-Save-File-Editor/blob/6087a2fb4a5cc16df1892b257ab947ba55fc3c1e/eb_save_gui.py
-//
-// MIT License
-//
-// Copyright (c) 2026 Steve Blythe
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in all
-// copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-// SOFTWARE.
+// (MIT, see LICENSE-OH-MOTHER-EARTHBOUND).
 const ITEM_NAMES: [&str; 254] = [
     "(empty)",
     "Franklin Badge",
@@ -536,17 +515,9 @@ fn edit_checks(slot_base: usize) -> Vec<rules::Check> {
             meters.push((word(base + current), word(base + maximum)));
         }
     }
-    let check = |code: &str, message: &str, assert: Condition| rules::Check {
-        when: None,
-        assert,
-        code: code.into(),
-        message: message.into(),
-        section_id: None,
-        warning: None,
-    };
     vec![
         capacity_check("a character's HP or PP exceeds its maximum".into(), meters),
-        check(
+        rules::Check::new(
             "earthbound_item_gap",
             "item lists cannot have an empty position before an item",
             Condition::new(move |bytes| {
@@ -557,7 +528,7 @@ fn edit_checks(slot_base: usize) -> Vec<rules::Check> {
                 }))
             }),
         ),
-        check(
+        rules::Check::new(
             "earthbound_empty_name",
             "names cannot be empty",
             Condition::new(move |bytes| Ok(names.iter().all(|&start| bytes[start] != 0))),
@@ -760,12 +731,6 @@ mod tests {
         }
     }
 
-    fn changed(before: &[u8], after: &[u8]) -> Vec<usize> {
-        (0..before.len())
-            .filter(|&offset| before[offset] != after[offset])
-            .collect()
-    }
-
     fn word_at(bytes: &[u8], offset: usize) -> u16 {
         u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
     }
@@ -842,7 +807,7 @@ mod tests {
             ]
         });
         assert!(
-            changed(&bytes, &edited)
+            changed_offsets(&bytes, &edited)
                 .iter()
                 .all(|offset| allowed.iter().flatten().any(|range| range.contains(offset)))
         );
