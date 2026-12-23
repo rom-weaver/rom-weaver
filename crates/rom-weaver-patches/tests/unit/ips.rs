@@ -20,8 +20,8 @@ use super::{
     parse_ips_bytes, parse_ips_bytes_with_validation, parse_ips_file, probe_ips_records,
     read_u24 as decode_u24, read_u32 as decode_u32, records_overlap, repeated_prefix_len,
     truncate_size_required, validate_ips_create_flips_limits, warn_if_records_exceed_truncate_size,
-    write_diff_run_records, write_ips_runs_to_output, write_literal_record, write_offset,
-    write_optimized_record_window, write_rle_record,
+    write_ips_runs_to_output, write_literal_record, write_offset, write_optimized_record_window,
+    write_rle_record,
 };
 use crate::{
     EBP, IPS, IPS32,
@@ -2496,58 +2496,6 @@ fn optimized_windows_never_end_a_record_before_more_data_on_the_eof_marker_offse
     );
 }
 
-fn unrepeated_bytes(len: usize) -> Vec<u8> {
-    (0..len).map(|index| (index % 251) as u8 + 1).collect()
-}
-
-#[test]
-fn diff_runs_split_at_the_record_limit_and_avoid_the_eof_marker_offset() {
-    let write = |offset: u64, bytes: Vec<u8>| {
-        finishes_within_deadline(move || {
-            let mut body = Vec::new();
-            let mut created = IpsCreateResult::default();
-            let run = IpsDiffRun { offset, bytes };
-            write_diff_run_records(&mut body, &run, &mut created, IpsFlavor::Ips).expect("run");
-            (body, created.record_count)
-        })
-    };
-    let body_of = |records: Vec<TestIpsRecord>| {
-        let patch = build_ips_patch(records, None);
-        patch[IPS_MAGIC.len()..patch.len() - IPS_EOF.len()].to_vec()
-    };
-
-    let start = EOF_OFFSET - MAX_IPS_RECORD_LEN as u32;
-    let data = unrepeated_bytes(MAX_IPS_RECORD_LEN + 5);
-    let (body, records) = write(u64::from(start), data.clone());
-    assert_eq!(records, 2);
-    assert_eq!(
-        body,
-        body_of(vec![
-            literal(start, &data[..MAX_IPS_RECORD_LEN - 1]),
-            literal(EOF_OFFSET - 1, &data[MAX_IPS_RECORD_LEN - 1..]),
-        ])
-    );
-
-    let exact = unrepeated_bytes(MAX_IPS_RECORD_LEN);
-    let (body, records) = write(u64::from(start), exact.clone());
-    assert_eq!(records, 1);
-    assert_eq!(body, body_of(vec![literal(start, &exact)]));
-
-    let long = unrepeated_bytes(MAX_IPS_RECORD_LEN + 17);
-    let (body, records) = write(0x1000, long.clone());
-    assert_eq!(records, 2);
-    assert_eq!(
-        body,
-        body_of(vec![
-            literal(0x1000, &long[..MAX_IPS_RECORD_LEN]),
-            literal(
-                0x1000 + MAX_IPS_RECORD_LEN as u32,
-                &long[MAX_IPS_RECORD_LEN..]
-            ),
-        ])
-    );
-}
-
 #[test]
 fn rle_split_search_applies_the_edge_and_middle_thresholds_exactly() {
     finishes_within_deadline(|| {
@@ -2713,7 +2661,7 @@ fn create_output_is_identical_at_every_thread_count() {
 
         let create_with_threads = |threads: usize| {
             let patch_path = temp.child(&format!("{format}-{threads}.patch"));
-            handler
+            let report = handler
                 .create(
                     &PatchCreateRequest {
                         original: original_path.clone(),
@@ -2724,14 +2672,19 @@ fn create_output_is_identical_at_every_thread_count() {
                     &test_context_with_threads(&temp, threads),
                 )
                 .expect("create");
-            fs::read(patch_path).expect("patch")
+            (fs::read(patch_path).expect("patch"), report.label)
         };
 
-        let single_thread = create_with_threads(1);
+        let (single_thread, single_label) = create_with_threads(1);
         for threads in [2, 3, 8] {
+            let (patch, label) = create_with_threads(threads);
             assert!(
-                create_with_threads(threads) == single_thread,
+                patch == single_thread,
                 "{format} create output differs between 1 and {threads} threads"
+            );
+            assert_eq!(
+                label, single_label,
+                "{format} record count differs between 1 and {threads} threads"
             );
         }
     }

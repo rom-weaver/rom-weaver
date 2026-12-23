@@ -8,7 +8,8 @@ use std::{
 };
 
 use rom_weaver_core::{
-    ChunkPlanner, FileChunk, FormatDescriptor, OperationContext, OperationFamily, OperationReport,
+    BlockCacheReader, ChunkPlanner, DEFAULT_BLOCK_CACHE_MAX_BLOCKS, DEFAULT_BLOCK_CACHE_SIZE_BYTES,
+    FileChunk, FormatDescriptor, OperationContext, OperationFamily, OperationReport,
     PatchApplyRequest, PatchCapabilities, PatchChecksumValidation, PatchCreateRequest,
     PatchHandler, PatchValidateRequest, ProbeConfidence, Result, RomWeaverError, SharedThreadPool,
     ThreadCapability, format_human_bytes,
@@ -1127,8 +1128,11 @@ fn write_ips_runs_to_output(
     let mut replay = RunReplay {
         output,
         flavor,
-        modified: BufReader::new(File::open(sources.modified_path)?),
-        modified_pos: 0,
+        modified: BlockCacheReader::open(
+            sources.modified_path,
+            DEFAULT_BLOCK_CACHE_SIZE_BYTES,
+            DEFAULT_BLOCK_CACHE_MAX_BLOCKS,
+        )?,
         pending: None,
         created: IpsCreateResult::default(),
     };
@@ -1159,8 +1163,7 @@ fn write_ips_runs_to_output(
 struct RunReplay<'a, W: Write> {
     output: &'a mut W,
     flavor: IpsFlavor,
-    modified: BufReader<File>,
-    modified_pos: u64,
+    modified: BlockCacheReader,
     pending: Option<PendingDiff>,
     created: IpsCreateResult,
 }
@@ -1179,12 +1182,7 @@ impl<W: Write> RunReplay<'_, W> {
         }
         let gap_len = (next_offset - run_end).min(UNCHANGED_GAP_COALESCE_LIMIT as u64 + 1);
         let mut gap = vec![0u8; gap_len as usize];
-        read_modified_at(
-            &mut self.modified,
-            &mut self.modified_pos,
-            run_end,
-            &mut gap,
-        )?;
+        self.modified.read_exact_at(run_end, &mut gap)?;
         for byte in gap {
             push_unchanged_byte(
                 &mut self.pending,
@@ -1201,12 +1199,7 @@ impl<W: Write> RunReplay<'_, W> {
         let mut previous_byte = None;
         if run.offset == self.flavor.reserved_eof_offset() {
             let mut byte = [0u8; 1];
-            read_modified_at(
-                &mut self.modified,
-                &mut self.modified_pos,
-                run.offset - 1,
-                &mut byte,
-            )?;
+            self.modified.read_exact_at(run.offset - 1, &mut byte)?;
             previous_byte = Some(byte[0]);
         }
         let run_end = run.end()?;
@@ -1224,24 +1217,6 @@ impl<W: Write> RunReplay<'_, W> {
         }
         Ok(())
     }
-}
-
-/// Fills `buffer` from `offset`, moving the reader forward through its buffer where possible.
-fn read_modified_at(
-    modified: &mut BufReader<File>,
-    position: &mut u64,
-    offset: u64,
-    buffer: &mut [u8],
-) -> Result<()> {
-    let delta = i64::try_from(offset)
-        .ok()
-        .zip(i64::try_from(*position).ok())
-        .map(|(target, current)| target - current)
-        .ok_or_else(|| RomWeaverError::Validation("IPS modified offset overflowed".into()))?;
-    modified.seek_relative(delta)?;
-    modified.read_exact(buffer)?;
-    *position = offset + buffer.len() as u64;
-    Ok(())
 }
 
 fn collect_ips_diff_runs_for_chunk(
@@ -1309,36 +1284,6 @@ fn collect_ips_diff_runs_from_bytes(
     }
 
     Ok(runs)
-}
-
-fn write_diff_run_records(
-    output: &mut impl Write,
-    run: &IpsDiffRun,
-    created: &mut IpsCreateResult,
-    flavor: IpsFlavor,
-) -> Result<()> {
-    let mut cursor = 0usize;
-    while cursor < run.bytes.len() {
-        let segment_offset = checked_add(run.offset, cursor as u64, "IPS diff segment offset")?;
-        let remaining_len = run.bytes.len() - cursor;
-        let desired_len = remaining_len.min(MAX_IPS_RECORD_LEN);
-        let window_len = adjust_record_len_for_reserved_offset(
-            segment_offset,
-            desired_len,
-            remaining_len,
-            remaining_len > desired_len,
-            flavor,
-        )?;
-        write_optimized_record_window(
-            output,
-            segment_offset,
-            &run.bytes[cursor..cursor + window_len],
-            created,
-            flavor,
-        )?;
-        cursor += window_len;
-    }
-    Ok(())
 }
 
 fn write_optimized_record_window(
@@ -1571,15 +1516,7 @@ fn write_pending_diff(
         return Ok(());
     }
 
-    write_diff_run_records(
-        output,
-        &IpsDiffRun {
-            offset: diff.start_offset,
-            bytes: diff.bytes,
-        },
-        created,
-        flavor,
-    )
+    write_optimized_record_window(output, diff.start_offset, &diff.bytes, created, flavor)
 }
 
 fn write_literal_record(
