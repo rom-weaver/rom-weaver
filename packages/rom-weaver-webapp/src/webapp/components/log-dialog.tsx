@@ -912,10 +912,11 @@ const useSwipeToClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: ()
       const velocity = event.timeStamp - current.lastTime > SWIPE_HOLD_MS ? 0 : current.velocity;
       const closing = dx > 0 && (velocity > 0.25 || (velocity > -0.25 && dx > frame.clientWidth / 4));
       logger.trace("console swipe released", { closing, dx, velocity });
+      // The page must return to its place even when a discard prompt holds back the close.
       release();
       if (!closing) return;
-      // The console unmounts before the browser turns a short flick into a tap, which would land on
-      // the page underneath. The detached frame still gets the touchend, and cancelling it stops the tap.
+      // The console unmounts before the browser turns a short flick into a tap. That tap would land
+      // on the page underneath. The detached frame still gets the touchend; cancelling it stops the tap.
       if (event.pointerType !== "mouse")
         frame.addEventListener("touchend", (end) => end.preventDefault(), { once: true });
       onClose();

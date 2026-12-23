@@ -287,7 +287,7 @@ test("a touch swipe that closes the page cancels the tap on the page underneath"
   // Synthetic pointers cannot be captured.
   document.querySelector(".dlg-frame").setPointerCapture = () => undefined;
   send("pointerdown", 8);
-  // Past a quarter of the width, so the distance closes the page whatever the speed.
+  // Past a quarter of the width closes the page unless the finger moves back fast.
   send("pointermove", 120);
   send("pointerup", 120);
   await expect.element(settings()).not.toBeInTheDocument();
