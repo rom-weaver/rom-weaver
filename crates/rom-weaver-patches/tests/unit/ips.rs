@@ -665,50 +665,52 @@ fn create_round_trips_and_encodes_truncation_when_shrinking() {
 
 #[test]
 fn create_grows_with_explicit_zero_record_not_truncate_only() {
-    let temp = TestDir::new();
-    let original_path = temp.child("input.bin");
-    let patch_path = temp.child("update.ips");
-    let output_path = temp.child("output.bin");
-    let modified_path = temp.child("modified.bin");
-    fs::write(&original_path, []).expect("fixture");
-    fs::write(&modified_path, [0u8; 32]).expect("fixture");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("input.bin");
+        let patch_path = temp.child("update.ips");
+        let output_path = temp.child("output.bin");
+        let modified_path = temp.child("modified.bin");
+        fs::write(&original_path, []).expect("fixture");
+        fs::write(&modified_path, [0u8; 32]).expect("fixture");
 
-    let handler = IpsPatchHandler::new(&IPS);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path.clone(),
-                modified: modified_path,
-                output: patch_path.clone(),
-                format: "IPS".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create");
+        let handler = IpsPatchHandler::new(&IPS);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path.clone(),
+                    modified: modified_path,
+                    output: patch_path.clone(),
+                    format: "IPS".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create");
 
-    let patch =
-        parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
-    assert_eq!(patch.truncate_size, None);
-    assert_eq!(patch.records.len(), 1);
-    assert_eq!(patch.records[0].offset, 0);
-    assert_eq!(patch.records[0].len, 32);
-    match &patch.records[0].data {
-        IpsRecordData::Rle { byte } => assert_eq!(*byte, 0),
-        other => panic!("expected RLE record, got {other:?}"),
-    }
+        let patch =
+            parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
+        assert_eq!(patch.truncate_size, None);
+        assert_eq!(patch.records.len(), 1);
+        assert_eq!(patch.records[0].offset, 0);
+        assert_eq!(patch.records[0].len, 32);
+        match &patch.records[0].data {
+            IpsRecordData::Rle { byte } => assert_eq!(*byte, 0),
+            other => panic!("expected RLE record, got {other:?}"),
+        }
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: original_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("apply");
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: original_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("apply");
 
-    assert_eq!(fs::read(&output_path).expect("output"), vec![0u8; 32]);
+        assert_eq!(fs::read(&output_path).expect("output"), vec![0u8; 32]);
+    });
 }
 
 #[test]
@@ -747,35 +749,37 @@ fn create_uses_rle_records_for_repeated_runs() {
 
 #[test]
 fn create_coalesces_short_unchanged_gaps_into_literal_record() {
-    let temp = TestDir::new();
-    let original_path = temp.child("input.bin");
-    let patch_path = temp.child("update.ips");
-    let modified_path = temp.child("modified.bin");
-    fs::write(&original_path, b"abcdefghij").expect("fixture");
-    fs::write(&modified_path, b"ZbcdYfghij").expect("fixture");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("input.bin");
+        let patch_path = temp.child("update.ips");
+        let modified_path = temp.child("modified.bin");
+        fs::write(&original_path, b"abcdefghij").expect("fixture");
+        fs::write(&modified_path, b"ZbcdYfghij").expect("fixture");
 
-    let handler = IpsPatchHandler::new(&IPS);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path,
-                modified: modified_path,
-                output: patch_path.clone(),
-                format: "IPS".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create");
+        let handler = IpsPatchHandler::new(&IPS);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path,
+                    modified: modified_path,
+                    output: patch_path.clone(),
+                    format: "IPS".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create");
 
-    let patch =
-        parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
-    assert_eq!(patch.records.len(), 1);
-    assert_eq!(patch.records[0].offset, 0);
-    assert_eq!(patch.records[0].len, 5);
-    match &patch.records[0].data {
-        IpsRecordData::Literal(data) => assert_eq!(data, b"ZbcdY"),
-        other => panic!("expected literal record, got {other:?}"),
-    }
+        let patch =
+            parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
+        assert_eq!(patch.records.len(), 1);
+        assert_eq!(patch.records[0].offset, 0);
+        assert_eq!(patch.records[0].len, 5);
+        match &patch.records[0].data {
+            IpsRecordData::Literal(data) => assert_eq!(data, b"ZbcdY"),
+            other => panic!("expected literal record, got {other:?}"),
+        }
+    });
 }
 
 #[test]
@@ -854,116 +858,124 @@ fn create_splits_rle_worthy_suffix_from_mixed_literal() {
 
 #[test]
 fn create_avoids_classic_ips_eof_marker_offset_in_streaming_path() {
-    assert_create_avoids_classic_ips_eof_marker_offset(1);
+    finishes_within_deadline(|| {
+        assert_create_avoids_classic_ips_eof_marker_offset(1);
+    });
 }
 
 #[test]
 fn create_avoids_classic_ips_eof_marker_offset_in_parallel_path() {
-    assert_create_avoids_classic_ips_eof_marker_offset(8);
+    finishes_within_deadline(|| {
+        assert_create_avoids_classic_ips_eof_marker_offset(8);
+    });
 }
 
 #[test]
 fn create_uses_parallel_threads_for_large_input() {
-    let temp = TestDir::new();
-    let original_path = temp.child("input.bin");
-    let modified_path = temp.child("modified.bin");
-    let patch_path = temp.child("update.ips");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("input.bin");
+        let modified_path = temp.child("modified.bin");
+        let patch_path = temp.child("update.ips");
+        let output_path = temp.child("output.bin");
 
-    let len = CREATE_SCAN_CHUNK_BYTES + 128;
-    let original = vec![0u8; len];
-    let mut modified = original.clone();
-    modified[CREATE_SCAN_CHUNK_BYTES - 8..CREATE_SCAN_CHUNK_BYTES + 24].fill(b'X');
-    fs::write(&original_path, &original).expect("fixture");
-    fs::write(&modified_path, &modified).expect("fixture");
+        let len = CREATE_SCAN_CHUNK_BYTES + 128;
+        let original = vec![0u8; len];
+        let mut modified = original.clone();
+        modified[CREATE_SCAN_CHUNK_BYTES - 8..CREATE_SCAN_CHUNK_BYTES + 24].fill(b'X');
+        fs::write(&original_path, &original).expect("fixture");
+        fs::write(&modified_path, &modified).expect("fixture");
 
-    let handler = IpsPatchHandler::new(&IPS);
-    let report = handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path.clone(),
-                modified: modified_path.clone(),
-                output: patch_path.clone(),
-                format: "IPS".into(),
-            },
-            &test_context_with_threads(&temp, 8),
-        )
-        .expect("create");
-    let execution = report.thread_execution.expect("thread execution");
-    assert_eq!(execution.requested_threads, 8);
-    assert_eq!(execution.effective_threads, 2);
-    assert!(execution.used_parallelism);
+        let handler = IpsPatchHandler::new(&IPS);
+        let report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path.clone(),
+                    modified: modified_path.clone(),
+                    output: patch_path.clone(),
+                    format: "IPS".into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("create");
+        let execution = report.thread_execution.expect("thread execution");
+        assert_eq!(execution.requested_threads, 8);
+        assert_eq!(execution.effective_threads, 2);
+        assert!(execution.used_parallelism);
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: original_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 4),
-        )
-        .expect("apply");
-    assert_eq!(fs::read(&output_path).expect("output"), modified);
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: original_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("apply");
+        assert_eq!(fs::read(&output_path).expect("output"), modified);
+    });
 }
 
 #[test]
 fn create_is_deterministic_across_thread_budgets() {
-    let temp = TestDir::new();
-    let original_path = temp.child("input.bin");
-    let modified_path = temp.child("modified.bin");
-    let patch_single = temp.child("single.ips");
-    let patch_parallel = temp.child("parallel.ips");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("input.bin");
+        let modified_path = temp.child("modified.bin");
+        let patch_single = temp.child("single.ips");
+        let patch_parallel = temp.child("parallel.ips");
 
-    let len = CREATE_SCAN_CHUNK_BYTES + 128;
-    let original = vec![0u8; len];
-    let mut modified = original.clone();
-    modified[CREATE_SCAN_CHUNK_BYTES - 8..CREATE_SCAN_CHUNK_BYTES + 24].fill(b'X');
-    fs::write(&original_path, &original).expect("fixture");
-    fs::write(&modified_path, &modified).expect("fixture");
+        let len = CREATE_SCAN_CHUNK_BYTES + 128;
+        let original = vec![0u8; len];
+        let mut modified = original.clone();
+        modified[CREATE_SCAN_CHUNK_BYTES - 8..CREATE_SCAN_CHUNK_BYTES + 24].fill(b'X');
+        fs::write(&original_path, &original).expect("fixture");
+        fs::write(&modified_path, &modified).expect("fixture");
 
-    let handler = IpsPatchHandler::new(&IPS);
+        let handler = IpsPatchHandler::new(&IPS);
 
-    let single_report = handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path.clone(),
-                modified: modified_path.clone(),
-                output: patch_single.clone(),
-                format: "IPS".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("single create");
-    let parallel_report = handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path,
-                modified: modified_path,
-                output: patch_parallel.clone(),
-                format: "IPS".into(),
-            },
-            &test_context_with_threads(&temp, 8),
-        )
-        .expect("parallel create");
+        let single_report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path.clone(),
+                    modified: modified_path.clone(),
+                    output: patch_single.clone(),
+                    format: "IPS".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("single create");
+        let parallel_report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path,
+                    modified: modified_path,
+                    output: patch_parallel.clone(),
+                    format: "IPS".into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("parallel create");
 
-    assert!(
-        !single_report
-            .thread_execution
-            .expect("single execution")
-            .used_parallelism
-    );
-    assert!(
-        parallel_report
-            .thread_execution
-            .expect("parallel execution")
-            .used_parallelism
-    );
+        assert!(
+            !single_report
+                .thread_execution
+                .expect("single execution")
+                .used_parallelism
+        );
+        assert!(
+            parallel_report
+                .thread_execution
+                .expect("parallel execution")
+                .used_parallelism
+        );
 
-    assert_eq!(
-        fs::read(&patch_single).expect("single patch"),
-        fs::read(&patch_parallel).expect("parallel patch")
-    );
+        assert_eq!(
+            fs::read(&patch_single).expect("single patch"),
+            fs::read(&patch_parallel).expect("parallel patch")
+        );
+    });
 }
 
 #[test]
@@ -1070,33 +1082,35 @@ fn create_rejects_classic_ips_targets_larger_than_flips_limit() {
 
 #[test]
 fn create_can_ignore_classic_ips_flips_size_limit_when_records_remain_encodable() {
-    let temp = TestDir::new();
-    let original_path = temp.child("input.bin");
-    let modified_path = temp.child("modified.bin");
-    let patch_path = temp.child("update.ips");
-    let len = (0x00FF_FFFF_u64) + 2;
-    write_sparse_bytes(&original_path, len, 0, &[0]);
-    write_sparse_bytes(&modified_path, len, 0, &[0x5A]);
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("input.bin");
+        let modified_path = temp.child("modified.bin");
+        let patch_path = temp.child("update.ips");
+        let len = (0x00FF_FFFF_u64) + 2;
+        write_sparse_bytes(&original_path, len, 0, &[0]);
+        write_sparse_bytes(&modified_path, len, 0, &[0x5A]);
 
-    let handler = IpsPatchHandler::new(&IPS);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path,
-                modified: modified_path,
-                output: patch_path.clone(),
-                format: "IPS".into(),
-            },
-            &ignore_validation_context(&temp, 1),
-        )
-        .expect("ignored validation create");
+        let handler = IpsPatchHandler::new(&IPS);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path,
+                    modified: modified_path,
+                    output: patch_path.clone(),
+                    format: "IPS".into(),
+                },
+                &ignore_validation_context(&temp, 1),
+            )
+            .expect("ignored validation create");
 
-    let parsed =
-        parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
-    assert_eq!(parsed.records.len(), 1);
-    assert_eq!(parsed.records[0].offset, 0);
-    assert_eq!(parsed.records[0].len, 1);
-    assert_eq!(parsed.truncate_size, None);
+        let parsed =
+            parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
+        assert_eq!(parsed.records.len(), 1);
+        assert_eq!(parsed.records[0].offset, 0);
+        assert_eq!(parsed.records[0].len, 1);
+        assert_eq!(parsed.truncate_size, None);
+    });
 }
 
 #[test]

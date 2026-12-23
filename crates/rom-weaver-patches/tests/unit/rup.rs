@@ -274,66 +274,69 @@ fn selected_endpoint_apply_without_source_checks_cancels_before_output_creation(
 
 #[test]
 fn endpoint_resolution_uses_rup_n64_snes_and_unif_normalization() {
-    let temp = TestDir::new();
-    let handler = RupPatchHandler::new(&RUP);
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let handler = RupPatchHandler::new(&RUP);
 
-    let n64_source = vec![0x80, 0x37, 0x12, 0x40, 0xaa, 0x55];
-    let mut n64_target = n64_source.clone();
-    n64_target[5] ^= 0x33;
+        let n64_source = vec![0x80, 0x37, 0x12, 0x40, 0xaa, 0x55];
+        let mut n64_target = n64_source.clone();
+        n64_target[5] ^= 0x33;
 
-    let mut snes_interleaved = vec![0u8; 0x10000];
-    for (index, byte) in snes_interleaved.iter_mut().enumerate() {
-        *byte = ((index * 7) & 0xff) as u8;
-    }
-    snes_interleaved[0x7fd5] = 1;
-    snes_interleaved[0x7fdc..0x7fde].copy_from_slice(&0x1357u16.to_le_bytes());
-    snes_interleaved[0x7fde..0x7fe0].copy_from_slice(&0xeca8u16.to_le_bytes());
-    let snes_source = super::deinterleave_snes_payload(&snes_interleaved);
-    let mut snes_target = snes_source.clone();
-    snes_target[0x100] ^= 0x44;
+        let mut snes_interleaved = vec![0u8; 0x10000];
+        for (index, byte) in snes_interleaved.iter_mut().enumerate() {
+            *byte = ((index * 7) & 0xff) as u8;
+        }
+        snes_interleaved[0x7fd5] = 1;
+        snes_interleaved[0x7fdc..0x7fde].copy_from_slice(&0x1357u16.to_le_bytes());
+        snes_interleaved[0x7fde..0x7fe0].copy_from_slice(&0xeca8u16.to_le_bytes());
+        let snes_source = super::deinterleave_snes_payload(&snes_interleaved);
+        let mut snes_target = snes_source.clone();
+        snes_target[0x100] ^= 0x44;
 
-    let cases = [
-        (
-            "n64",
-            byte_swap_pairs(&n64_source),
-            n64_source,
-            n64_target,
-            4,
-        ),
-        ("snes", snes_interleaved, snes_source, snes_target, 3),
-        (
-            "unif",
-            unif_fixture(b"PRG1", b"CHR1"),
-            b"PRG1CHR1".to_vec(),
-            b"PRG2CHR2".to_vec(),
-            1,
-        ),
-    ];
+        let cases = [
+            (
+                "n64",
+                byte_swap_pairs(&n64_source),
+                n64_source,
+                n64_target,
+                4,
+            ),
+            ("snes", snes_interleaved, snes_source, snes_target, 3),
+            (
+                "unif",
+                unif_fixture(b"PRG1", b"CHR1"),
+                b"PRG1CHR1".to_vec(),
+                b"PRG2CHR2".to_vec(),
+                1,
+            ),
+        ];
 
-    for (name, input, source, target, rom_type) in cases {
-        let input_name = format!("{name}-input.bin");
-        let patch_name = format!("{name}.rup");
-        let input_path = temp.child(&input_name);
-        let patch_path = temp.child(&patch_name);
-        fs::write(&input_path, input).expect("input fixture");
-        fs::write(&patch_path, typed_rup_patch(&source, &target, rom_type)).expect("patch fixture");
+        for (name, input, source, target, rom_type) in cases {
+            let input_name = format!("{name}-input.bin");
+            let patch_name = format!("{name}.rup");
+            let input_path = temp.child(&input_name);
+            let patch_path = temp.child(&patch_name);
+            fs::write(&input_path, input).expect("input fixture");
+            fs::write(&patch_path, typed_rup_patch(&source, &target, rom_type))
+                .expect("patch fixture");
 
-        let selections = handler
-            .resolve_endpoint_selections(
-                &patch_path,
-                &input_path,
-                &test_context_with_threads(&temp, 1),
-            )
-            .unwrap_or_else(|error| panic!("{name} endpoint resolution failed: {error}"));
-        assert_eq!(
-            selections,
-            vec![PatchEndpointSelection {
-                variant: 0,
-                direction: PatchApplyDirection::Forward,
-            }],
-            "{name} normalization"
-        );
-    }
+            let selections = handler
+                .resolve_endpoint_selections(
+                    &patch_path,
+                    &input_path,
+                    &test_context_with_threads(&temp, 1),
+                )
+                .unwrap_or_else(|error| panic!("{name} endpoint resolution failed: {error}"));
+            assert_eq!(
+                selections,
+                vec![PatchEndpointSelection {
+                    variant: 0,
+                    direction: PatchApplyDirection::Forward,
+                }],
+                "{name} normalization"
+            );
+        }
+    });
 }
 
 #[test]
@@ -799,73 +802,79 @@ fn apply_normalizes_snes_interleaved_payload_to_native_output() {
 
 #[test]
 fn apply_normalizes_n64_byte_swapped_input_to_native_output() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source.v64");
-    let output_path = temp.child("output.z64");
-    let patch_path = temp.child("update.rup");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source.v64");
+        let output_path = temp.child("output.z64");
+        let patch_path = temp.child("update.rup");
 
-    let source_native = vec![0x80, 0x37, 0x12, 0x40, 0xAA, 0x55];
-    let mut target_native = source_native.clone();
-    target_native[5] = 0x66;
-    fs::write(&source_path, byte_swap_pairs(&source_native)).expect("source");
-    fs::write(
-        &patch_path,
-        typed_rup_patch(&source_native, &target_native, 4),
-    )
-    .expect("patch");
-
-    let handler = RupPatchHandler::new(&RUP);
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: source_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 2),
+        let source_native = vec![0x80, 0x37, 0x12, 0x40, 0xAA, 0x55];
+        let mut target_native = source_native.clone();
+        target_native[5] = 0x66;
+        fs::write(&source_path, byte_swap_pairs(&source_native)).expect("source");
+        fs::write(
+            &patch_path,
+            typed_rup_patch(&source_native, &target_native, 4),
         )
-        .expect("apply");
+        .expect("patch");
 
-    assert_eq!(fs::read(output_path).expect("output"), target_native);
+        let handler = RupPatchHandler::new(&RUP);
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: source_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 2),
+            )
+            .expect("apply");
+
+        assert_eq!(fs::read(output_path).expect("output"), target_native);
+    });
 }
 
 #[test]
 fn apply_normalizes_n64_little_endian_input_to_native_output() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source.n64");
-    let output_path = temp.child("output.z64");
-    let patch_path = temp.child("update.rup");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source.n64");
+        let output_path = temp.child("output.z64");
+        let patch_path = temp.child("update.rup");
 
-    let source_native = vec![0x80, 0x37, 0x12, 0x40, 0xAA, 0x55, 0x11, 0x22];
-    let mut target_native = source_native.clone();
-    target_native[6] = 0x66;
-    fs::write(&source_path, reverse_n64_words(&source_native)).expect("source");
-    fs::write(
-        &patch_path,
-        typed_rup_patch(&source_native, &target_native, 4),
-    )
-    .expect("patch");
-
-    let report = RupPatchHandler::new(&RUP)
-        .apply(
-            &PatchApplyRequest {
-                input: source_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 2),
+        let source_native = vec![0x80, 0x37, 0x12, 0x40, 0xAA, 0x55, 0x11, 0x22];
+        let mut target_native = source_native.clone();
+        target_native[6] = 0x66;
+        fs::write(&source_path, reverse_n64_words(&source_native)).expect("source");
+        fs::write(
+            &patch_path,
+            typed_rup_patch(&source_native, &target_native, 4),
         )
-        .expect("strict apply");
+        .expect("patch");
 
-    assert_eq!(fs::read(output_path).expect("output"), target_native);
-    assert_eq!(
-        report
-            .details
-            .as_ref()
-            .and_then(|details| { details.pointer("/patch/output_representation/n64_byte_order") })
-            .and_then(serde_json::Value::as_str),
-        Some("big-endian")
-    );
+        let report = RupPatchHandler::new(&RUP)
+            .apply(
+                &PatchApplyRequest {
+                    input: source_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 2),
+            )
+            .expect("strict apply");
+
+        assert_eq!(fs::read(output_path).expect("output"), target_native);
+        assert_eq!(
+            report
+                .details
+                .as_ref()
+                .and_then(|details| {
+                    details.pointer("/patch/output_representation/n64_byte_order")
+                })
+                .and_then(serde_json::Value::as_str),
+            Some("big-endian")
+        );
+    });
 }
 
 #[test]
@@ -1131,141 +1140,147 @@ fn apply_rejects_named_rup_entries_for_single_file_apply() {
 
 #[test]
 fn create_and_apply_round_trip_with_append_overflow() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source.bin");
-    let target_path = temp.child("target.bin");
-    let patch_path = temp.child("update.rup");
-    let output_path = temp.child("output.bin");
-    let reverse_path = temp.child("reverse.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source.bin");
+        let target_path = temp.child("target.bin");
+        let patch_path = temp.child("update.rup");
+        let output_path = temp.child("output.bin");
+        let reverse_path = temp.child("reverse.bin");
 
-    let source = b"abcabcabcabc";
-    let target = b"abcabcZZabcabcTAIL";
-    fs::write(&source_path, source).expect("source");
-    fs::write(&target_path, target).expect("target");
+        let source = b"abcabcabcabc";
+        let target = b"abcabcZZabcabcTAIL";
+        fs::write(&source_path, source).expect("source");
+        fs::write(&target_path, target).expect("target");
 
-    let handler = RupPatchHandler::new(&RUP);
-    let create_report = handler
-        .create(
-            &PatchCreateRequest {
-                original: source_path.clone(),
-                modified: target_path.clone(),
-                output: patch_path.clone(),
-                format: "RUP".into(),
-            },
-            &test_context_with_threads(&temp, 8),
-        )
-        .expect("create");
+        let handler = RupPatchHandler::new(&RUP);
+        let create_report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: source_path.clone(),
+                    modified: target_path.clone(),
+                    output: patch_path.clone(),
+                    format: "RUP".into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("create");
 
-    let execution = create_report.thread_execution.expect("thread execution");
-    assert_eq!(execution.requested_threads, 8);
-    assert_eq!(execution.effective_threads, 1);
-    assert!(!execution.used_parallelism);
+        let execution = create_report.thread_execution.expect("thread execution");
+        assert_eq!(execution.requested_threads, 8);
+        assert_eq!(execution.effective_threads, 1);
+        assert!(!execution.used_parallelism);
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: source_path,
-                patches: vec![patch_path.clone()],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 4),
-        )
-        .expect("apply");
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: source_path,
+                    patches: vec![patch_path.clone()],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("apply");
 
-    assert_eq!(fs::read(&output_path).expect("output"), target);
+        assert_eq!(fs::read(&output_path).expect("output"), target);
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: output_path,
-                patches: vec![patch_path],
-                output: reverse_path.clone(),
-            },
-            &test_context_with_threads(&temp, 4),
-        )
-        .expect("undo");
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: output_path,
+                    patches: vec![patch_path],
+                    output: reverse_path.clone(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("undo");
 
-    assert_eq!(fs::read(reverse_path).expect("reverse"), source);
+        assert_eq!(fs::read(reverse_path).expect("reverse"), source);
+    });
 }
 
 #[test]
 fn create_and_apply_round_trip_with_minify_overflow() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source.bin");
-    let target_path = temp.child("target.bin");
-    let patch_path = temp.child("update.rup");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source.bin");
+        let target_path = temp.child("target.bin");
+        let patch_path = temp.child("update.rup");
+        let output_path = temp.child("output.bin");
 
-    let source = b"long-source-with-tail";
-    let target = b"long-source";
-    fs::write(&source_path, source).expect("source");
-    fs::write(&target_path, target).expect("target");
+        let source = b"long-source-with-tail";
+        let target = b"long-source";
+        fs::write(&source_path, source).expect("source");
+        fs::write(&target_path, target).expect("target");
 
-    let handler = RupPatchHandler::new(&RUP);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: source_path.clone(),
-                modified: target_path.clone(),
-                output: patch_path.clone(),
-                format: "RUP".into(),
-            },
-            &test_context_with_threads(&temp, 2),
-        )
-        .expect("create");
+        let handler = RupPatchHandler::new(&RUP);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: source_path.clone(),
+                    modified: target_path.clone(),
+                    output: patch_path.clone(),
+                    format: "RUP".into(),
+                },
+                &test_context_with_threads(&temp, 2),
+            )
+            .expect("create");
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: source_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 2),
-        )
-        .expect("apply");
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: source_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 2),
+            )
+            .expect("apply");
 
-    assert_eq!(fs::read(output_path).expect("output"), target);
+        assert_eq!(fs::read(output_path).expect("output"), target);
+    });
 }
 
 #[test]
 fn apply_rejects_input_that_matches_neither_source_nor_target() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source.bin");
-    let target_path = temp.child("target.bin");
-    let patch_path = temp.child("update.rup");
-    let wrong_path = temp.child("wrong.bin");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source.bin");
+        let target_path = temp.child("target.bin");
+        let patch_path = temp.child("update.rup");
+        let wrong_path = temp.child("wrong.bin");
+        let output_path = temp.child("output.bin");
 
-    fs::write(&source_path, b"source bytes").expect("source");
-    fs::write(&target_path, b"target bytes").expect("target");
-    fs::write(&wrong_path, b"not matching md5").expect("wrong");
+        fs::write(&source_path, b"source bytes").expect("source");
+        fs::write(&target_path, b"target bytes").expect("target");
+        fs::write(&wrong_path, b"not matching md5").expect("wrong");
 
-    let handler = RupPatchHandler::new(&RUP);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: source_path,
-                modified: target_path,
-                output: patch_path.clone(),
-                format: "RUP".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create");
+        let handler = RupPatchHandler::new(&RUP);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: source_path,
+                    modified: target_path,
+                    output: patch_path.clone(),
+                    format: "RUP".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create");
 
-    let error = handler
-        .apply(
-            &PatchApplyRequest {
-                input: wrong_path,
-                patches: vec![patch_path],
-                output: output_path,
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect_err("expected mismatch");
+        let error = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: wrong_path,
+                    patches: vec![patch_path],
+                    output: output_path,
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect_err("expected mismatch");
 
-    assert!(error.to_string().contains("RUP input validation failed"));
+        assert!(error.to_string().contains("RUP input validation failed"));
+    });
 }
 
 #[test]
@@ -1417,52 +1432,54 @@ fn apply_is_deterministic_across_thread_budgets_for_overlapping_records() {
 
 #[test]
 fn apply_runtime_threads_match_capabilities_for_multi_record_patch() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source-large.bin");
-    let target_path = temp.child("target-large.bin");
-    let patch_path = temp.child("update.rup");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source-large.bin");
+        let target_path = temp.child("target-large.bin");
+        let patch_path = temp.child("update.rup");
+        let output_path = temp.child("output.bin");
 
-    let len = super::CREATE_THREAD_SCAN_CHUNK_BYTES + 128 * 1024;
-    let mut source = vec![0u8; len];
-    for (index, byte) in source.iter_mut().enumerate() {
-        *byte = ((index * 23 + (index >> 4)) & 0xff) as u8;
-    }
-    let mut target = source.clone();
-    for index in (0..target.len()).step_by(6143) {
-        target[index] ^= 0x44;
-    }
-    fs::write(&source_path, &source).expect("source");
-    fs::write(&target_path, &target).expect("target");
+        let len = super::CREATE_THREAD_SCAN_CHUNK_BYTES + 128 * 1024;
+        let mut source = vec![0u8; len];
+        for (index, byte) in source.iter_mut().enumerate() {
+            *byte = ((index * 23 + (index >> 4)) & 0xff) as u8;
+        }
+        let mut target = source.clone();
+        for index in (0..target.len()).step_by(6143) {
+            target[index] ^= 0x44;
+        }
+        fs::write(&source_path, &source).expect("source");
+        fs::write(&target_path, &target).expect("target");
 
-    let handler = RupPatchHandler::new(&RUP);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: source_path.clone(),
-                modified: target_path,
-                output: patch_path.clone(),
-                format: "RUP".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create");
+        let handler = RupPatchHandler::new(&RUP);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: source_path.clone(),
+                    modified: target_path,
+                    output: patch_path.clone(),
+                    format: "RUP".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create");
 
-    let capabilities = handler.capabilities();
-    let apply_report = handler
-        .apply(
-            &PatchApplyRequest {
-                input: source_path,
-                patches: vec![patch_path],
-                output: output_path,
-            },
-            &test_context_with_threads(&temp, 8),
-        )
-        .expect("apply");
-    let execution = apply_report.thread_execution.expect("thread execution");
-    assert!(capabilities.threaded_output);
-    assert_eq!(execution.requested_threads, 8);
-    assert!(execution.used_parallelism);
+        let capabilities = handler.capabilities();
+        let apply_report = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: source_path,
+                    patches: vec![patch_path],
+                    output: output_path,
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("apply");
+        let execution = apply_report.thread_execution.expect("thread execution");
+        assert!(capabilities.threaded_output);
+        assert_eq!(execution.requested_threads, 8);
+        assert!(execution.used_parallelism);
+    });
 }
 
 #[test]
@@ -2060,17 +2077,19 @@ fn n64_normalization_requires_a_length_that_matches_the_byte_order_unit() {
 
 #[test]
 fn n64_big_endian_rewrite_copies_the_input_byte_for_byte() {
-    let temp = TestDir::new();
-    let path = sized_fixture(&temp, "native.n64", 16);
-    let context = test_context_with_threads(&temp, 1);
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let path = sized_fixture(&temp, "native.n64", 16);
+        let context = test_context_with_threads(&temp, 1);
 
-    let rewritten =
-        write_n64_big_endian_to_temp(&path, &context, N64ByteOrder::BigEndian).expect("rewrite");
-    assert_eq!(
-        fs::read(&rewritten).expect("rewritten"),
-        fs::read(&path).expect("source")
-    );
-    fs::remove_file(&rewritten).expect("cleanup");
+        let rewritten = write_n64_big_endian_to_temp(&path, &context, N64ByteOrder::BigEndian)
+            .expect("rewrite");
+        assert_eq!(
+            fs::read(&rewritten).expect("rewritten"),
+            fs::read(&path).expect("source")
+        );
+        fs::remove_file(&rewritten).expect("cleanup");
+    });
 }
 
 #[test]
@@ -2641,16 +2660,18 @@ fn current_utc_date_is_an_eight_digit_yyyymmdd_string() {
 #[cfg(unix)]
 #[test]
 fn apply_read_only_input_0444() {
-    let source = b"abcdefghij";
-    let target = b"aXcdYfghZj-tail";
-    let patch = create_rup_patch_bytes(source, target).expect("patch").bytes;
-    crate::test_support::assert_read_only_input_apply(
-        &RupPatchHandler::new(&RUP),
-        source,
-        &patch,
-        target,
-        0o444,
-    );
+    finishes_within_deadline(|| {
+        let source = b"abcdefghij";
+        let target = b"aXcdYfghZj-tail";
+        let patch = create_rup_patch_bytes(source, target).expect("patch").bytes;
+        crate::test_support::assert_read_only_input_apply(
+            &RupPatchHandler::new(&RUP),
+            source,
+            &patch,
+            target,
+            0o444,
+        );
+    });
 }
 
 // quality-reason: Unix permissions MUST cover the separate UNIF reconstruction copy.
@@ -2673,16 +2694,18 @@ fn apply_unif_read_only_input_0444() {
 #[cfg(unix)]
 #[test]
 fn apply_read_only_input_0464() {
-    let source = b"abcdefghij";
-    let target = b"aXcdYfghZj-tail";
-    let patch = create_rup_patch_bytes(source, target).expect("patch").bytes;
-    crate::test_support::assert_read_only_input_apply(
-        &RupPatchHandler::new(&RUP),
-        source,
-        &patch,
-        target,
-        0o464,
-    );
+    finishes_within_deadline(|| {
+        let source = b"abcdefghij";
+        let target = b"aXcdYfghZj-tail";
+        let patch = create_rup_patch_bytes(source, target).expect("patch").bytes;
+        crate::test_support::assert_read_only_input_apply(
+            &RupPatchHandler::new(&RUP),
+            source,
+            &patch,
+            target,
+            0o464,
+        );
+    });
 }
 
 // quality-reason: Unix permissions MUST cover the separate UNIF reconstruction copy.
@@ -3026,31 +3049,33 @@ fn apply_writes_a_record_longer_than_the_copy_buffer_at_consecutive_offsets() {
 /// Records that only touch end to start share no byte, so they still apply in parallel.
 #[test]
 fn apply_keeps_parallelism_for_records_that_only_touch() {
-    let source = [0u8; 6];
-    let target = [1u8, 1, 2, 2, 0, 0];
-    let mut file = typed_rup_file(&source, &target, 0);
-    file.records = vec![
-        RupRecord {
-            offset: 0,
-            xor: vec![1, 1],
-        },
-        RupRecord {
-            offset: 2,
-            xor: vec![2, 2],
-        },
-    ];
-    let patch = encode_rup_patch(&RupMetadata::default(), &[file]).expect("patch");
-    let temp = TestDir::new();
-    let context = test_context_with_threads(&temp, 8);
+    finishes_within_deadline(|| {
+        let source = [0u8; 6];
+        let target = [1u8, 1, 2, 2, 0, 0];
+        let mut file = typed_rup_file(&source, &target, 0);
+        file.records = vec![
+            RupRecord {
+                offset: 0,
+                xor: vec![1, 1],
+            },
+            RupRecord {
+                offset: 2,
+                xor: vec![2, 2],
+            },
+        ];
+        let patch = encode_rup_patch(&RupMetadata::default(), &[file]).expect("patch");
+        let temp = TestDir::new();
+        let context = test_context_with_threads(&temp, 8);
 
-    let (report, output) = apply_rup_fixture(&temp, &patch, &source, &context).expect("apply");
-    assert_eq!(output, target);
-    assert!(
-        report
-            .thread_execution
-            .expect("thread execution")
-            .used_parallelism
-    );
+        let (report, output) = apply_rup_fixture(&temp, &patch, &source, &context).expect("apply");
+        assert_eq!(output, target);
+        assert!(
+            report
+                .thread_execution
+                .expect("thread execution")
+                .used_parallelism
+        );
+    });
 }
 
 fn snes_interleaved_dump(bank_count: usize) -> Vec<u8> {

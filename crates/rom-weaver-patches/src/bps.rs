@@ -775,12 +775,10 @@ fn apply_patch_actions(
                     source.seek(SeekFrom::Start(output_offset))?;
                     source_pos = output_offset;
                 }
-                let mut remaining = *length;
-                while remaining > 0 {
-                    let chunk = remaining.min(copy_buffer.len() as u64) as usize;
+                for copied in (0..*length).step_by(copy_buffer.len()) {
+                    let chunk = (*length - copied).min(copy_buffer.len() as u64) as usize;
                     source.read_exact(&mut copy_buffer[..chunk])?;
                     output.write_all(&copy_buffer[..chunk])?;
-                    remaining -= chunk as u64;
                     output_offset += chunk as u64;
                     source_pos += chunk as u64;
                     progress.report(output_offset);
@@ -816,12 +814,10 @@ fn apply_patch_actions(
                     source.seek(SeekFrom::Start(start))?;
                     source_pos = start;
                 }
-                let mut remaining = *length;
-                while remaining > 0 {
-                    let chunk = remaining.min(copy_buffer.len() as u64) as usize;
+                for copied in (0..*length).step_by(copy_buffer.len()) {
+                    let chunk = (*length - copied).min(copy_buffer.len() as u64) as usize;
                     source.read_exact(&mut copy_buffer[..chunk])?;
                     output.write_all(&copy_buffer[..chunk])?;
-                    remaining -= chunk as u64;
                     output_offset += chunk as u64;
                     source_pos += chunk as u64;
                     progress.report(output_offset);

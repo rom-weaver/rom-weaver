@@ -232,22 +232,25 @@ fn sparse_ppf_read_only_input_produces_writable_output() {
         assert_eq!(output.metadata().expect("output length").len(), len);
         let mut offset = 0;
         let mut buffer = [0; 64 * 1024];
+        let zeros = [0; 64 * 1024];
         loop {
             let count = output.read(&mut buffer).expect("read output");
             if count == 0 {
                 break;
             }
-            for (index, byte) in buffer[..count].iter().enumerate() {
-                let position = offset + index as u64;
-                let expected = if position == 0 {
-                    0xa5
-                } else if position == len - 1 {
-                    0x5a
-                } else {
-                    0
-                };
-                assert_eq!(*byte, expected, "output byte at {position}");
+            // Whole-chunk slice comparison: a per-byte assertion over 256 MiB is minutes in a debug build.
+            for (marker, position) in [(0xa5, 0), (0x5a, len - 1)] {
+                if (offset..offset + count as u64).contains(&position) {
+                    let index = (position - offset) as usize;
+                    assert_eq!(buffer[index], marker, "output byte at {position}");
+                    buffer[index] = 0;
+                }
             }
+            assert!(
+                buffer[..count] == zeros[..count],
+                "output bytes in {offset}..{} outside the patched positions MUST be zero",
+                offset + count as u64
+            );
             offset += count as u64;
         }
         assert_eq!(

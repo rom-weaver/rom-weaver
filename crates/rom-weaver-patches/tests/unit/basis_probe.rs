@@ -9,7 +9,7 @@ use crate::{
     IPS,
     ips::{IpsPatchHandler, IpsProbeRecord},
     probe_reader::ProbeReader,
-    test_support::{TestDir, test_context_with_threads},
+    test_support::{TestDir, finishes_within_deadline, test_context_with_threads},
 };
 
 const HEADER_LEN: usize = 512;
@@ -178,44 +178,46 @@ fn untrimmed_record_edges_rule_out_the_basis_they_match() {
 
 #[test]
 fn a_patch_created_against_headerless_bytes_is_recognised_as_headerless() {
-    // The end-to-end shape: author a patch the way a hacker does - against the
-    // headerless ROM - then hand the probe the headered dump a user actually
-    // has.
-    let temp = TestDir::new();
-    let body = rom_body(BODY_LEN, 7);
-    let mut modified = body.clone();
-    for (index, offset) in [0x40_usize, 0x1800, 0x3000, 0x6000].iter().enumerate() {
-        modified[*offset..*offset + 16].copy_from_slice(&[0xE0 | index as u8; 16]);
-    }
+    finishes_within_deadline(|| {
+        // The end-to-end shape: author a patch the way a hacker does - against the
+        // headerless ROM - then hand the probe the headered dump a user actually
+        // has.
+        let temp = TestDir::new();
+        let body = rom_body(BODY_LEN, 7);
+        let mut modified = body.clone();
+        for (index, offset) in [0x40_usize, 0x1800, 0x3000, 0x6000].iter().enumerate() {
+            modified[*offset..*offset + 16].copy_from_slice(&[0xE0 | index as u8; 16]);
+        }
 
-    let original_path = temp.child("original.sfc");
-    let modified_path = temp.child("modified.sfc");
-    let patch_path = temp.child("update.ips");
-    fs::write(&original_path, &body).expect("original fixture");
-    fs::write(&modified_path, &modified).expect("modified fixture");
+        let original_path = temp.child("original.sfc");
+        let modified_path = temp.child("modified.sfc");
+        let patch_path = temp.child("update.ips");
+        fs::write(&original_path, &body).expect("original fixture");
+        fs::write(&modified_path, &modified).expect("modified fixture");
 
-    let handler = IpsPatchHandler::new(&IPS);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path,
-                modified: modified_path,
-                output: patch_path.clone(),
-                format: "ips".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create");
+        let handler = IpsPatchHandler::new(&IPS);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path,
+                    modified: modified_path,
+                    output: patch_path.clone(),
+                    format: "ips".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create");
 
-    let mut headered = vec![0_u8; HEADER_LEN];
-    headered.extend_from_slice(&body);
-    let rom_path = temp.child("dump.smc");
-    fs::write(&rom_path, &headered).expect("dump fixture");
+        let mut headered = vec![0_u8; HEADER_LEN];
+        headered.extend_from_slice(&body);
+        let rom_path = temp.child("dump.smc");
+        fs::write(&rom_path, &headered).expect("dump fixture");
 
-    assert_eq!(
-        probe_and_decide(&patch_path, &rom_path, HEADER_LEN, true),
-        Some(PatchBasis::Headerless)
-    );
+        assert_eq!(
+            probe_and_decide(&patch_path, &rom_path, HEADER_LEN, true),
+            Some(PatchBasis::Headerless)
+        );
+    });
 }
 
 #[test]
