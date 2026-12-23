@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-// Reruns a failed workflow run, up to MAX_RERUNS times, when one of its jobs died to runner
-// infrastructure instead of its own steps.
+// Reruns a failed workflow run, up to MAX_RERUNS times, after a runner loss.
+// A job that failed in its own steps does not count.
 
 import { appendFileSync } from "node:fs";
 import process from "node:process";
@@ -11,7 +11,7 @@ import { createGitHubApi } from "./github-api.mjs";
 
 // GitHub writes these annotations when the runner itself is lost. A job whose
 // steps fail normally never carries them. A step that exhausts the runner's
-// memory can, so a rerun is no proof the change was innocent: reruns are capped.
+// memory can. A rerun is no proof the change was innocent, so reruns are capped.
 export const INFRA_MESSAGES = [
   /was not acquired by Runner/i,
   /lost communication with the server/i,

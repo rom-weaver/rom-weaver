@@ -1795,8 +1795,9 @@ jobs:
       # release pull request ships main's immutable, signed runtime for the same
       # inputs, or builds one. A fork with the release branch name always builds.
       reuse: ${{ needs.changes.outputs.full_native != 'true' || (needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main') }}
-      # macOS runners are the scarcest: a pull request or main push that reuses
-      # the published runtime leaves both darwin legs to the nightly.
+      # macOS runners are the scarcest. A pull request or main push that reuses
+      # the published runtime skips both darwin legs. The nightly and the
+      # release pull request still run them.
       skip-macos-when-reused: ${{ needs.changes.outputs.full_native != 'true' }}
       release-pr: ${{ needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main' }}
 
