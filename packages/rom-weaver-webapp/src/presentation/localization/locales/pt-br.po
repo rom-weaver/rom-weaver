@@ -19,8 +19,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-||||||| parent of 6c545a299 (ux(webapp): show each tool's introduction)
-
 #~ msgid "ui.hero.howItWorks"
 #~ msgstr ""
 
