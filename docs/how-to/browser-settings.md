@@ -28,7 +28,7 @@ No setting hides or unlocks a tool. The Save Editor's **Beta** badge marks a new
 
 On phones, leave Settings with bottom-right **Close**, a right swipe from the left edge, or the browser's back gesture.
 
-Navigation’s separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls apply immediately, as do the Theme and Accent choices inside the Settings dialog. **Optional ROM databases** download or delete immediately. Toggling **Advanced** persists immediately, while edits to the fields it reveals wait for **Save**. Every other setting waits for **Save**.
+The separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls, under **More** on desktop and **Menu** on phones, apply immediately, as do the Theme and Accent choices inside the Settings dialog. **Optional ROM databases** download or delete immediately. Toggling **Advanced** persists immediately, while edits to the fields it reveals wait for **Save**. Every other setting waits for **Save**.
 
 ## Prepare for offline use
 

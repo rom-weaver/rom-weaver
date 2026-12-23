@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import type { ReactNode } from "react";
@@ -372,39 +372,37 @@ describe("Masthead", () => {
     expect(container.querySelector(".guide-nav")).not.toBeNull();
   });
 
-  it("puts project links before the separator and device controls after it on the top bar, and only status and Settings in the phone header", () => {
+  it("names the status, Settings, and More on the top bar, and keeps only status and Settings in the phone header", () => {
     const onOpenSettings = vi.fn();
     const { container } = render(withSettings(<Masthead {...mastheadProps} onOpenSettings={onOpenSettings} />));
-    const names = (scope: string) =>
-      Array.from(container.querySelectorAll(`${scope} .tool`)).map((tool) => tool.getAttribute("aria-label"));
-    const expected = [
-      "View source on GitHub",
-      "Support the project",
-      "Installing offline copy",
-      "Theme: Match system",
-      "Accent: Madder",
-      "Settings",
-    ];
-    expect(names(".topbar-tools")).toEqual(expected);
-    expect(names(".shell-head-tools")).toEqual(["Installing offline copy", "Settings"]);
-    const tools = container.querySelector(".topbar-tools") as HTMLElement;
-    const separator = tools.querySelector(".tool-separator");
-    const previous = separator?.previousElementSibling;
-    const previousTools = previous?.matches(".tool")
-      ? [previous]
-      : Array.from(previous?.querySelectorAll(".tool") ?? []);
-    const previousTool = previousTools.at(-1);
-    expect(previousTool?.getAttribute("aria-label")).toBe("Support the project");
-    expect(separator?.nextElementSibling?.querySelector(".tool")?.getAttribute("aria-label")).toBe(
-      "Installing offline copy",
+    const topbar = container.querySelector(".topbar-tools") as HTMLElement;
+    const topbarButtons = within(topbar).getAllByRole("button");
+    expect(topbarButtons.map((button) => button.textContent)).toEqual(["Installing offline copy", "Settings", "More"]);
+    const phoneNames = Array.from(container.querySelectorAll(".shell-head-tools .tool")).map((tool) =>
+      tool.getAttribute("aria-label"),
     );
-    const docs = tools.querySelector('[aria-label="Docs"]');
-    expect(docs).toBeNull();
-    fireEvent.click(container.querySelector('.topbar-tools .tool[aria-label="Settings"]') as HTMLButtonElement);
+    expect(phoneNames).toEqual(["Installing offline copy", "Settings"]);
+    fireEvent.click(within(topbar).getByRole("button", { name: "Settings" }));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
-    // Find belongs to the top bar, and no destination is listed twice there.
     expect(container.querySelector(".topbar .topbar-find")).toBeTruthy();
-    expect(container.querySelector(".topbar .nav-row")).toBeNull();
+  });
+
+  it("keeps project links and appearance pickers in More, which stays open around its pickers", () => {
+    const { container } = render(withSettings(<Masthead {...mastheadProps} />));
+    const topbar = within(container.querySelector(".topbar-tools") as HTMLElement);
+    const more = topbar.getByRole("button", { name: "More" });
+    expect(topbar.queryByRole("link")).toBeNull();
+    fireEvent.click(more);
+    expect(topbar.getAllByRole("link").map((link) => link.textContent)).toEqual(["GitHub", "Support the project"]);
+    const theme = topbar.getByRole("button", { name: "Theme: Match system" });
+    fireEvent.click(theme);
+    expect(theme.getAttribute("aria-expanded")).toBe("true");
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(theme);
+    expect(theme.getAttribute("aria-expanded")).toBe("false");
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(more);
+    expect(topbar.queryByRole("link")).toBeNull();
   });
 
   it("offers theme as three named choices rather than a cycle", () => {

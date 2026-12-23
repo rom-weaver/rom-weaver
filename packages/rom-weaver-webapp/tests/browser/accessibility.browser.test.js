@@ -1347,7 +1347,8 @@ describe("webapp responsive navigation", () => {
     const hrefs = [...host.querySelectorAll(".side-nav .nav-row[href]")].map((row) => row.getAttribute("href"));
     expect(new Set(hrefs).size).toBe(hrefs.length);
     // The top bar carries controls and outbound links, never an app destination.
-    expect(host.querySelector(".topbar .nav-row")).toBeNull();
+    const topbarHrefs = [...host.querySelectorAll(".topbar a[href]")].map((link) => link.getAttribute("href"));
+    expect(topbarHrefs.filter((href) => hrefs.includes(href))).toEqual([]);
   });
 
   test("below the threshold the primary nav is the dock, and Menu holds the rest", async () => {

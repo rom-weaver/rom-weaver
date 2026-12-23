@@ -1,6 +1,6 @@
 # Webapp masthead metadata
 
-The webapp masthead shows the build version tag and an offline-status icon button, alongside theme, accent, and settings controls. The Apply, Create, Weave, and Trim headers show the active worker thread count.
+The webapp masthead shows the build version tag and an offline-status button, alongside **Settings** and a **More** menu. The Apply, Create, Weave, and Trim headers show the active worker thread count.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -26,7 +26,7 @@ On stable builds, the build tag tooltip shows the full build identifier: `vX.Y.Z
 
 ## Runtime values
 
-The masthead shows an icon-only offline-status button. Selecting it opens **Offline app**; the navigation sidebar also shows the same live icon beside **Offline app**. Its tooltip and accessible label reflect the current state:
+The masthead shows an offline-status button, labelled on desktop and icon-only on phones. Selecting it opens **Offline app**; the navigation sidebar also shows the same live icon beside **Offline app**. Its tooltip and accessible label reflect the current state:
 
 | State (`data-sw`) | Label | Meaning |
 | --- | --- | --- |
@@ -41,6 +41,6 @@ Before React hydrates, the inline resolver in `index.html` sets the initial icon
 
 ## Theme
 
-The masthead includes separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls. System appearance follows the device preference. Documentation screenshots follow the active theme.
+**More** on desktop, and **Menu** on phones, hold separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls. System appearance follows the device preference. Documentation screenshots follow the active theme.
 
 Procedure: [Change browser preferences](../how-to/browser-settings.md#change-preferences).

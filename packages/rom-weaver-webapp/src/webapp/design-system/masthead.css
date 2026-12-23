@@ -877,16 +877,6 @@
   gap: 0;
   align-items: center;
 }
-/* Project links stay left of the separator; browser status and controls stay
-   together on its right in both layouts. */
-.rw-app .tool-separator {
-  flex: none;
-  align-self: stretch;
-  inline-size: 1px;
-  margin-inline: 4px;
-  background: var(--seam);
-}
-
 /* ── ghost tools ──
    The buttons drop their box chrome at rest, so the cluster stops reading as a
    second nav. Every one of them carries a tooltip and an accessible name. */
@@ -924,7 +914,28 @@
   width: 17px;
   height: 17px;
 }
-.rw-app .topbar-tools .tool svg,
+.rw-app .tool.tool-labelled {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  width: auto;
+  padding-inline: 8px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.rw-app .topbar-tools .more-tool svg {
+  width: 15px;
+  height: 15px;
+}
+.rw-app .topbar-tools .desktop-runtime {
+  margin-inline: 8px 4px;
+  white-space: nowrap;
+}
+.rw-app .tool-pop[hidden] {
+  display: none;
+}
+.rw-app .topbar-tools .settings-tool svg,
 .rw-app .theme-picker svg {
   flex: none;
   width: 24px;

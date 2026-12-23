@@ -262,6 +262,8 @@ const PAGE_DOCK_MENU = '.dock-menu[aria-controls="menu-sheet"]';
 /** Picks a theme from whichever tool the viewport shows; the phone keeps it in the Menu sheet. */
 async function chooseTheme(page, theme, openNav) {
   if ((await page.locator("html").getAttribute("data-theme")) === theme) return;
+  const more = page.locator('.more-tool[aria-expanded="false"]:visible');
+  if (await more.count()) await more.click();
   const inMenuSheet = (await page.locator(".theme-tool:visible").count()) === 0;
   if (inMenuSheet) await openNav();
   await page.locator(".theme-tool:visible").first().click();

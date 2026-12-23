@@ -754,7 +754,7 @@ for (const route of DOC_ROUTES) {
   }
   assertIncludes(
     docsHtml,
-    '<button aria-expanded="false" aria-label="Theme: Match system" class="tool theme-tool"',
+    '<button aria-expanded="false" aria-label="Theme: Match system" class="tool theme-tool nav-row nav-tool"',
     `${route.slug} React theme control`,
   );
   // The base MUST reach the app root relative to where each copy is served, never the origin root:

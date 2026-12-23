@@ -315,6 +315,9 @@ describe("external links", () => {
       ),
     );
 
+    fireEvent.click(
+      within(container.querySelector(".topbar-tools") as HTMLElement).getByRole("button", { name: "More" }),
+    );
     const controls = [
       rowNamed(navs(container).sheet, "Support the project"),
       within(container.querySelector(".topbar-tools") as HTMLElement).getByRole("link", {
@@ -343,6 +346,9 @@ describe("external links", () => {
           supportHref="/docs/support"
         />,
       ),
+    );
+    fireEvent.click(
+      within(container.querySelector(".topbar-tools") as HTMLElement).getByRole("button", { name: "More" }),
     );
     const tiles = within(container.querySelector(".topbar-tools") as HTMLElement);
 

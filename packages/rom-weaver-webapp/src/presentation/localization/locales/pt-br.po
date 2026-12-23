@@ -4045,7 +4045,7 @@ msgstr "Mais"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tools.more"
-msgstr ""
+msgstr "Mais"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

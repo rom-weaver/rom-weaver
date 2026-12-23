@@ -24,7 +24,7 @@ import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import { Github } from "./shell-common.tsx";
 import type { NavGroup, NavSectionData, WorkflowTab } from "./shell-nav.tsx";
 import { MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor } from "./shell-nav.tsx";
-import { AccentTile, ProjectTiles, SettingsTile, ThemeTile } from "./menu-tools.tsx";
+import { AccentTile, MoreTile, ProjectTiles, SettingsTile, ThemeTile } from "./menu-tools.tsx";
 import type { OfflineWarmupDisplayProgress, RuntimeState } from "./runtime-status.tsx";
 import {
   BuildTag,
@@ -47,6 +47,7 @@ const newsMark = (hasNews: boolean, localizer: Localizer, name: string) =>
   hasNews ? { mark: <NewsDot />, title: localizer.message("ui.update.newSinceLastVisit", { name }) } : undefined;
 
 const isSheetTool = (tool: string | null) => tool === "theme:sheet" || tool === "accent:sheet";
+const isMoreTool = (tool: string | null) => tool === "more" || tool?.endsWith(":more") === true;
 const DESKTOP_TOPBAR_NAV_IDS = new Set(["github", "settings", "status", "support"]);
 
 const Masthead = ({
@@ -133,7 +134,9 @@ const Masthead = ({
   const openToolRef = useRef<HTMLButtonElement | null>(null);
   const toggleTool = (key: string, button: HTMLButtonElement | null) => {
     openToolRef.current = button;
-    setOpenTool((open) => (open === key ? null : key));
+    // Closing a picker inside More returns to the menu it opened from.
+    const parent = key.endsWith(":more") ? "more" : null;
+    setOpenTool((open) => (open === key ? parent : key));
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuMounted, setMenuMounted] = useState(false);
@@ -599,15 +602,10 @@ const Masthead = ({
       />
     </>
   );
-  const settingsTile = (
-    <SettingsTile
-      localizer={localizer}
-      onOpenSettings={() => {
-        closeMenu();
-        onOpenSettings();
-      }}
-    />
-  );
+  const openSettingsFromTile = () => {
+    closeMenu();
+    onOpenSettings();
+  };
   const toolRail = (idPrefix?: string) => (
     <SideNav idPrefix={idPrefix} localizer={localizer} navLabel={navLabel} sections={railSections} />
   );
@@ -658,7 +656,7 @@ const Masthead = ({
                   accent live in the menu sheet, where each has room for a real touch target. */}
               <div className="shell-head-tools">
                 <span className="phone-runtime header-runtime">{headerStatus}</span>
-                {settingsTile}
+                <SettingsTile localizer={localizer} onOpenSettings={openSettingsFromTile} />
               </div>
             </div>
           </div>
@@ -703,11 +701,27 @@ const Masthead = ({
             />
           </div>
           <div className="topbar-tools">
-            {projectTiles}
-            <span aria-hidden="true" className="tool-separator" />
-            <span className="desktop-runtime header-runtime">{headerStatus}</span>
-            {appearanceTiles("desktop")}
-            {settingsTile}
+            <span className="desktop-runtime">
+              <StatusChip
+                label={runtimeLabel}
+                onOpenStatus={onOpenStatus}
+                percent={runtimePercent}
+                state={runtimeState}
+                title={runtimeTitle}
+              />
+            </span>
+            <SettingsTile labelled localizer={localizer} onOpenSettings={openSettingsFromTile} />
+            <MoreTile
+              localizer={localizer}
+              onToggle={(button) => {
+                openToolRef.current = button;
+                setOpenTool((open) => (isMoreTool(open) ? null : "more"));
+              }}
+              open={isMoreTool(openTool)}
+            >
+              {appearanceTiles("more", true)}
+              {projectTiles}
+            </MoreTile>
           </div>
         </div>
       </header>

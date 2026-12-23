@@ -1,4 +1,4 @@
-import { Heart, Moon, Paintbrush, Settings, SunMedium } from "lucide-react";
+import { ChevronDown, Heart, Moon, Paintbrush, Settings, SunMedium } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { ACCENTS, useAccent } from "../accent.ts";
@@ -288,43 +288,88 @@ const ProjectTiles = ({
   const githubLabel = localizer.message("ui.tools.github");
   const supportLabel = localizer.message("ui.footer.donate");
   return (
-    <>
+    <span className="nav-tool-anchor">
       {githubHref ? (
         <a
           aria-label={githubLabel}
-          className="tool tool-project"
+          className="tool tool-project nav-row nav-tool"
           href={githubHref}
           onClick={(event) => guardExternalClick(event, githubHref, confirmExternalNavigation)}
           rel="noreferrer"
           target="_blank"
         >
           <Github aria-hidden="true" />
-          <span aria-hidden="true" className="tip">
-            {localizer.message("ui.tools.githubShort")}
-          </span>
+          <span className="nav-row-label">{localizer.message("ui.tools.githubShort")}</span>
         </a>
       ) : null}
       {supportHref ? (
         <a
-          aria-label={supportLabel}
-          className="tool tool-project tool-support"
+          className="tool tool-project tool-support nav-row nav-tool"
           href={supportHref}
           onClick={(event) => {
             if (onOpenSupport) activateOnClick(event, onOpenSupport);
           }}
         >
           <Heart aria-hidden="true" />
-          <span aria-hidden="true" className="tip">
-            {supportLabel}
-          </span>
+          <span className="nav-row-label">{supportLabel}</span>
         </a>
       ) : null}
-    </>
+    </span>
   );
 };
 
-const SettingsTile = ({ localizer, onOpenSettings }: { localizer: Localizer; onOpenSettings: () => void }) => {
+/** Desktop menu for the project links and appearance pickers, which each keep a named row. */
+const MoreTile = ({
+  children,
+  localizer,
+  onToggle,
+  open,
+}: {
+  children: ReactNode;
+  localizer: Localizer;
+  onToggle: (button: HTMLButtonElement | null) => void;
+  open: boolean;
+}) => {
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  return (
+    <span className="tool-anchor">
+      <button
+        aria-controls="topbar-more"
+        aria-expanded={open}
+        className="tool tool-labelled more-tool"
+        onClick={() => onToggle(buttonRef.current)}
+        ref={buttonRef}
+        type="button"
+      >
+        {localizer.message("ui.tools.more")}
+        <ChevronDown aria-hidden="true" />
+      </button>
+      <div className="tool-pop" hidden={!open} id="topbar-more">
+        {children}
+      </div>
+    </span>
+  );
+};
+
+const SettingsTile = ({
+  labelled = false,
+  localizer,
+  onOpenSettings,
+}: {
+  /** Shows the name beside the icon instead of in a tooltip. */
+  labelled?: boolean;
+  localizer: Localizer;
+  onOpenSettings: () => void;
+}) => {
   const label = localizer.message("ui.settings.title");
+  if (labelled) {
+    return (
+      <button className="tool tool-labelled settings-tool" onClick={onOpenSettings} type="button">
+        <Settings aria-hidden="true" />
+        {label}
+      </button>
+    );
+  }
   return (
     <button aria-label={label} className="tool settings-tool" onClick={onOpenSettings} type="button">
       <Settings aria-hidden="true" />
@@ -335,4 +380,4 @@ const SettingsTile = ({ localizer, onOpenSettings }: { localizer: Localizer; onO
   );
 };
 
-export { AccentTile, ProjectTiles, SettingsTile, THEME_CHOICES, ThemeTile };
+export { AccentTile, MoreTile, ProjectTiles, SettingsTile, THEME_CHOICES, ThemeTile };
