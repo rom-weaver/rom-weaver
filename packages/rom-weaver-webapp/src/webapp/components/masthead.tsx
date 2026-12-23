@@ -22,7 +22,7 @@ import type { RomLookupSelection } from "../../public/react/use-rom-lookup.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import { Github } from "./shell-common.tsx";
-import type { NavGroup, NavSectionData, WorkflowTab } from "./shell-nav.tsx";
+import type { NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab } from "./shell-nav.tsx";
 import { MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor } from "./shell-nav.tsx";
 import { AccentTile, ProjectTiles, SettingsTile, ThemeTile } from "./menu-tools.tsx";
 import type { OfflineWarmupDisplayProgress, RuntimeState } from "./runtime-status.tsx";
@@ -47,6 +47,7 @@ const newsMark = (hasNews: boolean, localizer: Localizer, name: string) =>
   hasNews ? { mark: <NewsDot />, title: localizer.message("ui.update.newSinceLastVisit", { name }) } : undefined;
 
 const isSheetTool = (tool: string | null) => tool === "theme:sheet" || tool === "accent:sheet";
+const NO_ENTRY_LINKS: readonly WorkflowEntryLink[] = [];
 const DESKTOP_TOPBAR_NAV_IDS = new Set(["github", "settings", "status", "support"]);
 
 const Masthead = ({
@@ -54,7 +55,9 @@ const Masthead = ({
   commitsSinceVersion,
   onAccentChange,
   tabs,
+  currentEntry = null,
   currentTab,
+  entryLinks = NO_ENTRY_LINKS,
   docsSlug = "docs",
   dirty,
   hasNews = false,
@@ -87,7 +90,10 @@ const Masthead = ({
   commitsSinceVersion?: number | null;
   onAccentChange?: (accent: string) => void;
   tabs: WorkflowTab[];
+  /** The workflow entry page on screen, which its own row marks instead of its view's. */
+  currentEntry?: WorkflowEntryLink["id"] | null;
   currentTab: string;
+  entryLinks?: readonly WorkflowEntryLink[];
   docsSlug?: string;
   dirty?: boolean;
   /** Unread news: marks the version chip and the What's new entry. */
@@ -352,17 +358,24 @@ const Masthead = ({
         .map((tab) => ({
           alpha: tab.alpha,
           beta: tab.beta,
-          current: tab.id === currentTab && (tab.id !== "docs" || docsSlug === "docs"),
+          current: !currentEntry && tab.id === currentTab && (tab.id !== "docs" || docsSlug === "docs"),
           href: tab.href,
           icon: tab.icon,
           id: tab.id,
           label: tab.railLabel ?? tab.label,
-          onSelect: tab.id === "docs" && currentTab === "docs" ? undefined : () => onSelectTab(tab.id),
+          // Docs, and the view an entry page already shows, change the URL by following the link.
+          onSelect:
+            tab.id === currentTab && (tab.id === "docs" || currentEntry) ? undefined : () => onSelectTab(tab.id),
           title: fullNameFor(tab),
         })),
       id: group,
       title: localizer.message(NAV_GROUP_TITLES[group]),
     });
+    const cheats: NavSectionData = {
+      entries: entryLinks.map((link) => ({ ...link, current: link.id === currentEntry })),
+      id: "cheats",
+      title: localizer.message(NAV_GROUP_TITLES.cheats),
+    };
     const device: NavSectionData = {
       /* The settings console's own order, so the group reads like its tab bar. */
       entries: [
@@ -455,11 +468,20 @@ const Masthead = ({
         shortLabel: localizer.message("ui.footer.donateShort"),
       });
     }
-    return [project, workflowGroup("patches"), workflowGroup("roms"), workflowGroup("files"), device];
+    return [
+      project,
+      workflowGroup("patches"),
+      ...(cheats.entries.length ? [cheats] : []),
+      workflowGroup("roms"),
+      workflowGroup("files"),
+      device,
+    ];
   }, [
     alphaVisible,
     confirmExternalNavigation,
+    currentEntry,
     currentTab,
+    entryLinks,
     supportHref,
     docsSlug,
     githubHref,

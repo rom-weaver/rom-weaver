@@ -14,6 +14,7 @@ import {
   RuntimeGlyph,
 } from "../../src/webapp/components/shell.tsx";
 import type { WorkflowTab } from "../../src/webapp/components/shell.tsx";
+import type { WorkflowEntryLink } from "../../src/webapp/components/shell-nav.tsx";
 
 const withSettings = (children: ReactNode) => (
   <RomWeaverSettingsProvider settings={{}}>{children}</RomWeaverSettingsProvider>
@@ -29,7 +30,11 @@ const TABS = [
 ] satisfies WorkflowTab[];
 
 const mastheadProps = {
+  currentEntry: null,
   currentTab: "patcher",
+  entryLinks: [
+    { href: "/apply-cheats", icon: <svg aria-hidden="true" />, id: "apply-cheats", label: "Apply cheats" },
+  ] satisfies WorkflowEntryLink[],
   githubHref: "https://example.com/repo",
   homeHref: "/apply-patch",
   onOpenWhatsNew: () => undefined,
@@ -63,6 +68,20 @@ afterEach(() => {
 });
 
 describe("the navigation both layouts share", () => {
+  it("marks the cheats page instead of the view it opens, and lets that view's link navigate", () => {
+    const onSelectTab = vi.fn();
+    const { container } = render(
+      withSettings(<Masthead {...mastheadProps} currentEntry="apply-cheats" onSelectTab={onSelectTab} />),
+    );
+    const { sheet, side } = navs(container);
+    for (const nav of [sheet, side]) {
+      expect(nav.querySelector("a[href='/apply-cheats']")?.getAttribute("aria-current")).toBe("page");
+      expect(nav.querySelectorAll("[aria-current='page']")).toHaveLength(1);
+    }
+    fireEvent.click(rowNamed(side, "Apply"));
+    expect(onSelectTab).not.toHaveBeenCalled();
+  });
+
   it("shows one Docs row in both tool navigation layouts", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
 

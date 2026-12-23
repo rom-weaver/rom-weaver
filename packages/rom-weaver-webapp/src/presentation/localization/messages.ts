@@ -1242,6 +1242,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "It is usually the wrong region or revision, has a header, or is already patched.",
   }),
   "ui.about.supportedFormats": msg({ id: "ui.about.supportedFormats", message: "See all supported formats" }),
+  "ui.nav.groupCheats": msg({ id: "ui.nav.groupCheats", message: "Cheats" }),
   "ui.home.routeExtract": msg({ id: "ui.home.routeExtract", message: "Extract files" }),
   "ui.home.routeExtractBody": msg({
     id: "ui.home.routeExtractBody",

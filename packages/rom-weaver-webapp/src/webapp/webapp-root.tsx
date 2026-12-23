@@ -6,6 +6,7 @@ import {
   Archive,
   BookOpen,
   FileDiff,
+  FilePlus,
   Gamepad,
   Hash,
   House,
@@ -19,6 +20,7 @@ import {
   Spool,
   Stamp,
   Undo2,
+  WandSparkles,
 } from "lucide-react";
 import {
   lazy,
@@ -79,6 +81,7 @@ import { Masthead } from "./components/shell.tsx";
 import { HeroDetailsContext } from "../public/react/components/ds/hero-details-context.tsx";
 import { WorkflowAbout } from "./components/workflow-about.tsx";
 import type { WorkflowTab } from "./components/shell.tsx";
+import type { WorkflowEntryLink } from "./components/shell-nav.tsx";
 // Static, unlike the routes: a deploy that is waiting has already replaced
 // the old hashed chunks on the host, so a lazy banner could no longer load.
 import { UpdateBanner } from "./components/update-banner.tsx";
@@ -239,6 +242,16 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <BookOpen aria-hidden="true" />,
     id: "docs",
     label: "Docs",
+  },
+];
+
+const CHEAT_ENTRY_LINKS: WorkflowEntryLink[] = [
+  { href: "apply-cheats", icon: <WandSparkles aria-hidden="true" />, id: "apply-cheats", label: "Apply cheats" },
+  {
+    href: "create-rom-cheat-patch",
+    icon: <FilePlus aria-hidden="true" />,
+    id: "create-rom-cheat-patch",
+    label: "Create cheat patch",
   },
 ];
 
@@ -763,6 +776,11 @@ function WebappRoot({
     [resolvedAssetBaseUrl],
   );
 
+  const mastheadEntryLinks = useMemo(
+    () => CHEAT_ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, resolvedAssetBaseUrl) })),
+    [resolvedAssetBaseUrl],
+  );
+
   // The settings console draws its own copy of the phone dock: a modal makes the real one inert.
   const dockTabs = useMemo(() => mastheadTabs.filter((tab) => tab.dock && !tab.alpha), [mastheadTabs]);
 
@@ -1196,6 +1214,8 @@ function WebappRoot({
               homeHref={resolvedAssetBaseUrl}
               channelBadge={CHANNEL_BADGE}
               confirmExternalNavigation={actions.onConfirmExternalNavigation}
+              currentEntry={notFound ? null : activeWorkflowEntry(state.currentView, workflowEntry)}
+              entryLinks={mastheadEntryLinks}
               currentTab={notFound ? "" : state.currentView}
               docsSlug={docsSlug}
               githubHref={GITHUB_URL}

@@ -3,6 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import { useEffect } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
+import type { WORKFLOW_ENTRY_ROUTES } from "../workflow-seo.mjs";
 import { join } from "./shell-common.tsx";
 
 /**
@@ -26,14 +27,18 @@ type WorkflowTab = {
   /** Short name for the nav, where the group heading already carries the noun. */
   railLabel?: string;
 };
-type NavGroup = "files" | "patches" | "project" | "roms";
+type NavGroup = "cheats" | "files" | "patches" | "project" | "roms";
 
 const NAV_GROUP_TITLES: Record<NavGroup, MessageId> = {
+  cheats: "ui.nav.groupCheats",
   files: "ui.nav.groupFiles",
   patches: "ui.nav.groupPatches",
   project: "ui.tools.project",
   roms: "ui.nav.groupRoms",
 };
+
+/** A page that opens a workflow view through its own URL, so its nav row is a plain link. */
+type WorkflowEntryLink = Pick<WorkflowTab, "href" | "icon" | "label"> & { id: keyof typeof WORKFLOW_ENTRY_ROUTES };
 
 /** One rendered nav row, shared by the desktop sidebar and the phone menu. */
 type NavEntry = {
@@ -329,5 +334,5 @@ const MenuSheet = ({
   );
 };
 
-export type { NavGroup, NavSectionData, WorkflowTab };
+export type { NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab };
 export { activateOnClick, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor };
