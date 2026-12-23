@@ -794,6 +794,12 @@ fn build_libarchive(libarchive_dir: &Path, lzma_glue_dir: &Path, target_sysroot:
 
     if env::var("CARGO_CFG_TARGET_ENV").unwrap() == "msvc" {
         cmake_config.generator("Ninja");
+        // CMake defaults to the DLL runtime and overrides the /MT flag that cmake-rs passes.
+        if env::var("CARGO_CFG_TARGET_FEATURE")
+            .is_ok_and(|features| features.split(',').any(|feature| feature == "crt-static"))
+        {
+            cmake_config.define("CMAKE_MSVC_RUNTIME_LIBRARY", "MultiThreaded");
+        }
     }
 
     let cmake_out = cmake_config.build();

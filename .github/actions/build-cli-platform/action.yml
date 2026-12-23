@@ -118,7 +118,8 @@ runs:
       if: inputs.cache-restore == 'true'
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       with:
-        shared-key: cli-platform-${{ inputs.package }}-${{ steps.cargo-profile.outputs.hash }}
+        # rust-cache hashes the environment before the Windows build step sets RUSTFLAGS.
+        shared-key: cli-platform-${{ inputs.package }}-${{ steps.cargo-profile.outputs.hash }}${{ runner.os == 'Windows' && '-crt-static' || '' }}
         cache-on-failure: true
         save-if: ${{ inputs.cache-save == 'true' }}
 
