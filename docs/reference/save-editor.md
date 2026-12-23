@@ -68,7 +68,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1751 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1753 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -78,8 +78,14 @@ Every title in the default registry, as reported by `save list-games`. A profile
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Dragon Warrior | 1 | Yes |
 | Final Fantasy | 1 | No |
 | Kirby's Adventure | 9 | No |
+| The Legend of Zelda | 1 | Yes |
+
+The Dragon Warrior and The Legend of Zelda profiles cover the USA cartridges. Neither save records its region, so a save from another cartridge with the same layout is also recognized. The Famicom Disk System version of The Legend of Zelda uses another format and is not supported.
+
+Dragon Warrior does not store the level or the base stats. The game computes the level from the experience, and the stats from the level and the name, so a new name can change the stats.
 
 ### Super Nintendo
 
@@ -467,12 +473,13 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1773 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1751 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1775 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1753 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, or PS1 card block:
 
 - Game Boy Color: Stranded Kids.
 - Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
+- Nintendo Entertainment System: Dragon Warrior and The Legend of Zelda.
 - Sega 32X: Knuckles' Chaotix.
 - Sega Master System: Golden Axe Warrior.
 - Sega Saturn: Shining Force III and Shining the Holy Ark.

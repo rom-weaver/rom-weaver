@@ -50,6 +50,10 @@ Stranded Kids, Gex 64, Phantasy Star, and Golden Axe Warrior share revision [`40
 
 The Phantasy Star format was checked against two disassemblies, [psrp](https://github.com/maxim-zhao/psrp/tree/27ff4fc0a6d3f65d841c2d28e961b8866ffb1700/disassembly) and [ps1disasm](https://github.com/sung3r/ps1disasm/tree/8efc4110adcf1a81c70d40522016393ba6f6b5ae). Golden Axe Warrior was checked against [goldenaxe](https://github.com/spamkenny02-commits/goldenaxe/tree/d8cbef3c9e8ac634e2d2f36e2c6cd5652c4ba5ef). No code is copied from these projects.
 
+The Legend of Zelda follows facts from [lozsrame](https://github.com/jdratlif/lozsrame/tree/24b5d0f1b25f1f06cdcf0d1d90cde3e6e76b42f6) and [zelda1-disassembly](https://github.com/aldonunez/zelda1-disassembly/tree/50a1c869a8d8e2eb8b5b60acea325f44b4341762). No code is copied.
+
+Dragon Warrior follows facts from [dwsrame](https://github.com/jdratlif/dwsrame/tree/8cac8c24e33bc6ff400acd6991b60d7748d2e128) and [dragon-warrior-disassembly](https://github.com/nmikstas/dragon-warrior-disassembly/tree/ebe6a13da77a3593c67300f54d95ed49c23effc2). No code is copied.
+
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
 Final Fantasy Crystal Chronicles uses the save layout and artifact names of [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491). That project is copyright 2026 Elia Pari and uses the [MIT License](LICENSE-FFCC-GCI).
