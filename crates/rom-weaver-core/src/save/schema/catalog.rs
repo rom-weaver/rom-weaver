@@ -480,6 +480,7 @@ pub(in crate::save) mod donkey_kong_country_2_diddy_s_kong_quest;
 pub(in crate::save) mod donkey_kong_country_3_dixie_kong_s_double_trouble;
 pub(in crate::save) mod donkey_kong_land;
 pub(in crate::save) mod dragon_ball_z_budokai_tenkaichi_2_wii;
+pub(in crate::save) mod dragon_warrior;
 pub(in crate::save) mod earthbound;
 pub(in crate::save) mod f_zero;
 pub(in crate::save) mod f_zero_maximum_velocity;
@@ -641,6 +642,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(wario_land_super_mario_land_3::schemas());
             games.extend(zelda_a_link_to_the_past::schemas());
             games.extend(kirbys_adventure::schemas());
+            games.extend(dragon_warrior::schemas());
             games.extend(knuckles_chaotix::schemas());
             games.extend(f_zero::schemas());
             games.extend(game_and_watch_gallery_3::schemas());
