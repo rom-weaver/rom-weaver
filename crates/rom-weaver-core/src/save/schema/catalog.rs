@@ -482,6 +482,7 @@ pub(in crate::save) mod mystical_ninja_2_starring_goemon;
 pub(in crate::save) mod mystical_ninja_starring_goemon;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod paper_mario_the_thousand_year_door;
+pub(in crate::save) mod phantasy_star;
 pub(in crate::save) mod playstation_card;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
@@ -623,6 +624,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(sonic_3::schemas());
             games.extend(shining_force::schemas());
             games.extend(soleil::schemas());
+            games.extend(phantasy_star::schemas());
             games.extend(castlevania_aria_of_sorrow::schemas());
             games.extend(castlevania_circle_of_the_moon::schemas());
             games.extend(snowboarding_1080::schemas());
