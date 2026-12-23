@@ -171,7 +171,7 @@ Every other profile here requires explicit game selection. They expose only the 
 | Stranded Kids | 6 | Europe/USA and Japan slots in a raw 32 KiB Game Boy Color save | Names, day, life, hunger, water, fatigue, carried items, and visited areas; slot checksum and menu preview |
 | Gex 64: Enter the Gecko | 2 | Europe and USA notes in a Controller Pak | Lives and 74 remotes in up to 16 saves; password key |
 | Phantasy Star | 10 | Export and Japan slots in a raw Master System save of 8188, 8192, or 32768 bytes | Save name, mesetas, inventory, and the level, experience, HP, MP, and equipment of living party members; no checksum |
-| Golden Axe Warrior | 1 | Three slots in a raw Master System save of 8191, 8192, or 32768 bytes | Name, life, magic, horns, keys, weapons, armor, items, and crystals; no checksum |
+| Golden Axe Warrior | 1 | Three slots in a raw Master System save of 8191, 8192, or 32768 bytes | Name, health, magic, horns, keys, weapons, armor, items, and crystals; no checksum |
 | Kagero: Deception II | 45 | Single-block save in a raw 128 KiB PS1 card | Clear count, slain enemies, Ark, total Ark, playtime frames, and endings; per-frame checksums |
 | Resident Evil | 150 | Single-block save in a raw 128 KiB PS1 card | Health, ink ribbons used, playtime ticks, poison, and special unlocks; original and Director's Cut releases, no game checksum |
 | Silent Hill | 45 | Single-block save in a raw 128 KiB PS1 card | Health, game clear count, continues, and saves in each populated slot with its preview; xor checksums |

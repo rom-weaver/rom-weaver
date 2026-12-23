@@ -61,32 +61,40 @@ const GOLD_REMOTES: [&str; 11] = [
     "Channel Z",
 ];
 
-/// Every remote flag as `(id, label)`, in the order the flags are stored.
-fn remotes() -> Vec<(String, String)> {
-    let red = LEVELS.iter().flat_map(|(name, count)| {
-        let id = id_part(name);
-        (1..=*count).map(move |number| {
-            (
-                format!("{id}_red_remote_{number}"),
+/// Every remote as `(flag, id, label)`, grouped by level and then the gold remotes. `flag` is the
+/// stored position: all red remotes come first, then the silver pairs, then the gold remotes.
+fn remotes() -> Vec<(usize, String, String)> {
+    let mut red_flag = 0;
+    let mut silver_flag = LEVELS.iter().map(|(_, count)| count).sum::<usize>();
+    let mut remotes = Vec::new();
+    for (name, count) in LEVELS {
+        let level = id_part(name);
+        for number in 1..=count {
+            remotes.push((
+                red_flag,
+                format!("{level}.red_remote_{number}"),
                 format!("{name}: Red Remote {number}"),
-            )
-        })
-    });
-    let silver = LEVELS.iter().flat_map(|(name, _)| {
-        [("hidden", "Hidden"), ("reward", "Reward")].map(|(kind, title)| {
-            (
-                format!("{}_{kind}_remote", id_part(name)),
+            ));
+            red_flag += 1;
+        }
+        for (kind, title) in [("hidden", "Hidden"), ("reward", "Reward")] {
+            remotes.push((
+                silver_flag,
+                format!("{level}.{kind}_remote"),
                 format!("{name}: {title} Silver Remote"),
-            )
-        })
-    });
-    let gold = GOLD_REMOTES.iter().map(|name| {
-        (
-            format!("{}_gold_remote", id_part(name)),
+            ));
+            silver_flag += 1;
+        }
+    }
+    // The gold flags start where the silver flags end.
+    for (flag, name) in (silver_flag..).zip(GOLD_REMOTES) {
+        remotes.push((
+            flag,
+            format!("gold_remotes.{}", id_part(name)),
             format!("{name}: Gold Remote"),
-        )
-    });
-    red.chain(silver).chain(gold).collect()
+        ));
+    }
+    remotes
 }
 
 /// XORs the data bits after the key byte with the key. Applying it twice restores the input.
@@ -161,15 +169,15 @@ fn key_check(base: usize) -> Check {
     )
 }
 
-fn slot_fields(slot: OccupiedSlot, remotes: &[(String, String)]) -> Vec<FieldDefinition> {
+fn slot_fields(slot: OccupiedSlot, remotes: &[(usize, String, String)]) -> Vec<FieldDefinition> {
     let lives = slot
-        .field("lives", "Lives", (LIVES, Storage::U16Be))
+        .field("progress.lives", "Lives", (LIVES, Storage::U16Be))
         .mask(LIVES_MASK)
         .min(1)
         .max(MAX_LIVES);
-    let flags = remotes.iter().enumerate().map(|(index, (id, label))| {
+    let flags = remotes.iter().map(|(flag, id, label)| {
         // Flags run from bit 7 of byte 1 downwards.
-        slot.bit_field(id, label, (1 + index / 8, 7 - (index % 8) as u8))
+        slot.bit_field(id, label, (1 + flag / 8, 7 - (flag % 8) as u8))
     });
     std::iter::once(lives).chain(flags).collect()
 }
@@ -303,11 +311,14 @@ mod tests {
             let bytes = raw(&[note(password)]);
             let fields = fields(&bytes).unwrap();
             assert_eq!(fields.len(), 75, "{password}");
-            assert_eq!(value(&bytes, "slot_1.lives"), SaveValue::U32(lives));
+            assert_eq!(
+                value(&bytes, "slot_1.progress.lives"),
+                SaveValue::U32(lives)
+            );
             assert!(
                 fields
                     .iter()
-                    .filter(|field| field.id != "slot_1.lives")
+                    .filter(|field| field.id != "slot_1.progress.lives")
                     .all(|field| field.value == SaveValue::Bool(true)),
                 "{password}"
             );
@@ -326,7 +337,7 @@ mod tests {
         let edits: Vec<(&str, SaveValue)> = ids
             .iter()
             .map(|id| {
-                let value = if id == "slot_1.lives" {
+                let value = if id == "slot_1.progress.lives" {
                     SaveValue::U32(99)
                 } else {
                     SaveValue::Bool(true)
@@ -362,22 +373,22 @@ mod tests {
     fn fields_read_their_stored_bits() {
         // Field, byte, bit of the plain password, typed from the upstream template.
         const TABLE: [(&str, usize, u8); 16] = [
-            ("out_of_toon_red_remote_1", 0x1, 7),
-            ("www_dotcom_com_red_remote_2", 0x2, 2),
-            ("mao_tse_tongue_red_remote_1", 0x2, 1),
-            ("this_old_cave_red_remote_3", 0x4, 7),
-            ("samurai_night_fever_red_remote_3", 0x5, 6),
-            ("no_weddings_and_a_funeral_red_remote_1", 0x5, 5),
-            ("out_of_toon_hidden_remote", 0x5, 4),
-            ("out_of_toon_reward_remote", 0x5, 3),
-            ("gecques_cousteau_reward_remote", 0x6, 7),
-            ("honey_i_shrunk_the_gecko_reward_remote", 0x8, 7),
-            ("no_weddings_and_a_funeral_reward_remote", 0x8, 1),
-            ("aztec_2_step_gold_remote", 0x8, 0),
-            ("thursday_the_12th_gold_remote", 0x9, 7),
-            ("gilligex_isle_gold_remote", 0x9, 1),
-            ("gexzilla_vs_mecharez_gold_remote", 0xa, 7),
-            ("channel_z_gold_remote", 0xa, 6),
+            ("out_of_toon.red_remote_1", 0x1, 7),
+            ("www_dotcom_com.red_remote_2", 0x2, 2),
+            ("mao_tse_tongue.red_remote_1", 0x2, 1),
+            ("this_old_cave.red_remote_3", 0x4, 7),
+            ("samurai_night_fever.red_remote_3", 0x5, 6),
+            ("no_weddings_and_a_funeral.red_remote_1", 0x5, 5),
+            ("out_of_toon.hidden_remote", 0x5, 4),
+            ("out_of_toon.reward_remote", 0x5, 3),
+            ("gecques_cousteau.reward_remote", 0x6, 7),
+            ("honey_i_shrunk_the_gecko.reward_remote", 0x8, 7),
+            ("no_weddings_and_a_funeral.reward_remote", 0x8, 1),
+            ("gold_remotes.aztec_2_step", 0x8, 0),
+            ("gold_remotes.thursday_the_12th", 0x9, 7),
+            ("gold_remotes.gilligex_isle", 0x9, 1),
+            ("gold_remotes.gexzilla_vs_mecharez", 0xa, 7),
+            ("gold_remotes.channel_z", 0xa, 6),
         ];
         // Key 1, no remotes, and 4 lives.
         const FRESH_PLAIN: [u8; 12] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0];
@@ -399,13 +410,13 @@ mod tests {
     #[test]
     fn lives_round_trip_within_limits() {
         let bytes = raw(&[fresh()]);
-        assert_eq!(value(&bytes, "slot_1.lives"), SaveValue::U32(4));
+        assert_eq!(value(&bytes, "slot_1.progress.lives"), SaveValue::U32(4));
         for lives in [1, 99] {
-            let set = run(&bytes, &[("slot_1.lives", SaveValue::U32(lives))]).unwrap();
-            assert_eq!(value(&set, "slot_1.lives"), SaveValue::U32(lives));
+            let set = run(&bytes, &[("slot_1.progress.lives", SaveValue::U32(lives))]).unwrap();
+            assert_eq!(value(&set, "slot_1.progress.lives"), SaveValue::U32(lives));
         }
         for lives in [0, 100] {
-            assert!(run(&bytes, &[("slot_1.lives", SaveValue::U32(lives))]).is_err());
+            assert!(run(&bytes, &[("slot_1.progress.lives", SaveValue::U32(lives))]).is_err());
         }
     }
 
@@ -422,7 +433,7 @@ mod tests {
                 ..input(original.clone())
             };
             assert_eq!(test_run(schemas, index, &input, &[]).unwrap(), original);
-            let edits = [("slot_1.lives", SaveValue::U32(50))];
+            let edits = [("slot_1.progress.lives", SaveValue::U32(50))];
             let edited = test_run(schemas, index, &input, &edits).unwrap();
             assert!(
                 changed_offsets(&original, &edited)
@@ -439,7 +450,7 @@ mod tests {
         let mut other = fresh();
         other[LETTERS - 1] ^= 1;
         let bytes = raw(&[fresh(), other.clone()]);
-        let edited = run(&bytes, &[("slot_1.lives", SaveValue::U32(50))]).unwrap();
+        let edited = run(&bytes, &[("slot_1.progress.lives", SaveValue::U32(50))]).unwrap();
         assert_eq!(edited[NOTE_SIZE..2 * NOTE_SIZE], other);
     }
 
