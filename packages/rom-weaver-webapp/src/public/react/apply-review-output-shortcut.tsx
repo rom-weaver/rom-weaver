@@ -11,20 +11,17 @@ const SCROLL_SETTLE_MS = 1000;
 const dockHeight = () => document.querySelector(".rw-app .dock-pad")?.getBoundingClientRect().height ?? 0;
 
 /**
- * Whether the Apply button sits below the part of the screen the phone dock
- * leaves visible. Without the dock (desktop) the shortcut never shows: the
- * output step sits beside the patch list there.
+ * Whether the Apply button sits below the visible part of the screen, which
+ * ends at the phone dock when there is one.
  */
-const applyButtonBelowDock = () => {
-  const dock = dockHeight();
-  if (!dock) return false;
+const applyButtonBelowView = () => {
   const button = document.getElementById(APPLY_BUTTON_ID);
   if (!button) return false;
-  return button.getBoundingClientRect().top > window.innerHeight - dock;
+  return button.getBoundingClientRect().top > window.innerHeight - dockHeight();
 };
 
 /**
- * A phone shortcut above the bottom tabs that brings step 4 into view once the
+ * A floating shortcut that brings step 4 into view once the
  * files are ready but a long patch list has pushed "Apply & download" off the
  * screen. It only moves to the output step and puts focus on the Apply button;
  * applying still takes its own tap.
@@ -42,10 +39,10 @@ function ReviewOutputShortcut({ ready }: { ready: boolean }) {
     let frame = 0;
     const measure = () => {
       frame = 0;
-      // Mid-scroll the button is still below the dock; the shortcut must not
+      // Mid-scroll the button is still out of view; the shortcut must not
       // flash back while the tap's own scroll is on the way.
       if (performance.now() < settlingUntil.current) return;
-      setHidden(!applyButtonBelowDock());
+      setHidden(!applyButtonBelowView());
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure);

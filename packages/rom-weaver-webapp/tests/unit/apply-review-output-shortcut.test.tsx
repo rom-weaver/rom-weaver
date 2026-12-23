@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReviewOutputShortcut } from "../../src/public/react/apply-review-output-shortcut.tsx";
 
 /**
- * The phone "Review output" shortcut: it shows only while the phone dock is up
- * and the Apply button sits below it, and a tap moves to the output step and
- * focuses the Apply button without pressing it.
+ * The "Review output" shortcut: it shows while the Apply button sits below the
+ * visible part of the screen, and a tap moves to the output step and focuses the
+ * Apply button without pressing it.
  */
 
 const rect = (top: number, height: number) =>
@@ -47,9 +47,9 @@ describe("ReviewOutputShortcut", () => {
     expect(container.querySelector("#rom-weaver-button-review-output")).toBeNull();
   });
 
-  it("stays hidden without the phone dock or before the files are ready", () => {
+  it("shows without the phone dock, but not before the files are ready", () => {
     stagePage({ applyTop: window.innerHeight + 100, dock: 0 });
-    expect(render(<ReviewOutputShortcut ready />).container.querySelector("button")).toBeNull();
+    expect(render(<ReviewOutputShortcut ready />).container.querySelector("button")).not.toBeNull();
     document.body.innerHTML = "";
     stagePage({ applyTop: window.innerHeight + 100, dock: 56 });
     expect(render(<ReviewOutputShortcut ready={false} />).container.querySelector("button")).toBeNull();
