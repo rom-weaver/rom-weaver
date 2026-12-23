@@ -311,9 +311,6 @@ for (const pattern of ["/assets/*.pack", "/assets/*.bin"])
   assertIncludes(headers, `${pattern}\n  Content-Type: application/x-protobuf\n`, "compressible identify content type");
 const functionRoutes = JSON.parse(read("_routes.json"));
 // A routed asset invokes a Pages Function on every request, so only the wasm may be listed.
-if (!functionRoutes.exclude.includes("/docs/screenshots/*")) {
-  throw new Error("_routes.json must exclude /docs/screenshots/* from the Pages Function");
-}
 const assetRoutes = functionRoutes.include.filter((route) => route.startsWith("/assets/"));
 if (!(assetRoutes.length === 1 && isAppWasm(assetRoutes[0])))
   throw new Error(`_routes.json must route only the app wasm under /assets/, found: ${JSON.stringify(assetRoutes)}`);
@@ -330,13 +327,13 @@ const routesThroughFunctions = (pathname) =>
   matchesFunctionRoute(pathname, functionRoutes.include) && !matchesFunctionRoute(pathname, functionRoutes.exclude);
 if (functionRoutes.include.length + functionRoutes.exclude.length > 100)
   throw new Error("Pages Function routes exceed the 100-rule limit");
+// Every page view would otherwise use the metered Function allowance.
 for (const { path: routePath, markdownPath } of MARKDOWN_ROUTES) {
-  if (!routesThroughFunctions(routePath))
-    throw new Error(`Markdown negotiation is not routed through Functions: ${routePath}`);
-  if (routePath !== "/" && !routesThroughFunctions(`${routePath}/`))
-    throw new Error(`Trailing-slash canonicalization is not routed through Functions: ${routePath}/`);
-  if (routesThroughFunctions(markdownPath))
-    throw new Error(`Direct Markdown unnecessarily invokes Functions: ${markdownPath}`);
+  for (const pathname of [routePath, `${routePath}/`, markdownPath, "/docs/screenshots/example.avif"]) {
+    if (routesThroughFunctions(pathname)) throw new Error(`Page unnecessarily invokes Functions: ${pathname}`);
+  }
+  if (routePath !== "/")
+    assertIncludes(redirects, `\n${routePath}/ ${routePath} 301\n`, `${routePath}/ trailing-slash redirect`);
 }
 // Without a Function route these fall through to the static 404 page.
 for (const discoveryPath of [

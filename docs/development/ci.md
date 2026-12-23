@@ -12,6 +12,8 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
   - [Performance budgets](#performance-budgets)
   - [Tag runs](#tag-runs)
   - [Deploy channels](#deploy-channels)
+    - [Markdown for page URLs](#markdown-for-page-urls)
+    - [Edge caching](#edge-caching)
 - [Shared building blocks](#shared-building-blocks)
   - [`.github/actions/setup-build-env`](#githubactionssetup-build-env)
   - [`.github/actions/wasm-cache`](#githubactionswasm-cache)
@@ -382,7 +384,7 @@ Every webapp build still stages quality-11 Brotli sidecars for the Docker image 
 - It stages the prebuilt `.wasm.br` sidecar next to the hashed wasm asset, or generates it when only a development WASM artifact is available.
 - It compresses every other immutable `/assets/*` file to a q11 sibling, kept only when it saves at least 2%. The mutable identify index and already-compressed formats such as woff2/png stay static.
 
-The build also writes `_routes.json`, which lists the only URLs that invoke a Pages Function: the app wasm, the negotiated pages, `/mcp`, and the discovery documents. No other `/assets/*` URL may be listed; the build verifier rejects one.
+The build also writes `_routes.json`, which lists the only URLs that invoke a Pages Function: the app wasm, `/mcp`, and the discovery documents. The build verifier rejects any other `/assets/*` URL and any page. Pages serves each page from its `.html` file, and the build adds a `_redirects` line that sends the page's trailing-slash URL to it.
 
 Docker images and local production previews serve the build's Brotli sidecars; Cloudflare deployments serve only the wasm's. The preview server's JS and CSS transfer sizes are therefore smaller than the edge's. The build also includes raw identify packs and cheat shards for clients without Brotli. Only Cloudflare reads the bundle's `_routes.json`.
 
@@ -392,9 +394,30 @@ Quality 11 on the wasm costs ~15s, which every build would otherwise repay for a
 
 Cost model: the routes in `_routes.json` invoke a Pages Function, everything else stays on the unmetered static path, and repeat visits are covered by the immutable browser/service-worker cache. The Cloudflare Free plan allows 100,000 Function requests a day across the account.
 
-The offline copy MUST NOT fetch its pages by their own URLs, because each fetch would invoke a Function for every install and every update. The build writes the pages to one static `assets/offline-pages-<hash>.json`, and the service worker unpacks it. The root page and `404.html` still come from their own URLs. `_routes.json` also excludes `/docs/screenshots/*`, because the offline copy fetches every screenshot. Service workers from releases before the pack still fetch each page with the `X-Rom-Weaver-Precache` header.
+The offline copy does not fetch its pages by their own URLs, which would add over 100 requests to every install and every update. The build writes the pages to one static `assets/offline-pages-<hash>.json`, and the service worker unpacks it. The root page and `404.html` still come from their own URLs. Service workers from releases before the pack still fetch each page with the `X-Rom-Weaver-Precache` header.
 
-To answer more requests from the edge, the nightly deploy runs "Ensure zone cache rules for assets and negotiated pages" in `ci.yml`. It idempotently installs TTL Cache Rules on the prod, beta, and nightly domains. Rules for `/assets/*` and negotiated pages respect the origin TTL. A third rule caches those older workers' `X-Rom-Weaver-Precache` directory fetches for one hour. They reduce Function requests only for URLs that are requested often from one location. On 2026-12-22 the edge answered 44% of the requests for URLs ending in `/` from cache. Clients without Brotli are the exception for the wasm: Pages sends their raw copy without `Vary`, so the function marks it `Cloudflare-CDN-Cache-Control: no-store` and runs for each of their requests that the edge cannot answer from a cached Brotli copy. After a custom-domain deploy, "Purge negotiated page cache after custom-domain deployment" clears cached negotiated pages so visitors see the update immediately. `/assets/*` needs no purge: every URL there is immutable, and each identify pack URL carries its own `sha256` query, so a rebuilt pack is a different URL.
+#### Markdown for page URLs
+
+A client that prefers Markdown gets a page's `.md` copy at the page URL. Two zone URL Rewrite Rules do this. They are maintained by hand under **Rules** in the Cloudflare dashboard, because the deploy token has no permission for them. Without them, those clients get HTML.
+
+Both rules match a request when `text/markdown` comes first in `Accept`, or when `Accept` names it without `text/html`. The Free plan has no regular expressions, so quality values are ignored.
+
+| Rule | Also requires | Rewrites the path to |
+| --- | --- | --- |
+| Pages | no `.` in the path, no trailing `/`, and not under `/mcp` | `concat(http.request.uri.path, ".md")` |
+| Homepage | the path is `/` | `/index.md` |
+
+The `Accept` condition is:
+
+```text
+(any(starts_with(http.request.headers["accept"][*], "text/markdown")) or (any(http.request.headers["accept"][*] contains "text/markdown") and not any(http.request.headers["accept"][*] contains "text/html")))
+```
+
+Production `.md` files carry `X-Robots-Tag: noindex`, so Markdown served at a page URL carries it too. The HTML response does not. `pages.dev` previews have no zone rules and always serve HTML at page URLs.
+
+#### Edge caching
+
+To answer more requests from the edge, the nightly deploy runs "Ensure zone cache rules for assets and negotiated pages" in `ci.yml`. It idempotently installs TTL Cache Rules on the prod, beta, and nightly domains. Rules for `/assets/*` and pages respect the origin TTL, and pages send `no-cache`. A third rule caches those older workers' `X-Rom-Weaver-Precache` directory fetches for one hour. They reduce Function requests only for URLs that are requested often from one location. On 2026-12-22 the edge answered 44% of the requests for URLs ending in `/` from cache. Clients without Brotli are the exception for the wasm: Pages sends their raw copy without `Vary`, so the function marks it `Cloudflare-CDN-Cache-Control: no-store` and runs for each of their requests that the edge cannot answer from a cached Brotli copy. After a custom-domain deploy, "Purge negotiated page cache after custom-domain deployment" clears cached negotiated pages so visitors see the update immediately. `/assets/*` needs no purge: every URL there is immutable, and each identify pack URL carries its own `sha256` query, so a rebuilt pack is a different URL.
 
 A fourth rule caches the MCP discovery documents for their one-hour `max-age`. Those are `/.well-known/ard.json`, `/.well-known/ai-catalog.json`, `/.well-known/mcp/server-card.json`, and `/mcp/server-card`. Deploys do not purge them. After a release, the server card `version` can lag by up to an hour.
 

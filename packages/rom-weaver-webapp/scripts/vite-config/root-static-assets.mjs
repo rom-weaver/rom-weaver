@@ -117,7 +117,7 @@ const setRootStaticAssetContentType = (requestPath, res) => {
   }
 };
 
-// Paths the host answers with a redirect: `_redirects` 30x rules and Pages middleware trailing-slash redirects.
+// Paths the host answers with a redirect: `_redirects` 30x rules, including the build's trailing-slash ones.
 // The service worker sends these to the network when online, so redirects run. Offline, it still serves the cached copy.
 export const redirectSourcePaths = () => {
   const paths = new Set();
