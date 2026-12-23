@@ -197,25 +197,26 @@ describe("DocsPage", () => {
 
   it("keeps links between published guide sections pointed at real anchors", async () => {
     const routes = new Map(DOC_ROUTES.map((route) => [`/${route.slug}`, route]));
-    const htmlOf = new Map(
-      await Promise.all(
-        DOC_ROUTES.map(async (route) => [route.slug, (await DOC_PAGE_LOADERS[route.slug]()).html] as const),
-      ),
+    // Each page is parsed once: parsing the target again for every link fills the 4 GB heap.
+    const pages = await Promise.all(
+      DOC_ROUTES.map(async ({ slug }) => {
+        const page = document.createElement("template");
+        page.innerHTML = (await DOC_PAGE_LOADERS[slug]()).html;
+        const hrefs = [...page.content.querySelectorAll("a[href*='#']")].map((link) => link.getAttribute("href") ?? "");
+        return { slug, hrefs, ids: [...page.content.querySelectorAll("[id]")].map((element) => element.id) };
+      }),
     );
-    for (const route of DOC_ROUTES) {
-      const source = document.createElement("template");
-      source.innerHTML = htmlOf.get(route.slug) ?? "";
-      for (const link of source.content.querySelectorAll<HTMLAnchorElement>("a[href*='#']")) {
-        const targetUrl = new URL(link.getAttribute("href") ?? "", SITE_ORIGIN);
+    const idsOf = new Map(pages.map(({ slug, ids }) => [slug, ids]));
+    for (const { slug, hrefs } of pages) {
+      for (const href of hrefs) {
+        const targetUrl = new URL(href, SITE_ORIGIN);
         const targetRoute = routes.get(targetUrl.pathname);
         if (!(targetRoute && targetUrl.hash)) continue;
 
-        const target = document.createElement("template");
-        target.innerHTML = htmlOf.get(targetRoute.slug) ?? "";
-        const ids = [...target.content.querySelectorAll<HTMLElement>("[id]")].map((element) => element.id);
-        expect(ids, `${route.slug} links to missing ${targetUrl.pathname}${targetUrl.hash}`).toContain(
-          decodeURIComponent(targetUrl.hash.slice(1)),
-        );
+        expect(
+          idsOf.get(targetRoute.slug),
+          `${slug} links to missing ${targetUrl.pathname}${targetUrl.hash}`,
+        ).toContain(decodeURIComponent(targetUrl.hash.slice(1)));
       }
     }
   });
