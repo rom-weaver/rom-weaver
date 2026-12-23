@@ -77,7 +77,7 @@ describe("createDocsRouteHtml", () => {
       "Converter CHD em ISO, BIN/CUE ou GDI online",
       "Converter ISO ou BIN/CUE em CHD online",
       "Converter RVZ em ISO online",
-      "Aplicar patch em ROM online: BPS, IPS, UPS e xdelta",
+      "Patch em ROM online: BPS, IPS, UPS e xdelta",
     ]);
   });
 

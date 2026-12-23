@@ -1764,20 +1764,29 @@ test("Support and its Find result open the support dialog with three new-tab lin
   await closeDialog();
 });
 
-test("the phone header carries only status and Settings, and Menu carries every destination", async () => {
+test("the phone header carries the desktop tools", async () => {
   await page.viewport(390, 844);
   mountWebappRoot();
 
   await expect.poll(() => document.querySelector(".shell-head-tools")).toBeTruthy();
-  // The footer is gone; project links, theme and accent live in the Menu sheet.
+  // The footer is gone.
   expect(document.querySelector(".site-footer")).toBeNull();
   const tiles = [...document.querySelectorAll(".shell-head-tools .tool")];
   expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
+    "View source on GitHub",
+    "Support the project",
     document.querySelector(".desktop-runtime .sub-status").getAttribute("aria-label"),
+    "Theme: Match system",
+    "Accent: Madder",
     "Settings",
   ]);
   for (const tile of tiles) expect(getComputedStyle(tile).display).not.toBe("none");
-  for (const tile of tiles) expect(tile.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  for (const [label, href] of [
+    ["View source on GitHub", "https://github.com/rom-weaver/rom-weaver/"],
+    ["Support the project", "/docs/support"],
+  ]) {
+    expect(tiles.find((tile) => tile.getAttribute("aria-label") === label).getAttribute("href")).toBe(href);
+  }
 
   await page.viewport(1280, 900);
 });

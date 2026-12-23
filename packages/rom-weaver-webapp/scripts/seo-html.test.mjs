@@ -204,6 +204,27 @@ test("the Notices entry takes the injected generated-page date, and none when it
   assert.doesNotMatch(createSitemapSource({ generatedLastmod: null }), /docs\/notices<\/loc><lastmod>/);
 });
 
+test("the What's new entry takes the newest dated release, and none when no release has a date", (context) => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "whats-new-lastmod-"));
+  context.after(() => fs.rmSync(repo, { force: true, recursive: true }));
+  const whatsNewWith = (changelog) => {
+    fs.writeFileSync(path.join(repo, "CHANGELOG.md"), changelog);
+    return createSitemapSource({ docLastmods: new Map(), repo })
+      .match(/^.*\/whats-new<.*$/m)?.[0]
+      .trim();
+  };
+  assert.equal(
+    whatsNewWith(
+      "# Changelog\n\n## [3.0.0](https://example.com/3.0.0)\n\n* c\n\n## [2.0.0](https://example.com/2.0.0) (2026-02-03)\n\n* b\n\n## [1.0.0](https://example.com/1.0.0) (2026-01-02)\n\n* a\n",
+    ),
+    "<url><loc>https://rom-weaver.com/whats-new</loc><lastmod>2026-02-03</lastmod></url>",
+  );
+  assert.equal(
+    whatsNewWith("# Changelog\n\n## [3.0.0](https://example.com/3.0.0)\n\n* c\n"),
+    "<url><loc>https://rom-weaver.com/whats-new</loc></url>",
+  );
+});
+
 test("the sitemap includes the public compression workflow", () => {
   const sitemap = createSitemapSource();
   assert.ok(sitemap.includes("<loc>https://rom-weaver.com/compress-files</loc>"));
