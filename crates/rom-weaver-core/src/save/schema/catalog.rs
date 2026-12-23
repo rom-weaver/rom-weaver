@@ -456,6 +456,7 @@ pub(in crate::save) mod game_and_watch_gallery_3;
 pub(in crate::save) mod game_boy_camera;
 pub(in crate::save) mod gamecube_card;
 pub(in crate::save) mod gex_64_enter_the_gecko;
+pub(in crate::save) mod golden_axe_warrior;
 pub(in crate::save) mod golden_sun;
 pub(in crate::save) mod goldeneye_007;
 pub(in crate::save) mod gran_turismo;
@@ -648,6 +649,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(castlevania_harmony_of_dissonance::schemas());
             games.extend(advance_wars::schemas());
             games.extend(golden_sun::schemas());
+            games.extend(golden_axe_warrior::schemas());
             games.extend(kurukuru_kururin::schemas());
             games.extend(zelda_minish_cap::schemas());
             games.extend(sonic_rush::schemas());
