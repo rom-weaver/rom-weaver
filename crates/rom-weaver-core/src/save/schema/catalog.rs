@@ -455,6 +455,7 @@ pub(in crate::save) mod fire_emblem_the_blazing_blade;
 pub(in crate::save) mod game_and_watch_gallery_3;
 pub(in crate::save) mod game_boy_camera;
 pub(in crate::save) mod gamecube_card;
+pub(in crate::save) mod gex_64_enter_the_gecko;
 pub(in crate::save) mod golden_sun;
 pub(in crate::save) mod goldeneye_007;
 pub(in crate::save) mod gran_turismo;
@@ -682,6 +683,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(shining_the_holy_ark::schemas());
             games.extend(rayman_2_the_great_escape::schemas());
             games.extend(micro_machines_64_turbo::schemas());
+            games.extend(gex_64_enter_the_gecko::schemas());
             games.extend(skies_of_arcadia_legends::schemas());
             games.extend(zelda_wind_waker::schemas());
             games.extend(luigi_s_mansion::schemas());
