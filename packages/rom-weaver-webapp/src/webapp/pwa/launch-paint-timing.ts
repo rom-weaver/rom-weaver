@@ -3,8 +3,8 @@ import { createLogger } from "../../lib/logging.ts";
 const logger = createLogger("launch");
 
 /**
- * Logs when the app became ready and, if the browser has painted, when content first showed. Both are in
- * ms from `startedAt`, the navigation's start. The worker's launch line has times on the same clock.
+ * Logs when the app became ready and, if the browser painted, when content first showed. Both are in ms
+ * from `startedAt`, the page's time origin. On iOS that can be after the worker received the request.
  */
 const logLaunchPaintTiming = () => {
   if (typeof performance === "undefined" || typeof performance.getEntriesByName !== "function") return;

@@ -1875,7 +1875,7 @@ describe("navigation requests", () => {
     };
     const POLICY_CACHE_NAME = "precache-rom-weaver-offline-policy";
 
-    // A new worker over the caches an earlier one left, as after the browser stops it between launches.
+    // A new worker over the caches an earlier one left, as after a browser stop.
     const restartWorker = (previous: Harness, manifest = COMPLETE_MANIFEST) =>
       loadWorker({
         hasActiveWorker: true,

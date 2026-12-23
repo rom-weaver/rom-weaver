@@ -735,7 +735,7 @@ const awaitNetworkDocument = async (fetching: Promise<Response>, event: unknown)
   return response;
 };
 
-// The launched page cannot hear the worker yet, so its timing waits until that page asks for the log.
+// The launched page cannot hear the worker yet. Hold its timing until the page asks for the log.
 const launchTimings = new Map<string, ServiceWorkerLogEntry>();
 const LAUNCH_TIMING_LIMIT = 8;
 const recordLaunchTiming = (event: unknown, details: Record<string, unknown>) => {
@@ -1059,8 +1059,8 @@ const invalidateOfflineCopyCompleteness = () => {
   offlineCopyKnownComplete = false;
 };
 
-// The browser stops this worker between launches, which loses the memo. The marker keeps the answer,
-// so a launch with a matching marker serves the page without listing every cached file.
+// The browser stops this worker between launches, which loses the memo. The marker keeps
+// the answer. A launch with a matching marker serves the page before any listing.
 const completenessMarker = createOfflineCompletenessMarker({
   cacheName: OFFLINE_POLICY_CACHE_NAME,
   policy: offlineCopyPolicy,
@@ -1086,9 +1086,10 @@ const listOfflineCopyComplete = async () => {
 };
 
 // Lists the files on a worker's first pump, which clears a marker that outlived them. After an
-// incomplete answer it lists again only once the copy is ready, not on every pump of an install.
+// incomplete answer, it waits until the copy is ready to list again.
 let offlineCopyVerification: "complete" | "incomplete" | undefined;
-// For callers about to remove files. The next pump then checks, and stores the marker again.
+// For callers about to remove files. The next pump then checks,
+// and stores the marker again if the copy is complete.
 const forgetOfflineCopyMarker = async () => {
   offlineCopyVerification = undefined;
   await completenessMarker.clear();

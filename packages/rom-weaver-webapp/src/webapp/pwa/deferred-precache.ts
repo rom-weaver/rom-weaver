@@ -158,7 +158,7 @@ const createDeferredPrecache = ({
     return required.every((file) => keys.has(file.key));
   };
 
-  /** The exact entries this build needs, so a stored answer about them cannot match another build. */
+  /** The exact entries this build needs. A stored answer about them cannot match another build. */
   const requiredKeys = async () => (await requiredFiles()).map((file) => file.key);
 
   const match = async (url: string) => {
