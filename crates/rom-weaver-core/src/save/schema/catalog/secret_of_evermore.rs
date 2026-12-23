@@ -301,18 +301,16 @@ fn hero_fields(hero: Hero, base: usize, codec: &str) -> Vec<FieldDefinition> {
     let id = |suffix: &str| format!("{}.{suffix}", hero.prefix);
     let label = |suffix: &str| format!("{} {suffix}", hero.label);
     vec![
-        catalog_field(
-            &id("name"),
-            &label("name"),
-            base + hero.name,
-            Storage::Ascii,
-        )
-        .length(NAME_LENGTH + 1)
-        .text_codec(codec)
-        .presentation(
-            field::Presentation::new(0, 0)
-                .text_length(NAME_LENGTH)
-                .encoding(Some(codec)),
+        name_text(
+            catalog_field(
+                &id("name"),
+                &label("name"),
+                base + hero.name,
+                Storage::Ascii,
+            ),
+            NAME_LENGTH + 1,
+            NAME_LENGTH,
+            codec,
         ),
         catalog_field(
             &id("hp"),
@@ -595,11 +593,10 @@ fn slot_game(region: Region, slot: usize) -> GameDefinition {
 
 // Stored codes are ASCII except the European accented letters.
 fn name_codec(accented: &[(char, u32)]) -> TextCodec {
-    let mut codec = ascii_name_codec(NAME_CHARACTERS, usize::from(NAME_LENGTH), 0, true, "name");
-    if let text::TextMapping::Table { glyphs, .. } = &mut codec.mapping {
-        glyphs.extend(accented.iter().copied());
-    }
-    codec
+    with_glyphs(
+        ascii_name_codec(NAME_CHARACTERS, usize::from(NAME_LENGTH), 0, true, "name"),
+        accented,
+    )
 }
 
 // Field offsets: https://github.com/jdratlif/soesrame/blob/00a1c444a2674aaf643b6d054dec086added44f9/source/model/sramfile.hh (GPL-2.0-or-later)

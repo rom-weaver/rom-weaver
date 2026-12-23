@@ -699,13 +699,6 @@ mod tests {
             .value
     }
 
-    fn error_code(result: Result<Option<Vec<u8>>>) -> String {
-        match result {
-            Err(RomWeaverError::ValidationCode(error)) => error.code().to_owned(),
-            other => panic!("expected a validation code error, got {other:?}"),
-        }
-    }
-
     fn slots_of(pak: &[u8]) -> Vec<Vec<u8>> {
         ControllerPakNote::find_all(pak, SERIAL)
             .unwrap()
@@ -984,7 +977,7 @@ mod tests {
             let copied = length.min(bytes.len());
             resized[..copied].copy_from_slice(&bytes[..copied]);
             assert_eq!(
-                error_code(apply(&resized, &[])),
+                test_error_code(apply(&resized, &[])),
                 "save_wrong_size",
                 "{length}"
             );
@@ -992,16 +985,19 @@ mod tests {
         let garbage: Vec<u8> = (0..0x8000u32)
             .map(|index| (index * 31 % 251) as u8)
             .collect();
-        assert_eq!(error_code(apply(&garbage, &[])), "save_wrong_size");
+        assert_eq!(test_error_code(apply(&garbage, &[])), "save_wrong_size");
         let too_many = pak_with(&[plain(1), plain(2), plain(3), plain(4)]);
-        assert_eq!(error_code(apply(&too_many, &[])), "save_note_ambiguous");
+        assert_eq!(
+            test_error_code(apply(&too_many, &[])),
+            "save_note_ambiguous"
+        );
         let mut short = pak(&[(SERIAL, &[5, 6, 7, 8, 9, 10, 11])]);
         let found = ControllerPakNote::find_all(&short, SERIAL).unwrap();
         short =
             ControllerPakNote::write_all(&found, &short, &stored(&plain(1))[..7 * 0x100]).unwrap();
-        assert_eq!(error_code(apply(&short, &[])), "save_wrong_size");
+        assert_eq!(test_error_code(apply(&short, &[])), "save_wrong_size");
         assert_eq!(
-            error_code(apply(&pak(&[("OTHR", &[9])]), &[])),
+            test_error_code(apply(&pak(&[("OTHR", &[9])]), &[])),
             "save_note_missing"
         );
     }

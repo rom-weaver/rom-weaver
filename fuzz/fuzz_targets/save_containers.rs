@@ -32,6 +32,7 @@ const PAK_PREFIXES: &[&str] = &[
     "blast-corps",
     "castlevania-europe-controller-pak",
     "castlevania-usa-controller-pak",
+    "gex-64-enter-the-gecko",
 ];
 const SATURN_PREFIXES: &[&str] = &["shining-"];
 const CARD_PREFIXES: &[&str] = &["tekken-2", "tekken-3"];
@@ -100,7 +101,7 @@ const PS2_CARD_ONE_IN: u8 = 16;
 /// fuzzer can still mutate any byte.
 const SERIALS: &[&[u8; 4]] = &[
     b"NETP", b"NETE", b"NETJ", b"NETF", b"NETD", b"NY2P", b"NY2E", b"NV3P", b"NV3E", b"NG5P",
-    b"NG5E", b"NG5J", b"NGME", b"NGMP", b"NBCE", b"NBCJ", b"ND3E", b"ND3P", b"OTHR",
+    b"NG5E", b"NG5J", b"NGME", b"NGMP", b"NBCE", b"NBCJ", b"ND3E", b"ND3P", b"NX2P", b"NX2E", b"OTHR",
 ];
 const SATURN_NAMES: &[&[u8]] = &[b"HOLY_ARK_", b"SFORCE31_", b"SFORCE32_", b"SFORCE33_"];
 
