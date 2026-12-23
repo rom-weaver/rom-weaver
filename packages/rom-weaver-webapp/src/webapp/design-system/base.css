@@ -210,9 +210,9 @@
     --pwa-top-gap: var(--sp-xs);
     --pwa-footer-reserve: var(--sp-l);
   }
-  /* iOS 26+ blurs the top of an installed app unless a full-width fixed box
-     over 10px tall supplies a status bar color. WebKit reads the computed
-     background-color, so clipping it to absent text keeps the box invisible. */
+  /* iOS 26+ blurs installed apps unless a fixed box over 10px tall spans the
+     top. WebKit reads its computed background-color. Clipping that color to
+     absent text keeps the box invisible. */
   .rw-app .status-bar-tint {
     position: fixed;
     inset: 0 0 auto;
