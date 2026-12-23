@@ -216,6 +216,27 @@ describe("EmulatorTestView", () => {
     expect(pendingSaveMocks.stagePendingTestSave).not.toHaveBeenCalled();
   });
 
+  it("tells a player that loads after its view was hidden to pause", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+    const checksum = "b".repeat(40);
+    loadRomMock.mockResolvedValueOnce({ blob: new Blob(["ROM"]), checksum, fileName: "game.nes" });
+    render(
+      withSettings(<EmulatorTestView active={false} pageDrop={{ files: [new File(["ROM"], "game.nes")], id: 1 }} />),
+    );
+    const frame = (await screen.findByTitle("EmulatorJS test for game.nes")) as HTMLIFrameElement;
+    if (!frame.contentWindow) throw new Error("The player frame has no window");
+    const postMessage = vi.spyOn(frame.contentWindow, "postMessage");
+
+    fireEvent.load(frame);
+
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+      { gameId: checksum, kind: "visibility-pause", source: "rom-weaver-emulator" },
+      "*",
+    );
+  });
+
   it("opens a matching uploaded ROM with the saved upload", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);

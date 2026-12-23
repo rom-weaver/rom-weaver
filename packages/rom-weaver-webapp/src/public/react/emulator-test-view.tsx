@@ -322,22 +322,19 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     return () => disposeEmulatorAudioContext(currentGameName);
   }, [currentGameName]);
 
+  const sendVisibility = useCallback(() => {
+    if (!saveId) return;
+    const kind = document.hidden || !active ? "visibility-pause" : "visibility-resume";
+    iframeRef.current?.contentWindow?.postMessage({ gameId: saveId, kind, source: "rom-weaver-emulator" }, "*");
+  }, [active, saveId]);
+
   useEffect(() => {
-    if (!currentIdentity) return undefined;
-    const sendVisibility = (kind: "visibility-pause" | "visibility-resume") => {
-      iframeRef.current?.contentWindow?.postMessage(
-        { gameId: currentIdentity.saveId, kind, source: "rom-weaver-emulator" },
-        "*",
-      );
-    };
-    const hidden = () => document.hidden || !active;
-    const handleVisibilityChange = () => sendVisibility(hidden() ? "visibility-pause" : "visibility-resume");
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("visibilitychange", sendVisibility);
     // Leaving for another workflow tab hides the panel without a visibility
     // event, so the active flip drives the same pause/resume the tab switch does.
-    handleVisibilityChange();
-    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [currentIdentity, active]);
+    sendVisibility();
+    return () => document.removeEventListener("visibilitychange", sendVisibility);
+  }, [sendVisibility]);
 
   useEffect(() => {
     if (!currentGame) return;
@@ -1229,6 +1226,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                       allow="autoplay; fullscreen; gamepad"
                       allowFullScreen
                       key={`${currentGame.id}:${gameUrl}:${currentGame.savePreviewRevision ?? 0}`}
+                      // The view can be hidden before the player exists to hear about it.
+                      onLoad={sendVisibility}
                       ref={registerPlayerFrame}
                       referrerPolicy="no-referrer"
                       srcDoc={createEmulatorDocument(dataUrl, gameUrl, currentIdentity.gameName, currentCore, {
