@@ -16,7 +16,7 @@ import {
 } from "../src/webapp/workflow-seo.mjs";
 import { documentNodes, parseDocument } from "./html-document.mjs";
 import { applyChannelIdentity } from "./vite-config/channel.mjs";
-import { rootDir } from "./vite-config/paths.mjs";
+import { repoRoot, rootDir } from "./vite-config/paths.mjs";
 import { redirectSourcePaths } from "./vite-config/root-static-assets.mjs";
 import {
   createNotFoundHtml,
@@ -202,6 +202,14 @@ test("the Notices entry takes the injected generated-page date, and none when it
     sitemap.match(/<loc>https:\/\/rom-weaver.com\/docs\/notices<\/loc><lastmod>([^<]+)<\/lastmod>/)?.[1];
   assert.equal(notices(createSitemapSource({ generatedLastmod: "2026-01-02" })), "2026-01-02");
   assert.doesNotMatch(createSitemapSource({ generatedLastmod: null }), /docs\/notices<\/loc><lastmod>/);
+});
+
+test("the What's new entry takes the newest release date, and none when it is unknown", () => {
+  const whatsNew = (sitemap) =>
+    sitemap.match(/<loc>https:\/\/rom-weaver.com\/whats-new<\/loc><lastmod>([^<]+)<\/lastmod>/)?.[1];
+  const changelog = fs.readFileSync(path.join(repoRoot, "CHANGELOG.md"), "utf8");
+  assert.equal(whatsNew(createSitemapSource()), changelog.match(/^## .*\((\d{4}-\d{2}-\d{2})\)/m)?.[1]);
+  assert.equal(whatsNew(createSitemapSource({ releaseLastmod: null })), undefined);
 });
 
 test("the sitemap includes the public compression workflow", () => {
