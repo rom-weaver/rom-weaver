@@ -466,6 +466,7 @@ pub(in crate::save) mod half_minute_hero;
 pub(in crate::save) mod holy_magic_century;
 pub(in crate::save) mod kingdom_hearts_chain_of_memories;
 pub(in crate::save) mod kirbys_adventure;
+pub(in crate::save) mod knuckles_chaotix;
 pub(in crate::save) mod konami_krazy_racers;
 pub(in crate::save) mod kurukuru_kururin;
 pub(in crate::save) mod legend_of_zelda_the_twilight_princess_wii;
@@ -601,6 +602,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(wario_land_super_mario_land_3::schemas());
             games.extend(zelda_a_link_to_the_past::schemas());
             games.extend(kirbys_adventure::schemas());
+            games.extend(knuckles_chaotix::schemas());
             games.extend(f_zero::schemas());
             games.extend(game_and_watch_gallery_3::schemas());
             games.extend(capcom_gba_eeprom::schemas());
