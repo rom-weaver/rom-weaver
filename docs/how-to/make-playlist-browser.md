@@ -1,4 +1,4 @@
-# How to make an M3U playlist for multi-disc games
+# Make an M3U playlist for multi-disc games
 
 Create an M3U file so RetroArch and other emulators can change between the discs of a multi-disc game.
 

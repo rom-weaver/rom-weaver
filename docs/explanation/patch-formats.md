@@ -1,4 +1,4 @@
-# BPS vs IPS, UPS, xdelta and PPF: ROM patch formats
+# BPS vs IPS, UPS, xdelta, PPF: ROM patch formats
 
 ROM patch formats differ in checksums, size limits, and compatible patchers. BPS is a strong cartridge default.
 

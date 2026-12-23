@@ -1,4 +1,4 @@
-# How to edit PlayStation (PS1) memory card saves online
+# Edit PlayStation (PS1) memory card saves online
 
 Edit a PlayStation game save inside a memory card file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It covers Final Fantasy VII, VIII, IX, and Tactics.
 

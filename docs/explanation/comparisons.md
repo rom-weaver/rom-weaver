@@ -1,4 +1,4 @@
-# ROM patcher comparison: rom-weaver vs RomPatcher.js
+# ROM patchers: rom-weaver vs RomPatcher.js
 
 The right ROM patcher depends on the job: one patch, an embedded patcher, or a complete workflow. Compare RomPatcher.js, Flips, and MultiPatch.
 

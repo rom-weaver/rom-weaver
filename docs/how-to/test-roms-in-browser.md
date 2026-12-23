@@ -86,7 +86,7 @@ An emulator test does not prove that every part of a patch works. Keep the clean
 
 ## Check that an Apply result boots
 
-1. On the [Apply Patches page](https://rom-weaver.com/apply-patches), open **Options** and select **Verify boot after Apply**.
+1. On the [Apply Patches page](https://rom-weaver.com/apply-rom-patches), open **Options** and select **Verify boot after Apply**.
 2. Apply the patches.
 3. Read the result under the Test button.
 

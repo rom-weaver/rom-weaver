@@ -48,9 +48,9 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Menerapkan patch ROM (Bahasa Indonesia)](https://rom-weaver.com/docs/id/apply-rom-patches): Terapkan patch BPS, IPS, UPS, dan xdelta di browser dan atasi galat checksum.
 - [Compress ISO to RVZ](https://rom-weaver.com/docs/convert-to-rvz): Create an RVZ from a GameCube or Wii disc image with the Compress tool.
 - [3DS to Z3DS and ZCCI: compress 3DS ROMs online](https://rom-weaver.com/docs/convert-to-z3ds): Compress `.3ds`, `.cci`, `.cxi`, `.app`, `.cia`, or `.3dsx` files to `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx`.
-- [Z3DS and ZCCI to CCI: decompress 3DS ROMs online](https://rom-weaver.com/docs/extract-z3ds): Decompress `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx` files to `.cci`, `.cxi`, `.cia`, or `.3dsx`.
+- [Z3DS or ZCCI to CCI: decompress 3DS ROMs online](https://rom-weaver.com/docs/extract-z3ds): Decompress `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx` files to `.cci`, `.cxi`, `.cia`, or `.3dsx`.
 - [How to trim NDS, GBA and 3DS ROMs online](https://rom-weaver.com/docs/trim-roms-browser): Remove padding from Nintendo DS, Game Boy Advance, Nintendo 3DS, and Xbox XISO images, or restore it, and download a separate copy.
-- [How to make an M3U playlist for multi-disc games](https://rom-weaver.com/docs/make-playlist-browser): List the discs of a multi-disc game in an .m3u file. Download them as a ZIP. In Chrome and Edge, save it into the game's folder and rename the discs.
+- [Make an M3U playlist for multi-disc games](https://rom-weaver.com/docs/make-playlist-browser): List the discs of a multi-disc game in an .m3u file. Download them as a ZIP. In Chrome and Edge, save it into the game's folder and rename the discs.
 - [Undo PPF in the browser](https://rom-weaver.com/docs/undo-ppf-browser): Restore bytes recorded in a PPF3 patch with undo data.
 - [Settings and offline use](https://rom-weaver.com/docs/browser-settings): Preferences, offline preparation, and local storage.
 - [Markdown documentation index](https://rom-weaver.com/docs.md): Generated Markdown index for every published documentation page.
@@ -80,7 +80,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Browser and CLI](https://rom-weaver.com/docs/browser-and-cli): One engine, two front ends, and how to choose.
 - [Identify data sources](https://rom-weaver.com/docs/identify-sources): How pinned Libretro and OpenGood data provides local ROM identification.
 - [ROM patcher comparison](https://rom-weaver.com/docs/comparisons): Compare rom-weaver with RomPatcher.js (Rom Patcher JS), Flips, MultiPatch, and specialist converters by workflow and tool support.
-- [BPS vs IPS, UPS, xdelta and PPF: ROM patch formats](https://rom-weaver.com/docs/patch-formats): Compare BPS, IPS, IPS32, UPS, xdelta/VCDIFF, and PPF by checksum protection, size limits, and suitable uses.
+- [BPS vs IPS, UPS, xdelta, PPF: ROM patch formats](https://rom-weaver.com/docs/patch-formats): Compare BPS, IPS, IPS32, UPS, xdelta/VCDIFF, and PPF by checksum protection, size limits, and suitable uses.
 - [CHD, RVZ, ZIP, and 7z speed benchmarks](https://rom-weaver.com/docs/performance): Recorded native CLI timings against chdman, dolphin-tool, 7zz, and Info-ZIP, with versions, inputs, settings, and limits. These are not browser, Z3DS, or patching competitor benchmarks.
 - [Compression formats guide](https://rom-weaver.com/docs/compression-formats): Pick format-specific compression such as CHD, RVZ, or Z3DS, plus ZIP and 7z, and learn when trimming beats compressing.
 - [Install the CLI](https://rom-weaver.com/docs/install): Install rom-weaver with package managers, verified scripts, npm, Docker, or from source.

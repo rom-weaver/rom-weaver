@@ -1,4 +1,4 @@
-# ROM compression formats: CHD, RVZ, Z3DS, ZIP and 7z
+# ROM compression formats: CHD, RVZ, Z3DS, ZIP/7z
 
 Compare ROM compression formats. CHD and RVZ suit disc images. Z3DS suits Nintendo 3DS files, and ZIP or 7z suits general archives.
 
