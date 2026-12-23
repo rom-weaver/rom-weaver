@@ -1,6 +1,6 @@
 # Architecture
 
-How rom-weaver is put together: one Rust command core ships as a native CLI and as a WASM build that runs in browser workers.
+One Rust command core ships as a native CLI and as a WASM build. The WASM build runs in browser workers.
 
 A React webapp drives the WASM build over a JSON event protocol.
 

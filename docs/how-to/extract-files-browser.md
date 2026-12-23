@@ -2,7 +2,7 @@
 
 Extract ROM archives, CHD and RVZ disc images, or Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files in your browser. Download files without uploads.
 
-To change a ROM's container instead, follow [How to compress ROMs to CHD, RVZ or Z3DS](convert-roms-browser.md). For terminal procedures, see the [CLI archive guide](work-with-archives.md).
+To change the container instead, follow [How to compress ROMs to CHD, RVZ or Z3DS](convert-roms-browser.md). For terminal procedures, see the [CLI archive guide](work-with-archives.md).
 
 To decompress a GameCube or Wii disc, follow [Convert RVZ to ISO](convert-rvz-to-iso-browser.md).
 

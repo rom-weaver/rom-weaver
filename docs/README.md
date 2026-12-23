@@ -1,6 +1,6 @@
 # rom-weaver documentation
 
-rom-weaver applies BPS, IPS, UPS, and xdelta ROM patches, converts discs to and from CHD and RVZ, and identifies ROMs.
+rom-weaver applies BPS, IPS, UPS, and xdelta ROM patches. It converts discs to and from CHD and RVZ, and identifies ROMs.
 
 It also compresses 3DS ROMs to Z3DS and tests games you already have. Your files stay on your device.
 

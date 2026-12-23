@@ -1,6 +1,6 @@
 # How to make an M3U playlist for multi-disc games
 
-Create an M3U file so RetroArch and other emulators can change discs. Download the playlist alone, or a ZIP with the discs.
+Create an M3U file so RetroArch and other emulators can change between the discs of a multi-disc game.
 
 In Output, a `.zip` holds the playlist and discs, and a `.m3u` only the playlist. Chrome and Edge on a computer can also save into the game's folder. For a RetroArch `.lpl` playlist of a system's games, see [Make a RetroArch playlist](identify-roms-browser.md#make-a-retroarch-playlist).
 
