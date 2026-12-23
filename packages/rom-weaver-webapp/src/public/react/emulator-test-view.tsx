@@ -208,6 +208,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     [currentGame],
   );
   const saveId = currentIdentity?.saveId;
+  const romSha1 = currentIdentity?.checksum;
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
   const msu1Pack = currentGame?.msu1Pack;
   useEffect(() => {
@@ -230,7 +231,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   }, [currentGameId, localizer, pendingMsu1Files, saveId]);
   useEffect(() => {
     setKeepNotice("");
-    if (!currentGame?.originalFile || currentGame.source !== "local" || !saveId) return;
+    if (!currentGame?.originalFile || currentGame.source !== "local" || !(saveId && romSha1)) return;
     const file = currentGame.originalFile;
     let current = true;
     const started = (event: MessageEvent) => {
@@ -239,7 +240,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       if (data?.source !== "rom-weaver-emulator" || data.kind !== "game-started" || data.gameId !== saveId) return;
       if (keptFilesRef.current.has(file)) return;
       keptFilesRef.current.add(file);
-      void keepTestRom(saveId, file)
+      void keepTestRom(romSha1, file)
         .then(() => {
           window.dispatchEvent(new Event("rom-weaver-kept-roms-changed"));
         })
@@ -252,7 +253,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       current = false;
       window.removeEventListener("message", started);
     };
-  }, [currentGame, saveId]);
+  }, [currentGame, romSha1, saveId]);
   const loadedGameRef = useRef<
     { game: EmulatorSessionEntry; identity: NonNullable<typeof currentIdentity> } | undefined
   >(undefined);

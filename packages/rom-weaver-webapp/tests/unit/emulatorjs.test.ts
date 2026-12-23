@@ -126,6 +126,13 @@ describe("emulatorBiosUrl", () => {
     expect(emulatorBiosUrl("segaSaturn", false)).toMatch(/\/emulatorjs\/bios\/saturn_bios\.bin$/);
   });
 
+  it("starts PS2 with its bundled BIOS, a file the lock pins", () => {
+    const path = "cores/tabstationtoo-bios.bin";
+    const { files } = JSON.parse(readFileSync("vendor/emulatorjs.lock.json", "utf8"));
+    expect(files[path]).toMatch(/^[0-9a-f]{64}$/);
+    expect(emulatorBiosUrl("tabstationtoo", false)).toMatch(new RegExp(`/emulatorjs/data/${path}$`));
+  });
+
   it("gives other cores no BIOS", () => {
     expect(emulatorBiosUrl("nes", false)).toBeUndefined();
   });
@@ -509,6 +516,42 @@ describe("createEmulatorDocument", () => {
 
     // A hidden disc-sized game can be unloaded, and EmulatorJS writes its save only every five minutes by default.
     expect(calls).toEqual(["save", "pause", "play", "save", "pause", "play", "pause"]);
+  });
+
+  it("pauses a game that starts while its view is hidden, and plays it when the view returns", () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.gba", "gba");
+    const source = document.indexOf('const source = "rom-weaver-emulator"');
+    const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
+    let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
+    const parent = { postMessage: () => undefined };
+    // EmulatorJS reports itself paused until the game starts.
+    const emulator = {
+      pause: () => {
+        emulator.paused = true;
+      },
+      paused: true,
+      play: () => {
+        emulator.paused = false;
+      },
+    };
+    const window = {
+      EJS_emulator: emulator,
+      addEventListener: (_kind: string, listener: typeof onMessage) => {
+        onMessage = listener;
+      },
+      parent,
+    };
+    const scope: { EJS_onGameStart?: () => void; window: typeof window } = { window };
+    const visibility = (kind: string) =>
+      onMessage?.({ source: parent, data: { gameId: "game.gba", kind, source: "rom-weaver-emulator" } });
+
+    runInNewContext(script, scope);
+    visibility("visibility-pause");
+    emulator.paused = false;
+    scope.EJS_onGameStart?.();
+    expect(emulator.paused).toBe(true);
+    visibility("visibility-resume");
+    expect(emulator.paused).toBe(false);
   });
 
   it("neutralizes the EmulatorJS version check before the loader runs", () => {

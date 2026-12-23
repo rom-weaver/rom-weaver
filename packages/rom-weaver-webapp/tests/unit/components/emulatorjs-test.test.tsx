@@ -61,6 +61,7 @@ vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
   ) =>
     `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}</body></html>`,
   createEmulatorGameIdentity: ({ checksum, core }: { checksum: string; core?: string }) => ({
+    checksum,
     gameId: 1,
     gameName: checksum,
     saveId: core === "tabstationtoo" ? "ps2-memory-card" : checksum,
@@ -1242,11 +1243,11 @@ describe("fallback fullscreen game validation", () => {
 });
 
 describe("keeping tested ROMs", () => {
-  const load = async (enabled: boolean) => {
+  const load = async (enabled: boolean, rom: { fileName: string; platform?: string } = { fileName: "game.nes" }) => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     const original = new File(["compressed archive"], "v1.2 #2; Pokémon.zip");
-    loadRomMock.mockResolvedValueOnce({ blob: new Blob(["ROM"]), checksum: "b".repeat(40), fileName: "game.nes" });
+    loadRomMock.mockResolvedValueOnce({ blob: new Blob(["ROM"]), checksum: "b".repeat(40), ...rom });
     render(
       <RomWeaverSettingsProvider settings={{ keepTestedRomsEnabled: enabled }}>
         <EmulatorTestView />
@@ -1256,12 +1257,12 @@ describe("keeping tested ROMs", () => {
     await waitFor(() => expect(document.querySelector("iframe")).toBeTruthy());
     const frame = document.querySelector("iframe");
     if (!frame) throw new Error("The loaded game has no player frame");
-    const started = async (source: MessageEventSource | null = frame.contentWindow) =>
+    const started = async (source: MessageEventSource | null = frame.contentWindow, gameId = "b".repeat(40)) =>
       await act(() =>
         window.dispatchEvent(
           new MessageEvent("message", {
             source,
-            data: { source: "rom-weaver-emulator", gameId: "b".repeat(40), kind: "game-started" },
+            data: { source: "rom-weaver-emulator", gameId, kind: "game-started" },
           }),
         ),
       );
@@ -1275,6 +1276,13 @@ describe("keeping tested ROMs", () => {
     expect(keptRomMocks.keepTestRom).not.toHaveBeenCalled();
     await started();
     await started();
+    await waitFor(() => expect(keptRomMocks.keepTestRom).toHaveBeenCalledExactlyOnceWith("b".repeat(40), original));
+  });
+
+  it("keeps a PS2 disc under its own SHA-1, not the shared memory card's ID", async () => {
+    Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+    const { original, started } = await load(true, { fileName: "game.iso", platform: "Sony PlayStation 2" });
+    await started(undefined, "ps2-memory-card");
     await waitFor(() => expect(keptRomMocks.keepTestRom).toHaveBeenCalledExactlyOnceWith("b".repeat(40), original));
   });
 

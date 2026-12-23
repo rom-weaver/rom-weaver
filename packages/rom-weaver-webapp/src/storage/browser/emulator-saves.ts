@@ -924,71 +924,63 @@ const readPs2MemoryCard = async (): Promise<Uint8Array<ArrayBuffer>> => {
   }
 };
 
-const handleSaveMessage = async (event: MessageEvent<unknown>, session: EmulatorSaveSession) => {
-  if (
-    !isCurrentSession(session) ||
-    event.source !== session.source ||
-    event.origin !== session.origin ||
-    !isSaveMessage(event.data) ||
-    event.data.gameId !== session.gameId
-  )
-    return;
-  const message = event.data;
-  if (message.gameId === PS2_MEMORY_CARD_ID && message.kind === "request-load-sram") {
-    postToSession(session, {
-      data: await readPs2MemoryCard(),
-      gameId: message.gameId,
-      kind: "load-sram",
-      source: MESSAGE_SOURCE,
-    });
-    return;
-  }
-  const preview = savePreviews.get(message.gameId);
-  if (preview && message.kind === "request-load-sram") {
-    postToSession(session, {
-      data: new Uint8Array(preview),
-      gameId: message.gameId,
-      kind: "load-sram",
-      source: MESSAGE_SOURCE,
-    });
-    return;
-  }
-  if (preview && message.kind === "save-sram") return;
-  if (!saveStorageEnabled) {
-    if (message.kind === "request-load-state" || message.kind === "request-load-sram") {
-      postToSession(session, {
-        data: null,
-        gameId: message.gameId,
-        kind: message.kind === "request-load-state" ? "load-state" : "load-sram",
-        source: MESSAGE_SOURCE,
-      });
+const isMessageFromSession = (
+  event: MessageEvent<unknown>,
+  session: EmulatorSaveSession,
+): event is MessageEvent<EmulatorSaveMessage> => {
+  if (!isCurrentSession(session) || event.source !== session.source || event.origin !== session.origin) return false;
+  return isSaveMessage(event.data) && event.data.gameId === session.gameId;
+};
+
+const answerSaveRequest = async (session: EmulatorSaveSession, kind: "load-sram" | "load-state") => {
+  const { gameId } = session;
+  const reply = (data: Uint8Array | null) => postToSession(session, { data, gameId, kind, source: MESSAGE_SOURCE });
+  if (kind === "load-sram") {
+    if (gameId === PS2_MEMORY_CARD_ID) {
+      reply(await readPs2MemoryCard());
+      return;
     }
+    const preview = savePreviews.get(gameId);
+    if (preview) {
+      reply(new Uint8Array(preview));
+      return;
+    }
+  }
+  if (!saveStorageEnabled) {
+    reply(null);
     return;
   }
-  if (message.kind === "save-state" || message.kind === "save-sram") {
-    const data = copyBytes(message.data);
-    if (!data) return;
-    const isPs2Card = message.gameId === PS2_MEMORY_CARD_ID;
-    if (isPs2Card) assertPs2MemoryCard(data);
-    const update = {
-      data,
-      gameId: message.gameId,
-      gameName: message.gameName || message.gameId,
-      label: isPs2Card ? PS2_MEMORY_CARD_LABEL : message.gameLabel || message.gameName || message.gameId,
-    };
-    if (message.kind === "save-state") await saveEmulatorState(update);
-    else await saveEmulatorSram(update);
+  const record = await readEmulatorSave(gameId);
+  reply(copyBytes(kind === "load-state" ? record?.state : record?.sram) ?? null);
+};
+
+const storePlayerSave = async (message: EmulatorSaveMessage) => {
+  const data = copyBytes(message.data);
+  if (!(saveStorageEnabled && data)) return;
+  const { gameId } = message;
+  const gameName = message.gameName || gameId;
+  if (message.kind === "save-state") {
+    await saveEmulatorState({ data, gameId, gameName, label: message.gameLabel || gameName });
     return;
   }
-  if (message.kind !== "request-load-state" && message.kind !== "request-load-sram") return;
-  const record = await readEmulatorSave(message.gameId);
-  const data = message.kind === "request-load-state" ? record?.state : record?.sram;
-  postToSession(session, {
-    data: data ? copyBytes(data) : null,
-    gameId: message.gameId,
-    kind: message.kind === "request-load-state" ? "load-state" : "load-sram",
-    source: MESSAGE_SOURCE,
+  // A preview is a test of a save, so the game's writes MUST NOT replace the stored one.
+  if (savePreviews.has(gameId)) return;
+  const isPs2Card = gameId === PS2_MEMORY_CARD_ID;
+  if (isPs2Card) assertPs2MemoryCard(data);
+  await saveEmulatorSram({
+    data,
+    gameId,
+    gameName,
+    label: isPs2Card ? PS2_MEMORY_CARD_LABEL : message.gameLabel || gameName,
   });
+};
+
+const handleSaveMessage = async (event: MessageEvent<unknown>, session: EmulatorSaveSession) => {
+  if (!isMessageFromSession(event, session)) return;
+  const { kind } = event.data;
+  if (kind === "save-state" || kind === "save-sram") await storePlayerSave(event.data);
+  if (kind === "request-load-sram") await answerSaveRequest(session, "load-sram");
+  if (kind === "request-load-state") await answerSaveRequest(session, "load-state");
 };
 
 /** Register only the mounted srcdoc player; disposing it revokes pending replies. */

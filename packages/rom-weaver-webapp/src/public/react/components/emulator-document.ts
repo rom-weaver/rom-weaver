@@ -94,6 +94,7 @@ const createEmulatorGameIdentity = ({ checksum, core, fileName }: EmulatorGameId
     throw new Error("The emulator game identity requires a SHA-1 checksum.");
   }
   return {
+    checksum: normalizedChecksum,
     gameId: hashString(normalizedChecksum),
     // Every PS2 game shares one memory card, as on the console.
     saveId: core === PS2_CORE ? PS2_MEMORY_CARD_ID : normalizedChecksum,
@@ -233,6 +234,16 @@ const PREPARE_EMULATORJS = `
           },
         });
       })();`;
+
+const FIND_GAME_BLOB =
+  "(window.parent !== window ? window.parent.__romWeaverEmulatorGames : null)?.get(window.EJS_gameUrl)";
+
+/** Answer EmulatorJS's request for the game with `bufferExpression`, a promise of an ArrayBuffer. */
+const createGameFetchScript = (bufferExpression: string) => `const nativeFetch = window.fetch;
+        window.fetch = function (input) {
+          if (input !== window.EJS_gameUrl) return nativeFetch.apply(this, arguments);
+          return Promise.resolve({ arrayBuffer: () => ${bufferExpression} });
+        };`;
 
 /**
  * `hookGameFile` replaces EmulatorJS's read of the game URL and its write of that game to its file system.
@@ -433,16 +444,11 @@ const PS2_CONTROLS = `
  */
 const createPs2DiscScript = (waitForCard: boolean) => `
       (() => {
-        const games = window.parent !== window ? window.parent.__romWeaverEmulatorGames : null;
-        const disc = games ? games.get(window.EJS_gameUrl) : null;
+        const disc = ${FIND_GAME_BLOB};
         window.EJS_tabStationToo = { waitForCard: ${waitForCard} };
         if (!disc) return;
         window.EJS_tabStationToo.disc = disc;
-        const nativeFetch = window.fetch;
-        window.fetch = function (input) {
-          if (input !== window.EJS_gameUrl) return nativeFetch.apply(this, arguments);
-          return Promise.resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)) });
-        };
+        ${createGameFetchScript("Promise.resolve(new ArrayBuffer(4))")}
       })();`;
 
 const createEmulatorAudioContextBridgeScript = (gameName: string) => `
@@ -499,11 +505,20 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
           // screen; the menu button still opens it on demand.
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
           request("request-load-sram");
+          if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
         };
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;
+        window.__romWeaverViewHidden = false;
+        const pauseWhileHidden = (emulator) => {
+          if (emulator.paused || typeof emulator.pause !== "function") return;
+          emulator.pause();
+          window.__romWeaverVisibilityPaused = true;
+        };
         window.addEventListener("message", (event) => {
           if (event.source !== window.parent || !event.data || event.data.source !== source || event.data.gameId !== gameId) return;
+          if (event.data.kind === "visibility-pause") window.__romWeaverViewHidden = true;
+          if (event.data.kind === "visibility-resume") window.__romWeaverViewHidden = false;
           const emulator = window.EJS_emulator;
           if (!emulator) return;
           if (event.data.kind === "visibility-pause") {
@@ -515,10 +530,7 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
               manager.saveSaveFiles();
               window.__romWeaverHiddenSaveWritten = true;
             }
-            if (!emulator.paused && typeof emulator.pause === "function") {
-              emulator.pause();
-              window.__romWeaverVisibilityPaused = true;
-            }
+            pauseWhileHidden(emulator);
             return;
           }
           if (event.data.kind === "visibility-resume") {
