@@ -110,28 +110,22 @@ fn character_fields(base: usize, index: usize, name: &str) -> Vec<FieldDefinitio
     };
     let current_hp = entry(CURRENT_HP_BIT, MAX_HP.width);
     let max_hp = entry(MAX_HP.first_bit, MAX_HP.width);
-    // Current HP stays at or below max HP: lowering max HP lowers it, and the engine rejects a
-    // current HP edit that this changes.
-    let clamp_hp = store(current_hp.clone(), {
-        let (current_hp, max_hp) = (current_hp.clone(), max_hp.clone());
-        move |bytes| Ok(current_hp.read(bytes)?.min(max_hp.read(bytes)?))
-    });
+    let prefix = name.to_ascii_lowercase();
     let field = |id: &str, label: &str, source: &Scalar| {
         packed_field(
-            format!("character_{index}.{id}"),
+            format!("party.{prefix}.{id}"),
             format!("{name} {label}"),
             source,
         )
     };
-    let mut current = field("hp", "current HP", &current_hp)
+    let current = field("hp", "current HP", &current_hp)
         .min(0)
         .max(MAX_HP.max)
         .description("Cannot be set above max HP.".into());
-    current.behavior.on_edit = vec![clamp_hp.clone()];
     let mut maximum = field(MAX_HP.id, MAX_HP.label, &max_hp)
         .min(MAX_HP.min)
         .max(MAX_HP.max);
-    maximum.behavior.on_edit = vec![linked_copy(&MAX_HP), clamp_hp];
+    maximum.behavior.on_edit = vec![linked_copy(&MAX_HP)];
     let mut fields = vec![current, maximum];
     for stat in &STATS {
         let mut value = field(stat.id, stat.label, &entry(stat.first_bit, stat.width))
@@ -141,6 +135,35 @@ fn character_fields(base: usize, index: usize, name: &str) -> Vec<FieldDefinitio
         fields.push(value);
     }
     fields
+}
+
+/// Keeps current HP at or below max HP: a lowered max HP lowers it, and a current HP edited above
+/// max HP is refused. An HP already above max in the save is left alone.
+///
+/// MUST run after all field writes, so that both can rise in one edit, and before the checksum.
+fn hp_rule(base: usize, index: usize, name: &'static str) -> Store {
+    let entry = |first_bit: usize| packed(base, first_bit + index * MAX_HP.width, MAX_HP.width);
+    let current_hp = entry(CURRENT_HP_BIT);
+    let max_hp = entry(MAX_HP.first_bit);
+    Store {
+        when: None,
+        destination: current_hp.clone(),
+        value: ReadValue::with_original(move |original, bytes| {
+            let current = current_hp.read(bytes)?;
+            let maximum = max_hp.read(bytes)?;
+            if current <= maximum {
+                return Ok(current);
+            }
+            if current != current_hp.read(original)? {
+                return Err(RomWeaverError::ValidationCode(
+                    ValidationCodeError::new("chrono_cross_hp_above_max")
+                        .with_message(format!("{name} current HP cannot be above max HP")),
+                ));
+            }
+            let lowered = maximum < max_hp.read(original)?;
+            Ok(if lowered { maximum } else { current })
+        }),
+    }
 }
 
 fn fields(base: usize) -> Vec<FieldDefinition> {
@@ -201,6 +224,9 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 1,
                 fields(base),
             );
+            for (index, name) in CHARACTERS.into_iter().enumerate() {
+                game.runtime.after_edit.push(hp_rule(base, index, name));
+            }
             integrity(&mut game, base);
             games.push(game);
         }
@@ -310,34 +336,27 @@ mod tests {
     // (field, payload bit, width, linked payload bit, min, max), derived by hand from the widths
     // and counts of the sections that precede each value in the pinned step table.
     const PACKED: [Packed; 14] = [
-        ("character_0.strength", 35_264, 7, Some(35_572), 0, 99),
-        ("character_1.strength", 35_271, 7, Some(35_579), 0, 99),
-        ("character_43.strength", 35_565, 7, Some(35_873), 0, 99),
-        ("character_0.accuracy", 36_188, 7, Some(36_496), 0, 99),
-        ("character_0.resistance", 37_112, 7, Some(37_420), 0, 99),
-        ("character_0.agility", 38_036, 7, Some(38_344), 0, 99),
-        ("character_0.magic_power", 38_960, 7, Some(39_268), 0, 99),
+        ("party.serge.strength", 35_264, 7, Some(35_572), 0, 99),
+        ("party.kid.strength", 35_271, 7, Some(35_579), 0, 99),
+        ("party.pip.strength", 35_565, 7, Some(35_873), 0, 99),
+        ("party.serge.accuracy", 36_188, 7, Some(36_496), 0, 99),
+        ("party.serge.resistance", 37_112, 7, Some(37_420), 0, 99),
+        ("party.serge.agility", 38_036, 7, Some(38_344), 0, 99),
+        ("party.serge.magic_power", 38_960, 7, Some(39_268), 0, 99),
         (
-            "character_0.magic_resistance",
+            "party.serge.magic_resistance",
             39_884,
             7,
             Some(47_848),
             0,
             99,
         ),
-        (
-            "character_43.magic_resistance",
-            40_185,
-            7,
-            Some(48_149),
-            0,
-            99,
-        ),
-        ("character_0.max_hp", 44_152, 10, Some(44_592), 1, 999),
-        ("character_1.max_hp", 44_162, 10, Some(44_602), 1, 999),
-        ("character_43.max_hp", 44_582, 10, Some(45_022), 1, 999),
-        ("character_0.hp", 43_712, 10, None, 0, 999),
-        ("character_43.hp", 44_142, 10, None, 0, 999),
+        ("party.pip.magic_resistance", 40_185, 7, Some(48_149), 0, 99),
+        ("party.serge.max_hp", 44_152, 10, Some(44_592), 1, 999),
+        ("party.kid.max_hp", 44_162, 10, Some(44_602), 1, 999),
+        ("party.pip.max_hp", 44_582, 10, Some(45_022), 1, 999),
+        ("party.serge.hp", 43_712, 10, None, 0, 999),
+        ("party.pip.hp", 44_142, 10, None, 0, 999),
     ];
 
     #[test]
@@ -381,18 +400,70 @@ mod tests {
     }
 
     #[test]
-    fn current_hp_never_exceeds_max_hp() {
+    fn hp_and_max_hp_rise_together_in_either_order() {
         let original = with_hp(500, 400);
-        let edited = apply(
-            &handler(ID),
-            &original,
-            &[number("character_0.max_hp", 100)],
-        )
-        .expect("edit");
-        assert_eq!(value(&edited, "character_0.hp"), 100);
-        assert_eq!(value(&edited, "character_1.hp"), 400);
-        let above = apply(&handler(ID), &original, &[number("character_0.hp", 501)]);
-        assert!(above.is_err());
+        let hp = number("party.serge.hp", 800);
+        let max = number("party.serge.max_hp", 900);
+        let mut expected = original.clone();
+        set_bits(&mut expected, 43_712, 10, 800);
+        set_bits(&mut expected, 44_152, 10, 900);
+        set_bits(&mut expected, 44_592, 10, 900);
+        seal(&mut expected);
+        for edits in [[hp.clone(), max.clone()], [max, hp]] {
+            let edited = apply(&handler(ID), &original, &edits).expect("edit");
+            assert_eq!(edited, expected, "{edits:?}");
+        }
+    }
+
+    #[test]
+    fn lowering_max_hp_lowers_only_that_characters_current_hp() {
+        // The second save already has current HP above max HP.
+        for original in [with_hp(500, 400), with_hp(300, 400)] {
+            let edited = apply(
+                &handler(ID),
+                &original,
+                &[number("party.serge.max_hp", 100)],
+            )
+            .expect("edit");
+            assert_eq!(value(&edited, "party.serge.hp"), 100);
+            assert_eq!(value(&edited, "party.kid.hp"), 400);
+        }
+    }
+
+    #[test]
+    fn current_hp_above_the_resulting_max_is_refused() {
+        let original = with_hp(500, 400);
+        let max = number("party.serge.max_hp", 800);
+        let hp = number("party.serge.hp", 801);
+        for edits in [
+            vec![number("party.serge.hp", 501)],
+            vec![hp.clone(), max.clone()],
+            vec![max, hp],
+        ] {
+            let error = apply(&handler(ID), &original, &edits).expect_err("above max");
+            assert!(
+                error
+                    .to_string()
+                    .contains("Serge current HP cannot be above max HP"),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_hp_already_above_max_survives_other_edits() {
+        let original = with_hp(100, 400);
+        for edit in [
+            number("gold", 5),
+            number("party.serge.strength", 5),
+            number("party.serge.max_hp", 200),
+            number("party.serge.max_hp", 100),
+            number("party.serge.hp", 400),
+        ] {
+            let edited = apply(&handler(ID), &original, std::slice::from_ref(&edit)).expect("edit");
+            assert_eq!(value(&edited, "party.serge.hp"), 400, "{edit:?}");
+            assert_eq!(value(&edited, "party.kid.hp"), 400, "{edit:?}");
+        }
     }
 
     #[test]
@@ -402,6 +473,9 @@ mod tests {
         let identity = handler.definitions()[0].identity.clone();
         let document = handler.parse(&input(&original), &identity).expect("parse");
         assert_eq!(document.fields.len(), 2 + 44 * 8);
+        let ids: std::collections::BTreeSet<_> =
+            document.fields.iter().map(|field| &field.id).collect();
+        assert_eq!(ids.len(), document.fields.len());
         for field in &document.fields {
             let limit = match field.id.rsplit('.').next().expect("name") {
                 "gold" => (0, 999_999_999),
