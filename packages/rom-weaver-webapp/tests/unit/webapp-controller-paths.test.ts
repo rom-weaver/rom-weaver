@@ -276,6 +276,21 @@ describe("task entry routes", () => {
     controller.selectView("checksum");
     expect(window.location.pathname).toBe("/roms/file-checksum");
   });
+
+  it.each([
+    ["apply-cheats", "patcher", "apply-rom-patches"],
+    ["create-rom-cheat-patch", "creator", "create-rom-patch"],
+  ] as const)("leaves %s for its tool page before the render that reads the URL", (slug, view, toolSlug) => {
+    window.history.replaceState({}, "", `/roms/${slug}#console-settings`);
+    const controller = createController({});
+    const renderedPaths: string[] = [];
+    controller.subscribe(() => renderedPaths.push(window.location.pathname));
+
+    controller.selectView(view, { leaveEntryPage: true });
+
+    expect(renderedPaths).toEqual([`/roms/${toolSlug}`]);
+    expect(window.location.hash).toBe("");
+  });
 });
 
 describe("descriptive URL migration", () => {

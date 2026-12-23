@@ -1193,6 +1193,15 @@ describe("the settings draft flow", () => {
     });
   };
 
+  it("leaves a cheats page from the settings page's own bottom bar", async () => {
+    const { called, container } = await renderRoot({ settingsDialogOpen: true, workflowEntry: "apply-cheats" });
+    const settings = await openSettings(container);
+
+    fireEvent.click(settings.querySelector('.dock-tab[data-mode="patcher"]') as HTMLAnchorElement);
+
+    expect(called("onSelectView")).toHaveBeenCalledWith("patcher", { leaveEntryPage: true });
+  });
+
   it("re-stages the draft when the dialog's own Settings tab is chosen", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true });
     await openSettings(container);

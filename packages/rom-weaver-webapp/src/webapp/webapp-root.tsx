@@ -815,9 +815,13 @@ function WebappRoot({
         return;
       }
       pendingViewRef.current = null;
+      if (activeWorkflowEntry(view, workflowEntry)) {
+        selectViewWithTransition(() => actions.onSelectView(view, { leaveEntryPage: true }));
+        return;
+      }
       selectViewWithTransition(() => actions.onSelectView(view));
     },
-    [actions, cancelFileRouting, notFound, resolvedAssetBaseUrl],
+    [actions, cancelFileRouting, notFound, resolvedAssetBaseUrl, workflowEntry],
   );
 
   // URL-session sources land in the matching workflow's drop pipeline exactly

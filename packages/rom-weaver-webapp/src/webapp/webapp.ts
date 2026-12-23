@@ -687,10 +687,10 @@ const renderWebappRoot = (): undefined => {
       onSaveClose: () => {
         webappController.saveDraftSettings();
       },
-      onSelectView: (view) => {
+      onSelectView: (view, options) => {
         // A routed drop can recover the missing-page document without losing its files.
         isNotFoundPage = false;
-        webappController.selectView(view);
+        webappController.selectView(view, options);
       },
       onStartGuide: (guide) => {
         const view = GUIDED_SAMPLE_VIEWS[guide];
