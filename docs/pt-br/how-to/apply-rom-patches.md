@@ -1,4 +1,4 @@
-# Aplicar patch em ROM online: BPS, IPS e xdelta
+# Patch em ROM online: BPS, IPS, UPS e xdelta
 
 Aplique um patch de tradução ou ROM hack no navegador com este [aplicador de patches online](https://rom-weaver.com/apply-rom-patches). É gratuito, não pede conta e não envia seus arquivos.
 
