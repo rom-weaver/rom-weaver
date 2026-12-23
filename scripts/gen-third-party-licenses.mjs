@@ -548,6 +548,20 @@ function main() {
       ],
     },
     {
+      kind: "data",
+      name: "clickysteve/Oh-Mother-Earthbound-Save-File-Editor",
+      version: "6087a2fb4a5cc16df1892b257ab947ba55fc3c1e",
+      source:
+        "https://github.com/clickysteve/Oh-Mother-Earthbound-Save-File-Editor/tree/6087a2fb4a5cc16df1892b257ab947ba55fc3c1e",
+      license: "MIT",
+      licenseFiles: [
+        path.join(
+          REPO_ROOT,
+          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-OH-MOTHER-EARTHBOUND",
+        ),
+      ],
+    },
+    {
       kind: "source",
       name: "bucanero/apollo-ps3",
       version: "4d0bb83d2011048a23f652259d241bf6c3395d60",

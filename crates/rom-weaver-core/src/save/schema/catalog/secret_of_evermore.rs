@@ -495,14 +495,7 @@ fn slot_fields(base: usize, codec: &str) -> Vec<FieldDefinition> {
 }
 
 fn rule(code: &str, message: &str, holds: impl Fn(&[u8]) -> bool + Send + Sync + 'static) -> Check {
-    Check {
-        when: None,
-        assert: Condition::new(move |bytes| Ok(holds(bytes))),
-        code: code.into(),
-        message: message.into(),
-        section_id: None,
-        warning: None,
-    }
+    Check::new(code, message, Condition::new(move |bytes| Ok(holds(bytes))))
 }
 
 fn word(bytes: &[u8], offset: usize) -> u16 {

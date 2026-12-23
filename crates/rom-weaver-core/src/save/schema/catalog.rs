@@ -143,6 +143,14 @@ fn test_run(
         .map(|result| result.bytes.unwrap_or_else(|| input.bytes.clone()))
 }
 
+#[cfg(test)]
+fn changed_offsets(before: &[u8], after: &[u8]) -> Vec<usize> {
+    assert_eq!(before.len(), after.len());
+    (0..before.len())
+        .filter(|offset| before[*offset] != after[*offset])
+        .collect()
+}
+
 // Single-byte store; `mask` limits the bits the value replaces.
 fn byte_store(
     offset: usize,

@@ -818,12 +818,6 @@ mod tests {
         pages.read(pak)
     }
 
-    fn changed_offsets(before: &[u8], after: &[u8]) -> Vec<usize> {
-        (0..before.len())
-            .filter(|offset| before[*offset] != after[*offset])
-            .collect()
-    }
-
     #[test]
     fn slot_crc_matches_an_independently_computed_value() {
         // Computed with a separate bitwise CRC-32/BZIP2 over the slot range with its first eight bytes read as zero.

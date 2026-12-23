@@ -157,6 +157,17 @@ pub struct Check {
 }
 
 impl Check {
+    /// A check that always runs and has no section or warning.
+    pub fn new(code: &str, message: &str, assert: Condition) -> Self {
+        Self {
+            when: None,
+            assert,
+            code: code.into(),
+            message: message.into(),
+            section_id: None,
+            warning: None,
+        }
+    }
     pub fn validate(&self, _size: usize) -> Result<()> {
         super::bounded_text(&self.code, "check code")?;
         super::bounded_text(&self.message, "check message")

@@ -66,7 +66,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1716 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1727 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -88,9 +88,11 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Donkey Kong Country | 6 | No |
 | Donkey Kong Country 2: Diddy's Kong Quest | 3 | No |
 | Donkey Kong Country 3: Dixie Kong's Double Trouble! | 3 | No |
+| EarthBound | 3 | No |
 | F-Zero | 1 | No |
 | Final Fantasy VI | 3 | No |
 | Mystic Quest Legend | 3 | No |
+| Secret of Evermore | 8 | No |
 | Secret of Mana | 4 | No |
 | Super Mario Kart | 1 | No |
 | Super Mario RPG: Legend of the Seven Stars | 4 | No |
@@ -444,7 +446,7 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1738 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1716 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1749 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1727 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, or PS1 card block:
 

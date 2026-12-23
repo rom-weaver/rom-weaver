@@ -125,17 +125,6 @@ fn put_default_time(bytes: &mut [u8], offset: usize) {
     bytes[offset..offset + 3].copy_from_slice(&UNCLEARED.to_le_bytes()[..3]);
 }
 
-fn checksum_check(code: &str, message: &str, assert: Condition) -> Check {
-    Check {
-        when: None,
-        assert,
-        code: code.into(),
-        message: message.into(),
-        section_id: None,
-        warning: None,
-    }
-}
-
 fn record_store(destination: usize, value: ReadValue) -> Store {
     Store {
         when: None,
@@ -308,7 +297,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         }
     }
     debug!(fields = fields.len(), "built Mario Kart 64 save fields");
-    let mut checks = vec![checksum_check(
+    let mut checks = vec![Check::new(
         "mario_kart_64_gp_checksum",
         "the Mario GP checksum is invalid",
         Condition::new(|bytes| {
@@ -326,7 +315,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     }];
     for course in 0..COURSES.len() {
         let base = course * TIME_TRIAL_SIZE;
-        checks.push(checksum_check(
+        checks.push(Check::new(
             "mario_kart_64_time_trial_checksum",
             "a Mario Kart 64 time-trial checksum is invalid",
             Condition::new(move |bytes| Ok(bytes[base + 0x17] == time_trial_checksum(bytes, base))),
@@ -342,7 +331,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         });
     }
     for (start, offset) in BEST_RECORD_BLOCKS {
-        checks.push(checksum_check(
+        checks.push(Check::new(
             "mario_kart_64_best_records_checksum",
             "a Mario Kart 64 best-records checksum is invalid",
             Condition::new(move |bytes| {

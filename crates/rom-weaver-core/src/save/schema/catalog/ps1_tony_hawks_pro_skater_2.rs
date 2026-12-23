@@ -563,14 +563,11 @@ fn edit_check(
     message: &str,
     assert: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
 ) -> Check {
-    Check {
-        when: None,
-        assert: Condition::new(move |bytes| Ok(assert(bytes))),
-        code: code.into(),
-        message: message.into(),
-        section_id: None,
-        warning: None,
-    }
+    Check::new(
+        code,
+        message,
+        Condition::new(move |bytes| Ok(assert(bytes))),
+    )
 }
 
 fn add_edit_checks(game: &mut GameDefinition, base: usize) {
