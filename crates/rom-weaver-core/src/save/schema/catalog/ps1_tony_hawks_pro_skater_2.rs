@@ -616,12 +616,7 @@ fn fields(block: usize) -> Vec<FieldDefinition> {
     fields
 }
 
-fn profile(
-    block: usize,
-    region: &str,
-    product: &'static str,
-    fields: Vec<FieldDefinition>,
-) -> GameDefinition {
+fn profile(block: usize, region: &str, product: &'static str) -> GameDefinition {
     let mut game = playstation_card::definition(
         "tony-hawk-s-pro-skater-2",
         "Tony Hawk's Pro Skater 2",
@@ -629,7 +624,7 @@ fn profile(
         product,
         block,
         1,
-        fields,
+        Vec::new(),
     );
     add_edit_checks(&mut game, block * BLOCK_SIZE);
     game

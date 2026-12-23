@@ -232,12 +232,7 @@ fn fields(block: usize) -> Vec<FieldDefinition> {
     fields
 }
 
-fn profile(
-    block: usize,
-    region: &str,
-    product: &'static str,
-    fields: Vec<FieldDefinition>,
-) -> GameDefinition {
+fn profile(block: usize, region: &str, product: &'static str) -> GameDefinition {
     let base = block * BLOCK_SIZE;
     let mut game = playstation_card::definition(
         "yugioh-forbidden-memories",
@@ -246,7 +241,7 @@ fn profile(
         product,
         block,
         1,
-        fields,
+        Vec::new(),
     );
     integrity(&mut game, base);
     game
@@ -270,12 +265,9 @@ mod tests {
             .into_iter()
             .find(|(name, _)| *name == region)
             .unwrap();
-        build(
-            vec![profile(BLOCK, region, product, fields(BLOCK))],
-            BTreeMap::new(),
-            true,
-        )
-        .remove(0)
+        let mut game = profile(BLOCK, region, product);
+        game.fields = fields(BLOCK);
+        build(vec![game], BTreeMap::new(), true).remove(0)
     }
 
     fn selected(handler: &SchemaSaveHandler, bytes: &[u8]) -> SaveDetectionInput {

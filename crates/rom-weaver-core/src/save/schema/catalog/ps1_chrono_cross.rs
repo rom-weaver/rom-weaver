@@ -199,12 +199,7 @@ fn integrity(game: &mut GameDefinition, base: usize) {
     );
 }
 
-fn profile(
-    block: usize,
-    region: &str,
-    product: &'static str,
-    fields: Vec<FieldDefinition>,
-) -> GameDefinition {
+fn profile(block: usize, region: &str, product: &'static str) -> GameDefinition {
     let base = block * BLOCK_SIZE;
     let mut game = playstation_card::definition(
         "chrono-cross",
@@ -213,7 +208,7 @@ fn profile(
         product,
         block,
         1,
-        fields,
+        Vec::new(),
     );
     for (index, name) in CHARACTERS.into_iter().enumerate() {
         game.runtime.after_edit.push(hp_rule(base, index, name));

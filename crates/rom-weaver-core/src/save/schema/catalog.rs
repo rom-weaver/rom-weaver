@@ -42,24 +42,25 @@ fn build(
 
 /// Builds one profile per memory card block and release of a PS1 game whose releases share a
 /// layout. Releases are `(region, product)` pairs. `fields` receives a block, and `profile`
-/// receives block, region, product, and the fields.
+/// receives block, region, and product and leaves the fields empty.
 ///
 /// Only the first release of a block builds its fields, because every save command builds the whole
-/// catalog. `profile` MUST NOT read the fields it receives.
+/// catalog. The other releases share that list.
 fn build_block_releases(
     releases: &[(&str, &'static str)],
     codecs: BTreeMap<String, TextCodec>,
     fields: impl Fn(usize) -> Vec<FieldDefinition>,
-    profile: impl Fn(usize, &str, &'static str, Vec<FieldDefinition>) -> GameDefinition,
+    profile: impl Fn(usize, &str, &'static str) -> GameDefinition,
 ) -> Vec<SchemaSaveHandler> {
     (1..=playstation_card::BLOCKS)
         .flat_map(|block| {
-            let mut block_fields = Some(fields(block));
+            let mut block_fields = fields(block);
             let games = releases
                 .iter()
                 .map(|(region, product)| {
-                    let own_fields = block_fields.take().unwrap_or_default();
-                    profile(block, region, product, own_fields)
+                    let mut game = profile(block, region, product);
+                    game.fields = std::mem::take(&mut block_fields);
+                    game
                 })
                 .collect();
             let mut handlers = build(games, codecs.clone(), true);
