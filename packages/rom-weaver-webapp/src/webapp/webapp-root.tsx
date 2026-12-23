@@ -737,10 +737,8 @@ function WebappRoot({
     };
   }, [notFound, state.currentView, threads]);
   const {
-    closeAsksToDiscard,
     closeDialog,
     closeDialogForNavigation,
-    finishSlideOut,
     handleDialogTabChange,
     logOpen,
     logTab,
@@ -753,7 +751,6 @@ function WebappRoot({
     preloadSettingsPanel,
     saveSettings,
     settingsFocusHint,
-    slidingOut,
   } = useUnifiedDialog(actions, state);
   // A backup the dialog closed on before Saves & storage mounted MUST NOT import on a later visit.
   const logWasOpenRef = useRef(false);
@@ -1416,7 +1413,6 @@ function WebappRoot({
           {logOpen ? (
             <Suspense fallback={null}>
               <LogDialog
-                closeAsksToDiscard={closeAsksToDiscard}
                 dockTabs={dockTabs}
                 initialTab={logTab}
                 licensesHref={`${resolvedAssetBaseUrl}docs/notices`}
@@ -1433,7 +1429,6 @@ function WebappRoot({
                   handleSelectTab(id);
                 }}
                 onRestoreDefaults={actions.onRestoreDefaults}
-                onSlideOutDone={finishSlideOut}
                 onSaveSettings={saveSettings}
                 onTabChange={handleDialogTabChange}
                 open={logOpen}
@@ -1445,7 +1440,6 @@ function WebappRoot({
                 offlineCopyEnabled={state.settings.offlineCopyEnabled}
                 onOfflineCopyEnabledChange={actions.onOfflineCopyEnabledChange}
                 settingsFocusHint={settingsFocusHint}
-                slideOut={slidingOut}
                 emulatorSaveImport={saveImport}
                 onEmulatorSaveImportStarted={clearSaveImport}
                 settingsPanel={

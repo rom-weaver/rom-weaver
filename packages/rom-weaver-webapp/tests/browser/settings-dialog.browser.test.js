@@ -18,7 +18,6 @@ const SettingsHarness = () => {
   const [open, setOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [slideOut, setSlideOut] = useState(false);
   const close = () => (dirty ? setConfirm(true) : setOpen(false));
   return createElement(
     "div",
@@ -26,15 +25,9 @@ const SettingsHarness = () => {
     createElement("button", { onClick: () => setOpen(true), type: "button" }, "Open Settings"),
     open
       ? createElement(LogDialog, {
-          closeAsksToDiscard: dirty,
           dockTabs: [{ dock: true, group: "patch", href: "#", icon: null, id: "apply", label: "Apply" }],
           initialTab: "settings",
           onClose: close,
-          onSlideOutDone: () => {
-            setSlideOut(false);
-            setOpen(false);
-          },
-          slideOut,
           onLevelChange: () => undefined,
           open,
           settingsPanel: createElement("input", {
@@ -53,7 +46,7 @@ const SettingsHarness = () => {
       onConfirm: () => {
         setConfirm(false);
         setDirty(false);
-        setSlideOut(true);
+        setOpen(false);
       },
       open: confirm,
       title: "Discard settings changes?",
@@ -233,48 +226,54 @@ for (const method of ["Close", "Escape"]) {
   });
 }
 
-test("Close on a phone does not slide the page while it opens the discard prompt", async () => {
-  await page.viewport(390, 800);
-  await page.getByRole("button", { name: "Open Settings" }).click();
-  const frame = document.querySelector(".dlg-frame");
-  const close = settings().getByRole("button", { name: "Close", exact: true }).last();
-  const slid = new Set();
-  const observer = new MutationObserver(() => slid.add(frame.style.transform));
+// Records every transform the page takes, so a close that animates first is caught.
+const watchTransforms = (frame) => {
+  const seen = new Set();
+  const observer = new MutationObserver(() => seen.add(frame.style.transform));
   observer.observe(frame, { attributeFilter: ["style"], attributes: true });
+  return () => {
+    for (const record of observer.takeRecords()) seen.add(record.target.style.transform);
+    observer.disconnect();
+    return [...seen];
+  };
+};
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  await page.getByRole("checkbox", { name: "Detailed information" }).click();
-  await close.click();
-  await expect.element(confirmation()).toBeVisible();
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  observer.disconnect();
-
-  expect([...slid]).not.toContain("translateX(100%)");
-  expect(frame.style.transform).toBe("");
-});
-
-test("Discarding on a phone slides the page out before closing", async () => {
+test("Close on a phone leaves the page in place while it opens the discard prompt", async () => {
   await page.viewport(390, 800);
   await page.getByRole("button", { name: "Open Settings" }).click();
-  const frame = document.querySelector(".dlg-frame");
+  const transforms = watchTransforms(document.querySelector(".dlg-frame"));
 
   await page.getByRole("checkbox", { name: "Detailed information" }).click();
   await settings().getByRole("button", { name: "Close", exact: true }).last().click();
   await expect.element(confirmation()).toBeVisible();
-  expect(frame.style.transform).toBe("");
-
-  await confirmation().getByRole("button", { name: "Discard changes" }).click();
-  await expect.poll(() => frame.style.transform).toBe("translateX(100%)");
-  await expect.element(settings()).not.toBeInTheDocument();
+  await expect.element(settings()).toBeVisible();
+  expect(transforms()).toEqual([]);
 });
 
-test("Close on a phone with nothing to discard slides the page out", async () => {
+test("Discarding on a phone closes the page with no animation", async () => {
   await page.viewport(390, 800);
   await page.getByRole("button", { name: "Open Settings" }).click();
-  const frame = document.querySelector(".dlg-frame");
+  const transforms = watchTransforms(document.querySelector(".dlg-frame"));
 
+  await page.getByRole("checkbox", { name: "Detailed information" }).click();
   await settings().getByRole("button", { name: "Close", exact: true }).last().click();
-  await expect.poll(() => frame.style.transform).toBe("translateX(100%)");
-  await expect.element(settings()).not.toBeInTheDocument();
+  await expect.element(confirmation()).toBeVisible();
+  confirmation().getByRole("button", { name: "Discard changes" }).element().click();
+  await nextFrame();
+  expect(document.querySelector(".log-dlg")).toBeNull();
+  expect(transforms()).toEqual([]);
+});
+
+test("Close on a phone with nothing to discard closes the page with no animation", async () => {
+  await page.viewport(390, 800);
+  await page.getByRole("button", { name: "Open Settings" }).click();
+  const transforms = watchTransforms(document.querySelector(".dlg-frame"));
+
+  settings().getByRole("button", { name: "Close", exact: true }).last().element().click();
+  await nextFrame();
+  expect(document.querySelector(".log-dlg")).toBeNull();
+  expect(transforms()).toEqual([]);
 });
 
 test("a phone's settings page has a Close button in the top right of its head", async () => {
