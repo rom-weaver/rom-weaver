@@ -16,7 +16,6 @@ import {
 } from "../../../src/public/react/emulator-session-store.ts";
 import type { EmulatorSessionEntry } from "../../../src/public/react/emulator-session-store.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
-import { clearEmulatorSavePreview, PS2_MEMORY_CARD_ID } from "../../../src/storage/browser/emulator-saves.ts";
 import { navigatorWith } from "../navigator-test-utils.ts";
 
 const emulatorAudioMocks = vi.hoisted(() => ({
@@ -61,10 +60,10 @@ vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
     options?: { biosUrl?: string; systemZipUrl?: string },
   ) =>
     `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}</body></html>`,
-  createEmulatorGameIdentity: ({ checksum }: { checksum: string }) => ({
+  createEmulatorGameIdentity: ({ checksum, core }: { checksum: string; core?: string }) => ({
     gameId: 1,
     gameName: checksum,
-    saveId: checksum,
+    saveId: core === "tabstationtoo" ? "ps2-memory-card" : checksum,
   }),
 }));
 
@@ -182,15 +181,9 @@ describe("EmulatorTestView", () => {
   });
 
   it("boots a PS2 disc with a .ps2 card dropped with it or onto it, instead of holding the card for a later ROM", async () => {
-    const { createObjectUrl } = stubObjectUrls();
+    stubObjectUrls();
     // PCSX2's .ps2 file: 16,384 pages of 528 bytes.
     const cardBytes = 16_384 * 528;
-    let cards = 0;
-    createObjectUrl.mockImplementation((blob: Blob) => {
-      if (blob.size !== cardBytes) return "blob:disc";
-      cards += 1;
-      return `blob:card-${cards}`;
-    });
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
     loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
@@ -199,24 +192,27 @@ describe("EmulatorTestView", () => {
       fileName,
       platform: "Sony PlayStation 2",
     }));
-    const card = new File([new Uint8Array(cardBytes).fill(1)], "Memory Card 1.ps2");
-
-    const frameQuery = async () => {
-      const frame = await screen.findByTitle("TabStationToo test for game.chd");
-      return new NativeURL(frame.getAttribute("src") ?? "", "https://app.test/").searchParams;
-    };
+    const card = (fill: number) => new File([new Uint8Array(cardBytes).fill(fill)], "Memory Card 1.ps2");
+    const droppedCards = () =>
+      pendingSaveMocks.loadDroppedSram.mock.calls.map(([saveId, bytes]) => [saveId, (bytes as Uint8Array)[0]]);
 
     const view = render(
-      withSettings(<EmulatorTestView pageDrop={{ files: [new File(["disc"], "game.chd"), card], id: 1 }} />),
+      withSettings(<EmulatorTestView pageDrop={{ files: [new File(["disc"], "game.chd"), card(1)], id: 1 }} />),
     );
 
-    expect((await frameQuery()).get("disc")).toBe("blob:disc");
-    expect((await frameQuery()).get("card")).toBe("blob:card-1");
+    const frame = await screen.findByTitle("EmulatorJS test for game.chd");
+    expect(await frameBiosUrl("game.chd")).toContain("tabstationtoo-bios.bin");
+    expect(droppedCards()).toEqual([["ps2-memory-card", 1]]);
     // A card dropped alone restarts the running PS2 game with it.
-    view.rerender(withSettings(<EmulatorTestView pageDrop={{ files: [card], id: 2 }} />));
-    await waitFor(async () => expect((await frameQuery()).get("card")).toBe("blob:card-2"));
+    view.rerender(withSettings(<EmulatorTestView pageDrop={{ files: [card(2)], id: 2 }} />));
+    await waitFor(() =>
+      expect(droppedCards()).toEqual([
+        ["ps2-memory-card", 1],
+        ["ps2-memory-card", 2],
+      ]),
+    );
+    await waitFor(() => expect(screen.getByTitle("EmulatorJS test for game.chd")).not.toBe(frame));
     expect(pendingSaveMocks.stagePendingTestSave).not.toHaveBeenCalled();
-    clearEmulatorSavePreview(PS2_MEMORY_CARD_ID);
   });
 
   it("opens a matching uploaded ROM with the saved upload", async () => {

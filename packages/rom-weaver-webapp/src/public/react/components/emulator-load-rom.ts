@@ -1,7 +1,6 @@
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
 import { isRomFileName } from "../file-classification.ts";
 import { coreReadsChd, getEmulatorJsCore, isDolphinDirectDiscName, isWiiPlatform } from "./emulatorjs.ts";
-import { isTabStationTooPlatform } from "./tabstationtoo.ts";
 
 type BrowserApi = typeof import("../../../platform/browser/browser-api.ts");
 type IngestRom = BrowserApi["ingestRom"];
@@ -95,9 +94,7 @@ const loadEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom,
       }),
     signal: options.signal,
   });
-  const playerReadsChd =
-    isTabStationTooPlatform(probe.platform) || coreReadsChd(getEmulatorJsCore(probe.platform, fileName));
-  if (!playerReadsChd) return undefined;
+  if (!coreReadsChd(getEmulatorJsCore(probe.platform, fileName))) return undefined;
   const checksum = normalizedSha1(probe.chd?.rawSha1) || normalizedSha1(probe.chd?.sha1);
   if (!checksum) throw new Error("The CHD header carries no SHA-1, so rom-weaver cannot identify its saves.");
   return { blob, checksum, fileName, ...(probe.platform ? { platform: probe.platform } : {}) };

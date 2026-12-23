@@ -2,7 +2,7 @@
 
 Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS.
 
-Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, GameCube, and PlayStation games.
+Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, GameCube, PlayStation, and PlayStation 2 games.
 
 Your ROM stays on your device; no upload or account is required.
 
@@ -32,7 +32,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Check platform support
 
 1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For Wii, Nintendo 3DS, Dreamcast, or PlayStation 2 games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
+2. For Wii, Nintendo 3DS, or Dreamcast games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
 3. Keep the original ROM and use a copy when testing a patch.
 
 ## Load a ROM
@@ -44,9 +44,11 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
 You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
 
-A CHD that rom-weaver identifies as Sony PlayStation or Sega Mega Drive or Genesis opens without extraction. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file. A `.chd` inside a ZIP or 7z archive works too: only the archive is unpacked. A CHD for any other platform, including Saturn, is extracted first.
+A CHD that rom-weaver identifies as Sony PlayStation, PlayStation 2, or Sega Mega Drive or Genesis opens without extraction. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file. A `.chd` inside a ZIP or 7z archive works too: only the archive is unpacked. A CHD for any other platform, including Saturn, is extracted first.
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
+
+PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states are not available for PlayStation 2.
 
 Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS. Earlier versions of rom-weaver used the emulator's built-in BIOS emulation instead, so a save state made with one of them may not resume correctly.
 
@@ -190,7 +192,7 @@ The game restarts with the save. rom-weaver stores the save for that ROM if the 
 
 Only one save loads at a time. When you drop several, Test names the ones it ignored.
 
-A save dropped alone plays in the game that is already loaded when its system fits; otherwise it waits on Test until you add a ROM. A `.eep`, `.sra`, `.fla`, or `.mpk` file only opens a Nintendo 64 ROM, and a `.mcr` or `.mcd` file only a PlayStation ROM. A save waiting for a ROM does not replace one the Save editor sent to Test. While save storage is off, it is kept only until you reload or close the page, and Test shows a warning.
+A save dropped alone plays in the game that is already loaded when its system fits; otherwise it waits on Test until you add a ROM. A `.eep`, `.sra`, `.fla`, or `.mpk` file only opens a Nintendo 64 ROM, a `.mcr` or `.mcd` file only a PlayStation ROM, and a `.ps2` memory card only a PlayStation 2 disc. A save waiting for a ROM does not replace one the Save editor sent to Test. While save storage is off, it is kept only until you reload or close the page, and Test shows a warning.
 
 ## Keep tested ROMs across visits
 

@@ -5,7 +5,7 @@ import type { RetainedRuntimeOutput } from "../../storage/vfs/types.ts";
 import { clearEmulatorSavePreview, PS2_MEMORY_CARD_ID } from "../../storage/browser/emulator-saves.ts";
 import { createStore } from "../../webapp/vanilla-store.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
-import { isTabStationTooCore } from "./components/tabstationtoo.ts";
+import { PS2_CORE } from "./components/emulatorjs.ts";
 
 type EmulatorSessionSource = "apply" | "local";
 
@@ -56,7 +56,7 @@ const disposeMsu1Pack = (pack: BrowserMsu1Plan | undefined) => {
 };
 
 const disposeEntryResources = (entry: EmulatorSessionEntry) => {
-  if (isTabStationTooCore(entry.core)) clearEmulatorSavePreview(PS2_MEMORY_CARD_ID);
+  if (entry.core === PS2_CORE) clearEmulatorSavePreview(PS2_MEMORY_CARD_ID);
   else if (entry.checksum) clearEmulatorSavePreview(entry.checksum);
   void Promise.resolve(entry.releaseRom?.()).catch(() => undefined);
   void Promise.resolve(entry.artifact?.dispose()).catch(() => undefined);

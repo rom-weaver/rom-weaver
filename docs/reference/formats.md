@@ -285,6 +285,7 @@ The Test page supports these platforms:
 - Sega Mega Drive or Genesis
 - Sega Saturn (runs with the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS)
 - Sony PlayStation
+- Sony PlayStation 2 (runs with the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS; no save states)
 - Sony PSP
 
 **GameCube.** The core is Dolphin built for EmulatorJS. It accepts these inputs:

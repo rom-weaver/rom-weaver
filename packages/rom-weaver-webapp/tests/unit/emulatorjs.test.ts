@@ -591,6 +591,35 @@ describe("createEmulatorDocument", () => {
     return document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
   };
 
+  it("gives the PS2 core the disc as a Blob to read in pieces, and EmulatorJS a placeholder", async () => {
+    const disc = new Blob([new Uint8Array(64)]);
+    const read = vi.spyOn(disc, "arrayBuffer");
+    const gameUrl = createEmulatorGameUrl(disc);
+    const nativeFetch = vi.fn();
+    const window: Record<string, unknown> = { EJS_gameUrl: gameUrl, fetch: nativeFetch, parent: globalThis };
+    const html = createEmulatorDocument("/emulatorjs/data/", gameUrl, "game.iso", "tabstationtoo");
+    const at = html.indexOf("window.EJS_tabStationToo =");
+    const script = html.slice(html.lastIndexOf("(() => {", at), html.indexOf("})();", at) + 5);
+    try {
+      runInNewContext(script, { window });
+      expect(window.EJS_tabStationToo).toEqual({ disc, waitForCard: true });
+      expect((await (await (window.fetch as typeof fetch)(gameUrl)).arrayBuffer()).byteLength).toBe(4);
+      expect(read).not.toHaveBeenCalled();
+      expect(nativeFetch).not.toHaveBeenCalled();
+    } finally {
+      revokeEmulatorGameUrl(gameUrl);
+    }
+    expect(createEmulatorDocument("/d/", "blob:x", "game.iso", "tabstationtoo", { headless: true })).toContain(
+      "waitForCard: false",
+    );
+  });
+
+  it("gives every PS2 game the shared memory card, and its own settings", () => {
+    const checksum = "c".repeat(40);
+    const identity = createEmulatorGameIdentity({ checksum, core: "tabstationtoo", fileName: "game.iso" });
+    expect(identity).toMatchObject({ gameName: `${checksum}.iso`, saveId: "ps2-memory-card" });
+  });
+
   it("reads the game Blob once and lets the EmulatorJS file system keep that buffer", async () => {
     const game = new Blob([new Uint8Array([1, 2, 3])]);
     const gameUrl = createEmulatorGameUrl(game);
@@ -743,7 +772,7 @@ describe("emulator game identity", () => {
     },
   );
 
-  it.each(["psx", "segaSaturn"])("keeps the .bin extension of a %s disc track", (core) => {
+  it.each(["psx", "segaSaturn", "tabstationtoo"])("keeps the .bin extension of a %s disc track", (core) => {
     const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
     expect(createEmulatorGameIdentity({ checksum, core, fileName: "Game.bin" }).gameName).toBe(`${checksum}.bin`);
   });

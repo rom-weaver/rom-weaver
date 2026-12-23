@@ -1,4 +1,6 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
+import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
+import { PS2_CORE } from "./emulatorjs.ts";
 
 const toScriptString = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
 
@@ -58,6 +60,7 @@ const DISC_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
   "pbp",
   "toc",
   "zip",
+  "zso",
 ]);
 
 /**
@@ -65,7 +68,7 @@ const DISC_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
  * one (Mega Drive, Atari 7800). A cartridge keeps the bare checksum so its
  * saved settings, which EmulatorJS keys on the game name, stay where they were.
  */
-const BIN_DISC_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
+const BIN_DISC_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn", PS2_CORE]);
 
 /** Dolphin picks DOL and compressed-disc loading from the file name. Keep these extensions on that core. */
 const DOLPHIN_EXTENSIONS: ReadonlySet<string> = new Set(["ciso", "dol", "gcm", "gcz", "iso", "rvz", "wia"]);
@@ -92,7 +95,8 @@ const createEmulatorGameIdentity = ({ checksum, core, fileName }: EmulatorGameId
   }
   return {
     gameId: hashString(normalizedChecksum),
-    saveId: normalizedChecksum,
+    // Every PS2 game shares one memory card, as on the console.
+    saveId: core === PS2_CORE ? PS2_MEMORY_CARD_ID : normalizedChecksum,
     gameName: `${normalizedChecksum}${discImageSuffix(fileName, core)}`,
   };
 };
@@ -383,6 +387,64 @@ const LABEL_MENU_BUTTONS = `
         label();
       })();`;
 
+/**
+ * EmulatorJS 4.2.3 has no PlayStation 2 control scheme. This sets a PlayStation touch layout with both sticks and
+ * gives the controls menu the names of the buttons the core reads each row as. The names are swapped in only while
+ * EmulatorJS builds that menu, once its script has loaded and before the loader creates the player.
+ */
+const PS2_CONTROLS = `
+      (() => {
+        window.EJS_VirtualGamepadSettings = [
+          { type: "button", text: "\u25b3", id: "triangle", location: "right", left: 40, top: 0, bold: true, input_value: 9 },
+          { type: "button", text: "\u25a1", id: "square", location: "right", left: 0, top: 40, bold: true, input_value: 1 },
+          { type: "button", text: "\u25cb", id: "circle", location: "right", left: 81, top: 40, bold: true, input_value: 8 },
+          { type: "button", text: "\u2715", id: "cross", location: "right", left: 40, top: 80, bold: true, input_value: 0 },
+          { type: "zone", id: "left_stick", location: "left", left: "90%", top: "-50%", joystickInput: true, inputValues: [16, 17, 18, 19] },
+          { type: "dpad", id: "dpad", location: "left", left: "50%", top: "50%", joystickInput: false, inputValues: [4, 5, 6, 7] },
+          { type: "zone", id: "right_stick", location: "right", left: "10%", top: "-50%", joystickInput: true, inputValues: [20, 21, 22, 23] },
+          { type: "button", text: "Select", id: "select", location: "center", left: -5, top: -10, fontSize: 15, block: true, input_value: 2 },
+          { type: "button", text: "Start", id: "start", location: "center", left: 60, top: -10, fontSize: 15, block: true, input_value: 3 },
+          { type: "button", text: "L2", id: "l2", location: "top", left: 10, top: -40, bold: true, block: true, input_value: 12 },
+          { type: "button", text: "L1", id: "l1", location: "top", left: 10, bold: true, block: true, input_value: 10 },
+          { type: "button", text: "R2", id: "r2", location: "top", right: 10, top: -40, bold: true, block: true, input_value: 13 },
+          { type: "button", text: "R1", id: "r1", location: "top", right: 10, bold: true, block: true, input_value: 11 },
+        ];
+        const names = { A: "CIRCLE", B: "CROSS", X: "TRIANGLE", Y: "SQUARE", L: "L1", R: "R1" };
+        const nameControls = () => {
+          if (typeof EmulatorJS !== "function") return;
+          document.removeEventListener("load", nameControls, true);
+          const createControlSettingMenu = EmulatorJS.prototype.createControlSettingMenu;
+          EmulatorJS.prototype.createControlSettingMenu = function () {
+            const localization = this.localization;
+            this.localization = (text, log) => localization.call(this, names[text] ?? text, log);
+            try {
+              return createControlSettingMenu.call(this);
+            } finally {
+              delete this.localization;
+            }
+          };
+        };
+        document.addEventListener("load", nameControls, true);
+      })();`;
+
+/**
+ * The PS2 core reads the disc from the app's Blob in pieces, so EmulatorJS gets a small placeholder instead of the
+ * whole game. A DVD held in memory would crash the tab.
+ */
+const createPs2DiscScript = (waitForCard: boolean) => `
+      (() => {
+        const games = window.parent !== window ? window.parent.__romWeaverEmulatorGames : null;
+        const disc = games ? games.get(window.EJS_gameUrl) : null;
+        window.EJS_tabStationToo = { waitForCard: ${waitForCard} };
+        if (!disc) return;
+        window.EJS_tabStationToo.disc = disc;
+        const nativeFetch = window.fetch;
+        window.fetch = function (input) {
+          if (input !== window.EJS_gameUrl) return nativeFetch.apply(this, arguments);
+          return Promise.resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)) });
+        };
+      })();`;
+
 const createEmulatorAudioContextBridgeScript = (gameName: string) => `
       (() => {
         const bridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
@@ -622,7 +684,12 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${PREPARE_EMULATORJS}</script>
     <script>${createFast7zScript()}</script>
-    <script>${gameFileScript(gameName, core)}</script>${
+    <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
+      core === PS2_CORE
+        ? `
+    <script>${PS2_CONTROLS}</script>`
+        : ""
+    }${
       options.headless
         ? ""
         : `
