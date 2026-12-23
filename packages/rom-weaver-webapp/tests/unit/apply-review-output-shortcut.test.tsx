@@ -4,9 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReviewOutputShortcut } from "../../src/public/react/apply-review-output-shortcut.tsx";
 
 /**
- * The "Review output" shortcut: it shows while the Apply button sits below the
- * visible part of the screen, and a tap moves to the output step and focuses the
- * Apply button without pressing it.
+ * The "Review output" shortcut shows while Apply sits below the visible screen.
+ * A tap moves to the output step and focuses Apply without pressing it.
  */
 
 const rect = (top: number, height: number) =>

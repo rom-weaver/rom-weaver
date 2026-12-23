@@ -11,8 +11,8 @@ const SCROLL_SETTLE_MS = 1000;
 const dockHeight = () => document.querySelector(".rw-app .dock-pad")?.getBoundingClientRect().height ?? 0;
 
 /**
- * Whether the Apply button sits below the visible part of the screen, which
- * ends at the phone dock when there is one.
+ * Whether the Apply button is below the visible screen. The visible screen
+ * ends at the phone dock, if there is one.
  */
 const applyButtonBelowView = () => {
   const button = document.getElementById(APPLY_BUTTON_ID);
@@ -21,10 +21,9 @@ const applyButtonBelowView = () => {
 };
 
 /**
- * A floating shortcut that brings step 4 into view once the
- * files are ready but a long patch list has pushed "Apply & download" off the
- * screen. It only moves to the output step and puts focus on the Apply button;
- * applying still takes its own tap.
+ * A floating shortcut to step 4, shown while "Apply & download" is off the screen
+ * and the files are ready. It moves there and focuses the Apply button.
+ * Applying still takes its own tap.
  */
 function ReviewOutputShortcut({ ready }: { ready: boolean }) {
   const localizer = useUiLocalizer();
@@ -39,7 +38,7 @@ function ReviewOutputShortcut({ ready }: { ready: boolean }) {
     let frame = 0;
     const measure = () => {
       frame = 0;
-      // Mid-scroll the button is still out of view; the shortcut must not
+      // Mid-scroll the button is still out of view. The shortcut must not
       // flash back while the tap's own scroll is on the way.
       if (performance.now() < settlingUntil.current) return;
       setHidden(!applyButtonBelowView());

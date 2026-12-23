@@ -15,8 +15,8 @@ import {
 installPatcherTestHooks();
 
 /**
- * A long patch list pushes the Apply button below the screen, or behind the
- * phone dock; a floating "Review output" shortcut moves to it. On every screen the
+ * A long patch list pushes Apply below the screen or behind the phone dock.
+ * A floating "Review output" shortcut moves to it. On every screen the
  * Apply button spans the output card.
  */
 
