@@ -37,7 +37,7 @@ const NAV_GROUP_TITLES: Record<NavGroup, MessageId> = {
   roms: "ui.nav.groupRoms",
 };
 
-/** A page that opens a workflow view through its own URL, so its nav row is a plain link. */
+/** A page that opens a workflow view at its own URL. Its nav row is a plain link. */
 type WorkflowEntryLink = Pick<WorkflowTab, "href" | "icon" | "label"> & { id: keyof typeof WORKFLOW_ENTRY_ROUTES };
 
 /** One rendered nav row, shared by the desktop sidebar and the phone menu. */
@@ -222,7 +222,7 @@ const PhoneDock = ({
 }: {
   closeLabel: string;
   current?: string;
-  /** The tab an entry page belongs to: its slot follows the link, because its view is already showing. */
+  /** The tab an entry page belongs to. Its slot follows the link, since its view is already showing. */
   followLinkTab?: string;
   /** The sheet the Menu slot opens; the settings console's copy of the dock has none. */
   menuControls?: string;

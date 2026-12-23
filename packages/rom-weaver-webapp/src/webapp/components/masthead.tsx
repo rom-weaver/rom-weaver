@@ -50,7 +50,7 @@ const isSheetTool = (tool: string | null) => tool === "theme:sheet" || tool === 
 const NO_ENTRY_LINKS: readonly WorkflowEntryLink[] = [];
 const DESKTOP_TOPBAR_NAV_IDS = new Set(["github", "settings", "status", "support"]);
 
-/** An entry page shows a tab's view at its own URL, so that tab is not the current page and its link still leads somewhere. */
+/** An entry page shows a tab's view at its own URL. That tab is not the current page, so its link must navigate. */
 const tabRouting = (currentTab: string, currentEntry: string | null) => {
   if (currentEntry) return { linkOnlyTab: currentTab, pageTab: undefined };
   return { linkOnlyTab: currentTab === "docs" ? currentTab : undefined, pageTab: currentTab };
@@ -385,7 +385,7 @@ const Masthead = ({
           icon: tab.icon,
           id: tab.id,
           label: tab.railLabel ?? tab.label,
-          // Docs, and the view an entry page already shows, change the URL by following the link.
+          // Docs, and an entry page's view, change the URL by following the link.
           onSelect: tab.id === linkOnlyTab ? undefined : () => onSelectTab(tab.id),
           title: fullNameFor(tab),
         })),
