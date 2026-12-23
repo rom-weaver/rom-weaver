@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.29.2](https://github.com/rom-weaver/rom-weaver/compare/v0.29.1...v0.29.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **core:** keep inline thread pools off the global pool ([#2175](https://github.com/rom-weaver/rom-weaver/issues/2175)) ([010b72a](https://github.com/rom-weaver/rom-weaver/commit/010b72a497b8993341f2300b6f4c8af9fb06a9df))
+* **patches:** match IPS create output across thread counts ([#2178](https://github.com/rom-weaver/rom-weaver/issues/2178)) ([8c44ddd](https://github.com/rom-weaver/rom-weaver/commit/8c44dddfdbd22a1bf373bf8cea94768e52e9c80f))
+* **webapp:** load downloaded files when browser storage is full ([#2179](https://github.com/rom-weaver/rom-weaver/issues/2179)) ([140c52e](https://github.com/rom-weaver/rom-weaver/commit/140c52e9e3d4ad8f0163d6edf2720b2da2ef6ae3))
+
+
+### Performance Improvements
+
+* **webapp:** download offline pages as one file ([#2173](https://github.com/rom-weaver/rom-weaver/issues/2173)) ([c58095e](https://github.com/rom-weaver/rom-weaver/commit/c58095ec55607f66b89a4302958ed06ea2564cd2))
+
+
+### Dependencies
+
+* bump knip from 6.56.2 to 6.57.0 in /packages/rom-weaver-webapp in the linting group across 1 directory ([#2163](https://github.com/rom-weaver/rom-weaver/issues/2163)) ([9f7912b](https://github.com/rom-weaver/rom-weaver/commit/9f7912b51d868db28339541eb011fadc793d190a))
+* bump the actions group across 2 directories with 2 updates ([#2165](https://github.com/rom-weaver/rom-weaver/issues/2165)) ([03095e0](https://github.com/rom-weaver/rom-weaver/commit/03095e0f9273c4463f7d5b4c09712b4349f72d96))
+
+
+### Internal
+
+* **patches:** fail hung mutants with test deadlines ([#2180](https://github.com/rom-weaver/rom-weaver/issues/2180)) ([a64dc5f](https://github.com/rom-weaver/rom-weaver/commit/a64dc5f76b8a1827d0de5c845970490e17fdf8ec))
+* run the wasm browser tests on the lighthouse runner ([#2174](https://github.com/rom-weaver/rom-weaver/issues/2174)) ([da5af77](https://github.com/rom-weaver/rom-weaver/commit/da5af77bf167bc426b9021b32970010aa32339f8))
+* start the static webapp job without waiting for wasm ([#2172](https://github.com/rom-weaver/rom-weaver/issues/2172)) ([d0a2114](https://github.com/rom-weaver/rom-weaver/commit/d0a21144ecbb809d6b002e3865a73dfdb8302a41))
+* stop docs screenshot captures from timing out ([#2177](https://github.com/rom-weaver/rom-weaver/issues/2177)) ([002dcea](https://github.com/rom-weaver/rom-weaver/commit/002dceaa9fd33dacbf176c9747ac455f35bd6d30))
+* **webapp:** fix version-dependent and lazy-load tests ([#2176](https://github.com/rom-weaver/rom-weaver/issues/2176)) ([fad6917](https://github.com/rom-weaver/rom-weaver/commit/fad6917df86dbfab935cfb33172a5a974fa79ec3))
+
 ## [0.29.1](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.29.1) (2026-12-22)
 
 ### Highlights
