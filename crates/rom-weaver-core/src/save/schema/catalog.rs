@@ -144,6 +144,14 @@ fn test_run(
 }
 
 #[cfg(test)]
+fn test_error_code<T: std::fmt::Debug>(result: Result<T>) -> String {
+    match result {
+        Err(crate::RomWeaverError::ValidationCode(error)) => error.code().to_owned(),
+        other => panic!("expected a validation code error, got {other:?}"),
+    }
+}
+
+#[cfg(test)]
 fn changed_offsets(before: &[u8], after: &[u8]) -> Vec<usize> {
     assert_eq!(before.len(), after.len());
     (0..before.len())
@@ -447,6 +455,8 @@ pub(in crate::save) mod fire_emblem_the_blazing_blade;
 pub(in crate::save) mod game_and_watch_gallery_3;
 pub(in crate::save) mod game_boy_camera;
 pub(in crate::save) mod gamecube_card;
+pub(in crate::save) mod gex_64_enter_the_gecko;
+pub(in crate::save) mod golden_axe_warrior;
 pub(in crate::save) mod golden_sun;
 pub(in crate::save) mod goldeneye_007;
 pub(in crate::save) mod gran_turismo;
@@ -473,6 +483,7 @@ pub(in crate::save) mod mystical_ninja_2_starring_goemon;
 pub(in crate::save) mod mystical_ninja_starring_goemon;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod paper_mario_the_thousand_year_door;
+pub(in crate::save) mod phantasy_star;
 pub(in crate::save) mod playstation_card;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
@@ -526,6 +537,7 @@ pub(in crate::save) mod sonic_adventure_2_battle;
 pub(in crate::save) mod sonic_rush;
 mod soulcalibur_ii_cipher;
 pub(in crate::save) mod soulcalibur_ii_gamecube;
+pub(in crate::save) mod stranded_kids;
 pub(in crate::save) mod super_mario_64;
 pub(in crate::save) mod super_mario_galaxy;
 pub(in crate::save) mod super_mario_kart;
@@ -601,6 +613,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(donkey_kong_land::schemas());
             games.extend(f_zero_maximum_velocity::schemas());
             games.extend(pokemon_trading_card_game::schemas());
+            games.extend(stranded_kids::schemas());
             games.extend(wario_land_3::schemas());
             games.extend(zelda_oracle_of_ages::schemas());
             games.extend(zelda_oracle_of_seasons::schemas());
@@ -612,6 +625,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(sonic_3::schemas());
             games.extend(shining_force::schemas());
             games.extend(soleil::schemas());
+            games.extend(phantasy_star::schemas());
             games.extend(castlevania_aria_of_sorrow::schemas());
             games.extend(castlevania_circle_of_the_moon::schemas());
             games.extend(snowboarding_1080::schemas());
@@ -635,6 +649,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(castlevania_harmony_of_dissonance::schemas());
             games.extend(advance_wars::schemas());
             games.extend(golden_sun::schemas());
+            games.extend(golden_axe_warrior::schemas());
             games.extend(kurukuru_kururin::schemas());
             games.extend(zelda_minish_cap::schemas());
             games.extend(sonic_rush::schemas());
@@ -672,6 +687,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(shining_the_holy_ark::schemas());
             games.extend(rayman_2_the_great_escape::schemas());
             games.extend(micro_machines_64_turbo::schemas());
+            games.extend(gex_64_enter_the_gecko::schemas());
             games.extend(skies_of_arcadia_legends::schemas());
             games.extend(zelda_wind_waker::schemas());
             games.extend(luigi_s_mansion::schemas());
@@ -783,6 +799,41 @@ impl OccupiedSlot {
     }
 }
 
+// Refuses an edit that leaves a zero byte before a filled one. Lists are `(start, length)`.
+fn packed_list_check(code: &str, message: &str, lists: Vec<(usize, usize)>) -> rules::Check {
+    rules::Check::new(code, message, move |bytes| {
+        lists.iter().all(|&(start, length)| {
+            bytes[start..start + length]
+                .windows(2)
+                .all(|pair| pair[0] != 0 || pair[1] == 0)
+        })
+    })
+}
+
+// Makes `field` a text field of `length` bytes and up to `max_chars` characters.
+fn name_text(field: FieldDefinition, length: u8, max_chars: u8, codec: &str) -> FieldDefinition {
+    field.length(length).text_codec(codec).presentation(
+        field::Presentation::new(0, 0)
+            .text_length(max_chars)
+            .encoding(Some(codec)),
+    )
+}
+
+// Expands `(first code, characters)` runs whose characters have consecutive codes.
+fn glyph_runs(runs: &[(u32, &'static str)]) -> Vec<(char, u32)> {
+    runs.iter()
+        .flat_map(|&(first, run)| run.chars().zip(first..))
+        .collect()
+}
+
+// Adds characters whose stored code is not their ASCII code.
+fn with_glyphs(mut codec: text::TextCodec, extra: &[(char, u32)]) -> text::TextCodec {
+    if let text::TextMapping::Table { glyphs, .. } = &mut codec.mapping {
+        glyphs.extend(extra.iter().copied());
+    }
+    codec
+}
+
 /// Edit check that rejects an edited save when any `(current, maximum)` pair has the current value above the maximum.
 fn capacity_check(message: String, pairs: Vec<(rules::Scalar, rules::Scalar)>) -> rules::Check {
     rules::Check {
@@ -823,6 +874,7 @@ fn ascii_name_codec(
         terminators: if terminated { vec![0] } else { vec![] },
         skip: vec![],
         fill,
+        trim_fill: false,
         write_terminator: terminated.then_some(0),
         lane: None,
         mapping: text::TextMapping::Table {

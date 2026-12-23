@@ -177,6 +177,16 @@ pub(super) mod test_support {
         pak[0x3c..0x40].copy_from_slice(&checksum.to_be_bytes());
     }
 
+    /// A pak with a one-page `serial` note in each of `pages`, holding `data`. It also has another
+    /// game's note.
+    pub(in crate::save) fn game_pak(serial: &str, pages: &[usize], data: &[u8]) -> Vec<u8> {
+        let mut notes: Vec<(&str, &[usize])> = vec![("OTHR", &[60, 61])];
+        notes.extend(pages.chunks(1).map(|page| (serial, page)));
+        let empty = pak(&notes);
+        let found = super::ControllerPakNote::find_all(&empty, serial).unwrap();
+        super::ControllerPakNote::write_all(&found, &empty, data).unwrap()
+    }
+
     /// A pak whose note table lists `notes` as (serial, page chain). Each data page is filled with
     /// its own page number, so a misplaced write shows up as a changed fill.
     pub(in crate::save) fn pak(notes: &[(&str, &[usize])]) -> Vec<u8> {

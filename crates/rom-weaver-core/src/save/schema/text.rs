@@ -12,6 +12,8 @@ pub struct TextCodec {
     pub terminators: Vec<u32>,
     pub skip: Vec<u32>,
     pub fill: u32,
+    /// Trailing fill codes are padding, not text.
+    pub trim_fill: bool,
     pub write_terminator: Option<u32>,
     pub lane: Option<BitLane>,
     pub mapping: TextMapping,
@@ -23,7 +25,15 @@ pub struct TextCodec {
 
 impl TextCodec {
     pub fn decode(&self, bytes: &[u8]) -> Result<String> {
-        let units = self.unit.read(bytes)?;
+        let mut units = self.unit.read(bytes)?;
+        if self.trim_fill {
+            while units
+                .last()
+                .is_some_and(|unit| self.decode_lane(*unit) == self.fill)
+            {
+                units.pop();
+            }
+        }
         if let TextMapping::Unicode {
             decode_replacements,
         } = &self.mapping
@@ -753,6 +763,7 @@ mod tests {
             terminators: vec![255],
             skip: vec![],
             fill: 0,
+            trim_fill: false,
             write_terminator: Some(255),
             lane: None,
             mapping: TextMapping::Table {
@@ -791,6 +802,7 @@ mod tests {
             terminators: vec![0, 65535],
             skip: vec![],
             fill: 0,
+            trim_fill: false,
             write_terminator: Some(65535),
             lane: None,
             mapping: TextMapping::Unicode {
@@ -815,6 +827,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn trim_fill_drops_only_trailing_padding() {
+        // The space character doubles as padding.
+        let mut codec = zelda_codec();
+        codec.fill = 95;
+        codec.trim_fill = true;
+        let mut bytes = vec![0; 12];
+        for text in ["A B", "ABCDEF", ""] {
+            codec.encode(text, &mut bytes).unwrap();
+            assert_eq!(codec.decode(&bytes).unwrap(), text);
+        }
+        codec.encode("A B", &mut bytes).unwrap();
+        codec.trim_fill = false;
+        assert_eq!(codec.decode(&bytes).unwrap(), "A B   ");
+    }
+
     fn zelda_codec() -> TextCodec {
         TextCodec {
             unit: TextUnit::U16Le,
@@ -823,6 +851,7 @@ mod tests {
             terminators: vec![],
             skip: vec![89],
             fill: 89,
+            trim_fill: false,
             write_terminator: None,
             lane: Some(BitLane {
                 logical_to_storage: vec![0, 1, 2, 3, 5, 6, 7, 8],

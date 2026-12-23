@@ -239,13 +239,6 @@ mod tests {
             .value
     }
 
-    fn error_code(result: Result<Option<Vec<u8>>>) -> String {
-        match result {
-            Err(RomWeaverError::ValidationCode(error)) => error.code().to_owned(),
-            other => panic!("expected a validation code error, got {other:?}"),
-        }
-    }
-
     #[test]
     fn edits_round_trip_repair_the_checksum_and_stay_inside_the_file() {
         for interleave in [false, true] {
@@ -319,7 +312,7 @@ mod tests {
             let stale = file.write(&bytes, &stale).unwrap();
             assert!(!document(&stale).unwrap().integrity.issues.is_empty());
             assert_eq!(
-                error_code(apply(&stale, &[edit("gold", 1)])),
+                test_error_code(apply(&stale, &[edit("gold", 1)])),
                 "save_integrity_invalid"
             );
         }
@@ -423,7 +416,7 @@ mod tests {
                     assert_slot_edits_only_itself(&bytes, names.len(), slot);
                 }
                 assert_eq!(
-                    error_code(slot_call(&bytes, names.len(), &[]).map(|(_, out)| out)),
+                    test_error_code(slot_call(&bytes, names.len(), &[]).map(|(_, out)| out)),
                     "save_file_missing"
                 );
             }
@@ -433,7 +426,7 @@ mod tests {
     #[test]
     fn missing_short_and_garbage_inputs_are_rejected() {
         let missing = ram(&files("OTHER_ARK"), false);
-        assert_eq!(error_code(apply(&missing, &[])), "save_file_missing");
+        assert_eq!(test_error_code(apply(&missing, &[])), "save_file_missing");
         let short = ram(
             &[TestFile {
                 name: FILE,
@@ -443,7 +436,7 @@ mod tests {
             }],
             false,
         );
-        assert_eq!(error_code(apply(&short, &[])), "save_size_invalid");
+        assert_eq!(test_error_code(apply(&short, &[])), "save_size_invalid");
         for bytes in [
             vec![0u8; 0x8000],
             vec![0xff; 0x10000],
@@ -451,7 +444,10 @@ mod tests {
             image(false)[..0x7fff].to_vec(),
             Vec::new(),
         ] {
-            assert_eq!(error_code(apply(&bytes, &[])), "save_backup_ram_invalid");
+            assert_eq!(
+                test_error_code(apply(&bytes, &[])),
+                "save_backup_ram_invalid"
+            );
         }
     }
 }

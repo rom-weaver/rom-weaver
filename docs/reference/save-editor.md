@@ -17,6 +17,7 @@ The Save Editor changes persistent game save files across supported platforms an
   - [Nintendo GameCube](#nintendo-gamecube)
   - [Nintendo Wii](#nintendo-wii)
   - [Nintendo 3DS](#nintendo-3ds)
+  - [Sega Master System](#sega-master-system)
   - [Sega Genesis](#sega-genesis)
   - [Sega Saturn](#sega-saturn)
   - [Sega Dreamcast](#sega-dreamcast)
@@ -66,7 +67,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1727 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1746 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -123,6 +124,7 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Pokémon Gold | 2 | Asks: Gold or Silver |
 | Pokémon Silver | 2 | Asks: Silver or Gold |
 | Pokémon Trading Card Game | 1 | No |
+| Stranded Kids | 6 | Yes |
 | The Legend of Zelda: Link's Awakening | 2 | No |
 | The Legend of Zelda: Oracle of Ages | 3 | No |
 | The Legend of Zelda: Oracle of Seasons | 3 | No |
@@ -171,6 +173,7 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Diddy Kong Racing | 1 | No |
 | Donkey Kong 64 | 3 | No |
 | F-Zero X | 1 | No |
+| Gex 64: Enter the Gecko | 2 | Yes |
 | GoldenEye 007 | 4 | No |
 | Holy Magic Century | 5 | Yes |
 | Lylat Wars / Star Fox 64 | 1 | No |
@@ -242,6 +245,15 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
 | Theatrhythm Final Fantasy Curtain Call | 1 | No |
+
+### Sega Master System
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Golden Axe Warrior | 1 | Yes |
+| Phantasy Star | 10 | No |
+
+A Phantasy Star save does not record its region. With the other region's profile, the save name shows other characters or the save does not open.
 
 ### Sega Genesis
 
@@ -446,11 +458,13 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1749 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1727 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1768 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1746 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
-The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, or PS1 card block:
+The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, or PS1 card block:
 
-- Nintendo 64: Blast Corps (Controller Pak), Castlevania, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
+- Game Boy Color: Stranded Kids.
+- Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
+- Sega Master System: Golden Axe Warrior.
 - Sega Saturn: Shining Force III and Shining the Holy Ark.
 - PlayStation: Tekken 2 and Tekken 3.
 

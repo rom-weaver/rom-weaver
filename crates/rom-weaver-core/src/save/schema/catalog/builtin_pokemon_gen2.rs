@@ -2010,6 +2010,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             terminators: vec![80],
             skip: vec![],
             fill: 80,
+            trim_fill: false,
             write_terminator: None,
             lane: None,
             mapping: text::TextMapping::Table {

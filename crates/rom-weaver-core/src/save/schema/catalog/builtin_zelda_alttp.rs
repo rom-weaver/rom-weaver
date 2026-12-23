@@ -1574,6 +1574,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             terminators: vec![],
             skip: vec![89],
             fill: 89,
+            trim_fill: false,
             write_terminator: None,
             lane: Some(text::BitLane {
                 logical_to_storage: vec![0, 1, 2, 3, 5, 6, 7, 8],
