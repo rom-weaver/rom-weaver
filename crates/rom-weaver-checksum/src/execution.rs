@@ -625,10 +625,10 @@ pub(super) fn adler32_combine(adler1: u32, adler2: u32, len2: usize) -> u32 {
 
     let a = (a1 + a2 + ADLER32_MODULO - 1) % ADLER32_MODULO;
     let len2_mod = (len2 as u64) % ADLER32_MODULO;
-    let a1_minus_one = (a1 + ADLER32_MODULO - 1) % ADLER32_MODULO;
+    let a1_minus_one = a1 + ADLER32_MODULO - 1;
     let b = (b1 + b2 + (len2_mod * a1_minus_one)) % ADLER32_MODULO;
 
-    ((b as u32) << 16) | (a as u32)
+    ((b as u32) << 16) + (a as u32)
 }
 
 pub(super) fn combine_adler32_partials(partials: Vec<Result<(u32, usize)>>) -> Result<u32> {

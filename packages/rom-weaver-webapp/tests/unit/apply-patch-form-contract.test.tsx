@@ -661,7 +661,7 @@ describe("ApplyPatchForm - staging a dropped ROM", () => {
     await vi.waitFor(() => expect(onApplyComplete).toHaveBeenCalledOnce());
     expect(latestFakeWorkflow?.setOutputName).toHaveBeenCalledWith("custom-output");
     // Apply already saved the output automatically, so the button offers another copy.
-    expect(container.textContent).toContain("Download againPatched");
+    expect(container.textContent).toContain("Download zip again128 B");
     expect(container.querySelector("#rom-weaver-button-apply")?.getAttribute("aria-label")).toMatch(
       /^Download custom-output\.bin\S* again$/,
     );
@@ -764,7 +764,7 @@ describe("ApplyPatchForm - staging a dropped ROM", () => {
     expect(download().getAttribute("aria-label")).not.toMatch(/again$/);
 
     await act(async () => fireEvent.click(download()));
-    await vi.waitFor(() => expect(container.textContent).toContain("Download againPatched"));
+    await vi.waitFor(() => expect(container.textContent).toContain("Download zip again128 B"));
     expect(download().getAttribute("aria-label")).toBe("Download game-patched.bin again");
   });
 
@@ -784,7 +784,7 @@ describe("ApplyPatchForm - staging a dropped ROM", () => {
     // The run replaces the primary action with the progress panel, which carries
     // the progress id and not the button id, so the button is only queryable
     // again once the output has landed.
-    await vi.waitFor(() => expect(container.textContent).toContain("Download againPatched"));
+    await vi.waitFor(() => expect(container.textContent).toContain("Download zip again128 B"));
 
     latestFakeWorkflow?.__setSaveError(new Error("download failed"));
     const download = container.querySelector("#rom-weaver-button-apply") as HTMLButtonElement;

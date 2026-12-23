@@ -31,8 +31,9 @@ use super::{
     compute_parallel_crc32, compute_parallel_crc32c, compute_parallel_fanout, compute_sequential,
     compute_sequential_stream, crc16_arc_combine, crc32_parallel_chunk_size, crc32c_append,
     execute_plan, gf2_matrix_square_u16, gf2_matrix_times_u16, map_range, parallel_max_threads,
-    partition_algorithms, plan_checksum, supported_algorithms,
+    partition_algorithms, plan_checksum, supported_algorithms, tuned_chunk_size,
 };
+use crate::test_deadline::within_deadline;
 use crate::{
     ALGORITHM_TABLE, BARE_FILENAME_ALGORITHMS, checksum_hex_len, parallel_hashing_pays_off,
     standard_algorithm_for_hex_len,
@@ -228,7 +229,7 @@ proptest! {
             partials.push(Ok((state.get(), chunk.len())));
         }
 
-        let combined = combine_crc16_partials(partials).expect("combine");
+        let combined = within_deadline(move || combine_crc16_partials(partials).expect("combine"));
         let mut sequential_state = Crc16State::<ARC>::new();
         sequential_state.update(&data);
         let sequential = sequential_state.get();
@@ -328,34 +329,36 @@ fn checksum_file_reports_expected_digests() {
 
 #[test]
 fn large_multi_algorithm_request_uses_parallel_fanout() {
-    let temp = TestDir::new();
-    let source = temp.path().join("large.bin");
-    write_patterned_file(&source, FANOUT_PARALLEL_THRESHOLD as usize + (1 << 20));
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("large.bin");
+        write_patterned_file(&source, FANOUT_PARALLEL_THRESHOLD as usize + (1 << 20));
 
-    let request = ChecksumRequest {
-        source,
-        algorithms: vec!["crc32".into(), "md5".into(), "sha1".into()],
-        start: None,
-        length: None,
-    };
+        let request = ChecksumRequest {
+            source,
+            algorithms: vec!["crc32".into(), "md5".into(), "sha1".into()],
+            start: None,
+            length: None,
+        };
 
-    let sequential = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
-        )
-        .expect("sequential report");
-    let parallel = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
-        )
-        .expect("parallel report");
+        let sequential = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
+            )
+            .expect("sequential report");
+        let parallel = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
+            )
+            .expect("parallel report");
 
-    assert_eq!(parallel.label, sequential.label);
-    let execution = parallel.thread_execution.expect("thread execution");
-    assert_eq!(execution.effective_threads, 3);
-    assert!(execution.used_parallelism);
+        assert_eq!(parallel.label, sequential.label);
+        let execution = parallel.thread_execution.expect("thread execution");
+        assert_eq!(execution.effective_threads, 3);
+        assert!(execution.used_parallelism);
+    });
 }
 
 #[test]
@@ -368,234 +371,252 @@ fn parallel_hashing_starts_exactly_at_the_streaming_threshold() {
 
 #[test]
 fn checksum_report_with_progress_emits_incremental_updates() {
-    let temp = TestDir::new();
-    let source = temp.path().join("progress.bin");
-    write_patterned_file(&source, (FANOUT_PARALLEL_THRESHOLD + (4 << 20)) as usize);
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("progress.bin");
+        write_patterned_file(&source, (FANOUT_PARALLEL_THRESHOLD + (4 << 20)) as usize);
 
-    let request = ChecksumRequest {
-        source,
-        algorithms: vec!["crc32".into(), "md5".into(), "sha1".into()],
-        start: None,
-        length: None,
-    };
+        let request = ChecksumRequest {
+            source,
+            algorithms: vec!["crc32".into(), "md5".into(), "sha1".into()],
+            start: None,
+            length: None,
+        };
 
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(1));
-    let mut checkpoints = Vec::new();
-    let report = NativeChecksumEngine
-        .checksum_report_with_progress(&request, &context, "checksum", &mut |progress| {
-            checkpoints.push(progress.percent())
-        })
-        .expect("checksum report");
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(1));
+        let mut checkpoints = Vec::new();
+        let report = NativeChecksumEngine
+            .checksum_report_with_progress(&request, &context, "checksum", &mut |progress| {
+                checkpoints.push(progress.percent())
+            })
+            .expect("checksum report");
 
-    assert_eq!(report.status, rom_weaver_core::OperationStatus::Succeeded);
-    assert!(!checkpoints.is_empty());
-    assert!((checkpoints.last().copied().unwrap_or_default() - 100.0).abs() < 0.001);
-    assert!(checkpoints.windows(2).all(|window| window[0] <= window[1]));
+        assert_eq!(report.status, rom_weaver_core::OperationStatus::Succeeded);
+        assert!(!checkpoints.is_empty());
+        assert!((checkpoints.last().copied().unwrap_or_default() - 100.0).abs() < 0.001);
+        assert!(checkpoints.windows(2).all(|window| window[0] <= window[1]));
+    });
 }
 
 #[test]
 fn standalone_crc32_uses_parallel_chunks_on_large_files() {
-    let temp = TestDir::new();
-    let source = temp.path().join("large-crc32.bin");
-    write_patterned_file(
-        &source,
-        (CRC32_PARALLEL_THRESHOLD + CRC32_PARALLEL_MIN_BYTES_PER_THREAD) as usize,
-    );
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("large-crc32.bin");
+        write_patterned_file(
+            &source,
+            (CRC32_PARALLEL_THRESHOLD + CRC32_PARALLEL_MIN_BYTES_PER_THREAD) as usize,
+        );
 
-    let request = ChecksumRequest {
-        source,
-        algorithms: vec!["crc32".into()],
-        start: None,
-        length: None,
-    };
+        let request = ChecksumRequest {
+            source,
+            algorithms: vec!["crc32".into()],
+            start: None,
+            length: None,
+        };
 
-    let sequential = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
-        )
-        .expect("sequential report");
-    let parallel = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
-        )
-        .expect("parallel report");
+        let sequential = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
+            )
+            .expect("sequential report");
+        let parallel = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
+            )
+            .expect("parallel report");
 
-    assert_eq!(parallel.label, sequential.label);
-    let execution = parallel.thread_execution.expect("thread execution");
-    assert!(execution.effective_threads > 1);
-    assert!(execution.used_parallelism);
+        assert_eq!(parallel.label, sequential.label);
+        let execution = parallel.thread_execution.expect("thread execution");
+        assert!(execution.effective_threads > 1);
+        assert!(execution.used_parallelism);
+    });
 }
 
 #[test]
 fn standalone_blake3_uses_parallel_mode_on_large_files() {
-    let temp = TestDir::new();
-    let source = temp.path().join("large-blake3.bin");
-    write_patterned_file(
-        &source,
-        (BLAKE3_PARALLEL_THRESHOLD + BLAKE3_PARALLEL_MIN_BYTES_PER_THREAD) as usize,
-    );
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("large-blake3.bin");
+        write_patterned_file(
+            &source,
+            (BLAKE3_PARALLEL_THRESHOLD + BLAKE3_PARALLEL_MIN_BYTES_PER_THREAD) as usize,
+        );
 
-    let request = ChecksumRequest {
-        source,
-        algorithms: vec!["blake3".into()],
-        start: None,
-        length: None,
-    };
+        let request = ChecksumRequest {
+            source,
+            algorithms: vec!["blake3".into()],
+            start: None,
+            length: None,
+        };
 
-    let sequential = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
-        )
-        .expect("sequential report");
-    let parallel = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
-        )
-        .expect("parallel report");
+        let sequential = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
+            )
+            .expect("sequential report");
+        let parallel = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
+            )
+            .expect("parallel report");
 
-    assert_eq!(parallel.label, sequential.label);
-    let execution = parallel.thread_execution.expect("thread execution");
-    assert!(execution.effective_threads > 1);
-    assert!(execution.used_parallelism);
+        assert_eq!(parallel.label, sequential.label);
+        let execution = parallel.thread_execution.expect("thread execution");
+        assert!(execution.effective_threads > 1);
+        assert!(execution.used_parallelism);
+    });
 }
 
 #[test]
 fn standalone_crc32c_uses_parallel_mode_on_large_files() {
-    let temp = TestDir::new();
-    let source = temp.path().join("large-crc32c.bin");
-    write_patterned_file(
-        &source,
-        (CRC32C_PARALLEL_THRESHOLD + CRC32C_PARALLEL_MIN_BYTES_PER_THREAD) as usize,
-    );
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("large-crc32c.bin");
+        write_patterned_file(
+            &source,
+            (CRC32C_PARALLEL_THRESHOLD + CRC32C_PARALLEL_MIN_BYTES_PER_THREAD) as usize,
+        );
 
-    let request = ChecksumRequest {
-        source,
-        algorithms: vec!["crc32c".into()],
-        start: None,
-        length: None,
-    };
+        let request = ChecksumRequest {
+            source,
+            algorithms: vec!["crc32c".into()],
+            start: None,
+            length: None,
+        };
 
-    let sequential = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
-        )
-        .expect("sequential report");
-    let parallel = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
-        )
-        .expect("parallel report");
+        let sequential = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
+            )
+            .expect("sequential report");
+        let parallel = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
+            )
+            .expect("parallel report");
 
-    assert_eq!(parallel.label, sequential.label);
-    let execution = parallel.thread_execution.expect("thread execution");
-    assert!(execution.effective_threads > 1);
-    assert!(execution.used_parallelism);
+        assert_eq!(parallel.label, sequential.label);
+        let execution = parallel.thread_execution.expect("thread execution");
+        assert!(execution.effective_threads > 1);
+        assert!(execution.used_parallelism);
+    });
 }
 
 #[test]
 fn standalone_crc16_uses_parallel_mode_on_large_files() {
-    let temp = TestDir::new();
-    let source = temp.path().join("large-crc16.bin");
-    write_patterned_file(
-        &source,
-        (CRC16_PARALLEL_THRESHOLD + CRC16_PARALLEL_MIN_BYTES_PER_THREAD) as usize,
-    );
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("large-crc16.bin");
+        write_patterned_file(
+            &source,
+            (CRC16_PARALLEL_THRESHOLD + CRC16_PARALLEL_MIN_BYTES_PER_THREAD) as usize,
+        );
 
-    let request = ChecksumRequest {
-        source,
-        algorithms: vec!["crc16".into()],
-        start: None,
-        length: None,
-    };
+        let request = ChecksumRequest {
+            source,
+            algorithms: vec!["crc16".into()],
+            start: None,
+            length: None,
+        };
 
-    let sequential = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
-        )
-        .expect("sequential report");
-    let parallel = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
-        )
-        .expect("parallel report");
+        let sequential = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
+            )
+            .expect("sequential report");
+        let parallel = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
+            )
+            .expect("parallel report");
 
-    assert_eq!(parallel.label, sequential.label);
-    let execution = parallel.thread_execution.expect("thread execution");
-    assert!(execution.effective_threads > 1);
-    assert!(execution.used_parallelism);
+        assert_eq!(parallel.label, sequential.label);
+        let execution = parallel.thread_execution.expect("thread execution");
+        assert!(execution.effective_threads > 1);
+        assert!(execution.used_parallelism);
+    });
 }
 
 #[test]
 fn standalone_adler32_uses_parallel_mode_on_large_files() {
-    let temp = TestDir::new();
-    let source = temp.path().join("large-adler32.bin");
-    write_patterned_file(
-        &source,
-        (ADLER32_PARALLEL_THRESHOLD + ADLER32_PARALLEL_MIN_BYTES_PER_THREAD) as usize,
-    );
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("large-adler32.bin");
+        write_patterned_file(
+            &source,
+            (ADLER32_PARALLEL_THRESHOLD + ADLER32_PARALLEL_MIN_BYTES_PER_THREAD) as usize,
+        );
 
-    let request = ChecksumRequest {
-        source,
-        algorithms: vec!["adler32".into()],
-        start: None,
-        length: None,
-    };
+        let request = ChecksumRequest {
+            source,
+            algorithms: vec!["adler32".into()],
+            start: None,
+            length: None,
+        };
 
-    let sequential = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
-        )
-        .expect("sequential report");
-    let parallel = NativeChecksumEngine
-        .checksum_file(
-            &request,
-            &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
-        )
-        .expect("parallel report");
+        let sequential = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("seq"), ThreadBudget::Fixed(1)),
+            )
+            .expect("sequential report");
+        let parallel = NativeChecksumEngine
+            .checksum_file(
+                &request,
+                &checksum_context(&temp.path().join("par"), ThreadBudget::Fixed(8)),
+            )
+            .expect("parallel report");
 
-    assert_eq!(parallel.label, sequential.label);
-    let execution = parallel.thread_execution.expect("thread execution");
-    assert!(execution.effective_threads > 1);
-    assert!(execution.used_parallelism);
+        assert_eq!(parallel.label, sequential.label);
+        let execution = parallel.thread_execution.expect("thread execution");
+        assert!(execution.effective_threads > 1);
+        assert!(execution.used_parallelism);
+    });
 }
 
 #[test]
 fn standalone_crc32c_range_uses_parallel_mode_on_large_files() {
-    assert_parallel_range_for_algorithm(
-        "crc32c",
-        "large-range-crc32c.bin",
-        CRC32C_PARALLEL_THRESHOLD,
-        CRC32C_PARALLEL_MIN_BYTES_PER_THREAD,
-    );
+    within_deadline(|| {
+        assert_parallel_range_for_algorithm(
+            "crc32c",
+            "large-range-crc32c.bin",
+            CRC32C_PARALLEL_THRESHOLD,
+            CRC32C_PARALLEL_MIN_BYTES_PER_THREAD,
+        );
+    });
 }
 
 #[test]
 fn standalone_crc16_range_uses_parallel_mode_on_large_files() {
-    assert_parallel_range_for_algorithm(
-        "crc16",
-        "large-range-crc16.bin",
-        CRC16_PARALLEL_THRESHOLD,
-        CRC16_PARALLEL_MIN_BYTES_PER_THREAD,
-    );
+    within_deadline(|| {
+        assert_parallel_range_for_algorithm(
+            "crc16",
+            "large-range-crc16.bin",
+            CRC16_PARALLEL_THRESHOLD,
+            CRC16_PARALLEL_MIN_BYTES_PER_THREAD,
+        );
+    });
 }
 
 #[test]
 fn standalone_adler32_range_uses_parallel_mode_on_large_files() {
-    assert_parallel_range_for_algorithm(
-        "adler32",
-        "large-range-adler32.bin",
-        ADLER32_PARALLEL_THRESHOLD,
-        ADLER32_PARALLEL_MIN_BYTES_PER_THREAD,
-    );
+    within_deadline(|| {
+        assert_parallel_range_for_algorithm(
+            "adler32",
+            "large-range-adler32.bin",
+            ADLER32_PARALLEL_THRESHOLD,
+            ADLER32_PARALLEL_MIN_BYTES_PER_THREAD,
+        );
+    });
 }
 
 #[test]
@@ -880,27 +901,51 @@ proptest! {
 
 #[test]
 fn crc16_arc_combine_matches_known_concatenation() {
-    let first = b"hello ";
-    let second = b"world";
+    within_deadline(|| {
+        let first = b"hello ";
+        let second = b"world";
 
-    let mut state1 = Crc16State::<ARC>::new();
-    state1.update(first);
-    let crc1 = state1.get();
+        let mut state1 = Crc16State::<ARC>::new();
+        state1.update(first);
+        let crc1 = state1.get();
 
-    let mut state2 = Crc16State::<ARC>::new();
-    state2.update(second);
-    let crc2 = state2.get();
+        let mut state2 = Crc16State::<ARC>::new();
+        state2.update(second);
+        let crc2 = state2.get();
 
-    let combined = crc16_arc_combine(crc1, crc2, second.len());
+        let combined = crc16_arc_combine(crc1, crc2, second.len());
 
-    let mut sequential_state = Crc16State::<ARC>::new();
-    sequential_state.update(b"hello world");
-    assert_eq!(combined, sequential_state.get());
+        let mut sequential_state = Crc16State::<ARC>::new();
+        sequential_state.update(b"hello world");
+        assert_eq!(combined, sequential_state.get());
+    });
+}
+
+#[test]
+fn crc16_arc_combine_of_every_split_reaches_the_arc_check_value() {
+    within_deadline(|| {
+        // CRC-16/ARC of "123456789" is 0xBB3D.
+        let message = b"123456789";
+        for split in 1..message.len() {
+            let (first, second) = message.split_at(split);
+            let mut state1 = Crc16State::<ARC>::new();
+            state1.update(first);
+            let mut state2 = Crc16State::<ARC>::new();
+            state2.update(second);
+            assert_eq!(
+                crc16_arc_combine(state1.get(), state2.get(), second.len()),
+                0xBB3D,
+                "split at {split}"
+            );
+        }
+    });
 }
 
 #[test]
 fn crc16_arc_combine_len2_zero_returns_crc1_unchanged() {
-    assert_eq!(crc16_arc_combine(0x1234, 0x5678, 0), 0x1234);
+    within_deadline(|| {
+        assert_eq!(crc16_arc_combine(0x1234, 0x5678, 0), 0x1234);
+    });
 }
 
 #[test]
@@ -916,22 +961,71 @@ fn adler32_combine_matches_known_concatenation() {
 }
 
 #[test]
+fn adler32_combine_of_every_split_reaches_the_known_checksum() {
+    // Adler-32 of "Wikipedia" is 0x11E60398.
+    let message = b"Wikipedia";
+    for split in 1..message.len() {
+        let (first, second) = message.split_at(split);
+        assert_eq!(
+            adler32_combine(
+                adler32_checksum(first),
+                adler32_checksum(second),
+                second.len()
+            ),
+            0x11E6_0398,
+            "split at {split}"
+        );
+    }
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn adler32_combine_reduces_a_maximal_length_without_overflow() {
+    // Adler-32 of "ab" is 0x012600c4 and of "cd" is 0x012c00c8; the length
+    // only enters the high half, as (2^64 - 1) mod 65521 times (a1 - 1).
+    assert_eq!(
+        adler32_combine(0x0126_00c4, 0x012c_00c8, usize::MAX),
+        0xac5c_018b
+    );
+}
+
+#[test]
 fn adler32_combine_len2_zero_returns_adler1_unchanged() {
     assert_eq!(adler32_combine(0xdead_beef, 0x1234_5678, 0), 0xdead_beef);
 }
 
 #[test]
 fn gf2_matrix_square_u16_of_zero_matrix_is_zero() {
-    let zero = [0u16; CRC16_GF2_DIM];
-    let mut squared = [1u16; CRC16_GF2_DIM];
-    gf2_matrix_square_u16(&mut squared, &zero);
-    assert_eq!(squared, [0u16; CRC16_GF2_DIM]);
+    within_deadline(|| {
+        let zero = [0u16; CRC16_GF2_DIM];
+        let mut squared = [1u16; CRC16_GF2_DIM];
+        gf2_matrix_square_u16(&mut squared, &zero);
+        assert_eq!(squared, [0u16; CRC16_GF2_DIM]);
+    });
 }
 
 #[test]
 fn gf2_matrix_times_u16_of_zero_vector_is_zero() {
-    let mat = [0xffffu16; CRC16_GF2_DIM];
-    assert_eq!(gf2_matrix_times_u16(&mat, 0), 0);
+    within_deadline(|| {
+        let mat = [0xffffu16; CRC16_GF2_DIM];
+        assert_eq!(gf2_matrix_times_u16(&mat, 0), 0);
+    });
+}
+
+#[test]
+fn gf2_matrix_times_u16_xors_the_rows_selected_by_set_bits() {
+    within_deadline(|| {
+        let mut mat = [0u16; CRC16_GF2_DIM];
+        for (index, row) in mat.iter_mut().enumerate() {
+            *row = 0x0101 << (index % 8);
+        }
+        // Bits 0, 2 and 15 select rows 0, 2 and 15.
+        assert_eq!(
+            gf2_matrix_times_u16(&mat, 0b1000_0000_0000_0101),
+            0x0101 ^ 0x0404 ^ 0x8080
+        );
+        assert_eq!(gf2_matrix_times_u16(&mat, 0x0002), 0x0202);
+    });
 }
 
 #[test]
@@ -1015,13 +1109,15 @@ fn assert_single_algorithm_matches_at_size(algorithm: &str, file_name: &str, siz
 
 #[test]
 fn chunked_checksum_matches_sequential_at_small_and_unaligned_sizes() {
-    let sizes = [0usize, 1, 1_000_003];
-    for algorithm in ["crc32", "crc32c", "crc16", "adler32"] {
-        for (index, size) in sizes.iter().enumerate() {
-            let file_name = format!("small-{algorithm}-{index}.bin");
-            assert_single_algorithm_matches_at_size(algorithm, &file_name, *size);
+    within_deadline(|| {
+        let sizes = [0usize, 1, 1_000_003];
+        for algorithm in ["crc32", "crc32c", "crc16", "adler32"] {
+            for (index, size) in sizes.iter().enumerate() {
+                let file_name = format!("small-{algorithm}-{index}.bin");
+                assert_single_algorithm_matches_at_size(algorithm, &file_name, *size);
+            }
         }
-    }
+    });
 }
 
 #[test]
@@ -1169,113 +1265,117 @@ fn sequential_stream_fails_when_the_source_ends_before_the_range() {
 
 #[test]
 fn sequential_stream_and_mapped_agree_on_a_partial_range() {
-    let temp = TestDir::new();
-    let source = temp.path().join("range.bin");
-    write_patterned_file(&source, 300 * 1024);
-    let bytes = fs::read(&source).expect("read fixture");
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(1));
-    let execution = context.plan_threads(ThreadCapability::single_threaded());
-    let range = ResolvedRange {
-        start: 1024,
-        len: 200 * 1024,
-        file_len: bytes.len() as u64,
-        explicit: true,
-    };
-    let slice = &bytes[1024..1024 + 200 * 1024];
-    let algorithms = [Algorithm::Crc32, Algorithm::Md5];
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("range.bin");
+        write_patterned_file(&source, 300 * 1024);
+        let bytes = fs::read(&source).expect("read fixture");
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(1));
+        let execution = context.plan_threads(ThreadCapability::single_threaded());
+        let range = ResolvedRange {
+            start: 1024,
+            len: 200 * 1024,
+            file_len: bytes.len() as u64,
+            explicit: true,
+        };
+        let slice = &bytes[1024..1024 + 200 * 1024];
+        let algorithms = [Algorithm::Crc32, Algorithm::Md5];
 
-    let mut noop = |_: ChecksumProgress| {};
-    let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
-    let streamed = compute_sequential_stream(
-        &source,
-        &range,
-        &algorithms,
-        &execution,
-        context.cancel(),
-        &mut progress,
-    )
-    .expect("streamed sequential");
+        let mut noop = |_: ChecksumProgress| {};
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+        let streamed = compute_sequential_stream(
+            &source,
+            &range,
+            &algorithms,
+            &execution,
+            context.cancel(),
+            &mut progress,
+        )
+        .expect("streamed sequential");
 
-    let mapped = MappedRange {
-        bytes: slice.to_vec(),
-    };
-    let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
-    let from_map = compute_sequential(
-        Some(&mapped),
-        &source,
-        &range,
-        &algorithms,
-        &execution,
-        context.cancel(),
-        &mut progress,
-    )
-    .expect("mapped sequential");
+        let mapped = MappedRange {
+            bytes: slice.to_vec(),
+        };
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+        let from_map = compute_sequential(
+            Some(&mapped),
+            &source,
+            &range,
+            &algorithms,
+            &execution,
+            context.cancel(),
+            &mut progress,
+        )
+        .expect("mapped sequential");
 
-    assert_eq!(streamed, from_map);
-    assert_eq!(
-        streamed.get("crc32").expect("crc32"),
-        &format!("{:08x}", crc32fast::hash(slice))
-    );
+        assert_eq!(streamed, from_map);
+        assert_eq!(
+            streamed.get("crc32").expect("crc32"),
+            &format!("{:08x}", crc32fast::hash(slice))
+        );
+    });
 }
 
 #[test]
 fn parallel_fanout_agrees_across_mapped_and_streamed_sources() {
-    let temp = TestDir::new();
-    let source = temp.path().join("fanout.bin");
-    write_patterned_file(&source, 768 * 1024);
-    let bytes = fs::read(&source).expect("read fixture");
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
-    let (execution, pool) = context
-        .build_pool(ThreadCapability::parallel(None))
-        .expect("pool");
-    let algorithms = [Algorithm::Crc32, Algorithm::Md5, Algorithm::Sha1];
-    let range = whole_file_range(bytes.len() as u64);
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("fanout.bin");
+        write_patterned_file(&source, 768 * 1024);
+        let bytes = fs::read(&source).expect("read fixture");
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
+        let (execution, pool) = context
+            .build_pool(ThreadCapability::parallel(None))
+            .expect("pool");
+        let algorithms = [Algorithm::Crc32, Algorithm::Md5, Algorithm::Sha1];
+        let range = whole_file_range(bytes.len() as u64);
 
-    let streamed_bytes = AtomicU64::new(0);
-    let mut on_stream = |progress: ChecksumProgress| {
-        streamed_bytes.store(progress.processed_bytes, Ordering::SeqCst);
-    };
-    let mut progress = ChecksumProgressTracker::new(range.len, &mut on_stream);
-    let streamed = compute_parallel_fanout(
-        ChecksumSourceRef {
-            mapped: None,
-            source: &source,
-            range: &range,
-        },
-        &algorithms,
-        &pool,
-        &execution,
-        context.cancel(),
-        &mut progress,
-    )
-    .expect("streamed fanout");
+        let streamed_bytes = AtomicU64::new(0);
+        let mut on_stream = |progress: ChecksumProgress| {
+            streamed_bytes.store(progress.processed_bytes, Ordering::SeqCst);
+        };
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut on_stream);
+        let streamed = compute_parallel_fanout(
+            ChecksumSourceRef {
+                mapped: None,
+                source: &source,
+                range: &range,
+            },
+            &algorithms,
+            &pool,
+            &execution,
+            context.cancel(),
+            &mut progress,
+        )
+        .expect("streamed fanout");
 
-    let mapped = MappedRange {
-        bytes: bytes.clone(),
-    };
-    let mut noop = |_: ChecksumProgress| {};
-    let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
-    let from_map = compute_parallel_fanout(
-        ChecksumSourceRef {
-            mapped: Some(&mapped),
-            source: &source,
-            range: &range,
-        },
-        &algorithms,
-        &pool,
-        &execution,
-        context.cancel(),
-        &mut progress,
-    )
-    .expect("mapped fanout");
+        let mapped = MappedRange {
+            bytes: bytes.clone(),
+        };
+        let mut noop = |_: ChecksumProgress| {};
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+        let from_map = compute_parallel_fanout(
+            ChecksumSourceRef {
+                mapped: Some(&mapped),
+                source: &source,
+                range: &range,
+            },
+            &algorithms,
+            &pool,
+            &execution,
+            context.cancel(),
+            &mut progress,
+        )
+        .expect("mapped fanout");
 
-    assert_eq!(streamed, from_map);
-    assert_eq!(streamed.len(), algorithms.len());
-    assert_eq!(streamed_bytes.load(Ordering::SeqCst), range.len);
-    assert_eq!(
-        streamed.get("crc32").expect("crc32"),
-        &format!("{:08x}", crc32fast::hash(&bytes))
-    );
+        assert_eq!(streamed, from_map);
+        assert_eq!(streamed.len(), algorithms.len());
+        assert_eq!(streamed_bytes.load(Ordering::SeqCst), range.len);
+        assert_eq!(
+            streamed.get("crc32").expect("crc32"),
+            &format!("{:08x}", crc32fast::hash(&bytes))
+        );
+    });
 }
 
 #[test]
@@ -1308,49 +1408,51 @@ fn parallel_fanout_stream_fails_when_the_source_ends_before_the_range() {
 
 #[test]
 fn parallel_blake3_agrees_across_mapped_and_streamed_sources() {
-    let temp = TestDir::new();
-    let source = temp.path().join("blake3.bin");
-    write_patterned_file(&source, 512 * 1024);
-    let bytes = fs::read(&source).expect("read fixture");
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
-    let (execution, pool) = context
-        .build_pool(ThreadCapability::parallel(None))
-        .expect("pool");
-    let range = whole_file_range(bytes.len() as u64);
-    let mut noop = |_: ChecksumProgress| {};
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("blake3.bin");
+        write_patterned_file(&source, 512 * 1024);
+        let bytes = fs::read(&source).expect("read fixture");
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
+        let (execution, pool) = context
+            .build_pool(ThreadCapability::parallel(None))
+            .expect("pool");
+        let range = whole_file_range(bytes.len() as u64);
+        let mut noop = |_: ChecksumProgress| {};
 
-    let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
-    let streamed = compute_parallel_blake3(
-        None,
-        &source,
-        &range,
-        &pool,
-        &execution,
-        context.cancel(),
-        &mut progress,
-    )
-    .expect("streamed blake3");
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+        let streamed = compute_parallel_blake3(
+            None,
+            &source,
+            &range,
+            &pool,
+            &execution,
+            context.cancel(),
+            &mut progress,
+        )
+        .expect("streamed blake3");
 
-    let mapped = MappedRange {
-        bytes: bytes.clone(),
-    };
-    let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
-    let from_map = compute_parallel_blake3(
-        Some(&mapped),
-        &source,
-        &range,
-        &pool,
-        &execution,
-        context.cancel(),
-        &mut progress,
-    )
-    .expect("mapped blake3");
+        let mapped = MappedRange {
+            bytes: bytes.clone(),
+        };
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+        let from_map = compute_parallel_blake3(
+            Some(&mapped),
+            &source,
+            &range,
+            &pool,
+            &execution,
+            context.cancel(),
+            &mut progress,
+        )
+        .expect("mapped blake3");
 
-    assert_eq!(streamed, from_map);
-    assert_eq!(
-        streamed.get("blake3").expect("blake3"),
-        &blake3::hash(&bytes).to_hex().to_string()
-    );
+        assert_eq!(streamed, from_map);
+        assert_eq!(
+            streamed.get("blake3").expect("blake3"),
+            &blake3::hash(&bytes).to_hex().to_string()
+        );
+    });
 }
 
 #[test]
@@ -1380,73 +1482,75 @@ fn parallel_blake3_fails_when_the_source_ends_before_the_range() {
 
 #[test]
 fn parallel_chunked_checksums_agree_across_mapped_and_streamed_sources() {
-    let temp = TestDir::new();
-    let source = temp.path().join("chunked.bin");
-    write_patterned_file(&source, 640 * 1024);
-    let bytes = fs::read(&source).expect("read fixture");
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
-    let (execution, pool) = context
-        .build_pool(ThreadCapability::parallel(None))
-        .expect("pool");
-    let range = whole_file_range(bytes.len() as u64);
-    let mapped = MappedRange {
-        bytes: bytes.clone(),
-    };
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("chunked.bin");
+        write_patterned_file(&source, 640 * 1024);
+        let bytes = fs::read(&source).expect("read fixture");
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
+        let (execution, pool) = context
+            .build_pool(ThreadCapability::parallel(None))
+            .expect("pool");
+        let range = whole_file_range(bytes.len() as u64);
+        let mapped = MappedRange {
+            bytes: bytes.clone(),
+        };
 
-    let mut crc16_state = Crc16State::<ARC>::new();
-    crc16_state.update(&bytes);
-    let expected = [
-        ("crc32", format!("{:08x}", crc32fast::hash(&bytes))),
-        ("crc32c", format!("{:08x}", crc32c_append(0, &bytes))),
-        ("crc16", format!("{:04x}", crc16_state.get())),
-        ("adler32", format!("{:08x}", adler32_checksum(&bytes))),
-    ];
+        let mut crc16_state = Crc16State::<ARC>::new();
+        crc16_state.update(&bytes);
+        let expected = [
+            ("crc32", format!("{:08x}", crc32fast::hash(&bytes))),
+            ("crc32c", format!("{:08x}", crc32c_append(0, &bytes))),
+            ("crc16", format!("{:04x}", crc16_state.get())),
+            ("adler32", format!("{:08x}", adler32_checksum(&bytes))),
+        ];
 
-    type ChunkedFn = fn(
-        Option<&MappedRange>,
-        &Path,
-        &ResolvedRange,
-        &rom_weaver_core::SharedThreadPool,
-        &rom_weaver_core::ThreadExecution,
-        &CancellationToken,
-        &mut ChecksumProgressTracker<'_>,
-    ) -> rom_weaver_core::Result<BTreeMap<String, String>>;
-    let computers: [ChunkedFn; 4] = [
-        compute_parallel_crc32,
-        compute_parallel_crc32c,
-        compute_parallel_crc16,
-        compute_parallel_adler32,
-    ];
+        type ChunkedFn = fn(
+            Option<&MappedRange>,
+            &Path,
+            &ResolvedRange,
+            &rom_weaver_core::SharedThreadPool,
+            &rom_weaver_core::ThreadExecution,
+            &CancellationToken,
+            &mut ChecksumProgressTracker<'_>,
+        ) -> rom_weaver_core::Result<BTreeMap<String, String>>;
+        let computers: [ChunkedFn; 4] = [
+            compute_parallel_crc32,
+            compute_parallel_crc32c,
+            compute_parallel_crc16,
+            compute_parallel_adler32,
+        ];
 
-    let mut noop = |_: ChecksumProgress| {};
-    for (compute, (name, value)) in computers.into_iter().zip(expected) {
-        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
-        let streamed = compute(
-            None,
-            &source,
-            &range,
-            &pool,
-            &execution,
-            context.cancel(),
-            &mut progress,
-        )
-        .unwrap_or_else(|error| panic!("streamed {name}: {error}"));
+        let mut noop = |_: ChecksumProgress| {};
+        for (compute, (name, value)) in computers.into_iter().zip(expected) {
+            let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+            let streamed = compute(
+                None,
+                &source,
+                &range,
+                &pool,
+                &execution,
+                context.cancel(),
+                &mut progress,
+            )
+            .unwrap_or_else(|error| panic!("streamed {name}: {error}"));
 
-        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
-        let from_map = compute(
-            Some(&mapped),
-            &source,
-            &range,
-            &pool,
-            &execution,
-            context.cancel(),
-            &mut progress,
-        )
-        .unwrap_or_else(|error| panic!("mapped {name}: {error}"));
+            let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+            let from_map = compute(
+                Some(&mapped),
+                &source,
+                &range,
+                &pool,
+                &execution,
+                context.cancel(),
+                &mut progress,
+            )
+            .unwrap_or_else(|error| panic!("mapped {name}: {error}"));
 
-        assert_eq!(streamed, from_map, "{name} mapped/streamed disagreement");
-        assert_eq!(streamed.get(name), Some(&value), "{name}");
-    }
+            assert_eq!(streamed, from_map, "{name} mapped/streamed disagreement");
+            assert_eq!(streamed.get(name), Some(&value), "{name}");
+        }
+    });
 }
 
 #[test]
@@ -1476,102 +1580,115 @@ fn parallel_chunked_stream_fails_when_the_source_ends_before_the_range() {
 
 #[test]
 fn collect_parallel_partials_agree_between_mapped_and_streamed_readers() {
-    let temp = TestDir::new();
-    let source = temp.path().join("partials.bin");
-    write_patterned_file(&source, 400 * 1024);
-    let bytes = fs::read(&source).expect("read fixture");
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(3));
-    let (_, pool) = context
-        .build_pool(ThreadCapability::parallel(None))
-        .expect("pool");
-    let range = whole_file_range(bytes.len() as u64);
-    let chunk_size = crc32_parallel_chunk_size(range.len, 3);
-    let compute = |chunk: &[u8]| (crc32c_append(0, chunk), chunk.len());
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("partials.bin");
+        write_patterned_file(&source, 400 * 1024);
+        let bytes = fs::read(&source).expect("read fixture");
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(3));
+        let (_, pool) = context
+            .build_pool(ThreadCapability::parallel(None))
+            .expect("pool");
+        let range = whole_file_range(bytes.len() as u64);
+        let chunk_size = crc32_parallel_chunk_size(range.len, 3);
+        let compute = |chunk: &[u8]| (crc32c_append(0, chunk), chunk.len());
 
-    let mapped_bytes = AtomicU64::new(0);
-    let mut on_mapped = |progress: ChecksumProgress| {
-        mapped_bytes.store(progress.processed_bytes, Ordering::SeqCst);
-    };
-    let mut progress = ChecksumProgressTracker::new(range.len, &mut on_mapped);
-    let mapped = collect_parallel_partials_mapped(
-        &bytes,
-        chunk_size,
-        &pool,
-        context.cancel(),
-        &mut progress,
-        compute,
-    )
-    .expect("mapped partials");
+        let mapped_bytes = AtomicU64::new(0);
+        let mut on_mapped = |progress: ChecksumProgress| {
+            mapped_bytes.store(progress.processed_bytes, Ordering::SeqCst);
+        };
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut on_mapped);
+        let mapped = collect_parallel_partials_mapped(
+            &bytes,
+            chunk_size,
+            &pool,
+            context.cancel(),
+            &mut progress,
+            compute,
+        )
+        .expect("mapped partials");
 
-    let mut noop = |_: ChecksumProgress| {};
-    let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
-    let streamed = collect_parallel_partials_stream(
-        &source,
-        &range,
-        3,
-        &pool,
-        context.cancel(),
-        &mut progress,
-        compute,
-    )
-    .expect("streamed partials");
+        let mut noop = |_: ChecksumProgress| {};
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+        let streamed = collect_parallel_partials_stream(
+            &source,
+            &range,
+            3,
+            &pool,
+            context.cancel(),
+            &mut progress,
+            compute,
+        )
+        .expect("streamed partials");
 
-    assert_eq!(mapped.len(), streamed.len());
-    assert_eq!(mapped_bytes.load(Ordering::SeqCst), range.len);
-    assert_eq!(
-        combine_crc32c_partials(mapped).expect("combine mapped"),
-        combine_crc32c_partials(streamed).expect("combine streamed")
-    );
+        assert_eq!(mapped.len(), streamed.len());
+        assert_eq!(mapped_bytes.load(Ordering::SeqCst), range.len);
+        assert_eq!(
+            combine_crc32c_partials(mapped).expect("combine mapped"),
+            combine_crc32c_partials(streamed).expect("combine streamed")
+        );
+    });
 }
 
 #[test]
 fn parallel_partial_collection_is_cancelled_before_any_read() {
-    let temp = TestDir::new();
-    let source = temp.path().join("cancelled.bin");
-    write_patterned_file(&source, 128 * 1024);
-    let bytes = fs::read(&source).expect("read fixture");
-    let range = whole_file_range(bytes.len() as u64);
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(2));
-    let (_, pool) = context
-        .build_pool(ThreadCapability::parallel(None))
-        .expect("pool");
-    let cancel = CancellationToken::new();
-    cancel.cancel();
-    let mut noop = |_: ChecksumProgress| {};
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("cancelled.bin");
+        write_patterned_file(&source, 128 * 1024);
+        let bytes = fs::read(&source).expect("read fixture");
+        let range = whole_file_range(bytes.len() as u64);
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(2));
+        let (_, pool) = context
+            .build_pool(ThreadCapability::parallel(None))
+            .expect("pool");
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        let mut noop = |_: ChecksumProgress| {};
 
-    let count_bytes = |chunk: &[u8]| chunk.len();
-    let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
-    assert!(matches!(
-        collect_parallel_partials_mapped(&bytes, 4096, &pool, &cancel, &mut progress, count_bytes),
-        Err(rom_weaver_core::RomWeaverError::Cancelled)
-    ));
+        let count_bytes = |chunk: &[u8]| chunk.len();
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+        assert!(matches!(
+            collect_parallel_partials_mapped(
+                &bytes,
+                4096,
+                &pool,
+                &cancel,
+                &mut progress,
+                count_bytes
+            ),
+            Err(rom_weaver_core::RomWeaverError::Cancelled)
+        ));
 
-    let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
-    assert!(matches!(
-        collect_parallel_partials_stream(
-            &source,
-            &range,
-            2,
-            &pool,
-            &cancel,
-            &mut progress,
-            count_bytes
-        ),
-        Err(rom_weaver_core::RomWeaverError::Cancelled)
-    ));
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+        assert!(matches!(
+            collect_parallel_partials_stream(
+                &source,
+                &range,
+                2,
+                &pool,
+                &cancel,
+                &mut progress,
+                count_bytes
+            ),
+            Err(rom_weaver_core::RomWeaverError::Cancelled)
+        ));
+    });
 }
 
 #[test]
 fn empty_partial_lists_combine_to_each_algorithm_identity() {
-    // An empty partial list means an empty range, so each combine must return
-    // the algorithm's identity value rather than a sum over nothing.
-    assert_eq!(combine_crc32c_partials(Vec::new()).expect("crc32c"), 0);
-    assert_eq!(combine_crc16_partials(Vec::new()).expect("crc16"), 0);
-    assert_eq!(combine_adler32_partials(Vec::new()).expect("adler32"), 1);
-    assert_eq!(
-        combine_adler32_partials(Vec::new()).expect("adler32"),
-        adler32_checksum(b"")
-    );
+    within_deadline(|| {
+        // An empty partial list means an empty range, so each combine must return
+        // the algorithm's identity value rather than a sum over nothing.
+        assert_eq!(combine_crc32c_partials(Vec::new()).expect("crc32c"), 0);
+        assert_eq!(combine_crc16_partials(Vec::new()).expect("crc16"), 0);
+        assert_eq!(combine_adler32_partials(Vec::new()).expect("adler32"), 1);
+        assert_eq!(
+            combine_adler32_partials(Vec::new()).expect("adler32"),
+            adler32_checksum(b"")
+        );
+    });
 }
 
 #[test]
@@ -1637,112 +1754,264 @@ fn map_range_returns_none_for_a_missing_source() {
     assert!(map_range(&missing, &whole_file_range(16)).is_none());
 }
 
+#[test]
+fn map_range_serves_exactly_the_eager_limit_and_streams_beyond_it() {
+    let temp = TestDir::new();
+    let source = temp.path().join("eager-limit.bin");
+    File::create(&source)
+        .expect("fixture")
+        .set_len(MAX_EAGER_MAP_RANGE_BYTES + 1)
+        .expect("sparse fixture");
+
+    let at_limit = map_range(&source, &whole_file_range(MAX_EAGER_MAP_RANGE_BYTES))
+        .expect("a range at the limit is mapped");
+    assert_eq!(at_limit.bytes().len() as u64, 32 * 1024 * 1024);
+    assert!(
+        map_range(&source, &whole_file_range(MAX_EAGER_MAP_RANGE_BYTES + 1)).is_none(),
+        "one byte past the limit must stream"
+    );
+}
+
+#[test]
+fn tuned_chunk_size_divides_the_range_across_workers_and_clamps() {
+    const MIB: u64 = 1024 * 1024;
+    let cases: &[(u64, usize, usize)] = &[
+        // 64 MiB / (4 workers * 8 chunks) = 2 MiB.
+        (64 * MIB, 4, 2 * 1024 * 1024),
+        (8 * MIB, 1, 1024 * 1024),
+        (0, 0, 256 * 1024),
+        (1024 * 1024, 4, 256 * 1024),
+        (1 << 40, 1, 4 * 1024 * 1024),
+    ];
+    for &(range_len, workers, expected) in cases {
+        assert_eq!(
+            tuned_chunk_size(range_len, workers),
+            expected,
+            "{range_len} bytes over {workers} workers"
+        );
+    }
+}
+
+#[test]
+fn crc32_parallel_chunk_size_splits_evenly_and_caps_at_four_mib() {
+    assert_eq!(crc32_parallel_chunk_size(10, 3), 4);
+    assert_eq!(crc32_parallel_chunk_size(0, 4), 1);
+    assert_eq!(crc32_parallel_chunk_size(1 << 40, 4), 4 * 1024 * 1024);
+}
+
+#[test]
+fn planner_fans_out_multiple_algorithms_from_exactly_eight_mib() {
+    let algorithms =
+        super::resolve_algorithms(&["crc32".into(), "md5".into()]).expect("algorithms");
+    let plan_for = |len: u64| plan_checksum(&algorithms, &whole_file_range(len));
+    assert_eq!(plan_for(8 * 1024 * 1024 - 1).mode, ChecksumMode::Sequential);
+    assert_eq!(plan_for(8 * 1024 * 1024).mode, ChecksumMode::ParallelFanout);
+}
+
+#[test]
+fn parallel_blake3_streams_a_range_that_is_not_a_chunk_multiple() {
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("blake3-tail.bin");
+        // One minimum chunk plus a 100-byte tail.
+        write_patterned_file(&source, 256 * 1024 + 100);
+        let bytes = fs::read(&source).expect("read fixture");
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
+        let (execution, pool) = context
+            .build_pool(ThreadCapability::parallel(None))
+            .expect("pool");
+        let range = whole_file_range(bytes.len() as u64);
+        let mut noop = |_: ChecksumProgress| {};
+        let mut progress = ChecksumProgressTracker::new(range.len, &mut noop);
+
+        let streamed = compute_parallel_blake3(
+            None,
+            &source,
+            &range,
+            &pool,
+            &execution,
+            context.cancel(),
+            &mut progress,
+        )
+        .expect("streamed blake3");
+
+        assert_eq!(
+            streamed.get("blake3").expect("blake3"),
+            &blake3::hash(&bytes).to_hex().to_string()
+        );
+    });
+}
+
+/// Runs the streaming collector over a patterned file and returns each partial's
+/// length with the processed-byte count of every progress report.
+fn collect_stream_partial_lengths(len: u64, workers: usize) -> (Vec<usize>, Vec<u64>) {
+    let temp = TestDir::new();
+    let source = temp.path().join("stream-partials.bin");
+    File::create(&source)
+        .expect("fixture")
+        .set_len(len)
+        .expect("sparse fixture");
+    let root = temp.path().to_path_buf();
+    within_deadline(move || {
+        let context = checksum_context(&root, ThreadBudget::Fixed(workers));
+        let (_, pool) = context
+            .build_pool(ThreadCapability::parallel(None))
+            .expect("pool");
+        let range = whole_file_range(len);
+        let mut reports = Vec::new();
+        let mut record = |progress: ChecksumProgress| reports.push(progress.processed_bytes);
+        let mut tracker = ChecksumProgressTracker::new(len, &mut record);
+        let partials = collect_parallel_partials_stream(
+            &source,
+            &range,
+            workers,
+            &pool,
+            context.cancel(),
+            &mut tracker,
+            |chunk: &[u8]| chunk.len(),
+        )
+        .expect("streamed partials");
+        let lengths = partials
+            .into_iter()
+            .map(|partial| partial.expect("partial"))
+            .collect::<Vec<_>>();
+        (lengths, reports)
+    })
+}
+
+#[test]
+fn stream_partials_split_the_range_into_one_chunk_per_worker() {
+    let (lengths, reports) = collect_stream_partial_lengths(1000, 3);
+    assert_eq!(lengths, [334, 334, 332]);
+    assert_eq!(reports, [1000]);
+}
+
+#[test]
+fn stream_partials_stop_reading_once_the_range_is_consumed() {
+    // Two 1-byte chunks for three workers: the batch never fills.
+    let (lengths, reports) = collect_stream_partial_lengths(2, 3);
+    assert_eq!(lengths, [1, 1]);
+    assert_eq!(reports, [2]);
+}
+
+#[test]
+fn stream_partials_report_progress_once_per_batch_of_worker_count_chunks() {
+    // One worker and a range just over the 4 MiB chunk cap gives two batches.
+    let (lengths, reports) = collect_stream_partial_lengths(4 * 1024 * 1024 + 10, 1);
+    assert_eq!(lengths, [4 * 1024 * 1024, 10]);
+    assert_eq!(reports, [4 * 1024 * 1024, 4 * 1024 * 1024 + 10]);
+}
+
 // --- planning.rs: plan selection and dispatch --------------------------------
 
 use crate::trace_capture::TraceCapture;
 
 #[test]
 fn execute_plan_dispatches_every_mode_to_a_matching_digest() {
-    let temp = TestDir::new();
-    let source = temp.path().join("dispatch.bin");
-    write_patterned_file(&source, 512 * 1024);
-    let bytes = fs::read(&source).expect("read fixture");
-    let range = whole_file_range(bytes.len() as u64);
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("dispatch.bin");
+        write_patterned_file(&source, 512 * 1024);
+        let bytes = fs::read(&source).expect("read fixture");
+        let range = whole_file_range(bytes.len() as u64);
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
 
-    let mut crc16_state = Crc16State::<ARC>::new();
-    crc16_state.update(&bytes);
-    let cases: Vec<(ChecksumMode, Vec<Algorithm>, &str, String)> = vec![
-        // `Sequential` reaches the pooled match only when a caller hands
-        // `execute_plan` a parallel capability with a sequential mode; the
-        // planner itself never pairs the two.
-        (
-            ChecksumMode::Sequential,
-            vec![Algorithm::Crc32],
-            "crc32",
-            format!("{:08x}", crc32fast::hash(&bytes)),
-        ),
-        (
-            ChecksumMode::ParallelFanout,
-            vec![Algorithm::Crc32, Algorithm::Md5],
-            "crc32",
-            format!("{:08x}", crc32fast::hash(&bytes)),
-        ),
-        (
-            ChecksumMode::ParallelCrc32,
-            vec![Algorithm::Crc32],
-            "crc32",
-            format!("{:08x}", crc32fast::hash(&bytes)),
-        ),
-        (
-            ChecksumMode::ParallelCrc32c,
-            vec![Algorithm::Crc32c],
-            "crc32c",
-            format!("{:08x}", crc32c_append(0, &bytes)),
-        ),
-        (
-            ChecksumMode::ParallelCrc16,
-            vec![Algorithm::Crc16],
-            "crc16",
-            format!("{:04x}", crc16_state.get()),
-        ),
-        (
-            ChecksumMode::ParallelAdler32,
-            vec![Algorithm::Adler32],
-            "adler32",
-            format!("{:08x}", adler32_checksum(&bytes)),
-        ),
-        (
-            ChecksumMode::ParallelBlake3,
-            vec![Algorithm::Blake3],
-            "blake3",
-            blake3::hash(&bytes).to_hex().to_string(),
-        ),
-    ];
+        let mut crc16_state = Crc16State::<ARC>::new();
+        crc16_state.update(&bytes);
+        let cases: Vec<(ChecksumMode, Vec<Algorithm>, &str, String)> = vec![
+            // `Sequential` reaches the pooled match only when a caller hands
+            // `execute_plan` a parallel capability with a sequential mode; the
+            // planner itself never pairs the two.
+            (
+                ChecksumMode::Sequential,
+                vec![Algorithm::Crc32],
+                "crc32",
+                format!("{:08x}", crc32fast::hash(&bytes)),
+            ),
+            (
+                ChecksumMode::ParallelFanout,
+                vec![Algorithm::Crc32, Algorithm::Md5],
+                "crc32",
+                format!("{:08x}", crc32fast::hash(&bytes)),
+            ),
+            (
+                ChecksumMode::ParallelCrc32,
+                vec![Algorithm::Crc32],
+                "crc32",
+                format!("{:08x}", crc32fast::hash(&bytes)),
+            ),
+            (
+                ChecksumMode::ParallelCrc32c,
+                vec![Algorithm::Crc32c],
+                "crc32c",
+                format!("{:08x}", crc32c_append(0, &bytes)),
+            ),
+            (
+                ChecksumMode::ParallelCrc16,
+                vec![Algorithm::Crc16],
+                "crc16",
+                format!("{:04x}", crc16_state.get()),
+            ),
+            (
+                ChecksumMode::ParallelAdler32,
+                vec![Algorithm::Adler32],
+                "adler32",
+                format!("{:08x}", adler32_checksum(&bytes)),
+            ),
+            (
+                ChecksumMode::ParallelBlake3,
+                vec![Algorithm::Blake3],
+                "blake3",
+                blake3::hash(&bytes).to_hex().to_string(),
+            ),
+        ];
 
-    for (mode, algorithms, name, expected) in cases {
-        let plan = ChecksumPlan::parallel(mode, 4);
-        let mut noop = |_: ChecksumProgress| {};
-        let (execution, values) =
-            execute_plan(&source, &range, &algorithms, &context, &plan, &mut noop)
-                .unwrap_or_else(|error| panic!("{mode:?}: {error}"));
-        assert!(execution.used_parallelism, "{mode:?} lost its pool");
-        assert_eq!(values.get(name), Some(&expected), "{mode:?}");
-        assert_eq!(values.len(), algorithms.len(), "{mode:?}");
-    }
+        for (mode, algorithms, name, expected) in cases {
+            let plan = ChecksumPlan::parallel(mode, 4);
+            let mut noop = |_: ChecksumProgress| {};
+            let (execution, values) =
+                execute_plan(&source, &range, &algorithms, &context, &plan, &mut noop)
+                    .unwrap_or_else(|error| panic!("{mode:?}: {error}"));
+            assert!(execution.used_parallelism, "{mode:?} lost its pool");
+            assert_eq!(values.get(name), Some(&expected), "{mode:?}");
+            assert_eq!(values.len(), algorithms.len(), "{mode:?}");
+        }
+    });
 }
 
 #[test]
 fn execute_plan_runs_sequentially_when_the_budget_allows_one_thread() {
-    let temp = TestDir::new();
-    let source = temp.path().join("sequential.bin");
-    write_patterned_file(&source, 128 * 1024);
-    let bytes = fs::read(&source).expect("read fixture");
-    let range = whole_file_range(bytes.len() as u64);
-    // A one-thread budget collapses even a parallel plan onto the calling thread.
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(1));
-    let plan = ChecksumPlan::parallel(ChecksumMode::ParallelCrc32, 4);
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("sequential.bin");
+        write_patterned_file(&source, 128 * 1024);
+        let bytes = fs::read(&source).expect("read fixture");
+        let range = whole_file_range(bytes.len() as u64);
+        // A one-thread budget collapses even a parallel plan onto the calling thread.
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(1));
+        let plan = ChecksumPlan::parallel(ChecksumMode::ParallelCrc32, 4);
 
-    let mut percents = Vec::new();
-    let mut on_progress = |progress: ChecksumProgress| percents.push(progress.processed_bytes);
-    let (execution, values) = execute_plan(
-        &source,
-        &range,
-        &[Algorithm::Crc32],
-        &context,
-        &plan,
-        &mut on_progress,
-    )
-    .expect("sequential execution");
+        let mut percents = Vec::new();
+        let mut on_progress = |progress: ChecksumProgress| percents.push(progress.processed_bytes);
+        let (execution, values) = execute_plan(
+            &source,
+            &range,
+            &[Algorithm::Crc32],
+            &context,
+            &plan,
+            &mut on_progress,
+        )
+        .expect("sequential execution");
 
-    assert!(!execution.used_parallelism);
-    assert_eq!(execution.effective_threads, 1);
-    assert_eq!(
-        values.get("crc32"),
-        Some(&format!("{:08x}", crc32fast::hash(&bytes)))
-    );
-    // Progress always ends at the full range so a UI bar reaches 100%.
-    assert_eq!(percents.last(), Some(&range.len));
+        assert!(!execution.used_parallelism);
+        assert_eq!(execution.effective_threads, 1);
+        assert_eq!(
+            values.get("crc32"),
+            Some(&format!("{:08x}", crc32fast::hash(&bytes)))
+        );
+        // Progress always ends at the full range so a UI bar reaches 100%.
+        assert_eq!(percents.last(), Some(&range.len));
+    });
 }
 
 #[test]
@@ -1814,64 +2083,68 @@ fn an_unknown_algorithm_is_rejected_before_the_range_is_resolved() {
 
 #[test]
 fn the_checksum_planner_traces_the_plan_it_selected_and_the_result() {
-    let temp = TestDir::new();
-    let source = temp.path().join("traced.bin");
-    write_patterned_file(&source, 64 * 1024);
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(2));
-    let request = ChecksumRequest {
-        source,
-        algorithms: vec!["crc32".into(), "md5".into()],
-        start: Some(0),
-        length: Some(64 * 1024),
-    };
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("traced.bin");
+        write_patterned_file(&source, 64 * 1024);
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(2));
+        let request = ChecksumRequest {
+            source,
+            algorithms: vec!["crc32".into(), "md5".into()],
+            start: Some(0),
+            length: Some(64 * 1024),
+        };
 
-    let capture = TraceCapture::default();
-    let computed = capture
-        .record(|| super::compute_checksum_values(&request, &context))
-        .expect("checksum");
-    assert_eq!(computed.values.len(), 2);
+        let capture = TraceCapture::default();
+        let computed = capture
+            .record(|| super::compute_checksum_values(&request, &context))
+            .expect("checksum");
+        assert_eq!(computed.values.len(), 2);
 
-    capture.assert_contains_all(&[
-        "computing checksum values",
-        "selected checksum execution plan",
-        "executing checksum plan",
-        "checksum execution thread plan resolved",
-        "checksum plan completed with",
-        "mode=Sequential",
-    ]);
+        capture.assert_contains_all(&[
+            "computing checksum values",
+            "selected checksum execution plan",
+            "executing checksum plan",
+            "checksum execution thread plan resolved",
+            "checksum plan completed with",
+            "mode=Sequential",
+        ]);
+    });
 }
 
 #[test]
 fn a_pooled_plan_traces_its_pooled_completion() {
-    let temp = TestDir::new();
-    let source = temp.path().join("pooled.bin");
-    write_patterned_file(&source, 256 * 1024);
-    let range = whole_file_range(256 * 1024);
-    let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
-    let plan = ChecksumPlan::parallel(ChecksumMode::ParallelFanout, 2);
+    within_deadline(|| {
+        let temp = TestDir::new();
+        let source = temp.path().join("pooled.bin");
+        write_patterned_file(&source, 256 * 1024);
+        let range = whole_file_range(256 * 1024);
+        let context = checksum_context(temp.path(), ThreadBudget::Fixed(4));
+        let plan = ChecksumPlan::parallel(ChecksumMode::ParallelFanout, 2);
 
-    let capture = TraceCapture::default();
-    let mut noop = |_: ChecksumProgress| {};
-    let (_, values) = capture
-        .record(|| {
-            execute_plan(
-                &source,
-                &range,
-                &[Algorithm::Crc32, Algorithm::Md5],
-                &context,
-                &plan,
-                &mut noop,
-            )
-        })
-        .expect("pooled execution");
-    assert_eq!(values.len(), 2);
+        let capture = TraceCapture::default();
+        let mut noop = |_: ChecksumProgress| {};
+        let (_, values) = capture
+            .record(|| {
+                execute_plan(
+                    &source,
+                    &range,
+                    &[Algorithm::Crc32, Algorithm::Md5],
+                    &context,
+                    &plan,
+                    &mut noop,
+                )
+            })
+            .expect("pooled execution");
+        assert_eq!(values.len(), 2);
 
-    capture.assert_contains_all(&[
-        "executing checksum plan",
-        "mode=ParallelFanout",
-        "checksum plan completed with pooled execution",
-        "algorithm_count=2",
-    ]);
+        capture.assert_contains_all(&[
+            "executing checksum plan",
+            "mode=ParallelFanout",
+            "checksum plan completed with pooled execution",
+            "algorithm_count=2",
+        ]);
+    });
 }
 
 fn edge_checksum_bytes() -> impl Strategy<Value = Vec<u8>> {
@@ -1932,7 +2205,8 @@ proptest! {
             b = (b + a) % 65521;
         }
         prop_assert_eq!(combine_crc32c_partials(crc32c_parts).expect("combine"), crc32c_reference);
-        prop_assert_eq!(combine_crc16_partials(crc16_parts).expect("combine"), crc16_reference);
+        let crc16_combined = within_deadline(move || combine_crc16_partials(crc16_parts).expect("combine"));
+        prop_assert_eq!(crc16_combined, crc16_reference);
         prop_assert_eq!(combine_adler32_partials(adler_parts).expect("combine"), (b << 16) | a);
     }
 }

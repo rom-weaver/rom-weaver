@@ -1066,11 +1066,22 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
         run: node scripts/ci/fetch-verified-wasm.mjs
 
+      # The release pull request changes only versions and docs, so main usually signed the same
+      # module. Without a matching signature and inputs, the source build below runs.
+      - name: Reuse the WASM module main signed
+        id: main-wasm
+        if: env.RELEASE_PR_WASM == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/reuse-main-wasm.mjs
+
       # Keep the hit and miss setup explicit. GitHub expressions cannot use
       # an empty string as the true side of an &&/|| conditional because the
       # empty value falls through to the miss-only input.
       - name: Set up cached WASM environment
-        if: steps.wasm-cache.outputs.cache-hit == 'true' || steps.tag-wasm.outputs.verified == 'true'
+        if: steps.wasm-cache.outputs.cache-hit == 'true' || steps.tag-wasm.outputs.verified == 'true' || steps.main-wasm.outputs.verified == 'true'
         uses: ./.github/actions/setup-build-env
         with:
           tools: node rust
@@ -1080,7 +1091,7 @@ jobs:
           cache-restore: ${{ env.RELEASE_PR_WASM != 'true' }}
 
       - name: Set up WASM build environment
-        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true'
+        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && steps.main-wasm.outputs.verified != 'true'
         uses: ./.github/actions/setup-build-env
         with:
           tools: node rust binaryen
@@ -1123,7 +1134,7 @@ jobs:
       # The separate non-linking Rust check denies warnings.
       - name: Build production WASM
         id: wasm-build
-        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true'
+        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && steps.main-wasm.outputs.verified != 'true'
         env:
           CARGO_LOG: cargo::core::compiler::fingerprint=info
         run: /usr/bin/time -v mise run build-wasm-prod
@@ -1193,19 +1204,6 @@ jobs:
         with:
           path: ${{ steps.webapp-build-cache.outputs.path }}
           key: ${{ steps.webapp-build-cache.outputs.key }}
-
-      # Webapp (static) downloads these icons instead of rendering them again; its
-      # `icons:channels:check` still re-renders them in memory and diffs. The stamp
-      # holds relative paths and file digests only, so it needs no restamping.
-      - name: Upload generated channel icons
-        if: steps.webapp-build.outcome == 'success'
-        uses: actions/upload-artifact@v7
-        with:
-          name: webapp-generated-assets
-          overwrite: true
-          retention-days: 7
-          path: dist/generated-assets
-          if-no-files-found: error
 
       # Browser E2E, Lighthouse, Docker, and every channel's deploy MUST consume this exact bundle.
       - name: Upload webapp bundle
@@ -1753,7 +1751,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Same version as the .config/mise.toml pin; this leg cannot use mise.
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
         with:
           tool: cargo-nextest@0.9.140
 
@@ -1789,11 +1787,14 @@ jobs:
     if: github.ref_type != 'tag' && needs.changes.outputs.emulator_runtime == 'true'
     permissions:
       contents: read
+      # Checking that main signed the runtime a release pull request reuses.
+      attestations: read
     uses: ./.github/workflows/emulator-runtime.yml
     with:
-      # The nightly and the release pull request build from source. Toolchain
-      # drift then shows up before a release.
-      reuse: ${{ needs.changes.outputs.full_native != 'true' }}
+      # The nightly builds from source, so toolchain drift shows up there. The
+      # release pull request ships main's immutable, signed runtime for the same
+      # inputs, or builds one. A fork with the release branch name always builds.
+      reuse: ${{ needs.changes.outputs.full_native != 'true' || (needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main') }}
       # macOS runners are the scarcest: a pull request that reuses the
       # published runtime skips both darwin legs, which main runs on merge.
       skip-macos-when-reused: ${{ github.event_name == 'pull_request' && needs.changes.outputs.full_native != 'true' }}
@@ -1802,7 +1803,7 @@ jobs:
       skip-rosetta-when-reused: ${{ github.event_name == 'push' && needs.changes.outputs.full_native != 'true' }}
       release-pr: ${{ needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main' }}
 
-  # Signs the runtimes `emulator-runtime` uploaded on the release pull request, as
+  # Signs the runtimes `emulator-runtime` built or reused on the release pull request, as
   # `cli-release-attest` does for the CLI binaries. Best effort: without a signature the release
   # builds the runtimes itself.
   emulator-runtime-attest:
@@ -1833,19 +1834,9 @@ jobs:
       # Exactly the uploads each leg reported, never a name pattern, as in `cli-release-attest`.
       - name: Select the release runtimes
         id: runtimes
-        shell: bash
-        env:
-          ARTIFACTS: ${{ toJSON(needs.emulator-runtime.outputs) }}
-        run: |
-          set -euo pipefail
-          # Empty `artifact-ids` would download every artifact in the run, so no platform is an error.
-          ids=$(jq -r --argjson artifacts "$ARTIFACTS" '
-            .platforms
-            | if length == 0 then error("no platforms") else . end
-            | [.[] | ($artifacts["artifact-" + .] // "") as $id
-              | if ($id | test("^[1-9][0-9]*$")) then $id else error("no artifact id for \(.)") end]
-            | join(",")' scripts/emulator-runtime/sources.json)
-          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/select-emulator-runtimes
+        with:
+          artifacts: ${{ toJSON(needs.emulator-runtime.outputs) }}
 
       - name: Download the release runtimes
         uses: actions/download-artifact@v8
@@ -1873,13 +1864,42 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      attestations: write
+      artifact-metadata: write
+      id-token: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/actions
+            scripts
+          persist-credentials: false
+
+      # By id, never by name, as in `emulator-runtime-attest`: this job signs what it downloads.
+      - name: Select the emulator runtimes
+        id: runtimes
+        uses: ./.github/actions/select-emulator-runtimes
+        with:
+          artifacts: ${{ toJSON(needs.emulator-runtime.outputs) }}
+
       - name: Download emulator runtimes
         uses: actions/download-artifact@v8
         with:
-          pattern: emulator-runtime-*
+          artifact-ids: ${{ steps.runtimes.outputs.ids }}
           path: target/emulator-artifacts
           merge-multiple: true
+
+      # The release pull request ships a reused runtime only when main signed its manifest.
+      - name: Write the runtime manifest
+        env:
+          KEY: ${{ needs.emulator-runtime.outputs.key }}
+        run: node scripts/ci/published-runtime-manifest.mjs write --key "$KEY" --source "$GITHUB_SHA" --directory target/emulator-artifacts
+
+      - name: Attest the runtime manifest
+        uses: ./.github/actions/attest-retry
+        with:
+          subject-path: target/emulator-artifacts/emulator-runtime-manifest.json
 
       - name: Create runtime release
         env:
@@ -1925,7 +1945,7 @@ jobs:
     name: Webapp (static)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    needs: [changes, wasm]
+    needs: changes
     if: github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true'
     permissions:
       contents: read
@@ -1935,34 +1955,23 @@ jobs:
 
       - uses: ./.github/actions/setup-build-env
         with:
-          tools: node
+          tools: node rust
           cargo-cache: "false"
           webapp-deps: "true"
 
-      - name: Download WASM artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: wasm-prod
-          path: packages/rom-weaver-webapp/src/wasm
-
-      # The icons `wasm` rendered; the unit tests and Vite's config read them from disk.
-      # `icons:channels` keeps them while their render stamp (inputs and browser version)
-      # matches this runner and renders them again otherwise, so the determinism check
-      # never compares renders from two different browser builds.
-      - name: Download generated channel icons
-        uses: actions/download-artifact@v8
-        with:
-          name: webapp-generated-assets
-          path: dist/generated-assets
-
-      # Vite reads the identify index while loading the config for lint.
+      # Vite reads the identify index while loading the config for lint, and the
+      # attribution script below lists the sources of that data.
       - uses: ./.github/actions/download-identify-data
+
+      # The docs pages, the unit tests, and knip read the generated notices. Generating
+      # them takes seconds, so this job does not wait for the `wasm` build.
+      - name: Generate webapp attribution
+        run: node scripts/gen-third-party-licenses.mjs packages/rom-weaver-webapp/src/wasm --target webapp
 
       # Root script tests, webapp script tests, unit tests, and the channel icon
       # determinism check run concurrently (output buffered per command, every exit
       # code collected) after the shared generators - accents and compiled locales -
-      # ran once serially so no reader sees a partial file. The runtime import
-      # contract reads the built module downloaded above.
+      # ran once serially so no reader sees a partial file.
       - name: Script and unit tests
         env:
           ROM_WEAVER_SYSTEM_CHROME: "1"
@@ -1975,14 +1984,22 @@ jobs:
   # one with the CPU-bound unit tests; the two then overlap rather than queue.
   # A pull request audits only when the bundle can differ from main's; the
   # `lighthouse` flag fails open for every build and CI input.
+  #
+  # The direct WASM/browser contract then runs on the same runner, after the audit so
+  # the two never compete for CPU. UI-only changes cannot affect that layer, so the
+  # `wasm_runtime` flag selects it only for Rust, runtime, worker, and build inputs.
   webapp-lighthouse:
-    name: Webapp (Lighthouse)
+    name: Webapp (Lighthouse + WASM browser)
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     needs: [changes, wasm]
     if: >-
       github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true'
-      && needs.changes.outputs.lighthouse == 'true'
+      && (needs.changes.outputs.lighthouse == 'true' || needs.changes.outputs.wasm_runtime == 'true')
+    # The gate checks each half on its own, so a skipped half cannot pass as a run one.
+    outputs:
+      lighthouse: ${{ steps.performance.outcome }}
+      wasm-browser: ${{ steps.wasm-browser.outcome }}
     permissions:
       contents: read
       statuses: write
@@ -2021,11 +2038,12 @@ jobs:
       # ordered before this job in any case.
       - name: Lighthouse gates
         id: performance
+        if: needs.changes.outputs.lighthouse == 'true'
         run: npm --prefix packages/rom-weaver-webapp run audit:lighthouse
 
       - name: Upload Lighthouse reports
         id: lighthouse-reports
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.lighthouse == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: lighthouse-reports
@@ -2086,6 +2104,15 @@ jobs:
             --field description="$description" \
             --field target_url="$LIGHTHOUSE_REPORT_URL"
 
+      - name: Browser tests (wasm)
+        id: wasm-browser
+        if: ${{ !cancelled() && needs.changes.outputs.wasm_runtime == 'true' }}
+        env:
+          # ubuntu-24.04 already ships Chrome, so this job does not need to
+          # download Playwright's Chromium or install its system dependencies.
+          ROM_WEAVER_SYSTEM_CHROME: "1"
+        run: npm --prefix packages/rom-weaver-webapp run test:browser:wasm
+
   # Sharded because the suite is CPU-bound on a 4-core runner. The matrix job's
   # result is the worst shard's, so the gate reads it unchanged.
   webapp-browser:
@@ -2125,40 +2152,6 @@ jobs:
           ROM_WEAVER_SYSTEM_CHROME: "1"
           BROWSER_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: npm --prefix packages/rom-weaver-webapp run test:browser
-
-  # The direct WASM/browser contract. UI-only changes cannot affect this layer,
-  # so the classifier skips the whole runner for them; Rust, runtime, worker,
-  # storage, dependency, fixture, and CI inputs select it conservatively.
-  webapp-wasm-browser:
-    name: Webapp (WASM browser)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    needs: [changes, wasm]
-    if: >-
-      github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true'
-      && needs.changes.outputs.wasm_runtime == 'true'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - uses: ./.github/actions/setup-build-env
-        with:
-          tools: node
-          cargo-cache: "false"
-          webapp-deps: "true"
-
-      - name: Download WASM artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: wasm-prod
-          path: packages/rom-weaver-webapp/src/wasm
-
-      - name: Browser tests (wasm)
-        env:
-          # ubuntu-24.04 already ships Chrome, so this job does not need to
-          # download Playwright's Chromium or install its system dependencies.
-          ROM_WEAVER_SYSTEM_CHROME: "1"
-        run: npm --prefix packages/rom-weaver-webapp run test:browser:wasm
 
   # Chromium journeys, accessibility states, and the channel-icon drift check.
   # This stays selected for every webapp change: it has caught regressions in
@@ -2294,7 +2287,6 @@ jobs:
         webapp-static,
         webapp-lighthouse,
         webapp-browser,
-        webapp-wasm-browser,
         webapp-e2e,
         webapp-webkit-e2e,
         wasm-attest,
@@ -2397,6 +2389,7 @@ jobs:
           '${{ needs.changes.result }}'
           '${{ needs.changes.outputs.webapp == 'true' && needs.changes.outputs.lighthouse == 'true' }}'
           'webapp-lighthouse=${{ needs.webapp-lighthouse.result }}'
+          'lighthouse-audit=${{ needs.webapp-lighthouse.outputs.lighthouse || needs.webapp-lighthouse.result }}'
 
       # A pull request that changes only published guide Markdown skips these.
       - name: Verify webapp browser jobs
@@ -2422,7 +2415,7 @@ jobs:
           node scripts/ci/assert-jobs.mjs
           '${{ needs.changes.result }}'
           '${{ needs.changes.outputs.wasm_runtime }}'
-          'webapp-wasm-browser=${{ needs.webapp-wasm-browser.result }}'
+          'webapp-wasm-browser=${{ needs.webapp-lighthouse.outputs.wasm-browser || needs.webapp-lighthouse.result }}'
 
   # Saves the bundle the whole suite passed. The reuse rule is in
   # scripts/ci/reuse-webapp-bundle.mjs.
@@ -2614,6 +2607,12 @@ jobs:
           name: wasm-prod
           path: packages/rom-weaver-webapp/src/wasm
 
+      - name: Save the live sitemap for IndexNow
+        if: steps.freshness.outputs.fresh == 'true' && matrix.target.channel == 'prod'
+        id: live-sitemap
+        continue-on-error: true
+        run: node scripts/ci/indexnow.mjs snapshot "$RUNNER_TEMP/live-sitemap.xml"
+
       - name: Build and deploy
         if: steps.freshness.outputs.fresh == 'true'
         id: pages
@@ -2643,12 +2642,11 @@ jobs:
           STATUS_CONTEXT: Webapp Deploy / ${{ matrix.target.channel }}
         run: node scripts/ci/deployment-status.mjs
 
-      # Every app wasm and negotiated page request invokes a Pages Function, so
-      # a zone Cache Rule makes the edge cache those responses and the
-      # function run roughly once per URL per PoP instead of per request.
-      # Assets are content-hashed and immutable; negotiated pages have a
-      # one-hour TTL and Vary Accept. respect_origin keeps the function's Cache-Control
-      # authoritative. The offline copy's directory fetches are the exception:
+      # Every app wasm request invokes a Pages Function, so a zone Cache Rule makes
+      # the edge cache those responses and the function run roughly once per URL
+      # per PoP instead of per request. Assets are content-hashed and immutable.
+      # Pages are static, send no-cache, and run no function. respect_origin keeps
+      # the origin's Cache-Control authoritative. The offline copy's directory fetches are the exception:
       # they cache for one hour. The Model Context Protocol (MCP) discovery
       # documents cache for their one-hour max-age. Zone rules only exist on
       # the custom domains - pages.dev
@@ -2672,6 +2670,12 @@ jobs:
           CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
           DEPLOYMENT_DOMAIN: ${{ matrix.target.env }}
         run: node scripts/ci/purge-cloudflare-pages-cache.mjs
+
+      # Runs after the purge so engines fetch the new pages. A failed submission never fails the deploy.
+      - name: Submit changed pages to IndexNow
+        if: steps.freshness.outputs.fresh == 'true' && (success() && matrix.target.channel == 'prod' && steps.live-sitemap.outcome == 'success' && steps.pages.outputs.url != '')
+        continue-on-error: true
+        run: node scripts/ci/indexnow.mjs submit "$RUNNER_TEMP/live-sitemap.xml"
 
       - name: Delete superseded deployments for this pull request
         if: ${{ steps.freshness.outputs.fresh == 'true' && (!cancelled() && matrix.target.channel == 'preview') }}

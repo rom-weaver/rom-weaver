@@ -29,7 +29,7 @@ import { createCoalescedRefresh, createOfflineProgressReporter } from "./pwa/off
 import { prioritizePrecacheInstallRequest } from "./pwa/fetch-priority.ts";
 import { createDeferredPrecache } from "./pwa/deferred-precache.ts";
 import { type InstallWeighted, installCredit, installWeight } from "./pwa/install-weight.ts";
-import { createOfflineCopyPolicy } from "./pwa/offline-copy-policy.ts";
+import { createOfflineCopyPolicy, writeIfRoom } from "./pwa/offline-copy-policy.ts";
 import { createDocsImagePolicy } from "./pwa/docs-image-format.ts";
 import { cacheWithDownloadLog, fetchWithDownloadLog, observeDownloadTimings } from "./pwa/offline-download-log.ts";
 import {
@@ -58,6 +58,7 @@ type OfflinePrecacheEntry = {
   install?: boolean;
   sizeBytes?: number;
   transferSizeBytes?: number;
+  pack?: string;
 };
 declare let self: ServiceWorkerGlobalScope;
 
@@ -577,15 +578,17 @@ const fetchAndUpdateCache = async (
   // nothing about isolation.
   if (fetchedResponse.ok && offlineCopyRequestedEnabled && (await offlineCopyPolicy.isEnabled())) {
     const cache = await caches.open(RUNTIME_CACHE_NAME);
-    await offlineCopyPolicy.write(
-      async () =>
-        cacheWithDownloadLog(
-          cache,
-          request,
-          await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
-          logServiceWorker,
-        ),
-      generation,
+    await writeIfRoom(() =>
+      offlineCopyPolicy.write(
+        async () =>
+          cacheWithDownloadLog(
+            cache,
+            request,
+            await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
+            logServiceWorker,
+          ),
+        generation,
+      ),
     );
   }
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
@@ -829,7 +832,14 @@ registerRoute(
   async ({ event, request, url }) => {
     const isNavigation = isTopLevelNavigation(request, url);
     if (isNavigation) {
-      waitUntilEvent(event, removeOutgoingBuildFilesWithoutTabs(getResultingClientId(event)));
+      const newPageClientId = getResultingClientId(event);
+      waitUntilEvent(
+        event,
+        Promise.all([
+          removeOutgoingBuildFilesWithoutTabs(newPageClientId),
+          deleteEmulatorJsDownloadDatabasesOnce(newPageClientId),
+        ]),
+      );
     }
     try {
       if (!isNavigation || requestPrefersMarkdown(request)) {
@@ -895,15 +905,17 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
 
   const fetchedResponse = await fetchForInteractive(toCredentiallessNoCorsRequest(request, credentialless));
   if (fetchedResponse.ok && offlineCopyRequestedEnabled) {
-    await offlineCopyPolicy.write(
-      async () =>
-        cacheWithDownloadLog(
-          cache,
-          request,
-          withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
-          logServiceWorker,
-        ),
-      generation,
+    await writeIfRoom(() =>
+      offlineCopyPolicy.write(
+        async () =>
+          cacheWithDownloadLog(
+            cache,
+            request,
+            withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
+            logServiceWorker,
+          ),
+        generation,
+      ),
     );
   }
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
@@ -1056,26 +1068,76 @@ const keepOutgoingBuildFiles = async () => {
 const OUTGOING_BUILD_CLEANUP_WAIT_MS = 5000;
 const OUTGOING_BUILD_CLEANUP_POLL_MS = 250;
 
-const hasOtherWindowClient = async (newPageClientId: string | undefined) =>
-  (await self.clients.matchAll({ type: "window" })).some((client) => client.id !== newPageClientId);
+type OtherTabScope = {
+  /** Also count same-origin tabs this worker does not control, such as another app's. */
+  includeUncontrolled: boolean;
+};
+
+const hasOtherWindowClient = async (newPageClientId: string | undefined, { includeUncontrolled }: OtherTabScope) =>
+  (await self.clients.matchAll({ includeUncontrolled, type: "window" })).some(
+    (client) => client.id !== newPageClientId,
+  );
 
 // A reloading tab stays a window client until its new page commits. Wait for the new page to be
-// the only window client. Give up when another tab stays open.
+// the only window client. Resolves to false when another tab stays open.
+const waitForOtherTabsToClose = async (
+  newPageClientId: string | undefined,
+  tabScope: OtherTabScope,
+): Promise<boolean> => {
+  const giveUpAt = Date.now() + OUTGOING_BUILD_CLEANUP_WAIT_MS;
+  while (await hasOtherWindowClient(newPageClientId, tabScope)) {
+    if (Date.now() >= giveUpAt) return false;
+    await new Promise((resolve) => setTimeout(resolve, OUTGOING_BUILD_CLEANUP_POLL_MS));
+  }
+  return true;
+};
+
 const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | undefined) => {
   if (!(await caches.has(OUTGOING_BUILD_CACHE_NAME))) return;
-  const giveUpAt = Date.now() + OUTGOING_BUILD_CLEANUP_WAIT_MS;
-  while (await hasOtherWindowClient(newPageClientId)) {
-    if (Date.now() >= giveUpAt) {
-      logServiceWorker("kept outgoing build files; another tab is still open");
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, OUTGOING_BUILD_CLEANUP_POLL_MS));
+  if (!(await waitForOtherTabsToClose(newPageClientId, { includeUncontrolled: false }))) {
+    logServiceWorker("kept outgoing build files; another tab is still open");
+    return;
   }
   if (await caches.delete(OUTGOING_BUILD_CACHE_NAME))
     logServiceWorker("removed outgoing build files; no other tab runs them");
 };
 
-// EmulatorJS sends HEAD for a BIOS before using its IndexedDB copy, and stalls
+// Download copies that EmulatorJS writes unless `EJS_disableDatabases` is set.
+// `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
+const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms"];
+const EMULATORJS_DATABASES_DELETED_URL = new URL(
+  "/__rom-weaver-emulatorjs-databases-deleted__",
+  self.registration.scope,
+).href;
+
+const deleteDatabase = (name: string): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onblocked = () => reject(new Error(`${name} is open in another page.`));
+    request.onerror = () => reject(request.error ?? new Error(`${name} could not be deleted.`));
+  });
+
+// Runs once per browser. It MUST NOT run while another same-origin tab is open: a delete that
+// waits for an open player also blocks every later open.
+const deleteEmulatorJsDownloadDatabasesOnce = async (newPageClientId: string | undefined) => {
+  try {
+    const policyCache = await caches.open(OFFLINE_POLICY_CACHE_NAME);
+    if (await policyCache.match(EMULATORJS_DATABASES_DELETED_URL)) return;
+    const existingNames = new Set((await indexedDB.databases()).map(({ name }) => name));
+    const staleNames = EMULATORJS_DOWNLOAD_DATABASES.filter((name) => existingNames.has(name));
+    if (staleNames.length > 0) {
+      if (!(await waitForOtherTabsToClose(newPageClientId, { includeUncontrolled: true }))) return;
+      await Promise.all(staleNames.map(deleteDatabase));
+    }
+    await policyCache.put(EMULATORJS_DATABASES_DELETED_URL, new Response("true"));
+    logServiceWorker("deleted emulatorjs download databases", { names: staleNames });
+  } catch (error) {
+    logServiceWorker("emulatorjs download databases were not deleted", { error: formatError(error) });
+  }
+};
+
+// EmulatorJS sends HEAD for a BIOS before downloading it, and stalls
 // startup when that HEAD fails or returns an error status. Answer from the
 // offline copy; when the file is not cached and the network cannot answer, an
 // empty 200 sends it on to the GET, which reports the error.

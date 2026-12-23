@@ -1,0 +1,77 @@
+# Patch em ROM online: BPS, IPS, UPS e xdelta
+
+Aplique um patch de tradução ou ROM hack no navegador com este [aplicador de patches online](https://rom-weaver.com/apply-rom-patches). É gratuito, não pede conta e não envia seus arquivos.
+
+<!-- START doctoc -->
+## Table of contents
+
+- [Aplicar o patch em quatro etapas](#aplicar-o-patch-em-quatro-etapas)
+- [O que você precisa](#o-que-voc%C3%AA-precisa)
+- [O que cada formato verifica](#o-que-cada-formato-verifica)
+- [Aplicar vários patches em ordem](#aplicar-v%C3%A1rios-patches-em-ordem)
+- [Escolher a saída](#escolher-a-sa%C3%ADda)
+- [Se a ROM não corresponder](#se-a-rom-n%C3%A3o-corresponder)
+- [Testar o resultado](#testar-o-resultado)
+
+<!-- END doctoc -->
+
+## Aplicar o patch em quatro etapas
+
+1. Abra o [Aplicar](https://rom-weaver.com/apply-rom-patches).
+2. Solte a ROM original e o patch em **Entradas** ou escolha **Adicionar arquivos**.
+3. Aguarde o fim de **Calculando checksums** e abra **Verificações** no cartão do patch.
+4. Escolha **Aplicar e baixar** e salve a ROM modificada.
+
+Sua ROM original não é alterada. Um arquivo `.bps`, `.ips` ou `.ups` é um patch, não um jogo: o emulador só abre a ROM criada depois da aplicação.
+
+Ainda não tem arquivos? Abra a [prática guiada](https://rom-weaver.com/apply-rom-patches?guide=apply) e pressione **Continuar** duas vezes para carregar uma ROM homebrew e dois patches.
+
+## O que você precisa
+
+- **ROM original:** sua própria cópia do jogo, na versão exata indicada pelo autor do patch.
+- **Patch:** o arquivo `.bps`, `.ips`, `.ups`, `.xdelta`, `.ppf` ou de outro [formato compatível](../../reference/formats.md#patch-formats).
+
+Um ZIP, 7z ou RAR com qualquer um dos dois funciona sem descompactar antes.
+
+Confira nas notas do autor a região, a revisão, o checksum e se a ROM deve ter cabeçalho. Compare o checksum, não o nome do arquivo.
+
+## O que cada formato verifica
+
+| Formato | Verificação da ROM original |
+| --- | --- |
+| BPS e UPS | O patch guarda o CRC32 da ROM certa, e o Aplicar compara para você |
+| xdelta e VCDIFF | Depende de como o patch foi criado; compare também o checksum publicado pelo autor |
+| IPS e IPS32 | Nenhuma; compare o checksum publicado pelo autor em [Checksum](https://rom-weaver.com/file-checksum) |
+
+Com IPS, a aplicação pode terminar sem erro mesmo na ROM errada.
+
+## Aplicar vários patches em ordem
+
+Os patches são aplicados de cima para baixo. Arraste a alça numerada para mudar a ordem e siga a ordem indicada pelos autores. Desative um patch para deixá-lo de fora.
+
+Depois de mudar a ordem, abra **Verificações** de novo. Um patch pode ter sido feito para a ROM original ou para o resultado do patch anterior.
+
+## Escolher a saída
+
+1. Em **Aplicar**, digite o nome do arquivo sem a extensão.
+2. Mantenha o formato da própria ROM, a menos que precise de **.zip**, **.7z** ou de um formato de disco compactado.
+3. Escolha **Aplicar e baixar**.
+
+## Se a ROM não corresponder
+
+O cartão mostra **As verificações falharam**, e a aplicação fica bloqueada. As causas mais comuns são:
+
+- região ou revisão diferente da que o autor usou;
+- ROM que já recebeu outro patch;
+- cabeçalho de copiador sobrando ou faltando em uma ROM de Super Nintendo;
+- patches na ordem errada.
+
+Compare o valor **Calculado** com o **Esperado** e troque a ROM. **Aplicar mesmo assim** ignora a verificação, mas não conserta a ROM. Se o cartão mostrar **O arquivo de patch está danificado**, baixe o patch de novo.
+
+[Corrigir erros de checksum (em inglês)](../../how-to/fix-checksum-errors.md) trata de cada causa em ordem.
+
+## Testar o resultado
+
+Escolha **Abrir na aba Testar** para jogar a ROM modificada no navegador ou abra-a no seu emulador. Teste as partes que o patch altera: chegar à tela de título não prova que tudo funciona.
+
+O [guia completo (em inglês)](../../how-to/apply-rom-patches.md) cobre trapaças, patches de Dreamcast, áudio MSU-1 e a criação de um patch combinado.

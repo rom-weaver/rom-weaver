@@ -88,6 +88,7 @@ const localizeChipLabel = (
   localizer: ReturnType<typeof useUiLocalizer>,
 ): string => {
   if (chipLabel === "Codec") return localizer.message("ui.settings.codec");
+  if (field.key === "compressionProfile") return localizer.message("ui.apply.compress");
   if (chipLabel === field.label) return localizeFieldLabel(field, localizer);
   return chipLabel;
 };

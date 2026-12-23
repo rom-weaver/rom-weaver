@@ -482,7 +482,10 @@ impl SharedThreadPool {
     pub fn install<R: Send>(&self, operation: impl FnOnce() -> R + Send) -> R {
         match &self.backend {
             ThreadPoolBackend::Rayon(inner) => inner.install(operation),
-            ThreadPoolBackend::Inline => operation(),
+            ThreadPoolBackend::Inline => {
+                make_caller_a_one_worker_pool();
+                operation()
+            }
         }
     }
 
@@ -493,7 +496,7 @@ impl SharedThreadPool {
         operation: impl FnOnce(Option<&rayon::Scope<'scope>>) -> R,
     ) -> R {
         match &self.backend {
-            ThreadPoolBackend::Rayon(inner) if rayon::current_thread_index().is_none() => {
+            ThreadPoolBackend::Rayon(inner) if inner.current_thread_index().is_none() => {
                 inner.in_place_scope(|scope| operation(Some(scope)))
             }
             _ => operation(None),
@@ -515,6 +518,31 @@ impl SharedThreadPool {
         };
         should_fail.then(|| format!("forced thread pool build failure ({mode})"))
     }
+}
+
+thread_local! {
+    static CALLER_IS_ONE_WORKER_POOL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Makes the calling thread the only worker of a one-worker pool, so parallel iterators and
+/// `join` run serially on it instead of on rayon's global pool. It spawns no thread and cannot
+/// fail for lack of one. It happens once per thread and is never undone: rayon cannot unregister
+/// a thread from a pool built with `use_current_thread`, and leaks that pool. A caller that
+/// already works for another pool is left as it is, and that pool runs the nested work.
+fn make_caller_a_one_worker_pool() {
+    CALLER_IS_ONE_WORKER_POOL.with(|done| {
+        if done.get() {
+            return;
+        }
+        if let Ok(pool) = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .use_current_thread()
+            .build()
+        {
+            std::mem::forget(pool);
+            done.set(true);
+        }
+    });
 }
 
 fn forced_build_failure_mode() -> Option<String> {

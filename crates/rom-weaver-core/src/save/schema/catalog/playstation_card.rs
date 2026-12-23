@@ -5,6 +5,8 @@ use tracing::trace;
 
 pub(super) const CARD_SIZE: usize = 0x20000;
 pub(super) const BLOCK_SIZE: usize = 0x2000;
+/// Save blocks on a card, numbered from 1. Block 0 holds the directory.
+pub(super) const BLOCKS: usize = 15;
 
 fn directory_xor(bytes: &[u8], block: usize) -> u8 {
     bytes[block * 0x80..block * 0x80 + 0x7f]
@@ -41,7 +43,7 @@ fn valid(bytes: &[u8], product: &str, first: usize, blocks: usize) -> bool {
         })
         && bytes[start + 4..start + 8] == ((blocks * BLOCK_SIZE) as u32).to_le_bytes()
         && bytes[start + 0xc..start + 0xc + product.len()] == *product.as_bytes()
-        && (1..=15)
+        && (1..=BLOCKS)
             .filter(|other| !(first..=last).contains(other))
             .all(|other| {
                 let offset = other * 0x80;

@@ -536,6 +536,34 @@ function main() {
       ],
     },
     {
+      kind: "data",
+      name: "ShuaLyons/thps2-save-editor",
+      version: "1a08592fa4ed202aa0b7729ca51cd7128945e6db",
+      source:
+        "https://github.com/ShuaLyons/thps2-save-editor/tree/1a08592fa4ed202aa0b7729ca51cd7128945e6db",
+      license: "MIT",
+      licenseFiles: [
+        path.join(
+          REPO_ROOT,
+          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-THPS2-SAVE-EDITOR",
+        ),
+      ],
+    },
+    {
+      kind: "data",
+      name: "clickysteve/Oh-Mother-Earthbound-Save-File-Editor",
+      version: "6087a2fb4a5cc16df1892b257ab947ba55fc3c1e",
+      source:
+        "https://github.com/clickysteve/Oh-Mother-Earthbound-Save-File-Editor/tree/6087a2fb4a5cc16df1892b257ab947ba55fc3c1e",
+      license: "MIT",
+      licenseFiles: [
+        path.join(
+          REPO_ROOT,
+          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-OH-MOTHER-EARTHBOUND",
+        ),
+      ],
+    },
+    {
       kind: "source",
       name: "bucanero/apollo-ps3",
       version: "4d0bb83d2011048a23f652259d241bf6c3395d60",

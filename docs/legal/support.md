@@ -1,6 +1,8 @@
 # Support the project
 
-rom-weaver is free, runs on your own device, and is maintained by one person. If it saved you some time, these are the ways to help it keep going. None of them is required, and every feature stays free either way.
+rom-weaver is free, runs on your own device, and is maintained by one person. If it saved you some time, these are the ways to help it keep going.
+
+None of them is required, and every feature stays free either way.
 
 <!-- START doctoc -->
 ## Table of contents

@@ -34,6 +34,20 @@ GoldenEye 007, Banjo-Tooie, Donkey Kong 64, and Pokémon Snap use Game Tools Col
 
 The PlayStation role-playing definitions for Final Fantasy IX, Final Fantasy Tactics, Kagero: Deception II, Resident Evil, and Silent Hill use Game Tools Collection revision [`15d71340c3f1717745139c2e0774510cd37dfbdd`](https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd). Their module comments link the exact source directory for each game. The Final Fantasy IX checksum is CRC-16/MCRF4XX from the [CRC catalogue](https://reveng.sourceforge.io/crc-catalogue/16.htm#crc.cat.crc-16-mcrf4xx).
 
+Chrono Cross uses Game Tools Collection revision [`40a7dbc6b3b34c05e06141f5312acacc8efbf434`](https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/chrono-cross/saveEditor). That revision defines its packed payload, preview copies, and checksum.
+
+Tony Hawk's Pro Skater 2 uses the layout and linked writes of [thps2-save-editor](https://github.com/ShuaLyons/thps2-save-editor/tree/1a08592fa4ed202aa0b7729ca51cd7128945e6db). That project is copyright 2026 shualyons and uses the [MIT License](LICENSE-THPS2-SAVE-EDITOR). Its module comment links the independent sources that confirm them.
+
+Yu-Gi-Oh! Forbidden Memories follows the save format described by the [memories-decomp](https://github.com/krystalgamer/memories-decomp/tree/364cba0e6cfb6718970b605383ddc8b9c2ddf26a) sources. No code is copied from that project.
+
+EarthBound uses item names from [Oh-Mother-Earthbound-Save-File-Editor](https://github.com/clickysteve/Oh-Mother-Earthbound-Save-File-Editor/tree/6087a2fb4a5cc16df1892b257ab947ba55fc3c1e). That project is copyright 2026 Steve Blythe and uses the [MIT License](LICENSE-OH-MOTHER-EARTHBOUND). The save format was checked against the [ebsrc](https://github.com/Herringway/ebsrc/tree/9cecf0f0cc3c603873fef561abecf9801ddca419) disassembly. No code is copied from it.
+
+Secret of Evermore follows the save format documented by [soesrame](https://github.com/jdratlif/soesrame/tree/00a1c444a2674aaf643b6d054dec086added44f9) and [RAMsettaStone.SoE](https://github.com/CleanCodeX/RAMsettaStone.SoE/tree/98284d03617d7143c6945d9315db2e3abf6982da). No code is copied from either project.
+
+Stranded Kids, Gex 64, Phantasy Star, and Golden Axe Warrior share revision [`40a7dbc6b3b34c05e06141f5312acacc8efbf434`](https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates) of the same source. None has a fresh generation.
+
+The Phantasy Star format was checked against two disassemblies, [psrp](https://github.com/maxim-zhao/psrp/tree/27ff4fc0a6d3f65d841c2d28e961b8866ffb1700/disassembly) and [ps1disasm](https://github.com/sung3r/ps1disasm/tree/8efc4110adcf1a81c70d40522016393ba6f6b5ae). Golden Axe Warrior was checked against [goldenaxe](https://github.com/spamkenny02-commits/goldenaxe/tree/d8cbef3c9e8ac634e2d2f36e2c6cd5652c4ba5ef). No code is copied from these projects.
+
 Blast Corps uses revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/blast-corps/saveEditor) of the same source. It accepts 512-byte EEPROM saves and has no fresh generation.
 
 Crash Bandicoot and Tales of Phantasia use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates) of the same source. Crash Bandicoot has three icon-frame variants per block and region. Tales of Phantasia is the Japan release and edits a subset of fields. Neither has fresh generation.

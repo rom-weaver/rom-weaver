@@ -3,6 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import { useEffect } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
+import type { WORKFLOW_ENTRY_ROUTES } from "../workflow-seo.mjs";
 import { join } from "./shell-common.tsx";
 
 /**
@@ -26,14 +27,18 @@ type WorkflowTab = {
   /** Short name for the nav, where the group heading already carries the noun. */
   railLabel?: string;
 };
-type NavGroup = "files" | "patches" | "project" | "roms";
+type NavGroup = "cheats" | "files" | "patches" | "project" | "roms";
 
 const NAV_GROUP_TITLES: Record<NavGroup, MessageId> = {
+  cheats: "ui.nav.groupCheats",
   files: "ui.nav.groupFiles",
   patches: "ui.nav.groupPatches",
   project: "ui.tools.project",
   roms: "ui.nav.groupRoms",
 };
+
+/** A page that opens a workflow view at its own URL. Its nav row is a plain link. */
+type WorkflowEntryLink = Pick<WorkflowTab, "href" | "icon" | "label"> & { id: keyof typeof WORKFLOW_ENTRY_ROUTES };
 
 /** One rendered nav row, shared by the desktop sidebar and the phone menu. */
 type NavEntry = {
@@ -204,6 +209,7 @@ const SideNav = ({
 const PhoneDock = ({
   closeLabel,
   current,
+  followLinkTab,
   menuControls,
   menuLabel,
   menuNews,
@@ -215,7 +221,9 @@ const PhoneDock = ({
   triggerRef,
 }: {
   closeLabel: string;
-  current: string;
+  current?: string;
+  /** The tab an entry page belongs to. Its slot follows the link, since its view is already showing. */
+  followLinkTab?: string;
   /** The sheet the Menu slot opens; the settings console's copy of the dock has none. */
   menuControls?: string;
   menuLabel: string;
@@ -235,7 +243,7 @@ const PhoneDock = ({
       data-mode={tab.id}
       href={tab.href}
       key={tab.id}
-      onClick={(event) => activateOnClick(event, () => onSelect(tab.id))}
+      onClick={tab.id === followLinkTab ? undefined : (event) => activateOnClick(event, () => onSelect(tab.id))}
     >
       {tab.icon}
       <span>{tab.railLabel ?? tab.label}</span>
@@ -329,5 +337,5 @@ const MenuSheet = ({
   );
 };
 
-export type { NavGroup, NavSectionData, WorkflowTab };
+export type { NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab };
 export { activateOnClick, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor };

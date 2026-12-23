@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1573 profiles: the original seven game-family definitions and 1551 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1768 profiles: the original seven game-family definitions and 1746 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -99,6 +99,8 @@ These profiles require a game-made template. These games are recognized without 
 
 - Blast Corps (Controller Pak)
 - Castlevania (Nintendo 64)
+- Gex 64: Enter the Gecko
+- Golden Axe Warrior
 - Holy Magic Century
 - Majora's Mask
 - Micro Machines 64 Turbo
@@ -106,6 +108,7 @@ These profiles require a game-made template. These games are recognized without 
 - Rayman 2
 - Shining Force III
 - Shining the Holy Ark
+- Stranded Kids
 - Tekken 2
 - Tekken 3
 
@@ -158,8 +161,17 @@ Every other profile here requires explicit game selection. They expose only the 
 | Gran Turismo | 33 | Five contiguous-block save in a raw 128 KiB PS1 card | Playtime seconds, credits, and days; combined sum/CRC repaired |
 | Tomb Raider II Starring Lara Croft | 90 | Single-block save in a raw 128 KiB PS1 card | Progression, level unlocks and secrets, and options; checksum repaired |
 | Tony Hawk's Skateboarding | 45 | Single-block save in a raw 128 KiB PS1 card | Per-character tape masks and competition medals with the tape counter, best scores, and options; checksum repaired |
+| Tony Hawk's Pro Skater 2 | 30 | Single-block career save in a raw 128 KiB PS1 card | Per-skater cash, career total, goals, medals, cash icons, decks, and stats; high scores, gaps, cheats, and created skater names; no game checksum |
 | Final Fantasy IX | 105 | Single-block save in a raw 128 KiB PS1 card | Gil with its preview and playtime ticks; block CRC-16 |
 | Final Fantasy Tactics | 30 | Single-block save in a raw 128 KiB PS1 card | War funds and playtime seconds; 60-chunk parity checksum |
+| Chrono Cross | 30 | Single-block save in a raw 128 KiB PS1 card | Gold and playtime with their previews; each character's HP, max HP, and stats with the linked copies; byte-sum checksum |
+| Yu-Gi-Oh! Forbidden Memories | 105 | Single-block save in a raw 128 KiB PS1 card | Starchips, 40 deck slots, and trunk card counts in both save copies; CRC-16 seals |
+| EarthBound | 3 | US slots in a raw 8 KiB SNES save | Money; pet and food names; names, levels, HP, PP, stats, and unequipped items of the four heroes; stored items; and options; both checksums of each slot copy |
+| Secret of Evermore | 8 | US and Europe slots in a raw 8 KiB SNES save | Names, HP, levels, money, weapons, alchemy, charms, ingredients, items, armor, ammunition, and trade goods; slot checksum |
+| Stranded Kids | 6 | Europe/USA and Japan slots in a raw 32 KiB Game Boy Color save | Names, day, life, hunger, water, fatigue, carried items, and visited areas; slot checksum and menu preview |
+| Gex 64: Enter the Gecko | 2 | Europe and USA notes in a Controller Pak | Lives and 74 remotes in up to 16 saves; password key |
+| Phantasy Star | 10 | Export and Japan slots in a raw Master System save of 8188, 8192, or 32768 bytes | Save name, mesetas, inventory, and the level, experience, HP, MP, and equipment of living party members; no checksum |
+| Golden Axe Warrior | 1 | Three slots in a raw Master System save of 8191, 8192, or 32768 bytes | Name, health, magic, horns, keys, weapons, armor, items, and crystals; no checksum |
 | Kagero: Deception II | 45 | Single-block save in a raw 128 KiB PS1 card | Clear count, slain enemies, Ark, total Ark, playtime frames, and endings; per-frame checksums |
 | Resident Evil | 150 | Single-block save in a raw 128 KiB PS1 card | Health, ink ribbons used, playtime ticks, poison, and special unlocks; original and Director's Cut releases, no game checksum |
 | Silent Hill | 45 | Single-block save in a raw 128 KiB PS1 card | Health, game clear count, continues, and saves in each populated slot with its preview; xor checksums |
@@ -170,7 +182,7 @@ Every other profile here requires explicit game selection. They expose only the 
 
 Nintendo 64 saves also open from the files emulators write. A Mupen64Plus `.mpk` is four 32 KiB Controller Paks back to back. A libretro Mupen64Plus-Next `.srm` is 296,960 bytes: EEPROM (0x800), four Controller Paks, SRAM (0x8000), and FlashRAM (0x20000) ([`libretro_memory.h`](https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro_memory.h)). A profile reads and writes only its own device's bytes, in the first pak that holds its note. Every other byte stays as it was. A 32 KiB `.sra` with byte-reversed 32-bit words is read and written back in that order. This applies when it is not valid as stored.
 
-The additional save editors table lists 57 titles and 1219 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects an exact product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
+The additional save editors table lists 66 titles and 1414 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects an exact product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
 
 The existing container layer opens and preserves card wrappers and exports. These are DexDrive and Virtual Game Station card wrappers, and PS3 `.psv` and PSP `.vmp` exports. A PS3 `.psv` export of a single-block save opens like the card wrappers.
 
@@ -184,7 +196,7 @@ Rayman 2 and Micro Machines 64 Turbo accept up to three same-serial Controller P
 
 Mystical Ninja Starring Goemon covers the Controller Pak note layout from [Game Tools Collection revision `ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/mystical-ninja-starring-goemon/saveEditor). A profile reads the game's note from a 32 KiB Controller Pak and writes edits back into the same pages. It also accepts a raw note of 3,840 bytes.
 
-The PlayStation role-playing batch adds five titles and 375 profiles. Chrono Cross is not included: its slot data is stored in a bespoke bit-packed compressed stream that cannot be rewritten without a verified codec. The Silent Hill profiles omit the options section, which the game copies into every Silent Hill block. They expose only populated slots, in the order the game lists them. Resident Evil excludes the Windows port.
+The PlayStation role-playing batch adds five titles and 375 profiles. The Silent Hill profiles omit the options section, which the game copies into every Silent Hill block. They expose only populated slots, in the order the game lists them. Resident Evil excludes the Windows port.
 
 Nintendo 64 profiles accept only the stated canonical big-endian byte order. The Minish Cap profile accepts only its stated EEPROM word order. Regional boundaries and omitted fields are recorded in each profile's description.
 

@@ -1,6 +1,6 @@
 # Your first patch in the browser
 
-Patch a supplied homebrew ROM in your browser, then check the downloaded result. You need nothing but a browser: no install, no account, and no files of your own.
+Patch a supplied homebrew ROM in your browser, then check the result. You need no install, no account, and no files of your own.
 
 The guide supplies the sample files when you ask for them; it does not load anything on its own.
 

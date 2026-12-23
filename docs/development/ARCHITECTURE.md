@@ -1,6 +1,8 @@
 # Architecture
 
-How rom-weaver is put together: one Rust command core shipped two ways (native CLI and a WASM build that runs in browser workers), with a React webapp driving the WASM build over a JSON event protocol.
+One Rust command core ships as a native CLI and as a WASM build. The WASM build runs in browser workers.
+
+A React webapp drives the WASM build over a JSON event protocol.
 
 ```text
                  ┌──────────────────────────────┐
@@ -138,7 +140,7 @@ Replaying a kept Test ROM creates an emulator-owned scratch snapshot through the
 
 ## Patch apply: ROM copier headers
 
-Some dumps carry a copier header the patch author may or may not have included (`crates/rom-weaver-checksum/src/rom_headers.rs` is the source of truth: signatures, size-modulus rules, per-header `headered_extension` / `headerless_extension`, and `retained_on_output`). Patch apply handles this with two symmetric policies (`crates/rom-weaver-cli/src/patch_apply.rs`):
+Some dumps carry a copier header the patch author may or may not have included (`crates/rom-weaver-checksum/src/rom_headers.rs` is the source of truth: signatures, size-modulus rules, per-header `headered_extension` / `headerless_extension`, and `retained_on_output`). Patch apply handles this with two symmetric policies (`crates/rom-weaver-cli/src/patch_apply/header.rs`):
 
 - **`--patch-header auto|keep|strip`** - which bytes each patch applies against. Auto decides **per patch in the chain** on checksum proof. For the **first** patch (`CliApp::checksum_basis_proof`) the proof is every whole-file check the patch normalizes into `details.patch.endpoints`, under whatever algorithm it uses - BPS/UPS/PMSR crc32, RUP and Solid md5 - plus anything the user, a weave or the `[crc32:..]` filename token declared, which outranks the patch's own. Each candidate is compared with `patch_plan::compare_states`, so a size-only endpoint (APS GBA, DPS) never counts: size alone is not identity. A checksum that matches neither candidate keeps the header and stops - the fallbacks must not paper over contradicted proof. A first patch with nothing to prove it falls to `patch_basis_decision.rs`:
   1. Record geometry (`rom_weaver_patches::basis_probe` - records past the shorter candidate's end, records inside the copier header, untrimmed record edges). The probe reads IPS records only; every other format has no geometry and drops straight to the tiebreak rather than ending the decision there.

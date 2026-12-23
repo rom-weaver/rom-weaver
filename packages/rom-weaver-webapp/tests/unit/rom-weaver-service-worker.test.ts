@@ -227,7 +227,7 @@ const createScope = ({
     clientMessages,
     clients: {
       claim: vi.fn(async () => undefined),
-      matchAll: vi.fn(async () => clientList),
+      matchAll: vi.fn(async (_options?: { includeUncontrolled?: boolean }) => clientList),
     },
     listeners,
     location: unparsableHref ? { href, origin: APP_ORIGIN } : new URL(href),
@@ -408,6 +408,11 @@ type RoutedEvent = {
   resultingClientId?: string;
   type: string;
   waitUntil?: (promise: Promise<unknown>) => void;
+};
+
+const failCacheWrites = async (harness: Harness, cacheName: string) => {
+  const cache = await harness.cacheStorage.open(cacheName);
+  vi.spyOn(cache, "put").mockRejectedValue(new DOMException("Quota exceeded.", "QuotaExceededError"));
 };
 
 const routed = (harness: Harness, route: CapturedRoute, request: Request, event?: RoutedEvent) => {
@@ -934,6 +939,42 @@ describe("network-first handler", () => {
 
     expect(response.status).toBe(503);
     expect(harness.cacheStorage.caches.get(RUNTIME_CACHE_NAME)?.entries.size ?? 0).toBe(0);
+  });
+
+  it("serves the network response over a stale copy when storage is full", async () => {
+    const harness = await loadWorker({
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(RUNTIME_CACHE_NAME);
+        await cache.put(new Request(`${APP_ORIGIN}/index.html`), new Response("stale", { status: 200 }));
+      },
+    });
+    await failCacheWrites(harness, RUNTIME_CACHE_NAME);
+    harness.fetchStub.handlers.set(`${APP_ORIGIN}/index.html`, () => new Response("fresh", { status: 200 }));
+
+    const response = await routed(harness, harness.networkFirstRoute, new Request(`${APP_ORIGIN}/index.html`));
+
+    await expect(response.text()).resolves.toBe("fresh");
+  });
+
+  it("falls back to a cached response when the connection drops mid-download", async () => {
+    const harness = await loadWorker({
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(RUNTIME_CACHE_NAME);
+        await cache.put(new Request(`${APP_ORIGIN}/index.html`), new Response("cached", { status: 200 }));
+      },
+    });
+    const cache = await harness.cacheStorage.open(RUNTIME_CACHE_NAME);
+    // The Cache API reads the whole body during put and rejects when that read fails.
+    vi.spyOn(cache, "put").mockImplementation(async (_request, response) => {
+      await response.arrayBuffer();
+    });
+    const dropped = () =>
+      new ReadableStream({ pull: (controller) => controller.error(new TypeError("network error")) });
+    harness.fetchStub.handlers.set(`${APP_ORIGIN}/index.html`, () => new Response(dropped(), { status: 200 }));
+
+    const response = await routed(harness, harness.networkFirstRoute, new Request(`${APP_ORIGIN}/index.html`));
+
+    await expect(response.text()).resolves.toBe("cached");
   });
 
   it("falls back to a cached response when the network is unreachable", async () => {
@@ -2006,6 +2047,18 @@ describe("EmulatorJS route", () => {
     expect(harness.fetchStub.stub).not.toHaveBeenCalled();
   });
 
+  it("serves a downloaded EmulatorJS asset when storage is full", async () => {
+    const harness = await loadWorker();
+    await failCacheWrites(harness, EMULATORJS_CACHE_NAME);
+    const url = `${APP_ORIGIN}/emulatorjs/data/core.wasm`;
+    harness.fetchStub.handlers.set(url, () => new Response("core", { status: 200 }));
+
+    const response = await routed(harness, harness.emulatorJsRoute, new Request(url));
+
+    await expect(response.text()).resolves.toBe("core");
+    expect(response.headers.get("Cross-Origin-Embedder-Policy")).toBe("credentialless");
+  });
+
   it("downloads and caches a missing EmulatorJS asset with omitted credentials", async () => {
     const harness = await loadWorker();
     harness.fetchStub.handlers.set(
@@ -2757,6 +2810,84 @@ describe("outgoing build files", () => {
       await Promise.all(pending);
 
       expect(keptUrls(harness)).toEqual([OLD_CHUNK_URL]);
+    });
+
+    describe("EmulatorJS download databases", () => {
+      type DeleteOutcome = "onsuccess" | "onblocked" | "onerror";
+      const stubDatabases = () => {
+        const databases = new Set(["EmulatorJS-bios", "EmulatorJS-core", "EmulatorJS-roms", "EmulatorJS-states"]);
+        const control: { outcome: DeleteOutcome; deletes: number } = { deletes: 0, outcome: "onsuccess" };
+        vi.stubGlobal("indexedDB", {
+          databases: async () => [...databases].map((name) => ({ name, version: 1 })),
+          deleteDatabase: (name: string) => {
+            const request: Record<string, unknown> = { error: null };
+            control.deletes += 1;
+            queueMicrotask(() => {
+              if (control.outcome === "onsuccess") databases.delete(name);
+              (request[control.outcome] as () => void)();
+            });
+            return request;
+          },
+        });
+        return { control, databases };
+      };
+
+      it("deletes them once and keeps save states", async () => {
+        const harness = await loadWorker();
+        const { control, databases } = stubDatabases();
+        harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("new"));
+
+        await Promise.all(await loadPage(harness));
+        expect([...databases]).toEqual(["EmulatorJS-states"]);
+
+        // Another EmulatorJS app on this origin downloads its core again.
+        databases.add("EmulatorJS-core");
+        await Promise.all(await loadPage(harness));
+        expect(control.deletes).toBe(3);
+      });
+
+      it("leaves them alone while another tab stays open, also on activate", async () => {
+        vi.useFakeTimers();
+        const harness = await loadWorker();
+        const { control } = stubDatabases();
+        harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("other"), tab("new"));
+
+        await dispatch(harness.scope, "activate");
+        const pending = await loadPage(harness);
+        await vi.advanceTimersByTimeAsync(6000);
+        await Promise.all(pending);
+
+        expect(control.deletes).toBe(0);
+      });
+
+      it("leaves them alone while another app's tab on the same origin stays open", async () => {
+        vi.useFakeTimers();
+        const harness = await loadWorker();
+        const { control } = stubDatabases();
+        harness.scope.clients.matchAll = vi.fn(async (options?: { includeUncontrolled?: boolean }) =>
+          options?.includeUncontrolled ? [tab("arcade"), tab("new")] : [tab("new")],
+        );
+
+        const pending = await loadPage(harness);
+        await vi.advanceTimersByTimeAsync(6000);
+        await Promise.all(pending);
+
+        expect(control.deletes).toBe(0);
+      });
+
+      it.each(["onblocked", "onerror"] as const)("tries again on the next page load after %s", async (outcome) => {
+        const harness = await loadWorker();
+        const { control, databases } = stubDatabases();
+        harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("new"));
+
+        control.outcome = outcome;
+        await Promise.all(await loadPage(harness));
+        expect(databases.size).toBe(4);
+        control.outcome = "onsuccess";
+        await Promise.all(await loadPage(harness));
+
+        expect([...databases]).toEqual(["EmulatorJS-states"]);
+      });
     });
   });
 });

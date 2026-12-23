@@ -3,12 +3,14 @@ use std::{fs, path::Path};
 use rom_weaver_core::{PatchCreateRequest, PatchHandler};
 
 use super::{
-    N64_ORDER_CANDIDATES, N64MagicEvidence, N64OrderCandidate, N64OrderEvidence, N64OrderProbe,
-    decide_n64_order, probe_n64_order,
+    N64_ORDER_CANDIDATES, N64_STORED_CHECKSUM_RANGE, N64MagicEvidence, N64OrderCandidate,
+    N64OrderEvidence, N64OrderProbe, accumulate_edges, decide_n64_order, effective_output_len,
+    probe_n64_order, writes_into,
 };
 use crate::{
     IPS,
-    ips::IpsPatchHandler,
+    ips::{IpsPatchHandler, IpsProbeRecord},
+    probe_reader::ProbeReader,
     test_support::{TestDir, test_context_with_threads},
 };
 
@@ -510,6 +512,161 @@ fn a_decided_order_reports_the_rule_that_fired() {
 fn too_few_comparable_records_leaves_the_edge_rule_silent() {
     let decision = decide_n64_order(&alike_probe(4, 0));
 
+    assert_eq!(decision.candidate(), None);
+    assert_eq!(
+        decision.reason(),
+        "too few records lie inside the input to compare edges"
+    );
+}
+
+fn probe_paths(temp: &TestDir, rom: &[u8], patch: &[u8]) -> Option<N64OrderProbe> {
+    let rom_path = temp.child("rom.n64");
+    let patch_path = temp.child("update.ips");
+    fs::write(&rom_path, rom).expect("rom fixture");
+    fs::write(&patch_path, patch).expect("patch fixture");
+    probe_n64_order(&patch_path, &rom_path, candidates(0)).expect("probe")
+}
+
+#[test]
+fn an_input_of_exactly_one_word_is_probed() {
+    let temp = TestDir::new();
+    let patch = build_ips(&[(0, LITTLE_ENDIAN_MAGIC.to_vec())]);
+    let probe = probe_paths(&temp, &BIG_ENDIAN_MAGIC, &patch).expect("one whole word");
+    assert_eq!(decide_n64_order(&probe).candidate(), Some(1));
+}
+
+#[test]
+fn an_input_that_is_not_whole_words_is_not_probed_even_if_the_patch_grows_it() {
+    let temp = TestDir::new();
+    let rom = [0x80, 0x37, 0x12, 0x40, 1, 2];
+    let patch = build_ips(&[(4, vec![9, 9, 9, 9])]);
+    assert!(probe_paths(&temp, &rom, &patch).is_none());
+}
+
+#[test]
+fn a_truncate_footer_below_one_word_or_off_a_word_boundary_blocks_the_probe() {
+    let rom = big_endian_rom(13);
+    for truncate in [0, 6] {
+        let temp = TestDir::new();
+        let patch = build_ips_with_truncate(&[(0, LITTLE_ENDIAN_MAGIC.to_vec())], truncate);
+        assert!(
+            probe_paths(&temp, &rom, &patch).is_none(),
+            "truncate {truncate}"
+        );
+    }
+}
+
+#[test]
+fn only_the_first_4096_records_are_compared_for_edges() {
+    let temp = TestDir::new();
+    let records: Vec<(u32, Vec<u8>)> = (0..4097_u32)
+        .map(|index| (0x100 + index * 4, vec![0xAA]))
+        .collect();
+    let probe = probe_paths(&temp, &big_endian_rom(14), &build_ips(&records)).expect("probe");
+    assert_eq!(probe.records, 4097);
+    assert_eq!(probe.evidence[0].comparable_records, 4096);
+}
+
+fn probe_record(offset: u64, len: u64) -> IpsProbeRecord {
+    IpsProbeRecord {
+        offset,
+        len,
+        first: 0,
+        last: 0,
+    }
+}
+
+#[test]
+fn the_output_length_grows_with_non_empty_records_and_caps_at_the_truncate_size() {
+    let records = [probe_record(8, 4), probe_record(100, 0)];
+    assert_eq!(effective_output_len(&records, None, 8), 12);
+    assert_eq!(effective_output_len(&records, None, 16), 16);
+    assert_eq!(effective_output_len(&records, Some(10), 8), 10);
+    assert_eq!(effective_output_len(&records[1..], None, 8), 8);
+    assert_eq!(effective_output_len(&[], None, 8), 8);
+}
+
+#[test]
+fn writes_into_needs_a_non_empty_record_overlapping_the_range() {
+    let range = &N64_STORED_CHECKSUM_RANGE;
+    for (offset, len, expected) in [
+        (0x0F, 1, false),
+        (0x0F, 2, true),
+        (0x10, 1, true),
+        (0x17, 1, true),
+        (0x18, 1, false),
+        (0x12, 0, false),
+        (0, 0x100, true),
+        (0x20, 4, false),
+    ] {
+        assert_eq!(
+            writes_into(&probe_record(offset, len), range),
+            expected,
+            "offset {offset:#x} len {len}"
+        );
+    }
+}
+
+fn edge_evidence(record: &IpsProbeRecord, input_len: usize) -> N64OrderEvidence {
+    let temp = TestDir::new();
+    let path = temp.child("input.bin");
+    let bytes: Vec<u8> = (0..input_len as u8).collect();
+    fs::write(&path, &bytes).expect("fixture");
+    let mut input = ProbeReader::open(&path).expect("open");
+    let mut evidence = [N64OrderEvidence::default(); N64_ORDER_CANDIDATES];
+    accumulate_edges(&mut evidence, record, &candidates(0), &mut input).expect("edges");
+    evidence[0]
+}
+
+#[test]
+fn edge_comparison_skips_empty_records_and_those_past_the_input() {
+    let empty = edge_evidence(&probe_record(4, 0), 12);
+    assert_eq!(empty.comparable_records, 0);
+    let ending_at_the_end = edge_evidence(&probe_record(8, 4), 12);
+    assert_eq!(ending_at_the_end.comparable_records, 1);
+    let past_the_end = edge_evidence(&probe_record(9, 4), 12);
+    assert_eq!(past_the_end.comparable_records, 0);
+}
+
+#[test]
+fn the_last_edge_reads_the_word_that_holds_the_last_byte() {
+    // Bytes equal their offsets; offset 5 is the last byte of this record.
+    let record = IpsProbeRecord {
+        offset: 0,
+        len: 6,
+        first: 99,
+        last: 5,
+    };
+    let evidence = edge_evidence(&record, 12);
+    assert_eq!(
+        (evidence.comparable_records, evidence.untrimmed_records),
+        (1, 1)
+    );
+}
+
+#[test]
+fn the_edge_rule_names_the_untrimmed_counts_of_the_other_orders() {
+    let mut evidence = [N64OrderEvidence::default(); N64_ORDER_CANDIDATES];
+    for (slot, untrimmed) in evidence.iter_mut().zip([0, 3, 5]) {
+        slot.comparable_records = 8;
+        slot.untrimmed_records = untrimmed;
+    }
+    let mut probe = N64OrderProbe {
+        candidates: candidates(0),
+        evidence,
+        overlapping_records: false,
+        records: 8,
+        stored_checksum_writes: 0,
+    };
+    let decision = decide_n64_order(&probe);
+    assert_eq!(decision.candidate(), Some(0));
+    assert_eq!(
+        decision.reason(),
+        "every record edge differs from the big-endian bytes, against 3/5 untrimmed on the other orders"
+    );
+
+    probe.evidence[1].comparable_records = 7;
+    let decision = decide_n64_order(&probe);
     assert_eq!(decision.candidate(), None);
     assert_eq!(
         decision.reason(),

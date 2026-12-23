@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { MARKDOWN_ROUTES } from "../../functions/markdown-routes.js";
+import { SITE_SAMPLE_PATHS } from "../../src/webapp/docs-routing.mjs";
 import { LEGACY_WORKFLOW_ROUTES, WORKFLOW_SEO_ROUTES } from "../../src/webapp/workflow-seo.mjs";
 import { DOCS_SCREENSHOT_NAMES } from "../docs-screenshot-manifest.mjs";
 import { createFirstSampleAssetFiles } from "../first-sample-assets.mjs";
+import { readRouteSocialCards } from "../route-social-cards.mjs";
 import { generatedChannelAssetPath, generatedSocialPreviewPath } from "../generated-icon-assets.mjs";
 import { createRootManifestSource, PRODUCTION_SITE_ORIGIN, rootManifestSourcePath } from "./channel.mjs";
 import { identifyDataSources } from "./identify-data.mjs";
@@ -29,6 +31,8 @@ const CHANNEL_ICON_NAMES = [
   "icon-maskable-512.png",
   "logo.svg",
 ];
+// Engines look for the key at a path named after it.
+const indexNowKeyPath = path.join(rootAssetDir, "indexnow-key.txt");
 const llmsSourcePath = path.join(rootAssetDir, "llms.txt");
 
 const channelIconSources = (channel, iconDir) =>
@@ -38,6 +42,7 @@ const channelIconSources = (channel, iconDir) =>
 const neutralRootStaticAssetSources = () => ({
   "/auth.md": path.join(rootAssetDir, "auth.md"),
   "/_redirects": path.join(rootAssetDir, "_redirects"),
+  [`/${fs.readFileSync(indexNowKeyPath, "utf8").trim()}.txt`]: indexNowKeyPath,
   "/install.sh": path.join(repoRoot, "install.sh"),
   "/emulatorjs/LICENSE": path.join(rootDir, "vendor", "emulatorjs", "LICENSE"),
   "/emulatorjs/NOTICE": path.join(rootDir, "vendor", "emulatorjs", "NOTICE"),
@@ -48,14 +53,10 @@ const neutralRootStaticAssetSources = () => ({
   "/social-preview.avif": generatedSocialPreviewPath("social-preview.avif"),
   "/social-preview.png": generatedSocialPreviewPath("social-preview.png"),
   "/social-preview.webp": generatedSocialPreviewPath("social-preview.webp"),
+  ...Object.fromEntries(readRouteSocialCards().map((card) => [`/${card.path}`, generatedSocialPreviewPath(card.path)])),
   ...identifyDataSources,
   ...docsScreenshotSources,
-  "/docs/samples/compressed-disc/practice-disc.chd": path.join(
-    repoRoot,
-    "docs/samples/compressed-disc/practice-disc.chd",
-  ),
-  "/docs/samples/compressed-disc/01-first.bps": path.join(repoRoot, "docs/samples/compressed-disc/01-first.bps"),
-  "/docs/samples/compressed-disc/02-second.bps": path.join(repoRoot, "docs/samples/compressed-disc/02-second.bps"),
+  ...Object.fromEntries(SITE_SAMPLE_PATHS.map((file) => [`/${file}`, path.join(repoRoot, file)])),
 });
 
 export const rootStaticAssetSourcesForChannel = (channel) => ({
@@ -109,13 +110,18 @@ const setRootStaticAssetContentType = (requestPath, res) => {
   else if (requestPath.endsWith(".webp")) res.setHeader("Content-Type", "image/webp");
   else if (requestPath.endsWith(".svg")) res.setHeader("Content-Type", "image/svg+xml");
   else if (requestPath.endsWith(".ico")) res.setHeader("Content-Type", "image/x-icon");
-  else if (/\.(?:pack|chd|bps)$/.test(requestPath)) res.setHeader("Content-Type", "application/octet-stream");
+  else if (/\.(?:pack|chd|rvz|zcci|bps|ips|ups|xdelta)$/.test(requestPath))
+    res.setHeader("Content-Type", "application/octet-stream");
   else if (requestPath.endsWith("LICENSE") || requestPath.endsWith("NOTICE")) {
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
   }
 };
 
-// Paths the host answers with a redirect: `_redirects` 30x rules and Pages middleware trailing-slash redirects.
+/** Each published page's canonical path. The host redirects that path plus `/` to it. */
+export const slashRedirectTargets = () =>
+  MARKDOWN_ROUTES.map(({ path: routePath }) => routePath).filter((routePath) => routePath !== "/");
+
+// Paths the host answers with a redirect: `_redirects` 30x rules, including the build's trailing-slash ones.
 // The service worker sends these to the network when online, so redirects run. Offline, it still serves the cached copy.
 export const redirectSourcePaths = () => {
   const paths = new Set();
@@ -123,9 +129,7 @@ export const redirectSourcePaths = () => {
     const match = /^(\/\S*)\s+\S+\s+30[1278]\s*$/.exec(line.trim());
     if (match && !/[*:]/.test(match[1])) paths.add(match[1]);
   }
-  for (const { path: routePath } of MARKDOWN_ROUTES) {
-    if (routePath !== "/") paths.add(`${routePath}/`);
-  }
+  for (const routePath of slashRedirectTargets()) paths.add(`${routePath}/`);
   return [...paths];
 };
 

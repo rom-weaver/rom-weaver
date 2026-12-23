@@ -1,6 +1,8 @@
-# How to edit PlayStation (PS1) memory card saves online
+# Edit PlayStation (PS1) memory card saves online
 
-Edit a PlayStation game save inside a memory card file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It covers Final Fantasy VII, VIII, IX, and Tactics. It also covers Resident Evil, Silent Hill, and Castlevania: Symphony of the Night. The edited card downloads as a copy; files stay on your device.
+Edit a PlayStation game save inside a memory card file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It covers Final Fantasy VII, VIII, IX, and Tactics.
+
+It also covers Resident Evil, Silent Hill, and Castlevania: Symphony of the Night. The edited card downloads as a copy; files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -28,10 +30,13 @@ Edit a PlayStation game save inside a memory card file with rom-weaver's [Save E
 | CTR: Crash Team Racing | Unlocks, Adventure progress, and options |
 | Tomb Raider II | Progression, level unlocks and secrets, and options |
 | Gran Turismo | Credits, days, and playtime |
+| Chrono Cross (US, Japan) | Gold, playtime, and each character's HP and stats |
+| Tony Hawk's Pro Skater 2 (US, Europe) | Career cash, goals, medals, decks, stats, gaps, cheats, and high scores |
+| Yu-Gi-Oh! Forbidden Memories (all regions) | Starchips, deck, and trunk cards |
 
-Other supported games: Crash Bandicoot, Grandia, Kagero: Deception II, Rayman, Tales of Phantasia, Tekken, Tekken 2, and Tony Hawk's Skateboarding. [Games by platform](../reference/save-editor.md#playstation) lists all 20. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game except Crash Bandicoot and Tales of Phantasia.
+Other supported games: Crash Bandicoot, Grandia, Kagero: Deception II, Rayman, Tales of Phantasia, Tekken, Tekken 2, and Tony Hawk's Skateboarding. [Games by platform](../reference/save-editor.md#playstation) lists all 23. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game except Crash Bandicoot and Tales of Phantasia.
 
-Chrono Cross is not supported.
+For Tony Hawk's Pro Skater 2, only career saves open. Park and replay saves do not.
 
 ## What do you need?
 
@@ -56,6 +61,6 @@ Back up the emulator's current card, then replace it with the edited copy. Load 
 
 ## Related
 
-- [Edit a game save in the browser](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
 - [Save containers](../reference/save-editor.md#save-containers): how the card wrappers and PlayStation 3 or Portable exports are kept.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

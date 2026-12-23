@@ -648,7 +648,7 @@ fn added_schema_fields_and_initializers_use_the_declared_storage() {
     };
     let original = schema.parse(&source, &identity).unwrap();
     let game = Arc::make_mut(&mut schema.game);
-    game.fields.push(
+    std::sync::Arc::make_mut(&mut game.fields).push(
         FieldSchema::build(
             FieldDefinition::new(
                 "extra.value".into(),
@@ -668,7 +668,7 @@ fn added_schema_fields_and_initializers_use_the_declared_storage() {
         .clone();
     alias.id = "extra.money_alias".into();
     alias.editable = false;
-    game.fields.push(alias);
+    std::sync::Arc::make_mut(&mut game.fields).push(alias);
 
     let extended = schema.parse(&source, &identity).unwrap();
     assert_eq!(extended.fields.len(), original.fields.len() + 2);
@@ -785,4 +785,12 @@ fn a_slot_mask_must_fit_equal_slots_of_the_save() {
     // Each condition alone is violated while the others hold.
     assert!(!mask(4, 0..5, vec![1]));
     assert!(!mask(4, 4..4, Vec::new()));
+}
+
+#[test]
+fn releases_of_one_block_share_a_single_field_list() {
+    let handlers = catalog::ps1_yugioh_forbidden_memories::schemas();
+    let fields = |index: usize| &handlers[index].game.fields;
+    assert!(std::sync::Arc::ptr_eq(fields(0), fields(6)));
+    assert!(!std::sync::Arc::ptr_eq(fields(6), fields(7)));
 }

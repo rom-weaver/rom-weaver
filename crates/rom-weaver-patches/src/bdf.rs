@@ -439,25 +439,17 @@ fn collect_bsdiff_write_plans(
     let mut extra_offset = 0u64;
 
     loop {
-        let mut control = [0u8; BSDIFF40_CONTROL_BYTES];
-        let mut read = 0usize;
-        while read < control.len() {
-            let chunk = control_decoder
-                .read(&mut control[read..])
-                .map_err(|error| {
-                    RomWeaverError::Validation(format!(
-                        "BSDIFF40 control block decode failed: {error}"
-                    ))
-                })?;
-            if chunk == 0 {
-                break;
-            }
-            read = read.saturating_add(chunk);
-        }
-        if read == 0 {
+        let mut control = Vec::with_capacity(BSDIFF40_CONTROL_BYTES);
+        (&mut control_decoder)
+            .take(BSDIFF40_CONTROL_BYTES as u64)
+            .read_to_end(&mut control)
+            .map_err(|error| {
+                RomWeaverError::Validation(format!("BSDIFF40 control block decode failed: {error}"))
+            })?;
+        if control.is_empty() {
             break;
         }
-        if read != control.len() {
+        if control.len() != BSDIFF40_CONTROL_BYTES {
             return Err(RomWeaverError::Validation(
                 "BSDIFF40 control block ended with a partial record".into(),
             ));
@@ -620,10 +612,6 @@ fn source_overlap(
     source_offset: i128,
     data_len: usize,
 ) -> Result<Option<(u64, usize, usize)>> {
-    if source_len == 0 || data_len == 0 {
-        return Ok(None);
-    }
-
     let source_len = i128::try_from(source_len).map_err(|_| {
         RomWeaverError::Validation("BSDIFF40 source exceeded addressable memory".into())
     })?;

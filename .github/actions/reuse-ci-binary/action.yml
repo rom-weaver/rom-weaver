@@ -1,0 +1,105 @@
+name: Reuse the CLI binary CI built
+description: >-
+  Download the release pull request run's binary for one CLI platform, verify it, and stage the
+  npm platform package from it. Needs the repository checked out. The release ships that binary
+  and skips the compile only when every check passes; otherwise `reused` is not "true" and the
+  caller builds from source. Nothing here runs the binary, so it works on any runner OS.
+
+inputs:
+  package:
+    description: npm platform package name (matrix `package`).
+    required: true
+  target:
+    description: rustc target triple (matrix `target`).
+    required: true
+  binary:
+    description: Built binary file name (matrix `binary`).
+    required: true
+  ci-run-id:
+    description: CI run whose `release-cli-<package>` artifact is tried (matrix `ci_run_id`).
+    required: true
+  artifact-pr:
+    description: Number of the merged release pull request that built the artifact.
+    required: true
+  github-token:
+    description: Token that reads the CI run's artifacts and attestations.
+    required: true
+
+outputs:
+  reused:
+    description: '"true" when the package was staged from the CI binary, "false" otherwise.'
+    value: ${{ steps.reuse.outputs.reused }}
+
+runs:
+  using: composite
+  steps:
+    # The release pull request's CI built every target with the build-cli-platform action and
+    # tested it. The release ships that binary and skips the compile (macOS Intel alone took 13
+    # minutes) only when all of these hold; anything else falls through to a source build:
+    #   - build.json names this package, target, and tree, and the artifact holds exactly the
+    #     binary with its recorded hash and a header for this target;
+    #   - the commit build.json names has this release's tree, according to the API, not build.json;
+    #   - the binary is attested by ci.yml run for refs/pull/<artifact-pr>/merge at that commit, from
+    #     that commit's own ci.yml, on a GitHub-hosted runner. Another pull request, even one with
+    #     the same head commit into a base whose workflow its author wrote, signs as its own ref.
+    # Only the binary comes from the artifact; prepare-npm-platform-package.mjs stages every other
+    # file from this checkout.
+    - name: Download the binary CI built
+      id: ci-binary
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: release-cli-${{ inputs.package }}
+        path: ${{ runner.temp }}/ci-release-binary
+        run-id: ${{ inputs.ci-run-id }}
+        repository: ${{ github.repository }}
+        github-token: ${{ inputs.github-token }}
+
+    - uses: actions/setup-node@v7
+      if: steps.ci-binary.outcome == 'success'
+      with:
+        node-version: 24
+        package-manager-cache: false
+
+    - name: Prepare ROM identify data
+      if: steps.ci-binary.outcome == 'success'
+      uses: ./.github/actions/identify-data
+
+    # The identify tree is not part of the artifact: every run builds it from the shared packs.
+    - name: Build identify release tree
+      if: steps.ci-binary.outcome == 'success'
+      shell: bash
+      run: node scripts/build-identify-release-data.mjs --tree-only
+
+    - name: Verify and install the binary CI built
+      id: reuse
+      if: steps.ci-binary.outcome == 'success'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        CI_BINARY: ${{ runner.temp }}/ci-release-binary
+        PACKAGE: ${{ inputs.package }}
+        TARGET: ${{ inputs.target }}
+        BINARY: ${{ inputs.binary }}
+        CI_RUN_ID: ${{ inputs.ci-run-id }}
+        ARTIFACT_PR: ${{ inputs.artifact-pr }}
+      run: |
+        set -uo pipefail
+        tree=$(git rev-parse 'HEAD^{tree}')
+        package_dir="packages/rom-weaver-cli-platforms/$PACKAGE"
+        reuse() {
+          node scripts/ci/cli-release-binary.mjs verify \
+            --package "$PACKAGE" --target "$TARGET" --binary "$BINARY" --tree "$tree" --dir "$CI_BINARY" || return 1
+          source=$(node scripts/ci/verify-release-pr-build.mjs --pr "$ARTIFACT_PR" --tree "$tree" \
+            --build-json "$CI_BINARY/build.json" "$CI_BINARY/package/bin/$BINARY") || return 1
+          node scripts/prepare-npm-platform-package.mjs "$PACKAGE" "$CI_BINARY/package/bin/$BINARY"
+        }
+        if reuse; then
+          echo "reused=true" >> "$GITHUB_OUTPUT"
+          echo "- \`$PACKAGE\`: reused the binary built by [CI run $CI_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID) at \`$source\`" >> "$GITHUB_STEP_SUMMARY"
+        else
+          echo "::warning::$PACKAGE: the CI binary did not verify for tree $tree; building from source"
+          # A staging step that failed partway must not leave its files for the build to keep.
+          git checkout -- "$package_dir" && git clean -fdxq -- "$package_dir"
+          echo "reused=false" >> "$GITHUB_OUTPUT"
+        fi

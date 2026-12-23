@@ -1,6 +1,8 @@
-# Trim a ROM in the browser
+# How to trim NDS, GBA and 3DS ROMs online
 
-Use Trim to remove unused padding from a Nintendo DS/DSi, Game Boy Advance, Nintendo 3DS, or Xbox XISO image and download a smaller copy, or to pad a trimmed ROM back to full size. Keep the original for future patches.
+Trim unused padding from Nintendo DS, Game Boy Advance, 3DS, and Xbox XISO images. You can also pad a trimmed ROM back to full size. Files stay on your device.
+
+Use Trim to download the smaller copy. Keep the original for future patches.
 
 <!-- START doctoc -->
 ## Table of contents

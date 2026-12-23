@@ -1,0 +1,35 @@
+name: Select emulator runtimes
+description: >-
+  Turns the upload ids emulator-runtime.yml reports into the `artifact-ids` a
+  signing job downloads: one per platform in sources.json. Any job in a run can
+  replace or add an artifact by name, so a job that signs or ships runtimes
+  never selects them by name. Fails when a platform has no id.
+
+inputs:
+  artifacts:
+    description: The emulator-runtime.yml outputs, as JSON.
+    required: true
+
+outputs:
+  ids:
+    description: Comma-separated artifact ids.
+    value: ${{ steps.select.outputs.ids }}
+
+runs:
+  using: composite
+  steps:
+    - name: Select uploads
+      id: select
+      shell: bash
+      env:
+        ARTIFACTS: ${{ inputs.artifacts }}
+      run: |
+        set -euo pipefail
+        # Empty `artifact-ids` would download every artifact in the run, so no platform is an error.
+        ids=$(jq -r --argjson artifacts "$ARTIFACTS" '
+          .platforms
+          | if length == 0 then error("no platforms") else . end
+          | [.[] | ($artifacts["artifact-" + .] // "") as $id
+            | if ($id | test("^[1-9][0-9]*$")) then $id else error("no artifact id for \(.)") end]
+          | join(",")' scripts/emulator-runtime/sources.json)
+        echo "ids=$ids" >> "$GITHUB_OUTPUT"

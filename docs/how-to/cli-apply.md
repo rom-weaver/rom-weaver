@@ -1,6 +1,8 @@
 # Apply patches from the CLI
 
-Apply one patch or an ordered chain in the terminal, handle headers and byte order, verify checksums, and validate patches without keeping an output ROM. New to the CLI? Start with [your first apply](../tutorials/cli-first-weave.md). Each recipe uses only the flags its task needs; the [patching flags](../reference/cli.md#patching) are catalogued in the reference.
+Apply one patch or an ordered chain in the terminal, handle headers and byte order, verify checksums, and validate patches without keeping an output ROM.
+
+New to the CLI? Start with [your first apply](../tutorials/cli-first-weave.md). Each recipe uses only the flags its task needs; the [patching flags](../reference/cli.md#patching) are catalogued in the reference.
 
 <!-- START doctoc -->
 ## Table of contents

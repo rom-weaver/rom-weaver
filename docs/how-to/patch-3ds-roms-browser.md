@@ -1,6 +1,8 @@
 # How to patch a 3DS ROM online
 
-Patch a Nintendo 3DS ROM online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Apply unpacks a Z3DS file for you and can save the patched ROM compressed again. Files stay on your device.
+Patch a Nintendo 3DS ROM online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Apply unpacks a Z3DS file for you and can save the patched ROM compressed again.
+
+Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents

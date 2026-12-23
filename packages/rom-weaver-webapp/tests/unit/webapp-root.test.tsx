@@ -5,7 +5,7 @@ import { APP_VERSION } from "../../src/webapp/build-version.ts";
 import { WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES, withChannelBadge } from "../../src/webapp/workflow-seo.mjs";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { createEmptyVitePageUpdateState, getPageUpdateState } from "../../src/webapp/page-update-state.ts";
 import { createServiceWorkerCacheState } from "../../src/webapp/pwa/service-worker-cache-state.ts";
@@ -809,6 +809,19 @@ describe("the What's new route", () => {
 });
 
 describe("page-level drag and drop", () => {
+  // The route dialog is a lazy chunk, and React holds a first Suspense reveal back by up to 300ms. Opening it
+  // once here keeps that cost out of the first case's 1s waitFor.
+  beforeAll(async () => {
+    const { container } = await renderRoot({ currentView: "docs" });
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["rom"], "warmup.sfc")]));
+    });
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /Emulate/ })).toBeTruthy(), {
+      timeout: 30000,
+    });
+    cleanup();
+  });
+
   it.each([
     { currentView: "docs" as const },
     { currentView: "whats-new" as const },
@@ -829,7 +842,7 @@ describe("page-level drag and drop", () => {
       document.dispatchEvent(drop);
     });
     expect(drop.defaultPrevented).toBe(true);
-    await waitFor(() => expect(within(container).queryByRole("button", { name: /ROM Emulator/ })).toBeTruthy());
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /Emulate/ })).toBeTruthy());
     expect(called("onSelectView")).not.toHaveBeenCalled();
     fireEvent.click(within(container).getByRole("button", { name: /Apply Patches/ }));
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
@@ -1039,7 +1052,9 @@ describe("page metadata per view", () => {
       document.head.append(canonical, description);
       const route = WORKFLOW_ENTRY_ROUTES[workflowEntry];
       try {
-        await renderRoot({ currentView: route.view, workflowEntry });
+        const { container } = await renderRoot({ currentView: route.view, workflowEntry });
+        const currentLink = container.querySelector(".side-nav [aria-current='page']");
+        expect(currentLink?.getAttribute("href")).toContain(route.slug);
         expect(canonical.href).toBe(`https://rom-weaver.com/${route.slug}`);
         expect(description.content).toBe(route.description);
         expect(document.title).toBe(withChannelBadge(route.title, CHANNEL_BADGE));
@@ -1063,18 +1078,20 @@ describe("page metadata per view", () => {
         workflowEntry,
       })),
     ];
+    // Playlist folder renames change the originals, so that page omits the overwrite answer.
+    const questionCounts: Record<string, number> = { patcher: 4, playlist: 1 };
     const headings = [];
     for (const page of pages) {
       const root = await renderRoot(page);
       const about = await waitFor(() => {
-        const disclosure = root.container.querySelector(
-          `#panel-${page.currentView} .hero-help > details.workflow-about`,
-        );
-        expect(disclosure).not.toBeNull();
-        return disclosure;
+        const introduction = root.container.querySelector(`#panel-${page.currentView} section.workflow-about`);
+        expect(introduction).not.toBeNull();
+        return introduction;
       });
-      expect(about?.querySelector("summary")?.textContent).toBe("How it works");
-      expect(about?.querySelectorAll("p")).toHaveLength(3);
+      expect(about?.querySelectorAll("p:not(:has(a))")).toHaveLength(3);
+      const key = page.workflowEntry ?? page.currentView;
+      expect(about?.querySelectorAll("dt"), key).toHaveLength(questionCounts[key] ?? 2);
+      expect(about?.querySelector("a[href$='docs/supported-formats']"), key).not.toBeNull();
       headings.push(about?.querySelector("h2")?.textContent);
       root.unmount();
     }
@@ -1175,6 +1192,15 @@ describe("the settings draft flow", () => {
       return dialog as HTMLDialogElement;
     });
   };
+
+  it("leaves a cheats page from the settings page's own bottom bar", async () => {
+    const { called, container } = await renderRoot({ settingsDialogOpen: true, workflowEntry: "apply-cheats" });
+    const settings = await openSettings(container);
+
+    fireEvent.click(settings.querySelector('.dock-tab[data-mode="patcher"]') as HTMLAnchorElement);
+
+    expect(called("onSelectView")).toHaveBeenCalledWith("patcher", { leaveEntryPage: true });
+  });
 
   it("re-stages the draft when the dialog's own Settings tab is chosen", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true });

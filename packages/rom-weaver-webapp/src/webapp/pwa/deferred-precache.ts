@@ -8,7 +8,7 @@ import {
 import { ROUND_SMALL_FILE_BYTES, takeDownloadBatch } from "./download-batch.ts";
 import { installCredit, installWeight, type InstallWeighted } from "./install-weight.ts";
 import { cacheWithDownloadLog } from "./offline-download-log.ts";
-import type { OfflineCopyPolicy } from "./offline-copy-policy.ts";
+import { type OfflineCopyPolicy, writeIfRoom } from "./offline-copy-policy.ts";
 import { PRECACHE_REQUEST_HEADER } from "./precache-request-header.mjs";
 
 // Chrome opens at most 6 connections per host over HTTP/1.1.
@@ -19,7 +19,14 @@ const HTTP1_DOWNLOAD_CONCURRENCY = 5;
 const MULTIPLEXED_DOWNLOAD_CONCURRENCY = 8;
 const BATCH_FILE_LIMIT = 16;
 
-type DeferredEntry = { url: string; revision?: string | null; sizeBytes?: number; transferSizeBytes?: number };
+type DeferredEntry = {
+  url: string;
+  revision?: string | null;
+  sizeBytes?: number;
+  transferSizeBytes?: number;
+  /** URL of the JSON file that maps this page's `url`, and those of other pages, to its HTML. */
+  pack?: string;
+};
 
 type DeferredState = {
   cachedBytes: number;
@@ -28,6 +35,18 @@ type DeferredState = {
   totalFiles: number;
   transferredBytes: number;
   transferBytesIncomplete: boolean;
+};
+
+// These describe the pack's own bytes, not the pages in it.
+const PACK_ONLY_HEADERS = ["content-encoding", "content-length", "etag", "last-modified"];
+
+/** Headers for a page read from `packResponse`: the host's site-wide headers with a page's type and caching. */
+const packedPageHeaders = (packResponse: Response) => {
+  const headers = new Headers(packResponse.headers);
+  for (const name of PACK_ONLY_HEADERS) headers.delete(name);
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", "no-cache");
+  return headers;
 };
 
 const createDeferredPrecache = ({
@@ -59,15 +78,15 @@ const createDeferredPrecache = ({
     const isDirectory = downloadUrl.pathname.endsWith("/index.html");
     downloadUrl.pathname = downloadUrl.pathname.replace(/\/index\.html$/, "/");
     // Edge may cache directory fetches for an hour. Each build MUST use a unique key.
-    // The root page is purged on deploy and a query would make the middleware mark it no-store.
+    // The root page keeps its plain URL, which each deploy purges.
     const isRoot = downloadUrl.href === new URL(scope).href;
     if (isDirectory && !isRoot && entry.revision) downloadUrl.searchParams.set("__WB_REVISION__", entry.revision);
-    return { ...entry, downloadUrl: downloadUrl.href, isDirectory, key: key.href, url: url.href };
+    return { ...entry, entryUrl: entry.url, downloadUrl: downloadUrl.href, isDirectory, key: key.href, url: url.href };
   });
   const createDownloadRequest = (file: (typeof files)[number]) =>
     new Request(file.downloadUrl, {
       cache: file.revision ? "reload" : "default",
-      // Tells the Pages middleware this directory-index fetch is precache, not a slash navigation to redirect.
+      // Lets the zone cache rule recognize a directory-index fetch.
       ...(file.isDirectory ? { headers: { [PRECACHE_REQUEST_HEADER]: "1" } } : {}),
     });
   const byUrl = new Map(files.map((file) => [file.url, file]));
@@ -80,7 +99,8 @@ const createDeferredPrecache = ({
   // progress, so a pump that arrives after the app requested the file itself
   // still reports that download as it happens instead of crediting the whole
   // file when it lands.
-  type InFlight = { listeners: Set<(delta: number) => void>; loadedBytes: number; promise: Promise<Response> };
+  type ObtainedFile = { response: Response; storageError?: unknown };
+  type InFlight = { listeners: Set<(delta: number) => void>; loadedBytes: number; promise: Promise<ObtainedFile> };
   const inFlight = new Map<string, InFlight>();
   const progressListeners = new Set<(key: string, loadedBytes: number) => void>();
   const cachedListeners = new Set<() => void>();
@@ -144,21 +164,60 @@ const createDeferredPrecache = ({
     return (await caches.open(cacheName)).match(file.key);
   };
 
-  const serve = async (
+  /** Caches `response` as `file` and reports it. Returns false when the offline copy was turned off or reset. */
+  const storeFile = async (
+    cache: Cache,
+    file: (typeof files)[number],
+    { response, byteLength, generation }: { response: Response; byteLength: number; generation: number | undefined },
+  ) => {
+    const write = () => cacheWithDownloadLog(cache, file.key, response, log);
+    if (!policy) await write();
+    else if (!(await policy.write(write, generation))) return false;
+    transferSizes.forget(file.key);
+    for (const listener of progressListeners) listener(file.key, file.sizeBytes ?? byteLength);
+    for (const listener of cachedListeners) listener();
+    return true;
+  };
+
+  const isCurrent = async (generation: number | undefined) =>
+    !policy || (generation === policy.token() && (await policy.isEnabled()));
+
+  const downloadAndStore = async (
+    file: (typeof files)[number],
+    { cache, entry, generation }: { cache: Cache; entry: InFlight; generation: number | undefined },
+  ): Promise<ObtainedFile> => {
+    const downloaded = await download(createDownloadRequest(file));
+    if (!downloaded.ok) throw new Error(`Offline app download failed with HTTP ${downloaded.status}: ${file.url}`);
+    const buffer = await readWithByteProgress(downloaded, (delta) => {
+      if (policy && generation !== policy.token()) return;
+      entry.loadedBytes += delta;
+      for (const listener of entry.listeners) listener(delta);
+      for (const listener of progressListeners) listener(file.key, entry.loadedBytes);
+    });
+    isMultiplexedHost ??= isMultiplexedResponse(file.downloadUrl);
+    const response = bufferedResponse(downloaded, buffer, encodedSizeOf(file.downloadUrl));
+    if (selectEntries && !(await requiredFiles()).some((required) => required.key === file.key)) return { response };
+    let storageError: unknown;
+    await writeIfRoom(
+      () => storeFile(cache, file, { response: response.clone(), byteLength: buffer.byteLength, generation }),
+      (error) => {
+        storageError = error;
+      },
+    );
+    return { response, storageError };
+  };
+
+  /** Gets a file from the cache or the network. `storageError` is set when full storage kept the download from being cached. */
+  const obtain = async (
     url: string,
-    onBytes?: (delta: number) => void,
-    backgroundGeneration?: number,
-  ): Promise<Response> => {
+    { onBytes, backgroundGeneration }: { onBytes?: (delta: number) => void; backgroundGeneration?: number } = {},
+  ): Promise<ObtainedFile> => {
     const file = find(url);
     if (!file) throw new Error(`Unknown offline app file: ${url}`);
-    if (
-      policy &&
-      backgroundGeneration !== undefined &&
-      (backgroundGeneration !== policy.token() || !(await policy.isEnabled()))
-    )
-      return Response.error();
+    if (backgroundGeneration !== undefined && !(await isCurrent(backgroundGeneration)))
+      return { response: Response.error() };
     if (policy && !(await policy.isEnabled())) {
-      return download(createDownloadRequest(file));
+      return { response: await download(createDownloadRequest(file)) };
     }
     const generation = policy?.token();
     const cache = await caches.open(cacheName);
@@ -166,14 +225,10 @@ const createDeferredPrecache = ({
     if (cached) {
       for (const listener of progressListeners) listener(file.key, file.sizeBytes ?? 0);
       for (const listener of cachedListeners) listener();
-      return cached;
+      return { response: cached };
     }
-    if (
-      policy &&
-      backgroundGeneration !== undefined &&
-      (backgroundGeneration !== policy.token() || !(await policy.isEnabled()))
-    )
-      return Response.error();
+    if (backgroundGeneration !== undefined && !(await isCurrent(backgroundGeneration)))
+      return { response: Response.error() };
     let pending = inFlight.get(file.key);
     if (pending) {
       // Credit what already arrived so the joiner's progress starts where the download is.
@@ -185,36 +240,41 @@ const createDeferredPrecache = ({
       const entry: InFlight = {
         listeners: new Set(onBytes ? [onBytes] : []),
         loadedBytes: 0,
-        promise: (async () => {
-          const response = await download(createDownloadRequest(file));
-          if (!response.ok) throw new Error(`Offline app download failed with HTTP ${response.status}: ${file.url}`);
-          const buffer = await readWithByteProgress(response, (delta) => {
-            if (policy && generation !== policy.token()) return;
-            entry.loadedBytes += delta;
-            for (const listener of entry.listeners) listener(delta);
-            for (const listener of progressListeners) listener(file.key, entry.loadedBytes);
-          });
-          isMultiplexedHost ??= isMultiplexedResponse(file.downloadUrl);
-          const complete = bufferedResponse(response, buffer, encodedSizeOf(file.downloadUrl));
-          if (selectEntries && !(await requiredFiles()).some((required) => required.key === file.key)) return complete;
-          const stored = policy
-            ? await policy.write(() => cacheWithDownloadLog(cache, file.key, complete.clone(), log), generation)
-            : (await cacheWithDownloadLog(cache, file.key, complete.clone(), log), true);
-          if (stored) {
-            transferSizes.forget(file.key);
-            for (const listener of progressListeners) listener(file.key, file.sizeBytes ?? buffer.byteLength);
-            for (const listener of cachedListeners) listener();
-          }
-          return complete;
-        })(),
+        promise: Promise.resolve().then(() => downloadAndStore(file, { cache, entry, generation })),
       };
       pending = entry;
       inFlight.set(file.key, pending);
     }
     try {
-      return (await pending.promise).clone();
+      const { response, storageError } = await pending.promise;
+      return { response: response.clone(), storageError };
     } finally {
       if (inFlight.get(file.key) === pending) inFlight.delete(file.key);
+    }
+  };
+
+  const serve = async (url: string, onBytes?: (delta: number) => void): Promise<Response> =>
+    (await obtain(url, { onBytes })).response;
+
+  /** Downloads the `packUrl` file once and stores the pages among `missing` that it holds. Stops early like {@link downloadBatch}. */
+  const storePackedPages = async (
+    packUrl: string,
+    missing: readonly (typeof files)[number][],
+    { generation, shouldContinue }: { generation: number | undefined; shouldContinue: () => boolean },
+  ) => {
+    const pack = await download(new Request(new URL(packUrl, scope)));
+    if (!pack.ok) throw new Error(`Offline page pack download failed with HTTP ${pack.status}: ${packUrl}`);
+    const htmlByUrl = (await pack.json()) as Record<string, unknown>;
+    const source = new Response(null, { headers: packedPageHeaders(pack) });
+    const cache = await caches.open(cacheName);
+    const encoder = new TextEncoder();
+    for (const page of missing.filter((file) => file.pack === packUrl)) {
+      if (!shouldContinue()) return;
+      const html = htmlByUrl[page.entryUrl];
+      if (typeof html !== "string") throw new Error(`Offline page pack ${packUrl} has no page ${page.entryUrl}`);
+      const body = encoder.encode(html);
+      const response = bufferedResponse(source, body.buffer, page.transferSizeBytes);
+      if (!(await storeFile(cache, page, { response, byteLength: body.byteLength, generation }))) return;
     }
   };
 
@@ -230,13 +290,13 @@ const createDeferredPrecache = ({
   ) => {
     let next = 0;
     let failed = false;
-    const isCurrent = async () => !policy || (generation === policy.token() && (await policy.isEnabled()));
     const run = async () => {
-      while (!failed && shouldContinue() && (await isCurrent())) {
+      while (!failed && shouldContinue() && (await isCurrent(generation))) {
         const file = batch[next++];
         if (!file) return;
         try {
-          await serve(file.url, undefined, generation);
+          const { storageError } = await obtain(file.url, { backgroundGeneration: generation });
+          if (storageError) throw storageError;
         } catch (error) {
           failed = true;
           throw error;
@@ -248,6 +308,24 @@ const createDeferredPrecache = ({
     for (const result of results) {
       if (result.status === "rejected") throw result.reason;
     }
+  };
+
+  /** Downloads one round of `missing`: the pages of one pack, or else a batch of single files. */
+  const downloadRound = async (
+    missing: readonly (typeof files)[number][],
+    generation: number | undefined,
+    shouldContinue: () => boolean,
+  ) => {
+    const packUrl = missing.find((file) => file.pack)?.pack;
+    if (packUrl) return storePackedPages(packUrl, missing, { generation, shouldContinue });
+    const started = missing.filter((file) => inFlight.has(file.key));
+    const batch = takeDownloadBatch([...started, ...missing.filter((file) => !inFlight.has(file.key))], {
+      byteBudget: roundSmallFileBytes,
+      minFiles: BATCH_FILE_LIMIT,
+      // A round's length is download time, so the budget counts what is downloaded.
+      sizeOf: installWeight,
+    });
+    await downloadBatch(batch, generation, shouldContinue);
   };
 
   // A pump MUST observe all downloads, including app requests that start after its batch selection.
@@ -282,16 +360,9 @@ const createDeferredPrecache = ({
       const { keys } = await openCacheWithKeys();
       cachedKeys = keys;
       const missing = required.filter((file) => !keys.has(file.key));
-      const started = missing.filter((file) => inFlight.has(file.key));
-      const batch = takeDownloadBatch([...started, ...missing.filter((file) => !inFlight.has(file.key))], {
-        byteBudget: roundSmallFileBytes,
-        minFiles: BATCH_FILE_LIMIT,
-        // A round's length is download time, so the budget counts what is downloaded.
-        sizeOf: installWeight,
-      });
-      if (batch.length > 0) report();
-      await downloadBatch(batch, generation, shouldContinue);
-      return batch.length > 0;
+      if (missing.length > 0) report();
+      await downloadRound(missing, generation, shouldContinue);
+      return missing.length > 0;
     } finally {
       if (onProgress) progressListeners.delete(onBytes);
       if (onCached) cachedListeners.delete(onCached);

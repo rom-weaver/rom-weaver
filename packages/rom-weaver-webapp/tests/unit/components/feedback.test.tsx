@@ -102,18 +102,19 @@ describe("RunButton", () => {
     expect(button?.querySelector(".dl-size")?.textContent).toContain("10.2 KB");
   });
 
-  it("leads with a visible action and moves the format to the detail line", () => {
+  it("leads with a visible action and shows the size at the right edge", () => {
     const { container } = render(
       <RunButton
         ariaLabel="Download game.zip again"
-        download={{ action: "Download again", format: "Patched .zip", size: "10.2 KB" }}
+        download={{ action: "Download zip again", total: "10.2 KB" }}
         id="run-1"
       />,
     );
     const button = container.querySelector("button.download-btn.dl");
     expect(button?.getAttribute("aria-label")).toBe("Download game.zip again");
-    expect(button?.querySelector(".dl-kind")?.textContent).toBe("Download again");
-    expect(button?.querySelector(".dl-size")?.textContent).toContain("Patched .zip · 10.2 KB");
+    expect(button?.querySelector(".dl-kind")?.textContent).toBe("Download zip again");
+    expect(button?.querySelector(".dl-total")?.textContent).toBe("10.2 KB");
+    expect(button?.querySelector(".dl-size")).toBeNull();
     // The visible action replaces the screen-reader-only "Download" prefix.
     expect(button?.querySelector(".sr-only")).toBeNull();
   });

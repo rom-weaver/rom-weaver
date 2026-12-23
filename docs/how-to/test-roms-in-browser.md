@@ -1,6 +1,8 @@
 # Play and test ROMs online: browser emulator
 
-Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS. Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, GameCube, and PlayStation games.
+Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS.
+
+Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, GameCube, and PlayStation games.
 
 Your ROM stays on your device; no upload or account is required.
 
@@ -86,7 +88,7 @@ An emulator test does not prove that every part of a patch works. Keep the clean
 
 ## Check that an Apply result boots
 
-1. On the [Apply Patches page](https://rom-weaver.com/apply-patches), open **Options** and select **Verify boot after Apply**.
+1. On the [Apply Patches page](https://rom-weaver.com/apply-rom-patches), open **Options** and select **Verify boot after Apply**.
 2. Apply the patches.
 3. Read the result under the Test button.
 

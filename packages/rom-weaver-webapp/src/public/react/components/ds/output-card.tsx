@@ -6,6 +6,7 @@ import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
 import { Drawer } from "./drawer.tsx";
 import { DropdownSelect } from "./dropdown-select.tsx";
+import { OutputDetailsDrawer, type OutputDetailsPanel } from "./output-details.tsx";
 
 /**
  * Output section: the filename field grouped with a format selector, an
@@ -45,6 +46,7 @@ type OutputCardProps = {
   formatLabel?: string;
   formatId?: string;
   compress?: OutputCompressPanel | null;
+  details?: OutputDetailsPanel | null;
   disabled?: boolean;
   action?: ReactNode;
   /**
@@ -105,6 +107,7 @@ const OutputCard = ({
   formatLabel,
   formatId,
   compress,
+  details,
   disabled,
   action,
   nameSource,
@@ -230,6 +233,7 @@ const OutputCard = ({
           </div>
         </Drawer>
       ) : null}
+      <OutputDetailsDrawer details={details} />
       {action}
       {/* The support prompt shows here, under the download it follows (support-prompt.tsx).
           Only with an action, so an integrated options drawer stays the card's last child. */}

@@ -543,8 +543,8 @@ fn encode_component_tables(
     for (hash_id, component) in components {
         component_bytes.extend(enc(*hash_id as u64));
         let presence = u8::from(component.filename.is_some())
-            | (u8::from(component.track.is_some()) << 1)
-            | (u8::from(component.session.is_some()) << 2);
+            + (u8::from(component.track.is_some()) << 1)
+            + (u8::from(component.session.is_some()) << 2);
         component_bytes.push(presence);
         if let Some(filename) = &component.filename {
             component_bytes.extend(enc(strings[filename] as u64));
@@ -556,7 +556,7 @@ fn encode_component_tables(
             component_bytes.extend(enc(session as u64));
         }
         component_bytes.push(role(component.role));
-        component_bytes.push((component.required as u8) | ((component.discriminating as u8) << 1));
+        component_bytes.push((component.required as u8) + ((component.discriminating as u8) << 1));
     }
     let mut owner_bytes = b"RWO5\x01".to_vec();
     owner_bytes.extend(enc(hash_count as u64));
@@ -1282,6 +1282,234 @@ mod tests {
         assert_eq!(pack.route("aabbccdd", 4).unwrap(), vec![(0, 0)]);
     }
 
+    fn component(crc32: &str, size: u64) -> PackComponent {
+        let mut component = game().components.remove(0);
+        component.crc32 = Some(crc32.to_string());
+        component.md5 = None;
+        component.sha1 = None;
+        component.sha256 = None;
+        component.size = size;
+        component.filename = None;
+        component
+    }
+
+    /// Rewrites one member of an encoded pack, fixing up the member table.
+    fn replace_member(pack: &[u8], member: &str, bytes: &[u8]) -> Vec<u8> {
+        let count = u32::from_le_bytes(pack[8..12].try_into().unwrap()) as usize;
+        let mut cursor = 12;
+        let mut table = Vec::new();
+        for _ in 0..count {
+            let name_len = u16::from_le_bytes(pack[cursor..cursor + 2].try_into().unwrap());
+            let len = u64::from_le_bytes(pack[cursor + 2..cursor + 10].try_into().unwrap());
+            let name = &pack[cursor + 10..cursor + 10 + name_len as usize];
+            table.push((name.to_vec(), len as usize));
+            cursor += 10 + name_len as usize;
+        }
+        let mut out = pack[..8].to_vec();
+        out.extend_from_slice(&(count as u32).to_le_bytes());
+        for (name, len) in &table {
+            let len = if name == member.as_bytes() {
+                bytes.len()
+            } else {
+                *len
+            };
+            out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            out.extend_from_slice(&(len as u64).to_le_bytes());
+            out.extend_from_slice(name);
+        }
+        let mut body = cursor;
+        for (name, len) in &table {
+            if name == member.as_bytes() {
+                out.extend_from_slice(bytes);
+            } else {
+                out.extend_from_slice(&pack[body..body + len]);
+            }
+            body += len;
+        }
+        out
+    }
+
+    #[test]
+    fn game_and_component_fields_round_trip() {
+        let mut full = game();
+        full.name = "Full".to_string();
+        full.upstream_source = UpstreamSource::NoIntro;
+        full.legacy_variant = true;
+        full.game_id = Some("ID1".to_string());
+        full.region = Some("USA".to_string());
+        full.language = Some("En".to_string());
+        full.revision = Some("Rev A".to_string());
+        full.parent = Some("Parent".to_string());
+        full.disc_number = Some(2);
+        full.dump_tags = vec!["verified".to_string()];
+        full.provenance = vec![PackProvenance {
+            source: "no-intro".to_string(),
+            source_name: None,
+            source_url: None,
+            source_commit: None,
+            license: None,
+        }];
+        let mut with_filename = component("00000001", 8);
+        with_filename.filename = Some("a.bin".to_string());
+        let mut with_track = component("00000002", 8);
+        with_track.track = Some(3);
+        let mut with_session = component("00000003", 8);
+        with_session.session = Some(2);
+        let mut with_all = component("00000004", 8);
+        with_all.filename = Some("b.bin".to_string());
+        with_all.track = Some(1);
+        with_all.session = Some(1);
+        full.components = vec![with_filename, with_track.clone(), with_session, with_all];
+
+        // Shares its hash with the second component above, so one hash has two owners.
+        let mut sharing = game();
+        sharing.name = "Sharing".to_string();
+        sharing.components = vec![with_track.clone()];
+        // Zero-size, non-discriminating, or crc-less hashes MUST stay out of the routes.
+        let mut unrouted = game();
+        unrouted.name = "Unrouted".to_string();
+        let empty = component("00000005", 0);
+        let mut passive = component("00000006", 8);
+        passive.discriminating = false;
+        let mut digest_only = component("00000007", 8);
+        digest_only.crc32 = None;
+        digest_only.md5 = Some("d41d8cd98f00b204e9800998ecf8427e".to_string());
+        unrouted.components = vec![empty, passive, digest_only];
+
+        let encoded = encode(
+            "Test",
+            IdentifySource::Redump,
+            "profile-1",
+            &json!([{"source": "no-intro"}]),
+            vec![full.clone(), sharing, unrouted],
+        )
+        .expect("pack encodes");
+        let pack = ArtifactPack::parse(&encoded).expect("pack parses");
+
+        assert_eq!(pack.platform(), "Test");
+        assert_eq!(pack.canonicalization_profile(), "profile-1");
+        assert_eq!(pack.provenance(), &json!([{"source": "no-intro"}]));
+        assert_eq!(pack.generation_date(), None);
+        let round_tripped = &pack.games()[0];
+        assert_eq!(round_tripped.name, "Full");
+        for (actual, expected) in round_tripped.components.iter().zip(&full.components) {
+            assert_eq!(actual.filename, expected.filename);
+            assert_eq!(actual.track, expected.track);
+            assert_eq!(actual.session, expected.session);
+            assert_eq!(actual.crc32, expected.crc32);
+        }
+        assert_eq!(round_tripped.upstream_source, UpstreamSource::NoIntro);
+        assert!(round_tripped.legacy_variant);
+        assert!(!pack.games()[1].legacy_variant);
+        assert_eq!(round_tripped.game_id, full.game_id);
+        assert_eq!(round_tripped.region, full.region);
+        assert_eq!(round_tripped.language, full.language);
+        assert_eq!(round_tripped.revision, full.revision);
+        assert_eq!(round_tripped.parent, full.parent);
+        assert_eq!(round_tripped.disc_number, Some(2));
+        assert_eq!(pack.route("00000002", 8).unwrap(), vec![(0, 1), (1, 0)]);
+        for unrouted_crc in ["00000005", "00000006", "00000007"] {
+            assert!(pack.route(unrouted_crc, 8).unwrap().is_empty());
+        }
+        assert!(pack.route("00000005", 0).unwrap().is_empty());
+
+        let dated = replace_member(
+            &encoded,
+            "manifest.json",
+            br#"{"format":"rom-weaver-identify-system-pack-v1","platform":"Test","source":"redump","canonicalizationProfile":"profile-1","canonicalizationVersion":1,"provenance":[{"source":"no-intro"}],"generationDate":"2026-01-02"}"#,
+        );
+        assert_eq!(
+            ArtifactPack::parse(&dated).unwrap().generation_date(),
+            Some("2026-01-02")
+        );
+    }
+
+    #[test]
+    fn required_and_discriminating_flags_round_trip_in_every_combination() {
+        let mut flags_game = game();
+        flags_game.components = Vec::new();
+        for (index, (required, discriminating)) in
+            [(false, false), (true, false), (false, true), (true, true)]
+                .into_iter()
+                .enumerate()
+        {
+            let mut flagged = component(&format!("0000001{index}"), 8);
+            flagged.required = required;
+            flagged.discriminating = discriminating;
+            flags_game.components.push(flagged);
+        }
+        let encoded = encode(
+            "Test",
+            IdentifySource::Redump,
+            "profile-1",
+            &json!([{"source": "no-intro"}]),
+            vec![flags_game],
+        )
+        .expect("pack encodes");
+        let pack = ArtifactPack::parse(&encoded).expect("pack parses");
+        let flags: Vec<_> = pack.games()[0]
+            .components
+            .iter()
+            .map(|component| (component.required, component.discriminating))
+            .collect();
+        assert_eq!(
+            flags,
+            [(false, false), (true, false), (false, true), (true, true)]
+        );
+    }
+
+    #[test]
+    fn routes_must_not_reference_zero_size_or_non_discriminating_hashes() {
+        let mut empty = game();
+        empty.components = vec![component("00000001", 0)];
+        let mut passive = game();
+        passive.components = vec![component("00000002", 8)];
+        passive.components[0].discriminating = false;
+        for game in [empty, passive] {
+            let encoded = encode(
+                "Test",
+                IdentifySource::Redump,
+                "test-v1",
+                &json!([]),
+                vec![game],
+            )
+            .expect("pack encodes");
+            // One route entry pointing at hash 0, which is not eligible for routing.
+            let corrupt = replace_member(&encoded, "routes.bin", b"RWR5\x01\x01\x00");
+            let error = ArtifactPack::parse(&corrupt).unwrap_err().to_string();
+            assert!(error.contains("ineligible hash"), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_game_with_either_set_id_out_of_range_is_rejected() {
+        let mut plain = game();
+        plain.upstream_source = UpstreamSource::Unknown;
+        let encoded = encode(
+            "Test",
+            IdentifySource::Redump,
+            "test-v1",
+            &json!([]),
+            vec![plain],
+        )
+        .expect("pack encodes");
+        let games = read_members_with_magic(&encoded, PACK_V1_MAGIC, "RWFP1")
+            .unwrap()
+            .remove("games.bin")
+            .unwrap()
+            .to_vec();
+        // With no optional fields, the row ends: component count, provenance set id, tag set id.
+        let tail = games.len() - 3;
+        assert_eq!(&games[tail..], &[1, 0, 0]);
+        for set_offset in [1, 2] {
+            let mut corrupt = games.clone();
+            corrupt[tail + set_offset] = 9;
+            let corrupt = replace_member(&encoded, "games.bin", &corrupt);
+            let error = ArtifactPack::parse(&corrupt).unwrap_err().to_string();
+            assert!(error.contains("set id is out of range"), "{error}");
+        }
+    }
+
     #[test]
     fn hex_lower_writes_every_nibble_in_order() {
         assert_eq!(hex_lower(&[]), "");
@@ -1469,28 +1697,7 @@ mod tests {
             vec![game()],
         )
         .expect("pack encodes");
-        let members = read_members_with_magic(&bytes, PACK_V1_MAGIC, "RWFP1").unwrap();
-        let mut members = members.into_iter().collect::<Vec<_>>();
-        members.sort_by(|left, right| left.0.cmp(&right.0));
-        let mut corrupt = PACK_V1_MAGIC.to_vec();
-        corrupt.extend_from_slice(&(members.len() as u32).to_le_bytes());
-        for (name, value) in &members {
-            let value = if name == "routes.bin" {
-                b"RWR5\x01\x00".as_slice()
-            } else {
-                value
-            };
-            corrupt.extend_from_slice(&(name.len() as u16).to_le_bytes());
-            corrupt.extend_from_slice(&(value.len() as u64).to_le_bytes());
-            corrupt.extend_from_slice(name.as_bytes());
-        }
-        for (name, value) in members {
-            corrupt.extend_from_slice(if name == "routes.bin" {
-                b"RWR5\x01\x00"
-            } else {
-                value
-            });
-        }
+        let corrupt = replace_member(&bytes, "routes.bin", b"RWR5\x01\x00");
         assert!(
             ArtifactPack::parse(&corrupt)
                 .unwrap_err()
@@ -1818,5 +2025,35 @@ mod tests {
         assert_eq!(outcome.quality, Some(ArtifactMatchQuality::Exact));
         assert_eq!(outcome.matches.len(), 1);
         assert_eq!(outcome.matches[0].name, "Second Game");
+    }
+
+    #[test]
+    fn hash_scopes_encode_as_their_own_byte_and_only_other_scopes_carry_a_string_id() {
+        let key = |size: u64, scope: &str| -> HashKey {
+            (
+                size,
+                scope.to_string(),
+                Some("00000001".to_string()),
+                None,
+                None,
+                None,
+            )
+        };
+        let mut hashes = HashIds::new();
+        hashes.insert(key(1, "full_file"), 0);
+        hashes.insert(key(3, "track_file"), 1);
+        hashes.insert(key(3, "zone"), 2);
+        let strings = BTreeMap::from([("zone".to_string(), 7u32)]);
+        assert_eq!(
+            encode_hashes(&hashes, &strings),
+            [
+                b"RWH5\x01".as_slice(),
+                &[3],
+                &[1, 0, 1, 0, 0, 0, 1],
+                &[2, 1, 1, 0, 0, 0, 1],
+                &[0, 255, 7, 1, 0, 0, 0, 1],
+            ]
+            .concat()
+        );
     }
 }

@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::{BSP_THREAD_WORK_CHUNK_BYTES, BSP_VM_SOURCE, BspPatchHandler, apply_bsp_patch_bytes};
 use crate::{
     BSP,
-    test_support::{TestDir, test_context_with_threads},
+    test_support::{TestDir, finishes_within_deadline, test_context_with_threads},
 };
 
 struct ReferenceVector {
@@ -737,38 +737,40 @@ fn apply_rejects_invalid_unicode_codepoint() {
 
 #[test]
 fn message_buffer_overflow_is_discarded_without_failing_the_patch() {
-    // Programs from the BSP audit (bsp/gaps). Each fills the message buffer past rom-weaver's
-    // 1 MiB cap, then clears or prints it and writes one byte; the reference engine has no cap
-    // and succeeds, and the spec ("String handling") says the excess is silently discarded.
-    let input: Vec<u8> = (0..16).collect();
-    let with_first_byte = |byte: u8| {
-        let mut expected = input.clone();
-        expected[0] = byte;
-        expected
-    };
-    let cases = [
-        (
-            "bufstring 70000 x 16 bytes, clearbuf",
-            "8401000000 00a01f0000009b0140017011010006000000a71841060000000030313233343536373839616263646566 00",
-            0x41,
-        ),
-        (
-            "bufchar U+10000 x 300000, clearbuf",
-            "840100000000a200000100 9b014001e0930400060000 00a7184206000000 00",
-            0x42,
-        ),
-        (
-            "bufstring 70000 x 16 bytes, printbuf",
-            "8401000000 00a01f0000009b0140017011010006000000a61841060000000030313233343536373839616263646566 00",
-            0x41,
-        ),
-    ];
-    for (name, patch_hex, expected_byte) in cases {
-        let patch = decode_hex(&patch_hex.replace(' ', ""));
-        let output = apply_bsp_patch_bytes(&patch, input.clone(), None)
-            .unwrap_or_else(|error| panic!("{name}: {error}"));
-        assert_eq!(output, with_first_byte(expected_byte), "{name}");
-    }
+    finishes_within_deadline(|| {
+        // Programs from the BSP audit (bsp/gaps). Each fills the message buffer past rom-weaver's
+        // 1 MiB cap, then clears or prints it and writes one byte; the reference engine has no cap
+        // and succeeds, and the spec ("String handling") says the excess is silently discarded.
+        let input: Vec<u8> = (0..16).collect();
+        let with_first_byte = |byte: u8| {
+            let mut expected = input.clone();
+            expected[0] = byte;
+            expected
+        };
+        let cases = [
+            (
+                "bufstring 70000 x 16 bytes, clearbuf",
+                "8401000000 00a01f0000009b0140017011010006000000a71841060000000030313233343536373839616263646566 00",
+                0x41,
+            ),
+            (
+                "bufchar U+10000 x 300000, clearbuf",
+                "840100000000a200000100 9b014001e0930400060000 00a7184206000000 00",
+                0x42,
+            ),
+            (
+                "bufstring 70000 x 16 bytes, printbuf",
+                "8401000000 00a01f0000009b0140017011010006000000a61841060000000030313233343536373839616263646566 00",
+                0x41,
+            ),
+        ];
+        for (name, patch_hex, expected_byte) in cases {
+            let patch = decode_hex(&patch_hex.replace(' ', ""));
+            let output = apply_bsp_patch_bytes(&patch, input.clone(), None)
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert_eq!(output, with_first_byte(expected_byte), "{name}");
+        }
+    });
 }
 
 #[test]

@@ -15,6 +15,7 @@ use rom_weaver_core::{
 };
 use tracing::{debug, trace};
 
+use crate::shared::checked::bytes_available;
 use crate::shared::endpoints::{PatchEndpointSide, PatchEndpointVariant, attach_patch_endpoints};
 use crate::shared::labeled_parser::LabeledFileParser;
 use crate::shared::threading::{
@@ -25,7 +26,8 @@ use crate::shared::threading::{
 const APS_GBA_MAGIC: &[u8; 4] = b"APS1";
 const APS_GBA_HEADER_SIZE: usize = 12;
 const APS_GBA_BLOCK_SIZE: usize = 0x01_0000;
-const APS_GBA_RECORD_SIZE: usize = 4 + 2 + 2 + APS_GBA_BLOCK_SIZE;
+/// Offset (4), source and target CRC16 (2 each), then the XOR block.
+const APS_GBA_RECORD_SIZE: usize = 8 + APS_GBA_BLOCK_SIZE;
 const APS_GBA_IO_BUFFER_SIZE: usize = 64 * 1024;
 
 pub struct ApsGbaPatchHandler {
@@ -562,10 +564,8 @@ fn apply_apsgba_patch_in_place(
             patched_block[index] = source_byte ^ record.xor_bytes[index];
         }
 
-        if write_len > 0 {
-            output.seek(SeekFrom::Start(u64::from(record.offset)))?;
-            output.write_all(&patched_block[..write_len])?;
-        }
+        output.seek(SeekFrom::Start(u64::from(record.offset)))?;
+        output.write_all(&patched_block[..write_len])?;
 
         if validate_checksums {
             verify_block_crc16(
@@ -616,17 +616,9 @@ fn prepare_apsgba_write(
 ) -> Result<PreparedWrite> {
     let offset = usize::try_from(record.offset).expect("u32 fits usize");
     let source_offset = u64::from(record.offset);
-    let source_read_len = if source_offset >= source_len {
-        0usize
-    } else {
-        usize::try_from((source_len - source_offset).min(APS_GBA_BLOCK_SIZE as u64)).map_err(
-            |_| RomWeaverError::Validation("APSGBA source block length exceeded usize".into()),
-        )?
-    };
+    let source_read_len = bytes_available(source_len, source_offset, APS_GBA_BLOCK_SIZE);
     let mut source_block = vec![0u8; source_read_len];
-    if source_read_len > 0 {
-        source.read_exact_at(source_offset, &mut source_block)?;
-    }
+    source.read_exact_at(source_offset, &mut source_block)?;
 
     if validate_checksums {
         verify_block_crc16("Source", offset, record.source_crc16, &source_block)?;
@@ -684,12 +676,8 @@ fn create_apsgba_patch_streaming(
                 RomWeaverError::Validation("APSGBA target chunk length exceeded usize".into())
             })?;
 
-        if source_chunk_len > 0 {
-            source.read_exact(&mut source_buffer[..source_chunk_len])?;
-        }
-        if target_chunk_len > 0 {
-            target.read_exact(&mut target_buffer[..target_chunk_len])?;
-        }
+        source.read_exact(&mut source_buffer[..source_chunk_len])?;
+        target.read_exact(&mut target_buffer[..target_chunk_len])?;
 
         let source_crc16 = crc16_padded_block(&source_buffer[..source_chunk_len]);
         let target_crc16 = crc16_padded_block(&target_buffer[..target_chunk_len]);
@@ -828,15 +816,9 @@ fn read_apsgba_block(
     file_len: u64,
     offset: u64,
 ) -> Result<Vec<u8>> {
-    if offset >= file_len {
-        return Ok(Vec::new());
-    }
-    let read_len = usize::try_from((file_len - offset).min(APS_GBA_BLOCK_SIZE as u64))
-        .map_err(|_| RomWeaverError::Validation("APSGBA block length exceeded usize".into()))?;
+    let read_len = bytes_available(file_len, offset, APS_GBA_BLOCK_SIZE);
     let mut block = vec![0u8; read_len];
-    if read_len > 0 {
-        reader.read_exact_at(offset, &mut block)?;
-    }
+    reader.read_exact_at(offset, &mut block)?;
     Ok(block)
 }
 

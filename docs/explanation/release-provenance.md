@@ -1,6 +1,8 @@
 # Release provenance
 
-Why rom-weaver downloads can be verified, what that verification actually proves, and why the checks are shaped the way they are. The steps themselves live in [Verify a download](../how-to/verify-downloads.md); nothing here is a procedure.
+Why rom-weaver downloads can be verified, what that verification actually proves, and why the checks are shaped the way they are.
+
+The steps themselves live in [Verify a download](../how-to/verify-downloads.md); nothing here is a procedure.
 
 <!-- START doctoc -->
 ## Table of contents

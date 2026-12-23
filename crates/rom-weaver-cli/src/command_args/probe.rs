@@ -1,0 +1,41 @@
+use super::*;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+pub struct ProbeCommand {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "INPUT",
+            help = "File to identify. Use - to read from stdin"
+        )
+    )]
+    pub input: PathBuf,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub selection: ArchiveSelectionArgs,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "split-bin",
+            help = "List per-track BIN files for a CD-format CHD"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub split_bin: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "trim-members",
+            help = "Report which archive members trim would extract, without extracting them"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub trim_members: bool,
+}

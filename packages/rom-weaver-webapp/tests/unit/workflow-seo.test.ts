@@ -1,5 +1,12 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { SITE_NAME, WORKFLOW_SEO_ROUTES, withChannelBadge } from "../../src/webapp/workflow-seo.mjs";
+import {
+  createSocialImageMetadata,
+  SITE_NAME,
+  WORKFLOW_SEO_ROUTES,
+  withChannelBadge,
+} from "../../src/webapp/workflow-seo.mjs";
 
 describe("workflow SEO titles", () => {
   it.each(Object.entries(WORKFLOW_SEO_ROUTES).filter(([id]) => id !== "home"))(
@@ -26,5 +33,16 @@ describe("withChannelBadge", () => {
 
   it("inserts a label with replacement patterns literally", () => {
     expect(withChannelBadge("What's new | rom-weaver", "QA $& $1")).toBe("What's new | rom-weaver QA $& $1");
+  });
+});
+
+describe("createSocialImageMetadata", () => {
+  const readAlt = (slug: string) =>
+    createSocialImageMetadata(slug, "Page title").find(([, name]) => name === "og:image:alt")?.[2];
+
+  it("describes the shared image as index.html does, and a page's own card by its title", () => {
+    const indexHtml = fs.readFileSync(path.resolve(import.meta.dirname, "../../index.html"), "utf8");
+    expect(indexHtml).toContain(`content="${readAlt("")}"`);
+    expect(readAlt("apply-rom-patches")).toBe("Page title");
   });
 });

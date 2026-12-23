@@ -12,7 +12,7 @@ import {
   OPENAPI_PATH,
   WEBAPP_URL_SESSION_DOC_PATH,
 } from "../src/webapp/api-catalog.mjs";
-import { isLegalDocRoute, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
+import { DOC_SOURCES, isLegalDocRoute, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
 import { escapeHtml } from "../src/webapp/escape-html.mjs";
 import {
   BUILD_INFO_GLOBAL,
@@ -29,6 +29,7 @@ import {
   LEGACY_WORKFLOW_ROUTES,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
+  WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
   WORKFLOW_SEO_ROUTES,
 } from "../src/webapp/workflow-seo.mjs";
@@ -136,8 +137,7 @@ if (production) {
   assertExcludes(read("sitemap.xml"), ".md<", "sitemap Markdown URLs");
   assertExcludes(read("sitemap.xml"), ".json<", "sitemap JSON URLs");
 }
-// No catch-all slash redirect: the offline precache fetches `<slug>/` and needs that document
-// as is, and a splat rule can resolve a `//host/` path to another origin.
+// No catch-all slash redirect: a splat rule can resolve a `//host/` path to another origin.
 assertExcludes(
   redirects
     .split("\n")
@@ -149,6 +149,13 @@ assertExcludes(
 const authMarkdownHeaders = matchPagesHeaders(parsePagesHeaders(headers), "/auth.md");
 assertIncludes(authMarkdownHeaders["Content-Type"] ?? "", "text/markdown; charset=utf-8", "/auth.md content type");
 if (authMarkdownHeaders.Link) throw new Error("/auth.md must not carry a canonical Link");
+for (const { slug } of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+  assertIncludes(
+    matchPagesHeaders(parsePagesHeaders(headers), `/${slug}`).Link?.join(", ") ?? "",
+    `</${slug || "index"}.md>; rel="alternate"; type="text/markdown"`,
+    `${slug || "home"} Markdown header discovery`,
+  );
+}
 for (const route of Object.values(WORKFLOW_ENTRY_ROUTES)) {
   if (!hasDescriptiveHeading(read(`${route.slug}.html`), SITE_NAME)) {
     throw new Error(`${route.slug} must have one descriptive workflow heading`);
@@ -158,14 +165,6 @@ for (const route of Object.values(WORKFLOW_SEO_ROUTES)) {
   const html = read(`${route.slug || "index"}.html`);
   if (!hasDescriptiveHeading(html, SITE_NAME)) {
     throw new Error(`${route.slug || "home"} must have one descriptive workflow heading`);
-  }
-
-  // The middleware sends the other workflow pages' alternate Link.
-  if (!route.slug) {
-    const pageLinks = matchPagesHeaders(parsePagesHeaders(headers), "/").Link?.join(", ") ?? "";
-    assertIncludes(pageLinks, '</index.md>; rel="alternate"; type="text/markdown"', "home Markdown header discovery");
-  } else if (!MARKDOWN_ROUTES.find(({ path: routePath }) => routePath === `/${route.slug}`)?.alternateLink) {
-    throw new Error(`${route.slug} needs a middleware Markdown alternate Link`);
   }
 
   assertIncludes(
@@ -326,13 +325,13 @@ const routesThroughFunctions = (pathname) =>
   matchesFunctionRoute(pathname, functionRoutes.include) && !matchesFunctionRoute(pathname, functionRoutes.exclude);
 if (functionRoutes.include.length + functionRoutes.exclude.length > 100)
   throw new Error("Pages Function routes exceed the 100-rule limit");
+// Every page view would otherwise use the metered Function allowance.
 for (const { path: routePath, markdownPath } of MARKDOWN_ROUTES) {
-  if (!routesThroughFunctions(routePath))
-    throw new Error(`Markdown negotiation is not routed through Functions: ${routePath}`);
-  if (routePath !== "/" && !routesThroughFunctions(`${routePath}/`))
-    throw new Error(`Trailing-slash canonicalization is not routed through Functions: ${routePath}/`);
-  if (routesThroughFunctions(markdownPath))
-    throw new Error(`Direct Markdown unnecessarily invokes Functions: ${markdownPath}`);
+  for (const pathname of [routePath, `${routePath}/`, markdownPath, "/docs/screenshots/example.avif"]) {
+    if (routesThroughFunctions(pathname)) throw new Error(`Page unnecessarily invokes Functions: ${pathname}`);
+  }
+  if (routePath !== "/")
+    assertIncludes(redirects, `\n${routePath}/ ${routePath} 301\n`, `${routePath}/ trailing-slash redirect`);
 }
 // Without a Function route these fall through to the static 404 page.
 for (const discoveryPath of [
@@ -831,6 +830,28 @@ for (const script of bundledScripts) {
     throw new Error(`${script} bundles the Markdown parser; guides must be rendered at build time`);
 }
 
+// Every indexable page MUST name a preview image that ships, and share none but the home card.
+const socialImages = new Set();
+for (const { slug } of [
+  ...Object.values(WORKFLOW_SEO_ROUTES),
+  ...Object.values(WORKFLOW_ENTRY_ROUTES),
+  WHATS_NEW_ROUTE,
+  ...DOC_SOURCES,
+]) {
+  const html = read(slug ? `${slug}/index.html` : "index.html");
+  const image = /property="og:image" content="https:\/\/rom-weaver\.com\/([^"]+)"/.exec(html)?.[1];
+  if (!(image && fs.existsSync(path.join(distDir, image))))
+    throw new Error(`${slug || "home"} og:image is missing: ${image}`);
+  assertIncludes(
+    html,
+    `name="twitter:image" content="https://rom-weaver.com/${image}"`,
+    `${slug || "home"} twitter:image`,
+  );
+  if (image !== "social-preview.png" && socialImages.has(image))
+    throw new Error(`${slug} shares ${image} with another page`);
+  socialImages.add(image);
+}
+
 for (const [slug, title] of [["whats-new", "What's new | rom-weaver"]]) {
   const html = read(`${slug}/index.html`);
   assertIncludes(html, `<title>${title}`, `${slug} title`);
@@ -1029,6 +1050,11 @@ for (const [, revision, url] of precacheManifest.matchAll(
   if (actual !== revision) throw new Error(`precache revision for ${url} does not match the file on disk`);
 }
 assertIncludes(precacheManifest, '"404.html"', "404 precache entry");
+const pagePackPath = /"pack":"(assets\/offline-pages-[0-9a-f]{16}\.json)"/u.exec(precacheManifest)?.[1];
+if (!pagePackPath) throw new Error("the precache manifest names no offline page pack");
+for (const [url, html] of Object.entries(JSON.parse(read(pagePackPath)))) {
+  if (html !== read(url)) throw new Error(`offline page pack copy of ${url} does not match the file on disk`);
+}
 // The index is precached because pack selection needs it before any pack. No
 // pack itself belongs there: the default set is downloaded by the background
 // warm-up and an identify run fetches on demand what it needs sooner, so

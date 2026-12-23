@@ -485,3 +485,43 @@ fn inline_and_nested_in_place_scopes_use_the_callers_serial_path() {
         });
     }
 }
+
+#[test]
+fn inline_pools_run_parallel_iterators_serially_on_the_caller() {
+    use rayon::prelude::*;
+    let _guard = ScopedFailMode::set("multi");
+    let planned = ThreadCapability::parallel(None).negotiate(ThreadBudget::Fixed(8));
+    let (execution, fallback) =
+        SharedThreadPool::with_execution_fallback(planned).expect("fallback");
+    assert!(execution.thread_fallback);
+    let planned_serial = ThreadCapability::single_threaded().negotiate(ThreadBudget::Fixed(8));
+    let serial = SharedThreadPool::with_execution(&planned_serial).expect("serial pool");
+    let caller = std::thread::current().id();
+    for pool in [fallback, serial] {
+        assert_eq!(pool.size(), 1);
+        let (reported, mapped, joined) = pool.install(|| {
+            let mapped: Vec<_> = (0..256)
+                .into_par_iter()
+                .map(|_| std::thread::current().id())
+                .collect();
+            let (left, right) = rayon::join(
+                || std::thread::current().id(),
+                || std::thread::current().id(),
+            );
+            (rayon::current_num_threads(), mapped, [left, right])
+        });
+        assert_eq!(reported, 1, "parallel work must see a one-thread pool");
+        assert!(mapped.iter().chain(&joined).all(|id| *id == caller));
+    }
+}
+
+#[test]
+fn a_multi_thread_pool_still_opens_a_scope_after_an_inline_install_on_the_same_thread() {
+    let inline = SharedThreadPool::with_execution(
+        &ThreadCapability::single_threaded().negotiate(ThreadBudget::Fixed(1)),
+    )
+    .expect("inline");
+    inline.install(|| ());
+    let pool = SharedThreadPool::with_size(2).expect("pool");
+    pool.in_place_scope(|scope| assert!(scope.is_some()));
+}

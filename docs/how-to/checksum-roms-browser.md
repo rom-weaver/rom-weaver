@@ -1,4 +1,4 @@
-# Calculate and compare ROM checksums in the browser
+# Calculate and compare ROM checksums online
 
 Calculate CRC32, MD5, SHA-1, and other file checksums in your browser, then compare them with an expected value. Your file stays on your device.
 

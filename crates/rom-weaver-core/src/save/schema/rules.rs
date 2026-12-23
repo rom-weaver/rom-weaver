@@ -157,6 +157,21 @@ pub struct Check {
 }
 
 impl Check {
+    /// A check that always runs and has no section or warning.
+    pub fn new(
+        code: &str,
+        message: &str,
+        assert: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            when: None,
+            assert: Condition::new(move |bytes| Ok(assert(bytes))),
+            code: code.into(),
+            message: message.into(),
+            section_id: None,
+            warning: None,
+        }
+    }
     pub fn validate(&self, _size: usize) -> Result<()> {
         super::bounded_text(&self.code, "check code")?;
         super::bounded_text(&self.message, "check message")
@@ -186,6 +201,17 @@ pub struct Store {
 }
 
 impl Store {
+    /// A store that always applies.
+    pub fn new(
+        destination: Scalar,
+        value: impl Fn(&[u8]) -> Result<i64> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            when: None,
+            destination,
+            value: ReadValue::new(value),
+        }
+    }
     pub fn validate(&self, size: usize) -> Result<()> {
         self.destination.validate(size)
     }
