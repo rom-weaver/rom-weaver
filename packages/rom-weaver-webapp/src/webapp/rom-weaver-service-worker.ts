@@ -1102,7 +1102,7 @@ const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | und
     logServiceWorker("removed outgoing build files; no other tab runs them");
 };
 
-// Download copies that EmulatorJS wrote while its own databases were enabled.
+// Download copies that EmulatorJS writes unless `EJS_disableDatabases` is set.
 // `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
 const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms"];
 const EMULATORJS_DATABASES_DELETED_URL = new URL(
@@ -1118,8 +1118,8 @@ const deleteDatabase = (name: string): Promise<void> =>
     request.onerror = () => reject(request.error ?? new Error(`${name} could not be deleted.`));
   });
 
-// Runs once per browser. An open player never closes its databases, and a delete that waits for
-// one also holds up every later open, so this MUST NOT run while another same-origin tab is open.
+// Runs once per browser. It MUST NOT run while another same-origin tab is open: a delete that
+// waits for an open player also blocks every later open.
 const deleteEmulatorJsDownloadDatabasesOnce = async (newPageClientId: string | undefined) => {
   try {
     const policyCache = await caches.open(OFFLINE_POLICY_CACHE_NAME);

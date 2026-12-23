@@ -152,7 +152,7 @@ const emulatorAssetUrl = (path: string) =>
   typeof document === "undefined" ? `/${path}` : new URL(path, document.baseURI).href;
 
 // BIOS files a core always starts with. The yabause core loads
-// `saturn_bios.bin` from its system folder, and EmulatorJS names the
+// `saturn_bios.bin` from its system folder. EmulatorJS names the
 // downloaded BIOS after the URL's last path segment.
 const CORE_BIOS_PATHS: Readonly<Record<string, string>> = {
   segaSaturn: "emulatorjs/bios/saturn_bios.bin",
