@@ -211,7 +211,7 @@ fn character_fields(slot: usize, character: usize) -> Vec<FieldDefinition> {
     };
     let field = |name: &str, label: &str, offset: usize, storage: Storage| {
         catalog_field(
-            &format!("slot_{}.char{}.{name}", slot + 1, character + 1),
+            &format!("slot_{}.character_{}.{name}", slot + 1, character + 1),
             &format!("Slot {} character {} {label}", slot + 1, character + 1),
             base + offset,
             storage,
@@ -462,25 +462,25 @@ mod tests {
     // File offsets typed by hand: slots start at 0x4040 and are 0xa000 apart, records start at
     // slot 0x14d0 and are 0x9c0 apart.
     const GIL_FIELDS: [(&str, usize, usize); 6] = [
-        ("slot_1.char1.gil", 0, 0x55fc),
-        ("slot_1.char2.gil", 0, 0x5fbc),
-        ("slot_1.char8.gil", 0, 0x9a3c),
-        ("slot_2.char1.gil", 1, 0xf5fc),
-        ("slot_3.char4.gil", 2, 0x1b33c),
-        ("slot_4.char8.gil", 3, 0x27a3c),
+        ("slot_1.character_1.gil", 0, 0x55fc),
+        ("slot_1.character_2.gil", 0, 0x5fbc),
+        ("slot_1.character_8.gil", 0, 0x9a3c),
+        ("slot_2.character_1.gil", 1, 0xf5fc),
+        ("slot_3.character_4.gil", 2, 0x1b33c),
+        ("slot_4.character_8.gil", 3, 0x27a3c),
     ];
 
     // (field id, slot, byte offset, bit)
     const ARTIFACT_BITS: [(&str, usize, usize, u8); 9] = [
-        ("slot_1.char1.artifact_01", 0, 0x55cf, 0),
-        ("slot_1.char1.artifact_09", 0, 0x55ce, 0),
-        ("slot_1.char1.artifact_32", 0, 0x55cc, 7),
-        ("slot_1.char1.artifact_33", 0, 0x55d3, 0),
-        ("slot_1.char1.artifact_64", 0, 0x55d0, 7),
-        ("slot_1.char1.artifact_65", 0, 0x55d7, 0),
-        ("slot_1.char1.artifact_73", 0, 0x55d6, 0),
-        ("slot_2.char1.artifact_01", 1, 0xf5cf, 0),
-        ("slot_4.char8.artifact_73", 3, 0x27a16, 0),
+        ("slot_1.character_1.artifact_01", 0, 0x55cf, 0),
+        ("slot_1.character_1.artifact_09", 0, 0x55ce, 0),
+        ("slot_1.character_1.artifact_32", 0, 0x55cc, 7),
+        ("slot_1.character_1.artifact_33", 0, 0x55d3, 0),
+        ("slot_1.character_1.artifact_64", 0, 0x55d0, 7),
+        ("slot_1.character_1.artifact_65", 0, 0x55d7, 0),
+        ("slot_1.character_1.artifact_73", 0, 0x55d6, 0),
+        ("slot_2.character_1.artifact_01", 1, 0xf5cf, 0),
+        ("slot_4.character_8.artifact_73", 3, 0x27a16, 0),
     ];
 
     #[test]
@@ -520,7 +520,7 @@ mod tests {
         let game = Game::new();
         let file = save(USA, b'U', &[0]);
         for character in 1..=8 {
-            let field = format!("slot_1.char{character}.gil");
+            let field = format!("slot_1.character_{character}.gil");
             for value in [0, 99_999_999] {
                 let output = game.run(&file, &[(&field, SaveValue::I32(value))]).unwrap();
                 assert_eq!(game.values(&output)[&field].0, SaveValue::I32(value));
@@ -539,7 +539,7 @@ mod tests {
         let game = Game::new();
         let file = save(PAL, b'E', &[0]);
         let ids: Vec<String> = (1..=73)
-            .map(|number| format!("slot_1.char1.artifact_{number:02}"))
+            .map(|number| format!("slot_1.character_1.artifact_{number:02}"))
             .collect();
         let edits: Vec<_> = ids
             .iter()
@@ -558,7 +558,7 @@ mod tests {
                 assert!(game.run(&output, &[(id, SaveValue::Bool(value))]).is_err());
             }
         }
-        assert!(!values.contains_key("slot_1.char1.artifact_74"));
+        assert!(!values.contains_key("slot_1.character_1.artifact_74"));
     }
 
     #[test]
@@ -569,8 +569,8 @@ mod tests {
             .run(
                 &file,
                 &[
-                    ("slot_1.char1.gil", SaveValue::I32(100)),
-                    ("slot_3.char1.artifact_05", SaveValue::Bool(false)),
+                    ("slot_1.character_1.gil", SaveValue::I32(100)),
+                    ("slot_3.character_1.artifact_05", SaveValue::Bool(false)),
                 ],
             )
             .unwrap();
@@ -589,17 +589,20 @@ mod tests {
         });
         let values = game.values(&file);
         for (field, value) in [("strength", 41), ("magic", 42), ("defense", 999)] {
-            let id = format!("slot_1.char1.{field}");
+            let id = format!("slot_1.character_1.{field}");
             assert_eq!(values[&id], (SaveValue::I32(value), false), "{id}");
             assert!(game.run(&file, &[(&id, SaveValue::I32(1))]).is_err());
         }
-        assert_eq!(values["slot_1.char1.gil"].0, SaveValue::I32(123_456_789));
         assert_eq!(
-            values["slot_1.char1.name"],
+            values["slot_1.character_1.gil"].0,
+            SaveValue::I32(123_456_789)
+        );
+        assert_eq!(
+            values["slot_1.character_1.name"],
             (SaveValue::Text("Gwen".into()), false)
         );
         let output = game
-            .run(&file, &[("slot_1.char2.gil", SaveValue::I32(5))])
+            .run(&file, &[("slot_1.character_2.gil", SaveValue::I32(5))])
             .unwrap();
         let plain = decoded(&output);
         assert_eq!(plain[0x551e..0x5520], 999u16.to_be_bytes());
@@ -617,13 +620,29 @@ mod tests {
         let values = game.values(&file);
         // (field id, editable, new value)
         let cases = [
-            ("slot_1.char1.artifact_01", false, SaveValue::Bool(true)),
-            ("slot_1.char1.artifact_73", false, SaveValue::Bool(true)),
-            ("slot_1.char1.gil", true, SaveValue::I32(1)),
-            ("slot_1.char2.gil", false, SaveValue::I32(1)),
-            ("slot_1.char2.artifact_01", true, SaveValue::Bool(true)),
-            ("slot_1.char3.gil", true, SaveValue::I32(1)),
-            ("slot_1.char3.artifact_01", true, SaveValue::Bool(true)),
+            (
+                "slot_1.character_1.artifact_01",
+                false,
+                SaveValue::Bool(true),
+            ),
+            (
+                "slot_1.character_1.artifact_73",
+                false,
+                SaveValue::Bool(true),
+            ),
+            ("slot_1.character_1.gil", true, SaveValue::I32(1)),
+            ("slot_1.character_2.gil", false, SaveValue::I32(1)),
+            (
+                "slot_1.character_2.artifact_01",
+                true,
+                SaveValue::Bool(true),
+            ),
+            ("slot_1.character_3.gil", true, SaveValue::I32(1)),
+            (
+                "slot_1.character_3.artifact_01",
+                true,
+                SaveValue::Bool(true),
+            ),
         ];
         for (field, editable, value) in cases {
             assert_eq!(values[field].1, editable, "{field}");
@@ -641,20 +660,20 @@ mod tests {
         });
         file[FIRST_SLOT + STRIDE + 0x2000] ^= 1;
         let values = game.values(&file);
-        assert!(values.contains_key("slot_1.char1.gil"));
-        assert!(values.contains_key("slot_3.char1.gil"));
+        assert!(values.contains_key("slot_1.character_1.gil"));
+        assert!(values.contains_key("slot_3.character_1.gil"));
         for absent in [
-            "slot_2.char1.gil",
-            "slot_2.char1.artifact_01",
-            "slot_3.char2.gil",
-            "slot_4.char1.gil",
+            "slot_2.character_1.gil",
+            "slot_2.character_1.artifact_01",
+            "slot_3.character_2.gil",
+            "slot_4.character_1.gil",
         ] {
             assert!(!values.contains_key(absent), "{absent}");
             let value = SaveValue::I32(1);
             assert!(game.run(&file, &[(absent, value)]).is_err(), "{absent}");
         }
         let output = game
-            .run(&file, &[("slot_1.char1.gil", SaveValue::I32(1))])
+            .run(&file, &[("slot_1.character_1.gil", SaveValue::I32(1))])
             .unwrap();
         for at in changed_offsets(&file, &output) {
             assert!((FIRST_SLOT..FIRST_SLOT + STRIDE).contains(&at), "{at:#x}");
@@ -693,7 +712,7 @@ mod tests {
         ];
         for (name, file) in refused {
             assert!(!game.recognizes(&file), "{name}");
-            let edit = [("slot_1.char1.gil", SaveValue::I32(1))];
+            let edit = [("slot_1.character_1.gil", SaveValue::I32(1))];
             assert!(game.run(&file, &edit).is_err(), "{name}");
         }
     }
@@ -728,11 +747,11 @@ mod tests {
         let root = std::env::var("FFCC_SAVES_DIR").expect("FFCC_SAVES_DIR");
         let game = Game::new();
         // The PAL file's second slot uses only its second character record.
-        for (region, second) in [("pal", "slot_2.char2"), ("usa", "slot_2.char1")] {
+        for (region, second) in [("pal", "slot_2.character_2"), ("usa", "slot_2.character_1")] {
             let path = format!("{root}/{region}.gci");
             let file = std::fs::read(path).unwrap();
             assert!(game.recognizes(&file), "{region}");
-            for (slot, character) in ["slot_1.char1", second].into_iter().enumerate() {
+            for (slot, character) in ["slot_1.character_1", second].into_iter().enumerate() {
                 assert_crc(&file, slot);
                 let field = format!("{character}.gil");
                 let output = game
