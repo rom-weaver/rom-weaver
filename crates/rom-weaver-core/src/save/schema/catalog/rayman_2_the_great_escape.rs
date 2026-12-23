@@ -2292,12 +2292,6 @@ mod tests {
             .collect()
     }
 
-    fn changed_offsets(before: &[u8], after: &[u8]) -> Vec<usize> {
-        (0..before.len())
-            .filter(|offset| before[*offset] != after[*offset])
-            .collect()
-    }
-
     #[test]
     fn checksum_matches_a_hand_computed_value() {
         // 28 signed bytes of 0x80 sum to -3584 and the remaining 192 bytes of 1 add 192: -3392 = 0xfffff2c0.
