@@ -227,7 +227,7 @@ const createScope = ({
     clientMessages,
     clients: {
       claim: vi.fn(async () => undefined),
-      matchAll: vi.fn(async () => clientList),
+      matchAll: vi.fn(async (_options?: { includeUncontrolled?: boolean }) => clientList),
     },
     listeners,
     location: unparsableHref ? { href, origin: APP_ORIGIN } : new URL(href),
@@ -2818,6 +2818,7 @@ describe("outgoing build files", () => {
         const databases = new Set(["EmulatorJS-bios", "EmulatorJS-core", "EmulatorJS-roms", "EmulatorJS-states"]);
         const control: { outcome: DeleteOutcome; deletes: number } = { deletes: 0, outcome: "onsuccess" };
         vi.stubGlobal("indexedDB", {
+          databases: async () => [...databases].map((name) => ({ name, version: 1 })),
           deleteDatabase: (name: string) => {
             const request: Record<string, unknown> = { error: null };
             control.deletes += 1;
@@ -2837,9 +2838,11 @@ describe("outgoing build files", () => {
         harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("new"));
 
         await Promise.all(await loadPage(harness));
-        await Promise.all(await loadPage(harness));
-
         expect([...databases]).toEqual(["EmulatorJS-states"]);
+
+        // Another EmulatorJS app on this origin downloads its core again.
+        databases.add("EmulatorJS-core");
+        await Promise.all(await loadPage(harness));
         expect(control.deletes).toBe(3);
       });
 
@@ -2850,6 +2853,21 @@ describe("outgoing build files", () => {
         harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("other"), tab("new"));
 
         await dispatch(harness.scope, "activate");
+        const pending = await loadPage(harness);
+        await vi.advanceTimersByTimeAsync(6000);
+        await Promise.all(pending);
+
+        expect(control.deletes).toBe(0);
+      });
+
+      it("leaves them alone while another app's tab on the same origin stays open", async () => {
+        vi.useFakeTimers();
+        const harness = await loadWorker();
+        const { control } = stubDatabases();
+        harness.scope.clients.matchAll = vi.fn(async (options?: { includeUncontrolled?: boolean }) =>
+          options?.includeUncontrolled ? [tab("arcade"), tab("new")] : [tab("new")],
+        );
+
         const pending = await loadPage(harness);
         await vi.advanceTimersByTimeAsync(6000);
         await Promise.all(pending);

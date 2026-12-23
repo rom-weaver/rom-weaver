@@ -1068,14 +1068,24 @@ const keepOutgoingBuildFiles = async () => {
 const OUTGOING_BUILD_CLEANUP_WAIT_MS = 5000;
 const OUTGOING_BUILD_CLEANUP_POLL_MS = 250;
 
-const hasOtherWindowClient = async (newPageClientId: string | undefined) =>
-  (await self.clients.matchAll({ type: "window" })).some((client) => client.id !== newPageClientId);
+type OtherTabScope = {
+  /** Also count same-origin tabs this worker does not control, such as another app's. */
+  includeUncontrolled: boolean;
+};
+
+const hasOtherWindowClient = async (newPageClientId: string | undefined, { includeUncontrolled }: OtherTabScope) =>
+  (await self.clients.matchAll({ includeUncontrolled, type: "window" })).some(
+    (client) => client.id !== newPageClientId,
+  );
 
 // A reloading tab stays a window client until its new page commits. Wait for the new page to be
 // the only window client. Resolves to false when another tab stays open.
-const waitForOtherTabsToClose = async (newPageClientId: string | undefined): Promise<boolean> => {
+const waitForOtherTabsToClose = async (
+  newPageClientId: string | undefined,
+  tabScope: OtherTabScope,
+): Promise<boolean> => {
   const giveUpAt = Date.now() + OUTGOING_BUILD_CLEANUP_WAIT_MS;
-  while (await hasOtherWindowClient(newPageClientId)) {
+  while (await hasOtherWindowClient(newPageClientId, tabScope)) {
     if (Date.now() >= giveUpAt) return false;
     await new Promise((resolve) => setTimeout(resolve, OUTGOING_BUILD_CLEANUP_POLL_MS));
   }
@@ -1084,7 +1094,7 @@ const waitForOtherTabsToClose = async (newPageClientId: string | undefined): Pro
 
 const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | undefined) => {
   if (!(await caches.has(OUTGOING_BUILD_CACHE_NAME))) return;
-  if (!(await waitForOtherTabsToClose(newPageClientId))) {
+  if (!(await waitForOtherTabsToClose(newPageClientId, { includeUncontrolled: false }))) {
     logServiceWorker("kept outgoing build files; another tab is still open");
     return;
   }
@@ -1109,15 +1119,19 @@ const deleteDatabase = (name: string): Promise<void> =>
   });
 
 // Runs once per browser. An open player never closes its databases, and a delete that waits for
-// one also holds up every later open, so this MUST NOT run while another tab is open.
+// one also holds up every later open, so this MUST NOT run while another same-origin tab is open.
 const deleteEmulatorJsDownloadDatabasesOnce = async (newPageClientId: string | undefined) => {
   try {
     const policyCache = await caches.open(OFFLINE_POLICY_CACHE_NAME);
     if (await policyCache.match(EMULATORJS_DATABASES_DELETED_URL)) return;
-    if (!(await waitForOtherTabsToClose(newPageClientId))) return;
-    await Promise.all(EMULATORJS_DOWNLOAD_DATABASES.map(deleteDatabase));
+    const existingNames = new Set((await indexedDB.databases()).map(({ name }) => name));
+    const staleNames = EMULATORJS_DOWNLOAD_DATABASES.filter((name) => existingNames.has(name));
+    if (staleNames.length > 0) {
+      if (!(await waitForOtherTabsToClose(newPageClientId, { includeUncontrolled: true }))) return;
+      await Promise.all(staleNames.map(deleteDatabase));
+    }
     await policyCache.put(EMULATORJS_DATABASES_DELETED_URL, new Response("true"));
-    logServiceWorker("deleted emulatorjs download databases");
+    logServiceWorker("deleted emulatorjs download databases", { names: staleNames });
   } catch (error) {
     logServiceWorker("emulatorjs download databases were not deleted", { error: formatError(error) });
   }
