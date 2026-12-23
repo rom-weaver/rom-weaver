@@ -1,9 +1,9 @@
-use super::super::rules::{Check, Condition, Scalar};
+use super::super::rules::{Check, Condition};
 use super::*;
 
-// The game uses cartridge SRAM up to 0x1FFC, and Genesis Plus GX trims the file there.
+// The game uses cartridge SRAM up to 0x1FFC. Genesis Plus GX trims the file there.
 const SAVE_SIZE: usize = 0x1ffc;
-// MEKA writes 8 KiB and Gearsystem writes 32 KiB.
+// The MEKA emulator writes 8 KiB. The Gearsystem emulator writes 32 KiB.
 const PADDED_SIZES: [usize; 2] = [0x2000, 0x8000];
 // The game wipes SRAM that does not start with these 64 bytes.
 const MARKER: &[u8] = b"PHANTASY STAR         BACKUP RAMPROGRAMMED BY          NAKA YUJI";
@@ -12,15 +12,17 @@ const SLOTS: usize = 5;
 const SLOTS_USED: usize = 0x201;
 const SLOT_SIZE: usize = 0x400;
 
-// Slot names exist only in the title menu tilemap: a row of accent tiles above a row of letters.
+// Slot names exist only in the title menu tilemap. Accent tiles sit above the letters.
 const NAMES: usize = 0x118;
 const NAME_STRIDE: usize = 36;
 const NAME_LETTERS: usize = 18;
 const NAME_LENGTH: u8 = 5;
 const NAME_REGION: std::ops::Range<usize> = NAMES..NAMES + SLOTS * NAME_STRIDE;
-// Offsets from a name to the menu frame and slot digit that follow its accent row.
+// Offset from a name to the data after its accent row. The frame and digit sit there.
 const NAME_FRAME: usize = 10;
 const DIGIT_TILE: u8 = 0xc2;
+// Both bytes of a space, in either release.
+const BLANK_TILE: u8 = 0xc0;
 
 // Offsets within a slot.
 const CHARACTER_TABLE: usize = 0x100;
@@ -128,11 +130,11 @@ struct Release {
     glyphs: &'static [(u32, &'static str)],
 }
 
-// A code is the accent tile followed by the letter tile, as the name entry screen shows them.
+// A code is an accent tile, then a letter tile. The name entry screen shows these pairs.
 const RELEASES: [Release; 2] = [
     Release {
         id: "phantasy-star",
-        title: "Phantasy Star",
+        title: "Phantasy Star (US, Europe, Brazil)",
         codec: "phantasy_star_name",
         glyphs: &[
             (0xc0c0, " "),
@@ -142,7 +144,7 @@ const RELEASES: [Release; 2] = [
     },
     Release {
         id: "phantasy-star-japan",
-        title: "Phantasy Star Japan",
+        title: "Phantasy Star (Japan)",
         codec: "phantasy_star_japan_name",
         glyphs: &[
             (0xc0c0, " "),
@@ -227,17 +229,17 @@ fn character_fields(base: usize, key: &str, name: &str) -> Vec<FieldDefinition> 
 fn fields(slot: usize, codec: &str) -> Vec<FieldDefinition> {
     let base = (slot + 1) * SLOT_SIZE;
     let mut fields = vec![
-        catalog_field(
-            "general.name",
-            "Save name",
-            NAMES + slot * NAME_STRIDE,
-            Storage::Ascii,
-        )
-        .length(NAME_LENGTH * 2)
-        .behavior(field::FieldBehavior {
-            text_codec: Some(codec.into()),
-            ..Default::default()
-        }),
+        name_text(
+            catalog_field(
+                "general.name",
+                "Save name",
+                NAMES + slot * NAME_STRIDE,
+                Storage::Ascii,
+            ),
+            NAME_LENGTH * 2,
+            NAME_LENGTH,
+            codec,
+        ),
         catalog_field("general.mesetas", "Mesetas", base + MESETAS, Storage::U16Le)
             .min(0)
             .max(65_535),
@@ -260,33 +262,41 @@ fn fields(slot: usize, codec: &str) -> Vec<FieldDefinition> {
     fields
 }
 
-fn edit_checks(base: usize) -> Vec<Check> {
-    let meters = (0..CHARACTERS.len())
-        .flat_map(|index| {
+// Refuses an edit that raises a character's HP or MP over the maximum. Untouched values pass.
+fn meter_stores(base: usize) -> impl Iterator<Item = rules::Store> {
+    CHARACTERS
+        .iter()
+        .enumerate()
+        .flat_map(move |(index, &(_, name))| {
             let character = base + CHARACTER_TABLE + index * CHARACTER_SIZE;
-            [(HP, MAX_HP), (MP, MAX_MP)].map(|(current, maximum)| {
-                let byte = |offset| Scalar {
-                    offset,
-                    storage: Storage::U8,
-                    mask: None,
-                };
-                (byte(character + current), byte(character + maximum))
+            [("HP", HP, MAX_HP), ("MP", MP, MAX_MP)].map(|(meter, current, maximum)| {
+                let (current, maximum) = (character + current, character + maximum);
+                byte_store_from_original(current, None, move |original, bytes| {
+                    if bytes[current] != original[current] && bytes[current] > bytes[maximum] {
+                        return Err(RomWeaverError::ValidationCode(
+                            ValidationCodeError::new("save_resource_capacity")
+                                .with_message(format!("{name}'s {meter} exceeds the maximum")),
+                        ));
+                    }
+                    Ok(i64::from(bytes[current]))
+                })
             })
         })
-        .collect();
-    let inventory = base + INVENTORY..base + INVENTORY + INVENTORY_SLOTS;
-    vec![
-        capacity_check("a character's HP or MP exceeds its maximum".into(), meters),
-        Check::new(
-            "phantasy_star_item_gap",
-            "the inventory cannot have an empty position before an item",
-            move |bytes| {
-                bytes[inventory.clone()]
-                    .windows(2)
-                    .all(|pair| pair[0] != 0 || pair[1] == 0)
-            },
-        ),
-    ]
+}
+
+// Refuses an edit that blanks the name. A name that was already blank passes.
+fn name_store(name: usize) -> rules::Store {
+    let tiles = name..name + usize::from(NAME_LENGTH) * 2;
+    byte_store_from_original(name, None, move |original, bytes| {
+        let blank = bytes[tiles.clone()].iter().all(|&tile| tile == BLANK_TILE);
+        if blank && bytes[tiles.clone()] != original[tiles.clone()] {
+            return Err(RomWeaverError::ValidationCode(
+                ValidationCodeError::new("phantasy_star_blank_name")
+                    .with_message("the save name cannot be blank"),
+            ));
+        }
+        Ok(i64::from(bytes[name]))
+    })
 }
 
 fn game(release: Release, slot: usize) -> GameDefinition {
@@ -303,6 +313,17 @@ fn game(release: Release, slot: usize) -> GameDefinition {
                 && bytes[name + NAME_FRAME..name + NAME_FRAME + frame.len()] == frame
         },
     );
+    let codes: Vec<u32> = name_glyphs(release).map(|(_, code)| code).collect();
+    let font = Check::new(
+        "phantasy_star_region",
+        "the save name does not fit this release's font; choose the other release",
+        move |bytes| {
+            bytes[name..name + usize::from(NAME_LENGTH) * 2]
+                .chunks_exact(2)
+                .all(|pair| codes.contains(&u32::from(u16::from_be_bytes([pair[0], pair[1]]))))
+        },
+    );
+    let checks = vec![present, font];
     let inventory = base + INVENTORY..base + INVENTORY + INVENTORY_SLOTS;
     let item_count = byte_store_from_original(base + ITEM_COUNT, None, move |original, bytes| {
         let items = &bytes[inventory.clone()];
@@ -318,17 +339,23 @@ fn game(release: Release, slot: usize) -> GameDefinition {
             decode: swap_name_tiles,
             encode: swap_name_tiles,
         }),
-        checks: vec![present.clone()],
+        checks: checks.clone(),
         recognition: Some(runtime::Recognition {
-            checks: vec![present],
+            checks,
             reasons: vec![SaveRecognitionReason::SignatureValid],
             confidence: SaveRecognitionConfidence::High,
             incomplete_confidence: None,
             selected_reason: true,
             empty_top_level_reasons: false,
         }),
-        edit_checks: edit_checks(base),
-        after_edit: vec![item_count],
+        edit_checks: vec![packed_list_check(
+            "phantasy_star_item_gap",
+            "the inventory cannot have an empty position before an item",
+            vec![(base + INVENTORY, INVENTORY_SLOTS)],
+        )],
+        after_edit: meter_stores(base)
+            .chain([name_store(name), item_count])
+            .collect(),
         ..Default::default()
     };
     GameDefinition {
@@ -355,30 +382,34 @@ fn game(release: Release, slot: usize) -> GameDefinition {
     }
 }
 
+fn name_glyphs(release: Release) -> impl Iterator<Item = (char, u32)> {
+    release
+        .glyphs
+        .iter()
+        .flat_map(|&(first, run)| run.chars().zip(first..))
+}
+
 fn name_codec(release: Release) -> text::TextCodec {
     let mut codec = ascii_name_codec("", NAME_LENGTH.into(), 0xc0c0, false, "save name");
     codec.unit = text::TextUnit::U16Be;
     codec.mapping = text::TextMapping::Table {
         ranges: Vec::new(),
-        glyphs: release
-            .glyphs
-            .iter()
-            .flat_map(|&(first, run)| run.chars().zip(first..))
-            .collect(),
+        glyphs: name_glyphs(release).collect(),
         aliases: BTreeMap::new(),
     };
-    // Names can hold a real `?`, so other tiles MUST decode to a character no name accepts.
+    codec.trim_fill = true;
+    // Names can hold a real `?`. Other tiles MUST decode to a character no name accepts.
     codec.decode_invalid = text::DecodeInvalid::Replacement {
         character: char::REPLACEMENT_CHARACTER,
     };
     codec
 }
 
-// SRAM layout, menu tilemap, name grids, and the lack of a checksum follow the facts in
+// Facts on SRAM layout, menu tilemap, name grids, and the missing checksum come from
 // https://github.com/maxim-zhao/psrp/tree/27ff4fc0a6d3f65d841c2d28e961b8866ffb1700/disassembly
 // (Japan) and https://github.com/sung3r/ps1disasm/tree/8efc4110adcf1a81c70d40522016393ba6f6b5ae
-// (export). No code from those unlicensed repositories is copied. Item IDs and field offsets
-// match the MIT-licensed
+// (export). Neither repository has a license, so no code is copied.
+// Item IDs and field offsets match this MIT-licensed project:
 // https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/phantasy-star
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let codecs = RELEASES
@@ -643,7 +674,7 @@ mod tests {
                     [0xc0, 0xd2],
                     [0xc0, 0xc0],
                 ],
-                "ゴウカク ",
+                "ゴウカク",
                 "アョーパボ",
                 [
                     [0xc0, 0xcb],
@@ -672,6 +703,122 @@ mod tests {
                 let edit = [("general.name", SaveValue::Text(refused.into()))];
                 assert!(run(id, &bytes, &edit).is_err(), "{id} {refused}");
             }
+        }
+    }
+
+    fn text(value: &str) -> SaveValue {
+        SaveValue::Text(value.into())
+    }
+
+    #[test]
+    fn saves_names_shorter_than_five_characters() {
+        let cases = [
+            ("phantasy-star-slot-1", ["A", "ABC", "ABCDE", "A B"]),
+            (
+                "phantasy-star-japan-slot-1",
+                ["ア", "ゴウカ", "アイウエオ", "ア イ"],
+            ),
+        ];
+        for (id, names) in cases {
+            let bytes = image(SAVE_SIZE);
+            for name in names {
+                let edit = [("general.name", text(name))];
+                let edited = run(id, &bytes, &edit).unwrap();
+                assert_eq!(read(id, &edited, "general.name"), text(name), "{name}");
+                assert_eq!(run(id, &edited, &edit).unwrap(), edited, "{name}");
+            }
+            let edit = [("general.name", text(names[1]))];
+            let named = run(id, &bytes, &edit).unwrap();
+            for blank in ["", "   "] {
+                let edit = [("general.name", text(blank))];
+                assert_eq!(
+                    test_error_code(run(id, &named, &edit)),
+                    "phantasy_star_blank_name",
+                    "{id} {blank:?}"
+                );
+            }
+            // A save whose name is already blank still takes other edits.
+            let edit = [("general.mesetas", number(1))];
+            assert!(run(id, &bytes, &edit).is_ok(), "{id}");
+        }
+    }
+
+    #[test]
+    fn limits_the_name_to_five_characters() {
+        let (index, input) = profile("phantasy-star-slot-1");
+        let (handler, identity) = test_handler(schemas, index);
+        let document = handler.parse(&input, &identity).unwrap();
+        let name = document
+            .fields
+            .iter()
+            .find(|field| field.id == "general.name");
+        assert_eq!(name.unwrap().constraints.max_length, Some(5));
+    }
+
+    #[test]
+    fn refuses_only_edits_that_put_hp_or_mp_over_the_maximum() {
+        let id = "phantasy-star-slot-1";
+        let other = [("general.mesetas", number(9))];
+        // Alis has more HP and MP than her maximum of 20 and 8, alive and then dead.
+        for alive in [1, 0] {
+            let mut bytes = image(SAVE_SIZE);
+            bytes[0x500..0x503].copy_from_slice(&[alive, 30, 12]);
+            assert!(run(id, &bytes, &other).is_ok(), "alive {alive}");
+            assert!(run(id, &bytes, &[("myau.hp", number(20))]).is_ok());
+        }
+        let mut bytes = image(SAVE_SIZE);
+        bytes[0x501..0x503].copy_from_slice(&[30, 12]);
+        assert!(run(id, &bytes, &[("alis.level", number(2))]).is_ok());
+        assert!(run(id, &bytes, &[("alis.hp", number(20))]).is_ok());
+        for (field, value) in [("alis.hp", 25), ("alis.mp", 9), ("myau.hp", 21)] {
+            let result = run(id, &bytes, &[(field, number(value))]);
+            let Err(crate::RomWeaverError::ValidationCode(error)) = result else {
+                panic!("{field} was accepted");
+            };
+            assert_eq!(error.code(), "save_resource_capacity", "{field}");
+            let name = if field.starts_with("alis") {
+                "Alis"
+            } else {
+                "Myau"
+            };
+            assert!(error.to_string().contains(name), "{error}");
+        }
+    }
+
+    #[test]
+    fn refuses_a_name_from_the_other_release() {
+        // `"` exists only in the export font, and dakuten kana only in the Japan font.
+        let quote = [0xeb, 0xc0];
+        let dakuten = [0xfd, 0xd4];
+        let cases = [
+            ("phantasy-star-slot-1", quote, dakuten),
+            ("phantasy-star-japan-slot-1", dakuten, quote),
+        ];
+        for (id, own, foreign) in cases {
+            let mut bytes = image(SAVE_SIZE);
+            set_name(&mut bytes, 0, [own; 5]);
+            assert!(recognizes(id, bytes.clone()), "{id}");
+            set_name(&mut bytes, 0, [own, own, own, own, foreign]);
+            assert!(!recognizes(id, bytes.clone()), "{id}");
+            let edit = [("general.mesetas", number(1))];
+            assert_eq!(
+                test_error_code(run(id, &bytes, &edit)),
+                "phantasy_star_region",
+                "{id}"
+            );
+        }
+        for (id, title) in [
+            (
+                "phantasy-star-slot-1",
+                "Phantasy Star (US, Europe, Brazil) (Slot 1)",
+            ),
+            (
+                "phantasy-star-japan-slot-1",
+                "Phantasy Star (Japan) (Slot 1)",
+            ),
+        ] {
+            let (index, _) = profile(id);
+            assert_eq!(schemas()[index].definitions()[0].identity.name, title);
         }
     }
 }
