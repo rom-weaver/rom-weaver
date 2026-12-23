@@ -231,6 +231,8 @@ fn registry_lists_every_game_with_format_metadata() {
         "kirbys-adventure-canada-slot-1",
         "kirbys-adventure-canada-slot-2",
         "kirbys-adventure-canada-slot-3",
+        "knuckles-chaotix-512",
+        "knuckles-chaotix-1024",
         "f-zero",
         "game-and-watch-gallery-3",
         "final-fight-one",
@@ -335,6 +337,8 @@ fn registry_lists_every_game_with_format_metadata() {
             &["europe", "usa", "japan", "france", "germany"][..],
         ),
     ]));
+    expected.push("ogre-battle-64-person-of-lordly-caliber".into());
+    expected.push("ogre-battle-64-person-of-lordly-caliber-controller-pak".into());
     expected.extend((1..=4).map(|slot| format!("paper-mario-canonical-flashram-file-{slot}")));
     expected
         .extend((1..=3).map(|slot| format!("zelda-ocarina-of-time-canonical-sram-file-{slot}")));
@@ -547,6 +551,7 @@ fn registry_lists_every_game_with_format_metadata() {
             "super-smash-bros-melee",
             "007-agent-under-fire-gamecube",
             "legend-of-zelda-the-twilight-princess-gamecube",
+            "final-fantasy-crystal-chronicles-gamecube",
             "paper-mario-the-thousand-year-door",
         ]
         .map(String::from),

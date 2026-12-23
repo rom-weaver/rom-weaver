@@ -74,6 +74,41 @@ fn build_block_releases(
         .collect()
 }
 
+// Maps `range` of an N64 save stored in native or 32-bit word-swapped order.
+// `has_order(bytes, swapped)` returns whether the file is in the order that `swapped` names.
+fn word_order_group(
+    id: &str,
+    range: std::ops::Range<usize>,
+    has_order: fn(&[u8], bool) -> bool,
+) -> layout::Group {
+    let candidate = |swapped: bool| layout::Candidate {
+        spans: range
+            .clone()
+            .map(|offset| layout::Span {
+                logical_offset: offset,
+                physical_offset: if swapped { offset ^ 3 } else { offset },
+                length: 1,
+            })
+            .collect(),
+        predicates: vec![rules::Condition::new(move |bytes| {
+            Ok(has_order(bytes, swapped))
+        })],
+        ..Default::default()
+    };
+    layout::Group {
+        id: id.into(),
+        logical_offset: range.start,
+        logical_length: range.len(),
+        copies: layout::Copies::Fixed {
+            candidates: vec![candidate(true), candidate(false)],
+        },
+        selection: layout::Selection::FirstValid,
+        write: layout::WritePolicy::Selected,
+        empty: Vec::new(),
+        empty_if_no_signature: false,
+    }
+}
+
 // One record group: the first valid candidate is read and receives the edit.
 fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>) -> layout::Layout {
     layout::Layout {
@@ -449,6 +484,7 @@ pub(in crate::save) mod earthbound;
 pub(in crate::save) mod f_zero;
 pub(in crate::save) mod f_zero_maximum_velocity;
 pub(in crate::save) mod f_zero_x;
+pub(in crate::save) mod final_fantasy_crystal_chronicles;
 pub(in crate::save) mod final_fantasy_nes;
 pub(in crate::save) mod final_fantasy_vi;
 pub(in crate::save) mod fire_emblem_the_blazing_blade;
@@ -466,6 +502,7 @@ pub(in crate::save) mod half_minute_hero;
 pub(in crate::save) mod holy_magic_century;
 pub(in crate::save) mod kingdom_hearts_chain_of_memories;
 pub(in crate::save) mod kirbys_adventure;
+pub(in crate::save) mod knuckles_chaotix;
 pub(in crate::save) mod konami_krazy_racers;
 pub(in crate::save) mod kurukuru_kururin;
 pub(in crate::save) mod legend_of_zelda_the_twilight_princess_wii;
@@ -481,6 +518,7 @@ pub(in crate::save) mod muramasa_the_demon_blade;
 pub(in crate::save) mod mystic_quest_legend;
 pub(in crate::save) mod mystical_ninja_2_starring_goemon;
 pub(in crate::save) mod mystical_ninja_starring_goemon;
+pub(in crate::save) mod ogre_battle_64;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod paper_mario_the_thousand_year_door;
 pub(in crate::save) mod phantasy_star;
@@ -601,6 +639,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(wario_land_super_mario_land_3::schemas());
             games.extend(zelda_a_link_to_the_past::schemas());
             games.extend(kirbys_adventure::schemas());
+            games.extend(knuckles_chaotix::schemas());
             games.extend(f_zero::schemas());
             games.extend(game_and_watch_gallery_3::schemas());
             games.extend(capcom_gba_eeprom::schemas());
@@ -639,6 +678,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(blast_corps::controller_pak_schemas());
             games.extend(super_smash_bros::schemas());
             games.extend(ps1_single_block::schemas());
+            games.extend(ogre_battle_64::schemas());
             games.extend(paper_mario::schemas());
             games.extend(zelda_ocarina_of_time::schemas());
             games.extend(zelda_majoras_mask::schemas());
@@ -699,6 +739,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(super_smash_bros_melee::schemas());
             games.extend(agent_under_fire_gamecube::schemas());
             games.extend(zelda_twilight_princess_gamecube::schemas());
+            games.extend(final_fantasy_crystal_chronicles::schemas());
             games.extend(paper_mario_the_thousand_year_door::schemas());
             games.extend(marvel_vs_capcom_2_new_age_of_heroes::schemas());
             games.extend(super_mario_galaxy::schemas());
