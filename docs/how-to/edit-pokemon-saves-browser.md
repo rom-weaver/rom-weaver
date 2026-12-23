@@ -1,6 +1,8 @@
 # How to edit Pokémon saves online
 
-Edit a Pokémon save from Generation I to V with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Change trainer details, money, and badges, then download an edited copy. Items and Pokédex flags depend on the generation. Files stay on your device.
+Edit a Pokémon save from Generation I to V with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Change trainer details, money, and badges, then download an edited copy.
+
+Items and Pokédex flags depend on the generation. Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -53,6 +55,6 @@ The editor lists retail games only. A hack save opens only if it passes the reta
 
 ## Related
 
-- [Edit a game save in the browser](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
 - [Save Editor support](../reference/save-editor.md): fields, recognition, and integrity rules for each generation.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

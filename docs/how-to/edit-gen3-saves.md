@@ -1,6 +1,8 @@
-# Edit a game save in the browser
+# How to use the online game save editor
 
-Change supported properties in a game save and download a separate copy. Keep the original until you test the result.
+Open a game save, change supported values and download a separate copy. Your original save stays unchanged.
+
+Keep the original until you test the result.
 
 The [Save Editor support reference](../reference/save-editor.md) lists the exact games, layouts, and editable fields.
 

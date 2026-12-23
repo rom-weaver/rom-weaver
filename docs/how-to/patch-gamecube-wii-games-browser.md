@@ -1,6 +1,8 @@
 # How to patch a GameCube or Wii ISO or RVZ online
 
-Patch a GameCube or Wii disc online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Apply unpacks an RVZ for you and can save the patched disc as RVZ again. Files stay on your device.
+Patch a GameCube or Wii disc online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Apply unpacks an RVZ for you and can save the patched disc as RVZ again.
+
+Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
