@@ -360,6 +360,15 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.push("golden-axe-warrior".into());
     expected.extend(
         [
+            "knuckles-chaotix-512",
+            "knuckles-chaotix-1024",
+            "ogre-battle-64-person-of-lordly-caliber",
+            "ogre-battle-64-person-of-lordly-caliber-controller-pak",
+        ]
+        .map(String::from),
+    );
+    expected.extend(
+        [
             "kurukuru-kururin",
             "zelda-the-minish-cap",
             "sonic-rush",
@@ -547,6 +556,7 @@ fn registry_lists_every_game_with_format_metadata() {
             "super-smash-bros-melee",
             "007-agent-under-fire-gamecube",
             "legend-of-zelda-the-twilight-princess-gamecube",
+            "final-fantasy-crystal-chronicles-gamecube",
             "paper-mario-the-thousand-year-door",
         ]
         .map(String::from),

@@ -74,6 +74,41 @@ fn build_block_releases(
         .collect()
 }
 
+// Maps `range` of an N64 save stored in native or 32-bit word-swapped order.
+// `has_order(bytes, swapped)` tells which order the file uses.
+fn word_order_group(
+    id: &str,
+    range: std::ops::Range<usize>,
+    has_order: fn(&[u8], bool) -> bool,
+) -> layout::Group {
+    let candidate = |swapped: bool| layout::Candidate {
+        spans: range
+            .clone()
+            .map(|offset| layout::Span {
+                logical_offset: offset,
+                physical_offset: if swapped { offset ^ 3 } else { offset },
+                length: 1,
+            })
+            .collect(),
+        predicates: vec![rules::Condition::new(move |bytes| {
+            Ok(has_order(bytes, swapped))
+        })],
+        ..Default::default()
+    };
+    layout::Group {
+        id: id.into(),
+        logical_offset: range.start,
+        logical_length: range.len(),
+        copies: layout::Copies::Fixed {
+            candidates: vec![candidate(true), candidate(false)],
+        },
+        selection: layout::Selection::FirstValid,
+        write: layout::WritePolicy::Selected,
+        empty: Vec::new(),
+        empty_if_no_signature: false,
+    }
+}
+
 // One record group: the first valid candidate is read and receives the edit.
 fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>) -> layout::Layout {
     layout::Layout {
@@ -483,6 +518,7 @@ pub(in crate::save) mod muramasa_the_demon_blade;
 pub(in crate::save) mod mystic_quest_legend;
 pub(in crate::save) mod mystical_ninja_2_starring_goemon;
 pub(in crate::save) mod mystical_ninja_starring_goemon;
+pub(in crate::save) mod ogre_battle_64;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod paper_mario_the_thousand_year_door;
 pub(in crate::save) mod phantasy_star;
@@ -642,6 +678,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(blast_corps::controller_pak_schemas());
             games.extend(super_smash_bros::schemas());
             games.extend(ps1_single_block::schemas());
+            games.extend(ogre_battle_64::schemas());
             games.extend(paper_mario::schemas());
             games.extend(zelda_ocarina_of_time::schemas());
             games.extend(zelda_majoras_mask::schemas());
