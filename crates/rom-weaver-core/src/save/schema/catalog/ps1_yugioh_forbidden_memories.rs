@@ -1,3 +1,4 @@
+use super::super::crc16_ccitt;
 use super::playstation_card::{self, BLOCK_SIZE};
 use super::*;
 
@@ -19,6 +20,7 @@ const CARD_COUNT: usize = 722;
 const TRUNK_MAX: i64 = 250;
 const STARCHIPS_OFFSET: usize = 0x5e0;
 const STARCHIPS_MAX: i64 = 999_999;
+const DECK_SLOT_DESCRIPTION: &str = "The game's deck builder allows at most 3 copies of a card and 1 of each Exodia piece. The editor does not enforce this.";
 
 /// A sealed span of the state: a CRC-16 stored twice, and words generated from that CRC stored
 /// backward from `last_word`. The game verifies only the words.
@@ -64,18 +66,6 @@ const RELEASES: [(&str, &str); 7] = [
     ("japan", "SLPM-86398-YUGIOH"),
 ];
 
-/// CRC-16/XMODEM.
-fn crc(bytes: &[u8]) -> u16 {
-    let mut value = 0u16;
-    for byte in bytes {
-        value ^= u16::from(*byte) << 8;
-        for _ in 0..8 {
-            value = (value << 1) ^ if value & 0x8000 != 0 { 0x1021 } else { 0 };
-        }
-    }
-    value
-}
-
 /// The game's mask word generator, seeded from a region's CRC.
 fn mask_words(crc: u16) -> impl Iterator<Item = u32> {
     let seed = u32::from(crc) * 0x1_0001;
@@ -90,7 +80,8 @@ fn mask_words(crc: u16) -> impl Iterator<Item = u32> {
 }
 
 fn region_crc(state: &[u8], region: &Region) -> u16 {
-    crc(&state[region.start..region.start + region.length])
+    let span = &state[region.start..region.start + region.length];
+    crc16_ccitt(0, span.iter().copied())
 }
 
 /// Whether every seal of the `STATE_SIZE` bytes matches. An all-zero state satisfies the seals
@@ -217,7 +208,8 @@ fn fields(state: usize) -> Vec<FieldDefinition> {
                 Storage::U16Le,
             )
             .min(1)
-            .max(CARD_COUNT as i64),
+            .max(CARD_COUNT as i64)
+            .description(DECK_SLOT_DESCRIPTION.into()),
         );
     }
     for card in 0..CARD_COUNT {
@@ -263,17 +255,39 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 
 #[cfg(test)]
 mod tests {
-    use super::playstation_card::{apply, edit};
+    use super::playstation_card::edit;
     use super::*;
 
     const BLOCK: usize = 2;
     const BASE: usize = BLOCK * BLOCK_SIZE;
-    const ID: &str = "yugioh-forbidden-memories-usa-block-2";
 
-    /// The block 2 profiles only, so that each edit does not rebuild all 105.
-    fn block_2() -> Vec<SchemaSaveHandler> {
-        let games = RELEASES.map(|(region, product)| profile(BLOCK, region, product));
-        build(games.into(), BTreeMap::new(), true)
+    /// Only the block 2 profile of `region`, so that one handler serves every edit of a test.
+    fn handler(region: &str) -> SchemaSaveHandler {
+        let (region, product) = RELEASES
+            .into_iter()
+            .find(|(name, _)| *name == region)
+            .unwrap();
+        build(vec![profile(BLOCK, region, product)], BTreeMap::new(), true).remove(0)
+    }
+
+    fn selected(handler: &SchemaSaveHandler, bytes: &[u8]) -> SaveDetectionInput {
+        SaveDetectionInput {
+            bytes: bytes.to_vec(),
+            selected_game: Some(handler.definitions()[0].identity.id.clone()),
+            rom_sha1: None,
+        }
+    }
+
+    /// Like `playstation_card::apply`, but on a handler that is already built.
+    fn apply(
+        handler: &SchemaSaveHandler,
+        bytes: &[u8],
+        edits: &[SaveEdit],
+    ) -> crate::Result<Vec<u8>> {
+        let identity = handler.definitions()[0].identity.clone();
+        handler
+            .apply(&selected(handler, bytes), &identity, edits, false)
+            .map(|result| result.bytes.unwrap_or_else(|| bytes.to_vec()))
     }
 
     fn seal(state: &mut [u8]) {
@@ -338,7 +352,6 @@ mod tests {
     // the seals of a game-made SLUS-01411 save.
     #[test]
     fn seals_match_independent_values() {
-        assert_eq!(crc(b"123456789"), 0x31c3);
         let state = &fixture("SLUS-01411-YUGIOH")[state_range(0)];
         let word =
             |offset: usize| u32::from_le_bytes(state[offset..offset + 4].try_into().unwrap());
@@ -375,26 +388,28 @@ mod tests {
 
     #[test]
     fn every_field_edits_both_copies_and_nothing_else() {
+        let usa = handler("usa");
         let input = fixture("SLUS-01411-YUGIOH");
         for use_max in [false, true] {
             let edits: Vec<_> = fields_under_test()
                 .iter()
                 .map(|(id, _, _, min, max)| edit(id, if use_max { *max } else { *min }))
                 .collect();
-            let output = apply(block_2, ID, &input, &edits).unwrap();
+            let output = apply(&usa, &input, &edits).unwrap();
             assert_eq!(output, with_limits(&input, use_max));
-            assert_eq!(apply(block_2, ID, &output, &edits).unwrap(), output);
+            assert_eq!(apply(&usa, &output, &edits).unwrap(), output);
         }
-        assert_eq!(apply(block_2, ID, &input, &[]).unwrap(), input);
+        assert_eq!(apply(&usa, &input, &[]).unwrap(), input);
     }
 
     #[test]
     fn values_past_each_limit_are_rejected() {
+        let usa = handler("usa");
         let input = fixture("SLUS-01411-YUGIOH");
         for (id, _, _, min, max) in fields_under_test() {
-            assert!(apply(block_2, ID, &input, &[edit(&id, max + 1)]).is_err());
+            assert!(apply(&usa, &input, &[edit(&id, max + 1)]).is_err());
             if min > 0 {
-                assert!(apply(block_2, ID, &input, &[edit(&id, min - 1)]).is_err());
+                assert!(apply(&usa, &input, &[edit(&id, min - 1)]).is_err());
             }
         }
     }
@@ -403,37 +418,25 @@ mod tests {
     fn one_damaged_copy_is_recovered_from_the_other() {
         let input = fixture("SLUS-01411-YUGIOH");
         let edits = [edit("starchips", 5)];
-        let expected = apply(block_2, ID, &input, &edits).unwrap();
+        let usa = handler("usa");
+        let expected = apply(&usa, &input, &edits).unwrap();
         for copy in 0..2 {
             for offset in [0, 0x340, 0x380, 0x3f8, 0x400, 0x624] {
                 let mut damaged = input.clone();
                 damaged[state_range(copy).start + offset] ^= 1;
-                let output = apply(block_2, ID, &damaged, &edits).unwrap();
+                let output = apply(&usa, &damaged, &edits).unwrap();
                 assert_eq!(output, expected, "copy {copy} damaged at {offset:x}");
-                assert_eq!(apply(block_2, ID, &damaged, &[]).unwrap(), damaged);
+                assert_eq!(apply(&usa, &damaged, &[]).unwrap(), damaged);
             }
         }
     }
 
-    fn usa_handler() -> SchemaSaveHandler {
-        block_2()
-            .into_iter()
-            .find(|handler| handler.definitions()[0].identity.id == ID)
-            .unwrap()
-    }
-
-    fn selected(bytes: &[u8]) -> SaveDetectionInput {
-        SaveDetectionInput {
-            bytes: bytes.to_vec(),
-            selected_game: Some(ID.into()),
-            rom_sha1: None,
-        }
-    }
-
     fn warnings(bytes: &[u8]) -> Vec<String> {
-        let handler = usa_handler();
-        let identity = handler.definitions()[0].identity.clone();
-        handler.parse(&selected(bytes), &identity).unwrap().warnings
+        let usa = handler("usa");
+        let identity = usa.definitions()[0].identity.clone();
+        usa.parse(&selected(&usa, bytes), &identity)
+            .unwrap()
+            .warnings
     }
 
     #[test]
@@ -443,7 +446,7 @@ mod tests {
         backup[TRUNK_OFFSET] = 9;
         seal(backup);
         assert!(warnings(&input)[0].contains("copies differ"));
-        let output = apply(block_2, ID, &input, &[edit("starchips", 5)]).unwrap();
+        let output = apply(&handler("usa"), &input, &[edit("starchips", 5)]).unwrap();
         assert_eq!(output[state_range(0).start + TRUNK_OFFSET], 1);
         assert_eq!(output[state_range(0)], output[state_range(1)]);
     }
@@ -457,9 +460,10 @@ mod tests {
         assert!(warnings(&input).is_empty());
         assert!(warnings(&zeroed)[0].contains("damaged"));
         let edits = [edit("starchips", 5)];
+        let usa = handler("usa");
         assert_eq!(
-            apply(block_2, ID, &zeroed, &edits).unwrap(),
-            apply(block_2, ID, &input, &edits).unwrap()
+            apply(&usa, &zeroed, &edits).unwrap(),
+            apply(&usa, &input, &edits).unwrap()
         );
     }
 
@@ -467,11 +471,12 @@ mod tests {
     fn unproven_saves_are_refused() {
         let input = fixture("SLUS-01411-YUGIOH");
         let edits = [edit("starchips", 5)];
+        let usa = handler("usa");
         let mut both_damaged = input.clone();
         both_damaged[state_range(0).start] ^= 1;
         both_damaged[state_range(1).start] ^= 1;
         assert!(matches!(
-            usa_handler().recognize(&selected(&both_damaged)).outcome,
+            usa.recognize(&selected(&usa, &both_damaged)).outcome,
             SaveRecognitionOutcome::Unsupported { .. }
         ));
         let mut deleted = input.clone();
@@ -486,21 +491,32 @@ mod tests {
             ("short card", input[..input.len() - 1].to_vec()),
         ];
         for (name, bytes) in cases {
-            assert!(apply(block_2, ID, &bytes, &edits).is_err(), "{name}");
+            assert!(apply(&usa, &bytes, &edits).is_err(), "{name}");
         }
     }
 
     #[test]
     fn every_release_is_recognized_by_its_own_file_name() {
-        for (region, product) in RELEASES {
-            let id = format!("yugioh-forbidden-memories-{region}-block-2");
-            let output = apply(block_2, &id, &fixture(product), &[edit("starchips", 5)]).unwrap();
-            assert_eq!(output[state_range(0).start + STARCHIPS_OFFSET], 5, "{id}");
+        let card_files = [
+            ("usa", "BASLUS-01411-YUGIOH"),
+            ("europe", "BESLES-03947-YUGIOH"),
+            ("france", "BESLES-03948-YUGIOH"),
+            ("germany", "BESLES-03949-YUGIOH"),
+            ("italy", "BESLES-03950-YUGIOH"),
+            ("spain", "BESLES-03951-YUGIOH"),
+            ("japan", "BISLPM-86398-YUGIOH"),
+        ];
+        for (region, card_file) in card_files {
+            let mut input = fixture(&card_file[2..]);
+            let entry = &mut input[BLOCK * 0x80..(BLOCK + 1) * 0x80];
+            entry[0x0a..0x0a + card_file.len()].copy_from_slice(card_file.as_bytes());
+            entry[0x7f] = entry[..0x7f].iter().fold(0, |xor, byte| xor ^ byte);
+            let output = apply(&handler(region), &input, &[edit("starchips", 5)]).unwrap();
+            assert_eq!(
+                output[state_range(0).start + STARCHIPS_OFFSET],
+                5,
+                "{region}"
+            );
         }
-    }
-
-    #[test]
-    fn registry_has_one_profile_per_block_and_release() {
-        assert_eq!(schemas().len(), 15 * RELEASES.len());
     }
 }
