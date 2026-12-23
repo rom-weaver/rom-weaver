@@ -34,7 +34,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Checksum files in the browser](https://rom-weaver.com/docs/checksum-roms-browser): Calculate and compare any file's checksums locally.
 - [Extract files in the browser](https://rom-weaver.com/docs/extract-files-browser): Take files out of an archive or disc image and download them singly or as one ZIP.
 - [Convert ROMs and disc images in the browser](https://rom-weaver.com/docs/convert-files-browser): Convert a ROM or disc image in one step on the Convert page. Compress a raw file or extract a compressed one, without uploads.
-- [Compress files in the browser](https://rom-weaver.com/docs/convert-roms-browser): Package files or compress compatible disc images without applying a patch.
+- [How to compress ROMs to CHD, RVZ or Z3DS](https://rom-weaver.com/docs/convert-roms-browser): Package files or compress compatible disc images without applying a patch.
 - [Extract and decompress RVZ to ISO](https://rom-weaver.com/docs/convert-rvz-to-iso): Convert a GameCube or Wii RVZ disc image to ISO on your device.
 - [Compress ISO or BIN/CUE to CHD](https://rom-weaver.com/docs/convert-to-chd): Create a CHD from a supported disc image without applying a patch.
 - [CHD to ISO converter](https://rom-weaver.com/docs/extract-chd): Convert DVD CHDs to ISO, CD CHDs to BIN/CUE, and Dreamcast GD-ROM CHDs to GDI and tracks.
@@ -113,7 +113,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Development](https://rom-weaver.com/docs/development): Prerequisites, native and WASM builds, dev server, tests, and linked worktrees.
 - [PBP emulator verification](https://rom-weaver.com/docs/emulator-pbp-verification): Legal homebrew fixtures and real-core browser boot evidence.
 - [Format specifications and references](https://rom-weaver.com/docs/references): Format specifications and upstream reference implementations.
-- [Edit a game save in the browser](https://rom-weaver.com/docs/edit-gen3-saves): Inspect a supported game save, preview changes, download a copy, and test it with a matching ROM.
+- [How to use the online game save editor](https://rom-weaver.com/docs/edit-gen3-saves): Inspect a supported game save, preview changes, download a copy, and test it with a matching ROM.
 - [Edit Pokémon saves](https://rom-weaver.com/docs/pokemon-save-editor): Browser steps to edit a Generation I to V Pokémon save: trainer details, money, and badges; items and Pokédex flags vary by generation.
 - [Edit Zelda saves](https://rom-weaver.com/docs/zelda-save-editor): Browser steps for A Link to the Past, Link's Awakening, Oracle of Ages and Seasons, Minish Cap, Ocarina of Time, and Majora's Mask saves.
 - [Edit GBA saves](https://rom-weaver.com/docs/gba-save-editor): Browser steps to edit a supported Game Boy Advance save, and what an unsupported result means.
@@ -135,7 +135,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Self-hosting](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/hosting/self-hosting.md): Docker, static hosting, reverse proxies, subpaths, HTTPS, and browser isolation headers.
 - [Architecture](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/development/ARCHITECTURE.md): Crate graph, registries, browser workers, OPFS, and the Rust-TypeScript boundary.
 - [Native emulator runtime](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/development/emulator-runtime.md): Reproducible runtime builds, manifests, source distribution, and release gates.
-- [Edit a game save in the browser](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/how-to/edit-gen3-saves.md): Recognition, editing, previews, downloads, and testing with a matching ROM.
+- [How to use the online game save editor](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/how-to/edit-gen3-saves.md): Recognition, editing, previews, downloads, and testing with a matching ROM.
 - [Save Editor development](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/development/save-editor.md): Handler architecture, integrity rules, and the eight-step contributor flow.
 - [PBP emulator verification](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/development/emulator-pbp-verification.md): Legal homebrew fixtures and real-core browser boot evidence.
 - [Release guide](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/.github/RELEASING.md): Release automation, publishing channels, and retry procedures.

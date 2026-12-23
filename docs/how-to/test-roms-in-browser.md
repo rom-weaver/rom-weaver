@@ -1,6 +1,8 @@
 # Play and test ROMs online: browser emulator
 
-Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS. Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, and PlayStation games.
+Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS.
+
+Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, and PlayStation games.
 
 Your ROM stays on your device; no upload or account is required.
 

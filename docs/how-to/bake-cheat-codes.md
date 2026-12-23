@@ -1,6 +1,8 @@
 # Bake cheat codes into a ROM
 
-Write supported cheat-device codes permanently into a ROM with `rom-weaver patch apply --code`, so the effect is there without a cheat device or an emulator cheat list. To share the same change as a patch file instead, see [Share a cheat as a patch](#share-a-cheat-as-a-patch).
+Write supported cheat-device codes permanently into a ROM with `rom-weaver patch apply --code`. The effect needs no cheat device or emulator cheat list.
+
+To share the same change as a patch file instead, see [Share a cheat as a patch](#share-a-cheat-as-a-patch).
 
 <!-- START doctoc -->
 ## Table of contents

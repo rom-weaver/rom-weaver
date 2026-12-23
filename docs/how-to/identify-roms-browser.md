@@ -1,6 +1,8 @@
 # Identify a ROM by checksum in the browser
 
-Use the browser ROM identifier to identify a ROM by checksum. Find its recorded game name, region, and revision when the identification data contains a match. Your file stays on your device.
+Use the browser ROM identifier to identify a ROM by checksum. Find its recorded game name, region, and revision when the identification data contains a match.
+
+Your file stays on your device.
 
 Already have a hash? [Search ROM checksums](search-rom-checksums-browser.md) without adding a file.
 

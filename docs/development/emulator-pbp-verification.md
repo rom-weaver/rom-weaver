@@ -1,6 +1,8 @@
 # PBP emulator verification
 
-PBP extraction, loader routing, and successful emulation are separate claims. Synthetic sector fixtures cover extraction and routing; they do not establish that a PS1 or PSP program boots. A core's start callback also does not establish that the supplied program rendered: RetroArch can display its own menu after a content failure.
+PBP extraction, loader routing, and successful emulation are separate claims.
+
+Synthetic sector fixtures cover extraction and routing; they do not establish that a PS1 or PSP program boots. A core's start callback also does not establish that the supplied program rendered: RetroArch can display its own menu after a content failure.
 
 <!-- START doctoc -->
 ## Table of contents

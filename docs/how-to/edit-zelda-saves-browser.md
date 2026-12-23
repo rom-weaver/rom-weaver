@@ -1,6 +1,8 @@
 # How to edit Zelda saves online
 
-Edit a Legend of Zelda save with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Supported games include Oracle of Ages, Oracle of Seasons, and A Link to the Past. Download an edited copy with its checksums repaired. Files stay on your device.
+Edit a Legend of Zelda save with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Supported games include Oracle of Ages, Oracle of Seasons, and A Link to the Past.
+
+Download an edited copy with its checksums repaired. Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -55,6 +57,6 @@ Load the copy in your emulator, or select **Choose ROM and test** to play it in 
 
 ## Related
 
-- [Edit a game save in the browser](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
 - [Games by platform](../reference/save-editor.md#games-by-platform): every supported game and its profiles.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

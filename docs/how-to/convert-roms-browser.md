@@ -1,6 +1,6 @@
-# Compress files in the browser
+# How to compress ROMs to CHD, RVZ or Z3DS
 
-Use Compress to package files in a ZIP or 7z archive. You can also create CHD, RVZ, or Z3DS images from compatible disc images and ROMs.
+Compress disc images and ROMs to CHD, RVZ or Z3DS in your browser, or package files as ZIP or 7z. Files stay on your device.
 
 <a id="extract-or-compress-files-in-the-browser"></a>
 

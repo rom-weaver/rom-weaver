@@ -1,6 +1,8 @@
 # How to edit PlayStation (PS1) memory card saves online
 
-Edit a PlayStation game save inside a memory card file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It covers Final Fantasy VII, VIII, IX, and Tactics. It also covers Resident Evil, Silent Hill, and Castlevania: Symphony of the Night. The edited card downloads as a copy; files stay on your device.
+Edit a PlayStation game save inside a memory card file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It covers Final Fantasy VII, VIII, IX, and Tactics.
+
+It also covers Resident Evil, Silent Hill, and Castlevania: Symphony of the Night. The edited card downloads as a copy; files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -56,6 +58,6 @@ Back up the emulator's current card, then replace it with the edited copy. Load 
 
 ## Related
 
-- [Edit a game save in the browser](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
 - [Save containers](../reference/save-editor.md#save-containers): how the card wrappers and PlayStation 3 or Portable exports are kept.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

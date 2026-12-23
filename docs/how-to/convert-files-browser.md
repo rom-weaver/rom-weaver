@@ -1,6 +1,8 @@
 # Convert ROMs and disc images in the browser
 
-Convert compatible ROMs and disc images to Compressed Hunks of Data (CHD), Dolphin disc format (RVZ), or Z3DS. Extract those formats and archives into raw files. Each conversion runs locally in your browser without uploads.
+Convert compatible ROMs and disc images to Compressed Hunks of Data (CHD), Dolphin disc format (RVZ), or Z3DS.
+
+Extract those formats and archives into raw files. Each conversion runs locally in your browser without uploads.
 
 Use [Compress](convert-roms-browser.md) to select archive entries or bundle files into ZIP or 7z. Use [Extract](extract-files-browser.md) to choose which extracted files to download.
 

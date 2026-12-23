@@ -1,6 +1,8 @@
 # Environment variables
 
-This page lists the supported runtime variables and the main developer overrides. Most runtime unsigned integers are parsed by `rom_weaver_core::env`; the table notes exceptions.
+This page lists the supported runtime variables and the main developer overrides.
+
+Most runtime unsigned integers are parsed by `rom_weaver_core::env`; the table notes exceptions.
 
 <!-- START doctoc -->
 ## Table of contents
