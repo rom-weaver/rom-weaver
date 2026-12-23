@@ -261,8 +261,8 @@ describe("Masthead", () => {
 
   it("closes a header popover when the sheet opens, so Escape goes to the sheet", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
-    // Keyboard activation fires click with no pointerdown, so nothing else
-    // closes the popover, which would paint over the sheet.
+    // Keyboard activation fires click with no pointerdown. Nothing else closes
+    // the popover, which would paint over the sheet.
     fireEvent.click(container.querySelector('.shell-head-tools .tool[aria-label^="Theme"]') as HTMLButtonElement);
     expect(container.querySelector('.shell-head-tools [role="menuitemradio"]')).toBeTruthy();
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
@@ -454,7 +454,7 @@ describe("Masthead", () => {
     });
     // One shared name would make the pickers one radio group and leave only one
     // of them able to show a choice.
-    // Desktop top bar, phone header and phone Menu sheet each carry one; the sidebar does not.
+    // The top bar, phone header and Menu sheet each carry one; the sidebar does not.
     expect(names.length).toBe(3);
     expect(new Set(names).size).toBe(3);
   });

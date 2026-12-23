@@ -1769,7 +1769,7 @@ test("the phone header carries the desktop tools", async () => {
   mountWebappRoot();
 
   await expect.poll(() => document.querySelector(".shell-head-tools")).toBeTruthy();
-  // The footer is gone; the phone header carries the same tools as the desktop top bar.
+  // The footer is gone.
   expect(document.querySelector(".site-footer")).toBeNull();
   const tiles = [...document.querySelectorAll(".shell-head-tools .tool")];
   expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
