@@ -916,8 +916,8 @@ const useSwipeToClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: ()
       if (!closing) return;
       // The console unmounts before the browser turns a short flick into a tap, which would land on
       // the page underneath. The detached frame still gets the touchend, and cancelling it stops the tap.
-      if (event.pointerType === "touch")
-        frame.addEventListener("touchend", (end) => end.preventDefault(), { once: true, passive: false });
+      if (event.pointerType !== "mouse")
+        frame.addEventListener("touchend", (end) => end.preventDefault(), { once: true });
       onClose();
     };
     // A drag that ends over a button must not also press it.

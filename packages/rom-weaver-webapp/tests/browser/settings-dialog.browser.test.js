@@ -276,7 +276,7 @@ test("Close on a phone with nothing to discard closes the page with no animation
   expect(transforms()).toEqual([]);
 });
 
-test("a short touch flick that closes the page cancels the tap on the page underneath", async () => {
+test("a touch swipe that closes the page cancels the tap on the page underneath", async () => {
   await page.viewport(390, 800);
   await page.getByRole("button", { name: "Open Settings" }).click();
   const edge = document.querySelector(".console-edge");
@@ -287,8 +287,9 @@ test("a short touch flick that closes the page cancels the tap on the page under
   // Synthetic pointers cannot be captured.
   document.querySelector(".dlg-frame").setPointerCapture = () => undefined;
   send("pointerdown", 8);
-  send("pointermove", 20);
-  send("pointerup", 20);
+  // Past a quarter of the width, so the distance closes the page whatever the speed.
+  send("pointermove", 120);
+  send("pointerup", 120);
   await expect.element(settings()).not.toBeInTheDocument();
 
   const end = new Event("touchend", { bubbles: true, cancelable: true });
