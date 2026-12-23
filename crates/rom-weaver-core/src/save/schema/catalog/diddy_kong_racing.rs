@@ -332,11 +332,7 @@ fn with_effects(condition: &Condition, on_edit: Vec<Store>) -> field::FieldBehav
 }
 
 fn store(destination: Scalar, value: impl Fn(&[u8]) -> i64 + Send + Sync + 'static) -> Store {
-    Store {
-        when: None,
-        destination,
-        value: ReadValue::new(move |bytes| Ok(value(bytes))),
-    }
+    Store::new(destination, move |bytes| Ok(value(bytes)))
 }
 
 fn field_u8(offset: usize, mask: u32) -> Scalar {

@@ -27,7 +27,12 @@ jobs:
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           run_json=$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID")
           test "$(jq -r .name <<<"$run_json")" = Release
-          test "$(jq -r .head_branch <<<"$run_json")" = main
+          # A merged release pull request starts the release, so its run belongs to the release branch.
+          # The prefix MUST match scripts/ci/release-pr.mjs.
+          case "$(jq -r '"\(.head_repository.full_name):\(.head_branch)"' <<<"$run_json")" in
+            "$REPOSITORY:main" | "$REPOSITORY:release-please--branches--main--components--"*) ;;
+            *) echo "Release run $RUN_ID is not from main or a release pull request" >&2; exit 1 ;;
+          esac
           case "$(jq -r .conclusion <<<"$run_json")" in
             failure|cancelled) ;;
             *) echo "Release run $RUN_ID is not failed or cancelled" >&2; exit 1 ;;

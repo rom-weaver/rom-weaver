@@ -6,6 +6,7 @@ import {
   Archive,
   BookOpen,
   FileDiff,
+  FilePlus,
   Gamepad,
   Hash,
   House,
@@ -19,6 +20,7 @@ import {
   Spool,
   Stamp,
   Undo2,
+  WandSparkles,
 } from "lucide-react";
 import {
   lazy,
@@ -79,6 +81,7 @@ import { Masthead } from "./components/shell.tsx";
 import { HeroDetailsContext } from "../public/react/components/ds/hero-details-context.tsx";
 import { WorkflowAbout } from "./components/workflow-about.tsx";
 import type { WorkflowTab } from "./components/shell.tsx";
+import type { WorkflowEntryLink } from "./components/shell-nav.tsx";
 // Static, unlike the routes: a deploy that is waiting has already replaced
 // the old hashed chunks on the host, so a lazy banner could no longer load.
 import { UpdateBanner } from "./components/update-banner.tsx";
@@ -118,7 +121,13 @@ import {
   TrimPatchRoute,
   WhatsNewPageRoute,
 } from "./workflow-routes.tsx";
-import { activeWorkflowEntry, WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES, withChannelBadge } from "./workflow-seo.mjs";
+import {
+  activeWorkflowEntry,
+  createSocialImageMetadata,
+  WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_SEO_ROUTES,
+  withChannelBadge,
+} from "./workflow-seo.mjs";
 
 const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   {
@@ -236,6 +245,18 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   },
 ];
 
+const CHEAT_ENTRY_LINKS: WorkflowEntryLink[] = [
+  { href: "apply-cheats", icon: <WandSparkles aria-hidden="true" />, id: "apply-cheats", label: "Apply cheats" },
+  {
+    href: "create-rom-cheat-patch",
+    icon: <FilePlus aria-hidden="true" />,
+    id: "create-rom-cheat-patch",
+    label: "Create cheat patch",
+  },
+];
+const resolveCheatEntryLinks = (baseUrl: string) =>
+  CHEAT_ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl) }));
+
 // Alpha tabs come from ALPHA_WORKFLOW_VIEWS, the set selectView gates on. Beta tabs are open to everyone and only show a chip.
 const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
   ...tab,
@@ -286,6 +307,9 @@ const syncWorkflowSeoMetadata = (view: WebappView, workflowEntry: WebappRootProp
   document
     .querySelector<HTMLMetaElement>('meta[name="twitter:description"]')
     ?.setAttribute("content", route.description);
+  for (const [attribute, name, content] of createSocialImageMetadata(route.slug, title)) {
+    document.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)?.setAttribute("content", content);
+  }
   document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonicalUrl);
 };
 
@@ -713,10 +737,8 @@ function WebappRoot({
     };
   }, [notFound, state.currentView, threads]);
   const {
-    closeAsksToDiscard,
     closeDialog,
     closeDialogForNavigation,
-    finishSlideOut,
     handleDialogTabChange,
     logOpen,
     logTab,
@@ -729,7 +751,6 @@ function WebappRoot({
     preloadSettingsPanel,
     saveSettings,
     settingsFocusHint,
-    slidingOut,
   } = useUnifiedDialog(actions, state);
   // A backup the dialog closed on before Saves & storage mounted MUST NOT import on a later visit.
   const logWasOpenRef = useRef(false);
@@ -753,6 +774,8 @@ function WebappRoot({
     () => WORKFLOW_TABS.map((tab) => ({ ...tab, href: appPathHref(tab.href, resolvedAssetBaseUrl) })),
     [resolvedAssetBaseUrl],
   );
+
+  const mastheadEntryLinks = useMemo(() => resolveCheatEntryLinks(resolvedAssetBaseUrl), [resolvedAssetBaseUrl]);
 
   // The settings console draws its own copy of the phone dock: a modal makes the real one inert.
   const dockTabs = useMemo(() => mastheadTabs.filter((tab) => tab.dock && !tab.alpha), [mastheadTabs]);
@@ -789,9 +812,13 @@ function WebappRoot({
         return;
       }
       pendingViewRef.current = null;
+      if (activeWorkflowEntry(view, workflowEntry)) {
+        selectViewWithTransition(() => actions.onSelectView(view, { leaveEntryPage: true }));
+        return;
+      }
       selectViewWithTransition(() => actions.onSelectView(view));
     },
-    [actions, cancelFileRouting, notFound, resolvedAssetBaseUrl],
+    [actions, cancelFileRouting, notFound, resolvedAssetBaseUrl, workflowEntry],
   );
 
   // URL-session sources land in the matching workflow's drop pipeline exactly
@@ -1180,6 +1207,7 @@ function WebappRoot({
         className={`rw-app${pageDragging ? " rw-page-dragging" : ""}${dropRouting ? " rw-drop-routing" : ""}`}
         id="column"
       >
+        <div aria-hidden="true" className="status-bar-tint" />
         {/* The last resort for what the panels' own boundaries do not cover, such as the lazy dialogs. */}
         <LoadErrorBoundary area="app" fullPage onReload={reloadAfterLoadFailure}>
           <div className="app">
@@ -1187,6 +1215,8 @@ function WebappRoot({
               homeHref={resolvedAssetBaseUrl}
               channelBadge={CHANNEL_BADGE}
               confirmExternalNavigation={actions.onConfirmExternalNavigation}
+              currentEntry={activeWorkflowEntry(state.currentView, workflowEntry)}
+              entryLinks={mastheadEntryLinks}
               currentTab={notFound ? "" : state.currentView}
               docsSlug={docsSlug}
               githubHref={GITHUB_URL}
@@ -1227,7 +1257,7 @@ function WebappRoot({
             <UrlSessionBanner onRetry={urlSessionBoot.retry} state={urlSessionBoot.state} />
             <PausedGameBanner active={state.currentView !== "test"} onOpenTest={() => handleSelectTab("test")} />
             <ActivityWakeLock pageHasPendingChanges={pageHasPendingChanges} />
-            <SupportPrompt confirmExternalNavigation={actions.onConfirmExternalNavigation} />
+            <SupportPrompt />
             <main className={notFound ? "workbench is-not-found" : "workbench"} id="main-content" tabIndex={-1}>
               {notFound ? (
                 <NotFoundPage onSelectTab={handleSelectTab} />
@@ -1384,7 +1414,6 @@ function WebappRoot({
           {logOpen ? (
             <Suspense fallback={null}>
               <LogDialog
-                closeAsksToDiscard={closeAsksToDiscard}
                 dockTabs={dockTabs}
                 initialTab={logTab}
                 licensesHref={`${resolvedAssetBaseUrl}docs/notices`}
@@ -1401,7 +1430,6 @@ function WebappRoot({
                   handleSelectTab(id);
                 }}
                 onRestoreDefaults={actions.onRestoreDefaults}
-                onSlideOutDone={finishSlideOut}
                 onSaveSettings={saveSettings}
                 onTabChange={handleDialogTabChange}
                 open={logOpen}
@@ -1413,7 +1441,6 @@ function WebappRoot({
                 offlineCopyEnabled={state.settings.offlineCopyEnabled}
                 onOfflineCopyEnabledChange={actions.onOfflineCopyEnabledChange}
                 settingsFocusHint={settingsFocusHint}
-                slideOut={slidingOut}
                 emulatorSaveImport={saveImport}
                 onEmulatorSaveImportStarted={clearSaveImport}
                 settingsPanel={
@@ -1435,11 +1462,12 @@ function WebappRoot({
               />
             </Suspense>
           ) : null}
-          <SupportDialogHost confirmExternalNavigation={actions.onConfirmExternalNavigation} />
+          <SupportDialogHost />
           {dropRoute ? (
             <Suspense fallback={null}>
               <DropRouteDialog
                 key={dropRoute.id}
+                iconFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.icon}
                 labelFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.label ?? view}
                 onCancel={() => {
                   setDropRoute(null);

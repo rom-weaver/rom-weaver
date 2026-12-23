@@ -227,6 +227,7 @@ mod nod_shared;
 pub(crate) use nod_shared::NodHandlerCore;
 #[cfg(test)]
 pub(crate) use nod_shared::write_disc_header_details;
+pub use nod_shared::write_raw_disc_header_details;
 
 #[path = "handlers/gc_ciso.rs"]
 mod gc_ciso;

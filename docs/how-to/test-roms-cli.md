@@ -1,6 +1,8 @@
 # Test a ROM from the CLI
 
-Use the native CLI to start a ROM for a fixed frame count and capture the final frame. This is a smoke test. It proves that the ROM starts in the packaged emulator core. It does not test controller input, later gameplay, or game completion.
+Use the native CLI to start a ROM for a fixed frame count and capture the final frame. This is a smoke test.
+
+It proves that the ROM starts in the packaged emulator core. It does not test controller input, later gameplay, or game completion.
 
 Native testing supports Linux x86-64 with GNU libc 2.39 or later, macOS on Intel and Apple Silicon, and Windows x64. The packaged runtime uses headless RetroArch and libretro cores. The RetroArch frontend is built without networking.
 

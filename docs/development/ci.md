@@ -12,6 +12,8 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
   - [Performance budgets](#performance-budgets)
   - [Tag runs](#tag-runs)
   - [Deploy channels](#deploy-channels)
+    - [Markdown for page URLs](#markdown-for-page-urls)
+    - [Edge caching](#edge-caching)
 - [Shared building blocks](#shared-building-blocks)
   - [`.github/actions/setup-build-env`](#githubactionssetup-build-env)
   - [`.github/actions/wasm-cache`](#githubactionswasm-cache)
@@ -27,6 +29,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
   - [`scripts/ci/resolve-wasm-run.mjs`](#scriptsciresolve-wasm-runmjs)
   - [`scripts/ci/resolve-tag-release-pull.mjs`](#scriptsciresolve-tag-release-pullmjs)
   - [`scripts/ci/fetch-verified-wasm.mjs`](#scriptscifetch-verified-wasmmjs)
+  - [`scripts/ci/reuse-main-wasm.mjs`](#scriptscireuse-main-wasmmjs)
   - [`scripts/ci/wasm-manifest.mjs`](#scriptsciwasm-manifestmjs)
   - [`scripts/ci/rerun-infra-failures.mjs`](#scriptscirerun-infra-failuresmjs)
   - [`scripts/ci/nightly-alert.mjs`](#scriptscinightly-alertmjs)
@@ -57,6 +60,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 | --- | --- | --- | --- |
 | `ci.yml` | PR, push to `main`, `v*` tags, nightly 05:41 UTC, manual | **Yes** | Build, lint, test, deploy the webapp; nightly and the release PR also run fast quality signals and the full native matrix |
 | `pull-request.yml` | PR (open/reopen/sync/edit), PR comment | **Yes** | The required `CLA Signed` and `PR Title Lint` checks |
+| `release-notes-status.yml` | PR (open/reopen/sync/base change), push to `main`, a Dependabot CI run finishing, schedule | **Yes** | The required `Release Notes Current` status: fails an open release pull request whose notes miss a change on `main` |
 | `merge-conflicts.yml` | PR (open/reopen/sync/base change), branch push | No | Posts the `Merge Conflict Check` commit status for open pull requests |
 | `dependabot-auto-merge.yml` | Dependabot PR open/reopen/sync | No | Arm native squash auto-merge for patch and minor updates after required checks pass |
 | `codeql.yml` | nightly (04:23 UTC), manual | No | Static analysis into the Security tab |
@@ -65,7 +69,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 | `quality-deep.yml` | weekly Saturday 08:00 UTC (3am EST), manual | No | Full mutation sweep, long fuzzing, sanitizers, Miri, Kani, property checks, and browser lifecycle/resource checks |
 | `e2e-nightly.yml` | manual | No | Exhaustive browser E2E, service-worker checks, and published-install smoke tests |
 | `cache-cleanup.yml` | completed main-push CI, daily 03:17 UTC fallback, manual | No | Remove closed-PR and superseded Actions caches |
-| `rerun-infra-failures.yml` | failed first attempt of `ci.yml` or `parity.yml` | No | Rerun the failed jobs once when a job never got a runner or lost it |
+| `rerun-infra-failures.yml` | failed attempt 1, 2, or 3 of `ci.yml` or `parity.yml` | No | Rerun the failed jobs, at most three times, when a job never got a runner or lost it |
 | `cloudflare-preview-cleanup.yml` | every 6 h, manual | No | Reap stale Cloudflare Pages preview deployments |
 | `release.yml` | manual, release PR merge | n/a | Release Please, then the publish fan-out |
 | `emulator-runtime.yml` | called by `ci.yml` and `release.yml` | **Yes** | Build and smoke-test the optional Linux, macOS, and Windows ROM runtimes |
@@ -114,7 +118,7 @@ The dispatch takes a `highlights` input: the release notes a person wrote, one p
 
 Release Please rewrites the branch and the body on every dispatch, so the script also keeps the highlights in a marked comment on the pull request. It restores them when a later dispatch leaves the input blank. The webapp's What's new page reads the same file: it shows each release's `Highlights` and any breaking changes, and keeps every other group under a collapsed `All changes` block with its own `Compare` link. The update banner leads with the first highlight of the newest release it announces, both while a newer deploy waits for a reload and on a returning visitor's first load of a newer release; What's new then marks the releases that visitor missed as new.
 
-> **`main` is protected by the active `main protection` ruleset.** Pull requests must use squash merge and pass `CI gate`, `PR Title Lint`, and `CLA Signed`.
+> **`main` is protected by the active `main protection` ruleset.** Pull requests must use squash merge and pass `CI gate`, `PR Title Lint`, `CLA Signed`, and `Release Notes Current`.
 >
 > The ruleset has no bypass actors, so a status that is never reported blocks the merge outright. That is why the required CI name belongs to the one gate job that always runs, never to a job that path classification can skip or drop from a matrix. It is also why `CLA Signed` comes from a workflow that can be rerun rather than an app that cannot.
 
@@ -131,11 +135,10 @@ changes ── changed paths -> rust / rust_lint / webapp / webapp_browser / web
              ├── rust-windows ──┤   (macOS and Windows on full native runs)
              └── cli-platforms ─┘   (9 release targets nightly; 1 on PRs and main pushes)
 
-         ┌── webapp-static ───────┐
-         │   (+ lint, unit tests) │
-         ├── webapp-lighthouse ───┤ (skipped on PRs that cannot change the bundle)
+changes ──── webapp-static ───── gate (lint, unit tests; does not wait for wasm)
+
+         ┌── webapp-lighthouse ───┐ (audit, then the WASM browser suite; each half has its own flag)
          ├── webapp-browser ──────┼── gate
-         ├── webapp-wasm-browser ─┤ (runtime inputs only)
          ├── webapp-e2e ──────────┤
          ├── webapp-webkit-e2e ───┘ (2 legs; browser + WebKit skip guide-only PRs, WebKit runs on PRs only for WebKit paths and on the nightly, never on main pushes)
 wasm ────┤ (module + production bundle + chunk guard)
@@ -174,7 +177,7 @@ changes ─────┼── docker (0-4 legs) ───┼── gate
 | `emulator-runtime-attest` | Attests the release pull request's emulator runtimes so `release.yml` can verify and reuse them | not required; `CI gate` waits for it |
 | `quality-fast`, `quality-reference` | Nightly architecture, verification, and pinned-reference checks | `CI gate` (nightly and release PR) |
 | `quality-analysis` | Mutation and fuzz signals on nightly and manual runs | not required (advisory) |
-| `webapp-static`, `webapp-lighthouse`, `webapp-browser`, `webapp-wasm-browser`, `webapp-e2e`, `webapp-webkit-e2e` | Webapp lint, unit, browser, and E2E suites and the Lighthouse audit, on the prebuilt module | `CI gate` |
+| `webapp-static`, `webapp-lighthouse`, `webapp-browser`, `webapp-e2e`, `webapp-webkit-e2e` | Webapp lint, unit, browser, and E2E suites and the Lighthouse audit; all but `webapp-static` use the prebuilt module | `CI gate` |
 | `wait-webapp-bundle` | On a tag push, waits for `main`'s `save-webapp-bundle` so deploy legs can reuse its tested bundle | not required |
 | `deploy` | Cloudflare Pages deployments | not required |
 | `gate` | Asserts every gating job against its selection flag; reports `CI gate` | branch protection |
@@ -249,11 +252,11 @@ changes ─────┼── docker (0-4 legs) ───┼── gate
   - the inputs its check reads (the browser core lock, the sample assets, and the Nintendo DS fixture);
   - full runs, including every push to `main`.
 
-  Other Rust changes skip it, except on the nightly. Its matrix uses Ubuntu 24.04, macOS Apple Silicon, and Windows x64 runners. A pull request that reuses the published runtime (see Runtime reuse) leaves out both darwin legs, because macOS runners are the scarcest; `main` still runs `darwin-arm64`, the nightly and the release pull request run both, and a pull request or push that changes the runtime builds and tests all four. A `main` push that reuses the runtime leaves out `darwin-x64`, its slowest leg. An Apple Silicon CLI regression therefore shows up on the push to `main`, and one that only breaks under Rosetta shows up in the next nightly. The `darwin-x64` leg runs build probes and tests on Apple Silicon under Rosetta, cross-compiles C and C++ with native arm64 `clang -arch x86_64`, and cross-builds an x86_64 CLI. Each runner builds a no-default-features CLI, installs a runtime archive, and runs the ROM screenshot checks. The check also requires every runtime binary to match the CLI's architecture. Windows builds the CLI with MSVC. The required `CI gate` fails when this selected job fails or skips.
+  Other Rust changes skip it, except on the nightly. Its matrix uses Ubuntu 24.04, macOS Apple Silicon, and Windows x64 runners. A pull request or `main` push that reuses the published runtime (see Runtime reuse) skips both darwin legs. macOS runners are the scarcest. The nightly and the release pull request run both. A pull request or push that changes the runtime builds and tests all four. A macOS-only CLI regression therefore shows up in the next nightly. The `darwin-x64` leg runs build probes and tests on Apple Silicon under Rosetta, cross-compiles C and C++ with native arm64 `clang -arch x86_64`, and cross-builds an x86_64 CLI. Each runner builds a no-default-features CLI, installs a runtime archive, and runs the ROM screenshot checks. The check also requires every runtime binary to match the CLI's architecture. Windows builds the CLI with MSVC. The required `CI gate` fails when this selected job fails or skips.
 
-  **Runtime reuse.** The runtime key is a hash of `scripts/emulator-runtime/` and the regions of `emulator-runtime.yml` between `# runtime-key: begin` and `# runtime-key: end`: the build legs (planned in the `Runtime key` job) and the steps that install tools for and build the runtime. Steps that build or test the CLI sit outside them, so changing those steps tests against the published runtime instead of rebuilding all four. Raise `runtime-key revision` to force a new runtime release. The nightly and the release pull request (`full_native` runs) always build from source, so toolchain drift shows up before a release does. When a prerelease tagged `emulator-runtime-ci-<key>` holds every platform's runtime, checksum, and source archive, each runner downloads its platform's files instead of building them. Otherwise each runner builds pinned RetroArch and all 21 cores. Windows uses MSYS2 UCRT64. Each uploads the runtime, checksum, and source archive for seven days; other open pull requests skip the upload because nothing publishes from them (the release fan-out arrives on a closed-merged pull-request event and still uploads). The release pull request uploads for 14 days, with a `build.json` naming the commit it built, so [the release can reuse them](#the-release-reuses-the-release-pull-requests-emulator-runtimes). `release.yml` passes `reuse: false`, so a release that cannot reuse them builds from source. The CLI build and test steps restore the cargo cache on every platform (the Windows leg caches like `rust-windows`; the other legs save only from `main` through `setup-build-env`), so a reused runtime still pays for the changed crates, not the whole dependency graph again. The non-Windows legs pass their platform as `cargo-cache-key`: both darwin legs run on the same `macos-15` image under one job name, and with one shared key each restored the other's target directory and rebuilt its dependencies. The Windows leg's key starts with a generation (`vsdevcmd-2`). rust-cache never replaces a generation whose key matched on restore, so raise it when that leg's build environment changes; the generation saved before the build ran under VsDevCmd kept every Windows run rebuilding for about 14 minutes.
+  **Runtime reuse.** The runtime key is a hash of `scripts/emulator-runtime/` and the regions of `emulator-runtime.yml` between `# runtime-key: begin` and `# runtime-key: end`: the build legs (planned in the `Runtime key` job) and the steps that install tools for and build the runtime. Steps that build or test the CLI sit outside them, so changing those steps tests against the published runtime instead of rebuilding all four. Raise `runtime-key revision` to force a new runtime release. The nightly and manual runs always build from source, so toolchain drift shows up there. The release pull request reuses a runtime only when its prerelease is immutable and `main` signed its manifest. The release ships those files, so any other runtime is rebuilt from source. When a prerelease tagged `emulator-runtime-ci-<key>` holds every platform's runtime, checksum, and source archive, each runner downloads its platform's files instead of building them. Otherwise each runner builds pinned RetroArch and all 21 cores. Windows uses MSYS2 UCRT64. Each uploads the runtime, checksum, and source archive for seven days; other open pull requests skip the upload because nothing publishes from them (the release fan-out arrives on a closed-merged pull-request event and still uploads). The release pull request uploads for 14 days, whether it built or reused the runtime, with a `build.json` naming the commit it tested, so [the release can reuse them](#the-release-reuses-the-release-pull-requests-emulator-runtimes). `release.yml` passes `reuse: false`, so a release that cannot reuse them builds from source. The CLI build and test steps restore the cargo cache on every platform (the Windows leg caches like `rust-windows`; the other legs save only from `main` through `setup-build-env`), so a reused runtime still pays for the changed crates, not the whole dependency graph again. The non-Windows legs pass their platform as `cargo-cache-key`: both darwin legs run on the same `macos-15` image under one job name, and with one shared key each restored the other's target directory and rebuilt its dependencies. The Windows leg's key starts with a generation (`vsdevcmd-2`). rust-cache never replaces a generation whose key matched on restore, so raise it when that leg's build environment changes; the generation saved before the build ran under VsDevCmd kept every Windows run rebuilding for about 14 minutes.
 
-  After a `main` push that had to build, `emulator-runtime-publish` creates that prerelease from the uploads. Only `main` publishes, so a pull request never tests against a runtime that another pull request built. Releases are immutable, so each new key leaves a permanent prerelease of about 2.7 GiB.
+  After a `main` push that had to build, `emulator-runtime-publish` creates that prerelease from the uploads. It also signs and publishes `emulator-runtime-manifest.json`, which names the runtime key, the commit, and each file's digest. `scripts/ci/published-runtime-manifest.mjs` checks it on the release pull request, so a prerelease that someone else created under the same tag is never shipped. Jobs that sign or ship runtimes select them by upload id, because any job in a run can replace an artifact by name. `.github/actions/select-emulator-runtimes` selects a run's own uploads. For a reused release pull request run, `scripts/ci/resolve-emulator-runtime-run.mjs` finds the ids. Only `main` publishes, so a pull request never tests against a runtime that another pull request built. Releases are immutable, so each new key leaves a permanent prerelease of about 2.7 GiB.
 - **`cli-linux-arm64`** runs the release CLI verification against the `linux-arm64-musl` binary that `cli-platforms` cross-builds, on a native `ubuntu-24.04-arm` runner. It runs only in the `full_native` tier.
 - There is **no separate `wasm-check` job**. It ran `cargo check -p rom-weaver-containers --lib` against `wasm32-wasip1-threads`, which `wasm` already compiles as a strict subset (the app build pulls `containers` in with default features), and whose cache key covers every input that could break it - so a cache hit means nothing checkable changed. The check remains part of the broad local `mise run ci` gate.
 - **`rust-macos`** runs the Rust test suite on `macos-15` (arm64) in the `full_native` tier only: the nightly schedule, manual dispatches, and release pull requests - the platform the release fan-out ships CLI binaries for, but that nothing previously tested. The fan-out builds the shipped `darwin-arm64` binary on a newer image than this leg tests on (`.github/cli-platforms.json`); what keeps the shipped minimum below both is `MACOSX_DEPLOYMENT_TARGET`, not the runner version - see [macOS support floor](#macos-support-floor). It uses the same mise/setup-build-env path as the Linux jobs. fmt, clippy, typegen, and the policy checks are platform-independent and already gate in `rust-lint`.
@@ -267,16 +270,16 @@ changes ─────┼── docker (0-4 legs) ───┼── gate
 
   It replaced three aggregates (`Rust`, `Webapp`, `Plumbing`) that each waited for a runner of their own; `Plumbing` waited up to 49 minutes for 9 seconds of work. `scripts/ci/ci-gate.test.mjs` checks that the gate needs every gating job and that each group shares its flag with its jobs' `if:` conditions.
 - **Advisory scans** run inside `repo-lint` when the `security` flag is set (dependency-manifest changes), so `repo-lint` runs for that flag as well as its own; each lint step checks `repo_lint` and each scan checks `security`. They execute `cargo deny advisories` and `npm audit`. **Deliberately non-gating** - an advisory can be published against a transitive dependency without any commit of ours, and letting that turn every open pull request red blocks unrelated work. Findings surface as warnings via `scripts/warn-only.mjs`; the steps stay green. They used to be a job of their own (`security`), which took under a minute and never set how long a run took, so sharing the lint runner saves a job without lengthening CI.
-- **`webapp-static`**, **`webapp-lighthouse`**, **`webapp-browser`**, **`webapp-wasm-browser`**, **`webapp-e2e`**, and **`webapp-webkit-e2e`** consume the prebuilt module and compile no Rust. The browser and E2E suites run in parallel after the `wasm` build.
-  - `webapp-static` runs the shared generators once (accents and compiled locales), then the root script tests, webapp script tests, unit tests, and the channel icon determinism check concurrently with buffered per-command output (`test:static`), then lint. It starts from the `webapp-generated-assets` artifact (`dist/generated-assets`) that `wasm` uploads after its build, because the unit tests and the Vite config read the files from disk. `icons:channels` writes no icons while the artifact's render stamp (inputs, browser version) matches this runner, and renders them again otherwise, so the check never compares renders from two different browser builds. `icons:channels:check` still re-renders every icon in memory and diffs it against the files on disk, so a stale or tampered asset fails the job. The same script is the local form: from a clean checkout it renders the icons first, then runs the same steps. The job installs no Playwright, and it downloads the `identify-data` artifact because Vite reads the identify index while loading the config for lint.
-  - `webapp-lighthouse` runs Lighthouse against the exact bundle from `wasm`, on a runner of its own: the audit is timing-sensitive (total blocking time already sits near its warning threshold), so it cannot share a runner with the CPU-bound unit tests, and the two used to run back to back (~150 s of tests, then ~130 s of audit). On a pull request the job runs only when the `lighthouse` flag is set: any change that can alter the audited bundle (webapp sources outside its tests, WASM compiler inputs, `scripts/wasm/`, non-leaf root scripts, `design/`, manifests and lockfiles) or any fail-open CI change. Guide Markdown and test-only pull requests skip the audit; other events run it when the change selects the webapp, and release tags never do. It installs no Playwright, and it downloads the `identify-data` artifact the `changes` job prepared, because the Lighthouse runner otherwise rebuilds the identify packs from source for about seven minutes.
+- **`webapp-static`**, **`webapp-lighthouse`**, **`webapp-browser`**, **`webapp-e2e`**, and **`webapp-webkit-e2e`** compile no Rust. All but `webapp-static` consume the prebuilt module, and the browser and E2E suites run in parallel after the `wasm` build. `webapp-static` reads no module, so it starts as soon as `changes` ends.
+  - `webapp-static` runs the shared generators once (accents and compiled locales), then the root script tests, webapp script tests, unit tests, and the channel icon determinism check concurrently with buffered per-command output (`test:static`), then lint. It generates the attribution files (`notices.md`, `NOTICE`) itself, because the docs pages and knip read them. `icons:channels` renders the channel icons first, because the unit tests and the Vite config read the files from disk. `icons:channels:check` then renders every icon again in memory and diffs it against the files on disk. The same script is the local form. The job installs no Playwright, and it downloads the `identify-data` artifact because Vite reads the identify index while loading the config for lint.
+  - `webapp-lighthouse` runs Lighthouse against the exact bundle from `wasm`, on a runner of its own: the audit is timing-sensitive (total blocking time already sits near its warning threshold), so it cannot share a runner with the CPU-bound unit tests, and the two used to run back to back (~150 s of tests, then ~130 s of audit). On a pull request the audit runs only when the `lighthouse` flag is set: any change that can alter the audited bundle (webapp sources outside its tests, WASM compiler inputs, `scripts/wasm/`, non-leaf root scripts, `design/`, manifests and lockfiles) or any fail-open CI change. Guide Markdown and test-only pull requests skip the audit; other events run it when the change selects the webapp, and release tags never do. It installs no Playwright, and it downloads the `identify-data` artifact the `changes` job prepared, because the Lighthouse runner otherwise rebuilds the identify packs from source for about seven minutes.
   - `webapp-browser` starts the browser suite directly, using Chrome from the Ubuntu runner image, and restores the pinned EmulatorJS files from the Actions cache for the Verify boot test. It runs as a three-leg matrix (`BROWSER_TEST_SHARD=<i>/3`). Every leg computes the same duration-balanced split and runs one third of the test files. `fail-fast: false` lets every leg report.
 
     The split is greedy by recorded seconds from `packages/rom-weaver-webapp/scripts/browser-test-durations.json`. A file without a recorded duration uses its size at the recorded seconds-per-byte. The gate reads `needs.webapp-browser.result`, the worst leg's result, so it fails when any leg fails.
 
     The suite is CPU-bound: on one 4-core runner the file pool kept all four slots busy for 470-800 seconds, depending on runner speed. A failed file is retried alone and serially: first only its failed tests (`-t`), then the whole file if that narrowed run also fails or no failed test is named, as after a browser crash.
   - The shared patcher test hooks (`installPatcherTestHooks`) do not warm up the wasm runner before each test. The runner pool creates a worker on first use, so tests that never run a command skip the worker and wasm instance. `afterEach` still resets the runner and empties OPFS, and it returns as soon as OPFS is verified empty instead of sleeping.
-  - `webapp-wasm-browser` is the direct WASM/browser contract, selected only for conservative runtime inputs.
+  - The direct WASM/browser contract (`test:browser:wasm`) is the last step of `webapp-lighthouse`, selected by the `wasm_runtime` flag for conservative runtime inputs only. It shares that runner because both need the same setup and module, and it runs after the audit, so it never competes with it for CPU. The job starts when either flag is set. It reports each half's outcome as an output, and the gate checks each one against its own flag.
   - `webapp-e2e` runs the accessibility audit, the docs page audit, the link audit, and the raw and archive journeys. It also runs the Chromium stress smoke and the channel-icon check.
   - `webapp-webkit-e2e` runs on macOS, without the link audit or Chromium stress smoke, as a two-leg matrix (`fail-fast: false`, so both legs report) that together run every phase of an unsharded WebKit run once. The `a11y-app` leg (`--a11y-app`) runs the accessible navigation, accessibility, and hydration audits. The `docs-journeys` leg (`--docs-journeys`) runs the docs page audit, then the raw and archive journeys. One serial run took about 400 seconds, because WebKit starts the docs audit only after the accessibility and hydration audits end. Before the docs audit stopped scanning each guide with axe, the legs took about 180 and 225 seconds of audit time; on Chromium the docs audit alone fell from about 53 to 14 seconds. The gate needs no change: `needs.webapp-webkit-e2e.result` is the worst leg's. `packages/rom-weaver-webapp/scripts/run-webapp-e2e.test.mjs` checks that the two legs partition the WebKit phases and pins what each shard selects, and `scripts/ci/ci-gate.test.mjs` checks that each leg passes its shard to the script. Each leg holds one macOS runner, and the free plan allows 5 macOS jobs at once: an ordinary run now holds 2 and a full native run 3, so overlapping runs can queue for macOS sooner than before.
 
@@ -324,7 +327,7 @@ The Chromium webapp E2E pass reuses its live axe-core crawl to collect CSS cover
 
 The budget is a regression ceiling, not a claim that unobserved rules are dead: progress, result, error, pointer-drag, update, and other conditional states can legitimately remain outside that crawl. Duplicate declarations are covered by Biome's recommended CSS rules, and duplicate selectors are enabled explicitly.
 
-Lighthouse always audits the local build through `scripts/dev-server.mjs preview`, using Lighthouse's default mobile emulation. The audit is the same on every run of `webapp-lighthouse`, fork pull requests included; the `lighthouse` flag decides whether a pull request runs the job at all. A Lighthouse run that fails with `NO_NAVSTART` gets up to three attempts, each in a fresh browser; other runtime errors and threshold failures are never retried.
+Lighthouse always audits the local build through `scripts/dev-server.mjs preview`, using Lighthouse's default mobile emulation. The audit is the same on every run of `webapp-lighthouse`, fork pull requests included; the `lighthouse` flag decides whether a pull request runs the audit. A Lighthouse run that fails with `NO_NAVSTART` gets up to three attempts, each in a fresh browser; other runtime errors and threshold failures are never retried.
 
 The server speaks HTTP/2, serves the q11 sidecars, applies the built `dist/_headers`, and holds each asset in memory after the first read, which is what makes it a fair stand-in for the edge. One difference remains: the edge compresses JS and CSS per request at a lower quality, so those transfers are smaller here. Measured against the hosted Cloudflare bundle it scores slightly *better*, because HTTP/1.1's ~6-connection cap was the only thing that had made a local audit look slow.
 
@@ -382,7 +385,7 @@ Every webapp build still stages quality-11 Brotli sidecars for the Docker image 
 - It stages the prebuilt `.wasm.br` sidecar next to the hashed wasm asset, or generates it when only a development WASM artifact is available.
 - It compresses every other immutable `/assets/*` file to a q11 sibling, kept only when it saves at least 2%. The mutable identify index and already-compressed formats such as woff2/png stay static.
 
-The build also writes `_routes.json`, which lists the only URLs that invoke a Pages Function: the app wasm, the negotiated pages, `/mcp`, and the discovery documents. No other `/assets/*` URL may be listed; the build verifier rejects one.
+The build also writes `_routes.json`, which lists the only URLs that invoke a Pages Function: the app wasm, `/mcp`, and the discovery documents. The build verifier rejects any other `/assets/*` URL and any page. Pages serves each page from its `.html` file, and the build adds a `_redirects` line that sends the page's trailing-slash URL to it.
 
 Docker images and local production previews serve the build's Brotli sidecars; Cloudflare deployments serve only the wasm's. The preview server's JS and CSS transfer sizes are therefore smaller than the edge's. The build also includes raw identify packs and cheat shards for clients without Brotli. Only Cloudflare reads the bundle's `_routes.json`.
 
@@ -390,11 +393,48 @@ Production bundles carry external source maps (`build.sourcemap`), so a stack tr
 
 Quality 11 on the wasm costs ~15s, which every build would otherwise repay for an unchanged asset, so `scripts/wasm/brotli-compress.mjs` keys its output by input digest and brotli parameters under `node_modules/.cache/rom-weaver-brotli` and verifies a hit by decompressing it before reuse. Entries unused for 14 days are pruned; the build's sidecar pass compresses assets on the libuv thread pool with bounded concurrency and writes results in sorted order, so output bytes do not depend on completion order; `ROM_WEAVER_BROTLI_CACHE=0` disables the cache.
 
-Cost model: the routes in `_routes.json` invoke a Pages Function, everything else stays on the unmetered static path, and repeat visits are covered by the immutable browser/service-worker cache. To keep invocations from scaling with traffic, the nightly deploy runs "Ensure zone cache rules for assets and negotiated pages" in `ci.yml`. It idempotently installs TTL Cache Rules on the prod, beta, and nightly domains. Rules for `/assets/*` and negotiated pages respect the origin TTL. A third rule caches the offline copy's `X-Rom-Weaver-Precache` directory fetches for one hour. Together they make the Functions run roughly once per URL per PoP, not per request. Clients without Brotli are the exception for the wasm: Pages sends their raw copy without `Vary`, so the function marks it `Cloudflare-CDN-Cache-Control: no-store` and runs for each of their requests that the edge cannot answer from a cached Brotli copy. After a custom-domain deploy, "Purge negotiated page cache after custom-domain deployment" clears cached negotiated pages so visitors see the update immediately. `/assets/*` needs no purge: every URL there is immutable, and each identify pack URL carries its own `sha256` query, so a rebuilt pack is a different URL.
+Cost model: the routes in `_routes.json` invoke a Pages Function, everything else stays on the unmetered static path, and repeat visits are covered by the immutable browser/service-worker cache. The Cloudflare Free plan allows 100,000 Function requests a day across the account.
+
+The offline copy does not fetch its pages by their own URLs, which would add over 100 requests to every install and every update. The build writes the pages to one static `assets/offline-pages-<hash>.json`, and the service worker unpacks it. The root page and `404.html` still come from their own URLs. Service workers from releases before the pack still fetch each page with the `X-Rom-Weaver-Precache` header.
+
+#### Markdown for page URLs
+
+A client that prefers Markdown gets a page's `.md` copy at the page URL. Two zone URL Rewrite Rules do this. They are maintained by hand under **Rules** in the Cloudflare dashboard, because the deploy token has no permission for them. Without them, those clients get HTML.
+
+Both rules match a request when `text/markdown` comes first in `Accept`, or when `Accept` names it without `text/html`. The Free plan has no regular expressions, so quality values are ignored.
+
+| Rule | Also requires | Rewrites the path to |
+| --- | --- | --- |
+| Pages | the path condition below | `concat(http.request.uri.path, ".md")` |
+| Homepage | the path is `/` | `/index.md` |
+
+The path condition covers only pages that have a `.md` copy, because any other rewritten path returns 404. Add a new tool page here and in the dashboard; until then it serves HTML. `scripts/markdown-rewrite-rule.test.mjs` in the webapp checks this list.
+
+```text
+((starts_with(http.request.uri.path, "/docs/") and not http.request.uri.path contains "." and not ends_with(http.request.uri.path, "/")) or http.request.uri.path in {"/docs" "/weave-rom-patches" "/create-rom-patch" "/file-checksum" "/compress-files" "/convert-files" "/extract-files" "/identify-rom" "/apply-rom-patches" "/trim-rom" "/ppf-undo" "/create-m3u-playlist" "/rom-save-editor" "/rom-emulator" "/apply-cheats" "/create-rom-cheat-patch"})
+```
+
+The `Accept` condition is:
+
+```text
+(any(starts_with(http.request.headers["accept"][*], "text/markdown")) or (any(http.request.headers["accept"][*] contains "text/markdown") and not any(http.request.headers["accept"][*] contains "text/html")))
+```
+
+Production `.md` files carry `X-Robots-Tag: noindex`, so Markdown served at a page URL carries it too. The HTML response does not. `pages.dev` previews have no zone rules and always serve HTML at page URLs.
+
+#### Edge caching
+
+To answer more requests from the edge, the nightly deploy runs "Ensure zone cache rules for assets and negotiated pages" in `ci.yml`. It idempotently installs TTL Cache Rules on the prod, beta, and nightly domains. Rules for `/assets/*` and pages respect the origin TTL, and pages send `no-cache`. A third rule caches `X-Rom-Weaver-Precache` directory fetches for one hour. Most of those URLs redirect, and redirects are not cached. Only the `/assets/*` rule saves Function requests, because pages run no Function. Clients without Brotli are the exception for the wasm: Pages sends their raw copy without `Vary`, so the function marks it `Cloudflare-CDN-Cache-Control: no-store` and runs for each of their requests that the edge cannot answer from a cached Brotli copy. After a custom-domain deploy, "Purge negotiated page cache after custom-domain deployment" clears cached negotiated pages so visitors see the update immediately. `/assets/*` needs no purge: every URL there is immutable, and each identify pack URL carries its own `sha256` query, so a rebuilt pack is a different URL.
 
 A fourth rule caches the MCP discovery documents for their one-hour `max-age`. Those are `/.well-known/ard.json`, `/.well-known/ai-catalog.json`, `/.well-known/mcp/server-card.json`, and `/mcp/server-card`. Deploys do not purge them. After a release, the server card `version` can lag by up to an hour.
 
 The ruleset read retries HTTP 5xx responses up to three attempts, waiting one then two seconds, with a 30-second timeout per read. Permanent errors and writes are not retried. Both steps skip with a notice until setup is complete. Add `CLOUDFLARE_ZONE_ID` (the `rom-weaver.com` zone) as a repository secret, and grant `CLOUDFLARE_API_TOKEN` `Zone -> Cache Rules -> Edit` and `Zone -> Cache Purge -> Purge`.
+
+Production deploys also notify [IndexNow](https://www.indexnow.org/) engines such as Bing, but not Google. `scripts/ci/indexnow.mjs` saves the live sitemap before the deploy. After the purge, it submits each added, removed, or re-dated page.
+
+The key in `src/assets/app/root/indexnow-key.txt` is public. The site serves it at `/<key>.txt` to prove ownership.
+
+The script retries a late key file or a busy endpoint twice. A submission that still fails is not sent again. Its step fails, and the deploy continues.
 
 `pages.dev` previews sit outside the zone, so preview traffic stays per-request - fine, it is internal. A `caches.default` lookup inside a function would not reduce the bill (the invocation is counted whether or not it hits cache). Function usage and over-limit behavior depend on the account plan and fail-open setting; see [Cloudflare Pages Functions pricing](https://developers.cloudflare.com/pages/functions/pricing/) for current limits and charges.
 
@@ -413,7 +453,7 @@ Legs are independent Pages projects with no shared state, so they upload in para
 
 When the `wasm` job built a bundle, each leg deploys it. E2E and Lighthouse tested it before the stamp. `deploy-webapp-pages` downloads `webapp-dist` and `webapp-stamp-templates`. It runs `npm run stamp-channel` for its channel, then checks the result with `verify-seo-build.mjs`.
 
-The bundle reads its channel from `<html data-channel data-channel-label>`. A stamp rewrites only channel-dependent files outside `dist/assets`, so the tested assets keep their bytes.
+The bundle reads its channel from `<html data-channel data-channel-label>`. A stamp rewrites only channel-dependent files. In `dist/assets` it replaces only the offline page pack, so the other tested assets keep their bytes.
 
 The `wasm` job builds no bundle on a tag or when no webapp input changed. The leg then restores the `webapp-bundle-` entry for its commit. If none exists, it restores the newest one, a bundle that passed `gate` on `main`.
 
@@ -501,8 +541,6 @@ Restores two reusable outputs: the Brotli cache in `node_modules/.cache/rom-weav
 
 Only the `wasm` job on `main` saves an entry, keyed by commit. Pull requests restore the newest `main` entry by prefix and never write one.
 
-The `wasm` job also uploads `dist/generated-assets` as the `webapp-generated-assets` artifact after a successful build, so `webapp-static` reuses the icon files instead of writing them again when their render stamp matches.
-
 A restored entry can skip work but cannot change output. A Brotli entry is used only after it decompresses to the asset's exact bytes. `generate-channel-icons.mjs` writes `render-stamp.json`: one digest of its inputs, browser, and zlib, plus each output's digest. The script skips rendering only when all of these match, and `--check` always renders.
 
 ### `.github/actions/fuzz-cache`
@@ -520,6 +558,8 @@ Only a run on `refs/heads/main` with `save: "true"` writes the cache. Pull reque
 Compiles the native CLI for one entry of the platform list and stages it into its npm platform package: toolchain, the per-platform cargo cache, the Linux build dependencies, `cross` for the musl targets, and - for Windows - the `vswhere` + `VsDevCmd.bat` dance that puts the right MSVC toolchain on `PATH` for the cross-arch legs.
 
 Non-cross Linux x86-64 legs also run `scripts/install-jwasm.sh` so the LZMA SDK's assembly decode loop is compiled in (see [vendor-code.md](vendor-code.md)); a missing assembler downgrades that binary to the portable C loop with a build warning, never a failure. The musl legs build through `cross`, whose container never runs that script, so they keep the C loop. Windows x86-64 needs no step - MSVC's own `ml64` is already on `PATH` from the `VsDevCmd.bat` call below. The `rust-host` job installs it too, so the Rust suite covers the assembled loop rather than only the arm64 one.
+
+The Windows legs link the Visual C++ runtime into the binary with `crt-static`, so the CLI starts on a Windows install without it. The build fails if the binary still imports a runtime DLL.
 
 The Windows legs also relocate `CARGO_HOME`/`RUSTUP_HOME` to `D:` and `TMP`/`TEMP` to `RUNNER_TEMP` before the toolchain and cache steps, for the same IOPS reason `rust-windows` does it. The `D:` half is skipped when the runner has no such drive; `windows-11-arm`'s disk layout is not documented.
 
@@ -553,7 +593,7 @@ A retry can leave two attestations for one subject when the first attempt signed
 
 The nine released CLI targets, and the single source for all four matrices that fan out over them - CI's build plus the fan-out's build, dry-run, and publish. They used to be four pasted copies, which let CI quietly stop covering a target the release still shipped.
 
-`scripts/ci/cli-platform-matrix.mjs` emits it as a one-line matrix (a matrix can only be fed by an upstream job's output) and documents every field, since JSON carries no comments. Note `runner` versus `native_runner`: the first is the host that *compiles* a target, the second the host that can *execute* the result. They differ for `linux-arm64-musl`, which cross-builds on x64, and for both Darwin targets, which build on the newest macOS image and are executed back on the oldest one still offered - see below.
+`scripts/ci/cli-platform-matrix.mjs` emits it as a one-line matrix (a matrix can only be fed by an upstream job's output) and documents every field, since JSON carries no comments. Note `runner` versus `native_runner`: the first is the host that *compiles* a target, the second the host that can *execute* the result. They differ for `linux-arm64-musl`, which cross-builds on x64, and for both Darwin targets. Those build on the newest macOS image and run on the oldest one still offered - see below. A release builds them only when it has [no verified CI binary to reuse](#the-release-reuses-the-release-pull-requests-cli-binaries).
 
 `pr` marks the one entry pull requests and pushes to `main` build: `linux-x64-gnu`. The script narrows to it only when `EVENT_NAME` is `pull_request` (and `HEAD_REF` is not the release branch) or `push`; every other caller - the nightly schedule, a manual dispatch, and the release fan-out's `plan` job, which passes no event at all - gets all nine.
 
@@ -610,15 +650,28 @@ The release job needs `actions: read` and `attestations: read` (and `contents` f
 
 The release pull request's `wasm` run restores no cache at all (`RELEASE_PR_WASM` in `ci.yml`; `restore` in `wasm-cache`, `cache-restore` in `setup-build-env`, which also turns off mise's tool cache). Anyone who can push to or retarget that pull request can write its cache scope, and a poisoned module, target, compiler, tool, or `node_modules` entry would otherwise be built into the module that run signs as the clean commit's. Equal trees only prove the sources; without caches they are also what the module was compiled from. Other jobs in that run still restore caches, and any job in a run can replace an artifact by name, so `wasm-attest` downloads `wasm-prod` by the artifact id the `wasm` job reports as an output, which no other job can change; a replaced artifact has a new id, so nothing is signed and the release builds from source. One input still comes from another job: the attribution files copy the libretro license text from the `identify-data` artifact, which the `changes` job restores from the cache.
 
+### `scripts/ci/reuse-main-wasm.mjs`
+
+The release pull request's `wasm` job runs this first, to save the compile (379 seconds for 0.29.0). Its tree never equals `main`'s, because it changes versions, the changelog, and screenshots. The module depends on none of those.
+
+The script lists the newest successful CI runs of `main`. It installs the first module that passes these checks:
+
+- The module's inputs are equal at both commits. `scripts/wasm/wasm-cache-basis.sh` prints them for a commit, and the [`wasm-cache`](#githubactionswasm-cache) key hashes the same output.
+- Every check in [`fetch-verified-wasm.mjs`](#scriptscifetch-verified-wasmmjs) passes, except the tree comparison that the inputs replace. Only `push` and `workflow_dispatch` runs of `main` qualify.
+
+It installs only the module files. The job generates the attribution files from its own checkout. When no run qualifies, the job compiles the module without caches.
+
+A reused module was built by `main`, which restores its own caches. Pull requests cannot write those caches.
+
 ### `scripts/ci/wasm-manifest.mjs`
 
 Writes and checks the `sha256sum`-style manifest that `wasm-attest` signs. The artifact holds roughly 500 files (mostly third-party license texts), so one signed manifest replaces a verification per file. File names are limited to plain relative paths and symlinks are refused. `wasm-attest` runs in its own job with `id-token`, `attestations`, and `artifact-metadata` write, so the `wasm` build job keeps its read-only token, and its `if` limits signing to push and manual runs of `main` and same-repository release-please pull requests that target `main`. Its head-ref prefix must match `scripts/ci/release-pr.mjs` like the other copies.
 
 ### `scripts/ci/rerun-infra-failures.mjs`
 
-Reruns a failed `ci.yml` or `parity.yml` run once when one of its jobs lost its runner, so a capacity shortage does not need a person to notice and rerun it. The job reads the check-run annotations of each failed job and matches them against a short allowlist: `was not acquired by Runner`, `lost communication with the server`, and `received a shutdown signal`. GitHub writes these when the runner itself is gone. A job whose steps fail normally never matches, but a step that exhausts the runner's memory can, so a rerun is no proof that the change was innocent. A match calls `rerun-failed-jobs` and lists the matching jobs in the job summary.
+Reruns a failed `ci.yml` or `parity.yml` run up to three times after a runner loss. No person has to notice a capacity shortage and rerun it. The job reads the check-run annotations of each failed job and matches them against a short allowlist: `was not acquired by Runner`, `lost communication with the server`, and `received a shutdown signal`. GitHub writes these when the runner itself is gone. A job whose steps fail normally never matches, but a step that exhausts the runner's memory can, so a rerun is no proof that the change was innocent. A match calls `rerun-failed-jobs` and lists the matching jobs in the job summary.
 
-The workflow runs only for the first attempt of a same-repository run that concluded `failure`, so a rerun that fails again stays failed and a fork cannot spend runner minutes. It also skips a run whose commit is no longer the head of its branch, because a rerun keeps its original ref and would cancel the newer commit's run in the same concurrency group. `rerun-failed-jobs` reruns every failed job in the run, including a job that failed for its own reasons next to the infrastructure failure. The second attempt decides. A run that ends `cancelled` is never rerun, whether a person cancelled it or its only job lost its runner, because the workflow filters on `failure`; `ci.yml` ends `failure` since its gate job fails.
+The workflow runs only for the first three attempts of a same-repository run that concluded `failure`. Each rerun needs a runner loss in the attempt before it. An attempt that fails only for its own reasons stays failed. A fork cannot spend runner minutes. It also skips a run whose commit is no longer the head of its branch, because a rerun keeps its original ref and would cancel the newer commit's run in the same concurrency group. `rerun-failed-jobs` reruns every failed job in the run, including a job that failed for its own reasons next to the infrastructure failure. The fourth attempt is final. A run that ends `cancelled` is never rerun, whether a person cancelled it or its only job lost its runner, because the workflow filters on `failure`; `ci.yml` ends `failure` since its gate job fails.
 
 A step that dies to a network timeout inside a job, such as `apt-get`, leaves no runner annotation. `scripts/ci/install-system-dependencies.mjs` retries those itself. A failed Release run is rerun by hand through [`release-retry.yml`](#the-workflows-at-a-glance).
 
@@ -687,19 +740,27 @@ In the release, the `release` job records `artifact_pr`: the merged release pull
 
 `build.json` is unsigned, so nothing else comes from the artifact: `scripts/prepare-npm-platform-package.mjs` stages the package from the release checkout around the verified binary, adding the license files, third-party notices, and the identify tree the leg builds itself, exactly as a built leg does. The leg then uploads the same `npm-platform-<package>` and container-binary artifacts as a built leg, so nothing downstream changes. The dry-run still executes the staged binary on each target's oldest supported OS.
 
+Verifying and staging never runs the binary, so `platform-reuse-darwin` packages the Darwin binaries on `ubuntu-24.04`. The checks live in `.github/actions/reuse-ci-binary`, which every non-Darwin leg of `platform-build` uses too. A Darwin leg reports `reused-<package>` only after it uploaded the staged package.
+
+`platform-build-macos-plan` (`scripts/ci/darwin-release-plan.mjs fallback`) lists every Darwin package without that output, whether the CI binary was missing, failed a check, or the reuse leg itself failed. `platform-build-macos` compiles those on the build runner (`macos-26`, `macos-26-intel`) and uploads the same artifact. Only that fallback requests a macOS build runner.
+
+`platform-dry-run` still runs every Darwin binary on macOS. It starts only when `platform-build` succeeded and every Darwin package came from the reuse leg (no fallback planned) or from a successful macOS build. A failed macOS build fails `npm-build`, so `publish-npm` does not run.
+
+The `platform` job in `npm-publish.yml` also publishes the Darwin packages from `ubuntu-24.04`. It restores the executable bit (`scripts/ci/npm-publish-package.mjs`), then packs, uploads, and attests. It runs nothing from the package.
+
 What the attestations now claim: the CI attestation says `ci.yml` built the binary on the release pull request's merge commit; the `platform` job's attestation of `rom-weaver-<package>.tar.gz` says `release.yml` packaged that archive from the release commit. For a reused binary the compile happened in the first, and the job summary of the `Build <package>` leg names the CI run and commit. The tree equality is what ties the two commits together, and the npm `--provenance` statement is unchanged (it describes the publish run). A built leg claims everything from `release.yml` as before.
 
 ### The release reuses the release pull request's emulator runtimes
 
-Building the four runtimes takes 17 to 38 minutes per platform, and the `darwin-x64` leg can wait over an hour for an Intel Mac runner. The release pull request's CI run already builds them from source and runs the integration check on each, so the release ships those instead when it can prove they are the same build. It follows the CLI binary reuse above:
+Building the four runtimes takes 17 to 38 minutes per platform, and the `darwin-x64` leg can wait over an hour for an Intel Mac runner. The release pull request's CI run already runs the integration check on each. It reuses [the runtime `main` published](#jobs) when that is complete, immutable, and signed, and otherwise builds one. The release ships those when it can prove that run signed them. It follows the CLI binary reuse above:
 
-- On the same release pull request condition as `cli-platforms`, `ci.yml` passes `release-pr` to `emulator-runtime.yml`. Each leg uploads `emulator-runtime-<platform>` for 14 days, with a `build.json` naming the merge commit it built. It also reports the upload's id. `emulator-runtime-attest` attests exactly those uploads, in a job that runs no build code (best effort; `CI gate` waits for it without checking it).
+- On the same release pull request condition as `cli-platforms`, `ci.yml` passes `release-pr` to `emulator-runtime.yml`. Each leg uploads `emulator-runtime-<platform>` for 14 days, with a `build.json` naming the merge commit it tested. It also reports the upload's id. `emulator-runtime-attest` attests exactly those uploads, in a job that runs no build code (best effort; `CI gate` waits for it without checking it).
 - In the release, `emulator-runtime-reuse` finds the run with the same lookup as the CLI (`scripts/ci/resolve-emulator-runtime-run.mjs`, which shares `findReleaseRun` in `scripts/ci/release-pr-run.mjs`) and downloads every platform's upload by id. It accepts them only when each holds exactly the runtime, its checksum, the source archive, and `build.json`; the runtime matches its checksum; the commit `build.json` names has the release commit's tree; and both archives pass `scripts/ci/verify-release-pr-build.mjs`, the check the CLI binaries use. It then outputs the artifact ids, `emulator-runtime` is skipped, and `publish-emulator-runtime` downloads those ids from the CI run.
 - Any failure (no run, a missing or expired upload, a failed download or check) leaves the ids empty, and `emulator-runtime` builds all four from source. The job log gives the reason; a failed lookup or check also adds a warning.
 
 The release starts when its pull request merges and reuses only a completed CI run. `emulator-runtime-attest` starts after the slowest gate input, so `CI gate` waits for it, and for `wasm-attest` and `cli-release-attest`, without checking their results. A merge as soon as the gate passes then still finds the run complete.
 
-The release pull request's legs restore the same caches the release's own build did, so a reused runtime is built the way a release-built one is.
+For a runtime the release pull request reused, the signature shows which CI run tested the files, not which commit built them. The `emulator-runtime-ci-<key>` prerelease names the `main` commit that built them, and the matching key shows that the build inputs are the same.
 
 ### Containers reuse what the fan-out already built
 

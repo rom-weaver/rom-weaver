@@ -105,6 +105,21 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.output.downloadAgain"
+#~ msgstr "Erneut herunterladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.guidesLabel"
+#~ msgstr "Anleitungen:"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.hero.howItWorks"
+#~ msgstr "So funktioniert's"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -441,7 +456,7 @@ msgstr "Ein Spielname darf nicht mit einem Punkt enden."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody3"
-msgstr "Dass ein Spiel startet, beweist nicht, dass es genau die ROM ist, die ein Patch braucht; nutze dafür Prüfsumme oder Identifizieren. Spiele für GameCube, Wii, Nintendo 3DS, Dreamcast und PlayStation 2 brauchen einen Emulator für diese Plattform."
+msgstr "Dass ein Spiel startet, beweist nicht, dass es genau die ROM ist, die ein Patch braucht; nutze dafür Prüfsumme oder Identifizieren. Spiele für Wii, Nintendo 3DS, Dreamcast und PlayStation 2 brauchen einen Emulator für diese Plattform."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1520,6 +1535,11 @@ msgstr "Position des Cheats"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.nav.groupCheats"
+msgstr "Cheats"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.unsupportedSystem"
 msgstr "Cheats werden für {platform} noch nicht unterstützt."
 
@@ -1642,6 +1662,11 @@ msgstr "Prüfsumme berechnet auch die Dateien in einem Archiv. Um herauszufinden
 #: src/presentation/localization/messages.ts
 msgid "ui.home.guideChecksum"
 msgstr "Prüfsummen-Anleitung"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesChecksums"
+msgstr "Prüfsummen-Anleitungen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2065,6 +2090,11 @@ msgstr "Komprimiere deine Dateien."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.compressTime"
+msgstr "Komprimierungszeit"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.discsCompress"
 msgstr "Zu CHD oder RVZ komprimieren"
 
@@ -2162,6 +2192,11 @@ msgstr "ROMs und Disc-Images umwandeln"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.convertThesis"
 msgstr "ROMs und Disc-Images in einem Schritt umwandeln."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesConverting"
+msgstr "Anleitungen zum Konvertieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2480,6 +2515,11 @@ msgstr "Detailliert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.details"
+msgstr "Details"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.detectAuto"
 msgstr "Automatisch erkennen"
 
@@ -2625,6 +2665,11 @@ msgstr "{fileName} herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.downloadFormatAgain"
+msgstr "{format} erneut herunterladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.downloadRom"
 msgstr "{format}-ROM-Weave herunterladen"
 
@@ -2672,11 +2717,6 @@ msgstr "Download nach Anwenden"
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
 msgstr "Download nach Anwenden"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.output.downloadAgain"
-msgstr "Erneut herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2910,6 +2950,11 @@ msgstr "Die Bearbeitung verändert nie die Datei, die du hinzufügst. Verwende e
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.routeTest"
+msgstr "ROM testen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeTest"
 msgstr "ROM testen"
 
@@ -3025,11 +3070,6 @@ msgstr "Alles läuft lokal im Browser ohne Uploads. Für Mehrdatei-Archive oder 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.convertBody3"
-msgstr "Alles läuft lokal im Browser ohne Uploads. Für Mehrdatei-Archive oder das Filtern von Archiveinträgen nutze Komprimieren oder Entpacken."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.evidence"
 msgstr "Nachweise"
 
@@ -3037,6 +3077,11 @@ msgstr "Nachweise"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.quality.exact"
 msgstr "Exakte Übereinstimmung"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.exactMatch"
+msgstr "Exakter Treffer"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3122,11 +3167,6 @@ msgstr "Dateien extrahieren"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.extractThesis"
 msgstr "Das Archiv öffnen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.errorRecovery.fixGuide"
-msgstr "Schritte zur Behebung (öffnet in einem neuen Tab)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3237,6 +3277,11 @@ msgstr "Filtern"
 #: src/presentation/localization/messages.ts
 msgid "ui.log.filterLabel"
 msgstr "Protokoll filtern"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.finalSize"
+msgstr "Endgröße"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3467,16 +3512,6 @@ msgstr "Eingabeverarbeitung"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.title"
 msgstr "Eingabeverarbeitung"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.howItWorks"
-msgstr "So funktioniert's"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.guidesLabel"
-msgstr "Anleitungen:"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3717,6 +3752,11 @@ msgstr "Anleitung: ISO zu RVZ"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.aboutAudience"
 msgstr "Es richtet sich an alle, die Übersetzungen, Fixes und Romhacks spielen, und an alle, die eine Sammlung von Dumps prüfen, konvertieren oder aufräumen möchten. Dieselbe Engine steckt auch in einem Kommandozeilenwerkzeug für Stapelaufgaben. Du findest den Namen vielleicht auch als Rom Weaver oder RomWeaver geschrieben."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchAnswer"
+msgstr "Meist ist es die falsche Region oder Revision, sie hat einen Header oder ist bereits gepatcht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4411,7 +4451,7 @@ msgstr "Noch nicht geprüft"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr "Nicht im Browser. Jedes Ergebnis wird als neue Datei heruntergeladen."
+msgstr "Nicht im Browser. Ein Ergebnis wird als neue Datei heruntergeladen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4447,11 +4487,6 @@ msgstr "Nichts wird hochgeladen"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.empty"
 msgstr "Nichts passt"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.find.exactMatch"
-msgstr "Exakter Treffer"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4767,6 +4802,11 @@ msgstr "auto (Original-ROM)"
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.autoBase"
 msgstr "Original-ROM (automatisch)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.originalSize"
+msgstr "Originalgröße"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5090,6 +5130,11 @@ msgstr "Patches können aus unterstützten, auch verschachtelten Archiven gewäh
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidesPatching"
+msgstr "Anleitungen zum Patchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.pdsUnsupported"
 msgstr "PDS-Patches und HDIFF19-Verzeichnis-Patches werden nicht unterstützt."
 
@@ -5367,6 +5412,11 @@ msgstr "Fragen"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.raise"
 msgstr "{label} um {step} erhöhen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.ratio"
+msgstr "Verhältnis"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5870,11 +5920,6 @@ msgstr "ROM-Datenbank: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.routeTest"
-msgstr "ROM testen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.testThesis"
 msgstr "Probiere deine ROM aus."
 
@@ -6170,6 +6215,11 @@ msgstr "Bereiche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.supportedFormats"
+msgstr "Alle unterstützten Formate ansehen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr "Alle Tabellen ansehen"
 
@@ -6432,6 +6482,11 @@ msgstr "Bei {page} bleiben"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.step"
 msgstr "Schritt {step} von {total}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.errorRecovery.fixGuide"
+msgstr "Schritte zur Behebung (öffnet in einem neuen Tab)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7195,8 +7250,18 @@ msgstr "Werkzeuge für diese Anleitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.total"
+msgstr "Gesamt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.total"
 msgstr "GESAMT"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.totalTime"
+msgstr "Gesamtzeit"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7662,6 +7727,11 @@ msgstr "Welche Patch-Formate kann ich anwenden?"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.authorPlaceholder"
 msgstr "Wer hat es erstellt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchQuestion"
+msgstr "Warum passt meine ROM nicht zum Patch?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

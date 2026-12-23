@@ -11,10 +11,13 @@ import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "../../src/public/r
 import {
   coreReadsChd,
   emulatorBiosUrl,
+  emulatorSystemZipUrl,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   hasFdsDiskSignature,
+  isDolphinDirectDiscName,
   isFdsGame,
+  isWiiPlatform,
 } from "../../src/public/react/components/emulatorjs.ts";
 
 describe("getEmulatorJsCore", () => {
@@ -53,6 +56,19 @@ describe("getEmulatorJsCore", () => {
     expect(getEmulatorJsCore("Nintendo Wii", "game.nes")).toBeUndefined();
   });
 
+  it("routes a probed GameCube disc to the dolphin core, whatever its extension", () => {
+    expect(getEmulatorJsCore("Nintendo GameCube", "game.iso")).toBe("dolphin");
+    expect(getEmulatorJsCore("Nintendo GameCube", "game.rvz")).toBe("dolphin");
+  });
+
+  it("refuses a Wii disc and never routes an unprobed .iso by extension", () => {
+    expect(getEmulatorJsCore("Nintendo Wii", "game.iso")).toBeUndefined();
+    expect(isWiiPlatform("Nintendo Wii")).toBe(true);
+    expect(isWiiPlatform("Nintendo GameCube")).toBe(false);
+    expect(getEmulatorJsCore(undefined, "game.iso")).toBeUndefined();
+    expect(getEmulatorJsCore(undefined, "game.rvz")).toBeUndefined();
+  });
+
   it("returns undefined for unknown files", () => {
     expect(getEmulatorJsCore(undefined, "patched.bin")).toBeUndefined();
   });
@@ -88,6 +104,7 @@ describe("getEmulatorJsAspectRatio", () => {
 const EMULATORJS_SYSTEM_CORES: Readonly<Record<string, string>> = {
   "3ds": "azahar",
   atari7800: "prosystem",
+  dolphin: "dolphin",
   gb: "gambatte",
   gba: "mgba",
   lynx: "handy",
@@ -123,11 +140,51 @@ describe("emulatorBiosUrl", () => {
   });
 
   it("starts Saturn with its bundled BIOS", () => {
-    expect(emulatorBiosUrl("segaSaturn", false)).toMatch(/\/emulatorjs\/bios\/saturn_bios\.bin\?sha256=[0-9a-f]{64}$/);
+    expect(emulatorBiosUrl("segaSaturn", false)).toMatch(/\/emulatorjs\/bios\/saturn_bios\.bin$/);
   });
 
   it("gives other cores no BIOS", () => {
     expect(emulatorBiosUrl("nes", false)).toBeUndefined();
+  });
+});
+
+describe("dolphin support", () => {
+  it.each(["a.rvz", "A.WIA", "a.gcz", "a.ciso", "a.iso", "A.GCM"])("passes %s to the core unextracted", (name) => {
+    expect(isDolphinDirectDiscName(name)).toBe(true);
+  });
+
+  it.each(["a.rvz.zip", "a.chd", "a.bin", "a.iso.7z"])("does not treat %s as a dolphin disc", (name) => {
+    expect(isDolphinDirectDiscName(name)).toBe(false);
+  });
+
+  it.each(["a.dol", "a.rvz", "a.gcz"])("keeps the %s extension in the dolphin game name", (name) => {
+    const checksum = "a".repeat(40);
+    const { gameName } = createEmulatorGameIdentity({ checksum, core: "dolphin", fileName: name });
+    expect(gameName).toBe(`${checksum}.${name.split(".")[1]}`);
+  });
+
+  it("points the system zip at the bare self-hosted URL", () => {
+    expect(emulatorSystemZipUrl("dolphin")).toMatch(/\/emulatorjs\/data\/dolphin\/dolphin-sys\.zip$/);
+    expect(emulatorSystemZipUrl("nes")).toBeUndefined();
+  });
+
+  it("mounts the system zip in the core's system folder and turns the EmulatorJS cache off", () => {
+    const html = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "dolphin", {
+      systemZipUrl: "https://rom-weaver.test/sys.zip",
+    });
+    expect(html).toContain(
+      'EJS_externalFiles = { "/home/web_user/retroarch/system/": "https://rom-weaver.test/sys.zip" };',
+    );
+    expect(html).toContain("EJS_CacheLimit = 0;");
+    const other = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "nes");
+    expect(other).not.toContain("EJS_CacheLimit");
+    expect(other).not.toContain("EJS_externalFiles");
+  });
+
+  it("runs threaded and sets no dolphin-specific default option", () => {
+    const config = readEmulatorConfig("dolphin");
+    expect(config.EJS_threads).toBe(true);
+    expect(config.EJS_defaultOptions).toEqual({ ejs_threads: "enabled", webgl2Enabled: "enabled" });
   });
 });
 
@@ -302,6 +359,7 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain("ejs_threads: 'enabled'");
     expect(document).toContain("EJS_hideSettings = ['ejs_threads', 'webgl2Enabled']");
     expect(document).toContain("EJS_disableLocalStorage = false");
+    expect(document).toContain("EJS_disableDatabases = true");
     expect(document).toContain("EJS_onSaveState");
     expect(document).toContain("EJS_onSaveSave");
     expect(document).toContain("navigator.audioSession.type = 'playback'");
@@ -319,7 +377,7 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain("EJS_volume = 0");
     expect(document).toContain("EJS_startOnLoaded = true");
     expect(document).toContain("host.romWeaverAudioContext");
-    expect(document).toContain("checkForUpdates = () => {}");
+    expect(document).toContain("emulatorjs\\.org");
     expect(document).not.toContain("EJS_onSaveSave");
     expect(document).not.toContain("EJS_onLoadSave");
     expect(document).not.toContain("__romWeaverEmulatorAudio");
@@ -470,29 +528,24 @@ describe("createEmulatorDocument", () => {
     expect(calls).toEqual(["save", "pause", "play", "save", "pause", "play", "pause"]);
   });
 
-  it("neutralizes the EmulatorJS version check before the loader runs", () => {
-    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
-    const start = document.indexOf("Object.defineProperty(window, 'EmulatorJS'");
-    const script = document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
-    const scope: { EmulatorJS?: typeof FakeEmulatorJS } = {};
-    let checked = false;
-
-    class FakeEmulatorJS {
-      constructor() {
-        this.checkForUpdates();
-      }
-      checkForUpdates() {
-        checked = true;
-      }
-    }
-
-    runInNewContext(script, { window: scope });
-    scope.EmulatorJS = FakeEmulatorJS;
-    new (scope.EmulatorJS as typeof FakeEmulatorJS)();
-
-    expect(checked).toBe(false);
-    expect(scope.EmulatorJS).toBe(FakeEmulatorJS);
+  /** The first script to hook `window.EJS_emulator`, which fixes EmulatorJS behaviors for every core. */
+  const readPrepareScript = (gameName: string, core: string) => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", gameName, core);
+    const start = document.indexOf("Object.defineProperty(window, 'EJS_emulator'");
+    expect(start).toBeGreaterThan(-1);
     expect(start).toBeLessThan(document.indexOf("loader.js"));
+    return document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
+  };
+
+  it("answers the EmulatorJS version check without a request and forwards every other one", async () => {
+    const nativeFetch = vi.fn(async () => ({ ok: true }));
+    const window: { fetch: (url: string) => Promise<{ ok: boolean }> } = { fetch: nativeFetch };
+    runInNewContext(readPrepareScript("game.nes", "nes"), { window });
+
+    expect((await window.fetch("https://cdn.emulatorjs.org/stable/data/version.json")).ok).toBe(false);
+    expect(nativeFetch).not.toHaveBeenCalled();
+    expect((await window.fetch("/emulatorjs/data/version.json")).ok).toBe(true);
+    expect(nativeFetch).toHaveBeenCalledExactlyOnceWith("/emulatorjs/data/version.json");
   });
 
   it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", () => {
@@ -535,7 +588,7 @@ describe("createEmulatorDocument", () => {
     const emulator = new FakeEmulatorJS();
     window.EJS_emulator = emulator;
 
-    expect(scripts).toHaveLength(2);
+    expect(scripts).toHaveLength(3);
     expect(emulator.startGame()).toBe("started");
     expect(emulator.debugAtStart).toBe(true);
     fakeConsole.log("[WARN] [GL]: Could not get screen dimensions.");
@@ -557,9 +610,7 @@ describe("createEmulatorDocument", () => {
   });
 
   it("skips the pinned disk menu's initial selection while forwarding real disc changes", () => {
-    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.pbp", "psx");
-    const start = document.indexOf("Object.defineProperty(window, 'EmulatorJS'");
-    const script = document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
+    const script = readPrepareScript("game.pbp", "psx");
     const calls: unknown[][] = [];
     class FakeEmulatorJS {
       gameManager = { getCurrentDisk: () => 0 };
@@ -568,10 +619,10 @@ describe("createEmulatorDocument", () => {
         return "changed";
       }
     }
-    const window: { EmulatorJS?: typeof FakeEmulatorJS } = {};
+    const window: { EJS_emulator?: FakeEmulatorJS } = {};
     runInNewContext(script, { window });
-    window.EmulatorJS = FakeEmulatorJS;
-    const emulator = new window.EmulatorJS();
+    const emulator = new FakeEmulatorJS();
+    window.EJS_emulator = emulator;
     expect(emulator.menuOptionChanged("disk", "0")).toBeUndefined();
     expect(calls).toEqual([]);
     expect(emulator.menuOptionChanged("disk", "1")).toBe("changed");
@@ -583,9 +634,7 @@ describe("createEmulatorDocument", () => {
   });
 
   it("writes the default core options on a game's first launch", () => {
-    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.iso", "segaSaturn");
-    const start = document.indexOf("Object.defineProperty(window, 'EmulatorJS'");
-    const script = document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
+    const script = readPrepareScript("game.iso", "segaSaturn");
     let saved = "";
     class FakeEmulatorJS {
       config = { defaultOptions: { ejs_threads: "disabled", yabause_addon_cartridge: "4M_ram" } };
@@ -593,10 +642,10 @@ describe("createEmulatorDocument", () => {
         return saved;
       }
     }
-    const window: { EmulatorJS?: typeof FakeEmulatorJS } = {};
+    const window: { EJS_emulator?: FakeEmulatorJS } = {};
     runInNewContext(script, { window });
-    window.EmulatorJS = FakeEmulatorJS;
-    const emulator = new window.EmulatorJS();
+    const emulator = new FakeEmulatorJS();
+    window.EJS_emulator = emulator;
 
     expect(emulator.getCoreSettings()).toBe('ejs_threads = "disabled"\nyabause_addon_cartridge = "4M_ram"\n');
     saved = 'yabause_addon_cartridge = "none"\n';
@@ -711,6 +760,9 @@ describe("createEmulatorDocument", () => {
   it.each([
     { core: "psx", gameName: "game.chd", onDemand: true },
     { core: "segaSaturn", gameName: "game.iso", onDemand: true },
+    { core: "dolphin", gameName: "game.iso", onDemand: true },
+    { core: "dolphin", gameName: "game.rvz", onDemand: true },
+    { core: "dolphin", gameName: "game.zip", onDemand: false },
     { core: "psx", gameName: "game.zip", onDemand: false },
     { core: "psp", gameName: "game.iso", onDemand: false },
     { core: "snes", gameName: "game", onDemand: false },

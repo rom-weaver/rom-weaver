@@ -179,6 +179,7 @@ fn registry_lists_every_game_with_format_metadata() {
         "donkey-kong-country-slot-3-player-1",
         "donkey-kong-country-slot-3-player-2",
         "final-fantasy-nes",
+        "legend-of-zelda-nes",
         "mario-party-2-canonical-eeprom",
         "mario-party-canonical-eeprom",
         "pokemon-red-schema",
@@ -187,6 +188,14 @@ fn registry_lists_every_game_with_format_metadata() {
         "pokemon-gold-schema",
         "pokemon-silver-schema",
         "pokemon-crystal-schema",
+        "secret-of-evermore-slot-1",
+        "secret-of-evermore-slot-2",
+        "secret-of-evermore-slot-3",
+        "secret-of-evermore-slot-4",
+        "secret-of-evermore-europe-slot-1",
+        "secret-of-evermore-europe-slot-2",
+        "secret-of-evermore-europe-slot-3",
+        "secret-of-evermore-europe-slot-4",
         "secret-of-mana-slot-1",
         "secret-of-mana-slot-2",
         "secret-of-mana-slot-3",
@@ -223,6 +232,9 @@ fn registry_lists_every_game_with_format_metadata() {
         "kirbys-adventure-canada-slot-1",
         "kirbys-adventure-canada-slot-2",
         "kirbys-adventure-canada-slot-3",
+        "dragon-warrior-nes",
+        "knuckles-chaotix-512",
+        "knuckles-chaotix-1024",
         "f-zero",
         "game-and-watch-gallery-3",
         "final-fight-one",
@@ -240,6 +252,12 @@ fn registry_lists_every_game_with_format_metadata() {
         "donkey-kong-land",
         "f-zero-maximum-velocity",
         "pokemon-trading-card-game",
+        "stranded-kids-slot-1",
+        "stranded-kids-slot-2",
+        "stranded-kids-slot-3",
+        "stranded-kids-japan-slot-1",
+        "stranded-kids-japan-slot-2",
+        "stranded-kids-japan-slot-3",
         "wario-land-3",
         "zelda-oracle-of-ages-slot-1",
         "zelda-oracle-of-ages-slot-2",
@@ -254,6 +272,9 @@ fn registry_lists_every_game_with_format_metadata() {
         "chrono-trigger-slot-1",
         "chrono-trigger-slot-2",
         "chrono-trigger-slot-3",
+        "earthbound-slot-1",
+        "earthbound-slot-2",
+        "earthbound-slot-3",
         "super-punch-out-slot-1",
         "super-punch-out-slot-2",
         "super-punch-out-slot-3",
@@ -273,6 +294,16 @@ fn registry_lists_every_game_with_format_metadata() {
         "soleil-8704",
         "soleil-12800",
         "soleil-65536",
+        "phantasy-star-slot-1",
+        "phantasy-star-slot-2",
+        "phantasy-star-slot-3",
+        "phantasy-star-slot-4",
+        "phantasy-star-slot-5",
+        "phantasy-star-japan-slot-1",
+        "phantasy-star-japan-slot-2",
+        "phantasy-star-japan-slot-3",
+        "phantasy-star-japan-slot-4",
+        "phantasy-star-japan-slot-5",
         "castlevania-aria-of-sorrow",
         "castlevania-circle-of-the-moon",
         "1080-snowboarding",
@@ -308,6 +339,8 @@ fn registry_lists_every_game_with_format_metadata() {
             &["europe", "usa", "japan", "france", "germany"][..],
         ),
     ]));
+    expected.push("ogre-battle-64-person-of-lordly-caliber".into());
+    expected.push("ogre-battle-64-person-of-lordly-caliber-controller-pak".into());
     expected.extend((1..=4).map(|slot| format!("paper-mario-canonical-flashram-file-{slot}")));
     expected
         .extend((1..=3).map(|slot| format!("zelda-ocarina-of-time-canonical-sram-file-{slot}")));
@@ -330,6 +363,7 @@ fn registry_lists_every_game_with_format_metadata() {
     for game in ["golden-sun", "golden-sun-the-lost-age"] {
         expected.extend((1..=3).map(|slot| format!("{game}-file-{slot}")));
     }
+    expected.push("golden-axe-warrior".into());
     expected.extend(
         [
             "kurukuru-kururin",
@@ -344,6 +378,7 @@ fn registry_lists_every_game_with_format_metadata() {
         .map(str::to_owned),
     );
     expected.extend((1..=3).map(|slot| format!("banjo-kazooie-canonical-eeprom-file-{slot}")));
+    expected.extend(block_ids(&[("chrono-cross", &["usa", "japan"][..])]));
     expected.extend(block_ids(&[
         (
             "final-fantasy-vii",
@@ -400,6 +435,10 @@ fn registry_lists_every_game_with_format_metadata() {
                 .map(|region| format!("tony-hawk-s-skateboarding-{region}-block-{block}")),
         );
     }
+    expected.extend(block_ids(&[(
+        "tony-hawk-s-pro-skater-2",
+        &["usa", "europe"][..],
+    )]));
     expected.extend(
         ["options", "slot-1", "slot-2", "slot-3"]
             .map(|part| format!("mystical-ninja-2-starring-goemon-canonical-sram-japan-{part}")),
@@ -463,6 +502,12 @@ fn registry_lists_every_game_with_format_metadata() {
         ("tekken-2", &["europe", "usa", "japan"][..]),
         ("tekken-3", &["europe-australia", "usa", "japan"][..]),
     ]));
+    expected.extend(block_ids(&[(
+        "yugioh-forbidden-memories",
+        &[
+            "usa", "europe", "france", "germany", "italy", "spain", "japan",
+        ][..],
+    )]));
     expected.extend(
         [
             "shining-force-3-scenario-1",
@@ -489,6 +534,9 @@ fn registry_lists_every_game_with_format_metadata() {
         ["europe", "usa"].map(|region| format!("micro-machines-64-turbo-controller-pak-{region}")),
     );
     expected.extend(
+        ["europe", "usa"].map(|region| format!("gex-64-enter-the-gecko-controller-pak-{region}")),
+    );
+    expected.extend(
         [
             "skies-of-arcadia-legends",
             "legend-of-zelda-the-wind-waker",
@@ -505,6 +553,7 @@ fn registry_lists_every_game_with_format_metadata() {
             "super-smash-bros-melee",
             "007-agent-under-fire-gamecube",
             "legend-of-zelda-the-twilight-princess-gamecube",
+            "final-fantasy-crystal-chronicles-gamecube",
             "paper-mario-the-thousand-year-door",
         ]
         .map(String::from),

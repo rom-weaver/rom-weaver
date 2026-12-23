@@ -1,6 +1,8 @@
 # 3DS to Z3DS and ZCCI: compress 3DS ROMs online
 
-Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files locally in your browser. Most types keep a matching extension, such as `.cci` to `.zcci`; `.app` becomes `.zcxi`. Files stay on your device.
+Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files locally in your browser. Most types keep a matching extension, such as `.cci` to `.zcci`; `.app` becomes `.zcxi`.
+
+Files stay on your device.
 
 <a id="compress-nintendo-3ds-roms-to-z3ds-in-the-browser"></a>
 
@@ -11,6 +13,8 @@ Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files locally in you
 
 - [Add the Nintendo 3DS file](#add-the-nintendo-3ds-file)
 - [Create the compressed file](#create-the-compressed-file)
+- [Try it with a practice cartridge](#try-it-with-a-practice-cartridge)
+- [If the conversion fails](#if-the-conversion-fails)
 - [Check the result](#check-the-result)
 
 <!-- END doctoc -->
@@ -36,6 +40,36 @@ The Z3DS option covers every supported 3DS subtype. For example, a `.cia` input 
 Keep the extension assigned by Compress. The [Z3DS filename reference](../reference/formats.md#z3ds-filename-variants) lists each mapping.
 
 If Z3DS is unavailable, check the input extension and keep only one file in **Inputs**. Changing an extension does not convert the contents, and Z3DS compression fails for a file that is not 3DS content.
+
+<figure class="docs-screenshot">
+  <picture data-docs-screenshot-theme="light">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-z3ds-mobile-light.avif" width="1170" height="1207">
+    <source type="image/avif" srcset="../screenshots/compress-z3ds-desktop-light.avif" width="1770" height="1034">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-z3ds-mobile-light.webp" width="1170" height="1207">
+    <img src="../screenshots/compress-z3ds-desktop-light.webp" alt="Compress with a practice CCI and Z3DS selected in the light theme" width="1770" height="1034">
+  </picture>
+  <picture data-docs-screenshot-theme="dark">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-z3ds-mobile-dark.avif" width="1170" height="1207">
+    <source type="image/avif" srcset="../screenshots/compress-z3ds-desktop-dark.avif" width="1770" height="1034">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-z3ds-mobile-dark.webp" width="1170" height="1207">
+    <img src="../screenshots/compress-z3ds-desktop-dark.webp" alt="Compress with a practice CCI and Z3DS selected in the dark theme" width="1770" height="1034">
+  </picture>
+  <figcaption>A practice cartridge image with Z3DS selected.</figcaption>
+</figure>
+
+## Try it with a practice cartridge
+
+Extract [practice-cartridge.zcci](../samples/practice-discs/practice-cartridge.zcci) to get `practice-cartridge.cci`, a 1,048,576-byte synthetic cartridge image. Add it to Compress and choose **Z3DS**. The output is `practice-cartridge.zcci`.
+
+Extract your new file and check the CCI again. Its SHA-1 is `71a452b2343241da261b0efb08603f1a9b1e3c1c` both times, because Z3DS is lossless.
+
+## If the conversion fails
+
+| What you see | What to do |
+| --- | --- |
+| **Z3DS** is missing from **Output** | Keep one file in **Inputs** and check that its extension is in [the list above](#add-the-nintendo-3ds-file). |
+| Compression fails | The file is not 3DS content, whatever its name says. Get the original file again. |
+| The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native compression](work-with-archives.md#compress-a-rom-or-disc-image-instead). |
 
 ## Check the result
 

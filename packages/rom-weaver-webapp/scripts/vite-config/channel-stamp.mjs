@@ -65,7 +65,7 @@ const stampServiceWorkerBuildInfo = async (swPath, buildInfo) => {
   fs.writeFileSync(mapPath, map);
 };
 
-/** Rewrites the deployment-dependent files in `distDir` from the templates, leaving `dist/assets` alone. */
+/** Rewrites the deployment-dependent files in `distDir` from the templates. In `dist/assets` it replaces only the offline page pack. */
 export const stampChannel = async ({ buildInfo, channel, channelLabel, distDir, siteOrigin, templatesDir }) => {
   const readTemplate = (name) => fs.readFileSync(path.join(templatesDir, name), "utf8");
   const routePreloadLinks = new Map(Object.entries(JSON.parse(readTemplate(TEMPLATE.routePreloadLinks))));

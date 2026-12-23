@@ -4,10 +4,11 @@ use std::path::PathBuf;
 use rom_weaver_core::{CancellationToken, RomWeaverError};
 
 use super::{
-    BSP_MAX_MESSAGE_BUFFER_LEN, BSP_MAX_REPORTED_MESSAGES, BSP_MAX_STACK_LEN, BspVm, PatchSpace,
-    StepControl, VmFileBuffer, apply_bsp_patch_file_native, apply_bsp_patch_file_native_from_path,
+    BSP_MAX_MESSAGE_BUFFER_LEN, BSP_MAX_REPORTED_MESSAGES, BSP_MAX_STACK_LEN, BspVm,
+    FILE_IO_CHUNK_BYTES, PatchSpace, StepControl, VmFileBuffer, apply_bsp_patch_file_native,
+    apply_bsp_patch_file_native_from_path, pattern_units_per_chunk, step_budget_exceeded,
 };
-use crate::test_support::TestDir;
+use crate::test_support::{TestDir, finishes_within_deadline};
 
 /// Distinct sentinel values loaded into variables 0-3 so a decoded "variable"
 /// parameter can be told apart from a literal word in the same position.
@@ -1422,4 +1423,287 @@ fn apply_native_surfaces_a_missing_input_file() {
             if message.contains("failed to open BSP file buffer")),
         "unexpected error: {error:?}"
     );
+}
+
+#[test]
+fn seeking_back_or_from_the_end_by_exactly_the_distance_lands_on_zero() {
+    run_vm(&[], &[0u8; 4], |vm| {
+        assert_continue(step(vm, 0x60, &[5]));
+        assert_continue(step(vm, 0x64, &[5]));
+        assert_eq!(vm.current_file_pointer, 0);
+        assert_eq!(step_error(vm, 0x64, &[1]), "current file pointer overflow");
+
+        assert_continue(step(vm, 0x66, &[4]));
+        assert_eq!(vm.current_file_pointer, 0);
+        assert_eq!(step_error(vm, 0x66, &[5]), "current file pointer overflow");
+    });
+}
+
+#[test]
+fn copy_opcodes_accept_a_run_that_ends_exactly_at_the_address_limit() {
+    run_vm(&[0xAA], &[0u8; 4], |vm| {
+        vm.current_file_pointer = u32::MAX;
+        assert_continue(step(vm, 0x6C, &[0, 0]));
+        assert_continue(step(vm, 0x7C, &[0, 0]));
+        assert_eq!(vm.current_file_pointer, u32::MAX);
+        assert_eq!(step_error(vm, 0x6C, &[0, 1]), "file position overflow");
+        assert_eq!(step_error(vm, 0x7C, &[0, 1]), "file position overflow");
+    });
+}
+
+#[test]
+fn copy_or_xor_opcode_appends_the_tail_beyond_the_end_of_the_file() {
+    let patch = [0xFF, 0x0F, 0xAA, 0xBB, 0xCC];
+    let (_, output) = run_vm_with_output(&patch, &[0x10, 0x20, 0x30], |vm| {
+        assert_continue(step(vm, 0x60, &[1]));
+        assert_continue(step(vm, 0x6C, &[0, 5]));
+    });
+    assert_eq!(output, vec![0x10, 0xDF, 0x3F, 0xAA, 0xBB, 0xCC]);
+}
+
+#[test]
+fn copy_opcode_moves_the_pointer_only_while_it_is_unlocked() {
+    let patch = [0xAA, 0xBB];
+    run_vm(&patch, &[0u8; 4], |vm| {
+        assert_continue(step(vm, 0x7C, &[0, 2]));
+        assert_eq!(vm.current_file_pointer, 2);
+        assert_continue(step(vm, 0x80, &[]));
+        assert_continue(step(vm, 0x7C, &[0, 2]));
+        assert_eq!(vm.current_file_pointer, 2);
+        assert_continue(step(vm, 0x81, &[]));
+        assert_continue(step(vm, 0x7C, &[0, 2]));
+        assert_eq!(vm.current_file_pointer, 4);
+    });
+}
+
+#[test]
+fn jump_table_reads_an_entry_that_is_not_the_last_word() {
+    let mut patch = vec![0x00, 0x00];
+    for target in [0x1111u32, 0x2222, 0x3333] {
+        patch.extend_from_slice(&target.to_le_bytes());
+    }
+    run_vm(&patch, &[0u8; 4], |vm| {
+        set_ip(vm, 2);
+        assert_continue(step(vm, 0x83, &[0]));
+        assert_eq!(vm.top_frame().instruction_pointer, 0x1111);
+        set_ip(vm, 2);
+        assert_continue(step(vm, 0x83, &[1]));
+        assert_eq!(vm.top_frame().instruction_pointer, 0x2222);
+    });
+}
+
+#[test]
+fn resizing_the_stack_by_minus_its_length_empties_it() {
+    finishes_within_deadline(|| {
+        run_vm(&[], &[0u8; 4], |vm| {
+            assert_continue(step(vm, 0x08, &[7]));
+            assert_continue(step(vm, 0x08, &[8]));
+            assert_continue(step(vm, 0x8E, &[0xFFFF_FFFE]));
+            assert!(vm.top_frame().stack.is_empty());
+            assert_eq!(step_error(vm, 0x8E, &[0xFFFF_FFFF]), "stack underflow");
+        });
+    });
+}
+
+#[test]
+fn xor_range_flips_every_byte_across_chunk_boundaries() {
+    let len = super::FILE_IO_CHUNK_BYTES + 3;
+    let xored = finishes_within_deadline(move || {
+        let temp = TestDir::new();
+        let path = temp.child("xor.bin");
+        fs::write(&path, vec![0x0Fu8; len]).expect("fixture");
+        let mut buffer = VmFileBuffer::open(&path).expect("open");
+        buffer.xor_range(0, &vec![0xFFu8; len]).expect("xor");
+        fs::read(&path).expect("xor output")
+    });
+    assert_eq!(xored, vec![0xF0u8; len]);
+}
+
+#[test]
+fn unicode_print_accepts_the_highest_scalar_value() {
+    run_vm(&[], &[0u8; 4], |vm| {
+        assert_continue(step(vm, 0xA2, &[0x10FFFF]));
+        assert_eq!(vm.top_frame().message_buffer, "\u{10FFFF}");
+        assert_eq!(
+            step_error(vm, 0xA2, &[0x11_0000]),
+            "invalid Unicode character"
+        );
+        assert_eq!(step_error(vm, 0xA2, &[0xD800]), "invalid Unicode character");
+    });
+}
+
+#[test]
+fn carry_and_borrow_are_only_recorded_when_the_operation_wraps() {
+    run_vm(&[], &[0u8; 4], |vm| {
+        assert_continue(step(vm, 0xB0, &[0, 1, 5, 0]));
+        assert_eq!(vm.get_variable(0), 5);
+        assert_eq!(vm.get_variable(1), 0);
+        assert_continue(step(vm, 0xB4, &[0, 1, 3, 3]));
+        assert_eq!(vm.get_variable(0), 0);
+        assert_eq!(vm.get_variable(1), 0);
+    });
+}
+
+#[test]
+fn strict_comparison_opcodes_do_not_jump_on_equal_operands() {
+    run_vm(&[], &[0u8; 4], |vm| {
+        for opcode in [0x40, 0x48] {
+            set_ip(vm, 0);
+            assert_continue(step(vm, opcode, &[2, 2, 0x1234]));
+            assert_eq!(vm.top_frame().instruction_pointer, 0, "{opcode:#04x}");
+        }
+    });
+}
+
+#[test]
+fn hash_compare_sets_one_result_bit_per_mismatching_digest_byte() {
+    const ABC_SHA1: [u8; 20] = [
+        0xA9, 0x99, 0x3E, 0x36, 0x47, 0x06, 0x81, 0x6A, 0xBA, 0x3E, 0x25, 0x71, 0x78, 0x50, 0xC2,
+        0x6C, 0x9C, 0xD0, 0xD8, 0x9D,
+    ];
+    let mut patch = ABC_SHA1;
+    run_vm(&patch, b"abc", |vm| {
+        assert_continue(step(vm, 0x16, &[0, 0]));
+        assert_eq!(vm.get_variable(0), 0);
+    });
+    patch[0] ^= 1;
+    patch[19] ^= 1;
+    run_vm(&patch, b"abc", |vm| {
+        assert_continue(step(vm, 0x16, &[0, 0]));
+        assert_eq!(vm.get_variable(0), 0x8_0001);
+    });
+}
+
+#[test]
+fn file_reads_that_end_exactly_at_the_end_of_the_file_succeed() {
+    run_vm(&[], &[1, 2, 3, 4], |vm| {
+        assert_eq!(vm.get_file_halfword(2).expect("last halfword"), 0x0403);
+        assert_eq!(vm.get_file_word(0).expect("whole word"), 0x0403_0201);
+        assert_eq!(
+            vm.get_file_halfword(3).expect_err("one byte past"),
+            "attempted to read past the end of the file buffer"
+        );
+        assert_eq!(
+            vm.get_file_word(1).expect_err("one byte past"),
+            "attempted to read past the end of the file buffer"
+        );
+    });
+}
+
+#[test]
+fn fill_writes_every_chunk_of_a_run_longer_than_one_io_chunk() {
+    let count = u32::try_from(super::FILE_IO_CHUNK_BYTES).expect("fits") + 3;
+    let (end, output) = finishes_within_deadline(move || {
+        run_vm_with_output(&[], &[0x11, 0x22], |vm| {
+            vm.fill_file_pattern(2, &[0x7F], count).expect("fill")
+        })
+    });
+    assert_eq!(end, 2 + count);
+    assert_eq!(output.len(), 2 + count as usize);
+    assert_eq!(&output[..2], &[0x11, 0x22]);
+    assert!(output[2..].iter().all(|byte| *byte == 0x7F));
+}
+
+#[test]
+fn xor_range_longer_than_one_io_chunk_xors_each_byte_once() {
+    let len = super::FILE_IO_CHUNK_BYTES + 10;
+    let bytes = finishes_within_deadline(move || {
+        let temp = TestDir::new();
+        let path = temp.child("big.bin");
+        fs::write(&path, vec![0x0Fu8; len + 7]).expect("fixture");
+        let mut buffer = VmFileBuffer::open(&path).expect("open");
+        buffer.xor_range(5, &vec![0xF0u8; len]).expect("xor");
+        buffer.read_vec_at(0, len + 7).expect("read back")
+    });
+    assert!(bytes[..5].iter().all(|byte| *byte == 0x0F));
+    assert!(bytes[5..5 + len].iter().all(|byte| *byte == 0xFF));
+    assert!(bytes[5 + len..].iter().all(|byte| *byte == 0x0F));
+}
+
+#[test]
+fn sha1_of_an_empty_and_a_short_file_is_the_reference_digest() {
+    const EMPTY_SHA1: [u8; 20] = [
+        0xDA, 0x39, 0xA3, 0xEE, 0x5E, 0x6B, 0x4B, 0x0D, 0x32, 0x55, 0xBF, 0xEF, 0x95, 0x60, 0x18,
+        0x90, 0xAF, 0xD8, 0x07, 0x09,
+    ];
+    const ABC_SHA1: [u8; 20] = [
+        0xA9, 0x99, 0x3E, 0x36, 0x47, 0x06, 0x81, 0x6A, 0xBA, 0x3E, 0x25, 0x71, 0x78, 0x50, 0xC2,
+        0x6C, 0x9C, 0xD0, 0xD8, 0x9D,
+    ];
+    let (empty, abc) = finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let mut digests = Vec::new();
+        for (name, content) in [("empty.bin", &b""[..]), ("abc.bin", &b"abc"[..])] {
+            let path = temp.child(name);
+            fs::write(&path, content).expect("fixture");
+            let mut buffer = VmFileBuffer::open(&path).expect("open");
+            digests.push(buffer.sha1_digest().expect("digest"));
+        }
+        (digests[0], digests[1])
+    });
+    assert_eq!(empty, EMPTY_SHA1);
+    assert_eq!(abc, ABC_SHA1);
+}
+
+#[test]
+fn a_counting_loop_runs_until_its_variable_reaches_zero() {
+    // v0 = 3; loop: v0 -= 1; if v0 != 0 jump to the decrement; exit 0.
+    let script = [
+        0x84, 0x00, 0x03, 0x00, 0x00, 0x00, // set v0, 3
+        0x9F, 0x00, // dec v0
+        0x5A, 0x00, 0x06, 0x00, 0x00, 0x00, // jump to 6 if v0 != 0
+        0x06, 0x00, 0x00, 0x00, 0x00, // exit 0
+    ];
+    let (outcome_is_success, variable) = finishes_within_deadline(move || {
+        let temp = TestDir::new();
+        let (mut vm, _) = open_vm(&temp, &script, &[0u8; 4]);
+        let outcome = vm.execute().expect("script runs");
+        (
+            matches!(outcome, super::VmOutcome::Success),
+            vm.top_frame().variables[0],
+        )
+    });
+    assert!(outcome_is_success);
+    assert_eq!(variable, 0);
+}
+
+#[test]
+fn cancellation_is_polled_on_every_4096th_step_only() {
+    let temp = TestDir::new();
+    let input = temp.child("input.bin");
+    fs::write(&input, [0u8; 4]).expect("input fixture");
+    let cancelled = CancellationToken::new();
+    cancelled.cancel();
+    let exit = [0x06, 0x00, 0x00, 0x00, 0x00];
+
+    for (nops, expect_cancel) in [(4094usize, false), (4095, true)] {
+        let mut script = vec![0x00; nops];
+        script.extend_from_slice(&exit);
+        let patch = temp.child("polled.bsp");
+        fs::write(&patch, &script).expect("patch fixture");
+        let result = apply_bsp_patch_file_native_from_path(&patch, &input, None, &cancelled);
+        if expect_cancel {
+            assert!(
+                matches!(result, Err(RomWeaverError::Cancelled)),
+                "{nops} no-ops: {result:?}"
+            );
+        } else {
+            assert!(result.is_ok(), "{nops} no-ops: {result:?}");
+        }
+    }
+}
+
+#[test]
+fn step_budget_is_exceeded_only_past_the_limit() {
+    assert!(!step_budget_exceeded(4, 5));
+    assert!(!step_budget_exceeded(5, 5));
+    assert!(step_budget_exceeded(6, 5));
+}
+
+#[test]
+fn pattern_chunks_hold_as_many_whole_units_as_fit() {
+    assert_eq!(pattern_units_per_chunk(1), FILE_IO_CHUNK_BYTES);
+    assert_eq!(pattern_units_per_chunk(4), FILE_IO_CHUNK_BYTES / 4);
+    assert_eq!(pattern_units_per_chunk(3), FILE_IO_CHUNK_BYTES / 3);
+    assert_eq!(pattern_units_per_chunk(FILE_IO_CHUNK_BYTES + 1), 1);
 }

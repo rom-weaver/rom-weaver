@@ -8,6 +8,8 @@ Extract a GameCube or Wii RVZ disc image to ISO locally in your browser. Use thi
 ## Table of contents
 
 - [Extract the ISO](#extract-the-iso)
+- [Try it with a practice disc](#try-it-with-a-practice-disc)
+- [If the conversion fails](#if-the-conversion-fails)
 - [Check compatibility and storage](#check-compatibility-and-storage)
 
 <!-- END doctoc -->
@@ -24,6 +26,36 @@ Extract a GameCube or Wii RVZ disc image to ISO locally in your browser. Use thi
 On this page, use **Choose a CHD or RVZ file**, or drop the file here. Either opens Extract with it.
 
 Extract accepts one archive or disc image at a time. Add another file only after the download finishes.
+
+<figure class="docs-screenshot">
+  <picture data-docs-screenshot-theme="light">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-rvz-mobile-light.avif" width="1170" height="1223">
+    <source type="image/avif" srcset="../screenshots/extract-rvz-desktop-light.avif" width="1770" height="924">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-rvz-mobile-light.webp" width="1170" height="1223">
+    <img src="../screenshots/extract-rvz-desktop-light.webp" alt="Extract with a practice RVZ and the ISO it contains in the light theme" width="1770" height="924">
+  </picture>
+  <picture data-docs-screenshot-theme="dark">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-rvz-mobile-dark.avif" width="1170" height="1223">
+    <source type="image/avif" srcset="../screenshots/extract-rvz-desktop-dark.avif" width="1770" height="924">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-rvz-mobile-dark.webp" width="1170" height="1223">
+    <img src="../screenshots/extract-rvz-desktop-dark.webp" alt="Extract with a practice RVZ and the ISO it contains in the dark theme" width="1770" height="924">
+  </picture>
+  <figcaption>The practice RVZ and its extracted ISO.</figcaption>
+</figure>
+
+## Try it with a practice disc
+
+Save [practice-disc.rvz](../samples/practice-discs/practice-disc.rvz) and add it to Extract. This 2,728-byte file is a synthetic GameCube image, not a game. An emulator cannot start it.
+
+Extract writes `practice-disc.iso` at 1,048,576 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `cdb3b5b9a22d56bb13987dbb408ef961a19b9761`.
+
+## If the conversion fails
+
+| What you see | What to do |
+| --- | --- |
+| **is not an archive or disc image that Extract can open** | The file is not an RVZ inside, whatever its name says. Get the original `.rvz` again. |
+| Extraction stops partway with an error | The RVZ is incomplete or damaged. Compare its size or checksum with the source, then copy or download it again. |
+| The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native extraction](work-with-archives.md#extract-an-iso-from-rvz). |
 
 ## Check compatibility and storage
 

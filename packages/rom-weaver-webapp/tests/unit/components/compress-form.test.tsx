@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { subscribeWorkbenchRunFinish } from "../../../src/lib/activity-store.ts";
+import { getWorkbenchActivity, subscribeWorkbenchRunFinish } from "../../../src/lib/activity-store.ts";
 import { CompressForm } from "../../../src/webapp/components/compress-form.tsx";
 import { StartOverProvider } from "../../../src/public/react/components/ds/start-over.tsx";
 import { ContainerInputRejectedError } from "../../../src/webapp/compress-service.ts";
@@ -95,10 +95,12 @@ describe("CompressForm", () => {
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
     const download = await screen.findByRole("button", { name: /Download/ });
-    expect(finished).toHaveBeenCalledOnce();
+    // The form reports the finish in an effect that can run after the button appears.
+    await waitFor(() => expect(finished).toHaveBeenCalledOnce());
 
     fireEvent.click(download);
     await waitFor(() => expect((download as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(getWorkbenchActivity().state).toBe("done"));
     expect(finished).toHaveBeenCalledOnce();
     unsubscribe();
     unmount();

@@ -208,10 +208,10 @@ impl IdentityPrefix {
     /// length. Cheap once the cap is reached (length-only).
     pub fn push(&mut self, bytes: &[u8]) {
         self.consumed = self.consumed.saturating_add(bytes.len() as u64);
-        if self.buf.len() < DETECT_PREFIX_BYTES {
-            let take = (DETECT_PREFIX_BYTES - self.buf.len()).min(bytes.len());
-            self.buf.extend_from_slice(&bytes[..take]);
-        }
+        let take = DETECT_PREFIX_BYTES
+            .saturating_sub(self.buf.len())
+            .min(bytes.len());
+        self.buf.extend_from_slice(&bytes[..take]);
     }
 
     /// Whether bounded PBP header reads can recover an identity beyond the captured prefix.
@@ -404,6 +404,74 @@ fn detect_cartridge_platform(prefix: &[u8], extension: Option<&str>) -> Option<&
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identity_is_empty_only_without_platform_and_medium() {
+        assert!(RomIdentity::default().is_empty());
+        let platform_only = RomIdentity {
+            platform: Some(platform::NES),
+            disc_format: None,
+        };
+        let medium_only = RomIdentity {
+            platform: None,
+            disc_format: Some(DiscFormat::Cd),
+        };
+        assert!(!platform_only.is_empty());
+        assert!(!medium_only.is_empty());
+    }
+
+    #[test]
+    fn identity_prefix_caps_at_two_mib_and_reports_when_full() {
+        const CAP: usize = 2 * 1024 * 1024;
+        let mut prefix = IdentityPrefix::new();
+        assert!(!prefix.is_full());
+        prefix.push(&vec![0u8; CAP - 1]);
+        assert!(!prefix.is_full());
+        prefix.push(&[0u8; 1]);
+        assert!(prefix.is_full());
+        prefix.push(&[0u8; 5]);
+        assert_eq!(prefix.buf.len(), CAP);
+        assert_eq!(prefix.consumed, CAP as u64 + 5);
+    }
+
+    #[test]
+    fn identity_prefix_keeps_only_the_bytes_that_fit_the_cap() {
+        const CAP: usize = 2 * 1024 * 1024;
+        let mut prefix = IdentityPrefix::new();
+        prefix.push(&vec![1u8; CAP - 10]);
+        prefix.push(&[2u8; 100]);
+        assert_eq!(prefix.buf.len(), CAP);
+        assert_eq!(
+            &prefix.buf[CAP - 11..],
+            &[1u8, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+        );
+    }
+
+    #[test]
+    fn nintendo_card_platforms_have_no_optical_medium_even_when_raw_framed() {
+        assert_eq!(medium_for(Some(platform::NDS), true, false, 0), None);
+        assert_eq!(medium_for(Some(platform::N3DS), true, false, 0), None);
+        assert_eq!(
+            medium_for(Some(platform::NES), true, false, 0),
+            Some(DiscFormat::Cd)
+        );
+    }
+
+    #[test]
+    fn ambiguous_cartridge_magic_resolves_to_the_claimed_extension() {
+        // The GBA logo magic at 0x04 and the DS copy at 0xC0 both match.
+        let mut prefix = vec![0u8; 0xC4];
+        prefix[0x04..0x08].copy_from_slice(&[0x24, 0xFF, 0xAE, 0x51]);
+        prefix[0xC0..0xC4].copy_from_slice(&[0x24, 0xFF, 0xAE, 0x51]);
+        assert_eq!(
+            detect_cartridge_platform(&prefix, Some(".nds")),
+            Some(platform::NDS)
+        );
+        assert_eq!(
+            detect_cartridge_platform(&prefix, Some(".gba")),
+            Some(platform::GBA)
+        );
+    }
 
     const PVD_LBA: usize = 16;
 

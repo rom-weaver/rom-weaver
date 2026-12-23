@@ -7,6 +7,10 @@ const logger = createLogger("emulator-boot-check");
 /** A frame counts as a picture when its colours are not one flat fill. */
 const MIN_MINORITY_RATIO = 0.001;
 const DEFAULT_TIMEOUT_MS = 15_000;
+/** Dolphin translates game code as it first runs, so a disc can stay black for seconds before its first picture. */
+const DOLPHIN_TIMEOUT_MS = 45_000;
+const bootCheckTimeoutMs = (core: string | undefined): number =>
+  core === "dolphin" ? DOLPHIN_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 const DEFAULT_MIN_FRAMES = 60;
 const POLL_INTERVAL_MS = 100;
 const SAMPLE_INTERVAL_MS = 250;
@@ -39,7 +43,7 @@ type BootFrameSummary = {
  */
 type BootCheckOutcome =
   | { frames: number; samples: number; status: "boots"; summary: BootFrameSummary }
-  | { frames: number; reason: "blank-frame" | "failed-to-start"; samples: number; status: "blank" }
+  | { detail?: string; frames: number; reason: "blank-frame" | "failed-to-start"; samples: number; status: "blank" }
   | { frames: number; loaded: boolean; status: "timeout" }
   | { detail: string; frames: number; status: "error" };
 
@@ -53,7 +57,8 @@ type EmulatorInstance = {
   gameManager?: EmulatorGameManager;
 };
 
-type EmulatorWindow = Window & { EJS_emulator?: EmulatorInstance };
+/** The dolphin core sets `EJS_dolphinBootFailure` when it cannot boot a disc, then shuts down. */
+type EmulatorWindow = Window & { EJS_dolphinBootFailure?: string; EJS_emulator?: EmulatorInstance };
 
 type BootCheckFrame = HTMLIFrameElement & { romWeaverAudioContext?: AudioContext | null };
 
@@ -65,6 +70,8 @@ type BootCheckOptions = {
   audioContext?: AudioContext | null;
   /** BIOS URL the core starts with. Unset when the core needs none. */
   biosUrl?: string;
+  /** Zip the core unpacks into its system folder. Unset when the core needs none. */
+  systemZipUrl?: string;
   /** SHA-1 of the ROM, used to name the game the way the Test player does. */
   checksum: string;
   core: string;
@@ -179,6 +186,8 @@ const readFrameCount = (emulator: EmulatorInstance | undefined): number => {
 };
 
 type SampleOptions = {
+  /** The core's own report that it cannot boot the game, once it has one. */
+  bootFailureOf?: () => string | undefined;
   /** `Date.now()` value after which no new sample starts. */
   deadline: number;
   decode: (png: Uint8Array) => Promise<FramePixels>;
@@ -222,6 +231,7 @@ const captureBootFrame = async (
  * needs every frame sampled before the deadline to be flat.
  */
 const sampleBootFrames = async ({
+  bootFailureOf,
   deadline,
   decode,
   emulatorOf,
@@ -238,6 +248,8 @@ const sampleBootFrames = async ({
     const emulator = emulatorOf();
     if (emulator) loaded = true;
     if (emulator?.failedToStart) return { frames, reason: "failed-to-start", samples, status: "blank" };
+    const bootFailure = bootFailureOf?.();
+    if (bootFailure) return { detail: bootFailure, frames, reason: "failed-to-start", samples, status: "blank" };
     frames = readFrameCount(emulator);
     const screenshot = emulator?.gameManager?.screenshot;
     if (!(emulator && frames >= minFrames && screenshot)) {
@@ -295,7 +307,8 @@ const runEmulatorBootCheck = async ({
   minFrames = DEFAULT_MIN_FRAMES,
   rom,
   signal,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
+  systemZipUrl,
+  timeoutMs = bootCheckTimeoutMs(core),
 }: BootCheckOptions): Promise<BootCheckOutcome> => {
   if (signal?.aborted) throw abortError();
   const { gameId, gameName } = createEmulatorGameIdentity({ checksum, core, fileName });
@@ -306,10 +319,22 @@ const runEmulatorBootCheck = async ({
   logger.trace("Boot check started", { core, fileName, minFrames, timeoutMs });
   try {
     iframe.romWeaverAudioContext = audioContext ?? null;
-    iframe.srcdoc = createEmulatorDocument(dataUrl, gameUrl, gameName, core, { biosUrl, gameId, headless: true });
+    iframe.srcdoc = createEmulatorDocument(dataUrl, gameUrl, gameName, core, {
+      biosUrl,
+      gameId,
+      headless: true,
+      systemZipUrl,
+    });
     (host || document.body).append(iframe);
-    const emulatorOf = () => (iframe.contentWindow as EmulatorWindow | null)?.EJS_emulator;
-    const outcome = await sampleBootFrames({ deadline, decode: decodePng, emulatorOf, minFrames, signal });
+    const playerWindow = () => iframe.contentWindow as EmulatorWindow | null;
+    const outcome = await sampleBootFrames({
+      bootFailureOf: () => playerWindow()?.EJS_dolphinBootFailure,
+      deadline,
+      decode: decodePng,
+      emulatorOf: () => playerWindow()?.EJS_emulator,
+      minFrames,
+      signal,
+    });
     frames = outcome.frames;
     logger.debug("Boot check finished", { core, fileName, ...outcome });
     return outcome;
@@ -322,4 +347,4 @@ const runEmulatorBootCheck = async ({
 };
 
 export type { BootCheckOutcome };
-export { isBootFrame, runEmulatorBootCheck, sampleBootFrames, summarizeFrameColors };
+export { bootCheckTimeoutMs, isBootFrame, runEmulatorBootCheck, sampleBootFrames, summarizeFrameColors };

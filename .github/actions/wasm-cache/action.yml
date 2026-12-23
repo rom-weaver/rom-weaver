@@ -98,27 +98,7 @@ runs:
         VARIANT: ${{ inputs.variant }}
         CACHE_EPOCH: ${{ inputs.cache-epoch }}
       run: |
-        basis=$(
-          {
-            git ls-tree -r HEAD -- \
-              Cargo.lock Cargo.toml .cargo scripts/wasm crates \
-              .github/actions/setup-build-env | \
-              node scripts/wasm/wasm-compiler-inputs.mjs --cache-inputs
-            printf 'mise-wasm-config\n'
-            git show HEAD:.config/mise.toml | awk '
-              /^\[tools\]/ { section = "tools"; next }
-              /^\[env\]/ { section = "env"; next }
-              /^\[tasks\./ { section = $0 }
-              section == "tools" && /^(node|rust|"github:WebAssembly\/binaryen") =/ { print }
-              section == "env" && /^(WASI_|CC_|CXX_|AR_|RANLIB_|CFLAGS_|CXXFLAGS_|CARGO_INCREMENTAL)/ { print }
-              (section == "[tasks.build-wasm]" || section == "[tasks.build-wasm-prod]") && /^(env\.|run =)/ { print }
-            '
-          }
-        )
-        if [ -z "$basis" ]; then
-          echo "::error::wasm cache basis resolved to nothing - refusing to key a cache on an empty tree"
-          exit 1
-        fi
+        basis=$(bash scripts/wasm/wasm-cache-basis.sh HEAD)
         hash=$(printf '%s\n' "$basis" | sha256sum | cut -d' ' -f1)
         echo "key=wasm-${VARIANT}-${RUNNER_OS}-e${CACHE_EPOCH}-${hash}" >> "$GITHUB_OUTPUT"
         printf 'cache basis:\n%s\n' "$basis"

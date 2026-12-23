@@ -1,5 +1,5 @@
 use std::{
-    cmp::min,
+    cmp::{Ordering, min},
     collections::HashMap,
     fs::{self, File},
     io::{self, BufReader, Read, Seek, SeekFrom, Write},
@@ -21,6 +21,7 @@ use rom_weaver_core::{
 };
 
 use crate::checksum_validation_suffix;
+use crate::shared::checked::bytes_available;
 #[cfg(test)]
 use crate::shared::checked::checked_add_usize;
 use crate::shared::endpoints::{PatchEndpointSide, PatchEndpointVariant, attach_patch_endpoints};
@@ -36,7 +37,7 @@ const RUP_COMMAND_END: u8 = 0x00;
 const RUP_COMMAND_OPEN_NEW_FILE: u8 = 0x01;
 const RUP_COMMAND_XOR_RECORD: u8 = 0x02;
 const RUP_IO_BUFFER_SIZE: usize = 64 * 1024;
-const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
+const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 0x40_0000;
 const COPIER_HEADER_SIZE: u64 = 0x200;
 const NES_INES_HEADER_SIZE: u64 = 0x10;
 const LYNX_HEADER_SIZE: u64 = 0x40;
@@ -1183,13 +1184,7 @@ fn normalize_snes_input(
             ));
         }
         RupNormalizedInput::temporary(
-            copy_range_to_temp(
-                input_path,
-                COPIER_HEADER_SIZE,
-                file_len - COPIER_HEADER_SIZE,
-                context,
-                "rup-snes-payload",
-            )?,
+            copy_tail_to_temp(input_path, COPIER_HEADER_SIZE, context, "rup-snes-payload")?,
             header
                 .map(RupOutputReconstruction::PrefixHeader)
                 .unwrap_or(RupOutputReconstruction::Identity),
@@ -1351,13 +1346,7 @@ fn strip_header_to_normalized_input(
     } else {
         None
     };
-    let path = copy_range_to_temp(
-        input_path,
-        header_len,
-        file_len - header_len,
-        context,
-        purpose,
-    )?;
+    let path = copy_tail_to_temp(input_path, header_len, context, purpose)?;
     Ok(RupNormalizedInput::temporary(
         path,
         header
@@ -1416,13 +1405,10 @@ fn copy_unif_payload_chunks(
 
     let mut cursor = 0x20u64;
     input.seek(SeekFrom::Start(cursor))?;
-    while cursor < file_len {
+    while let Some((chunk_id, chunk_len, data_offset)) =
+        read_unif_chunk_header(input, cursor, file_len)?
+    {
         context.cancel().check()?;
-        let Some((chunk_id, chunk_len, data_offset)) =
-            read_unif_chunk_header(input, cursor, file_len)?
-        else {
-            break;
-        };
         if is_unif_payload_chunk(&chunk_id) {
             input.seek(SeekFrom::Start(data_offset))?;
             let mut limited = Read::by_ref(input).take(chunk_len);
@@ -1446,12 +1432,9 @@ fn rebuild_unif_payload(output: &mut File, normalized: &mut File) -> Result<()> 
 
     let mut cursor = 0x20u64;
     output.seek(SeekFrom::Start(cursor))?;
-    while cursor < file_len {
-        let Some((chunk_id, chunk_len, data_offset)) =
-            read_unif_chunk_header(output, cursor, file_len)?
-        else {
-            break;
-        };
+    while let Some((chunk_id, chunk_len, data_offset)) =
+        read_unif_chunk_header(output, cursor, file_len)?
+    {
         if is_unif_payload_chunk(&chunk_id) {
             output.seek(SeekFrom::Start(data_offset))?;
             copy_exact_bytes(normalized, output, chunk_len, "RUP UNIF payload")?;
@@ -1505,36 +1488,31 @@ fn is_unif_payload_chunk(chunk_id: &[u8; 4]) -> bool {
         && (chunk_id[3].is_ascii_digit() || (b'A'..=b'F').contains(&chunk_id[3]))
 }
 
+/// Only an odd map mode beside a valid checksum pair at 0x7fdc marks a dump as interleaved.
 fn snes_payload_needs_deinterleave(input_path: &Path, context: &OperationContext) -> Result<bool> {
     let payload = read_file_cancellable(input_path, context)?;
-    if payload.len() <= 0x7fde {
+    // Bytes 0x7fd5..0x7fe0: map mode, 0x7fdc inverse checksum, 0x7fde checksum.
+    let Some(
+        &[
+            map_mode,
+            _,
+            _,
+            _,
+            _,
+            _,
+            _,
+            inverse_low,
+            inverse_high,
+            checksum_low,
+            checksum_high,
+        ],
+    ) = payload.get(0x7fd5..0x7fe0)
+    else {
         return Ok(false);
-    }
-
-    let lo_inverse = read_u16_le_from_slice(&payload, 0x7fdc);
-    let lo_checksum = read_u16_le_from_slice(&payload, 0x7fde);
-    let lo_state = payload.get(0x7fd5).copied().unwrap_or_default() % 0x10;
-    if lo_inverse
-        .zip(lo_checksum)
-        .is_some_and(|(inverse, checksum)| inverse.wrapping_add(checksum) == 0xffff)
-    {
-        return Ok(lo_state % 2 != 0);
-    }
-
-    let hi_inverse = read_u16_le_from_slice(&payload, 0xffdc);
-    let hi_checksum = read_u16_le_from_slice(&payload, 0xffde);
-    let hi_state = payload.get(0xffd5).copied().unwrap_or_default() % 0x10;
-    if hi_inverse
-        .zip(hi_checksum)
-        .is_some_and(|(inverse, checksum)| inverse.wrapping_add(checksum) == 0xffff)
-        && hi_state % 2 != 0
-    {
-        return Ok(false);
-    }
-    if payload.get(0xffd5).is_some() && hi_state % 2 != 0 {
-        return Ok(false);
-    }
-    Ok(false)
+    };
+    let inverse = u16::from_le_bytes([inverse_low, inverse_high]);
+    let checksum = u16::from_le_bytes([checksum_low, checksum_high]);
+    Ok(inverse.wrapping_add(checksum) == 0xffff && map_mode % 2 != 0)
 }
 
 fn write_snes_deinterleaved_to_temp(
@@ -1712,13 +1690,10 @@ fn write_smd_deinterleaved_to_temp(
             output.write_all(&deinterleaved)?;
             remaining -= SMD_BLOCK_SIZE as u64;
         }
-        if remaining > 0 {
-            context.cancel().check()?;
-            let tail_len = usize_from_u64(remaining, "RUP SMD tail length")?;
-            let mut tail = vec![0u8; tail_len];
-            input.read_exact(&mut tail)?;
-            output.write_all(&tail)?;
-        }
+        let tail_len = usize_from_u64(remaining, "RUP SMD tail length")?;
+        let mut tail = vec![0u8; tail_len];
+        input.read_exact(&mut tail)?;
+        output.write_all(&tail)?;
         context.cancel().check()?;
         output.flush()?;
         Ok(())
@@ -1735,10 +1710,9 @@ fn deinterleave_smd_block(block: &[u8]) -> Vec<u8> {
     output
 }
 
-fn copy_range_to_temp(
+fn copy_tail_to_temp(
     input_path: &Path,
     offset: u64,
-    len: u64,
     context: &OperationContext,
     purpose: &str,
 ) -> Result<PathBuf> {
@@ -1746,8 +1720,7 @@ fn copy_range_to_temp(
         let mut input = File::open(input_path)?;
         input.seek(SeekFrom::Start(offset))?;
         let mut output = File::create(output_path).io_op(IoOp::Create, output_path)?;
-        let mut limited = input.take(len);
-        copy_cancellable(&mut limited, &mut output, context)?;
+        copy_cancellable(&mut input, &mut output, context)?;
         output.flush()?;
         Ok(())
     })
@@ -1846,11 +1819,6 @@ fn read_exact_at(path: &Path, offset: u64, len: u64) -> Result<Vec<u8>> {
     Ok(output)
 }
 
-fn read_u16_le_from_slice(bytes: &[u8], offset: usize) -> Option<u16> {
-    let raw = bytes.get(offset..offset + 2)?;
-    Some(u16::from_le_bytes([raw[0], raw[1]]))
-}
-
 fn build_rup_prepared_tasks(record_count: usize) -> Vec<RupPreparedTask> {
     (0..record_count)
         .map(|index| RupPreparedTask { index })
@@ -1931,22 +1899,11 @@ fn prepare_rup_write_task(
         context.cancel().check()?;
         let chunk_len = remaining.min(buffer.len());
 
-        let readable_u64 = if write_offset >= input_len {
-            0
-        } else {
-            (input_len - write_offset).min(chunk_len as u64)
-        };
-        let readable = usize::try_from(readable_u64).map_err(|_| {
-            RomWeaverError::Validation("RUP readable chunk length exceeded usize".into())
-        })?;
+        let readable = bytes_available(input_len, write_offset, chunk_len);
 
-        if readable > 0 {
-            input.seek(SeekFrom::Start(write_offset))?;
-            input.read_exact(&mut buffer[..readable])?;
-        }
-        if readable < chunk_len {
-            buffer[readable..chunk_len].fill(0);
-        }
+        input.seek(SeekFrom::Start(write_offset))?;
+        input.read_exact(&mut buffer[..readable])?;
+        buffer[readable..chunk_len].fill(0);
 
         for (index, byte) in buffer[..chunk_len].iter_mut().enumerate() {
             *byte ^= record.xor[xor_cursor + index];
@@ -2148,6 +2105,23 @@ fn create_rup_patch_bytes(original: &[u8], modified: &[u8]) -> Result<CreatedRup
     })
 }
 
+/// Reads `reader` to the end, hashing the bytes and appending each one XOR 0xFF to `overflow_data`.
+fn read_inverted_overflow(
+    reader: &mut impl Read,
+    buffer: &mut [u8],
+    md5: &mut Md5,
+    overflow_data: &mut Vec<u8>,
+) -> Result<()> {
+    loop {
+        let read = reader.read(buffer)?;
+        if read == 0 {
+            return Ok(());
+        }
+        md5.update(&buffer[..read]);
+        overflow_data.extend(buffer[..read].iter().map(|byte| byte ^ 0xff));
+    }
+}
+
 fn create_rup_patch_streaming(
     original_path: &Path,
     modified_path: &Path,
@@ -2206,38 +2180,26 @@ fn create_rup_patch_streaming(
     }
 
     let mut overflow_data = Vec::new();
-    let overflow_mode = if source_file_size < target_file_size {
-        loop {
-            let read = modified.read(&mut target_buffer)?;
-            if read == 0 {
-                break;
-            }
-            target_md5.update(&target_buffer[..read]);
-            overflow_data.extend(
-                target_buffer[..read]
-                    .iter()
-                    .copied()
-                    .map(|byte| byte ^ 0xff),
-            );
+    let overflow_mode = match source_file_size.cmp(&target_file_size) {
+        Ordering::Less => {
+            read_inverted_overflow(
+                &mut modified,
+                &mut target_buffer,
+                &mut target_md5,
+                &mut overflow_data,
+            )?;
+            Some(RupOverflowMode::Append)
         }
-        Some(RupOverflowMode::Append)
-    } else if source_file_size > target_file_size {
-        loop {
-            let read = original.read(&mut source_buffer)?;
-            if read == 0 {
-                break;
-            }
-            source_md5.update(&source_buffer[..read]);
-            overflow_data.extend(
-                source_buffer[..read]
-                    .iter()
-                    .copied()
-                    .map(|byte| byte ^ 0xff),
-            );
+        Ordering::Greater => {
+            read_inverted_overflow(
+                &mut original,
+                &mut source_buffer,
+                &mut source_md5,
+                &mut overflow_data,
+            )?;
+            Some(RupOverflowMode::Minify)
         }
-        Some(RupOverflowMode::Minify)
-    } else {
-        None
+        Ordering::Equal => None,
     };
 
     let metadata = RupMetadata {
@@ -2297,18 +2259,16 @@ fn create_rup_patch_parallel(
     let source_md5 = md5_file(original_path)?;
     let target_md5 = md5_file(modified_path)?;
 
-    let (overflow_mode, overflow_data) = if source_file_size < target_file_size {
-        (
+    let (overflow_mode, overflow_data) = match source_file_size.cmp(&target_file_size) {
+        Ordering::Less => (
             Some(RupOverflowMode::Append),
             read_xor_suffix(modified_path, source_file_size)?,
-        )
-    } else if source_file_size > target_file_size {
-        (
+        ),
+        Ordering::Greater => (
             Some(RupOverflowMode::Minify),
             read_xor_suffix(original_path, target_file_size)?,
-        )
-    } else {
-        (None, Vec::new())
+        ),
+        Ordering::Equal => (None, Vec::new()),
     };
 
     let metadata = RupMetadata {
@@ -2399,9 +2359,7 @@ fn collect_rup_chunk_records(
 ) -> Result<Vec<RupRecord>> {
     let mut source = File::open(source_path)?;
     let mut target = File::open(target_path)?;
-    if start < source_size {
-        source.seek(SeekFrom::Start(start))?;
-    }
+    source.seek(SeekFrom::Start(start))?;
     target.seek(SeekFrom::Start(start))?;
 
     let mut source_buffer = vec![0u8; RUP_IO_BUFFER_SIZE];
@@ -2422,9 +2380,7 @@ fn collect_rup_chunk_records(
         .map_err(|_| RomWeaverError::Validation("RUP source chunk length exceeded usize".into()))?;
         source.read_exact(&mut source_buffer[..source_chunk_len])?;
         target.read_exact(&mut target_buffer[..chunk_len])?;
-        if source_chunk_len < chunk_len {
-            source_buffer[source_chunk_len..chunk_len].fill(0);
-        }
+        source_buffer[source_chunk_len..chunk_len].fill(0);
 
         for index in 0..chunk_len {
             let source_byte = source_buffer[index];

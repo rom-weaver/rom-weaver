@@ -34,8 +34,9 @@ import { pathToFileURL } from "node:url";
 import { DEFAULT_BRANCH, isTrustedRun, MAIN_EVENTS, normalizePrNumber, readPull, WORKFLOW_PATH } from "./resolve-wasm-run.mjs";
 import { checkManifest, MANIFEST_NAME } from "./wasm-manifest.mjs";
 
+export const WASM_DIRECTORY = "packages/rom-weaver-webapp/src/wasm";
 const SHA = /^[0-9a-f]{40}$/u;
-const gh = (args, env) => execFileSync("gh", args, { encoding: "utf8", env }).trim();
+export const gh = (args, env) => execFileSync("gh", args, { encoding: "utf8", env }).trim();
 
 export const sourceRefFor = ({ event, prNumber }) => (MAIN_EVENTS.has(event) ? `refs/heads/${DEFAULT_BRANCH}` : `refs/pull/${prNumber}/merge`);
 
@@ -79,7 +80,17 @@ const requireMatch = (value, pattern, what) => {
   return value;
 };
 
-export function fetchVerifiedWasm({ repository, runId, prNumber = "", expectedSha, destination, workDir, serverUrl = "https://github.com", env = process.env, runGh = (args) => gh(args, env) }) {
+// The default source check: the signed commit has the release commit's whole tree.
+export function requireSameTree({ repository, sourceDigest, expectedSha, runGh }) {
+  const treeOf = (sha) => requireMatch(runGh(["api", `repos/${repository}/git/commits/${sha}`, "--jq", ".tree.sha"]), SHA, `tree of ${sha}`);
+  const sourceTree = treeOf(sourceDigest);
+  const expectedTree = treeOf(expectedSha);
+  if (sourceTree !== expectedTree) throw new Error(`the signed source tree ${sourceTree} (commit ${sourceDigest}) differs from the release tree ${expectedTree} (commit ${expectedSha})`);
+}
+
+// `requireSameSource` MUST throw unless the signed commit builds the expected module.
+// `selectFiles` picks what to install from the verified files.
+export function fetchVerifiedWasm({ repository, runId, prNumber = "", expectedSha, destination, workDir, requireSameSource = requireSameTree, selectFiles = (files) => files, serverUrl = "https://github.com", env = process.env, runGh = (args) => gh(args, env) }) {
   requireMatch(repository, /^[\w.-]+\/[\w.-]+$/u, "repository");
   requireMatch(runId, /^[1-9][0-9]*$/u, "run id");
   requireMatch(expectedSha, SHA, "expected commit");
@@ -107,12 +118,9 @@ export function fetchVerifiedWasm({ repository, runId, prNumber = "", expectedSh
   requireMatch(sourceDigest, SHA, "source digest");
   runGh(verifyArgs({ file: manifestFile, repository, identity, sourceRef: ref, sourceDigest }));
 
-  const treeOf = (sha) => requireMatch(runGh(["api", `repos/${repository}/git/commits/${sha}`, "--jq", ".tree.sha"]), SHA, `tree of ${sha}`);
-  const sourceTree = treeOf(sourceDigest);
-  const expectedTree = treeOf(expectedSha);
-  if (sourceTree !== expectedTree) throw new Error(`the signed source tree ${sourceTree} (commit ${sourceDigest}) differs from the release tree ${expectedTree} (commit ${expectedSha})`);
+  requireSameSource({ repository, sourceDigest, expectedSha, runGh });
 
-  const files = checkManifest(artifact, readFileSync(manifestFile, "utf8"));
+  const files = selectFiles(checkManifest(artifact, readFileSync(manifestFile, "utf8")));
   // All or nothing: a copy that fails partway removes what it installed, so the fallback build
   // starts from the checkout alone.
   const installed = [];
@@ -129,12 +137,12 @@ export function fetchVerifiedWasm({ repository, runId, prNumber = "", expectedSh
   return { files: files.length, sourceDigest };
 }
 
-// Tries each candidate run, newest first, until one verifies; throws every failure otherwise.
-export function fetchFirstVerifiedWasm({ runIds, workDir, ...options }) {
+// Returns the first run id that `attempt` accepts, with its result; throws every failure otherwise.
+export function firstVerifiedRun(runIds, attempt) {
   const failures = [];
-  for (const [index, runId] of runIds.entries()) {
+  for (const runId of runIds) {
     try {
-      return { runId, ...fetchVerifiedWasm({ ...options, runId, workDir: join(workDir, String(index)) }) };
+      return { runId, ...attempt(runId) };
     } catch (error) {
       failures.push(`run ${runId}: ${String(error.message).split("\n")[0]}`);
     }
@@ -142,21 +150,30 @@ export function fetchFirstVerifiedWasm({ runIds, workDir, ...options }) {
   throw new Error(failures.length ? failures.join("; ") : "no candidate run");
 }
 
+// Tries each candidate run, newest first, until one verifies.
+export const fetchFirstVerifiedWasm = ({ runIds, workDir, ...options }) =>
+  firstVerifiedRun(runIds, (runId) => fetchVerifiedWasm({ ...options, runId, workDir: join(workDir, runId) }));
+
 export const parseRunIds = (value) => String(value ?? "").split(/\s+/u).filter(Boolean);
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Runs `fetch` with a scratch directory and reports `verified` to the workflow. A failure never
+// fails the job: the caller builds the module from source.
+export function reportVerified(fetch) {
   const workDir = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "wasm-prod-"));
   let verified = false;
   try {
-    const { GITHUB_REPOSITORY: repository, RUN_IDS: runIds, RUN_ID: runId, PR_NUMBER: prNumber, EXPECTED_SHA: expectedSha, DESTINATION: destination = "packages/rom-weaver-webapp/src/wasm", GITHUB_SERVER_URL: serverUrl } = process.env;
-    const result = fetchFirstVerifiedWasm({ runIds: parseRunIds(runIds || runId), repository, prNumber, expectedSha, destination, workDir, serverUrl: serverUrl || undefined });
+    const result = fetch(workDir);
     process.stdout.write(`verified ${result.files} WASM files from run ${result.runId} (signed source ${result.sourceDigest})\n`);
     verified = true;
   } catch (error) {
-    // The release falls back to building the module from source.
     process.stdout.write(`::warning title=WASM artifact not reused::${String(error.message).replace(/[\r\n]+/gu, " ")} - building from source\n`);
   } finally { rmSync(workDir, { recursive: true, force: true }); }
   const outputs = `verified=${verified}\n`;
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, outputs);
   else process.stdout.write(outputs);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { GITHUB_REPOSITORY: repository, RUN_IDS: runIds, RUN_ID: runId, PR_NUMBER: prNumber, EXPECTED_SHA: expectedSha, DESTINATION: destination = WASM_DIRECTORY, GITHUB_SERVER_URL: serverUrl } = process.env;
+  reportVerified((workDir) => fetchFirstVerifiedWasm({ runIds: parseRunIds(runIds || runId), repository, prNumber, expectedSha, destination, workDir, serverUrl: serverUrl || undefined }));
 }

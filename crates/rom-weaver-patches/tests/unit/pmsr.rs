@@ -12,9 +12,18 @@ use super::{CREATE_SCAN_CHUNK_BYTES, PmsrPatchHandler, create_pmsr_patch_bytes, 
 use crate::{
     MOD,
     test_support::{
-        RoundTripCase, TestDir, assert_round_trip, report_endpoints, test_context_with_threads,
+        RoundTripCase, TestDir, assert_round_trip, finishes_within_deadline, report_endpoints,
+        test_context_with_threads,
     },
 };
+
+fn streaming_create(
+    original: &Path,
+    modified: &Path,
+) -> rom_weaver_core::Result<super::CreatedPmsrPatch> {
+    let (original, modified) = (original.to_path_buf(), modified.to_path_buf());
+    finishes_within_deadline(move || super::create_pmsr_patch_streaming(&original, &modified))
+}
 
 #[test]
 fn parse_rejects_invalid_header() {
@@ -180,56 +189,58 @@ fn create_uses_parallel_threads_for_large_input() {
 
 #[test]
 fn apply_uses_parallel_threads_for_non_overlapping_records() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source.bin");
-    let target_path = temp.child("target.bin");
-    let patch_path = temp.child("update.mod");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source.bin");
+        let target_path = temp.child("target.bin");
+        let patch_path = temp.child("update.mod");
+        let output_path = temp.child("output.bin");
 
-    let len = 512 * 1024 + 13;
-    let mut source = vec![0u8; len];
-    for (index, byte) in source.iter_mut().enumerate() {
-        *byte = ((index * 9 + (index >> 1)) & 0xff) as u8;
-    }
-    let mut target = source.clone();
-    for index in (0..target.len()).step_by(701) {
-        target[index] ^= 0x5A;
-    }
+        let len = 512 * 1024 + 13;
+        let mut source = vec![0u8; len];
+        for (index, byte) in source.iter_mut().enumerate() {
+            *byte = ((index * 9 + (index >> 1)) & 0xff) as u8;
+        }
+        let mut target = source.clone();
+        for index in (0..target.len()).step_by(701) {
+            target[index] ^= 0x5A;
+        }
 
-    fs::write(&source_path, &source).expect("source");
-    fs::write(&target_path, &target).expect("target");
+        fs::write(&source_path, &source).expect("source");
+        fs::write(&target_path, &target).expect("target");
 
-    let handler = PmsrPatchHandler::new(&MOD);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: source_path.clone(),
-                modified: target_path,
-                output: patch_path.clone(),
-                format: "MOD".into(),
-            },
-            &test_context_with_threads(&temp, 4),
-        )
-        .expect("create");
+        let handler = PmsrPatchHandler::new(&MOD);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: source_path.clone(),
+                    modified: target_path,
+                    output: patch_path.clone(),
+                    format: "MOD".into(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("create");
 
-    let report = handler
-        .apply(
-            &PatchApplyRequest {
-                input: source_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 8)
-                .with_patch_checksum_validation(PatchChecksumValidation::Ignore),
-        )
-        .expect("apply");
-    let execution = report.thread_execution.expect("thread execution");
-    assert_eq!(execution.requested_threads, 8);
-    // The test context forces streaming apply; non-overlapping records parallelize (matches the name)
-    assert!(execution.used_parallelism);
-    assert!(execution.effective_threads > 1);
-    assert!(!execution.thread_fallback);
-    assert_eq!(fs::read(output_path).expect("output"), target);
+        let report = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: source_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 8)
+                    .with_patch_checksum_validation(PatchChecksumValidation::Ignore),
+            )
+            .expect("apply");
+        let execution = report.thread_execution.expect("thread execution");
+        assert_eq!(execution.requested_threads, 8);
+        // The test context forces streaming apply; non-overlapping records parallelize (matches the name)
+        assert!(execution.used_parallelism);
+        assert!(execution.effective_threads > 1);
+        assert!(!execution.thread_fallback);
+        assert_eq!(fs::read(output_path).expect("output"), target);
+    });
 }
 
 #[test]
@@ -824,8 +835,7 @@ fn streaming_create_rejects_shrinking_outputs() {
     fs::write(&original_path, b"\x01\x02\x03\x04").expect("fixture");
     fs::write(&modified_path, b"\x01\x02").expect("fixture");
 
-    let error = super::create_pmsr_patch_streaming(&original_path, &modified_path)
-        .expect_err("shrinking output");
+    let error = streaming_create(&original_path, &modified_path).expect_err("shrinking output");
     assert!(
         error
             .to_string()
@@ -841,8 +851,7 @@ fn streaming_create_flushes_a_run_that_reaches_the_end_of_input() {
     fs::write(&original_path, b"\x01\x02\x03").expect("fixture");
     fs::write(&modified_path, b"\x01\xAA\xBB").expect("fixture");
 
-    let created =
-        super::create_pmsr_patch_streaming(&original_path, &modified_path).expect("create");
+    let created = streaming_create(&original_path, &modified_path).expect("create");
     let parsed = parse_pmsr_bytes(&created.bytes).expect("parse created");
     assert_eq!(parsed.records.len(), 1);
     assert_eq!(parsed.records[0].offset, 1);
@@ -857,8 +866,7 @@ fn streaming_create_treats_an_empty_original_as_zero_bytes() {
     fs::write(&original_path, b"").expect("fixture");
     fs::write(&modified_path, b"\x00\x05\x00").expect("fixture");
 
-    let created =
-        super::create_pmsr_patch_streaming(&original_path, &modified_path).expect("create");
+    let created = streaming_create(&original_path, &modified_path).expect("create");
     let parsed = parse_pmsr_bytes(&created.bytes).expect("parse created");
     assert_eq!(parsed.records.len(), 2);
     assert_eq!(parsed.records[0].offset, 1);
@@ -1045,4 +1053,92 @@ fn a_corrupt_yay0_wrapped_mod_package_reports_a_yay0_error() {
         .expect_err("truncated yay0")
         .to_string();
     assert!(error.contains("Yay0 stream ended"), "{error}");
+}
+
+#[test]
+fn create_scan_chunks_are_four_mebibytes() {
+    const CHUNK: u64 = 4 * 1024 * 1024;
+    assert_eq!(super::pmsr_create_chunk_count(CHUNK).expect("one"), 1);
+    assert_eq!(super::pmsr_create_chunk_count(CHUNK + 1).expect("two"), 2);
+    assert_eq!(super::pmsr_create_chunk_count(3 * CHUNK).expect("three"), 3);
+}
+
+fn crc32_table() -> [u32; 256] {
+    std::array::from_fn(|index| {
+        (0..8).fold(index as u32, |value, _| {
+            if value & 1 == 1 {
+                (value >> 1) ^ 0xEDB8_8320
+            } else {
+                value >> 1
+            }
+        })
+    })
+}
+
+/// Four bytes that, appended after `prefix_crc32`, leave the whole file at `target_crc32`.
+fn crc32_forcing_suffix(prefix_crc32: u32, target_crc32: u32) -> [u8; 4] {
+    let table = crc32_table();
+    let mut wanted = !target_crc32;
+    let mut indexes = [0_u8; 4];
+    for slot in indexes.iter_mut().rev() {
+        let index = table
+            .iter()
+            .position(|entry| entry >> 24 == wanted >> 24)
+            .expect("table top bytes are unique");
+        *slot = index as u8;
+        wanted = (wanted ^ table[index]) << 8;
+    }
+    let mut register = !prefix_crc32;
+    let mut suffix = [0_u8; 4];
+    for (byte, index) in suffix.iter_mut().zip(indexes) {
+        *byte = (register as u8) ^ index;
+        register = (register >> 8) ^ table[usize::from(index)];
+    }
+    suffix
+}
+
+#[test]
+fn source_validation_accepts_a_rom_with_the_expected_size_and_crc32() {
+    let temp = TestDir::new();
+    let source_path = temp.child("rom.z64");
+    let prefix_len = super::PAPER_MARIO_USA10_FILE_SIZE as usize - 4;
+    let mut rom = vec![0x5A_u8; prefix_len];
+    let mut prefix_hasher = crc32fast::Hasher::new();
+    prefix_hasher.update(&rom);
+    rom.extend_from_slice(&crc32_forcing_suffix(
+        prefix_hasher.finalize(),
+        super::PAPER_MARIO_USA10_CRC32,
+    ));
+    let mut whole_hasher = crc32fast::Hasher::new();
+    whole_hasher.update(&rom);
+    assert_eq!(whole_hasher.finalize(), 0xA7F5_CD7E);
+    fs::write(&source_path, &rom).expect("rom");
+
+    super::validate_paper_mario_source(&source_path).expect("matching size and crc32");
+
+    rom[prefix_len / 2] ^= 1;
+    fs::write(&source_path, &rom).expect("changed rom");
+    let error = super::validate_paper_mario_source(&source_path).expect_err("changed byte");
+    assert!(error.to_string().contains("Source ROM checksum mismatch"));
+}
+
+#[test]
+fn streaming_create_ignores_stale_buffer_bytes_past_a_short_original() {
+    let temp = TestDir::new();
+    let original_path = temp.child("source.bin");
+    let modified_path = temp.child("target.bin");
+    let block = 64 * 1024;
+    // The second chunk reads only two source bytes, leaving 0xAA from chunk one behind them.
+    let mut original = vec![0xAA_u8; block];
+    original.extend_from_slice(&[0xAA, 0xAA]);
+    let mut modified = original.clone();
+    modified.extend_from_slice(&[0xAA, 0xAA]);
+    fs::write(&original_path, &original).expect("fixture");
+    fs::write(&modified_path, &modified).expect("fixture");
+
+    let created = streaming_create(&original_path, &modified_path).expect("create");
+    let parsed = parse_pmsr_bytes(&created.bytes).expect("parse created");
+    assert_eq!(parsed.records.len(), 1);
+    assert_eq!(parsed.records[0].offset, block as u64 + 2);
+    assert_eq!(parsed.records[0].data, b"\xAA\xAA");
 }

@@ -29,7 +29,8 @@ import { createCoalescedRefresh, createOfflineProgressReporter } from "./pwa/off
 import { prioritizePrecacheInstallRequest } from "./pwa/fetch-priority.ts";
 import { createDeferredPrecache } from "./pwa/deferred-precache.ts";
 import { type InstallWeighted, installCredit, installWeight } from "./pwa/install-weight.ts";
-import { createOfflineCopyPolicy } from "./pwa/offline-copy-policy.ts";
+import { createOfflineCompletenessMarker } from "./pwa/offline-completeness-marker.ts";
+import { createOfflineCopyPolicy, writeIfRoom } from "./pwa/offline-copy-policy.ts";
 import { createDocsImagePolicy } from "./pwa/docs-image-format.ts";
 import { cacheWithDownloadLog, fetchWithDownloadLog, observeDownloadTimings } from "./pwa/offline-download-log.ts";
 import {
@@ -58,6 +59,7 @@ type OfflinePrecacheEntry = {
   install?: boolean;
   sizeBytes?: number;
   transferSizeBytes?: number;
+  pack?: string;
 };
 declare let self: ServiceWorkerGlobalScope;
 
@@ -127,7 +129,13 @@ let coepModeHydration: Promise<boolean> | null = null;
 // install, a warm-up or a fetch with every tab closed) is held until one
 // connects. Failures are swallowed: a log line MUST NOT be able to break the
 // operation it describes.
-type ServiceWorkerLogEntry = { details?: Record<string, unknown>; message: string; timestamp: string };
+type ServiceWorkerLogEntry = {
+  details?: Record<string, unknown>;
+  /** Set for a line the page shows at its default log level. */
+  level?: "info";
+  message: string;
+  timestamp: string;
+};
 
 // The backlog covers a page that is starting up, not a whole offline session,
 // so it drops its oldest entries rather than growing without bound.
@@ -144,6 +152,7 @@ const postServiceWorkerLog = (client: Client, entry: ServiceWorkerLogEntry, queu
     client.postMessage({
       action: "service-worker-log",
       details: entry.details,
+      ...(entry.level ? { level: entry.level } : {}),
       message: entry.message,
       queued,
       timestamp: entry.timestamp,
@@ -179,9 +188,14 @@ const flushServiceWorkerLogs = async (entry?: ServiceWorkerLogEntry) => {
   }
 };
 
-const logServiceWorker = (message: string, details?: Record<string, unknown>) => {
-  const entry: ServiceWorkerLogEntry = { details, message, timestamp: new Date().toISOString() };
+const createServiceWorkerLogEntry = (message: string, details?: Record<string, unknown>, level?: "info") => {
+  const entry: ServiceWorkerLogEntry = { details, level, message, timestamp: new Date().toISOString() };
   writeServiceWorkerConsole(entry);
+  return entry;
+};
+
+const logServiceWorker = (message: string, details?: Record<string, unknown>, level?: "info") => {
+  const entry = createServiceWorkerLogEntry(message, details, level);
   void flushServiceWorkerLogs(entry).catch(() => undefined);
 };
 
@@ -577,15 +591,17 @@ const fetchAndUpdateCache = async (
   // nothing about isolation.
   if (fetchedResponse.ok && offlineCopyRequestedEnabled && (await offlineCopyPolicy.isEnabled())) {
     const cache = await caches.open(RUNTIME_CACHE_NAME);
-    await offlineCopyPolicy.write(
-      async () =>
-        cacheWithDownloadLog(
-          cache,
-          request,
-          await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
-          logServiceWorker,
-        ),
-      generation,
+    await writeIfRoom(() =>
+      offlineCopyPolicy.write(
+        async () =>
+          cacheWithDownloadLog(
+            cache,
+            request,
+            await withMeasuredEncodedSize(request.url, fetchedResponse.clone()),
+            logServiceWorker,
+          ),
+        generation,
+      ),
     );
   }
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
@@ -719,6 +735,25 @@ const awaitNetworkDocument = async (fetching: Promise<Response>, event: unknown)
   return response;
 };
 
+// The launched page cannot hear the worker yet. Hold its timing until the page asks for the log.
+const launchTimings = new Map<string, ServiceWorkerLogEntry>();
+const LAUNCH_TIMING_LIMIT = 8;
+const recordLaunchTiming = (event: unknown, details: Record<string, unknown>) => {
+  const clientId = getResultingClientId(event);
+  if (!clientId) return;
+  launchTimings.set(clientId, createServiceWorkerLogEntry("launch page served from the offline copy", details, "info"));
+  const [oldest] = launchTimings.keys();
+  if (oldest !== undefined && launchTimings.size > LAUNCH_TIMING_LIMIT) launchTimings.delete(oldest);
+};
+
+const sendLaunchTiming = (client: Client) => {
+  // Older WebKit can give an isolated page another ID than its navigation reported. The page asks right
+  // after its launch, so the newest unclaimed timing is its own.
+  const key = launchTimings.has(client.id) ? client.id : [...launchTimings.keys()].at(-1);
+  const entry = key === undefined ? undefined : launchTimings.get(key);
+  if (key !== undefined && entry && postServiceWorkerLog(client, entry, true)) launchTimings.delete(key);
+};
+
 const NETWORK_TIMED_OUT = Symbol("network-timed-out");
 
 type NavigationFetch = {
@@ -793,18 +828,26 @@ const fetchWithNavigationTimeout = async (network: NavigationFetch, request: Req
 // A precached page needs every file it names cached, because the host drops old files.
 // `built` is the page as the host sends it, and `served` is this worker's answer.
 const matchCompleteOfflineNavigation = async (url: URL) => {
+  const startedAt = performance.now();
   const built = await matchBuiltNavigation(url);
   if (!built) return undefined;
+  const pageReadAt = performance.now();
   if (!(await isOfflineCopyComplete())) return undefined;
+  const checkedAt = performance.now();
   const credentialless = await ensureCoepModeHydrated();
   const page = await rerootNavigation(url, built.clone());
   if (!page) return undefined;
-  return { built, served: withCrossOriginIsolationHeaders(page, credentialless) || page };
+  return {
+    built,
+    served: withCrossOriginIsolationHeaders(page, credentialless) || page,
+    timings: { checkMs: Math.round(checkedAt - pageReadAt), pageReadMs: Math.round(pageReadAt - startedAt) },
+  };
 };
 
 // Races the network against a complete precached page without waiting once the cache is ready.
 // Production documents have no ETag and an unstable Last-Modified, so bodies are compared.
 const respondToTopLevelNavigation = async (request: Request, url: URL, event: unknown) => {
+  const startedAt = performance.now();
   const network = startNavigationFetch(request, event);
   const race: { body?: ArrayBuffer; isNetworkSettled: boolean } = { isNetworkSettled: false };
   void network.body.then((body) => {
@@ -821,6 +864,13 @@ const respondToTopLevelNavigation = async (request: Request, url: URL, event: un
   }
   waitUntilEvent(event, network.finished);
   recordDocumentSource(event, { network: false });
+  recordLaunchTiming(event, {
+    ...precached.timings,
+    receivedAt: Math.round(performance.timeOrigin + startedAt),
+    serveMs: Math.round(performance.now() - startedAt),
+    // Counts from the worker's own start, so a small value means a cold launch.
+    workerAgeMs: Math.round(startedAt),
+  });
   return precached.served;
 };
 
@@ -829,7 +879,14 @@ registerRoute(
   async ({ event, request, url }) => {
     const isNavigation = isTopLevelNavigation(request, url);
     if (isNavigation) {
-      waitUntilEvent(event, removeOutgoingBuildFilesWithoutTabs(getResultingClientId(event)));
+      const newPageClientId = getResultingClientId(event);
+      waitUntilEvent(
+        event,
+        Promise.all([
+          removeOutgoingBuildFilesWithoutTabs(newPageClientId),
+          deleteEmulatorJsDownloadDatabasesOnce(newPageClientId),
+        ]),
+      );
     }
     try {
       if (!isNavigation || requestPrefersMarkdown(request)) {
@@ -895,15 +952,17 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
 
   const fetchedResponse = await fetchForInteractive(toCredentiallessNoCorsRequest(request, credentialless));
   if (fetchedResponse.ok && offlineCopyRequestedEnabled) {
-    await offlineCopyPolicy.write(
-      async () =>
-        cacheWithDownloadLog(
-          cache,
-          request,
-          withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
-          logServiceWorker,
-        ),
-      generation,
+    await writeIfRoom(() =>
+      offlineCopyPolicy.write(
+        async () =>
+          cacheWithDownloadLog(
+            cache,
+            request,
+            withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
+            logServiceWorker,
+          ),
+        generation,
+      ),
     );
   }
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
@@ -999,12 +1058,60 @@ const invalidateOfflineCopyCompleteness = () => {
   offlineCopyCompleteness = undefined;
   offlineCopyKnownComplete = false;
 };
+
+// The browser stops this worker between launches, which loses the memo. The marker keeps
+// the answer. A launch with a matching marker serves the page before any listing.
+const completenessMarker = createOfflineCompletenessMarker({
+  cacheName: OFFLINE_POLICY_CACHE_NAME,
+  policy: offlineCopyPolicy,
+  requiredKeys: async () => (await Promise.all([corePrecache.requiredKeys(), deferredPrecache.requiredKeys()])).flat(),
+  scope: self.registration.scope,
+});
+
+const listOfflineCopyComplete = async () => {
+  const token = completenessMarker.token();
+  const startedAt = performance.now();
+  const [core, deferred] = await Promise.all([corePrecache.isComplete(), deferredPrecache.isComplete()]);
+  const complete = core && deferred;
+  logServiceWorker(
+    "offline copy files listed",
+    { complete, durationMs: Math.round(performance.now() - startedAt) },
+    "info",
+  );
+  // Best effort, and never awaited by a navigation. Without the marker the next launch lists the files again.
+  const recorded = (complete ? completenessMarker.store(token) : completenessMarker.clear()).catch((err: unknown) =>
+    logServiceWorker("offline copy marker not updated", { error: formatError(err) }),
+  );
+  return { complete, recorded };
+};
+
+// Lists the files on a worker's first pump, which clears a marker that outlived them. After an
+// incomplete answer, it waits until the copy is ready to list again.
+let offlineCopyVerification: "complete" | "incomplete" | undefined;
+// For callers about to remove files. The next pump then checks,
+// and stores the marker again if the copy is complete.
+const forgetOfflineCopyMarker = async () => {
+  offlineCopyVerification = undefined;
+  await completenessMarker.clear();
+};
+const verifyOfflineCopy = async ({ ready }: { ready: boolean }) => {
+  if (!offlineCopyRequestedEnabled || offlineCopyVerification === "complete") return;
+  if (offlineCopyVerification === "incomplete" && !ready) return;
+  try {
+    const { complete, recorded } = await listOfflineCopyComplete();
+    offlineCopyVerification = complete ? "complete" : "incomplete";
+    await recorded;
+  } catch (err) {
+    logServiceWorker("offline copy verification failed", { error: formatError(err) });
+  }
+};
+
 const isOfflineCopyComplete = () => {
   if (!offlineCopyRequestedEnabled) return Promise.resolve(false);
   if (offlineCopyCompleteness) return offlineCopyCompleteness;
-  const probe: Promise<boolean> = Promise.all([corePrecache.isComplete(), deferredPrecache.isComplete()]).then(
-    ([core, deferred]) => {
-      const complete = core && deferred;
+  const probe: Promise<boolean> = (async () =>
+    (await completenessMarker.matches()) || (await listOfflineCopyComplete()).complete)().then(
+    (complete) => {
       if (complete && offlineCopyCompleteness === probe) offlineCopyKnownComplete = true;
       return complete;
     },
@@ -1056,26 +1163,76 @@ const keepOutgoingBuildFiles = async () => {
 const OUTGOING_BUILD_CLEANUP_WAIT_MS = 5000;
 const OUTGOING_BUILD_CLEANUP_POLL_MS = 250;
 
-const hasOtherWindowClient = async (newPageClientId: string | undefined) =>
-  (await self.clients.matchAll({ type: "window" })).some((client) => client.id !== newPageClientId);
+type OtherTabScope = {
+  /** Also count same-origin tabs this worker does not control, such as another app's. */
+  includeUncontrolled: boolean;
+};
+
+const hasOtherWindowClient = async (newPageClientId: string | undefined, { includeUncontrolled }: OtherTabScope) =>
+  (await self.clients.matchAll({ includeUncontrolled, type: "window" })).some(
+    (client) => client.id !== newPageClientId,
+  );
 
 // A reloading tab stays a window client until its new page commits. Wait for the new page to be
-// the only window client. Give up when another tab stays open.
+// the only window client. Resolves to false when another tab stays open.
+const waitForOtherTabsToClose = async (
+  newPageClientId: string | undefined,
+  tabScope: OtherTabScope,
+): Promise<boolean> => {
+  const giveUpAt = Date.now() + OUTGOING_BUILD_CLEANUP_WAIT_MS;
+  while (await hasOtherWindowClient(newPageClientId, tabScope)) {
+    if (Date.now() >= giveUpAt) return false;
+    await new Promise((resolve) => setTimeout(resolve, OUTGOING_BUILD_CLEANUP_POLL_MS));
+  }
+  return true;
+};
+
 const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | undefined) => {
   if (!(await caches.has(OUTGOING_BUILD_CACHE_NAME))) return;
-  const giveUpAt = Date.now() + OUTGOING_BUILD_CLEANUP_WAIT_MS;
-  while (await hasOtherWindowClient(newPageClientId)) {
-    if (Date.now() >= giveUpAt) {
-      logServiceWorker("kept outgoing build files; another tab is still open");
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, OUTGOING_BUILD_CLEANUP_POLL_MS));
+  if (!(await waitForOtherTabsToClose(newPageClientId, { includeUncontrolled: false }))) {
+    logServiceWorker("kept outgoing build files; another tab is still open");
+    return;
   }
   if (await caches.delete(OUTGOING_BUILD_CACHE_NAME))
     logServiceWorker("removed outgoing build files; no other tab runs them");
 };
 
-// EmulatorJS sends HEAD for a BIOS before using its IndexedDB copy, and stalls
+// Download copies that EmulatorJS writes unless `EJS_disableDatabases` is set.
+// `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
+const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms"];
+const EMULATORJS_DATABASES_DELETED_URL = new URL(
+  "/__rom-weaver-emulatorjs-databases-deleted__",
+  self.registration.scope,
+).href;
+
+const deleteDatabase = (name: string): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onblocked = () => reject(new Error(`${name} is open in another page.`));
+    request.onerror = () => reject(request.error ?? new Error(`${name} could not be deleted.`));
+  });
+
+// Runs once per browser. It MUST NOT run while another same-origin tab is open: a delete that
+// waits for an open player also blocks every later open.
+const deleteEmulatorJsDownloadDatabasesOnce = async (newPageClientId: string | undefined) => {
+  try {
+    const policyCache = await caches.open(OFFLINE_POLICY_CACHE_NAME);
+    if (await policyCache.match(EMULATORJS_DATABASES_DELETED_URL)) return;
+    const existingNames = new Set((await indexedDB.databases()).map(({ name }) => name));
+    const staleNames = EMULATORJS_DOWNLOAD_DATABASES.filter((name) => existingNames.has(name));
+    if (staleNames.length > 0) {
+      if (!(await waitForOtherTabsToClose(newPageClientId, { includeUncontrolled: true }))) return;
+      await Promise.all(staleNames.map(deleteDatabase));
+    }
+    await policyCache.put(EMULATORJS_DATABASES_DELETED_URL, new Response("true"));
+    logServiceWorker("deleted emulatorjs download databases", { names: staleNames });
+  } catch (error) {
+    logServiceWorker("emulatorjs download databases were not deleted", { error: formatError(error) });
+  }
+};
+
+// EmulatorJS sends HEAD for a BIOS before downloading it, and stalls
 // startup when that HEAD fails or returns an error status. Answer from the
 // offline copy; when the file is not cached and the network cannot answer, an
 // empty 200 sends it on to the GET, which reports the error.
@@ -1214,7 +1371,15 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
   };
   const processUnlessUpdateWaiting = async () => {
     if (self.registration.waiting) return UPDATE_WAITING_REPLY;
-    const progress = await process();
+    let ready = false;
+    let progress: Awaited<ReturnType<typeof process>>;
+    try {
+      progress = await process();
+      ready = progress.ready === true;
+    } finally {
+      // A failed download MUST NOT skip this: its file is the one the marker wrongly covers.
+      await verifyOfflineCopy({ ready });
+    }
     return self.registration.waiting ? UPDATE_WAITING_REPLY : progress;
   };
   const pump = appPumpChain
@@ -1232,6 +1397,7 @@ const clearFileEntriesExcept = async (cacheName: string, keepUrl: string) => {
 };
 
 const removeOfflineCopyFiles = async () => {
+  await forgetOfflineCopyMarker();
   const names = await caches.keys();
   for (const name of names) {
     if (name === OFFLINE_POLICY_CACHE_NAME) continue;
@@ -1264,6 +1430,7 @@ const setOfflineCopyEnabled = (enabled: boolean, docImageFormat?: "avif" | "webp
       // Entries change with the format, so drop the memo now and again after the cleanup.
       invalidateOfflineCopyCompleteness();
       await appPumpChain;
+      await forgetOfflineCopyMarker();
       await deferredPrecache.cleanup();
       invalidateOfflineCopyCompleteness();
     }
@@ -1419,6 +1586,8 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     runServiceWorkerPhase("activate", async () => {
       await runServiceWorkerPhase("restore isolation mode", () => ensureCoepModeHydrated());
+      // The previous build's marker MUST go before its files do.
+      await runServiceWorkerPhase("clear offline copy marker", () => forgetOfflineCopyMarker());
       const cachesToDelete = findStaleServiceWorkerCaches(await caches.keys(), CACHE_POLICY);
       logServiceWorker("activate event; deleting stale caches", {
         cachesToDelete,
@@ -1537,6 +1706,7 @@ self.addEventListener("message", (event) => {
   // A page subscribes to the worker's log after the worker may already have
   // written lines nobody could take, so it asks for the backlog on connect.
   if (event.data.action === "flush-service-worker-log") {
+    if (event.source && "id" in event.source) sendLaunchTiming(event.source as Client);
     event.waitUntil(flushServiceWorkerLogs());
     return;
   }

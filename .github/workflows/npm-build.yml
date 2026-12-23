@@ -114,6 +114,8 @@ jobs:
       pull-requests: read
     outputs:
       platforms: ${{ steps.reuse.outputs.matrix }}
+      build: ${{ steps.split.outputs.build }}
+      darwin: ${{ steps.split.outputs.darwin }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -130,6 +132,16 @@ jobs:
           ARTIFACT_PR: ${{ inputs.artifact-pr }}
         run: node scripts/ci/resolve-cli-binary-run.mjs
 
+      # `build` feeds platform-build and `darwin` feeds the Linux reuse job; `platforms` stays whole
+      # for the dry-runs and for npm-publish.yml.
+      - id: split
+        env:
+          MATRIX: ${{ steps.reuse.outputs.matrix }}
+        run: node scripts/ci/darwin-release-plan.mjs split
+
+  # Builds every platform except Darwin; the Darwin packages run through platform-reuse-darwin and,
+  # only when that cannot supply a verified binary, platform-build-macos.
+  #
   # Does not wait for `identify-data`: each leg builds its identify tree from the cached packs
   # (a cache miss rebuilds them in the leg), so the slowest build starts a minute sooner. publish-npm waits for this whole
   # workflow, so nothing is published unless the identify archive was attached and attested.
@@ -149,7 +161,7 @@ jobs:
       # overlap these builds.
       max-parallel: ${{ inputs.build-parallel }}
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.platforms) }}
+        include: ${{ fromJSON(needs.plan.outputs.build) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
@@ -157,77 +169,19 @@ jobs:
         with:
           ref: ${{ inputs.sha || format('v{0}', inputs.version) }}
 
-      # The release pull request's CI built every target with this same action and tested it. The
-      # release ships that binary and skips the compile (macOS Intel alone took 13 minutes) only when
-      # all of these hold; anything else falls through to the build below:
-      #   - build.json names this package, target, and tree, and the artifact holds exactly the
-      #     binary with its recorded hash and a header for this target;
-      #   - the commit build.json names has this release's tree, according to the API, not build.json;
-      #   - the binary is attested by ci.yml run for refs/pull/<artifact-pr>/merge at that commit, from
-      #     that commit's own ci.yml, on a GitHub-hosted runner. Another pull request, even one with
-      #     the same head commit into a base whose workflow its author wrote, signs as its own ref.
-      # Only the binary comes from the artifact; prepare-npm-platform-package.mjs stages every other
-      # file from this checkout.
-      - name: Download the binary CI built
-        id: ci-binary
-        if: matrix.ci_run_id != ''
-        continue-on-error: true
-        uses: actions/download-artifact@v8
-        with:
-          name: release-cli-${{ matrix.package }}
-          path: ${{ runner.temp }}/ci-release-binary
-          run-id: ${{ matrix.ci_run_id }}
-          repository: ${{ github.repository }}
-          github-token: ${{ github.token }}
-
-      - uses: actions/setup-node@v7
-        if: steps.ci-binary.outcome == 'success'
-        with:
-          node-version: 24
-          package-manager-cache: false
-
-      - name: Prepare ROM identify data
-        if: steps.ci-binary.outcome == 'success'
-        uses: ./.github/actions/identify-data
-
-      # The identify tree is not part of the artifact: every run builds it from the shared packs.
-      - name: Build identify release tree
-        if: steps.ci-binary.outcome == 'success'
-        shell: bash
-        run: node scripts/build-identify-release-data.mjs --tree-only
-
-      - name: Verify and install the binary CI built
+      # The release ships the binary the release pull request's CI built when it verifies, and
+      # builds from source otherwise (.github/actions/reuse-ci-binary/action.yml lists the checks).
+      - name: Reuse the binary CI built
         id: reuse
-        if: steps.ci-binary.outcome == 'success'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CI_BINARY: ${{ runner.temp }}/ci-release-binary
-          PACKAGE: ${{ matrix.package }}
-          TARGET: ${{ matrix.target }}
-          BINARY: ${{ matrix.binary }}
-          CI_RUN_ID: ${{ matrix.ci_run_id }}
-          ARTIFACT_PR: ${{ inputs.artifact-pr }}
-        run: |
-          set -uo pipefail
-          tree=$(git rev-parse 'HEAD^{tree}')
-          package_dir="packages/rom-weaver-cli-platforms/$PACKAGE"
-          reuse() {
-            node scripts/ci/cli-release-binary.mjs verify \
-              --package "$PACKAGE" --target "$TARGET" --binary "$BINARY" --tree "$tree" --dir "$CI_BINARY" || return 1
-            source=$(node scripts/ci/verify-release-pr-build.mjs --pr "$ARTIFACT_PR" --tree "$tree" \
-              --build-json "$CI_BINARY/build.json" "$CI_BINARY/package/bin/$BINARY") || return 1
-            node scripts/prepare-npm-platform-package.mjs "$PACKAGE" "$CI_BINARY/package/bin/$BINARY"
-          }
-          if reuse; then
-            echo "reused=true" >> "$GITHUB_OUTPUT"
-            echo "- \`$PACKAGE\`: reused the binary built by [CI run $CI_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID) at \`$source\`" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::$PACKAGE: the CI binary did not verify for tree $tree; building from source"
-            # A staging step that failed partway must not leave its files for the build to keep.
-            git checkout -- "$package_dir" && git clean -fdxq -- "$package_dir"
-            echo "reused=false" >> "$GITHUB_OUTPUT"
-          fi
+        if: matrix.ci_run_id != ''
+        uses: ./.github/actions/reuse-ci-binary
+        with:
+          package: ${{ matrix.package }}
+          target: ${{ matrix.target }}
+          binary: ${{ matrix.binary }}
+          ci-run-id: ${{ matrix.ci_run_id }}
+          artifact-pr: ${{ inputs.artifact-pr }}
+          github-token: ${{ github.token }}
 
       # Build with CI's action and per-platform cache so releases reuse tested outputs.
       - uses: ./.github/actions/build-cli-platform
@@ -280,10 +234,147 @@ jobs:
           overwrite: true
           retention-days: 7
 
+  # Staging a verified CI binary never runs it, so the Darwin packages need no macOS runner here.
+  # Each leg sets only its own `reused-<package>`, after the upload: GitHub keeps the last
+  # non-empty value per name, and platform-build-macos builds every package without one.
+  platform-reuse-darwin:
+    name: Reuse ${{ matrix.package }}
+    needs: plan
+    # A failed leg MUST NOT fail the release: platform-build-macos builds its package instead.
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    outputs:
+      reused-darwin-arm64: ${{ steps.mark.outputs.reused-darwin-arm64 }}
+      reused-darwin-x64: ${{ steps.mark.outputs.reused-darwin-x64 }}
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ inputs.build-parallel }}
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.darwin) }}
+    runs-on: ubuntu-24.04
+    # A job that hits its own limit is cancelled, which `continue-on-error` does not cover. The step
+    # limits MUST total less than this one, so a hang fails the leg instead.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 3
+        with:
+          ref: ${{ inputs.sha || format('v{0}', inputs.version) }}
+
+      - name: Reuse the binary CI built
+        id: reuse
+        if: matrix.ci_run_id != ''
+        timeout-minutes: 10
+        uses: ./.github/actions/reuse-ci-binary
+        with:
+          package: ${{ matrix.package }}
+          target: ${{ matrix.target }}
+          binary: ${{ matrix.binary }}
+          ci-run-id: ${{ matrix.ci_run_id }}
+          artifact-pr: ${{ inputs.artifact-pr }}
+          github-token: ${{ github.token }}
+
+      - name: Upload platform package
+        if: steps.reuse.outputs.reused == 'true'
+        timeout-minutes: 4
+        uses: actions/upload-artifact@v7
+        with:
+          name: npm-platform-${{ matrix.package }}
+          path: packages/rom-weaver-cli-platforms/${{ matrix.package }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+      - name: Mark the package as built
+        id: mark
+        if: steps.reuse.outputs.reused == 'true'
+        timeout-minutes: 1
+        shell: bash
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: echo "reused-$PACKAGE=true" >> "$GITHUB_OUTPUT"
+
+  # Decides which Darwin packages still need a source build. It MUST run even
+  # when the reuse job failed.
+  platform-build-macos-plan:
+    name: Plan macOS builds
+    needs: [plan, platform-reuse-darwin]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.fallback.outputs.matrix }}
+      count: ${{ steps.fallback.outputs.count }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha || format('v{0}', inputs.version) }}
+
+      - id: fallback
+        env:
+          DARWIN: ${{ needs.plan.outputs.darwin }}
+          REUSED: ${{ toJSON(needs.platform-reuse-darwin.outputs) }}
+        run: node scripts/ci/darwin-release-plan.mjs fallback
+
+  # Builds only the Darwin packages without a verified CI binary. The compile runs on the build
+  # runner so the build action's deployment-target check sees the real toolchain.
+  platform-build-macos:
+    name: Build ${{ matrix.package }} on macOS
+    needs: [plan, platform-build-macos-plan]
+    # Without a status function, a failed reuse leg would skip this job too.
+    if: >-
+      ${{ !cancelled()
+      && needs.platform-build-macos-plan.result == 'success'
+      && needs.platform-build-macos-plan.outputs.count != '0' }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ inputs.build-parallel }}
+      matrix:
+        include: ${{ fromJSON(needs.platform-build-macos-plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha || format('v{0}', inputs.version) }}
+
+      - uses: ./.github/actions/build-cli-platform
+        with:
+          identify-release-tree: build
+          package: ${{ matrix.package }}
+          target: ${{ matrix.target }}
+          build: ${{ matrix.build }}
+          binary: ${{ matrix.binary }}
+          cache-save: ${{ inputs.cache-save }}
+          registry-url: https://registry.npmjs.org
+
+      - name: Upload platform package
+        uses: actions/upload-artifact@v7
+        with:
+          name: npm-platform-${{ matrix.package }}
+          path: packages/rom-weaver-cli-platforms/${{ matrix.package }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
   platform-dry-run:
     name: Dry-run publish ${{ matrix.package }}
-    needs: [plan, platform-build]
-    if: ${{ needs.platform-build.result == 'success' }}
+    # Runs only when every package was built. A skipped macOS build counts only when the plan
+    # listed no package for it.
+    needs: [plan, platform-build, platform-build-macos-plan, platform-build-macos]
+    if: >-
+      ${{ !cancelled()
+      && needs.platform-build.result == 'success'
+      && needs.platform-build-macos-plan.result == 'success'
+      && (needs.platform-build-macos.result == 'success'
+      || (needs.platform-build-macos.result == 'skipped' && needs.platform-build-macos-plan.outputs.count == '0')) }}
     permissions:
       contents: read
     strategy:

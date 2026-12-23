@@ -7,16 +7,18 @@ use std::{
 use rom_weaver_core::{
     DEFAULT_BLOCK_CACHE_MAX_BLOCKS, DEFAULT_BLOCK_CACHE_SIZE_BYTES, PatchApplyRequest,
     PatchCreateRequest, PatchHandler, PatchValidateRequest, ProbeConfidence, RomWeaverError,
-    SharedBlockCacheReader, UnsupportedOp,
+    SharedBlockCacheReader, ThreadCapability, UnsupportedOp,
 };
 
 use super::{
-    HdiffCompression, HdiffPatchHandler, apply_hdiff13, apply_hdiffsf20,
-    build_uncompressed_hdiff13_patch, write_var_u64,
+    HdiffCompression, HdiffPatchHandler, HdiffSf20RleDecoder, ParsedHdiff13, ParsedHdiffSf20,
+    apply_hdiff13, apply_hdiffsf20, build_uncompressed_hdiff13_patch, decode_hdiff_varint,
+    hdiff13_apply_thread_capability, hdiffsf20_apply_thread_capability, read_rle_varint,
+    read_u8_slice, read_var_u64, read_var_u64_tagged_slice, write_var_u64,
 };
 use crate::{
     HDIFFPATCH,
-    test_support::{TestDir, test_context_with_threads},
+    test_support::{TestDir, finishes_within_deadline, test_context_with_threads},
 };
 
 #[test]
@@ -377,74 +379,78 @@ fn apply_reports_single_thread_execution_when_no_chunk_has_data() {
 
 #[test]
 fn apply_hdiffsf20_reports_parallel_execution_for_multi_step_patch() {
-    let temp = TestDir::new();
-    let input_path = temp.child("source.bin");
-    let patch_path = temp.child("patch.hpatchz");
-    let output_path = temp.child("output.bin");
-    let source = vec![0x5au8; 1024];
-    fs::write(&input_path, &source).expect("source");
-    fs::write(
-        &patch_path,
-        build_hdiffsf20_nocomp_identity_two_steps(&source),
-    )
-    .expect("patch");
-
-    let handler = HdiffPatchHandler::new(&HDIFFPATCH);
-    let report = handler
-        .apply(
-            &PatchApplyRequest {
-                input: input_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 8),
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let input_path = temp.child("source.bin");
+        let patch_path = temp.child("patch.hpatchz");
+        let output_path = temp.child("output.bin");
+        let source = vec![0x5au8; 1024];
+        fs::write(&input_path, &source).expect("source");
+        fs::write(
+            &patch_path,
+            build_hdiffsf20_nocomp_identity_two_steps(&source),
         )
-        .expect("apply");
+        .expect("patch");
 
-    let execution = report.thread_execution.expect("thread execution");
-    assert!(execution.used_parallelism);
-    assert!(execution.effective_threads > 1);
-    assert_eq!(fs::read(output_path).expect("output"), source);
+        let handler = HdiffPatchHandler::new(&HDIFFPATCH);
+        let report = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("apply");
+
+        let execution = report.thread_execution.expect("thread execution");
+        assert!(execution.used_parallelism);
+        assert!(execution.effective_threads > 1);
+        assert_eq!(fs::read(output_path).expect("output"), source);
+    });
 }
 
 #[test]
 fn apply_hdiffsf20_reports_parallel_fallback_for_single_step_patch() {
-    let temp = TestDir::new();
-    let input_path = temp.child("source.bin");
-    let patch_path = temp.child("patch.hpatchz");
-    let output_path = temp.child("output.bin");
-    let source = vec![0x33u8; 1024];
-    fs::write(&input_path, &source).expect("source");
-    fs::write(
-        &patch_path,
-        build_hdiffsf20_nocomp_identity_single_step_two_covers(&source),
-    )
-    .expect("patch");
-
-    let handler = HdiffPatchHandler::new(&HDIFFPATCH);
-    let report = handler
-        .apply(
-            &PatchApplyRequest {
-                input: input_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 8),
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let input_path = temp.child("source.bin");
+        let patch_path = temp.child("patch.hpatchz");
+        let output_path = temp.child("output.bin");
+        let source = vec![0x33u8; 1024];
+        fs::write(&input_path, &source).expect("source");
+        fs::write(
+            &patch_path,
+            build_hdiffsf20_nocomp_identity_single_step_two_covers(&source),
         )
-        .expect("apply");
+        .expect("patch");
 
-    let execution = report.thread_execution.expect("thread execution");
-    assert!(!execution.used_parallelism);
-    assert!(execution.thread_fallback);
-    assert!(
-        execution
-            .thread_fallback_reason
-            .as_deref()
-            .unwrap_or_default()
-            .contains("no independent step-level parallel work")
-    );
-    assert_eq!(execution.effective_threads, 1);
-    assert_eq!(fs::read(output_path).expect("output"), source);
+        let handler = HdiffPatchHandler::new(&HDIFFPATCH);
+        let report = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("apply");
+
+        let execution = report.thread_execution.expect("thread execution");
+        assert!(!execution.used_parallelism);
+        assert!(execution.thread_fallback);
+        assert!(
+            execution
+                .thread_fallback_reason
+                .as_deref()
+                .unwrap_or_default()
+                .contains("no independent step-level parallel work")
+        );
+        assert_eq!(execution.effective_threads, 1);
+        assert_eq!(fs::read(output_path).expect("output"), source);
+    });
 }
 
 fn fixture_path(name: &str) -> PathBuf {
@@ -483,29 +489,31 @@ fn apply_upstream_hdiff13_codec_fixtures() {
 
 #[test]
 fn apply_upstream_hdiffsf20_zstd_fixture() {
-    let source = fs::read(fixture_path("source.bin")).expect("source fixture");
-    let expected = fs::read(fixture_path("target.bin")).expect("target fixture");
-    let patch = fs::read(fixture_path("upstream-hdiffsf20-zstd.hpatchz")).expect("fixture");
-    let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse fixture");
+    finishes_within_deadline(|| {
+        let source = fs::read(fixture_path("source.bin")).expect("source fixture");
+        let expected = fs::read(fixture_path("target.bin")).expect("target fixture");
+        let patch = fs::read(fixture_path("upstream-hdiffsf20-zstd.hpatchz")).expect("fixture");
+        let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse fixture");
 
-    let super::ParsedPatchVariant::SingleStream20(header) = parsed.variant else {
-        panic!("expected HDIFFSF20 variant");
-    };
-    assert_eq!(header.compression.as_str(), "zstd");
+        let super::ParsedPatchVariant::SingleStream20(header) = parsed.variant else {
+            panic!("expected HDIFFSF20 variant");
+        };
+        assert_eq!(header.compression.as_str(), "zstd");
 
-    let output = apply_hdiffsf20(&source, &parsed.bytes, &header).expect("apply");
-    assert_eq!(output, expected);
+        let output = apply_hdiffsf20(&source, &parsed.bytes, &header).expect("apply");
+        assert_eq!(output, expected);
 
-    // The handler reads the compressor name through the file parser.
-    for threads in [1, 4] {
-        let output = apply_patch_file(
-            &fixture_path("source.bin"),
-            &fixture_path("upstream-hdiffsf20-zstd.hpatchz"),
-            threads,
-        )
-        .unwrap_or_else(|error| panic!("{threads} thread(s): {error}"));
-        assert_eq!(output, expected, "{threads} thread(s)");
-    }
+        // The handler reads the compressor name through the file parser.
+        for threads in [1, 4] {
+            let output = apply_patch_file(
+                &fixture_path("source.bin"),
+                &fixture_path("upstream-hdiffsf20-zstd.hpatchz"),
+                threads,
+            )
+            .unwrap_or_else(|error| panic!("{threads} thread(s): {error}"));
+            assert_eq!(output, expected, "{threads} thread(s)");
+        }
+    });
 }
 
 #[test]
@@ -695,36 +703,38 @@ fn build_hdiffsf20_single_cover_value_rle(source: &[u8], deltas: &[u8]) -> Vec<u
 
 #[test]
 fn apply_hdiffsf20_value_phase_rle_from_temp_file() {
-    let temp = TestDir::new();
-    let input_path = temp.child("source.bin");
-    let patch_path = temp.child("patch.hpatchz");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let input_path = temp.child("source.bin");
+        let patch_path = temp.child("patch.hpatchz");
+        let output_path = temp.child("output.bin");
 
-    let source = vec![0x10u8, 0x20, 0x30, 0x40];
-    let deltas = [1u8, 2, 3, 4];
-    let expected = vec![0x11u8, 0x22, 0x33, 0x44];
+        let source = vec![0x10u8, 0x20, 0x30, 0x40];
+        let deltas = [1u8, 2, 3, 4];
+        let expected = vec![0x11u8, 0x22, 0x33, 0x44];
 
-    fs::write(&input_path, &source).expect("source");
-    fs::write(
-        &patch_path,
-        build_hdiffsf20_single_cover_value_rle(&source, &deltas),
-    )
-    .expect("patch");
-
-    let handler = HdiffPatchHandler::new(&HDIFFPATCH);
-    let report = handler
-        .apply(
-            &PatchApplyRequest {
-                input: input_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 4),
+        fs::write(&input_path, &source).expect("source");
+        fs::write(
+            &patch_path,
+            build_hdiffsf20_single_cover_value_rle(&source, &deltas),
         )
-        .expect("apply");
+        .expect("patch");
 
-    assert!(report.label.contains("applied"), "label: {}", report.label);
-    assert_eq!(fs::read(output_path).expect("output"), expected);
+        let handler = HdiffPatchHandler::new(&HDIFFPATCH);
+        let report = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("apply");
+
+        assert!(report.label.contains("applied"), "label: {}", report.label);
+        assert_eq!(fs::read(output_path).expect("output"), expected);
+    });
 }
 
 #[test]
@@ -2154,6 +2164,52 @@ fn sf20_rle_decoder_reports_a_value_buffer_that_ends_early() {
 }
 
 #[test]
+fn sf20_rle_decoder_skips_a_zero_run_then_adds_a_value_run() {
+    // zero run of 1, value run of 2 carrying [5, 6].
+    let target = finishes_within_deadline(|| {
+        let bytes = [1u8, 2, 5, 6];
+        let mut decoder = super::HdiffSf20RleDecoder::new(&bytes);
+        let mut target = [0u8; 3];
+        decoder.add(&mut target).expect("rle");
+        target
+    });
+    assert_eq!(target, [0, 5, 6]);
+}
+
+#[test]
+fn sf20_steps_must_start_at_or_after_the_previous_step_end() {
+    let limits = super::Sf20PlanLimits {
+        old_len: 0,
+        new_data_size: 0,
+        cover_count: 0,
+        step_mem_size: 0,
+    };
+    let mut parser = super::Sf20PlanParser::new(&[], limits);
+    parser.check_step_follows_previous(0).expect("first step");
+    parser.steps.push(super::Sf20StepPlan {
+        output_start: 4,
+        output_len: 6,
+        rle_range: 0..0,
+        gap_range: 0..0,
+        covers: Vec::new(),
+    });
+
+    let overlap = parser
+        .check_step_follows_previous(9)
+        .expect_err("start inside the previous step");
+    assert!(
+        overlap
+            .to_string()
+            .contains("HDIFFSF20 step output ranges overlapped"),
+        "{overlap}"
+    );
+    parser
+        .check_step_follows_previous(10)
+        .expect("adjacent step");
+    parser.check_step_follows_previous(15).expect("later step");
+}
+
+#[test]
 fn hdiff13_rle_reports_a_code_buffer_that_ends_early() {
     // rle_type 3 (copy) runs: 0xC3 is length 4, 0xC0 length 1, 0xC1 length 2.
     let cases: [(&str, &[u8], &[u8], usize); 2] = [
@@ -3049,4 +3105,194 @@ fn hdiffsf20_rejects_header_sizes_the_reference_refuses() {
             "{label}: {message}"
         );
     }
+}
+
+#[test]
+fn apply_hdiff13_cover_copy_finishes_after_the_last_old_byte() {
+    let source = vec![0x5au8; 1024];
+    let patch = build_identity_hdiff13_patch_with_cover_and_rle(&source);
+    let expected = source.clone();
+
+    let output = finishes_within_deadline(move || {
+        let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
+        let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
+            panic!("expected hdiff13");
+        };
+        apply_hdiff13(&source, &parsed.bytes, &header).expect("apply")
+    });
+    assert_eq!(output, expected);
+}
+
+fn hdiff13_header_with_chunks(chunk_sizes: [u64; 4]) -> ParsedHdiff13 {
+    ParsedHdiff13 {
+        compression: HdiffCompression::NoComp,
+        old_data_size: 0,
+        new_data_size: 0,
+        cover_count: 0,
+        cover_buf_size: chunk_sizes[0],
+        compress_cover_buf_size: 0,
+        rle_ctrl_buf_size: chunk_sizes[1],
+        compress_rle_ctrl_buf_size: 0,
+        rle_code_buf_size: chunk_sizes[2],
+        compress_rle_code_buf_size: 0,
+        new_data_diff_size: chunk_sizes[3],
+        compress_new_data_diff_size: 0,
+        header_end: 0,
+    }
+}
+
+#[test]
+fn hdiff13_thread_capability_needs_two_non_empty_chunks() {
+    assert_eq!(
+        hdiff13_apply_thread_capability(&hdiff13_header_with_chunks([0, 0, 0, 0])),
+        ThreadCapability::single_threaded()
+    );
+    assert_eq!(
+        hdiff13_apply_thread_capability(&hdiff13_header_with_chunks([0, 9, 0, 0])),
+        ThreadCapability::single_threaded()
+    );
+    assert_eq!(
+        hdiff13_apply_thread_capability(&hdiff13_header_with_chunks([3, 9, 0, 0])),
+        ThreadCapability::parallel(Some(2))
+    );
+    assert_eq!(
+        hdiff13_apply_thread_capability(&hdiff13_header_with_chunks([3, 9, 1, 4])),
+        ThreadCapability::parallel(Some(4))
+    );
+}
+
+#[test]
+fn hdiffsf20_thread_capability_needs_two_covers_and_caps_at_64() {
+    let header = |cover_count| ParsedHdiffSf20 {
+        compression: HdiffCompression::NoComp,
+        old_data_size: 0,
+        new_data_size: 0,
+        cover_count,
+        step_mem_size: 0,
+        uncompressed_size: 0,
+        compressed_size: 0,
+        diff_data_pos: 0,
+    };
+    assert_eq!(
+        hdiffsf20_apply_thread_capability(&header(1)),
+        ThreadCapability::single_threaded()
+    );
+    assert_eq!(
+        hdiffsf20_apply_thread_capability(&header(2)),
+        ThreadCapability::parallel(Some(2))
+    );
+    assert_eq!(
+        hdiffsf20_apply_thread_capability(&header(100)),
+        ThreadCapability::parallel(Some(64))
+    );
+}
+
+#[test]
+fn sf20_rle_decoder_keeps_a_zero_run_longer_than_the_target() {
+    // Zero run of 1, value run of 1 (0xAA), then a zero run of 5 that spans two calls.
+    let (first, second) = finishes_within_deadline(|| {
+        let bytes = [0x01, 0x01, 0xAA, 0x05];
+        let mut decoder = HdiffSf20RleDecoder::new(&bytes);
+        let mut first = [0u8; 3];
+        decoder.add(&mut first).expect("first add");
+        let mut second = [9u8; 4];
+        decoder.add(&mut second).expect("second add");
+        (first, second)
+    });
+    assert_eq!(first, [0x00, 0xAA, 0x00]);
+    assert_eq!(second, [9, 9, 9, 9]);
+}
+
+#[test]
+fn sf20_rle_decoder_keeps_a_value_run_longer_than_the_target() {
+    // Zero run of 1, then a value run of 5 that spans two calls.
+    let (first, second) = finishes_within_deadline(|| {
+        let bytes = [0x01, 0x05, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E];
+        let mut decoder = HdiffSf20RleDecoder::new(&bytes);
+        let mut first = [1u8; 3];
+        decoder.add(&mut first).expect("first add");
+        let mut second = [1u8; 3];
+        decoder.add(&mut second).expect("second add");
+        (first, second)
+    });
+    assert_eq!(first, [0x01, 0x0B, 0x0C]);
+    assert_eq!(second, [0x0D, 0x0E, 0x0F]);
+}
+
+#[test]
+fn sf20_rle_decoder_does_not_read_past_a_fully_consumed_target() {
+    let result = finishes_within_deadline(|| {
+        let bytes = [0x00, 0x02, 0x07, 0x08];
+        let mut decoder = HdiffSf20RleDecoder::new(&bytes);
+        let mut target = [0u8; 2];
+        decoder.add(&mut target).expect("add");
+        // An empty target needs nothing, so the exhausted stream is not read.
+        decoder.add(&mut []).expect("empty add");
+        target
+    });
+    assert_eq!(result, [0x07, 0x08]);
+}
+
+#[test]
+fn slice_readers_return_bytes_and_advance_the_index() {
+    let mut index = 0usize;
+    assert_eq!(
+        read_u8_slice(&[7, 8], &mut index, "probe").expect("first"),
+        7
+    );
+    assert_eq!(index, 1);
+    assert_eq!(
+        read_u8_slice(&[7, 8], &mut index, "probe").expect("second"),
+        8
+    );
+    assert_eq!(index, 2);
+    let error = read_u8_slice(&[7, 8], &mut index, "probe").expect_err("past the end");
+    assert!(
+        error.to_string().contains("HDIFF_READ_UNEXPECTED_EOF"),
+        "{error}"
+    );
+
+    // 0x81 carries a continuation bit and payload 1; 0x00 ends the value: 1 << 7.
+    let mut index = 0usize;
+    assert_eq!(
+        read_var_u64(&[0x81, 0x00, 0x7F], &mut index, "probe").expect("varint"),
+        128
+    );
+    assert_eq!(index, 2);
+    let mut index = 0usize;
+    assert_eq!(
+        read_rle_varint(&[0x81, 0x00], &mut index, "probe").expect("rle varint"),
+        128
+    );
+    // Two tag bits, so 0b0110_0001 is tag 01, continuation, payload 1; then 0x05.
+    let mut index = 0usize;
+    assert_eq!(
+        read_var_u64_tagged_slice(&[0x05], &mut index, 2, 0b0110_0001, "probe").expect("tagged"),
+        (1 << 7) | 5
+    );
+    assert_eq!(index, 1);
+}
+
+#[test]
+fn hdiff_varint_reads_the_first_byte_only_without_tag_bits() {
+    let untagged = decode_hdiff_varint(0, 0xFF, || Ok(0x05)).expect("untagged");
+    assert_eq!(untagged, 5);
+
+    // With tag bits the caller already supplied the first byte; reading again is a bug.
+    let tagged = decode_hdiff_varint(3, 0b0100_0011, || {
+        Err(RomWeaverError::Validation(
+            "first byte must not be read".into(),
+        ))
+    })
+    .expect("tagged");
+    assert_eq!(tagged, 3);
+
+    // Six tag bits leave one payload bit and a continuation bit.
+    let widest = decode_hdiff_varint(6, 0b1100_0001, || Ok(0)).expect("six tag bits");
+    assert_eq!(widest, 1);
+    let error = decode_hdiff_varint(7, 0, || Ok(0)).expect_err("seven tag bits");
+    assert!(
+        error.to_string().contains("tag_bits must be <= 6"),
+        "{error}"
+    );
 }

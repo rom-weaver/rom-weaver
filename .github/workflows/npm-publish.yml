@@ -52,9 +52,9 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(inputs.platforms) }}
-    # Publishes the binary it just proved runs here, so the same native host as
-    # the dry-run above.
-    runs-on: ${{ matrix.native_runner }}
+    # Publishing never runs the binary, so the Darwin legs use Linux instead of waiting for a macOS
+    # runner. npm-build.yml's `platform-dry-run` runs every binary on its own OS first.
+    runs-on: ${{ startsWith(matrix.package, 'darwin-') && 'ubuntu-24.04' || matrix.native_runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7

@@ -1,6 +1,8 @@
 # How to apply an IPS patch to a ROM online
 
-Apply an IPS patch to a ROM online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. An IPS patch cannot tell which ROM it expects, so check the ROM first. Files stay on your device.
+Apply an IPS patch to a ROM online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. An IPS patch cannot tell which ROM it expects, so check the ROM first.
+
+Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -10,6 +12,7 @@ Apply an IPS patch to a ROM online with rom-weaver's [Apply](https://rom-weaver.
 - [Check the ROM yourself](#check-the-rom-yourself)
 - [Headers and IPS patches](#headers-and-ips-patches)
 - [IPS32 and large ROMs](#ips32-and-large-roms)
+- [Try it with practice files](#try-it-with-practice-files)
 - [Test the patched ROM](#test-the-patched-rom)
 - [Related](#related)
 
@@ -32,6 +35,22 @@ A ZIP or 7z that holds either file works as it is.
 5. Choose **Apply & download** and save the patched ROM.
 
 The download is named after the ROM and the patch, such as `game [hack].sfc`. Your original ROM stays unchanged. [Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) covers the filename, ZIP or 7z output, and other options.
+
+<figure class="docs-screenshot">
+  <picture data-docs-screenshot-theme="light">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-ips-mobile-light.avif" width="1170" height="1048">
+    <source type="image/avif" srcset="../screenshots/patch-ips-desktop-light.avif" width="1770" height="778">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-ips-mobile-light.webp" width="1170" height="1048">
+    <img src="../screenshots/patch-ips-desktop-light.webp" alt="Apply patch card for an IPS patch with no checksum to compare in the light theme" width="1770" height="778">
+  </picture>
+  <picture data-docs-screenshot-theme="dark">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-ips-mobile-dark.avif" width="1170" height="872">
+    <source type="image/avif" srcset="../screenshots/patch-ips-desktop-dark.avif" width="1770" height="643">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-ips-mobile-dark.webp" width="1170" height="872">
+    <img src="../screenshots/patch-ips-desktop-dark.webp" alt="Apply patch card for an IPS patch with no checksum to compare in the dark theme" width="1770" height="643">
+  </picture>
+  <figcaption>An IPS patch carries no checksum, so its card never confirms the ROM.</figcaption>
+</figure>
 
 ## Check the ROM yourself
 
@@ -56,6 +75,15 @@ rom-weaver reads the patch for hints about which form it expects. A hint is not 
 ## IPS32 and large ROMs
 
 An IPS patch cannot start a change at or beyond 16 MiB. Patches for larger files use IPS32, with the `.ips32` extension. The steps above apply to both.
+
+## Try it with practice files
+
+1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.ips](../samples/practice-patches/hello-to-rom.ips), a 18-byte patch.
+2. Add both to [Apply](https://rom-weaver.com/apply-rom-patches).
+3. Compare the ROM card's CRC32 with `3e30b9b3` yourself. The IPS patch cannot check it for you.
+4. Choose **Apply & download**.
+
+The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is still 24,592 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `888a122bc19f2146fb459420f99166b3649a7029`.
 
 ## Test the patched ROM
 

@@ -8,7 +8,9 @@ use rom_weaver_core::{
 use super::{ApsGbaPatchHandler, create_apsgba_patch_bytes, parse_apsgba_bytes};
 use crate::{
     APSGBA,
-    test_support::{TestDir, report_endpoints, test_context_with_threads},
+    test_support::{
+        TestDir, finishes_within_deadline, report_endpoints, test_context_with_threads,
+    },
 };
 
 #[test]
@@ -1076,41 +1078,45 @@ fn handler_crc16_matches_the_ccitt_false_check_value() {
 
 #[test]
 fn created_patches_carry_the_crc16_of_the_zero_padded_64kib_block() {
-    for (source, target) in partial_block_cases() {
-        let temp = TestDir::new();
-        let source_path = temp.child("source.gba");
-        let target_path = temp.child("target.gba");
-        fs::write(&source_path, &source).expect("source");
-        fs::write(&target_path, &target).expect("target");
-        let expected = reference_patch(&source, &target);
-        for threads in [1, 8] {
-            let patch_path = temp.child(&format!("created-{threads}.apsgba"));
-            ApsGbaPatchHandler::new(&APSGBA)
-                .create(
-                    &PatchCreateRequest {
-                        original: source_path.clone(),
-                        modified: target_path.clone(),
-                        output: patch_path.clone(),
-                        format: "APSGBA".into(),
-                    },
-                    &test_context_with_threads(&temp, threads),
-                )
-                .expect("create");
-            assert!(
-                fs::read(patch_path).expect("patch") == expected,
-                "source {} target {} threads {threads}",
-                source.len(),
-                target.len()
-            );
+    finishes_within_deadline(|| {
+        for (source, target) in partial_block_cases() {
+            let temp = TestDir::new();
+            let source_path = temp.child("source.gba");
+            let target_path = temp.child("target.gba");
+            fs::write(&source_path, &source).expect("source");
+            fs::write(&target_path, &target).expect("target");
+            let expected = reference_patch(&source, &target);
+            for threads in [1, 8] {
+                let patch_path = temp.child(&format!("created-{threads}.apsgba"));
+                ApsGbaPatchHandler::new(&APSGBA)
+                    .create(
+                        &PatchCreateRequest {
+                            original: source_path.clone(),
+                            modified: target_path.clone(),
+                            output: patch_path.clone(),
+                            format: "APSGBA".into(),
+                        },
+                        &test_context_with_threads(&temp, threads),
+                    )
+                    .expect("create");
+                assert!(
+                    fs::read(patch_path).expect("patch") == expected,
+                    "source {} target {} threads {threads}",
+                    source.len(),
+                    target.len()
+                );
+            }
         }
-    }
+    });
 }
 
 #[test]
 fn apply_and_validate_accept_patches_with_zero_padded_block_crcs() {
-    for (source, target) in partial_block_cases() {
-        assert_past_eof_paths(&source, &target, &reference_patch(&source, &target), None);
-    }
+    finishes_within_deadline(|| {
+        for (source, target) in partial_block_cases() {
+            assert_past_eof_paths(&source, &target, &reference_patch(&source, &target), None);
+        }
+    });
 }
 
 #[test]

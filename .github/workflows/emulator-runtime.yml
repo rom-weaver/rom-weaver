@@ -18,22 +18,16 @@ on:
       skip-macos-when-reused:
         description: >-
           Leave out both darwin legs when the published runtime is reused.
-          They hold the scarcest runners; main and the nightly still run them.
-        required: false
-        default: false
-        type: boolean
-      skip-rosetta-when-reused:
-        description: >-
-          Leave out the darwin-x64 (Rosetta) leg when the published runtime is
-          reused. It is the slowest leg once the others are cached; darwin-arm64
-          still runs, and the nightly and the release pull request run both.
+          They hold the scarcest runners; the nightly and the release pull
+          request still run them.
         required: false
         default: false
         type: boolean
       release-pr:
         description: >-
-          The caller is this repository's release pull request into main. Upload what it builds,
-          with the commit it was built from, for the release to reuse.
+          The caller is this repository's release pull request into main. Upload the runtime it
+          tested, built or reused, with the commit it tested, for the release to reuse. Reuse
+          only a published runtime that is immutable and that main signed.
         required: false
         default: false
         type: boolean
@@ -47,7 +41,7 @@ on:
       cached:
         description: "'true' when the build job tested the published runtime."
         value: ${{ jobs.key.outputs.cached }}
-      # The id of each platform's upload on a release pull request run, for ci.yml to attest.
+      # The id of each platform's upload, for ci.yml to sign on main and the release pull request.
       # The names MUST cover scripts/emulator-runtime/sources.json.
       artifact-darwin-arm64:
         value: ${{ jobs.build.outputs.artifact-darwin-arm64 }}
@@ -75,6 +69,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      attestations: read
     outputs:
       key: ${{ steps.key.outputs.key }}
       tag: ${{ steps.key.outputs.tag }}
@@ -111,6 +106,8 @@ jobs:
         id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
+          KEY: ${{ steps.key.outputs.key }}
+          RELEASE_PR: ${{ inputs.release-pr }}
           REUSE: ${{ inputs.reuse }}
           TAG: ${{ steps.key.outputs.tag }}
         run: |
@@ -138,6 +135,13 @@ jobs:
           elif ! grep -q '(HTTP 404)' "$err"; then
             echo "::warning::Could not read $TAG, so the runtime is built: $(tr '\n' ' ' <"$err")"
           fi
+          # The release ships what its pull request reuses, so main MUST have
+          # built it. An unset RELEASE_PR checks too.
+          if [ "$cached" = true ] && [ "$RELEASE_PR" != false ] &&
+            ! node scripts/ci/published-runtime-manifest.mjs verify --key "$KEY" --tag "$TAG"; then
+            cached=false
+            echo "::warning::$TAG did not verify as main's build, so the runtime is built."
+          fi
           echo "Runtime release $TAG reusable: $cached"
           echo "cached=$cached" >> "$GITHUB_OUTPUT"
 
@@ -148,9 +152,8 @@ jobs:
         env:
           CACHED: ${{ steps.lookup.outputs.cached }}
           SKIP_MACOS: ${{ inputs.skip-macos-when-reused }}
-          SKIP_ROSETTA: ${{ inputs.skip-rosetta-when-reused }}
           # runtime-key: begin
-          # runtime-key revision: 1
+          # runtime-key revision: 2
           LEGS: |
             [
               {"platform": "linux-x64-gnu", "runner": "ubuntu-24.04", "binary": "rom-weaver"},
@@ -163,10 +166,7 @@ jobs:
           filter=.
           if [ "$CACHED" = true ] && [ "$SKIP_MACOS" = true ]; then
             filter='map(select(.platform | startswith("darwin-") | not))'
-            echo "::notice::The runtime is reused, so the darwin legs are left to main and the nightly."
-          elif [ "$CACHED" = true ] && [ "$SKIP_ROSETTA" = true ]; then
-            filter='map(select(.platform != "darwin-x64"))'
-            echo "::notice::The runtime is reused, so the darwin-x64 leg is left to the nightly."
+            echo "::notice::The runtime is reused, so the darwin legs are left to the nightly."
           fi
           echo "matrix=$(jq -c "{include: ($filter)}" <<<"$LEGS")" >> "$GITHUB_OUTPUT"
 
@@ -497,7 +497,7 @@ jobs:
       # The release checks this commit's tree and the archives' attestations, which name it, before
       # it reuses them. Only the release pull request's upload carries it.
       - name: Record the runtime's source commit
-        if: inputs.release-pr && needs.key.outputs.cached != 'true'
+        if: inputs.release-pr
         run: >-
           printf '{"sourceSha":"%s"}\n' "$(git rev-parse HEAD)"
           > target/emulator-artifacts/build.json
@@ -510,8 +510,9 @@ jobs:
       - name: Upload emulator runtime
         id: runtime-upload
         if: >-
-          needs.key.outputs.cached != 'true' &&
-          (inputs.release-pr || !(github.event_name == 'pull_request' && github.event.action != 'closed'))
+          inputs.release-pr ||
+          (needs.key.outputs.cached != 'true' &&
+          !(github.event_name == 'pull_request' && github.event.action != 'closed'))
         uses: actions/upload-artifact@v7
         with:
           name: emulator-runtime-${{ matrix.platform }}
@@ -526,7 +527,7 @@ jobs:
 
       - name: Record the runtime upload
         id: runtime-id
-        if: inputs.release-pr && steps.runtime-upload.outputs.artifact-id != ''
+        if: steps.runtime-upload.outputs.artifact-id != ''
         env:
           PLATFORM: ${{ matrix.platform }}
           ARTIFACT_ID: ${{ steps.runtime-upload.outputs.artifact-id }}

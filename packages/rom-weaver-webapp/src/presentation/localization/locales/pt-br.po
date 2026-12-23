@@ -9,6 +9,21 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.output.downloadAgain"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.guidesLabel"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.hero.howItWorks"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", uma extensão de saída. O seletor de formato já adiciona a extensão; remova-a para evitar um nome duplicado."
 
@@ -35,12 +50,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.orderNote"
-msgstr ""
+msgstr "“{patch}” precisa que “{predecessor}” seja aplicado antes."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerWithSize"
-msgstr ""
+msgstr "cabeçalho de {bytes} B"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -65,12 +80,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.unsupportedPatch"
-msgstr ""
+msgstr "{count, plural, one {{names} não é um formato de ROM ou patch reconhecido e não foi usado.} other {{names} não são formatos de ROM ou patch reconhecidos e não foram usados.}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.splitWbfs"
-msgstr ""
+msgstr "{count, plural, one {{names} faz parte de um disco WBFS dividido.} other {{names} fazem parte de um disco WBFS dividido.}} O Aplicar não lê WBFS dividido. Junte as partes com o Extrair e solte aqui o disco extraído."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -100,7 +115,7 @@ msgstr "{count, plural, one {# arquivo} other {# arquivos}}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.fileCount"
-msgstr ""
+msgstr "{count, plural, one {# arquivo} other {# arquivos}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -115,7 +130,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.itemCount"
-msgstr ""
+msgstr "{count, plural, one {# item} other {# itens}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -125,12 +140,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.disabledCount"
-msgstr ""
+msgstr "{count, plural, one {# desativado} other {# desativados}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.offCount"
-msgstr ""
+msgstr "{count, plural, one {# patch está desativado - marque-o para incluí-lo} other {# patches estão desativados - marque-os para incluí-los}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -150,7 +165,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.openFiles"
-msgstr ""
+msgstr "{count, plural, one {Abrir # arquivo em {page}} other {Abrir # arquivos em {page}}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -160,7 +175,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.summary"
-msgstr ""
+msgstr "{count} {count, plural, one {trilha} other {trilhas}} de {pack}, com nomes baseados em {name}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -235,7 +250,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.subtitle"
-msgstr ""
+msgstr "{name} - já há uma ROM original carregada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -265,17 +280,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.chooseFilesHint"
-msgstr ""
+msgstr "{page} não pode usar todos os arquivos que você adicionou. Escolha quais levar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.patchesNeedApplyBody"
-msgstr ""
+msgstr "{page} não usa patches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.notUsedHere"
-msgstr ""
+msgstr "{page} não vai usar este arquivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -285,7 +300,7 @@ msgstr "{selected} de {total} selecionados"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.identified"
-msgstr ""
+msgstr "{title}: {platform}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -385,7 +400,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.body"
-msgstr ""
+msgstr "Um patch só funciona na ROM exata para a qual foi feito, por isso este cartão lista os checksums da ROM. A ROM de prática, hello-world.nes, é um pequeno jogo homebrew feito para este guia."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -420,17 +435,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.weave"
-msgstr ""
+msgstr "Um weave do rom-weaver é uma receita de patches portátil: um índice rom-weaver-weave.json, compactado com os patches e, se você quiser, uma ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.info.recipe"
-msgstr ""
+msgstr "Um weave do rom-weaver é uma receita portátil para aplicar uma sequência de patches a uma ROM; não é uma ROM já modificada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.weaveIndex"
-msgstr ""
+msgstr "Um weave do rom-weaver é uma receita para aplicar uma sequência de patches a uma ROM. O arquivo rom-weaver-weave.json é o índice obrigatório."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -450,7 +465,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.weaveContents"
-msgstr ""
+msgstr "Um weave pode ser um arquivo JSON ou um arquivo compactado com ele e os patches. Ele pode incluir a ROM; se não incluir, forneça a ROM correspondente à parte."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -580,7 +595,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.addCheckLabel"
-msgstr ""
+msgstr "Adicionar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -595,7 +610,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.addCheck"
-msgstr ""
+msgstr "Adicionar verificação de {side}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -610,12 +625,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.addRom"
-msgstr ""
+msgstr "Adicionar uma ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.tryIt"
-msgstr ""
+msgstr "Adicione uma ROM e pelo menos um patch. Ainda não tem arquivos? Pressione Continuar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -650,7 +665,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addCheats"
-msgstr ""
+msgstr "Adicionar trapaças à ordem dos patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -665,7 +680,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.browse"
-msgstr ""
+msgstr "Adicionar arquivos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -685,7 +700,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
-msgstr ""
+msgstr "Adicione uma ROM original para criar um patch combinado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -695,7 +710,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyCheatsDescription"
-msgstr ""
+msgstr "Adicione códigos de trapaça compatíveis à sua ROM e baixe o jogo modificado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -720,7 +735,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.add.romOrPatches"
-msgstr ""
+msgstr "Adicione a ROM ou os patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -730,7 +745,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.title"
-msgstr ""
+msgstr "Adicione seus arquivos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -740,12 +755,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsPatches"
-msgstr ""
+msgstr "Adicione os arquivos de patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedSummary"
-msgstr ""
+msgstr "Adiciona os painéis Arquivos, Identificar e folha do disco, além dos tempos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -820,7 +835,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.appliesAfter"
-msgstr ""
+msgstr "é aplicado depois do patch {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -830,27 +845,27 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.step.apply"
-msgstr ""
+msgstr "Aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.applyDownload"
-msgstr ""
+msgstr "Aplicar e baixar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.output.title"
-msgstr ""
+msgstr "Aplicar e baixar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyDownload"
-msgstr ""
+msgstr "Aplicar e baixar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyBpsGuide"
-msgstr ""
+msgstr "Aplicar um patch BPS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -860,12 +875,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyUpsGuide"
-msgstr ""
+msgstr "Aplicar um patch UPS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyIpsGuide"
-msgstr ""
+msgstr "Aplicar um patch IPS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -875,22 +890,22 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyXdeltaGuide"
-msgstr ""
+msgstr "Aplicar um patch xdelta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.validation.overrideChecksum"
-msgstr ""
+msgstr "Aplicar mesmo assim, apesar da divergência entre o patch e a ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.validation.overrideDamagedPatch"
-msgstr ""
+msgstr "Aplicar mesmo assim, apesar do checksum do arquivo de patch danificado (a ROM também não é verificada)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyDescription"
-msgstr ""
+msgstr "Aplique patches BPS, IPS, UPS, xdelta, PPF e outros em ROMs online. Abra arquivos compactados, aplique os patches em ordem e escolha o formato de saída."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -900,27 +915,27 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyCheatsThesis"
-msgstr ""
+msgstr "Aplique códigos de trapaça em ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlockedDamagedPatch"
-msgstr ""
+msgstr "A aplicação está bloqueada porque o arquivo de patch está danificado. Substitua o patch ou marque “Aplicar mesmo assim” para usá-lo como está."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlocked"
-msgstr ""
+msgstr "A aplicação está bloqueada por uma verificação de patch que falhou. Corrija o patch ou a ROM, ou marque “Aplicar mesmo assim” onde a opção aparecer."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlockedDcpPatch"
-msgstr ""
+msgstr "A aplicação está bloqueada pelo patch DCP de Dreamcast. Siga a mensagem no cartão dele."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeWeaveBody"
-msgstr ""
+msgstr "Aplique os patches dele ou edite a receita."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -945,17 +960,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.applyBeforeTestTitle"
-msgstr ""
+msgstr "Aplicar o patch primeiro?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteApplyWeave"
-msgstr ""
+msgstr "Aplique os patches do weave a uma ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.applyToAll"
-msgstr ""
+msgstr "Aplicar a todos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -970,7 +985,7 @@ msgstr "Arquivo"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.title"
-msgstr ""
+msgstr "Arquivo compactado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -985,12 +1000,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.type"
-msgstr ""
+msgstr "Tipo de arquivo compactado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.fileTypes.archives"
-msgstr ""
+msgstr "Arquivos compactados e contêineres"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1000,12 +1015,12 @@ msgstr "Arquivos compactados e imagens de disco compactadas são abertos para vo
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.archives"
-msgstr ""
+msgstr "Arquivos compactados são descompactados; encontramos a ROM ou deixamos você escolher."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadQuestion"
-msgstr ""
+msgstr "Minhas ROMs ou patches são enviados?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1020,12 +1035,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.author"
-msgstr ""
+msgstr "Autor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.basis.auto"
-msgstr ""
+msgstr "automático"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1035,37 +1050,37 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.autoKeep"
-msgstr ""
+msgstr "automático (manter)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.autoStripOption"
-msgstr ""
+msgstr "automático (remover)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.autoStrip"
-msgstr ""
+msgstr "O automático descarta o cabeçalho de copiador inútil desta ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.autoRetain"
-msgstr ""
+msgstr "O automático mantém os cabeçalhos que os emuladores exigem e descarta os de copiador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64ByteOrderHelp"
-msgstr ""
+msgstr "O automático compara o checksum de origem do patch com as três ordens de bytes do N64. A ordem original da ROM é restaurada na saída."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchInputs.auto"
-msgstr ""
+msgstr "Automático"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.automatic"
-msgstr ""
+msgstr "Detecção automática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1085,7 +1100,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.back"
-msgstr ""
+msgstr "Voltar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1105,7 +1120,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.identify.body"
-msgstr ""
+msgstr "Antes de adicionar uma ROM, o Identificar pode pesquisar pelo nome do jogo ou pelo checksum. Escolha um título e depois a versão para definir as verificações esperadas da ROM. A pesquisa some quando uma ROM é adicionada ou quando os patches já trazem verificações. Na visualização detalhada, o painel Identificar da ROM mostra correspondências no banco de dados, com região e revisão quando disponíveis. A ROM homebrew de prática não está em nenhum banco de dados público."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1125,7 +1140,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.big-endian"
-msgstr ""
+msgstr "big endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1135,7 +1150,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.blank"
-msgstr ""
+msgstr "Tela vazia ou travou"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1145,12 +1160,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.boots"
-msgstr ""
+msgstr "Inicia"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.hint"
-msgstr ""
+msgstr "Inicia o resultado em um emulador oculto depois de aplicar. Só são verificados os sistemas que a aba Testar consegue executar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1205,7 +1220,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkEdit"
-msgstr ""
+msgstr "Editar em massa"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1215,27 +1230,27 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationAuthorityPatch"
-msgstr ""
+msgstr "pelo patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationAuthorityWeave"
-msgstr ""
+msgstr "pelo weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Auto"
-msgstr ""
+msgstr "ordem de bytes automática ({order})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.byte-swapped"
-msgstr ""
+msgstr "bytes trocados (.v64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.bytes"
-msgstr ""
+msgstr "BYTES"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1280,7 +1295,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqArchiveQuestion"
-msgstr ""
+msgstr "Posso soltar um ZIP ou 7z sem extrair?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1320,7 +1335,7 @@ msgstr "Cancelar"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.cancelApply"
-msgstr ""
+msgstr "Cancelar a aplicação"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1330,7 +1345,7 @@ msgstr "Cancelar a operação"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.cancelWeaveExport"
-msgstr ""
+msgstr "Cancelar a exportação do weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1340,12 +1355,12 @@ msgstr "Cancelado."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.unavailablePlatform"
-msgstr ""
+msgstr "Não é possível testar {platform} com o EmulatorJS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.unavailable"
-msgstr ""
+msgstr "Não é possível testar esta ROM com o EmulatorJS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1385,12 +1400,12 @@ msgstr "Guia de CHD para ISO"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.compressed"
-msgstr ""
+msgstr "chd, rvz e z3ds são descompactados para formatos brutos antes da aplicação."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.compressed"
-msgstr ""
+msgstr "Arquivos chd, rvz/wia/gcz e z3ds são descompactados antes da aplicação."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1424,6 +1439,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.nav.groupCheats"
+msgstr "Trapaças"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.unsupportedSystem"
 msgstr ""
 
@@ -1435,7 +1455,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.step.cheats"
-msgstr ""
+msgstr "Trapaças como patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1450,7 +1470,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.failed"
-msgstr ""
+msgstr "Falha na verificação: {input}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1460,7 +1480,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.badTracks"
-msgstr ""
+msgstr "Verifique o cabeçalho, os quadros de áudio ou o ponto de loop das trilhas {tracks}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1470,12 +1490,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
-msgstr ""
+msgstr "Confira sua ROM original"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.checking"
-msgstr ""
+msgstr "Verificando a inicialização…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1505,37 +1525,37 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.checks"
-msgstr ""
+msgstr "Verificações"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.checks"
-msgstr ""
+msgstr "Verificações"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.title"
-msgstr ""
+msgstr "Verificações"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.deferred"
-msgstr ""
+msgstr "Verificação durante a aplicação: {input}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.validationFailed"
-msgstr ""
+msgstr "As verificações falharam"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.checksum"
-msgstr ""
+msgstr "CHECKSUM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.checksumTiming"
-msgstr ""
+msgstr "Checksum {timing}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1549,18 +1569,23 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidesChecksums"
+msgstr "Guias de checksums"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.noMatch"
-msgstr ""
+msgstr "Checksum divergente"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.checksumming"
-msgstr ""
+msgstr "Calculando checksums"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.checksummingProgress"
-msgstr ""
+msgstr "Calculando checksums…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1570,7 +1595,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.description"
-msgstr ""
+msgstr "Escolha uma pasta, um arquivo ZIP ou .msu1, ou arquivos .msu e .pcm avulsos. Baixe o pacote com o nome de {name}, teste-o com a ROM ou inclua-o em um weave."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1585,7 +1610,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.output.body"
-msgstr ""
+msgstr "Escolha um nome e um formato. O formato da própria ROM, como .nes, baixa a ROM modificada; ZIP ou 7z a coloca em um arquivo compactado. Seu arquivo original não é alterado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1595,7 +1620,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.replaceHelp"
-msgstr ""
+msgstr "Escolha um arquivo de patch ou um arquivo compactado para substituir este patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1660,7 +1685,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.chooseCodes"
-msgstr ""
+msgstr "Escolha códigos para gravar na ROM na posição deles na lista."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1685,7 +1710,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.title"
-msgstr ""
+msgstr "Escolha quanto você quer ver"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1695,17 +1720,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteStayApply"
-msgstr ""
+msgstr "Escolha uma ROM para modificar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.chooseFiles"
-msgstr ""
+msgstr "Escolher arquivos do pacote"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.chooseFolder"
-msgstr ""
+msgstr "Escolher pasta do pacote"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1740,12 +1765,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.validationMismatchOverride"
-msgstr ""
+msgstr "Escolha a ROM para a qual este patch foi feito ou ative Aplicar mesmo assim na etapa 4."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.validationMismatchHint"
-msgstr ""
+msgstr "Escolha a ROM para a qual este patch foi feito."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1765,7 +1790,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.basisHelp"
-msgstr ""
+msgstr "Escolha se estas verificações são da ROM original ou do resultado do patch anterior."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1775,7 +1800,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
-msgstr ""
+msgstr "Escolha sua ROM original"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1795,7 +1820,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.clearExpectedRom"
-msgstr ""
+msgstr "Limpar a ROM esperada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1805,7 +1830,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.common.close"
-msgstr ""
+msgstr "Fechar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1855,17 +1880,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.description"
-msgstr ""
+msgstr "Combine os patches e as trapaças ativados em um único patch para a ROM original."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteCreateMixed"
-msgstr ""
+msgstr "Combine os patches em um único patch para a ROM original."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.stackOutput"
-msgstr ""
+msgstr "Resultado combinado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1900,12 +1925,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.validation.fixChecksum"
-msgstr ""
+msgstr "Compare a ROM esperada antes de ignorar as verificações (abre em uma nova aba)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteCreateRoms"
-msgstr ""
+msgstr "Compare as ROMs para criar um patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1925,7 +1950,7 @@ msgstr "Compactar"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
-msgstr ""
+msgstr "Compactar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1969,6 +1994,11 @@ msgstr "Compacte ROMs e imagens de disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.compressTime"
+msgstr "Tempo de compactação"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.discsCompress"
 msgstr ""
 
@@ -1985,7 +2015,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.outputOptions.compression"
-msgstr ""
+msgstr "Os padrões de compactação vêm de Configurações › Compactação e valem para a saída compactada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2000,7 +2030,7 @@ msgstr "Nível de compactação"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.computed"
-msgstr ""
+msgstr "Calculado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2010,7 +2040,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.outputOptions.containers"
-msgstr ""
+msgstr "Os formatos de contêiner são gerados diretamente."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2025,12 +2055,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.continue"
-msgstr ""
+msgstr "Continuar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.summary"
-msgstr ""
+msgstr "Define se a saída modificada leva o cabeçalho de copiador da ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2040,7 +2070,7 @@ msgstr "Converter"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeConvert"
-msgstr ""
+msgstr "Converter"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2050,7 +2080,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeDiscBody"
-msgstr ""
+msgstr "Converta-o ou use-o como está."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2069,23 +2099,28 @@ msgstr "Converta ROMs e imagens de disco em uma etapa."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidesConverting"
+msgstr "Guias de conversão"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.running"
 msgstr "Convertendo…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.common.copy"
-msgstr ""
+msgstr "Copiar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.copy"
-msgstr ""
+msgstr "Copiar {label} {value}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.copyDatabase"
-msgstr ""
+msgstr "Copiar {label} {value} do banco de dados de identificação"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2110,7 +2145,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.prepareFailed"
-msgstr ""
+msgstr "Não foi possível preparar a saída para o EmulatorJS."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2135,7 +2170,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.sampleLoadFailed"
-msgstr ""
+msgstr "Não foi possível carregar os arquivos de prática. Verifique sua conexão e tente de novo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2210,17 +2245,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.title"
-msgstr ""
+msgstr "Criar patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeCreate"
-msgstr ""
+msgstr "Criar patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.create"
-msgstr ""
+msgstr "Criar patch e baixar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2255,7 +2290,7 @@ msgstr "Criando {name}…"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.working"
-msgstr ""
+msgstr "Criando o patch combinado…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2265,7 +2300,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64CurrentOrder"
-msgstr ""
+msgstr "ordem atual"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2280,7 +2315,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.database"
-msgstr ""
+msgstr "banco de dados"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2305,7 +2340,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.decode"
-msgstr ""
+msgstr "DECODIFICAÇÃO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2320,7 +2355,7 @@ msgstr "Descompacte RVZ de GameCube ou Wii em ISO. Descompacte CHD em ISO para D
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelection"
-msgstr ""
+msgstr "Seleção padrão"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2375,12 +2410,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.description"
-msgstr ""
+msgstr "Descrição"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.view.detailed"
-msgstr ""
+msgstr "Detalhada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.details"
+msgstr "Detalhes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2390,12 +2430,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.trimDetected"
-msgstr ""
+msgstr "Detectado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.trimDetectedDetails"
-msgstr ""
+msgstr "Detectado ({details})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2415,7 +2455,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.differsFromPatch"
-msgstr ""
+msgstr "Diferente do {check} embutido no patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2430,7 +2470,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.disc"
-msgstr ""
+msgstr "Disco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2460,7 +2500,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.common.dismiss"
-msgstr ""
+msgstr "Dispensar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2470,12 +2510,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.doesNotMatchRom"
-msgstr ""
+msgstr "Não corresponde à ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.mismatchesRom"
-msgstr ""
+msgstr "Não corresponde à ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2490,17 +2530,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.done"
-msgstr ""
+msgstr "Concluir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.done"
-msgstr ""
+msgstr "Concluir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.doneEditing"
-msgstr ""
+msgstr "Concluir a edição dos detalhes do patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2515,17 +2555,22 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.downloadPractice"
-msgstr ""
+msgstr "Baixar {file}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.downloadAgain"
-msgstr ""
+msgstr "Baixar {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.lpl.downloadFile"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.downloadFormatAgain"
+msgstr "Baixar {format} de novo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2550,17 +2595,17 @@ msgstr "Baixar {name}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.downloadFileAgain"
-msgstr ""
+msgstr "Baixar {name} de novo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.downloadTitle"
-msgstr ""
+msgstr "Baixar um patch combinado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.downloadTestWeave"
-msgstr ""
+msgstr "Baixar um weave de teste"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2570,16 +2615,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.postDownload"
-msgstr ""
+msgstr "Baixar depois de aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.output.downloadAgain"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -2600,7 +2640,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.download"
-msgstr ""
+msgstr "Baixar patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2615,7 +2655,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.download"
-msgstr ""
+msgstr "Baixar pacote renomeado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2625,7 +2665,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.secondary.downloadWeave"
-msgstr ""
+msgstr "Baixar o weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2635,7 +2675,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.trimCert"
-msgstr ""
+msgstr "certificado de download-play preservado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2660,7 +2700,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.reorderTitle"
-msgstr ""
+msgstr "Arraste para reordenar, clique para editar a posição ou use as setas para cima e para baixo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2675,7 +2715,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.body"
-msgstr ""
+msgstr "Solte aqui uma ROM e os patches: arquivos avulsos, uma pasta, um ZIP ou 7z, ou um weave. O rom-weaver coloca cada arquivo no cartão certo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2705,7 +2745,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.dropFiles"
-msgstr ""
+msgstr "Solte arquivos ou uma pasta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2715,7 +2755,7 @@ msgstr "Solte os arquivos para compactá-los"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.hero"
-msgstr ""
+msgstr "Solte ou clique para adicionar ROMs, patches, weaves ou arquivos compactados"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2760,7 +2800,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.editCheck"
-msgstr ""
+msgstr "Editar verificação {check}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2780,7 +2820,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.editDetails"
-msgstr ""
+msgstr "Editar detalhes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2790,12 +2830,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.editPosition"
-msgstr ""
+msgstr "Editar a posição do patch, atualmente {position} de {total}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteEditWeave"
-msgstr ""
+msgstr "Edite a receita de patches e compartilhe um weave."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2811,6 +2851,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.info"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.routeTest"
+msgstr "Emular"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2885,7 +2930,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.needsName"
-msgstr ""
+msgstr "Digite um nome para o arquivo de saída; o pacote usará esse nome."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2910,7 +2955,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.endHint"
-msgstr ""
+msgstr "Esc ou ✕ sai do guia."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2920,11 +2965,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.convertBody3"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -2944,38 +2984,43 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.exactMatch"
+msgstr "Correspondência exata"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expected"
-msgstr ""
+msgstr "Esperado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.expectedHexCharacters"
-msgstr ""
+msgstr "São esperados {count} caracteres hexadecimais"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.differentRom"
-msgstr ""
+msgstr "esperava uma ROM diferente"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.expectedWholeBytes"
-msgstr ""
+msgstr "É esperado um número inteiro de bytes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaPatch"
-msgstr ""
+msgstr "Esperada por um patch - forneça esta ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectedRom"
-msgstr ""
+msgstr "ROM esperada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.expectsFirst"
-msgstr ""
+msgstr "precisa do patch {n} antes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2995,7 +3040,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.summary"
-msgstr ""
+msgstr "Exporta esta sessão como um weave portátil do rom-weaver, definido por rom-weaver-weave.json."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3029,11 +3074,6 @@ msgstr "Extraia arquivos de CHD, RVZ e pacotes compactados."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.errorRecovery.fixGuide"
-msgstr "Passos para corrigir isso (abre em uma nova aba)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.archiveGuide"
 msgstr "Guia de Extrair arquivos (abre em uma nova aba)"
 
@@ -3050,12 +3090,12 @@ msgstr "Extraia o arquivo compactado externo no seu dispositivo e depois adicion
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.extractTiming"
-msgstr ""
+msgstr "Tempo de extração"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.extractTimingThreads"
-msgstr ""
+msgstr "Tempo de extração ({workers} threads)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3090,7 +3130,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.common.file"
-msgstr ""
+msgstr "arquivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3115,7 +3155,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.files"
-msgstr ""
+msgstr "Arquivos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3141,6 +3181,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.log.filterLabel"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.finalSize"
+msgstr "Tamanho final"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3175,7 +3220,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.fixOrder"
-msgstr ""
+msgstr "Corrigir a ordem"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3200,17 +3245,17 @@ msgstr "Para NFS, selecione as partes hif_*.nfs e o htk.bin juntos. Para um WBFS
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.format"
-msgstr ""
+msgstr "Formato"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaManual"
-msgstr ""
+msgstr "Encontrada pelo checksum - adicione a ROM para verificá-la"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaName"
-msgstr ""
+msgstr "Encontrada pelo nome do jogo - adicione a ROM para verificá-la"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3305,22 +3350,22 @@ msgstr "Guia"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.header"
-msgstr ""
+msgstr "cabeçalho"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerAuto"
-msgstr ""
+msgstr "cabeçalho automático"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerAutoResolved"
-msgstr ""
+msgstr "cabeçalho automático ({mode})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.header"
-msgstr ""
+msgstr "Opções de cabeçalho"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3330,7 +3375,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.stripInfo"
-msgstr ""
+msgstr "Sem cabeçalho: a saída modificada não tem cabeçalho de ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3340,7 +3385,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.hideVariants"
-msgstr ""
+msgstr "Ocultar mais {count} {count, plural, one {variante} other {variantes}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3350,7 +3395,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.dismiss"
-msgstr ""
+msgstr "Ocultar os links de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3370,27 +3415,21 @@ msgstr "Como os arquivos são abertos"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.title"
-msgstr ""
+msgstr "Como os arquivos são abertos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.howItWorks"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.guidesLabel"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.identified"
-msgstr ""
+msgstr "Identificada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.file.identified"
-msgstr ""
+msgstr "Identificada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3410,7 +3449,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.step.identify"
-msgstr ""
+msgstr "Identificar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3445,7 +3484,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.identifyData"
-msgstr ""
+msgstr "dados de identificação"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3460,7 +3499,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.identifying"
-msgstr ""
+msgstr "Identificando"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3510,7 +3549,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.include"
-msgstr ""
+msgstr "Incluir {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3525,12 +3564,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.input"
-msgstr ""
+msgstr "Entrada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.input"
-msgstr ""
+msgstr "Entrada: {basis}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3600,7 +3639,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.supportedTypesList"
-msgstr ""
+msgstr "IPS, IPS32, SOLID, BPS, UPS, VCDIFF/xdelta, GDIFF, HDiffPatch, APS, APSGBA, RUP, PPF, EBP, BSDIFF e outros."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3624,18 +3663,23 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchAnswer"
+msgstr "Geralmente é de outra região ou revisão, tem um cabeçalho ou já recebeu um patch."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.headerMode.keep"
-msgstr ""
+msgstr "manter"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.keep"
-msgstr ""
+msgstr "manter"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.keepHeader"
-msgstr ""
+msgstr "manter {header}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3650,17 +3694,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.keep"
-msgstr ""
+msgstr "manter a atual"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64KeepCurrent"
-msgstr ""
+msgstr "manter a atual ({order})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.keepInfo"
-msgstr ""
+msgstr "Manter cabeçalho: a saída modificada leva o cabeçalho da ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3690,7 +3734,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteStayRomOnly"
-msgstr ""
+msgstr "Mantenha as ROMs aqui. Os patches são ignorados."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3745,7 +3789,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.exit"
-msgstr ""
+msgstr "Sair do guia"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3755,7 +3799,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionUnchanged"
-msgstr ""
+msgstr "Não alterar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3770,7 +3814,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.less"
-msgstr ""
+msgstr "Menos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3800,7 +3844,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.little-endian"
-msgstr ""
+msgstr "little endian (.n64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3820,17 +3864,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.loadingProgress"
-msgstr ""
+msgstr "Carregando os arquivos de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.loadingTitle"
-msgstr ""
+msgstr "Carregando os arquivos de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.loading"
-msgstr ""
+msgstr "Carregando os arquivos de prática…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3840,7 +3884,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.loading"
-msgstr ""
+msgstr "Carregando o banco de trapaças deste sistema…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3880,12 +3924,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryCreate"
-msgstr ""
+msgstr "Criar um patch com ROMs de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchTitle"
-msgstr ""
+msgstr "Criar um patch com estas ROMs?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3900,7 +3944,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionOptional"
-msgstr ""
+msgstr "Tornar todos opcionais"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3940,27 +3984,27 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.matches"
-msgstr ""
+msgstr "corresponde"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.matchesRom"
-msgstr ""
+msgstr "Corresponde à ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.matchesRom"
-msgstr ""
+msgstr "Corresponde à ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.matchesRom"
-msgstr ""
+msgstr "corresponde à sua ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.matchesRomVariant"
-msgstr ""
+msgstr "corresponde à sua ROM ({variant})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3980,7 +4024,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.mismatch"
-msgstr ""
+msgstr "divergente"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4000,12 +4044,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.trimMode"
-msgstr ""
+msgstr "modo {mode}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.step.modified"
-msgstr ""
+msgstr "Modificada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4020,7 +4064,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.more"
-msgstr ""
+msgstr "Mais"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4030,12 +4074,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.common.moreInfo"
-msgstr ""
+msgstr "Mais informações"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.select.multipleCandidates"
-msgstr ""
+msgstr "Mais de um arquivo corresponde. Escolha um."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4045,7 +4089,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.select.romsTitle"
-msgstr ""
+msgstr "Mais de uma ROM foi adicionada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4055,22 +4099,22 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.moveDown"
-msgstr ""
+msgstr "Mover para baixo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.moveDown"
-msgstr ""
+msgstr "Mover para baixo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.moveUp"
-msgstr ""
+msgstr "Mover para cima"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.moveUp"
-msgstr ""
+msgstr "Mover para cima"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4080,7 +4124,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.multipleValues"
-msgstr ""
+msgstr "Vários valores"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4090,12 +4134,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64ByteOrder"
-msgstr ""
+msgstr "Ordem de bytes do N64 antes de aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.name"
-msgstr ""
+msgstr "Nome"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4120,12 +4164,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.nested"
-msgstr ""
+msgstr "Arquivos compactados aninhados são descompactados; ROMs e patches são localizados automaticamente."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.nested"
-msgstr ""
+msgstr "Arquivos compactados aninhados são abertos em sequência."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4145,7 +4189,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.step.next"
-msgstr ""
+msgstr "A seguir:"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4155,7 +4199,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.ninjaUnsupported"
-msgstr ""
+msgstr "Cabeçalhos NINJA1 são reconhecidos, mas patches NINJA1 não podem ser aplicados."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4265,7 +4309,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.select.noSelectableFiles"
-msgstr ""
+msgstr "Nenhum arquivo selecionável nesta origem"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4285,7 +4329,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadAnswer"
-msgstr ""
+msgstr "Não. Os arquivos são lidos e gravados no seu dispositivo. Nenhum servidor os recebe."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4310,12 +4354,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.unknown"
-msgstr ""
+msgstr "Ainda não verificado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr ""
+msgstr "Não no navegador. Qualquer resultado é baixado como um novo arquivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4325,7 +4369,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectedMismatch"
-msgstr ""
+msgstr "Não é a ROM esperada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4340,7 +4384,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.unusedInputs"
-msgstr ""
+msgstr "Não usados: {names}{count, plural, =0 {} one { e mais um} other { e mais #}}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4354,23 +4398,18 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.find.exactMatch"
-msgstr "Correspondência exata"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.tryIt"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.current"
-msgstr ""
+msgstr "Atual"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.off"
-msgstr ""
+msgstr "Desativado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4415,7 +4454,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.on"
-msgstr ""
+msgstr "Ativado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4425,12 +4464,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.toggle"
-msgstr ""
+msgstr "Ativado / Desativado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.actions"
-msgstr ""
+msgstr "Neste cartão"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4450,7 +4489,7 @@ msgstr "Um arquivo BIN por trilha"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleSummary"
-msgstr ""
+msgstr "Um painel Verificações por arquivo: console, identificada ou não, checksums."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4530,7 +4569,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.tryIt"
-msgstr ""
+msgstr "Abra Verificações para ver o CRC32, o MD5 e o SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4545,17 +4584,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.openTest"
-msgstr ""
+msgstr "Abrir na aba Testar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteConvertCompress"
-msgstr ""
+msgstr "Abra-o no Compactar para gravar outro formato de disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteConvertExtract"
-msgstr ""
+msgstr "Abra-o no Extrair para descompactá-lo em arquivos de disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4565,7 +4604,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.postTest"
-msgstr ""
+msgstr "Abrir o Jogar depois de aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4590,12 +4629,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteApplyFiles"
-msgstr ""
+msgstr "Abra estes arquivos no Aplicar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.opening"
-msgstr ""
+msgstr "Abrindo {page}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4605,7 +4644,7 @@ msgstr "Abre o guia"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.optional"
-msgstr ""
+msgstr "opcional"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4635,7 +4674,7 @@ msgstr "ou solte os arquivos aqui"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.identify.title"
-msgstr ""
+msgstr "Ou identifique sua ROM original"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4645,7 +4684,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.step.original"
-msgstr ""
+msgstr "Original"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4655,22 +4694,27 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.basis.base"
-msgstr ""
+msgstr "ROM original"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchInputs.original"
-msgstr ""
+msgstr "ROM original"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.basis.autoBase"
-msgstr ""
+msgstr "ROM original (detectada)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.autoBase"
-msgstr ""
+msgstr "ROM original (detectada)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.originalSize"
+msgstr "Tamanho original"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4690,7 +4734,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.output"
-msgstr ""
+msgstr "Saída"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4710,7 +4754,7 @@ msgstr "Nome do arquivo de saída"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.outputFilename"
-msgstr ""
+msgstr "Nome do arquivo de saída (sem extensão)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4720,7 +4764,7 @@ msgstr "Formato de saída"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.title"
-msgstr ""
+msgstr "Cabeçalho da saída"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4730,12 +4774,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.outputName"
-msgstr ""
+msgstr "Nome da saída"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.patchOutput"
-msgstr ""
+msgstr "Saída de {patch}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4745,27 +4789,27 @@ msgstr "Opções de saída"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.inputMismatch"
-msgstr ""
+msgstr "A saída não será verificada - um patch anterior não corresponde à entrada dele."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.differentChain"
-msgstr ""
+msgstr "A saída não será verificada - a saída esperada descreve outra sequência de patches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.weaveDiverged"
-msgstr ""
+msgstr "A saída não será verificada - a sequência de patches é diferente da do weave."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.outOfOrder"
-msgstr ""
+msgstr "A saída não será verificada - os patches estão fora de ordem."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.overlap"
-msgstr ""
+msgstr "SOBREPOSIÇÃO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4790,37 +4834,37 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.validation.conflictingChecksum"
-msgstr ""
+msgstr "Patch {index}: {algorithm} ({side}) conflita com o checksum embutido no patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.validation.malformedChecksum"
-msgstr ""
+msgstr "Patch {index}: {algorithm} ({side}) está malformado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.patchNumber"
-msgstr ""
+msgstr "Patch {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.runsOn"
-msgstr ""
+msgstr "O patch {n} se aplica a"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.reorderHelp"
-msgstr ""
+msgstr "Patch {position} de {total}. Arraste para reordenar, clique para editar a posição ou pressione as setas para cima e para baixo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.reorderUnavailable"
-msgstr ""
+msgstr "Patch {position} de {total}. Não é possível reordenar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryApply"
-msgstr ""
+msgstr "Aplicar patches em uma ROM de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4830,7 +4874,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.actions"
-msgstr ""
+msgstr "Ações do patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4840,37 +4884,37 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patchDetails"
-msgstr ""
+msgstr "Detalhes do patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.patchEntries"
-msgstr ""
+msgstr "As entradas de patch podem ser obrigatórias ou opcionais e registram nomes, origens, regras de cabeçalho e as verificações esperadas da ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.corrupt"
-msgstr ""
+msgstr "O arquivo de patch está danificado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.unreadable"
-msgstr ""
+msgstr "O arquivo de patch não é válido"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.filename"
-msgstr ""
+msgstr "Nome do arquivo de patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteApplyFirst"
-msgstr ""
+msgstr "Aplique o patch primeiro e depois pressione Testar no resultado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.format"
-msgstr ""
+msgstr "Formato do patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4880,7 +4924,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeRomBody"
-msgstr ""
+msgstr "Aplique um patch nela ou jogue-a como está."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4890,7 +4934,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.position"
-msgstr ""
+msgstr "Posição do patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4900,12 +4944,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.embeddedOutput"
-msgstr ""
+msgstr "Resultado do patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteApplyRom"
-msgstr ""
+msgstr "Modifique esta ROM. Adicione os patches em seguida."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4920,7 +4964,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.patchedFormat"
-msgstr ""
+msgstr "{format} modificado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4930,7 +4974,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.fileTypes.patches"
-msgstr ""
+msgstr "Patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4945,7 +4989,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.step.patches"
-msgstr ""
+msgstr "Patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4960,17 +5004,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.step.patchesCheats"
-msgstr ""
+msgstr "Patches e trapaças"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.title"
-msgstr ""
+msgstr "Patches e trapaças"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.body"
-msgstr ""
+msgstr "Os patches são aplicados de cima para baixo na lista; desative um para deixá-lo de fora. Os patches de prática trocam HELLO por ROM e WORLD por WEAVER, e ambos foram feitos para a ROM original, então a ordem não importa. As trapaças entram nesta lista e são aplicadas como qualquer outro patch; deixe-as desativadas para obter o resultado esperado, ROM WEAVER."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4980,22 +5024,27 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.patchesNeedApplyTitle"
-msgstr ""
+msgstr "Os patches são do Aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.patchesIgnored"
-msgstr ""
+msgstr "Os patches são do Aplicar e foram ignorados."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.archiveSupport"
-msgstr ""
+msgstr "Os patches podem ser escolhidos em arquivos compactados compatíveis, inclusive aninhados."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesPatching"
+msgstr "Guias de patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.pdsUnsupported"
-msgstr ""
+msgstr "Patches PDS e patches de diretório HDIFF19 não são compatíveis."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5055,7 +5104,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryTest"
-msgstr ""
+msgstr "Jogar uma ROM de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5075,7 +5124,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestRom"
-msgstr ""
+msgstr "Jogue-a como está."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5090,7 +5139,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestUnpatched"
-msgstr ""
+msgstr "Jogue a ROM sem modificações. Os patches ficam de fora."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5125,22 +5174,22 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.practiceFiles"
-msgstr ""
+msgstr "Arquivos de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.practiceFiles"
-msgstr ""
+msgstr "Arquivos de prática:"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.instructions"
-msgstr ""
+msgstr "Etapas da prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.start"
-msgstr ""
+msgstr "Práticas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5150,7 +5199,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.preparing"
-msgstr ""
+msgstr "Preparando o emulador…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5160,17 +5209,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.preparingProgress"
-msgstr ""
+msgstr "Preparando os arquivos de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.preparing"
-msgstr ""
+msgstr "Preparando os arquivos de prática…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.output.tryIt"
-msgstr ""
+msgstr "Pressione Aplicar e baixar. O guia fecha quando o download começa."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5205,27 +5254,27 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.basis.previous"
-msgstr ""
+msgstr "resultado do patch anterior"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchInputs.previous"
-msgstr ""
+msgstr "Resultado do patch anterior"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.precedingPatchOutput"
-msgstr ""
+msgstr "Resultado do patch anterior"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.basis.autoPrevious"
-msgstr ""
+msgstr "Resultado do patch anterior (detectado)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.autoPrevious"
-msgstr ""
+msgstr "Resultado do patch anterior (detectado)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5274,6 +5323,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.ratio"
+msgstr "Taxa"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.raw"
 msgstr "Bruto / extraído"
 
@@ -5295,7 +5349,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
-msgstr ""
+msgstr "Ler o guia do Aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5380,7 +5434,7 @@ msgstr "Lendo"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.reading"
-msgstr ""
+msgstr "Lendo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5405,7 +5459,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.reading"
-msgstr ""
+msgstr "Lendo o pacote…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5420,7 +5474,7 @@ msgstr "Lendo as trilhas de {name}…"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.readingWeave"
-msgstr ""
+msgstr "Lendo o weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5440,12 +5494,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightPassed"
-msgstr ""
+msgstr "Pronto para aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightPassedUncompared"
-msgstr ""
+msgstr "Pronto para aplicar, sem nada comparado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5490,17 +5544,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.remove"
-msgstr ""
+msgstr "Remover"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.common.remove"
-msgstr ""
+msgstr "Remover"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.remove"
-msgstr ""
+msgstr "Remover"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5510,7 +5564,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.removeCheck"
-msgstr ""
+msgstr "Remover verificação {check}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5535,7 +5589,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.removeDisc"
-msgstr ""
+msgstr "Remover disco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5550,12 +5604,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.clearRom"
-msgstr ""
+msgstr "Remover ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.removeRom"
-msgstr ""
+msgstr "Remover ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5570,7 +5624,7 @@ msgstr "Remova a entrada com problema e adicione o arquivo necessário novamente
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.validationUnreadableHint"
-msgstr ""
+msgstr "Remova este patch e escolha um arquivo de patch válido."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5605,7 +5659,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.title"
-msgstr ""
+msgstr "Renomear um pacote de áudio MSU-1"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5645,12 +5699,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.replacePatch"
-msgstr ""
+msgstr "Substituir patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.replace"
-msgstr ""
+msgstr "Substituir patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5660,12 +5714,12 @@ msgstr "Substituir o arquivo"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.replace"
-msgstr ""
+msgstr "Substituir a ROM original"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.add.replaceOrPatches"
-msgstr ""
+msgstr "Substitua a ROM ou adicione patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5680,7 +5734,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.replacementInput"
-msgstr ""
+msgstr "Arquivo de patch ou arquivo compactado substituto"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5695,12 +5749,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.expects"
-msgstr ""
+msgstr "Precisa de {patch} antes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.reset"
-msgstr ""
+msgstr "Redefinir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5735,12 +5789,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.retroArch"
-msgstr ""
+msgstr "A nomenclatura de softpatching do RetroArch é aceita."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.common.retry"
-msgstr ""
+msgstr "Tentar de novo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5750,7 +5804,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.reviewOutput"
-msgstr ""
+msgstr "Revisar a saída"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5760,7 +5814,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.step.rom"
-msgstr ""
+msgstr "ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5774,28 +5828,23 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.routeTest"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.testThesis"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerHandling"
-msgstr ""
+msgstr "Tratamento do cabeçalho da ROM antes de aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.unidentified"
-msgstr ""
+msgstr "ROM não identificada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaWeave"
-msgstr ""
+msgstr "ROM não incluída - forneça a sua"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5840,7 +5889,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.loadFailed"
-msgstr ""
+msgstr "O rom-weaver não carregou. Recarregue a página."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5890,7 +5939,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.fileTypes.roms"
-msgstr ""
+msgstr "ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5990,7 +6039,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
-msgstr ""
+msgstr "economia de {size}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6020,7 +6069,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.identify.tryIt"
-msgstr ""
+msgstr "Pesquise o nome de um jogo ou um checksum, ou pressione Continuar para usar os arquivos de prática."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6074,6 +6123,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.supportedFormats"
+msgstr "Ver todos os formatos compatíveis"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr ""
 
@@ -6115,22 +6169,22 @@ msgstr "Selecione os arquivos a baixar. Vários arquivos são baixados juntos em
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.select.filesHint"
-msgstr ""
+msgstr "Selecione os arquivos que deseja adicionar e escolha Adicionar arquivos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.select.patchesHint"
-msgstr ""
+msgstr "Selecione os patches que deseja adicionar e escolha Adicionar patches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.select.multipleRoms"
-msgstr ""
+msgstr "Selecione a ROM que será usada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.selectTrack"
-msgstr ""
+msgstr "Selecionar trilha"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6145,12 +6199,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkEditHelp"
-msgstr ""
+msgstr "Defina os metadados de todos os patches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.outputOptions.filename"
-msgstr ""
+msgstr "Defina o nome do arquivo sem extensão; o seletor de formato controla a extensão."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6175,7 +6229,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryWeave"
-msgstr ""
+msgstr "Compartilhar patches de prática como um weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6195,12 +6249,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.sharedInput"
-msgstr ""
+msgstr "Entrada compartilhada: {input}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.showVariants"
-msgstr ""
+msgstr "Mostrar mais {count} {count, plural, one {variante} other {variantes}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6230,17 +6284,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simple"
-msgstr ""
+msgstr "Simples"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.view.simple"
-msgstr ""
+msgstr "Simples"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.common.skipToMain"
-msgstr ""
+msgstr "Ir para o conteúdo principal"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6250,7 +6304,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTrackChecksSkipped"
-msgstr ""
+msgstr "Algumas verificações de trilha do weave foram ignoradas porque o banco de dados de títulos não estava disponível. As verificações do próprio weave continuam valendo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6295,12 +6349,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.startApply"
-msgstr ""
+msgstr "Iniciar uma prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.createWeave"
-msgstr ""
+msgstr "Iniciar um weave de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6325,17 +6379,22 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.replaceNote"
-msgstr ""
+msgstr "Continue em Patches e trapaças com esta ROM como original."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.stayOn"
-msgstr ""
+msgstr "Ficar em {page}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.step"
-msgstr ""
+msgstr "Etapa {step} de {total}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.errorRecovery.fixGuide"
+msgstr "Passos para corrigir isso (abre em uma nova aba)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6360,22 +6419,22 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerMode.strip"
-msgstr ""
+msgstr "remover"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.strip"
-msgstr ""
+msgstr "remover"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.stripHeader"
-msgstr ""
+msgstr "remover {header}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerHandlingHelp"
-msgstr ""
+msgstr "Remover aplica o patch aos bytes sem cabeçalho, para patches feitos para uma ROM sem o cabeçalho de copiador. O cartão de saída controla o cabeçalho da ROM final."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6410,7 +6469,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.supportedTypes"
-msgstr ""
+msgstr "Tipos de patch compatíveis"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6420,7 +6479,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.tryIt"
-msgstr ""
+msgstr "Desative um patch ou abra o menu dele para adicionar uma trapaça de prática."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6430,7 +6489,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleTryIt"
-msgstr ""
+msgstr "Mude para Detalhada e veja o cartão destacado mudar. Sua escolha fica salva."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6440,7 +6499,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.modifiedNote"
-msgstr ""
+msgstr "Mude para ROM modificada e compare-a com a original atual."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6450,7 +6509,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedTryIt"
-msgstr ""
+msgstr "Mude para Simples para voltar a um painel por arquivo. Sua escolha fica salva."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6495,7 +6554,7 @@ msgstr "Toque para adicionar arquivos a compactar"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.heroCoarse"
-msgstr ""
+msgstr "Toque para adicionar ROMs, patches, weaves ou arquivos compactados"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6520,12 +6579,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.applyBeforeTestBody"
-msgstr ""
+msgstr "O Testar executa a ROM como ela está. Aplique os patches primeiro e depois pressione Testar no resultado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.file.test"
-msgstr ""
+msgstr "Testar ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6535,7 +6594,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.testOriginal"
-msgstr ""
+msgstr "Testar esta ROM como foi carregada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6565,12 +6624,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.info.contents"
-msgstr ""
+msgstr "O arquivo compactado contém esse índice e os arquivos de patch. Incluir a ROM original é opcional; um weave só com patches pede ao jogador o arquivo correspondente."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.error"
-msgstr ""
+msgstr "Não foi possível verificar a inicialização: {message}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6610,7 +6669,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.timeout"
-msgstr ""
+msgstr "A verificação parou após {seconds} s sem resultado. Abra na aba Testar para conferir."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6650,7 +6709,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.unavailable"
-msgstr ""
+msgstr "O patch combinado não está disponível neste navegador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6670,12 +6729,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.failedToStart"
-msgstr ""
+msgstr "O emulador não conseguiu iniciar esta ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.outputCheckHint"
-msgstr ""
+msgstr "A saída esperada só é verificada quando todos os patches do weave são aplicados."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6685,7 +6744,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.unavailableOutput"
-msgstr ""
+msgstr "A saída final não pode ser aberta no EmulatorJS."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6725,12 +6784,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightMatchedReverse"
-msgstr ""
+msgstr "A entrada corresponde ao que este patch produz."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightMatched"
-msgstr ""
+msgstr "A entrada corresponde àquela para a qual este patch foi feito."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6760,27 +6819,27 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.extensionInfo"
-msgstr ""
+msgstr "A extensão da saída segue a escolha: {headeredExtension} com cabeçalho, {headerlessExtension} sem."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightOutputPending"
-msgstr ""
+msgstr "A saída ainda não foi criada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.noDataFile"
-msgstr ""
+msgstr "O pacote não tem arquivo .msu. A maioria dos emuladores só ativa o MSU-1 quando {file} está ao lado da ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightApplied"
-msgstr ""
+msgstr "O patch se aplica, mas não tem checksum para comparar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.validationMismatch"
-msgstr ""
+msgstr "As verificações do patch não correspondem a esta ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6795,12 +6854,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.validationCorruptHint"
-msgstr ""
+msgstr "O arquivo de patch está danificado. Obtenha uma nova cópia e substitua este patch. A ROM também não foi verificada com ele."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightCompared"
-msgstr ""
+msgstr "O checksum de origem do patch foi comparado e confere."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6835,12 +6894,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.info.index"
-msgstr ""
+msgstr "O índice obrigatório rom-weaver-weave.json contém a versão do esquema, os detalhes e as verificações da ROM, os patches em ordem e os padrões e as verificações da saída."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.missingChecksum"
-msgstr ""
+msgstr "A ROM guardada não tem checksum SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6870,7 +6929,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateBody"
-msgstr ""
+msgstr "As entradas selecionadas parecem ser a mesma ROM. Usá-las como original e modificada?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6895,7 +6954,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.info.apply"
-msgstr ""
+msgstr "O weave traz as instruções e os dados de verificação; quem aplica os patches é o rom-weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6930,7 +6989,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.basisLabel"
-msgstr ""
+msgstr "Estas verificações são para"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6990,7 +7049,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectedMatch"
-msgstr ""
+msgstr "Esta é a ROM esperada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7040,7 +7099,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectedMismatchDetails"
-msgstr ""
+msgstr "O nome ou os checksums desta ROM não correspondem à ROM esperada. Veja as linhas Esperado abaixo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7060,7 +7119,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.env.threads"
-msgstr ""
+msgstr "threads"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7075,12 +7134,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.timedOut"
-msgstr ""
+msgstr "Tempo esgotado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.titleLookupUnavailable"
-msgstr ""
+msgstr "Pesquisa de títulos indisponível"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7099,8 +7158,18 @@ msgstr "Ferramentas para este guia"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.output.total"
+msgstr "Total"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.total"
-msgstr ""
+msgstr "TOTAL"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.totalTime"
+msgstr "Tempo total"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7110,12 +7179,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.track"
-msgstr ""
+msgstr "Trilha"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.missingTracks"
-msgstr ""
+msgstr "Trilhas sem arquivo: {tracks}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7145,7 +7214,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.trim"
-msgstr ""
+msgstr "Corte"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7180,7 +7249,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryIt"
-msgstr ""
+msgstr "Experimente"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7190,7 +7259,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionAll"
-msgstr ""
+msgstr "Ativar todos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7205,7 +7274,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
-msgstr ""
+msgstr "Reative-os em Configurações"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7225,7 +7294,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.unchanged"
-msgstr ""
+msgstr "Sem alterações"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7260,12 +7329,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.unknownPatchOutput"
-msgstr ""
+msgstr "Saída de patch desconhecida ({patch})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.loading"
-msgstr ""
+msgstr "Descompactando uma ROM pequena e dois patches e verificando cada um."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7295,7 +7364,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.modified"
-msgstr ""
+msgstr "Usar como ROM modificada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7305,12 +7374,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateConfirm"
-msgstr ""
+msgstr "Usar ROMs duplicadas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateTitle"
-msgstr ""
+msgstr "Usar ROMs duplicadas?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7320,7 +7389,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.title"
-msgstr ""
+msgstr "Usar esta ROM como"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7330,7 +7399,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteApplyMixed"
-msgstr ""
+msgstr "Usa uma ROM e pergunta qual manter."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7365,7 +7434,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.value"
-msgstr ""
+msgstr "valor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7380,12 +7449,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.chain.verifiedDuringWeave"
-msgstr ""
+msgstr "verificado durante a aplicação"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.label"
-msgstr ""
+msgstr "Verificar a inicialização depois de aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7395,7 +7464,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.version"
-msgstr ""
+msgstr "Versão"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7425,7 +7494,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.validation.damagedPatchWarning"
-msgstr ""
+msgstr "Aviso: aplicar mesmo assim usa o patch danificado como está e pode gerar um resultado errado ou corrompido. A ROM não é verificada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7445,7 +7514,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.step.weave"
-msgstr ""
+msgstr "Weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7500,17 +7569,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeDiscTitle"
-msgstr ""
+msgstr "O que você quer fazer com este disco?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeRomTitle"
-msgstr ""
+msgstr "O que você quer fazer com esta ROM?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeWeaveTitle"
-msgstr ""
+msgstr "O que você quer fazer com este weave?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7540,7 +7609,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.descriptionPlaceholder"
-msgstr ""
+msgstr "O que este patch altera"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7555,7 +7624,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeMixedTitle"
-msgstr ""
+msgstr "Para onde estes arquivos vão?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7565,7 +7634,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.authorPlaceholder"
-msgstr ""
+msgstr "Quem fez"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchQuestion"
+msgstr "Por que minha ROM não corresponde ao patch?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7575,7 +7649,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalQuestion"
-msgstr ""
+msgstr "Meu arquivo original será substituído?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7640,7 +7714,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.msu1.working"
-msgstr ""
+msgstr "Gravando o ZIP…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7665,17 +7739,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqArchiveAnswer"
-msgstr ""
+msgstr "Sim. ROMs e patches dentro de ZIP, 7z, RAR e arquivos aninhados abrem diretamente."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeMixedBody"
-msgstr ""
+msgstr "Você adicionou mais de uma ROM, além de patches. Cada página usa só alguns deles."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchBody"
-msgstr ""
+msgstr "Você adicionou ROMs e nenhum patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7685,7 +7759,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectedMismatchContinue"
-msgstr ""
+msgstr "Você pode continuar, mas o resultado pode não ser o que espera."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7695,17 +7769,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedBody"
-msgstr ""
+msgstr "Você está na visualização Detalhada: painéis Arquivos e Identificar em cada arquivo, além dos tempos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleBody"
-msgstr ""
+msgstr "Você está na visualização Simples: um painel Verificações por arquivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationAuthorityManual"
-msgstr ""
+msgstr "seu checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7715,17 +7789,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.readyTryIt"
-msgstr ""
+msgstr "Seus arquivos já estão aqui. Continue para vê-los."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.sampleBusy"
-msgstr ""
+msgstr "Seus arquivos ainda estão na bancada. Remova-os primeiro para carregar os arquivos de exemplo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationAuthorityName"
-msgstr ""
+msgstr "sua pesquisa"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7760,4 +7834,4 @@ msgstr "O download de ZIP não está disponível neste navegador."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
-msgstr ""
+msgstr "ZIP, 7z e weaves"

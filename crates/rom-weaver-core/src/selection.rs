@@ -297,6 +297,20 @@ pub fn normalize_archive_name(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{SelectionMatcher, normalize_archive_name};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// Mutated matcher loops spin forever, so run the body on a thread and fail on timeout.
+    fn within_deadline(body: impl FnOnce() + Send + 'static) {
+        let (done, finished) = mpsc::channel();
+        std::thread::spawn(move || {
+            body();
+            let _ = done.send(());
+        });
+        finished
+            .recv_timeout(Duration::from_secs(10))
+            .expect("glob matching hung or panicked");
+    }
 
     #[test]
     fn normalizes_archive_paths() {
@@ -324,81 +338,95 @@ mod tests {
 
     #[test]
     fn selection_matcher_supports_glob_patterns() {
-        let mut selections =
-            SelectionMatcher::new(&["content/**/*.bin".to_string(), "cover.???".to_string()]);
-        assert!(selections.matches("content/disc.bin"));
-        assert!(selections.matches("content/tracks/track01.bin"));
-        assert!(selections.matches("cover.png"));
-        assert!(selections.ensure_all_matched().is_ok());
+        within_deadline(|| {
+            let mut selections =
+                SelectionMatcher::new(&["content/**/*.bin".to_string(), "cover.???".to_string()]);
+            assert!(selections.matches("content/disc.bin"));
+            assert!(selections.matches("content/tracks/track01.bin"));
+            assert!(selections.matches("cover.png"));
+            assert!(selections.ensure_all_matched().is_ok());
+        });
     }
 
     #[test]
     fn selection_matcher_reports_missing_matches() {
-        let mut selections = SelectionMatcher::new(&["*.cue".to_string()]);
-        assert!(!selections.matches("disc.bin"));
-        let error = selections
-            .ensure_all_matched()
-            .expect_err("missing selection");
-        assert!(
-            error
-                .to_string()
-                .contains("requested selections were not found: *.cue")
-        );
+        within_deadline(|| {
+            let mut selections = SelectionMatcher::new(&["*.cue".to_string()]);
+            assert!(!selections.matches("disc.bin"));
+            let error = selections
+                .ensure_all_matched()
+                .expect_err("missing selection");
+            assert!(
+                error
+                    .to_string()
+                    .contains("requested selections were not found: *.cue")
+            );
+        });
     }
 
     #[test]
     fn selection_matcher_credits_all_overlapping_patterns() {
-        // A single entry that satisfies both an exact name and a wildcard must credit
-        // *both* selections, or ensure_all_matched would wrongly abort the extract.
-        let mut selections =
-            SelectionMatcher::new(&["*.bin".to_string(), "track01.bin".to_string()]);
-        assert!(selections.matches("track01.bin"));
-        assert!(
-            selections.ensure_all_matched().is_ok(),
-            "both overlapping selections should be marked matched"
-        );
+        within_deadline(|| {
+            // A single entry that satisfies both an exact name and a wildcard must credit
+            // *both* selections, or ensure_all_matched would wrongly abort the extract.
+            let mut selections =
+                SelectionMatcher::new(&["*.bin".to_string(), "track01.bin".to_string()]);
+            assert!(selections.matches("track01.bin"));
+            assert!(
+                selections.ensure_all_matched().is_ok(),
+                "both overlapping selections should be marked matched"
+            );
+        });
     }
 
     #[test]
     fn selection_matcher_credits_overlapping_glob_and_prefix() {
-        let mut selections =
-            SelectionMatcher::new(&["content/**/*.bin".to_string(), "content".to_string()]);
-        assert!(selections.matches("content/tracks/track01.bin"));
-        assert!(selections.ensure_all_matched().is_ok());
+        within_deadline(|| {
+            let mut selections =
+                SelectionMatcher::new(&["content/**/*.bin".to_string(), "content".to_string()]);
+            assert!(selections.matches("content/tracks/track01.bin"));
+            assert!(selections.ensure_all_matched().is_ok());
+        });
     }
 
     #[test]
     fn glob_matcher_handles_multi_star_and_classes() {
-        let mut selections = SelectionMatcher::new(&[
-            "a*b*c".to_string(),
-            "cover.[0-9][0-9][0-9]".to_string(),
-            "weird[name".to_string(),
-        ]);
-        // Multi-star with interleaved literals.
-        assert!(selections.matches("axxbyyc"));
-        // Adjacent character classes.
-        assert!(selections.matches("cover.123"));
-        // Unterminated `[` falls back to a literal bracket.
-        assert!(selections.matches("weird[name"));
-        assert!(selections.ensure_all_matched().is_ok());
+        within_deadline(|| {
+            let mut selections = SelectionMatcher::new(&[
+                "a*b*c".to_string(),
+                "cover.[0-9][0-9][0-9]".to_string(),
+                "weird[name".to_string(),
+            ]);
+            // Multi-star with interleaved literals.
+            assert!(selections.matches("axxbyyc"));
+            // Adjacent character classes.
+            assert!(selections.matches("cover.123"));
+            // Unterminated `[` falls back to a literal bracket.
+            assert!(selections.matches("weird[name"));
+            assert!(selections.ensure_all_matched().is_ok());
+        });
     }
 
     #[test]
     fn glob_matcher_rejects_non_matches() {
-        let mut selections = SelectionMatcher::new(&["a*b*c".to_string()]);
-        assert!(!selections.matches("axxbyyd"));
-        assert!(!selections.matches("ab"));
-        assert!(selections.ensure_all_matched().is_err());
+        within_deadline(|| {
+            let mut selections = SelectionMatcher::new(&["a*b*c".to_string()]);
+            assert!(!selections.matches("axxbyyd"));
+            assert!(!selections.matches("ab"));
+            assert!(selections.ensure_all_matched().is_err());
+        });
     }
 
     #[test]
     fn glob_matcher_does_not_blow_up_on_adversarial_stars() {
-        // The previous recursive matcher was exponential on long multi-star patterns
-        // against a non-matching candidate; the greedy matcher returns promptly.
-        let pattern = "*".repeat(40);
-        let mut selections = SelectionMatcher::new(&[format!("{pattern}z")]);
-        let candidate = "a".repeat(64);
-        assert!(!selections.matches(&candidate));
+        within_deadline(|| {
+            // The previous recursive matcher was exponential on long multi-star patterns
+            // against a non-matching candidate; the greedy matcher returns promptly.
+            let pattern = "*".repeat(40);
+            let mut selections = SelectionMatcher::new(&[format!("{pattern}z")]);
+            let candidate = "a".repeat(64);
+            assert!(!selections.matches(&candidate));
+        });
     }
 
     #[test]
@@ -409,65 +437,72 @@ mod tests {
 
     #[test]
     fn glob_matcher_handles_star_edges_and_unterminated_brackets() {
-        let mut trailing_star = SelectionMatcher::new(&["foo*".to_string(), "bar**".to_string()]);
-        assert!(trailing_star.matches("foo"));
-        assert!(trailing_star.matches("foobar"));
-        assert!(trailing_star.matches("bar"));
+        within_deadline(|| {
+            let mut trailing_star =
+                SelectionMatcher::new(&["foo*".to_string(), "bar**".to_string()]);
+            assert!(trailing_star.matches("foo"));
+            assert!(trailing_star.matches("foobar"));
+            assert!(trailing_star.matches("bar"));
 
-        let mut literal_star_candidate = SelectionMatcher::new(&["a*c".to_string()]);
-        assert!(literal_star_candidate.matches("a*bc"));
+            let mut literal_star_candidate = SelectionMatcher::new(&["a*c".to_string()]);
+            assert!(literal_star_candidate.matches("a*bc"));
 
-        let mut shorter_pattern = SelectionMatcher::new(&["a?b".to_string()]);
-        assert!(!shorter_pattern.matches("axbc"));
+            let mut shorter_pattern = SelectionMatcher::new(&["a?b".to_string()]);
+            assert!(!shorter_pattern.matches("axbc"));
 
-        let mut unterminated = SelectionMatcher::new(&["*a[b".to_string()]);
-        assert!(unterminated.matches("xa[b"));
-        assert!(!unterminated.matches("xaxb"));
+            let mut unterminated = SelectionMatcher::new(&["*a[b".to_string()]);
+            assert!(unterminated.matches("xa[b"));
+            assert!(!unterminated.matches("xaxb"));
+        });
     }
 
     #[test]
     fn glob_matcher_handles_character_class_ranges_negation_and_edges() {
-        let mut empty = SelectionMatcher::new(&["*[]".to_string()]);
-        assert!(!empty.matches("x"));
+        within_deadline(|| {
+            let mut empty = SelectionMatcher::new(&["*[]".to_string()]);
+            assert!(!empty.matches("x"));
 
-        let mut range = SelectionMatcher::new(&["[b-d]*".to_string()]);
-        assert!(!range.matches("ax"));
-        assert!(range.matches("bx"));
-        assert!(range.matches("cx"));
-        assert!(range.matches("dx"));
-        assert!(!range.matches("ex"));
-        assert!(!range.matches("[x"));
+            let mut range = SelectionMatcher::new(&["[b-d]*".to_string()]);
+            assert!(!range.matches("ax"));
+            assert!(range.matches("bx"));
+            assert!(range.matches("cx"));
+            assert!(range.matches("dx"));
+            assert!(!range.matches("ex"));
+            assert!(!range.matches("[x"));
 
-        let mut offset_class = SelectionMatcher::new(&["ab[x]*".to_string()]);
-        assert!(offset_class.matches("abxy"));
-        assert!(!offset_class.matches("abby"));
-        assert!(!offset_class.matches("ab[y"));
+            let mut offset_class = SelectionMatcher::new(&["ab[x]*".to_string()]);
+            assert!(offset_class.matches("abxy"));
+            assert!(!offset_class.matches("abby"));
+            assert!(!offset_class.matches("ab[y"));
 
-        let mut late_range = SelectionMatcher::new(&["*[xyzb-d]".to_string()]);
-        assert!(late_range.matches("px"));
-        assert!(late_range.matches("pc"));
-        assert!(!late_range.matches("pa"));
+            let mut late_range = SelectionMatcher::new(&["*[xyzb-d]".to_string()]);
+            assert!(late_range.matches("px"));
+            assert!(late_range.matches("pc"));
+            assert!(!late_range.matches("pa"));
 
-        let mut non_range_triple = SelectionMatcher::new(&["*[azm]".to_string()]);
-        assert!(non_range_triple.matches("pa"));
-        assert!(non_range_triple.matches("pm"));
-        assert!(!non_range_triple.matches("pb"));
+            let mut non_range_triple = SelectionMatcher::new(&["*[azm]".to_string()]);
+            assert!(non_range_triple.matches("pa"));
+            assert!(non_range_triple.matches("pm"));
+            assert!(!non_range_triple.matches("pb"));
 
-        let mut trailing_dash = SelectionMatcher::new(&["*[a-]".to_string()]);
-        assert!(trailing_dash.matches("pa"));
-        assert!(trailing_dash.matches("p-"));
-        assert!(!trailing_dash.matches("pb"));
+            let mut trailing_dash = SelectionMatcher::new(&["*[a-]".to_string()]);
+            assert!(trailing_dash.matches("pa"));
+            assert!(trailing_dash.matches("p-"));
+            assert!(!trailing_dash.matches("pb"));
+        });
     }
 
     #[test]
     fn glob_matcher_handles_negated_character_classes() {
-        let mut negated = SelectionMatcher::new(&["*[!b-d]".to_string()]);
-        assert!(negated.matches("pa"));
-        assert!(negated.matches("p!"));
-        assert!(!negated.matches("pc"));
-        let mut caret_negated = SelectionMatcher::new(&["*[^x]".to_string()]);
-        assert!(!caret_negated.matches("px"));
-        assert!(caret_negated.matches("p^"));
-        assert!(caret_negated.matches("py"));
+        within_deadline(|| {
+            let mut negated = SelectionMatcher::new(&["*[!b-d]".to_string()]);
+            assert!(negated.matches("pa"));
+            assert!(negated.matches("p!"));
+            assert!(!negated.matches("pc"));
+            let mut caret_negated = SelectionMatcher::new(&["*[^x]".to_string()]);
+            assert!(!caret_negated.matches("px"));
+            assert!(caret_negated.matches("p^"));
+            assert!(caret_negated.matches("py"));
+        });
     }
 }

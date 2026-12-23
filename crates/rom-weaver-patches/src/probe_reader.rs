@@ -48,3 +48,7 @@ impl ProbeReader {
         Ok(self.read_at::<1>(offset)?.map(|bytes| bytes[0]))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/probe_reader.rs"]
+mod tests;

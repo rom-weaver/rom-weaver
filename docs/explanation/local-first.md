@@ -1,6 +1,8 @@
 # Why your files stay on your device
 
-rom-weaver is a local-first tool. The webapp is a program your browser downloads and then runs on your own machine, not a service you upload files to. This page explains what that means in practice and where the limits are.
+rom-weaver is a local-first tool. The webapp is a program your browser downloads and then runs on your own machine, not a service you upload files to.
+
+This page explains what that means in practice and where the limits are.
 
 <!-- START doctoc -->
 ## Table of contents

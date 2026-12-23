@@ -8,7 +8,7 @@ import { classifyChanges, scheduledSelection } from "./classify-changes.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 // Mirrors `test.include` in packages/rom-weaver-webapp/vitest.wasm.browser.config.mjs.
-// Benches are deliberately out: `webapp-wasm-browser` never runs them, so their
+// Benches are deliberately out: the WASM browser suite never runs them, so their
 // inputs are not coverage this classifier owes anything to.
 const SUITE_DIR = "packages/rom-weaver-webapp/tests/wasm";
 const SUITE_ENTRY = /\.test\.mjs$/;
@@ -101,7 +101,7 @@ test("every file the WASM browser suite reads selects the wasm_runtime stack", (
   assert.deepEqual(
     uncovered,
     [],
-    `these are reachable from ${SUITE_DIR} but do not select webapp-wasm-browser; ` +
+    `these are reachable from ${SUITE_DIR} but do not select the WASM browser suite; ` +
       "widen the wasm_runtime block in scripts/ci/classify-changes.mjs",
   );
 });

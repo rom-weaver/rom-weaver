@@ -1,6 +1,8 @@
 # Play and test ROMs online: browser emulator
 
-Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS. Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, and PlayStation games.
+Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS.
+
+Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, GameCube, and PlayStation games.
 
 Your ROM stays on your device; no upload or account is required.
 
@@ -30,7 +32,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Check platform support
 
 1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For GameCube, Wii, Dreamcast, or PlayStation 2 games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
+2. For Wii, Dreamcast, or PlayStation 2 games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
 3. Keep the original ROM and use a copy when testing a patch.
 
 ## Load a ROM
@@ -43,6 +45,8 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
 
 A CHD that rom-weaver identifies as Sony PlayStation or Sega Mega Drive or Genesis opens without extraction. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file. Add the `.chd` file itself, not an archive that contains it. A CHD for any other platform, including Saturn, is extracted first.
+
+A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
 Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS. Earlier versions of rom-weaver used the emulator's built-in BIOS emulation instead, so a save state made with one of them may not resume correctly.
 
@@ -84,15 +88,15 @@ An emulator test does not prove that every part of a patch works. Keep the clean
 
 ## Check that an Apply result boots
 
-1. On the [Apply Patches page](https://rom-weaver.com/apply-patches), open **Options** and select **Verify boot after Apply**.
+1. On the [Apply Patches page](https://rom-weaver.com/apply-rom-patches), open **Options** and select **Verify boot after Apply**.
 2. Apply the patches.
 3. Read the result under the Test button.
 
 | Result | Meaning |
 | --- | --- |
 | **Boots** | The game drew a picture. |
-| **Blank or crashed** | The game drew only a flat screen until the time ran out, or the emulator could not start it. |
-| **Timed out** | The check did not get a frame to judge within 15 seconds. |
+| **Blank or crashed** | The game drew only a flat screen until the time ran out, or the emulator could not start it. For GameCube, the Dolphin core's own failure message appears under the result. |
+| **Timed out** | The check did not get a frame to judge within 15 seconds, or 45 seconds for GameCube. |
 
 The check starts the result in a hidden emulator and looks at its frames. It does not play sound or change your saves. For **Blank or crashed** or **Timed out**, open the result in Test to look at it yourself.
 

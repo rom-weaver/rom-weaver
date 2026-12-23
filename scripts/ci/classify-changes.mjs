@@ -48,6 +48,7 @@ export const REPO_LINT_CI_HELPERS = new Set([
   "scripts/ci/publication-freshness.mjs",
   "scripts/ci/publish-apply-video.mjs",
   "scripts/ci/purge-cloudflare-pages-cache.mjs",
+  "scripts/ci/release-notes-status.mjs",
   "scripts/ci/rerun-infra-failures.mjs",
   "scripts/ci/semver-plan.mjs",
 ]);
@@ -215,7 +216,7 @@ const EMPTY = {
   // `webapp-webkit-e2e`, on the scarce macOS runners: `webapp_browser` minus
   // pushes to main and pull requests that change no WebKit-specific input.
   webkit_e2e: false,
-  // The `webapp-lighthouse` job. Every event but a pull request
+  // The audit in the `webapp-lighthouse` job. Every event but a pull request
   // audits; a pull request audits when a bundle input changed.
   lighthouse: false,
   wasm_runtime: false,
@@ -467,7 +468,7 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     )
       result.webapp = true;
 
-    // Every path the `webapp-wasm-browser` suite can observe. The source and
+    // Every path the WASM browser suite can observe. The source and
     // fixture entries are not a judgement call: `wasm-runtime-coverage.test.mjs`
     // walks the suite's own import and `new URL(..., import.meta.url)` graph and
     // fails if anything reachable from it is not selected here.

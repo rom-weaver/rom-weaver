@@ -11,6 +11,7 @@ import { runInNewContext } from "node:vm";
 
 import { makeTempDir } from "../test-temp-dirs.mjs";
 import { isReleasePullRequest, RELEASE_PR_BRANCH_PREFIX } from "./release-pr.mjs";
+import { RUNTIME_MANIFEST, runtimeFiles } from "./published-runtime-manifest.mjs";
 import { main, planRuntimeReuse, runtimeArtifactName } from "./resolve-emulator-runtime-run.mjs";
 
 const require = createRequire(import.meta.url);
@@ -21,6 +22,7 @@ const ciJobs = workflow("ci.yml").jobs;
 const attest = ciJobs["emulator-runtime-attest"];
 const releaseJobs = workflow("release.yml").jobs;
 const reuseJob = releaseJobs["emulator-runtime-reuse"];
+const selectStep = load(readFileSync(new URL("../../.github/actions/select-emulator-runtimes/action.yml", import.meta.url), "utf8")).runs.steps[0];
 const PLATFORMS = JSON.parse(readFileSync(new URL("../emulator-runtime/sources.json", import.meta.url), "utf8")).platforms;
 const REPOSITORY = "rom-weaver/rom-weaver";
 const RELEASE = `${RELEASE_PR_BRANCH_PREFIX}cli`;
@@ -72,14 +74,109 @@ test("only this repository's release pull request into main uploads runtimes and
   assert.equal(uploads("push", undefined, false), true, "main does");
 });
 
+test("the release pull request reuses the published runtime on every platform; the nightly builds it", () => {
+  const { reuse, ...inputs } = ciJobs["emulator-runtime"].with;
+  const evaluateWith = (expression, event, outputs, context = {}) => evaluate(expression, { github: pullRequestContext({ event, ...context }), needs: { changes: { outputs } } });
+  const releasePr = { full_native: "true", release_pr: "true" };
+  assert.equal(evaluateWith(reuse, "pull_request", releasePr), true);
+  assert.equal(evaluateWith(inputs["skip-macos-when-reused"], "pull_request", releasePr), false);
+  for (const event of ["pull_request", "push"])
+    assert.equal(evaluateWith(inputs["skip-macos-when-reused"], event, { full_native: "false", release_pr: "false" }), true, `${event} leaves the darwin legs to the nightly`);
+  assert.equal(evaluateWith(inputs["skip-macos-when-reused"], "schedule", { full_native: "true", release_pr: "false" }), false);
+  assert.equal(evaluateWith(reuse, "pull_request", releasePr, { headRepository: "someone/rom-weaver" }), false, "a fork that copies the branch name builds");
+  assert.equal(evaluateWith(reuse, "schedule", { full_native: "true", release_pr: "false" }), false, "the nightly builds from source");
+  assert.equal(evaluateWith(reuse, "push", { full_native: "false", release_pr: "false" }), true);
+
+  const step = (match) => runtimeWorkflow.jobs.build.steps.find(match);
+  const context = (releasePrInput) => ({
+    github: { event_name: "pull_request", event: { action: "synchronize" } },
+    needs: { key: { outputs: { cached: "true" } } },
+    inputs: { "release-pr": releasePrInput },
+  });
+  const upload = step(({ id }) => id === "runtime-upload").if;
+  assert.equal(evaluate(upload, context(true)), true, "a reused runtime is uploaded for the release");
+  assert.equal(evaluate(upload, context(false)), false);
+  assert.equal(evaluate(step(({ name }) => name === "Record the runtime's source commit").if, context(true)), true);
+});
+
+test("the release pull request reuses only a complete published runtime that verifies as main's build", () => {
+  const step = runtimeWorkflow.jobs.key.steps.find(({ id }) => id === "lookup");
+  assert.equal(step.env.RELEASE_PR, "${{ inputs.release-pr }}");
+  assert.equal(step.env.KEY, "${{ steps.key.outputs.key }}");
+  assert.equal(runtimeWorkflow.jobs.key.permissions.attestations, "read");
+  for (const caller of [ciJobs["emulator-runtime"], releaseJobs["emulator-runtime"]])
+    assert.equal(caller.permissions.attestations, "read", "a called workflow gets no more than its caller");
+  const complete = runtimeFiles(PLATFORMS);
+  const cached = ({ verifies = true, names = complete, releasePr = "true", reuse = "true" }) => {
+    const directory = makeTempDir("emulator-lookup-");
+    mkdirSync(join(directory, "scripts", "emulator-runtime"), { recursive: true });
+    mkdirSync(join(directory, "scripts", "ci"));
+    writeFileSync(join(directory, "scripts", "emulator-runtime", "sources.json"), JSON.stringify({ platforms: PLATFORMS }));
+    writeFileSync(join(directory, "scripts", "ci", "published-runtime-manifest.mjs"), `process.exitCode = ${verifies} && process.argv.slice(2).join(" ") === "verify --key test --tag emulator-runtime-ci-test" ? 0 : 1;\n`);
+    writeFileSync(join(directory, "names"), `${names.join("\n")}\n`);
+    writeFileSync(join(directory, "gh"), '#!/bin/sh\ncat "$ASSET_NAMES"\n');
+    chmodSync(join(directory, "gh"), 0o755);
+    const output = join(directory, "output");
+    writeFileSync(output, "");
+    const env = {
+      ...cleanEnv(),
+      PATH: `${directory}:${process.env.PATH}`,
+      ASSET_NAMES: join(directory, "names"),
+      GITHUB_OUTPUT: output,
+      GITHUB_REPOSITORY: REPOSITORY,
+      KEY: "test",
+      REUSE: reuse,
+      TAG: "emulator-runtime-ci-test",
+      RELEASE_PR: releasePr,
+    };
+    if (releasePr === null) delete env.RELEASE_PR;
+    const result = spawnSync("bash", ["-e", "-c", step.run], { cwd: directory, encoding: "utf8", env });
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(output, "utf8").trim();
+  };
+  assert.equal(cached({}), "cached=true");
+  assert.equal(cached({ verifies: false }), "cached=false", "a runtime main did not sign is never shipped");
+  assert.equal(cached({ verifies: false, releasePr: null }), "cached=false", "a lost input checks rather than skips");
+  assert.equal(cached({ verifies: false, releasePr: "false" }), "cached=true", "other runs only test it");
+  assert.equal(cached({ names: complete.slice(1) }), "cached=false");
+  assert.equal(cached({ reuse: "false" }), "cached=false");
+});
+
+test("main signs the manifest before it publishes the runtimes", () => {
+  const { steps, if: condition, permissions } = ciJobs["emulator-runtime-publish"];
+  const index = (match) => steps.findIndex(match);
+  const write = index(({ run }) => run?.includes("published-runtime-manifest.mjs write"));
+  const sign = index(({ uses }) => uses === "./.github/actions/attest-retry");
+  const publish = index(({ name }) => name === "Create runtime release");
+  assert.ok(write >= 0 && write < sign && sign < publish);
+  assert.equal(steps[write].run, 'node scripts/ci/published-runtime-manifest.mjs write --key "$KEY" --source "$GITHUB_SHA" --directory target/emulator-artifacts');
+  assert.equal(steps[write].env.KEY, "${{ needs.emulator-runtime.outputs.key }}");
+  assert.equal(runtimeWorkflow.jobs.build.steps.find(({ id }) => id === "runtime-id").if, "steps.runtime-upload.outputs.artifact-id != ''");
+  assert.equal(steps[sign].with["subject-path"], `target/emulator-artifacts/${RUNTIME_MANIFEST}`);
+  assert.match(condition, /github\.ref == 'refs\/heads\/main'/u);
+  assert.equal(permissions["id-token"], "write");
+});
+
+test("every job that signs or ships runtimes selects them by upload id", () => {
+  for (const job of [attest, ciJobs["emulator-runtime-publish"], releaseJobs["publish-emulator-runtime"]]) {
+    const select = job.steps.find(({ id }) => id === "runtimes");
+    assert.equal(select.uses, "./.github/actions/select-emulator-runtimes");
+    assert.equal(select.with.artifacts, "${{ toJSON(needs.emulator-runtime.outputs) }}");
+    for (const { with: inputs } of job.steps.filter(({ uses }) => uses?.startsWith("actions/download-artifact@"))) {
+      assert.equal(inputs.pattern, undefined);
+      assert.match(inputs["artifact-ids"], /^\$\{\{ (steps\.runtimes\.outputs\.ids|needs\.emulator-runtime-reuse\.outputs\.artifact-ids) \}\}$/u);
+    }
+  }
+});
+
 test("the attest job holds the only signing token and runs no repository code", () => {
   assert.deepEqual(runtimeWorkflow.jobs.build.permissions, { contents: "read" }, "build scripts run in the legs");
   assert.ok(!JSON.stringify(runtimeWorkflow.jobs.build.steps).includes("attest"), "the legs attest nothing");
   assert.deepEqual(attest.permissions, { contents: "read", attestations: "write", "artifact-metadata": "write", "id-token": "write" });
   assert.equal(attest["continue-on-error"], true, "an attestation outage must not fail CI");
   const scripts = attest.steps.filter((step) => step.run);
-  assert.deepEqual(scripts.map((step) => step.name), ["Select the release runtimes"]);
-  assert.doesNotMatch(scripts[0].run, /node|npm|cargo|scripts\/ci/u);
+  assert.deepEqual(scripts, []);
+  assert.doesNotMatch(selectStep.run, /node|npm|cargo|scripts\/ci/u);
   const download = attest.steps.find((step) => step.uses?.startsWith("actions/download-artifact@"));
   assert.equal(download.with.pattern, undefined, "never by name: any job in the run can replace or add an artifact by name");
   assert.equal(download.with["artifact-ids"], "${{ steps.runtimes.outputs.ids }}");
@@ -106,8 +203,7 @@ function selectRuntimes(platforms, artifacts) {
   writeFileSync(join(directory, "scripts", "emulator-runtime", "sources.json"), JSON.stringify({ platforms }));
   const output = join(directory, "output");
   writeFileSync(output, "");
-  const step = attest.steps.find((candidate) => candidate.id === "runtimes");
-  const result = spawnSync("bash", ["-c", step.run], { cwd: directory, encoding: "utf8", env: { ...cleanEnv(), GITHUB_OUTPUT: output, ARTIFACTS: JSON.stringify(artifacts) } });
+  const result = spawnSync("bash", ["-c", selectStep.run], { cwd: directory, encoding: "utf8", env: { ...cleanEnv(), GITHUB_OUTPUT: output, ARTIFACTS: JSON.stringify(artifacts) } });
   return { status: result.status, output: readFileSync(output, "utf8").trim() };
 }
 

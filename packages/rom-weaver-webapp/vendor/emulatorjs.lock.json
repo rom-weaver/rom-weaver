@@ -3,7 +3,10 @@
   "baseUrl": "https://cdn.emulatorjs.org/nightly/data/",
   "sources": {
     "cores/azahar-thread-wasm.data": "https://github.com/rom-weaver/azahar/releases/download/emulatorjs-2127.1.1-rw4/azahar-thread-wasm.data",
-    "cores/reports/azahar.json": "https://github.com/rom-weaver/azahar/releases/download/emulatorjs-2127.1.1-rw4/azahar.json"
+    "cores/dolphin-thread-wasm.data": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.10/dolphin-thread-wasm.data",
+    "cores/reports/azahar.json": "https://github.com/rom-weaver/azahar/releases/download/emulatorjs-2127.1.1-rw4/azahar.json",
+    "cores/reports/dolphin.json": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.10/dolphin.json",
+    "dolphin/dolphin-sys.zip": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.10/dolphin-sys.zip"
   },
   "files": {
     "compression/extract7z.js": "4ac9933b995a516cb6b3ca4027db860278372a20c21c405d93ceb1998498853a",
@@ -66,6 +69,9 @@
     "localization/ur.json": "71fcf421cb20cfdaf60de527d87e433f00c0c3a5d9917a92056ff0d212482e04",
     "localization/vi.json": "4e837353134897c7fff19ef7b37a62c1c51eefb341c8140b951e6564f2e31bd4",
     "localization/zh.json": "666cc4c123c14980226ea83148ba9c5f5f5551d02e392273f5051814ff045717",
-    "version.json": "d8991427000a96fb97daefdb62178071e9bbff911760706148e584ae8d69f9e7"
+    "version.json": "d8991427000a96fb97daefdb62178071e9bbff911760706148e584ae8d69f9e7",
+    "cores/dolphin-thread-wasm.data": "938d91e229a27e7bde2dbc7b9a367d60064a0e59aef714264777949511965807",
+    "cores/reports/dolphin.json": "32b9822e91123280b34a4d4468bf5f8e8dff9dfead5e00f4e46f4cf2b5fab3f9",
+    "dolphin/dolphin-sys.zip": "946b0bd9d4eadc0bb64891e03f34f799f24b437de848c67aeabd01005488a902"
   }
 }

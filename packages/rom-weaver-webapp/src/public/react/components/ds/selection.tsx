@@ -18,6 +18,8 @@ type SelectionItem = {
   /** Full source archive the entry came from, rendered as a sub-heading under the name. */
   subheading?: string;
   matches?: boolean;
+  /** Leading glyph, drawn in a tile before the row's text. */
+  icon?: ReactNode;
   /** Checked when the multi-select picker first opens. */
   defaultSelected?: boolean;
   selectable: boolean;
@@ -53,6 +55,7 @@ const SelectionTree = ({ items, onSelect }: { items: SelectionItem[]; onSelect: 
           onClick={() => onSelect(item.id)}
           type="button"
         >
+          {item.icon ? <span className="pick-icon">{item.icon}</span> : null}
           <SelectionRowBody item={item} />
         </button>
       ) : (

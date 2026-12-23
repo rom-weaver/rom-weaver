@@ -14,6 +14,7 @@ import {
   RuntimeGlyph,
 } from "../../src/webapp/components/shell.tsx";
 import type { WorkflowTab } from "../../src/webapp/components/shell.tsx";
+import type { WorkflowEntryLink } from "../../src/webapp/components/shell-nav.tsx";
 
 const withSettings = (children: ReactNode) => (
   <RomWeaverSettingsProvider settings={{}}>{children}</RomWeaverSettingsProvider>
@@ -29,7 +30,11 @@ const TABS = [
 ] satisfies WorkflowTab[];
 
 const mastheadProps = {
+  currentEntry: null,
   currentTab: "patcher",
+  entryLinks: [
+    { href: "/apply-cheats", icon: <svg aria-hidden="true" />, id: "apply-cheats", label: "Apply cheats" },
+  ] satisfies WorkflowEntryLink[],
   githubHref: "https://example.com/repo",
   homeHref: "/apply-patch",
   onOpenWhatsNew: () => undefined,
@@ -63,6 +68,36 @@ afterEach(() => {
 });
 
 describe("the navigation both layouts share", () => {
+  it("marks the cheats page instead of the view it opens, and lets that view's link navigate", () => {
+    const onSelectTab = vi.fn();
+    const { container } = render(
+      withSettings(<Masthead {...mastheadProps} currentEntry="apply-cheats" onSelectTab={onSelectTab} />),
+    );
+    const { sheet, side } = navs(container);
+    for (const nav of [sheet, side]) {
+      expect(nav.querySelector("a[href='/apply-cheats']")?.getAttribute("aria-current")).toBe("page");
+      expect(nav.querySelectorAll("[aria-current='page']")).toHaveLength(1);
+    }
+    const dock = container.querySelector(".dock") as HTMLElement;
+    expect(dock.querySelector("[aria-current]")).toBeNull();
+    // fireEvent returns false when the handler cancels the link.
+    expect(fireEvent.click(rowNamed(side, "Apply"))).toBe(true);
+    expect(fireEvent.click(dock.querySelector("[data-mode='patcher']") as HTMLElement)).toBe(true);
+    expect(onSelectTab).not.toHaveBeenCalled();
+    expect(fireEvent.click(rowNamed(side, "Apply cheats"))).toBe(false);
+    fireEvent.click(dock.querySelector("[data-mode='creator']") as HTMLElement);
+    expect(onSelectTab).toHaveBeenCalledWith("creator");
+  });
+
+  it("closes the phone Menu when leaving a cheats page for the view it opens", () => {
+    const { container, rerender } = render(withSettings(<Masthead {...mastheadProps} currentEntry="apply-cheats" />));
+    const menu = container.querySelector(".dock-menu") as HTMLButtonElement;
+    fireEvent.click(menu);
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
+    rerender(withSettings(<Masthead {...mastheadProps} />));
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("shows one Docs row in both tool navigation layouts", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
 

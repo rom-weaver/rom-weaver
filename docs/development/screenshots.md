@@ -33,12 +33,24 @@ Documentation images show real app controls with homebrew samples or a generated
 | `cheat-step` | [Use cheats](../how-to/use-browser-cheats.md) | A manual ROM-write step in the patch order |
 | `save-editor` | [Edit a save](../how-to/edit-gen3-saves.md) | Filtered fields and a checked edit preview |
 | `test-player` | [Test a ROM](../how-to/test-roms-in-browser.md) | The homebrew player and its ROM fingerprint |
+| `patch-bps` | [Apply a BPS patch](../how-to/apply-bps-patch-browser.md) | A BPS patch whose checks match |
+| `patch-ips` | [Apply an IPS patch](../how-to/apply-ips-patch-browser.md) | An IPS patch with nothing to compare |
+| `patch-ups` | [Apply a UPS patch](../how-to/apply-ups-patch-browser.md) | A UPS patch whose checks match |
+| `patch-xdelta` | [Apply an xdelta patch](../how-to/apply-xdelta-patch-browser.md) | An xdelta patch after its checks |
+| `compress-chd` | [Convert to CHD](../how-to/convert-to-chd-browser.md) | A cue sheet and track with CHD selected |
+| `compress-rvz` | [Convert to RVZ](../how-to/convert-to-rvz-browser.md) | A GameCube ISO with RVZ selected |
+| `compress-z3ds` | [Convert to Z3DS](../how-to/convert-to-z3ds-browser.md) | A cartridge image with Z3DS selected |
+| `extract-chd` | [Extract a CHD](../how-to/extract-chd-browser.md) | A CHD and its disc files |
+| `extract-rvz` | [Convert RVZ to ISO](../how-to/convert-rvz-to-iso-browser.md) | An RVZ and its ISO |
+| `extract-z3ds` | [Extract Z3DS](../how-to/extract-z3ds-browser.md) | A ZCCI and its CCI |
 
 Each subject has desktop and mobile captures in light and dark themes. AVIF is the preferred image format; WebP is the fallback. These are delivery variants, not duplicate examples.
 
 The webapp build deploys only screenshots a docs page shows. Images only the README uses stay in the repository. A release that recaptures them adds nothing to the offline copy.
 
 The manual cheat capture demonstrates the controls, not a useful cheat for the homebrew ROM. The save capture changes a generated Zelda save; it includes no game ROM.
+
+The patch and extract captures use the practice files in `docs/samples/`. The compress captures use the uncompressed originals, which [practice-files.mjs](../../packages/rom-weaver-webapp/scripts/practice-files.mjs) generates. They hold a header and a byte pattern, not a game.
 
 ## Apply patches
 

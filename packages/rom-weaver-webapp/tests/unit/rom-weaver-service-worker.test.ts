@@ -227,7 +227,7 @@ const createScope = ({
     clientMessages,
     clients: {
       claim: vi.fn(async () => undefined),
-      matchAll: vi.fn(async () => clientList),
+      matchAll: vi.fn(async (_options?: { includeUncontrolled?: boolean }) => clientList),
     },
     listeners,
     location: unparsableHref ? { href, origin: APP_ORIGIN } : new URL(href),
@@ -408,6 +408,11 @@ type RoutedEvent = {
   resultingClientId?: string;
   type: string;
   waitUntil?: (promise: Promise<unknown>) => void;
+};
+
+const failCacheWrites = async (harness: Harness, cacheName: string) => {
+  const cache = await harness.cacheStorage.open(cacheName);
+  vi.spyOn(cache, "put").mockRejectedValue(new DOMException("Quota exceeded.", "QuotaExceededError"));
 };
 
 const routed = (harness: Harness, route: CapturedRoute, request: Request, event?: RoutedEvent) => {
@@ -934,6 +939,42 @@ describe("network-first handler", () => {
 
     expect(response.status).toBe(503);
     expect(harness.cacheStorage.caches.get(RUNTIME_CACHE_NAME)?.entries.size ?? 0).toBe(0);
+  });
+
+  it("serves the network response over a stale copy when storage is full", async () => {
+    const harness = await loadWorker({
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(RUNTIME_CACHE_NAME);
+        await cache.put(new Request(`${APP_ORIGIN}/index.html`), new Response("stale", { status: 200 }));
+      },
+    });
+    await failCacheWrites(harness, RUNTIME_CACHE_NAME);
+    harness.fetchStub.handlers.set(`${APP_ORIGIN}/index.html`, () => new Response("fresh", { status: 200 }));
+
+    const response = await routed(harness, harness.networkFirstRoute, new Request(`${APP_ORIGIN}/index.html`));
+
+    await expect(response.text()).resolves.toBe("fresh");
+  });
+
+  it("falls back to a cached response when the connection drops mid-download", async () => {
+    const harness = await loadWorker({
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(RUNTIME_CACHE_NAME);
+        await cache.put(new Request(`${APP_ORIGIN}/index.html`), new Response("cached", { status: 200 }));
+      },
+    });
+    const cache = await harness.cacheStorage.open(RUNTIME_CACHE_NAME);
+    // The Cache API reads the whole body during put and rejects when that read fails.
+    vi.spyOn(cache, "put").mockImplementation(async (_request, response) => {
+      await response.arrayBuffer();
+    });
+    const dropped = () =>
+      new ReadableStream({ pull: (controller) => controller.error(new TypeError("network error")) });
+    harness.fetchStub.handlers.set(`${APP_ORIGIN}/index.html`, () => new Response(dropped(), { status: 200 }));
+
+    const response = await routed(harness, harness.networkFirstRoute, new Request(`${APP_ORIGIN}/index.html`));
+
+    await expect(response.text()).resolves.toBe("cached");
   });
 
   it("falls back to a cached response when the network is unreachable", async () => {
@@ -1834,6 +1875,138 @@ describe("navigation requests", () => {
     };
     const POLICY_CACHE_NAME = "precache-rom-weaver-offline-policy";
 
+    // A new worker over the caches an earlier one left, as after a browser stop.
+    const restartWorker = (previous: Harness, manifest = COMPLETE_MANIFEST) =>
+      loadWorker({
+        hasActiveWorker: true,
+        manifest,
+        redirectSourcePaths: [],
+        seedCaches: (cacheStorage) => {
+          for (const [name, cache] of previous.cacheStorage.caches) cacheStorage.caches.set(name, cache);
+        },
+      });
+    const settle = async () => {
+      for (let turn = 0; turn < 5; turn += 1) await flushMicrotasks();
+    };
+
+    it("answers a restarted worker's first navigation without listing the cached files", async () => {
+      const first = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      expect(await isServedFromOfflineCopy(first)).toBe(true);
+      await settle();
+      const restarted = await restartWorker(first);
+      setPrecache(guideEntries());
+      const listed = vi.spyOn(await asFakeCache(restarted, DEFERRED_CACHE_NAME), "keys");
+
+      const response = await navigateToGuide(restarted);
+
+      await expect(response.text()).resolves.toBe("guide");
+      expect(listed).not.toHaveBeenCalled();
+    });
+
+    it("lists the files again after a restart when the build needs a file the marker does not name", async () => {
+      const first = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      expect(await isServedFromOfflineCopy(first)).toBe(true);
+      await settle();
+      const restarted = await restartWorker(first, [...COMPLETE_MANIFEST, { install: false, url: "assets/new.js" }]);
+      setPrecache(guideEntries());
+
+      expect(await isServedFromOfflineCopy(restarted)).toBe(false);
+    });
+
+    it("clears a marker that outlived a file when that file's download fails", async () => {
+      const first = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      expect(await isServedFromOfflineCopy(first)).toBe(true);
+      await settle();
+      await (await asFakeCache(first, DEFERRED_CACHE_NAME)).delete(DEFERRED_URL);
+      const second = await restartWorker(first);
+      setPrecache(guideEntries());
+      second.fetchStub.handlers.set(DEFERRED_URL, () => new Response("down", { status: 503 }));
+      await send(second, { action: "offline-warmup-pump" });
+      await settle();
+      const third = await restartWorker(second);
+      setPrecache(guideEntries());
+
+      expect(await isServedFromOfflineCopy(third)).toBe(false);
+    });
+
+    it("sends the launch timing to the launched page once that page asks for the log", async () => {
+      const harness = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      await routed(harness, harness.networkFirstRoute, asNavigationRequest(GUIDE_URL), {
+        resultingClientId: "launched",
+      } as never);
+      const page = { id: "launched", postMessage: vi.fn() };
+      await dispatch(harness.scope, "message", {
+        data: { action: "flush-service-worker-log" },
+        ports: [],
+        source: page,
+      });
+
+      expect(page.postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: expect.objectContaining({ checkMs: expect.any(Number), workerAgeMs: expect.any(Number) }),
+          level: "info",
+          message: "launch page served from the offline copy",
+        }),
+      );
+    });
+
+    it("sends the launch timing to a page whose ID differs from the one its navigation reported", async () => {
+      const harness = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      await routed(harness, harness.networkFirstRoute, asNavigationRequest(GUIDE_URL), {
+        resultingClientId: "reported",
+      } as never);
+      const page = { id: "actual", postMessage: vi.fn() };
+      const ask = () =>
+        dispatch(harness.scope, "message", { data: { action: "flush-service-worker-log" }, ports: [], source: page });
+      await ask();
+      await ask();
+
+      const launchLines = page.postMessage.mock.calls.filter(
+        ([line]) => line.message === "launch page served from the offline copy",
+      );
+      expect(launchLines).toHaveLength(1);
+    });
+
+    it("stores the marker again when the same worker restores a removed offline copy", async () => {
+      const first = await loadCompleteWorker({ hasActiveWorker: true, redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      first.warmup.runNextUnit = async () => ({ bytes: 0, files: 0, ready: true });
+      await send(first, { action: "offline-warmup-pump" });
+      await settle();
+      const saved = new Map<string, FakeCache>();
+      for (const name of [PRECACHE_NAME, DEFERRED_CACHE_NAME]) saved.set(name, await asFakeCache(first, name));
+      await send(first, { action: "set-offline-copy-enabled", enabled: false });
+      await send(first, { action: "set-offline-copy-enabled", enabled: true });
+      for (const [name, cache] of saved) first.cacheStorage.caches.set(name, cache);
+      await send(first, { action: "offline-warmup-pump" });
+      await settle();
+      const restarted = await restartWorker(first);
+      setPrecache(guideEntries());
+      const listed = vi.spyOn(await asFakeCache(restarted, DEFERRED_CACHE_NAME), "keys");
+
+      await navigateToGuide(restarted);
+
+      expect(listed).not.toHaveBeenCalled();
+    });
+
+    it("forgets the marker across a restart once the offline copy is removed", async () => {
+      const first = await loadCompleteWorker({ hasActiveWorker: true, redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      expect(await isServedFromOfflineCopy(first)).toBe(true);
+      await settle();
+      await send(first, { action: "set-offline-copy-enabled", enabled: false });
+      await send(first, { action: "set-offline-copy-enabled", enabled: true });
+      const restarted = await restartWorker(first);
+      setPrecache(guideEntries());
+
+      expect(await isServedFromOfflineCopy(restarted)).toBe(false);
+    });
+
     it("serves from the offline copy once a pump stores the last missing deferred entry", async () => {
       const harness = await loadCompleteWorker({ missingDeferred: true, redirectSourcePaths: [] });
       setPrecache(guideEntries());
@@ -2004,6 +2177,18 @@ describe("EmulatorJS route", () => {
 
     await expect(response.text()).resolves.toBe("core");
     expect(harness.fetchStub.stub).not.toHaveBeenCalled();
+  });
+
+  it("serves a downloaded EmulatorJS asset when storage is full", async () => {
+    const harness = await loadWorker();
+    await failCacheWrites(harness, EMULATORJS_CACHE_NAME);
+    const url = `${APP_ORIGIN}/emulatorjs/data/core.wasm`;
+    harness.fetchStub.handlers.set(url, () => new Response("core", { status: 200 }));
+
+    const response = await routed(harness, harness.emulatorJsRoute, new Request(url));
+
+    await expect(response.text()).resolves.toBe("core");
+    expect(response.headers.get("Cross-Origin-Embedder-Policy")).toBe("credentialless");
   });
 
   it("downloads and caches a missing EmulatorJS asset with omitted credentials", async () => {
@@ -2757,6 +2942,84 @@ describe("outgoing build files", () => {
       await Promise.all(pending);
 
       expect(keptUrls(harness)).toEqual([OLD_CHUNK_URL]);
+    });
+
+    describe("EmulatorJS download databases", () => {
+      type DeleteOutcome = "onsuccess" | "onblocked" | "onerror";
+      const stubDatabases = () => {
+        const databases = new Set(["EmulatorJS-bios", "EmulatorJS-core", "EmulatorJS-roms", "EmulatorJS-states"]);
+        const control: { outcome: DeleteOutcome; deletes: number } = { deletes: 0, outcome: "onsuccess" };
+        vi.stubGlobal("indexedDB", {
+          databases: async () => [...databases].map((name) => ({ name, version: 1 })),
+          deleteDatabase: (name: string) => {
+            const request: Record<string, unknown> = { error: null };
+            control.deletes += 1;
+            queueMicrotask(() => {
+              if (control.outcome === "onsuccess") databases.delete(name);
+              (request[control.outcome] as () => void)();
+            });
+            return request;
+          },
+        });
+        return { control, databases };
+      };
+
+      it("deletes them once and keeps save states", async () => {
+        const harness = await loadWorker();
+        const { control, databases } = stubDatabases();
+        harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("new"));
+
+        await Promise.all(await loadPage(harness));
+        expect([...databases]).toEqual(["EmulatorJS-states"]);
+
+        // Another EmulatorJS app on this origin downloads its core again.
+        databases.add("EmulatorJS-core");
+        await Promise.all(await loadPage(harness));
+        expect(control.deletes).toBe(3);
+      });
+
+      it("leaves them alone while another tab stays open, also on activate", async () => {
+        vi.useFakeTimers();
+        const harness = await loadWorker();
+        const { control } = stubDatabases();
+        harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("other"), tab("new"));
+
+        await dispatch(harness.scope, "activate");
+        const pending = await loadPage(harness);
+        await vi.advanceTimersByTimeAsync(6000);
+        await Promise.all(pending);
+
+        expect(control.deletes).toBe(0);
+      });
+
+      it("leaves them alone while another app's tab on the same origin stays open", async () => {
+        vi.useFakeTimers();
+        const harness = await loadWorker();
+        const { control } = stubDatabases();
+        harness.scope.clients.matchAll = vi.fn(async (options?: { includeUncontrolled?: boolean }) =>
+          options?.includeUncontrolled ? [tab("arcade"), tab("new")] : [tab("new")],
+        );
+
+        const pending = await loadPage(harness);
+        await vi.advanceTimersByTimeAsync(6000);
+        await Promise.all(pending);
+
+        expect(control.deletes).toBe(0);
+      });
+
+      it.each(["onblocked", "onerror"] as const)("tries again on the next page load after %s", async (outcome) => {
+        const harness = await loadWorker();
+        const { control, databases } = stubDatabases();
+        harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("new"));
+
+        control.outcome = outcome;
+        await Promise.all(await loadPage(harness));
+        expect(databases.size).toBe(4);
+        control.outcome = "onsuccess";
+        await Promise.all(await loadPage(harness));
+
+        expect([...databases]).toEqual(["EmulatorJS-states"]);
+      });
     });
   });
 });

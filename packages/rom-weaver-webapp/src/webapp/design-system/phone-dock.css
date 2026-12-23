@@ -182,9 +182,8 @@
   }
 }
 
-/* "Review output" floats just above the phone dock while a long patch list has
-   pushed the Apply button off the screen; its component only renders it while
-   the dock is up, and the min-width rule is a backstop for the desktop rail.
+/* "Review output" floats while a long patch list pushes Apply off the screen.
+   It sits above the phone dock, or in the corner on desktop.
    It sits under the dock (1000) and the menu sheet's scrim (999), which cover it. */
 .rw-app .btn.review-output {
   position: fixed;
@@ -194,8 +193,13 @@
   min-height: 44px;
   box-shadow: var(--overlay-shadow);
 }
+/* It would cover the lower rows of a patch menu opened near it. */
+.rw-app:has(.patch-menu-btn.is-open, .patch-menu[open]) .btn.review-output {
+  visibility: hidden;
+}
 @media (min-width: 1000px) {
   .rw-app .btn.review-output {
-    display: none;
+    inset-block-end: var(--sp-xl);
+    inset-inline-end: var(--sp-xl);
   }
 }

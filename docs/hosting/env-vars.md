@@ -1,6 +1,8 @@
 # Environment variables
 
-This page lists the supported runtime variables and the main developer overrides. Most runtime unsigned integers are parsed by `rom_weaver_core::env`; the table notes exceptions.
+This page lists the supported runtime variables and the main developer overrides. Each entry gives its type, default, and source.
+
+Most runtime unsigned integers are parsed by `rom_weaver_core::env`; the table notes exceptions.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -41,6 +43,7 @@ Not for production use.
 | Variable | Read at | Purpose |
 | --- | --- | --- |
 | `ROM_WEAVER_TEST_THREAD_POOL_FAIL` | `crates/rom-weaver-core/src/threads.rs` | Forces a thread-pool build failure to exercise the single-thread fallback. |
+| `ROM_WEAVER_TEST_STALL_SECS` | `crates/rom-weaver-patches/src/test_support.rs` | Opt-in patch test watchdog: after this many seconds without test progress it exits the test process with code 101. A mutation run that trips it counts the mutant as caught, not as a timeout. |
 | `ROM_WEAVER_TEST_TMPDIR` | container test harness | Overrides the temp dir used by container tests. |
 | `ROM_WEAVER_WASI_THREADS` | crate `build.rs` scripts | Forces the `rom_weaver_wasi_threads` cfg on (otherwise gated on the `wasm32-wasip1-threads` target). |
 | `ROM_WEAVER_LZMA_ASM` | `crates/rom-weaver-containers/libarchive/build.rs` | Names the MASM-compatible assembler used for the x86-64 LZMA decode loop, replacing the `jwasm`/`asmc`/`asmc64`/`uasm`/`ml64` probe. Missing or failing assemblers fall back to the portable C loop with a build warning, never an error. Read only on x86-64 targets. |

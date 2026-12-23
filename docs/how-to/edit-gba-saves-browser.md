@@ -1,6 +1,8 @@
 # How to edit Game Boy Advance (GBA) saves online
 
-Edit a Game Boy Advance save file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It works on supported games, repairs their checksums, and downloads an edited copy. Files stay on your device.
+Edit a Game Boy Advance save file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It works on supported games, repairs their checksums, and downloads an edited copy.
+
+Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -53,6 +55,6 @@ Load the copy in your emulator, or select **Choose ROM and test** to play it in 
 
 ## Related
 
-- [Edit a game save in the browser](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
 - [Save Editor support](../reference/save-editor.md): containers, recognition, and integrity rules.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

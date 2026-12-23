@@ -1203,7 +1203,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.faqMore": msg({ id: "ui.home.faqMore", message: "Read the full FAQ" }),
   "ui.home.faqOriginalAnswer": msg({
     id: "ui.home.faqOriginalAnswer",
-    message: "Not in the browser. Each result downloads as a new file.",
+    message: "Not in the browser. Any result downloads as a new file.",
   }),
   "ui.home.faqOriginalQuestion": msg({ id: "ui.home.faqOriginalQuestion", message: "Will it overwrite my original?" }),
   "ui.home.faqTitle": msg({ id: "ui.home.faqTitle", message: "Questions" }),
@@ -1233,7 +1233,16 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Also compress disc images, edit saves, trim ROMs, add cheats, and more.",
   }),
   "ui.home.seeEveryTool": msg({ id: "ui.home.seeEveryTool", message: "See every tool" }),
-  "ui.home.guidesLabel": msg({ id: "ui.home.guidesLabel", message: "How-to guides:" }),
+  "ui.about.mismatchQuestion": msg({
+    id: "ui.about.mismatchQuestion",
+    message: "Why does my ROM not match the patch?",
+  }),
+  "ui.about.mismatchAnswer": msg({
+    id: "ui.about.mismatchAnswer",
+    message: "It is usually the wrong region or revision, has a header, or is already patched.",
+  }),
+  "ui.about.supportedFormats": msg({ id: "ui.about.supportedFormats", message: "See all supported formats" }),
+  "ui.nav.groupCheats": msg({ id: "ui.nav.groupCheats", message: "Cheats" }),
   "ui.home.routeExtract": msg({ id: "ui.home.routeExtract", message: "Extract files" }),
   "ui.home.routeExtractBody": msg({
     id: "ui.home.routeExtractBody",
@@ -1286,6 +1295,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.routeDiscBody",
     message: "Recompress a disc image into another format, such as CHD or RVZ.",
   }),
+  "ui.home.guidesPatching": msg({ id: "ui.home.guidesPatching", message: "Patching guides" }),
+  "ui.home.guidesConverting": msg({ id: "ui.home.guidesConverting", message: "Converting guides" }),
+  "ui.home.guidesChecksums": msg({ id: "ui.home.guidesChecksums", message: "Checksum guides" }),
   "ui.home.guideBps": msg({ id: "ui.home.guideBps", message: "BPS guide" }),
   "ui.home.guideChecksum": msg({ id: "ui.home.guideChecksum", message: "Checksum guide" }),
   "ui.home.guideFixChecksum": msg({ id: "ui.home.guideFixChecksum", message: "Fix checksum errors" }),
@@ -1332,7 +1344,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "Apply is blocked by a failed patch check. Fix the patch or ROM, or tick “Apply anyway” where it is offered.",
   }),
   "ui.output.cancelApply": msg({ id: "ui.output.cancelApply", message: "Cancel applying" }),
-  "ui.output.downloadAgain": msg({ id: "ui.output.downloadAgain", message: "Download again" }),
+  "ui.output.downloadFormatAgain": msg({ id: "ui.output.downloadFormatAgain", message: "Download {format} again" }),
+  "ui.output.details": msg({ id: "ui.output.details", message: "Details" }),
+  "ui.output.originalSize": msg({ id: "ui.output.originalSize", message: "Original size" }),
+  "ui.output.finalSize": msg({ id: "ui.output.finalSize", message: "Final size" }),
+  "ui.output.ratio": msg({ id: "ui.output.ratio", message: "Ratio" }),
+  "ui.output.compressTime": msg({ id: "ui.output.compressTime", message: "Compress time" }),
+  "ui.output.total": msg({ id: "ui.output.total", message: "Total" }),
+  "ui.output.totalTime": msg({ id: "ui.output.totalTime", message: "Total time" }),
   "ui.output.downloadFile": msg({ id: "ui.output.downloadFile", message: "Download {name}" }),
   "ui.output.downloadFileAgain": msg({ id: "ui.output.downloadFileAgain", message: "Download {name} again" }),
   "ui.output.patchedFormat": msg({ id: "ui.output.patchedFormat", message: "Patched {format}" }),
@@ -1866,7 +1885,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.routeMixedTitle": msg({ id: "ui.drop.routeMixedTitle", message: "Where should these go?" }),
   "ui.drop.routeRomBody": msg({ id: "ui.drop.routeRomBody", message: "Patch it, or play it as it is." }),
   "ui.drop.routeRomTitle": msg({ id: "ui.drop.routeRomTitle", message: "What do you want to do with this ROM?" }),
-  "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "ROM Emulator" }),
+  "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "Emulate" }),
   "ui.drop.routeWeaveBody": msg({ id: "ui.drop.routeWeaveBody", message: "Apply its patches, or edit the recipe." }),
   "ui.drop.routeWeaveTitle": msg({ id: "ui.drop.routeWeaveTitle", message: "What do you want to do with this weave?" }),
   "ui.drop.stayOn": msg({ id: "ui.drop.stayOn", message: "Stay on {page}" }),
@@ -2094,7 +2113,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Emulate, play, and test local ROMs and patched games in your browser. Open a ROM, ZIP, or 7z file.",
   }),
   "ui.hero.supportedFormats": msg({ id: "ui.hero.supportedFormats", message: "Supported formats" }),
-  "ui.hero.howItWorks": msg({ id: "ui.hero.howItWorks", message: "How it works" }),
   "ui.hero.createThesis": msg({
     id: "ui.hero.createThesis",
     message: "Create a ROM patch.",
@@ -2470,7 +2488,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.testBody3": msg({
     id: "ui.about.testBody3",
     message:
-      "A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that. GameCube, Wii, Nintendo 3DS, Dreamcast, and PlayStation 2 games need an emulator for that platform.",
+      "A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that. Wii, Nintendo 3DS, Dreamcast, and PlayStation 2 games need an emulator for that platform.",
   }),
   "ui.hero.testThesis": msg({
     id: "ui.hero.testThesis",

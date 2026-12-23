@@ -15,6 +15,7 @@ import type { CheatStackRenderState } from "./components/cheat-database-section.
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { buildOutputCompressionPanel } from "./components/ds/compress-panel.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
+import { buildApplyOutputDetails, buildTotalTimeReadout } from "./apply-output-details.tsx";
 import {
   databaseOnlyChecks,
   ROM_LOOKUP_MESSAGES,
@@ -973,9 +974,9 @@ function ApplyWorkflowFormView({
       fields: outputState.compress?.fields,
       note: outputState.compress?.note,
       onFieldChange: (key, value, updates) => controllers.output.setOutputCompressOption?.(key, value, updates),
-      readouts: null,
-      timing: outputState.compressTiming || undefined,
+      readouts: buildTotalTimeReadout(outputState.totalTiming, localizer),
     }),
+    details: buildApplyOutputDetails(outputState),
     disabled: outputDisabled,
     fileName: outputState.displayFileName,
     fileNameId: "rom-weaver-input-output-file-name",

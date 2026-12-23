@@ -223,14 +223,6 @@ pub fn probe_n64_order(
     }
 
     let compared = patch.records.len().min(MAX_COMPARED_RECORDS);
-    if patch.records.len() > compared {
-        debug!(
-            patch = %patch_path.display(),
-            records = patch.records.len(),
-            compared,
-            "n64 order probe: comparing only the first records; edge counts are a sample"
-        );
-    }
     let mut stored_checksum_writes = 0;
     for (index, record) in patch.records.iter().enumerate() {
         if writes_into(record, &N64_STORED_CHECKSUM_RANGE) {
@@ -251,8 +243,9 @@ pub fn probe_n64_order(
     debug!(
         patch = %patch_path.display(),
         input = %input_path.display(),
+        compared,
         ?probe,
-        "n64 order probe: scored every candidate order"
+        "n64 order probe: scored every candidate order (edge counts sample the first records)"
     );
     Ok(Some(probe))
 }
@@ -374,20 +367,10 @@ fn decide_by_magic(probe: &N64OrderProbe) -> Option<N64OrderDecision> {
                 probe.candidates[*index].label
             ),
         )),
-        [] => {
-            if probe
-                .evidence
-                .iter()
-                .any(|evidence| evidence.magic == N64MagicEvidence::Differs)
-            {
-                trace!("n64 order probe: the patched first word is no N64 magic in any order");
-            }
-            None
-        }
         _ => {
             trace!(
                 candidates = matched.len(),
-                "n64 order probe: the patched first word is a valid magic in more than one order"
+                "n64 order probe: the patched first word is not a valid magic in exactly one order"
             );
             None
         }

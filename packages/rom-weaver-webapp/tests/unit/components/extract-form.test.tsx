@@ -335,7 +335,7 @@ describe("ExtractForm", () => {
     addFile(new File(["zip"], "game.zip"));
     expect(getWorkbenchActivity().state).toBe("running");
     expect(await screen.findByText("docs › readme.txt")).toBeTruthy();
-    expect(getWorkbenchActivity().state).toBe("done");
+    await waitFor(() => expect(getWorkbenchActivity().state).toBe("done"));
 
     view.unmount();
     expect(getWorkbenchActivity().state).toBe("idle");

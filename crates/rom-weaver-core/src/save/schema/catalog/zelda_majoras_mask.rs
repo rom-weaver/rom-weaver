@@ -146,11 +146,7 @@ fn u8_scalar(offset: usize, mask: Option<u32>) -> Scalar {
 }
 
 fn store(destination: Scalar, value: impl Fn(&[u8]) -> i64 + Send + Sync + 'static) -> Store {
-    Store {
-        when: None,
-        destination,
-        value: ReadValue::new(move |bytes| Ok(value(bytes))),
-    }
+    Store::new(destination, move |bytes| Ok(value(bytes)))
 }
 
 fn word(bytes: &[u8], offset: usize) -> i64 {

@@ -8,6 +8,7 @@ use std::collections::HashMap;
 #[cfg(target_family = "wasm")]
 use std::thread::ThreadId;
 use tracing::{debug, trace};
+use zerocopy::{FromZeros, IntoBytes};
 
 #[derive(Clone, Copy)]
 pub(crate) struct NodHandlerCore {
@@ -40,30 +41,11 @@ pub(crate) fn write_disc_header_details(
     disc: &NodDiscReader,
     details: &mut serde_json::Map<String, serde_json::Value>,
 ) {
-    let header = disc.header();
-    let printable = |text: &str| {
-        let text = text.trim();
-        (!text.is_empty() && !text.chars().any(char::is_control)).then(|| text.to_string())
-    };
-    let game_id = std::str::from_utf8(&header.game_id)
-        .ok()
-        .and_then(printable);
-    let title = std::ffi::CStr::from_bytes_until_nul(&header.game_title)
-        .ok()
-        .and_then(|title| title.to_str().ok())
-        .and_then(printable);
+    write_header_text_details(disc.header(), details);
     trace!(
-        ?game_id,
-        ?title,
         partitions = disc.partitions().len(),
-        "nod disc probe header"
+        "nod disc probe partitions"
     );
-    if let Some(game_id) = game_id {
-        details.insert("game_id".to_string(), game_id.into());
-    }
-    if let Some(title) = title {
-        details.insert("title".to_string(), title.into());
-    }
     if !disc.partitions().is_empty() {
         let partitions = disc
             .partitions()
@@ -80,6 +62,42 @@ pub(crate) fn write_disc_header_details(
             "partitions".to_string(),
             serde_json::Value::Array(partitions),
         );
+    }
+}
+
+/// Like [write_disc_header_details], but reads the header at the start of an uncompressed
+/// GameCube or Wii disc image and adds no partitions.
+pub fn write_raw_disc_header_details(
+    source: &Path,
+    details: &mut serde_json::Map<String, serde_json::Value>,
+) -> io::Result<()> {
+    let mut header = crate::nod::disc::DiscHeader::new_zeroed();
+    File::open(source)?.read_exact(header.as_mut_bytes())?;
+    write_header_text_details(&header, details);
+    Ok(())
+}
+
+fn write_header_text_details(
+    header: &crate::nod::disc::DiscHeader,
+    details: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    let printable = |text: &str| {
+        let text = text.trim();
+        (!text.is_empty() && !text.chars().any(char::is_control)).then(|| text.to_string())
+    };
+    let game_id = std::str::from_utf8(&header.game_id)
+        .ok()
+        .and_then(printable);
+    let title = std::ffi::CStr::from_bytes_until_nul(&header.game_title)
+        .ok()
+        .and_then(|title| title.to_str().ok())
+        .and_then(printable);
+    trace!(?game_id, ?title, "disc probe header");
+    if let Some(game_id) = game_id {
+        details.insert("game_id".to_string(), game_id.into());
+    }
+    if let Some(title) = title {
+        details.insert("title".to_string(), title.into());
     }
 }
 

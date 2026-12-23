@@ -8,7 +8,7 @@ use std::{
 use md5::{Digest, Md5};
 
 use super::*;
-use crate::platform_detection::platform;
+use crate::{platform_detection::platform, test_deadline::within_deadline};
 
 const SECTOR: usize = 2048;
 const RAW_SECTOR: usize = 2352;
@@ -150,11 +150,13 @@ fn file_disc_caps_the_bytes_returned_per_read() {
 
 #[test]
 fn ps1_iso_with_a_huge_root_directory_length_still_hashes() {
-    let dir = ScratchDir::new();
-    let path = dir.path("crafted.iso");
-    write_cooked(&path, &ps1_sectors(u32::MAX), SPARSE_FILE_BYTES);
-    let hash = ra_hash_for(platform::PS1, Some(DiscFormat::Cd), &path).expect("hash");
-    assert_eq!(hash, Some(expected_ps1_hash()));
+    within_deadline(|| {
+        let dir = ScratchDir::new();
+        let path = dir.path("crafted.iso");
+        write_cooked(&path, &ps1_sectors(u32::MAX), SPARSE_FILE_BYTES);
+        let hash = ra_hash_for(platform::PS1, Some(DiscFormat::Cd), &path).expect("hash");
+        assert_eq!(hash, Some(expected_ps1_hash()));
+    });
 }
 
 #[test]

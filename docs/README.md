@@ -1,6 +1,8 @@
 # rom-weaver documentation
 
-rom-weaver applies BPS, IPS, UPS, and xdelta ROM patches, converts discs to and from CHD and RVZ, compresses 3DS ROMs to Z3DS, identifies ROMs, and tests games you already have. Your files stay on your device.
+rom-weaver applies BPS, IPS, UPS, and xdelta ROM patches. It converts discs to and from CHD and RVZ, and identifies ROMs.
+
+It also compresses 3DS ROMs to Z3DS and tests games you already have. Your files stay on your device.
 
 [What rom-weaver supports](reference/features.md) explains every feature in plain words, with links to exact support limits.
 
@@ -106,9 +108,11 @@ Procedures for specific tasks.
 - [Converter CHD em ISO, BIN/CUE ou GDI (português do Brasil)](pt-br/how-to/extract-chd-browser.md)
 - [Converter ISO ou BIN/CUE em CHD (português do Brasil)](pt-br/how-to/convert-to-chd-browser.md)
 - [Converter RVZ em ISO (português do Brasil)](pt-br/how-to/convert-rvz-to-iso-browser.md)
+- [Aplicar um patch em uma ROM (português do Brasil)](pt-br/how-to/apply-rom-patches.md)
 - [Ubah CHD ke ISO, BIN/CUE, atau GDI (Bahasa Indonesia)](id/how-to/extract-chd-browser.md)
 - [Ubah ISO atau BIN/CUE ke CHD (Bahasa Indonesia)](id/how-to/convert-to-chd-browser.md)
 - [Ubah RVZ ke ISO (Bahasa Indonesia)](id/how-to/convert-rvz-to-iso-browser.md)
+- [Menerapkan patch ROM (Bahasa Indonesia)](id/how-to/apply-rom-patches.md)
 - [Compress GameCube or Wii ISO to RVZ](how-to/convert-to-rvz-browser.md)
 - [Compress 3DS ROMs to Z3DS or ZCCI](how-to/convert-to-z3ds-browser.md)
 - [Decompress Z3DS or ZCCI to CCI](how-to/extract-z3ds-browser.md)

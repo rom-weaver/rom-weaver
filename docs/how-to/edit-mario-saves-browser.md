@@ -1,6 +1,8 @@
 # How to edit Mario saves online
 
-Edit Super Mario World, Super Mario 64, Mario Kart, Paper Mario, or Mario Party saves. Use rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Download an edited copy with its checksums repaired. Files stay on your device.
+Edit Super Mario World, Super Mario 64, Mario Kart, Paper Mario, or Mario Party saves. Use rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor).
+
+Download an edited copy with its checksums repaired. Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -60,6 +62,6 @@ Load the copy in your emulator, or select **Choose ROM and test** to play it in 
 
 ## Related
 
-- [Edit a game save in the browser](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
 - [Games by platform](../reference/save-editor.md#games-by-platform): every supported game and its profiles.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.
