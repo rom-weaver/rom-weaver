@@ -1506,6 +1506,54 @@ fn chd_cue_density_markers_report_mode1_pgtype_like_chdman() {
 }
 
 #[test]
+fn chd_probe_names_the_platform_of_a_cd_chd_with_cooked_sectors() {
+    // `chdman createcd` on a PlayStation 2 ISO stores 2048-byte sectors, each padded to a full
+    // CD frame, so the frames carry no sync pattern or header.
+    let mut iso = vec![0_u8; 24 * 2048];
+    let pvd = 16 * 2048;
+    iso[pvd] = 1;
+    iso[pvd + 1..pvd + 6].copy_from_slice(b"CD001");
+    iso[pvd + 158..pvd + 162].copy_from_slice(&20_u32.to_le_bytes());
+    iso[pvd + 166..pvd + 170].copy_from_slice(&2048_u32.to_le_bytes());
+    let cnf = b"BOOT2 = cdrom0:\\SLUS_200.01;1\r\n";
+    let name = b"SYSTEM.CNF;1";
+    let record = 20 * 2048;
+    iso[record] = (33 + name.len() + 1) as u8;
+    iso[record + 2..record + 6].copy_from_slice(&21_u32.to_le_bytes());
+    iso[record + 10..record + 14].copy_from_slice(&(cnf.len() as u32).to_le_bytes());
+    iso[record + 32] = name.len() as u8;
+    iso[record + 33..record + 33 + name.len()].copy_from_slice(name);
+    iso[21 * 2048..21 * 2048 + cnf.len()].copy_from_slice(cnf);
+
+    let temp = setup_temp_dir();
+    fs::write(temp.child("disc.bin").path(), iso).expect("disc");
+    temp.child("disc.cue")
+        .write_str("FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n")
+        .expect("cue fixture");
+    let chd_path = temp.child("disc.chd");
+    let chd = chd_path.path().to_str().expect("path");
+    let cue = temp.child("disc.cue");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            cue.path().to_str().expect("path"),
+            "--format",
+            "chd",
+            "--output",
+            chd,
+            "--jsonl",
+        ],
+        0,
+    );
+    let probe = String::from_utf8(command_stdout(&["probe", chd, "--json"], 0)).expect("utf8");
+    assert!(
+        probe.contains(r#""platform":"Sony PlayStation 2""#),
+        "{probe}"
+    );
+}
+
+#[test]
 fn chd_gdi_metadata_matches_chdman_track_fields() {
     // Reference lines captured from chdman 0.289 createcd on the same gdi:
     // FRAMES/PAD stay unaligned and every track reports PGTYPE:MODE1.

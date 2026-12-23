@@ -248,6 +248,49 @@ describe("CHD disc images", () => {
     expect(workflowMocks.ingestRom).toHaveBeenCalled();
   });
 
+  const archiveChd = () => {
+    const disc = new Blob(["archived chd"]);
+    workflowMocks.getIngestOutputFile.mockResolvedValueOnce(disc);
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [{ checksums: { sha1: "e".repeat(40) }, dispose: workflowMocks.outputDispose, fileName: "Game.chd" }],
+      result: { assets: [] },
+    });
+    return disc;
+  };
+
+  it("plays an archived PlayStation 2 CHD from storage without extracting the disc", async () => {
+    const disc = archiveChd();
+    workflowMocks.probeRom.mockResolvedValueOnce({
+      chd: { rawSha1: "c".repeat(40) },
+      entries: [],
+      platform: "Sony PlayStation 2",
+    });
+
+    const loaded = await loadEmulatorRom(new Blob(["zip"]), "game.zip");
+
+    expect(loaded).toMatchObject({ checksum: "c".repeat(40), fileName: "Game.chd", platform: "Sony PlayStation 2" });
+    expect(loaded.blob).toBe(disc);
+    expect(workflowMocks.ingestRom).toHaveBeenCalledOnce();
+    expect(workflowMocks.ingestRom.mock.calls[0]?.[2]).toMatchObject({ preserveNestedFormats: ["pbp", "chd"] });
+    expect(workflowMocks.outputDispose).not.toHaveBeenCalled();
+    await loaded.release?.();
+    expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+  });
+
+  it("extracts an archived CHD whose core cannot read one and drops the stored CHD", async () => {
+    archiveChd();
+    workflowMocks.probeRom.mockResolvedValueOnce({
+      chd: { rawSha1: "c".repeat(40) },
+      entries: [],
+      platform: "Sega Saturn",
+    });
+
+    await expect(loadEmulatorRom(new Blob(["zip"]), "game.zip")).resolves.toMatchObject({ fileName: "game.nes" });
+    expect(workflowMocks.ingestRom).toHaveBeenCalledTimes(2);
+    expect(workflowMocks.ingestRom.mock.calls[1]?.[2]).toMatchObject({ preserveNestedFormats: ["pbp"] });
+    expect(workflowMocks.outputDispose).toHaveBeenCalled();
+  });
+
   it("rejects a CHD whose header has no SHA-1", async () => {
     workflowMocks.probeRom.mockResolvedValueOnce({ entries: [], platform: "Sony PlayStation" });
 
@@ -483,7 +526,7 @@ it.each([1, 2, 5])("prepares the selected archived %i-disc PBP and disposes all 
   expect(workflowMocks.ingestRom).toHaveBeenCalledWith(
     expect.any(Blob),
     "Outer.zip",
-    expect.objectContaining({ preserveNestedFormats: ["pbp"] }),
+    expect.objectContaining({ preserveNestedFormats: ["pbp", "chd"] }),
   );
   expect(workflowMocks.probeRom).toHaveBeenCalledWith(snapshot, "Game.pbp", expect.any(Object));
   expect(workflowMocks.prepareEmulatorPbp).toHaveBeenCalledWith(snapshot, "Game.pbp", discCount, expect.any(Object));
