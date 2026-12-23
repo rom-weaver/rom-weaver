@@ -402,9 +402,35 @@
   border: 1px solid var(--seam);
   border-radius: var(--r-s);
 }
+.rw-app .workflow-about {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--sp-xl) 40px;
+  padding: var(--sp-xl) var(--pad);
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+.rw-app .workflow-about p {
+  max-width: 68ch;
+  margin: var(--sp-s) 0 0;
+}
+.rw-app .workflow-about dl {
+  display: grid;
+  gap: var(--sp-l);
+  align-content: start;
+  margin: 0;
+}
+.rw-app .workflow-about dt {
+  font-weight: 650;
+  color: var(--ink);
+}
+.rw-app .workflow-about dd {
+  max-width: 68ch;
+  margin: 2px 0 0;
+}
 .rw-app .workflow-about h2 {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 1rem;
   color: var(--ink);
 }
 .rw-app .workflow-about-guides {
@@ -415,7 +441,7 @@
   margin: var(--sp-s) 0 0;
   list-style: none;
 }
-.rw-app .workflow-about-guides a {
+.rw-app .workflow-about a {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
@@ -424,11 +450,11 @@
   text-decoration-color: var(--seam-strong);
   text-underline-offset: 3px;
 }
-.rw-app .workflow-about-guides a:active {
+.rw-app .workflow-about a:active {
   color: var(--thread-text);
 }
 @media (hover: hover) {
-  .rw-app .workflow-about-guides a:hover {
+  .rw-app .workflow-about a:hover {
     color: var(--thread-text);
   }
 }

@@ -8,12 +8,32 @@ import type { WebappView } from "../webapp-state-types.ts";
 
 type AboutRouteKey = WebappView | keyof typeof WORKFLOW_ENTRY_ROUTES;
 
-type AboutCopy = { body: readonly MessageId[]; guides?: readonly WorkflowGuide[]; title: MessageId };
+type AboutQuestion = { answer: MessageId; question: MessageId };
+
+type AboutCopy = {
+  body: readonly MessageId[];
+  guides?: readonly WorkflowGuide[];
+  questions: readonly AboutQuestion[];
+  title: MessageId;
+};
+
+const aboutQuestion = (key: string): AboutQuestion => ({
+  answer: `ui.about.${key}Answer`,
+  question: `ui.about.${key}Question`,
+});
+
+/** True on every tool page. */
+const SHARED_QUESTIONS = [aboutQuestion("upload"), aboutQuestion("original")];
+const APPLY_QUESTIONS = [aboutQuestion("mismatch"), aboutQuestion("unzip"), ...SHARED_QUESTIONS];
 
 /** Reads `ui.about.<key>Title` and `ui.about.<key>Body1` through `Body3`. */
-const aboutCopy = (key: string, guides?: readonly WorkflowGuide[]): AboutCopy => ({
+const aboutCopy = (
+  key: string,
+  { guides, questions = SHARED_QUESTIONS }: Partial<Pick<AboutCopy, "guides" | "questions">> = {},
+): AboutCopy => ({
   body: [`ui.about.${key}Body1`, `ui.about.${key}Body2`, `ui.about.${key}Body3`],
   ...(guides ? { guides } : {}),
+  questions,
   title: `ui.about.${key}Title`,
 });
 
@@ -30,7 +50,7 @@ const WORKFLOW_ABOUT: Partial<Record<AboutRouteKey, AboutCopy>> = {
   creator: aboutCopy("create"),
   extract: aboutCopy("extract"),
   identify: aboutCopy("identify"),
-  patcher: aboutCopy("apply", APPLY_FORMAT_GUIDES),
+  patcher: aboutCopy("apply", { guides: APPLY_FORMAT_GUIDES, questions: APPLY_QUESTIONS }),
   playlist: aboutCopy("playlist"),
   "ppf-undo": aboutCopy("ppfUndo"),
   "save-editor": aboutCopy("saveEditor"),
@@ -45,9 +65,8 @@ const WorkflowAbout = ({ routeKey }: { routeKey: AboutRouteKey }) => {
   const copy = WORKFLOW_ABOUT[routeKey];
   if (!copy) return null;
   return (
-    <details className="hero-formats-help workflow-about">
-      <summary>{localizer.message("ui.hero.howItWorks")}</summary>
-      <div className="info-support">
+    <section className="workflow-about">
+      <div>
         <h2>{localizer.message(copy.title)}</h2>
         {copy.body.map((id) => (
           <p key={id}>{localizer.message(id)}</p>
@@ -61,8 +80,21 @@ const WorkflowAbout = ({ routeKey }: { routeKey: AboutRouteKey }) => {
             ))}
           </ul>
         ) : null}
+        <p>
+          <a href={resolveAssetUrl(assetBaseUrl, "docs/supported-formats")}>
+            {localizer.message("ui.about.supportedFormats")}
+          </a>
+        </p>
       </div>
-    </details>
+      <dl>
+        {copy.questions.map(({ answer, question }) => (
+          <div key={question}>
+            <dt>{localizer.message(question)}</dt>
+            <dd>{localizer.message(answer)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 };
 

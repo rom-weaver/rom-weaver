@@ -1080,14 +1080,12 @@ describe("page metadata per view", () => {
     for (const page of pages) {
       const root = await renderRoot(page);
       const about = await waitFor(() => {
-        const disclosure = root.container.querySelector(
-          `#panel-${page.currentView} .hero-help > details.workflow-about`,
-        );
-        expect(disclosure).not.toBeNull();
-        return disclosure;
+        const introduction = root.container.querySelector(`#panel-${page.currentView} section.workflow-about`);
+        expect(introduction).not.toBeNull();
+        return introduction;
       });
-      expect(about?.querySelector("summary")?.textContent).toBe("How it works");
-      expect(about?.querySelectorAll("p")).toHaveLength(3);
+      expect(about?.querySelectorAll("p:not(:has(a))")).toHaveLength(3);
+      expect(about?.querySelectorAll("dt").length).toBeGreaterThanOrEqual(2);
       headings.push(about?.querySelector("h2")?.textContent);
       root.unmount();
     }

@@ -19,6 +19,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+||||||| parent of 6c545a299 (ux(webapp): show each tool's introduction)
+
+#~ msgid "ui.hero.howItWorks"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", uma extensão de saída. O seletor de formato já adiciona a extensão; remova-a para evitar um nome duplicado."
 
@@ -1011,6 +1018,11 @@ msgstr "Arquivos compactados e imagens de disco compactadas são abertos para vo
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.archives"
 msgstr "Arquivos compactados são descompactados; encontramos a ROM ou deixamos você escolher."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.uploadQuestion"
+msgstr "Meus arquivos são enviados?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2494,6 +2506,11 @@ msgstr "Dispensar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.unzipQuestion"
+msgstr "Preciso descompactar os arquivos antes?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.nav.docs"
 msgstr ""
 
@@ -2511,6 +2528,11 @@ msgstr "Não corresponde à ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesQuestion"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.originalQuestion"
+msgstr "Meu arquivo original é alterado?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3409,7 +3431,6 @@ msgstr "Como os arquivos são abertos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.howItWorks"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -3651,6 +3672,11 @@ msgstr "Guia de ISO para RVZ"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.aboutAudience"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchAnswer"
+msgstr "Geralmente é de outra região ou revisão, tem um cabeçalho ou já recebeu um patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4309,6 +4335,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.unzipAnswer"
+msgstr "Não. Adicione o arquivo ZIP, 7z ou RAR como está."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesAnswer"
 msgstr ""
 
@@ -4316,6 +4347,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadAnswer"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.originalAnswer"
+msgstr "Não. O rom-weaver lê o arquivo adicionado e salva cada resultado separadamente."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.uploadAnswer"
+msgstr "Não. O navegador faz o trabalho, e seus arquivos ficam no seu dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6109,6 +6150,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.supportedFormats"
+msgstr "Ver todos os formatos compatíveis"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr ""
 
@@ -7616,6 +7662,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.authorPlaceholder"
 msgstr "Quem fez"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchQuestion"
+msgstr "Por que minha ROM não corresponde ao patch?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

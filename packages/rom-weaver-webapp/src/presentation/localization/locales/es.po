@@ -115,6 +115,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+||||||| parent of 6c545a299 (ux(webapp): show each tool's introduction)
+
+#~ msgid "ui.hero.howItWorks"
+#~ msgstr "Cómo funciona"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -1107,6 +1114,11 @@ msgstr "Los archivos comprimidos y las imágenes de disco comprimidas se abren p
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.archives"
 msgstr "Los archivos se descomprimen; encontramos la ROM o te dejamos elegir."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.uploadQuestion"
+msgstr "¿Se suben mis archivos?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2590,6 +2602,11 @@ msgstr "Descartar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.unzipQuestion"
+msgstr "¿Tengo que descomprimir los archivos antes?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.nav.docs"
 msgstr "Documentación"
 
@@ -2607,6 +2624,11 @@ msgstr "No coincide con la ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesQuestion"
 msgstr "¿rom-weaver incluye juegos?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.originalQuestion"
+msgstr "¿Se modifica mi archivo original?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3505,8 +3527,6 @@ msgstr "Manejo de entrada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.howItWorks"
-msgstr "Cómo funciona"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3747,6 +3767,11 @@ msgstr "Guía de ISO a RVZ"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.aboutAudience"
 msgstr "Está pensado para quienes juegan traducciones, correcciones y romhacks, y para quienes guardan una colección de volcados que quieren comprobar, convertir u ordenar. El mismo motor impulsa también una herramienta de línea de comandos para tareas por lotes. Puede que veas el nombre escrito como Rom Weaver o RomWeaver."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchAnswer"
+msgstr "Suele ser otra región o revisión, tener una cabecera o estar ya parcheada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4405,6 +4430,11 @@ msgstr "No hay ROMs de pruebas guardadas en este dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.unzipAnswer"
+msgstr "No. Añade el archivo ZIP, 7z o RAR tal cual."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesAnswer"
 msgstr "No. Trae tus propios archivos. Los ejemplos guiados usan una pequeña ROM homebrew de NES."
 
@@ -4412,6 +4442,16 @@ msgstr "No. Trae tus propios archivos. Los ejemplos guiados usan una pequeña RO
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadAnswer"
 msgstr "No. Los archivos se leen y escriben en tu dispositivo. No hay ningún servidor que los reciba."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.originalAnswer"
+msgstr "No. rom-weaver lee el archivo que añades y guarda cada resultado por separado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.uploadAnswer"
+msgstr "No. Tu navegador hace el trabajo y tus archivos permanecen en tu dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6205,6 +6245,11 @@ msgstr "Secciones"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.supportedFormats"
+msgstr "Ver todos los formatos compatibles"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr "Ver las tablas completas"
 
@@ -7712,6 +7757,11 @@ msgstr "¿Qué formatos de parche puedo aplicar?"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.authorPlaceholder"
 msgstr "Quién lo creó"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchQuestion"
+msgstr "¿Por qué mi ROM no coincide con el parche?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

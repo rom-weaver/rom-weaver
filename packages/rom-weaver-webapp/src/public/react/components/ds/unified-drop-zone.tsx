@@ -171,7 +171,7 @@ const UnifiedDropZone = ({
         onFiles={emit}
       />
       {afterDropZone}
-      {big && (onboarding || guide || supportedFormats || heroDetails) ? (
+      {big && (onboarding || guide || supportedFormats) ? (
         <div className="hero-help">
           {onboarding || guide ? (
             <div className="hero-help-links">
@@ -188,9 +188,9 @@ const UnifiedDropZone = ({
               {supportedFormats}
             </details>
           ) : null}
-          {heroDetails}
         </div>
       ) : null}
+      {big ? heroDetails : null}
     </StepSection>
   );
 };
