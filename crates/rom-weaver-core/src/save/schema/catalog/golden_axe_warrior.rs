@@ -1,12 +1,14 @@
 use super::super::rules::{Check, Condition};
 use super::*;
 
-// Field offsets, names, and the font's character codes (Game Tools Collection, MIT):
+// Field offsets, names, and font codes come from Game Tools Collection (MIT):
 // https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/golden-axe-warrior/saveEditor
-// Facts only, no code (no license): spamkenny02-commits/goldenaxe copies each 592-byte slot without
-// a checksum, and gives the limits. https://github.com/spamkenny02-commits/goldenaxe/tree/d8cbef3c9e8ac634e2d2f36e2c6cd5652c4ba5ef
+// spamkenny02-commits/goldenaxe has no license, so only its facts are used.
+// It copies each 592-byte slot without a checksum, and gives the limits and rules.
+// https://github.com/spamkenny02-commits/goldenaxe/tree/d8cbef3c9e8ac634e2d2f36e2c6cd5652c4ba5ef
 
-// Genesis Plus GX and Kega Fusion drop the last, unwritten 0xFF byte of the 8 KiB SRAM.
+// Genesis Plus GX and Kega Fusion drop the last byte of 8 KiB SRAM.
+// The game never writes that byte, so it holds 0xFF.
 const TRIMMED_SIZE: usize = 0x1fff;
 const PADDED_SIZES: [usize; 2] = [0x2000, 0x8000];
 const SIGNATURE_OFFSET: usize = 0x10;
@@ -146,11 +148,19 @@ fn slot_base(index: usize) -> usize {
 
 // The font draws code 0x26 as an apostrophe.
 fn name_codec() -> TextCodec {
-    let mut codec = ascii_name_codec(NAME_CHARACTERS, NAME_LENGTH, 0, true, "name");
-    if let text::TextMapping::Table { glyphs, .. } = &mut codec.mapping {
-        glyphs.insert('\'', APOSTROPHE_CODE);
-    }
-    codec
+    with_glyphs(
+        ascii_name_codec(NAME_CHARACTERS, NAME_LENGTH, 0, true, "name"),
+        &[('\'', APOSTROPHE_CODE)],
+    )
+}
+
+// The game treats a first name byte of 0x00 or 0xFF as an empty slot.
+fn is_used(bytes: &[u8], base: usize) -> bool {
+    !matches!(bytes[base], 0 | 0xff)
+}
+
+fn when_used(base: usize) -> Condition {
+    Condition::new(move |bytes| Ok(is_used(bytes, base)))
 }
 
 fn slot_fields(index: usize) -> Vec<FieldDefinition> {
@@ -161,16 +171,15 @@ fn slot_fields(index: usize) -> Vec<FieldDefinition> {
         size: 1,
     };
     let mut fields = vec![
-        slot.field("name", "Name", (0, Storage::Ascii))
-            .length(NAME_LENGTH as u8)
-            .text_codec("name")
-            .presentation(
-                field::Presentation::new(0, 0)
-                    .text_length(NAME_LENGTH as u8)
-                    .encoding(Some("name")),
-            ),
+        name_text(
+            slot.field("name", "Name", (0, Storage::Ascii)),
+            NAME_LENGTH as u8,
+            NAME_LENGTH as u8,
+            "name",
+        ),
         slot.byte("horns", "Horns", 0x2d, 255),
         slot.byte("keys", "Keys", 0x2e, 99),
+        // The game starts the death sequence when life is zero.
         slot.byte("health", "Life (eighths of a heart)", HEALTH, MAX_CAPACITY)
             .min(1),
         slot.choice("max_health", "Maximum life (hearts)", MAX_HEALTH, &HEARTS),
@@ -188,29 +197,26 @@ fn slot_fields(index: usize) -> Vec<FieldDefinition> {
             .iter()
             .map(|(id, label, offset, bit)| slot.bit_field(id, label, (*offset, *bit))),
     );
-    // An erased slot reads 0xFF, and the game treats it as empty too.
-    let present = Condition::new(move |bytes| Ok(!matches!(bytes[base], 0 | 0xff)));
     for field in &mut fields {
-        field.behavior.present_when = Some(present.clone());
+        field.behavior.present_when = Some(when_used(base));
     }
     fields
 }
 
-fn capacity() -> Check {
-    let byte = |offset| rules::Scalar {
+fn scalar(offset: usize) -> rules::Scalar {
+    rules::Scalar {
         offset,
         storage: Storage::U8,
         mask: None,
-    };
+    }
+}
+
+fn capacity(base: usize) -> Check {
     capacity_check(
         "Golden Axe Warrior life and magic cannot exceed their maximum".into(),
-        (0..SLOT_COUNT)
-            .map(slot_base)
-            .flat_map(|base| {
-                [(HEALTH, MAX_HEALTH), (MAGIC, MAX_MAGIC)]
-                    .map(|(current, maximum)| (byte(base + current), byte(base + maximum)))
-            })
-            .collect(),
+        [(HEALTH, MAX_HEALTH), (MAGIC, MAX_MAGIC)]
+            .map(|(current, maximum)| (scalar(base + current), scalar(base + maximum)))
+            .to_vec(),
     )
 }
 
@@ -219,31 +225,65 @@ fn equipped_item_check(index: usize) -> Check {
     Check::new(
         "golden_axe_warrior_equipped_item",
         &format!(
-            "Golden Axe Warrior slot {} cannot equip an item it does not own",
+            "Golden Axe Warrior slot {} must own its equipped item",
             index + 1
         ),
         move |bytes| {
             let item = usize::from(bytes[base + EQUIPPED_ITEM]);
+            // The sword (item 0) is always owned: a new game starts it at level 1.
+            // The item button does nothing for values past the list, so they need no item.
             item == 0 || item >= EQUIPPABLE.len() || bytes[base + ITEMS + item] != 0
         },
     )
 }
 
-// The game refuses an empty name and trims trailing spaces. A used slot always has maximum life.
+// The game trims trailing spaces from a name.
 fn name_check(index: usize) -> Check {
     let base = slot_base(index);
     Check::new(
         "golden_axe_warrior_name",
-        &format!(
-            "Golden Axe Warrior slot {} name cannot be empty or end with a space",
+        format!(
+            "Golden Axe Warrior slot {} name cannot end with a space",
             index + 1
-        ),
+        )
+        .as_str(),
         move |bytes| {
             let name = &bytes[base..base + NAME_LENGTH];
-            let last = name.iter().take_while(|byte| **byte != 0).last();
-            bytes[base + MAX_HEALTH] == 0 || last.is_some_and(|byte| *byte != b' ')
+            name.iter().take_while(|byte| **byte != 0).last() != Some(&b' ')
         },
     )
+}
+
+// The game refuses an empty name.
+// Slot checks skip empty slots, so this store refuses to empty a used one.
+fn keep_name(index: usize) -> rules::Store {
+    let base = slot_base(index);
+    rules::Store {
+        when: None,
+        destination: scalar(base),
+        value: rules::ReadValue::with_original(move |original, bytes| {
+            if is_used(original, base) && !is_used(bytes, base) {
+                return Err(validation(
+                    "golden_axe_warrior_name",
+                    "a used Golden Axe Warrior slot needs a name",
+                ));
+            }
+            Ok(bytes[base].into())
+        }),
+    }
+}
+
+fn slot_checks(index: usize) -> [Check; 3] {
+    let base = slot_base(index);
+    [
+        capacity(base),
+        equipped_item_check(index),
+        name_check(index),
+    ]
+    .map(|check| Check {
+        when: Some(when_used(base)),
+        ..check
+    })
 }
 
 fn definition() -> GameDefinition {
@@ -252,10 +292,6 @@ fn definition() -> GameDefinition {
         "the save is not Golden Axe Warrior cartridge SRAM",
         |bytes| bytes[SIGNATURE_OFFSET..].starts_with(SIGNATURE),
     );
-    let mut edit_checks = vec![capacity()];
-    for index in 0..SLOT_COUNT {
-        edit_checks.extend([equipped_item_check(index), name_check(index)]);
-    }
     GameDefinition {
         fields: (0..SLOT_COUNT).flat_map(slot_fields).collect(),
         padded_sizes: PADDED_SIZES.to_vec(),
@@ -270,7 +306,8 @@ fn definition() -> GameDefinition {
                 empty_top_level_reasons: false,
             }),
             checks: vec![signature],
-            edit_checks,
+            after_edit: (0..SLOT_COUNT).map(keep_name).collect(),
+            edit_checks: (0..SLOT_COUNT).flat_map(slot_checks).collect(),
             ..Default::default()
         },
         ..GameDefinition::new(
@@ -363,7 +400,8 @@ mod tests {
         table
     }
 
-    // A trimmed save with a new-game character in slots 1 to 3 that has maximum life and magic.
+    // A trimmed save with a new-game character in all three slots.
+    // Each character has maximum life and magic.
     fn save() -> Vec<u8> {
         let mut bytes = vec![0; 0x1fff];
         bytes[..0x10].fill(0xff);
@@ -503,6 +541,12 @@ mod tests {
     }
 
     #[test]
+    fn emptying_a_used_name_reports_the_name_rule() {
+        let result = run(&save(), &[("slot_1.name", SaveValue::Text(String::new()))]);
+        assert_eq!(test_error_code(result), "golden_axe_warrior_name");
+    }
+
+    #[test]
     fn apostrophe_is_stored_as_the_font_code() {
         let output = run(&save(), &[("slot_1.name", SaveValue::Text("O'X".into()))]).unwrap();
         assert_eq!(output[0x400..0x408], *b"O&X\0\0\0\0\0");
@@ -537,5 +581,27 @@ mod tests {
         assert!(run(&bytes, std::slice::from_ref(&drop)).is_err());
         let output = run(&bytes, &[drop, swap]).unwrap();
         assert_eq!(changed_offsets(&bytes, &output), [0x82f, 0x833]);
+    }
+
+    // Slot 3 is shown as empty, but holds old data that breaks every slot rule.
+    fn assert_stale_slot_is_ignored(first_name_byte: u8) {
+        let mut bytes = save();
+        bytes[0xc00] = first_name_byte;
+        bytes[0xc04] = b' ';
+        bytes[0xc29] = 200;
+        bytes[0xc2a] = 24;
+        bytes[0xc2f] = 3;
+        let output = run(&bytes, &[("slot_1.keys", SaveValue::U32(1))]).unwrap();
+        assert_eq!(changed_offsets(&bytes, &output), [0x42e]);
+    }
+
+    #[test]
+    fn stale_data_in_a_zero_name_slot_does_not_block_other_slots() {
+        assert_stale_slot_is_ignored(0);
+    }
+
+    #[test]
+    fn stale_data_in_an_erased_name_slot_does_not_block_other_slots() {
+        assert_stale_slot_is_ignored(0xff);
     }
 }
