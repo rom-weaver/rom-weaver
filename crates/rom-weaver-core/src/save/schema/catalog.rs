@@ -505,6 +505,7 @@ pub(in crate::save) mod kirbys_adventure;
 pub(in crate::save) mod knuckles_chaotix;
 pub(in crate::save) mod konami_krazy_racers;
 pub(in crate::save) mod kurukuru_kururin;
+pub(in crate::save) mod legend_of_zelda_nes;
 pub(in crate::save) mod legend_of_zelda_the_twilight_princess_wii;
 pub(in crate::save) mod luigi_s_mansion;
 pub(in crate::save) mod lylat_wars;
@@ -624,6 +625,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(donkey_kong_country_3_dixie_kong_s_double_trouble::schemas());
             games.extend(donkey_kong_country::schemas());
             games.extend(final_fantasy_nes::schemas());
+            games.extend(legend_of_zelda_nes::schemas());
             games.extend(mario_party_2::schemas());
             games.extend(mario_party::schemas());
             games.extend(pokemon_generation_i::schemas());
