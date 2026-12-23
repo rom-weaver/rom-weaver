@@ -80,11 +80,7 @@ fn store(
     storage: Storage,
     value: impl Fn(&[u8]) -> Result<i64> + Send + Sync + 'static,
 ) -> Store {
-    Store {
-        when: None,
-        destination: scalar(offset, storage),
-        value: ReadValue::new(value),
-    }
+    Store::new(scalar(offset, storage), value)
 }
 
 fn on_edit(on_edit: Vec<Store>) -> field::FieldBehavior {

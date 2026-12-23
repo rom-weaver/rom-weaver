@@ -728,7 +728,7 @@ mod tests {
     ) -> Arc<TextCodec> {
         handlers
             .into_iter()
-            .flat_map(|handler| handler.game.fields.clone())
+            .flat_map(|handler| handler.game.fields.to_vec())
             .filter_map(|field| field.codec)
             .find(|codec| {
                 codec.validate(name).is_ok()

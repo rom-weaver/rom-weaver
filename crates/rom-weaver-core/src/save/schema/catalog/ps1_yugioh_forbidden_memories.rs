@@ -255,10 +255,12 @@ fn profile(block: usize, region: &str, product: &'static str) -> GameDefinition 
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let games = (1..=15)
-        .flat_map(|block| RELEASES.map(|(region, product)| profile(block, region, product)))
-        .collect();
-    build(games, BTreeMap::new(), true)
+    (1..=15)
+        .flat_map(|block| {
+            let releases = RELEASES.map(|(region, product)| profile(block, region, product));
+            build_releases(releases.into())
+        })
+        .collect()
 }
 
 #[cfg(test)]

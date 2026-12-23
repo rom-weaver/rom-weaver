@@ -116,13 +116,36 @@ impl SchemaSaveHandler {
             shared.insert(name, Arc::new(codec));
         }
         let mut game = GameSchema::build(definition)?;
-        for field in &mut game.fields {
+        for field in Arc::make_mut(&mut game.fields) {
             field.bind_codec(&shared)?;
         }
         game.validate_generation()?;
         Ok(Self {
             game: Arc::new(game),
         })
+    }
+
+    /// Makes every handler use the first one's field list, so releases that differ only in
+    /// recognition keep one copy in memory. The handlers MUST define identical fields.
+    fn share_fields(handlers: &mut [Self]) {
+        let Some((first, rest)) = handlers.split_first_mut() else {
+            return;
+        };
+        for handler in rest {
+            let game = Arc::make_mut(&mut handler.game);
+            debug_assert!(
+                game.fields.len() == first.game.fields.len()
+                    && game
+                        .fields
+                        .iter()
+                        .zip(first.game.fields.iter())
+                        .all(|(own, shared)| own.id == shared.id && own.span() == shared.span()),
+                "{} and {} define different fields",
+                game.id,
+                first.game.id,
+            );
+            game.fields = Arc::clone(&first.game.fields);
+        }
     }
 
     pub fn definitions(&self) -> Vec<SaveGameDefinition> {
@@ -437,7 +460,7 @@ struct GameSchema {
     platform: String,
     save_size: usize,
     padded_sizes: Vec<usize>,
-    fields: Vec<FieldSchema>,
+    fields: Arc<Vec<FieldSchema>>,
     signatures: Vec<SpanBytes>,
     checksums: Vec<Checksum>,
     mirrors: Vec<Mirror>,
@@ -601,7 +624,7 @@ impl GameSchema {
             platform: raw.platform,
             save_size: raw.save_size,
             padded_sizes: raw.padded_sizes,
-            fields,
+            fields: Arc::new(fields),
             signatures,
             checksums,
             mirrors,
@@ -909,7 +932,7 @@ impl GameSchema {
         };
         let section_valid = !matches!(state, SaveIntegrityState::Invalid);
         let mut fields = Vec::new();
-        for field in &self.fields {
+        for field in self.fields.iter() {
             if field.behavior.group.as_deref().is_some_and(|id| {
                 resolved.is_some_and(|layout| {
                     !layout

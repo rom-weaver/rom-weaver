@@ -40,6 +40,13 @@ fn build(
         .collect()
 }
 
+// Builds the releases of one game that share a layout and differ only in recognition.
+fn build_releases(games: Vec<GameDefinition>) -> Vec<SchemaSaveHandler> {
+    let mut handlers = build(games, BTreeMap::new(), true);
+    SchemaSaveHandler::share_fields(&mut handlers);
+    handlers
+}
+
 // One record group: the first valid candidate is read and receives the edit.
 fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>) -> layout::Layout {
     layout::Layout {
