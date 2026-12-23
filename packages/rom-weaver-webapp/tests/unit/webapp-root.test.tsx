@@ -1052,7 +1052,9 @@ describe("page metadata per view", () => {
       document.head.append(canonical, description);
       const route = WORKFLOW_ENTRY_ROUTES[workflowEntry];
       try {
-        await renderRoot({ currentView: route.view, workflowEntry });
+        const { container } = await renderRoot({ currentView: route.view, workflowEntry });
+        const currentLink = container.querySelector(".side-nav [aria-current='page']");
+        expect(currentLink?.getAttribute("href")).toContain(route.slug);
         expect(canonical.href).toBe(`https://rom-weaver.com/${route.slug}`);
         expect(description.content).toBe(route.description);
         expect(document.title).toBe(withChannelBadge(route.title, CHANNEL_BADGE));

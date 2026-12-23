@@ -254,6 +254,8 @@ const CHEAT_ENTRY_LINKS: WorkflowEntryLink[] = [
     label: "Create cheat patch",
   },
 ];
+const resolveCheatEntryLinks = (baseUrl: string) =>
+  CHEAT_ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl) }));
 
 // Alpha tabs come from ALPHA_WORKFLOW_VIEWS, the set selectView gates on. Beta tabs are open to everyone and only show a chip.
 const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
@@ -776,10 +778,7 @@ function WebappRoot({
     [resolvedAssetBaseUrl],
   );
 
-  const mastheadEntryLinks = useMemo(
-    () => CHEAT_ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, resolvedAssetBaseUrl) })),
-    [resolvedAssetBaseUrl],
-  );
+  const mastheadEntryLinks = useMemo(() => resolveCheatEntryLinks(resolvedAssetBaseUrl), [resolvedAssetBaseUrl]);
 
   // The settings console draws its own copy of the phone dock: a modal makes the real one inert.
   const dockTabs = useMemo(() => mastheadTabs.filter((tab) => tab.dock && !tab.alpha), [mastheadTabs]);
@@ -1214,7 +1213,7 @@ function WebappRoot({
               homeHref={resolvedAssetBaseUrl}
               channelBadge={CHANNEL_BADGE}
               confirmExternalNavigation={actions.onConfirmExternalNavigation}
-              currentEntry={notFound ? null : activeWorkflowEntry(state.currentView, workflowEntry)}
+              currentEntry={activeWorkflowEntry(state.currentView, workflowEntry)}
               entryLinks={mastheadEntryLinks}
               currentTab={notFound ? "" : state.currentView}
               docsSlug={docsSlug}

@@ -209,6 +209,7 @@ const SideNav = ({
 const PhoneDock = ({
   closeLabel,
   current,
+  followLinkTab,
   menuControls,
   menuLabel,
   menuNews,
@@ -220,7 +221,9 @@ const PhoneDock = ({
   triggerRef,
 }: {
   closeLabel: string;
-  current: string;
+  current?: string;
+  /** The tab an entry page belongs to: its slot follows the link, because its view is already showing. */
+  followLinkTab?: string;
   /** The sheet the Menu slot opens; the settings console's copy of the dock has none. */
   menuControls?: string;
   menuLabel: string;
@@ -240,7 +243,7 @@ const PhoneDock = ({
       data-mode={tab.id}
       href={tab.href}
       key={tab.id}
-      onClick={(event) => activateOnClick(event, () => onSelect(tab.id))}
+      onClick={tab.id === followLinkTab ? undefined : (event) => activateOnClick(event, () => onSelect(tab.id))}
     >
       {tab.icon}
       <span>{tab.railLabel ?? tab.label}</span>

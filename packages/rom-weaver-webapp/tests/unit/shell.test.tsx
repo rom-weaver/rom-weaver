@@ -78,8 +78,15 @@ describe("the navigation both layouts share", () => {
       expect(nav.querySelector("a[href='/apply-cheats']")?.getAttribute("aria-current")).toBe("page");
       expect(nav.querySelectorAll("[aria-current='page']")).toHaveLength(1);
     }
-    fireEvent.click(rowNamed(side, "Apply"));
+    const dock = container.querySelector(".dock") as HTMLElement;
+    expect(dock.querySelector("[aria-current]")).toBeNull();
+    // fireEvent returns false when the handler cancels the link.
+    expect(fireEvent.click(rowNamed(side, "Apply"))).toBe(true);
+    expect(fireEvent.click(dock.querySelector("[data-mode='patcher']") as HTMLElement)).toBe(true);
     expect(onSelectTab).not.toHaveBeenCalled();
+    expect(fireEvent.click(rowNamed(side, "Apply cheats"))).toBe(false);
+    fireEvent.click(dock.querySelector("[data-mode='creator']") as HTMLElement);
+    expect(onSelectTab).toHaveBeenCalledWith("creator");
   });
 
   it("shows one Docs row in both tool navigation layouts", () => {

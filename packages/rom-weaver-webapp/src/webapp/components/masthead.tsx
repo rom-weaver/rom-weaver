@@ -50,6 +50,26 @@ const isSheetTool = (tool: string | null) => tool === "theme:sheet" || tool === 
 const NO_ENTRY_LINKS: readonly WorkflowEntryLink[] = [];
 const DESKTOP_TOPBAR_NAV_IDS = new Set(["github", "settings", "status", "support"]);
 
+/** An entry page shows a tab's view at its own URL, so that tab is not the current page and its link still leads somewhere. */
+const tabRouting = (currentTab: string, currentEntry: string | null) => {
+  if (currentEntry) return { linkOnlyTab: currentTab, pageTab: undefined };
+  return { linkOnlyTab: currentTab === "docs" ? currentTab : undefined, pageTab: currentTab };
+};
+
+const cheatSections = (
+  entryLinks: readonly WorkflowEntryLink[],
+  currentEntry: string | null,
+  localizer: Localizer,
+): NavSectionData[] => {
+  if (!entryLinks.length) return [];
+  const entries = entryLinks.map((link) => {
+    const current = link.id === currentEntry;
+    // Following the current page's own link would add a duplicate history entry.
+    return { ...link, current, onSelect: current ? () => undefined : undefined };
+  });
+  return [{ entries, id: "cheats", title: localizer.message(NAV_GROUP_TITLES.cheats) }];
+};
+
 const Masthead = ({
   channelBadge,
   commitsSinceVersion,
@@ -348,6 +368,8 @@ const Masthead = ({
   const githubBaseHref = githubHref ? `${githubHref.replace(/\/$/, "")}/` : undefined;
   const openStorage = onOpenStorage ?? onOpenLog;
 
+  const { linkOnlyTab, pageTab } = tabRouting(currentTab, currentEntry);
+
   /* One description of the nav, rendered by the sidebar and by the phone menu.
      Both layouts MUST carry every destination under the same headings. */
   const sections: NavSectionData[] = useMemo(() => {
@@ -358,24 +380,18 @@ const Masthead = ({
         .map((tab) => ({
           alpha: tab.alpha,
           beta: tab.beta,
-          current: !currentEntry && tab.id === currentTab && (tab.id !== "docs" || docsSlug === "docs"),
+          current: tab.id === pageTab && (tab.id !== "docs" || docsSlug === "docs"),
           href: tab.href,
           icon: tab.icon,
           id: tab.id,
           label: tab.railLabel ?? tab.label,
           // Docs, and the view an entry page already shows, change the URL by following the link.
-          onSelect:
-            tab.id === currentTab && (tab.id === "docs" || currentEntry) ? undefined : () => onSelectTab(tab.id),
+          onSelect: tab.id === linkOnlyTab ? undefined : () => onSelectTab(tab.id),
           title: fullNameFor(tab),
         })),
       id: group,
       title: localizer.message(NAV_GROUP_TITLES[group]),
     });
-    const cheats: NavSectionData = {
-      entries: entryLinks.map((link) => ({ ...link, current: link.id === currentEntry })),
-      id: "cheats",
-      title: localizer.message(NAV_GROUP_TITLES.cheats),
-    };
     const device: NavSectionData = {
       /* The settings console's own order, so the group reads like its tab bar. */
       entries: [
@@ -471,7 +487,7 @@ const Masthead = ({
     return [
       project,
       workflowGroup("patches"),
-      ...(cheats.entries.length ? [cheats] : []),
+      ...cheatSections(entryLinks, currentEntry, localizer),
       workflowGroup("roms"),
       workflowGroup("files"),
       device,
@@ -482,6 +498,8 @@ const Masthead = ({
     currentEntry,
     currentTab,
     entryLinks,
+    linkOnlyTab,
+    pageTab,
     supportHref,
     docsSlug,
     githubHref,
@@ -749,7 +767,8 @@ const Masthead = ({
       ) : null}
       <PhoneDock
         closeLabel={localizer.message("ui.common.close")}
-        current={currentTab}
+        current={pageTab}
+        followLinkTab={linkOnlyTab}
         menuControls="menu-sheet"
         menuLabel={menuLabel}
         menuNews={newsMark(hasNews, localizer, menuLabel)}
