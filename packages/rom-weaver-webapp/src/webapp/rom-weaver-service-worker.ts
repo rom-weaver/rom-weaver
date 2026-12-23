@@ -29,6 +29,7 @@ import { createCoalescedRefresh, createOfflineProgressReporter } from "./pwa/off
 import { prioritizePrecacheInstallRequest } from "./pwa/fetch-priority.ts";
 import { createDeferredPrecache } from "./pwa/deferred-precache.ts";
 import { type InstallWeighted, installCredit, installWeight } from "./pwa/install-weight.ts";
+import { createOfflineCompletenessMarker } from "./pwa/offline-completeness-marker.ts";
 import { createOfflineCopyPolicy, writeIfRoom } from "./pwa/offline-copy-policy.ts";
 import { createDocsImagePolicy } from "./pwa/docs-image-format.ts";
 import { cacheWithDownloadLog, fetchWithDownloadLog, observeDownloadTimings } from "./pwa/offline-download-log.ts";
@@ -128,7 +129,13 @@ let coepModeHydration: Promise<boolean> | null = null;
 // install, a warm-up or a fetch with every tab closed) is held until one
 // connects. Failures are swallowed: a log line MUST NOT be able to break the
 // operation it describes.
-type ServiceWorkerLogEntry = { details?: Record<string, unknown>; message: string; timestamp: string };
+type ServiceWorkerLogEntry = {
+  details?: Record<string, unknown>;
+  /** Set for a line the page shows at its default log level. */
+  level?: "info";
+  message: string;
+  timestamp: string;
+};
 
 // The backlog covers a page that is starting up, not a whole offline session,
 // so it drops its oldest entries rather than growing without bound.
@@ -145,6 +152,7 @@ const postServiceWorkerLog = (client: Client, entry: ServiceWorkerLogEntry, queu
     client.postMessage({
       action: "service-worker-log",
       details: entry.details,
+      ...(entry.level ? { level: entry.level } : {}),
       message: entry.message,
       queued,
       timestamp: entry.timestamp,
@@ -180,8 +188,8 @@ const flushServiceWorkerLogs = async (entry?: ServiceWorkerLogEntry) => {
   }
 };
 
-const logServiceWorker = (message: string, details?: Record<string, unknown>) => {
-  const entry: ServiceWorkerLogEntry = { details, message, timestamp: new Date().toISOString() };
+const logServiceWorker = (message: string, details?: Record<string, unknown>, level?: "info") => {
+  const entry: ServiceWorkerLogEntry = { details, level, message, timestamp: new Date().toISOString() };
   writeServiceWorkerConsole(entry);
   void flushServiceWorkerLogs(entry).catch(() => undefined);
 };
@@ -808,6 +816,7 @@ const matchCompleteOfflineNavigation = async (url: URL) => {
 // Races the network against a complete precached page without waiting once the cache is ready.
 // Production documents have no ETag and an unstable Last-Modified, so bodies are compared.
 const respondToTopLevelNavigation = async (request: Request, url: URL, event: unknown) => {
+  const startedAt = performance.now();
   const network = startNavigationFetch(request, event);
   const race: { body?: ArrayBuffer; isNetworkSettled: boolean } = { isNetworkSettled: false };
   void network.body.then((body) => {
@@ -824,6 +833,12 @@ const respondToTopLevelNavigation = async (request: Request, url: URL, event: un
   }
   waitUntilEvent(event, network.finished);
   recordDocumentSource(event, { network: false });
+  // performance.now() counts from the worker's own start, so a small value means a cold launch.
+  logServiceWorker(
+    "launch page served from the offline copy",
+    { serveMs: Math.round(performance.now() - startedAt), workerAgeMs: Math.round(startedAt) },
+    "info",
+  );
   return precached.served;
 };
 
@@ -1011,12 +1026,53 @@ const invalidateOfflineCopyCompleteness = () => {
   offlineCopyCompleteness = undefined;
   offlineCopyKnownComplete = false;
 };
+
+// The browser stops this worker between launches, which loses the memo. The marker keeps the answer,
+// so a launch does not list every cached file before it can serve the page.
+const completenessMarker = createOfflineCompletenessMarker({
+  cacheName: OFFLINE_POLICY_CACHE_NAME,
+  policy: offlineCopyPolicy,
+  requiredKeys: async () => (await Promise.all([corePrecache.requiredKeys(), deferredPrecache.requiredKeys()])).flat(),
+  scope: self.registration.scope,
+});
+
+const listOfflineCopyComplete = async () => {
+  const token = completenessMarker.token();
+  const startedAt = performance.now();
+  const [core, deferred] = await Promise.all([corePrecache.isComplete(), deferredPrecache.isComplete()]);
+  const complete = core && deferred;
+  logServiceWorker(
+    "offline copy files listed",
+    { complete, durationMs: Math.round(performance.now() - startedAt) },
+    "info",
+  );
+  // Best effort, and never awaited by a navigation. Without the marker the next launch lists the files again.
+  const recorded = (complete ? completenessMarker.store(token) : completenessMarker.clear()).catch((err: unknown) =>
+    logServiceWorker("offline copy marker not updated", { error: formatError(err) }),
+  );
+  return { complete, recorded };
+};
+
+// A marker that outlived its files is caught here, once per worker, after the page has loaded.
+let offlineCopyVerified = false;
+const verifyOfflineCopyOnce = async () => {
+  if (offlineCopyVerified || !offlineCopyRequestedEnabled) return;
+  offlineCopyVerified = true;
+  try {
+    await (
+      await listOfflineCopyComplete()
+    ).recorded;
+  } catch (err) {
+    logServiceWorker("offline copy verification failed", { error: formatError(err) });
+  }
+};
+
 const isOfflineCopyComplete = () => {
   if (!offlineCopyRequestedEnabled) return Promise.resolve(false);
   if (offlineCopyCompleteness) return offlineCopyCompleteness;
-  const probe: Promise<boolean> = Promise.all([corePrecache.isComplete(), deferredPrecache.isComplete()]).then(
-    ([core, deferred]) => {
-      const complete = core && deferred;
+  const probe: Promise<boolean> = (async () =>
+    (await completenessMarker.matches()) || (await listOfflineCopyComplete()).complete)().then(
+    (complete) => {
       if (complete && offlineCopyCompleteness === probe) offlineCopyKnownComplete = true;
       return complete;
     },
@@ -1277,6 +1333,7 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
   const processUnlessUpdateWaiting = async () => {
     if (self.registration.waiting) return UPDATE_WAITING_REPLY;
     const progress = await process();
+    if (progress.ready) await verifyOfflineCopyOnce();
     return self.registration.waiting ? UPDATE_WAITING_REPLY : progress;
   };
   const pump = appPumpChain
@@ -1294,6 +1351,7 @@ const clearFileEntriesExcept = async (cacheName: string, keepUrl: string) => {
 };
 
 const removeOfflineCopyFiles = async () => {
+  await completenessMarker.clear();
   const names = await caches.keys();
   for (const name of names) {
     if (name === OFFLINE_POLICY_CACHE_NAME) continue;
@@ -1326,6 +1384,7 @@ const setOfflineCopyEnabled = (enabled: boolean, docImageFormat?: "avif" | "webp
       // Entries change with the format, so drop the memo now and again after the cleanup.
       invalidateOfflineCopyCompleteness();
       await appPumpChain;
+      await completenessMarker.clear();
       await deferredPrecache.cleanup();
       invalidateOfflineCopyCompleteness();
     }
@@ -1481,6 +1540,8 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     runServiceWorkerPhase("activate", async () => {
       await runServiceWorkerPhase("restore isolation mode", () => ensureCoepModeHydrated());
+      // The previous build's marker MUST go before its files do.
+      await runServiceWorkerPhase("clear offline copy marker", () => completenessMarker.clear());
       const cachesToDelete = findStaleServiceWorkerCaches(await caches.keys(), CACHE_POLICY);
       logServiceWorker("activate event; deleting stale caches", {
         cachesToDelete,

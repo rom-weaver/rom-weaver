@@ -681,7 +681,8 @@ const listenForOfflinePrecacheProgress = (
  * console is a separate surface that an exported log and a user's bug report
  * never carry, so cache serves, pack-table misses and digest skew were only
  * ever visible to someone with the worker inspector already open. Relayed at
- * debug, so they cost nothing until the log level asks for them.
+ * debug, so they cost nothing until the log level asks for them. Launch timings
+ * come as info, so a phone's log shows them at the default level.
  *
  * Returns a cleanup function.
  */
@@ -695,7 +696,8 @@ const listenForServiceWorkerLog = (nav?: NavigatorLike): (() => void) => {
     // A replayed line is stamped when it reaches the page, so it carries the
     // time the worker actually wrote it.
     if (data.queued && typeof data.timestamp === "string") details.queuedAt = data.timestamp;
-    workerLogger.debug(data.message, Object.keys(details).length ? details : undefined);
+    const write = data.level === "info" ? workerLogger.info : workerLogger.debug;
+    write(data.message, Object.keys(details).length ? details : undefined);
   };
   container.addEventListener("message", onMessage);
   // Ask for whatever the worker logged before this page could listen.
