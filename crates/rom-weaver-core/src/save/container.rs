@@ -74,6 +74,7 @@ const HMAC_SHA1_BLOCK_SIZE: usize = 64;
 /// Wrapper extensions come from [`SaveContainerKind::file_extensions`].
 pub const RAW_SAVE_FILE_EXTENSIONS: &[&str] = &[
     "sav", "srm", "sra", "eep", "fla", "mpk", "mcr", "mcd", "bkr", "gci", "dat", "bk", "rcdat",
+    "ssm",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
