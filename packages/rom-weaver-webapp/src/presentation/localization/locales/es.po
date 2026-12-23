@@ -115,6 +115,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.hero.howItWorks"
+#~ msgstr "Cómo funciona"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -3505,11 +3510,6 @@ msgstr "Manejo de entrada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.howItWorks"
-msgstr "Cómo funciona"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.identified"
 msgstr "Identificado"
 
@@ -3747,6 +3747,11 @@ msgstr "Guía de ISO a RVZ"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.aboutAudience"
 msgstr "Está pensado para quienes juegan traducciones, correcciones y romhacks, y para quienes guardan una colección de volcados que quieren comprobar, convertir u ordenar. El mismo motor impulsa también una herramienta de línea de comandos para tareas por lotes. Puede que veas el nombre escrito como Rom Weaver o RomWeaver."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchAnswer"
+msgstr "Suele ser otra región o revisión, tener una cabecera o estar ya parcheada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4441,7 +4446,7 @@ msgstr "Aún no comprobado"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr "En el navegador, no. Cada resultado se descarga como un archivo nuevo."
+msgstr "En el navegador, no. Cualquier resultado se descarga como un archivo nuevo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6205,6 +6210,11 @@ msgstr "Secciones"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.supportedFormats"
+msgstr "Ver todos los formatos compatibles"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr "Ver las tablas completas"
 
@@ -7712,6 +7722,11 @@ msgstr "¿Qué formatos de parche puedo aplicar?"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.authorPlaceholder"
 msgstr "Quién lo creó"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchQuestion"
+msgstr "¿Por qué mi ROM no coincide con el parche?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

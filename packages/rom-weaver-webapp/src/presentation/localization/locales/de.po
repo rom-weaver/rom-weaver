@@ -115,6 +115,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.hero.howItWorks"
+#~ msgstr "So funktioniert's"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -3505,11 +3510,6 @@ msgstr "Eingabeverarbeitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.howItWorks"
-msgstr "So funktioniert's"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.identified"
 msgstr "Identifiziert"
 
@@ -3747,6 +3747,11 @@ msgstr "Anleitung: ISO zu RVZ"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.aboutAudience"
 msgstr "Es richtet sich an alle, die Übersetzungen, Fixes und Romhacks spielen, und an alle, die eine Sammlung von Dumps prüfen, konvertieren oder aufräumen möchten. Dieselbe Engine steckt auch in einem Kommandozeilenwerkzeug für Stapelaufgaben. Du findest den Namen vielleicht auch als Rom Weaver oder RomWeaver geschrieben."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchAnswer"
+msgstr "Meist ist es die falsche Region oder Revision, sie hat einen Header oder ist bereits gepatcht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4441,7 +4446,7 @@ msgstr "Noch nicht geprüft"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr "Nicht im Browser. Jedes Ergebnis wird als neue Datei heruntergeladen."
+msgstr "Nicht im Browser. Ein Ergebnis wird als neue Datei heruntergeladen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6205,6 +6210,11 @@ msgstr "Bereiche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.supportedFormats"
+msgstr "Alle unterstützten Formate ansehen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr "Alle Tabellen ansehen"
 
@@ -7712,6 +7722,11 @@ msgstr "Welche Patch-Formate kann ich anwenden?"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.authorPlaceholder"
 msgstr "Wer hat es erstellt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchQuestion"
+msgstr "Warum passt meine ROM nicht zum Patch?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

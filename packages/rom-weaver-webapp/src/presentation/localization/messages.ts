@@ -1203,7 +1203,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.faqMore": msg({ id: "ui.home.faqMore", message: "Read the full FAQ" }),
   "ui.home.faqOriginalAnswer": msg({
     id: "ui.home.faqOriginalAnswer",
-    message: "Not in the browser. Each result downloads as a new file.",
+    message: "Not in the browser. Any result downloads as a new file.",
   }),
   "ui.home.faqOriginalQuestion": msg({ id: "ui.home.faqOriginalQuestion", message: "Will it overwrite my original?" }),
   "ui.home.faqTitle": msg({ id: "ui.home.faqTitle", message: "Questions" }),
@@ -1233,6 +1233,15 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Also compress disc images, edit saves, trim ROMs, add cheats, and more.",
   }),
   "ui.home.seeEveryTool": msg({ id: "ui.home.seeEveryTool", message: "See every tool" }),
+  "ui.about.mismatchQuestion": msg({
+    id: "ui.about.mismatchQuestion",
+    message: "Why does my ROM not match the patch?",
+  }),
+  "ui.about.mismatchAnswer": msg({
+    id: "ui.about.mismatchAnswer",
+    message: "It is usually the wrong region or revision, has a header, or is already patched.",
+  }),
+  "ui.about.supportedFormats": msg({ id: "ui.about.supportedFormats", message: "See all supported formats" }),
   "ui.home.routeExtract": msg({ id: "ui.home.routeExtract", message: "Extract files" }),
   "ui.home.routeExtractBody": msg({
     id: "ui.home.routeExtractBody",
@@ -2103,7 +2112,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Emulate, play, and test local ROMs and patched games in your browser. Open a ROM, ZIP, or 7z file.",
   }),
   "ui.hero.supportedFormats": msg({ id: "ui.hero.supportedFormats", message: "Supported formats" }),
-  "ui.hero.howItWorks": msg({ id: "ui.hero.howItWorks", message: "How it works" }),
   "ui.hero.createThesis": msg({
     id: "ui.hero.createThesis",
     message: "Create a ROM patch.",
