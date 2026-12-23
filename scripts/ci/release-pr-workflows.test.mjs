@@ -31,7 +31,7 @@ const EVENTS = [
 ];
 
 test("every workflow copy of the release branch prefix matches release-pr.mjs", () => {
-  for (const name of ["release.yml", "ci.yml", "release-notes-status.yml"]) {
+  for (const name of ["release.yml", "ci.yml"]) {
     const copies = read(name).match(/release-please--branches--[\w-]*/gu) ?? [];
     assert.ok(copies.length > 0, `${name} tests the release branch prefix`);
     for (const copy of copies) assert.equal(copy, RELEASE_PR_BRANCH_PREFIX, name);

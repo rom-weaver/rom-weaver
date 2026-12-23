@@ -1,14 +1,17 @@
 name: Release notes
 
-# Every pull request needs the status because the ruleset requires it. A push to main can make an
-# open release pull request's notes stale.
+# Every pull request into main needs the status because the ruleset requires it. Each run checks
+# all of them, so a run can replace any other queued one.
 #
-# The script MUST come from the default branch. Head names are untrusted data.
+# The script MUST come from the default branch.
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, edited]
   push:
     branches: [main]
+  # Dependabot auto-merges use GITHUB_TOKEN, and GitHub starts no push run for them.
+  schedule:
+    - cron: "*/15 * * * *"
 
 permissions:
   contents: read
@@ -18,23 +21,22 @@ permissions:
 jobs:
   status:
     name: Check release notes
+    # A title or body edit cannot change the result; a new base can.
+    if: github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Release runs share a group so an older reading of main cannot overwrite a newer one.
-    # The prefix MUST match scripts/ci/release-pr.mjs.
+    # Skipped edits MUST NOT replace a queued check.
     concurrency:
-      group: release-notes-${{ (github.event_name == 'push' || startsWith(github.head_ref, 'release-please--branches--main--components--')) && 'release' || github.event.pull_request.number }}
+      group: release-notes-${{ (github.event.action != 'edited' || github.event.changes.base != null) && 'check' || github.run_id }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.event.repository.default_branch || 'main' }}
           persist-credentials: false
 
       - name: Post the release notes status
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_REF: ${{ github.head_ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           STATUS_TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/ci/release-notes-status.mjs
