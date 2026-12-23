@@ -1405,6 +1405,7 @@ const fn flavor_name(flavor: IpsFlavor) -> &'static str {
     }
 }
 
+#[inline(always)]
 fn push_changed_byte(
     pending: &mut Option<PendingDiff>,
     offset: u64,
@@ -1431,6 +1432,7 @@ fn push_changed_byte(
     Ok(())
 }
 
+#[inline(always)]
 fn push_unchanged_byte(
     pending: &mut Option<PendingDiff>,
     modified_byte: u8,
