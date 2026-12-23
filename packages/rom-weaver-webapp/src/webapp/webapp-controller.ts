@@ -72,17 +72,18 @@ const normalizeWorkflowViewForSettings = (view: WebappView, settings: SettingsSt
 
 type RouteHistoryMode = "none" | "push" | "replace";
 
-const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode): void => {
+const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode, leaveEntryPage = false): void => {
   if (typeof window === "undefined") return;
   if (historyMode === "none") return;
   if (view === "docs" && matchAppRoute() === "docs") return;
   const entry = readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH);
-  if (entry && WORKFLOW_ENTRY_ROUTES[entry].view === view) return;
+  const onEntryPageOfView = entry !== null && WORKFLOW_ENTRY_ROUTES[entry].view === view;
+  if (onEntryPageOfView && !leaveEntryPage) return;
   const nextUrl = new URL(VIEW_TO_ROUTE_SLUG[view], readAppBaseUrl());
   nextUrl.search = window.location.search;
   const currentUrl = new URL(window.location.href);
   // Console deep links MUST survive canonicalizing aliases of the same workflow.
-  if (currentUrl.hash.startsWith("#console-") && matchAppRoute(currentUrl.pathname) === view) {
+  if (!onEntryPageOfView && currentUrl.hash.startsWith("#console-") && matchAppRoute(currentUrl.pathname) === view) {
     nextUrl.hash = currentUrl.hash;
   }
   if (nextUrl.href === currentUrl.href) return;
@@ -120,6 +121,8 @@ type ViewSelectionOptions = {
   allowDisabledAlpha?: boolean;
   fallbackOnError?: boolean;
   historyMode?: RouteHistoryMode;
+  /** Moves from an entry page such as /apply-cheats to the view's own URL; without it the entry URL stays. */
+  leaveEntryPage?: boolean;
 };
 
 const emptyValidation = (): ValidationState => createEmptyValidationState();
@@ -261,9 +264,13 @@ const createWebappRootController = (options: ControllerOptions) => {
     options.onLocalizationChange(nextSettings.language);
   };
 
-  const commitMode = (mode: WebappView, historyMode: RouteHistoryMode = "push") => {
+  const commitMode = (
+    mode: WebappView,
+    { historyMode = "push", leaveEntryPage }: Pick<ViewSelectionOptions, "historyMode" | "leaveEntryPage"> = {},
+  ) => {
+    // The state change renders at once, and that render reads the entry page from the URL.
+    writeWorkflowViewToPath(mode, historyMode, leaveEntryPage);
     setState({ currentView: mode });
-    writeWorkflowViewToPath(mode, historyMode);
   };
 
   const updatePatcherSession = (nextPatcherSession: Partial<PatcherSessionState>) => {
@@ -439,7 +446,7 @@ const createWebappRootController = (options: ControllerOptions) => {
         const opened = options.onCreatorViewRequested(optionsForSelection);
         if (!opened) nextView = DEFAULT_WORKFLOW_VIEW;
       }
-      commitMode(nextView, optionsForSelection?.historyMode);
+      commitMode(nextView, optionsForSelection);
       return nextView;
     },
     setAccent(accent: string) {
