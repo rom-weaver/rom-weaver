@@ -1203,7 +1203,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.faqMore": msg({ id: "ui.home.faqMore", message: "Read the full FAQ" }),
   "ui.home.faqOriginalAnswer": msg({
     id: "ui.home.faqOriginalAnswer",
-    message: "Not in the browser. Each result downloads as a new file.",
+    message: "Not in the browser. Any result downloads as a new file.",
   }),
   "ui.home.faqOriginalQuestion": msg({ id: "ui.home.faqOriginalQuestion", message: "Will it overwrite my original?" }),
   "ui.home.faqTitle": msg({ id: "ui.home.faqTitle", message: "Questions" }),

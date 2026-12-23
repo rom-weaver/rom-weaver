@@ -4356,7 +4356,7 @@ msgstr "Ainda não verificado"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr "Não no navegador. Cada resultado é baixado como um novo arquivo."
+msgstr "Não no navegador. Qualquer resultado é baixado como um novo arquivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

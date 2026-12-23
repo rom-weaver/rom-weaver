@@ -4451,7 +4451,7 @@ msgstr "Noch nicht geprüft"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr "Nicht im Browser. Jedes Ergebnis wird als neue Datei heruntergeladen."
+msgstr "Nicht im Browser. Ein Ergebnis wird als neue Datei heruntergeladen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

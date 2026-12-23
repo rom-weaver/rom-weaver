@@ -4451,7 +4451,7 @@ msgstr "Not checked yet"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr "Not in the browser. Each result downloads as a new file."
+msgstr "Not in the browser. Any result downloads as a new file."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

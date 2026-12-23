@@ -4451,7 +4451,7 @@ msgstr "Aún no comprobado"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr "En el navegador, no. Cada resultado se descarga como un archivo nuevo."
+msgstr "En el navegador, no. Cualquier resultado se descarga como un archivo nuevo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
