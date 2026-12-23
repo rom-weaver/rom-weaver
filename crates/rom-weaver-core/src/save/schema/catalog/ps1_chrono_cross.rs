@@ -83,6 +83,11 @@ fn packed(base: usize, bit: usize, width: usize) -> Scalar {
     }
 }
 
+/// A character's entry in a packed table that starts at payload bit `first_bit`.
+fn character_entry(base: usize, index: usize, first_bit: usize, width: usize) -> Scalar {
+    packed(base, first_bit + index * width, width)
+}
+
 fn packed_field(id: String, label: String, source: &Scalar) -> FieldDefinition {
     let mut field = catalog_field(&id, &label, source.offset, source.storage);
     field.mask = source.mask;
@@ -101,7 +106,7 @@ fn store(
 }
 
 fn character_fields(base: usize, index: usize, name: &str) -> Vec<FieldDefinition> {
-    let entry = |first_bit: usize, width: usize| packed(base, first_bit + index * width, width);
+    let entry = |first_bit, width| character_entry(base, index, first_bit, width);
     let linked_copy = |stat: &Stat| {
         let source = entry(stat.first_bit, stat.width);
         store(entry(stat.linked_bit, stat.width), move |bytes| {
@@ -112,11 +117,7 @@ fn character_fields(base: usize, index: usize, name: &str) -> Vec<FieldDefinitio
     let max_hp = entry(MAX_HP.first_bit, MAX_HP.width);
     let prefix = name.to_ascii_lowercase();
     let field = |id: &str, label: &str, source: &Scalar| {
-        packed_field(
-            format!("party.{prefix}.{id}"),
-            format!("{name} {label}"),
-            source,
-        )
+        packed_field(format!("{prefix}.{id}"), format!("{name} {label}"), source)
     };
     let current = field("hp", "current HP", &current_hp)
         .min(0)
@@ -142,9 +143,8 @@ fn character_fields(base: usize, index: usize, name: &str) -> Vec<FieldDefinitio
 ///
 /// MUST run after all field writes, so that both can rise in one edit, and before the checksum.
 fn hp_rule(base: usize, index: usize, name: &'static str) -> Store {
-    let entry = |first_bit: usize| packed(base, first_bit + index * MAX_HP.width, MAX_HP.width);
-    let current_hp = entry(CURRENT_HP_BIT);
-    let max_hp = entry(MAX_HP.first_bit);
+    let current_hp = character_entry(base, index, CURRENT_HP_BIT, MAX_HP.width);
+    let max_hp = character_entry(base, index, MAX_HP.first_bit, MAX_HP.width);
     Store {
         when: None,
         destination: current_hp.clone(),
@@ -336,27 +336,20 @@ mod tests {
     // (field, payload bit, width, linked payload bit, min, max), derived by hand from the widths
     // and counts of the sections that precede each value in the pinned step table.
     const PACKED: [Packed; 14] = [
-        ("party.serge.strength", 35_264, 7, Some(35_572), 0, 99),
-        ("party.kid.strength", 35_271, 7, Some(35_579), 0, 99),
-        ("party.pip.strength", 35_565, 7, Some(35_873), 0, 99),
-        ("party.serge.accuracy", 36_188, 7, Some(36_496), 0, 99),
-        ("party.serge.resistance", 37_112, 7, Some(37_420), 0, 99),
-        ("party.serge.agility", 38_036, 7, Some(38_344), 0, 99),
-        ("party.serge.magic_power", 38_960, 7, Some(39_268), 0, 99),
-        (
-            "party.serge.magic_resistance",
-            39_884,
-            7,
-            Some(47_848),
-            0,
-            99,
-        ),
-        ("party.pip.magic_resistance", 40_185, 7, Some(48_149), 0, 99),
-        ("party.serge.max_hp", 44_152, 10, Some(44_592), 1, 999),
-        ("party.kid.max_hp", 44_162, 10, Some(44_602), 1, 999),
-        ("party.pip.max_hp", 44_582, 10, Some(45_022), 1, 999),
-        ("party.serge.hp", 43_712, 10, None, 0, 999),
-        ("party.pip.hp", 44_142, 10, None, 0, 999),
+        ("serge.strength", 35_264, 7, Some(35_572), 0, 99),
+        ("kid.strength", 35_271, 7, Some(35_579), 0, 99),
+        ("pip.strength", 35_565, 7, Some(35_873), 0, 99),
+        ("serge.accuracy", 36_188, 7, Some(36_496), 0, 99),
+        ("serge.resistance", 37_112, 7, Some(37_420), 0, 99),
+        ("serge.agility", 38_036, 7, Some(38_344), 0, 99),
+        ("serge.magic_power", 38_960, 7, Some(39_268), 0, 99),
+        ("serge.magic_resistance", 39_884, 7, Some(47_848), 0, 99),
+        ("pip.magic_resistance", 40_185, 7, Some(48_149), 0, 99),
+        ("serge.max_hp", 44_152, 10, Some(44_592), 1, 999),
+        ("kid.max_hp", 44_162, 10, Some(44_602), 1, 999),
+        ("pip.max_hp", 44_582, 10, Some(45_022), 1, 999),
+        ("serge.hp", 43_712, 10, None, 0, 999),
+        ("pip.hp", 44_142, 10, None, 0, 999),
     ];
 
     #[test]
@@ -402,8 +395,8 @@ mod tests {
     #[test]
     fn hp_and_max_hp_rise_together_in_either_order() {
         let original = with_hp(500, 400);
-        let hp = number("party.serge.hp", 800);
-        let max = number("party.serge.max_hp", 900);
+        let hp = number("serge.hp", 800);
+        let max = number("serge.max_hp", 900);
         let mut expected = original.clone();
         set_bits(&mut expected, 43_712, 10, 800);
         set_bits(&mut expected, 44_152, 10, 900);
@@ -419,24 +412,20 @@ mod tests {
     fn lowering_max_hp_lowers_only_that_characters_current_hp() {
         // The second save already has current HP above max HP.
         for original in [with_hp(500, 400), with_hp(300, 400)] {
-            let edited = apply(
-                &handler(ID),
-                &original,
-                &[number("party.serge.max_hp", 100)],
-            )
-            .expect("edit");
-            assert_eq!(value(&edited, "party.serge.hp"), 100);
-            assert_eq!(value(&edited, "party.kid.hp"), 400);
+            let edited =
+                apply(&handler(ID), &original, &[number("serge.max_hp", 100)]).expect("edit");
+            assert_eq!(value(&edited, "serge.hp"), 100);
+            assert_eq!(value(&edited, "kid.hp"), 400);
         }
     }
 
     #[test]
     fn current_hp_above_the_resulting_max_is_refused() {
         let original = with_hp(500, 400);
-        let max = number("party.serge.max_hp", 800);
-        let hp = number("party.serge.hp", 801);
+        let max = number("serge.max_hp", 800);
+        let hp = number("serge.hp", 801);
         for edits in [
-            vec![number("party.serge.hp", 501)],
+            vec![number("serge.hp", 501)],
             vec![hp.clone(), max.clone()],
             vec![max, hp],
         ] {
@@ -455,14 +444,14 @@ mod tests {
         let original = with_hp(100, 400);
         for edit in [
             number("gold", 5),
-            number("party.serge.strength", 5),
-            number("party.serge.max_hp", 200),
-            number("party.serge.max_hp", 100),
-            number("party.serge.hp", 400),
+            number("serge.strength", 5),
+            number("serge.max_hp", 200),
+            number("serge.max_hp", 100),
+            number("serge.hp", 400),
         ] {
             let edited = apply(&handler(ID), &original, std::slice::from_ref(&edit)).expect("edit");
-            assert_eq!(value(&edited, "party.serge.hp"), 400, "{edit:?}");
-            assert_eq!(value(&edited, "party.kid.hp"), 400, "{edit:?}");
+            assert_eq!(value(&edited, "serge.hp"), 400, "{edit:?}");
+            assert_eq!(value(&edited, "kid.hp"), 400, "{edit:?}");
         }
     }
 
