@@ -33,7 +33,7 @@ The npm packages include npm provenance, Cargo authenticates with crates.io's Gi
 
 1. In GitHub Actions settings, allow workflows to read and write the repository and to create pull requests.
 2. Add a fine-grained `RELEASE_PLEASE_TOKEN` Actions secret owned by the `rom-weaver` organization, limited to `rom-weaver/rom-weaver`, with Contents, Issues, and Pull requests read/write access. Release Please needs a non-`GITHUB_TOKEN` credential so its release pull requests trigger the required CI checks.
-3. Require `CI gate`, `PR Title Lint`, and `CLA Signed` in the `main` branch protection rules. Use squash merges so the validated pull request title is the commit subject that lands on `main`.
+3. Require `CI gate`, `PR Title Lint`, `CLA Signed`, and `Release Notes Current` in the `main` branch protection rules. Use squash merges so the validated pull request title is the commit subject that lands on `main`.
 4. Enable **Immutable releases** in Settings → General. The fan-out is built for it: releases are created as drafts and published only after every asset is attached. Read the warning under [normal release flow](#normal-release-flow) before touching a draft by hand.
 5. Create a fine-grained token owned by the `rom-weaver` organization, limited to `rom-weaver/homebrew-tap` and `rom-weaver/scoop-bucket`, with Contents read/write access. Store it as the `PACKAGE_MANAGER_TOKEN` Actions secret. Stable releases update `Formula/rom-weaver.rb` and `bucket/rom-weaver.json`; prereleases leave both repositories unchanged.
 
@@ -137,7 +137,7 @@ Land changes on `main` through squash-merged pull requests. Use a Conventional C
 
 Use `feat(scope): ...` for a minor release, `fix(scope): ...` for a patch, and `feat(scope)!: ...` (or a `BREAKING CHANGE:` footer) for a breaking release. Before 1.0, breaking changes bump the minor version. The [commit type table](../docs/development/commits.md#types) lists the other release effects.
 
-Merging to `main` runs CI but does not open a release pull request. When you want to release, go to **Actions → Release → Run workflow** (branch `main`). The workflow waits for a completed successful `CI` push run for that exact main commit before it creates or refreshes the release pull request. If that run fails or is cancelled, no release pull request is opened. The workflow then syncs the generated version metadata and captures the release screenshots. Re-dispatch whenever you want an open release pull request brought up to date.
+Merging to `main` runs CI but does not open a release pull request. When you want to release, go to **Actions → Release → Run workflow** (branch `main`). The workflow waits for a completed successful `CI` push run for that exact main commit before it creates or refreshes the release pull request. If that run fails or is cancelled, no release pull request is opened. The workflow then syncs the generated version metadata and captures the release screenshots. When a change lands on `main` after the release pull request opens, the required `Release Notes Current` status fails. Re-dispatch the workflow to refresh the notes; **Update branch** does not.
 
 The screenshot step reuses the `wasm-prod` artifact from that commit's CI run; if changed-path classification did not produce one, it rebuilds WASM from source and the run takes ~6.5 min longer.
 

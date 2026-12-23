@@ -58,6 +58,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 | --- | --- | --- | --- |
 | `ci.yml` | PR, push to `main`, `v*` tags, nightly 05:41 UTC, manual | **Yes** | Build, lint, test, deploy the webapp; nightly and the release PR also run fast quality signals and the full native matrix |
 | `pull-request.yml` | PR (open/reopen/sync/edit), PR comment | **Yes** | The required `CLA Signed` and `PR Title Lint` checks |
+| `release-notes-status.yml` | PR (open/reopen/sync), push to `main` | **Yes** | The required `Release Notes Current` status: fails an open release pull request whose notes miss a change on `main` |
 | `merge-conflicts.yml` | PR (open/reopen/sync/base change), branch push | No | Posts the `Merge Conflict Check` commit status for open pull requests |
 | `dependabot-auto-merge.yml` | Dependabot PR open/reopen/sync | No | Arm native squash auto-merge for patch and minor updates after required checks pass |
 | `codeql.yml` | nightly (04:23 UTC), manual | No | Static analysis into the Security tab |
@@ -115,7 +116,7 @@ The dispatch takes a `highlights` input: the release notes a person wrote, one p
 
 Release Please rewrites the branch and the body on every dispatch, so the script also keeps the highlights in a marked comment on the pull request. It restores them when a later dispatch leaves the input blank. The webapp's What's new page reads the same file: it shows each release's `Highlights` and any breaking changes, and keeps every other group under a collapsed `All changes` block with its own `Compare` link. The update banner leads with the first highlight of the newest release it announces, both while a newer deploy waits for a reload and on a returning visitor's first load of a newer release; What's new then marks the releases that visitor missed as new.
 
-> **`main` is protected by the active `main protection` ruleset.** Pull requests must use squash merge and pass `CI gate`, `PR Title Lint`, and `CLA Signed`.
+> **`main` is protected by the active `main protection` ruleset.** Pull requests must use squash merge and pass `CI gate`, `PR Title Lint`, `CLA Signed`, and `Release Notes Current`.
 >
 > The ruleset has no bypass actors, so a status that is never reported blocks the merge outright. That is why the required CI name belongs to the one gate job that always runs, never to a job that path classification can skip or drop from a matrix. It is also why `CLA Signed` comes from a workflow that can be rerun rather than an app that cannot.
 
