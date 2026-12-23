@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Reruns a failed workflow run once when one of its jobs died to runner
+// Reruns a failed workflow run, up to MAX_RERUNS times, when one of its jobs died to runner
 // infrastructure instead of its own steps.
 
 import { appendFileSync } from "node:fs";
@@ -11,12 +11,16 @@ import { createGitHubApi } from "./github-api.mjs";
 
 // GitHub writes these annotations when the runner itself is lost. A job whose
 // steps fail normally never carries them. A step that exhausts the runner's
-// memory can, so a rerun is no proof the change was innocent: one rerun only.
+// memory can, so a rerun is no proof the change was innocent: reruns are capped.
 export const INFRA_MESSAGES = [
   /was not acquired by Runner/i,
   /lost communication with the server/i,
   /received a shutdown signal/i,
 ];
+
+// A macOS shortage can outlast one rerun. The `if:` in rerun-infra-failures.yml
+// MUST allow the same attempts.
+export const MAX_RERUNS = 3;
 
 const FAILED_CONCLUSIONS = new Set(["failure", "cancelled", "timed_out"]);
 
@@ -73,8 +77,8 @@ export async function rerunInfraFailures({
     throw new Error("GITHUB_REPOSITORY, RUN_ID, RUN_ATTEMPT, HEAD_SHA, and HEAD_BRANCH are required");
   }
 
-  // A second failure is the verdict; a rerun that fails again MUST NOT loop.
-  if (attempt !== 1) {
+  // Reruns MUST NOT loop: the attempt after the last rerun is the verdict.
+  if (attempt > MAX_RERUNS) {
     logger.write(`run ${runId} is attempt ${attempt}; not rerunning\n`);
     return { rerun: false, failures: [] };
   }

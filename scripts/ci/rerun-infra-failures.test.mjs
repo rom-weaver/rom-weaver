@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { findInfraFailures, isInfraMessage, rerunInfraFailures } from "./rerun-infra-failures.mjs";
+import {
+  findInfraFailures,
+  isInfraMessage,
+  MAX_RERUNS,
+  rerunInfraFailures,
+} from "./rerun-infra-failures.mjs";
 
 const HEAD_SHA = "a".repeat(40);
 const NOT_ACQUIRED = "The job was not acquired by Runner of type hosted even after multiple attempts";
@@ -97,11 +103,28 @@ test("leaves a real failure alone", async () => {
   assert.ok(calls.every(({ method }) => method === "GET"));
 });
 
-test("never reruns after the first attempt", async () => {
-  const { api, calls } = fakeApi({ jobs: [] });
-  const result = await rerunInfraFailures({ env: { ...env, RUN_ATTEMPT: "2" }, api, logger: sink() });
-  assert.equal(result.rerun, false);
-  assert.deepEqual(calls, []);
+test("reruns up to the cap, then stops", async () => {
+  for (let attempt = 1; attempt <= MAX_RERUNS + 1; attempt += 1) {
+    const { api, calls } = fakeApi({
+      jobs: [{ id: 1, name: "WebKit E2E", conclusion: "cancelled" }],
+      annotations: { 1: [{ message: NOT_ACQUIRED }] },
+    });
+    const result = await rerunInfraFailures({
+      env: { ...env, RUN_ATTEMPT: String(attempt) },
+      api,
+      logger: sink(),
+    });
+    assert.equal(result.rerun, attempt <= MAX_RERUNS, `attempt ${attempt}`);
+    if (attempt > MAX_RERUNS) assert.deepEqual(calls, []);
+  }
+});
+
+test("the workflow starts for every attempt the script reruns", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/rerun-infra-failures.yml", import.meta.url),
+    "utf8",
+  );
+  assert.ok(workflow.includes(`github.event.workflow_run.run_attempt <= ${MAX_RERUNS}\n`));
 });
 
 test("rejects missing or malformed run identity", async () => {
