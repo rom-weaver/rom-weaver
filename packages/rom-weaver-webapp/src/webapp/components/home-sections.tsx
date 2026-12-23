@@ -64,16 +64,28 @@ const HOME_TOOLS: readonly HomeTool[] = [
   { body: "ui.home.routePlaylistBody", slug: "create-m3u-playlist", swatch: "weft-3", title: "ui.home.routePlaylist" },
 ];
 
-/** How-to pages for the tools above, in the order the tools list them. */
-const HOME_GUIDES: readonly { label: MessageId; slug: string }[] = [
-  { label: "ui.home.guideBps", slug: "docs/apply-bps-patch" },
-  { label: "ui.home.guideIps", slug: "docs/apply-ips-patch" },
-  { label: "ui.home.guideUps", slug: "docs/apply-ups-patch" },
-  { label: "ui.home.guideXdelta", slug: "docs/apply-xdelta-patch" },
-  { label: "ui.home.guideFixChecksum", slug: "docs/fix-checksum-errors" },
-  ...DISC_GUIDES,
-  { label: "ui.home.guideSearchChecksum", slug: "docs/search-rom-checksums" },
-  { label: "ui.home.guideChecksum", slug: "docs/checksum-roms-browser" },
+type HomeGuide = { label: MessageId; slug: string };
+
+/** How-to pages for the tools above, grouped by task. */
+const HOME_GUIDE_GROUPS: readonly { guides: readonly HomeGuide[]; title: MessageId }[] = [
+  {
+    guides: [
+      { label: "ui.home.guideBps", slug: "docs/apply-bps-patch" },
+      { label: "ui.home.guideIps", slug: "docs/apply-ips-patch" },
+      { label: "ui.home.guideUps", slug: "docs/apply-ups-patch" },
+      { label: "ui.home.guideXdelta", slug: "docs/apply-xdelta-patch" },
+    ],
+    title: "ui.home.guidesPatching",
+  },
+  { guides: DISC_GUIDES, title: "ui.home.guidesConverting" },
+  {
+    guides: [
+      { label: "ui.home.guideChecksum", slug: "docs/checksum-roms-browser" },
+      { label: "ui.home.guideSearchChecksum", slug: "docs/search-rom-checksums" },
+      { label: "ui.home.guideFixChecksum", slug: "docs/fix-checksum-errors" },
+    ],
+    title: "ui.home.guidesChecksums",
+  },
 ];
 
 const HomeAbout = (): React.ReactElement => {
@@ -118,14 +130,20 @@ const HomeRoutes = ({ featuresHref, route }: HomeRoutesProps): React.ReactElemen
           </li>
         ))}
       </ul>
-      <p className="home-guides">
-        <span>{localizer.message("ui.home.guidesLabel")}</span>
-        {HOME_GUIDES.map((guide) => (
-          <a href={route(guide.slug)} key={guide.slug}>
-            {localizer.message(guide.label)}
-          </a>
+      <div className="home-guides">
+        {HOME_GUIDE_GROUPS.map((group) => (
+          <div key={group.title}>
+            <h3>{localizer.message(group.title)}</h3>
+            <ul>
+              {group.guides.map((guide) => (
+                <li key={guide.slug}>
+                  <a href={route(guide.slug)}>{localizer.message(guide.label)}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </p>
+      </div>
       <p className="home-routes-more">
         {localizer.message("ui.home.routesMoreBefore")}{" "}
         <a href={route("ppf-undo")}>{localizer.message("ui.home.goPpfUndo")}</a>.
