@@ -133,6 +133,16 @@ jobs:
           # An empty pull-request input uses Release Please's commit-derived version.
           release-as: ${{ inputs.release_as }}
 
+      # Release Please labels the pull request when it creates the draft, then ignores it. A rerun of
+      # this job would then skip every publisher and pass.
+      - name: Require a release for the merged pull request
+        if: github.event_name == 'pull_request' && steps.release.outputs.release_created != 'true'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          echo "::error::Release Please created no release for pull request #$PR_NUMBER, so nothing would be published. See 'Recover a draft that a retry skips' in .github/RELEASING.md"
+          exit 1
+
       - name: Resolve reusable artifact commit
         id: artifact-sha
         if: steps.release.outputs.release_created == 'true'

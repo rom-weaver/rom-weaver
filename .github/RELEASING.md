@@ -25,6 +25,8 @@ The npm packages include npm provenance, Cargo authenticates with crates.io's Gi
 - [Normal release flow](#normal-release-flow)
   - [How a prerelease differs](#how-a-prerelease-differs)
 - [Retry a failed publication](#retry-a-failed-publication)
+  - [Recover a draft that a retry skips](#recover-a-draft-that-a-retry-skips)
+  - [Republish crates or images](#republish-crates-or-images)
 - [Run the containers locally](#run-the-containers-locally)
 
 <!-- END doctoc -->
@@ -175,6 +177,20 @@ Because the release is still a draft, `publish-release` will not have run, so no
 ```bash
 gh workflow run release-retry.yml -f run_id="$FAILED_RUN_ID"
 ```
+
+### Recover a draft that a retry skips
+
+If the `release` job fails after it creates the draft, its rerun fails at **Require a release for the merged pull request**. Release Please has already labeled the pull request as released, so it does not return the draft again.
+
+First check that the release is still a draft. Never do this for a published release. Then delete the draft, restore the label, and run **Retry release** again:
+
+```bash
+gh release view "v$VERSION" --json isDraft
+gh release delete "v$VERSION"
+gh pr edit "$RELEASE_PR" --remove-label 'autorelease: tagged' --add-label 'autorelease: pending'
+```
+
+### Republish crates or images
 
 Manual `workflow_dispatch` remains available for Cargo and Docker, taking the version without a `v` prefix, such as `0.6.1`:
 
