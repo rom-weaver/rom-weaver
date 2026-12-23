@@ -276,6 +276,26 @@ test("Close on a phone with nothing to discard closes the page with no animation
   expect(transforms()).toEqual([]);
 });
 
+test("a short touch flick that closes the page cancels the tap on the page underneath", async () => {
+  await page.viewport(390, 800);
+  await page.getByRole("button", { name: "Open Settings" }).click();
+  const edge = document.querySelector(".console-edge");
+  const send = (type, clientX) =>
+    edge.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, button: 0, clientX, clientY: 400, pointerId: 1, pointerType: "touch" }),
+    );
+  // Synthetic pointers cannot be captured.
+  document.querySelector(".dlg-frame").setPointerCapture = () => undefined;
+  send("pointerdown", 8);
+  send("pointermove", 20);
+  send("pointerup", 20);
+  await expect.element(settings()).not.toBeInTheDocument();
+
+  const end = new Event("touchend", { bubbles: true, cancelable: true });
+  edge.dispatchEvent(end);
+  expect(end.defaultPrevented).toBe(true);
+});
+
 test("a phone's settings page has a Close button in the top right of its head", async () => {
   await page.viewport(390, 800);
   await page.getByRole("button", { name: "Open Settings" }).click();
