@@ -223,13 +223,13 @@ const Masthead = ({
       .querySelector<HTMLElement>(level === "docs" ? ".docs-rail-back" : "#tools-docs")
       ?.focus({ preventScroll: true });
   }, []);
-  const menuRoute = useRef(`${currentTab}:${docsSlug}`);
+  const menuRoute = useRef(`${currentTab}:${currentEntry ?? ""}:${docsSlug}`);
   useEffect(() => {
-    const route = `${currentTab}:${docsSlug}`;
+    const route = `${currentTab}:${currentEntry ?? ""}:${docsSlug}`;
     if (menuRoute.current === route) return;
     menuRoute.current = route;
     setMenuOpen(false);
-  }, [currentTab, docsSlug]);
+  }, [currentEntry, currentTab, docsSlug]);
   useEffect(() => {
     if (currentTab !== "docs") return;
     const desktop = window.matchMedia("(min-width: 1000px)");

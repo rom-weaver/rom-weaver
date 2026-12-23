@@ -89,6 +89,15 @@ describe("the navigation both layouts share", () => {
     expect(onSelectTab).toHaveBeenCalledWith("creator");
   });
 
+  it("closes the phone Menu when leaving a cheats page for the view it opens", () => {
+    const { container, rerender } = render(withSettings(<Masthead {...mastheadProps} currentEntry="apply-cheats" />));
+    const menu = container.querySelector(".dock-menu") as HTMLButtonElement;
+    fireEvent.click(menu);
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
+    rerender(withSettings(<Masthead {...mastheadProps} />));
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("shows one Docs row in both tool navigation layouts", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
 
