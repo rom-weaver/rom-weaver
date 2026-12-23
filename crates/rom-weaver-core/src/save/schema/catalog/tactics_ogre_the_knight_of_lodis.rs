@@ -42,7 +42,7 @@ const HERO_CLASSES: [u8; 2] = [64, 65];
 
 // Class numbers and names that both of these sources give: the Character Hacking Guide v0.7 and
 // https://github.com/hobohyperborian/to-tkol-sheets/blob/557d3f18db4151214de101f36abc2ab0f324059f/classes.ods
-// The second text tells apart classes that share a name.
+// The third item, when set, tells apart classes that share a name.
 const CLASSES: &[(u8, &str, &str)] = &[
     (1, "Soldier", "male"),
     (2, "Soldier", "female"),
@@ -119,7 +119,7 @@ const CLASSES: &[(u8, &str, &str)] = &[
     (79, "Swordmaster", "story"),
     (80, "Venefic", ""),
     (81, "Venefica", ""),
-    (82, "???", ""),
+    (82, "Unknown", ""),
     (83, "Fallen Angel", ""),
     (84, "Sacred Demon", ""),
 ];
@@ -127,7 +127,9 @@ const ELEMENTS: [&str; 7] = ["None", "Wind", "Fire", "Earth", "Water", "Virtue",
 const ALIGNMENTS: [&str; 4] = ["None", "Lawful", "Neutral", "Chaotic"];
 
 // Sector links and checksum: https://github.com/jiangzhengwenjz/totkol/blob/49567c614e581e83030234da5274dd964e267349/asm/code_080008EC.s
-// Roster fields: the Character Hacking Guide v0.7 by Soren Kanzaki, checked against real saves and
+// Roster fields: the Character Hacking Guide v0.7 by Soren Kanzaki,
+// https://web.archive.org/web/20251120120158id_/https://gamefaqs.gamespot.com/gba/468482-tactics-ogre-the-knight-of-lodis/faqs/17186
+// Those fields are checked against real saves and
 // https://github.com/lucdubois/KnightOfLodisRecomp/blob/39db6a9ebd1dc0675d536692548e5212f015e400/src/kol_unit_data.cpp
 // Name codes also match https://github.com/drkninja64/tactics-kol-editor/blob/a36a3c340f160e352bfb80cb7785ac249c0e1045/src/app/constants/char-map.constants.ts
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
@@ -138,6 +140,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     )
 }
 
+// The game writes 137 for a space. The character table's small space (85) and full spaces (86, 87)
+// decode to distinct Unicode spaces, so each keeps its code.
 fn name_codec() -> text::TextCodec {
     let mut codec = with_glyphs(
         ascii_name_codec(
@@ -150,7 +154,9 @@ fn name_codec() -> text::TextCodec {
         &glyph_runs(&[
             (0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
             (26, "abcdefghijklmnopqrstuvwxyz"),
-            (52, "0123456789!?.,:&_%'()<>"),
+            (52, "0123456789!?.,:&_%'()<>+-*/="),
+            (85, "\u{2009}\u{2002}\u{2003}"),
+            (137, " "),
         ]),
     );
     codec.terminators = vec![NAME_END.into()];
@@ -169,10 +175,12 @@ fn game() -> GameDefinition {
         SAVE_SIZE,
     );
     game.description = concat!(
-        "Edits Goth and the characters in the three normal save slots of a 64 KiB USA (ATOE) save, ",
-        "and repairs each edited slot's CRC-32. Japanese saves are unconfirmed and not supported. ",
+        "Edits Goth and the characters in the three normal save slots of a 64 KiB USA save ",
+        "(product code ATOE), and repairs each edited slot's CRC-32. ",
+        "Japanese saves cannot be told apart from USA saves and are untested. ",
         "The suspend save is left out: a suspended battle keeps its own copy of its units, ",
-        "so edits do not reach it. Names take up to 8 letters, digits, or ! ? . , : & _ % ' ( ) < >. ",
+        "so edits do not reach it. ",
+        "Names take up to 8 letters, digits, spaces, or ! ? . , : & _ % ' ( ) < > + - * / =. ",
         "Class is shown but not editable; items, equipment, skills, medals, and emblems are not shown. ",
         "A SharkPort or GameShark SP wrapper is preserved."
     )
@@ -333,7 +341,7 @@ impl Character {
     fn field(self, id: &str, label: &str, offset: usize, storage: Storage) -> FieldDefinition {
         let (slot, number, record) = (self.slot + 1, self.number, self.record);
         let mut field = catalog_field(
-            &format!("slot_{slot}.character_{number}.{id}"),
+            &format!("slot_{slot}.character_{number:02}.{id}"),
             &format!("Slot {slot} character {number} {label}"),
             record + offset,
             storage,
@@ -396,8 +404,8 @@ impl Character {
         field
     }
 
-    /// Restores the bytes after the name's end, which the text writer fills, and copies no new
-    /// empty name into the save.
+    /// Restores the bytes after the name's end, which the text writer fills, and rejects an edit
+    /// that empties a name.
     fn name_tail_stores(self) -> impl Iterator<Item = rules::Store> {
         let start = self.record + NAME;
         (0..NAME_BYTES).map(move |index| {
@@ -481,16 +489,16 @@ mod tests {
     // Field ID, slot offset, width; typed from the sources, not from the module's constants.
     const OFFSETS: &[(&str, usize, usize)] = &[
         ("army.goth", 0x1184, 4),
-        ("character_1.experience", 0x83, 1),
-        ("character_1.hp", 0x70, 2),
-        ("character_1.maximum_hp", 0x72, 2),
-        ("character_1.mp", 0x74, 2),
-        ("character_1.maximum_mp", 0x76, 2),
-        ("character_1.strength", 0x78, 2),
-        ("character_1.intelligence", 0x7a, 2),
-        ("character_1.agility", 0x7c, 2),
-        ("character_1.element", 0x84, 1),
-        ("character_1.alignment", 0x85, 1),
+        ("character_01.experience", 0x83, 1),
+        ("character_01.hp", 0x70, 2),
+        ("character_01.maximum_hp", 0x72, 2),
+        ("character_01.mp", 0x74, 2),
+        ("character_01.maximum_mp", 0x76, 2),
+        ("character_01.strength", 0x78, 2),
+        ("character_01.intelligence", 0x7a, 2),
+        ("character_01.agility", 0x7c, 2),
+        ("character_01.element", 0x84, 1),
+        ("character_01.alignment", 0x85, 1),
         ("character_32.experience", 0xd1b, 1),
         ("character_32.level", 0xd1a, 1),
         ("character_32.hp", 0xd08, 2),
@@ -567,6 +575,7 @@ mod tests {
                     );
                 }
             }
+            save[at + 0x24] = 9;
             for (index, byte) in 4321u32.to_le_bytes().into_iter().enumerate() {
                 save[second * 0x1000 + 0x184 + index] = byte;
             }
@@ -642,17 +651,65 @@ mod tests {
     }
 
     #[test]
-    fn current_values_are_written_back_without_changing_a_byte() {
-        let save = template();
-        let fields = document(&save).fields;
+    fn writing_current_values_back_changes_only_the_edited_field() {
+        let mut save = template();
+        save[0x3000 + 0x60..][..6].copy_from_slice(&[0, 137, 85, 86, 87, 0xff]);
+        seal(&mut save, 3, 1);
+        assert_eq!(
+            value(&save, "slot_1.character_01.name"),
+            Some(text("A \u{2009}\u{2002}\u{2003}"))
+        );
         assert_eq!(value(&save, "slot_1.army.goth"), Some(number(4321)));
+        let fields = document(&save).fields;
         let edits: Vec<_> = fields
             .iter()
             .filter(|field| field.editable)
-            .map(|field| (field.id.as_str(), field.value.clone()))
+            .map(|field| match field.id.as_str() {
+                id @ "slot_1.army.goth" => (id, number(7)),
+                id => (id, field.value.clone()),
+            })
             .collect();
         assert_eq!(edits.len(), 2 * (1 + 2 * 12));
-        assert_eq!(run(&save, &edits).unwrap(), save);
+        let mut expected = save.clone();
+        expected[physical(3, 1, 0x1184)..][..4].copy_from_slice(&7u32.to_le_bytes());
+        seal(&mut expected, 3, 1);
+        assert_eq!(run(&save, &edits).unwrap(), expected);
+    }
+
+    #[test]
+    fn every_slot_updates_its_header_copies() {
+        let mut save = template();
+        let second_slot_1 = save[0x1000..0x2000].to_vec();
+        let header_slot_1 = save[0x3000..0x4000].to_vec();
+        save[0x7000..0x8000].copy_from_slice(&second_slot_1);
+        save[0xc000..0xd000].copy_from_slice(&header_slot_1);
+        save[0xc011] = 2;
+        save[0xc012] = 7;
+        seal(&mut save, 12, 7);
+        for (slot, header) in [(1, 3), (2, 9), (3, 12)] {
+            let at = header * 0x1000;
+            let name = format!("slot_{slot}.character_01.name");
+            let out = run(&save, &[(&name, text("Bo"))]).unwrap();
+            assert_eq!(out[at + 0x14..at + 0x18], [1, 40, 0xff, 0xff], "{name}");
+            let level = format!("slot_{slot}.character_01.level");
+            let out = run(&save, &[(&level, number(42))]).unwrap();
+            assert_eq!(out[at + 0x24], 42, "{level}");
+        }
+    }
+
+    #[test]
+    fn a_name_with_a_space_can_be_edited() {
+        let mut save = template();
+        // "Master J" as a real save stores it.
+        save[0x3000 + 0x60..][..9].copy_from_slice(&[12, 26, 44, 45, 30, 43, 137, 9, 0xff]);
+        seal(&mut save, 3, 1);
+        let id = "slot_1.character_01.name";
+        assert_eq!(value(&save, id), Some(text("Master J")));
+        let out = run(&save, &[(id, text("Master K"))]).unwrap();
+        assert_eq!(
+            out[0x3000 + 0x60..][..9],
+            [12, 26, 44, 45, 30, 43, 137, 10, 0xff]
+        );
     }
 
     #[test]
@@ -660,13 +717,13 @@ mod tests {
         let save = template();
         for (name, minimum, maximum) in [
             ("army.goth", 0, 99_999_999),
-            ("character_1.level", 1, 50),
-            ("character_1.experience", 0, 99),
-            ("character_1.maximum_hp", 1, 999),
-            ("character_1.maximum_mp", 0, 999),
-            ("character_1.strength", 0, 999),
-            ("character_1.intelligence", 0, 999),
-            ("character_1.agility", 0, 999),
+            ("character_01.level", 1, 50),
+            ("character_01.experience", 0, 99),
+            ("character_01.maximum_hp", 1, 999),
+            ("character_01.maximum_mp", 0, 999),
+            ("character_01.strength", 0, 999),
+            ("character_01.intelligence", 0, 999),
+            ("character_01.agility", 0, 999),
             ("character_32.hp", 0, 999),
             ("character_32.mp", 0, 999),
         ] {
@@ -675,11 +732,11 @@ mod tests {
             let edits = |amount: u32| match name.rsplit('.').next().unwrap() {
                 "maximum_hp" => vec![
                     (id.clone(), number(amount)),
-                    ("slot_1.character_1.hp".into(), number(0)),
+                    ("slot_1.character_01.hp".into(), number(0)),
                 ],
                 "maximum_mp" => vec![
                     (id.clone(), number(amount)),
-                    ("slot_1.character_1.mp".into(), number(0)),
+                    ("slot_1.character_01.mp".into(), number(0)),
                 ],
                 "hp" => vec![
                     (id.clone(), number(amount)),
@@ -726,7 +783,7 @@ mod tests {
             ),
             ("alignment", &["None", "Lawful", "Neutral", "Chaotic"][..]),
         ] {
-            let id = format!("slot_1.character_1.{name}");
+            let id = format!("slot_1.character_01.{name}");
             let offset = if name == "element" { 0x84 } else { 0x85 };
             for (stored, entry) in names.iter().enumerate() {
                 let out = run(&save, &[(&id, choice(entry))]).unwrap();
@@ -746,19 +803,19 @@ mod tests {
         word(&mut save, (3, 1), 0x70, 600);
         seal(&mut save, 3, 1);
         // Neither the high level nor the HP above its maximum blocks another edit.
-        let out = run(&save, &[("slot_1.character_1.strength", number(1))]).unwrap();
-        assert_eq!(value(&out, "slot_1.character_1.level"), Some(number(99)));
-        assert_eq!(value(&out, "slot_1.character_1.hp"), Some(number(600)));
-        let out = run(&save, &[("slot_1.character_1.level", number(50))]).unwrap();
-        assert_eq!(value(&out, "slot_1.character_1.level"), Some(number(50)));
+        let out = run(&save, &[("slot_1.character_01.strength", number(1))]).unwrap();
+        assert_eq!(value(&out, "slot_1.character_01.level"), Some(number(99)));
+        assert_eq!(value(&out, "slot_1.character_01.hp"), Some(number(600)));
+        let out = run(&save, &[("slot_1.character_01.level", number(50))]).unwrap();
+        assert_eq!(value(&out, "slot_1.character_01.level"), Some(number(50)));
     }
 
     #[test]
     fn new_current_values_stay_at_or_below_the_maximum() {
         let save = template();
         for (current, maximum) in [("hp", "maximum_hp"), ("mp", "maximum_mp")] {
-            let current = format!("slot_2.character_1.{current}");
-            let maximum = format!("slot_2.character_1.{maximum}");
+            let current = format!("slot_2.character_01.{current}");
+            let maximum = format!("slot_2.character_01.{maximum}");
             for edits in [
                 vec![(current.as_str(), number(501))],
                 vec![(maximum.as_str(), number(499))],
@@ -790,15 +847,17 @@ mod tests {
             ("()<>AB", &[71, 72, 73, 74, 0, 1]),
             ("ABCDEFG", &[0, 1, 2, 3, 4, 5, 6]),
             ("ABCDEFGH", &[0, 1, 2, 3, 4, 5, 6, 7]),
+            ("+-*/=", &[75, 76, 77, 78, 79]),
+            ("A B", &[0, 137, 1]),
         ] {
-            let out = run(&save, &[("slot_1.character_1.name", text(entry))]).unwrap();
+            let out = run(&save, &[("slot_1.character_01.name", text(entry))]).unwrap();
             let mut expected = save[name..name + 16].to_vec();
             expected[..codes.len()].copy_from_slice(codes);
             expected[codes.len()] = 0xff;
             assert_eq!(&out[name..name + 16], expected, "{entry}");
             assert_eq!(&out[0x3014..0x3024], expected, "{entry}");
             assert_eq!(
-                value(&out, "slot_1.character_1.name"),
+                value(&out, "slot_1.character_01.name"),
                 Some(text(entry)),
                 "{entry}"
             );
@@ -815,9 +874,9 @@ mod tests {
         for (entry, code) in [
             ("ABCDEFGHI", "save_name_length"),
             ("", "save_name_empty"),
-            ("a b", "save_name_charset"),
+            ("a$b", "save_name_charset"),
         ] {
-            let result = run(&save, &[("slot_1.character_1.name", text(entry))]);
+            let result = run(&save, &[("slot_1.character_01.name", text(entry))]);
             assert_eq!(test_error_code(result), code, "{entry:?}");
         }
         let last = 0x3000 + 0x30 + 31 * 0x68 + 0x30;
@@ -829,20 +888,20 @@ mod tests {
     #[test]
     fn an_unknown_name_byte_shows_as_a_replacement_and_cannot_be_typed() {
         let mut save = template();
-        save[0x3000 + 0x60 + 1] = 137;
+        save[0x3000 + 0x60 + 1] = 200;
         seal(&mut save, 3, 1);
         let shown = "A\u{fffd}c";
-        assert_eq!(value(&save, "slot_1.character_1.name"), Some(text(shown)));
-        let result = run(&save, &[("slot_1.character_1.name", text("A\u{fffd}d"))]);
+        assert_eq!(value(&save, "slot_1.character_01.name"), Some(text(shown)));
+        let result = run(&save, &[("slot_1.character_01.name", text("A\u{fffd}d"))]);
         assert_eq!(test_error_code(result), "save_name_charset");
         let out = run(&save, &[("slot_1.army.goth", number(1))]).unwrap();
-        assert_eq!(out[0x3000 + 0x61], 137);
+        assert_eq!(out[0x3000 + 0x61], 200);
     }
 
     #[test]
     fn only_the_hero_level_is_copied_to_the_header() {
         let save = template();
-        let out = run(&save, &[("slot_1.character_1.level", number(42))]).unwrap();
+        let out = run(&save, &[("slot_1.character_01.level", number(42))]).unwrap();
         assert_eq!(
             changed_offsets(&save, &out)
                 .into_iter()
@@ -873,14 +932,14 @@ mod tests {
             save[physical(3, 1, 0x80)] = alternate;
             seal(&mut save, 3, 1);
             assert_eq!(
-                value(&save, "slot_1.character_1.class"),
+                value(&save, "slot_1.character_01.class"),
                 shown.map(choice),
                 "{class} {alternate}"
             );
         }
         let result = run(
             &template(),
-            &[("slot_1.character_1.class", choice("Ninja (male)"))],
+            &[("slot_1.character_01.class", choice("Ninja (male)"))],
         );
         assert_eq!(test_error_code(result), "save_field_read_only");
     }
@@ -890,9 +949,9 @@ mod tests {
         let save = template();
         let fields = document(&save).fields;
         assert!(fields.iter().all(|field| {
-            !field.id.starts_with("slot_3.") && !field.id.contains(".character_2.")
+            !field.id.starts_with("slot_3.") && !field.id.contains(".character_02.")
         }));
-        for id in ["slot_3.army.goth", "slot_1.character_2.level"] {
+        for id in ["slot_3.army.goth", "slot_1.character_02.level"] {
             let result = run(&save, &[(id, number(1))]);
             assert_eq!(test_error_code(result), "save_field_unknown", "{id}");
         }
@@ -956,6 +1015,8 @@ mod tests {
         let mut suspend = template();
         suspend[0x3011] = 3;
         suspend[0x9011] = 3;
+        seal(&mut suspend, 3, 1);
+        seal(&mut suspend, 9, 14);
         for bytes in [
             short,
             long,
