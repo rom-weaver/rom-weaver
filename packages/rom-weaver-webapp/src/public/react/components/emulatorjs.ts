@@ -12,6 +12,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "Nintendo Famicom Disk System": "nes",
   "Nintendo Game Boy": "gb",
   "Nintendo Game Boy Advance": "gba",
+  "Nintendo GameCube": "dolphin",
   "Nintendo Super Nintendo Entertainment System": "snes",
   "Sega Master System": "segaMS",
   "Sega Mega Drive _ Genesis": "segaMD",
@@ -22,6 +23,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
 
 const EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".a78": "atari7800",
+  ".dol": "dolphin",
   ".fds": "nes",
   ".gb": "gb",
   ".gba": "gba",
@@ -69,6 +71,20 @@ const getEmulatorJsAspectRatio = (core?: string): string =>
 const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD"]);
 
 const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has(core);
+
+const WII_PLATFORM = "Nintendo Wii";
+
+/** The dolphin core plays GameCube only. A Wii disc has a platform but no core. */
+const isWiiPlatform = (platform?: string): boolean => platform?.trim() === WII_PLATFORM;
+
+/**
+ * Discs the dolphin core reads as they are: raw ISO and GCM images and the RVZ,
+ * WIA, GCZ and CISO containers. They MUST reach it without extraction or a full
+ * checksum pass: an expanded GameCube disc is 1.4 GB, and hashing it blocks boot.
+ */
+const DOLPHIN_DIRECT_DISC_PATTERN = /\.(?:iso|gcm|rvz|wia|gcz|ciso)$/i;
+
+const isDolphinDirectDiscName = (fileName: string): boolean => DOLPHIN_DIRECT_DISC_PATTERN.test(fileName.trim());
 
 const getEmulatorJsCore = (platform?: string, fileName?: string): string | undefined => {
   const normalizedPlatform = platform?.trim();
@@ -158,6 +174,11 @@ const CORE_BIOS_PATHS: Readonly<Record<string, string>> = {
   segaSaturn: "emulatorjs/bios/saturn_bios.bin",
 };
 
+// Dolphin needs its system folder (fonts, game settings, shaders). EmulatorJS
+// downloads the zip with a plain GET and writes it to its virtual filesystem.
+// So no cache-busting query applies.
+const DOLPHIN_SYSTEM_ZIP_PATH = "emulatorjs/data/dolphin/dolphin-sys.zip";
+
 const FDS_BIOS_PATH = "emulatorjs/bios/disksys.rom";
 
 /**
@@ -170,15 +191,22 @@ const emulatorBiosUrl = (core: string, isFds: boolean): string | undefined => {
   return path ? emulatorAssetUrl(path) : undefined;
 };
 
+/** The zip a core unpacks into its system folder, if it has one. */
+const emulatorSystemZipUrl = (core: string): string | undefined =>
+  core === "dolphin" ? emulatorAssetUrl(DOLPHIN_SYSTEM_ZIP_PATH) : undefined;
+
 export {
   coreReadsChd,
   emulatorAssetUrl,
   emulatorBiosUrl,
+  emulatorSystemZipUrl,
   fdsStartOf,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
   hasFdsDiskSignature,
   hasWebgl2,
+  isDolphinDirectDiscName,
   isFdsGame,
+  isWiiPlatform,
 };

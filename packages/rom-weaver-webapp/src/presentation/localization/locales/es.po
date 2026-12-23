@@ -456,7 +456,7 @@ msgstr "Un nombre de juego no puede terminar en punto."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody3"
-msgstr "Que un juego arranque no demuestra que sea la ROM exacta que necesita un parche; usa Suma o Identificar para eso. Los juegos de GameCube, Wii, Nintendo 3DS, Dreamcast y PlayStation 2 necesitan un emulador para esa plataforma."
+msgstr "Que un juego arranque no demuestra que sea la ROM exacta que necesita un parche; usa Suma o Identificar para eso. Los juegos de Wii, Nintendo 3DS, Dreamcast y PlayStation 2 necesitan un emulador para esa plataforma."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -456,7 +456,7 @@ msgstr "Ein Spielname darf nicht mit einem Punkt enden."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody3"
-msgstr "Dass ein Spiel startet, beweist nicht, dass es genau die ROM ist, die ein Patch braucht; nutze dafür Prüfsumme oder Identifizieren. Spiele für GameCube, Wii, Nintendo 3DS, Dreamcast und PlayStation 2 brauchen einen Emulator für diese Plattform."
+msgstr "Dass ein Spiel startet, beweist nicht, dass es genau die ROM ist, die ein Patch braucht; nutze dafür Prüfsumme oder Identifizieren. Spiele für Wii, Nintendo 3DS, Dreamcast und PlayStation 2 brauchen einen Emulator für diese Plattform."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
