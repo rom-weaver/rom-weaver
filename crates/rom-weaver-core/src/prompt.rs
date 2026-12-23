@@ -74,10 +74,6 @@ pub fn parse_selection_list_input(input: &str, candidate_count: usize) -> Parsed
     {
         return ParsedSelectionListInput::Cancelled;
     }
-    if trimmed.is_empty() || candidate_count == 0 {
-        return ParsedSelectionListInput::Invalid;
-    }
-
     let mut selected = BTreeSet::new();
     for token in trimmed.split(',') {
         let token = token.trim();

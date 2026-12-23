@@ -202,9 +202,7 @@ describe("DocsPage", () => {
         DOC_ROUTES.map(async (route) => [route.slug, (await DOC_PAGE_LOADERS[route.slug]()).html] as const),
       ),
     );
-    // Parse each target page once: the CLI reference alone is linked from dozens of
-    // places, and re-parsing it into a fresh DOM per link exhausts the worker's heap.
-    const idsOf = new Map<string, readonly string[]>();
+    const idsOf = new Map<string, string[]>();
     const idsFor = (slug: string) => {
       let ids = idsOf.get(slug);
       if (!ids) {

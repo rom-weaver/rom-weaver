@@ -388,9 +388,7 @@ fn prepare_dldi_patch(
     let header_len = usize::try_from(available_len.min(DO_CODE as u64))
         .map_err(|_| RomWeaverError::Validation("DLDI header length exceeded usize".into()))?;
     let mut header_bytes = vec![0u8; header_len];
-    if header_len > 0 {
-        input_reader.read_exact_at(patch_offset_u64, &mut header_bytes)?;
-    }
+    input_reader.read_exact_at(patch_offset_u64, &mut header_bytes)?;
     let existing_header = parse_dldi_bytes_for_apply(&header_bytes, "input DLDI section")?;
     if existing_header.driver_size_bytes > available_len_usize {
         return Err(RomWeaverError::Validation(format!(
@@ -448,9 +446,7 @@ fn prepare_dldi_patch(
         })?;
     slot.resize(patch_header.driver_size_bytes, 0);
     let existing_slot_len = available_len_usize.min(patch_header.driver_size_bytes);
-    if existing_slot_len > 0 {
-        input_reader.read_exact_at(patch_offset_u64, &mut slot[..existing_slot_len])?;
-    }
+    input_reader.read_exact_at(patch_offset_u64, &mut slot[..existing_slot_len])?;
 
     // A stub without a text_start locates itself from its own startup pointer, which only the
     // stub bytes read above still hold.
@@ -559,9 +555,7 @@ fn parse_dldi_header_from_path(path: &Path, label: &str) -> Result<DldiHeader> {
         DEFAULT_BLOCK_CACHE_MAX_BLOCKS,
     )?;
     let mut header = vec![0u8; read_len];
-    if read_len > 0 {
-        reader.read_exact_at(0, &mut header)?;
-    }
+    reader.read_exact_at(0, &mut header)?;
     parse_dldi_bytes_with_options(&header, label, true)
 }
 

@@ -105,7 +105,7 @@ pub(super) const TARGET_CHUNKS_PER_WORKER: u64 = 8;
 #[cfg(not(target_family = "wasm"))]
 pub(super) const FANOUT_PARALLEL_THRESHOLD: u64 = 8 * 1024 * 1024;
 #[cfg(target_family = "wasm")]
-pub(super) const FANOUT_PARALLEL_THRESHOLD: u64 = 24 * 1024 * 1024;
+pub(super) const FANOUT_PARALLEL_THRESHOLD: u64 = 25_165_824; // 24 MiB
 /// Smallest input that streaming hashing starts threads for. Native threads are cheap, so they
 /// pay off from about 1 MiB. On threaded WASM each thread instantiates the module in a pool
 /// worker, and every command also arms its pool slots up front. With the same 16-thread budget in
@@ -114,7 +114,7 @@ pub(super) const FANOUT_PARALLEL_THRESHOLD: u64 = 24 * 1024 * 1024;
 #[cfg(not(target_family = "wasm"))]
 pub(super) const STREAMING_PARALLEL_THRESHOLD: u64 = 1024 * 1024;
 #[cfg(target_family = "wasm")]
-pub(super) const STREAMING_PARALLEL_THRESHOLD: u64 = 3 * 1024 * 1024;
+pub(super) const STREAMING_PARALLEL_THRESHOLD: u64 = 3_145_728; // 3 MiB
 
 /// Whether streaming `total_len` bytes through hashers is worth starting threads for.
 ///
@@ -189,6 +189,18 @@ pub(super) const PARALLEL_SINGLE_ALGORITHM_TABLE: &[ParallelSingleAlgorithm] = &
         max_threads: BLAKE3_PARALLEL_MAX_THREADS,
     },
 ];
+
+// A range at or above `threshold` always yields two or more worker threads, so the planner
+// never selects a parallel mode for a single thread.
+const _: () = {
+    let mut index = 0;
+    while index < PARALLEL_SINGLE_ALGORITHM_TABLE.len() {
+        let entry = &PARALLEL_SINGLE_ALGORITHM_TABLE[index];
+        assert!(entry.threshold >= 2 * entry.min_bytes_per_thread);
+        assert!(entry.max_threads >= 2);
+        index += 1;
+    }
+};
 pub(super) const ADLER32_MODULO: u64 = 65_521;
 pub(super) const CRC16_GF2_DIM: usize = 16;
 pub(super) const CRC16_ARC_REFLECTED_POLY: u16 = 0xA001;
@@ -257,7 +269,6 @@ impl StreamingChecksum {
             let execution =
                 context.plan_threads(ThreadCapability::parallel(Some(algorithms.len())));
             if execution.used_parallelism
-                && execution.effective_threads > 1
                 && let Some(checksum) =
                     Self::try_from_algorithms_async(algorithms.clone(), execution.effective_threads)
             {

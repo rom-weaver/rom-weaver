@@ -20,6 +20,7 @@ const ciJobs = workflow("ci.yml").jobs;
 const ci = ciJobs["cli-platforms"];
 const attest = ciJobs["cli-release-attest"];
 const build = workflow("npm-build.yml");
+const reuseAction = load(readFileSync(new URL("../../.github/actions/reuse-ci-binary/action.yml", import.meta.url), "utf8"));
 const REPOSITORY = "rom-weaver/rom-weaver";
 const TREE = "a".repeat(40);
 const SOURCE = "b".repeat(40);
@@ -152,12 +153,10 @@ test("the attest job signs exactly the uploads every leg reported, or nothing", 
 });
 
 test("the release builds from source unless the CI binary is pinned to the release pull request and its tree", () => {
-  const steps = build.jobs["platform-build"].steps;
-  const names = steps.map((step) => step.name ?? step.uses);
+  const steps = reuseAction.runs.steps;
   const download = steps.find((step) => step.id === "ci-binary");
-  assert.equal(download.with.name, artifactName("${{ matrix.package }}"));
+  assert.equal(download.with.name, artifactName("${{ inputs.package }}"));
   assert.equal(download["continue-on-error"], true);
-  assert.equal(download.if, "matrix.ci_run_id != ''");
   const reuse = steps.find((step) => step.id === "reuse");
   assert.equal(reuse.env.ARTIFACT_PR, "${{ inputs.artifact-pr }}");
   const order = [
@@ -168,9 +167,20 @@ test("the release builds from source unless the CI binary is pinned to the relea
   for (let index = 1; index < order.length; index += 1)
     assert.ok(reuse.run.indexOf(order[index - 1]) < reuse.run.indexOf(order[index]), `${order[index - 1]} before ${order[index]}`);
   assert.ok(!reuse.run.includes("cli-release-binary.mjs install"), "only the binary comes from the artifact");
-  const compile = steps.find((step) => step.uses === "./.github/actions/build-cli-platform");
+  assert.equal(reuseAction.outputs.reused.value, "${{ steps.reuse.outputs.reused }}");
+  // Both jobs reuse a CI binary only through this action, and only when the plan found a run.
+  for (const name of ["platform-build", "platform-reuse-darwin"]) {
+    const jobSteps = build.jobs[name].steps;
+    const use = jobSteps.find((step) => step.uses === "./.github/actions/reuse-ci-binary");
+    assert.equal(use.if, "matrix.ci_run_id != ''", name);
+    assert.equal(use.with["artifact-pr"], "${{ inputs.artifact-pr }}", name);
+    assert.equal(use.with["ci-run-id"], "${{ matrix.ci_run_id }}", name);
+  }
+  const jobSteps = build.jobs["platform-build"].steps;
+  const reuseIndex = jobSteps.findIndex((step) => step.uses === "./.github/actions/reuse-ci-binary");
+  const compile = jobSteps.find((step) => step.uses === "./.github/actions/build-cli-platform");
   assert.equal(compile.if, "steps.reuse.outputs.reused != 'true'");
-  assert.ok(names.indexOf(reuse.name) < names.indexOf(compile.name ?? compile.uses));
+  assert.ok(reuseIndex !== -1 && reuseIndex < jobSteps.indexOf(compile), "reuse runs before the compile");
   assert.deepEqual(build.jobs["platform-build"].permissions, { contents: "read", actions: "read", attestations: "read" });
 });
 
@@ -234,7 +244,7 @@ function runReuseStep({ attestExit = 0, tree = TREE, apiTree = TREE, pr = "1661"
     chmodSync(join(bin, "gh"), 0o755);
     chmodSync(join(bin, "git"), 0o755);
 
-    const script = build.jobs["platform-build"].steps.find((step) => step.id === "reuse").run;
+    const script = reuseAction.runs.steps.find((step) => step.id === "reuse").run;
     const output = join(root, "output");
     const summary = join(root, "summary");
     writeFileSync(output, "");

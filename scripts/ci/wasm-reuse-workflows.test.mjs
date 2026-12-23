@@ -112,9 +112,10 @@ test("release.yml never downloads wasm-prod directly; every reuse goes through t
   const runtimeDownload = step(runtimeJob, "Download emulator runtime");
   const inputs = Object.fromEntries(Object.entries(runtimeDownload.with).map(([name, value]) => [name.toLowerCase(), value]));
   assert.match(runtimeDownload.uses, /^actions\/download-artifact@/u);
-  assert.equal(inputs.pattern, "emulator-runtime-*");
+  assert.equal(inputs.pattern, undefined);
   assert.equal(inputs.name, undefined);
-  assert.equal(inputs["artifact-ids"], undefined);
+  assert.equal(inputs["artifact-ids"], "${{ steps.runtimes.outputs.ids }}");
+  assert.equal(runtimeJob.steps.find(({ id }) => id === "runtimes").uses, "./.github/actions/select-emulator-runtimes");
   assert.equal(runtimeDownload.run, undefined);
   // The emulator runtimes the release reuses download by the ids their verify step accepted.
   const reuseJob = jobs["emulator-runtime-reuse"];
@@ -311,7 +312,7 @@ test("a release tag installs the module only through the verifier, against the t
   assert.equal(fetch.id, "tag-wasm");
   // A failed lookup or verification costs a source build, never the tag's deploys.
   for (const entry of [lookup, resolve, fetch]) assert.equal(entry["continue-on-error"], true, entry.name);
-  assert.equal(step(job, "Set up cached WASM environment").if, "steps.wasm-cache.outputs.cache-hit == 'true' || steps.tag-wasm.outputs.verified == 'true'");
+  assert.equal(step(job, "Set up cached WASM environment").if, "steps.wasm-cache.outputs.cache-hit == 'true' || steps.tag-wasm.outputs.verified == 'true' || steps.main-wasm.outputs.verified == 'true'");
   for (const name of ["Set up WASM build environment", "Restore WASM target artifacts", "Build production WASM"])
     assert.ok(String(step(job, name).if).includes("steps.tag-wasm.outputs.verified != 'true'"), name);
   assert.equal(step(job, "Save verified WASM module").if.startsWith("steps.wasm-build.outcome == 'success'"), true, "a downloaded module is not cached");
@@ -319,6 +320,21 @@ test("a release tag installs the module only through the verifier, against the t
   assert.equal(job.permissions.attestations, "read");
   assert.equal(job.permissions["pull-requests"], "read");
   for (const { run = "", uses = "" } of job.steps) assert.doesNotMatch(`${run} ${uses}`, /--name wasm-prod|download-artifact/u);
+});
+
+test("the release pull request compiles the module only when main's signed one does not verify", () => {
+  const job = ci.jobs.wasm;
+  const reuse = step(job, "Reuse the WASM module main signed");
+  assert.equal(reuse.id, "main-wasm");
+  assert.equal(reuse.if, "env.RELEASE_PR_WASM == 'true'", "every other run may restore the cache instead");
+  assert.equal(reuse.run, "node scripts/ci/reuse-main-wasm.mjs");
+  assert.equal(reuse["continue-on-error"], true, "a failed reuse costs a compile, never the run");
+  for (const name of ["Set up WASM build environment", "Build production WASM"])
+    assert.ok(String(step(job, name).if).split(" && ").includes("steps.main-wasm.outputs.verified != 'true'"), name);
+  const names = job.steps.map((entry) => entry.name);
+  assert.ok(names.indexOf(reuse.name) < names.indexOf("Set up cached WASM environment"));
+  // The attribution files come from this checkout, not from main's artifact.
+  assert.equal(step(job, "Generate webapp attribution").if, undefined);
 });
 
 test("the WASM target cache restores an older generation of the same Rust version", () => {

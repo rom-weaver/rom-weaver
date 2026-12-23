@@ -59,7 +59,7 @@ pub(super) fn encode_base128(mut value: u64, mut push: impl FnMut(u8)) {
         push(if is_last {
             groups[index]
         } else {
-            groups[index] | 0x80
+            groups[index] + 0x80
         });
     }
 }

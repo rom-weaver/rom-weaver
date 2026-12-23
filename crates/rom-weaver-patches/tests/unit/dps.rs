@@ -553,57 +553,59 @@ fn create_is_deterministic_across_thread_budgets() {
 
 #[test]
 fn apply_runtime_threads_match_capabilities_for_multi_record_patch() {
-    let temp = TestDir::new();
-    let source_path = temp.child("source.bin");
-    let target_path = temp.child("target.bin");
-    let patch_path = temp.child("update.dps");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("source.bin");
+        let target_path = temp.child("target.bin");
+        let patch_path = temp.child("update.dps");
+        let output_path = temp.child("output.bin");
 
-    let len = super::CREATE_THREAD_SCAN_CHUNK_BYTES + 96 * 1024;
-    let mut source = vec![0u8; len];
-    for (index, byte) in source.iter_mut().enumerate() {
-        *byte = ((index * 13 + (index >> 2)) & 0xff) as u8;
-    }
-    let mut target = source.clone();
-    for index in (0..target.len()).step_by(3071) {
-        target[index] ^= 0x33;
-    }
+        let len = super::CREATE_THREAD_SCAN_CHUNK_BYTES + 96 * 1024;
+        let mut source = vec![0u8; len];
+        for (index, byte) in source.iter_mut().enumerate() {
+            *byte = ((index * 13 + (index >> 2)) & 0xff) as u8;
+        }
+        let mut target = source.clone();
+        for index in (0..target.len()).step_by(3071) {
+            target[index] ^= 0x33;
+        }
 
-    fs::write(&source_path, &source).expect("source fixture");
-    fs::write(&target_path, &target).expect("target fixture");
+        fs::write(&source_path, &source).expect("source fixture");
+        fs::write(&target_path, &target).expect("target fixture");
 
-    let handler = DpsPatchHandler::new(&DPS);
-    let capabilities = handler.capabilities();
-    assert!(capabilities.threaded_output);
+        let handler = DpsPatchHandler::new(&DPS);
+        let capabilities = handler.capabilities();
+        assert!(capabilities.threaded_output);
 
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: source_path.clone(),
-                modified: target_path.clone(),
-                output: patch_path.clone(),
-                format: "dps".into(),
-            },
-            &test_context_with_threads(&temp, 8),
-        )
-        .expect("create");
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: source_path.clone(),
+                    modified: target_path.clone(),
+                    output: patch_path.clone(),
+                    format: "dps".into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("create");
 
-    let apply_report = handler
-        .apply(
-            &PatchApplyRequest {
-                input: source_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 8),
-        )
-        .expect("apply");
+        let apply_report = handler
+            .apply(
+                &PatchApplyRequest {
+                    input: source_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("apply");
 
-    let execution = apply_report.thread_execution.expect("thread execution");
-    assert_eq!(execution.requested_threads, 8);
-    assert_eq!(execution.effective_threads, 8);
-    assert!(execution.used_parallelism);
-    assert_eq!(fs::read(output_path).expect("output"), target);
+        let execution = apply_report.thread_execution.expect("thread execution");
+        assert_eq!(execution.requested_threads, 8);
+        assert_eq!(execution.effective_threads, 8);
+        assert!(execution.used_parallelism);
+        assert_eq!(fs::read(output_path).expect("output"), target);
+    });
 }
 
 #[test]
@@ -835,39 +837,41 @@ fn collect_dps_chunk_records_treats_bytes_past_source_as_embedded() {
 
 #[test]
 fn apply_dps_records_in_place_supports_shrinking_output() {
-    let temp = TestDir::new();
-    let source_path = temp.child("in-place-source.bin");
-    let output_path = temp.child("in-place-output.bin");
-    fs::write(&source_path, b"abcdefgh").expect("source");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let source_path = temp.child("in-place-source.bin");
+        let output_path = temp.child("in-place-output.bin");
+        fs::write(&source_path, b"abcdefgh").expect("source");
 
-    let records = vec![
-        ParsedDpsRecord::CopyFromSource {
-            output_offset: 0,
-            source_offset: 0,
-            length: 2,
-        },
-        ParsedDpsRecord::EmbeddedData {
-            output_offset: 2,
-            data: b"XY".to_vec(),
-        },
-    ];
+        let records = vec![
+            ParsedDpsRecord::CopyFromSource {
+                output_offset: 0,
+                source_offset: 0,
+                length: 2,
+            },
+            ParsedDpsRecord::EmbeddedData {
+                output_offset: 2,
+                data: b"XY".to_vec(),
+            },
+        ];
 
-    let mut source = File::open(&source_path).expect("open source");
-    let mut output = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(&output_path)
-        .expect("open output");
-    output.set_len(4).expect("size output");
+        let mut source = File::open(&source_path).expect("open source");
+        let mut output = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&output_path)
+            .expect("open output");
+        output.set_len(4).expect("size output");
 
-    super::apply_dps_records_in_place(&records, 8, 4, &mut source, &mut output)
-        .expect("apply in place");
-    output.flush().expect("flush");
-    drop(output);
+        super::apply_dps_records_in_place(&records, 8, 4, &mut source, &mut output)
+            .expect("apply in place");
+        output.flush().expect("flush");
+        drop(output);
 
-    assert_eq!(fs::read(&output_path).expect("output"), b"abXY");
+        assert_eq!(fs::read(&output_path).expect("output"), b"abXY");
+    });
 }
 
 /// A DPS header (198 bytes) with no records. Record-shaped suffixes are
@@ -1282,17 +1286,35 @@ fn parallel_record_collection_returns_nothing_for_an_empty_target() {
     assert!(records.is_empty());
 }
 
+/// A source that passes `fs::metadata` with a non-zero length but fails every read, so a create
+/// that gets past its size guard stops at once instead of scanning a multi-GiB sparse target.
+#[cfg(unix)]
+fn unreadable_source(temp: &TestDir) -> std::path::PathBuf {
+    let source_dir = temp.child("unreadable-source");
+    fs::create_dir(&source_dir).expect("source dir");
+    fs::write(source_dir.join("entry"), b"x").expect("entry");
+    assert!(fs::metadata(&source_dir).expect("metadata").len() > 0);
+    source_dir
+}
+
+fn sparse_target(temp: &TestDir, len: u64) -> std::path::PathBuf {
+    let target_path = temp.child("target.bin");
+    File::create(&target_path)
+        .expect("create")
+        .set_len(len)
+        .expect("set len");
+    target_path
+}
+
+const OVERSIZED_TARGET_MESSAGE: &str = "DPS create does not support oversized targets";
+
 #[test]
 fn parallel_create_rejects_an_oversized_target_declaration() {
     let temp = TestDir::new();
     let source_path = temp.child("source.bin");
-    let target_path = temp.child("target.bin");
-    fs::write(&source_path, b"ABCD").expect("fixture");
+    fs::write(&source_path, b"test").expect("source");
     // Sparse file just past u32::MAX: only its length matters to the guard.
-    File::create(&target_path)
-        .expect("create")
-        .set_len(u64::from(u32::MAX) + 1)
-        .expect("set len");
+    let target_path = sparse_target(&temp, u64::from(u32::MAX) + 1);
 
     let context = test_context_with_threads(&temp, 2);
     let (_, pool) = context
@@ -1301,9 +1323,7 @@ fn parallel_create_rejects_an_oversized_target_declaration() {
     let error = super::create_dps_records_parallel(&source_path, &target_path, &pool)
         .expect_err("oversized target");
     assert!(
-        error
-            .to_string()
-            .contains("DPS create does not support oversized targets"),
+        error.to_string().contains(OVERSIZED_TARGET_MESSAGE),
         "{error}"
     );
 }
@@ -1312,18 +1332,38 @@ fn parallel_create_rejects_an_oversized_target_declaration() {
 fn streaming_create_rejects_an_oversized_target_declaration() {
     let temp = TestDir::new();
     let source_path = temp.child("source.bin");
-    let target_path = temp.child("target.bin");
-    fs::write(&source_path, b"ABCD").expect("fixture");
-    File::create(&target_path)
-        .expect("create")
-        .set_len(u64::from(u32::MAX) + 1)
-        .expect("set len");
+    fs::write(&source_path, b"test").expect("source");
+    let target_path = sparse_target(&temp, u64::from(u32::MAX) + 1);
 
     let error = streaming_records(&source_path, &target_path).expect_err("oversized target");
     assert!(
-        error
-            .to_string()
-            .contains("DPS create does not support oversized targets"),
+        error.to_string().contains(OVERSIZED_TARGET_MESSAGE),
+        "{error}"
+    );
+}
+
+// quality-reason: only Unix reports a non-zero length for the unreadable directory source.
+#[cfg(unix)]
+#[test]
+fn streaming_create_accepts_a_target_of_exactly_u32_max_bytes() {
+    let temp = TestDir::new();
+    let source_path = unreadable_source(&temp);
+    let target_path = sparse_target(&temp, u64::from(u32::MAX));
+
+    // The guard lets the target through; the unreadable source then ends the scan.
+    let error = streaming_records(&source_path, &target_path).expect_err("unreadable source");
+    assert!(
+        !error.to_string().contains(OVERSIZED_TARGET_MESSAGE),
+        "{error}"
+    );
+}
+
+#[test]
+fn target_length_limit_is_inclusive() {
+    super::ensure_dps_target_len_supported(10, 10).expect("at the limit");
+    let error = super::ensure_dps_target_len_supported(11, 10).expect_err("past the limit");
+    assert!(
+        error.to_string().contains(OVERSIZED_TARGET_MESSAGE),
         "{error}"
     );
 }

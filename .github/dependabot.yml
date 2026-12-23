@@ -119,6 +119,7 @@ updates:
       - /.github/actions/fuzz-cache
       - /.github/actions/identify-data
       - /.github/actions/read-rust-pin
+      - /.github/actions/reuse-ci-binary
       - /.github/actions/setup-build-env
       - /.github/actions/wasm-cache
       - /.github/actions/webapp-build-cache

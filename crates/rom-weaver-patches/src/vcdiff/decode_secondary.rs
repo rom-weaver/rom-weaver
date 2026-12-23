@@ -28,7 +28,7 @@ pub(super) fn decode_djw_secondary(input: &[u8], output_size: usize) -> Result<V
     let mut output = Vec::with_capacity(output_size);
 
     let groups = decode_djw_bits(&mut state, input, &mut input_pos, DJW_GROUP_BITS)? + 1;
-    if groups == 0 || groups > DJW_MAX_GROUPS {
+    if groups > DJW_MAX_GROUPS {
         return Err(RomWeaverError::Validation(format!(
             "xdelta djw secondary decoder invalid group count {groups}"
         )));
@@ -105,22 +105,18 @@ pub(super) fn decode_djw_secondary(input: &[u8], output_size: usize) -> Result<V
     }
 
     for &selected_group in selected_groups.iter().take(sectors) {
-        let group_index = if groups > 1 {
-            usize::from(selected_group)
-        } else {
-            0
-        };
-        if group_index >= group_tables.len() {
-            return Err(RomWeaverError::Validation(format!(
+        // `selected_groups` stays zeroed when there is a single group.
+        let group_index = usize::from(selected_group);
+        let table = group_tables.get(group_index).ok_or_else(|| {
+            RomWeaverError::Validation(format!(
                 "xdelta djw secondary decoder selected invalid group index {group_index}"
-            )));
-        }
+            ))
+        })?;
 
         let remaining = output_size.checked_sub(output.len()).ok_or_else(|| {
             RomWeaverError::Validation("xdelta djw output size underflowed".into())
         })?;
         let symbols = sector_size.min(remaining);
-        let table = &group_tables[group_index];
 
         for _ in 0..symbols {
             let symbol =
@@ -380,8 +376,9 @@ pub(super) fn decode_djw_symbol(
                 break;
             }
             let offset = code - table.base[bits];
-            if offset < table.inorder.len() && offset <= max_symbol {
-                return Ok(usize::from(table.inorder[offset]));
+            let symbol = table.inorder.get(offset).filter(|_| offset <= max_symbol);
+            if let Some(&symbol) = symbol {
+                return Ok(usize::from(symbol));
             }
             break;
         }
@@ -540,7 +537,9 @@ pub(super) fn djw_heap_extract(
         if child > heap_last {
             break;
         }
-        if child < heap_last && djw_heap_less(ents, heap[child + 1], heap[child]) {
+        // When `child == heap_last`, `heap[child + 1]` is the stale copy of the entry being sifted
+        // down, which never ranks below itself, so it cannot change where the sift stops.
+        if djw_heap_less(ents, heap[child + 1], heap[child]) {
             child += 1;
         }
         if !djw_heap_less(ents, heap[child], heap[parent]) {
@@ -657,17 +656,12 @@ pub(super) fn djw_build_codes_from_lengths(
     code_lengths: &[u8],
     max_code_len: usize,
 ) -> Result<Vec<usize>> {
-    let mut min_len = max_code_len;
-    let mut max_len = 0usize;
-    for &length in code_lengths {
-        let length = usize::from(length);
-        if length > 0 && length < min_len {
-            min_len = length;
-        }
-        if length > max_len {
-            max_len = length;
-        }
-    }
+    let lengths = || code_lengths.iter().copied().map(usize::from);
+    let min_len = lengths()
+        .filter(|&length| length > 0)
+        .min()
+        .unwrap_or(max_code_len);
+    let max_len = lengths().max().unwrap_or(0);
     if max_len == 0 {
         return Err(RomWeaverError::Validation(
             "xdelta djw code table has no symbols".into(),
@@ -1572,6 +1566,7 @@ pub(super) fn decode_xdelta_fgk_section_if_flag(
 #[cfg(test)]
 mod audit_alloc_guard_tests {
     use super::*;
+    use crate::test_support::finishes_within_deadline;
 
     #[test]
     fn djw_rejects_zero_declared_output() {
@@ -1663,11 +1658,13 @@ mod audit_alloc_guard_tests {
 
     #[test]
     fn djw_prefix_builder_handles_a_single_used_symbol() {
-        let (lengths, total_bits) =
-            djw_build_prefix_lengths(&[7, 0], DJW_MAX_CODELEN).expect("prefix lengths");
-        assert_eq!(lengths.len(), 2);
-        assert!(lengths.iter().all(|length| *length > 0));
-        assert!(total_bits > 0);
+        finishes_within_deadline(|| {
+            let (lengths, total_bits) =
+                djw_build_prefix_lengths(&[7, 0], DJW_MAX_CODELEN).expect("prefix lengths");
+            assert_eq!(lengths.len(), 2);
+            assert!(lengths.iter().all(|length| *length > 0));
+            assert!(total_bits > 0);
+        });
     }
 
     #[test]

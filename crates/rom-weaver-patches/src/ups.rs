@@ -8,7 +8,7 @@ use std::{
 
 use tracing::{debug, trace};
 
-use crate::shared::checked::{checked_add, checked_add_usize};
+use crate::shared::checked::{bytes_available, checked_add, checked_add_usize};
 use crate::shared::checksum_io::{crc32_path_cached, crc32_prefix, read_u32_le};
 use crate::shared::labels::byuu_parse_report;
 use crate::shared::threading::{
@@ -28,8 +28,8 @@ use rom_weaver_core::{
 
 const UPS_MAGIC: &[u8; 4] = b"UPS1";
 const UPS_FOOTER_SIZE: usize = 12;
-const UPS_IO_BUFFER_SIZE: usize = 64 * 1024;
-const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
+const UPS_IO_BUFFER_SIZE: usize = 0x1_0000;
+const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 0x40_0000;
 
 pub struct UpsPatchHandler {
     descriptor: &'static FormatDescriptor,
@@ -500,16 +500,9 @@ fn apply_changes_from_input(
         while remaining > 0 {
             let chunk_len = remaining.min(buffer.len());
             buffer[..chunk_len].fill(0);
-            if write_offset < input_len {
-                let readable = usize::try_from((input_len - write_offset).min(chunk_len as u64))
-                    .map_err(|_| {
-                        RomWeaverError::Validation("UPS input range exceeded usize".into())
-                    })?;
-                if readable > 0 {
-                    input.seek(SeekFrom::Start(write_offset))?;
-                    input.read_exact(&mut buffer[..readable])?;
-                }
-            }
+            let readable = bytes_available(input_len, write_offset, chunk_len);
+            input.seek(SeekFrom::Start(write_offset))?;
+            input.read_exact(&mut buffer[..readable])?;
             for (index, byte) in buffer[..chunk_len].iter_mut().enumerate() {
                 *byte ^= change.xor_bytes[xor_cursor + index];
             }
@@ -566,13 +559,8 @@ fn prepare_ups_write(
     let range = range.start.min(end)..end;
     let offset = checked_add(change.offset, range.start as u64, "UPS output offset")?;
     let mut data = vec![0u8; range.len()];
-    if offset < source_len {
-        let readable = usize::try_from((source_len - offset).min(data.len() as u64))
-            .map_err(|_| RomWeaverError::Validation("UPS source range exceeded usize".into()))?;
-        if readable > 0 {
-            source.read_exact_at(offset, &mut data[..readable])?;
-        }
-    }
+    let readable = bytes_available(source_len, offset, data.len());
+    source.read_exact_at(offset, &mut data[..readable])?;
     for (byte, xor) in data.iter_mut().zip(&change.xor_bytes[range]) {
         *byte ^= *xor;
     }
@@ -685,12 +673,8 @@ fn collect_ups_chunk_changes(
 ) -> Result<Vec<UpsChange>> {
     let mut source = File::open(source_path)?;
     let mut target = File::open(target_path)?;
-    if start < source_size {
-        source.seek(SeekFrom::Start(start))?;
-    }
-    if start < target_size {
-        target.seek(SeekFrom::Start(start))?;
-    }
+    source.seek(SeekFrom::Start(start))?;
+    target.seek(SeekFrom::Start(start))?;
 
     let mut source_buffer = vec![0u8; UPS_IO_BUFFER_SIZE];
     let mut target_buffer = vec![0u8; UPS_IO_BUFFER_SIZE];
@@ -700,36 +684,15 @@ fn collect_ups_chunk_changes(
     let mut absolute = start;
 
     while absolute < end {
-        let chunk_len = usize::try_from((end - absolute).min(UPS_IO_BUFFER_SIZE as u64))
-            .map_err(|_| RomWeaverError::Validation("UPS chunk length exceeded usize".into()))?;
+        let chunk_len = bytes_available(end, absolute, UPS_IO_BUFFER_SIZE);
 
-        let source_chunk_len = if absolute >= source_size {
-            0
-        } else {
-            usize::try_from((source_size - absolute).min(chunk_len as u64)).map_err(|_| {
-                RomWeaverError::Validation("UPS source chunk length exceeded usize".into())
-            })?
-        };
-        if source_chunk_len > 0 {
-            source.read_exact(&mut source_buffer[..source_chunk_len])?;
-        }
-        if source_chunk_len < chunk_len {
-            source_buffer[source_chunk_len..chunk_len].fill(0);
-        }
+        let source_chunk_len = bytes_available(source_size, absolute, chunk_len);
+        source.read_exact(&mut source_buffer[..source_chunk_len])?;
+        source_buffer[source_chunk_len..chunk_len].fill(0);
 
-        let target_chunk_len = if absolute >= target_size {
-            0
-        } else {
-            usize::try_from((target_size - absolute).min(chunk_len as u64)).map_err(|_| {
-                RomWeaverError::Validation("UPS target chunk length exceeded usize".into())
-            })?
-        };
-        if target_chunk_len > 0 {
-            target.read_exact(&mut target_buffer[..target_chunk_len])?;
-        }
-        if target_chunk_len < chunk_len {
-            target_buffer[target_chunk_len..chunk_len].fill(0);
-        }
+        let target_chunk_len = bytes_available(target_size, absolute, chunk_len);
+        target.read_exact(&mut target_buffer[..target_chunk_len])?;
+        target_buffer[target_chunk_len..chunk_len].fill(0);
 
         for index in 0..chunk_len {
             let source_byte = source_buffer[index];
@@ -773,8 +736,6 @@ fn create_ups_patch_streaming(source_path: &Path, target_path: &Path) -> Result<
     let mut target_checksum = Hasher::new();
     let mut source_buffer = vec![0u8; UPS_IO_BUFFER_SIZE];
     let mut target_buffer = vec![0u8; UPS_IO_BUFFER_SIZE];
-    let mut source_remaining = source_size;
-    let mut target_remaining = target_size;
     let mut offset = 0u64;
 
     let mut changes = Vec::<UpsChange>::new();
@@ -782,37 +743,20 @@ fn create_ups_patch_streaming(source_path: &Path, target_path: &Path) -> Result<
     let mut pending_xor = Vec::<u8>::new();
 
     while offset < scan_size {
-        let chunk_len = usize::try_from((scan_size - offset).min(UPS_IO_BUFFER_SIZE as u64))
-            .map_err(|_| RomWeaverError::Validation("UPS chunk length exceeded usize".into()))?;
-        let source_chunk_len =
-            usize::try_from(source_remaining.min(chunk_len as u64)).map_err(|_| {
-                RomWeaverError::Validation("UPS source chunk length exceeded usize".into())
-            })?;
-        let target_chunk_len =
-            usize::try_from(target_remaining.min(chunk_len as u64)).map_err(|_| {
-                RomWeaverError::Validation("UPS target chunk length exceeded usize".into())
-            })?;
+        let chunk_len = bytes_available(scan_size, offset, UPS_IO_BUFFER_SIZE);
+        let source_chunk_len = bytes_available(source_size, offset, chunk_len);
+        let target_chunk_len = bytes_available(target_size, offset, chunk_len);
 
-        if source_chunk_len > 0 {
-            source.read_exact(&mut source_buffer[..source_chunk_len])?;
-            source_checksum.update(&source_buffer[..source_chunk_len]);
-        }
-        if target_chunk_len > 0 {
-            target.read_exact(&mut target_buffer[..target_chunk_len])?;
-            target_checksum.update(&target_buffer[..target_chunk_len]);
-        }
+        source.read_exact(&mut source_buffer[..source_chunk_len])?;
+        source_checksum.update(&source_buffer[..source_chunk_len]);
+        source_buffer[source_chunk_len..chunk_len].fill(0);
+        target.read_exact(&mut target_buffer[..target_chunk_len])?;
+        target_checksum.update(&target_buffer[..target_chunk_len]);
+        target_buffer[target_chunk_len..chunk_len].fill(0);
 
         for index in 0..chunk_len {
-            let source_byte = if index < source_chunk_len {
-                source_buffer[index]
-            } else {
-                0
-            };
-            let target_byte = if index < target_chunk_len {
-                target_buffer[index]
-            } else {
-                0
-            };
+            let source_byte = source_buffer[index];
+            let target_byte = target_buffer[index];
             if source_byte != target_byte {
                 if pending_start.is_none() {
                     pending_start = Some(offset);
@@ -829,29 +773,6 @@ fn create_ups_patch_streaming(source_path: &Path, target_path: &Path) -> Result<
 
             offset = checked_add(offset, 1, "UPS scan offset")?;
         }
-
-        source_remaining = source_remaining.saturating_sub(source_chunk_len as u64);
-        target_remaining = target_remaining.saturating_sub(target_chunk_len as u64);
-    }
-
-    // The max-size scan should consume both real files; these loops are defensive.
-    while source_remaining > 0 {
-        let chunk_len =
-            usize::try_from(source_remaining.min(UPS_IO_BUFFER_SIZE as u64)).map_err(|_| {
-                RomWeaverError::Validation("UPS source chunk length exceeded usize".into())
-            })?;
-        source.read_exact(&mut source_buffer[..chunk_len])?;
-        source_checksum.update(&source_buffer[..chunk_len]);
-        source_remaining = source_remaining.saturating_sub(chunk_len as u64);
-    }
-    while target_remaining > 0 {
-        let chunk_len =
-            usize::try_from(target_remaining.min(UPS_IO_BUFFER_SIZE as u64)).map_err(|_| {
-                RomWeaverError::Validation("UPS target chunk length exceeded usize".into())
-            })?;
-        target.read_exact(&mut target_buffer[..chunk_len])?;
-        target_checksum.update(&target_buffer[..chunk_len]);
-        target_remaining = target_remaining.saturating_sub(chunk_len as u64);
     }
 
     if !pending_xor.is_empty() {

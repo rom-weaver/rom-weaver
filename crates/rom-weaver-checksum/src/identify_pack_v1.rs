@@ -543,8 +543,8 @@ fn encode_component_tables(
     for (hash_id, component) in components {
         component_bytes.extend(enc(*hash_id as u64));
         let presence = u8::from(component.filename.is_some())
-            | (u8::from(component.track.is_some()) << 1)
-            | (u8::from(component.session.is_some()) << 2);
+            + (u8::from(component.track.is_some()) << 1)
+            + (u8::from(component.session.is_some()) << 2);
         component_bytes.push(presence);
         if let Some(filename) = &component.filename {
             component_bytes.extend(enc(strings[filename] as u64));
@@ -556,7 +556,7 @@ fn encode_component_tables(
             component_bytes.extend(enc(session as u64));
         }
         component_bytes.push(role(component.role));
-        component_bytes.push((component.required as u8) | ((component.discriminating as u8) << 1));
+        component_bytes.push((component.required as u8) + ((component.discriminating as u8) << 1));
     }
     let mut owner_bytes = b"RWO5\x01".to_vec();
     owner_bytes.extend(enc(hash_count as u64));
@@ -1425,6 +1425,40 @@ mod tests {
     }
 
     #[test]
+    fn required_and_discriminating_flags_round_trip_in_every_combination() {
+        let mut flags_game = game();
+        flags_game.components = Vec::new();
+        for (index, (required, discriminating)) in
+            [(false, false), (true, false), (false, true), (true, true)]
+                .into_iter()
+                .enumerate()
+        {
+            let mut flagged = component(&format!("0000001{index}"), 8);
+            flagged.required = required;
+            flagged.discriminating = discriminating;
+            flags_game.components.push(flagged);
+        }
+        let encoded = encode(
+            "Test",
+            IdentifySource::Redump,
+            "profile-1",
+            &json!([{"source": "no-intro"}]),
+            vec![flags_game],
+        )
+        .expect("pack encodes");
+        let pack = ArtifactPack::parse(&encoded).expect("pack parses");
+        let flags: Vec<_> = pack.games()[0]
+            .components
+            .iter()
+            .map(|component| (component.required, component.discriminating))
+            .collect();
+        assert_eq!(
+            flags,
+            [(false, false), (true, false), (false, true), (true, true)]
+        );
+    }
+
+    #[test]
     fn routes_must_not_reference_zero_size_or_non_discriminating_hashes() {
         let mut empty = game();
         empty.components = vec![component("00000001", 0)];
@@ -1991,5 +2025,35 @@ mod tests {
         assert_eq!(outcome.quality, Some(ArtifactMatchQuality::Exact));
         assert_eq!(outcome.matches.len(), 1);
         assert_eq!(outcome.matches[0].name, "Second Game");
+    }
+
+    #[test]
+    fn hash_scopes_encode_as_their_own_byte_and_only_other_scopes_carry_a_string_id() {
+        let key = |size: u64, scope: &str| -> HashKey {
+            (
+                size,
+                scope.to_string(),
+                Some("00000001".to_string()),
+                None,
+                None,
+                None,
+            )
+        };
+        let mut hashes = HashIds::new();
+        hashes.insert(key(1, "full_file"), 0);
+        hashes.insert(key(3, "track_file"), 1);
+        hashes.insert(key(3, "zone"), 2);
+        let strings = BTreeMap::from([("zone".to_string(), 7u32)]);
+        assert_eq!(
+            encode_hashes(&hashes, &strings),
+            [
+                b"RWH5\x01".as_slice(),
+                &[3],
+                &[1, 0, 1, 0, 0, 0, 1],
+                &[2, 1, 1, 0, 0, 0, 1],
+                &[0, 255, 7, 1, 0, 0, 0, 1],
+            ]
+            .concat()
+        );
     }
 }

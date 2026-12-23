@@ -311,6 +311,9 @@ for (const pattern of ["/assets/*.pack", "/assets/*.bin"])
   assertIncludes(headers, `${pattern}\n  Content-Type: application/x-protobuf\n`, "compressible identify content type");
 const functionRoutes = JSON.parse(read("_routes.json"));
 // A routed asset invokes a Pages Function on every request, so only the wasm may be listed.
+if (!functionRoutes.exclude.includes("/docs/screenshots/*")) {
+  throw new Error("_routes.json must exclude /docs/screenshots/* from the Pages Function");
+}
 const assetRoutes = functionRoutes.include.filter((route) => route.startsWith("/assets/"));
 if (!(assetRoutes.length === 1 && isAppWasm(assetRoutes[0])))
   throw new Error(`_routes.json must route only the app wasm under /assets/, found: ${JSON.stringify(assetRoutes)}`);
@@ -1052,6 +1055,11 @@ for (const [, revision, url] of precacheManifest.matchAll(
   if (actual !== revision) throw new Error(`precache revision for ${url} does not match the file on disk`);
 }
 assertIncludes(precacheManifest, '"404.html"', "404 precache entry");
+const pagePackPath = /"pack":"(assets\/offline-pages-[0-9a-f]{16}\.json)"/u.exec(precacheManifest)?.[1];
+if (!pagePackPath) throw new Error("the precache manifest names no offline page pack");
+for (const [url, html] of Object.entries(JSON.parse(read(pagePackPath)))) {
+  if (html !== read(url)) throw new Error(`offline page pack copy of ${url} does not match the file on disk`);
+}
 // The index is precached because pack selection needs it before any pack. No
 // pack itself belongs there: the default set is downloaded by the background
 // warm-up and an identify run fetches on demand what it needs sooner, so

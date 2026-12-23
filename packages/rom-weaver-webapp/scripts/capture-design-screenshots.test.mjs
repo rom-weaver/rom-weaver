@@ -26,6 +26,7 @@ test("guided captures wait for loaded sample data independently of tutorial copy
             [".sample-tutorial-actions .btn.primary", "click"],
             ['.sample-tutorial-dialog[data-step="2"]:not([data-moving])', "visible"],
             [".sample-tutorial-actions .btn.primary", "click"],
+            ['.sample-tutorial-dialog[data-step="3"]:not([data-moving])', "visible"],
           ]
         : []),
       ...(captureCase.samples ? [] : [[captureCase.target, "visible"]]),

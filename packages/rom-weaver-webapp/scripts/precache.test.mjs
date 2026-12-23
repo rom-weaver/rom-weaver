@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { makeTempDir } from "../../../scripts/test-temp-dirs.mjs";
@@ -55,4 +55,37 @@ test("injectPrecacheManifest: entries and the size file carry the transfer size 
   assert.ok(sizes["assets/module.wasm"].transferSizeBytes < 300);
   const injected = readFileSync(swDest, "utf8");
   assert.match(injected, new RegExp(`"?transferSizeBytes"?:\\s*${compressedTextBytes}\\b`, "u"));
+});
+
+test("injectPrecacheManifest: deferred pages share one pack, and a restamp replaces it", async () => {
+  const distDir = makeTempDir("precache-pack-");
+  for (const dir of [".vite", "assets", "docs", "weave"]) mkdirSync(path.join(distDir, dir), { recursive: true });
+  writeFileSync(
+    path.join(distDir, ".vite", "manifest.json"),
+    JSON.stringify({ "index.html": { file: "assets/index.js" } }),
+  );
+  writeFileSync(path.join(distDir, "assets", "index.js"), "");
+  for (const page of ["index.html", "docs/index.html", "weave/index.html"]) {
+    writeFileSync(path.join(distDir, page), `<p>${page} é</p>`);
+  }
+  const swSrc = path.join(distDir, "sw-template.js");
+  writeFileSync(swSrc, "self.__WB_MANIFEST;\n");
+  const swDest = path.join(distDir, "sw.js");
+  const packNames = () => readdirSync(path.join(distDir, "assets")).filter((name) => name.startsWith("offline-pages-"));
+
+  await injectPrecacheManifest({ distDir, swDest, swSrc });
+  const [firstPack] = packNames();
+  writeFileSync(path.join(distDir, "docs", "index.html"), "<p>restamped</p>");
+  await injectPrecacheManifest({ distDir, swDest, swSrc });
+
+  const packs = packNames();
+  assert.equal(packs.length, 1);
+  assert.notEqual(packs[0], firstPack);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(distDir, "assets", packs[0]), "utf8")), {
+    "docs/index.html": "<p>restamped</p>",
+    "weave/index.html": "<p>weave/index.html é</p>",
+  });
+  const injected = readFileSync(swDest, "utf8");
+  assert.equal(injected.split(`assets/${packs[0]}`).length - 1, 2);
+  assert.ok(!injected.includes(firstPack));
 });

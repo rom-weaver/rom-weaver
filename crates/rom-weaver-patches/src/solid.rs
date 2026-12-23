@@ -32,6 +32,8 @@ const SOLID_MAX_DESCRIPTION_COUNT: usize = 7;
 /// Used to cap the up-front primitive reservation against an attacker-supplied
 /// `primitiveCount`.
 const SOLID_MIN_PRIMITIVE_BYTES: u64 = 2;
+/// Magic, version, addrParam, source MD5 and date.
+const SOLID_MIN_HEADER_LEN: usize = SOLID_MAGIC.len() + 1 + 1 + SOLID_MD5_LEN + SOLID_DATE_LEN;
 
 const BASE_ADDR_SIZE_MASK: u8 = 0b0000_0111;
 const BIG_FILE_FLAG: u8 = 0b0000_1000;
@@ -44,8 +46,13 @@ const MOD_ACTION_EXPAND: u8 = 1;
 const MOD_ACTION_TRUNCATE: u8 = 2;
 
 const CREATED_BASE_ADDR_FIELD: u8 = 7; // 8-byte base address deltas.
-const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
-const CREATE_IO_BUFFER_SIZE: usize = 64 * 1024;
+const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 0x40_0000;
+const CREATE_IO_BUFFER_SIZE: usize = 0x1_0000;
+
+/// Whether any of `values` is strictly greater than `limit`.
+fn any_exceeds(values: [u64; 3], limit: u64) -> bool {
+    values.iter().any(|&value| value > limit)
+}
 
 fn solid_validation_code(code: &'static str) -> ValidationCodeError {
     ValidationCodeError::new(code)
@@ -277,9 +284,10 @@ impl PatchHandler for SolidPatchHandler {
             execution.used_parallelism,
             context,
         )?;
-        let uses_big_fields = original_len > u64::from(u32::MAX)
-            || modified_len > u64::from(u32::MAX)
-            || primitives.len() > u32::MAX as usize;
+        let uses_big_fields = any_exceeds(
+            [original_len, modified_len, primitives.len() as u64],
+            u64::from(u32::MAX),
+        );
         let addr_param =
             build_created_addr_param(mod_action, uses_big_fields, descriptions.patch_info_flag);
         let primitive_count = primitives.len() as u64;
@@ -388,7 +396,7 @@ impl PatchHandler for SolidPatchHandler {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct PatchDate {
     year: u16,
     month: u8,
@@ -451,9 +459,16 @@ struct SolidDescriptionStrings {
     patch_info_flag: bool,
 }
 
+/// Up-front `Vec` reservation for `primitive_count` primitives, capped by the
+/// primitives that the `remaining` bytes could actually hold.
+fn primitive_capacity(primitive_count: usize, remaining: u64) -> usize {
+    usize::try_from(remaining / SOLID_MIN_PRIMITIVE_BYTES)
+        .map_or(primitive_count, |by_bytes| primitive_count.min(by_bytes))
+}
+
 fn parse_solid_patch_file(path: &Path) -> Result<ParsedSolidPatch> {
     let file_len = fs::metadata(path)?.len();
-    if file_len < (SOLID_MAGIC.len() + 2 + SOLID_MD5_LEN + SOLID_DATE_LEN) as u64 {
+    if file_len < SOLID_MIN_HEADER_LEN as u64 {
         return Err(RomWeaverError::Validation(
             "SOLID patch is too small to contain a valid header".into(),
         ));
@@ -535,9 +550,8 @@ fn parse_solid_patch_file(path: &Path) -> Result<ParsedSolidPatch> {
     // `primitive_count` is an attacker-controlled u64; each primitive needs at
     // least an addrByte + sizeByte on disk, so cap the up-front reservation by the
     // bytes actually remaining to avoid an oversized speculative allocation.
-    let max_primitives_by_bytes =
-        usize::try_from(parser.remaining() / SOLID_MIN_PRIMITIVE_BYTES).unwrap_or(primitive_count);
-    let mut primitives = Vec::with_capacity(primitive_count.min(max_primitives_by_bytes));
+    let mut primitives =
+        Vec::with_capacity(primitive_capacity(primitive_count, parser.remaining()));
     for _ in 0..primitive_count {
         let addr_byte = parser.read_u8("SOLID primitive addrByteArr")?;
         let size_byte = parser.read_u8("SOLID primitive sizeByteArr")?;
@@ -596,7 +610,7 @@ fn parse_solid_patch_file(path: &Path) -> Result<ParsedSolidPatch> {
 }
 
 fn parse_solid_patch_bytes(bytes: &[u8]) -> Result<ParsedSolidPatch> {
-    if bytes.len() < SOLID_MAGIC.len() + 2 + SOLID_MD5_LEN + SOLID_DATE_LEN {
+    if bytes.len() < SOLID_MIN_HEADER_LEN {
         return Err(RomWeaverError::Validation(
             "SOLID patch is too small to contain a valid header".into(),
         ));
@@ -677,12 +691,10 @@ fn parse_solid_patch_bytes(bytes: &[u8]) -> Result<ParsedSolidPatch> {
 
     // See the streaming parser: cap the reservation by the bytes remaining so a
     // bogus `primitiveCount` cannot drive an oversized allocation.
-    let max_primitives_by_bytes = usize::try_from(
-        u64::try_from(bytes.len().saturating_sub(cursor)).unwrap_or(u64::MAX)
-            / SOLID_MIN_PRIMITIVE_BYTES,
-    )
-    .unwrap_or(primitive_count);
-    let mut primitives = Vec::with_capacity(primitive_count.min(max_primitives_by_bytes));
+    let mut primitives = Vec::with_capacity(primitive_capacity(
+        primitive_count,
+        u64::try_from(bytes.len().saturating_sub(cursor)).unwrap_or(u64::MAX),
+    ));
     for _ in 0..primitive_count {
         let addr_byte = read_u8(bytes, &mut cursor, "SOLID primitive addrByteArr")?;
         let size_byte = read_u8(bytes, &mut cursor, "SOLID primitive sizeByteArr")?;
@@ -840,9 +852,7 @@ fn apply_solid_writes_and_resize_to_file(
     let mut output = crate::copy_input_to_output(source_path, output_path)?;
     let required_output_len_u64 = u64::try_from(required_output_len)
         .map_err(|_| RomWeaverError::Validation("SOLID output length exceeded u64".into()))?;
-    if output.metadata()?.len() < required_output_len_u64 {
-        output.set_len(required_output_len_u64)?;
-    }
+    output.set_len(output.metadata()?.len().max(required_output_len_u64))?;
     apply_batched_writes(
         &mut output,
         plans,
@@ -964,14 +974,11 @@ fn validate_source_checksum(expected: [u8; SOLID_MD5_LEN], input_path: &Path) ->
 }
 
 fn build_created_addr_param(mod_action: u8, uses_big_fields: bool, patch_info_flag: bool) -> u8 {
-    let mut addr_param = CREATED_BASE_ADDR_FIELD | ((mod_action & 0b11) << 4);
-    if uses_big_fields {
-        addr_param |= BIG_FILE_FLAG;
-    }
-    if patch_info_flag {
-        addr_param |= PATCH_INFO_FLAG;
-    }
-    addr_param
+    // Disjoint bit fields, so summing is the same as or-ing them.
+    CREATED_BASE_ADDR_FIELD
+        + ((mod_action & 0b11) << 4)
+        + if uses_big_fields { BIG_FILE_FLAG } else { 0 }
+        + if patch_info_flag { PATCH_INFO_FLAG } else { 0 }
 }
 
 fn solid_create_chunk_count(shared_len: u64) -> usize {
@@ -1538,7 +1545,7 @@ fn decode_patch_date(bytes: &[u8]) -> Option<PatchDate> {
     if bytes.len() != SOLID_DATE_LEN {
         return None;
     }
-    let packed = u32::from(bytes[0]) | (u32::from(bytes[1]) << 8) | (u32::from(bytes[2]) << 16);
+    let packed = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], 0]);
     let year = (packed & 0x7FFF) as u16 + 1900;
     let day = ((packed >> 15) & 0x1F) as u8;
     let month = ((packed >> 20) & 0x0F) as u8 + 1;

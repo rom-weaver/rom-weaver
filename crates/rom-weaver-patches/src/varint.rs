@@ -20,7 +20,7 @@ pub(crate) fn encode_varint(buffer: &mut [u8; VARINT_MAX_LEN], mut data: u64) ->
         let value = (data & 0x7f) as u8;
         data >>= 7;
         if data == 0 {
-            buffer[len] = 0x80 | value;
+            buffer[len] = 0x80 + value;
             len += 1;
             return len;
         }

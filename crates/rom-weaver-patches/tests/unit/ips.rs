@@ -6,6 +6,7 @@ use std::{
 
 use rom_weaver_core::{
     OperationContext, PatchApplyRequest, PatchChecksumValidation, PatchCreateRequest, PatchHandler,
+    Result,
 };
 
 use super::{
@@ -13,14 +14,14 @@ use super::{
     IPS_RESERVED_EOF_OFFSET, IPS32_EOF, IPS32_MAGIC, IPS32_RESERVED_EOF_OFFSET, IpsCreateResult,
     IpsDiffRun, IpsFileParser, IpsFlavor, IpsPatchHandler, IpsProbeRecord, IpsRecordData,
     JsonValue, MAX_IPS_OFFSET, MAX_IPS_RECORD_LEN, MAX_IPS32_OFFSET, OUTPUT_CHUNK_SIZE,
-    adjust_record_len_for_reserved_offset, checked_add, coalesce_ips_diff_runs,
+    UNCHANGED_GAP_COALESCE_LIMIT, adjust_record_len_for_reserved_offset, checked_add,
     collect_ips_diff_runs_from_bytes, create_ips_patch_streaming, find_next_rle_split, flavor_name,
     ips_create_chunk_count, ips_create_thread_capability, max_parallel_chunks, parse_ebp_metadata,
     parse_ips_bytes, parse_ips_bytes_with_validation, parse_ips_file, probe_ips_records,
     read_u24 as decode_u24, read_u32 as decode_u32, records_overlap, repeated_prefix_len,
     truncate_size_required, validate_ips_create_flips_limits, warn_if_records_exceed_truncate_size,
-    write_diff_run_records, write_ips_runs_to_output, write_literal_record, write_offset,
-    write_optimized_record_window, write_rle_record,
+    write_ips_runs_to_output, write_literal_record, write_offset, write_optimized_record_window,
+    write_rle_record,
 };
 use crate::{
     EBP, IPS, IPS32,
@@ -664,50 +665,52 @@ fn create_round_trips_and_encodes_truncation_when_shrinking() {
 
 #[test]
 fn create_grows_with_explicit_zero_record_not_truncate_only() {
-    let temp = TestDir::new();
-    let original_path = temp.child("input.bin");
-    let patch_path = temp.child("update.ips");
-    let output_path = temp.child("output.bin");
-    let modified_path = temp.child("modified.bin");
-    fs::write(&original_path, []).expect("fixture");
-    fs::write(&modified_path, [0u8; 32]).expect("fixture");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("input.bin");
+        let patch_path = temp.child("update.ips");
+        let output_path = temp.child("output.bin");
+        let modified_path = temp.child("modified.bin");
+        fs::write(&original_path, []).expect("fixture");
+        fs::write(&modified_path, [0u8; 32]).expect("fixture");
 
-    let handler = IpsPatchHandler::new(&IPS);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path.clone(),
-                modified: modified_path,
-                output: patch_path.clone(),
-                format: "IPS".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create");
+        let handler = IpsPatchHandler::new(&IPS);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path.clone(),
+                    modified: modified_path,
+                    output: patch_path.clone(),
+                    format: "IPS".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create");
 
-    let patch =
-        parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
-    assert_eq!(patch.truncate_size, None);
-    assert_eq!(patch.records.len(), 1);
-    assert_eq!(patch.records[0].offset, 0);
-    assert_eq!(patch.records[0].len, 32);
-    match &patch.records[0].data {
-        IpsRecordData::Rle { byte } => assert_eq!(*byte, 0),
-        other => panic!("expected RLE record, got {other:?}"),
-    }
+        let patch =
+            parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
+        assert_eq!(patch.truncate_size, None);
+        assert_eq!(patch.records.len(), 1);
+        assert_eq!(patch.records[0].offset, 0);
+        assert_eq!(patch.records[0].len, 32);
+        match &patch.records[0].data {
+            IpsRecordData::Rle { byte } => assert_eq!(*byte, 0),
+            other => panic!("expected RLE record, got {other:?}"),
+        }
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: original_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("apply");
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: original_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("apply");
 
-    assert_eq!(fs::read(&output_path).expect("output"), vec![0u8; 32]);
+        assert_eq!(fs::read(&output_path).expect("output"), vec![0u8; 32]);
+    });
 }
 
 #[test]
@@ -746,35 +749,37 @@ fn create_uses_rle_records_for_repeated_runs() {
 
 #[test]
 fn create_coalesces_short_unchanged_gaps_into_literal_record() {
-    let temp = TestDir::new();
-    let original_path = temp.child("input.bin");
-    let patch_path = temp.child("update.ips");
-    let modified_path = temp.child("modified.bin");
-    fs::write(&original_path, b"abcdefghij").expect("fixture");
-    fs::write(&modified_path, b"ZbcdYfghij").expect("fixture");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("input.bin");
+        let patch_path = temp.child("update.ips");
+        let modified_path = temp.child("modified.bin");
+        fs::write(&original_path, b"abcdefghij").expect("fixture");
+        fs::write(&modified_path, b"ZbcdYfghij").expect("fixture");
 
-    let handler = IpsPatchHandler::new(&IPS);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path,
-                modified: modified_path,
-                output: patch_path.clone(),
-                format: "IPS".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("create");
+        let handler = IpsPatchHandler::new(&IPS);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path,
+                    modified: modified_path,
+                    output: patch_path.clone(),
+                    format: "IPS".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("create");
 
-    let patch =
-        parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
-    assert_eq!(patch.records.len(), 1);
-    assert_eq!(patch.records[0].offset, 0);
-    assert_eq!(patch.records[0].len, 5);
-    match &patch.records[0].data {
-        IpsRecordData::Literal(data) => assert_eq!(data, b"ZbcdY"),
-        other => panic!("expected literal record, got {other:?}"),
-    }
+        let patch =
+            parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
+        assert_eq!(patch.records.len(), 1);
+        assert_eq!(patch.records[0].offset, 0);
+        assert_eq!(patch.records[0].len, 5);
+        match &patch.records[0].data {
+            IpsRecordData::Literal(data) => assert_eq!(data, b"ZbcdY"),
+            other => panic!("expected literal record, got {other:?}"),
+        }
+    });
 }
 
 #[test]
@@ -853,116 +858,124 @@ fn create_splits_rle_worthy_suffix_from_mixed_literal() {
 
 #[test]
 fn create_avoids_classic_ips_eof_marker_offset_in_streaming_path() {
-    assert_create_avoids_classic_ips_eof_marker_offset(1);
+    finishes_within_deadline(|| {
+        assert_create_avoids_classic_ips_eof_marker_offset(1);
+    });
 }
 
 #[test]
 fn create_avoids_classic_ips_eof_marker_offset_in_parallel_path() {
-    assert_create_avoids_classic_ips_eof_marker_offset(8);
+    finishes_within_deadline(|| {
+        assert_create_avoids_classic_ips_eof_marker_offset(8);
+    });
 }
 
 #[test]
 fn create_uses_parallel_threads_for_large_input() {
-    let temp = TestDir::new();
-    let original_path = temp.child("input.bin");
-    let modified_path = temp.child("modified.bin");
-    let patch_path = temp.child("update.ips");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("input.bin");
+        let modified_path = temp.child("modified.bin");
+        let patch_path = temp.child("update.ips");
+        let output_path = temp.child("output.bin");
 
-    let len = CREATE_SCAN_CHUNK_BYTES + 128;
-    let original = vec![0u8; len];
-    let mut modified = original.clone();
-    modified[CREATE_SCAN_CHUNK_BYTES - 8..CREATE_SCAN_CHUNK_BYTES + 24].fill(b'X');
-    fs::write(&original_path, &original).expect("fixture");
-    fs::write(&modified_path, &modified).expect("fixture");
+        let len = CREATE_SCAN_CHUNK_BYTES + 128;
+        let original = vec![0u8; len];
+        let mut modified = original.clone();
+        modified[CREATE_SCAN_CHUNK_BYTES - 8..CREATE_SCAN_CHUNK_BYTES + 24].fill(b'X');
+        fs::write(&original_path, &original).expect("fixture");
+        fs::write(&modified_path, &modified).expect("fixture");
 
-    let handler = IpsPatchHandler::new(&IPS);
-    let report = handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path.clone(),
-                modified: modified_path.clone(),
-                output: patch_path.clone(),
-                format: "IPS".into(),
-            },
-            &test_context_with_threads(&temp, 8),
-        )
-        .expect("create");
-    let execution = report.thread_execution.expect("thread execution");
-    assert_eq!(execution.requested_threads, 8);
-    assert_eq!(execution.effective_threads, 2);
-    assert!(execution.used_parallelism);
+        let handler = IpsPatchHandler::new(&IPS);
+        let report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path.clone(),
+                    modified: modified_path.clone(),
+                    output: patch_path.clone(),
+                    format: "IPS".into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("create");
+        let execution = report.thread_execution.expect("thread execution");
+        assert_eq!(execution.requested_threads, 8);
+        assert_eq!(execution.effective_threads, 2);
+        assert!(execution.used_parallelism);
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: original_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 4),
-        )
-        .expect("apply");
-    assert_eq!(fs::read(&output_path).expect("output"), modified);
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: original_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("apply");
+        assert_eq!(fs::read(&output_path).expect("output"), modified);
+    });
 }
 
 #[test]
 fn create_is_deterministic_across_thread_budgets() {
-    let temp = TestDir::new();
-    let original_path = temp.child("input.bin");
-    let modified_path = temp.child("modified.bin");
-    let patch_single = temp.child("single.ips");
-    let patch_parallel = temp.child("parallel.ips");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("input.bin");
+        let modified_path = temp.child("modified.bin");
+        let patch_single = temp.child("single.ips");
+        let patch_parallel = temp.child("parallel.ips");
 
-    let len = CREATE_SCAN_CHUNK_BYTES + 128;
-    let original = vec![0u8; len];
-    let mut modified = original.clone();
-    modified[CREATE_SCAN_CHUNK_BYTES - 8..CREATE_SCAN_CHUNK_BYTES + 24].fill(b'X');
-    fs::write(&original_path, &original).expect("fixture");
-    fs::write(&modified_path, &modified).expect("fixture");
+        let len = CREATE_SCAN_CHUNK_BYTES + 128;
+        let original = vec![0u8; len];
+        let mut modified = original.clone();
+        modified[CREATE_SCAN_CHUNK_BYTES - 8..CREATE_SCAN_CHUNK_BYTES + 24].fill(b'X');
+        fs::write(&original_path, &original).expect("fixture");
+        fs::write(&modified_path, &modified).expect("fixture");
 
-    let handler = IpsPatchHandler::new(&IPS);
+        let handler = IpsPatchHandler::new(&IPS);
 
-    let single_report = handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path.clone(),
-                modified: modified_path.clone(),
-                output: patch_single.clone(),
-                format: "IPS".into(),
-            },
-            &test_context_with_threads(&temp, 1),
-        )
-        .expect("single create");
-    let parallel_report = handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path,
-                modified: modified_path,
-                output: patch_parallel.clone(),
-                format: "IPS".into(),
-            },
-            &test_context_with_threads(&temp, 8),
-        )
-        .expect("parallel create");
+        let single_report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path.clone(),
+                    modified: modified_path.clone(),
+                    output: patch_single.clone(),
+                    format: "IPS".into(),
+                },
+                &test_context_with_threads(&temp, 1),
+            )
+            .expect("single create");
+        let parallel_report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path,
+                    modified: modified_path,
+                    output: patch_parallel.clone(),
+                    format: "IPS".into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("parallel create");
 
-    assert!(
-        !single_report
-            .thread_execution
-            .expect("single execution")
-            .used_parallelism
-    );
-    assert!(
-        parallel_report
-            .thread_execution
-            .expect("parallel execution")
-            .used_parallelism
-    );
+        assert!(
+            !single_report
+                .thread_execution
+                .expect("single execution")
+                .used_parallelism
+        );
+        assert!(
+            parallel_report
+                .thread_execution
+                .expect("parallel execution")
+                .used_parallelism
+        );
 
-    assert_eq!(
-        fs::read(&patch_single).expect("single patch"),
-        fs::read(&patch_parallel).expect("parallel patch")
-    );
+        assert_eq!(
+            fs::read(&patch_single).expect("single patch"),
+            fs::read(&patch_parallel).expect("parallel patch")
+        );
+    });
 }
 
 #[test]
@@ -1069,33 +1082,35 @@ fn create_rejects_classic_ips_targets_larger_than_flips_limit() {
 
 #[test]
 fn create_can_ignore_classic_ips_flips_size_limit_when_records_remain_encodable() {
-    let temp = TestDir::new();
-    let original_path = temp.child("input.bin");
-    let modified_path = temp.child("modified.bin");
-    let patch_path = temp.child("update.ips");
-    let len = (0x00FF_FFFF_u64) + 2;
-    write_sparse_bytes(&original_path, len, 0, &[0]);
-    write_sparse_bytes(&modified_path, len, 0, &[0x5A]);
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("input.bin");
+        let modified_path = temp.child("modified.bin");
+        let patch_path = temp.child("update.ips");
+        let len = (0x00FF_FFFF_u64) + 2;
+        write_sparse_bytes(&original_path, len, 0, &[0]);
+        write_sparse_bytes(&modified_path, len, 0, &[0x5A]);
 
-    let handler = IpsPatchHandler::new(&IPS);
-    handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path,
-                modified: modified_path,
-                output: patch_path.clone(),
-                format: "IPS".into(),
-            },
-            &ignore_validation_context(&temp, 1),
-        )
-        .expect("ignored validation create");
+        let handler = IpsPatchHandler::new(&IPS);
+        handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path,
+                    modified: modified_path,
+                    output: patch_path.clone(),
+                    format: "IPS".into(),
+                },
+                &ignore_validation_context(&temp, 1),
+            )
+            .expect("ignored validation create");
 
-    let parsed =
-        parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
-    assert_eq!(parsed.records.len(), 1);
-    assert_eq!(parsed.records[0].offset, 0);
-    assert_eq!(parsed.records[0].len, 1);
-    assert_eq!(parsed.truncate_size, None);
+        let parsed =
+            parse_ips_bytes(&fs::read(&patch_path).expect("patch"), IpsFlavor::Ips).expect("parse");
+        assert_eq!(parsed.records.len(), 1);
+        assert_eq!(parsed.records[0].offset, 0);
+        assert_eq!(parsed.records[0].len, 1);
+        assert_eq!(parsed.truncate_size, None);
+    });
 }
 
 #[test]
@@ -1113,36 +1128,38 @@ fn parse_accepts_ips32_records_past_24bit_limit() {
 
 #[test]
 fn apply_round_trips_for_ips32_patch() {
-    let temp = TestDir::new();
-    let input_path = temp.child("input.bin");
-    let patch_path = temp.child("update.ips32");
-    let output_path = temp.child("output.bin");
-    write_sparse_bytes(&input_path, 0x0100_0002, 0x0100_0000, b"ab");
-    fs::write(
-        &patch_path,
-        build_ips32_patch(vec![TestIpsRecord::Literal {
-            offset: 0x0100_0001,
-            data: b"Z".to_vec(),
-        }]),
-    )
-    .expect("fixture");
-
-    let handler = IpsPatchHandler::new_ips32(&IPS32);
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: input_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 4),
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let input_path = temp.child("input.bin");
+        let patch_path = temp.child("update.ips32");
+        let output_path = temp.child("output.bin");
+        write_sparse_bytes(&input_path, 0x0100_0002, 0x0100_0000, b"ab");
+        fs::write(
+            &patch_path,
+            build_ips32_patch(vec![TestIpsRecord::Literal {
+                offset: 0x0100_0001,
+                data: b"Z".to_vec(),
+            }]),
         )
-        .expect("apply");
+        .expect("fixture");
 
-    let output = fs::read(&output_path).expect("output");
-    assert_eq!(output.len(), 0x0100_0002);
-    assert_eq!(output[0x0100_0000], b'a');
-    assert_eq!(output[0x0100_0001], b'Z');
+        let handler = IpsPatchHandler::new_ips32(&IPS32);
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: input_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("apply");
+
+        let output = fs::read(&output_path).expect("output");
+        assert_eq!(output.len(), 0x0100_0002);
+        assert_eq!(output[0x0100_0000], b'a');
+        assert_eq!(output[0x0100_0001], b'Z');
+    });
 }
 
 #[test]
@@ -1687,68 +1704,66 @@ fn flips_limits_reject_an_exact_limit_output_that_needs_a_truncate_footer() {
     .expect("an equal-sized output needs no truncate footer");
 }
 
-#[test]
-fn coalescing_merges_short_gaps_and_splits_long_ones() {
+/// Writes `runs` the way the parallel create does, against a modified file holding `modified`.
+fn write_runs_patch(
+    runs: Vec<IpsDiffRun>,
+    modified: &[u8],
+    original_len: u64,
+    flavor: IpsFlavor,
+) -> Result<Vec<u8>> {
     let temp = TestDir::new();
-    let modified = temp.child("coalesce.bin");
-    fs::write(&modified, b"ABCDEFGHIJ").expect("fixture");
+    let modified_path = temp.child("modified.bin");
+    fs::write(&modified_path, modified).expect("fixture");
+    let sources = crate::PatchCreateSources {
+        original_path: &modified_path,
+        original_len,
+        modified_path: &modified_path,
+        modified_len: modified.len() as u64,
+    };
+    let mut patch = Vec::new();
+    write_ips_runs_to_output(runs, &sources, &mut patch, flavor)?;
+    Ok(patch)
+}
 
-    let merged = coalesce_ips_diff_runs(
-        vec![
-            IpsDiffRun {
-                offset: 0,
-                bytes: b"AB".to_vec(),
-            },
-            IpsDiffRun {
-                offset: 4,
-                bytes: b"EF".to_vec(),
-            },
-        ],
-        &modified,
-        IpsFlavor::Ips,
-    )
-    .expect("short gap merges");
-    assert_eq!(merged.len(), 1);
-    assert_eq!(merged[0].offset, 0);
-    assert_eq!(merged[0].bytes, b"ABCDEF");
-
-    let split = coalesce_ips_diff_runs(
-        vec![
-            IpsDiffRun {
-                offset: 0,
-                bytes: b"AB".to_vec(),
-            },
-            IpsDiffRun {
-                offset: 9,
-                bytes: b"J".to_vec(),
-            },
-        ],
-        &modified,
-        IpsFlavor::Ips,
-    )
-    .expect("long gap splits");
-    assert_eq!(split.len(), 2);
-    assert_eq!(split[1].offset, 9);
+fn diff_run(offset: u64, bytes: &[u8]) -> IpsDiffRun {
+    IpsDiffRun {
+        offset,
+        bytes: bytes.to_vec(),
+    }
 }
 
 #[test]
-fn coalescing_rejects_overlapping_diff_runs() {
-    let temp = TestDir::new();
-    let modified = temp.child("overlap.bin");
-    fs::write(&modified, b"ABCDEFGH").expect("fixture");
+fn run_writer_merges_short_gaps_and_splits_long_ones() {
+    let modified = b"ABCDEFGHIJ";
 
-    let error = coalesce_ips_diff_runs(
-        vec![
-            IpsDiffRun {
-                offset: 0,
-                bytes: b"ABC".to_vec(),
-            },
-            IpsDiffRun {
-                offset: 2,
-                bytes: b"C".to_vec(),
-            },
-        ],
-        &modified,
+    let merged = write_runs_patch(
+        vec![diff_run(0, b"AB"), diff_run(4, b"EF")],
+        modified,
+        10,
+        IpsFlavor::Ips,
+    )
+    .expect("short gap merges");
+    assert_eq!(merged, build_ips_patch(vec![literal(0, b"ABCDEF")], None));
+
+    let split = write_runs_patch(
+        vec![diff_run(0, b"AB"), diff_run(9, b"J")],
+        modified,
+        10,
+        IpsFlavor::Ips,
+    )
+    .expect("long gap splits");
+    assert_eq!(
+        split,
+        build_ips_patch(vec![literal(0, b"AB"), literal(9, b"J")], None)
+    );
+}
+
+#[test]
+fn run_writer_rejects_overlapping_diff_runs() {
+    let error = write_runs_patch(
+        vec![diff_run(0, b"ABC"), diff_run(2, b"C")],
+        b"ABCDEFGH",
+        8,
         IpsFlavor::Ips,
     )
     .expect_err("overlapping runs should fail");
@@ -1842,29 +1857,22 @@ fn rle_split_search_only_splits_runs_that_pay_for_a_record() {
 
 #[test]
 fn run_writer_emits_the_footer_and_trailer_for_every_flavor() {
-    let run = || IpsDiffRun {
-        offset: 0,
-        bytes: b"AB".to_vec(),
+    let write = |modified: &[u8], original_len: u64, flavor: IpsFlavor| {
+        write_runs_patch(vec![diff_run(0, b"AB")], modified, original_len, flavor).expect("write")
     };
 
-    let mut ebp = Vec::new();
-    let created: IpsCreateResult =
-        write_ips_runs_to_output(vec![run()], 2, 2, &mut ebp, IpsFlavor::Ebp).expect("ebp");
-    assert_eq!(created.record_count, 1);
+    let ebp = write(b"AB", 2, IpsFlavor::Ebp);
     assert!(ebp.starts_with(IPS_MAGIC));
     assert!(ebp.ends_with(DEFAULT_EBP_METADATA_JSON.as_bytes()));
 
-    let mut ips32 = Vec::new();
-    write_ips_runs_to_output(vec![run()], 2, 2, &mut ips32, IpsFlavor::Ips32).expect("ips32");
+    let ips32 = write(b"AB", 2, IpsFlavor::Ips32);
     assert!(ips32.starts_with(IPS32_MAGIC));
     assert!(ips32.ends_with(IPS32_EOF));
 
-    let mut shrinking = Vec::new();
-    write_ips_runs_to_output(vec![run()], 8, 4, &mut shrinking, IpsFlavor::Ips).expect("ips");
+    let shrinking = write(b"ABCD", 8, IpsFlavor::Ips);
     assert_eq!(&shrinking[shrinking.len() - 3..], &[0x00, 0x00, 0x04]);
 
-    let mut growing = Vec::new();
-    write_ips_runs_to_output(vec![run()], 4, 8, &mut growing, IpsFlavor::Ips).expect("ips");
+    let growing = write(b"ABCDEFGH", 4, IpsFlavor::Ips);
     assert!(growing.ends_with(IPS_EOF));
 }
 
@@ -2502,58 +2510,6 @@ fn optimized_windows_never_end_a_record_before_more_data_on_the_eof_marker_offse
     );
 }
 
-fn unrepeated_bytes(len: usize) -> Vec<u8> {
-    (0..len).map(|index| (index % 251) as u8 + 1).collect()
-}
-
-#[test]
-fn diff_runs_split_at_the_record_limit_and_avoid_the_eof_marker_offset() {
-    let write = |offset: u64, bytes: Vec<u8>| {
-        finishes_within_deadline(move || {
-            let mut body = Vec::new();
-            let mut created = IpsCreateResult::default();
-            let run = IpsDiffRun { offset, bytes };
-            write_diff_run_records(&mut body, &run, &mut created, IpsFlavor::Ips).expect("run");
-            (body, created.record_count)
-        })
-    };
-    let body_of = |records: Vec<TestIpsRecord>| {
-        let patch = build_ips_patch(records, None);
-        patch[IPS_MAGIC.len()..patch.len() - IPS_EOF.len()].to_vec()
-    };
-
-    let start = EOF_OFFSET - MAX_IPS_RECORD_LEN as u32;
-    let data = unrepeated_bytes(MAX_IPS_RECORD_LEN + 5);
-    let (body, records) = write(u64::from(start), data.clone());
-    assert_eq!(records, 2);
-    assert_eq!(
-        body,
-        body_of(vec![
-            literal(start, &data[..MAX_IPS_RECORD_LEN - 1]),
-            literal(EOF_OFFSET - 1, &data[MAX_IPS_RECORD_LEN - 1..]),
-        ])
-    );
-
-    let exact = unrepeated_bytes(MAX_IPS_RECORD_LEN);
-    let (body, records) = write(u64::from(start), exact.clone());
-    assert_eq!(records, 1);
-    assert_eq!(body, body_of(vec![literal(start, &exact)]));
-
-    let long = unrepeated_bytes(MAX_IPS_RECORD_LEN + 17);
-    let (body, records) = write(0x1000, long.clone());
-    assert_eq!(records, 2);
-    assert_eq!(
-        body,
-        body_of(vec![
-            literal(0x1000, &long[..MAX_IPS_RECORD_LEN]),
-            literal(
-                0x1000 + MAX_IPS_RECORD_LEN as u32,
-                &long[MAX_IPS_RECORD_LEN..]
-            ),
-        ])
-    );
-}
-
 #[test]
 fn rle_split_search_applies_the_edge_and_middle_thresholds_exactly() {
     finishes_within_deadline(|| {
@@ -2585,35 +2541,16 @@ fn rle_split_search_applies_the_edge_and_middle_thresholds_exactly() {
 }
 
 #[test]
-fn coalescing_merges_directly_adjacent_runs_and_reads_a_gap_only_between_separated_ones() {
-    let temp = TestDir::new();
-    let modified = temp.child("adjacent.bin");
-    fs::write(&modified, b"ABCDEF").expect("fixture");
-
-    let merged = coalesce_ips_diff_runs(
-        vec![
-            IpsDiffRun {
-                offset: 0,
-                bytes: b"AB".to_vec(),
-            },
-            IpsDiffRun {
-                offset: 2,
-                bytes: b"CD".to_vec(),
-            },
-            IpsDiffRun {
-                offset: 6,
-                bytes: b"G".to_vec(),
-            },
-        ],
-        &modified,
+fn run_writer_joins_adjacent_runs_and_reads_a_gap_only_between_separated_ones() {
+    let patch = write_runs_patch(
+        vec![diff_run(0, b"AB"), diff_run(2, b"CD"), diff_run(6, b"G")],
+        b"ABCDEFG",
+        7,
         IpsFlavor::Ips,
     )
     .expect("adjacent runs merge");
-    assert_eq!(merged.len(), 1);
-    assert_eq!(merged[0].offset, 0);
     // The last run joins across a two-byte gap read back from the modified file.
-    assert_eq!(&merged[0].bytes[..6], b"ABCDEF");
-    assert_eq!(merged[0].bytes.len(), 7);
+    assert_eq!(patch, build_ips_patch(vec![literal(0, b"ABCDEFG")], None));
 }
 
 #[test]
@@ -2682,6 +2619,89 @@ fn streaming_create_compares_a_second_chunk_when_the_original_ends_inside_it() {
             None
         )
     );
+}
+
+#[test]
+fn create_output_is_identical_at_every_thread_count() {
+    // The changed span straddles the scan chunk boundary and is one byte
+    // longer than a record, with an unchanged byte near its end, so record
+    // splitting must not depend on how the scan was chunked.
+    const SPAN_LEN: usize = MAX_IPS_RECORD_LEN + 1;
+    let span_start = CREATE_SCAN_CHUNK_BYTES - SPAN_LEN / 2;
+    let total_len = CREATE_SCAN_CHUNK_BYTES + CREATE_SCAN_CHUNK_BYTES / 2;
+    let original = vec![0u8; total_len];
+    let mut modified = original.clone();
+    for (index, byte) in modified[span_start..span_start + SPAN_LEN]
+        .iter_mut()
+        .enumerate()
+    {
+        *byte = (index % 251) as u8 + 1;
+    }
+    modified[span_start + SPAN_LEN - 185] = 0;
+    // A changed span longer than a record whose first full record ends on the
+    // EOF-marker offset, so splitting must step around it.
+    let eof_span_start = IPS_RESERVED_EOF_OFFSET as usize - MAX_IPS_RECORD_LEN;
+    for (index, byte) in modified[eof_span_start..eof_span_start + SPAN_LEN + 4_000]
+        .iter_mut()
+        .enumerate()
+    {
+        *byte = (index % 251) as u8 + 1;
+    }
+    // Runs separated by small unchanged gaps; the first run is below, at,
+    // and above the record cap.
+    let mut offset = 100_000;
+    for (first_len, gap_len, second_len) in [
+        (60_000, UNCHANGED_GAP_COALESCE_LIMIT, 10_000),
+        (MAX_IPS_RECORD_LEN, 3, 100),
+        (MAX_IPS_RECORD_LEN + 10, 3, 100),
+        (10, UNCHANGED_GAP_COALESCE_LIMIT + 1, 10),
+    ] {
+        modified[offset..offset + first_len].fill(0x5A);
+        offset += first_len + gap_len;
+        modified[offset..offset + second_len].fill(0xA5);
+        offset += second_len + 100_000;
+    }
+
+    for (format, handler) in [
+        ("IPS", IpsPatchHandler::new(&IPS)),
+        ("IPS32", IpsPatchHandler::new_ips32(&IPS32)),
+        ("EBP", IpsPatchHandler::new_ebp(&EBP)),
+    ] {
+        let temp = TestDir::new();
+        let original_path = temp.child("original.bin");
+        let modified_path = temp.child("modified.bin");
+        fs::write(&original_path, &original).expect("fixture");
+        fs::write(&modified_path, &modified).expect("fixture");
+
+        let create_with_threads = |threads: usize| {
+            let patch_path = temp.child(&format!("{format}-{threads}.patch"));
+            let report = handler
+                .create(
+                    &PatchCreateRequest {
+                        original: original_path.clone(),
+                        modified: modified_path.clone(),
+                        output: patch_path.clone(),
+                        format: format.into(),
+                    },
+                    &test_context_with_threads(&temp, threads),
+                )
+                .expect("create");
+            (fs::read(patch_path).expect("patch"), report.label)
+        };
+
+        let (single_thread, single_label) = create_with_threads(1);
+        for threads in [2, 3, 8] {
+            let (patch, label) = create_with_threads(threads);
+            assert!(
+                patch == single_thread,
+                "{format} create output differs between 1 and {threads} threads"
+            );
+            assert_eq!(
+                label, single_label,
+                "{format} record count differs between 1 and {threads} threads"
+            );
+        }
+    }
 }
 
 #[test]

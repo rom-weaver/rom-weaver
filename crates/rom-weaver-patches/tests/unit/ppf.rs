@@ -232,22 +232,25 @@ fn sparse_ppf_read_only_input_produces_writable_output() {
         assert_eq!(output.metadata().expect("output length").len(), len);
         let mut offset = 0;
         let mut buffer = [0; 64 * 1024];
+        let zeros = [0; 64 * 1024];
         loop {
             let count = output.read(&mut buffer).expect("read output");
             if count == 0 {
                 break;
             }
-            for (index, byte) in buffer[..count].iter().enumerate() {
-                let position = offset + index as u64;
-                let expected = if position == 0 {
-                    0xa5
-                } else if position == len - 1 {
-                    0x5a
-                } else {
-                    0
-                };
-                assert_eq!(*byte, expected, "output byte at {position}");
+            // Whole-chunk slice comparison: a per-byte assertion over 256 MiB is minutes in a debug build.
+            for (marker, position) in [(0xa5, 0), (0x5a, len - 1)] {
+                if (offset..offset + count as u64).contains(&position) {
+                    let index = (position - offset) as usize;
+                    assert_eq!(buffer[index], marker, "output byte at {position}");
+                    buffer[index] = 0;
+                }
             }
+            assert!(
+                buffer[..count] == zeros[..count],
+                "output bytes in {offset}..{} outside the patched positions MUST be zero",
+                offset + count as u64
+            );
             offset += count as u64;
         }
         assert_eq!(
@@ -950,52 +953,54 @@ fn parse_rejects_inconsistent_version_tuple() {
 
 #[test]
 fn create_and_apply_round_trip_for_ppf3() {
-    let temp = TestDir::new();
-    let original_path = temp.child("original.bin");
-    let modified_path = temp.child("modified.bin");
-    let patch_path = temp.child("update.ppf");
-    let output_path = temp.child("output.bin");
+    finishes_within_deadline(|| {
+        let temp = TestDir::new();
+        let original_path = temp.child("original.bin");
+        let modified_path = temp.child("modified.bin");
+        let patch_path = temp.child("update.ppf");
+        let output_path = temp.child("output.bin");
 
-    let original = b"hello old world".to_vec();
-    let mut modified = b"hello new world".to_vec();
-    modified.extend_from_slice(&[0, 0, 0]);
-    fs::write(&original_path, &original).expect("fixture");
-    fs::write(&modified_path, &modified).expect("fixture");
+        let original = b"hello old world".to_vec();
+        let mut modified = b"hello new world".to_vec();
+        modified.extend_from_slice(&[0, 0, 0]);
+        fs::write(&original_path, &original).expect("fixture");
+        fs::write(&modified_path, &modified).expect("fixture");
 
-    let handler = PpfPatchHandler::new(&PPF);
-    let create_report = handler
-        .create(
-            &PatchCreateRequest {
-                original: original_path.clone(),
-                modified: modified_path.clone(),
-                output: patch_path.clone(),
-                format: "PPF".into(),
-            },
-            &test_context_with_threads(&temp, 8),
-        )
-        .expect("create");
-    let execution = create_report.thread_execution.expect("thread execution");
-    assert_eq!(execution.requested_threads, 8);
-    assert_eq!(execution.effective_threads, 1);
-    assert!(!execution.used_parallelism);
+        let handler = PpfPatchHandler::new(&PPF);
+        let create_report = handler
+            .create(
+                &PatchCreateRequest {
+                    original: original_path.clone(),
+                    modified: modified_path.clone(),
+                    output: patch_path.clone(),
+                    format: "PPF".into(),
+                },
+                &test_context_with_threads(&temp, 8),
+            )
+            .expect("create");
+        let execution = create_report.thread_execution.expect("thread execution");
+        assert_eq!(execution.requested_threads, 8);
+        assert_eq!(execution.effective_threads, 1);
+        assert!(!execution.used_parallelism);
 
-    let patch_bytes = fs::read(&patch_path).expect("patch");
-    let parsed = parse_ppf_bytes(&patch_bytes).expect("parse");
-    assert_eq!(parsed.version, PpfVersion::V3);
-    assert!(!parsed.records.is_empty());
+        let patch_bytes = fs::read(&patch_path).expect("patch");
+        let parsed = parse_ppf_bytes(&patch_bytes).expect("parse");
+        assert_eq!(parsed.version, PpfVersion::V3);
+        assert!(!parsed.records.is_empty());
 
-    handler
-        .apply(
-            &PatchApplyRequest {
-                input: original_path,
-                patches: vec![patch_path],
-                output: output_path.clone(),
-            },
-            &test_context_with_threads(&temp, 4),
-        )
-        .expect("apply");
+        handler
+            .apply(
+                &PatchApplyRequest {
+                    input: original_path,
+                    patches: vec![patch_path],
+                    output: output_path.clone(),
+                },
+                &test_context_with_threads(&temp, 4),
+            )
+            .expect("apply");
 
-    assert_eq!(fs::read(output_path).expect("output"), modified);
+        assert_eq!(fs::read(output_path).expect("output"), modified);
+    });
 }
 
 #[test]
