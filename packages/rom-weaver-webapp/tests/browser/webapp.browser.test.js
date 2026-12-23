@@ -1700,7 +1700,7 @@ test("a phone console swipe closes past a quarter of the width and springs back 
   await page.viewport(1280, 900);
 });
 
-test("a phone console Close that opens the discard prompt skips the slide-out", async () => {
+test("a phone console Close that opens the discard prompt keeps the page in place", async () => {
   await page.viewport(393, 844);
   const settings = getDefaultSettings();
   const onCloseSettings = vi.fn();
