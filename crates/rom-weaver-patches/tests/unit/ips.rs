@@ -6,6 +6,7 @@ use std::{
 
 use rom_weaver_core::{
     OperationContext, PatchApplyRequest, PatchChecksumValidation, PatchCreateRequest, PatchHandler,
+    Result,
 };
 
 use super::{
@@ -14,13 +15,13 @@ use super::{
     IpsDiffRun, IpsFileParser, IpsFlavor, IpsPatchHandler, IpsProbeRecord, IpsRecordData,
     JsonValue, MAX_IPS_OFFSET, MAX_IPS_RECORD_LEN, MAX_IPS32_OFFSET, OUTPUT_CHUNK_SIZE,
     UNCHANGED_GAP_COALESCE_LIMIT, adjust_record_len_for_reserved_offset, checked_add,
-    coalesce_ips_diff_runs, collect_ips_diff_runs_from_bytes, create_ips_patch_streaming,
-    find_next_rle_split, flavor_name, ips_create_chunk_count, ips_create_thread_capability,
-    max_parallel_chunks, parse_ebp_metadata, parse_ips_bytes, parse_ips_bytes_with_validation,
-    parse_ips_file, probe_ips_records, read_u24 as decode_u24, read_u32 as decode_u32,
-    records_overlap, repeated_prefix_len, truncate_size_required, validate_ips_create_flips_limits,
-    warn_if_records_exceed_truncate_size, write_diff_run_records, write_ips_runs_to_output,
-    write_literal_record, write_offset, write_optimized_record_window, write_rle_record,
+    collect_ips_diff_runs_from_bytes, create_ips_patch_streaming, find_next_rle_split, flavor_name,
+    ips_create_chunk_count, ips_create_thread_capability, max_parallel_chunks, parse_ebp_metadata,
+    parse_ips_bytes, parse_ips_bytes_with_validation, parse_ips_file, probe_ips_records,
+    read_u24 as decode_u24, read_u32 as decode_u32, records_overlap, repeated_prefix_len,
+    truncate_size_required, validate_ips_create_flips_limits, warn_if_records_exceed_truncate_size,
+    write_diff_run_records, write_ips_runs_to_output, write_literal_record, write_offset,
+    write_optimized_record_window, write_rle_record,
 };
 use crate::{
     EBP, IPS, IPS32,
@@ -1689,68 +1690,66 @@ fn flips_limits_reject_an_exact_limit_output_that_needs_a_truncate_footer() {
     .expect("an equal-sized output needs no truncate footer");
 }
 
-#[test]
-fn coalescing_merges_short_gaps_and_splits_long_ones() {
+/// Writes `runs` the way the parallel create does, against a modified file holding `modified`.
+fn write_runs_patch(
+    runs: Vec<IpsDiffRun>,
+    modified: &[u8],
+    original_len: u64,
+    flavor: IpsFlavor,
+) -> Result<Vec<u8>> {
     let temp = TestDir::new();
-    let modified = temp.child("coalesce.bin");
-    fs::write(&modified, b"ABCDEFGHIJ").expect("fixture");
+    let modified_path = temp.child("modified.bin");
+    fs::write(&modified_path, modified).expect("fixture");
+    let sources = crate::PatchCreateSources {
+        original_path: &modified_path,
+        original_len,
+        modified_path: &modified_path,
+        modified_len: modified.len() as u64,
+    };
+    let mut patch = Vec::new();
+    write_ips_runs_to_output(runs, &sources, &mut patch, flavor)?;
+    Ok(patch)
+}
 
-    let merged = coalesce_ips_diff_runs(
-        vec![
-            IpsDiffRun {
-                offset: 0,
-                bytes: b"AB".to_vec(),
-            },
-            IpsDiffRun {
-                offset: 4,
-                bytes: b"EF".to_vec(),
-            },
-        ],
-        &modified,
-        IpsFlavor::Ips,
-    )
-    .expect("short gap merges");
-    assert_eq!(merged.len(), 1);
-    assert_eq!(merged[0].offset, 0);
-    assert_eq!(merged[0].bytes, b"ABCDEF");
-
-    let split = coalesce_ips_diff_runs(
-        vec![
-            IpsDiffRun {
-                offset: 0,
-                bytes: b"AB".to_vec(),
-            },
-            IpsDiffRun {
-                offset: 9,
-                bytes: b"J".to_vec(),
-            },
-        ],
-        &modified,
-        IpsFlavor::Ips,
-    )
-    .expect("long gap splits");
-    assert_eq!(split.len(), 2);
-    assert_eq!(split[1].offset, 9);
+fn diff_run(offset: u64, bytes: &[u8]) -> IpsDiffRun {
+    IpsDiffRun {
+        offset,
+        bytes: bytes.to_vec(),
+    }
 }
 
 #[test]
-fn coalescing_rejects_overlapping_diff_runs() {
-    let temp = TestDir::new();
-    let modified = temp.child("overlap.bin");
-    fs::write(&modified, b"ABCDEFGH").expect("fixture");
+fn run_writer_merges_short_gaps_and_splits_long_ones() {
+    let modified = b"ABCDEFGHIJ";
 
-    let error = coalesce_ips_diff_runs(
-        vec![
-            IpsDiffRun {
-                offset: 0,
-                bytes: b"ABC".to_vec(),
-            },
-            IpsDiffRun {
-                offset: 2,
-                bytes: b"C".to_vec(),
-            },
-        ],
-        &modified,
+    let merged = write_runs_patch(
+        vec![diff_run(0, b"AB"), diff_run(4, b"EF")],
+        modified,
+        10,
+        IpsFlavor::Ips,
+    )
+    .expect("short gap merges");
+    assert_eq!(merged, build_ips_patch(vec![literal(0, b"ABCDEF")], None));
+
+    let split = write_runs_patch(
+        vec![diff_run(0, b"AB"), diff_run(9, b"J")],
+        modified,
+        10,
+        IpsFlavor::Ips,
+    )
+    .expect("long gap splits");
+    assert_eq!(
+        split,
+        build_ips_patch(vec![literal(0, b"AB"), literal(9, b"J")], None)
+    );
+}
+
+#[test]
+fn run_writer_rejects_overlapping_diff_runs() {
+    let error = write_runs_patch(
+        vec![diff_run(0, b"ABC"), diff_run(2, b"C")],
+        b"ABCDEFGH",
+        8,
         IpsFlavor::Ips,
     )
     .expect_err("overlapping runs should fail");
@@ -1844,29 +1843,22 @@ fn rle_split_search_only_splits_runs_that_pay_for_a_record() {
 
 #[test]
 fn run_writer_emits_the_footer_and_trailer_for_every_flavor() {
-    let run = || IpsDiffRun {
-        offset: 0,
-        bytes: b"AB".to_vec(),
+    let write = |modified: &[u8], original_len: u64, flavor: IpsFlavor| {
+        write_runs_patch(vec![diff_run(0, b"AB")], modified, original_len, flavor).expect("write")
     };
 
-    let mut ebp = Vec::new();
-    let created: IpsCreateResult =
-        write_ips_runs_to_output(vec![run()], 2, 2, &mut ebp, IpsFlavor::Ebp).expect("ebp");
-    assert_eq!(created.record_count, 1);
+    let ebp = write(b"AB", 2, IpsFlavor::Ebp);
     assert!(ebp.starts_with(IPS_MAGIC));
     assert!(ebp.ends_with(DEFAULT_EBP_METADATA_JSON.as_bytes()));
 
-    let mut ips32 = Vec::new();
-    write_ips_runs_to_output(vec![run()], 2, 2, &mut ips32, IpsFlavor::Ips32).expect("ips32");
+    let ips32 = write(b"AB", 2, IpsFlavor::Ips32);
     assert!(ips32.starts_with(IPS32_MAGIC));
     assert!(ips32.ends_with(IPS32_EOF));
 
-    let mut shrinking = Vec::new();
-    write_ips_runs_to_output(vec![run()], 8, 4, &mut shrinking, IpsFlavor::Ips).expect("ips");
+    let shrinking = write(b"ABCD", 8, IpsFlavor::Ips);
     assert_eq!(&shrinking[shrinking.len() - 3..], &[0x00, 0x00, 0x04]);
 
-    let mut growing = Vec::new();
-    write_ips_runs_to_output(vec![run()], 4, 8, &mut growing, IpsFlavor::Ips).expect("ips");
+    let growing = write(b"ABCDEFGH", 4, IpsFlavor::Ips);
     assert!(growing.ends_with(IPS_EOF));
 }
 
@@ -2587,35 +2579,16 @@ fn rle_split_search_applies_the_edge_and_middle_thresholds_exactly() {
 }
 
 #[test]
-fn coalescing_merges_directly_adjacent_runs_and_reads_a_gap_only_between_separated_ones() {
-    let temp = TestDir::new();
-    let modified = temp.child("adjacent.bin");
-    fs::write(&modified, b"ABCDEF").expect("fixture");
-
-    let merged = coalesce_ips_diff_runs(
-        vec![
-            IpsDiffRun {
-                offset: 0,
-                bytes: b"AB".to_vec(),
-            },
-            IpsDiffRun {
-                offset: 2,
-                bytes: b"CD".to_vec(),
-            },
-            IpsDiffRun {
-                offset: 6,
-                bytes: b"G".to_vec(),
-            },
-        ],
-        &modified,
+fn run_writer_joins_adjacent_runs_and_reads_a_gap_only_between_separated_ones() {
+    let patch = write_runs_patch(
+        vec![diff_run(0, b"AB"), diff_run(2, b"CD"), diff_run(6, b"G")],
+        b"ABCDEFG",
+        7,
         IpsFlavor::Ips,
     )
     .expect("adjacent runs merge");
-    assert_eq!(merged.len(), 1);
-    assert_eq!(merged[0].offset, 0);
     // The last run joins across a two-byte gap read back from the modified file.
-    assert_eq!(&merged[0].bytes[..6], b"ABCDEF");
-    assert_eq!(merged[0].bytes.len(), 7);
+    assert_eq!(patch, build_ips_patch(vec![literal(0, b"ABCDEFG")], None));
 }
 
 #[test]
@@ -2703,8 +2676,17 @@ fn create_output_is_identical_at_every_thread_count() {
         *byte = (index % 251) as u8 + 1;
     }
     modified[span_start + SPAN_LEN - 185] = 0;
-    // Runs separated by small unchanged gaps, with the combined length
-    // below, at, and above the record cap.
+    // A changed span longer than a record whose first full record ends on the
+    // EOF-marker offset, so splitting must step around it.
+    let eof_span_start = IPS_RESERVED_EOF_OFFSET as usize - MAX_IPS_RECORD_LEN;
+    for (index, byte) in modified[eof_span_start..eof_span_start + SPAN_LEN + 4_000]
+        .iter_mut()
+        .enumerate()
+    {
+        *byte = (index % 251) as u8 + 1;
+    }
+    // Runs separated by small unchanged gaps; the first run is below, at,
+    // and above the record cap.
     let mut offset = 100_000;
     for (first_len, gap_len, second_len) in [
         (60_000, UNCHANGED_GAP_COALESCE_LIMIT, 10_000),

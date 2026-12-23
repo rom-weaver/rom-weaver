@@ -1056,20 +1056,7 @@ fn create_ips_patch_streaming(
     }
 
     flush_pending_diff(&mut pending, output, &mut created, flavor)?;
-    output.write_all(flavor.footer())?;
-
-    match flavor {
-        IpsFlavor::Ips => {
-            if truncate_size_required(original_len, modified_len) {
-                write_u24(output, modified_len, "IPS truncate size")?;
-            }
-        }
-        IpsFlavor::Ips32 => {}
-        IpsFlavor::Ebp => {
-            output.write_all(DEFAULT_EBP_METADATA_JSON.as_bytes())?;
-        }
-    }
-
+    write_ips_footer(output, original_len, modified_len, flavor)?;
     Ok(created)
 }
 
@@ -1104,24 +1091,17 @@ fn create_ips_patch_parallel(
         )
     })?;
     let runs = merge_adjacent_runs(chunk_runs)?;
-    let runs = coalesce_ips_diff_runs(runs, modified_path, flavor)?;
-    write_ips_runs_to_output(runs, original_len, modified_len, output, flavor)
+    write_ips_runs_to_output(runs, &sources, output, flavor)
 }
 
-fn write_ips_runs_to_output(
-    runs: Vec<IpsDiffRun>,
+/// Writes the footer, plus the truncate size or EBP metadata the flavor appends.
+fn write_ips_footer(
+    output: &mut impl Write,
     original_len: u64,
     modified_len: u64,
-    output: &mut impl Write,
     flavor: IpsFlavor,
-) -> Result<IpsCreateResult> {
-    let mut created = IpsCreateResult::default();
-    output.write_all(flavor.header())?;
-    for run in &runs {
-        write_diff_run_records(output, run, &mut created, flavor)?;
-    }
+) -> Result<()> {
     output.write_all(flavor.footer())?;
-
     match flavor {
         IpsFlavor::Ips => {
             if truncate_size_required(original_len, modified_len) {
@@ -1133,8 +1113,135 @@ fn write_ips_runs_to_output(
             output.write_all(DEFAULT_EBP_METADATA_JSON.as_bytes())?;
         }
     }
+    Ok(())
+}
 
-    Ok(created)
+/// Replays scanned runs through the byte-level rules of the single-thread
+/// scan, so records are cut identically however the scan was chunked.
+fn write_ips_runs_to_output(
+    runs: Vec<IpsDiffRun>,
+    sources: &crate::PatchCreateSources,
+    output: &mut impl Write,
+    flavor: IpsFlavor,
+) -> Result<IpsCreateResult> {
+    let mut replay = RunReplay {
+        output,
+        flavor,
+        modified: BufReader::new(File::open(sources.modified_path)?),
+        modified_pos: 0,
+        pending: None,
+        created: IpsCreateResult::default(),
+    };
+    replay.output.write_all(flavor.header())?;
+    let mut previous_run_end: Option<u64> = None;
+    for run in runs {
+        if let Some(run_end) = previous_run_end {
+            replay.replay_gap(run_end, run.offset)?;
+        }
+        previous_run_end = Some(run.end()?);
+        replay.replay_changed_run(run)?;
+    }
+    flush_pending_diff(
+        &mut replay.pending,
+        replay.output,
+        &mut replay.created,
+        flavor,
+    )?;
+    write_ips_footer(
+        replay.output,
+        sources.original_len,
+        sources.modified_len,
+        flavor,
+    )?;
+    Ok(replay.created)
+}
+
+struct RunReplay<'a, W: Write> {
+    output: &'a mut W,
+    flavor: IpsFlavor,
+    modified: BufReader<File>,
+    modified_pos: u64,
+    pending: Option<PendingDiff>,
+    created: IpsCreateResult,
+}
+
+impl<W: Write> RunReplay<'_, W> {
+    /// Feeds the unchanged bytes between two runs. Past the coalesce limit
+    /// every further byte is dropped, so only the bytes up to it are replayed.
+    fn replay_gap(&mut self, run_end: u64, next_offset: u64) -> Result<()> {
+        if next_offset < run_end {
+            return Err(RomWeaverError::Validation(
+                "IPS create produced overlapping diff runs".into(),
+            ));
+        }
+        if self.pending.is_none() {
+            return Ok(());
+        }
+        let gap_len = (next_offset - run_end).min(UNCHANGED_GAP_COALESCE_LIMIT as u64 + 1);
+        let mut gap = vec![0u8; gap_len as usize];
+        read_modified_at(
+            &mut self.modified,
+            &mut self.modified_pos,
+            run_end,
+            &mut gap,
+        )?;
+        for byte in gap {
+            push_unchanged_byte(
+                &mut self.pending,
+                byte,
+                self.output,
+                &mut self.created,
+                self.flavor,
+            )?;
+        }
+        Ok(())
+    }
+
+    fn replay_changed_run(&mut self, run: IpsDiffRun) -> Result<()> {
+        let mut previous_byte = None;
+        if run.offset == self.flavor.reserved_eof_offset() {
+            let mut byte = [0u8; 1];
+            read_modified_at(
+                &mut self.modified,
+                &mut self.modified_pos,
+                run.offset - 1,
+                &mut byte,
+            )?;
+            previous_byte = Some(byte[0]);
+        }
+        let run_end = run.end()?;
+        for (offset, byte) in (run.offset..run_end).zip(run.bytes) {
+            push_changed_byte(
+                &mut self.pending,
+                offset,
+                byte,
+                previous_byte,
+                self.output,
+                &mut self.created,
+                self.flavor,
+            )?;
+            previous_byte = Some(byte);
+        }
+        Ok(())
+    }
+}
+
+/// Fills `buffer` from `offset`, moving the reader forward through its buffer where possible.
+fn read_modified_at(
+    modified: &mut BufReader<File>,
+    position: &mut u64,
+    offset: u64,
+    buffer: &mut [u8],
+) -> Result<()> {
+    let delta = i64::try_from(offset)
+        .ok()
+        .zip(i64::try_from(*position).ok())
+        .map(|(target, current)| target - current)
+        .ok_or_else(|| RomWeaverError::Validation("IPS modified offset overflowed".into()))?;
+    modified.seek_relative(delta)?;
+    modified.read_exact(buffer)?;
+    *position = offset + buffer.len() as u64;
+    Ok(())
 }
 
 fn collect_ips_diff_runs_for_chunk(
@@ -1202,122 +1309,6 @@ fn collect_ips_diff_runs_from_bytes(
     }
 
     Ok(runs)
-}
-
-/// Joins scanned runs into records the way the single-thread streaming scan
-/// does: gaps up to `UNCHANGED_GAP_COALESCE_LIMIT` are bridged and each record
-/// is cut once it holds `MAX_IPS_RECORD_LEN` bytes, so output never depends on
-/// how the scan was chunked.
-fn coalesce_ips_diff_runs(
-    runs: Vec<IpsDiffRun>,
-    modified_path: &Path,
-    flavor: IpsFlavor,
-) -> Result<Vec<IpsDiffRun>> {
-    let mut modified = File::open(modified_path)?;
-    let mut coalesced = Vec::<IpsDiffRun>::new();
-    let mut current: Option<IpsDiffRun> = None;
-
-    for run in runs {
-        let Some(mut active) = current.take() else {
-            current = Some(start_record(run, &mut modified, flavor, &mut coalesced)?);
-            continue;
-        };
-
-        let active_end = active.end()?;
-        if run.offset < active_end {
-            return Err(RomWeaverError::Validation(
-                "IPS create produced overlapping diff runs".into(),
-            ));
-        }
-
-        let gap_len = usize::try_from(run.offset - active_end).map_err(|_| {
-            RomWeaverError::Validation("IPS diff run gap exceeded addressable memory".into())
-        })?;
-        let room = MAX_IPS_RECORD_LEN - active.bytes.len();
-        if gap_len > UNCHANGED_GAP_COALESCE_LIMIT || gap_len >= room {
-            coalesced.push(active);
-            current = Some(start_record(run, &mut modified, flavor, &mut coalesced)?);
-            continue;
-        }
-
-        let mut gap = vec![0u8; gap_len];
-        modified.seek(SeekFrom::Start(active_end))?;
-        modified.read_exact(&mut gap)?;
-        active.bytes.extend_from_slice(&gap);
-
-        let IpsDiffRun { offset, mut bytes } = run;
-        let overflow = bytes.split_off(bytes.len().min(room - gap_len));
-        let overflow_offset = offset + bytes.len() as u64;
-        active.bytes.extend_from_slice(&bytes);
-        if overflow.is_empty() {
-            current = Some(active);
-        } else {
-            coalesced.push(active);
-            let overflow = IpsDiffRun {
-                offset: overflow_offset,
-                bytes: overflow,
-            };
-            current = Some(start_record(
-                overflow,
-                &mut modified,
-                flavor,
-                &mut coalesced,
-            )?);
-        }
-    }
-
-    coalesced.extend(current);
-    Ok(coalesced)
-}
-
-/// Starts a new record at `run`, pushing every full-size record the run
-/// fills and returning the final, still extendable one.
-fn start_record(
-    run: IpsDiffRun,
-    modified: &mut File,
-    flavor: IpsFlavor,
-    full_records: &mut Vec<IpsDiffRun>,
-) -> Result<IpsDiffRun> {
-    let mut record = protect_reserved_run_start(run, modified, flavor)?;
-    while record.bytes.len() > MAX_IPS_RECORD_LEN {
-        let rest = record.bytes.split_off(MAX_IPS_RECORD_LEN);
-        let rest_offset = checked_add(
-            record.offset,
-            MAX_IPS_RECORD_LEN as u64,
-            "IPS record offset",
-        )?;
-        full_records.push(record);
-        record = protect_reserved_run_start(
-            IpsDiffRun {
-                offset: rest_offset,
-                bytes: rest,
-            },
-            modified,
-            flavor,
-        )?;
-    }
-    Ok(record)
-}
-
-fn protect_reserved_run_start(
-    mut run: IpsDiffRun,
-    modified: &mut File,
-    flavor: IpsFlavor,
-) -> Result<IpsDiffRun> {
-    let reserved = flavor.reserved_eof_offset();
-    if run.offset != reserved {
-        return Ok(run);
-    }
-
-    let previous_offset = reserved
-        .checked_sub(1)
-        .ok_or_else(|| RomWeaverError::Validation("IPS reserved EOF offset underflowed".into()))?;
-    modified.seek(SeekFrom::Start(previous_offset))?;
-    let mut previous_byte = [0u8; 1];
-    modified.read_exact(&mut previous_byte)?;
-    run.offset = previous_offset;
-    run.bytes.insert(0, previous_byte[0]);
-    Ok(run)
 }
 
 fn write_diff_run_records(
