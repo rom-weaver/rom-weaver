@@ -2,27 +2,13 @@
 //!
 //! Layout, slot encoding, CRC, limits and artifact names (PAL English) come from
 //! [ailequal/ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491),
-//! whose facts derive from the decompilation
+//! which derives from Dolphin and the decompilation
 //! [zcanann/FFCC-Decomp](https://github.com/zcanann/FFCC-Decomp/tree/7e83f88e94bed4cda30c5b3d2168604f1c57cf3c).
-//! The decompilation alone gives the `1.00` version tag and the region bytes.
+//! ffcc-gci also gives the `1.00` version tag and the PAL region byte. Only the decompilation gives
+//! the USA region byte. Real saves match them.
 //! Japan (`GCCJ`) has no real-save evidence and is refused.
 //!
-//! ffcc-gci is MIT licensed. Copyright (c) 2026 Elia Pari.
-//!
-//! Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
-//! associated documentation files (the "Software"), to deal in the Software without restriction,
-//! including without limitation the rights to use, copy, modify, merge, publish, distribute,
-//! sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
-//! furnished to do so, subject to the following conditions:
-//!
-//! The above copyright notice and this permission notice shall be included in all copies or
-//! substantial portions of the Software.
-//!
-//! THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
-//! NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-//! NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-//! DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-//! OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+//! Artifact names are from ffcc-gci (MIT, see LICENSE-FFCC-GCI).
 
 use super::super::crc32_bzip2;
 use super::super::rules::{Check, Condition, ReadValue, Scalar, Store};
@@ -48,15 +34,19 @@ const CHECKED_END: usize = 0x8bd0;
 const CHARACTERS: usize = 8;
 const CHARACTER_SIZE: usize = 0x9c0;
 const STATS: [(&str, &str, usize); 3] = [
-    ("strength", "strength", 0x0a),
-    ("magic", "magic", 0x0c),
-    ("defence", "defence", 0x0e),
+    ("strength", "Strength", 0x0a),
+    ("magic", "Magic", 0x0c),
+    ("defense", "Defense", 0x0e),
 ];
 const ARTIFACT_FLAGS: usize = 0xbc;
 const GIL: usize = 0xec;
 const NAME: usize = 0xf0;
 const NAME_LENGTH: u8 = 16;
 const IN_USE: usize = 0x5b4;
+// A character visiting another card is "away" at home and a "guest" there. On return the game
+// overwrites the home artifacts with the guest's and drops the guest's gil (`Odekake`, memorycard.cpp).
+const IS_AWAY: usize = 0x8c0;
+const IS_GUEST: usize = 0x8c1;
 
 const MAX_GIL: i64 = 99_999_999;
 const NAME_CODEC: &str = "ffcc-name";
@@ -141,7 +131,7 @@ const ARTIFACTS: [&str; 73] = [
 static SPEC: gamecube_card::Spec = gamecube_card::Spec {
     id: "final-fantasy-crystal-chronicles-gamecube",
     title: "Final Fantasy Crystal Chronicles (GameCube)",
-    description: "Edits each character's gil and adds artifacts in a GameCube .gci save, and repairs the edited slot's CRC. Europe and USA.",
+    description: "Edits each character's gil and adds artifacts in a GameCube .gci save, and repairs the edited slot's checksum. Europe and USA.",
     prefixes: &[b"GCCP01\xff", b"GCCE01\xff"],
     size: gamecube_card::file_size(22),
     extra: None,
@@ -213,7 +203,12 @@ fn character_in_use(bytes: &[u8], slot: usize, character: usize) -> bool {
 
 fn character_fields(slot: usize, character: usize) -> Vec<FieldDefinition> {
     let base = character_start(slot, character);
-    let in_use = gamecube_card::when_active(move |bytes| character_in_use(bytes, slot, character));
+    let present = field::FieldBehavior {
+        present_when: Some(Condition::new(move |bytes| {
+            Ok(character_in_use(bytes, slot, character))
+        })),
+        ..Default::default()
+    };
     let field = |name: &str, label: &str, offset: usize, storage: Storage| {
         catalog_field(
             &format!("slot_{}.char{}.{name}", slot + 1, character + 1),
@@ -221,18 +216,21 @@ fn character_fields(slot: usize, character: usize) -> Vec<FieldDefinition> {
             base + offset,
             storage,
         )
-        .behavior(in_use.clone())
+        .behavior(present.clone())
     };
     let name = name_text(
-        field("name", "name", NAME, Storage::Ascii),
+        field("name", "Name", NAME, Storage::Ascii),
         NAME_LENGTH,
         NAME_LENGTH,
         NAME_CODEC,
     );
-    let mut fields = vec![
-        name.editable(false),
-        field("gil", "gil", GIL, Storage::I32Be).min(0).max(MAX_GIL),
-    ];
+    let mut gil_behavior = present.clone();
+    gil_behavior.editable_when = Some(Condition::new(move |bytes| Ok(bytes[base + IS_GUEST] == 0)));
+    let gil = field("gil", "Gil", GIL, Storage::I32Be)
+        .min(0)
+        .max(MAX_GIL)
+        .behavior(gil_behavior);
+    let mut fields = vec![name.editable(false), gil];
     for (id, label, offset) in STATS {
         fields.push(field(id, label, offset, Storage::I16Be).editable(false));
     }
@@ -240,9 +238,9 @@ fn character_fields(slot: usize, character: usize) -> Vec<FieldDefinition> {
         let offset = ARTIFACT_FLAGS + index / 32 * 4 + 3 - index % 32 / 8;
         let bit = (index % 8) as u8;
         // No source shows that the game accepts a removed artifact, so a set flag is read only.
-        let mut behavior = in_use.clone();
+        let mut behavior = present.clone();
         behavior.editable_when = Some(Condition::new(move |bytes| {
-            Ok(character_in_use(bytes, slot, character) && bytes[base + offset] & (1 << bit) == 0)
+            Ok(bytes[base + IS_AWAY] == 0 && bytes[base + offset] & (1 << bit) == 0)
         }));
         let id = format!("artifact_{:02}", index + 1);
         fields.push(
@@ -290,7 +288,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         &mut game,
         Check::new(
             "ffcc_checksum",
-            "no save slot has a valid Final Fantasy Crystal Chronicles header and CRC",
+            "no save slot has a valid Final Fantasy Crystal Chronicles header and checksum",
             |bytes| (0..SLOTS).any(|slot| slot_is_valid(bytes, slot)),
         ),
     );
@@ -355,7 +353,7 @@ mod tests {
         plain
     }
 
-    /// The whole file with every slot that holds a tag decoded in place.
+    /// The whole file with every slot decoded in place.
     fn decoded(file: &[u8]) -> Vec<u8> {
         let mut plain = file.to_vec();
         for slot in plain[FIRST_SLOT..].chunks_exact_mut(STRIDE) {
@@ -580,7 +578,7 @@ mod tests {
     }
 
     #[test]
-    fn stored_values_over_their_caps_show_and_survive() {
+    fn stored_values_over_their_limits_show_and_survive() {
         let game = Game::new();
         let mut file = save(PAL, b'E', &[]);
         write_slot(&mut file, 0, b'E', |plain| {
@@ -590,7 +588,7 @@ mod tests {
             put(plain, 0x15bc, 4, 123_456_789);
         });
         let values = game.values(&file);
-        for (field, value) in [("strength", 41), ("magic", 42), ("defence", 999)] {
+        for (field, value) in [("strength", 41), ("magic", 42), ("defense", 999)] {
             let id = format!("slot_1.char1.{field}");
             assert_eq!(values[&id], (SaveValue::I32(value), false), "{id}");
             assert!(game.run(&file, &[(&id, SaveValue::I32(1))]).is_err());
@@ -606,6 +604,32 @@ mod tests {
         let plain = decoded(&output);
         assert_eq!(plain[0x551e..0x5520], 999u16.to_be_bytes());
         assert_eq!(gamecube_card::be32(&plain, 0x55fc), 123_456_789);
+    }
+
+    #[test]
+    fn visiting_characters_keep_the_values_the_return_would_lose_read_only() {
+        let game = Game::new();
+        let mut file = save(PAL, b'E', &[]);
+        write_slot(&mut file, 0, b'E', |plain| {
+            plain[0x14d0 + 0x8c0] = 1;
+            plain[0x14d0 + 0x9c0 + 0x8c1] = 1;
+        });
+        let values = game.values(&file);
+        // (field id, editable, new value)
+        let cases = [
+            ("slot_1.char1.artifact_01", false, SaveValue::Bool(true)),
+            ("slot_1.char1.artifact_73", false, SaveValue::Bool(true)),
+            ("slot_1.char1.gil", true, SaveValue::I32(1)),
+            ("slot_1.char2.gil", false, SaveValue::I32(1)),
+            ("slot_1.char2.artifact_01", true, SaveValue::Bool(true)),
+            ("slot_1.char3.gil", true, SaveValue::I32(1)),
+            ("slot_1.char3.artifact_01", true, SaveValue::Bool(true)),
+        ];
+        for (field, editable, value) in cases {
+            assert_eq!(values[field].1, editable, "{field}");
+            let result = game.run(&file, &[(field, value)]);
+            assert_eq!(result.is_ok(), editable, "{field}");
+        }
     }
 
     #[test]
@@ -660,7 +684,7 @@ mod tests {
             ("USA region in PAL file", save(PAL, b'U', &[0])),
             ("PAL region in USA file", save(USA, b'E', &[0])),
             ("no used slot", save(PAL, b'E', &[])),
-            ("magic", with(&|plain| plain[0] = 0)),
+            ("GDS tag", with(&|plain| plain[0] = 0)),
             ("version", with(&|plain| plain[0x0c] = b'0')),
             ("empty town", with(&|plain| plain[0x10c0] = 0)),
             ("bad CRC", bad_crc),
@@ -695,6 +719,9 @@ mod tests {
         assert_eq!(slot[0x18..0x1c], [0x80, 0, 0, 1]);
     }
 
+    // Both saves are from https://gc-saves.com/container/56. SHA-256:
+    // pal.gci c235ea32e57585badf317df129741f486363def85505e55e12a3c849af27d05b
+    // usa.gci 785a57680e2c3d4be3ef7f828c3276e80ab1264a52292230dfd61a05a08eb66d
     #[test]
     #[ignore = "quality-reason: reads real saves from the directory FFCC_SAVES_DIR names"]
     fn real_saves_decode_validate_and_edit() {
