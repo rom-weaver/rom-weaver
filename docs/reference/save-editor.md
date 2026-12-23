@@ -478,8 +478,8 @@ The application includes every supported game definition in its default registry
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, or PS1 card block:
 
 - Game Boy Color: Stranded Kids.
-- Nintendo Entertainment System: Dragon Warrior and The Legend of Zelda.
 - Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
+- Nintendo Entertainment System: Dragon Warrior and The Legend of Zelda.
 - Sega 32X: Knuckles' Chaotix.
 - Sega Master System: Golden Axe Warrior.
 - Sega Saturn: Shining Force III and Shining the Holy Ark.

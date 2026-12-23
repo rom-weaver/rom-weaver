@@ -381,7 +381,7 @@ fn definition() -> GameDefinition {
     // The game writes these two bytes at both ends of save RAM and clears it without them.
     let signature = rules::Check::new(
         "legend_of_zelda_nes_save",
-        "this file is not a Zelda save because its marker bytes are missing or no save slot is intact",
+        "this file is not a save of The Legend of Zelda: its marker bytes are missing, or no save slot has valid markers and a matching checksum",
         |bytes| {
             bytes[0x0001] == 0x5a
                 && bytes[0x1fff] == 0xa5
@@ -405,7 +405,7 @@ fn definition() -> GameDefinition {
         .collect();
     GameDefinition {
         fields: slots.flat_map(slot_fields).collect(),
-        description: "Edits the three save slots of the USA cartridge of The Legend of Zelda and repairs each edited slot's checksum. Europe, Japan and Famicom Disk System saves are not supported. Editing the name leaves the Quest setting unchanged. Names use capital letters only.".into(),
+        description: "Edits the three save slots of the USA cartridge of The Legend of Zelda and repairs each edited slot's checksum. Europe, Japan and Famicom Disk System saves are not supported. Editing the name leaves the Quest setting unchanged. Names use capital letters, digits, spaces, and the marks , ! ' & and period.".into(),
         runtime,
         ..GameDefinition::new(
             "legend-of-zelda-nes".into(),

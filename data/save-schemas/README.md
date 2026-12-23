@@ -179,7 +179,7 @@ Every other profile here requires explicit game selection. They expose only the 
 | Knuckles' Chaotix | 2 | Three slots in a raw 32X save of 512 or 1024 bytes | Acts, character, time of day, special stage, score, and play time in used slots; two copies with checksums |
 | Ogre Battle 64: Person of Lordly Caliber | 2 | USA: two slots in a 32 KiB SRAM save, or notes in a Controller Pak | Goth, chaos frame, character names, levels, experience, and equipment counts; slot checksums and name copies |
 | The Legend of Zelda | 1 | USA: three slots in a raw 8 KiB NES save | Name, hearts, rupees, keys, bombs, equipment, items, triforce pieces, compasses, maps, death count, and quest; slot checksum |
-| Dragon Warrior | 1 | USA: three slots in a raw 8 KiB NES save | Name, experience, gold, HP, MP, keys, herbs, items, equipment, message speed, and quest progress; all ten copies of each slot with checksums |
+| Dragon Warrior | 1 | USA: three slots in a raw 8 KiB NES save | Name, experience, gold, HP, MP, magic keys, herbs, items, equipment, message speed, and quest progress; all ten copies of each slot with checksums |
 | Kagero: Deception II | 45 | Single-block save in a raw 128 KiB PS1 card | Clear count, slain enemies, Ark, total Ark, playtime frames, and endings; per-frame checksums |
 | Resident Evil | 150 | Single-block save in a raw 128 KiB PS1 card | Health, ink ribbons used, playtime ticks, poison, and special unlocks; original and Director's Cut releases, no game checksum |
 | Silent Hill | 45 | Single-block save in a raw 128 KiB PS1 card | Health, game clear count, continues, and saves in each populated slot with its preview; xor checksums |
