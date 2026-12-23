@@ -437,6 +437,7 @@ pub(in crate::save) mod pokemon_snap;
 pub(in crate::save) mod pokemon_trading_card_game;
 #[cfg(test)]
 mod ps1_action_support;
+pub(in crate::save) mod ps1_chrono_cross;
 pub(in crate::save) mod ps1_final_fantasy;
 pub(in crate::save) mod ps1_final_fantasy_ix;
 pub(in crate::save) mod ps1_final_fantasy_tactics;
@@ -593,6 +594,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(game_boy_camera::schemas());
             games.extend(kingdom_hearts_chain_of_memories::schemas());
             games.extend(banjo_kazooie::schemas());
+            games.extend(ps1_chrono_cross::schemas());
             games.extend(ps1_final_fantasy::schemas());
             games.extend(fire_emblem_the_blazing_blade::schemas());
             games.extend(azure_dreams::schemas());
