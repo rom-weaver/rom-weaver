@@ -22,7 +22,7 @@ const QUEST: usize = 0x51b;
 const OPEN_MARKERS: usize = 0x51e;
 const CLOSE_MARKERS: usize = 0x521;
 const CHECKSUMS: usize = 0x524;
-// Zero makes the game copy the staging file over this slot if that file's checksum matches.
+// Zero makes the game copy the backup over this slot if the backup's checksum matches.
 const BACKUP_COMMITTED: usize = 0x52a;
 const COMMITTED: i64 = 0xff;
 
@@ -166,7 +166,7 @@ impl Slot {
         CHECKSUMS + self.0 * 2
     }
 
-    // The game formats a file without both markers and a matching checksum.
+    // The game formats a file unless both markers are set and its checksum matches.
     fn is_intact(self, bytes: &[u8]) -> bool {
         let stored = self.checksum_offset();
         bytes[OPEN_MARKERS + self.0] == 0x5a
@@ -179,7 +179,8 @@ impl Slot {
     }
 }
 
-// Codes 0x62 and 0x63 are also on the name board, but no source confirms their glyphs.
+// No source confirms the characters for name board codes 0x62 and 0x63, so they show as the
+// replacement character.
 fn name_codec() -> TextCodec {
     let mut codec = with_glyphs(
         ascii_name_codec("", NAME_LENGTH, BLANK.into(), false, "name"),
@@ -295,7 +296,8 @@ fn refuse_hearts_above_containers(slot: Slot) -> Store {
     })
 }
 
-// The partial heart byte draws the last filled heart, so a new count needs it full.
+// The partial heart byte sets how the last filled heart is drawn, so a changed filled count
+// resets it to full.
 fn fill_last_heart(slot: Slot) -> Store {
     let hearts = slot.items() + HEARTS;
     let partial = slot.items() + PARTIAL_HEART;
@@ -329,7 +331,7 @@ fn refuse_blank_name(slot: Slot) -> Store {
         {
             return Err(validation(
                 "legend_of_zelda_nes_name",
-                "a used save slot needs a name",
+                "the name cannot be blank",
             ));
         }
         Ok(bytes[name].into())
@@ -359,7 +361,7 @@ fn repair_checksum(slot: Slot) -> Store {
     }
 }
 
-// Keeps the game from replacing an edited slot with its staging file on the next load.
+// Keeps the game from replacing an edited slot with its backup on the next load.
 fn commit_backup(slot: Slot) -> Store {
     let committed = BACKUP_COMMITTED + slot.0;
     byte_store_from_original(committed, None, move |original, bytes| {
@@ -379,7 +381,7 @@ fn definition() -> GameDefinition {
     // The game writes these two bytes at both ends of save RAM and clears it without them.
     let signature = rules::Check::new(
         "legend_of_zelda_nes_save",
-        "the save has no Zelda signature or no intact save slot",
+        "this file is not a Zelda save because its marker bytes are missing or no save slot is intact",
         |bytes| {
             bytes[0x0001] == 0x5a
                 && bytes[0x1fff] == 0xa5
@@ -403,7 +405,7 @@ fn definition() -> GameDefinition {
         .collect();
     GameDefinition {
         fields: slots.flat_map(slot_fields).collect(),
-        description: "Edits the three save slots of the USA cartridge of The Legend of Zelda and repairs each edited slot's checksum. Europe, Japan and Famicom Disk System saves are not supported. Changing the name does not change the quest.".into(),
+        description: "Edits the three save slots of the USA cartridge of The Legend of Zelda and repairs each edited slot's checksum. Europe, Japan and Famicom Disk System saves are not supported. Editing the name leaves the Quest setting unchanged. Names use capital letters only.".into(),
         runtime,
         ..GameDefinition::new(
             "legend-of-zelda-nes".into(),
@@ -561,6 +563,7 @@ mod tests {
             bytes[items + 0x18..items + 0x1a].copy_from_slice(&[0x22, 0xff]);
             bytes[items + 0x25] = 8;
             bytes[0x512 + slot] = 1;
+            bytes[0x515 + slot] = 7;
             bytes[0x51e + slot] = 0x5a;
             bytes[0x521 + slot] = 0xa5;
             bytes[0x52a + slot] = 0xff;
@@ -625,7 +628,12 @@ mod tests {
             let mut bytes = save();
             bytes[offset] ^= 1;
             assert!(!recognizes(bytes.clone()), "{offset:#x}");
-            assert!(run(&bytes, &[("slot_1.items.keys", number(1))]).is_err());
+            let result = run(&bytes, &[("slot_1.items.keys", number(1))]);
+            assert_eq!(
+                test_error_code(result),
+                "legend_of_zelda_nes_save",
+                "{offset:#x}"
+            );
         }
         // One open marker, one close marker, and one checksum: no slot stays intact.
         let mut bytes = save();
@@ -648,10 +656,35 @@ mod tests {
             let fields = document(bytes.clone());
             assert_eq!(fields.len(), table().len() * 2, "{offset:#x}");
             assert!(fields.iter().all(|(id, _)| !id.starts_with("slot_2.")));
-            assert!(run(&bytes, &[("slot_2.items.keys", number(1))]).is_err());
+            let result = run(&bytes, &[("slot_2.items.keys", number(1))]);
+            assert_eq!(test_error_code(result), "save_field_unknown", "{offset:#x}");
             let output = run(&bytes, &[("slot_1.items.keys", number(1))]).unwrap();
             assert_eq!(changed_offsets(&bytes, &output), [0x031, 0x525]);
         }
+    }
+
+    #[test]
+    fn a_formatted_empty_slot_stays_untouched() {
+        let mut bytes = save();
+        bytes[0x00a..0x012].fill(0x24);
+        bytes[0x042..0x06a].fill(0);
+        bytes[0x513] = 0;
+        seal(&mut bytes, 1);
+        let output = run(&bytes, &[("slot_1.items.keys", number(1))]).unwrap();
+        assert_eq!(changed_offsets(&bytes, &output), [0x031, 0x525]);
+    }
+
+    #[test]
+    fn writing_current_values_changes_no_bytes() {
+        // The uncommitted backup byte must stay too.
+        let bytes = save_with(0x52a, 0);
+        let fields = document(bytes.clone());
+        let edits: Vec<_> = fields
+            .iter()
+            .map(|(id, value)| (id.as_str(), value.clone()))
+            .collect();
+        assert_eq!(edits.len(), table().len() * 3);
+        assert_eq!(run(&bytes, &edits).unwrap(), bytes);
     }
 
     #[test]
@@ -671,7 +704,6 @@ mod tests {
                     expected[start..start + width].copy_from_slice(&output[start..start + width]);
                     seal(&mut expected, slot);
                     assert!(changed_offsets(&expected, output).is_empty(), "{id}");
-                    assert_eq!(&run(output, &[]).unwrap(), output, "{id}");
                 }
                 assert_ne!(
                     outputs[0][start..start + width],
@@ -682,33 +714,128 @@ mod tests {
     }
 
     #[test]
-    fn rejects_out_of_range_values() {
-        let bytes = save();
-        for (id, value) in [
-            ("character.heart_containers", choice("2")),
-            ("character.heart_containers", choice("17")),
-            ("character.filled_hearts", choice("0")),
-            ("character.filled_hearts", choice("17")),
-            ("character.death_count", number(256)),
-            ("character.quest", choice("Third")),
-            ("equipment.sword", choice("Silver")),
-            ("equipment.arrows", choice("Magical")),
-            ("items.bombs", number(17)),
-            ("items.max_bombs", number(7)),
-            ("items.max_bombs", number(17)),
-            ("items.rupees", number(256)),
-            ("items.keys", number(100)),
-            ("character.name", text("ABCDEFGHI")),
-            ("character.name", text("a")),
-            ("character.name", text("A-B")),
-            ("character.name", text("A?")),
-            ("character.name", text("A\u{fffd}")),
+    fn choices_and_flags_store_the_game_values() {
+        let cases: [(&str, usize, &[&str], &[u8]); 7] = [
+            (
+                "equipment.sword",
+                0x01a,
+                &["None", "Wooden", "White", "Magical"],
+                &[0, 1, 2, 3],
+            ),
+            (
+                "equipment.arrows",
+                0x01c,
+                &["None", "Wooden", "Silver"],
+                &[0, 1, 2],
+            ),
+            (
+                "equipment.candle",
+                0x01e,
+                &["None", "Blue", "Red"],
+                &[0, 1, 2],
+            ),
+            ("items.potion", 0x021, &["None", "Blue", "Red"], &[0, 1, 2]),
+            (
+                "equipment.ring",
+                0x025,
+                &["None", "Blue", "Red"],
+                &[0, 1, 2],
+            ),
+            (
+                "items.letter",
+                0x029,
+                &["Not received", "Received", "Shown to the old woman"],
+                &[0, 1, 2],
+            ),
+            ("character.quest", 0x51b, &["First", "Second"], &[0, 1]),
+        ];
+        for (id, offset, names, stored) in cases {
+            assert_stored_choices(&save(), id, offset, names, stored);
+        }
+        // `save` has 3 containers and 3 filled hearts.
+        assert_stored_choices(
+            &save(),
+            "character.heart_containers",
+            0x032,
+            &[
+                "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
+            ],
+            &[
+                0x22, 0x32, 0x42, 0x52, 0x62, 0x72, 0x82, 0x92, 0xa2, 0xb2, 0xc2, 0xd2, 0xe2, 0xf2,
+            ],
+        );
+        assert_stored_choices(
+            &save_with(0x032, 0xf2),
+            "character.filled_hearts",
+            0x032,
+            &[
+                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
+                "16",
+            ],
+            &[
+                0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd,
+                0xfe, 0xff,
+            ],
+        );
+        for (id, offset, stored) in [
+            ("triforce.piece_1", 0x034, 0x01),
+            ("triforce.piece_8", 0x034, 0x80),
+            ("compasses.level_1", 0x02a, 0x01),
+            ("compasses.level_8", 0x02a, 0x80),
+            ("compasses.level_9", 0x02c, 0x01),
+            ("maps.level_1", 0x02b, 0x01),
+            ("maps.level_8", 0x02b, 0x80),
+            ("maps.level_9", 0x02d, 0x01),
         ] {
             let id = format!("slot_1.{id}");
-            assert!(
-                run(&bytes, &[(&id, value.clone())]).is_err(),
-                "{id} {value:?}"
-            );
+            let output = run(&save(), &[(&id, SaveValue::Bool(true))]).unwrap();
+            assert_eq!(output[offset], stored, "{id}");
+        }
+    }
+
+    fn assert_stored_choices(bytes: &[u8], id: &str, offset: usize, names: &[&str], stored: &[u8]) {
+        assert_eq!(names.len(), stored.len(), "{id}");
+        let id = format!("slot_1.{id}");
+        for (name, stored) in names.iter().zip(stored) {
+            let output = run(bytes, &[(&id, choice(name))]).unwrap();
+            assert_eq!(output[offset], *stored, "{id} {name}");
+        }
+    }
+
+    #[test]
+    fn rejects_out_of_range_values() {
+        let bytes = save();
+        for (id, value, code) in [
+            (
+                "character.heart_containers",
+                choice("2"),
+                "save_value_choice",
+            ),
+            (
+                "character.heart_containers",
+                choice("17"),
+                "save_value_choice",
+            ),
+            ("character.filled_hearts", choice("0"), "save_value_choice"),
+            ("character.filled_hearts", choice("17"), "save_value_choice"),
+            ("character.death_count", number(256), "save_value_range"),
+            ("character.quest", choice("Third"), "save_value_choice"),
+            ("equipment.sword", choice("Silver"), "save_value_choice"),
+            ("equipment.arrows", choice("Magical"), "save_value_choice"),
+            ("items.bombs", number(17), "save_value_range"),
+            ("items.max_bombs", number(7), "save_value_range"),
+            ("items.max_bombs", number(17), "save_value_range"),
+            ("items.rupees", number(256), "save_value_range"),
+            ("items.keys", number(100), "save_value_range"),
+            ("character.name", text("ABCDEFGHI"), "save_name_length"),
+            ("character.name", text("a"), "save_name_charset"),
+            ("character.name", text("A-B"), "save_name_charset"),
+            ("character.name", text("A?"), "save_name_charset"),
+            ("character.name", text("A\u{fffd}"), "save_name_charset"),
+        ] {
+            let id = format!("slot_1.{id}");
+            let result = run(&bytes, &[(&id, value.clone())]);
+            assert_eq!(test_error_code(result), code, "{id} {value:?}");
         }
     }
 
@@ -783,8 +910,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(more[0x032..0x034], [0x32, 0x40]);
-        let same = [("slot_1.character.filled_hearts", choice("3"))];
-        assert_eq!(run(&bytes, &same).unwrap(), bytes);
+        let same = [
+            ("slot_1.character.filled_hearts", choice("3")),
+            ("slot_1.items.keys", number(1)),
+        ];
+        assert_eq!(run(&bytes, &same).unwrap()[0x032..0x034], [0x22, 0x40]);
         let fewer = run(&bytes, &[("slot_1.character.filled_hearts", choice("2"))]).unwrap();
         assert_eq!(fewer[0x032..0x034], [0x21, 0xff]);
     }
@@ -830,11 +960,6 @@ mod tests {
     fn only_an_edited_uncommitted_slot_is_committed() {
         let mut bytes = save();
         bytes[0x52a..0x52d].fill(0);
-        assert_eq!(run(&bytes, &[]).unwrap(), bytes);
-        assert_eq!(
-            run(&bytes, &[("slot_2.items.keys", number(0))]).unwrap(),
-            bytes
-        );
         let output = run(&bytes, &[("slot_2.items.keys", number(1))]).unwrap();
         assert_eq!(output[0x52a..0x52d], [0, 0xff, 0]);
         bytes[0x52b] = 1;
@@ -848,7 +973,7 @@ mod tests {
         bytes[0x092..0x212].fill(0xff);
         seal(&mut bytes, 0);
         let output = run(&bytes, &[("slot_1.items.keys", number(1))]).unwrap();
-        // 384 * 0xff + 0x0a + 7 * 0x24 + 0x22 + 0xff + 8 + 1 + 1, modulo 0x10000.
-        assert_eq!(output[0x524..0x526], [0x80, 0xb1]);
+        // 384 * 0xff + 0x0a + 7 * 0x24 + 0x22 + 0xff + 8 + 1 + 7 + 1, modulo 0x10000.
+        assert_eq!(output[0x524..0x526], [0x80, 0xb8]);
     }
 }
