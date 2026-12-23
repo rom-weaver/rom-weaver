@@ -1,4 +1,4 @@
-use super::super::rules::{Check, Condition, ReadValue, Scalar, Store};
+use super::super::rules::{Check, ReadValue, Scalar, Store};
 use super::*;
 
 const SAVE_SIZE: usize = 0x2000;
@@ -494,10 +494,6 @@ fn slot_fields(base: usize, codec: &str) -> Vec<FieldDefinition> {
     fields
 }
 
-fn rule(code: &str, message: &str, holds: impl Fn(&[u8]) -> bool + Send + Sync + 'static) -> Check {
-    Check::new(code, message, Condition::new(move |bytes| Ok(holds(bytes))))
-}
-
 fn word(bytes: &[u8], offset: usize) -> u16 {
     u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
@@ -520,10 +516,10 @@ fn edit_checks(base: usize) -> Vec<Check> {
                 .map(|hero| (word_at(hero.hp), word_at(hero.max_hp)))
                 .to_vec(),
         ),
-        rule("save_name_empty", "a name cannot be empty", move |bytes| {
+        Check::new("save_name_empty", "a name cannot be empty", move |bytes| {
             [BOY, DOG].iter().all(|hero| bytes[base + hero.name] != 0)
         }),
-        rule(
+        Check::new(
             "save_equipped_weapon",
             "the equipped weapon must stay owned",
             move |bytes| {
@@ -534,7 +530,7 @@ fn edit_checks(base: usize) -> Vec<Check> {
                     || has_bit(bytes, base + OWNED_WEAPONS, number)
             },
         ),
-        rule(
+        Check::new(
             "save_equipped_formula",
             "a formula on the alchemy ring must stay known",
             move |bytes| {
@@ -552,7 +548,7 @@ fn edit_checks(base: usize) -> Vec<Check> {
 fn slot_game(region: Region, slot: usize) -> GameDefinition {
     let base = FIRST_SLOT + slot * SLOT_SIZE;
     let seed = region.seed;
-    let check = rule(
+    let check = Check::new(
         "secret_of_evermore_checksum",
         "the Secret of Evermore slot checksum is invalid",
         move |bytes| word(bytes, base) == checksum(bytes, base, seed),

@@ -158,10 +158,14 @@ pub struct Check {
 
 impl Check {
     /// A check that always runs and has no section or warning.
-    pub fn new(code: &str, message: &str, assert: Condition) -> Self {
+    pub fn new(
+        code: &str,
+        message: &str,
+        assert: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
+    ) -> Self {
         Self {
             when: None,
-            assert,
+            assert: Condition::new(move |bytes| Ok(assert(bytes))),
             code: code.into(),
             message: message.into(),
             section_id: None,

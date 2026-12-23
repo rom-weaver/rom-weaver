@@ -49,7 +49,7 @@ const STATS: [(&str, &str); 7] = [
     ("vitality", "vitality"),
     ("iq", "IQ"),
 ];
-// The game caps offense and defense at 255 but keeps only the low byte of the later stats.
+// The game caps offense and defense at 255. It keeps only the low byte of the later stats.
 const FIRST_WRAPPING_STAT: usize = 2;
 const ITEMS: usize = 35;
 const ITEM_SLOTS: usize = 14;
@@ -520,18 +520,18 @@ fn edit_checks(slot_base: usize) -> Vec<rules::Check> {
         rules::Check::new(
             "earthbound_item_gap",
             "item lists cannot have an empty position before an item",
-            Condition::new(move |bytes| {
-                Ok(lists.iter().all(|&(start, length)| {
+            move |bytes| {
+                lists.iter().all(|&(start, length)| {
                     bytes[start..start + length]
                         .windows(2)
                         .all(|pair| pair[0] != 0 || pair[1] == 0)
-                }))
-            }),
+                })
+            },
         ),
         rules::Check::new(
             "earthbound_empty_name",
             "names cannot be empty",
-            Condition::new(move |bytes| Ok(names.iter().all(|&start| bytes[start] != 0))),
+            move |bytes| names.iter().all(|&start| bytes[start] != 0),
         ),
     ]
 }
@@ -570,17 +570,14 @@ fn block_candidate(slot_base: usize, block: usize) -> layout::Candidate {
 
 fn game(slot: usize) -> GameDefinition {
     let base = slot * 2 * BLOCK;
-    let present = rules::Check {
-        when: None,
-        assert: Condition::new(move |bytes| {
-            Ok(bytes[VERSION_OFFSET..VERSION_OFFSET + 2] == VERSION
-                && bytes[base + FAVORITE_THING + 1] != 0)
-        }),
-        code: "earthbound_save".into(),
-        message: "this is not a used US EarthBound save slot".into(),
-        section_id: None,
-        warning: None,
-    };
+    let present = rules::Check::new(
+        "earthbound_save",
+        "this is not a used US EarthBound save slot",
+        move |bytes| {
+            bytes[VERSION_OFFSET..VERSION_OFFSET + 2] == VERSION
+                && bytes[base + FAVORITE_THING + 1] != 0
+        },
+    );
     let mut recognized = recognized_runtime(present);
     recognized.verifies_checksums = true;
     recognized.edit_checks = edit_checks(base);
@@ -634,6 +631,10 @@ fn name_codec() -> text::TextCodec {
             .map(|character| (character, u32::from(character) + TEXT_SHIFT))
             .collect(),
         aliases: BTreeMap::new(),
+    };
+    // Names can hold a real `?`, so other game text MUST decode to a character no name accepts.
+    codec.decode_invalid = text::DecodeInvalid::Replacement {
+        character: char::REPLACEMENT_CHARACTER,
     };
     codec
 }
@@ -967,6 +968,25 @@ mod tests {
     }
 
     #[test]
+    fn a_name_with_other_game_text_is_not_rewritten_as_question_marks() {
+        let slot = Slot::new();
+        let mut bytes = image();
+        for block in [0, BLOCK] {
+            bytes[block + PET_NAME..block + PET_NAME + 6]
+                .copy_from_slice(&[0x52, 0x71, 0, 0, 0, 0]);
+        }
+        seal(&mut bytes);
+        let shown = SaveValue::Text("\u{fffd}A".into());
+        let (handler, identity) = test_handler(schemas, 0);
+        let document = handler.parse(&input(bytes.clone()), &identity).unwrap();
+        let pet = document.fields.iter().find(|field| field.id == "names.pet");
+        assert_eq!(pet.unwrap().value, shown);
+        let edited = SaveValue::Text("\u{fffd}B".into());
+        let error = slot.run(&bytes, &[("names.pet", edited)]).unwrap_err();
+        assert!(error.to_string().contains("save_name_charset"), "{error}");
+    }
+
+    #[test]
     fn a_base_stat_may_not_push_a_wrapping_current_stat_past_255() {
         let slot = Slot::new();
         // Base 20 and current 30, so a base of 245 is the highest that fits.
@@ -1068,7 +1088,7 @@ mod tests {
         }
     }
 
-    // Block offsets and widths typed by hand from the evidence notes, not from the constants above.
+    // Block offsets and widths are typed by hand from the cited sources, not from the constants.
     #[test]
     fn fields_write_their_documented_offsets_and_widths() {
         let slot = Slot::new();

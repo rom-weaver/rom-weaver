@@ -1,6 +1,6 @@
 use super::playstation_card::{self, BLOCK_SIZE};
 use super::*;
-use rules::{Check, Condition, Scalar, Store};
+use rules::{Check, Scalar, Store};
 
 // Offsets and linked rules come from these sources. They were checked against career saves made by
 // the US PS1 game. Career saves store no checksum.
@@ -558,28 +558,16 @@ fn high_score_fields(base: usize, fields: &mut Vec<FieldDefinition>) {
     }
 }
 
-fn edit_check(
-    code: &str,
-    message: &str,
-    assert: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
-) -> Check {
-    Check::new(
-        code,
-        message,
-        Condition::new(move |bytes| Ok(assert(bytes))),
-    )
-}
-
 fn add_edit_checks(game: &mut GameDefinition, base: usize) {
     playstation_card::register_check(
         game,
-        edit_check(
+        Check::new(
             "thps2_career_marker",
             "selected block is not a Tony Hawk's Pro Skater 2 career save",
             move |bytes| bytes[base + MARKER..base + MARKER + 4] == CAREER_MARKER,
         ),
     );
-    game.runtime.edit_checks.push(edit_check(
+    game.runtime.edit_checks.push(Check::new(
         "thps2_high_score_order",
         "each level's high scores must be ordered from highest to lowest",
         move |bytes| {
@@ -592,7 +580,7 @@ fn add_edit_checks(game: &mut GameDefinition, base: usize) {
             })
         },
     ));
-    game.runtime.edit_checks.push(edit_check(
+    game.runtime.edit_checks.push(Check::new(
         "thps2_skater_name",
         "a created skater's name cannot be empty",
         move |bytes| {

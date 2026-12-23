@@ -300,9 +300,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let mut checks = vec![Check::new(
         "mario_kart_64_gp_checksum",
         "the Mario GP checksum is invalid",
-        Condition::new(|bytes| {
-            Ok(u16::from_be_bytes([bytes[0x186], bytes[0x187]]) == gp_checksum(bytes))
-        }),
+        |bytes| u16::from_be_bytes([bytes[0x186], bytes[0x187]]) == gp_checksum(bytes),
     )];
     let mut stores = vec![Store {
         when: None,
@@ -318,7 +316,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         checks.push(Check::new(
             "mario_kart_64_time_trial_checksum",
             "a Mario Kart 64 time-trial checksum is invalid",
-            Condition::new(move |bytes| Ok(bytes[base + 0x17] == time_trial_checksum(bytes, base))),
+            move |bytes| bytes[base + 0x17] == time_trial_checksum(bytes, base),
         ));
         stores.push(Store {
             when: None,
@@ -334,10 +332,10 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         checks.push(Check::new(
             "mario_kart_64_best_records_checksum",
             "a Mario Kart 64 best-records checksum is invalid",
-            Condition::new(move |bytes| {
-                Ok(u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
-                    == best_records_checksum(bytes, start))
-            }),
+            move |bytes| {
+                u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
+                    == best_records_checksum(bytes, start)
+            },
         ));
         stores.push(Store {
             when: None,

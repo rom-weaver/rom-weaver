@@ -40,7 +40,7 @@ Tony Hawk's Pro Skater 2 uses the layout and linked writes of [thps2-save-editor
 
 Yu-Gi-Oh! Forbidden Memories follows the save format described by the [memories-decomp](https://github.com/krystalgamer/memories-decomp/tree/364cba0e6cfb6718970b605383ddc8b9c2ddf26a) sources. No code is copied from that project.
 
-EarthBound uses item names and offsets from [Oh-Mother-Earthbound-Save-File-Editor](https://github.com/clickysteve/Oh-Mother-Earthbound-Save-File-Editor/tree/6087a2fb4a5cc16df1892b257ab947ba55fc3c1e). That project is copyright 2026 Steve Blythe and uses the [MIT License](LICENSE-OH-MOTHER-EARTHBOUND). The save format was checked against the [ebsrc](https://github.com/Herringway/ebsrc/tree/9cecf0f0cc3c603873fef561abecf9801ddca419) disassembly. No code is copied from it.
+EarthBound uses item names from [Oh-Mother-Earthbound-Save-File-Editor](https://github.com/clickysteve/Oh-Mother-Earthbound-Save-File-Editor/tree/6087a2fb4a5cc16df1892b257ab947ba55fc3c1e). That project is copyright 2026 Steve Blythe and uses the [MIT License](LICENSE-OH-MOTHER-EARTHBOUND). The save format was checked against the [ebsrc](https://github.com/Herringway/ebsrc/tree/9cecf0f0cc3c603873fef561abecf9801ddca419) disassembly. No code is copied from it.
 
 Secret of Evermore follows the save format documented by [soesrame](https://github.com/jdratlif/soesrame/tree/00a1c444a2674aaf643b6d054dec086added44f9) and [RAMsettaStone.SoE](https://github.com/CleanCodeX/RAMsettaStone.SoE/tree/98284d03617d7143c6945d9315db2e3abf6982da). No code is copied from either project.
 
