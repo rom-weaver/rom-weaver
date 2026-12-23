@@ -202,10 +202,26 @@
     color: var(--thread-text);
   }
 }
+.rw-app .status-bar-tint {
+  display: none;
+}
 @media (display-mode: standalone) {
   .rw-app {
     --pwa-top-gap: var(--sp-xs);
     --pwa-footer-reserve: var(--sp-l);
+  }
+  /* iOS 26+ blurs the top of an installed app unless a full-width fixed box
+     over 10px tall supplies a status bar color. WebKit reads the computed
+     background-color, so clipping it to absent text keeps the box invisible. */
+  .rw-app .status-bar-tint {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 10;
+    display: block;
+    height: 12px;
+    pointer-events: none;
+    background-color: var(--chassis);
+    background-clip: text;
   }
 }
 /* Touch devices need active feedback because they lack hover. */
