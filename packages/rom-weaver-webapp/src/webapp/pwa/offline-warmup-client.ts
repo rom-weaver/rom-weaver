@@ -676,6 +676,17 @@ const listenForOfflinePrecacheProgress = (
   return () => container.removeEventListener?.("message", onMessage);
 };
 
+type RelayedLogLine = { details?: unknown; level?: unknown; message: string; queued?: unknown; timestamp?: unknown };
+
+const writeRelayedLogLine = (line: RelayedLogLine) => {
+  const details = line.details && typeof line.details === "object" ? { ...(line.details as LogDetails) } : {};
+  // A replayed line is stamped when it reaches the page, so it carries the
+  // time the worker actually wrote it.
+  if (line.queued && typeof line.timestamp === "string") details.queuedAt = line.timestamp;
+  const write = line.level === "info" ? workerLogger.info : workerLogger.debug;
+  write(line.message, Object.keys(details).length ? details : undefined);
+};
+
 /**
  * Mirror the service worker's own log lines into the page log. The worker
  * console is a separate surface that an exported log and a user's bug report
@@ -691,13 +702,9 @@ const listenForServiceWorkerLog = (nav?: NavigatorLike): (() => void) => {
   if (!container?.addEventListener) return () => undefined;
   const onMessage = (event: MessageEvent) => {
     const data = (event.data ?? {}) as Record<string, unknown>;
-    if (data.action !== "service-worker-log" || typeof data.message !== "string") return;
-    const details = data.details && typeof data.details === "object" ? { ...(data.details as LogDetails) } : {};
-    // A replayed line is stamped when it reaches the page, so it carries the
-    // time the worker actually wrote it.
-    if (data.queued && typeof data.timestamp === "string") details.queuedAt = data.timestamp;
-    const write = data.level === "info" ? workerLogger.info : workerLogger.debug;
-    write(data.message, Object.keys(details).length ? details : undefined);
+    if (data.action === "service-worker-log" && typeof data.message === "string") {
+      writeRelayedLogLine(data as RelayedLogLine);
+    }
   };
   container.addEventListener("message", onMessage);
   // Ask for whatever the worker logged before this page could listen.

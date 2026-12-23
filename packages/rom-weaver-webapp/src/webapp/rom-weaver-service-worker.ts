@@ -730,6 +730,29 @@ const awaitNetworkDocument = async (fetching: Promise<Response>, event: unknown)
   return response;
 };
 
+// The launched page cannot hear the worker yet, so its timing waits until that page asks for the log.
+const launchTimings = new Map<string, ServiceWorkerLogEntry>();
+const LAUNCH_TIMING_LIMIT = 8;
+const recordLaunchTiming = (event: unknown, details: Record<string, unknown>) => {
+  const clientId = getResultingClientId(event);
+  if (!clientId) return;
+  const entry: ServiceWorkerLogEntry = {
+    details,
+    level: "info",
+    message: "launch page served from the offline copy",
+    timestamp: new Date().toISOString(),
+  };
+  writeServiceWorkerConsole(entry);
+  launchTimings.set(clientId, entry);
+  const [oldest] = launchTimings.keys();
+  if (oldest !== undefined && launchTimings.size > LAUNCH_TIMING_LIMIT) launchTimings.delete(oldest);
+};
+
+const sendLaunchTiming = (client: Client) => {
+  const entry = launchTimings.get(client.id);
+  if (entry && postServiceWorkerLog(client, entry, true)) launchTimings.delete(client.id);
+};
+
 const NETWORK_TIMED_OUT = Symbol("network-timed-out");
 
 type NavigationFetch = {
@@ -804,13 +827,20 @@ const fetchWithNavigationTimeout = async (network: NavigationFetch, request: Req
 // A precached page needs every file it names cached, because the host drops old files.
 // `built` is the page as the host sends it, and `served` is this worker's answer.
 const matchCompleteOfflineNavigation = async (url: URL) => {
+  const startedAt = performance.now();
   const built = await matchBuiltNavigation(url);
   if (!built) return undefined;
+  const pageReadAt = performance.now();
   if (!(await isOfflineCopyComplete())) return undefined;
+  const checkedAt = performance.now();
   const credentialless = await ensureCoepModeHydrated();
   const page = await rerootNavigation(url, built.clone());
   if (!page) return undefined;
-  return { built, served: withCrossOriginIsolationHeaders(page, credentialless) || page };
+  return {
+    built,
+    served: withCrossOriginIsolationHeaders(page, credentialless) || page,
+    timings: { checkMs: Math.round(checkedAt - pageReadAt), pageReadMs: Math.round(pageReadAt - startedAt) },
+  };
 };
 
 // Races the network against a complete precached page without waiting once the cache is ready.
@@ -833,12 +863,13 @@ const respondToTopLevelNavigation = async (request: Request, url: URL, event: un
   }
   waitUntilEvent(event, network.finished);
   recordDocumentSource(event, { network: false });
-  // performance.now() counts from the worker's own start, so a small value means a cold launch.
-  logServiceWorker(
-    "launch page served from the offline copy",
-    { serveMs: Math.round(performance.now() - startedAt), workerAgeMs: Math.round(startedAt) },
-    "info",
-  );
+  recordLaunchTiming(event, {
+    ...precached.timings,
+    receivedAt: Math.round(performance.timeOrigin + startedAt),
+    serveMs: Math.round(performance.now() - startedAt),
+    // Counts from the worker's own start, so a small value means a cold launch.
+    workerAgeMs: Math.round(startedAt),
+  });
   return precached.served;
 };
 
@@ -1028,7 +1059,7 @@ const invalidateOfflineCopyCompleteness = () => {
 };
 
 // The browser stops this worker between launches, which loses the memo. The marker keeps the answer,
-// so a launch does not list every cached file before it can serve the page.
+// so a launch with a matching marker serves the page without listing every cached file.
 const completenessMarker = createOfflineCompletenessMarker({
   cacheName: OFFLINE_POLICY_CACHE_NAME,
   policy: offlineCopyPolicy,
@@ -1053,15 +1084,16 @@ const listOfflineCopyComplete = async () => {
   return { complete, recorded };
 };
 
-// A marker that outlived its files is caught here, once per worker, after the page has loaded.
-let offlineCopyVerified = false;
-const verifyOfflineCopyOnce = async () => {
-  if (offlineCopyVerified || !offlineCopyRequestedEnabled) return;
-  offlineCopyVerified = true;
+// Lists the files on a worker's first pump, which clears a marker that outlived them. After an
+// incomplete answer it lists again only once the copy is ready, not on every pump of an install.
+let offlineCopyVerification: "complete" | "incomplete" | undefined;
+const verifyOfflineCopy = async ({ ready }: { ready: boolean }) => {
+  if (!offlineCopyRequestedEnabled || offlineCopyVerification === "complete") return;
+  if (offlineCopyVerification === "incomplete" && !ready) return;
   try {
-    await (
-      await listOfflineCopyComplete()
-    ).recorded;
+    const { complete, recorded } = await listOfflineCopyComplete();
+    offlineCopyVerification = complete ? "complete" : "incomplete";
+    await recorded;
   } catch (err) {
     logServiceWorker("offline copy verification failed", { error: formatError(err) });
   }
@@ -1332,8 +1364,15 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
   };
   const processUnlessUpdateWaiting = async () => {
     if (self.registration.waiting) return UPDATE_WAITING_REPLY;
-    const progress = await process();
-    if (progress.ready) await verifyOfflineCopyOnce();
+    let ready = false;
+    let progress: Awaited<ReturnType<typeof process>>;
+    try {
+      progress = await process();
+      ready = progress.ready === true;
+    } finally {
+      // A failed download MUST NOT skip this: its file is the one the marker wrongly covers.
+      await verifyOfflineCopy({ ready });
+    }
     return self.registration.waiting ? UPDATE_WAITING_REPLY : progress;
   };
   const pump = appPumpChain
@@ -1660,6 +1699,7 @@ self.addEventListener("message", (event) => {
   // A page subscribes to the worker's log after the worker may already have
   // written lines nobody could take, so it asks for the backlog on connect.
   if (event.data.action === "flush-service-worker-log") {
+    if (event.source && "id" in event.source) sendLaunchTiming(event.source as Client);
     event.waitUntil(flushServiceWorkerLogs());
     return;
   }

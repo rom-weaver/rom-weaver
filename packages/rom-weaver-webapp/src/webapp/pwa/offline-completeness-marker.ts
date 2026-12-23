@@ -1,3 +1,4 @@
+import { sha256Hex } from "../../lib/identify/sha256-hex.ts";
 import type { OfflineCopyPolicy } from "./offline-copy-policy.ts";
 
 type OfflineCompletenessMarkerOptions = {
@@ -10,12 +11,7 @@ type OfflineCompletenessMarkerOptions = {
 
 type MarkerToken = { epoch: number; generation: number };
 
-const digest = async (keys: string[]) => {
-  const bytes = new TextEncoder().encode([...keys].sort().join("\n"));
-  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-};
+const digest = (keys: string[]) => sha256Hex(new TextEncoder().encode([...keys].sort().join("\n")));
 
 /**
  * Remembers across worker restarts that the whole offline copy is cached. The stored value names the

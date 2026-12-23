@@ -1915,6 +1915,45 @@ describe("navigation requests", () => {
       expect(await isServedFromOfflineCopy(restarted)).toBe(false);
     });
 
+    it("clears a marker that outlived a file when that file's download fails", async () => {
+      const first = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      expect(await isServedFromOfflineCopy(first)).toBe(true);
+      await settle();
+      await (await asFakeCache(first, DEFERRED_CACHE_NAME)).delete(DEFERRED_URL);
+      const second = await restartWorker(first);
+      setPrecache(guideEntries());
+      second.fetchStub.handlers.set(DEFERRED_URL, () => new Response("down", { status: 503 }));
+      await send(second, { action: "offline-warmup-pump" });
+      await settle();
+      const third = await restartWorker(second);
+      setPrecache(guideEntries());
+
+      expect(await isServedFromOfflineCopy(third)).toBe(false);
+    });
+
+    it("sends the launch timing to the launched page once that page asks for the log", async () => {
+      const harness = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      await routed(harness, harness.networkFirstRoute, asNavigationRequest(GUIDE_URL), {
+        resultingClientId: "launched",
+      } as never);
+      const page = { id: "launched", postMessage: vi.fn() };
+      await dispatch(harness.scope, "message", {
+        data: { action: "flush-service-worker-log" },
+        ports: [],
+        source: page,
+      });
+
+      expect(page.postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: expect.objectContaining({ checkMs: expect.any(Number), workerAgeMs: expect.any(Number) }),
+          level: "info",
+          message: "launch page served from the offline copy",
+        }),
+      );
+    });
+
     it("forgets the marker across a restart once the offline copy is removed", async () => {
       const first = await loadCompleteWorker({ hasActiveWorker: true, redirectSourcePaths: [] });
       setPrecache(guideEntries());
