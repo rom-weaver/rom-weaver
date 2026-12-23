@@ -1859,6 +1859,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             terminators: vec![255],
             skip: vec![],
             fill: 0,
+            trim_fill: false,
             write_terminator: Some(255),
             lane: None,
             mapping: text::TextMapping::Table {

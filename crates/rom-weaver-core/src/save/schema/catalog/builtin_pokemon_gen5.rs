@@ -1245,6 +1245,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             terminators: vec![0, 65535],
             skip: vec![],
             fill: 0,
+            trim_fill: false,
             write_terminator: Some(65535),
             lane: None,
             mapping: text::TextMapping::Unicode {

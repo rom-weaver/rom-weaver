@@ -144,6 +144,14 @@ fn test_run(
 }
 
 #[cfg(test)]
+fn test_error_code<T: std::fmt::Debug>(result: Result<T>) -> String {
+    match result {
+        Err(crate::RomWeaverError::ValidationCode(error)) => error.code().to_owned(),
+        other => panic!("expected a validation code error, got {other:?}"),
+    }
+}
+
+#[cfg(test)]
 fn changed_offsets(before: &[u8], after: &[u8]) -> Vec<usize> {
     assert_eq!(before.len(), after.len());
     (0..before.len())
@@ -783,6 +791,34 @@ impl OccupiedSlot {
     }
 }
 
+// Refuses an edit that leaves an empty (zero) byte before a filled one in a `(start, length)` list.
+fn packed_list_check(code: &str, message: &str, lists: Vec<(usize, usize)>) -> rules::Check {
+    rules::Check::new(code, message, move |bytes| {
+        lists.iter().all(|&(start, length)| {
+            bytes[start..start + length]
+                .windows(2)
+                .all(|pair| pair[0] != 0 || pair[1] == 0)
+        })
+    })
+}
+
+// Makes `field` a text field of `length` bytes that shows and accepts up to `max_chars` characters.
+fn name_text(field: FieldDefinition, length: u8, max_chars: u8, codec: &str) -> FieldDefinition {
+    field.length(length).text_codec(codec).presentation(
+        field::Presentation::new(0, 0)
+            .text_length(max_chars)
+            .encoding(Some(codec)),
+    )
+}
+
+// Adds characters whose stored code is not their ASCII code.
+fn with_glyphs(mut codec: text::TextCodec, extra: &[(char, u32)]) -> text::TextCodec {
+    if let text::TextMapping::Table { glyphs, .. } = &mut codec.mapping {
+        glyphs.extend(extra.iter().copied());
+    }
+    codec
+}
+
 /// Edit check that rejects an edited save when any `(current, maximum)` pair has the current value above the maximum.
 fn capacity_check(message: String, pairs: Vec<(rules::Scalar, rules::Scalar)>) -> rules::Check {
     rules::Check {
@@ -823,6 +859,7 @@ fn ascii_name_codec(
         terminators: if terminated { vec![0] } else { vec![] },
         skip: vec![],
         fill,
+        trim_fill: false,
         write_terminator: terminated.then_some(0),
         lane: None,
         mapping: text::TextMapping::Table {
