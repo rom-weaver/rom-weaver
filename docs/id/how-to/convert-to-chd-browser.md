@@ -1,4 +1,4 @@
-# Cara mengubah ISO atau BIN/CUE ke CHD secara online
+# Cara mengubah ISO atau BIN/CUE ke CHD online
 
 Kompres ISO atau BIN/CUE menjadi CHD langsung di browser. Anda tidak perlu membuat akun atau mengunggah berkas.
 

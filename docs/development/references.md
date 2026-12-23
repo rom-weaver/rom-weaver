@@ -1,4 +1,4 @@
-# ROM patch and disc format specifications: BPS, IPS, CHD
+# ROM patch and disc format specs: BPS, IPS, CHD
 
 This page lists the ROM patch and disc format specifications, reference implementations, and compatibility test sources used to check rom-weaver.
 
