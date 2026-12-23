@@ -2,19 +2,19 @@ use super::super::rules::{Condition, ReadValue, Scalar, Store};
 use super::*;
 
 const SAVE_SIZE: usize = 0x2000;
-// Each slot is two 0x500-byte blocks; the game loads the first one.
+// Each slot is two 0x500-byte blocks; the game loads the first valid one.
 const BLOCK: usize = 0x500;
 const SIGNATURE: &[u8] = b"HAL Laboratory, inc.\0";
 const DATA: usize = 0x20;
 const ADD_CHECKSUM: usize = 0x1c;
 const XOR_CHECKSUM: usize = 0x1e;
-// The US game wipes SRAM whose version word differs; Mother 2 uses 0x048a.
+// The US game wipes SRAM whose version word differs. Mother 2, the Japanese release, uses 0x048a.
 const VERSION_OFFSET: usize = 0x1ffe;
 const VERSION: [u8; 2] = 0x0493_u16.to_le_bytes();
 
 const PET_NAME: usize = DATA + 36;
 const FOOD_NAME: usize = DATA + 42;
-// "PSI " plus the favorite thing; the game treats a zero second byte as an empty slot.
+// "PSI " plus the favorite thing. The game treats a zero second byte as an empty slot.
 const FAVORITE_THING: usize = DATA + 48;
 const MONEY: usize = DATA + 60;
 const BANK: usize = DATA + 64;
@@ -49,6 +49,8 @@ const STATS: [(&str, &str); 7] = [
     ("vitality", "vitality"),
     ("iq", "IQ"),
 ];
+// The game caps offense and defense at 255 but keeps only the low byte of the later stats.
+const FIRST_WRAPPING_STAT: usize = 2;
 const ITEMS: usize = 35;
 const ITEM_SLOTS: usize = 14;
 // Four one-based inventory positions of the equipped items, 0 for none.
@@ -60,9 +62,10 @@ const PP_SHOWN: usize = 75;
 const PP: usize = 77;
 
 const NAME_CODEC: &str = "earthbound-name";
-// EarthBound text stores a printable ASCII character as its code plus 0x30.
+// Each accepted name character is stored as its ASCII code plus 0x30.
+// Some other ASCII characters have different glyphs at that code.
 const TEXT_SHIFT: u32 = 0x30;
-const NAME_SYMBOLS: &str = " !\"#$%&'()*+,-./0123456789:;<=>?@\
+const NAME_SYMBOLS: &str = " !$%'()*+,-./0123456789:;=?@\
                             ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 // Item names by ID, from
@@ -350,10 +353,6 @@ fn character_base(slot_base: usize, index: usize) -> usize {
     slot_base + CHARACTER_TABLE + index * CHARACTER_SIZE
 }
 
-fn number(id: &str, label: &str, offset: usize, storage: Storage, max: i64) -> FieldDefinition {
-    catalog_field(id, label, offset, storage).min(0).max(max)
-}
-
 fn name_field(id: &str, label: &str, offset: usize, length: u8) -> FieldDefinition {
     catalog_field(id, label, offset, Storage::Ascii)
         .length(length)
@@ -393,12 +392,16 @@ fn character_fields(base: usize, key: &str, name: &str) -> Vec<FieldDefinition> 
         NAME_LENGTH,
     )];
     fields.extend(numbers.map(|(suffix, text, offset, storage, min, max)| {
-        number(&field(suffix), &label(text), base + offset, storage, max).min(min)
+        catalog_field(&field(suffix), &label(text), base + offset, storage)
+            .min(min)
+            .max(max)
     }));
     fields.extend(STATS.iter().enumerate().map(|(index, (suffix, text))| {
         let offset = base + BASE_STATS + index;
         let text = format!("base {text}");
-        number(&field(suffix), &label(&text), offset, Storage::U8, 255)
+        catalog_field(&field(suffix), &label(&text), offset, Storage::U8)
+            .min(0)
+            .max(255)
     }));
     fields.extend((0..ITEM_SLOTS).map(|slot| {
         let position = slot as u8 + 1;
@@ -420,20 +423,12 @@ fn character_fields(base: usize, key: &str, name: &str) -> Vec<FieldDefinition> 
 fn fields(slot_base: usize) -> Vec<FieldDefinition> {
     let at = |offset: usize| slot_base + offset;
     let mut fields = vec![
-        number(
-            "money.on_hand",
-            "Money on hand",
-            at(MONEY),
-            Storage::U32Le,
-            99_999,
-        ),
-        number(
-            "money.atm",
-            "ATM balance",
-            at(BANK),
-            Storage::U32Le,
-            9_999_999,
-        ),
+        catalog_field("money.on_hand", "Money on hand", at(MONEY), Storage::U32Le)
+            .min(0)
+            .max(99_999),
+        catalog_field("money.atm", "ATM balance", at(BANK), Storage::U32Le)
+            .min(0)
+            .max(9_999_999),
         name_field("names.pet", "Pet name", at(PET_NAME), 6),
         name_field("names.favorite_food", "Favorite food", at(FOOD_NAME), 6),
         catalog_field(
@@ -485,7 +480,8 @@ fn word(offset: usize) -> Scalar {
     }
 }
 
-// Writes the displayed meter and shifts current stats along with edited HP, PP, and base stats.
+// Writes the displayed meter for edited HP and PP. Shifts current stats by each base stat edit.
+// Refuses an edit that would push a wrapping stat past 255.
 fn linked_stores(slot_base: usize) -> Vec<Store> {
     let mut stores = Vec::new();
     for index in 0..CHARACTERS.len() {
@@ -507,13 +503,21 @@ fn linked_stores(slot_base: usize) -> Vec<Store> {
         for stat in 0..STATS.len() {
             let current = base + CURRENT_STATS + stat;
             let base_stat = base + BASE_STATS + stat;
-            stores.push(byte_store_value(
+            stores.push(byte_store_from_original(
                 current,
                 None,
-                ReadValue::with_original(move |original, bytes| {
+                move |original, bytes| {
                     let change = i64::from(bytes[base_stat]) - i64::from(original[base_stat]);
-                    Ok((i64::from(original[current]) + change).clamp(0, 255))
-                }),
+                    let value = i64::from(original[current]) + change;
+                    if stat >= FIRST_WRAPPING_STAT && value > 255 {
+                        return Err(validation(
+                            "earthbound_stat_wrap",
+                            "a base stat edit would push the current speed, guts, luck, vitality, \
+                             or IQ past 255, which the game wraps to a small value",
+                        ));
+                    }
+                    Ok(value.clamp(0, 255))
+                },
             ));
         }
     }
@@ -561,8 +565,8 @@ fn edit_checks(slot_base: usize) -> Vec<rules::Check> {
     ]
 }
 
-// The game erases a block with a bad signature into a valid empty one, so the second block is
-// only reachable while the first keeps its signature.
+// The game turns a block with a bad signature into a valid empty one.
+// The second block is reachable only while the first keeps its signature.
 fn block_candidate(slot_base: usize, block: usize) -> layout::Candidate {
     let checksum = |algorithm, unit, offset| ChecksumDefinition {
         start: Some(block + DATA),
@@ -674,6 +678,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     // One used and two blank slots, with the checksums computed as the game computes them.
     fn image() -> Vec<u8> {
@@ -736,25 +741,15 @@ mod tests {
         }
     }
 
-    struct Slot(SchemaSaveHandler, SaveGameIdentity);
+    struct Slot(SchemaSaveHandler);
 
     impl Slot {
         fn new() -> Self {
-            let (handler, identity) = test_handler(schemas, 0);
-            Self(handler, identity)
+            Self(test_handler(schemas, 0).0)
         }
 
         fn run(&self, bytes: &[u8], edits: &[(&str, SaveValue)]) -> Result<Vec<u8>> {
-            let edits: Vec<_> = edits
-                .iter()
-                .map(|(field, value)| SaveEdit {
-                    field: (*field).into(),
-                    value: value.clone(),
-                })
-                .collect();
-            self.0
-                .apply(&input(bytes.to_vec()), &self.1, &edits, false)
-                .map(|result| result.bytes.unwrap_or_else(|| bytes.to_vec()))
+            test_run(schemas, 0, &input(bytes.to_vec()), edits)
         }
 
         fn recognizes(&self, bytes: Vec<u8>) -> bool {
@@ -859,7 +854,14 @@ mod tests {
     #[test]
     fn numbers_accept_their_limits_and_reject_past_them() {
         let slot = Slot::new();
-        let bytes = image();
+        let mut bytes = image();
+        for block in [0, BLOCK] {
+            for index in 0..CHARACTERS.len() {
+                let stats = character_base(block, index) + CURRENT_STATS;
+                bytes[stats..stats + STATS.len()].fill(20);
+            }
+        }
+        seal(&mut bytes);
         let mut limits = vec![
             ("money.on_hand".to_owned(), 0, 99_999),
             ("money.atm".to_owned(), 0, 9_999_999),
@@ -965,11 +967,92 @@ mod tests {
                 String::new(),
                 "é".into(),
                 "~".into(),
+                "\"".into(),
+                "#".into(),
+                "&".into(),
+                "<".into(),
+                ">".into(),
             ] {
                 let edit = [(id.as_str(), SaveValue::Text(bad.clone()))];
                 assert!(slot.run(&bytes, &edit).is_err(), "{id}={bad:?}");
             }
         }
+    }
+
+    #[test]
+    fn names_with_other_game_text_survive_other_edits() {
+        let slot = Slot::new();
+        let mut bytes = image();
+        let name = [0x52, 0x53, 0x56, 0x6c, 0x6e];
+        for block in [0, BLOCK] {
+            for start in [block + PET_NAME, character_base(block, 0)] {
+                bytes[start..start + name.len()].copy_from_slice(&name);
+            }
+        }
+        seal(&mut bytes);
+        let edited = slot
+            .run(&bytes, &[("money.on_hand", SaveValue::U32(5))])
+            .unwrap();
+        for block in [0, BLOCK] {
+            assert_eq!(edited[block + MONEY], 5);
+            for start in [block + PET_NAME, character_base(block, 0)] {
+                assert_eq!(edited[start..start + name.len()], name);
+            }
+        }
+    }
+
+    #[test]
+    fn a_base_stat_may_not_push_a_wrapping_current_stat_past_255() {
+        let slot = Slot::new();
+        // Base 20 and current 30, so a base of 245 is the highest that fits.
+        let bytes = image();
+        for (key, _) in CHARACTERS {
+            for stat in ["speed", "guts", "luck", "vitality", "iq"] {
+                let id = format!("{key}.{stat}");
+                let fits = slot.run(&bytes, &[(&id, SaveValue::U32(245))]);
+                assert!(fits.is_ok(), "{id}");
+                let error = slot
+                    .run(&bytes, &[(&id, SaveValue::U32(246))])
+                    .expect_err(&id)
+                    .to_string();
+                assert!(error.contains("past 255"), "{id}: {error}");
+            }
+            for stat in ["offense", "defense"] {
+                let id = format!("{key}.{stat}");
+                let edited = slot.run(&bytes, &[(&id, SaveValue::U32(255))]);
+                assert!(edited.is_ok(), "{id}");
+            }
+        }
+        let edited = slot
+            .run(&bytes, &[("ness.offense", SaveValue::U32(255))])
+            .unwrap();
+        assert_eq!(edited[character_base(0, 0) + CURRENT_STATS], 255);
+    }
+
+    #[test]
+    fn a_stat_at_the_limit_in_the_save_allows_other_edits() {
+        let slot = Slot::new();
+        let mut bytes = image();
+        let speed = 2;
+        for block in [0, BLOCK] {
+            bytes[character_base(block, 0) + CURRENT_STATS + speed] = 255;
+        }
+        seal(&mut bytes);
+        for edit in [
+            ("money.on_hand", SaveValue::U32(5)),
+            ("ness.speed", SaveValue::U32(19)),
+            ("ness.guts", SaveValue::U32(21)),
+        ] {
+            assert!(
+                slot.run(&bytes, std::slice::from_ref(&edit)).is_ok(),
+                "{}",
+                edit.0
+            );
+        }
+        assert!(
+            slot.run(&bytes, &[("ness.speed", SaveValue::U32(21))])
+                .is_err()
+        );
     }
 
     #[test]
@@ -991,6 +1074,93 @@ mod tests {
         assert_eq!(edited[base + CURRENT_STATS], 35);
         assert_eq!(edited[base + CURRENT_STATS + 6], 10);
         assert_eq!(edited[base + CURRENT_STATS + 1], 30);
+    }
+
+    #[test]
+    fn an_unrelated_edit_keeps_meters_that_are_still_rolling() {
+        let slot = Slot::new();
+        let mut bytes = image();
+        let meters = [(HP_SHOWN, 100u16), (HP, 200), (PP_SHOWN, 20), (PP, 50)];
+        for block in [0, BLOCK] {
+            for index in 0..CHARACTERS.len() {
+                for (offset, value) in meters {
+                    let start = character_base(block, index) + offset;
+                    bytes[start..start + 2].copy_from_slice(&value.to_le_bytes());
+                }
+            }
+        }
+        seal(&mut bytes);
+        let edited = slot
+            .run(&bytes, &[("money.on_hand", SaveValue::U32(5))])
+            .unwrap();
+        for block in [0, BLOCK] {
+            for index in 0..CHARACTERS.len() {
+                for (offset, value) in meters {
+                    let start = character_base(block, index) + offset;
+                    assert_eq!(word_at(&edited, start), value, "{start:#x}");
+                }
+            }
+        }
+    }
+
+    // Block offsets and widths typed by hand from the evidence notes, not from the constants above.
+    #[test]
+    fn fields_write_their_documented_offsets_and_widths() {
+        let slot = Slot::new();
+        let bytes = image();
+        let number = SaveValue::U32;
+        let text = |value: &str| SaveValue::Text(value.into());
+        let choice = |value: &str| SaveValue::Enum(value.into());
+        let cases: [(&str, SaveValue, usize, &[u8]); 30] = [
+            ("money.on_hand", number(0x0001_0203), 92, &[3, 2, 1, 0]),
+            ("money.atm", number(0x0001_0203), 96, &[3, 2, 1, 0]),
+            ("names.pet", text("AAAAAA"), 68, &[0x71; 6]),
+            ("names.favorite_food", text("BBBBBB"), 74, &[0x72; 6]),
+            ("options.text_speed", choice("Slow"), 225, &[3]),
+            ("options.sound", choice("Mono"), 226, &[2]),
+            ("options.window_flavor", choice("Mint"), 504, &[2]),
+            ("escargo.item_01", choice("Cookie"), 118, &[0x58]),
+            ("escargo.item_36", choice("Cookie"), 153, &[0x58]),
+            ("ness.name", text("CCCCC"), 505, &[0x73; 5]),
+            ("ness.level", number(42), 510, &[42]),
+            ("ness.experience", number(0x0102_0304), 511, &[4, 3, 2, 1]),
+            ("ness.max_hp", number(0x03e1), 515, &[0xe1, 3]),
+            ("ness.max_pp", number(0x03e2), 517, &[0xe2, 3]),
+            ("ness.offense", number(43), 533, &[43]),
+            ("ness.iq", number(44), 539, &[44]),
+            ("ness.item_01", choice("Cookie"), 540, &[0x58]),
+            ("ness.item_14", choice("Cookie"), 553, &[0x58]),
+            ("ness.hp", number(0x0102), 576, &[2, 1]),
+            ("ness.pp", number(0x0103), 582, &[3, 1]),
+            ("paula.defense", number(45), 629, &[45]),
+            ("jeff.speed", number(46), 725, &[46]),
+            ("poo.name", text("DDDDD"), 790, &[0x74; 5]),
+            ("poo.level", number(47), 795, &[47]),
+            ("poo.offense", number(48), 818, &[48]),
+            ("poo.iq", number(49), 824, &[49]),
+            ("poo.item_01", choice("Cookie"), 825, &[0x58]),
+            ("poo.item_14", choice("Cookie"), 838, &[0x58]),
+            ("poo.hp", number(0x0104), 861, &[4, 1]),
+            ("poo.pp", number(0x0105), 867, &[5, 1]),
+        ];
+        for (id, value, offset, stored) in cases {
+            let edited = slot
+                .run(&bytes, &[(id, value)])
+                .unwrap_or_else(|error| panic!("{id}: {error}"));
+            for start in [offset, offset + 0x500] {
+                assert_eq!(&edited[start..start + stored.len()], stored, "{id}");
+            }
+        }
+    }
+
+    #[test]
+    fn labels_are_unique_within_a_profile() {
+        for slot in 0..3 {
+            let mut labels = BTreeSet::new();
+            for field in game(slot).fields {
+                assert!(labels.insert(field.label.clone()), "{}", field.label);
+            }
+        }
     }
 
     #[test]
