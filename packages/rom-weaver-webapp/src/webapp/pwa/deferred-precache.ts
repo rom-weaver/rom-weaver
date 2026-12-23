@@ -78,7 +78,7 @@ const createDeferredPrecache = ({
     const isDirectory = downloadUrl.pathname.endsWith("/index.html");
     downloadUrl.pathname = downloadUrl.pathname.replace(/\/index\.html$/, "/");
     // Edge may cache directory fetches for an hour. Each build MUST use a unique key.
-    // The root page is purged on deploy and a query would make the middleware mark it no-store.
+    // The root page keeps its plain URL, which each deploy purges.
     const isRoot = downloadUrl.href === new URL(scope).href;
     if (isDirectory && !isRoot && entry.revision) downloadUrl.searchParams.set("__WB_REVISION__", entry.revision);
     return { ...entry, entryUrl: entry.url, downloadUrl: downloadUrl.href, isDirectory, key: key.href, url: url.href };
@@ -86,7 +86,7 @@ const createDeferredPrecache = ({
   const createDownloadRequest = (file: (typeof files)[number]) =>
     new Request(file.downloadUrl, {
       cache: file.revision ? "reload" : "default",
-      // Tells the Pages middleware this directory-index fetch is precache, not a slash navigation to redirect.
+      // Lets the zone cache rule recognize a directory-index fetch.
       ...(file.isDirectory ? { headers: { [PRECACHE_REQUEST_HEADER]: "1" } } : {}),
     });
   const byUrl = new Map(files.map((file) => [file.url, file]));

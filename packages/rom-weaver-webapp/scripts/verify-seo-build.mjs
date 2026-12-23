@@ -137,8 +137,7 @@ if (production) {
   assertExcludes(read("sitemap.xml"), ".md<", "sitemap Markdown URLs");
   assertExcludes(read("sitemap.xml"), ".json<", "sitemap JSON URLs");
 }
-// No catch-all slash redirect: the offline precache fetches `<slug>/` and needs that document
-// as is, and a splat rule can resolve a `//host/` path to another origin.
+// No catch-all slash redirect: a splat rule can resolve a `//host/` path to another origin.
 assertExcludes(
   redirects
     .split("\n")
@@ -150,6 +149,13 @@ assertExcludes(
 const authMarkdownHeaders = matchPagesHeaders(parsePagesHeaders(headers), "/auth.md");
 assertIncludes(authMarkdownHeaders["Content-Type"] ?? "", "text/markdown; charset=utf-8", "/auth.md content type");
 if (authMarkdownHeaders.Link) throw new Error("/auth.md must not carry a canonical Link");
+for (const { slug } of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+  assertIncludes(
+    matchPagesHeaders(parsePagesHeaders(headers), `/${slug}`).Link?.join(", ") ?? "",
+    `</${slug || "index"}.md>; rel="alternate"; type="text/markdown"`,
+    `${slug || "home"} Markdown header discovery`,
+  );
+}
 for (const route of Object.values(WORKFLOW_ENTRY_ROUTES)) {
   if (!hasDescriptiveHeading(read(`${route.slug}.html`), SITE_NAME)) {
     throw new Error(`${route.slug} must have one descriptive workflow heading`);
@@ -159,14 +165,6 @@ for (const route of Object.values(WORKFLOW_SEO_ROUTES)) {
   const html = read(`${route.slug || "index"}.html`);
   if (!hasDescriptiveHeading(html, SITE_NAME)) {
     throw new Error(`${route.slug || "home"} must have one descriptive workflow heading`);
-  }
-
-  // The middleware sends the other workflow pages' alternate Link.
-  if (!route.slug) {
-    const pageLinks = matchPagesHeaders(parsePagesHeaders(headers), "/").Link?.join(", ") ?? "";
-    assertIncludes(pageLinks, '</index.md>; rel="alternate"; type="text/markdown"', "home Markdown header discovery");
-  } else if (!MARKDOWN_ROUTES.find(({ path: routePath }) => routePath === `/${route.slug}`)?.alternateLink) {
-    throw new Error(`${route.slug} needs a middleware Markdown alternate Link`);
   }
 
   assertIncludes(
@@ -311,9 +309,6 @@ for (const pattern of ["/assets/*.pack", "/assets/*.bin"])
   assertIncludes(headers, `${pattern}\n  Content-Type: application/x-protobuf\n`, "compressible identify content type");
 const functionRoutes = JSON.parse(read("_routes.json"));
 // A routed asset invokes a Pages Function on every request, so only the wasm may be listed.
-if (!functionRoutes.exclude.includes("/docs/screenshots/*")) {
-  throw new Error("_routes.json must exclude /docs/screenshots/* from the Pages Function");
-}
 const assetRoutes = functionRoutes.include.filter((route) => route.startsWith("/assets/"));
 if (!(assetRoutes.length === 1 && isAppWasm(assetRoutes[0])))
   throw new Error(`_routes.json must route only the app wasm under /assets/, found: ${JSON.stringify(assetRoutes)}`);
@@ -330,13 +325,13 @@ const routesThroughFunctions = (pathname) =>
   matchesFunctionRoute(pathname, functionRoutes.include) && !matchesFunctionRoute(pathname, functionRoutes.exclude);
 if (functionRoutes.include.length + functionRoutes.exclude.length > 100)
   throw new Error("Pages Function routes exceed the 100-rule limit");
+// Every page view would otherwise use the metered Function allowance.
 for (const { path: routePath, markdownPath } of MARKDOWN_ROUTES) {
-  if (!routesThroughFunctions(routePath))
-    throw new Error(`Markdown negotiation is not routed through Functions: ${routePath}`);
-  if (routePath !== "/" && !routesThroughFunctions(`${routePath}/`))
-    throw new Error(`Trailing-slash canonicalization is not routed through Functions: ${routePath}/`);
-  if (routesThroughFunctions(markdownPath))
-    throw new Error(`Direct Markdown unnecessarily invokes Functions: ${markdownPath}`);
+  for (const pathname of [routePath, `${routePath}/`, markdownPath, "/docs/screenshots/example.avif"]) {
+    if (routesThroughFunctions(pathname)) throw new Error(`Page unnecessarily invokes Functions: ${pathname}`);
+  }
+  if (routePath !== "/")
+    assertIncludes(redirects, `\n${routePath}/ ${routePath} 301\n`, `${routePath}/ trailing-slash redirect`);
 }
 // Without a Function route these fall through to the static 404 page.
 for (const discoveryPath of [

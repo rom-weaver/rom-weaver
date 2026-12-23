@@ -1,2 +1,2 @@
-// Marks a directory-index precache fetch, which the Pages middleware serves instead of redirecting.
+// Marks a directory-index precache fetch for the zone cache rule.
 export const PRECACHE_REQUEST_HEADER = "X-Rom-Weaver-Precache";
