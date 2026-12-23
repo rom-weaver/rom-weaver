@@ -504,12 +504,22 @@ describe("createEmulatorDocument", () => {
       .map((node) =>
         document.slice(node.sourceCodeLocation.startTag.endOffset, node.sourceCodeLocation.endTag.startOffset),
       )
-      .filter((body) => body.includes("Object.defineProperty(window, 'EmulatorJS'"));
+      .filter((body) => body.includes("Object.defineProperty(window, 'EJS_emulator'"));
     const posted: unknown[] = [];
     const logged: string[] = [];
     const fakeConsole = { log: (...args: unknown[]) => logged.push(args.join(" ")) };
-    const window: { EmulatorJS?: typeof FakeEmulatorJS; parent: { postMessage: (data: unknown) => void } } = {
-      parent: { postMessage: (data) => posted.push(data) },
+    const window: {
+      EJS_emulator?: FakeEmulatorJS;
+      EJS_gameUrl: string;
+      fetch: () => void;
+      parent: { __romWeaverEmulatorGames: Map<string, Blob>; postMessage: (data: unknown) => void };
+    } = {
+      EJS_gameUrl: "blob:game",
+      fetch: () => undefined,
+      parent: {
+        __romWeaverEmulatorGames: new Map([["blob:game", new Blob(["game"])]]),
+        postMessage: (data) => posted.push(data),
+      },
     };
     class FakeEmulatorJS {
       debug = false;
@@ -521,8 +531,9 @@ describe("createEmulatorDocument", () => {
     }
     const context = { console: fakeConsole, window };
     for (const script of scripts) runInNewContext(script, context);
-    window.EmulatorJS = FakeEmulatorJS;
-    const emulator = new window.EmulatorJS();
+    // The loader keeps the class to itself and exposes only the player.
+    const emulator = new FakeEmulatorJS();
+    window.EJS_emulator = emulator;
 
     expect(scripts).toHaveLength(2);
     expect(emulator.startGame()).toBe("started");
@@ -594,7 +605,7 @@ describe("createEmulatorDocument", () => {
 
   const readGameFileScript = (gameUrl: string, gameName: string, core: string) => {
     const document = createEmulatorDocument("/emulatorjs/data/", gameUrl, gameName, core);
-    const start = document.indexOf("Object.defineProperty(window, 'EJS_emulator'");
+    const start = document.indexOf("const hookGameFile = ");
     expect(start).toBeGreaterThan(-1);
     expect(start).toBeLessThan(document.indexOf("loader.js"));
     return document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);

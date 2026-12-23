@@ -259,11 +259,13 @@ const HOOK_GAME_FILE = `
             });
           };
           let emulator;
+          const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
           Object.defineProperty(window, 'EJS_emulator', {
             configurable: true,
             get: () => emulator,
             set: (value) => {
               emulator = value;
+              if (previous && previous.set) previous.set(value);
               if (!value || typeof value.on !== 'function') return;
               value.on('saveDatabaseLoaded', (FS) => {
                 const writeFile = FS.writeFile;
@@ -380,8 +382,9 @@ const gameFileScript = (gameName: string, core: string) =>
  * goes on as the core starts (EmulatorJS reads it live and adds RetroArch's
  * `-v` in `startGame`), RetroArch's per-frame screen-size line is dropped, and
  * the core's first load error is kept on `window.__romWeaverCoreError` and
- * sent to the page. The script MUST run after `PREPARE_EMULATORJS` and before
- * `loader.js`.
+ * sent to the page. The loader imports EmulatorJS as a module, so the player it
+ * puts on `window.EJS_emulator` is the only hook. The script MUST run before
+ * the game file script, which chains to this setter, and before `loader.js`.
  */
 const createReportCoreErrors = (gameId: string) => `
       (() => {
@@ -398,19 +401,18 @@ const createReportCoreErrors = (gameId: string) => `
           }
           return log.apply(this, arguments);
         };
-        const accessor = Object.getOwnPropertyDescriptor(window, 'EmulatorJS');
-        Object.defineProperty(window, 'EmulatorJS', {
+        let emulator;
+        Object.defineProperty(window, 'EJS_emulator', {
           configurable: true,
-          get: accessor.get,
+          get: () => emulator,
           set: (value) => {
-            if (value && typeof value.prototype?.startGame === 'function') {
-              const startGame = value.prototype.startGame;
-              value.prototype.startGame = function () {
-                this.debug = true;
-                return startGame.apply(this, arguments);
-              };
-            }
-            accessor.set(value);
+            emulator = value;
+            if (!value || typeof value.startGame !== 'function') return;
+            const startGame = value.startGame;
+            value.startGame = function () {
+              this.debug = true;
+              return startGame.apply(this, arguments);
+            };
           },
         });
       })();`;
