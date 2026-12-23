@@ -590,6 +590,7 @@ pub(in crate::save) mod super_punch_out;
 pub(in crate::save) mod super_smash_bros;
 pub(in crate::save) mod super_smash_bros_brawl;
 pub(in crate::save) mod super_smash_bros_melee;
+pub(in crate::save) mod tactics_ogre_the_knight_of_lodis;
 pub(in crate::save) mod tales_of_phantasia;
 pub(in crate::save) mod theatrhythm_final_fantasy_curtain_call;
 mod timesplitters_2_counters;
@@ -724,6 +725,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_kagero_deception_ii::schemas());
             games.extend(ps1_resident_evil::schemas());
             games.extend(ps1_silent_hill::schemas());
+            games.extend(tactics_ogre_the_knight_of_lodis::schemas());
             games.extend(tales_of_phantasia::schemas());
             games.extend(holy_magic_century::schemas());
             games.extend(mystical_ninja_starring_goemon::schemas());
