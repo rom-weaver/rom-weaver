@@ -803,13 +803,6 @@ mod tests {
             .value
     }
 
-    fn error_code(result: Result<Option<Vec<u8>>>) -> String {
-        match result {
-            Err(RomWeaverError::ValidationCode(error)) => error.code().to_owned(),
-            other => panic!("expected a validation code error, got {other:?}"),
-        }
-    }
-
     /// The note bytes of a pak, read back through its page chain.
     fn note_of(pak: &[u8]) -> Vec<u8> {
         let NoteLookup::Found(pages) = ControllerPakNote::find(pak, SERIAL) else {
@@ -985,7 +978,7 @@ mod tests {
             let copied = length.min(note.len());
             bytes[..copied].copy_from_slice(&note[..copied]);
             assert_eq!(
-                error_code(apply(&bytes, &[])),
+                test_error_code(apply(&bytes, &[])),
                 "save_wrong_size",
                 "{length}"
             );
@@ -993,13 +986,13 @@ mod tests {
         for (slot, offset) in [(0, 0x10c), (0, 0x407), (1, 0x200), (1, 0x100)] {
             let mut damaged = note.clone();
             damaged[slot * SLOT_SIZE + offset] ^= 1;
-            let code = error_code(apply(&damaged, &[]));
+            let code = test_error_code(apply(&damaged, &[]));
             assert_eq!(
                 code, "save_checksum_mismatch",
                 "raw slot {slot} +{offset:#x}"
             );
             let damaged_pak = pak_with(&damaged);
-            let code = error_code(apply(
+            let code = test_error_code(apply(
                 &damaged_pak,
                 &[edit("slot_1.ryo", SaveValue::U32(1))],
             ));
@@ -1018,7 +1011,7 @@ mod tests {
             panic!("the pak lists the note");
         };
         pak = pages.write(&pak, &note()[..14 * 0x100]).unwrap();
-        assert_eq!(error_code(apply(&pak, &[])), "save_wrong_size");
+        assert_eq!(test_error_code(apply(&pak, &[])), "save_wrong_size");
     }
 
     #[test]

@@ -2678,7 +2678,8 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "gci",
     "dat",
     "bk",
-    "rcdat"
+    "rcdat",
+    "ssm"
   ]
 } as const;
 

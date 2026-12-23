@@ -470,13 +470,6 @@ mod tests {
             .value
     }
 
-    fn error_code(result: Result<Option<Vec<u8>>>) -> String {
-        match result {
-            Err(RomWeaverError::ValidationCode(error)) => error.code().to_owned(),
-            other => panic!("expected a validation code error, got {other:?}"),
-        }
-    }
-
     /// The slot notes of a pak joined in note-table order.
     fn joined(pak: &[u8]) -> Vec<u8> {
         slot_notes(pak)
@@ -640,19 +633,19 @@ mod tests {
             let copied = length.min(image.len());
             bytes[..copied].copy_from_slice(&image[..copied]);
             assert_eq!(
-                error_code(apply(&bytes, &[])),
+                test_error_code(apply(&bytes, &[])),
                 "save_wrong_size",
                 "{length}"
             );
         }
         assert_eq!(
-            error_code(apply(&vec![0u8; SAVE_SIZE], &[])),
+            test_error_code(apply(&vec![0u8; SAVE_SIZE], &[])),
             "holy_magic_century_no_slot"
         );
         let no_notes = pak(&[(OTHER_SERIAL, &[5, 8])]);
-        assert_eq!(error_code(apply(&no_notes, &[])), "save_note_missing");
+        assert_eq!(test_error_code(apply(&no_notes, &[])), "save_note_missing");
         let odd_only = pak(&[(SERIAL, &[10, 11, 12])]);
-        assert_eq!(error_code(apply(&odd_only, &[])), "save_note_missing");
+        assert_eq!(test_error_code(apply(&odd_only, &[])), "save_note_missing");
     }
 
     #[test]
