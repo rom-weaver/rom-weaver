@@ -33,6 +33,8 @@ const CHEATS: usize = 0x17a8;
 const CREATED_SKATERS: usize = 0x18bc;
 const CREATED_SKATER_STRIDE: usize = 0x80;
 const CREATED_TEXT_LENGTH: u8 = 16;
+/// The last byte of a created skater's text field holds the terminator.
+const CREATED_TEXT_MAX_CHARS: u8 = CREATED_TEXT_LENGTH - 1;
 
 /// Largest career total in completed saves.
 const MAX_CASH: i64 = 150_000;
@@ -41,6 +43,7 @@ const PERFECT_GOAL: i64 = 0x200;
 const GOAL_BITS: i64 = 0x1ff;
 const GOLD_MEDAL: i64 = 0x400;
 const CONTEST_CLEARED: i64 = 0x8000;
+const MEDAL_BITS: u32 = 0x1c00;
 const WEIGHT_CHEAT: usize = 8;
 const DEFAULT_WEIGHT: i64 = 100;
 
@@ -100,89 +103,103 @@ struct Level {
     gaps: u32,
 }
 
-const fn level(
-    id: &'static str,
-    name: &'static str,
-    kind: LevelKind,
-    cash_icons: u32,
-    gaps: u32,
-) -> Level {
-    Level {
-        id,
-        name,
-        kind,
-        cash_icons,
-        gaps,
-    }
-}
-
 // Sources disagree on the order of goals 7 and 8, so each pair is named as a pair.
 const LEVELS: [Level; 10] = [
-    level(
-        "hangar",
-        "Hangar",
-        LevelKind::Goals([
+    Level {
+        id: "hangar",
+        name: "Hangar",
+        kind: LevelKind::Goals([
             "Barrel Hunt",
             "Collect 5 Pilot Wings",
             "Nosegrind Over The Pipe",
             "Hit 3 Hangtime Gaps",
         ]),
-        8,
-        21,
-    ),
-    level(
-        "school_ii",
-        "School II",
-        LevelKind::Goals([
+        cash_icons: 8,
+        gaps: 21,
+    },
+    Level {
+        id: "school_ii",
+        name: "School II",
+        kind: LevelKind::Goals([
             "Wallride 5 Bells",
             "Collect 5 Hall Passes",
             "Kickflip TC's Roof Gap",
             "Grind 3 Roll Call Rails",
         ]),
-        12,
-        43,
-    ),
-    level("marseille", "Marseille", LevelKind::Contest, 8, 33),
-    level(
-        "new_york",
-        "NY City",
-        LevelKind::Goals([
+        cash_icons: 12,
+        gaps: 43,
+    },
+    Level {
+        id: "marseille",
+        name: "Marseille",
+        kind: LevelKind::Contest,
+        cash_icons: 8,
+        gaps: 33,
+    },
+    Level {
+        id: "new_york",
+        name: "NY City",
+        kind: LevelKind::Goals([
             "Ollie the Hydrants",
             "5 Subway Tokens",
             "50-50 Joey's Sculpture",
             "Grind the Subway Rails",
         ]),
-        12,
-        41,
-    ),
-    level(
-        "venice",
-        "Venice",
-        LevelKind::Goals([
+        cash_icons: 12,
+        gaps: 41,
+    },
+    Level {
+        id: "venice",
+        name: "Venice",
+        kind: LevelKind::Goals([
             "Ollie the Magic Bum 5x",
             "Collect 5 Spray Cans",
             "Tailslide Venice Ledge",
             "Hit 4 VB Transfers",
         ]),
-        12,
-        41,
-    ),
-    level("skatestreet", "Skatestreet", LevelKind::Contest, 8, 36),
-    level(
-        "philadelphia",
-        "Philadelphia",
-        LevelKind::Goals([
+        cash_icons: 12,
+        gaps: 41,
+    },
+    Level {
+        id: "skatestreet",
+        name: "Skatestreet",
+        kind: LevelKind::Contest,
+        cash_icons: 8,
+        gaps: 36,
+    },
+    Level {
+        id: "philadelphia",
+        name: "Philadelphia",
+        kind: LevelKind::Goals([
             "Drain the Fountain",
             "Collect 5 Bells",
             "Bluntslide the Awning",
             "Liptrick 4 Skatepark Lips",
         ]),
-        13,
-        41,
-    ),
-    level("bullring", "Bullring", LevelKind::Contest, 10, 31),
-    level("chopper_drop", "Chopper Drop", LevelKind::Secret, 0, 9),
-    level("skate_heaven", "Skate Heaven", LevelKind::Secret, 0, 71),
+        cash_icons: 13,
+        gaps: 41,
+    },
+    Level {
+        id: "bullring",
+        name: "Bullring",
+        kind: LevelKind::Contest,
+        cash_icons: 10,
+        gaps: 31,
+    },
+    Level {
+        id: "chopper_drop",
+        name: "Chopper Drop",
+        kind: LevelKind::Secret,
+        cash_icons: 0,
+        gaps: 9,
+    },
+    Level {
+        id: "skate_heaven",
+        name: "Skate Heaven",
+        kind: LevelKind::Secret,
+        cash_icons: 0,
+        gaps: 71,
+    },
 ];
 
 /// Cheats in the game's cheat list order.
@@ -252,7 +269,7 @@ fn level_clear_store(record: usize, course: usize) -> Store {
     let contest = matches!(LEVELS[course].kind, LevelKind::Contest);
     store(goals, Storage::U16Le, move |bytes| {
         let current = word(bytes, goals);
-        let icons_full = word(bytes, icons) == all_icons;
+        let icons_full = word(bytes, icons) & all_icons == all_icons;
         let (bit, earned) = if contest {
             (CONTEST_CLEARED, icons_full)
         } else {
@@ -295,7 +312,7 @@ fn money_fields(record: usize, slug: &str, name: &str, fields: &mut Vec<FieldDef
     let total = record + CAREER_TOTAL;
     let cash = record + CASH;
     let mut field = catalog_field(
-        &format!("career.{slug}.cash"),
+        &format!("{slug}.cash"),
         &format!("{name} cash"),
         cash,
         Storage::U32Le,
@@ -310,7 +327,7 @@ fn money_fields(record: usize, slug: &str, name: &str, fields: &mut Vec<FieldDef
         }));
     fields.push(field);
     let mut field = catalog_field(
-        &format!("career.{slug}.career_total"),
+        &format!("{slug}.career_total"),
         &format!("{name} career total"),
         total,
         Storage::U32Le,
@@ -328,7 +345,7 @@ fn money_fields(record: usize, slug: &str, name: &str, fields: &mut Vec<FieldDef
 
 fn level_fields(record: usize, slug: &str, name: &str, fields: &mut Vec<FieldDefinition>) {
     for (course, level) in LEVELS.iter().enumerate() {
-        let id = format!("career.{slug}.{}", level.id);
+        let id = format!("{slug}.{}", level.id);
         let label = format!("{name} {}", level.name);
         let goals = record + GOAL_WORDS + course * 2;
         match level.kind {
@@ -357,7 +374,7 @@ fn level_fields(record: usize, slug: &str, name: &str, fields: &mut Vec<FieldDef
                     goals,
                     Storage::U16Le,
                 )
-                .mask(0x1c00)
+                .mask(MEDAL_BITS)
                 .choices(choices(&MEDAL_CHOICES));
                 field.behavior.on_edit.push(gold_count_store(record));
                 fields.push(field);
@@ -393,7 +410,7 @@ fn skater_fields(base: usize, fields: &mut Vec<FieldDefinition>) {
         for (stat, (stat_id, stat_name)) in STAT_NAMES.into_iter().enumerate() {
             fields.push(
                 catalog_field(
-                    &format!("career.{slug}.stats.{stat_id}"),
+                    &format!("{slug}.stats.{stat_id}"),
                     &format!("{name} {stat_name}"),
                     record + STATS + stat,
                     Storage::U8,
@@ -409,7 +426,7 @@ fn skater_fields(base: usize, fields: &mut Vec<FieldDefinition>) {
         };
         fields.push(
             catalog_field(
-                &format!("career.{slug}.decks"),
+                &format!("{slug}.decks"),
                 &format!("{name} unlocked decks"),
                 record + DECKS,
                 Storage::U32Le,
@@ -454,17 +471,20 @@ fn cheat_fields(base: usize, fields: &mut Vec<FieldDefinition>) {
             entry,
             Storage::Bool,
         );
-        // A locked cheat holds its default state.
-        field
-            .behavior
-            .on_edit
-            .push(store(entry + 2, Storage::U8, move |bytes| {
-                if bytes[entry] == 0 {
-                    locked_state
-                } else {
-                    i64::from(bytes[entry + 2])
-                }
-            }));
+        // A locked cheat has no earner and holds its default state. The game records the earner,
+        // so unlocking leaves that byte as it is.
+        for (offset, locked_value) in [(entry + 1, 0), (entry + 2, locked_state)] {
+            field
+                .behavior
+                .on_edit
+                .push(store(offset, Storage::U8, move |bytes| {
+                    if bytes[entry] == 0 {
+                        locked_value
+                    } else {
+                        i64::from(bytes[offset])
+                    }
+                }));
+        }
         fields.push(field);
     }
 }
@@ -474,15 +494,20 @@ fn created_skater_fields(base: usize, fields: &mut Vec<FieldDefinition>) {
         let number = index + 1;
         let entry = base + CREATED_SKATERS + index * CREATED_SKATER_STRIDE;
         for (id, label, offset) in [("name", "name", 0), ("hometown", "hometown", 16)] {
+            let address = entry + offset;
             fields.push(
                 catalog_field(
-                    &format!("career.custom_{number}.{id}"),
+                    &format!("custom_{number}.{id}"),
                     &format!("Created skater {number} {label}"),
-                    entry + offset,
+                    address,
                     Storage::Ascii,
                 )
                 .length(CREATED_TEXT_LENGTH)
-                .text_codec(NAME_CODEC),
+                .text_codec(NAME_CODEC)
+                .presentation(
+                    field::Presentation::new((address / 65536) as u8, (address % 65536) as u16)
+                        .text_length(CREATED_TEXT_MAX_CHARS),
+                ),
             );
         }
     }
@@ -549,7 +574,7 @@ fn edit_check(
     }
 }
 
-fn rules(game: &mut GameDefinition, base: usize) {
+fn add_edit_checks(game: &mut GameDefinition, base: usize) {
     playstation_card::register_check(
         game,
         edit_check(
@@ -598,7 +623,7 @@ fn profile(region: &str, product: &'static str, block: usize) -> GameDefinition 
         1,
         fields,
     );
-    rules(&mut game, base);
+    add_edit_checks(&mut game, base);
     game
 }
 
@@ -607,8 +632,8 @@ fn codecs() -> BTreeMap<String, TextCodec> {
         (
             NAME_CODEC.to_string(),
             ascii_name_codec(
-                " '-.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
-                usize::from(CREATED_TEXT_LENGTH) - 1,
+                " '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+                usize::from(CREATED_TEXT_MAX_CHARS),
                 0,
                 true,
                 "skater text",
@@ -644,10 +669,9 @@ mod tests {
 
     const BLOCK: usize = 2;
     const BASE: usize = BLOCK * BLOCK_SIZE;
-
-    fn handler() -> SchemaSaveHandler {
-        build(vec![profile("usa", "SLUS-01066", BLOCK)], codecs(), true).remove(0)
-    }
+    /// `schemas` lists each block's USA profile, then its Europe profile.
+    const USA: usize = (BLOCK - 1) * 2;
+    const EUROPE: usize = USA + 1;
 
     fn put(bytes: &mut [u8], offset: usize, value: &[u8]) {
         bytes[BASE + offset..BASE + offset + value.len()].copy_from_slice(value);
@@ -700,30 +724,17 @@ mod tests {
     }
 
     fn apply(source: &[u8], edits: &[(&str, SaveValue)]) -> crate::Result<Vec<u8>> {
-        let handler = handler();
-        let identity = handler.definitions().remove(0).identity;
-        let edits: Vec<SaveEdit> = edits
-            .iter()
-            .map(|(field, value)| SaveEdit {
-                field: (*field).into(),
-                value: value.clone(),
-            })
-            .collect();
-        handler
-            .apply(
-                &input(source.to_vec(), &identity.id),
-                &identity,
-                &edits,
-                false,
-            )
-            .map(|result| result.bytes.unwrap_or_else(|| source.to_vec()))
+        let (_, identity) = test_handler(schemas, USA);
+        test_run(schemas, USA, &input(source.to_vec(), &identity.id), edits)
     }
 
-    fn parse(bytes: &[u8]) -> Vec<SaveField> {
-        let handler = handler();
-        let identity = handler.definitions().remove(0).identity;
+    fn parse(
+        handler: &SchemaSaveHandler,
+        identity: &SaveGameIdentity,
+        bytes: &[u8],
+    ) -> Vec<SaveField> {
         handler
-            .parse(&input(bytes.to_vec(), &identity.id), &identity)
+            .parse(&input(bytes.to_vec(), &identity.id), identity)
             .unwrap()
             .fields
     }
@@ -765,16 +776,18 @@ mod tests {
                     SaveValue::Text("a".into()),
                 ],
             ),
-            SaveValue::Text(_) => (
-                [
-                    SaveValue::Text("A".into()),
-                    SaveValue::Text("Ralph D'Amato-1".into()),
-                ],
-                vec![
-                    SaveValue::Text("Sixteen letters!".into()),
-                    SaveValue::Text("x".repeat(16)),
-                ],
-            ),
+            SaveValue::Text(_) => {
+                let max = usize::from(constraints.max_length.unwrap());
+                (
+                    [
+                        SaveValue::Text("D'Az 09-".into()),
+                        SaveValue::Text("x".repeat(max)),
+                    ],
+                    ["x".repeat(max + 1), "Mr. T".into(), "A_B".into()]
+                        .map(SaveValue::Text)
+                        .into(),
+                )
+            }
             other => panic!("unexpected value {other:?}"),
         }
     }
@@ -785,14 +798,14 @@ mod tests {
         let own = |width: usize| (offset..offset + width).collect::<Vec<_>>();
         match parts[0] {
             "gaps" => own(4),
-            "cheats" => vec![offset, offset + 2],
+            "cheats" => vec![offset, offset + 1, offset + 2],
             "high_scores" => match parts[3] {
                 "initials" => own(3),
                 "skater" => own(1),
                 _ => own(4),
             },
             _ => {
-                let skater = SKATERS.iter().position(|(slug, _)| *slug == parts[1]);
+                let skater = SKATERS.iter().position(|(slug, _)| *slug == parts[0]);
                 let record = 0x204 + skater.unwrap() * 0xe4;
                 match parts.last().copied().unwrap() {
                     "cash" | "career_total" => (record + 4..record + 12).collect(),
@@ -801,7 +814,7 @@ mod tests {
                     "goals" | "medals" | "cash_icons" => {
                         let course = LEVELS
                             .iter()
-                            .position(|level| level.id == parts[2])
+                            .position(|level| level.id == parts[1])
                             .unwrap();
                         let goals = record + 0x0c + course * 2;
                         let mut bytes = own(2);
@@ -818,10 +831,9 @@ mod tests {
     fn every_field_takes_its_limits_and_preserves_every_other_byte() {
         let template = template();
         let definition = profile("usa", "SLUS-01066", BLOCK);
-        let fields = parse(&template);
+        let (handler, identity) = test_handler(schemas, USA);
+        let fields = parse(&handler, &identity, &template);
         assert_eq!(fields.len(), definition.fields.len());
-        let handler = handler();
-        let identity = handler.definitions().remove(0).identity;
         let source = input(template.clone(), &identity.id);
         for (field, spec) in fields.iter().zip(&definition.fields) {
             assert!(field.editable, "{}", field.id);
@@ -847,7 +859,12 @@ mod tests {
                 }
                 let result = result.unwrap_or_else(|error| panic!("{}: {error}", field.id));
                 let after = result.bytes.unwrap_or_else(|| template.clone());
-                assert_eq!(value_of(&parse(&after), &field.id), value, "{}", field.id);
+                assert_eq!(
+                    value_of(&parse(&handler, &identity, &after), &field.id),
+                    value,
+                    "{}",
+                    field.id
+                );
                 let stray: Vec<usize> = (0..after.len())
                     .filter(|index| {
                         after[*index] != template[*index] && !allowed.contains(&(index - BASE))
@@ -870,14 +887,22 @@ mod tests {
     }
 
     #[test]
-    fn rewriting_every_current_value_changes_no_byte() {
+    fn rewriting_every_current_value_changes_only_the_edited_byte() {
         let template = template();
-        let fields = parse(&template);
+        let (handler, identity) = test_handler(schemas, USA);
+        let mut fields = parse(&handler, &identity, &template);
+        let air = fields
+            .iter_mut()
+            .find(|field| field.id == "tony_hawk.stats.air")
+            .unwrap();
+        air.value = SaveValue::U32(6);
         let edits: Vec<(&str, SaveValue)> = fields
             .iter()
             .map(|field| (field.id.as_str(), field.value.clone()))
             .collect();
-        assert_eq!(apply(&template, &edits).unwrap(), template);
+        let mut expected = template.clone();
+        put(&mut expected, 0x204 + 0x30, &[6]);
+        assert_eq!(apply(&template, &edits).unwrap(), expected);
     }
 
     #[test]
@@ -886,18 +911,15 @@ mod tests {
         let after = apply(
             &template,
             &[
-                ("career.tony_hawk.cash", SaveValue::U32(150_000)),
-                ("career.tony_hawk.hangar.goals", SaveValue::U32(0x1ff)),
-                ("career.tony_hawk.hangar.cash_icons", SaveValue::U32(0xff)),
+                ("tony_hawk.cash", SaveValue::U32(150_000)),
+                ("tony_hawk.hangar.goals", SaveValue::U32(0x1ff)),
+                ("tony_hawk.hangar.cash_icons", SaveValue::U32(0xff)),
                 (
-                    "career.spider_man.marseille.medals",
+                    "spider_man.marseille.medals",
                     SaveValue::Enum("Gold, Bronze".into()),
                 ),
-                (
-                    "career.spider_man.marseille.cash_icons",
-                    SaveValue::U32(0xff),
-                ),
-                ("career.custom_1.decks", SaveValue::U32(0x3ff)),
+                ("spider_man.marseille.cash_icons", SaveValue::U32(0xff)),
+                ("custom_1.decks", SaveValue::U32(0x3ff)),
                 ("cheats.officer_dick", SaveValue::Bool(true)),
                 ("gaps.skate_heaven.65_71", SaveValue::U32(0x7f)),
             ],
@@ -923,15 +945,11 @@ mod tests {
             template[BASE + 0x1ac0..BASE + 0x1ac4]
         );
 
-        let lowered = apply(
-            &after,
-            &[("career.tony_hawk.career_total", SaveValue::U32(10))],
-        )
-        .unwrap();
+        let lowered = apply(&after, &[("tony_hawk.career_total", SaveValue::U32(10))]).unwrap();
         assert_eq!(lowered[BASE + 0x20c..BASE + 0x210], 10u32.to_le_bytes());
         let cleared = apply(
             &after,
-            &[("career.tony_hawk.hangar.cash_icons", SaveValue::U32(0x7f))],
+            &[("tony_hawk.hangar.cash_icons", SaveValue::U32(0x7f))],
         )
         .unwrap();
         assert_eq!(cleared[BASE + 0x210..BASE + 0x212], [0xff, 0x01]);
@@ -944,7 +962,7 @@ mod tests {
         let after = apply(
             &template,
             &[(
-                "career.tony_hawk.bullring.medals",
+                "tony_hawk.bullring.medals",
                 SaveValue::Enum("Silver, Bronze".into()),
             )],
         )
@@ -953,11 +971,43 @@ mod tests {
     }
 
     #[test]
-    fn locking_a_cheat_restores_its_default_state() {
+    fn a_full_icon_word_with_extra_bits_still_clears_its_level() {
+        let mut template = template();
+        put(&mut template, 0x204 + 0x3c, &[0xff, 0xff]);
+        // Marseille misses one of its eight icons until the edit collects it.
+        put(&mut template, 0x204 + 0x3c + 2 * 8, &[0x7f, 0xff]);
+        let after = apply(
+            &template,
+            &[
+                ("tony_hawk.hangar.goals", SaveValue::U32(0x1ff)),
+                ("tony_hawk.marseille.cash_icons", SaveValue::U32(0xff)),
+            ],
+        )
+        .unwrap();
+        assert_eq!(after[BASE + 0x210..BASE + 0x212], [0xff, 0x03]);
+        assert_eq!(after[BASE + 0x214..BASE + 0x216], [0x00, 0x80]);
+    }
+
+    #[test]
+    fn locking_a_cheat_clears_its_earner_and_restores_its_default_state() {
         let mut template = template();
         put(&mut template, 0x17a8 + 8 * 4, &[1, 5, 140, 0]);
-        let after = apply(&template, &[("cheats.weight", SaveValue::Bool(false))]).unwrap();
-        assert_eq!(after[BASE + 0x17c8..BASE + 0x17cc], [0, 5, 100, 0]);
+        put(&mut template, 0x17a8 + 4, &[1, 13, 0, 0]);
+        put(&mut template, 0x17a8 + 2 * 4, &[0, 7, 0, 0]);
+        let after = apply(
+            &template,
+            &[
+                ("cheats.weight", SaveValue::Bool(false)),
+                ("cheats.spider_man", SaveValue::Bool(true)),
+                ("cheats.officer_dick", SaveValue::Bool(true)),
+            ],
+        )
+        .unwrap();
+        let mut expected = template.clone();
+        put(&mut expected, 0x17a8 + 8 * 4, &[0, 0, 100, 0]);
+        // Unlocking keeps the stored earner, and an unlocked cheat keeps its own.
+        put(&mut expected, 0x17a8 + 2 * 4, &[1, 7, 0, 0]);
+        assert_eq!(after, expected);
     }
 
     #[test]
@@ -965,8 +1015,8 @@ mod tests {
         let template = template();
         let conflicts: [&[(&str, SaveValue)]; 2] = [
             &[
-                ("career.tony_hawk.career_total", SaveValue::U32(100)),
-                ("career.tony_hawk.cash", SaveValue::U32(200)),
+                ("tony_hawk.career_total", SaveValue::U32(100)),
+                ("tony_hawk.cash", SaveValue::U32(200)),
             ],
             &[("high_scores.hangar.2.score", SaveValue::U32(9001))],
         ];
@@ -976,7 +1026,7 @@ mod tests {
         assert!(
             apply(
                 &template,
-                &[("career.custom_1.name", SaveValue::Text(String::new()))]
+                &[("custom_1.name", SaveValue::Text(String::new()))]
             )
             .is_err()
         );
@@ -991,7 +1041,13 @@ mod tests {
         let mut deleted = template.clone();
         deleted[BLOCK * 0x80] = 0xa1;
         deleted[BLOCK * 0x80 + 0x7f] ^= 0x51 ^ 0xa1;
-        let other_region = playstation_card::fixture("SLES-02908", BLOCK);
+        // The same career under the Europe product code, with its directory checksum.
+        let mut other_region = template.clone();
+        other_region[..BLOCK_SIZE]
+            .copy_from_slice(&playstation_card::fixture("SLES-02908", BLOCK)[..BLOCK_SIZE]);
+        let (_, europe) = test_handler(schemas, EUROPE);
+        let europe_input = input(other_region.clone(), &europe.id);
+        assert!(test_run(schemas, EUROPE, &europe_input, &[]).is_ok());
         let mut empty = template.clone();
         empty[BASE + 0x200..BASE + 0x2000].fill(0);
         let cases = [
