@@ -502,6 +502,7 @@ pub(in crate::save) mod rayman_2_the_great_escape;
 pub(in crate::save) mod resident_evil_zero;
 pub(in crate::save) mod rogue_legacy;
 pub(in crate::save) mod rondo_of_blood;
+pub(in crate::save) mod secret_of_evermore;
 pub(in crate::save) mod secret_of_mana;
 pub(in crate::save) mod shining_force;
 pub(in crate::save) mod shining_force_3;
@@ -568,6 +569,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(mario_party::schemas());
             games.extend(pokemon_generation_i::schemas());
             games.extend(pokemon_generation_ii::schemas());
+            games.extend(secret_of_evermore::schemas());
             games.extend(secret_of_mana::schemas());
             games.extend(solatorobo_red_the_hunter::schemas());
             games.extend(super_mario_64::schemas());
