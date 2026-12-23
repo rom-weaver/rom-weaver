@@ -1076,6 +1076,8 @@ describe("page metadata per view", () => {
         workflowEntry,
       })),
     ];
+    // Playlist folder renames change the originals, so that page omits the overwrite answer.
+    const questionCounts: Record<string, number> = { patcher: 4, playlist: 1 };
     const headings = [];
     for (const page of pages) {
       const root = await renderRoot(page);
@@ -1085,7 +1087,9 @@ describe("page metadata per view", () => {
         return introduction;
       });
       expect(about?.querySelectorAll("p:not(:has(a))")).toHaveLength(3);
-      expect(about?.querySelectorAll("dt").length).toBeGreaterThanOrEqual(2);
+      const key = page.workflowEntry ?? page.currentView;
+      expect(about?.querySelectorAll("dt"), key).toHaveLength(questionCounts[key] ?? 2);
+      expect(about?.querySelector("a[href$='docs/supported-formats']"), key).not.toBeNull();
       headings.push(about?.querySelector("h2")?.textContent);
       root.unmount();
     }

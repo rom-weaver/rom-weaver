@@ -548,6 +548,9 @@
   display: none;
 }
 @media (pointer: coarse) {
+  .rw-app .workflow-about a {
+    min-height: 44px;
+  }
   /* Match specificity so touch devices show only the tap hint. */
   .rw-app .drop .hint.fine,
   .rw-app .drop:not(.hero) .hint.fine {

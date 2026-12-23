@@ -1233,16 +1233,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Also compress disc images, edit saves, trim ROMs, add cheats, and more.",
   }),
   "ui.home.seeEveryTool": msg({ id: "ui.home.seeEveryTool", message: "See every tool" }),
-  "ui.about.uploadQuestion": msg({ id: "ui.about.uploadQuestion", message: "Are my files uploaded?" }),
-  "ui.about.uploadAnswer": msg({
-    id: "ui.about.uploadAnswer",
-    message: "No. Your browser does the work, and your files stay on your device.",
-  }),
-  "ui.about.originalQuestion": msg({ id: "ui.about.originalQuestion", message: "Does this change my original file?" }),
-  "ui.about.originalAnswer": msg({
-    id: "ui.about.originalAnswer",
-    message: "No. rom-weaver reads the file you add and saves any result separately.",
-  }),
   "ui.about.mismatchQuestion": msg({
     id: "ui.about.mismatchQuestion",
     message: "Why does my ROM not match the patch?",
@@ -1251,8 +1241,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.about.mismatchAnswer",
     message: "It is usually the wrong region or revision, has a header, or is already patched.",
   }),
-  "ui.about.unzipQuestion": msg({ id: "ui.about.unzipQuestion", message: "Do I need to unzip files first?" }),
-  "ui.about.unzipAnswer": msg({ id: "ui.about.unzipAnswer", message: "No. Add the ZIP, 7z, or RAR archive as it is." }),
   "ui.about.supportedFormats": msg({ id: "ui.about.supportedFormats", message: "See all supported formats" }),
   "ui.home.routeExtract": msg({ id: "ui.home.routeExtract", message: "Extract files" }),
   "ui.home.routeExtractBody": msg({

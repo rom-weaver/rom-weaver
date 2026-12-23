@@ -81,6 +81,46 @@ const HeroGuideLink = ({ guide }: { guide: WorkflowGuide }) => {
   );
 };
 
+const SupportedFormats = ({ groups }: { groups: NonNullable<UnifiedDropZoneProps["supported"]> }) => (
+  <div className="info-support">
+    {groups.map((group) => (
+      <p key={group.label}>
+        <b>{group.label}</b> <span className="mono">{group.extensions.join(", ")}</span>
+      </p>
+    ))}
+  </div>
+);
+
+const HeroHelp = ({
+  extraGuides,
+  guide,
+  onboarding,
+  supportedFormats,
+}: Pick<UnifiedDropZoneProps, "extraGuides" | "guide" | "onboarding"> & { supportedFormats: ReactNode }) => {
+  const localizer = useUiLocalizer();
+  const hasLinks = Boolean(onboarding || guide);
+  if (!(hasLinks || supportedFormats)) return null;
+  return (
+    <div className="hero-help">
+      {hasLinks ? (
+        <div className="hero-help-links">
+          {onboarding}
+          {guide ? <HeroGuideLink guide={guide} /> : null}
+          {extraGuides?.map((extra) => (
+            <HeroGuideLink guide={extra} key={extra.path} />
+          ))}
+        </div>
+      ) : null}
+      {supportedFormats ? (
+        <details className="hero-formats-help">
+          <summary>{localizer.message("ui.hero.supportedFormats")}</summary>
+          {supportedFormats}
+        </details>
+      ) : null}
+    </div>
+  );
+};
+
 const UnifiedDropZone = ({
   addLabel,
   afterDropZone,
@@ -117,28 +157,26 @@ const UnifiedDropZone = ({
     });
     onFiles(files);
   };
-  const supportedFormats = supported?.length ? (
-    <div className="info-support">
-      {supported.map((group) => (
-        <p key={group.label}>
-          <b>{group.label}</b> <span className="mono">{group.extensions.join(", ")}</span>
-        </p>
-      ))}
-    </div>
-  ) : null;
+  const supportedFormats = supported?.length ? <SupportedFormats groups={supported} /> : null;
   const popover =
-    info || supported?.length ? (
+    info || supportedFormats ? (
       <InfoPopover title={localizer.message("ui.drop.inputHandling")}>
         {info}
         {supportedFormats}
       </InfoPopover>
     ) : undefined;
-  const heroLead = big ? (
-    <div className="hero-lead">
-      <span className="lead-title">{localizer.message(lead.line1)}</span>
-      <span className="lead-description">{localizer.message(lead.description)}</span>
-    </div>
-  ) : undefined;
+  const dropCopy = big
+    ? {
+        label: heroLabel,
+        labelCoarse: heroLabelCoarse,
+        lead: (
+          <div className="hero-lead">
+            <span className="lead-title">{localizer.message(lead.line1)}</span>
+            <span className="lead-description">{localizer.message(lead.description)}</span>
+          </div>
+        ),
+      }
+    : { hintCoarse: localizer.message("ui.drop.tap"), label: addLabel };
   return (
     <StepSection
       className={
@@ -158,39 +196,27 @@ const UnifiedDropZone = ({
       {beforeDropZone}
       <DropZone
         {...dropZoneProps}
+        {...dropCopy}
         bare
         heroAction={localizer.message("ui.drop.addFiles")}
-        hintCoarse={big ? undefined : localizer.message("ui.drop.tap")}
         inputRef={inputRef}
-        label={big ? heroLabel : addLabel}
-        labelCoarse={big ? heroLabelCoarse : undefined}
-        lead={heroLead}
         multiple={multiple}
         onBrowseStart={onBrowseStart}
         onDropStart={onDropStart}
         onFiles={emit}
       />
       {afterDropZone}
-      {big && (onboarding || guide || supportedFormats) ? (
-        <div className="hero-help">
-          {onboarding || guide ? (
-            <div className="hero-help-links">
-              {onboarding}
-              {guide ? <HeroGuideLink guide={guide} /> : null}
-              {extraGuides?.map((extra) => (
-                <HeroGuideLink guide={extra} key={extra.path} />
-              ))}
-            </div>
-          ) : null}
-          {supportedFormats ? (
-            <details className="hero-formats-help">
-              <summary>{localizer.message("ui.hero.supportedFormats")}</summary>
-              {supportedFormats}
-            </details>
-          ) : null}
-        </div>
+      {big ? (
+        <>
+          <HeroHelp
+            extraGuides={extraGuides}
+            guide={guide}
+            onboarding={onboarding}
+            supportedFormats={supportedFormats}
+          />
+          {heroDetails}
+        </>
       ) : null}
-      {big ? heroDetails : null}
     </StepSection>
   );
 };

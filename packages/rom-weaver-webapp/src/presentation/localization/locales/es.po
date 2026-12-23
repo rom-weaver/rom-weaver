@@ -1117,11 +1117,6 @@ msgstr "Los archivos se descomprimen; encontramos la ROM o te dejamos elegir."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.uploadQuestion"
-msgstr "¿Se suben mis archivos?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadQuestion"
 msgstr "¿Se suben mis ROMs o parches?"
 
@@ -2602,11 +2597,6 @@ msgstr "Descartar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.unzipQuestion"
-msgstr "¿Tengo que descomprimir los archivos antes?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.nav.docs"
 msgstr "Documentación"
 
@@ -2624,11 +2614,6 @@ msgstr "No coincide con la ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesQuestion"
 msgstr "¿rom-weaver incluye juegos?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.originalQuestion"
-msgstr "¿Se modifica mi archivo original?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4430,11 +4415,6 @@ msgstr "No hay ROMs de pruebas guardadas en este dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.unzipAnswer"
-msgstr "No. Añade el archivo ZIP, 7z o RAR tal cual."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesAnswer"
 msgstr "No. Trae tus propios archivos. Los ejemplos guiados usan una pequeña ROM homebrew de NES."
 
@@ -4442,16 +4422,6 @@ msgstr "No. Trae tus propios archivos. Los ejemplos guiados usan una pequeña RO
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadAnswer"
 msgstr "No. Los archivos se leen y escriben en tu dispositivo. No hay ningún servidor que los reciba."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.originalAnswer"
-msgstr "No. rom-weaver lee el archivo que añades y guarda cada resultado por separado."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.uploadAnswer"
-msgstr "No. Tu navegador hace el trabajo y tus archivos permanecen en tu dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

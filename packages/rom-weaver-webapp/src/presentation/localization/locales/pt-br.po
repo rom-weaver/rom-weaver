@@ -1021,13 +1021,8 @@ msgstr "Arquivos compactados são descompactados; encontramos a ROM ou deixamos 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.uploadQuestion"
-msgstr "Meus arquivos são enviados?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadQuestion"
-msgstr ""
+msgstr "Minhas ROMs ou patches são enviados?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1302,7 +1297,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqArchiveQuestion"
-msgstr ""
+msgstr "Posso soltar um ZIP ou 7z sem extrair?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2506,11 +2501,6 @@ msgstr "Dispensar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.unzipQuestion"
-msgstr "Preciso descompactar os arquivos antes?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.nav.docs"
 msgstr ""
 
@@ -2528,11 +2518,6 @@ msgstr "Não corresponde à ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesQuestion"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.originalQuestion"
-msgstr "Meu arquivo original é alterado?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4335,28 +4320,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.unzipAnswer"
-msgstr "Não. Adicione o arquivo ZIP, 7z ou RAR como está."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesAnswer"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadAnswer"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.originalAnswer"
-msgstr "Não. O rom-weaver lê o arquivo adicionado e salva cada resultado separadamente."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.uploadAnswer"
-msgstr "Não. O navegador faz o trabalho, e seus arquivos ficam no seu dispositivo."
+msgstr "Não. Os arquivos são lidos e gravados no seu dispositivo. Nenhum servidor os recebe."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4386,7 +4356,7 @@ msgstr "Ainda não verificado"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr ""
+msgstr "Não no navegador. Cada resultado é baixado como um novo arquivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7676,7 +7646,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalQuestion"
-msgstr ""
+msgstr "Meu arquivo original será substituído?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7766,7 +7736,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqArchiveAnswer"
-msgstr ""
+msgstr "Sim. ROMs e patches dentro de ZIP, 7z, RAR e arquivos aninhados abrem diretamente."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -1117,11 +1117,6 @@ msgstr "Archives are decompressed; we find the ROM or let you choose."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.uploadQuestion"
-msgstr "Are my files uploaded?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadQuestion"
 msgstr "Are my ROMs or patches uploaded?"
 
@@ -2602,11 +2597,6 @@ msgstr "Dismiss"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.unzipQuestion"
-msgstr "Do I need to unzip files first?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.nav.docs"
 msgstr "Docs"
 
@@ -2624,11 +2614,6 @@ msgstr "Does not match the ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesQuestion"
 msgstr "Does rom-weaver include games?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.originalQuestion"
-msgstr "Does this change my original file?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4430,11 +4415,6 @@ msgstr "No Test ROMs are kept on this device."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.unzipAnswer"
-msgstr "No. Add the ZIP, 7z, or RAR archive as it is."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesAnswer"
 msgstr "No. Bring your own files. Practice runs use a tiny homebrew NES ROM made for them."
 
@@ -4442,16 +4422,6 @@ msgstr "No. Bring your own files. Practice runs use a tiny homebrew NES ROM made
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadAnswer"
 msgstr "No. Files are read and written on your device. There is no server that receives them."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.originalAnswer"
-msgstr "No. rom-weaver reads the file you add and saves any result separately."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.about.uploadAnswer"
-msgstr "No. Your browser does the work, and your files stay on your device."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

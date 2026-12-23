@@ -17,19 +17,21 @@ type AboutCopy = {
   title: MessageId;
 };
 
-const aboutQuestion = (key: string): AboutQuestion => ({
-  answer: `ui.about.${key}Answer`,
-  question: `ui.about.${key}Question`,
-});
-
-/** True on every tool page. */
-const SHARED_QUESTIONS = [aboutQuestion("upload"), aboutQuestion("original")];
-const APPLY_QUESTIONS = [aboutQuestion("mismatch"), aboutQuestion("unzip"), ...SHARED_QUESTIONS];
+const UPLOAD_QUESTION: AboutQuestion = { answer: "ui.home.faqUploadAnswer", question: "ui.home.faqUploadQuestion" };
+const DEFAULT_QUESTIONS: readonly AboutQuestion[] = [
+  UPLOAD_QUESTION,
+  { answer: "ui.home.faqOriginalAnswer", question: "ui.home.faqOriginalQuestion" },
+];
+const APPLY_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.mismatchAnswer", question: "ui.about.mismatchQuestion" },
+  { answer: "ui.home.faqArchiveAnswer", question: "ui.home.faqArchiveQuestion" },
+  ...DEFAULT_QUESTIONS,
+];
 
 /** Reads `ui.about.<key>Title` and `ui.about.<key>Body1` through `Body3`. */
 const aboutCopy = (
   key: string,
-  { guides, questions = SHARED_QUESTIONS }: Partial<Pick<AboutCopy, "guides" | "questions">> = {},
+  { guides, questions = DEFAULT_QUESTIONS }: Partial<Pick<AboutCopy, "guides" | "questions">> = {},
 ): AboutCopy => ({
   body: [`ui.about.${key}Body1`, `ui.about.${key}Body2`, `ui.about.${key}Body3`],
   ...(guides ? { guides } : {}),
@@ -51,7 +53,8 @@ const WORKFLOW_ABOUT: Partial<Record<AboutRouteKey, AboutCopy>> = {
   extract: aboutCopy("extract"),
   identify: aboutCopy("identify"),
   patcher: aboutCopy("apply", { guides: APPLY_FORMAT_GUIDES, questions: APPLY_QUESTIONS }),
-  playlist: aboutCopy("playlist"),
+  // Renaming a game folder changes the original files, so the overwrite answer does not hold here.
+  playlist: aboutCopy("playlist", { questions: [UPLOAD_QUESTION] }),
   "ppf-undo": aboutCopy("ppfUndo"),
   "save-editor": aboutCopy("saveEditor"),
   test: aboutCopy("test"),
