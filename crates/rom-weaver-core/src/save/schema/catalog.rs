@@ -487,6 +487,7 @@ pub(in crate::save) mod f_zero_maximum_velocity;
 pub(in crate::save) mod f_zero_x;
 pub(in crate::save) mod final_fantasy_crystal_chronicles;
 pub(in crate::save) mod final_fantasy_nes;
+pub(in crate::save) mod final_fantasy_tactics_advance;
 pub(in crate::save) mod final_fantasy_vi;
 pub(in crate::save) mod fire_emblem_the_blazing_blade;
 pub(in crate::save) mod game_and_watch_gallery_3;
@@ -626,6 +627,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(donkey_kong_country_3_dixie_kong_s_double_trouble::schemas());
             games.extend(donkey_kong_country::schemas());
             games.extend(final_fantasy_nes::schemas());
+            games.extend(final_fantasy_tactics_advance::schemas());
             games.extend(legend_of_zelda_nes::schemas());
             games.extend(mario_party_2::schemas());
             games.extend(mario_party::schemas());
