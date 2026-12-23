@@ -2,8 +2,8 @@ use super::super::crc16_ccitt;
 use super::playstation_card::{self, BLOCK_SIZE};
 use super::*;
 
-// The persistent state, its two copies, and the seals MUST follow the game's own save code, read
-// from the byte-matching decompilation of the retail executables (facts only; no code is copied).
+// The state, its two copies, and the seals MUST follow the game's own save code. The facts come
+// from the byte-matching decompilation of the retail executables. No code is copied.
 // https://github.com/krystalgamer/memories-decomp/blob/364cba0e6cfb6718970b605383ddc8b9c2ddf26a/src/game/mem_card.h
 // https://github.com/krystalgamer/memories-decomp/blob/364cba0e6cfb6718970b605383ddc8b9c2ddf26a/src/game/mem_card.c
 // The state layout and seals agree with the MIT fm-save-editor:
@@ -187,7 +187,8 @@ fn integrity(game: &mut GameDefinition, base: usize) {
     });
 }
 
-fn fields(state: usize) -> Vec<FieldDefinition> {
+fn fields(block: usize) -> Vec<FieldDefinition> {
+    let state = block * BLOCK_SIZE + COPY_OFFSETS[0];
     let mut fields = vec![
         catalog_field(
             "starchips",
@@ -202,7 +203,7 @@ fn fields(state: usize) -> Vec<FieldDefinition> {
         let number = slot + 1;
         fields.push(
             catalog_field(
-                &format!("deck_slot_{number:02}"),
+                &format!("deck.slot_{number:02}"),
                 &format!("Deck slot {number} card number"),
                 state + DECK_OFFSET + slot * 2,
                 Storage::U16Le,
@@ -216,7 +217,7 @@ fn fields(state: usize) -> Vec<FieldDefinition> {
         let number = card + 1;
         fields.push(
             catalog_field(
-                &format!("trunk_card_{number:03}"),
+                &format!("trunk.card_{number:03}"),
                 &format!("Trunk copies of card {number}"),
                 state + TRUNK_OFFSET + card,
                 Storage::U8,
@@ -231,7 +232,12 @@ fn fields(state: usize) -> Vec<FieldDefinition> {
     fields
 }
 
-fn profile(block: usize, region: &str, product: &'static str) -> GameDefinition {
+fn profile(
+    block: usize,
+    region: &str,
+    product: &'static str,
+    fields: Vec<FieldDefinition>,
+) -> GameDefinition {
     let base = block * BLOCK_SIZE;
     let mut game = playstation_card::definition(
         "yugioh-forbidden-memories",
@@ -240,19 +246,14 @@ fn profile(block: usize, region: &str, product: &'static str) -> GameDefinition 
         product,
         block,
         1,
-        fields(base + COPY_OFFSETS[0]),
+        fields,
     );
     integrity(&mut game, base);
     game
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    (1..=15)
-        .flat_map(|block| {
-            let releases = RELEASES.map(|(region, product)| profile(block, region, product));
-            build_releases(releases.into(), BTreeMap::new())
-        })
-        .collect()
+    build_block_releases(&RELEASES, BTreeMap::new(), fields, profile)
 }
 
 #[cfg(test)]
@@ -263,13 +264,18 @@ mod tests {
     const BLOCK: usize = 2;
     const BASE: usize = BLOCK * BLOCK_SIZE;
 
-    /// Only the block 2 profile of `region`, so that one handler serves every edit of a test.
+    /// The block 2 profile of `region`.
     fn handler(region: &str) -> SchemaSaveHandler {
         let (region, product) = RELEASES
             .into_iter()
             .find(|(name, _)| *name == region)
             .unwrap();
-        build(vec![profile(BLOCK, region, product)], BTreeMap::new(), true).remove(0)
+        build(
+            vec![profile(BLOCK, region, product, fields(BLOCK))],
+            BTreeMap::new(),
+            true,
+        )
+        .remove(0)
     }
 
     fn selected(handler: &SchemaSaveHandler, bytes: &[u8]) -> SaveDetectionInput {
@@ -310,8 +316,8 @@ mod tests {
         BASE + COPY_OFFSETS[copy]..BASE + COPY_OFFSETS[copy] + STATE_SIZE
     }
 
-    /// A card with two identical sealed copies over a fixed byte pattern, one card in each
-    /// deck slot, one copy of each trunk card, and 1000 starchips.
+    /// A card with two identical sealed copies over a fixed byte pattern. Each deck slot is
+    /// filled, the trunk has one of each card, and there are 1000 starchips.
     fn fixture(product: &str) -> Vec<u8> {
         let mut bytes = playstation_card::fixture(product, BLOCK);
         let mut state: Vec<u8> = (0..STATE_SIZE).map(|i| (i * 7 + 3) as u8).collect();
@@ -336,11 +342,11 @@ mod tests {
             STARCHIPS_MAX as u32,
         )];
         fields.extend(
-            (0..DECK_SLOTS).map(|slot| (format!("deck_slot_{:02}", slot + 1), slot * 2, 2, 1, 722)),
+            (0..DECK_SLOTS).map(|slot| (format!("deck.slot_{:02}", slot + 1), slot * 2, 2, 1, 722)),
         );
         fields.extend((0..CARD_COUNT).map(|card| {
             (
-                format!("trunk_card_{:03}", card + 1),
+                format!("trunk.card_{:03}", card + 1),
                 0x50 + card,
                 1,
                 0,
@@ -350,8 +356,8 @@ mod tests {
         fields
     }
 
-    // The expected words were computed with a separate Python implementation that also verifies
-    // the seals of a game-made SLUS-01411 save.
+    // The expected words come from a separate Python implementation. It also verifies the seals of
+    // a game-made SLUS-01411 save.
     #[test]
     fn seals_match_independent_values() {
         let state = &fixture("SLUS-01411-YUGIOH")[state_range(0)];

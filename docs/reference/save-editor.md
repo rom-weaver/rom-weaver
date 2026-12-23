@@ -444,7 +444,7 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1738 profiles: the original Pokémon, Super Mario World, and A Link to the Past definitions and 1716 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1738 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1716 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, or PS1 card block:
 

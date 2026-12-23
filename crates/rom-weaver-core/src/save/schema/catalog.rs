@@ -40,14 +40,37 @@ fn build(
         .collect()
 }
 
-// Builds the releases of one game that share a layout and differ only in recognition.
-fn build_releases(
-    games: Vec<GameDefinition>,
+/// Builds one profile per memory card block and release of a PS1 game whose releases share a
+/// layout. Releases are `(region, product)` pairs. `fields` receives a block, and `profile`
+/// receives block, region, product, and the fields.
+///
+/// Only the first release of a block builds its fields, because every save command builds the whole
+/// catalog. `profile` MUST NOT read the fields it receives.
+fn build_block_releases(
+    releases: &[(&str, &'static str)],
     codecs: BTreeMap<String, TextCodec>,
+    fields: impl Fn(usize) -> Vec<FieldDefinition>,
+    profile: impl Fn(usize, &str, &'static str, Vec<FieldDefinition>) -> GameDefinition,
 ) -> Vec<SchemaSaveHandler> {
-    let mut handlers = build(games, codecs, true);
-    SchemaSaveHandler::share_fields(&mut handlers);
-    handlers
+    (1..=playstation_card::BLOCKS)
+        .flat_map(|block| {
+            let mut block_fields = Some(fields(block));
+            let games = releases
+                .iter()
+                .map(|(region, product)| {
+                    let own_fields = block_fields.take().unwrap_or_default();
+                    profile(block, region, product, own_fields)
+                })
+                .collect();
+            let mut handlers = build(games, codecs.clone(), true);
+            if let Some((first, rest)) = handlers.split_first_mut() {
+                for handler in rest {
+                    handler.share_fields_of(first);
+                }
+            }
+            handlers
+        })
+        .collect()
 }
 
 // One record group: the first valid candidate is read and receives the edit.

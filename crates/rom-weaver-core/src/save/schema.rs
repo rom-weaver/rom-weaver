@@ -125,27 +125,9 @@ impl SchemaSaveHandler {
         })
     }
 
-    /// Makes every handler use the first one's field list, so releases that differ only in
-    /// recognition keep one copy in memory. The handlers MUST define identical fields.
-    fn share_fields(handlers: &mut [Self]) {
-        let Some((first, rest)) = handlers.split_first_mut() else {
-            return;
-        };
-        for handler in rest {
-            let game = Arc::make_mut(&mut handler.game);
-            debug_assert!(
-                game.fields.len() == first.game.fields.len()
-                    && game
-                        .fields
-                        .iter()
-                        .zip(first.game.fields.iter())
-                        .all(|(own, shared)| own.id == shared.id && own.span() == shared.span()),
-                "{} and {} define different fields",
-                game.id,
-                first.game.id,
-            );
-            game.fields = Arc::clone(&first.game.fields);
-        }
+    /// Replaces this handler's field list with the one `other` holds, without copying it.
+    fn share_fields_of(&mut self, other: &Self) {
+        Arc::make_mut(&mut self.game).fields = Arc::clone(&other.game.fields);
     }
 
     pub fn definitions(&self) -> Vec<SaveGameDefinition> {

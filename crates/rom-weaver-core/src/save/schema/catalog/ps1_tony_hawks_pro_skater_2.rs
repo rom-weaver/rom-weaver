@@ -2,8 +2,8 @@ use super::playstation_card::{self, BLOCK_SIZE};
 use super::*;
 use rules::{Check, Condition, Scalar, Store};
 
-// Offsets and linked rules come from these sources and were checked against PS1 career saves made
-// by the US game. Career saves store no checksum.
+// Offsets and linked rules come from these sources. They were checked against career saves made by
+// the US PS1 game. Career saves store no checksum.
 // Layout and write rules (MIT):
 // https://github.com/ShuaLyons/thps2-save-editor/tree/1a08592fa4ed202aa0b7729ca51cd7128945e6db
 // Record fields, medal bits, goal counts and cheat order, from the PC executable (MIT):
@@ -105,7 +105,7 @@ struct Level {
     gaps: u32,
 }
 
-// Sources disagree on the order of goals 7 and 8, so each pair is named as a pair.
+// Sources disagree on the order of goals 7 and 8. Each description names both.
 const LEVELS: [Level; 10] = [
     Level {
         id: "hangar",
@@ -259,8 +259,8 @@ fn store(
     Store::new(destination, move |bytes| Ok(value(bytes)))
 }
 
-/// Keeps a level's derived bit: "100% goals and cash" needs the other nine goals and every cash
-/// icon, and a contest is marked cleared once every cash icon is collected.
+/// Keeps a level's derived bit. "100% goals and cash" needs the other nine goals and every cash
+/// icon. A contest is marked cleared once every cash icon is collected.
 fn level_clear_store(record: usize, course: usize) -> Store {
     let goals = record + GOAL_WORDS + course * 2;
     let icons = record + CASH_ICONS + course * 8;
@@ -605,7 +605,7 @@ fn add_edit_checks(game: &mut GameDefinition, base: usize) {
     ));
 }
 
-fn profile(region: &str, product: &'static str, block: usize) -> GameDefinition {
+fn fields(block: usize) -> Vec<FieldDefinition> {
     let base = block * BLOCK_SIZE;
     let mut fields = Vec::new();
     skater_fields(base, &mut fields);
@@ -613,6 +613,15 @@ fn profile(region: &str, product: &'static str, block: usize) -> GameDefinition 
     cheat_fields(base, &mut fields);
     gap_fields(base, &mut fields);
     high_score_fields(base, &mut fields);
+    fields
+}
+
+fn profile(
+    block: usize,
+    region: &str,
+    product: &'static str,
+    fields: Vec<FieldDefinition>,
+) -> GameDefinition {
     let mut game = playstation_card::definition(
         "tony-hawk-s-pro-skater-2",
         "Tony Hawk's Pro Skater 2",
@@ -622,7 +631,7 @@ fn profile(region: &str, product: &'static str, block: usize) -> GameDefinition 
         1,
         fields,
     );
-    add_edit_checks(&mut game, base);
+    add_edit_checks(&mut game, block * BLOCK_SIZE);
     game
 }
 
@@ -652,12 +661,7 @@ fn codecs() -> BTreeMap<String, TextCodec> {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    (1..=15)
-        .flat_map(|block| {
-            let releases = RELEASES.map(|(region, product)| profile(region, product, block));
-            build_releases(releases.into(), codecs())
-        })
-        .collect()
+    build_block_releases(&RELEASES, codecs(), fields, profile)
 }
 
 #[cfg(test)]
@@ -828,12 +832,12 @@ mod tests {
     #[test]
     fn every_field_takes_its_limits_and_preserves_every_other_byte() {
         let template = template();
-        let definition = profile("usa", "SLUS-01066", BLOCK);
+        let definitions = fields(BLOCK);
         let (handler, identity) = test_handler(schemas, USA);
         let fields = parse(&handler, &identity, &template);
-        assert_eq!(fields.len(), definition.fields.len());
+        assert_eq!(fields.len(), definitions.len());
         let source = input(template.clone(), &identity.id);
-        for (field, spec) in fields.iter().zip(&definition.fields) {
+        for (field, spec) in fields.iter().zip(&definitions) {
             assert!(field.editable, "{}", field.id);
             let (accepted, rejected) = limits(field);
             // A score edit at a limit would break its table's order unless it is at the end.

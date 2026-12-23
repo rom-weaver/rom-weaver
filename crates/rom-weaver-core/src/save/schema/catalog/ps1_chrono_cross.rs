@@ -2,13 +2,12 @@ use super::playstation_card::{self, BLOCK_SIZE};
 use super::rules::{ReadValue, Scalar, Store};
 use super::*;
 
-// Field offsets, the packed payload layout, preview copies, linked bytes, and the byte-sum
-// checksum MUST follow this pinned layout.
+// Field offsets, the packed payload, copies, and the checksum MUST follow this pinned layout.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/chrono-cross/saveEditor
 //
-// Most game data is a stream of fixed-width values packed low bit first (the game's "compressed"
-// form, `compressSteps` upstream), so each value sits at a constant bit position and is edited in
-// place without unpacking the stream.
+// Most game data is a stream of fixed-width values, packed low bit first. Upstream calls this
+// form "compressed" (`compressSteps`). Each value sits at a constant bit position, so an edit
+// needs no unpacking.
 const PAYLOAD: usize = 0x5ac;
 const CHECKSUM_END: usize = 0x1ff8;
 const CHECKSUM_OFFSET: usize = 0x1ffc;
@@ -127,8 +126,8 @@ fn character_fields(base: usize, index: usize, name: &str) -> Vec<FieldDefinitio
     fields
 }
 
-/// Keeps current HP at or below max HP: a lowered max HP lowers it, and a current HP edited above
-/// max HP is refused. An HP already above max in the save is left alone.
+/// Keeps current HP at or below max HP. A lowered max HP lowers it. A current HP edited above max
+/// HP is refused. An HP already above max in the save is left alone.
 ///
 /// MUST run after all field writes, so that both can rise in one edit, and before the checksum.
 fn hp_rule(base: usize, index: usize, name: &'static str) -> Store {
@@ -155,7 +154,8 @@ fn hp_rule(base: usize, index: usize, name: &'static str) -> Store {
     }
 }
 
-fn fields(base: usize) -> Vec<FieldDefinition> {
+fn fields(block: usize) -> Vec<FieldDefinition> {
+    let base = block * BLOCK_SIZE;
     let mut fields = vec![
         catalog_field("gold", "Gold", base + 0x58c, Storage::U32Le)
             .min(0)
@@ -199,7 +199,12 @@ fn integrity(game: &mut GameDefinition, base: usize) {
     );
 }
 
-fn profile(block: usize, region: &str, product: &'static str) -> GameDefinition {
+fn profile(
+    block: usize,
+    region: &str,
+    product: &'static str,
+    fields: Vec<FieldDefinition>,
+) -> GameDefinition {
     let base = block * BLOCK_SIZE;
     let mut game = playstation_card::definition(
         "chrono-cross",
@@ -208,7 +213,7 @@ fn profile(block: usize, region: &str, product: &'static str) -> GameDefinition 
         product,
         block,
         1,
-        fields(base),
+        fields,
     );
     for (index, name) in CHARACTERS.into_iter().enumerate() {
         game.runtime.after_edit.push(hp_rule(base, index, name));
@@ -218,12 +223,7 @@ fn profile(block: usize, region: &str, product: &'static str) -> GameDefinition 
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    (1..=15)
-        .flat_map(|block| {
-            let releases = RELEASES.map(|(region, product)| profile(block, region, product));
-            build_releases(releases.into(), BTreeMap::new())
-        })
-        .collect()
+    build_block_releases(&RELEASES, BTreeMap::new(), fields, profile)
 }
 
 #[cfg(test)]
@@ -325,8 +325,8 @@ mod tests {
 
     type Packed = (&'static str, usize, usize, Option<usize>, i64, i64);
 
-    // (field, payload bit, width, linked payload bit, min, max), derived by hand from the widths
-    // and counts of the sections that precede each value in the pinned step table.
+    // Each row is (field, payload bit, width, linked payload bit, min, max). The bits were worked
+    // out by hand from the sections before each value in the pinned step table.
     const PACKED: [Packed; 14] = [
         ("serge.strength", 35_264, 7, Some(35_572), 0, 99),
         ("kid.strength", 35_271, 7, Some(35_579), 0, 99),
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn packed_edits_change_only_their_bits_linked_bits_and_the_checksum() {
-        // Max HP 500 is neither limit, so both limits of every field change it; only a current HP
+        // Max HP 500 is neither limit, so both limits of every field change it. Only a current HP
         // of 999 needs it raised.
         for (field, bit, width, linked, min, max) in PACKED {
             for new in [min, max] {
