@@ -33,9 +33,9 @@ The download is named after the source file and the patch, such as `game [hack].
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-xdelta-mobile-light.avif" width="1170" height="872">
-    <source type="image/avif" srcset="../screenshots/patch-xdelta-desktop-light.avif" width="1770" height="778">
+    <source type="image/avif" srcset="../screenshots/patch-xdelta-desktop-light.avif" width="1770" height="643">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-xdelta-mobile-light.webp" width="1170" height="872">
-    <img src="../screenshots/patch-xdelta-desktop-light.webp" alt="Apply patch card for an xdelta patch in the light theme" width="1770" height="778">
+    <img src="../screenshots/patch-xdelta-desktop-light.webp" alt="Apply patch card for an xdelta patch in the light theme" width="1770" height="643">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-xdelta-mobile-dark.avif" width="1170" height="872">
