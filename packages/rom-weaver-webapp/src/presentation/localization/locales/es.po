@@ -110,6 +110,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.guidesLabel"
+#~ msgstr "Guías prácticas:"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -1650,6 +1655,11 @@ msgstr "Guía de sumas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidesChecksums"
+msgstr "Guías de sumas de verificación"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.noMatch"
 msgstr "La suma de comprobación no coincide"
 
@@ -2172,6 +2182,11 @@ msgstr "Convertir ROMs e imágenes de disco"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.convertThesis"
 msgstr "Convierte ROMs e imágenes de disco en un solo paso."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesConverting"
+msgstr "Guías de conversión"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3492,11 +3507,6 @@ msgstr "Manejo de entrada"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.howItWorks"
 msgstr "Cómo funciona"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.guidesLabel"
-msgstr "Guías prácticas:"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5107,6 +5117,11 @@ msgstr "Los parches corresponden a Aplicar y se ignoraron."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.archiveSupport"
 msgstr "Los parches se pueden elegir de archivos compatibles, incluso anidados."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesPatching"
+msgstr "Guías de parches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

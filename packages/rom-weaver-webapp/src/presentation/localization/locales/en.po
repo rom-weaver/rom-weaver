@@ -110,6 +110,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.guidesLabel"
+#~ msgstr "How-to guides:"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -1650,6 +1655,11 @@ msgstr "Checksum guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidesChecksums"
+msgstr "Checksum guides"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.noMatch"
 msgstr "Checksum mismatch"
 
@@ -2172,6 +2182,11 @@ msgstr "Convert ROMs and disc images"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.convertThesis"
 msgstr "Convert ROMs and disc images in one step."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesConverting"
+msgstr "Converting guides"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3492,11 +3507,6 @@ msgstr "How files are opened"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.howItWorks"
 msgstr "How it works"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.guidesLabel"
-msgstr "How-to guides:"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5107,6 +5117,11 @@ msgstr "Patches belong in Apply and were ignored."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.archiveSupport"
 msgstr "Patches can be chosen from supported, including nested, archives."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesPatching"
+msgstr "Patching guides"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

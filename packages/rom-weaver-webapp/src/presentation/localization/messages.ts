@@ -1233,7 +1233,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Also compress disc images, edit saves, trim ROMs, add cheats, and more.",
   }),
   "ui.home.seeEveryTool": msg({ id: "ui.home.seeEveryTool", message: "See every tool" }),
-  "ui.home.guidesLabel": msg({ id: "ui.home.guidesLabel", message: "How-to guides:" }),
   "ui.home.routeExtract": msg({ id: "ui.home.routeExtract", message: "Extract files" }),
   "ui.home.routeExtractBody": msg({
     id: "ui.home.routeExtractBody",
@@ -1286,6 +1285,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.routeDiscBody",
     message: "Recompress a disc image into another format, such as CHD or RVZ.",
   }),
+  "ui.home.guidesPatching": msg({ id: "ui.home.guidesPatching", message: "Patching guides" }),
+  "ui.home.guidesConverting": msg({ id: "ui.home.guidesConverting", message: "Converting guides" }),
+  "ui.home.guidesChecksums": msg({ id: "ui.home.guidesChecksums", message: "Checksum guides" }),
   "ui.home.guideBps": msg({ id: "ui.home.guideBps", message: "BPS guide" }),
   "ui.home.guideChecksum": msg({ id: "ui.home.guideChecksum", message: "Checksum guide" }),
   "ui.home.guideFixChecksum": msg({ id: "ui.home.guideFixChecksum", message: "Fix checksum errors" }),
