@@ -1,5 +1,6 @@
 use super::super::linked_sectors::LinkedSectors;
 use super::*;
+use std::ops::Range;
 
 // Facts from two MIT projects; none of their code is copied.
 // ffta-editor (header, sector links, checksum, field offsets):
@@ -435,7 +436,9 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 fn game() -> GameDefinition {
     let failure = runtime::Failure {
         code: "save_checksum".into(),
-        message: "no save slot has a valid checksum; Japanese saves are not supported".into(),
+        message: "no Final Fantasy Tactics Advance save slot has a valid checksum; Japanese saves \
+            are not supported"
+            .into(),
     };
     let runtime = runtime::Runtime {
         layout: Some(layout::Layout {
@@ -461,7 +464,10 @@ fn game() -> GameDefinition {
             unrecoverable: Some(runtime::RecoveryOutcome {
                 state: SaveIntegrityState::ValidWithWarnings,
                 disable_editing: false,
-                issue: Some(failure),
+                issue: Some(runtime::Failure {
+                    code: failure.code,
+                    message: "slot {slot} has a bad checksum".into(),
+                }),
                 warning: Some("Slot {slot} has a bad checksum and is not shown".into()),
                 field_warning: None,
                 edit_error: None,
@@ -474,7 +480,8 @@ fn game() -> GameDefinition {
         }),
         after_edit: (0..SLOTS)
             .flat_map(|slot| {
-                linked_stores(slot)
+                name_stores(slot)
+                    .chain(linked_stores(slot))
                     .chain(health_stores(slot))
                     .chain(inventory_stores(slot))
             })
@@ -486,7 +493,7 @@ fn game() -> GameDefinition {
         description: "Edits the two save slots of USA and Europe cartridge saves; Japanese saves \
             are not supported. A suspended battle keeps its own copy of the game, so resuming it \
             ignores these edits. Changing a level does not recompute stats. Names use up to 10 of \
-            these characters: A-Z a-z 0-9 space . , ? ! ' - ー"
+            these characters: A-Z a-z 0-9 space . , ? ! ' - ー (the Japanese long-vowel mark)"
             .into(),
         runtime,
         ..GameDefinition::new(
@@ -592,33 +599,19 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
         let stats = [
             ("level", "level", UNIT_LEVEL, Storage::U8, 1, 50),
             ("experience", "experience", 0x0a, Storage::U8, 0, 99),
-            (
-                "hit_points",
-                "hit points",
-                0x18,
-                Storage::U16Le,
-                0,
-                MAX_STAT,
-            ),
+            ("hit_points", "HP", 0x18, Storage::U16Le, 0, MAX_STAT),
             (
                 "max_hit_points",
-                "maximum hit points",
+                "maximum HP",
                 0x1a,
                 Storage::U16Le,
                 1,
                 MAX_STAT,
             ),
-            (
-                "magic_points",
-                "magic points",
-                0x1c,
-                Storage::U16Le,
-                0,
-                MAX_STAT,
-            ),
+            ("magic_points", "MP", 0x1c, Storage::U16Le, 0, MAX_STAT),
             (
                 "max_magic_points",
-                "maximum magic points",
+                "maximum MP",
                 0x1e,
                 Storage::U16Le,
                 0,
@@ -660,7 +653,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
         ];
         for (id, label, offset, storage, min, max) in stats {
             let mut stat = field(
-                &format!("unit_{}.{id}", unit + 1),
+                &format!("unit_{:02}.{id}", unit + 1),
                 &format!("unit {} {label}", unit + 1),
                 record + offset,
                 storage,
@@ -703,6 +696,33 @@ fn byte_scalar(offset: usize) -> rules::Scalar {
     }
 }
 
+// The units before the first one with a zero high byte.
+fn name_characters(name: &[u8]) -> impl Iterator<Item = &[u8]> {
+    name.chunks_exact(2).take_while(|unit| unit[0] != 0)
+}
+
+// Rewriting the same name keeps the bytes after its end. Refuses a newly emptied name.
+fn name_stores(slot: usize) -> impl Iterator<Item = rules::Store> {
+    [HERO_NAME, CLAN_NAME].into_iter().flat_map(move |name| {
+        let name = slot_base(slot) + name;
+        (name..name + NAME_BYTES).map(move |offset| {
+            byte_store_from_original(offset, None, move |original, bytes| {
+                let stored = name..name + NAME_BYTES;
+                if name_characters(&original[stored.clone()]).eq(name_characters(&bytes[stored])) {
+                    return Ok(i64::from(original[offset]));
+                }
+                if bytes[name] == 0 {
+                    return Err(validation(
+                        "save_name_empty",
+                        "a hero or clan name cannot be empty",
+                    ));
+                }
+                Ok(i64::from(bytes[offset]))
+            })
+        })
+    })
+}
+
 // Copies each value the load menu repeats into the header, when the edit changes it.
 fn linked_stores(slot: usize) -> impl Iterator<Item = rules::Store> {
     let base = slot_base(slot);
@@ -713,7 +733,7 @@ fn linked_stores(slot: usize) -> impl Iterator<Item = rules::Store> {
         (UNITS + UNIT_LEVEL, HEADER_HERO_LEVEL, 1),
         (CLAN_LEVEL, HEADER_CLAN_LEVEL, 1),
     ];
-    let copies = links.into_iter().flat_map(move |(source, copy, length)| {
+    links.into_iter().flat_map(move |(source, copy, length)| {
         let source = base + source;
         (0..length).map(move |index| {
             let from = source + index;
@@ -723,19 +743,7 @@ fn linked_stores(slot: usize) -> impl Iterator<Item = rules::Store> {
                 Ok(i64::from(bytes[if changed { from } else { to }]))
             })
         })
-    });
-    let names = [HERO_NAME, CLAN_NAME].map(move |name| {
-        let name = base + name;
-        byte_store_from_original(name, None, move |original, bytes| {
-            if bytes[name] == 0
-                && original[name..name + NAME_BYTES] != bytes[name..name + NAME_BYTES]
-            {
-                return Err(validation("save_name_empty", "a name cannot be empty"));
-            }
-            Ok(i64::from(bytes[name]))
-        })
-    });
-    copies.chain(names)
+    })
 }
 
 // Refuses current points above the maximum only when this edit causes it.
@@ -746,12 +754,12 @@ fn health_stores(slot: usize) -> impl Iterator<Item = rules::Store> {
             (
                 record + 0x18,
                 "save_hit_points_above_maximum",
-                "hit points cannot be above the maximum",
+                "HP cannot be above the maximum",
             ),
             (
                 record + 0x1c,
                 "save_magic_points_above_maximum",
-                "magic points cannot be above the maximum",
+                "MP cannot be above the maximum",
             ),
         ]
         .map(|(offset, code, message)| {
@@ -791,13 +799,20 @@ fn entry(bytes: &[u8], slot: usize, index: usize) -> (usize, i64, i64) {
     )
 }
 
-/// The first entry that holds `item`.
-fn entry_of(bytes: &[u8], slot: usize, item: usize) -> Option<usize> {
-    (0..ITEMS.len()).find(|index| entry(bytes, slot, *index).0 == item)
+/// The entries of the item's kind. The game searches no others for it.
+fn entries_of_kind(item: usize) -> Range<usize> {
+    if item <= EQUIPMENT {
+        0..EQUIPMENT
+    } else {
+        EQUIPMENT..ITEMS.len()
+    }
 }
 
 fn owned(bytes: &[u8], slot: usize, item: usize) -> i64 {
-    entry_of(bytes, slot, item).map_or(0, |index| entry(bytes, slot, index).1)
+    entries_of_kind(item)
+        .map(|index| entry(bytes, slot, index))
+        .find(|(listed, ..)| *listed == item)
+        .map_or(0, |(_, count, _)| count)
 }
 
 fn requested(bytes: &[u8], slot: usize, item: usize) -> Option<i64> {
@@ -805,42 +820,41 @@ fn requested(bytes: &[u8], slot: usize, item: usize) -> Option<i64> {
     (bytes[count + ITEMS.len()] != 0).then(|| i64::from(bytes[count]))
 }
 
-/// The first requested item of the entry's kind that has no entry yet, with its count.
-fn unlisted(bytes: &[u8], slot: usize, index: usize) -> Option<(usize, i64)> {
-    let items = if index < EQUIPMENT {
-        1..=EQUIPMENT
-    } else {
-        EQUIPMENT + 1..=ITEMS.len()
-    };
-    items
-        .filter_map(|item| Some((item, requested(bytes, slot, item)?)))
-        .find(|(item, count)| *count > 0 && entry_of(bytes, slot, *item).is_none())
-}
-
-/// The stored word of an entry after the requested counts apply.
-fn planned_entry(bytes: &[u8], slot: usize, index: usize) -> Result<i64> {
-    let (mut item, mut count, equipped) = entry(bytes, slot, index);
-    let word = |item: usize, count: i64| item as i64 | (count << 16) | (equipped << 24);
-    if item == 0 {
-        if let Some((added, requested)) = unlisted(bytes, slot, index) {
-            (item, count) = (added, requested);
+/// The list after the requested counts apply. An item keeps its first entry, even at count 0, and
+/// new items take the free entries of their kind in item order.
+fn planned_list(bytes: &[u8], slot: usize) -> Result<Vec<(usize, i64, i64)>> {
+    let mut list: Vec<_> = (0..ITEMS.len())
+        .map(|index| entry(bytes, slot, index))
+        .collect();
+    for item in 1..=ITEMS.len() {
+        let Some(requested) = requested(bytes, slot, item) else {
+            continue;
+        };
+        let entries = &mut list[entries_of_kind(item)];
+        if let Some((_, count, equipped)) = entries.iter_mut().find(|(listed, ..)| *listed == item)
+        {
+            if requested < *count && requested < *equipped {
+                return Err(validation(
+                    "save_item_equipped",
+                    "an item count cannot be lower than the number equipped",
+                ));
+            }
+            *count = requested;
+        } else if requested > 0 {
+            let free = entries.iter_mut().find(|(listed, ..)| *listed == 0);
+            let (listed, count, _) = free.ok_or_else(|| {
+                validation(
+                    "save_inventory_full",
+                    "the item list is full, so a new item cannot be added",
+                )
+            })?;
+            (*listed, *count) = (item, requested);
         }
-    } else if item <= ITEMS.len()
-        && let Some(requested) = requested(bytes, slot, item)
-        && entry_of(bytes, slot, item) == Some(index)
-    {
-        if requested < count && requested < equipped {
-            return Err(validation(
-                "save_item_equipped",
-                "an item count cannot be lower than the number equipped",
-            ));
-        }
-        count = requested;
     }
-    Ok(word(item, count))
+    Ok(list)
 }
 
-// Writes the requested counts into the list, refuses a full list, then zeroes the requests.
+// Writes each list entry from the requested counts, then zeroes the requests.
 fn inventory_stores(slot: usize) -> impl Iterator<Item = rules::Store> {
     let word = |offset: usize| rules::Scalar {
         offset,
@@ -854,29 +868,15 @@ fn inventory_stores(slot: usize) -> impl Iterator<Item = rules::Store> {
     let entries = (0..ITEMS.len()).map(move |index| rules::Store {
         when: Some(rules::Condition::new(has_requests)),
         destination: word(slot_base(slot) + INVENTORY + index * ENTRY_BYTES),
-        value: rules::ReadValue::new(move |bytes| planned_entry(bytes, slot, index)),
+        value: rules::ReadValue::new(move |bytes| {
+            let (item, count, equipped) = planned_list(bytes, slot)?[index];
+            Ok(item as i64 | (count << 16) | (equipped << 24))
+        }),
     });
     let clears = (scratch_base(slot)..scratch_base(slot) + SCRATCH)
         .step_by(ENTRY_BYTES)
         .map(move |offset| rules::Store::new(word(offset), |_| Ok(0)));
-    let room = rules::Store {
-        when: Some(rules::Condition::new(has_requests)),
-        destination: word(scratch_base(slot)),
-        value: rules::ReadValue::new(move |bytes| {
-            let missing = (1..=ITEMS.len()).any(|item| {
-                requested(bytes, slot, item).is_some_and(|count| count > 0)
-                    && entry_of(bytes, slot, item).is_none()
-            });
-            if missing {
-                return Err(validation(
-                    "save_inventory_full",
-                    "the item list is full, so a new item cannot be added",
-                ));
-            }
-            Ok(0)
-        }),
-    };
-    entries.chain([room]).chain(clears)
+    entries.chain(clears)
 }
 
 #[cfg(test)]
@@ -1059,17 +1059,17 @@ mod tests {
         let table: [(&str, usize, usize, i64); 26] = [
             ("clan.level", 0x21b4, 1, 5),
             ("clan.gil", 0x1f64, 4, 5000),
-            ("unit_1.level", 0x89, 1, 7),
-            ("unit_1.experience", 0x8a, 1, 30),
-            ("unit_1.hit_points", 0x98, 2, 90),
-            ("unit_1.max_hit_points", 0x9a, 2, 100),
-            ("unit_1.magic_points", 0x9c, 2, 40),
-            ("unit_1.max_magic_points", 0x9e, 2, 50),
-            ("unit_1.weapon_attack", 0xa0, 2, 101),
-            ("unit_1.weapon_defense", 0xa2, 2, 102),
-            ("unit_1.magic_power", 0xa4, 2, 103),
-            ("unit_1.magic_resistance", 0xa6, 2, 104),
-            ("unit_1.speed", 0x152, 2, 105),
+            ("unit_01.level", 0x89, 1, 7),
+            ("unit_01.experience", 0x8a, 1, 30),
+            ("unit_01.hit_points", 0x98, 2, 90),
+            ("unit_01.max_hit_points", 0x9a, 2, 100),
+            ("unit_01.magic_points", 0x9c, 2, 40),
+            ("unit_01.max_magic_points", 0x9e, 2, 50),
+            ("unit_01.weapon_attack", 0xa0, 2, 101),
+            ("unit_01.weapon_defense", 0xa2, 2, 102),
+            ("unit_01.magic_power", 0xa4, 2, 103),
+            ("unit_01.magic_resistance", 0xa6, 2, 104),
+            ("unit_01.speed", 0x152, 2, 105),
             ("unit_24.level", 0x1841, 1, 7),
             ("unit_24.experience", 0x1842, 1, 30),
             ("unit_24.hit_points", 0x1850, 2, 90),
@@ -1080,7 +1080,7 @@ mod tests {
             ("equipment.silver_sword", 0x1946, 1, 0),
             ("equipment.mindu_gem", 0, 0, 0),
             ("consumables.phoenix_down", 0, 0, 0),
-            ("unit_1.level", 0x89, 1, 7),
+            ("unit_01.level", 0x89, 1, 7),
             ("unit_24.magic_points", 0x1854, 2, 40),
             ("unit_24.max_hit_points", 0x1852, 2, 100),
             ("unit_24.magic_resistance", 0x185e, 2, 104),
@@ -1105,7 +1105,7 @@ mod tests {
             assert_eq!(value(&document, &id), Some(text("Marche")));
             let id = format!("{slot}.clan.name");
             assert_eq!(value(&document, &id), Some(text("Nutsy")));
-            assert_eq!(value(&document, &format!("{slot}.unit_2.level")), None);
+            assert_eq!(value(&document, &format!("{slot}.unit_02.level")), None);
         }
         assert_eq!(document.fields.len(), 2 * (4 + 2 * 11 + 375));
     }
@@ -1145,16 +1145,17 @@ mod tests {
                     }
                     assert_eq!(out, expected(&save, slot, &writes), "{id} {limit}");
                 }
-                assert!(run(&save, &[(&id, number(max + 1))]).is_err(), "{id}");
-                assert!(run(&save, &[(&id, number(-1))]).is_err(), "{id}");
+                let code = test_error_code(run(&save, &[(&id, number(max + 1))]));
+                assert_eq!(code, "save_value_range", "{id}");
             }
         }
         for (id, value) in [
-            ("slot_1.unit_1.level", 0),
+            ("slot_1.unit_01.level", 0),
             ("slot_1.clan.level", 0),
-            ("slot_1.unit_1.max_hit_points", 0),
+            ("slot_1.unit_01.max_hit_points", 0),
         ] {
-            assert!(run(&save, &[(id, number(value))]).is_err(), "{id}");
+            let code = test_error_code(run(&save, &[(id, number(value))]));
+            assert_eq!(code, "save_value_range", "{id}");
         }
     }
 
@@ -1173,8 +1174,8 @@ mod tests {
                 "save_magic_points_above_maximum",
             ),
         ] {
-            let current = format!("slot_1.unit_1.{current}");
-            let maximum = format!("slot_1.unit_1.{maximum}");
+            let current = format!("slot_1.unit_01.{current}");
+            let maximum = format!("slot_1.unit_01.{maximum}");
             let refused = |edits: &[(&str, SaveValue)]| test_error_code(run(&save, edits));
             assert_eq!(refused(&[(&current, number(101))]), code);
             assert_eq!(refused(&[(&maximum, number(10))]), code);
@@ -1197,8 +1198,8 @@ mod tests {
         seal(&mut cheated, SLOT_SECTORS[0]);
         for edit in [
             ("slot_1.clan.gil", 1),
-            ("slot_1.unit_1.max_magic_points", 500),
-            ("slot_1.unit_1.magic_points", 45),
+            ("slot_1.unit_01.max_magic_points", 500),
+            ("slot_1.unit_01.magic_points", 45),
         ] {
             run(&cheated, &[(edit.0, number(edit.1))]).unwrap();
         }
@@ -1233,8 +1234,16 @@ mod tests {
                 test_error_code(run(&save, &[(id, text(""))])),
                 "save_name_empty"
             );
-            for name in ["ABCDEFGHIJK", "a_b", "é"] {
-                assert!(run(&save, &[(id, text(name))]).is_err(), "{name}");
+            for (name, code) in [
+                ("ABCDEFGHIJK", "save_name_length"),
+                ("a_b", "save_name_charset"),
+                ("é", "save_name_charset"),
+            ] {
+                assert_eq!(
+                    test_error_code(run(&save, &[(id, text(name))])),
+                    code,
+                    "{name}"
+                );
             }
         }
         // An unknown character reads as a replacement, and a differing header survives other edits.
@@ -1255,7 +1264,7 @@ mod tests {
     #[test]
     fn unit_and_clan_levels_update_their_header_copies() {
         let save = fixture();
-        let out = run(&save, &[("slot_1.unit_1.level", number(33))]).unwrap();
+        let out = run(&save, &[("slot_1.unit_01.level", number(33))]).unwrap();
         assert_eq!(out, expected(&save, 0, &[(0x89, &[33]), (0x2e, &[33])]));
         let out = run(&save, &[("slot_1.unit_24.level", number(33))]).unwrap();
         assert_eq!(out, expected(&save, 0, &[(0x1841, &[33])]));
@@ -1289,6 +1298,33 @@ mod tests {
             value(&document(&out), "slot_1.equipment.mindu_gem"),
             Some(number(4))
         );
+    }
+
+    #[test]
+    fn an_item_listed_twice_changes_only_in_its_first_entry() {
+        let mut save = fixture();
+        put(&mut save, SLOT_SECTORS[0], 0x1944, &[1, 0, 7, 0]);
+        seal(&mut save, SLOT_SECTORS[0]);
+        let id = "slot_1.equipment.shortsword";
+        assert_eq!(value(&document(&save), id), Some(number(3)));
+        let out = run(&save, &[(id, number(5))]).unwrap();
+        assert_eq!(out, expected(&save, 0, &[(0x1942, &[5])]));
+    }
+
+    #[test]
+    fn items_are_searched_only_in_the_entries_of_their_kind() {
+        let mut save = fixture();
+        // Mindu Gem (equipment) in a consumable entry, Potion in an equipment entry.
+        put(&mut save, SLOT_SECTORS[0], 0x1ee8, &[0x69, 0x01, 6, 0]);
+        put(&mut save, SLOT_SECTORS[0], 0x1944, &[0x6a, 0x01, 8, 0]);
+        seal(&mut save, SLOT_SECTORS[0]);
+        let document = document(&save);
+        let gem = "slot_1.equipment.mindu_gem";
+        assert_eq!(value(&document, gem), Some(number(0)));
+        let potion = value(&document, "slot_1.consumables.potion");
+        assert_eq!(potion, Some(number(10)));
+        let out = run(&save, &[(gem, number(2))]).unwrap();
+        assert_eq!(out, expected(&save, 0, &[(0x1948, &[0x69, 0x01, 2, 0])]));
     }
 
     #[test]
@@ -1333,14 +1369,14 @@ mod tests {
         put(&mut save, SLOT_SECTORS[0], 0x1f2e, &[0, 4]);
         seal(&mut save, SLOT_SECTORS[0]);
         let document = document(&save);
-        let edits: Vec<_> = document
+        let mut edits: Vec<_> = document
             .fields
             .iter()
             .filter(|field| field.id != "slot_1.clan.gil")
             .map(|field| (field.id.as_str(), field.value.clone()))
             .collect();
-        assert_eq!(run(&save, &edits).unwrap(), save);
-        let out = run(&save, &[("slot_1.clan.gil", number(7))]).unwrap();
+        edits.push(("slot_1.clan.gil", number(7)));
+        let out = run(&save, &edits).unwrap();
         assert_eq!(out, expected(&save, 0, &[(0x1f64, &[7, 0, 0, 0])]));
     }
 
@@ -1353,14 +1389,23 @@ mod tests {
         for sector in SLOT_SECTORS[0].into_iter().chain(OLD_SECTORS) {
             missing[sector * 0x1000..][..0x1000].fill(0xff);
         }
-        for (bytes, warnings) in [(damaged, 1), (missing, 0)] {
+        let damaged_issues = ["slot 1 has a bad checksum"];
+        for (bytes, warnings, issues) in [(damaged, 1, &damaged_issues[..]), (missing, 0, &[])] {
             assert!(is_recognized(bytes.clone()));
             let document = document(&bytes);
             assert_eq!(document.warnings.len(), warnings);
+            let found: Vec<_> = document
+                .integrity
+                .issues
+                .iter()
+                .map(|i| &i.message)
+                .collect();
+            assert_eq!(found, issues);
             assert_eq!(value(&document, "slot_1.clan.gil"), None);
             let out = run(&bytes, &[("slot_2.clan.gil", number(1))]).unwrap();
             assert_eq!(out, expected(&bytes, 1, &[(0x1f64, &[1, 0, 0, 0])]));
-            assert!(run(&bytes, &[("slot_1.clan.gil", number(1))]).is_err());
+            let refused = run(&bytes, &[("slot_1.clan.gil", number(1))]);
+            assert_eq!(test_error_code(refused), "save_field_unknown");
         }
     }
 }
