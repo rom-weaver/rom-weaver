@@ -6,6 +6,8 @@ const SLOT_COUNT: usize = 4;
 const SLOT_SIZE: usize = 0x331;
 const FIRST_SLOT: usize = 2;
 const NAME_LENGTH: u8 = 15;
+const NAME_CHARACTERS: &str =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ,.!'\\-&#";
 const NAME_CODEC_USA: &str = "secret_of_evermore_usa_name";
 const NAME_CODEC_EUROPE: &str = "secret_of_evermore_europe_name";
 
@@ -102,7 +104,7 @@ const WEAPONS: [&str; 13] = [
     "Bazooka",
 ];
 const LEVELLED_WEAPONS: usize = 12;
-// Charm `n` owns bit `5 + n` from `CHARMS`; the bits around them are story flags.
+// Charm `n` owns bit `5 + n` from `CHARMS`. The bits around them are story flags.
 const CHARM_NAMES: [&str; 14] = [
     "Armor Polish",
     "Chocobo Egg",
@@ -358,13 +360,13 @@ fn formula_fields(base: usize) -> Vec<FieldDefinition> {
         fields.extend([
             bit_field(
                 &id("known"),
-                &format!("{name} known"),
+                &format!("{name} formula known"),
                 base + KNOWN_FORMULAS,
                 index,
             ),
             catalog_field(
                 &id("level"),
-                &format!("{name} level"),
+                &format!("{name} formula level"),
                 base + FORMULA_LEVELS + index * 2,
                 Storage::U16Le,
             )
@@ -372,7 +374,7 @@ fn formula_fields(base: usize) -> Vec<FieldDefinition> {
             .max(9),
             catalog_field(
                 &id("progress"),
-                &format!("{name} progress to next level"),
+                &format!("{name} formula progress to next level"),
                 base + FORMULA_PROGRESS + index * 2,
                 Storage::U16Le,
             )
@@ -513,15 +515,17 @@ fn has_bit(bytes: &[u8], offset: usize, bit: usize) -> bool {
 
 // Equipped values are twice the weapon or formula number. Other values are left alone.
 fn edit_checks(base: usize) -> Vec<Check> {
+    let word_at = |offset| Scalar {
+        offset: base + offset,
+        storage: Storage::U16Le,
+        mask: None,
+    };
     vec![
-        rule(
-            "save_resource_capacity",
-            "current HP cannot exceed maximum HP",
-            move |bytes| {
-                [BOY, DOG]
-                    .iter()
-                    .all(|hero| word(bytes, base + hero.hp) <= word(bytes, base + hero.max_hp))
-            },
+        capacity_check(
+            "current HP cannot exceed maximum HP".into(),
+            [BOY, DOG]
+                .map(|hero| (word_at(hero.hp), word_at(hero.max_hp)))
+                .to_vec(),
         ),
         rule("save_name_empty", "a name cannot be empty", move |bytes| {
             [BOY, DOG].iter().all(|hero| bytes[base + hero.name] != 0)
@@ -602,47 +606,11 @@ fn slot_game(region: Region, slot: usize) -> GameDefinition {
 
 // Stored codes are ASCII except the European accented letters.
 fn name_codec(accented: &[(char, u32)]) -> TextCodec {
-    let range = |first: char, last: char| text::GlyphRange {
-        first,
-        last,
-        first_code: u32::from(first),
-    };
-    let glyphs = [' ', ',', '.', '!', '\'', '\\', '-', '&', '#']
-        .iter()
-        .map(|&character| (character, u32::from(character)))
-        .chain(accented.iter().copied())
-        .collect();
-    let error = |code: &str, message: &str| text::TextError {
-        code: code.into(),
-        message: message.into(),
-    };
-    TextCodec {
-        unit: text::TextUnit::U8,
-        max_chars: usize::from(NAME_LENGTH),
-        max_units: Some(usize::from(NAME_LENGTH)),
-        terminators: vec![0],
-        skip: vec![],
-        fill: 0,
-        write_terminator: Some(0),
-        lane: None,
-        mapping: text::TextMapping::Table {
-            ranges: vec![range('A', 'Z'), range('a', 'z'), range('0', '9')],
-            glyphs,
-            aliases: BTreeMap::new(),
-        },
-        decode_invalid: text::DecodeInvalid::Replacement { character: '�' },
-        missing_terminator: text::MissingTerminator::Accept,
-        errors: text::TextErrors {
-            decode_invalid: error("save_text_codec", "the save has unsupported name text"),
-            encode_invalid: error(
-                "save_name_charset",
-                "the name contains a character the game cannot enter",
-            ),
-            missing_terminator: error("save_text_codec", "the name has no terminator"),
-            too_long: error("save_name_length", "the name is longer than 15 characters"),
-        },
-        encode_transforms: vec![],
+    let mut codec = ascii_name_codec(NAME_CHARACTERS, usize::from(NAME_LENGTH), 0, true, "name");
+    if let text::TextMapping::Table { glyphs, .. } = &mut codec.mapping {
+        glyphs.extend(accented.iter().copied());
     }
+    codec
 }
 
 // Field offsets: https://github.com/jdratlif/soesrame/blob/00a1c444a2674aaf643b6d054dec086added44f9/source/model/sramfile.hh (GPL-2.0-or-later)
@@ -654,7 +622,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         .collect();
     let codecs = BTreeMap::from([
         (NAME_CODEC_USA.into(), name_codec(&[])),
-        // German umlauts and eszett, then the Spanish n with tilde.
+        // German umlauts and ß, then Spanish ñ.
         (
             NAME_CODEC_EUROPE.into(),
             name_codec(&[
@@ -715,25 +683,6 @@ mod tests {
         region * SLOT_COUNT + slot
     }
 
-    fn edit(
-        handler: &SchemaSaveHandler,
-        identity: &SaveGameIdentity,
-        bytes: &[u8],
-        edits: &[(&str, SaveValue)],
-    ) -> Result<Vec<u8>> {
-        let edits: Vec<_> = edits
-            .iter()
-            .map(|(field, value)| SaveEdit {
-                field: (*field).into(),
-                value: value.clone(),
-            })
-            .collect();
-        let input = input(bytes.to_vec(), &identity.id);
-        handler
-            .apply(&input, identity, &edits, false)
-            .map(|result| result.bytes.unwrap_or_else(|| bytes.to_vec()))
-    }
-
     fn recognizes(handler: &SchemaSaveHandler, bytes: Vec<u8>, game: &str) -> bool {
         matches!(
             handler.recognize(&input(bytes, game)).outcome,
@@ -754,6 +703,89 @@ mod tests {
         ] {
             assert_eq!(checksum(bytes, base, REGIONS[0].seed), usa);
             assert_eq!(checksum(bytes, base, REGIONS[1].seed), europe);
+        }
+    }
+
+    #[test]
+    fn labels_are_unique_in_each_profile() {
+        for region in REGIONS {
+            let mut labels = std::collections::BTreeSet::new();
+            for field in slot_fields(FIRST_SLOT, region.codec) {
+                assert!(labels.insert(field.label.clone()), "{}", field.label);
+            }
+        }
+    }
+
+    #[derive(Debug, PartialEq)]
+    enum At {
+        Bytes(usize),
+        Bit(u8),
+    }
+
+    // Typed by hand from the pinned documents, never from the module's constants.
+    #[test]
+    fn fields_sit_at_the_documented_slot_offsets() {
+        use At::{Bit, Bytes};
+        let expected = [
+            ("boy.name", 0x26, Bytes(16)),
+            ("boy.hp", 0x6e, Bytes(2)),
+            ("boy.max_hp", 0x8e, Bytes(2)),
+            ("boy.experience", 0x9a, Bytes(3)),
+            ("boy.level", 0x9d, Bytes(1)),
+            ("dog.name", 0x4a, Bytes(16)),
+            ("dog.hp", 0xaf, Bytes(2)),
+            ("dog.max_hp", 0xcf, Bytes(2)),
+            ("dog.experience", 0xdb, Bytes(3)),
+            ("dog.level", 0xde, Bytes(1)),
+            ("money.talons", 0xfc, Bytes(3)),
+            ("money.credits", 0x105, Bytes(3)),
+            ("alchemy.acid_rain.known", 0x1f7, Bit(0)),
+            ("alchemy.acid_rain.level", 0x19b, Bytes(2)),
+            ("alchemy.acid_rain.progress", 0x155, Bytes(2)),
+            ("alchemy.super_heal.known", 0x1fb, Bit(2)),
+            ("alchemy.super_heal.level", 0x1df, Bytes(2)),
+            ("alchemy.super_heal.progress", 0x199, Bytes(2)),
+            ("weapon.bone_crusher.owned", 0x279, Bit(1)),
+            ("weapon.bone_crusher.progress", 0x115, Bytes(1)),
+            ("weapon.bone_crusher.level", 0x116, Bytes(1)),
+            ("weapon.laser_lance.owned", 0x27a, Bit(4)),
+            ("weapon.laser_lance.progress", 0x12b, Bytes(1)),
+            ("weapon.laser_lance.level", 0x12c, Bytes(1)),
+            ("weapon.bazooka.owned", 0x27a, Bit(5)),
+            ("dog.attack_progress", 0x13d, Bytes(1)),
+            ("dog.attack_level", 0x13e, Bytes(1)),
+            ("ingredient.wax", 0x289, Bytes(1)),
+            ("ingredient.acorn", 0x29e, Bytes(1)),
+            ("item.petal", 0x29f, Bytes(1)),
+            ("item.call_bead", 0x2a6, Bytes(1)),
+            ("armor.grass_vest", 0x2a7, Bytes(1)),
+            ("armor.virtual_vest", 0x2b2, Bytes(1)),
+            ("helmet.grass_hat", 0x2b3, Bytes(1)),
+            ("helmet.brainstorm", 0x2be, Bytes(1)),
+            ("gauntlet.vine_bracelet", 0x2bf, Bytes(1)),
+            ("gauntlet.virtual_glove", 0x2ca, Bytes(1)),
+            ("collar.leather_collar", 0x2cb, Bytes(1)),
+            ("collar.spot_s_collar", 0x2ce, Bytes(1)),
+            ("ammo.thunderball", 0x2cf, Bytes(1)),
+            ("ammo.cryo_blast", 0x2d1, Bytes(1)),
+            ("trade.annihilation_amulet", 0x315, Bytes(2)),
+            ("trade.ticket_for_exhibition", 0x32d, Bytes(2)),
+            ("charm.armor_polish", 0x200, Bit(5)),
+            ("charm.wizard_s_coin", 0x202, Bit(2)),
+        ];
+        // Slot 2 starts at 2 + 0x331.
+        let fields = slot_fields(0x333, NAME_CODEC_USA);
+        for (id, offset, at) in expected {
+            let field = fields.iter().find(|field| field.id == id).expect(id);
+            let actual = match field.storage {
+                Storage::Bit => Bit(field.bit.unwrap_or(0)),
+                Storage::Ascii => Bytes(usize::from(field.length.unwrap_or(0))),
+                Storage::U16Le => Bytes(2),
+                Storage::U24Le => Bytes(3),
+                Storage::U8 => Bytes(1),
+                _ => Bytes(0),
+            };
+            assert_eq!((field.offset, actual), (0x333 + offset, at), "{id}");
         }
     }
 
@@ -791,7 +823,7 @@ mod tests {
         bytes[FIRST_SLOT] ^= 1;
         assert!(!recognizes(&handler, bytes.clone(), &identity.id));
         let edits = [("money.talons", SaveValue::U32(1))];
-        assert!(edit(&handler, &identity, &bytes, &edits).is_err());
+        assert!(test_run(schemas, 0, &input(bytes, &identity.id), &edits).is_err());
     }
 
     /// The lowest and highest values a field accepts, leaving out ones an equip rule rejects.
@@ -823,7 +855,8 @@ mod tests {
         let base = FIRST_SLOT + slot * SLOT_SIZE;
         let (handler, identity) = test_handler(schemas, index(region, slot));
         let edits = [(field.id.as_str(), value.clone())];
-        let output = edit(&handler, &identity, start, &edits).unwrap();
+        let request = input(start.to_vec(), &identity.id);
+        let output = test_run(schemas, index(region, slot), &request, &edits).unwrap();
         let width = match field.storage {
             Storage::Ascii => usize::from(NAME_LENGTH) + 1,
             Storage::U16Le => 2,
@@ -866,7 +899,7 @@ mod tests {
 
     #[test]
     fn out_of_range_values_are_rejected() {
-        let (handler, identity) = test_handler(schemas, 0);
+        let (_, identity) = test_handler(schemas, 0);
         let bytes = fixture(0, 0);
         for field in slot_fields(FIRST_SLOT, NAME_CODEC_USA)
             .iter()
@@ -886,20 +919,20 @@ mod tests {
             for value in values {
                 let edits = [(field.id.as_str(), value.clone())];
                 assert!(
-                    edit(&handler, &identity, &bytes, &edits).is_err(),
+                    test_run(schemas, 0, &input(bytes.clone(), &identity.id), &edits).is_err(),
                     "{} accepted {value:?}",
                     field.id
                 );
             }
         }
         let edits = [("boy.max_hp", SaveValue::U32(99))];
-        assert!(edit(&handler, &identity, &bytes, &edits).is_err());
+        assert!(test_run(schemas, 0, &input(bytes, &identity.id), &edits).is_err());
     }
 
     #[test]
     fn linked_rules_reject_impossible_states() {
-        let (handler, identity) = test_handler(schemas, 0);
-        let bytes = fixture(0, 0);
+        let (_, identity) = test_handler(schemas, 0);
+        let request = input(fixture(0, 0), &identity.id);
         for (field, value) in [
             ("boy.hp", SaveValue::U32(81)),
             ("dog.hp", SaveValue::U32(81)),
@@ -907,7 +940,7 @@ mod tests {
             ("alchemy.flash.known", SaveValue::Bool(false)),
         ] {
             assert!(
-                edit(&handler, &identity, &bytes, &[(field, value)]).is_err(),
+                test_run(schemas, 0, &request, &[(field, value)]).is_err(),
                 "{field}"
             );
         }
@@ -915,7 +948,7 @@ mod tests {
 
     #[test]
     fn no_op_edit_is_byte_identical() {
-        let (handler, identity) = test_handler(schemas, 0);
+        let (_, identity) = test_handler(schemas, 0);
         let mut bytes = fixture(0, 0);
         bytes[FIRST_SLOT + BOY.name + 8] = 0x60;
         let bytes = seal(bytes, 0, 0);
@@ -923,14 +956,16 @@ mod tests {
             ("boy.name", SaveValue::Text("Boy".into())),
             ("boy.level", SaveValue::U32(5)),
         ];
-        assert_eq!(edit(&handler, &identity, &bytes, &edits).unwrap(), bytes);
+        let request = input(bytes.clone(), &identity.id);
+        assert_eq!(test_run(schemas, 0, &request, &edits).unwrap(), bytes);
     }
 
     #[test]
     fn europe_names_use_the_game_codes_for_accented_letters() {
-        let (handler, identity) = test_handler(schemas, index(1, 0));
+        let (_, identity) = test_handler(schemas, index(1, 0));
         let edits = [("dog.name", SaveValue::Text("ÄÖÜäöüßñ".into()))];
-        let output = edit(&handler, &identity, &fixture(1, 0), &edits).unwrap();
+        let request = input(fixture(1, 0), &identity.id);
+        let output = test_run(schemas, index(1, 0), &request, &edits).unwrap();
         let start = FIRST_SLOT + DOG.name;
         assert_eq!(
             output[start..start + 9],
