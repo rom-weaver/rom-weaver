@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { Lexer } from "marked";
 import { createDocsMarkdown, readFileLastmods } from "../docs-discovery.mjs";
 import { readNoticesLastmod } from "../notices-lastmod.mjs";
@@ -245,28 +246,25 @@ export const readDocLastmods = (repo = repoRoot, generatedLastmod = readNoticesL
   );
 };
 
+const sitemapEntry = (slug, lastmod) =>
+  `  <url><loc>https://rom-weaver.com/${slug}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`;
+
 export const createSitemapSource = ({
   root = rootDir,
   repo = repoRoot,
   generatedLastmod,
   docLastmods = readDocLastmods(repo, generatedLastmod),
   // The What's new page changes with each release.
-  releaseLastmod = readLatestReleaseDate(),
+  releaseLastmod = readLatestReleaseDate(path.join(repo, "CHANGELOG.md")),
 } = {}) => {
   const workflowSourceLastmods = readFileLastmods(ALL_WORKFLOW_LASTMOD_SOURCES, root);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${[...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]
-  .map((route) => {
-    const lastmod = readWorkflowLastmod(route, workflowSourceLastmods);
-    return `  <url><loc>https://rom-weaver.com/${route.slug}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`;
-  })
+  .map((route) => sitemapEntry(route.slug, readWorkflowLastmod(route, workflowSourceLastmods)))
   .join("\n")}
-  <url><loc>https://rom-weaver.com/${WHATS_NEW_ROUTE.slug}</loc>${releaseLastmod ? `<lastmod>${releaseLastmod}</lastmod>` : ""}</url>
-${DOC_SOURCES.map((source) => {
-  const lastmod = docLastmods.get(source.slug);
-  return `  <url><loc>https://rom-weaver.com/${source.slug}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`;
-}).join("\n")}
+${sitemapEntry(WHATS_NEW_ROUTE.slug, releaseLastmod)}
+${DOC_SOURCES.map((source) => sitemapEntry(source.slug, docLastmods.get(source.slug))).join("\n")}
 </urlset>
 `;
 };
