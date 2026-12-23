@@ -248,6 +248,12 @@ fn registry_lists_every_game_with_format_metadata() {
         "donkey-kong-land",
         "f-zero-maximum-velocity",
         "pokemon-trading-card-game",
+        "stranded-kids-slot-1",
+        "stranded-kids-slot-2",
+        "stranded-kids-slot-3",
+        "stranded-kids-japan-slot-1",
+        "stranded-kids-japan-slot-2",
+        "stranded-kids-japan-slot-3",
         "wario-land-3",
         "zelda-oracle-of-ages-slot-1",
         "zelda-oracle-of-ages-slot-2",
@@ -284,6 +290,16 @@ fn registry_lists_every_game_with_format_metadata() {
         "soleil-8704",
         "soleil-12800",
         "soleil-65536",
+        "phantasy-star-slot-1",
+        "phantasy-star-slot-2",
+        "phantasy-star-slot-3",
+        "phantasy-star-slot-4",
+        "phantasy-star-slot-5",
+        "phantasy-star-japan-slot-1",
+        "phantasy-star-japan-slot-2",
+        "phantasy-star-japan-slot-3",
+        "phantasy-star-japan-slot-4",
+        "phantasy-star-japan-slot-5",
         "castlevania-aria-of-sorrow",
         "castlevania-circle-of-the-moon",
         "1080-snowboarding",
@@ -341,6 +357,7 @@ fn registry_lists_every_game_with_format_metadata() {
     for game in ["golden-sun", "golden-sun-the-lost-age"] {
         expected.extend((1..=3).map(|slot| format!("{game}-file-{slot}")));
     }
+    expected.push("golden-axe-warrior".into());
     expected.extend(
         [
             "kurukuru-kururin",
@@ -509,6 +526,9 @@ fn registry_lists_every_game_with_format_metadata() {
     );
     expected.extend(
         ["europe", "usa"].map(|region| format!("micro-machines-64-turbo-controller-pak-{region}")),
+    );
+    expected.extend(
+        ["europe", "usa"].map(|region| format!("gex-64-enter-the-gecko-controller-pak-{region}")),
     );
     expected.extend(
         [

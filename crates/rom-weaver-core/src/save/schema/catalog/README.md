@@ -44,6 +44,10 @@ EarthBound uses item names from [Oh-Mother-Earthbound-Save-File-Editor](https://
 
 Secret of Evermore follows the save format documented by [soesrame](https://github.com/jdratlif/soesrame/tree/00a1c444a2674aaf643b6d054dec086added44f9) and [RAMsettaStone.SoE](https://github.com/CleanCodeX/RAMsettaStone.SoE/tree/98284d03617d7143c6945d9315db2e3abf6982da). No code is copied from either project.
 
+Stranded Kids, Gex 64, Phantasy Star, and Golden Axe Warrior use revision [`40a7dbc6b3b34c05e06141f5312acacc8efbf434`](https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates) of the same source. None has a fresh generation.
+
+The Phantasy Star format was checked against two disassemblies, [psrp](https://github.com/maxim-zhao/psrp/tree/27ff4fc0a6d3f65d841c2d28e961b8866ffb1700/disassembly) and [ps1disasm](https://github.com/sung3r/ps1disasm/tree/8efc4110adcf1a81c70d40522016393ba6f6b5ae). Golden Axe Warrior was checked against [goldenaxe](https://github.com/spamkenny02-commits/goldenaxe/tree/d8cbef3c9e8ac634e2d2f36e2c6cd5652c4ba5ef). No code is copied from these projects.
+
 Blast Corps uses revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/blast-corps/saveEditor) of the same source. It accepts 512-byte EEPROM saves and has no fresh generation.
 
 Crash Bandicoot and Tales of Phantasia use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates) of the same source. Crash Bandicoot has three icon-frame variants per block and region. Tales of Phantasia is the Japan release and edits a subset of fields. Neither has fresh generation.
