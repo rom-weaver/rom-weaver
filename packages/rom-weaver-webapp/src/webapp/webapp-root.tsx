@@ -1210,6 +1210,7 @@ function WebappRoot({
         className={`rw-app${pageDragging ? " rw-page-dragging" : ""}${dropRouting ? " rw-drop-routing" : ""}`}
         id="column"
       >
+        <div aria-hidden="true" className="status-bar-tint" />
         {/* The last resort for what the panels' own boundaries do not cover, such as the lazy dialogs. */}
         <LoadErrorBoundary area="app" fullPage onReload={reloadAfterLoadFailure}>
           <div className="app">
