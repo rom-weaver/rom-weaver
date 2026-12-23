@@ -2488,7 +2488,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.testBody3": msg({
     id: "ui.about.testBody3",
     message:
-      "A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that. GameCube, Wii, Nintendo 3DS, Dreamcast, and PlayStation 2 games need an emulator for that platform.",
+      "A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that. Wii, Nintendo 3DS, Dreamcast, and PlayStation 2 games need an emulator for that platform.",
   }),
   "ui.hero.testThesis": msg({
     id: "ui.hero.testThesis",

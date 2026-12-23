@@ -69,8 +69,10 @@ React, marked, EmulatorJS, nod, libarchive, chd-rs, several compression
 libraries, and everything those depend on in turn. Each of those keeps its own
 license and copyright notice.
 
-The Test page uses a self-hosted EmulatorJS build and selected emulator cores.
-Read its [license](/emulatorjs/LICENSE) and [core notice](/emulatorjs/NOTICE).
+The Test page uses a self-hosted EmulatorJS build and selected emulator cores,
+including a Dolphin (GPL-2.0-or-later) core for GameCube.
+Read its [license](/emulatorjs/LICENSE) and [core notice](/emulatorjs/NOTICE),
+which links the Dolphin source.
 
 The build generates the inventories from the resolved dependency graphs and the recorded vendored sources. Report missing or incorrect entries through the link below.
 
@@ -599,11 +601,28 @@ function main() {
       licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-core/src/save/LICENSE-APOLLO-PS3")],
     },
   ];
+  // The Test page self-hosts a Dolphin core build; its NOTICE links the source.
+  // The release tag comes from the lock's `sources`.
+  const emulatorJsLock = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, "packages", "rom-weaver-webapp", "vendor", "emulatorjs.lock.json"), "utf8"),
+  );
+  const dolphinRelease = /^(https:\/\/github\.com\/[^/]+\/[^/]+)\/releases\/download\/([^/]+)\//.exec(
+    emulatorJsLock.sources?.["cores/dolphin-thread-wasm.data"] ?? "",
+  );
+  if (!dolphinRelease) throw new Error("emulatorjs.lock.json has no release source for the Dolphin core");
+  const dolphinCore = {
+    kind: "source",
+    name: "rom-weaver/dolphin",
+    version: dolphinRelease[2],
+    source: `${dolphinRelease[1]}/tree/${dolphinRelease[2]}`,
+    license: "GPL-2.0-or-later",
+    licenseFiles: [path.join(REPO_ROOT, "packages", "rom-weaver-webapp", "vendor", "emulatorjs", "NOTICE")],
+  };
   const cliRows = [...cargo, ...source, ...identifyData];
   const rowsByScope = {
     cli: cliRows,
-    webapp: [...npm, ...identifyData],
-    combined: [...cliRows, ...npm],
+    webapp: [...npm, ...identifyData, dolphinCore],
+    combined: [...cliRows, ...npm, dolphinCore],
   };
   const scopes =
     target === "all"
