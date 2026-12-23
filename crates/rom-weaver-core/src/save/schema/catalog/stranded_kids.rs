@@ -1,4 +1,4 @@
-use super::super::rules::{Check, Condition};
+use super::super::rules::{Check, Condition, ReadValue, Scalar, Store};
 use super::*;
 
 const SAVE_SIZE: usize = 0x8000;
@@ -19,8 +19,9 @@ const DAY: usize = 0x309;
 const SACK_COUNT: usize = 0x30b;
 const SACK: usize = 0xc1;
 const SACK_CAPACITY: usize = 12;
-// Item code of the equipped tool, as the item menu holds it.
+// Item codes of the equipped tool and the worn cap, as the item menu holds them.
 const EQUIPPED_ITEM: usize = 0xbe;
+const WORN_CAP: usize = 0x307;
 const LIFE: usize = 0x348;
 const MAP: usize = 0x35e;
 const NAME_LENGTH: u8 = 4;
@@ -69,8 +70,15 @@ const KANA_GLYPHS: &[(u32, &str)] = &[
     ),
 ];
 
-// The game keeps separate codes for worn caps and the drawn bow; they are not offered.
-const WORN_ITEMS: [u8; 5] = [0x06, 0x07, 0x08, 0x09, 0x0e];
+// Plain and in-use codes of the four caps and the bow. The game keeps separate codes for worn caps
+// and the drawn bow. They are not offered.
+const WORN_FORMS: [(u8, u8); 5] = [
+    (0x02, 0x06),
+    (0x03, 0x07),
+    (0x04, 0x08),
+    (0x05, 0x09),
+    (0x0d, 0x0e),
+];
 
 const ITEMS: [(&str, i64); 118] = [
     ("Axe", 0x01),
@@ -213,31 +221,30 @@ const AREAS: [&str; 15] = [
 ];
 
 fn name_codec(runs: &[(u32, &str)]) -> TextCodec {
-    let mut codec = ascii_name_codec("", usize::from(NAME_LENGTH), 0, true, "name");
+    let glyphs: Vec<_> = runs
+        .iter()
+        .flat_map(|&(first, run)| run.chars().zip(first..))
+        .collect();
+    let codec = ascii_name_codec("", usize::from(NAME_LENGTH), 0, true, "name");
+    let mut codec = with_glyphs(codec, &glyphs);
     codec.decode_invalid = text::DecodeInvalid::Replacement {
         character: char::REPLACEMENT_CHARACTER,
     };
-    if let text::TextMapping::Table { glyphs, .. } = &mut codec.mapping {
-        glyphs.extend(
-            runs.iter()
-                .flat_map(|&(first, run)| run.chars().zip(first..)),
-        );
-    }
     codec
 }
 
 fn name_field(id: &str, label: &str, offset: usize, codec: &str) -> FieldDefinition {
-    catalog_field(id, label, offset, Storage::Ascii)
-        .length(NAME_LENGTH)
-        .text_codec(codec)
-        .presentation(
-            field::Presentation::new(0, 0)
-                .text_length(NAME_LENGTH)
-                .encoding(Some(codec)),
-        )
+    let field = catalog_field(id, label, offset, Storage::Ascii);
+    name_text(field, NAME_LENGTH, NAME_LENGTH, codec)
 }
 
-// A sack entry is shown while the slot is in use and does not hold a worn item.
+// The first sack entry that holds `code`, or the plain form of it.
+fn first_holding(sack: &[u8], code: u8) -> Option<usize> {
+    sack.iter()
+        .position(|&item| item == code || WORN_FORMS.contains(&(item, code)))
+}
+
+// Shown only within the sack count, when it holds a non-worn item.
 fn sack_field(base: usize, index: usize) -> FieldDefinition {
     let offset = base + SACK + index;
     let mut field = catalog_field(
@@ -251,12 +258,36 @@ fn sack_field(base: usize, index: usize) -> FieldDefinition {
         let item = bytes[offset];
         Ok(index < usize::from(bytes[base + SACK_COUNT])
             && item != 0
-            && !WORN_ITEMS.contains(&item))
+            && !WORN_FORMS.iter().any(|&(_, worn)| worn == item))
     }));
     field.behavior.editable_when = Some(Condition::new(move |bytes| {
-        Ok(bytes[offset] != bytes[base + EQUIPPED_ITEM])
+        let sack = &bytes[base + SACK..base + SACK + SACK_CAPACITY];
+        Ok([EQUIPPED_ITEM, WORN_CAP]
+            .iter()
+            .all(|&in_use| first_holding(sack, bytes[base + in_use]) != Some(index)))
     }));
     field
+}
+
+// Refuses an edit that empties the player name. A name that is already empty does not block other edits.
+fn keep_player_name(offset: usize) -> Store {
+    Store {
+        when: None,
+        destination: Scalar {
+            offset,
+            storage: Storage::U8,
+            mask: None,
+        },
+        value: ReadValue::with_original(move |original, bytes| {
+            if bytes[offset] == 0 && original[offset] != 0 {
+                return Err(validation(
+                    "save_name_empty",
+                    "the player name cannot be empty",
+                ));
+            }
+            Ok(i64::from(bytes[offset]))
+        }),
+    }
 }
 
 fn slot_fields(base: usize, slot: usize, codec: &str) -> Vec<FieldDefinition> {
@@ -308,11 +339,7 @@ fn slot_game(release: &Release, slot: usize) -> GameDefinition {
         "the selected save slot is empty",
         move |bytes| bytes[SLOT_FLAGS_OFFSET] & (1 << slot) != 0,
     ));
-    runtime.edit_checks = vec![Check::new(
-        "save_name_empty",
-        "the player name cannot be empty",
-        move |bytes| bytes[base + PLAYER_NAME] != 0,
-    )];
+    runtime.after_edit = vec![keep_player_name(base + PLAYER_NAME)];
     GameDefinition {
         fields: slot_fields(base, slot, release.codec),
         description: format!(
@@ -581,6 +608,57 @@ mod tests {
             seal(&mut input.bytes, 0x4c00, 0x375);
             let edit = [("sack.item_03", SaveValue::Enum("Axe".into()))];
             assert!(test_run(schemas, 0, &input, &edit).is_err(), "{byte}");
+        }
+    }
+
+    #[test]
+    fn only_the_first_sack_entry_in_use_is_locked() {
+        // Offset in the slot block, code in use, first three sack entries, locked entry.
+        for (offset, in_use, sack, locked) in [
+            (0xbe, 0x0c, [0x40, 0x0c, 0x0c], 1),
+            (0xbe, 0x0e, [0x40, 0x0d, 0x0d], 1),
+            (0x307, 0x06, [0x02, 0x02, 0x40], 0),
+            (0x307, 0x07, [0x04, 0x03, 0x03], 1),
+            (0x307, 0x08, [0x03, 0x04, 0x04], 1),
+            (0x307, 0x09, [0x40, 0x05, 0x05], 1),
+        ] {
+            let mut input = fixture(0, 1);
+            input.bytes[0x4c00 + offset] = in_use;
+            input.bytes[0x4cc1..0x4cc4].copy_from_slice(&sack);
+            seal(&mut input.bytes, 0x4c00, 0x375);
+            for index in 0..3 {
+                let field = format!("sack.item_0{}", index + 1);
+                let edit = [(field.as_str(), SaveValue::Enum("Axe".into()))];
+                assert_eq!(
+                    test_run(schemas, 0, &input, &edit).is_err(),
+                    index == locked,
+                    "{in_use:#x} {field}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_already_empty_player_name_does_not_block_other_edits() {
+        let mut input = fixture(0, 1);
+        input.bytes[0x4f24..0x4f28].fill(0);
+        input.bytes[0x450e..0x4512].fill(0);
+        seal(&mut input.bytes, 0x4c00, 0x375);
+        let edit = [("progress.day", SaveValue::U32(2))];
+        let output = test_run(schemas, 0, &input, &edit).unwrap();
+        assert_eq!(output[0x4f09], 2);
+        assert_eq!(&output[0x4f24..0x4f28], &[0; 4]);
+    }
+
+    #[test]
+    fn a_slot_is_refused_when_only_other_slot_flags_are_set() {
+        for (region, slot) in each_profile() {
+            for other in (1..=3).filter(|other| *other != slot) {
+                let mut input = fixture(region, slot);
+                input.bytes[0x4500] = 1 << other;
+                let result = test_run(schemas, region * 3 + slot - 1, &input, &[]);
+                assert!(result.is_err(), "region {region} slot {slot} flag {other}");
+            }
         }
     }
 
