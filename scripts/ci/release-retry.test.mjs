@@ -27,6 +27,7 @@ for (const [name, run, expected] of [
   ["a cancelled run from a release pull request", { head_branch: releaseBranch, conclusion: "cancelled" }, true],
   ["a run from another branch", { head_branch: `wip-${releaseBranch}` }, false],
   ["a release branch in a fork", { head_branch: releaseBranch, head_repository: fork }, false],
+  ["the main branch of a fork", { head_repository: fork }, false],
   ["another workflow", { name: "CI" }, false],
   ["a successful run", { conclusion: "success" }, false],
 ]) {
