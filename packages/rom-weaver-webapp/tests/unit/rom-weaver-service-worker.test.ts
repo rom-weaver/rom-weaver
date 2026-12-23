@@ -1875,6 +1875,138 @@ describe("navigation requests", () => {
     };
     const POLICY_CACHE_NAME = "precache-rom-weaver-offline-policy";
 
+    // A new worker over the caches an earlier one left, as after a browser stop.
+    const restartWorker = (previous: Harness, manifest = COMPLETE_MANIFEST) =>
+      loadWorker({
+        hasActiveWorker: true,
+        manifest,
+        redirectSourcePaths: [],
+        seedCaches: (cacheStorage) => {
+          for (const [name, cache] of previous.cacheStorage.caches) cacheStorage.caches.set(name, cache);
+        },
+      });
+    const settle = async () => {
+      for (let turn = 0; turn < 5; turn += 1) await flushMicrotasks();
+    };
+
+    it("answers a restarted worker's first navigation without listing the cached files", async () => {
+      const first = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      expect(await isServedFromOfflineCopy(first)).toBe(true);
+      await settle();
+      const restarted = await restartWorker(first);
+      setPrecache(guideEntries());
+      const listed = vi.spyOn(await asFakeCache(restarted, DEFERRED_CACHE_NAME), "keys");
+
+      const response = await navigateToGuide(restarted);
+
+      await expect(response.text()).resolves.toBe("guide");
+      expect(listed).not.toHaveBeenCalled();
+    });
+
+    it("lists the files again after a restart when the build needs a file the marker does not name", async () => {
+      const first = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      expect(await isServedFromOfflineCopy(first)).toBe(true);
+      await settle();
+      const restarted = await restartWorker(first, [...COMPLETE_MANIFEST, { install: false, url: "assets/new.js" }]);
+      setPrecache(guideEntries());
+
+      expect(await isServedFromOfflineCopy(restarted)).toBe(false);
+    });
+
+    it("clears a marker that outlived a file when that file's download fails", async () => {
+      const first = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      expect(await isServedFromOfflineCopy(first)).toBe(true);
+      await settle();
+      await (await asFakeCache(first, DEFERRED_CACHE_NAME)).delete(DEFERRED_URL);
+      const second = await restartWorker(first);
+      setPrecache(guideEntries());
+      second.fetchStub.handlers.set(DEFERRED_URL, () => new Response("down", { status: 503 }));
+      await send(second, { action: "offline-warmup-pump" });
+      await settle();
+      const third = await restartWorker(second);
+      setPrecache(guideEntries());
+
+      expect(await isServedFromOfflineCopy(third)).toBe(false);
+    });
+
+    it("sends the launch timing to the launched page once that page asks for the log", async () => {
+      const harness = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      await routed(harness, harness.networkFirstRoute, asNavigationRequest(GUIDE_URL), {
+        resultingClientId: "launched",
+      } as never);
+      const page = { id: "launched", postMessage: vi.fn() };
+      await dispatch(harness.scope, "message", {
+        data: { action: "flush-service-worker-log" },
+        ports: [],
+        source: page,
+      });
+
+      expect(page.postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: expect.objectContaining({ checkMs: expect.any(Number), workerAgeMs: expect.any(Number) }),
+          level: "info",
+          message: "launch page served from the offline copy",
+        }),
+      );
+    });
+
+    it("sends the launch timing to a page whose ID differs from the one its navigation reported", async () => {
+      const harness = await loadCompleteWorker({ redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      await routed(harness, harness.networkFirstRoute, asNavigationRequest(GUIDE_URL), {
+        resultingClientId: "reported",
+      } as never);
+      const page = { id: "actual", postMessage: vi.fn() };
+      const ask = () =>
+        dispatch(harness.scope, "message", { data: { action: "flush-service-worker-log" }, ports: [], source: page });
+      await ask();
+      await ask();
+
+      const launchLines = page.postMessage.mock.calls.filter(
+        ([line]) => line.message === "launch page served from the offline copy",
+      );
+      expect(launchLines).toHaveLength(1);
+    });
+
+    it("stores the marker again when the same worker restores a removed offline copy", async () => {
+      const first = await loadCompleteWorker({ hasActiveWorker: true, redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      first.warmup.runNextUnit = async () => ({ bytes: 0, files: 0, ready: true });
+      await send(first, { action: "offline-warmup-pump" });
+      await settle();
+      const saved = new Map<string, FakeCache>();
+      for (const name of [PRECACHE_NAME, DEFERRED_CACHE_NAME]) saved.set(name, await asFakeCache(first, name));
+      await send(first, { action: "set-offline-copy-enabled", enabled: false });
+      await send(first, { action: "set-offline-copy-enabled", enabled: true });
+      for (const [name, cache] of saved) first.cacheStorage.caches.set(name, cache);
+      await send(first, { action: "offline-warmup-pump" });
+      await settle();
+      const restarted = await restartWorker(first);
+      setPrecache(guideEntries());
+      const listed = vi.spyOn(await asFakeCache(restarted, DEFERRED_CACHE_NAME), "keys");
+
+      await navigateToGuide(restarted);
+
+      expect(listed).not.toHaveBeenCalled();
+    });
+
+    it("forgets the marker across a restart once the offline copy is removed", async () => {
+      const first = await loadCompleteWorker({ hasActiveWorker: true, redirectSourcePaths: [] });
+      setPrecache(guideEntries());
+      expect(await isServedFromOfflineCopy(first)).toBe(true);
+      await settle();
+      await send(first, { action: "set-offline-copy-enabled", enabled: false });
+      await send(first, { action: "set-offline-copy-enabled", enabled: true });
+      const restarted = await restartWorker(first);
+      setPrecache(guideEntries());
+
+      expect(await isServedFromOfflineCopy(restarted)).toBe(false);
+    });
+
     it("serves from the offline copy once a pump stores the last missing deferred entry", async () => {
       const harness = await loadCompleteWorker({ missingDeferred: true, redirectSourcePaths: [] });
       setPrecache(guideEntries());
