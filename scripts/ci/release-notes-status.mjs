@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import process from "node:process";
-import { pathToFileURL } from "node:url";
 import { createGitHubApi, createStatusPoster } from "./github-api.mjs";
 import { isReleasePullRequest } from "./release-pr.mjs";
 
@@ -61,4 +60,4 @@ const main = async (env) => {
   }
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main(process.env);
+await main(process.env);
