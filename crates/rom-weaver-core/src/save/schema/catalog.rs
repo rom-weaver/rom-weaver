@@ -436,6 +436,16 @@ fn sum_and_xor(bytes: &[u8], range: std::ops::Range<usize>) -> (u16, u16) {
         })
 }
 
+/// Position of the first free entry, which holds item 0, in an inventory list.
+fn free_item_entry(items: impl IntoIterator<Item = usize>) -> Result<usize> {
+    items.into_iter().position(|item| item == 0).ok_or_else(|| {
+        validation(
+            "save_inventory_full",
+            "the item list is full, so a new item cannot be added",
+        )
+    })
+}
+
 /// Checksum of the system block that starts every GBA Fire Emblem save.
 fn fire_emblem_system_checksum(bytes: &[u8]) -> u16 {
     let (sum, xor) = sum_and_xor(bytes, 0..0x50);

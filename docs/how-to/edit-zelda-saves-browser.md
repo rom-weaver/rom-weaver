@@ -20,6 +20,7 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 
 | Game | Platform | Save file | Edits |
 | --- | --- | --- | --- |
+| The Legend of Zelda | Nintendo Entertainment System, USA | 8 KiB SRAM | Name, hearts, rupees, keys, bombs, equipment, items, triforce pieces, compasses, maps, death count, and quest |
 | A Link to the Past | Super Nintendo | 8 KiB SRAM | Name, rupees, bombs, arrows, health, equipment, inventory, bottles, magic, dungeon items, and progress |
 | Link's Awakening | Game Boy, Game Boy Color | 8 KiB or 32 KiB SRAM | Health, rupees, deaths, resources, key items, and instruments |
 | Oracle of Ages | Game Boy Color | 8 KiB SRAM | Core values, equipment levels, key items, essences, seeds, dungeon items, and warp flags |
@@ -39,7 +40,7 @@ The Oracle games do not expose item slots, seed counts, names, or location. [Sav
 ## Edit the save
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the save file. A Link to the Past and Majora's Mask open without a game choice.
+2. Add the save file. The Legend of Zelda, A Link to the Past, and Majora's Mask open without a game choice.
 3. For the other games, select **Choose game profile**. Pick the game and the slot you saved in, such as **The Legend of Zelda: Oracle of Ages — Slot 1**. Then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Change the fields, then select **Preview changes**.

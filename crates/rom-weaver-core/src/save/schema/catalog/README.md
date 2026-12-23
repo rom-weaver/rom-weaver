@@ -54,6 +54,12 @@ The Legend of Zelda follows facts from [lozsrame](https://github.com/jdratlif/lo
 
 Dragon Warrior follows facts from [dwsrame](https://github.com/jdratlif/dwsrame/tree/8cac8c24e33bc6ff400acd6991b60d7748d2e128) and [dragon-warrior-disassembly](https://github.com/nmikstas/dragon-warrior-disassembly/tree/ebe6a13da77a3593c67300f54d95ed49c23effc2). No code is copied.
 
+Final Fantasy Tactics Advance follows facts from [ffta-editor](https://github.com/fanha99/ffta-editor/tree/b6b48da0289ac0dab7c2c5f2b48c625aac26fd29) and [ffta-tool](https://github.com/izaac/ffta-tool/tree/1f44973391616cebcab3b1cebef6f4121671265e). No code is copied.
+
+Tactics Ogre: The Knight of Lodis follows facts from [totkol](https://github.com/jiangzhengwenjz/totkol/tree/49567c614e581e83030234da5274dd964e267349), [tactics-kol-editor](https://github.com/drkninja64/tactics-kol-editor/tree/a36a3c340f160e352bfb80cb7785ac249c0e1045), and [Soren Kanzaki's character hacking guide](https://web.archive.org/web/20251120120158id_/https://gamefaqs.gamespot.com/gba/468482-tactics-ogre-the-knight-of-lodis/faqs/17186). No code is copied.
+
+Fire Emblem: The Sacred Stones follows facts from [fireemblem8u](https://github.com/FireEmblemUniverse/fireemblem8u/tree/9b69898c1e27fa9e17283372aeb46b6bd160ee17). Its class limits were checked against the [published table](https://serenesforest.net/the-sacred-stones/classes/maximum-stats/). No code is copied.
+
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
 Final Fantasy Crystal Chronicles uses the save layout and artifact names of [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491). That project is copyright 2026 Elia Pari and uses the [MIT License](LICENSE-FFCC-GCI).

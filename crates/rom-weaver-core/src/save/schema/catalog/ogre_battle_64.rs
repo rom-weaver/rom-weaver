@@ -607,13 +607,8 @@ impl Slot {
                 }
                 list[entry].1 = requested;
             } else if requested > 0 {
-                let free = list.iter_mut().find(|(listed, _)| *listed == 0);
-                *free.ok_or_else(|| {
-                    validation(
-                        "save_inventory_full",
-                        "the item list is full, so a new item cannot be added",
-                    )
-                })? = (item, requested);
+                let free = free_item_entry(list.iter().map(|(listed, _)| *listed))?;
+                list[free] = (item, requested);
             }
         }
         Ok(list)

@@ -841,13 +841,8 @@ fn planned_list(bytes: &[u8], slot: usize) -> Result<Vec<(usize, i64, i64)>> {
             }
             *count = requested;
         } else if requested > 0 {
-            let free = entries.iter_mut().find(|(listed, ..)| *listed == 0);
-            let (listed, count, _) = free.ok_or_else(|| {
-                validation(
-                    "save_inventory_full",
-                    "the item list is full, so a new item cannot be added",
-                )
-            })?;
+            let free = free_item_entry(entries.iter().map(|(listed, ..)| *listed))?;
+            let (listed, count, _) = &mut entries[free];
             (*listed, *count) = (item, requested);
         }
     }

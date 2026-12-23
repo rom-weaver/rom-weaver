@@ -245,6 +245,17 @@ mod tests {
     }
 
     #[test]
+    fn a_valid_copy_wins_a_counter_tie_with_a_damaged_one() {
+        for damaged in [0, 6] {
+            let mut save = vec![0xff; 8 * SECTOR];
+            put(&mut save, 9, [0, 1, 2]);
+            put(&mut save, 9, [6, 3, 5]);
+            save[damaged * SECTOR + 20] = 0x55;
+            assert_eq!(selected(&save).unwrap()[20], 1, "{damaged}");
+        }
+    }
+
+    #[test]
     fn other_slots_are_ignored() {
         let mut save = vec![0xff; 8 * SECTOR];
         put(&mut save, 9, [6, 3, 5]);
