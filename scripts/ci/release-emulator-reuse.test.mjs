@@ -80,7 +80,9 @@ test("the release pull request reuses the published runtime on every platform; t
   const releasePr = { full_native: "true", release_pr: "true" };
   assert.equal(evaluateWith(reuse, "pull_request", releasePr), true);
   assert.equal(evaluateWith(inputs["skip-macos-when-reused"], "pull_request", releasePr), false);
-  assert.equal(evaluateWith(inputs["skip-rosetta-when-reused"], "pull_request", releasePr), false);
+  for (const event of ["pull_request", "push"])
+    assert.equal(evaluateWith(inputs["skip-macos-when-reused"], event, { full_native: "false", release_pr: "false" }), true, `${event} leaves the darwin legs to the nightly`);
+  assert.equal(evaluateWith(inputs["skip-macos-when-reused"], "schedule", { full_native: "true", release_pr: "false" }), false);
   assert.equal(evaluateWith(reuse, "pull_request", releasePr, { headRepository: "someone/rom-weaver" }), false, "a fork that copies the branch name builds");
   assert.equal(evaluateWith(reuse, "schedule", { full_native: "true", release_pr: "false" }), false, "the nightly builds from source");
   assert.equal(evaluateWith(reuse, "push", { full_native: "false", release_pr: "false" }), true);
