@@ -82,7 +82,7 @@ const WorkflowAbout = ({ routeKey }: { routeKey: AboutRouteKey }) => {
         {copy.guides?.length ? (
           <ul className="workflow-about-guides">
             {localizeGuides(copy.guides, localizer.locale).map((guide) => (
-              <li key={guide.path}>
+              <li key={guide.label}>
                 <a href={resolveAssetUrl(assetBaseUrl, guide.path)}>{localizer.message(guide.label)}</a>
               </li>
             ))}

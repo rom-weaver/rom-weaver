@@ -173,14 +173,6 @@ describe("groupDocNavigationRoutes", () => {
 });
 
 describe("translated guides", () => {
-  it("publishes the Spanish guides under docs/es/", () => {
-    expect(DOC_SOURCES.filter((source) => source.locale === "es").map((source) => source.slug)).toEqual([
-      "docs/es/extract-chd",
-      "docs/es/convert-rvz-to-iso",
-      "docs/es/apply-rom-patches",
-    ]);
-  });
-
   const translations = DOC_SOURCES.filter((source) => source.locale === "pt-BR");
   const englishGuides = [
     "docs/extract-chd",

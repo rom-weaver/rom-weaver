@@ -17,7 +17,7 @@ Aplica un parche de traducción o un ROM hack en el navegador con este [parchead
 
 ## Parchear una ROM en cuatro pasos
 
-1. Abre [Aplicar](https://rom-weaver.com/apply-rom-patches).
+1. Abre [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Suelta la ROM original y el parche en **Entradas** o elige **Añadir archivos**.
 3. Espera a que termine **Calculando sumas de verificación** y abre **Comprobaciones** en la tarjeta del parche.
 4. Elige **Aplicar y descargar** y guarda la ROM parcheada.

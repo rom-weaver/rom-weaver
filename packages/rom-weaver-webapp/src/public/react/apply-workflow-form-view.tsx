@@ -87,7 +87,7 @@ import { type RomRowDeps, groupRomInputs, renderRomInputRow, renderDiscGroup } f
 import { SectionNotice } from "./apply-section-notice.tsx";
 import { FIRST_WEAVE_ASSET, usePendingCardMorph, ApplyDropAfter, ApplySampleStart } from "./apply-drop-after.tsx";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
-import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
+import { localizeGuides, WORKFLOW_GUIDES } from "./workflow-guides.ts";
 import { clearGuidedSampleQuery } from "./guided-sample-start.ts";
 
 /** Whether the bench holds files of the reader's own, staged or still staging. */
@@ -1064,7 +1064,7 @@ function ApplyWorkflowFormView({
         }
         beforeDropZone={createModeControls}
         big={workflowEmpty}
-        guide={guide}
+        guide={localizeGuides([guide], localizer.locale)[0]}
         heroLabel={localizer.message("ui.apply.drop.hero")}
         heroLabelCoarse={localizer.message("ui.apply.drop.heroCoarse")}
         id="rom-weaver-row-unified-drop"

@@ -15,7 +15,7 @@ Los DVD generan una ISO, los CD generan BIN/CUE y los GD-ROM de Dreamcast genera
 
 ## Extraer el disco
 
-1. Abre [Extraer archivos](https://rom-weaver.com/extract-files).
+1. Abre [Extract](https://rom-weaver.com/extract-files).
 2. Añade un archivo `.chd` en **Archivo comprimido**.
 3. Para un CD con varias pistas, elige **Un archivo BIN** o **Un archivo BIN por pista**.
 4. Espera a que los archivos extraídos aparezcan en **Archivos**.
