@@ -18,7 +18,7 @@ import {
 } from "../src/webapp/workflow-seo.mjs";
 
 const docsDirectory = path.resolve(import.meta.dirname, "../../../docs");
-const GUIDE_LABELS = { en: "Guide", id: "Panduan", "pt-BR": "Guia" };
+const GUIDE_LABELS = { en: "Guide", es: "Guía", id: "Panduan", "pt-BR": "Guia" };
 
 const readGuideTitle = (file) => {
   const heading = /^# (.+)$/m.exec(fs.readFileSync(path.join(docsDirectory, file), "utf8"));

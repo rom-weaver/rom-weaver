@@ -55,10 +55,11 @@ describe("createDocsRouteHtml", () => {
     const expected = [
       '<link rel="alternate" hreflang="en" href="https://rom-weaver.com/docs/extract-chd" />',
       '<link rel="alternate" hreflang="pt-BR" href="https://rom-weaver.com/docs/pt-br/extract-chd" />',
+      '<link rel="alternate" hreflang="es" href="https://rom-weaver.com/docs/es/extract-chd" />',
       '<link rel="alternate" hreflang="id" href="https://rom-weaver.com/docs/id/extract-chd" />',
       '<link rel="alternate" hreflang="x-default" href="https://rom-weaver.com/docs/extract-chd" />',
     ];
-    for (const slug of ["docs/extract-chd", "docs/pt-br/extract-chd", "docs/id/extract-chd"]) {
+    for (const slug of ["docs/extract-chd", "docs/pt-br/extract-chd", "docs/es/extract-chd", "docs/id/extract-chd"]) {
       const html = createDocsRouteHtml(SHELL, route({ slug }), "prod", "");
       for (const link of expected) expect(html).toContain(link);
     }

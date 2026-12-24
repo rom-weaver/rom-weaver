@@ -489,6 +489,30 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     audience: "browser",
     englishSlug: "docs/extract-chd",
+    file: "es/how-to/extract-chd-browser.md",
+    label: "Descomprimir CHD (navegador)",
+    locale: "es",
+    slug: "docs/es/extract-chd",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/convert-rvz-to-iso",
+    file: "es/how-to/convert-rvz-to-iso-browser.md",
+    label: "Descomprimir RVZ a ISO (navegador)",
+    locale: "es",
+    slug: "docs/es/convert-rvz-to-iso",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/apply-rom-patches",
+    file: "es/how-to/apply-rom-patches.md",
+    label: "Parchear una ROM (navegador)",
+    locale: "es",
+    slug: "docs/es/apply-rom-patches",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/extract-chd",
     file: "id/how-to/extract-chd-browser.md",
     label: "Ekstrak CHD ke ISO, BIN/CUE, atau GDI",
     locale: "id",
@@ -524,7 +548,12 @@ const DOC_SOURCES = Object.freeze([
 const ENGLISH_DOC_SOURCES = Object.freeze(DOC_SOURCES.filter((source) => !source.locale));
 
 /** Each translation language's name in its own words, as the language picker shows it. */
-const DOC_LANGUAGE_NAMES = Object.freeze({ en: "English", "pt-BR": "Português (Brasil)", id: "Bahasa Indonesia" });
+const DOC_LANGUAGE_NAMES = Object.freeze({
+  en: "English",
+  "pt-BR": "Português (Brasil)",
+  es: "Español",
+  id: "Bahasa Indonesia",
+});
 
 /**
  * Every page that is the same guide as `slug` (itself, its English original, and its

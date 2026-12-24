@@ -879,6 +879,9 @@ Fixture description.
     const toPortuguese = english.getByRole("link", { name: "Português (Brasil)" });
     expect(toPortuguese.getAttribute("href")).toBe("/docs/pt-br/extract-chd");
     expect(toPortuguese.getAttribute("hreflang")).toBe("pt-BR");
+    const toSpanish = english.getByRole("link", { name: "Español" });
+    expect(toSpanish.getAttribute("href")).toBe("/docs/es/extract-chd");
+    expect(toSpanish.getAttribute("hreflang")).toBe("es");
     const toIndonesian = english.getByRole("link", { name: "Bahasa Indonesia" });
     expect(toIndonesian.getAttribute("href")).toBe("/docs/id/extract-chd");
     expect(toIndonesian.getAttribute("hreflang")).toBe("id");

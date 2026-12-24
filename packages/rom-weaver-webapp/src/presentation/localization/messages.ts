@@ -2060,6 +2060,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "Compare original and modified ROMs, or combine ordered patches and cheats into one patch for your original ROM.",
   }),
   "ui.hero.createGuide": msg({ id: "ui.hero.createGuide", message: "Read the Create guide" }),
+  "ui.hero.compressBinCueGuide": msg({ id: "ui.hero.compressBinCueGuide", message: "BIN/CUE to CHD guide" }),
   "ui.hero.compressChdGuide": msg({ id: "ui.hero.compressChdGuide", message: "ISO to CHD guide" }),
   "ui.hero.compressGuide": msg({ id: "ui.hero.compressGuide", message: "Read the Compress guide" }),
   "ui.hero.convertGuide": msg({ id: "ui.hero.convertGuide", message: "Read the Convert guide" }),
