@@ -441,9 +441,19 @@ const PS2_CONTROLS = `
 /**
  * The PS2 core reads the disc from the app's Blob in pieces, so EmulatorJS gets a small placeholder instead of the
  * whole game. A DVD held in memory would crash the tab.
+ *
+ * The core's "[tabstationtoo-perf]" speed lines are repeated on the parent page's console, which the app log records.
  */
 const createPs2DiscScript = (waitForCard: boolean) => `
       (() => {
+        const log = console.log;
+        console.log = function (...args) {
+          log.apply(console, args);
+          if (typeof args[0] !== "string" || !args[0].startsWith("[tabstationtoo-perf]")) return;
+          try {
+            window.parent.console.info(args[0]);
+          } catch {}
+        };
         const disc = ${FIND_GAME_BLOB};
         window.EJS_tabStationToo = { waitForCard: ${waitForCard} };
         if (!disc) return;
