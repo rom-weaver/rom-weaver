@@ -41,23 +41,21 @@ export const isFileCurrent = (targetPath, expectedHash) => {
 
 export const sourceUrlOf = (lock, relativePath) => lock.sources?.[relativePath] ?? `${lock.baseUrl}${relativePath}`;
 
-/** Deletes the files under `directory` whose `/`-separated path is not in `lockedPaths`, and the folders this empties. Returns the deleted paths. */
-const removeUnlistedFiles = (directory, lockedPaths, removed = [], relativeDirectory = "") => {
-  if (!existsSync(directory)) return removed;
+const removeUnlistedFiles = (directory, lockedPaths, relativeDirectory = "") => {
+  if (!existsSync(directory)) return;
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const entryPath = join(directory, entry.name);
     const relativePath = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
-      removeUnlistedFiles(entryPath, lockedPaths, removed, relativePath);
+      removeUnlistedFiles(entryPath, lockedPaths, relativePath);
       if (!readdirSync(entryPath).length) rmSync(entryPath, { recursive: true });
       continue;
     }
     if (!lockedPaths.has(relativePath)) {
       unlinkSync(entryPath);
-      removed.push(relativePath);
+      log("trace", `removed unlisted asset ${relativePath}`);
     }
   }
-  return removed;
 };
 
 // Retry transport errors and temporary HTTP failures with backoff.
@@ -83,7 +81,6 @@ const fetchOnce = async (url, expectedHash) => {
   if (actualHash !== expectedHash) throw new Error(`${url} hash mismatch: expected ${expectedHash}, got ${actualHash}`);
   return { body };
 };
-/** Resolves to the body of `url` when its SHA-256 is `expectedHash`, and throws on a mismatch. */
 export const fetchVerified = async (url, expectedHash) => {
   for (let attempt = 1; ; attempt += 1) {
     const result = await fetchOnce(url, expectedHash);
@@ -98,8 +95,7 @@ export const fetchVerified = async (url, expectedHash) => {
 const main = async (argv = process.argv.slice(2)) => {
   const force = argv.includes("--force");
   const lock = readLock();
-  for (const removed of removeUnlistedFiles(dataDir, new Set(Object.keys(lock.files))))
-    log("trace", `removed unlisted asset ${removed}`);
+  removeUnlistedFiles(dataDir, new Set(Object.keys(lock.files)));
   const stale = Object.entries(lock.files).filter(
     ([relativePath, hash]) => force || !isFileCurrent(join(dataDir, relativePath), hash),
   );
@@ -124,4 +120,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
     process.exitCode = 1;
   });
 
-export { main, removeUnlistedFiles };
+export { main };

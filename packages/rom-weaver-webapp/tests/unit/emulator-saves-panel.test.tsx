@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { EmulatorSavesPanel } from "../../src/webapp/components/emulator-saves-panel.tsx";
@@ -332,6 +332,10 @@ describe("EmulatorSavesPanel import", () => {
   });
 
   it("imports a .ps2 file as the shared PS2 memory card without a ROM SHA-1, and lists that card without one", async () => {
+    document.documentElement.dataset.alphaToolsEnabled = "true";
+    onTestFinished(() => {
+      delete document.documentElement.dataset.alphaToolsEnabled;
+    });
     const ps2Card = { ...SAVE, gameId: "ps2-memory-card", label: "PlayStation 2 memory card", state: undefined };
     mocks.listEmulatorSaves.mockResolvedValue([ps2Card]);
     mocks.readEmulatorSave.mockResolvedValue(ps2Card);
@@ -350,6 +354,17 @@ describe("EmulatorSavesPanel import", () => {
     submitImportForm();
     await waitFor(() => expect(mocks.importPs2MemoryCard).toHaveBeenCalledWith(file));
     expect(mocks.importEmulatorSavePart).not.toHaveBeenCalled();
+  });
+
+  it("offers no PS2 memory card import while alpha tools are off", async () => {
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    selectFile(new File(["card"], "Memory Card 1.ps2"));
+
+    const kinds = (await screen.findByLabelText("File type")) as HTMLSelectElement;
+    expect(kinds.value).toBe("sram");
+    expect([...kinds.options].map((option) => option.value)).not.toContain("ps2Card");
   });
 
   it("defaults an unrecognized extension to SRAM", async () => {

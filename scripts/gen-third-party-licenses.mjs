@@ -74,14 +74,10 @@ including a Dolphin (GPL-2.0-or-later) core for GameCube.
 Read its [license](/emulatorjs/LICENSE) and [core notice](/emulatorjs/NOTICE),
 which links the Dolphin source.
 
-PlayStation 2 discs play in a self-hosted build of TabStationToo, which is PCSX2
-compiled to WebAssembly. Read its [license](/tabstationtoo/licenses/TabStationToo-COPYING.GPLv3.txt).
-It starts the OpenPS2BIOS replacement BIOS ([license](/tabstationtoo/licenses/OpenPS2BIOS-LICENSE.txt)),
-which includes PS2SDK's memory card modules ([license](/tabstationtoo/licenses/PS2SDK-LICENSE.txt)).
-The player page bundles [matter.js](/tabstationtoo/vendor/matter-js-LICENSE.txt),
-[coi-serviceworker](/tabstationtoo/coi-serviceworker-LICENSE.txt),
-the [Phosphor icons](/tabstationtoo/icons/Phosphor-LICENSE.txt), and the
-[Archivo](/tabstationtoo/fonts/Archivo-OFL.txt) and [Chivo Mono](/tabstationtoo/fonts/ChivoMono-OFL.txt) fonts.
+The PlayStation 2 core is TabStationToo, which is PCSX2 compiled to WebAssembly
+([license](/emulatorjs/data/licenses/TabStationToo-COPYING.GPLv3.txt)). It starts the
+OpenPS2BIOS replacement BIOS ([license](/emulatorjs/data/licenses/OpenPS2BIOS-LICENSE.txt)),
+which includes PS2SDK's memory card modules ([license](/emulatorjs/data/licenses/PS2SDK-LICENSE.txt)).
 
 The build generates the inventories from the resolved dependency graphs and the recorded vendored sources. Report missing or incorrect entries through the link below.
 

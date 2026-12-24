@@ -9,9 +9,7 @@ import {
   importEmulatorSavePart,
   importPs2MemoryCard,
   registerEmulatorSaveBridge,
-  registerPs2MemoryCardBridge,
   listEmulatorSaves,
-  loadDroppedPs2MemoryCard,
   loadDroppedSram,
   readPs2MemoryCard,
   parseSerializedEmulatorSave,
@@ -836,22 +834,31 @@ describe("PS2 memory card", () => {
       removeEventListener: (_type: string, listener: (event: MessageEvent<unknown>) => void) =>
         listeners.delete(listener),
     };
-    const source = {};
-    const frame = { ownerDocument: { defaultView: host }, contentWindow: source } as unknown as HTMLIFrameElement;
-    const post = (bytes: unknown, overrides: Record<string, unknown> = {}) => {
-      const event = { data: { bytes, name: "rom-weaver", slot: 0, type: "tabstationtoo:card-saved" }, origin, source };
-      for (const listener of listeners) listener({ ...event, ...overrides } as unknown as MessageEvent<unknown>);
+    const postMessage = vi.fn();
+    const source = { postMessage };
+    const frame = {
+      contentWindow: source,
+      hasAttribute: () => false,
+      isConnected: true,
+      ownerDocument: { defaultView: host },
+    } as unknown as HTMLIFrameElement;
+    const send = (message: Record<string, unknown>, overrides: Record<string, unknown> = {}) => {
+      const data = { gameId: "ps2-memory-card", gameLabel: "Game.iso", source: "rom-weaver-emulator", ...message };
+      for (const listener of listeners)
+        listener({ data, origin, source, ...overrides } as unknown as MessageEvent<unknown>);
     };
-    return { frame, post };
+    const post = (bytes: unknown, overrides: Record<string, unknown> = {}) =>
+      send({ data: bytes, kind: "save-sram" }, overrides);
+    return { frame, post, postMessage, send };
   };
   const firstByte = async () => (await readPs2MemoryCard())[0];
   // The fake IndexedDB settles only in microtasks, so one macrotask turn lets every write a post queued finish.
   const drainMicrotasks = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   it("boots with an erased card, then with each card the player posts, in order, from its own frame only", async () => {
-    const { frame, post } = setup();
+    const { frame, post, send } = setup();
     expect(await readPs2MemoryCard()).toEqual(card(0xff));
-    registerPs2MemoryCardBridge(frame);
+    registerEmulatorSaveBridge(frame, "ps2-memory-card");
 
     post(card(1));
     post(card(2));
@@ -859,7 +866,7 @@ describe("PS2 memory card", () => {
     post(card(3), { source: {} });
     post(card(4), { origin: "https://other.test" });
     post(new Uint8Array(CARD_BYTES - 1).fill(5));
-    post(card(6), { data: { bytes: card(6), type: "something-else" } });
+    send({ data: card(6), kind: "something-else" });
     await drainMicrotasks();
     expect(await firstByte()).toBe(2);
     expect((await listEmulatorSaves()).map(({ gameId, label }) => ({ gameId, label }))).toEqual([
@@ -867,11 +874,20 @@ describe("PS2 memory card", () => {
     ]);
   });
 
+  it("answers the player's request with the card", async () => {
+    const { frame, postMessage, send } = setup();
+    registerEmulatorSaveBridge(frame, "ps2-memory-card");
+    send({ kind: "request-load-sram" });
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+    expect(postMessage.mock.calls[0]?.[0]).toMatchObject({ gameId: "ps2-memory-card", kind: "load-sram" });
+    expect(postMessage.mock.calls[0]?.[0].data).toEqual(card(0xff));
+  });
+
   it("plays a dropped card as a preview while one is stored, and stores none of the preview's saves", async () => {
     const { frame, post } = setup();
-    registerPs2MemoryCardBridge(frame);
-    expect(await loadDroppedPs2MemoryCard(card(1))).toBe("stored");
-    expect(await loadDroppedPs2MemoryCard(card(2))).toBe("preview");
+    registerEmulatorSaveBridge(frame, "ps2-memory-card");
+    expect(await loadDroppedSram("ps2-memory-card", card(1), "Game.iso")).toBe("stored");
+    expect(await loadDroppedSram("ps2-memory-card", card(2), "Game.iso")).toBe("preview");
     try {
       expect(await firstByte()).toBe(2);
       post(card(3));
@@ -880,7 +896,7 @@ describe("PS2 memory card", () => {
       clearEmulatorSavePreview("ps2-memory-card");
     }
     expect(await firstByte()).toBe(1);
-    await expect(loadDroppedPs2MemoryCard(new Uint8Array(8))).rejects.toThrow(
+    await expect(loadDroppedSram("ps2-memory-card", new Uint8Array(8), "Game.iso")).rejects.toThrow(
       "A PS2 memory card has 8650752 bytes; this file has 8.",
     );
   });
@@ -888,7 +904,7 @@ describe("PS2 memory card", () => {
   it("neither reads nor stores the card while save storage is off", async () => {
     expect(await importPs2MemoryCard(new Blob([card(1)]))).toMatchObject({ gameId: "ps2-memory-card" });
     const { frame, post } = setup();
-    registerPs2MemoryCardBridge(frame);
+    registerEmulatorSaveBridge(frame, "ps2-memory-card");
     configureEmulatorSaveStorage(false);
     try {
       expect(await firstByte()).toBe(0xff);
@@ -908,7 +924,7 @@ describe("PS2 memory card", () => {
       sram: card(1).slice(1),
     });
     const { frame, post } = setup();
-    registerPs2MemoryCardBridge(frame);
+    registerEmulatorSaveBridge(frame, "ps2-memory-card");
     try {
       expect(await firstByte()).toBe(0xff);
       post(card(2));
