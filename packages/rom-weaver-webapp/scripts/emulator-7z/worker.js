@@ -249,7 +249,7 @@ const readFileNames = (reader, byteLength) => {
 /** List the names of files with data and of empty files; directories are in neither list. */
 const readFiles = (reader) => {
   const count = reader.count();
-  let names = [];
+  let names = [""];
   let hasNoData = Array(count).fill(false);
   let isEmptyFile = [];
   for (let id = reader.number(); id !== ID.end; id = reader.number()) {
@@ -259,7 +259,8 @@ const readFiles = (reader) => {
     else if (id === ID.emptyStream) hasNoData = property.bits(count);
     else if (id === ID.emptyFile) isEmptyFile = property.bits(hasNoData.filter(Boolean).length);
   }
-  if (names.length < count) fail("missing names");
+  // Every name ends with a separator, so a complete list splits into one extra empty string.
+  if (names.length <= count) fail("missing names");
   const listed = names.slice(0, count);
   const withoutData = listed.filter((_, index) => hasNoData[index]);
   return {

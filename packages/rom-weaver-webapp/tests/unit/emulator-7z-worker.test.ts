@@ -106,16 +106,30 @@ describe("emulator 7z worker", () => {
   });
 
   it.each([
-    ["an encoded header inside an encoded header", buildArchive([...NESTED_HEADER], [...NESTED_HEADER])],
-    ["a file count larger than the header", buildArchive([1, 5, 0xf0, 0xff, 0xff, 0xff, 0xff])],
-    ["a pack count larger than the header", buildArchive([1, 4, 6, 0, 0xf0, 0xff, 0xff, 0xff, 0xff, 10, 1])],
+    [
+      "an encoded header inside an encoded header",
+      "expected property 1",
+      buildArchive([...NESTED_HEADER], [...NESTED_HEADER]),
+    ],
+    ["a file count larger than the header", "bad count", buildArchive([1, 5, 0xf0, 0xff, 0xff, 0xff, 0xff])],
+    [
+      "a pack count larger than the header",
+      "bad count",
+      buildArchive([1, 4, 6, 0, 0xf0, 0xff, 0xff, 0xff, 0xff, 10, 1]),
+    ],
     [
       "a stored size that differs from its packed size",
+      "bad stored size",
       buildArchive([1, ...storedStreams(8), 0, 5, 1, ...oneName, 0, 0], [1, 2, 3, 4]),
     ],
-    ["more files than data streams", buildArchive([1, ...storedStreams(4), 0, 5, 2, ...twoNames, 0, 0], [1, 2, 3, 4])],
+    [
+      "more files than data streams",
+      "bad file count",
+      buildArchive([1, ...storedStreams(4), 0, 5, 2, ...twoNames, 0, 0], [1, 2, 3, 4]),
+    ],
     [
       "a wrong folder checksum over two files",
+      "checksum mismatch",
       buildArchive(
         [1, ...storedStreams(4, [10, 1, 9, 9, 9, 9]), 8, 13, 2, 9, 2, 0, 0, 5, 2, ...twoNames, 0, 0],
         [1, 2, 3, 4],
@@ -123,6 +137,7 @@ describe("emulator 7z worker", () => {
     ],
     [
       "an unpacked size over 4 GiB",
+      "too large",
       buildArchive(
         [
           1,
@@ -160,11 +175,13 @@ describe("emulator 7z worker", () => {
         [1, 2, 3, 4],
       ),
     ],
-  ])("rejects %s", (_name, archive) => {
-    const messages = runWorker(archive);
-    expect(messages).toEqual([{ error: expect.stringMatching(/^7z: /), t: 0 }]);
-    // A header read past its end would hide the case under test.
-    expect(messages[0]?.error).not.toContain("truncated");
+    [
+      "a name list shorter than the file count",
+      "missing names",
+      buildArchive([1, ...storedStreams(4), 8, 13, 2, 9, 2, 0, 0, 5, 2, ...oneName, 0, 0], [1, 2, 3, 4]),
+    ],
+  ])("rejects %s", (_name, reason, archive) => {
+    expect(runWorker(archive)).toEqual([{ error: `7z: ${reason}`, t: 0 }]);
   });
 
   it("never delivers files from a damaged or truncated archive", () => {
