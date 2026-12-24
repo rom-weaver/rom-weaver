@@ -1,4 +1,4 @@
-# Ubah CHD ke ISO, BIN/CUE, atau GDI secara online
+# Ubah CHD ke ISO, BIN/CUE, atau GDI online
 
 Ekstrak CHD di browser tanpa mengunggah berkas. DVD menghasilkan ISO, CD menghasilkan BIN/CUE, dan GD-ROM Dreamcast menghasilkan GDI beserta berkas trek.
 

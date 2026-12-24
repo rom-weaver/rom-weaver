@@ -259,6 +259,10 @@ const parseEntryGroups = (body) => {
 const readReleaseDate = (version, sourcePath = changelogPath) =>
   readChangelogSections(sourcePath).find((section) => section.version === version)?.date;
 
+// The newest dated release in the changelog, as `YYYY-MM-DD`; undefined when none has a date.
+const readLatestReleaseDate = (sourcePath = changelogPath) =>
+  readChangelogSections(sourcePath).find((section) => section.date)?.date;
+
 // The requested version's section plus the ones below it, so a client several
 // releases behind can render everything it missed.
 const readReleaseNotes = (version, sourcePath = changelogPath) => {
@@ -356,4 +360,12 @@ const resolveAppBuildInfo = (env) => {
   };
 };
 
-export { getChangelog, getVersionBranch, readReleaseDate, readReleaseNotes, resolveAppBuildInfo, resolveGitBranch };
+export {
+  getChangelog,
+  getVersionBranch,
+  readLatestReleaseDate,
+  readReleaseDate,
+  readReleaseNotes,
+  resolveAppBuildInfo,
+  resolveGitBranch,
+};

@@ -25,6 +25,8 @@ The npm packages include npm provenance, Cargo authenticates with crates.io's Gi
 - [Normal release flow](#normal-release-flow)
   - [How a prerelease differs](#how-a-prerelease-differs)
 - [Retry a failed publication](#retry-a-failed-publication)
+  - [Recover a draft that a retry skips](#recover-a-draft-that-a-retry-skips)
+  - [Republish crates or images](#republish-crates-or-images)
 - [Run the containers locally](#run-the-containers-locally)
 
 <!-- END doctoc -->
@@ -33,7 +35,7 @@ The npm packages include npm provenance, Cargo authenticates with crates.io's Gi
 
 1. In GitHub Actions settings, allow workflows to read and write the repository and to create pull requests.
 2. Add a fine-grained `RELEASE_PLEASE_TOKEN` Actions secret owned by the `rom-weaver` organization, limited to `rom-weaver/rom-weaver`, with Contents, Issues, and Pull requests read/write access. Release Please needs a non-`GITHUB_TOKEN` credential so its release pull requests trigger the required CI checks.
-3. Require `CI gate`, `PR Title Lint`, and `CLA Signed` in the `main` branch protection rules. Use squash merges so the validated pull request title is the commit subject that lands on `main`.
+3. Require `CI gate`, `PR Title Lint`, `CLA Signed`, and `Release Notes Current` in the `main` branch protection rules. Use squash merges so the validated pull request title is the commit subject that lands on `main`.
 4. Enable **Immutable releases** in Settings → General. The fan-out is built for it: releases are created as drafts and published only after every asset is attached. Read the warning under [normal release flow](#normal-release-flow) before touching a draft by hand.
 5. Create a fine-grained token owned by the `rom-weaver` organization, limited to `rom-weaver/homebrew-tap` and `rom-weaver/scoop-bucket`, with Contents read/write access. Store it as the `PACKAGE_MANAGER_TOKEN` Actions secret. Stable releases update `Formula/rom-weaver.rb` and `bucket/rom-weaver.json`; prereleases leave both repositories unchanged.
 
@@ -119,7 +121,7 @@ Required repository secrets: `CLOUDFLARE_API_TOKEN` (needs **Account - Cloudflar
 
 The optional `CLOUDFLARE_ZONE_ID` secret enables zone Cache Rules for immutable `/assets/*` and the exact published homepage, tool, and documentation routes. When it is set, the API token also needs **Zone - Cache Rules - Edit** and **Zone - Cache Purge - Purge** ([Cloudflare API permission](https://developers.cloudflare.com/api/resources/cache/methods/purge/)). The nightly deployment provisions all four rules for all three custom domains. Deploy nightly before manually deploying another channel for the first time.
 
-Negotiated pages respect the Function's origin edge TTL (`s-maxage=3600`) and browser TTL (`max-age=0`) and vary on the raw `Accept` header. The page rule explicitly respects the origin browser TTL so the zone's default cannot extend it; browsers revalidate stable URLs because deployment purges cannot clear browser caches. After each successful custom-domain deployment, CI purges only the published HTML and Markdown URLs; Cloudflare URL purges clear all Vary variants. Trailing-slash URLs of those routes are purged too. A third rule caches the offline copy's directory fetches for one hour. A fourth caches the Model Context Protocol (MCP) discovery documents for their one-hour `max-age`. Deploys do not purge them. Builds from before the revision query still fetch the plain URLs. Immutable assets are never purged. A purge failure fails the deployment step; the one-hour edge TTL bounds stale negotiated pages if invalidation fails. Without the zone secret, CI skips rule provisioning and purge, and origin cache headers remain authoritative. Pages preview domains have no zone rules.
+Pages are static files that send `no-cache`, so browsers and the edge revalidate them. The page rule explicitly respects the origin browser TTL so the zone's default cannot extend it. Two hand-made zone URL Rewrite Rules serve Markdown at page URLs; create them before the first deployment ([rules](../docs/development/ci.md#markdown-for-page-urls)). After each successful custom-domain deployment, CI purges only the published HTML and Markdown URLs; Cloudflare URL purges clear all Vary variants. Trailing-slash URLs of those routes are purged too. A third rule caches the offline copy's directory fetches for one hour. A fourth caches the Model Context Protocol (MCP) discovery documents for their one-hour `max-age`. Deploys do not purge them. Builds from before the revision query still fetch the plain URLs. Immutable assets are never purged. A purge failure fails the deployment step. Without the zone secret, CI skips rule provisioning and purge, and origin cache headers remain authoritative. Pages preview domains have no zone rules.
 
 The workflow creates its own Pages project on first run for a channel, so there is no manual bootstrap and no local `wrangler login` - which matters because `wrangler login` needs a localhost OAuth callback and cannot complete on a headless machine. An API token is the only credential this setup requires.
 
@@ -137,7 +139,7 @@ Land changes on `main` through squash-merged pull requests. Use a Conventional C
 
 Use `feat(scope): ...` for a minor release, `fix(scope): ...` for a patch, and `feat(scope)!: ...` (or a `BREAKING CHANGE:` footer) for a breaking release. Before 1.0, breaking changes bump the minor version. The [commit type table](../docs/development/commits.md#types) lists the other release effects.
 
-Merging to `main` runs CI but does not open a release pull request. When you want to release, go to **Actions → Release → Run workflow** (branch `main`). The workflow waits for a completed successful `CI` push run for that exact main commit before it creates or refreshes the release pull request. If that run fails or is cancelled, no release pull request is opened. The workflow then syncs the generated version metadata and captures the release screenshots. Re-dispatch whenever you want an open release pull request brought up to date.
+Merging to `main` runs CI but does not open a release pull request. When you want to release, go to **Actions → Release → Run workflow** (branch `main`). The workflow waits for a completed successful `CI` push or manual run for that exact main commit before it creates or refreshes the release pull request. If that run fails or is cancelled, no release pull request is opened. The workflow then syncs the generated version metadata and captures the release screenshots. When a change lands on `main` after the release pull request opens, the required `Release Notes Current` status fails. After a Dependabot auto-merge this takes a minute or two. Such a merge also starts no CI run, so the Release workflow starts one. Re-dispatch the workflow to refresh the notes; **Update branch** does not. Never rebase the release branch, by hand or with **Update with rebase**: the status then passes without new notes.
 
 The screenshot step reuses the `wasm-prod` artifact from that commit's CI run; if changed-path classification did not produce one, it rebuilds WASM from source and the run takes ~6.5 min longer.
 
@@ -176,14 +178,31 @@ Because the release is still a draft, `publish-release` will not have run, so no
 gh workflow run release-retry.yml -f run_id="$FAILED_RUN_ID"
 ```
 
+If a retry still fails, inspect the failed job before changing release state. An already merged pull request cannot be merged again. Preserve the draft and original run while diagnosing the failure.
+
+### Recover a draft that a retry skips
+
+If the `release` job fails after it creates the draft, its rerun fails at **Require a release for the merged pull request**. Release Please has already labeled the pull request as released, so it does not return the draft again.
+
+A manual Release run that was still waiting when the pull request merged can also create the draft. Check the other recent Release runs first. If one of them created it, let that run finish or retry its failed jobs, and leave this run failed.
+
+Otherwise, check that the release is still a draft. Never do this for a published release. Then delete the draft, restore the label, and run **Retry release** again:
+
+```bash
+gh run list --workflow release.yml --limit 5
+gh release view "v$VERSION" --json isDraft
+gh release delete "v$VERSION"
+gh pr edit "$RELEASE_PR" --remove-label 'autorelease: tagged' --add-label 'autorelease: pending'
+```
+
+### Republish crates or images
+
 Manual `workflow_dispatch` remains available for Cargo and Docker, taking the version without a `v` prefix, such as `0.6.1`:
 
 - Publish Cargo crates;
 - Publish Docker images.
 
 These dispatches check out `v<version>`, so they only work **after** the release has been published and the tag exists. While the release is still a draft, rerun the jobs from the original Release run instead. Registry checks make Cargo retries safe when a previous attempt published only some packages.
-
-If a retry still fails, inspect the failed job before changing release state. An already merged pull request cannot be merged again. Preserve the draft and original run while diagnosing the failure.
 
 Re-run failed npm jobs from the original Release run. npm validates the calling workflow's filename, so the reusable publisher must run under the registered `release.yml` trusted publisher rather than through a direct dispatch.
 

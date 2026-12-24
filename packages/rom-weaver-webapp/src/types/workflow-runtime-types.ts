@@ -346,6 +346,8 @@ type CompressionProbeResult = {
   recommendedFormat?: string;
   /** Create mode (`cd`/`dvd`/`hd`/`raw`) native `chd` auto-inference picks for a loose `.bin`/`.iso`. */
   chdCreateMode?: string;
+  /** Six-character disc ID read from a GameCube or Wii disc header. */
+  gameId?: string;
   /** Digests read from a CHD header, without decompressing the payload. */
   chd?: { rawSha1?: string; sha1?: string };
   /** PS1 disc layout and raw stored blocks counted from validated PBP indexes. */

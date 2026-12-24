@@ -1,4 +1,4 @@
-# How to patch a ROM: BPS, IPS, UPS, or xdelta patches
+# How to patch a ROM: BPS, IPS, UPS, or xdelta
 
 Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). Try sample files first if you have none. Nothing gets uploaded.
 

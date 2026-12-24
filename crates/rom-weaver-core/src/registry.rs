@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::{
     ArchiveEntryKindFilter, FormatOperationKind, OperationContext, OperationFamily,
     OperationStatus, PatchEndpointSelection, Result, RomWeaverError, SelectionMatcher,
-    ThreadCapability, ThreadExecution, UnsupportedOp,
+    ThreadCapability, ThreadExecution, UnsupportedOp, check_output_available,
 };
 use tracing::trace;
 
@@ -561,6 +561,45 @@ pub trait ContainerHandlerOperations: Send + Sync {
         request: &ContainerExtractRequest,
         context: &OperationContext,
     ) -> Result<OperationReport>;
+    /// Reject an extract request that `extract` would reject for its selections, kind filter,
+    /// or an existing output, without writing or decoding anything. `extract --dry-run` runs
+    /// this so a dry run fails where the real run would. The default covers formats that write
+    /// the entries [`Self::list_entries`] names straight into the output directory.
+    fn validate_extract(
+        &self,
+        request: &ContainerExtractRequest,
+        context: &OperationContext,
+    ) -> Result<()> {
+        let entries = self.list_entries(
+            &ContainerProbeRequest {
+                source: request.source.clone(),
+                split_bin: request.split_bin,
+                parent: request.parent.clone(),
+            },
+            context,
+        )?;
+        let mut selections = SelectionMatcher::new(&request.selections);
+        let selected = entries
+            .iter()
+            .filter(|name| selections.matches(name))
+            .collect::<Vec<_>>();
+        selections.ensure_all_matched()?;
+        let outputs = selected
+            .into_iter()
+            .filter(|name| request.kind_filter.matches_payload_or_container_name(name))
+            .map(|name| request.out_dir.join(name))
+            .collect::<Vec<_>>();
+        if outputs.is_empty() {
+            return Err(RomWeaverError::no_matching_extract_entries(
+                &request.source,
+                &request.kind_filter.flag_label(),
+                "",
+            ));
+        }
+        outputs
+            .iter()
+            .try_for_each(|output| check_output_available(output, request.overwrite))
+    }
     fn create(
         &self,
         request: &ContainerCreateRequest,
@@ -949,6 +988,24 @@ impl ContainerHandlerOperations for TracingContainerHandler {
         );
         let result = self.inner.extract(request, context);
         trace_operation_result("extract", descriptor, &result);
+        result
+    }
+
+    fn validate_extract(
+        &self,
+        request: &ContainerExtractRequest,
+        context: &OperationContext,
+    ) -> Result<()> {
+        let result = self.inner.validate_extract(request, context);
+        trace!(
+            format = self.registration.descriptor.name,
+            source = %request.source.display(),
+            out_dir = %request.out_dir.display(),
+            selections = request.selections.len(),
+            overwrite = request.overwrite,
+            ok = result.is_ok(),
+            "container extract validation"
+        );
         result
     }
 

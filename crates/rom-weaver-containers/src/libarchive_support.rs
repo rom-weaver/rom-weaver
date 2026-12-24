@@ -30,9 +30,9 @@ use rom_weaver_core::{
     ContainerExtractRequest, ContainerListEntry, KindFilterNameMatch, OperationContext,
     OperationFamily, OperationReport, ProbeConfidence, Result, RomWeaverError, SelectionMatcher,
     SharedThreadPool, ThreadCapability, ThreadExecution, bounded_items_for_threads,
-    create_extract_output_file, decode_memory_budget_bytes, emit_container_running_progress,
-    maybe_emit_container_byte_progress, normalize_archive_name, select_kind_filter_matches,
-    should_ignore_common_container_file,
+    check_output_available, create_extract_output_file, decode_memory_budget_bytes,
+    emit_container_running_progress, maybe_emit_container_byte_progress, normalize_archive_name,
+    select_kind_filter_matches, should_ignore_common_container_file,
 };
 use tracing::{debug, trace};
 
@@ -1992,13 +1992,12 @@ fn libarchive_extract_report(
     attach_emitted_file_paths(report, &produced_outputs)
 }
 
-pub(crate) fn extract_regular_archive_with_libarchive(
+/// The entries `request` selects, with their destinations.
+fn plan_libarchive_extract(
     request: &ContainerExtractRequest,
-    context: &OperationContext,
-    format_name: &'static str,
-) -> Result<OperationReport> {
-    fs::create_dir_all(&request.out_dir)?;
-    let destination_tasks = build_libarchive_extract_tasks(
+    format_name: &str,
+) -> Result<Vec<LibarchiveExtractTask>> {
+    build_libarchive_extract_tasks(
         &request.source,
         &request.out_dir,
         &request.selections,
@@ -2006,7 +2005,47 @@ pub(crate) fn extract_regular_archive_with_libarchive(
         request.ignore_common_files,
         request.containing_archive.is_some() || request.kind_filter.include_containers,
         format_name,
-    )?;
+    )
+}
+
+/// Refuse destinations behind an existing link or already occupied. `check_output` is
+/// [`ensure_extract_output_available`] for a run, which claims each name, or
+/// [`check_output_available`] for a dry run.
+fn check_libarchive_destinations(
+    request: &ContainerExtractRequest,
+    tasks: &[LibarchiveExtractTask],
+    check_output: fn(&Path, bool) -> Result<()>,
+) -> Result<()> {
+    for task in tasks {
+        ensure_extract_path_has_no_links(&request.out_dir, &task.output_path)?;
+        if !task.is_dir {
+            check_output(&task.output_path, request.overwrite)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_regular_archive_extract_with_libarchive(
+    request: &ContainerExtractRequest,
+    format_name: &'static str,
+) -> Result<()> {
+    let tasks = plan_libarchive_extract(request, format_name)?;
+    debug!(
+        format = format_name,
+        tasks = tasks.len(),
+        selections = request.selections.len(),
+        "libarchive archive extract validation"
+    );
+    check_libarchive_destinations(request, &tasks, check_output_available)
+}
+
+pub(crate) fn extract_regular_archive_with_libarchive(
+    request: &ContainerExtractRequest,
+    context: &OperationContext,
+    format_name: &'static str,
+) -> Result<OperationReport> {
+    fs::create_dir_all(&request.out_dir)?;
+    let destination_tasks = plan_libarchive_extract(request, format_name)?;
     let total_tasks = destination_tasks.len();
     let total_file_bytes =
         libarchive_extract_total_file_bytes(&destination_tasks).filter(|total| *total > 0);
@@ -2019,13 +2058,7 @@ pub(crate) fn extract_regular_archive_with_libarchive(
         "libarchive archive extract start"
     );
 
-    for task in &destination_tasks {
-        ensure_extract_path_has_no_links(&request.out_dir, &task.output_path)?;
-        if task.is_dir {
-            continue;
-        }
-        ensure_extract_output_available(&task.output_path, request.overwrite)?;
-    }
+    check_libarchive_destinations(request, &destination_tasks, ensure_extract_output_available)?;
     let mut transaction =
         LibarchiveExtractTransaction::new(&request.out_dir, request.overwrite, format_name)?;
     let tasks = transaction.stage_tasks(&destination_tasks)?;

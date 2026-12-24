@@ -18,6 +18,7 @@ use saturn_backup_ram::{FileLookup, SaturnBackupFile};
 #[path = "../../tests/unit/schema_controller_pak.rs"]
 mod controller_pak_tests;
 pub mod layout;
+pub mod linked_sectors;
 pub mod rules;
 #[cfg(test)]
 mod rules_tests;
@@ -116,13 +117,18 @@ impl SchemaSaveHandler {
             shared.insert(name, Arc::new(codec));
         }
         let mut game = GameSchema::build(definition)?;
-        for field in &mut game.fields {
+        for field in Arc::make_mut(&mut game.fields) {
             field.bind_codec(&shared)?;
         }
         game.validate_generation()?;
         Ok(Self {
             game: Arc::new(game),
         })
+    }
+
+    /// Replaces this handler's field list with the one `other` holds, without copying it.
+    fn share_fields_of(&mut self, other: &Self) {
+        Arc::make_mut(&mut self.game).fields = Arc::clone(&other.game.fields);
     }
 
     pub fn definitions(&self) -> Vec<SaveGameDefinition> {
@@ -437,7 +443,7 @@ struct GameSchema {
     platform: String,
     save_size: usize,
     padded_sizes: Vec<usize>,
-    fields: Vec<FieldSchema>,
+    fields: Arc<Vec<FieldSchema>>,
     signatures: Vec<SpanBytes>,
     checksums: Vec<Checksum>,
     mirrors: Vec<Mirror>,
@@ -601,7 +607,7 @@ impl GameSchema {
             platform: raw.platform,
             save_size: raw.save_size,
             padded_sizes: raw.padded_sizes,
-            fields,
+            fields: Arc::new(fields),
             signatures,
             checksums,
             mirrors,
@@ -909,7 +915,7 @@ impl GameSchema {
         };
         let section_valid = !matches!(state, SaveIntegrityState::Invalid);
         let mut fields = Vec::new();
-        for field in &self.fields {
+        for field in self.fields.iter() {
             if field.behavior.group.as_deref().is_some_and(|id| {
                 resolved.is_some_and(|layout| {
                     !layout

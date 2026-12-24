@@ -3,16 +3,22 @@ use super::*;
 impl CliApp {
     fn require_ppf_undo_outputs_available(outputs: &[PathBuf], force: bool) -> Result<()> {
         for output in outputs {
-            trace!(output = %output.display(), force, "checking PPF undo output availability");
-            // `ensure_output_available` follows links and passes a dangling one, which
-            // still occupies the name.
-            let dangling = !output.exists() && fs::symlink_metadata(output).is_ok();
-            if dangling && !force {
-                return Err(overwrite_refusal(output));
-            }
+            Self::check_ppf_undo_output(output, force)?;
             ensure_output_available(output, force)?;
         }
         Ok(())
+    }
+
+    /// Refuses an occupied output without claiming the name, for a dry run too.
+    pub(super) fn check_ppf_undo_output(output: &Path, force: bool) -> Result<()> {
+        trace!(output = %output.display(), force, "checking PPF undo output availability");
+        // `check_output_available` follows links and passes a dangling one, which
+        // still occupies the name.
+        let dangling = !output.exists() && fs::symlink_metadata(output).is_ok();
+        if dangling && !force {
+            return Err(overwrite_refusal(output));
+        }
+        check_output_available(output, force)
     }
 
     /// Publishes a finished output. Without `--force` the install never clobbers; a

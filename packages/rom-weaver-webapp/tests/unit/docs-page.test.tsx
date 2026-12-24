@@ -145,6 +145,11 @@ describe("DocsPage", () => {
     expect(screen.queryByRole("link", { name: "Guided Apply" })).toBeNull();
   });
 
+  it("shows one file picker on a conversion guide", () => {
+    const { container } = render(<DocsPage active slug="docs/extract-chd" />);
+    expect(container.querySelectorAll('.docs-article input[type="file"]')).toHaveLength(1);
+  });
+
   it("builds the section rail from the guide's own headings and drops the generated outline", () => {
     render(<DocsPage active slug="docs/apply-rom-patches" />);
 
@@ -879,6 +884,9 @@ Fixture description.
     const toPortuguese = english.getByRole("link", { name: "Português (Brasil)" });
     expect(toPortuguese.getAttribute("href")).toBe("/docs/pt-br/extract-chd");
     expect(toPortuguese.getAttribute("hreflang")).toBe("pt-BR");
+    const toSpanish = english.getByRole("link", { name: "Español" });
+    expect(toSpanish.getAttribute("href")).toBe("/docs/es/extract-chd");
+    expect(toSpanish.getAttribute("hreflang")).toBe("es");
     const toIndonesian = english.getByRole("link", { name: "Bahasa Indonesia" });
     expect(toIndonesian.getAttribute("href")).toBe("/docs/id/extract-chd");
     expect(toIndonesian.getAttribute("hreflang")).toBe("id");

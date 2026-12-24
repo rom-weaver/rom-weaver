@@ -1795,12 +1795,10 @@ jobs:
       # release pull request ships main's immutable, signed runtime for the same
       # inputs, or builds one. A fork with the release branch name always builds.
       reuse: ${{ needs.changes.outputs.full_native != 'true' || (needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main') }}
-      # macOS runners are the scarcest: a pull request that reuses the
-      # published runtime skips both darwin legs, which main runs on merge.
-      skip-macos-when-reused: ${{ github.event_name == 'pull_request' && needs.changes.outputs.full_native != 'true' }}
-      # A main push that reuses the runtime keeps darwin-arm64 but leaves the
-      # Rosetta leg, its slowest job, to the nightly.
-      skip-rosetta-when-reused: ${{ github.event_name == 'push' && needs.changes.outputs.full_native != 'true' }}
+      # macOS runners are the scarcest. A pull request or main push that reuses
+      # the published runtime skips both darwin legs. The nightly and the
+      # release pull request still run them.
+      skip-macos-when-reused: ${{ needs.changes.outputs.full_native != 'true' }}
       release-pr: ${{ needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main' }}
 
   # Signs the runtimes `emulator-runtime` built or reused on the release pull request, as
@@ -2642,12 +2640,11 @@ jobs:
           STATUS_CONTEXT: Webapp Deploy / ${{ matrix.target.channel }}
         run: node scripts/ci/deployment-status.mjs
 
-      # Every app wasm and negotiated page request invokes a Pages Function, so
-      # a zone Cache Rule makes the edge cache those responses and the
-      # function run roughly once per URL per PoP instead of per request.
-      # Assets are content-hashed and immutable; negotiated pages have a
-      # one-hour TTL and Vary Accept. respect_origin keeps the function's Cache-Control
-      # authoritative. The offline copy's directory fetches are the exception:
+      # Every app wasm request invokes a Pages Function, so a zone Cache Rule makes
+      # the edge cache those responses and the function run roughly once per URL
+      # per PoP instead of per request. Assets are content-hashed and immutable.
+      # Pages are static, send no-cache, and run no function. respect_origin keeps
+      # the origin's Cache-Control authoritative. The offline copy's directory fetches are the exception:
       # they cache for one hour. The Model Context Protocol (MCP) discovery
       # documents cache for their one-hour max-age. Zone rules only exist on
       # the custom domains - pages.dev

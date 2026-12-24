@@ -1,6 +1,8 @@
 # Webapp integration
 
-Preload rom-weaver with remote files or same-origin Origin Private File System (OPFS) inputs. Both use the normal classification, extraction, checksum, and weave pipeline. For agent connections, see [Use MCP](../how-to/use-mcp.md).
+Preload rom-weaver with remote files or same-origin Origin Private File System (OPFS) inputs. Both use the normal weave pipeline.
+
+That pipeline covers classification, extraction, checksums, and weaving. For agent connections, see [Use MCP](../how-to/use-mcp.md).
 
 <!-- START doctoc -->
 ## Table of contents

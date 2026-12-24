@@ -1,6 +1,8 @@
 # Verify a download
 
-Check the build provenance attached to a rom-weaver release archive, npm package, or container image. The install scripts run the first check automatically; use this page to verify a file by hand, to check the full signature, or to change how strict the install scripts are. Why the checks are shaped this way is covered in [Release provenance](../explanation/release-provenance.md).
+Check the build provenance attached to a rom-weaver release archive, npm package, or container image.
+
+The install scripts run the first check automatically; use this page to verify a file by hand, to check the full signature, or to change how strict the install scripts are. Why the checks are shaped this way is covered in [Release provenance](../explanation/release-provenance.md).
 
 <!-- START doctoc -->
 ## Table of contents

@@ -1,3 +1,5 @@
+import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
+
 const toScriptString = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
 
 type EmulatorDocumentOptions = {
@@ -8,6 +10,8 @@ type EmulatorDocumentOptions = {
   saveId?: string;
   /** Files loaded into the core's filesystem before the ROM opens. */
   msu1Files?: Readonly<Record<string, string>>;
+  /** Zip the dolphin core unpacks into its system folder; it fails to boot without it. */
+  systemZipUrl?: string;
   /**
    * Build a silent player for an unattended boot check. It starts at once,
    * never takes focus, and leaves out the save and audio bridges, so it
@@ -63,12 +67,16 @@ const DISC_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
  */
 const BIN_DISC_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
 
+/** Dolphin picks DOL and compressed-disc loading from the file name. Keep these extensions on that core. */
+const DOLPHIN_EXTENSIONS: ReadonlySet<string> = new Set(["ciso", "dol", "gcm", "gcz", "iso", "rvz", "wia"]);
+
 const discImageSuffix = (fileName: string | undefined, core: string | undefined): string => {
   const extension = (fileName || "")
     .trim()
     .match(/\.([a-z0-9]+)$/i)?.[1]
     ?.toLowerCase();
   if (!extension) return "";
+  if (core === "dolphin") return DOLPHIN_EXTENSIONS.has(extension) ? `.${extension}` : "";
   if (extension === "bin") return core && BIN_DISC_CORES.has(core) ? ".bin" : "";
   return DISC_IMAGE_EXTENSIONS.has(extension) ? `.${extension}` : "";
 };
@@ -88,6 +96,8 @@ const createEmulatorGameIdentity = ({ checksum, core, fileName }: EmulatorGameId
     gameName: `${normalizedChecksum}${discImageSuffix(fileName, core)}`,
   };
 };
+
+const DOLPHIN_SYSTEM_DIR = "/home/web_user/retroarch/system/";
 
 /**
  * Systems whose single-threaded core is vendored instead of the threaded one.
@@ -344,10 +354,11 @@ const READ_GAME_ON_DEMAND = `
       })();`;
 
 /**
- * These cores open the disc by path and read only the sectors they need.
+ * These cores open the disc by path and read only the sectors they need. Dolphin reads
+ * GameCube discs and RVZ/WIA/GCZ/CISO containers the same way; a 1.4 GB disc held whole crashes iOS.
  * PPSSPP, the PSP core, is left out because it reads the whole image anyway.
  */
-const ON_DEMAND_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
+const ON_DEMAND_CORES: ReadonlySet<string> = new Set(["dolphin", "psx", "segaSaturn"]);
 
 /** A `.zip` keeps the single buffer because the core unpacks it whole. */
 const gameFileScript = (gameName: string, core: string) =>
@@ -496,7 +507,6 @@ const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
       // from the page, or make a sound.
       EJS_disableLocalStorage = true;
-      EJS_disableDatabases = true;
       EJS_noAutoFocus = true;
       EJS_volume = 0;
       EJS_startOnLoaded = true;`;
@@ -526,9 +536,92 @@ const HEADLESS_AUDIO_CONTEXT_SCRIPT = `
         window.webkitAudioContext = RomWeaverBootCheckAudioContext;
       })();`;
 
+/**
+ * Copy the dolphin core's "[dolphin-perf]" speed lines into the page's console,
+ * which the app log records. The core prints them from its worker threads, and a
+ * worker's console never reaches the page. So each core worker starts through a
+ * small script that also posts those lines to a BroadcastChannel, and this frame
+ * repeats them on the parent page's console.
+ */
+const FORWARD_DOLPHIN_PERF_LINES = `
+      (() => {
+        const NativeWorker = window.Worker;
+        if (!NativeWorker || typeof BroadcastChannel !== "function") return;
+        const channelName = "rom-weaver-dolphin-perf-" + Math.random().toString(36).slice(2);
+        const workerHook = (name) => {
+          const channel = new BroadcastChannel(name);
+          const info = console.info;
+          console.info = function (...args) {
+            info.apply(console, args);
+            if (typeof args[0] === "string" && args[0].startsWith("[dolphin-perf]")) channel.postMessage(args[0]);
+          };
+        };
+        new BroadcastChannel(channelName).onmessage = (event) => {
+          try {
+            window.parent.console.info(event.data);
+          } catch {}
+        };
+        function RomWeaverWorker(url, options) {
+          const isCoreThread = options && typeof options.name === "string" && options.name.startsWith("em-pthread") && options.type !== "module";
+          if (!isCoreThread) return new NativeWorker(url, options);
+          const boot = "(" + workerHook + ")(" + JSON.stringify(channelName) + ");importScripts(" + JSON.stringify(String(url)) + ");";
+          return new NativeWorker(URL.createObjectURL(new Blob([boot], { type: "text/javascript" })), options);
+        }
+        RomWeaverWorker.prototype = NativeWorker.prototype;
+        Object.setPrototypeOf(RomWeaverWorker, NativeWorker);
+        window.Worker = RomWeaverWorker;
+      })();`;
+
+/**
+ * EmulatorJS 4.2.3 has no GameCube control scheme, so the dolphin core would get
+ * its generic touch gamepad and generic names in the controls menu. This sets a
+ * GameCube touch layout and gives the menu's rows the names of the buttons the
+ * core reads them as. The names are swapped in only while EmulatorJS builds that
+ * menu, as soon as its script has loaded and before the loader creates the player.
+ */
+const GAMECUBE_CONTROLS = `
+      (() => {
+        window.EJS_VirtualGamepadSettings = [
+          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
+          { type: "button", text: "B", id: "b", location: "right", left: -35, top: 95, bold: true, input_value: 0 },
+          { type: "button", text: "X", id: "x", location: "right", left: 78, top: 42, bold: true, input_value: 9 },
+          { type: "button", text: "Y", id: "y", location: "right", left: 8, top: 0, bold: true, input_value: 1 },
+          { type: "zone", id: "stick", location: "left", left: "65%", top: "-42%", joystickInput: true, inputValues: [16, 17, 18, 19] },
+          { type: "dpad", id: "dpad", location: "left", left: "50%", top: "50%", joystickInput: false, inputValues: [4, 5, 6, 7] },
+          { type: "zone", id: "cstick", location: "right", left: "-95%", top: "85%", joystickInput: true, inputValues: [20, 21, 22, 23] },
+          { type: "button", text: "Start", id: "start", location: "center", left: 30, top: -10, fontSize: 15, block: true, input_value: 3 },
+          { type: "button", text: "L", id: "l", location: "top", left: 10, top: -40, bold: true, block: true, input_value: 12 },
+          { type: "button", text: "R", id: "r", location: "top", right: 10, top: -40, bold: true, block: true, input_value: 13 },
+          { type: "button", text: "Z", id: "z", location: "top", right: 10, bold: true, block: true, input_value: 11 },
+          { type: "button", text: "Fast", id: "speed_fast", location: "center", left: -35, top: 50, fontSize: 15, block: true, input_value: 27 },
+          { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },
+        ];
+        const gameCubeNames = {
+          SELECT: "TRIFORCE COIN", L: "TRIFORCE TEST", R: "Z", L2: "L", R2: "R", L3: "L ANALOG", R3: "R ANALOG",
+          "L STICK UP": "STICK UP", "L STICK DOWN": "STICK DOWN", "L STICK LEFT": "STICK LEFT", "L STICK RIGHT": "STICK RIGHT",
+          "R STICK UP": "C-STICK UP", "R STICK DOWN": "C-STICK DOWN", "R STICK LEFT": "C-STICK LEFT", "R STICK RIGHT": "C-STICK RIGHT",
+        };
+        const nameControls = () => {
+          if (typeof EmulatorJS !== "function") return;
+          document.removeEventListener("load", nameControls, true);
+          const createControlSettingMenu = EmulatorJS.prototype.createControlSettingMenu;
+          EmulatorJS.prototype.createControlSettingMenu = function () {
+            const localization = this.localization;
+            this.localization = (text, log) => localization.call(this, gameCubeNames[text] ?? text, log);
+            try {
+              return createControlSettingMenu.call(this);
+            } finally {
+              delete this.localization;
+            }
+          };
+        };
+        document.addEventListener("load", nameControls, true);
+      })();`;
+
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${PREPARE_EMULATORJS}</script>
+    <script>${createFast7zScript()}</script>
     <script>${gameFileScript(gameName, core)}</script>${
       options.headless
         ? ""
@@ -536,6 +629,12 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${LABEL_MENU_BUTTONS}</script>`
     }
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${
+      core === "dolphin"
+        ? `
+    <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
+    <script>${GAMECUBE_CONTROLS}</script>`
+        : ""
+    }${
       options.headless
         ? ""
         : `
@@ -543,6 +642,61 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${CLEAR_HIDDEN_SETTINGS}</script>
     <script>${createEmulatorBridgeScript(gameName, options.gameLabel || gameName, options.saveId || gameName)}</script>`
     }`;
+
+/**
+ * Unpack 7z cores with the WebAssembly decoder; EmulatorJS's asm.js one is several times slower.
+ * The script MUST run before `loader.js`.
+ */
+const createFast7zScript = () => `
+      (() => {
+        const source = ${toScriptString(EMULATOR_7Z_WORKER_SOURCE)};
+        let Compression;
+        Object.defineProperty(window, 'EJS_COMPRESSION', {
+          configurable: true,
+          get: () => Compression,
+          set: (value) => {
+            Compression = value;
+            const stock = value?.prototype?.decompressFile;
+            if (typeof stock !== 'function') return;
+            value.prototype.decompressFile = function (type, data, onStatus, onFile) {
+              if (type !== '7z') return stock.call(this, type, data, onStatus, onFile);
+              return new Promise((resolve) => {
+                const url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
+                const files = {};
+                let worker;
+                const finish = (result) => {
+                  worker?.terminate();
+                  URL.revokeObjectURL(url);
+                  resolve(result);
+                };
+                const fallBack = (reason) => {
+                  console.warn('Fast 7z decoder failed, using the EmulatorJS extractor: ' + reason);
+                  finish(stock.call(this, type, data, onStatus, onFile));
+                };
+                try {
+                  worker = new Worker(url);
+                  worker.onerror = (event) => {
+                    event.preventDefault();
+                    fallBack(event.message);
+                  };
+                  worker.onmessage = ({ data: message }) => {
+                    if (message.t === 0) fallBack(message.error);
+                    else if (message.t === 1) finish(files);
+                    else if (message.t === 2) {
+                      if (typeof onFile === 'function') onFile(message.file, message.data);
+                      files[message.file] = typeof onFile === 'function' ? true : message.data;
+                    } else if (message.t === 4 && message.total)
+                      onStatus(' ' + Math.floor((message.current / message.total) * 100) + '%', true);
+                  };
+                  worker.postMessage(data);
+                } catch (error) {
+                  fallBack(error);
+                }
+              });
+            };
+          },
+        });
+      })();`;
 
 const createEmulatorDocument = (
   dataUrl: string,
@@ -565,11 +719,18 @@ const createEmulatorDocument = (
         return [path, new Blob([source])];
       }));\n`
       : "";
+  const systemFiles = options.systemZipUrl
+    ? `      EJS_externalFiles = { ${toScriptString(DOLPHIN_SYSTEM_DIR)}: ${toScriptString(options.systemZipUrl)} };\n`
+    : "";
+  // Dolphin reads the disc on demand, so EmulatorJS must not cache a whole copy in IndexedDB.
+  const cacheLimit = core === "dolphin" ? "      EJS_CacheLimit = 0;\n" : "";
+  // EmulatorJS hides its menu bar below the player. `overflow: clip` keeps that overflow from scrolling the
+  // player up, which pushed the top touch buttons off screen.
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block}</style>
+    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}</style>
   </head>
   <body>
     <div id="game"></div>
@@ -592,13 +753,15 @@ const createEmulatorDocument = (
       // Restart/Save State panel, so touch keeps the menu button as its only
       // route in.
       if (navigator.maxTouchPoints > 0) EJS_Buttons = { rightClick: false };${options.headless ? HEADLESS_CONFIG : playerConfigScript(gameName)}
+      // The service worker caches cores and BIOS files. This flag leaves save states on.
+      EJS_disableDatabases = true;
       EJS_gameID = ${options.gameId ?? hashString(gameName)};
       EJS_player = '#game';
       EJS_core = ${toScriptString(core)};
       EJS_gameName = ${toScriptString(gameName)};
       EJS_gameUrl = ${toScriptString(gameUrl)};
       EJS_pathtodata = ${toScriptString(dataUrl)};
-${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}    </script>${playerBridgeScripts(gameName, core, options)}
+${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}${cacheLimit}    </script>${playerBridgeScripts(gameName, core, options)}
     <script src="${dataUrl}loader.js"></script>
   </body>
 </html>`;

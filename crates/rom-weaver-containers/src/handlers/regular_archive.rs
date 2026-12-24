@@ -40,9 +40,9 @@ pub(crate) fn regular_archive_probe_report(
     ))
 }
 
-/// Expands to the `list_entries`, `list_entry_records`, `read_entry_prefixes` and `extract` methods
-/// of `ContainerHandlerOperations` for a handler with a `descriptor` field
-/// whose archives libarchive reads.
+/// Expands to the `list_entries`, `list_entry_records`, `read_entry_prefixes`, `extract` and
+/// `validate_extract` methods of `ContainerHandlerOperations` for a handler with a `descriptor`
+/// field whose archives libarchive reads.
 ///
 /// The `($variant, $detailed)` form also generates `probe` (libarchive probe of
 /// `LibarchiveProbeFormat::$variant`) and `probe_details`.
@@ -124,6 +124,14 @@ macro_rules! regular_archive_read_operations {
             context: &OperationContext,
         ) -> Result<OperationReport> {
             extract_regular_archive_with_libarchive(request, context, self.descriptor.name)
+        }
+
+        fn validate_extract(
+            &self,
+            request: &ContainerExtractRequest,
+            _context: &OperationContext,
+        ) -> Result<()> {
+            validate_regular_archive_extract_with_libarchive(request, self.descriptor.name)
         }
     };
 }

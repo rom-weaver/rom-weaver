@@ -847,6 +847,8 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".ecm",
     ".pbp",
     ".gcz",
+    ".gcm",
+    ".dol",
     ".wbfs",
     ".wia",
     ".tgc",
@@ -2679,7 +2681,8 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "gci",
     "dat",
     "bk",
-    "rcdat"
+    "rcdat",
+    "ssm"
   ]
 } as const;
 

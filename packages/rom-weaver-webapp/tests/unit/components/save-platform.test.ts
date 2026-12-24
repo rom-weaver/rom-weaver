@@ -38,6 +38,7 @@ describe("platformLabel", () => {
   it("names catalog platforms and upper-cases unknown ids", () => {
     expect(platformLabel("nintendo-64")).toBe("Nintendo 64");
     expect(platformLabel("playstation")).toBe("PlayStation");
+    expect(platformLabel("sega-32x")).toBe("Sega 32X");
     expect(platformLabel("zx")).toBe("ZX");
   });
 });

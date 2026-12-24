@@ -1,0 +1,58 @@
+name: Release notes
+
+# Every pull request into main needs the status because the ruleset requires it. Each run checks
+# all of them, so a run can replace any other queued one.
+#
+# The script MUST come from the default branch.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+  push:
+    branches: [main]
+  # Dependabot auto-merges use GITHUB_TOKEN, and GitHub starts no push run for them. They merge
+  # seconds after their CI passes. The schedule is a backup that GitHub can start hours late.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: ["dependabot/**"]
+  schedule:
+    - cron: "*/15 * * * *"
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  # A separate job, so a check joins the queue below only after the merge.
+  wait-for-merge:
+    name: Wait for the Dependabot merge
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: sleep 60
+
+  status:
+    name: Check release notes
+    needs: wait-for-merge
+    # A title or body edit cannot change the result; a new base can.
+    if: ${{ !cancelled() && (github.event.action != 'edited' || github.event.changes.base != null) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Skipped edits MUST NOT replace a queued check.
+    concurrency:
+      group: release-notes-${{ (github.event.action != 'edited' || github.event.changes.base != null) && 'check' || github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch || 'main' }}
+          persist-credentials: false
+
+      - name: Post the release notes status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STATUS_TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/ci/release-notes-status.mjs

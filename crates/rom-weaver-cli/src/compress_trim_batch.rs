@@ -225,6 +225,16 @@ impl CliApp {
         self.finish("compress", report)
     }
 
+    /// The overwrite guard for a named output. A dry run gets the same refusal but does not
+    /// claim the name, since it writes nothing there.
+    fn check_named_output(output: &Path, force: bool, dry_run: bool) -> Result<()> {
+        if dry_run {
+            check_output_available(output, force)
+        } else {
+            ensure_output_available(output, force)
+        }
+    }
+
     fn validate_compress_paths(
         &self,
         input: &[PathBuf],
@@ -256,7 +266,7 @@ impl CliApp {
         {
             return Some(report);
         }
-        if !dry_run && let Err(error) = ensure_output_available(output, force) {
+        if let Err(error) = Self::check_named_output(output, force, dry_run) {
             return Some(OperationReport::failed_with_error(
                 OperationFamily::Container,
                 requested_format.clone(),
@@ -1166,8 +1176,7 @@ impl CliApp {
             TrimOutputPlan::Direct
         };
         if writes_new_file
-            && !config.dry_run
-            && let Err(error) = ensure_output_available(&output_path, config.force)
+            && let Err(error) = Self::check_named_output(&output_path, config.force, config.dry_run)
         {
             Self::record_trim_failure_with_kind(state, error.to_string(), Some(error.kind()));
             return;

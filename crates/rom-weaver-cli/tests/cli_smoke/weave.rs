@@ -91,17 +91,18 @@ fn assert_weave_create_preserves_sources(alias: impl Fn(&Path, &Path) -> PathBuf
                         "source bytes changed: {source:?}, archive={archive}"
                     );
                 }
-                let dry_run = mode == "--dry-run";
+                // A dry run does not compare outputs with sources, but it refuses an existing one.
+                let planned = mode == "--dry-run" && !destination.exists();
                 assert_eq!(
                     result.status.code(),
-                    Some(if dry_run { 0 } else { 1 }),
+                    Some(if planned { 0 } else { 1 }),
                     "{result:?}"
                 );
                 let events = parse_json_lines(&result.stdout);
                 let terminal = events.last().expect("terminal");
                 assert_eq!(
                     terminal["status"],
-                    if dry_run { "succeeded" } else { "failed" }
+                    if planned { "succeeded" } else { "failed" }
                 );
                 if mode == "--force" {
                     assert!(

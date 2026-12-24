@@ -259,15 +259,16 @@ describe("Masthead", () => {
     expect(menu.textContent).toBe("Menu");
   });
 
-  it("spends Escape on the sheet when the open popover is the chrome's, not the sheet's", () => {
+  it("closes a header popover when the sheet opens, so Escape goes to the sheet", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
-    // Keyboard activation fires click with no pointerdown, so the top-bar
-    // popover is still mounted when the sheet opens over it. It is inert behind
-    // the sheet, so it MUST NOT claim the press the sheet is waiting for.
-    fireEvent.click(container.querySelector('.topbar-tools .tool[aria-label^="Theme"]') as HTMLButtonElement);
+    // Keyboard activation fires click with no pointerdown. Nothing else closes
+    // the popover, which would paint over the sheet.
+    fireEvent.click(container.querySelector('.shell-head-tools .tool[aria-label^="Theme"]') as HTMLButtonElement);
+    expect(container.querySelector('.shell-head-tools [role="menuitemradio"]')).toBeTruthy();
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
     const sheet = container.querySelector(".menu-sheet") as HTMLElement;
     expect(sheet.hidden).toBe(false);
+    expect(container.querySelector('.shell-head-tools [role="menuitemradio"]')).toBeNull();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(sheet.hidden).toBe(true);
   });
@@ -372,7 +373,7 @@ describe("Masthead", () => {
     expect(container.querySelector(".guide-nav")).not.toBeNull();
   });
 
-  it("puts project links before the separator and device controls after it on the top bar, and only status and Settings in the phone header", () => {
+  it("puts project links before the separator and device controls after it in the top bar and the phone header", () => {
     const onOpenSettings = vi.fn();
     const { container } = render(withSettings(<Masthead {...mastheadProps} onOpenSettings={onOpenSettings} />));
     const names = (scope: string) =>
@@ -386,20 +387,22 @@ describe("Masthead", () => {
       "Settings",
     ];
     expect(names(".topbar-tools")).toEqual(expected);
-    expect(names(".shell-head-tools")).toEqual(["Installing offline copy", "Settings"]);
-    const tools = container.querySelector(".topbar-tools") as HTMLElement;
-    const separator = tools.querySelector(".tool-separator");
-    const previous = separator?.previousElementSibling;
-    const previousTools = previous?.matches(".tool")
-      ? [previous]
-      : Array.from(previous?.querySelectorAll(".tool") ?? []);
-    const previousTool = previousTools.at(-1);
-    expect(previousTool?.getAttribute("aria-label")).toBe("Support the project");
-    expect(separator?.nextElementSibling?.querySelector(".tool")?.getAttribute("aria-label")).toBe(
-      "Installing offline copy",
-    );
-    const docs = tools.querySelector('[aria-label="Docs"]');
-    expect(docs).toBeNull();
+    expect(names(".shell-head-tools")).toEqual(expected);
+    for (const scope of [".topbar-tools", ".shell-head-tools"]) {
+      const tools = container.querySelector(scope) as HTMLElement;
+      const separator = tools.querySelector(".tool-separator");
+      const previous = separator?.previousElementSibling;
+      const previousTools = previous?.matches(".tool")
+        ? [previous]
+        : Array.from(previous?.querySelectorAll(".tool") ?? []);
+      const previousTool = previousTools.at(-1);
+      expect(previousTool?.getAttribute("aria-label")).toBe("Support the project");
+      expect(separator?.nextElementSibling?.querySelector(".tool")?.getAttribute("aria-label")).toBe(
+        "Installing offline copy",
+      );
+      const docs = tools.querySelector('[aria-label="Docs"]');
+      expect(docs).toBeNull();
+    }
     fireEvent.click(container.querySelector('.topbar-tools .tool[aria-label="Settings"]') as HTMLButtonElement);
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
     // Find belongs to the top bar, and no destination is listed twice there.
@@ -451,9 +454,9 @@ describe("Masthead", () => {
     });
     // One shared name would make the pickers one radio group and leave only one
     // of them able to show a choice.
-    // Desktop top bar and phone Menu sheet each carry one; the sidebar and phone header do not.
-    expect(names.length).toBe(2);
-    expect(new Set(names).size).toBe(2);
+    // The top bar, phone header and Menu sheet each carry one; the sidebar does not.
+    expect(names.length).toBe(3);
+    expect(new Set(names).size).toBe(3);
   });
 
   it("keeps top-bar controls out of the sidebar App group and puts them in the phone Menu sheet", () => {
@@ -474,7 +477,7 @@ describe("Masthead", () => {
       ["Settings", "Offline app", "Saves & storage", "Logs", "Theme", "Accent"],
     );
     expect(container.querySelector(".menu-sheet .accent-tool")).not.toBeNull();
-    expect(container.querySelector(".shell-head-tools .accent-tool")).toBeNull();
+    expect(container.querySelector(".shell-head-tools .accent-tool")).not.toBeNull();
     expect(container.querySelector(".menu-sheet .sub-status")).toBeNull();
     expect(container.querySelector(".phone-runtime .sub-status-text")?.textContent).toBe(
       container.querySelector(".desktop-runtime .sub-status-text")?.textContent,

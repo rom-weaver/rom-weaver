@@ -202,10 +202,26 @@
     color: var(--thread-text);
   }
 }
+.rw-app .status-bar-tint {
+  display: none;
+}
 @media (display-mode: standalone) {
   .rw-app {
     --pwa-top-gap: var(--sp-xs);
     --pwa-footer-reserve: var(--sp-l);
+  }
+  /* iOS 26+ blurs installed apps unless a fixed box over 10px tall spans the
+     top. WebKit reads its computed background-color. Clipping that color to
+     absent text keeps the box invisible. */
+  .rw-app .status-bar-tint {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 10;
+    display: block;
+    height: 12px;
+    pointer-events: none;
+    background-color: var(--chassis);
+    background-clip: text;
   }
 }
 /* Touch devices need active feedback because they lack hover. */

@@ -18,6 +18,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   psp: "PlayStation Portable",
   "playstation-2": "PlayStation 2",
   saturn: "Saturn",
+  "sega-32x": "Sega 32X",
   snes: "SNES",
   steam: "Steam",
   wii: "Wii",

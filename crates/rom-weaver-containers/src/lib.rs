@@ -57,10 +57,10 @@ use rom_weaver_core::{
     OperationContext, OperationFamily, OperationReport, OrderedChunkWriter,
     OrderedStreamingMessages, ProbeConfidence, Result, RomWeaverError, SelectionMatcher,
     ThreadCapability, ThreadExecution, UnsupportedOp, attach_emitted_file_paths,
-    attach_extraction_details, bounded_items_for_threads, create_extract_output_file,
-    emit_container_running_progress, file_starts_with, insert_thread_execution_details,
-    maybe_emit_container_byte_progress, operation_report_details, ordered_streaming_compress,
-    physical_memory_bytes,
+    attach_extraction_details, bounded_items_for_threads, check_output_available,
+    create_extract_output_file, emit_container_running_progress, file_starts_with,
+    insert_thread_execution_details, maybe_emit_container_byte_progress, operation_report_details,
+    ordered_streaming_compress, physical_memory_bytes,
 };
 use serde_json::{Map, Value, json};
 use zeekstd::{DecodeOptions as ZeekstdDecodeOptions, SeekTable as ZeekstdSeekTable};
@@ -102,7 +102,8 @@ use libarchive_support::{
     list_regular_archive_entry_records_with_libarchive,
     probe_regular_archive_details_with_libarchive, probe_regular_archive_with_libarchive,
     probe_stream_with_libarchive, read_nested_regular_archive_entry_prefixes_with_libarchive,
-    read_regular_archive_entry_prefixes_with_libarchive, write_archive_with_libarchive,
+    read_regular_archive_entry_prefixes_with_libarchive,
+    validate_regular_archive_extract_with_libarchive, write_archive_with_libarchive,
 };
 pub use z3ds::{Z3dsSubtypeMetadata, z3ds_subtype_metadata};
 
@@ -227,6 +228,7 @@ mod nod_shared;
 pub(crate) use nod_shared::NodHandlerCore;
 #[cfg(test)]
 pub(crate) use nod_shared::write_disc_header_details;
+pub use nod_shared::write_raw_disc_header_details;
 
 #[path = "handlers/gc_ciso.rs"]
 mod gc_ciso;

@@ -1,6 +1,8 @@
 # Webapp masthead metadata
 
-The webapp masthead shows the build version tag and an offline-status icon button, alongside theme, accent, and settings controls. The Apply, Create, Weave, and Trim headers show the active worker thread count.
+The webapp masthead shows the build version tag and an offline-status icon button, alongside theme, accent, and settings controls.
+
+The Apply, Create, Weave, and Trim headers show the active worker thread count.
 
 <!-- START doctoc -->
 ## Table of contents

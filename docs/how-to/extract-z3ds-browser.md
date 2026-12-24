@@ -1,4 +1,4 @@
-# Z3DS and ZCCI to CCI: decompress 3DS ROMs online
+# Z3DS or ZCCI to CCI: decompress 3DS ROMs online
 
 You can rename a cartridge `.3ds` dump to `.cci`, or back, without conversion. For `.z3ds` or `.zcci`, decompress the file in your browser without uploads.
 

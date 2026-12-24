@@ -1,6 +1,8 @@
 # How to edit Game Boy Advance (GBA) saves online
 
-Edit a Game Boy Advance save file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It works on supported games, repairs their checksums, and downloads an edited copy. Files stay on your device.
+Edit a Game Boy Advance save file with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). It works on supported games, repairs their checksums, and downloads an edited copy.
+
+Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -16,14 +18,15 @@ Edit a Game Boy Advance save file with rom-weaver's [Save Editor](https://rom-we
 
 ## Which games work?
 
-The editor opens 24 Game Boy Advance games, including:
+The editor opens 27 Game Boy Advance games, including:
 
 - Pokémon Ruby, Sapphire, Emerald, FireRed, and LeafGreen: [Edit Pokémon saves](edit-pokemon-saves-browser.md).
-- Fire Emblem: The Blazing Blade, Golden Sun, Golden Sun: The Lost Age, and Advance Wars.
+- Fire Emblem: The Blazing Blade and The Sacred Stones, Golden Sun, Golden Sun: The Lost Age, and Advance Wars.
+- Final Fantasy Tactics Advance and Tactics Ogre: The Knight of Lodis.
 - Castlevania: Aria of Sorrow, Circle of the Moon, and Harmony of Dissonance.
 - Sonic Advance 1 to 3, Wario Land 4, WarioWare, Inc.: Minigame Mania, and The Legend of Zelda: The Minish Cap.
 
-[Games by platform](../reference/save-editor.md#game-boy-advance) lists all 24. Each game exposes only its listed fields. Golden Sun lists gold and its step count. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game.
+[Games by platform](../reference/save-editor.md#game-boy-advance) lists all 27. Each game exposes only its listed fields. Golden Sun lists gold and its step count. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game.
 
 A save that matches a supported size is not editable unless its game is listed.
 
@@ -35,7 +38,7 @@ A save that matches a supported size is not editable unless its game is listed.
 ## Edit the save
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the save file. Pokémon Emerald opens without a game choice. Ruby and Sapphire share a layout and ask which game, as do FireRed and LeafGreen.
+2. Add the save file. Pokémon Emerald, Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, and Tactics Ogre: The Knight of Lodis open without a game choice. Ruby and Sapphire share a layout and ask which game, as do FireRed and LeafGreen.
 3. For other games, select **Choose game profile**, pick the game and file slot, then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Use **Find a property** to find a field, change it, then select **Preview changes**.
@@ -53,6 +56,6 @@ Load the copy in your emulator, or select **Choose ROM and test** to play it in 
 
 ## Related
 
-- [Edit a game save in the browser](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
 - [Save Editor support](../reference/save-editor.md): containers, recognition, and integrity rules.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

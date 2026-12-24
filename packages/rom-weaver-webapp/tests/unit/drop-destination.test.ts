@@ -21,6 +21,7 @@ describe("classifyDropEntry", () => {
     expect(classifyDropEntry({ name: "rom-weaver-weave.json" })).toBe("patch");
     expect(classifyDropEntry({ name: "game.sfc" })).toBe("rom");
     expect(classifyDropEntry({ name: "game.sav" })).toBe("save");
+    expect(classifyDropEntry({ name: "game.ssm" })).toBe("save");
     expect(classifyDropEntry({ name: "readme.txt" })).toBe("unknown");
   });
 

@@ -1,4 +1,5 @@
 use super::*;
+use rom_weaver_checksum::platform_detection::platform;
 
 struct ProbeContainerOptions {
     kind_filter: ArchiveEntryKindFilter,
@@ -342,6 +343,9 @@ impl CliApp {
                 context.single_thread_execution(),
             );
             Self::attach_rom_identity_details(&mut report, probe_source);
+            if matches!(identity.platform, Some(platform::GAMECUBE | platform::WII)) {
+                Self::attach_raw_disc_header_details(&mut report, probe_source);
+            }
             return self.with_recommended_label(report, probe_recommendation);
         }
 
@@ -524,6 +528,17 @@ impl CliApp {
         report = Self::attach_container_probe_details(report, Some(entries), None);
         Self::attach_rom_identity_details(&mut report, &first_track);
         Some(report)
+    }
+
+    /// Adds the game ID and title of an uncompressed GameCube or Wii disc, as a container
+    /// probe reports them. A header that cannot be read leaves the details unchanged.
+    fn attach_raw_disc_header_details(report: &mut OperationReport, source: &Path) {
+        let Some(serde_json::Value::Object(details)) = report.details.as_mut() else {
+            return;
+        };
+        if let Err(error) = rom_weaver_containers::write_raw_disc_header_details(source, details) {
+            debug!(%error, source = %source.display(), "raw disc header unreadable");
+        }
     }
 
     pub(super) fn finish_probe(

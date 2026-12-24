@@ -7,38 +7,8 @@ fn has_signature(bytes: &[u8], swapped: bool) -> bool {
     })
 }
 
-fn candidate(start: usize, length: usize, swapped: bool) -> layout::Candidate {
-    layout::Candidate {
-        spans: (start..start + length)
-            .map(|offset| layout::Span {
-                logical_offset: offset,
-                physical_offset: if swapped { offset ^ 3 } else { offset },
-                length: 1,
-            })
-            .collect(),
-        predicates: vec![rules::Condition::new(move |bytes| {
-            Ok(has_signature(bytes, swapped))
-        })],
-        ..Default::default()
-    }
-}
-
 fn group(id: &str, start: usize, length: usize) -> layout::Group {
-    layout::Group {
-        id: id.into(),
-        logical_offset: start,
-        logical_length: length,
-        copies: layout::Copies::Fixed {
-            candidates: vec![
-                candidate(start, length, true),
-                candidate(start, length, false),
-            ],
-        },
-        selection: layout::Selection::FirstValid,
-        write: layout::WritePolicy::Selected,
-        empty: Vec::new(),
-        empty_if_no_signature: false,
-    }
+    word_order_group(id, start..start + length, has_signature)
 }
 
 // Layout and checksum rules: https://github.com/RyudoSynbios/game-tools-collection/tree/8fb075e7c130da9e72c3c46ec8efa447a252ad88/src/lib/templates/f-zero-x/saveEditor

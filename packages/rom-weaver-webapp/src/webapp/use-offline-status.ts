@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { OfflineWarmupDisplayProgress, RuntimeState } from "./components/shell.tsx";
 import { isReactWebappDevelopmentMode } from "./development-defaults.ts";
+import { logLaunchPaintTiming } from "./pwa/launch-paint-timing.ts";
 import {
   createOfflineWarmupProgressGate,
   getOfflineCopyState,
@@ -46,6 +47,7 @@ const useOfflineStatus = () => {
     // The worker logs to a console the exported page log never sees, so relay
     // its lines here for the whole life of the page.
     const stopWorkerLog = listenForServiceWorkerLog();
+    logLaunchPaintTiming();
     const cancelWarmup = scheduleOfflineWarmup({ onProgress: progressGate.acceptLive });
     return () => {
       stopPrecacheProgress();

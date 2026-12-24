@@ -1,6 +1,8 @@
 # Fix a permission error
 
-Get past a `Permission denied` error from the CLI. The message itself carries what you need: what was refused, who owns it, and who asked - [File permissions](../reference/cli.md#file-permissions) explains the format and when the checks run.
+Get past a `Permission denied` error from the CLI. The message says what was refused, who owns it, and who asked.
+
+[File permissions](../reference/cli.md#file-permissions) explains the format and when the checks run.
 
 ```text
 error: i/o error: cannot open `/roms/game.iso`: Permission denied (os error 13)

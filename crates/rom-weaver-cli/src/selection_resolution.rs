@@ -233,6 +233,37 @@ impl CliApp {
         expanded
     }
 
+    /// `selections` plus the parts and key of every selected NFS disc.
+    pub(super) fn expanded_extract_selections(
+        handler: &dyn ContainerHandler,
+        source: &Path,
+        selections: &[String],
+        split_bin: bool,
+        context: &OperationContext,
+    ) -> Result<Vec<String>> {
+        if !selections.iter().any(|name| name.ends_with(".nfs")) {
+            return Ok(selections.to_vec());
+        }
+        trace!(
+            source = %source.display(),
+            selections = selections.len(),
+            "listing archive entries to expand NFS selections"
+        );
+        let entries = handler
+            .list_entries(
+                &ContainerProbeRequest {
+                    source: source.to_path_buf(),
+                    split_bin,
+                    parent: None,
+                },
+                context,
+            )?
+            .iter()
+            .map(|name| normalize_archive_name(name))
+            .collect::<Vec<_>>();
+        Ok(Self::expand_nfs_selections(&entries, selections))
+    }
+
     pub(super) fn extract_with_selection_fallback(
         &self,
         handler: &dyn ContainerHandler,
@@ -251,28 +282,8 @@ impl CliApp {
             allow_multi_select,
             parent,
         } = extract;
-        let expanded_selections = if selections.iter().any(|name| name.ends_with(".nfs")) {
-            trace!(
-                source = %source.display(),
-                selections = selections.len(),
-                "listing archive entries to expand NFS selections"
-            );
-            let entries = handler.list_entries(
-                &ContainerProbeRequest {
-                    source: source.to_path_buf(),
-                    split_bin,
-                    parent: None,
-                },
-                context,
-            )?;
-            let entries = entries
-                .iter()
-                .map(|name| normalize_archive_name(name))
-                .collect::<Vec<_>>();
-            Self::expand_nfs_selections(&entries, selections)
-        } else {
-            selections.to_vec()
-        };
+        let expanded_selections =
+            Self::expanded_extract_selections(handler, source, selections, split_bin, context)?;
         let request = ContainerExtractRequest {
             source: source.to_path_buf(),
             selections: expanded_selections,

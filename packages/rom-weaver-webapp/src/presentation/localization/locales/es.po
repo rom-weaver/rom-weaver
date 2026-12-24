@@ -115,6 +115,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.hero.howItWorks"
+#~ msgstr "Cómo funciona"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -451,7 +456,7 @@ msgstr "Un nombre de juego no puede terminar en punto."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody3"
-msgstr "Que un juego arranque no demuestra que sea la ROM exacta que necesita un parche; usa Suma o Identificar para eso. Los juegos de GameCube, Wii, Nintendo 3DS, Dreamcast y PlayStation 2 necesitan un emulador para esa plataforma."
+msgstr "Que un juego arranque no demuestra que sea la ROM exacta que necesita un parche; usa Suma o Identificar para eso. Los juegos de Wii, Nintendo 3DS, Dreamcast y PlayStation 2 necesitan un emulador para esa plataforma."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1527,6 +1532,11 @@ msgstr "Detalles del truco"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.positionTitle"
 msgstr "Posición del truco"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.groupCheats"
+msgstr "Trucos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3505,11 +3515,6 @@ msgstr "Manejo de entrada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.howItWorks"
-msgstr "Cómo funciona"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.identified"
 msgstr "Identificado"
 
@@ -3735,6 +3740,11 @@ msgstr "¿Es gratis rom-weaver?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "Guía de BIN/CUE a CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.compressChdGuide"
 msgstr "Guía de ISO a CHD"
 
@@ -3747,6 +3757,11 @@ msgstr "Guía de ISO a RVZ"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.aboutAudience"
 msgstr "Está pensado para quienes juegan traducciones, correcciones y romhacks, y para quienes guardan una colección de volcados que quieren comprobar, convertir u ordenar. El mismo motor impulsa también una herramienta de línea de comandos para tareas por lotes. Puede que veas el nombre escrito como Rom Weaver o RomWeaver."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchAnswer"
+msgstr "Suele ser otra región o revisión, tener una cabecera o estar ya parcheada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4441,7 +4456,7 @@ msgstr "Aún no comprobado"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr "En el navegador, no. Cada resultado se descarga como un archivo nuevo."
+msgstr "En el navegador, no. Cualquier resultado se descarga como un archivo nuevo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6205,6 +6220,11 @@ msgstr "Secciones"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.supportedFormats"
+msgstr "Ver todos los formatos compatibles"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr "Ver las tablas completas"
 
@@ -7712,6 +7732,11 @@ msgstr "¿Qué formatos de parche puedo aplicar?"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.authorPlaceholder"
 msgstr "Quién lo creó"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchQuestion"
+msgstr "¿Por qué mi ROM no coincide con el parche?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
