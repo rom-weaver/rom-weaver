@@ -2176,7 +2176,10 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::save::schema::controller_pak::{ControllerPakNote, test_support::pak};
+    use crate::save::schema::controller_pak::{
+        ControllerPakNote,
+        test_support::{game_pak, pak},
+    };
 
     const SERIAL: &str = "NY2E";
     const WOODS: &str = "slot_1.the_woods_of_light";
@@ -2223,15 +2226,7 @@ mod tests {
 
     /// A pak whose notes for the game are one page each, in the given pages, plus one unrelated note.
     fn pak_with(slots: &[Vec<u8>], pages: &[usize]) -> Vec<u8> {
-        let mut notes: Vec<(&str, Vec<usize>)> = vec![("OTHR", vec![60, 61])];
-        notes.extend(pages.iter().map(|page| (SERIAL, vec![*page])));
-        let borrowed: Vec<(&str, &[usize])> = notes
-            .iter()
-            .map(|(serial, pages)| (*serial, pages.as_slice()))
-            .collect();
-        let empty = pak(&borrowed);
-        let found = ControllerPakNote::find_all(&empty, SERIAL).unwrap();
-        ControllerPakNote::write_all(&found, &empty, &slots.concat()).unwrap()
+        game_pak(SERIAL, pages, &slots.concat())
     }
 
     fn handler() -> SchemaSaveHandler {
@@ -2276,25 +2271,12 @@ mod tests {
             .value
     }
 
-    fn error_code(result: Result<Option<Vec<u8>>>) -> String {
-        match result {
-            Err(RomWeaverError::ValidationCode(error)) => error.code().to_owned(),
-            other => panic!("expected a validation code error, got {other:?}"),
-        }
-    }
-
     /// The slots of a pak's game notes, read back through their pages.
     fn slots_of(pak: &[u8]) -> Vec<Vec<u8>> {
         ControllerPakNote::find_all(pak, SERIAL)
             .unwrap()
             .iter()
             .map(|note| note.read(pak))
-            .collect()
-    }
-
-    fn changed_offsets(before: &[u8], after: &[u8]) -> Vec<usize> {
-        (0..before.len())
-            .filter(|offset| before[*offset] != after[*offset])
             .collect()
     }
 
@@ -2523,7 +2505,7 @@ mod tests {
             let copied = length.min(bytes.len());
             resized[..copied].copy_from_slice(&bytes[..copied]);
             assert_eq!(
-                error_code(apply(&resized, &[])),
+                test_error_code(apply(&resized, &[])),
                 "save_wrong_size",
                 "{length}"
             );
@@ -2532,7 +2514,7 @@ mod tests {
             let mut damaged = bytes.clone();
             damaged[slot_index * SLOT_SIZE + offset] ^= 1;
             assert_eq!(
-                error_code(apply(&damaged, &[])),
+                test_error_code(apply(&damaged, &[])),
                 "save_checksum_mismatch",
                 "raw {slot_index}+{offset:#x}"
             );
@@ -2544,20 +2526,23 @@ mod tests {
                 &[9, 20],
             );
             assert_eq!(
-                error_code(apply(&damaged_pak, &[])),
+                test_error_code(apply(&damaged_pak, &[])),
                 "save_checksum_mismatch",
                 "pak {slot_index}+{offset:#x}"
             );
         }
         let too_many = pak_with(&[slot(1), slot(2), slot(3), slot(4)], &[9, 10, 11, 12]);
-        assert_eq!(error_code(apply(&too_many, &[])), "save_note_ambiguous");
+        assert_eq!(
+            test_error_code(apply(&too_many, &[])),
+            "save_note_ambiguous"
+        );
         let mut two_pages = pak(&[(SERIAL, &[9, 10])]);
         let found = ControllerPakNote::find_all(&two_pages, SERIAL).unwrap();
         two_pages =
             ControllerPakNote::write_all(&found, &two_pages, &[slot(1), slot(2)].concat()).unwrap();
-        assert_eq!(error_code(apply(&two_pages, &[])), "save_wrong_size");
+        assert_eq!(test_error_code(apply(&two_pages, &[])), "save_wrong_size");
         assert_eq!(
-            error_code(apply(&pak(&[("OTHR", &[9])]), &[])),
+            test_error_code(apply(&pak(&[("OTHR", &[9])]), &[])),
             "save_note_missing"
         );
     }

@@ -1,6 +1,8 @@
 # Native emulator runtime
 
-The native ROM smoke test uses a separate RetroArch and libretro core runtime built from pinned sources. The CLI binary does not embed these components. Release assets carry both the runtime and its corresponding source package.
+The native ROM smoke test uses a separate RetroArch and libretro core runtime built from pinned sources. The CLI binary does not embed these components.
+
+Release assets carry both the runtime and its corresponding source package.
 
 <!-- START doctoc -->
 ## Table of contents

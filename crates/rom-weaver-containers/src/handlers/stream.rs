@@ -46,6 +46,16 @@ fn output_is_source(source: &Path, output: &Path) -> bool {
     }
 }
 
+fn ensure_output_is_not_source(source: &Path, output: &Path) -> Result<()> {
+    if output_is_source(source, output) {
+        return Err(RomWeaverError::Validation(format!(
+            "refusing to write the extracted payload over its own source file `{}`; choose a different output directory",
+            source.display()
+        )));
+    }
+    Ok(())
+}
+
 impl StreamContainerHandler {
     pub(crate) const fn new(
         descriptor: &'static FormatDescriptor,
@@ -464,12 +474,7 @@ impl ContainerHandlerOperations for StreamContainerHandler {
             "stream payload accepted by kind filter"
         );
         let output_path = request.out_dir.join(&output_name);
-        if output_is_source(&request.source, &output_path) {
-            return Err(RomWeaverError::Validation(format!(
-                "refusing to write the extracted payload over its own source file `{}`; choose a different output directory",
-                request.source.display()
-            )));
-        }
+        ensure_output_is_not_source(&request.source, &output_path)?;
         let (written, checksum) =
             self.extract_payload(request, &output_path, context, &execution)?;
         selections.ensure_all_matched()?;
@@ -492,6 +497,18 @@ impl ContainerHandlerOperations for StreamContainerHandler {
             report,
             checksum.into_iter().collect(),
         ))
+    }
+
+    fn validate_extract(
+        &self,
+        request: &ContainerExtractRequest,
+        _context: &OperationContext,
+    ) -> Result<()> {
+        let output_name = self.output_name(&request.source);
+        request.ensure_single_output_selected(&output_name)?;
+        let output_path = request.out_dir.join(output_name);
+        ensure_output_is_not_source(&request.source, &output_path)?;
+        check_output_available(&output_path, request.overwrite)
     }
 
     fn create(

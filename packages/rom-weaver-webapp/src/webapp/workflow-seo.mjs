@@ -87,7 +87,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
     description:
       "Emulate, play, and test local ROMs and patched games online with EmulatorJS. Supports NES, SNES, Game Boy, GBA, N64, DS, and PlayStation. No uploads.",
     slug: "rom-emulator",
-    title: `ROM Emulator Online: Play and Test ROMs in Browser | ${SITE_NAME}`,
+    title: `ROM Emulator Online: Play and Test ROMs | ${SITE_NAME}`,
   }),
 });
 

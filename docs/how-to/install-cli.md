@@ -1,6 +1,8 @@
 # Install the CLI
 
-Every way to install the rom-weaver command-line tool: package managers, verified install scripts, npm, Docker, and building from source. Each method installs the same `rom-weaver` CLI; pick the one that fits your machine and move on to your [first apply](../tutorials/cli-first-weave.md#first-apply).
+Every way to install the rom-weaver command-line tool: package managers, verified install scripts, npm, Docker, and building from source.
+
+Each method installs the same `rom-weaver` CLI; pick the one that fits your machine and move on to your [first apply](../tutorials/cli-first-weave.md#first-apply).
 
 <!-- START doctoc -->
 ## Table of contents

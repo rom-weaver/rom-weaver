@@ -1,6 +1,8 @@
 # Development guide
 
-rom-weaver is a Rust workspace with a native CLI and a React webapp backed by a threaded WASI module. [mise](https://mise.jdx.dev) pins the Rust, Node.js, and Binaryen versions and exposes the repository's build and test tasks.
+rom-weaver is a Rust workspace with a native CLI and a React webapp backed by a threaded WASI module.
+
+[mise](https://mise.jdx.dev) pins the Rust, Node.js, and Binaryen versions and exposes the repository's build and test tasks.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -164,6 +166,14 @@ node scripts/ensure-emulatorjs.mjs
 node scripts/run-browser-tests.mjs tests/browser/verify-boot.browser.test.js
 ```
 
+`tests/browser/emulator-dolphin.browser.test.js` boots a GameCube homebrew DOL (`gxtest`, GPL-2.0-or-later, from a pinned commit of [gamecube-webgpu](https://github.com/alishobeiri/gamecube-webgpu)). The DOL is not committed. The `test:browser` scripts download it into the ignored `packages/rom-weaver-webapp/vendor/test-roms/` and check its pinned SHA-256; CI does the same in the `webapp-browser` job. A missing DOL fails the test, so fetch it before you run the file alone:
+
+```bash
+cd packages/rom-weaver-webapp
+node scripts/ensure-gamecube-test-dol.mjs
+node scripts/run-browser-tests.mjs tests/browser/emulator-dolphin.browser.test.js
+```
+
 The fast end-to-end gate is also available separately:
 
 ```bash
@@ -233,7 +243,7 @@ After creating a linked worktree, run its setup helper before building or testin
 node scripts/setup-worktree.mjs
 ```
 
-The helper installs package dependencies and copies available WASM artifacts. When the worktree has no current identify data, it copies the main checkout's if that matches the worktree's pinned sources; otherwise it prints `mise run identify-data`. It also generates the other ignored webapp inputs the pre-commit type and knip checks need (the compiled Lingui catalogs and the channel icons under `dist/generated-assets`). On a branch checkout, it primes the pre-commit Cargo directories: `target` for clippy, `target/hook-typegen`, and `target/hook-wasm`. A detached checkout, such as a pull-request review, skips priming. Pass `--prime` or `--no-prime` to override; unprimed builds happen on the first Rust commit. A failed input generation, such as icons that need a Chromium the installed Playwright version has not downloaded, prints the command to rerun and does not stop setup. Before installing, the helper also runs `scripts/prune-targets.mjs`, which frees disk by deleting Cargo target directories and `incremental/` and `deps/` files that nothing has read or written for a week (`--no-prune` skips it). The prune runs only when the machine is idle, meaning no build process and low load, and at most once a day. Cargo rebuilds what it removed and sccache replays the compile work. Preview what a prune would delete with `mise run prune-targets`, and pass `-- --yes` to delete. Each worktree must use its own Cargo target directories; sharing them between checkouts can reuse stale staged C sources.
+The helper installs package dependencies and copies available WASM artifacts. If the module is not known to match this worktree, it prints `mise run build-wasm-fast`. When the worktree has no current identify data, it copies the main checkout's if that matches the worktree's pinned sources; otherwise it prints `mise run identify-data`. It also generates the other ignored webapp inputs the pre-commit type and knip checks need (the compiled Lingui catalogs and the channel icons under `dist/generated-assets`). On a branch checkout, it primes the pre-commit Cargo directories: `target` for clippy, `target/hook-typegen`, and `target/hook-wasm`. A detached checkout, such as a pull-request review, skips priming. Pass `--prime` or `--no-prime` to override; unprimed builds happen on the first Rust commit. A failed input generation, such as icons that need a Chromium the installed Playwright version has not downloaded, prints the command to rerun and does not stop setup. Before installing, the helper also runs `scripts/prune-targets.mjs`, which frees disk by deleting Cargo target directories and `incremental/` and `deps/` files that nothing has read or written for a week (`--no-prune` skips it). The prune runs only when the machine is idle, meaning no build process and low load, and at most once a day. Cargo rebuilds what it removed and sccache replays the compile work. Preview what a prune would delete with `mise run prune-targets`, and pass `-- --yes` to delete. Each worktree must use its own Cargo target directories; sharing them between checkouts can reuse stale staged C sources.
 
 After verifying that a worktree has no real changes, remove it from the main checkout with:
 

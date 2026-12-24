@@ -1,6 +1,7 @@
 #![no_main]
 //! Fuzzes the save container locators through the public registry API.
 //! They cover Controller Pak notes, Saturn backup RAM files, and PlayStation card blocks.
+//! They cover GBA flash slots spread over linked sectors.
 //! They also cover the Tekken byte codec, Dreamcast Visual Memory Unit (VMU) images, `.dci` files, and PlayStation 2 `.psu`, `.psv`, and memory card files.
 //!
 //! `save_parse` only feeds tiny inputs to generatable schemas, so it never builds a container.
@@ -11,6 +12,7 @@ use rom_weaver_core::save::{
     SaveDetectionInput, SaveEdit, SaveGameDefinition, SaveGameRegistry, SaveValue,
     unwrap_save_container_for,
 };
+use std::ops::Range;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -32,11 +34,34 @@ const PAK_PREFIXES: &[&str] = &[
     "blast-corps",
     "castlevania-europe-controller-pak",
     "castlevania-usa-controller-pak",
+    "gex-64-enter-the-gecko",
+    "ogre-battle-64-person-of-lordly-caliber-controller-pak",
 ];
 const SATURN_PREFIXES: &[&str] = &["shining-"];
 const CARD_PREFIXES: &[&str] = &["tekken-2", "tekken-3"];
 const DREAMCAST_PREFIXES: &[&str] = &["marvel-vs-capcom-2"];
 const DREAMCAST_NAMES: &[&[u8; 12]] = &[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"];
+const FLASH_SECTOR: usize = 0x1000;
+const FLASH_SECTORS: usize = 16;
+/// GBA games whose slot header lists the flash sectors of the slot's other parts.
+const FLASH_GAMES: &[FlashGame] = &[
+    FlashGame {
+        id: "final-fantasy-tactics-advance",
+        signature: b"FFTEX000",
+        slot_offset: 0x10,
+        links: &[0x13, 0x14],
+        crc_zeroed: &[0x0c..0x10, 0x12..0x17],
+        length: 0x2fc4,
+    },
+    FlashGame {
+        id: "tactics-ogre-the-knight-of-lodis",
+        signature: b"TOGQST02",
+        slot_offset: 0x11,
+        links: &[0x12],
+        crc_zeroed: &[0x0c..0x10, 0x12..0x14],
+        length: 0x1420,
+    },
+];
 /// PlayStation 2 game id prefixes with the save directory and file the container lookup finds.
 const PS2_SAVES: &[(&str, &str, &str)] = &[
     ("007-agent-under-fire-ps2", "BASLUS-20265", "Savegame"),
@@ -100,11 +125,22 @@ const PS2_CARD_ONE_IN: u8 = 16;
 /// fuzzer can still mutate any byte.
 const SERIALS: &[&[u8; 4]] = &[
     b"NETP", b"NETE", b"NETJ", b"NETF", b"NETD", b"NY2P", b"NY2E", b"NV3P", b"NV3E", b"NG5P",
-    b"NG5E", b"NG5J", b"NGME", b"NGMP", b"NBCE", b"NBCJ", b"ND3E", b"ND3P", b"OTHR",
+    b"NG5E", b"NG5J", b"NGME", b"NGMP", b"NBCE", b"NBCJ", b"ND3E", b"ND3P", b"NX2P", b"NX2E",
+    b"OTHR",
 ];
 const SATURN_NAMES: &[&[u8]] = &[b"HOLY_ARK_", b"SFORCE31_", b"SFORCE32_", b"SFORCE33_"];
 
+struct FlashGame {
+    id: &'static str,
+    signature: &'static [u8; 8],
+    slot_offset: usize,
+    links: &'static [usize],
+    crc_zeroed: &'static [Range<usize>],
+    length: usize,
+}
+
 enum Kind {
+    Flash(&'static FlashGame),
     Pak,
     Saturn,
     Card,
@@ -159,8 +195,56 @@ fn kind_of(id: &str) -> Option<Kind> {
     } else if ps2_names(id).is_some() {
         Some(Kind::Ps2)
     } else {
-        None
+        FLASH_GAMES
+            .iter()
+            .find(|game| game.id == id)
+            .map(Kind::Flash)
     }
+}
+
+fn crc32(bytes: &[u8]) -> u32 {
+    !bytes.iter().fold(!0u32, |crc, byte| {
+        (0..8).fold(crc ^ u32::from(*byte), |crc, _| {
+            (crc >> 1) ^ (0xedb8_8320 & 0u32.wrapping_sub(crc & 1))
+        })
+    })
+}
+
+/// Four headers with their own sectors, so slots can have older copies. Some links are random.
+fn flash(stream: &mut Stream, game: &FlashGame) -> Vec<u8> {
+    let mut save = vec![0u8; FLASH_SECTORS * FLASH_SECTOR];
+    stream.fill(&mut save);
+    let rotation = usize::from(stream.byte());
+    for copy in 0..4 {
+        let own = |part: usize| (rotation + copy * 4 + part) % FLASH_SECTORS;
+        let header = own(0) * FLASH_SECTOR;
+        save[header..header + 8].copy_from_slice(game.signature);
+        let counter = u32::from(stream.byte() % 4);
+        save[header + 8..header + 12].copy_from_slice(&counter.to_le_bytes());
+        save[header + game.slot_offset] = stream.byte() % 4;
+        let mut sectors = vec![own(0)];
+        for (index, link) in game.links.iter().enumerate() {
+            let sector = if stream.byte() % 16 == 0 {
+                usize::from(stream.byte())
+            } else {
+                own(index + 1)
+            };
+            save[header + link] = sector as u8;
+            sectors.push(sector % FLASH_SECTORS);
+        }
+        let mut joined: Vec<u8> = sectors
+            .iter()
+            .flat_map(|sector| save[sector * FLASH_SECTOR..][..FLASH_SECTOR].to_vec())
+            .take(game.length)
+            .collect();
+        for range in game.crc_zeroed {
+            joined[range.clone()].fill(0);
+        }
+        if stream.byte() % 8 != 0 {
+            save[header + 12..header + 16].copy_from_slice(&crc32(&joined).to_le_bytes());
+        }
+    }
+    save
 }
 
 fn ps2_names(id: &str) -> Option<(&'static str, &'static str)> {
@@ -346,15 +430,19 @@ fn pak_header(stream: &mut Stream, bytes: &mut [u8]) {
     bytes[0x3e..0x40].copy_from_slice(&0xfff2u16.wrapping_sub(sum).to_be_bytes());
 }
 
-/// Writes the note at directory `entry` with a chain of 1 to 4 pages ending in the last-page
+/// Writes the note at directory `entry` with a chain of `length` pages ending in the last-page
 /// mark; a data bit breaks the chain.
-fn pak_note(stream: &mut Stream, bytes: &mut [u8], entry: usize, serial: &[u8; 4]) {
+fn pak_note(
+    stream: &mut Stream,
+    bytes: &mut [u8],
+    (entry, length): (usize, usize),
+    serial: &[u8; 4],
+) {
     let offset = 0x300 + entry * 0x20;
     bytes[offset..offset + 4].copy_from_slice(serial);
     let first = 5 + entry * 7;
     bytes[offset + 6..offset + 8].copy_from_slice(&(first as u16).to_be_bytes());
     stream.fill(&mut bytes[offset + 8..offset + 0x20]);
-    let length = 1 + usize::from(stream.byte()) % 4;
     let broken = stream.byte() % 11 == 0;
     for step in 0..length {
         let page = first + step;
@@ -385,12 +473,15 @@ fn pak(stream: &mut Stream) -> Vec<u8> {
             continue;
         }
         let serial_index = if duplicate && entry == 15 { 0 } else { entry };
-        pak_note(
-            stream,
-            &mut bytes,
-            entry,
-            SERIALS[(serial_index + rotate) % SERIALS.len()],
-        );
+        let length = 1 + usize::from(stream.byte()) % 4;
+        let serial = SERIALS[(serial_index + rotate) % SERIALS.len()];
+        pak_note(stream, &mut bytes, (entry, length), serial);
+    }
+    // Ogre Battle 64 reads only 25-page notes. They go last so that no other chain cuts them.
+    if stream.byte() % 4 == 0 {
+        for entry in [0, 4, 8] {
+            pak_note(stream, &mut bytes, (entry, 25), b"NOBE");
+        }
     }
     stream.fill(&mut bytes[0x500..]);
     bytes
@@ -726,6 +817,7 @@ fuzz_target!(|data: &[u8]| {
         Kind::Card => card(&mut stream, &definition.identity.id),
         Kind::Dreamcast => dreamcast(&mut stream),
         Kind::Ps2 => ps2(&mut stream, definition),
+        Kind::Flash(game) => flash(&mut stream, game),
     };
     // Mutate the skeleton with the remaining bytes as (offset, xor) triples.
     let rest = data.get(stream.at.min(data.len())..).unwrap_or(&[]);

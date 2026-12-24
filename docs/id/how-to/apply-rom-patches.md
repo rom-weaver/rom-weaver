@@ -1,4 +1,4 @@
-# Cara patch ROM online: BPS, IPS, UPS, dan xdelta
+# Cara patch ROM online: BPS, IPS, UPS, xdelta
 
 Terapkan patch terjemahan atau ROM hack langsung di browser dengan [penerap patch ROM online](https://rom-weaver.com/apply-rom-patches) ini. Gratis, tanpa akun, dan berkas Anda tidak diunggah.
 

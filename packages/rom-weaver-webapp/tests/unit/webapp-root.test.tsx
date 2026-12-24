@@ -1052,7 +1052,9 @@ describe("page metadata per view", () => {
       document.head.append(canonical, description);
       const route = WORKFLOW_ENTRY_ROUTES[workflowEntry];
       try {
-        await renderRoot({ currentView: route.view, workflowEntry });
+        const { container } = await renderRoot({ currentView: route.view, workflowEntry });
+        const currentLink = container.querySelector(".side-nav [aria-current='page']");
+        expect(currentLink?.getAttribute("href")).toContain(route.slug);
         expect(canonical.href).toBe(`https://rom-weaver.com/${route.slug}`);
         expect(description.content).toBe(route.description);
         expect(document.title).toBe(withChannelBadge(route.title, CHANNEL_BADGE));
@@ -1076,18 +1078,20 @@ describe("page metadata per view", () => {
         workflowEntry,
       })),
     ];
+    // Playlist folder renames change the originals, so that page omits the overwrite answer.
+    const questionCounts: Record<string, number> = { patcher: 4, playlist: 1 };
     const headings = [];
     for (const page of pages) {
       const root = await renderRoot(page);
       const about = await waitFor(() => {
-        const disclosure = root.container.querySelector(
-          `#panel-${page.currentView} .hero-help > details.workflow-about`,
-        );
-        expect(disclosure).not.toBeNull();
-        return disclosure;
+        const introduction = root.container.querySelector(`#panel-${page.currentView} section.workflow-about`);
+        expect(introduction).not.toBeNull();
+        return introduction;
       });
-      expect(about?.querySelector("summary")?.textContent).toBe("How it works");
-      expect(about?.querySelectorAll("p")).toHaveLength(3);
+      expect(about?.querySelectorAll("p:not(:has(a))")).toHaveLength(3);
+      const key = page.workflowEntry ?? page.currentView;
+      expect(about?.querySelectorAll("dt"), key).toHaveLength(questionCounts[key] ?? 2);
+      expect(about?.querySelector("a[href$='docs/supported-formats']"), key).not.toBeNull();
       headings.push(about?.querySelector("h2")?.textContent);
       root.unmount();
     }
@@ -1188,6 +1192,15 @@ describe("the settings draft flow", () => {
       return dialog as HTMLDialogElement;
     });
   };
+
+  it("leaves a cheats page from the settings page's own bottom bar", async () => {
+    const { called, container } = await renderRoot({ settingsDialogOpen: true, workflowEntry: "apply-cheats" });
+    const settings = await openSettings(container);
+
+    fireEvent.click(settings.querySelector('.dock-tab[data-mode="patcher"]') as HTMLAnchorElement);
+
+    expect(called("onSelectView")).toHaveBeenCalledWith("patcher", { leaveEntryPage: true });
+  });
 
   it("re-stages the draft when the dialog's own Settings tab is chosen", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true });

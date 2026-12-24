@@ -1,6 +1,8 @@
-# ROM patcher comparison: rom-weaver vs RomPatcher.js
+# ROM patchers: rom-weaver vs RomPatcher.js
 
-The right ROM patcher depends on the job: one patch, an embedded patcher, or a complete workflow. This comparison covers RomPatcher.js, Flips, MultiPatch, and specialist disc converters. Format counts alone do not establish which tool fits your files.
+The right ROM patcher depends on the job: one patch, an embedded patcher, or a complete workflow. Compare RomPatcher.js, Flips, and MultiPatch.
+
+This comparison also covers specialist disc converters. Format counts alone do not establish which tool fits your files.
 
 <a id="comparison-with-similar-tools"></a>
 

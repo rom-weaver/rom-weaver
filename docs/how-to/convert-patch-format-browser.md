@@ -1,6 +1,8 @@
 # Convert BPS to IPS and other ROM patch formats
 
-Convert a ROM patch to another format, such as BPS to IPS or IPS to BPS, with [Create a ROM patch](https://rom-weaver.com/create-rom-patch). You need the clean ROM the patch was made for. Files stay on your device.
+Convert a ROM patch to another format, such as BPS to IPS or IPS to BPS, with [Create a ROM patch](https://rom-weaver.com/create-rom-patch). You need the clean ROM the patch was made for.
+
+Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents

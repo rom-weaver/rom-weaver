@@ -19,6 +19,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.hero.howItWorks"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", uma extensão de saída. O seletor de formato já adiciona a extensão; remova-a para evitar um nome duplicado."
 
@@ -1015,7 +1020,7 @@ msgstr "Arquivos compactados são descompactados; encontramos a ROM ou deixamos 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadQuestion"
-msgstr ""
+msgstr "Minhas ROMs ou patches são enviados?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1290,7 +1295,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqArchiveQuestion"
-msgstr ""
+msgstr "Posso soltar um ZIP ou 7z sem extrair?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1431,6 +1436,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.positionTitle"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.groupCheats"
+msgstr "Trapaças"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3409,7 +3419,6 @@ msgstr "Como os arquivos são abertos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.howItWorks"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -3639,6 +3648,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "Guia de BIN/CUE para CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.compressChdGuide"
 msgstr "Guia de ISO para CHD"
 
@@ -3651,6 +3665,11 @@ msgstr "Guia de ISO para RVZ"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.aboutAudience"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchAnswer"
+msgstr "Geralmente é de outra região ou revisão, tem um cabeçalho ou já recebeu um patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4315,7 +4334,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadAnswer"
-msgstr ""
+msgstr "Não. Os arquivos são lidos e gravados no seu dispositivo. Nenhum servidor os recebe."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4345,7 +4364,7 @@ msgstr "Ainda não verificado"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
-msgstr ""
+msgstr "Não no navegador. Qualquer resultado é baixado como um novo arquivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6109,6 +6128,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.supportedFormats"
+msgstr "Ver todos os formatos compatíveis"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsLink"
 msgstr ""
 
@@ -7619,13 +7643,18 @@ msgstr "Quem fez"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.mismatchQuestion"
+msgstr "Por que minha ROM não corresponde ao patch?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.localFirstEyebrow"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalQuestion"
-msgstr ""
+msgstr "Meu arquivo original será substituído?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7715,7 +7744,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqArchiveAnswer"
-msgstr ""
+msgstr "Sim. ROMs e patches dentro de ZIP, 7z, RAR e arquivos aninhados abrem diretamente."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

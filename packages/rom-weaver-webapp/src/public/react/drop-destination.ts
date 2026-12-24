@@ -65,7 +65,7 @@ type DropRedirect = {
 };
 
 /** Matches the raw saves the Save editor reads; wrapped formats need its conversion first. */
-const SAVE_NAME = /\.(?:sav|srm|sra|eep|fla|mpk|mcr|mcd)$/i;
+const SAVE_NAME = /\.(?:sav|srm|sra|eep|fla|mpk|mcr|mcd|ssm)$/i;
 /**
  * The backups Saves & storage exports; `getCompressedFileName` turns the JSON name into the ZIP one. Browsers
  * download a repeat export as `name (1).zip`, so a counter MAY follow the marker.

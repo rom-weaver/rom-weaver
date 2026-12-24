@@ -259,15 +259,12 @@ const requestStatus = (url, { headers = {}, maxRedirects = 5 } = {}) =>
 // The settings console repeats the phone dock, so the page's own Menu is the one that controls the sheet.
 const PAGE_DOCK_MENU = '.dock-menu[aria-controls="menu-sheet"]';
 
-/** Picks a theme from whichever tool the viewport shows; the phone keeps it in the Menu sheet. */
-async function chooseTheme(page, theme, openNav) {
+/** Picks a theme from the header tool the viewport shows. */
+async function chooseTheme(page, theme) {
   if ((await page.locator("html").getAttribute("data-theme")) === theme) return;
-  const inMenuSheet = (await page.locator(".theme-tool:visible").count()) === 0;
-  if (inMenuSheet) await openNav();
   await page.locator(".theme-tool:visible").first().click();
   await page.locator(`[role="menuitemradio"][data-theme-choice="${theme}"]:visible`).first().click();
   await page.waitForFunction((expected) => document.documentElement.dataset.theme === expected, theme);
-  if (inMenuSheet && (await page.locator("#menu-sheet:visible").count())) await page.locator(PAGE_DOCK_MENU).click();
 }
 
 const openSettingsPanel = async (page) => {
@@ -801,14 +798,14 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
   };
   watchPageErrors();
   // Theme is a named menu rather than a cycle, so the choice is picked by its value.
-  const setTheme = (theme) => chooseTheme(page, theme, openNav);
+  const setTheme = (theme) => chooseTheme(page, theme);
   /** A nav row by name, from whichever layout the viewport shows. */
   // Rows are found by tab id, never by label, so a renamed destination keeps its audit.
   const navRow = (id) => page.locator(`.side-nav:visible #tab-${id}, #menu-sheet:visible [data-nav="${id}"]`).first();
   /** Menu is the phone's index; the sidebar is always on screen on desktop. */
   const openNav = async () => {
     if (await page.locator(".side-nav:visible").count()) return;
-    // The page's Menu, not the console's copy, which lingers while the console slides out.
+    // The page's Menu, not the console's copy.
     if (!(await page.locator("#menu-sheet:visible").count())) await page.locator(PAGE_DOCK_MENU).click();
     await page.locator("#menu-sheet:visible").waitFor({ state: "visible" });
   };

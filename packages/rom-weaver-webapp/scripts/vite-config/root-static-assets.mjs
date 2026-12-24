@@ -117,7 +117,11 @@ const setRootStaticAssetContentType = (requestPath, res) => {
   }
 };
 
-// Paths the host answers with a redirect: `_redirects` 30x rules and Pages middleware trailing-slash redirects.
+/** Each published page's canonical path. The host redirects that path plus `/` to it. */
+export const slashRedirectTargets = () =>
+  MARKDOWN_ROUTES.map(({ path: routePath }) => routePath).filter((routePath) => routePath !== "/");
+
+// Paths the host answers with a redirect: `_redirects` 30x rules, including the build's trailing-slash ones.
 // The service worker sends these to the network when online, so redirects run. Offline, it still serves the cached copy.
 export const redirectSourcePaths = () => {
   const paths = new Set();
@@ -125,9 +129,7 @@ export const redirectSourcePaths = () => {
     const match = /^(\/\S*)\s+\S+\s+30[1278]\s*$/.exec(line.trim());
     if (match && !/[*:]/.test(match[1])) paths.add(match[1]);
   }
-  for (const { path: routePath } of MARKDOWN_ROUTES) {
-    if (routePath !== "/") paths.add(`${routePath}/`);
-  }
+  for (const routePath of slashRedirectTargets()) paths.add(`${routePath}/`);
   return [...paths];
 };
 

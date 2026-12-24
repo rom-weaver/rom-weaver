@@ -1,6 +1,8 @@
 # Convert CHD to ISO, BIN/CUE, or GDI online
 
-Decompress CHD locally in your browser with this CHD to ISO converter, without uploading the disc. DVDs produce ISO, CDs BIN/CUE, and Dreamcast GD-ROMs GDI with tracks.
+Decompress CHD locally in your browser with this CHD to ISO converter, without uploading the disc. It also makes BIN/CUE and GDI.
+
+DVDs produce ISO, CDs BIN/CUE, and Dreamcast GD-ROMs GDI with tracks.
 
 <a id="extract-chd-to-iso-bincue-or-gdi-online"></a>
 
@@ -68,4 +70,4 @@ The [synthetic disc tutorial](../tutorials/patch-compressed-disc.md) supplies a 
 
 For your disc, confirm all tracks are present and test the emulator before removing the CHD. A CD yielding BIN/CUE rather than ISO is expected.
 
-To compress the disc again, follow [Convert ISO or BIN/CUE to CHD](convert-to-chd-browser.md). For other inputs, follow [Extract files](extract-files-browser.md).
+To compress the disc again, follow [Convert ISO to CHD](convert-to-chd-browser.md) or [Convert BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd). For other inputs, follow [Extract files](extract-files-browser.md).

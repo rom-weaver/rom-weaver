@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { runEmulatorBootCheck } from "../../src/public/react/components/emulator-boot-check.ts";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
@@ -263,6 +263,36 @@ test("the boot check names a PlayStation .bin track the way the Test player does
   controller.abort();
   await expect(check).rejects.toMatchObject({ name: "AbortError" });
   expect(frames[0].srcdoc).toContain(`${checksum}.bin`);
+});
+
+test.each([
+  ["psx", "timeout"],
+  ["dolphin", "checking"],
+])("a %s boot check with no picture 20 seconds in reports %s", async (core, expected) => {
+  const frames = [];
+  const controller = new AbortController();
+  const check = runEmulatorBootCheck({
+    checksum: "a".repeat(40),
+    core,
+    dataUrl: EMULATORJS_DATA_PATH,
+    fileName: "game.iso",
+    // A detached host: the player never loads, so the check only waits for its deadline.
+    host: { append: (frame) => frames.push(frame) },
+    rom: new Blob([new Uint8Array(16)]),
+    signal: controller.signal,
+  });
+  await expect.poll(() => frames.length).toBe(1);
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 20_000);
+  onTestFinished(() => now.mockRestore());
+  const state = await Promise.race([
+    check.then((outcome) => outcome.status),
+    new Promise((resolve) => setTimeout(() => resolve("checking"), 1000)),
+  ]);
+  controller.abort();
+  await check.catch((error) => {
+    if (error.name !== "AbortError") throw error;
+  });
+  expect(state).toBe(expected);
 });
 
 // A zip output hides the FDS image until the check extracts it, so the

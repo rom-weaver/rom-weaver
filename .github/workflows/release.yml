@@ -35,7 +35,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
-      actions: read
+      # `gh workflow run` starts CI for a commit that has no run.
+      actions: write
       contents: read
     steps:
       - name: Wait for successful main CI run
@@ -45,7 +46,8 @@ jobs:
           TARGET_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          for _ in {1..360}; do
+          started=
+          for attempt in {1..360}; do
             response=$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=main&head_sha=$TARGET_SHA&per_page=100")
             IFS=$'\t' read -r run_state conclusion url <<< "$(
               jq --arg sha "$TARGET_SHA" -r '[.workflow_runs[] | select(.head_branch == "main" and .head_sha == $sha and (.event == "push" or .event == "workflow_dispatch"))] | sort_by(.created_at) | last // {} | [.status // "", .conclusion // "", .html_url // ""] | @tsv' <<< "$response"
@@ -64,6 +66,20 @@ jobs:
               echo "CI for $TARGET_SHA is $run_state; waiting"
             else
               echo "No main CI run found for $TARGET_SHA; waiting"
+              # A Dependabot auto-merge starts no push run. The third check leaves a push run time to appear.
+              if (( attempt >= 3 )); then
+                tip=$(gh api "repos/$REPOSITORY/commits/main" --jq .sha)
+                if [[ "$tip" != "$TARGET_SHA" ]]; then
+                  echo "::error::main moved to $tip and $TARGET_SHA has no CI run; run the Release workflow again"
+                  exit 1
+                fi
+                # A new run cancels a queued main run, which may still have to publish.
+                active=$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=main&per_page=20" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+                if [[ -z "$started" && "$active" == 0 ]]; then
+                  gh workflow run ci.yml --repo "$REPOSITORY" --ref main
+                  started=1
+                fi
+              fi
             fi
             sleep 30
           done
@@ -116,6 +132,16 @@ jobs:
           # Release Please creates releases only for merged, untagged release commits.
           # An empty pull-request input uses Release Please's commit-derived version.
           release-as: ${{ inputs.release_as }}
+
+      # Release Please labels the pull request when it creates the draft, then ignores it. A rerun of
+      # this job would then skip every publisher and pass.
+      - name: Require a release for the merged pull request
+        if: github.event_name == 'pull_request' && steps.release.outputs.release_created != 'true'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          echo "::error::Release Please created no release for pull request #$PR_NUMBER, so this run cannot publish anything. See 'Recover a draft that a retry skips' in .github/RELEASING.md"
+          exit 1
 
       - name: Resolve reusable artifact commit
         id: artifact-sha
@@ -261,7 +287,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_IDS: ${{ steps.screenshot-ci.outputs.run_ids }}
-          # The dispatch commit: its own push run signed the artifact.
+          # The dispatch commit: its own main CI run signed the artifact.
           EXPECTED_SHA: ${{ github.sha }}
         run: node scripts/ci/fetch-verified-wasm.mjs
 

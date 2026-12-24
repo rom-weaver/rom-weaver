@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 
 import { findInfraFailures, isInfraMessage, rerunInfraFailures } from "./rerun-infra-failures.mjs";
+
+const { load } = createRequire(import.meta.url)("js-yaml");
 
 const HEAD_SHA = "a".repeat(40);
 const NOT_ACQUIRED = "The job was not acquired by Runner of type hosted even after multiple attempts";
@@ -97,12 +102,40 @@ test("leaves a real failure alone", async () => {
   assert.ok(calls.every(({ method }) => method === "GET"));
 });
 
-test("never reruns after the first attempt", async () => {
-  const { api, calls } = fakeApi({ jobs: [] });
-  const result = await rerunInfraFailures({ env: { ...env, RUN_ATTEMPT: "2" }, api, logger: sink() });
-  assert.equal(result.rerun, false);
-  assert.deepEqual(calls, []);
-});
+for (const { attempt, rerun } of [
+  { attempt: "1", rerun: true },
+  { attempt: "2", rerun: true },
+  { attempt: "3", rerun: true },
+  { attempt: "4", rerun: false },
+]) {
+  test(`${rerun ? "reruns" : "stops"} after attempt ${attempt} loses a runner`, async () => {
+    const { api, calls } = fakeApi({
+      jobs: [{ id: 1, name: "WebKit E2E", conclusion: "cancelled" }],
+      annotations: { 1: [{ message: NOT_ACQUIRED }] },
+    });
+    const result = await rerunInfraFailures({ env: { ...env, RUN_ATTEMPT: attempt }, api, logger: sink() });
+    assert.equal(result.rerun, rerun);
+    const jobReads = calls.filter(({ path }) => path.includes("/jobs?")).map(({ path }) => path.split("?")[0]);
+    assert.deepEqual(jobReads, rerun ? [`/repos/o/r/actions/runs/42/attempts/${attempt}/jobs`] : []);
+  });
+
+  test(`the workflow ${rerun ? "starts" : "does not start"} after attempt ${attempt}`, () => {
+    const { rerun: job } = load(
+      readFileSync(new URL("../../.github/workflows/rerun-infra-failures.yml", import.meta.url), "utf8"),
+    ).jobs;
+    const github = {
+      repository: "o/r",
+      event: {
+        workflow_run: {
+          conclusion: "failure",
+          run_attempt: Number(attempt),
+          head_repository: { full_name: "o/r" },
+        },
+      },
+    };
+    assert.equal(runInNewContext(job.if, { github }), rerun);
+  });
+}
 
 test("rejects missing or malformed run identity", async () => {
   const { api } = fakeApi({ jobs: [] });

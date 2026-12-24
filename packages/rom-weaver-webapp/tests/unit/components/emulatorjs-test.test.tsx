@@ -1,8 +1,4 @@
 // @vitest-environment happy-dom
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { KeptRomPlayback } from "../../../src/storage/browser/kept-roms.ts";
@@ -61,9 +57,9 @@ vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
     _gameUrl: string,
     _gameName: string,
     _core: string,
-    options?: { biosUrl?: string },
+    options?: { biosUrl?: string; systemZipUrl?: string },
   ) =>
-    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}</body></html>`,
+    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}</body></html>`,
   createEmulatorGameIdentity: ({ checksum }: { checksum: string }) => ({
     gameId: 1,
     gameName: checksum,
@@ -656,6 +652,48 @@ describe("EmulatorTestView", () => {
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
   });
 
+  it("tells the user a Wii disc is not supported instead of the generic no-core error", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockResolvedValue({
+      blob: new Blob(["disc"]),
+      checksum: "b".repeat(40),
+      fileName: "wii.rvz",
+      platform: "Nintendo Wii",
+    });
+
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["disc"], "wii.rvz")] },
+    });
+
+    const alert = (await screen.findByRole("alert")).textContent;
+    expect(alert).toContain("Cannot play wii.rvz.");
+    expect(alert).toContain("Wii discs are not supported");
+    expect(getEmulatorSessionState().entries).toHaveLength(0);
+  });
+
+  it("boots a GameCube disc with the system zip on a cross-origin isolated page", async () => {
+    stubObjectUrls();
+    vi.stubGlobal("crossOriginIsolated", true);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockResolvedValue({
+      blob: new Blob(["disc"]),
+      checksum: "b".repeat(40),
+      fileName: "game.rvz",
+      platform: "Nintendo GameCube",
+    });
+
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["disc"], "game.rvz")] },
+    });
+
+    const frame = (await screen.findByTitle("EmulatorJS test for game.rvz")) as HTMLIFrameElement;
+    expect(frame.srcdoc).toMatch(/EJS_systemZip = ".*\/emulatorjs\/data\/dolphin\/dolphin-sys\.zip"/);
+    expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
+  });
+
   it("rejects an empty ROM with a clear message instead of booting it", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
@@ -784,13 +822,7 @@ describe("EmulatorTestView", () => {
 
     render(withSettings(<EmulatorTestView />));
 
-    const bios = readFileSync(
-      resolve(dirname(fileURLToPath(import.meta.url)), "../../../vendor/emulatorjs/bios/saturn_bios.bin"),
-    );
-    const sha256 = createHash("sha256").update(bios).digest("hex");
-    expect(await frameBiosUrl("disc.cue")).toMatch(
-      new RegExp(String.raw`/emulatorjs/bios/saturn_bios\.bin\?sha256=${sha256}"`),
-    );
+    expect(await frameBiosUrl("disc.cue")).toMatch(/\/emulatorjs\/bios\/saturn_bios\.bin"/);
   });
 
   it("starts other cores without a BIOS", async () => {

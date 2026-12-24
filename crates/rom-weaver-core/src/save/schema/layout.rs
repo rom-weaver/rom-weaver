@@ -3,13 +3,14 @@ use std::collections::HashSet;
 use super::super::SaveSection;
 #[cfg(test)]
 use super::Storage;
+use super::linked_sectors::LinkedSectors;
 use super::rules::{Condition, Scalar};
 use super::{Checksum, ChecksumAlgorithm, ChecksumDefinition, ChecksumSpan, ChecksumUnit};
 use crate::{Result, RomWeaverError, ValidationCodeError};
 
 const MAX_LOGICAL_SIZE: usize = 8 * 1024 * 1024;
 const MAX_GROUPS: usize = 128;
-const MAX_COPIES: usize = 128;
+pub(super) const MAX_COPIES: usize = 128;
 const MAX_SPANS: usize = 4096;
 const MAX_INTEGRITY_BYTES: usize = 64 * 1024 * 1024;
 
@@ -47,6 +48,7 @@ pub enum Copies {
         counter_offset: usize,
         signature: u32,
     },
+    Linked(LinkedSectors),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -165,7 +167,7 @@ pub(crate) struct ResolvedCopy {
     pub(crate) empty: bool,
     pub(crate) counter: Option<u32>,
     pub(crate) sections: Vec<SaveSection>,
-    spans: Vec<Span>,
+    pub(super) spans: Vec<Span>,
 }
 
 impl Layout {
@@ -383,6 +385,8 @@ impl Layout {
                             touched_sections.insert(section.id);
                         }
                     }
+                } else if let Copies::Linked(sectors) = &group.copies {
+                    sectors.repair_crc(&mut output, spans);
                 }
             }
         }
@@ -460,6 +464,7 @@ impl Group {
                 one.checked_mul(candidates.len())
                     .ok_or_else(|| invalid("layout integrity work overflows"))
             }
+            Copies::Linked(sectors) => sectors.integrity_bytes(self.logical_length, save_size),
         }
     }
 
@@ -602,6 +607,7 @@ impl Group {
                     check_span(candidate.offset, length, save_size, "tagged candidate")?;
                 }
             }
+            Copies::Linked(sectors) => sectors.validate(self.logical_length, save_size)?,
         }
         Ok(())
     }
@@ -734,6 +740,7 @@ impl Group {
                     })
                 })
                 .collect(),
+            Copies::Linked(sectors) => Ok(sectors.resolve(save, self)),
         }
     }
 }
@@ -1022,7 +1029,7 @@ fn bounded_count(count: usize, label: &str) -> Result<()> {
         Ok(())
     }
 }
-fn check_span(offset: usize, length: usize, size: usize, label: &str) -> Result<()> {
+pub(super) fn check_span(offset: usize, length: usize, size: usize, label: &str) -> Result<()> {
     if length == 0 || offset.checked_add(length).is_none_or(|end| end > size) {
         Err(invalid(format!("{label} is empty or outside its image")))
     } else {
@@ -1032,7 +1039,7 @@ fn check_span(offset: usize, length: usize, size: usize, label: &str) -> Result<
 fn read_u16(bytes: &[u8], offset: usize) -> u16 {
     u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
-fn read_u32(bytes: &[u8], offset: usize) -> u32 {
+pub(super) fn read_u32(bytes: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes(
         bytes[offset..offset + 4]
             .try_into()
@@ -1057,7 +1064,7 @@ fn tagged_checksum(
         exclude: Vec::new(),
     }
 }
-fn invalid(message: impl Into<String>) -> RomWeaverError {
+pub(super) fn invalid(message: impl Into<String>) -> RomWeaverError {
     RomWeaverError::Validation(message.into())
 }
 

@@ -52,6 +52,13 @@ Everything else that was once vendored has gone back upstream: `qbsdiff` now com
 
 No vendored dependency has its own `rom-weaver-*` package.
 
+The webapp also compiles the LZMA/LZMA2 decoder into the worker that unpacks EmulatorJS cores (`packages/rom-weaver-webapp/scripts/emulator-7z/`). Its output, `src/wasm/generated/emulator-7z-worker.ts`, is committed. After changing those scripts or refreshing the SDK's decoder files, rebuild it. A unit test fails when it is stale:
+
+```bash
+cd packages/rom-weaver-webapp
+mise exec -- node scripts/emulator-7z/build.mjs
+```
+
 ## Patch queues and updates
 
 The five modified dependencies have ordered patch queues under `crates/rom-weaver-containers/vendor-patches/<name>/`. Each `manifest.json` pins an upstream archive, revision, SHA-256, extraction rules, and destination. Its ordered `patches` entries explain each change, its upstream status, and relevant checks. The `nod` and `xdvdfs` queue READMEs record coverage limits.

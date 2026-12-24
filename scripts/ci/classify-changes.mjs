@@ -48,6 +48,7 @@ export const REPO_LINT_CI_HELPERS = new Set([
   "scripts/ci/publication-freshness.mjs",
   "scripts/ci/publish-apply-video.mjs",
   "scripts/ci/purge-cloudflare-pages-cache.mjs",
+  "scripts/ci/release-notes-status.mjs",
   "scripts/ci/rerun-infra-failures.mjs",
   "scripts/ci/semver-plan.mjs",
 ]);

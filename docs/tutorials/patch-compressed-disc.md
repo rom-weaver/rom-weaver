@@ -1,6 +1,8 @@
 # Patch a compressed CHD disc in the browser
 
-Apply two supplied patches to a compressed disc, download another CHD, and verify the extracted bytes. You need only a browser and the three practice files below.
+Apply two supplied patches to a compressed disc, download another CHD, and verify the extracted bytes.
+
+You need only a browser and the three practice files below.
 
 This tiny synthetic disc contains test data, not a commercial game. It is not a playable disc; this exercise checks the patching workflow.
 

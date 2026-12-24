@@ -137,6 +137,11 @@ impl CliApp {
                 return outcome;
             }
         }
+        if let Some(outcome) =
+            self.plan_available_outputs(command, OperationFamily::Patch, &args.output, args.force)
+        {
+            return outcome;
+        }
         let mut writes = args
             .output
             .as_ref()
@@ -211,16 +216,106 @@ impl CliApp {
         {
             return outcome;
         }
+        if let Err(report) = self.validate_extract_dry_run(args) {
+            return self.finish(command, *report);
+        }
         self.plan_succeeded(
             command,
             OperationFamily::Container,
             "dry run: would extract matching entries; nothing written",
             vec![args.output.display().to_string()],
             vec![
-                "archive entries and output-directory access are not validated during dry run"
+                "nested archives, entry data, and output-directory access are not validated during dry run"
                     .to_string(),
             ],
         )
+    }
+
+    /// Fail an extract plan where the real run would without asking a question: no container
+    /// matches the input, a `--select` pattern matches no entry, the filters leave nothing to
+    /// extract, or an output already exists and `--force` is not set.
+    fn validate_extract_dry_run(
+        &self,
+        args: &ExtractCommand,
+    ) -> std::result::Result<(), Box<OperationReport>> {
+        let context = self.context(args.threads);
+        let threads = context.single_thread_execution();
+        if args.output.exists() && !args.output.is_dir() {
+            return Err(Box::new(OperationReport::failed_with_error(
+                OperationFamily::Container,
+                None,
+                "validate",
+                RomWeaverError::io_path(
+                    IoOp::Write,
+                    &args.output,
+                    std::io::Error::from(std::io::ErrorKind::NotADirectory),
+                ),
+                threads,
+            )));
+        }
+        let handler = self.probe_extract_container(&args.input, threads.clone())?;
+        let descriptor = handler.descriptor();
+        // The real run ignores --split-bin, with a warning, for any other container.
+        let split_bin = args.split_bin && descriptor.matches_name("chd");
+        Self::expanded_extract_selections(
+            handler.as_ref(),
+            &args.input,
+            &args.select,
+            split_bin,
+            &context,
+        )
+        .and_then(|selections| {
+            handler.validate_extract(
+                &ContainerExtractRequest {
+                    source: args.input.clone(),
+                    selections,
+                    kind_filter: Self::archive_entry_kind_filter(
+                        args.rom_filter(),
+                        args.patch_filter(),
+                    ),
+                    out_dir: args.output.clone(),
+                    split_bin,
+                    ignore_common_files: !args.no_ignore,
+                    overwrite: args.force,
+                    parent: None,
+                    containing_archive: None,
+                },
+                &context,
+            )
+        })
+        .map_err(|error| {
+            debug!(
+                source = %args.input.display(),
+                format = descriptor.name,
+                error = %error,
+                "extract dry run rejected the request"
+            );
+            Box::new(OperationReport::failed_with_error(
+                OperationFamily::Container,
+                Some(descriptor.name.to_string()),
+                "extract",
+                error,
+                threads,
+            ))
+        })
+    }
+
+    /// Fail a plan whose `outputs` the real run would refuse to overwrite.
+    fn plan_available_outputs<'a>(
+        &self,
+        command: &str,
+        family: OperationFamily,
+        outputs: impl IntoIterator<Item = &'a PathBuf>,
+        force: bool,
+    ) -> Option<AppRunOutcome> {
+        let error = outputs
+            .into_iter()
+            .find_map(|output| check_output_available(output, force).err())?;
+        debug!(command, error = %error, "dry run rejected an occupied output");
+        Some(self.finish(
+            command,
+            OperationReport::failed_with_error(family, None, "validate", error, None),
+        ))
     }
 
     fn plan_playlist_dry_run(&self, args: &PlaylistCommand) -> AppRunOutcome {
@@ -354,6 +449,19 @@ impl CliApp {
                 "patch create requires --output unless --plan is used",
             );
         }
+        // --checksum-name renames the output after hashing the original, so only a name the
+        // run writes as given is checked.
+        if !args.plan
+            && !args.checksum_name
+            && let Some(outcome) = self.plan_available_outputs(
+                command,
+                OperationFamily::Patch,
+                &args.output,
+                args.force,
+            )
+        {
+            return outcome;
+        }
         let writes = args
             .output
             .as_ref()
@@ -396,6 +504,14 @@ impl CliApp {
                 None,
             );
             return self.finish(command, report);
+        }
+        if let Some(outcome) = self.plan_available_outputs(
+            command,
+            OperationFamily::Command,
+            args.bundle.iter().chain([&args.output]),
+            args.force,
+        ) {
+            return outcome;
         }
         let mut writes = vec![args.output.display().to_string()];
         if let Some(weave) = &args.bundle {
@@ -496,6 +612,9 @@ impl CliApp {
                 return self.plan_failed(command, OperationFamily::Patch,
                     "PPF undo output and source resolve to the same file; choose a different --output path");
             }
+        }
+        if let Err(error) = Self::check_ppf_undo_output(&output, args.force) {
+            return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
         }
         let mut report = OperationReport::succeeded(
             OperationFamily::Patch,

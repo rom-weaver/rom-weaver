@@ -847,65 +847,7 @@ const ConsoleNav = ({
  * a deliberate swipe does not spring back.
  */
 const PHONE_QUERY = "(max-width: 720px), (max-width: 860px) and (max-height: 520px)";
-// Matches the frame's slide transition in dialogs.css.
-const SLIDE_MS = 260;
 const SWIPE_HOLD_MS = 80;
-
-/**
- * The root unmounts the dialog the moment it closes, so on a phone the page
- * slides out first and reports the close once it is off screen. A close that
- * only opens the discard prompt skips the slide.
- */
-const useSlideClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: () => void, asksToDiscard: boolean) => {
-  const leavingRef = useRef(false);
-  useEffect(
-    () => () => {
-      leavingRef.current = false;
-    },
-    [],
-  );
-  return useCallback(() => {
-    const frame = frameRef.current;
-    if (!frame || asksToDiscard || prefersReducedMotion() || !window.matchMedia(PHONE_QUERY).matches) {
-      onClose();
-      return;
-    }
-    if (leavingRef.current) return;
-    leavingRef.current = true;
-    frame.style.transform = "translateX(100%)";
-    window.setTimeout(() => {
-      leavingRef.current = false;
-      onClose();
-      // A close the parent holds back leaves the dialog mounted, so the page slides back in.
-      frame.style.removeProperty("transform");
-    }, SLIDE_MS);
-  }, [asksToDiscard, frameRef, onClose]);
-};
-
-/**
- * A discarded draft closes the console from the root, not from a tap, so the
- * root asks for the slide and gets told once the page is off screen. A close
- * with no slide to play reports at once.
- */
-const useSlideOutOnRequest = (
-  frameRef: RefObject<HTMLDivElement | null>,
-  requested: boolean,
-  onSlidOut: () => void,
-) => {
-  const onSlidOutRef = useRef(onSlidOut);
-  onSlidOutRef.current = onSlidOut;
-  useEffect(() => {
-    if (!requested) return;
-    const frame = frameRef.current;
-    if (!frame || prefersReducedMotion() || !window.matchMedia(PHONE_QUERY).matches) {
-      onSlidOutRef.current();
-      return;
-    }
-    frame.style.transform = "translateX(100%)";
-    const timer = window.setTimeout(() => onSlidOutRef.current(), SLIDE_MS);
-    return () => window.clearTimeout(timer);
-  }, [frameRef, requested]);
-};
 
 const useSwipeToClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: () => void, open: boolean) => {
   useEffect(() => {
@@ -970,9 +912,14 @@ const useSwipeToClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: ()
       const velocity = event.timeStamp - current.lastTime > SWIPE_HOLD_MS ? 0 : current.velocity;
       const closing = dx > 0 && (velocity > 0.25 || (velocity > -0.25 && dx > frame.clientWidth / 4));
       logger.trace("console swipe released", { closing, dx, velocity });
-      frame.classList.remove("is-dragging");
-      if (closing) onClose();
-      else frame.style.removeProperty("transform");
+      // The page must return to its place even when a discard prompt holds back the close.
+      release();
+      if (!closing) return;
+      // The console unmounts before the browser turns a short flick into a tap. That tap would land
+      // on the page underneath. The detached frame still gets the touchend; cancelling it stops the tap.
+      if (event.pointerType !== "mouse")
+        frame.addEventListener("touchend", (end) => end.preventDefault(), { once: true });
+      onClose();
     };
     // A drag that ends over a button must not also press it.
     const onClickCapture = (event: MouseEvent) => {
@@ -1629,10 +1576,7 @@ const LogsStoragePanel = ({
 };
 
 const LogDialog = ({
-  closeAsksToDiscard = false,
   dockTabs = [],
-  onSlideOutDone,
-  slideOut = false,
   open,
   onClose,
   onSelectDockTab,
@@ -1657,12 +1601,6 @@ const LogDialog = ({
   onPreviewRuntimeStateChange,
   onReloadUpdate,
 }: {
-  /** True when Close opens the discard-changes prompt, so the phone slide-out is skipped. */
-  closeAsksToDiscard?: boolean;
-  /** The root is closing the console (a confirmed discard); on a phone the page slides out first. */
-  slideOut?: boolean;
-  /** Reports that the slide-out finished, so the root can unmount the console. */
-  onSlideOutDone?: () => void;
   /** The phone dock's workflows; the console repeats the dock because the modal makes the real one inert. */
   dockTabs?: WorkflowTab[];
   open: boolean;
@@ -1706,9 +1644,7 @@ const LogDialog = ({
   const copyFeedback = useCopyFeedback(1300, 1600);
   const advanced = useAdvancedSettings();
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const close = useSlideClose(frameRef, onClose, closeAsksToDiscard);
-  useSlideOutOnRequest(frameRef, slideOut, onSlideOutDone ?? onClose);
-  useSwipeToClose(frameRef, close, open);
+  useSwipeToClose(frameRef, onClose, open);
   // A deep link to a field Advanced hides (Find, a tool's Threads link) turns Advanced on, or it would land nowhere.
   useEffect(() => {
     const fieldKey = settingsFocusHint ? SETTINGS_FIELD_ID_TO_KEY[settingsFocusHint.fieldId] : undefined;
@@ -1909,17 +1845,17 @@ const LogDialog = ({
       tabIndex={-1}
       onCancel={(event) => {
         event.preventDefault();
-        if (!event.currentTarget.querySelector(".rw-modal")) close();
+        if (!event.currentTarget.querySelector(".rw-modal")) onClose();
       }}
       onClick={(event) => {
-        if (event.target === dialogRef.current) close();
+        if (event.target === dialogRef.current) onClose();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         // A newly opened confirmation owns Escape even before its focus frame runs.
         if (event.currentTarget.querySelector(".rw-modal")) return;
         event.preventDefault();
-        close();
+        onClose();
       }}
       ref={dialogRef}
     >
@@ -1963,7 +1899,7 @@ const LogDialog = ({
               className="dlg-x"
               onClick={(event) => {
                 event.currentTarget.focus();
-                close();
+                onClose();
               }}
               title={localizer.message("ui.common.close")}
               type="button"
@@ -2110,7 +2046,7 @@ const LogDialog = ({
             menuOpen
             navLabel={localizer.message("ui.nav.primary")}
             onSelect={(id) => onSelectDockTab?.(id)}
-            onToggleMenu={close}
+            onToggleMenu={onClose}
             tabs={dockTabs}
           />
         ) : null}

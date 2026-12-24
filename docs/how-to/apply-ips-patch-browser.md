@@ -1,6 +1,8 @@
 # How to apply an IPS patch to a ROM online
 
-Apply an IPS patch to a ROM online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. An IPS patch cannot tell which ROM it expects, so check the ROM first. Files stay on your device.
+Apply an IPS patch to a ROM online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. An IPS patch cannot tell which ROM it expects, so check the ROM first.
+
+Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents

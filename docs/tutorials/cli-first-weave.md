@@ -1,6 +1,8 @@
 # Your first apply in the terminal
 
-Run a complete patch job in the terminal with the same tiny homebrew ROMs the webapp uses, then practice creating a patch and packaging it as a shareable weave. The practice ROMs are homebrew files supplied by this project.
+Run a complete patch job in the terminal with the same tiny homebrew ROMs the webapp uses, then practice creating a patch and packaging it as a shareable weave.
+
+The practice ROMs are homebrew files supplied by this project.
 
 Install first if you have not: [Install the CLI](../how-to/install-cli.md).
 

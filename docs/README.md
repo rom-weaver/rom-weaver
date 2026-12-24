@@ -1,6 +1,8 @@
 # rom-weaver documentation
 
-rom-weaver applies BPS, IPS, UPS, and xdelta ROM patches, converts discs to and from CHD and RVZ, compresses 3DS ROMs to Z3DS, identifies ROMs, and tests games you already have. Your files stay on your device.
+rom-weaver applies BPS, IPS, UPS, and xdelta ROM patches. It converts discs to and from CHD and RVZ, and identifies ROMs.
+
+It also compresses 3DS ROMs to Z3DS and tests games you already have. Your files stay on your device.
 
 [What rom-weaver supports](reference/features.md) explains every feature in plain words, with links to exact support limits.
 
@@ -107,6 +109,9 @@ Procedures for specific tasks.
 - [Converter ISO ou BIN/CUE em CHD (português do Brasil)](pt-br/how-to/convert-to-chd-browser.md)
 - [Converter RVZ em ISO (português do Brasil)](pt-br/how-to/convert-rvz-to-iso-browser.md)
 - [Aplicar um patch em uma ROM (português do Brasil)](pt-br/how-to/apply-rom-patches.md)
+- [Convertir CHD a ISO, BIN/CUE o GDI (español)](es/how-to/extract-chd-browser.md)
+- [Convertir RVZ a ISO (español)](es/how-to/convert-rvz-to-iso-browser.md)
+- [Parchear una ROM (español)](es/how-to/apply-rom-patches.md)
 - [Ubah CHD ke ISO, BIN/CUE, atau GDI (Bahasa Indonesia)](id/how-to/extract-chd-browser.md)
 - [Ubah ISO atau BIN/CUE ke CHD (Bahasa Indonesia)](id/how-to/convert-to-chd-browser.md)
 - [Ubah RVZ ke ISO (Bahasa Indonesia)](id/how-to/convert-rvz-to-iso-browser.md)

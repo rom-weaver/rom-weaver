@@ -12,6 +12,8 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
   - [Performance budgets](#performance-budgets)
   - [Tag runs](#tag-runs)
   - [Deploy channels](#deploy-channels)
+    - [Markdown for page URLs](#markdown-for-page-urls)
+    - [Edge caching](#edge-caching)
 - [Shared building blocks](#shared-building-blocks)
   - [`.github/actions/setup-build-env`](#githubactionssetup-build-env)
   - [`.github/actions/wasm-cache`](#githubactionswasm-cache)
@@ -58,6 +60,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 | --- | --- | --- | --- |
 | `ci.yml` | PR, push to `main`, `v*` tags, nightly 05:41 UTC, manual | **Yes** | Build, lint, test, deploy the webapp; nightly and the release PR also run fast quality signals and the full native matrix |
 | `pull-request.yml` | PR (open/reopen/sync/edit), PR comment | **Yes** | The required `CLA Signed` and `PR Title Lint` checks |
+| `release-notes-status.yml` | PR (open/reopen/sync/base change), push to `main`, a Dependabot CI run finishing, schedule | **Yes** | The required `Release Notes Current` status: fails an open release pull request whose notes miss a change on `main` |
 | `merge-conflicts.yml` | PR (open/reopen/sync/base change), branch push | No | Posts the `Merge Conflict Check` commit status for open pull requests |
 | `dependabot-auto-merge.yml` | Dependabot PR open/reopen/sync | No | Arm native squash auto-merge for patch and minor updates after required checks pass |
 | `codeql.yml` | nightly (04:23 UTC), manual | No | Static analysis into the Security tab |
@@ -66,7 +69,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 | `quality-deep.yml` | weekly Saturday 08:00 UTC (3am EST), manual | No | Full mutation sweep, long fuzzing, sanitizers, Miri, Kani, property checks, and browser lifecycle/resource checks |
 | `e2e-nightly.yml` | manual | No | Exhaustive browser E2E, service-worker checks, and published-install smoke tests |
 | `cache-cleanup.yml` | completed main-push CI, daily 03:17 UTC fallback, manual | No | Remove closed-PR and superseded Actions caches |
-| `rerun-infra-failures.yml` | failed first attempt of `ci.yml` or `parity.yml` | No | Rerun the failed jobs once when a job never got a runner or lost it |
+| `rerun-infra-failures.yml` | failed attempt 1, 2, or 3 of `ci.yml` or `parity.yml` | No | Rerun the failed jobs, at most three times, when a job never got a runner or lost it |
 | `cloudflare-preview-cleanup.yml` | every 6 h, manual | No | Reap stale Cloudflare Pages preview deployments |
 | `release.yml` | manual, release PR merge | n/a | Release Please, then the publish fan-out |
 | `emulator-runtime.yml` | called by `ci.yml` and `release.yml` | **Yes** | Build and smoke-test the optional Linux, macOS, and Windows ROM runtimes |
@@ -115,7 +118,7 @@ The dispatch takes a `highlights` input: the release notes a person wrote, one p
 
 Release Please rewrites the branch and the body on every dispatch, so the script also keeps the highlights in a marked comment on the pull request. It restores them when a later dispatch leaves the input blank. The webapp's What's new page reads the same file: it shows each release's `Highlights` and any breaking changes, and keeps every other group under a collapsed `All changes` block with its own `Compare` link. The update banner leads with the first highlight of the newest release it announces, both while a newer deploy waits for a reload and on a returning visitor's first load of a newer release; What's new then marks the releases that visitor missed as new.
 
-> **`main` is protected by the active `main protection` ruleset.** Pull requests must use squash merge and pass `CI gate`, `PR Title Lint`, and `CLA Signed`.
+> **`main` is protected by the active `main protection` ruleset.** Pull requests must use squash merge and pass `CI gate`, `PR Title Lint`, `CLA Signed`, and `Release Notes Current`.
 >
 > The ruleset has no bypass actors, so a status that is never reported blocks the merge outright. That is why the required CI name belongs to the one gate job that always runs, never to a job that path classification can skip or drop from a matrix. It is also why `CLA Signed` comes from a workflow that can be rerun rather than an app that cannot.
 
@@ -249,7 +252,7 @@ changes ─────┼── docker (0-4 legs) ───┼── gate
   - the inputs its check reads (the browser core lock, the sample assets, and the Nintendo DS fixture);
   - full runs, including every push to `main`.
 
-  Other Rust changes skip it, except on the nightly. Its matrix uses Ubuntu 24.04, macOS Apple Silicon, and Windows x64 runners. A pull request that reuses the published runtime (see Runtime reuse) leaves out both darwin legs, because macOS runners are the scarcest; `main` still runs `darwin-arm64`, the nightly and the release pull request run both, and a pull request or push that changes the runtime builds and tests all four. A `main` push that reuses the runtime leaves out `darwin-x64`, its slowest leg. An Apple Silicon CLI regression therefore shows up on the push to `main`, and one that only breaks under Rosetta shows up in the next nightly. The `darwin-x64` leg runs build probes and tests on Apple Silicon under Rosetta, cross-compiles C and C++ with native arm64 `clang -arch x86_64`, and cross-builds an x86_64 CLI. Each runner builds a no-default-features CLI, installs a runtime archive, and runs the ROM screenshot checks. The check also requires every runtime binary to match the CLI's architecture. Windows builds the CLI with MSVC. The required `CI gate` fails when this selected job fails or skips.
+  Other Rust changes skip it, except on the nightly. Its matrix uses Ubuntu 24.04, macOS Apple Silicon, and Windows x64 runners. A pull request or `main` push that reuses the published runtime (see Runtime reuse) skips both darwin legs. macOS runners are the scarcest. The nightly and the release pull request run both. A pull request or push that changes the runtime builds and tests all four. A macOS-only CLI regression therefore shows up in the next nightly. The `darwin-x64` leg runs build probes and tests on Apple Silicon under Rosetta, cross-compiles C and C++ with native arm64 `clang -arch x86_64`, and cross-builds an x86_64 CLI. Each runner builds a no-default-features CLI, installs a runtime archive, and runs the ROM screenshot checks. The check also requires every runtime binary to match the CLI's architecture. Windows builds the CLI with MSVC. The required `CI gate` fails when this selected job fails or skips.
 
   **Runtime reuse.** The runtime key is a hash of `scripts/emulator-runtime/` and the regions of `emulator-runtime.yml` between `# runtime-key: begin` and `# runtime-key: end`: the build legs (planned in the `Runtime key` job) and the steps that install tools for and build the runtime. Steps that build or test the CLI sit outside them, so changing those steps tests against the published runtime instead of rebuilding all four. Raise `runtime-key revision` to force a new runtime release. The nightly and manual runs always build from source, so toolchain drift shows up there. The release pull request reuses a runtime only when its prerelease is immutable and `main` signed its manifest. The release ships those files, so any other runtime is rebuilt from source. When a prerelease tagged `emulator-runtime-ci-<key>` holds every platform's runtime, checksum, and source archive, each runner downloads its platform's files instead of building them. Otherwise each runner builds pinned RetroArch and all 21 cores. Windows uses MSYS2 UCRT64. Each uploads the runtime, checksum, and source archive for seven days; other open pull requests skip the upload because nothing publishes from them (the release fan-out arrives on a closed-merged pull-request event and still uploads). The release pull request uploads for 14 days, whether it built or reused the runtime, with a `build.json` naming the commit it tested, so [the release can reuse them](#the-release-reuses-the-release-pull-requests-emulator-runtimes). `release.yml` passes `reuse: false`, so a release that cannot reuse them builds from source. The CLI build and test steps restore the cargo cache on every platform (the Windows leg caches like `rust-windows`; the other legs save only from `main` through `setup-build-env`), so a reused runtime still pays for the changed crates, not the whole dependency graph again. The non-Windows legs pass their platform as `cargo-cache-key`: both darwin legs run on the same `macos-15` image under one job name, and with one shared key each restored the other's target directory and rebuilt its dependencies. The Windows leg's key starts with a generation (`vsdevcmd-2`). rust-cache never replaces a generation whose key matched on restore, so raise it when that leg's build environment changes; the generation saved before the build ran under VsDevCmd kept every Windows run rebuilding for about 14 minutes.
 
@@ -382,7 +385,7 @@ Every webapp build still stages quality-11 Brotli sidecars for the Docker image 
 - It stages the prebuilt `.wasm.br` sidecar next to the hashed wasm asset, or generates it when only a development WASM artifact is available.
 - It compresses every other immutable `/assets/*` file to a q11 sibling, kept only when it saves at least 2%. The mutable identify index and already-compressed formats such as woff2/png stay static.
 
-The build also writes `_routes.json`, which lists the only URLs that invoke a Pages Function: the app wasm, the negotiated pages, `/mcp`, and the discovery documents. No other `/assets/*` URL may be listed; the build verifier rejects one.
+The build also writes `_routes.json`, which lists the only URLs that invoke a Pages Function: the app wasm, `/mcp`, and the discovery documents. The build verifier rejects any other `/assets/*` URL and any page. Pages serves each page from its `.html` file, and the build adds a `_redirects` line that sends the page's trailing-slash URL to it.
 
 Docker images and local production previews serve the build's Brotli sidecars; Cloudflare deployments serve only the wasm's. The preview server's JS and CSS transfer sizes are therefore smaller than the edge's. The build also includes raw identify packs and cheat shards for clients without Brotli. Only Cloudflare reads the bundle's `_routes.json`.
 
@@ -392,9 +395,36 @@ Quality 11 on the wasm costs ~15s, which every build would otherwise repay for a
 
 Cost model: the routes in `_routes.json` invoke a Pages Function, everything else stays on the unmetered static path, and repeat visits are covered by the immutable browser/service-worker cache. The Cloudflare Free plan allows 100,000 Function requests a day across the account.
 
-The offline copy MUST NOT fetch its pages by their own URLs, because each fetch would invoke a Function for every install and every update. The build writes the pages to one static `assets/offline-pages-<hash>.json`, and the service worker unpacks it. The root page and `404.html` still come from their own URLs. `_routes.json` also excludes `/docs/screenshots/*`, because the offline copy fetches every screenshot. Service workers from releases before the pack still fetch each page with the `X-Rom-Weaver-Precache` header.
+The offline copy does not fetch its pages by their own URLs, which would add over 100 requests to every install and every update. The build writes the pages to one static `assets/offline-pages-<hash>.json`, and the service worker unpacks it. The root page and `404.html` still come from their own URLs. Service workers from releases before the pack still fetch each page with the `X-Rom-Weaver-Precache` header.
 
-To answer more requests from the edge, the nightly deploy runs "Ensure zone cache rules for assets and negotiated pages" in `ci.yml`. It idempotently installs TTL Cache Rules on the prod, beta, and nightly domains. Rules for `/assets/*` and negotiated pages respect the origin TTL. A third rule caches those older workers' `X-Rom-Weaver-Precache` directory fetches for one hour. They reduce Function requests only for URLs that are requested often from one location. On 2026-12-22 the edge answered 44% of the requests for URLs ending in `/` from cache. Clients without Brotli are the exception for the wasm: Pages sends their raw copy without `Vary`, so the function marks it `Cloudflare-CDN-Cache-Control: no-store` and runs for each of their requests that the edge cannot answer from a cached Brotli copy. After a custom-domain deploy, "Purge negotiated page cache after custom-domain deployment" clears cached negotiated pages so visitors see the update immediately. `/assets/*` needs no purge: every URL there is immutable, and each identify pack URL carries its own `sha256` query, so a rebuilt pack is a different URL.
+#### Markdown for page URLs
+
+A client that prefers Markdown gets a page's `.md` copy at the page URL. Two zone URL Rewrite Rules do this. They are maintained by hand under **Rules** in the Cloudflare dashboard, because the deploy token has no permission for them. Without them, those clients get HTML.
+
+Both rules match a request when `text/markdown` comes first in `Accept`, or when `Accept` names it without `text/html`. The Free plan has no regular expressions, so quality values are ignored.
+
+| Rule | Also requires | Rewrites the path to |
+| --- | --- | --- |
+| Pages | the path condition below | `concat(http.request.uri.path, ".md")` |
+| Homepage | the path is `/` | `/index.md` |
+
+The path condition covers only pages that have a `.md` copy, because any other rewritten path returns 404. Add a new tool page here and in the dashboard; until then it serves HTML. `scripts/markdown-rewrite-rule.test.mjs` in the webapp checks this list.
+
+```text
+((starts_with(http.request.uri.path, "/docs/") and not http.request.uri.path contains "." and not ends_with(http.request.uri.path, "/")) or http.request.uri.path in {"/docs" "/weave-rom-patches" "/create-rom-patch" "/file-checksum" "/compress-files" "/convert-files" "/extract-files" "/identify-rom" "/apply-rom-patches" "/trim-rom" "/ppf-undo" "/create-m3u-playlist" "/rom-save-editor" "/rom-emulator" "/apply-cheats" "/create-rom-cheat-patch"})
+```
+
+The `Accept` condition is:
+
+```text
+(any(starts_with(http.request.headers["accept"][*], "text/markdown")) or (any(http.request.headers["accept"][*] contains "text/markdown") and not any(http.request.headers["accept"][*] contains "text/html")))
+```
+
+Production `.md` files carry `X-Robots-Tag: noindex`, so Markdown served at a page URL carries it too. The HTML response does not. `pages.dev` previews have no zone rules and always serve HTML at page URLs.
+
+#### Edge caching
+
+To answer more requests from the edge, the nightly deploy runs "Ensure zone cache rules for assets and negotiated pages" in `ci.yml`. It idempotently installs TTL Cache Rules on the prod, beta, and nightly domains. Rules for `/assets/*` and pages respect the origin TTL, and pages send `no-cache`. A third rule caches `X-Rom-Weaver-Precache` directory fetches for one hour. Most of those URLs redirect, and redirects are not cached. Only the `/assets/*` rule saves Function requests, because pages run no Function. Clients without Brotli are the exception for the wasm: Pages sends their raw copy without `Vary`, so the function marks it `Cloudflare-CDN-Cache-Control: no-store` and runs for each of their requests that the edge cannot answer from a cached Brotli copy. After a custom-domain deploy, "Purge negotiated page cache after custom-domain deployment" clears cached negotiated pages so visitors see the update immediately. `/assets/*` needs no purge: every URL there is immutable, and each identify pack URL carries its own `sha256` query, so a rebuilt pack is a different URL.
 
 A fourth rule caches the MCP discovery documents for their one-hour `max-age`. Those are `/.well-known/ard.json`, `/.well-known/ai-catalog.json`, `/.well-known/mcp/server-card.json`, and `/mcp/server-card`. Deploys do not purge them. After a release, the server card `version` can lag by up to an hour.
 
@@ -639,9 +669,9 @@ Writes and checks the `sha256sum`-style manifest that `wasm-attest` signs. The a
 
 ### `scripts/ci/rerun-infra-failures.mjs`
 
-Reruns a failed `ci.yml` or `parity.yml` run once when one of its jobs lost its runner, so a capacity shortage does not need a person to notice and rerun it. The job reads the check-run annotations of each failed job and matches them against a short allowlist: `was not acquired by Runner`, `lost communication with the server`, and `received a shutdown signal`. GitHub writes these when the runner itself is gone. A job whose steps fail normally never matches, but a step that exhausts the runner's memory can, so a rerun is no proof that the change was innocent. A match calls `rerun-failed-jobs` and lists the matching jobs in the job summary.
+Reruns a failed `ci.yml` or `parity.yml` run up to three times after a runner loss. No person has to notice a capacity shortage and rerun it. The job reads the check-run annotations of each failed job and matches them against a short allowlist: `was not acquired by Runner`, `lost communication with the server`, and `received a shutdown signal`. GitHub writes these when the runner itself is gone. A job whose steps fail normally never matches, but a step that exhausts the runner's memory can, so a rerun is no proof that the change was innocent. A match calls `rerun-failed-jobs` and lists the matching jobs in the job summary.
 
-The workflow runs only for the first attempt of a same-repository run that concluded `failure`, so a rerun that fails again stays failed and a fork cannot spend runner minutes. It also skips a run whose commit is no longer the head of its branch, because a rerun keeps its original ref and would cancel the newer commit's run in the same concurrency group. `rerun-failed-jobs` reruns every failed job in the run, including a job that failed for its own reasons next to the infrastructure failure. The second attempt decides. A run that ends `cancelled` is never rerun, whether a person cancelled it or its only job lost its runner, because the workflow filters on `failure`; `ci.yml` ends `failure` since its gate job fails.
+The workflow runs only for the first three attempts of a same-repository run that concluded `failure`. Each rerun needs a runner loss in the attempt before it. An attempt that fails only for its own reasons stays failed. A fork cannot spend runner minutes. It also skips a run whose commit is no longer the head of its branch, because a rerun keeps its original ref and would cancel the newer commit's run in the same concurrency group. `rerun-failed-jobs` reruns every failed job in the run, including a job that failed for its own reasons next to the infrastructure failure. The fourth attempt is final. A run that ends `cancelled` is never rerun, whether a person cancelled it or its only job lost its runner, because the workflow filters on `failure`; `ci.yml` ends `failure` since its gate job fails.
 
 A step that dies to a network timeout inside a job, such as `apt-get`, leaves no runner annotation. `scripts/ci/install-system-dependencies.mjs` retries those itself. A failed Release run is rerun by hand through [`release-retry.yml`](#the-workflows-at-a-glance).
 

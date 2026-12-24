@@ -69,8 +69,10 @@ React, marked, EmulatorJS, nod, libarchive, chd-rs, several compression
 libraries, and everything those depend on in turn. Each of those keeps its own
 license and copyright notice.
 
-The Test page uses a self-hosted EmulatorJS build and selected emulator cores.
-Read its [license](/emulatorjs/LICENSE) and [core notice](/emulatorjs/NOTICE).
+The Test page uses a self-hosted EmulatorJS build and selected emulator cores,
+including a Dolphin (GPL-2.0-or-later) core for GameCube.
+Read its [license](/emulatorjs/LICENSE) and [core notice](/emulatorjs/NOTICE),
+which links the Dolphin source.
 
 The build generates the inventories from the resolved dependency graphs and the recorded vendored sources. Report missing or incorrect entries through the link below.
 
@@ -534,6 +536,62 @@ function main() {
       ],
     },
     {
+      kind: "data",
+      name: "ShuaLyons/thps2-save-editor",
+      version: "1a08592fa4ed202aa0b7729ca51cd7128945e6db",
+      source:
+        "https://github.com/ShuaLyons/thps2-save-editor/tree/1a08592fa4ed202aa0b7729ca51cd7128945e6db",
+      license: "MIT",
+      licenseFiles: [
+        path.join(
+          REPO_ROOT,
+          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-THPS2-SAVE-EDITOR",
+        ),
+      ],
+    },
+    {
+      kind: "data",
+      name: "clickysteve/Oh-Mother-Earthbound-Save-File-Editor",
+      version: "6087a2fb4a5cc16df1892b257ab947ba55fc3c1e",
+      source:
+        "https://github.com/clickysteve/Oh-Mother-Earthbound-Save-File-Editor/tree/6087a2fb4a5cc16df1892b257ab947ba55fc3c1e",
+      license: "MIT",
+      licenseFiles: [
+        path.join(
+          REPO_ROOT,
+          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-OH-MOTHER-EARTHBOUND",
+        ),
+      ],
+    },
+    {
+      kind: "data",
+      name: "ailequal/ffcc-gci",
+      version: "c729209f03de86bec95cf11b01bb2a830347b491",
+      source:
+        "https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491",
+      license: "MIT",
+      licenseFiles: [
+        path.join(
+          REPO_ROOT,
+          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-FFCC-GCI",
+        ),
+      ],
+    },
+    {
+      kind: "data",
+      name: "rempred/LordlyCaliber",
+      version: "c3a5055763ba54bf2858d54bcc9a1bc397f6aca7",
+      source:
+        "https://github.com/rempred/LordlyCaliber/tree/c3a5055763ba54bf2858d54bcc9a1bc397f6aca7",
+      license: "MIT",
+      licenseFiles: [
+        path.join(
+          REPO_ROOT,
+          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-LORDLY-CALIBER",
+        ),
+      ],
+    },
+    {
       kind: "source",
       name: "bucanero/apollo-ps3",
       version: "4d0bb83d2011048a23f652259d241bf6c3395d60",
@@ -543,11 +601,28 @@ function main() {
       licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-core/src/save/LICENSE-APOLLO-PS3")],
     },
   ];
+  // The Test page self-hosts a Dolphin core build; its NOTICE links the source.
+  // The release tag comes from the lock's `sources`.
+  const emulatorJsLock = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, "packages", "rom-weaver-webapp", "vendor", "emulatorjs.lock.json"), "utf8"),
+  );
+  const dolphinRelease = /^(https:\/\/github\.com\/[^/]+\/[^/]+)\/releases\/download\/([^/]+)\//.exec(
+    emulatorJsLock.sources?.["cores/dolphin-thread-wasm.data"] ?? "",
+  );
+  if (!dolphinRelease) throw new Error("emulatorjs.lock.json has no release source for the Dolphin core");
+  const dolphinCore = {
+    kind: "source",
+    name: "rom-weaver/dolphin",
+    version: dolphinRelease[2],
+    source: `${dolphinRelease[1]}/tree/${dolphinRelease[2]}`,
+    license: "GPL-2.0-or-later",
+    licenseFiles: [path.join(REPO_ROOT, "packages", "rom-weaver-webapp", "vendor", "emulatorjs", "NOTICE")],
+  };
   const cliRows = [...cargo, ...source, ...identifyData];
   const rowsByScope = {
     cli: cliRows,
-    webapp: [...npm, ...identifyData],
-    combined: [...cliRows, ...npm],
+    webapp: [...npm, ...identifyData, dolphinCore],
+    combined: [...cliRows, ...npm, dolphinCore],
   };
   const scopes =
     target === "all"

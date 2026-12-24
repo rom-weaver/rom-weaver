@@ -185,13 +185,7 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         // archive no longer mistakes its container for a parent CHD.
         let chd = ChdReadSession::open(&request.source, request.parent.as_deref())?;
         let media_kind = chd.media_kind();
-        if request.split_bin && media_kind != ChdMediaKind::CdRom {
-            return Err(RomWeaverError::Validation(format!(
-                "chd extract --split-bin is only supported for cd media; `{}` is {}",
-                request.source.display(),
-                self.media_label(media_kind)
-            )));
-        }
+        self.ensure_split_bin_supported(request, media_kind)?;
         if media_kind == ChdMediaKind::CdRom {
             return self.extract_cd(chd, request, context, execution);
         }
@@ -268,6 +262,34 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         let report = attach_extract_checksum_details(report, output_checksums);
         cleanup.commit();
         Ok(attach_emitted_file_paths(report, &[output_path]))
+    }
+
+    fn validate_extract(
+        &self,
+        request: &ContainerExtractRequest,
+        _context: &OperationContext,
+    ) -> Result<()> {
+        let chd = ChdReadSession::open(&request.source, request.parent.as_deref())?;
+        let media_kind = chd.media_kind();
+        self.ensure_split_bin_supported(request, media_kind)?;
+        let outputs = match media_kind {
+            ChdMediaKind::CdRom => self.planned_cd_outputs(&chd, request)?,
+            ChdMediaKind::GdRom => self.planned_gd_outputs(&chd, request)?,
+            _ => {
+                let output_name = self.extract_name(&request.source, media_kind)?;
+                request.ensure_single_output_selected(&output_name)?;
+                vec![request.out_dir.join(output_name)]
+            }
+        };
+        debug!(
+            source = %request.source.display(),
+            media = ?media_kind,
+            outputs = outputs.len(),
+            "chd extract validation"
+        );
+        outputs
+            .iter()
+            .try_for_each(|output| check_output_available(output, request.overwrite))
     }
 
     fn validate_create(

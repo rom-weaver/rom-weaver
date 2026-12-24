@@ -1,29 +1,20 @@
 use super::*;
-use tracing::{debug, trace};
+use tracing::debug;
 
 const SAVE_SIZE: usize = 0x8000;
 const SLOT_COUNT: usize = 3;
 const SLOT_START: usize = 0x3f2c;
 const SLOT_SIZE: usize = 0xd8c;
 const SLOT_MAGIC: u32 = 0x1_1217;
-const SYSTEM_END: usize = 0x50;
 
 // Layout, slot validity, and checksums: https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd/src/lib/templates/fire-emblem-the-blazing-blade/saveEditor
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     build(vec![game()], BTreeMap::new(), true)
 }
 
-fn system_checksum(bytes: &[u8]) -> u16 {
-    let (sum, xor) = sum_and_xor(bytes, 0..SYSTEM_END);
-    trace!(sum, xor, "fire emblem system checksum");
-    sum.wrapping_add(xor)
-}
-
 fn slot_checksum(bytes: &[u8], slot: usize) -> u32 {
     let start = SLOT_START + slot * SLOT_SIZE;
-    let (sum, xor) = sum_and_xor(bytes, start..start + SLOT_SIZE);
-    trace!(slot, sum, xor, "fire emblem slot checksum");
-    u32::from(sum) | (u32::from(xor) << 16)
+    fire_emblem_block_checksum(bytes, start..start + SLOT_SIZE)
 }
 
 fn magic_offset(slot: usize) -> usize {
@@ -72,7 +63,10 @@ fn game() -> GameDefinition {
     game.runtime.checks.push(rules::Check {
         when: None,
         assert: rules::Condition::new(|bytes| {
-            Ok(u16::from_le_bytes([bytes[0x60], bytes[0x61]]) == system_checksum(bytes))
+            Ok(
+                u16::from_le_bytes([bytes[0x60], bytes[0x61]])
+                    == fire_emblem_system_checksum(bytes),
+            )
         }),
         code: "save_checksum".into(),
         message: "the Fire Emblem system checksum is invalid".into(),
@@ -86,7 +80,7 @@ fn game() -> GameDefinition {
             storage: Storage::U16Le,
             mask: None,
         },
-        value: rules::ReadValue::new(|bytes| Ok(i64::from(system_checksum(bytes)))),
+        value: rules::ReadValue::new(|bytes| Ok(i64::from(fire_emblem_system_checksum(bytes)))),
     });
     game.fields.push(
         catalog_field(
@@ -219,7 +213,7 @@ mod tests {
         let handler = schemas().remove(0);
         let identity = handler.definitions().remove(0).identity;
         let bytes = valid_template();
-        assert_eq!(system_checksum(&bytes), BEFORE.0);
+        assert_eq!(fire_emblem_system_checksum(&bytes), BEFORE.0);
         assert_eq!(slot_checksum(&bytes, 0), BEFORE.1);
         assert_eq!(slot_checksum(&bytes, 2), BEFORE.2);
         let input = input(bytes, &identity);
@@ -242,7 +236,7 @@ mod tests {
         expected[0xe] &= !2;
         set_checksums(&mut expected, AFTER);
         assert_eq!(out, expected);
-        assert_eq!(system_checksum(&out), AFTER.0);
+        assert_eq!(fire_emblem_system_checksum(&out), AFTER.0);
         assert_eq!(slot_checksum(&out, 0), AFTER.1);
         assert_eq!(slot_checksum(&out, 2), AFTER.2);
         let invalid_slot = SLOT_START + SLOT_SIZE..SLOT_START + 2 * SLOT_SIZE;
@@ -301,7 +295,7 @@ mod tests {
             let offset = magic_offset(slot);
             none.bytes[offset..offset + 4].fill(0xff);
         }
-        let system = system_checksum(&none.bytes);
+        let system = fire_emblem_system_checksum(&none.bytes);
         none.bytes[0x60..0x62].copy_from_slice(&system.to_le_bytes());
         assert!(handler.apply(&none, &identity, &edits, false).is_err());
         for size in [0, SAVE_SIZE - 1, SAVE_SIZE + 1] {

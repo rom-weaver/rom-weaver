@@ -1239,7 +1239,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.faqMore": msg({ id: "ui.home.faqMore", message: "Read the full FAQ" }),
   "ui.home.faqOriginalAnswer": msg({
     id: "ui.home.faqOriginalAnswer",
-    message: "Not in the browser. Each result downloads as a new file.",
+    message: "Not in the browser. Any result downloads as a new file.",
   }),
   "ui.home.faqOriginalQuestion": msg({ id: "ui.home.faqOriginalQuestion", message: "Will it overwrite my original?" }),
   "ui.home.faqTitle": msg({ id: "ui.home.faqTitle", message: "Questions" }),
@@ -1269,6 +1269,16 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Also compress disc images, edit saves, trim ROMs, add cheats, and more.",
   }),
   "ui.home.seeEveryTool": msg({ id: "ui.home.seeEveryTool", message: "See every tool" }),
+  "ui.about.mismatchQuestion": msg({
+    id: "ui.about.mismatchQuestion",
+    message: "Why does my ROM not match the patch?",
+  }),
+  "ui.about.mismatchAnswer": msg({
+    id: "ui.about.mismatchAnswer",
+    message: "It is usually the wrong region or revision, has a header, or is already patched.",
+  }),
+  "ui.about.supportedFormats": msg({ id: "ui.about.supportedFormats", message: "See all supported formats" }),
+  "ui.nav.groupCheats": msg({ id: "ui.nav.groupCheats", message: "Cheats" }),
   "ui.home.routeExtract": msg({ id: "ui.home.routeExtract", message: "Extract files" }),
   "ui.home.routeExtractBody": msg({
     id: "ui.home.routeExtractBody",
@@ -2086,6 +2096,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "Compare original and modified ROMs, or combine ordered patches and cheats into one patch for your original ROM.",
   }),
   "ui.hero.createGuide": msg({ id: "ui.hero.createGuide", message: "Read the Create guide" }),
+  "ui.hero.compressBinCueGuide": msg({ id: "ui.hero.compressBinCueGuide", message: "BIN/CUE to CHD guide" }),
   "ui.hero.compressChdGuide": msg({ id: "ui.hero.compressChdGuide", message: "ISO to CHD guide" }),
   "ui.hero.compressGuide": msg({ id: "ui.hero.compressGuide", message: "Read the Compress guide" }),
   "ui.hero.convertGuide": msg({ id: "ui.hero.convertGuide", message: "Read the Convert guide" }),
@@ -2139,7 +2150,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Emulate, play, and test local ROMs and patched games in your browser. Open a ROM, ZIP, or 7z file.",
   }),
   "ui.hero.supportedFormats": msg({ id: "ui.hero.supportedFormats", message: "Supported formats" }),
-  "ui.hero.howItWorks": msg({ id: "ui.hero.howItWorks", message: "How it works" }),
   "ui.hero.createThesis": msg({
     id: "ui.hero.createThesis",
     message: "Create a ROM patch.",
@@ -2515,7 +2525,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.testBody3": msg({
     id: "ui.about.testBody3",
     message:
-      "A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that. GameCube, Wii, Nintendo 3DS, Dreamcast, and PlayStation 2 games need an emulator for that platform.",
+      "A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that. Wii, Nintendo 3DS, Dreamcast, and PlayStation 2 games need an emulator for that platform.",
   }),
   "ui.hero.testThesis": msg({
     id: "ui.hero.testThesis",
