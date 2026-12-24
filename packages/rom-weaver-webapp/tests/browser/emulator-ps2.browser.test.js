@@ -56,8 +56,14 @@ test(
       if (typeof args[0] === "string" && args[0].startsWith("[tabstationtoo-perf]")) perfLines.push(args[0]);
       nativeInfo.apply(console, args);
     };
+    // PS2 discs load on Test only while alpha tools are on.
+    const { dataset } = document.documentElement;
+    const alphaToolsBefore = dataset.alphaToolsEnabled;
+    dataset.alphaToolsEnabled = "true";
     onTestFinished(() => {
       console.info = nativeInfo;
+      if (alphaToolsBefore === undefined) delete dataset.alphaToolsEnabled;
+      else dataset.alphaToolsEnabled = alphaToolsBefore;
     });
     render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
     const rom = await (await fetch(teapotUrl)).blob();
