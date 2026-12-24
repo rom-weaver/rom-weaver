@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import { crc32 } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { inputDigest } from "../../scripts/emulator-7z/build.mjs";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
@@ -63,9 +64,112 @@ describe("emulator 7z worker", () => {
     expect(runWorker(readFixture("bcj")).at(-1)).toMatchObject({ error: expect.stringContaining("7z:"), t: 0 });
   });
 
+  /** An archive whose plain header is `header`, with `data` as its packed bytes. */
+  const buildArchive = (header: number[], data: number[] = []) => {
+    const archive = new Uint8Array(32 + data.length + header.length);
+    archive.set(data, 32);
+    archive.set(header, 32 + data.length);
+    const view = new DataView(archive.buffer);
+    view.setBigUint64(12, BigInt(data.length), true);
+    view.setBigUint64(20, BigInt(header.length), true);
+    view.setUint32(28, crc32(new Uint8Array(header)), true);
+    return archive;
+  };
+  const NESTED_HEADER = [23, 6, 0, 1, 9, 18, 0, 7, 11, 1, 0, 1, 1, 0, 12, 18, 0, 0];
+  /** A stored folder of `size` bytes, packed as 4 bytes, with `extra` between its size and its end. */
+  const storedStreams = (size: number, extra: number[] = []) => [
+    4,
+    6,
+    0,
+    1,
+    9,
+    4,
+    0,
+    7,
+    11,
+    1,
+    0,
+    1,
+    1,
+    0,
+    12,
+    size,
+    ...extra,
+    0,
+  ];
+  const twoNames = [17, 9, 0, 97, 0, 0, 0, 98, 0, 0, 0];
+  const oneName = [17, 5, 0, 97, 0, 0, 0];
+
+  it("unpacks a hand-built stored archive", () => {
+    const messages = runWorker(buildArchive([1, ...storedStreams(4), 0, 5, 1, ...oneName, 0, 0], [1, 2, 3, 4]));
+    expect(filesOf(messages)).toEqual({ a: sha256(new Uint8Array([1, 2, 3, 4])) });
+  });
+
+  it.each([
+    ["an encoded header inside an encoded header", buildArchive([...NESTED_HEADER], [...NESTED_HEADER])],
+    ["a file count larger than the header", buildArchive([1, 5, 0xf0, 0xff, 0xff, 0xff, 0xff])],
+    ["a pack count larger than the header", buildArchive([1, 4, 6, 0, 0xf0, 0xff, 0xff, 0xff, 0xff, 10, 1])],
+    [
+      "a stored size that differs from its packed size",
+      buildArchive([1, ...storedStreams(8), 0, 5, 1, ...oneName, 0, 0], [1, 2, 3, 4]),
+    ],
+    ["more files than data streams", buildArchive([1, ...storedStreams(4), 0, 5, 2, ...twoNames, 0, 0], [1, 2, 3, 4])],
+    [
+      "a wrong folder checksum over two files",
+      buildArchive(
+        [1, ...storedStreams(4, [10, 1, 9, 9, 9, 9]), 8, 13, 2, 9, 2, 0, 0, 5, 2, ...twoNames, 0, 0],
+        [1, 2, 3, 4],
+      ),
+    ],
+    [
+      "an unpacked size over 4 GiB",
+      buildArchive(
+        [
+          1,
+          4,
+          6,
+          0,
+          1,
+          9,
+          4,
+          0,
+          7,
+          11,
+          1,
+          0,
+          1,
+          0x21,
+          0x21,
+          1,
+          0,
+          12,
+          0xf8,
+          4,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          5,
+          1,
+          ...oneName,
+          0,
+          0,
+        ],
+        [1, 2, 3, 4],
+      ),
+    ],
+  ])("rejects %s", (_name, archive) => {
+    const messages = runWorker(archive);
+    expect(messages).toEqual([{ error: expect.stringMatching(/^7z: /), t: 0 }]);
+    // A header read past its end would hide the case under test.
+    expect(messages[0]?.error).not.toContain("truncated");
+  });
+
   it("never delivers files from a damaged or truncated archive", () => {
     const archive = readFixture("lzma2");
-    // Bytes 0-7 hold the signature and version, which EmulatorJS checks before it picks a worker.
+    // Bytes 0-7 hold the signature and version, which the worker does not read.
     for (let offset = 8; offset < archive.length; offset += 7) {
       const damaged = archive.slice();
       damaged[offset] = (damaged[offset] ?? 0) ^ 0x55;

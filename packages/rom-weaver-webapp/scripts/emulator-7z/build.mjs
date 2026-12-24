@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // Builds src/wasm/generated/emulator-7z-worker.ts from decode.c, worker.js, and the vendored LZMA SDK.
-// The output is committed, so only a change to those inputs needs the WASI SDK:
+// The output is committed. Only a change to those inputs needs the WebAssembly System Interface (WASI) SDK:
 //
 //   mise exec -- node scripts/emulator-7z/build.mjs
 //
@@ -21,7 +21,12 @@ const SDK_INPUTS = ["7zTypes.h", "Compiler.h", "Lzma2Dec.c", "Lzma2Dec.h", "Lzma
 
 export const inputDigest = () => {
   const hash = createHash("sha256");
-  for (const file of [join(here, "decode.c"), join(here, "worker.js"), ...SDK_INPUTS.map((name) => join(sdkDir, name))])
+  for (const file of [
+    join(here, "build.mjs"),
+    join(here, "decode.c"),
+    join(here, "worker.js"),
+    ...SDK_INPUTS.map((name) => join(sdkDir, name)),
+  ])
     hash.update(readFileSync(file, "utf8").replaceAll("\r\n", "\n"));
   return hash.digest("hex");
 };

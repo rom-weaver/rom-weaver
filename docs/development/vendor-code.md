@@ -52,7 +52,7 @@ Everything else that was once vendored has gone back upstream: `qbsdiff` now com
 
 No vendored dependency has its own `rom-weaver-*` package.
 
-The webapp also compiles the LZMA/LZMA2 decoder into the worker that unpacks EmulatorJS cores (`packages/rom-weaver-webapp/scripts/emulator-7z/`). Its output, `src/wasm/generated/emulator-7z-worker.ts`, is committed. After changing those scripts or refreshing the SDK's decoder files, rebuild it; a unit test fails when it is stale:
+The webapp also compiles the LZMA/LZMA2 decoder into the worker that unpacks EmulatorJS cores (`packages/rom-weaver-webapp/scripts/emulator-7z/`). Its output, `src/wasm/generated/emulator-7z-worker.ts`, is committed. After changing those scripts or refreshing the SDK's decoder files, rebuild it. A unit test fails when it is stale:
 
 ```bash
 cd packages/rom-weaver-webapp

@@ -644,9 +644,8 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     }`;
 
 /**
- * Unpack 7z cores with the WebAssembly decoder instead of EmulatorJS's asm.js
- * one, which takes several times as long on every start. An archive the decoder
- * rejects goes to the stock extractor. The script MUST run before `loader.js`.
+ * Unpack 7z cores with the WebAssembly decoder; EmulatorJS's asm.js one is several times slower.
+ * The script MUST run before `loader.js`.
  */
 const createFast7zScript = () => `
       (() => {

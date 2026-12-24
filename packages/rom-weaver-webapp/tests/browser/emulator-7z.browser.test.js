@@ -4,8 +4,7 @@ import emulatorJsLock from "../../vendor/emulatorjs.lock.json";
 import { runEmulatorBootCheck } from "../../src/public/react/components/emulator-boot-check.ts";
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../src/wasm/generated/emulator-7z-worker.ts";
 
-// Unpacks every vendored core with the stock EmulatorJS extractor and with the
-// WebAssembly one, then boots a game through each path. The vendored EmulatorJS files MUST be present.
+// The vendored EmulatorJS files MUST be present.
 
 const DATA_PATH = "/emulatorjs/data/";
 const cores = Object.keys(emulatorJsLock.files).filter((path) => /^cores\/.*\.data$/.test(path));

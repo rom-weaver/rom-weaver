@@ -1,100 +1,131 @@
-/* 7z decoder for EmulatorJS cores. Rebuild with `node scripts/emulator-7z/build.mjs`. */
+/* 7z decoder for EmulatorJS cores. Rebuild with `mise exec -- node scripts/emulator-7z/build.mjs`. */
 #include "Lzma2Dec.h"
 #include "LzmaDec.h"
 #include <stdint.h>
+
+#define EXPORT(name) __attribute__((export_name(name)))
+#define MAX_HEAP_END 0xffff0000ull
+#define PROGRESS_STEP ((SizeT)1 << 20)
+
+enum { METHOD_LZMA = 1, METHOD_LZMA2 = 2 };
+
 extern unsigned char __heap_base;
-static uintptr_t top;
-#define X(n) __attribute__((export_name(#n)))
-X(reset) void reset(void) { top = 0; }
-X(alloc) void *alloc_(size_t n) {
-  if (!top)
-    top = ((uintptr_t)&__heap_base + 15) & ~(uintptr_t)15;
-  uint64_t end = ((uint64_t)top + n + 15) & ~(uint64_t)15;
-  uint64_t have = (uint64_t)__builtin_wasm_memory_size(0) << 16;
-  if (end > 0xffff0000ull)
-    return 0;
-  if (end > have && __builtin_wasm_memory_grow(0, (size_t)((end - have + 65535) >> 16)) == (size_t)-1)
-    return 0;
-  void *p = (void *)top;
-  top = (uintptr_t)end;
-  return p;
-}
-static void *sa(ISzAllocPtr p, size_t n) {
-  (void)p;
-  return alloc_(n);
-}
-static void sf(ISzAllocPtr p, void *a) {
-  (void)p;
-  (void)a;
-}
-static const ISzAlloc A = {sa, sf};
+static uintptr_t heap_top;
+
 __attribute__((import_module("env"), import_name("progress"))) void progress(size_t done, size_t total);
-#define STEP ((SizeT)1 << 20)
-/* method: 1 LZMA, 2 LZMA2. Decodes straight into dst, so no window copy. Returns 0 on success. */
-X(decode)
-int decode(int method, const Byte *props, unsigned pn, const Byte *src, size_t sn, Byte *dst, size_t dn) {
-  CLzma2Dec d2;
-  CLzmaDec *d = &d2.decoder;
-  SRes r;
-  ELzmaStatus st = LZMA_STATUS_NOT_SPECIFIED;
-  Lzma2Dec_CONSTRUCT(&d2);
-  if (method == 1)
-    r = LzmaDec_AllocateProbs(d, props, pn, &A);
-  else if (method == 2 && pn == 1)
-    r = Lzma2Dec_AllocateProbs(&d2, props[0], &A);
+
+EXPORT("reset") void heap_reset(void) { heap_top = 0; }
+
+/* Memory comes back only through heap_reset. Returns 0 when memory cannot grow. */
+EXPORT("alloc") void *heap_alloc(size_t size) {
+  if (!heap_top)
+    heap_top = ((uintptr_t)&__heap_base + 15) & ~(uintptr_t)15;
+  uint64_t end = ((uint64_t)heap_top + size + 15) & ~(uint64_t)15;
+  uint64_t available = (uint64_t)__builtin_wasm_memory_size(0) << 16;
+  if (end > MAX_HEAP_END)
+    return 0;
+  if (end > available) {
+    size_t pages = (size_t)((end - available + 65535) >> 16);
+    if (__builtin_wasm_memory_grow(0, pages) == (size_t)-1)
+      return 0;
+  }
+  void *block = (void *)heap_top;
+  heap_top = (uintptr_t)end;
+  return block;
+}
+
+static void *sdk_alloc(ISzAllocPtr self, size_t size) {
+  (void)self;
+  return heap_alloc(size);
+}
+
+static void sdk_free(ISzAllocPtr self, void *block) {
+  (void)self;
+  (void)block;
+}
+
+static const ISzAlloc allocator = {sdk_alloc, sdk_free};
+
+static SRes init_decoder(CLzma2Dec *lzma2, int method, const Byte *props, unsigned props_size) {
+  Lzma2Dec_CONSTRUCT(lzma2);
+  if (method == METHOD_LZMA)
+    return LzmaDec_AllocateProbs(&lzma2->decoder, props, props_size, &allocator);
+  if (method == METHOD_LZMA2 && props_size == 1)
+    return Lzma2Dec_AllocateProbs(lzma2, props[0], &allocator);
+  return SZ_ERROR_UNSUPPORTED;
+}
+
+/* Uses target as the LZMA dictionary, so no window is copied. Returns 0 on success. */
+EXPORT("decode")
+int decode(int method, const Byte *props, unsigned props_size, const Byte *source, size_t source_size,
+           Byte *target, size_t target_size) {
+  CLzma2Dec lzma2;
+  CLzmaDec *lzma = &lzma2.decoder;
+  SRes result = init_decoder(&lzma2, method, props, props_size);
+  if (result != SZ_OK)
+    return result;
+  lzma->dic = target;
+  lzma->dicBufSize = target_size;
+  if (method == METHOD_LZMA)
+    LzmaDec_Init(lzma);
   else
-    return SZ_ERROR_UNSUPPORTED;
-  if (r)
-    return r;
-  d->dic = dst;
-  d->dicBufSize = dn;
-  if (method == 1)
-    LzmaDec_Init(d);
-  else
-    Lzma2Dec_Init(&d2);
-  for (;;) {
-    SizeT before = d->dicPos, limit = dn - before > STEP ? before + STEP : dn, n = sn;
-    ELzmaFinishMode f = limit == dn ? LZMA_FINISH_END : LZMA_FINISH_ANY;
-    r = method == 1 ? LzmaDec_DecodeToDic(d, limit, src, &n, f, &st)
-                    : Lzma2Dec_DecodeToDic(&d2, limit, src, &n, f, &st);
-    if (r)
-      return r;
-    src += n;
-    sn -= n;
-    progress(d->dicPos, dn);
-    if (d->dicPos == dn && f == LZMA_FINISH_END)
-      break;
-    if (!n && d->dicPos == before)
+    Lzma2Dec_Init(&lzma2);
+
+  ELzmaStatus status = LZMA_STATUS_NOT_SPECIFIED;
+  int is_last_step = 0;
+  while (!is_last_step || lzma->dicPos != target_size) {
+    SizeT start = lzma->dicPos;
+    SizeT consumed = source_size;
+    is_last_step = target_size - start <= PROGRESS_STEP;
+    SizeT limit = is_last_step ? target_size : start + PROGRESS_STEP;
+    ELzmaFinishMode finish = is_last_step ? LZMA_FINISH_END : LZMA_FINISH_ANY;
+    result = method == METHOD_LZMA ? LzmaDec_DecodeToDic(lzma, limit, source, &consumed, finish, &status)
+                                   : Lzma2Dec_DecodeToDic(&lzma2, limit, source, &consumed, finish, &status);
+    if (result != SZ_OK)
+      return result;
+    source += consumed;
+    source_size -= consumed;
+    progress(lzma->dicPos, target_size);
+    if (consumed == 0 && lzma->dicPos == start && start != target_size)
       return SZ_ERROR_INPUT_EOF;
   }
-  return sn == 0 && (st == LZMA_STATUS_FINISHED_WITH_MARK ||
-                     (method == 1 && st == LZMA_STATUS_MAYBE_FINISHED_WITHOUT_MARK))
-             ? 0
-             : SZ_ERROR_DATA;
+  /* LZMA streams may omit the end mark; LZMA2 streams always have one. */
+  int is_finished = status == LZMA_STATUS_FINISHED_WITH_MARK ||
+                    (method == METHOD_LZMA && status == LZMA_STATUS_MAYBE_FINISHED_WITHOUT_MARK);
+  return is_finished && source_size == 0 ? SZ_OK : SZ_ERROR_DATA;
 }
-static uint32_t t[8][256];
-X(crc) uint32_t crc(const Byte *p, size_t n) {
-  if (!t[0][1]) {
-    for (uint32_t i = 0; i < 256; i++) {
-      uint32_t c = i;
-      for (int k = 0; k < 8; k++)
-        c = c >> 1 ^ (0xEDB88320u & -(c & 1));
-      t[0][i] = c;
+
+static uint32_t crc_tables[8][256];
+
+static void fill_crc_tables(void) {
+  for (uint32_t index = 0; index < 256; index++) {
+    uint32_t value = index;
+    for (int bit = 0; bit < 8; bit++)
+      value = (value >> 1) ^ (0xEDB88320u & -(value & 1));
+    crc_tables[0][index] = value;
+  }
+  for (int index = 0; index < 256; index++)
+    for (int table = 1; table < 8; table++) {
+      uint32_t previous = crc_tables[table - 1][index];
+      crc_tables[table][index] = (previous >> 8) ^ crc_tables[0][previous & 255];
     }
-    for (int i = 0; i < 256; i++)
-      for (int k = 1; k < 8; k++)
-        t[k][i] = t[k - 1][i] >> 8 ^ t[0][t[k - 1][i] & 255];
+}
+
+/* CRC-32 that reads 8 bytes per step (slicing-by-8). */
+EXPORT("crc") uint32_t crc32(const Byte *bytes, size_t size) {
+  if (!crc_tables[0][1])
+    fill_crc_tables();
+  uint32_t crc = ~0u;
+  for (; size >= 8; size -= 8, bytes += 8) {
+    uint32_t low, high;
+    __builtin_memcpy(&low, bytes, 4);
+    __builtin_memcpy(&high, bytes + 4, 4);
+    low ^= crc;
+    crc = crc_tables[7][low & 255] ^ crc_tables[6][(low >> 8) & 255] ^ crc_tables[5][(low >> 16) & 255] ^
+          crc_tables[4][low >> 24] ^ crc_tables[3][high & 255] ^ crc_tables[2][(high >> 8) & 255] ^
+          crc_tables[1][(high >> 16) & 255] ^ crc_tables[0][high >> 24];
   }
-  uint32_t c = ~0u;
-  for (; n >= 8; n -= 8, p += 8) {
-    uint32_t a, b;
-    __builtin_memcpy(&a, p, 4);
-    __builtin_memcpy(&b, p + 4, 4);
-    a ^= c;
-    c = t[7][a & 255] ^ t[6][a >> 8 & 255] ^ t[5][a >> 16 & 255] ^ t[4][a >> 24] ^ t[3][b & 255] ^
-        t[2][b >> 8 & 255] ^ t[1][b >> 16 & 255] ^ t[0][b >> 24];
-  }
-  while (n--)
-    c = c >> 8 ^ t[0][(c ^ *p++) & 255];
-  return ~c;
+  for (; size > 0; size--, bytes++)
+    crc = (crc >> 8) ^ crc_tables[0][(crc ^ *bytes) & 255];
+  return ~crc;
 }
