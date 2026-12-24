@@ -518,6 +518,14 @@ describe("tab selection", () => {
 });
 
 describe("the unified dialog", () => {
+  // The dialog is a lazy chunk too. Opening it once here keeps its load out of the first case's 1s waitFor.
+  beforeAll(async () => {
+    const { container } = await renderRoot();
+    fireEvent.click(container.querySelector(".desktop-runtime .sub-status") as HTMLButtonElement);
+    await waitFor(() => expect(container.querySelector("dialog.log-dlg")).not.toBeNull(), { timeout: 30000 });
+    cleanup();
+  }, 30000);
+
   const openFromMore = (container: HTMLElement, name: string) => {
     fireEvent.click(navRow(container, name));
   };
