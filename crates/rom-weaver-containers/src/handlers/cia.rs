@@ -376,6 +376,19 @@ impl CiaContainerHandler {
         Ok((file, package))
     }
 
+    /// Everything that can refuse the conversion before any output exists.
+    fn plan_extract(
+        request: &ContainerExtractRequest,
+    ) -> Result<(File, CiaPackage, CciLayout, PathBuf)> {
+        let output_name = Self::output_name(&request.source);
+        request.ensure_single_output_selected(&output_name)?;
+        let (source_file, package) = Self::read_package(&request.source)?;
+        let layout = package.cci_layout()?;
+        let output_path = request.out_dir.join(output_name);
+        ensure_output_is_not_source(CIA.name, &request.source, &output_path)?;
+        Ok((source_file, package, layout, output_path))
+    }
+
     /// Writes the CCI in one forward pass and returns a warning for each content whose bytes do
     /// not match the hash in the title metadata.
     fn write_cci(
@@ -481,10 +494,7 @@ impl ContainerHandlerOperations for CiaContainerHandler {
         request: &ContainerExtractRequest,
         context: &OperationContext,
     ) -> Result<OperationReport> {
-        let output_name = Self::output_name(&request.source);
-        request.ensure_single_output_selected(&output_name)?;
-        let (source_file, package) = Self::read_package(&request.source)?;
-        let layout = package.cci_layout()?;
+        let (source_file, package, layout, output_path) = Self::plan_extract(request)?;
         let execution = context.plan_threads(ThreadCapability::single_threaded());
         debug!(
             format = CIA.name,
@@ -494,8 +504,6 @@ impl ContainerHandlerOperations for CiaContainerHandler {
         );
 
         fs::create_dir_all(&request.out_dir)?;
-        let output_path = request.out_dir.join(&output_name);
-        ensure_output_is_not_source(CIA.name, &request.source, &output_path)?;
         let mut hasher = ExtractHasher::new(context, Some(layout.file_size), &output_path, 1)?;
         let mut output =
             BufWriter::new(create_extract_output_file(&output_path, request.overwrite)?);
@@ -547,6 +555,15 @@ impl ContainerHandlerOperations for CiaContainerHandler {
         let mut report = attach_extract_checksum_details(report, checksum.into_iter().collect());
         attach_integrity_warnings(&mut report, warnings);
         Ok(attach_emitted_file_paths(report, &[output_path]))
+    }
+
+    fn validate_extract(
+        &self,
+        request: &ContainerExtractRequest,
+        _context: &OperationContext,
+    ) -> Result<()> {
+        let (_, _, _, output_path) = Self::plan_extract(request)?;
+        check_output_available(&output_path, request.overwrite)
     }
 
     fn create(

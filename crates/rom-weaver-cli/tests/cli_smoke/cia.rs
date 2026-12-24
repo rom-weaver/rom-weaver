@@ -130,12 +130,22 @@ fn a_cia_that_cannot_convert_fails_and_writes_nothing() {
         let source = temp.child(format!("{name}.cia"));
         fs::write(source.path(), bytes).expect("cia fixture");
         let out_dir = temp.child(format!("{name}-out"));
-        let report = run_extract(source.path(), out_dir.path(), &[], 1);
-        assert_eq!(report["status"], "failed", "{name}");
-        let label = report["label"].as_str().expect("label");
-        assert!(label.contains(message), "{name}: {label}");
-        assert_eq!(report["error_code"].as_str().unwrap_or(""), code, "{name}");
-        assert!(!out_dir.path().exists(), "{name} left an output directory");
+        // A dry run refuses what the real run refuses.
+        for flags in [&[][..], &["--dry-run"]] {
+            let report = run_extract(source.path(), out_dir.path(), flags, 1);
+            assert_eq!(report["status"], "failed", "{name} {flags:?}");
+            let label = report["label"].as_str().expect("label");
+            assert!(label.contains(message), "{name} {flags:?}: {label}");
+            assert_eq!(
+                report["error_code"].as_str().unwrap_or(""),
+                code,
+                "{name} {flags:?}"
+            );
+            assert!(
+                !out_dir.path().exists(),
+                "{name} {flags:?} left an output directory"
+            );
+        }
     }
 }
 
@@ -160,6 +170,8 @@ fn an_existing_cci_is_kept_without_force_and_a_source_is_never_replaced() {
     let source = temp.child("game.cia");
     fs::write(source.path(), game().bytes()).expect("cia fixture");
     fs::write(temp.child("game.cci").path(), b"keep").expect("existing output");
+    run_extract(source.path(), temp.path(), &["--dry-run"], 1);
+    run_extract(source.path(), temp.path(), &["--dry-run", "--force"], 0);
     run_extract(source.path(), temp.path(), &[], 1);
     assert_eq!(
         fs::read(temp.child("game.cci").path()).expect("kept"),

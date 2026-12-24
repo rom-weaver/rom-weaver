@@ -1464,6 +1464,64 @@ impl ChdContainerHandler {
         }
     }
 
+    pub(super) fn ensure_split_bin_supported(
+        &self,
+        request: &ContainerExtractRequest,
+        media_kind: ChdMediaKind,
+    ) -> Result<()> {
+        if request.split_bin && media_kind != ChdMediaKind::CdRom {
+            return Err(RomWeaverError::Validation(format!(
+                "chd extract --split-bin is only supported for cd media; `{}` is {}",
+                request.source.display(),
+                self.media_label(media_kind)
+            )));
+        }
+        Ok(())
+    }
+
+    /// The files [`Self::extract_cd`] would write for `request`.
+    pub(super) fn planned_cd_outputs(
+        &self,
+        chd: &ChdReadSession,
+        request: &ContainerExtractRequest,
+    ) -> Result<Vec<PathBuf>> {
+        let layout = self.read_disc_tracks(chd, DiscKind::CdRom)?;
+        let stem = disc_output_stem(request);
+        let plan = self.plan_cd_selection(&layout, request, stem)?;
+        let mut outputs = Vec::new();
+        if plan.write_cue {
+            outputs.push(request.out_dir.join(format!("{stem}.cue")));
+        }
+        if plan.write_single_bin {
+            outputs.push(request.out_dir.join(&plan.single_bin_name));
+        }
+        outputs.extend(selected_track_paths(
+            request,
+            &plan.split_track_names,
+            &plan.write_split_tracks,
+        ));
+        ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "cd")?;
+        Ok(outputs)
+    }
+
+    /// The files [`Self::extract_gd`] would write for `request`.
+    pub(super) fn planned_gd_outputs(
+        &self,
+        chd: &ChdReadSession,
+        request: &ContainerExtractRequest,
+    ) -> Result<Vec<PathBuf>> {
+        let layout = self.read_disc_tracks(chd, DiscKind::GdRom)?;
+        let stem = disc_output_stem(request);
+        let plan = self.plan_gd_selection(&layout, request, stem)?;
+        let mut outputs = selected_track_paths(request, &plan.track_names, &plan.write_tracks)
+            .collect::<Vec<_>>();
+        if plan.write_gdi {
+            outputs.push(request.out_dir.join(format!("{stem}.gdi")));
+        }
+        ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "gd")?;
+        Ok(outputs)
+    }
+
     /// Resolve which CD outputs to write (cue, single combined bin, or per-track
     /// bins) from the request's split-bin flag, explicit selections, and
     /// kind-filter. Every layout extracts as a single bin, as chdman does even when
@@ -2241,6 +2299,19 @@ fn disc_output_stem(request: &ContainerExtractRequest) -> &str {
         .and_then(|value| value.to_str())
         .filter(|value| !value.is_empty())
         .unwrap_or("output")
+}
+
+/// Output paths of the tracks marked in `write_tracks`, which is parallel to `track_names`.
+fn selected_track_paths<'a>(
+    request: &'a ContainerExtractRequest,
+    track_names: &'a [String],
+    write_tracks: &'a [bool],
+) -> impl Iterator<Item = PathBuf> + 'a {
+    track_names
+        .iter()
+        .zip(write_tracks)
+        .filter(|(_, write)| **write)
+        .map(|(name, _)| request.out_dir.join(name))
 }
 
 /// Reject an extract whose kind-filter or selections produced no output files.

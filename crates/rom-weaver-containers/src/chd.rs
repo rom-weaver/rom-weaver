@@ -21,9 +21,10 @@ use rom_weaver_core::{
     CreateInputSource, FormatDescriptor, OperationContext, OperationFamily, OperationReport,
     OrderedStreamingMessages, ProbeConfidence, Result, RomWeaverError, SelectionMatcher,
     ThreadCapability, ThreadExecution, UnsupportedOp, attach_emitted_file_paths,
-    attach_extraction_details, create_extract_output_file, file_starts_with,
-    insert_thread_execution_details, maybe_emit_container_byte_progress, operation_report_details,
-    ordered_streaming_compress, parallel_heap_reserve, reserve_parallel_heap,
+    attach_extraction_details, check_output_available, create_extract_output_file,
+    file_starts_with, insert_thread_execution_details, maybe_emit_container_byte_progress,
+    operation_report_details, ordered_streaming_compress, parallel_heap_reserve,
+    reserve_parallel_heap,
 };
 use serde_json::{Map, Value, json};
 use tracing::{debug, trace};

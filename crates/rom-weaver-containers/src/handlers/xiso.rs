@@ -253,6 +253,18 @@ impl ContainerHandlerOperations for XisoContainerHandler {
         Ok(attach_emitted_file_paths(report, &[output_path]))
     }
 
+    fn validate_extract(
+        &self,
+        request: &ContainerExtractRequest,
+        _context: &OperationContext,
+    ) -> Result<()> {
+        let output_name = self.output_name(&request.source);
+        request.ensure_single_output_selected(&output_name)?;
+        let output_path = request.out_dir.join(output_name);
+        ensure_output_is_not_source(XISO.name, &request.source, &output_path)?;
+        check_output_available(&output_path, request.overwrite)
+    }
+
     fn create(
         &self,
         _request: &ContainerCreateRequest,
