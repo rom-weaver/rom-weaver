@@ -145,6 +145,11 @@ describe("DocsPage", () => {
     expect(screen.queryByRole("link", { name: "Guided Apply" })).toBeNull();
   });
 
+  it("shows one file picker on a conversion guide", () => {
+    const { container } = render(<DocsPage active slug="docs/extract-chd" />);
+    expect(container.querySelectorAll('.docs-article input[type="file"]')).toHaveLength(1);
+  });
+
   it("builds the section rail from the guide's own headings and drops the generated outline", () => {
     render(<DocsPage active slug="docs/apply-rom-patches" />);
 
