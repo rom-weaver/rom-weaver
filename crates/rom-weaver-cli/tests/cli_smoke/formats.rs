@@ -54,6 +54,122 @@ fn formats_json_reports_capabilities_from_the_registries() {
 }
 
 #[test]
+fn formats_with_a_name_shows_only_that_container_format() {
+    let expected = "\
+zip (container format)
+  operations: create, extract
+  extensions: .zip
+  codecs:
+    store    no levels
+    deflate  levels 0 to 9
+    zstd     levels -7 to 22
+";
+    for name in ["zip", "ZIP"] {
+        let stdout = command_stdout(&["formats", name], 0);
+        assert_eq!(String::from_utf8(stdout).expect("utf8 stdout"), expected);
+    }
+}
+
+#[test]
+fn formats_with_a_name_covers_aliases_extract_only_and_patch_formats() {
+    for (name, expected) in [
+        (
+            "7zip",
+            "7z (container format)\n  operations: create, extract\n  extensions: .7z\n  \
+             aliases: 7zip\n  codecs:\n    lzma2    levels 0 to 9\n",
+        ),
+        (
+            "rar",
+            "rar (container format)\n  operations: extract\n  extensions: .rar\n",
+        ),
+        (
+            "bspatch",
+            "BSP (patch format)\n  operations: apply, parse\n  extensions: .bsp, .bspatch\n  \
+             aliases: bspatch\n",
+        ),
+    ] {
+        let stdout = command_stdout(&["formats", name], 0);
+        assert_eq!(
+            String::from_utf8(stdout).expect("utf8 stdout"),
+            expected,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn formats_json_with_a_name_narrows_the_catalog() {
+    let catalog: Value =
+        serde_json::from_slice(&command_stdout(&["formats", "--json"], 0)).expect("JSON catalog");
+    let narrowed: Value = serde_json::from_slice(&command_stdout(&["formats", "zip", "--json"], 0))
+        .expect("JSON catalog");
+    let zip = catalog["containers"]
+        .as_array()
+        .expect("containers")
+        .iter()
+        .find(|format| format["name"] == "zip")
+        .expect("zip is registered");
+    assert_eq!(narrowed["containers"], serde_json::json!([zip]));
+    assert_eq!(narrowed["patches"], serde_json::json!([]));
+    assert_eq!(
+        narrowed["codecs"],
+        serde_json::json!([
+            { "name": "store", "aliases": [], "minLevel": null, "maxLevel": null },
+            { "name": "deflate", "aliases": [], "minLevel": 0, "maxLevel": 9 },
+            { "name": "zstd", "aliases": [], "minLevel": -7, "maxLevel": 22 },
+        ])
+    );
+    assert!(narrowed.get("checksumAlgorithms").is_none(), "{narrowed}");
+
+    let event = parse_single_json_line(&command_stdout(&["formats", "zip", "--jsonl"], 0));
+    assert_eq!(event["details"], narrowed);
+}
+
+/// Every name and alias the catalog lists selects exactly the entry it belongs to.
+#[test]
+fn formats_accepts_every_name_and_alias_in_the_catalog() {
+    let catalog: Value =
+        serde_json::from_slice(&command_stdout(&["formats", "--json"], 0)).expect("JSON catalog");
+    for family in ["containers", "patches"] {
+        for format in catalog[family].as_array().expect("formats") {
+            let aliases = format["aliases"].as_array().expect("aliases");
+            for name in std::iter::once(&format["name"]).chain(aliases) {
+                let name = name.as_str().expect("format name");
+                let narrowed: Value =
+                    serde_json::from_slice(&command_stdout(&["formats", name, "--json"], 0))
+                        .expect("JSON catalog");
+                let shown = ["containers", "patches"]
+                    .iter()
+                    .flat_map(|family| narrowed[family].as_array().expect("formats"))
+                    .collect::<Vec<_>>();
+                assert_eq!(shown, [format], "{name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn formats_rejects_an_unknown_name_and_suggests_a_close_one() {
+    let assert = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args(["formats", "chdd"])
+        .assert()
+        .code(2);
+    let stderr = String::from_utf8_lossy(&assert.get_output().stderr).into_owned();
+    assert!(stderr.contains("invalid value 'chdd'"), "{stderr}");
+    assert!(stderr.contains("possible values: zip, "), "{stderr}");
+    assert!(stderr.contains("similar value exists: 'chd'"), "{stderr}");
+
+    let json = run_single_json_event(&["formats", "chdd", "--json"], 2);
+    assert!(
+        json["error"]["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("invalid value 'chdd'")),
+        "{json}"
+    );
+}
+
+#[test]
 fn man_install_json_reports_the_installed_page() {
     let temp = setup_temp_dir();
     let stdout = command_stdout(

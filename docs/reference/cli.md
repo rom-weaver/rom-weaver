@@ -53,7 +53,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `extract` | Unpack an archive or single-payload compressed format. |
 | `identify` | Match a ROM checksum, or a game name, to an exact dump name in local title data. |
 | `checksum` | Hash a file, a byte range, or a ROM inside an archive. |
-| `formats` | List the formats this build supports, and what it can do with each. |
+| `formats` | List the formats this build supports, and what it can do with each, or show one named format. |
 | `compress` | Pack files into an archive, disc image, or ROM-specific compressed format. |
 | `trim` | Cut the padding off a ROM, or put it back. |
 | `test` | Start a ROM for a fixed frame count and hash the captured final frame. |
@@ -160,6 +160,21 @@ In human output, a dry run shows the plan and a no-write notice. JSON plans carr
 rom-weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
 
 `rom-weaver formats` prints the [Supported formats](formats.md) tables for the build you are running, except DCP, which uses its own Dreamcast workflow. Add `--json` for a machine-readable copy. Its JSON stays a top-level catalog object for compatibility, rather than a result document.
+
+`rom-weaver formats FORMAT` shows one container or patch format: its operations, extensions, aliases, codecs, and the levels each codec accepts. Names and aliases match in any letter case. An unknown name exits with code 2 and lists the accepted names.
+
+```text
+$ rom-weaver formats zip
+zip (container format)
+  operations: create, extract
+  extensions: .zip
+  codecs:
+    store    no levels
+    deflate  levels 0 to 9
+    zstd     levels -7 to 22
+```
+
+With `--json`, the catalog object keeps `containers`, `patches`, and `codecs`, narrowed to that format, and omits `checksumAlgorithms`.
 
 ## Binary pipelines
 
