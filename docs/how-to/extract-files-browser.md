@@ -6,7 +6,7 @@ To change the container instead, follow [How to compress ROMs to CHD, RVZ or Z3D
 
 To decompress a GameCube or Wii disc, follow [Convert RVZ to ISO](convert-rvz-to-iso-browser.md).
 
-To decompress Nintendo 3DS files, follow [Extract Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX](extract-z3ds-browser.md). To turn a CIA package into a cartridge image, follow [CIA to CCI](convert-cia-to-cci-browser.md).
+To decompress Nintendo 3DS files, follow [Extract Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX](extract-z3ds-browser.md). A `.cia` package is not an archive. To turn it into a cartridge image, use Convert as described in [CIA to CCI](convert-cia-to-cci-browser.md).
 
 <!-- START doctoc -->
 ## Table of contents

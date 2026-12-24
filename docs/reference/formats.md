@@ -131,7 +131,7 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 >
 > ⁶ ECM (Error Code Modeler) CD images, usually named `.bin.ecm`, extract to the original `.bin`, byte for byte the same as `unecm` output. Extract rebuilds the sync, mode byte, EDC, and ECC of mode 1 sectors, the first subheader copy, EDC, and ECC of mode 2 form 1 sectors, and the first subheader copy and EDC of mode 2 form 2 sectors. Mode 2 sectors are written as 2336-byte sectors without the sync and header, as `unecm` writes them. Extract fails when the decoded data does not match the checksum stored in the file. Other commands read the image inside a `.ecm` file directly. Creating `.ecm` is not supported.
 >
-> ⁷ Extract converts a decrypted CIA to a CCI cartridge image. See [CIA to CCI](#cia-to-cci). `probe`, `checksum`, `compress`, and patching read the `.cia` file itself.
+> ⁷ The CLI `extract` command and the browser Convert page write a decrypted CIA as a CCI cartridge image. See [CIA to CCI](#cia-to-cci). Browser Extract does not take a `.cia`; it offers to open the file in Convert. `probe`, `checksum`, `compress`, and patching read the `.cia` file itself.
 
 Archive member names keep their exact Unicode spelling. A name that is not valid UTF-8 and carries no charset marker, as in older ZIP and tar files, is decoded as Shift-JIS when it reads as Japanese text, otherwise as CP437 for ZIP, RAR, CAB, and LHA and as Windows-1252 for tar and other Unix formats. For ZIP and tar, the result does not depend on the platform, locale, or code page. RAR5 stores names as UTF-8 and always reads them that way, so a RAR5 member name that is not valid UTF-8 is rejected as invalid data, except for a skipped link, whose name is only logged.
 
@@ -185,13 +185,13 @@ For `.z3ds`, the payload signature determines the extracted extension: NCSD beco
 
 Compression writes the payload type into the Z3DS header as `NCSD`, `NCCH`, `CIA\0`, or `3DSX`, as Azahar does, recognizing NCSD and NCCH at offset `0x100` and a CIA by its `0x2020` header size. A `.z3ds` written by an earlier rom-weaver release stored the payload's first four bytes instead, so only its CIA payloads still extract as `.cia`; NCSD and NCCH payloads extract as `.3ds`.
 
-Z3DS compression accepts an input only when it has `NCSD` or `NCCH` at offset `0x100`, or at offset 0 has the `NCSD`, `NCCH`, `CIA\0`, or `3DSX` magic or the CIA header size `0x2020`. Any other input fails with the `container.not_3ds` error before anything is written, whether it comes from `compress`, `patch apply`, or `tools ppf-undo` with a Z3DS output; a dry run reports the same error for a plain input file, while an archive or disc input is checked only when the real run resolves it. Z3DS compression and extraction preserve the payload bytes. They do not decrypt files or convert between cartridge images, CIA packages, and homebrew executables. [Extract converts a CIA to a CCI](#cia-to-cci).
+Z3DS compression accepts an input only when it has `NCSD` or `NCCH` at offset `0x100`, or at offset 0 has the `NCSD`, `NCCH`, `CIA\0`, or `3DSX` magic or the CIA header size `0x2020`. Any other input fails with the `container.not_3ds` error before anything is written, whether it comes from `compress`, `patch apply`, or `tools ppf-undo` with a Z3DS output; a dry run reports the same error for a plain input file, while an archive or disc input is checked only when the real run resolves it. Z3DS compression and extraction preserve the payload bytes. They do not decrypt files or convert between cartridge images, CIA packages, and homebrew executables. [A CIA converts to a CCI separately](#cia-to-cci).
 
 Browser procedures: [compress Nintendo 3DS files](../how-to/convert-to-z3ds-browser.md) and [extract Z3DS files](../how-to/extract-z3ds-browser.md).
 
 ### CIA to CCI
 
-`extract` on a `.cia` file writes one `.cci` file. It copies each NCCH partition unchanged and writes a new NCSD header.
+The CLI `extract` command and the browser Convert page turn one `.cia` file into one `.cci` file. The conversion copies each NCCH partition unchanged and writes a new NCSD header.
 
 | Input | Result |
 | --- | --- |
@@ -203,7 +203,7 @@ Browser procedures: [compress Nintendo 3DS files](../how-to/convert-to-z3ds-brow
 
 The new header has no signature. It declares the smallest game card that holds the image, from 128 MiB to 8 GiB, and the file ends after the last partition. It always declares a Card1 game card, whose save is outside the image.
 
-A `.cia` inside an archive, or one restored from `.zcia`, stays a `.cia`. Extract that file to convert it.
+A `.cia` inside an archive, or one restored from `.zcia`, stays a `.cia`. Convert that file on its own.
 
 Browser procedure: [convert CIA to CCI](../how-to/convert-cia-to-cci-browser.md). Terminal procedure: [Convert a 3DS CIA to CCI](../how-to/work-with-archives.md#convert-a-3ds-cia-to-cci).
 

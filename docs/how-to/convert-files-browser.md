@@ -24,7 +24,7 @@ Add the `hif_*.nfs` parts and `htk.bin` together. For split Wii Backup File Syst
 
 ## Choose the output
 
-1. In **Output**, pick a format. A raw file lists the formats it can be compressed to. A compressed file or archive lists **Raw / extracted**. A `.cia` file also lists [**CCI**](convert-cia-to-cci-browser.md).
+1. In **Output**, pick a format. A raw file lists the formats it can be compressed to. A compressed file or archive lists **Raw / extracted**. A `.cia` file starts on [**CCI**](convert-cia-to-cci-browser.md).
 2. Change the output filename if you want.
 3. For a compressed format, open **Options** to change the codec or level.
 4. Select **Convert**.

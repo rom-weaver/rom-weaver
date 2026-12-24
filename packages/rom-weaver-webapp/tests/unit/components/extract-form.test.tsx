@@ -155,21 +155,32 @@ describe("ExtractForm", () => {
     expect(getAgentWorkflow("extract")?.getState().skippedFiles).toEqual(["b.zip", "c.zip"]);
   });
 
-  it.each([
-    ["cia.encrypted", "game.cia is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it."],
-    [
-      "cia.unsupported_title",
-      "game.cia is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI.",
-    ],
-  ])("explains why a CIA refused with %s does not convert", async (engineCode, message) => {
-    runtime.extract.mockRejectedValue(
-      Object.assign(new Error(`engine text [${engineCode}]`), { details: { engineCode } }),
-    );
-    const view = render(<ExtractForm />);
+  it("sends a CIA package to Convert instead of extracting it", () => {
+    const onUseFilesInConvert = vi.fn();
+    const cia = new File(["cia"], "game.CIA");
+    const view = render(<ExtractForm onUseFilesInConvert={onUseFilesInConvert} />);
 
+    addFile(cia);
+
+    const notice = "game.CIA is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image.";
+    expect(screen.getByRole("status").textContent).toContain(notice);
+    expect(getAgentWorkflow("extract")?.getState().error).toBe(notice);
+    expect(screen.queryByRole("button", { name: "Extract again" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open in Convert" }));
+    expect(onUseFilesInConvert).toHaveBeenCalledExactlyOnceWith([cia]);
+    expect(screen.queryByText(notice, { exact: false })).toBeNull();
+    expect(runtime.extract).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("extracts an archive added after a CIA package", async () => {
+    runtime.extract.mockResolvedValue({ outputs: [output("game.nds")] });
+    const view = render(<ExtractForm onUseFilesInConvert={vi.fn()} />);
     addFile(new File(["cia"], "game.cia"));
+    addFile(new File(["zip"], "game.zip"));
 
-    expect(await screen.findByText(message)).toBeTruthy();
+    expect(await screen.findByText("game.nds")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open in Convert" })).toBeNull();
     view.unmount();
   });
 

@@ -264,6 +264,16 @@ msgstr "{name} é uma atualização, conteúdo para download ou um título do si
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaUseConvert"
+msgstr "{name} é um pacote de Nintendo 3DS, não um arquivo compactado. O Converter transforma o pacote em uma imagem de cartucho CCI."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.openInConvert"
+msgstr "Abrir no Converter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
 msgstr "{name} está criptografado, e o rom-weaver não tem chaves de console. Descriptografe o arquivo primeiro e depois converta."
 

@@ -360,6 +360,16 @@ msgstr "{name} is an update, downloadable content, or a system title. Only games
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaUseConvert"
+msgstr "{name} is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.openInConvert"
+msgstr "Open in Convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
 msgstr "{name} is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it."
 

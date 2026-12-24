@@ -14,12 +14,13 @@ Convert a decrypted Nintendo 3DS `.cia` package to a `.cci` cartridge image in y
 
 ## Convert the CIA
 
-1. Open [Extract](https://rom-weaver.com/extract-files).
-2. Add one `.cia` file to **Archive**, or choose it with **Choose a CIA file** on this page, or drop it here to open Extract with it.
-3. Wait until the `.cci` file appears in **Files**.
-4. Keep that file selected, then select **Download 1 file**.
+1. Open [Convert](https://rom-weaver.com/convert-files).
+2. Add one `.cia` file, or choose it with **Choose a CIA file** on this page, or drop it here to open Convert with it.
+3. In **Output**, keep **CCI**. Change the filename if you want.
+4. Select **Convert**.
+5. When the `.cci` file is ready, select **Download**.
 
-[Convert](https://rom-weaver.com/convert-files) does the same when you pick **CCI** in **Output**.
+To store the `.cia` itself in a smaller file, pick **Z3DS** instead. That does not make a cartridge image.
 
 Keep the page open until the conversion and the download finish. To stop the conversion, use the cancel control on the progress bar.
 
@@ -29,9 +30,9 @@ If your file is a `.zcia`, [decompress it first](extract-z3ds-browser.md). If it
 
 ## Try it with a practice package
 
-Save [practice-package.cia](../samples/practice-discs/practice-package.cia) and add it to Extract. This 17,216-byte file is synthetic, not a game. An emulator cannot start it.
+Save [practice-package.cia](../samples/practice-discs/practice-package.cia) and add it to Convert. This 17,216-byte file is synthetic, not a game. An emulator cannot start it.
 
-Extract writes `practice-package.cci` at 18,944 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `f3f6f2fef702ee2d9835ee8ecc563095bd4b670d`.
+Convert writes `practice-package.cci` at 18,944 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `f3f6f2fef702ee2d9835ee8ecc563095bd4b670d`.
 
 ## If the conversion fails
 

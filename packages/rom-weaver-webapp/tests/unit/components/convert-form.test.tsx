@@ -53,21 +53,39 @@ describe("ConvertForm", () => {
     unmount();
   });
 
-  it("converts a CIA package to a CCI when that output is chosen", async () => {
+  it("converts a CIA package to a CCI by default", async () => {
     const extracted = output("game.cci");
     runtime.extract.mockResolvedValue({ outputs: [extracted] });
     const { unmount } = render(<ConvertForm />);
     addFiles([new File(["cia"], "game.cia")]);
     await ready();
     const format = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
-    expect(format.value).toBe("z3ds");
-    expect(Array.from(format.options, (option) => option.textContent)).toContain("CCI");
-    chooseFormat("none");
+    expect(format.selectedOptions[0]?.textContent).toBe("CCI");
+    expect(Array.from(format.options, (option) => option.value)).toContain("z3ds");
     fireEvent.click(runButton());
     fireEvent.click(await screen.findByRole("button", { name: /Download game\.cci/ }));
 
     await waitFor(() => expect(extracted.saveAs).toHaveBeenCalledWith({ fileName: "game.cci", interactive: true }));
     expect(service.compressFiles).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it.each([
+    ["cia.encrypted", "game.cia is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it."],
+    [
+      "cia.unsupported_title",
+      "game.cia is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI.",
+    ],
+  ])("explains why a CIA refused with %s does not convert", async (engineCode, message) => {
+    runtime.extract.mockRejectedValue(
+      Object.assign(new Error(`engine text [${engineCode}]`), { details: { engineCode } }),
+    );
+    const { unmount } = render(<ConvertForm />);
+    addFiles([new File(["cia"], "game.cia")]);
+    await ready();
+    fireEvent.click(runButton());
+
+    expect(await screen.findByText(message)).toBeTruthy();
     unmount();
   });
 

@@ -360,6 +360,16 @@ msgstr "{name} ist ein Update, ein herunterladbarer Inhalt oder ein Systemtitel.
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaUseConvert"
+msgstr "{name} ist ein Nintendo-3DS-Paket, kein Archiv. „Umwandeln“ macht daraus ein CCI-Cartridge-Image."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.openInConvert"
+msgstr "In „Umwandeln“ öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
 msgstr "{name} ist verschlüsselt, und rom-weaver hat keine Konsolenschlüssel. Entschlüssle die Datei zuerst und wandle sie dann um."
 

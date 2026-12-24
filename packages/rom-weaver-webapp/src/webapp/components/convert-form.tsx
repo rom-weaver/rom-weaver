@@ -22,7 +22,7 @@ import {
   useRomWeaverSettings,
   useUiLocalizer,
 } from "../../public/react/settings-context.tsx";
-import { localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { CONVERT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import {
   type ConvertFormat,
@@ -275,7 +275,10 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
         }
         big={!files.length}
         disabled={disabled}
-        extraGuides={localizeGuides([WORKFLOW_GUIDES.compress, WORKFLOW_GUIDES.extract], localizer.locale)}
+        extraGuides={localizeGuides(
+          [WORKFLOW_GUIDES.compress, WORKFLOW_GUIDES.extract, ...CONVERT_FORMAT_GUIDES],
+          localizer.locale,
+        )}
         guide={WORKFLOW_GUIDES.convert}
         heroLabel={localizer.message("ui.convert.drop")}
         heroLabelCoarse={localizer.message("ui.convert.tap")}

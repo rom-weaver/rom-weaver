@@ -14,6 +14,7 @@ import {
 } from "./patcher-test-shared.js";
 
 const RUN = "#convert-run";
+const PRACTICE_PACKAGE = new URL("../../../../docs/samples/practice-discs/practice-package.cia", import.meta.url);
 const FORMAT = '#convert-container select[aria-label="Output format"]';
 
 afterEach(() => {
@@ -65,6 +66,29 @@ test("extracts a compressed archive to raw files by default, one file as itself"
 
     const saved = await runAndDownload();
     expect(saved.suggestedFilename).toBe("game.bin");
+  } finally {
+    root.unmount();
+  }
+});
+
+test("converts a CIA package to a CCI by default", async () => {
+  const root = mount(createElement(ConvertForm));
+  try {
+    const response = await fetch(PRACTICE_PACKAGE);
+    expect(response.ok).toBe(true);
+    await expect.poll(() => document.querySelector("#convert-input-picker")).not.toBeNull();
+    selectFileInput(
+      document.querySelector("#convert-input-picker"),
+      new File([await response.arrayBuffer()], "practice-package.cia"),
+    );
+    await expect.poll(() => document.querySelector(FORMAT)?.disabled).toBe(false);
+    expect(document.querySelector(FORMAT).selectedOptions[0]?.textContent).toBe("CCI");
+
+    const saved = await runAndDownload();
+    expect(saved.suggestedFilename).toBe("practice-package.cci");
+    expect(saved.bytes.length).toBe(18944);
+    // Every cartridge image names itself NCSD at offset 0x100.
+    expect(new TextDecoder().decode(saved.bytes.slice(0x100, 0x104))).toBe("NCSD");
   } finally {
     root.unmount();
   }

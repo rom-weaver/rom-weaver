@@ -116,6 +116,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.extract.cancelled",
     message: "Extraction cancelled. Choose Extract again to pick a track layout.",
   }),
+  "ui.extract.ciaUseConvert": msg({
+    id: "ui.extract.ciaUseConvert",
+    message: "{name} is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image.",
+  }),
+  "ui.extract.openInConvert": msg({ id: "ui.extract.openInConvert", message: "Open in Convert" }),
   "ui.extract.ciaEncrypted": msg({
     id: "ui.extract.ciaEncrypted",
     message: "{name} is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it.",

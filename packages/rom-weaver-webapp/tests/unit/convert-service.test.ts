@@ -44,8 +44,11 @@ describe("getDefaultConvertFormat", () => {
     expect(getDefaultConvertFormat(await validateCompressInputs([file("game.sfc")]), DEFAULT_OPTIONS)).toBe("zip");
   });
 
-  it("keeps compressing a CIA package by default", async () => {
-    expect(getDefaultConvertFormat(await validateCompressInputs([file("game.cia")]), DEFAULT_OPTIONS)).toBe("z3ds");
+  it("defaults a CIA package to its CCI, and several packages to an archive", async () => {
+    const defaultOf = async (files: File[]) =>
+      getDefaultConvertFormat(await validateCompressInputs(files), DEFAULT_OPTIONS);
+    expect(await defaultOf([file("game.cia")])).toBe("none");
+    expect(await defaultOf([file("one.cia"), file("two.cia")])).toBe("zip");
   });
 });
 

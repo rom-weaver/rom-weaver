@@ -6,7 +6,7 @@ import {
   isOpenableCompressInput,
   type ValidatedCompressInput,
 } from "./compress-service.ts";
-import { type ExtractSelection, selectExtractSource } from "./extract-service.ts";
+import { type ExtractSelection, isCiaFile, selectExtractSource } from "./extract-service.ts";
 
 /** The output value that extracts a compressed input instead of compressing it; Apply's "Uncompressed" value. */
 const RAW_OUTPUT = "none";
@@ -16,8 +16,8 @@ type ConvertFormat = typeof RAW_OUTPUT | ReturnType<typeof getCompressFormats>[n
 /** Whether a staged set holds a compressed or container file. Convert extracts such a file rather than compressing it. */
 const isCompressedSet = (files: File[]): boolean => files.some(isOpenableCompressInput);
 
-/** Whether the set is one CIA package. It is a plain ROM to every other tool, but extracting it writes a CCI. */
-const isCiaPackage = (files: File[]): boolean => files.length === 1 && getFileNameExtension(files[0]?.name) === "cia";
+/** Whether the set is one CIA package. It is a plain ROM to every other tool, but the raw output of it is a CCI. */
+const isCiaPackage = (files: File[]): boolean => files.length === 1 && files.every(isCiaFile);
 
 /** Compressed inputs can extract or convert directly to a different supported ROM format. */
 const getConvertFormats = (input: ValidatedCompressInput): ConvertFormat[] => {
@@ -28,11 +28,12 @@ const getConvertFormats = (input: ValidatedCompressInput): ConvertFormat[] => {
   return [RAW_OUTPUT, ...formats.filter((format) => !isArchiveCompressionFormat(format) && format !== ownFormat)];
 };
 
-/** The default target: the raw output for a compressed set, else Compress's automatic choice. */
+/** The default target: the raw output for a compressed set or a CIA package, else Compress's automatic choice. */
 const getDefaultConvertFormat = (
   input: ValidatedCompressInput,
   options: Parameters<typeof getDefaultCompressFormat>[1],
-): ConvertFormat => (isCompressedSet(input.files) ? RAW_OUTPUT : getDefaultCompressFormat(input, options));
+): ConvertFormat =>
+  isCompressedSet(input.files) || isCiaPackage(input.files) ? RAW_OUTPUT : getDefaultCompressFormat(input, options);
 
 /**
  * Resolve a leading disc companion before looking past loose files for a container.

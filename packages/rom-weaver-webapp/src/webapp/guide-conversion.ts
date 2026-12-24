@@ -62,7 +62,7 @@ const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
     multiple: true,
   }),
   "docs/convert-cia-to-cci": byExtension(["cia"], {
-    destination: "extract",
+    destination: "convert",
     labelId: "ui.docs.chooseCiaFile",
   }),
   "docs/convert-rvz-to-iso": EXTRACT_DISC_GUIDE,

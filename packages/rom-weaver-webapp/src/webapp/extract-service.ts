@@ -8,6 +8,8 @@ type ExtractProgress = { label: string; percent: number | null };
 type ExtractSelection = { file: File; companions: File[]; skipped: string[] };
 
 const isChd = (file: File): boolean => /\.chd$/i.test(file.name);
+/** A CIA package is a ROM, not an archive. Convert turns it into a CCI, so Extract sends it there. */
+const isCiaFile = (file: File): boolean => /\.cia$/i.test(file.name);
 const isNfsPart = (file: File): boolean => /^hif_\d{6}\.nfs$/i.test(file.name);
 const isNfsKey = (file: File): boolean => /^htk\.bin$/i.test(file.name);
 // FAT32 split Wii Backup File System (WBFS) sets continue `game.wbfs` in `game.wbf1`, `game.wbf2`, ...; the reader finds them beside the first part.
@@ -95,6 +97,7 @@ export {
   extractErrorMessage,
   isCdSheetWithTracks,
   isChd,
+  isCiaFile,
   isNestedExtract,
   nextProgress,
   outputPath,

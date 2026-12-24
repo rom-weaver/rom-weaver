@@ -1,7 +1,11 @@
 import { ArrowRight, Code, ShieldCheck, WifiOff } from "lucide-react";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
-import { COMPRESS_FORMAT_GUIDES, EXTRACT_FORMAT_GUIDES } from "../../public/react/workflow-guides.ts";
+import {
+  COMPRESS_FORMAT_GUIDES,
+  CONVERT_FORMAT_GUIDES,
+  EXTRACT_FORMAT_GUIDES,
+} from "../../public/react/workflow-guides.ts";
 import {
   ROM_WEAVER_CHECKSUM_ALGORITHMS,
   ROM_WEAVER_CONTAINER_FORMATS,
@@ -33,11 +37,14 @@ const APPLY_FORMATS = ROM_WEAVER_PATCH_FORMATS.filter((format) => format.capabil
 const EXTRACT_FORMATS = ROM_WEAVER_CONTAINER_FORMATS.filter((format) => format.capabilities.extract);
 /** Matches the algorithm list in docs/reference/formats.md#checksum-support. */
 const CHECKSUM_ALGORITHMS = ROM_WEAVER_CHECKSUM_ALGORITHMS.map((algorithm) => algorithm.id);
-/** Each extract guide beside its compress counterpart, in the shared guides' order. */
-const DISC_GUIDES = EXTRACT_FORMAT_GUIDES.flatMap((extract, index) => {
-  const compress = COMPRESS_FORMAT_GUIDES[index];
-  return (compress ? [extract, compress] : [extract]).map((guide) => ({ label: guide.label, slug: guide.path }));
-});
+/** Each extract guide beside its compress counterpart, in the shared guides' order, then the Convert ones. */
+const DISC_GUIDES = [
+  ...EXTRACT_FORMAT_GUIDES.flatMap((extract, index) => {
+    const compress = COMPRESS_FORMAT_GUIDES[index];
+    return compress ? [extract, compress] : [extract];
+  }),
+  ...CONVERT_FORMAT_GUIDES,
+].map((guide) => ({ label: guide.label, slug: guide.path }));
 
 type HomeTool = {
   beta?: boolean;
