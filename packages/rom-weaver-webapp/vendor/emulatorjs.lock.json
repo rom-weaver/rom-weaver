@@ -32,13 +32,13 @@
     "cores/reports/prosystem.json": "e76f6a0fa395b175f6ddde0b574a3cb358dca0c359c6fd37e68b85a549ba21ee",
     "cores/reports/smsplus.json": "1a3fc4e4ead90eb7f394b2498e63833ee5c35b7c8fa8e45445057b8bd9b81590",
     "cores/reports/snes9x.json": "dc7ac963eb7935a7ac78956235ac0b8912ec785c57026336825aa2ed8031b3ad",
-    "cores/reports/tabstationtoo.json": "a005fff055700e10369935e5dc50bed4246f3f0d05af921618a1b26093f786b4",
+    "cores/reports/tabstationtoo.json": "6530ef27a6a52ef7223eaea72ce27257bbb69b2dc4a7bf63de83a77d6c028610",
     "cores/reports/yabause.json": "8d32a3a96f0bcb1c6a1e82cfb48fabf11e3d817f9c4a6628a800fe1b0e31844e",
     "cores/smsplus-thread-wasm.data": "5963db32e75f485c5c6913918ef7b057fe50fea7cff00993e1e4eaf35403b56d",
     "cores/snes9x-thread-wasm.data": "a42f3e39f4608ef65edaf7f803f1245bab9103c19417dbc3e4d00c5b09861bb4",
     "cores/tabstationtoo-bios.bin": "4dac2f84b87869ec1ddaac3b2ba42eff7cadbbbfbf55dcc838605fba1f057393",
     "cores/tabstationtoo-system.data": "f319564908613b0dda88f1040489dc4d7ce237df140ecbe721ed2cba49293af3",
-    "cores/tabstationtoo-thread-wasm.data": "dab6d1579e84a17c5d912715b522e1a3e17f3d82e8c62a598aeb94ce1cb1a085",
+    "cores/tabstationtoo-thread-wasm.data": "cdb3e5a984f348767cd3f2e1d70ebcb4d976ca3b71faf31abb54726b089f4299",
     "cores/yabause-wasm.data": "ab253ac263bd98e3124e2ca45ff581e97673426ed06ecec0025333060cd8127c",
     "dolphin/dolphin-sys.zip": "946b0bd9d4eadc0bb64891e03f34f799f24b437de848c67aeabd01005488a902",
     "emulator.min.css": "16406c60b2dc3b04ae9b115e308613e6f567a0cc7068e21d9d0c1e5030fb395e",
@@ -72,13 +72,13 @@
   "sources": {
     "cores/dolphin-thread-wasm.data": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.10/dolphin-thread-wasm.data",
     "cores/reports/dolphin.json": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.10/dolphin.json",
-    "cores/reports/tabstationtoo.json": "https://github.com/rom-weaver/TabStationToo/releases/download/emulatorjs-core-fb69266/tabstationtoo.json",
+    "cores/reports/tabstationtoo.json": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/e6566e6a9502e5df187a214ca81d418c28bf5df7/tabstationtoo.json",
     "cores/tabstationtoo-bios.bin": "https://github.com/rom-weaver/OpenPS2BIOS/releases/download/rom-weaver-memory-cards-2ab9ad6/OpenPS2BIOS-0.8-memcard.bin",
-    "cores/tabstationtoo-system.data": "https://github.com/rom-weaver/TabStationToo/releases/download/emulatorjs-core-fb69266/tabstationtoo-system.data",
-    "cores/tabstationtoo-thread-wasm.data": "https://github.com/rom-weaver/TabStationToo/releases/download/emulatorjs-core-fb69266/tabstationtoo-thread-wasm.data",
+    "cores/tabstationtoo-system.data": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/e6566e6a9502e5df187a214ca81d418c28bf5df7/tabstationtoo-system.data",
+    "cores/tabstationtoo-thread-wasm.data": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/e6566e6a9502e5df187a214ca81d418c28bf5df7/tabstationtoo-thread-wasm.data",
     "dolphin/dolphin-sys.zip": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.10/dolphin-sys.zip",
     "licenses/OpenPS2BIOS-LICENSE.txt": "https://raw.githubusercontent.com/rom-weaver/OpenPS2BIOS/2ab9ad604d6367fcd61717b9492d6d2f66909ed2/LICENSE",
     "licenses/PS2SDK-LICENSE.txt": "https://raw.githubusercontent.com/rom-weaver/OpenPS2BIOS/2ab9ad604d6367fcd61717b9492d6d2f66909ed2/modules/ps2sdk/LICENSE",
-    "licenses/TabStationToo-COPYING.GPLv3.txt": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/fb692668b711d4c79d602e4d9444d4ec7efacec2/COPYING.GPLv3"
+    "licenses/TabStationToo-COPYING.GPLv3.txt": "https://raw.githubusercontent.com/rom-weaver/TabStationToo/24dae52370792ce24a9d3424d4a686acfcce1c2b/COPYING.GPLv3"
   }
 }
