@@ -41,8 +41,6 @@ export const isFileCurrent = (targetPath, expectedHash) => {
 
 export const sourceUrlOf = (lock, relativePath) => lock.sources?.[relativePath] ?? `${lock.baseUrl}${relativePath}`;
 
-export const sourceUrlOf = (lock, relativePath) => lock.sources?.[relativePath] ?? `${lock.baseUrl}${relativePath}`;
-
 const removeUnlistedFiles = (directory, lockedPaths, relativeDirectory = "") => {
   if (!existsSync(directory)) return;
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
