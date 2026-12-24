@@ -1,3 +1,5 @@
+import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
+
 const toScriptString = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
 
 type EmulatorDocumentOptions = {
@@ -720,6 +722,7 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${createReportCoreErrors(options.saveId || gameName)}</script>`
         : ""
     }
+    <script>${createFast7zScript()}</script>
     <script>${gameFileScript(gameName, core)}</script>${
       options.headless
         ? ""
@@ -740,6 +743,61 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${CLEAR_HIDDEN_SETTINGS}</script>
     <script>${createEmulatorBridgeScript(gameName, options.gameLabel || gameName, options.saveId || gameName)}</script>`
     }`;
+
+/**
+ * Unpack 7z cores with the WebAssembly decoder; EmulatorJS's asm.js one is several times slower.
+ * The script MUST run before `loader.js`.
+ */
+const createFast7zScript = () => `
+      (() => {
+        const source = ${toScriptString(EMULATOR_7Z_WORKER_SOURCE)};
+        let Compression;
+        Object.defineProperty(window, 'EJS_COMPRESSION', {
+          configurable: true,
+          get: () => Compression,
+          set: (value) => {
+            Compression = value;
+            const stock = value?.prototype?.decompressFile;
+            if (typeof stock !== 'function') return;
+            value.prototype.decompressFile = function (type, data, onStatus, onFile) {
+              if (type !== '7z') return stock.call(this, type, data, onStatus, onFile);
+              return new Promise((resolve) => {
+                const url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
+                const files = {};
+                let worker;
+                const finish = (result) => {
+                  worker?.terminate();
+                  URL.revokeObjectURL(url);
+                  resolve(result);
+                };
+                const fallBack = (reason) => {
+                  console.warn('Fast 7z decoder failed, using the EmulatorJS extractor: ' + reason);
+                  finish(stock.call(this, type, data, onStatus, onFile));
+                };
+                try {
+                  worker = new Worker(url);
+                  worker.onerror = (event) => {
+                    event.preventDefault();
+                    fallBack(event.message);
+                  };
+                  worker.onmessage = ({ data: message }) => {
+                    if (message.t === 0) fallBack(message.error);
+                    else if (message.t === 1) finish(files);
+                    else if (message.t === 2) {
+                      if (typeof onFile === 'function') onFile(message.file, message.data);
+                      files[message.file] = typeof onFile === 'function' ? true : message.data;
+                    } else if (message.t === 4 && message.total)
+                      onStatus(' ' + Math.floor((message.current / message.total) * 100) + '%', true);
+                  };
+                  worker.postMessage(data);
+                } catch (error) {
+                  fallBack(error);
+                }
+              });
+            };
+          },
+        });
+      })();`;
 
 const createEmulatorDocument = (
   dataUrl: string,

@@ -60,14 +60,14 @@ Keep the CUE or GDI sheet and tracks together with their original filenames. Use
 | **is not an archive or disc image that Extract can open** | The file is not a CHD inside, whatever its name says. Get the original `.chd` again. |
 | The CHD fails to open | The file is usually incomplete. Compare its size or checksum with the source, then copy or download it again. |
 | You expected an ISO but got BIN/CUE | The CHD holds a CD, not a DVD. Open the `.cue` in your emulator. |
-| The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native extraction](work-with-archives.md). |
+| The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native extraction](work-with-archives.md#extract-a-chd). |
 
 ## Check the result and storage
 
-Allow space for the uncompressed disc, browser working storage, and download. Quotas and memory vary by device. Keep this page open until downloading finishes; for repeated storage/memory failures, use [native extraction](work-with-archives.md).
+Allow space for the uncompressed disc, browser working storage, and download. Quotas and memory vary by device. Keep this page open until downloading finishes; for repeated storage/memory failures, use [native extraction](work-with-archives.md#extract-a-chd).
 
 The [synthetic disc tutorial](../tutorials/patch-compressed-disc.md) supplies a safe example: after its two patches, **One BIN file** yields 32,768 bytes with SHA-1 `ebce631d802abe7c450e3f6cb658f9679701fdd6`. Check the extracted BIN using [Checksum file](https://rom-weaver.com/file-checksum), not the CHD or CUE. This tiny example does not test multi-gigabyte capacity.
 
 For your disc, confirm all tracks are present and test the emulator before removing the CHD. A CD yielding BIN/CUE rather than ISO is expected.
 
-To compress the disc again, follow [Convert ISO or BIN/CUE to CHD](convert-to-chd-browser.md). For other inputs, follow [Extract files](extract-files-browser.md).
+To compress the disc again, follow [Convert ISO to CHD](convert-to-chd-browser.md) or [Convert BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd). For other inputs, follow [Extract files](extract-files-browser.md).

@@ -249,6 +249,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.installMethodGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.subtitle"
 msgstr "{name} - já há uma ROM original carregada."
 
@@ -3648,6 +3653,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "Guia de BIN/CUE para CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.compressChdGuide"
 msgstr "Guia de ISO para CHD"
 
@@ -6263,11 +6273,6 @@ msgstr "Mostrar detalhes de {label}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.console.showAdvanced"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.showChecksums"
 msgstr ""
 
@@ -6630,16 +6635,6 @@ msgstr "O arquivo compactado contém esse índice e os arquivos de patch. Inclui
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.error"
 msgstr "Não foi possível verificar a inicialização: {message}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.console.hiddenOpfs"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.console.hiddenCachedFiles"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7124,11 +7119,6 @@ msgstr "threads"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.threads"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.console.hiddenSettings"
 msgstr ""
 
 #. js-lingui-explicit-id

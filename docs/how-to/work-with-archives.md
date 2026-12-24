@@ -13,6 +13,7 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
 - [Create a ZIP or 7z](#create-a-zip-or-7z)
 - [Compress a ROM or disc image instead](#compress-a-rom-or-disc-image-instead)
   - [Create a CHD from a CUE/BIN set](#create-a-chd-from-a-cuebin-set)
+  - [Extract a CHD](#extract-a-chd)
   - [Extract an ISO from RVZ](#extract-an-iso-from-rvz)
 - [Look up what is supported](#look-up-what-is-supported)
 
@@ -91,6 +92,34 @@ rom-weaver compress --input disc.cue --output disc.chd
 ```
 
 Keep the CUE and BIN files together until the command finishes. The output CHD contains the disc tracks, so it replaces the set only when the emulator you use supports CHD.
+
+### Extract a CHD
+
+Extract the CHD to a new directory:
+
+```sh
+rom-weaver extract --input disc.chd --output disc-files
+```
+
+The disc inside the CHD decides which files you get. The names come from the CHD filename:
+
+| Disc | Files in `disc-files` |
+| --- | --- |
+| DVD | `disc.iso` |
+| CD | `disc.cue` and one `disc.bin` that holds every track |
+| Dreamcast GD-ROM | `disc.gdi` and one `disc (Track N).bin` per track |
+
+For a CD, this matches **One BIN file** in the [browser guide](extract-chd-browser.md). To match **One BIN file per track**, add `--split-bin`:
+
+```sh
+rom-weaver extract --input disc.chd --split-bin --output disc-tracks
+```
+
+This writes `disc.cue`, `disc (Track 1).bin`, `disc (Track 2).bin`, and so on. Use `--split-bin` only for a CD. On a DVD or GD-ROM CHD, extraction fails.
+
+Keep the CUE or GDI sheet in the same folder as its BIN files, and open the sheet in your emulator.
+
+To check either command, extract the [practice disc](../samples/compressed-disc/practice-disc.chd). It is a CD with one track, so you get one BIN of 32,768 bytes with SHA-1 `ba1af47af57aed5590c30358f4b7dc247cf26e94`.
 
 ### Extract an ISO from RVZ
 

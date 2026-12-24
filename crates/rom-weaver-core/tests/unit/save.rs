@@ -179,6 +179,7 @@ fn registry_lists_every_game_with_format_metadata() {
         "donkey-kong-country-slot-3-player-1",
         "donkey-kong-country-slot-3-player-2",
         "final-fantasy-nes",
+        "final-fantasy-tactics-advance",
         "legend-of-zelda-nes",
         "mario-party-2-canonical-eeprom",
         "mario-party-canonical-eeprom",
@@ -405,7 +406,14 @@ fn registry_lists_every_game_with_format_metadata() {
             ][..],
         ),
     ]));
-    expected.extend(["fire-emblem-the-blazing-blade", "azure-dreams"].map(str::to_owned));
+    expected.extend(
+        [
+            "fire-emblem-the-blazing-blade",
+            "fire-emblem-the-sacred-stones",
+            "azure-dreams",
+        ]
+        .map(str::to_owned),
+    );
     expected.extend(crash_bandicoot_ids());
     for block in 1..=15 {
         expected.extend(
@@ -489,6 +497,7 @@ fn registry_lists_every_game_with_format_metadata() {
             );
         }
     }
+    expected.push("tactics-ogre-the-knight-of-lodis".into());
     expected.extend(tales_of_phantasia_ids());
     expected.extend(
         ["europe", "usa", "japan", "france", "germany"]

@@ -2,7 +2,12 @@ import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { resolveAssetUrl } from "../../public/react/asset-url.ts";
 import type { WorkflowGuide } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../public/react/settings-context.tsx";
-import { APPLY_FORMAT_GUIDES } from "../../public/react/workflow-guides.ts";
+import {
+  APPLY_FORMAT_GUIDES,
+  COMPRESS_ABOUT_GUIDES,
+  EXTRACT_FORMAT_GUIDES,
+  localizeGuides,
+} from "../../public/react/workflow-guides.ts";
 import type { WORKFLOW_ENTRY_ROUTES } from "../workflow-seo.mjs";
 import type { WebappView } from "../webapp-state-types.ts";
 
@@ -46,11 +51,11 @@ const aboutCopy = (
 const WORKFLOW_ABOUT: Partial<Record<AboutRouteKey, AboutCopy>> = {
   "apply-cheats": aboutCopy("applyCheats"),
   checksum: aboutCopy("checksum"),
-  compress: aboutCopy("compress"),
+  compress: aboutCopy("compress", { guides: COMPRESS_ABOUT_GUIDES }),
   convert: aboutCopy("convert"),
   "create-rom-cheat-patch": aboutCopy("createCheats"),
   creator: aboutCopy("create"),
-  extract: aboutCopy("extract"),
+  extract: aboutCopy("extract", { guides: EXTRACT_FORMAT_GUIDES }),
   identify: aboutCopy("identify"),
   patcher: aboutCopy("apply", { guides: APPLY_FORMAT_GUIDES, questions: APPLY_QUESTIONS }),
   // Renaming a game folder changes the original files, so the overwrite answer does not hold here.
@@ -76,8 +81,8 @@ const WorkflowAbout = ({ routeKey }: { routeKey: AboutRouteKey }) => {
         ))}
         {copy.guides?.length ? (
           <ul className="workflow-about-guides">
-            {copy.guides.map((guide) => (
-              <li key={guide.path}>
+            {localizeGuides(copy.guides, localizer.locale).map((guide) => (
+              <li key={guide.label}>
                 <a href={resolveAssetUrl(assetBaseUrl, guide.path)}>{localizer.message(guide.label)}</a>
               </li>
             ))}

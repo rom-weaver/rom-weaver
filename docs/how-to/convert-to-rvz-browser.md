@@ -77,4 +77,4 @@ To compare the uncompressed bytes, [decompress the RVZ back to ISO](convert-rvz-
 
 Keep enough free storage for the ISO and compressed output. The resulting file size depends on the disc contents and compression settings.
 
-[Choosing a compression format](../explanation/compression-formats.md) compares RVZ with CHD and Z3DS. For other discs, use [ISO or BIN/CUE to CHD](convert-to-chd-browser.md).
+[Choosing a compression format](../explanation/compression-formats.md) compares RVZ with CHD and Z3DS. For other discs, use [ISO to CHD](convert-to-chd-browser.md) or [BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd).
