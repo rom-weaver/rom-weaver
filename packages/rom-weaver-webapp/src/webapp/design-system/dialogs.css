@@ -167,12 +167,6 @@
   background: var(--plate-2);
   border-inline-end: 1px solid var(--seam-soft);
 }
-.rw-app .console-nav-title {
-  padding-inline: 10px;
-  margin: 0 0 var(--sp-s);
-  font-size: 1.05rem;
-  font-weight: 700;
-}
 /* The console's copy of the phone dock (log-dialog.tsx) shows only on a phone. */
 .rw-app .console-edge,
 .rw-app .log-dlg .dock {
@@ -343,32 +337,6 @@
   .rw-app .console-head-actions .bl {
     display: none;
   }
-}
-.rw-app .console-hidden-note {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-xs) var(--sp-m);
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  margin: var(--sp-l) 0 0;
-  font-size: 0.8rem;
-  color: var(--ink-3);
-  border: 1px dashed var(--seam-strong);
-  border-radius: var(--r-m);
-}
-.rw-app .storage-body > .console-hidden-note {
-  margin: var(--sp-l);
-}
-.rw-app .console-hidden-show {
-  padding: 0;
-  font-weight: 650;
-  color: var(--thread-text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
 }
 .rw-app .about-ident {
   gap: 2px;
@@ -776,12 +744,6 @@
     columns: 2;
     column-gap: var(--sp-m);
   }
-  .rw-app .settings-panel .setcols {
-    display: contents;
-  }
-  .rw-app .settings-panel .setcols .setgroup {
-    margin-block-end: var(--sp-xs);
-  }
   .rw-app .settings-panel .validation {
     column-span: all;
   }
@@ -919,11 +881,12 @@
 /* Settings groups use subgrid to align labels and controls. Each group is its
    own size container: a row's label and control sit side by side only while
    the group is wide enough to show the control's value in full (see
-   webapp-modals.css); the pane's width says nothing about a column's. */
+   webapp-modals.css); the pane's width says nothing about a column's.
+   The row gap keeps a label that wraps apart from the row below it. */
 .rw-app .setgroup {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(min(18.5rem, calc(100% - var(--sp-m))), 1.4fr);
-  column-gap: var(--sp-m);
+  gap: var(--sp-m);
   align-content: start;
   padding: var(--sp-xs) var(--sp-m);
   margin-block-end: var(--sp-xs);
@@ -939,7 +902,7 @@
 }
 .rw-app .setgroup .gtitle {
   padding: var(--sp-xs) var(--sp-m);
-  margin: calc(-1 * var(--sp-xs)) calc(-1 * var(--sp-m)) var(--sp-xs);
+  margin: calc(-1 * var(--sp-xs)) calc(-1 * var(--sp-m)) 0;
   font-size: 0.84rem;
   font-weight: 650;
   color: var(--thread-text);
@@ -1018,15 +981,6 @@
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
-}
-/* Avoid forcing a 300px track into narrower viewports. */
-.rw-app .setcols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-  gap: var(--sp-m);
-}
-.rw-app .setcols .setgroup {
-  margin: 0;
 }
 .rw-app .srange {
   padding-block: 2px 0;

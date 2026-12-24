@@ -120,6 +120,24 @@ for (const [role, label] of [
   });
 }
 
+for (const width of [390, 600, 1280]) {
+  test(`Settings shows one title and one Advanced control, with its rows apart, at ${width}px`, async () => {
+    await page.viewport(width, 900);
+    root.render(createElement(SettingsPanelHarness));
+    await expect.poll(() => document.querySelector("dialog:modal .setrow")).not.toBeNull();
+    const visible = (selector) =>
+      [...document.querySelectorAll(selector)].filter((element) => element.getClientRects().length > 0);
+    expect(visible(".log-dlg h2").map((heading) => heading.textContent)).toEqual(["Settings"]);
+    const advanced = visible(".log-dlg button").filter((button) => /advanced/i.test(button.textContent));
+    expect(advanced.map((button) => button.getAttribute("role"))).toEqual(["switch"]);
+    for (const row of document.querySelectorAll(".setrow + .setrow")) {
+      // Layout offsets skip the opening animation's scale. They are whole pixels, so an 8px gap can read 7.
+      const gap = row.offsetTop - row.previousElementSibling.offsetTop - row.previousElementSibling.offsetHeight;
+      expect.soft(gap, row.textContent).toBeGreaterThanOrEqual(7);
+    }
+  });
+}
+
 for (const width of [320, 1280]) {
   for (const language of ["en", "de", "es", "pt-br"]) {
     test(`Settings toggle targets do not overlap adjacent help at ${width}px in ${language}`, async () => {

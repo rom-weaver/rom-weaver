@@ -757,16 +757,6 @@ const AdvancedSwitch = ({ advanced, id, localizer }: { advanced: boolean; id: st
   </button>
 );
 
-/** One line naming what Advanced would show here, with the switch's shortcut. */
-const HiddenNote = ({ children, localizer }: { children: ReactNode; localizer: Localizer }) => (
-  <p className="console-hidden-note">
-    <span>{children}</span>
-    <button className="console-hidden-show" onClick={() => setAdvancedSettings(true)} type="button">
-      {localizer.message("ui.console.showAdvanced")}
-    </button>
-  </p>
-);
-
 /**
  * The console's section list: a sidebar of tabs with the Advanced switch at
  * its foot. A phone hides it: Menu opens each section on its own, and the
@@ -790,7 +780,6 @@ const ConsoleNav = ({
   const tabsRef = useRef<HTMLDivElement | null>(null);
   return (
     <nav aria-label={localizer.message("ui.log.tabsLabel")} className="console-nav">
-      <h2 className="console-nav-title">{localizer.message("ui.settings.title")}</h2>
       <div
         aria-label={localizer.message("ui.log.tabsLabel")}
         aria-orientation="vertical"
@@ -1494,7 +1483,6 @@ const LogsStoragePanel = ({
       <div aria-labelledby="logtab-storage" className="dlg-body storage-body" id="logpanel-storage" role="tabpanel">
         <EmulatorSavesPanel active importRequest={emulatorSaveImport} onImportStarted={onEmulatorSaveImportStarted} />
         <KeptRomsPanel />
-        <HiddenNote localizer={localizer}>{localizer.message("ui.console.hiddenOpfs")}</HiddenNote>
       </div>
     );
   }
@@ -1950,9 +1938,7 @@ const LogDialog = ({
                     loading={cachedFilesLoading}
                     localizer={localizer}
                   />
-                ) : (
-                  <HiddenNote localizer={localizer}>{localizer.message("ui.console.hiddenCachedFiles")}</HiddenNote>
-                )}
+                ) : null}
               </StatusRows>
               {isReactWebappDevelopmentMode() && onPreviewRuntimeStateChange ? (
                 <section aria-label="Development" className="status-group sw-preview">
