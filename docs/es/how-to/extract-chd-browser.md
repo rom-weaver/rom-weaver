@@ -1,8 +1,8 @@
 # Convertir CHD a ISO, BIN/CUE o GDI online
 
-Descomprime un CHD en tu navegador con este conversor de CHD a ISO, sin subir el disco a ningún sitio.
+Descomprime un CHD en tu navegador con este conversor de CHD a ISO. El disco no se sube a ningún sitio.
 
-Los DVD generan una ISO, los CD generan BIN/CUE y los GD-ROM de Dreamcast generan un GDI con sus pistas.
+Los DVD generan una ISO. Los CD generan BIN/CUE. Los GD-ROM de Dreamcast generan un GDI con sus pistas.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -36,6 +36,6 @@ Mantén juntas la hoja CUE o GDI y las pistas, con sus nombres originales. Usa e
 
 Reserva espacio para el disco descomprimido, para el almacenamiento de trabajo del navegador y para la descarga. Las cuotas y la memoria varían según el dispositivo. Mantén esta página abierta hasta que termine la descarga. Si se repiten los fallos de almacenamiento o memoria, usa la [extracción nativa (en inglés)](../../how-to/work-with-archives.md).
 
-En tu disco, confirma que están todas las pistas y pruébalo en el emulador antes de borrar el CHD. Es normal que un CD genere BIN/CUE en lugar de ISO.
+Confirma que están todas las pistas de tu disco. Pruébalo en el emulador antes de borrar el CHD. Es normal que un CD genere BIN/CUE en lugar de ISO.
 
 Para volver a comprimir el disco, sigue [Convertir ISO o BIN/CUE a CHD (en inglés)](../../how-to/convert-to-chd-browser.md). Para otros archivos, usa la guía [Extraer archivos (en inglés)](../../how-to/extract-files-browser.md).

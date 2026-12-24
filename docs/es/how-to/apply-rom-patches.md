@@ -1,6 +1,6 @@
 # Parchear ROMs online: BPS, IPS, UPS y xdelta
 
-Aplica un parche de traducción o un ROM hack en el navegador con este [parcheador de ROMs online](https://rom-weaver.com/apply-rom-patches). Es gratis, no pide cuenta y no sube tus archivos.
+Aplica un parche de traducción o un ROM hack en el navegador. Usa este [parcheador de ROMs online](https://rom-weaver.com/apply-rom-patches). Es gratis, no pide cuenta y no sube tus archivos.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -22,7 +22,7 @@ Aplica un parche de traducción o un ROM hack en el navegador con este [parchead
 3. Espera a que termine **Calculando sumas de verificación** y abre **Comprobaciones** en la tarjeta del parche.
 4. Elige **Aplicar y descargar** y guarda la ROM parcheada.
 
-Tu ROM original no cambia. Un archivo `.bps`, `.ips` o `.ups` es un parche, no un juego: el emulador solo abre la ROM creada al aplicarlo.
+Tu ROM original no cambia. Un archivo `.bps`, `.ips` o `.ups` es un parche, no un juego. El emulador solo abre la ROM creada al aplicarlo.
 
 ¿Aún no tienes archivos? Abre la [práctica guiada](https://rom-weaver.com/apply-rom-patches?guide=apply) y pulsa **Continuar** dos veces para cargar una ROM homebrew y dos parches.
 
@@ -33,7 +33,7 @@ Tu ROM original no cambia. Un archivo `.bps`, `.ips` o `.ups` es un parche, no u
 
 Un ZIP, 7z o RAR con cualquiera de los dos funciona sin descomprimirlo antes.
 
-Consulta en las notas del autor la región, la revisión, la suma de verificación y si la ROM debe tener cabecera. Compara la suma de verificación, no el nombre del archivo.
+Consulta en las notas del autor la región, la revisión y la suma de verificación. Mira también si la ROM debe tener cabecera. Compara la suma de verificación, no el nombre del archivo.
 
 ## Qué comprueba cada formato
 
