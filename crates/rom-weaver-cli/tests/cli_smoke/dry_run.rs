@@ -132,9 +132,11 @@ fn quiet_dry_run_prints_the_requested_plan() {
 #[test]
 fn extract_dry_run_reports_a_plan_without_creating_the_output_directory() {
     let temp = setup_temp_dir();
-    let input = temp.child("input.bin");
+    let source = temp.child("input.bin");
+    let input = temp.child("input.tar.gz");
     let output = temp.child("new-output");
-    fs::write(input.path(), b"input").expect("input fixture");
+    fs::write(source.path(), b"input").expect("source fixture");
+    write_tar_gz_fixture(&[(source.path(), "input.bin")], input.path());
 
     let report = run_single_json_event(
         &[
@@ -511,4 +513,359 @@ fn read_only_commands_skip_stdin_during_dry_run() {
     ] {
         command_stdout_with_stdin(args, b"x", 2);
     }
+}
+
+/// Runs `args` as a dry run, then for real, and checks that both fail with the same error.
+fn assert_dry_run_fails_like_the_real_run(args: &[&str], expected: &str) {
+    let [dry, real] = [&["--dry-run"][..], &[]].map(|extra| {
+        let args = [args, extra, &["--json"]].concat();
+        let report = run_single_json_event(&args, 1);
+        assert_eq!(report["status"], "failed", "args={args:?}");
+        report
+    });
+    let label = dry["label"].as_str().expect("label");
+    assert!(label.contains(expected), "args={args:?}: {label}");
+    for key in ["label", "format", "stage", "error_kind", "error_code"] {
+        assert_eq!(dry[key], real[key], "{key} differs, args={args:?}");
+    }
+}
+
+fn assert_dry_run_succeeds(args: &[&str]) {
+    let args = [args, &["--dry-run", "--json"]].concat();
+    let events = run_json_events(&args, 0);
+    let report = events.last().expect("terminal event");
+    assert_eq!(report["status"], "succeeded", "args={args:?}");
+    assert_eq!(report["details"]["dry_run"], true, "args={args:?}");
+}
+
+fn compress_fixture(input: &Path, output: &Path, extra: &[&str]) {
+    let args = [
+        &[
+            "compress",
+            "--input",
+            input.to_str().expect("input path"),
+            "--output",
+            output.to_str().expect("output path"),
+            "--json",
+        ],
+        extra,
+    ]
+    .concat();
+    command_stdout(&args, 0);
+}
+
+/// `roms.zip`, which holds `game.bin` and `bonus.sfc`.
+fn zip_fixture(temp: &TempDir) -> PathBuf {
+    let path = |name: &str| temp.path().join(name);
+    fs::write(path("game.bin"), b"game").expect("game fixture");
+    fs::write(path("bonus.sfc"), b"bonus").expect("bonus fixture");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path("game.bin").to_str().expect("path"),
+            path("bonus.sfc").to_str().expect("path"),
+            "--output",
+            path("roms.zip").to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    );
+    path("roms.zip")
+}
+
+/// One extract input per planner: libarchive, a CD, GD, and raw CHD, a PBP, a stream, an XISO,
+/// and the shared single-output default. Each comes with an entry it holds and a file that
+/// selecting that entry writes.
+fn extract_fixtures(temp: &TempDir) -> Vec<(PathBuf, &'static str, &'static str)> {
+    let path = |name: &str| temp.path().join(name);
+    let zip = zip_fixture(temp);
+
+    fs::write(path("cd.bin"), pseudo_random_bytes(4 * 2352, 1)).expect("cd track");
+    fs::write(
+        path("cd.cue"),
+        "FILE \"cd.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+    )
+    .expect("cue fixture");
+    compress_fixture(&path("cd.cue"), &path("cd.chd"), &[]);
+
+    fs::write(path("gd-1.bin"), pseudo_random_bytes(4 * 2352, 2)).expect("gd track 1");
+    fs::write(path("gd-2.bin"), pseudo_random_bytes(4 * 2048, 3)).expect("gd track 2");
+    fs::write(
+        path("gd.gdi"),
+        "2\n1 0 4 2352 gd-1.bin 0\n2 4 4 2048 gd-2.bin 0\n",
+    )
+    .expect("gdi fixture");
+    compress_fixture(&path("gd.gdi"), &path("gd.chd"), &[]);
+
+    fs::write(path("raw.img"), pseudo_random_bytes(8192, 4)).expect("raw fixture");
+    compress_fixture(&path("raw.img"), &path("raw.chd"), &["--format", "chd-raw"]);
+
+    fs::write(
+        path("psx.pbp"),
+        build_test_pbp_fixture(vec![("SLUS00001", build_test_pbp_iso(72, 7))]),
+    )
+    .expect("pbp fixture");
+
+    let mut stream = GzEncoder::new(
+        File::create(path("stream.sfc.gz")).expect("gz fixture"),
+        DeflateCompression::default(),
+    );
+    stream.write_all(b"stream").expect("gz payload");
+    stream.finish().expect("gz fixture");
+
+    write_xiso_fixture_from_directory(&path("xbox"), &path("disc.xiso.iso"));
+
+    fs::write(path("gc.iso"), build_test_gamecube_iso(0x8000)).expect("gamecube fixture");
+    write_ciso_fixture_from_iso(&path("gc.iso"), &path("gc.ciso"));
+
+    vec![
+        (zip, "game.bin", "game.bin"),
+        // Selecting only the sheet writes its tracks too.
+        (path("cd.chd"), "cd.cue", "cd.bin"),
+        (path("gd.chd"), "gd.gdi", "gd (Track 1).bin"),
+        (path("raw.chd"), "raw.*", "raw.bin"),
+        (path("psx.pbp"), "psx.cue", "psx.bin"),
+        (path("stream.sfc.gz"), "stream.sfc", "stream.sfc"),
+        (path("disc.xiso.iso"), "disc.iso", "disc.iso"),
+        (path("gc.ciso"), "gc.iso", "gc.iso"),
+    ]
+}
+
+#[test]
+fn extract_dry_run_rejects_a_selection_that_matches_no_entry() {
+    let temp = setup_temp_dir();
+    let out = temp.child("out");
+    for (input, entry, _) in extract_fixtures(&temp) {
+        let args = [
+            "extract",
+            input.to_str().expect("input path"),
+            "--output",
+            out.path().to_str().expect("output path"),
+        ];
+        assert_dry_run_succeeds(&args);
+        assert_dry_run_succeeds(&[&args[..], &["--select", entry]].concat());
+        assert_dry_run_fails_like_the_real_run(
+            &[&args[..], &["--select", "missing.bin"]].concat(),
+            "requested selections were not found: missing.bin",
+        );
+        assert!(
+            !out.path().exists(),
+            "{input:?} created the output directory"
+        );
+    }
+}
+
+#[test]
+fn extract_dry_run_refuses_an_existing_output_unless_forced() {
+    let temp = setup_temp_dir();
+    for (input, entry, written) in extract_fixtures(&temp) {
+        let out = temp.child(format!("out-{entry}"));
+        let existing = out.path().join(written);
+        fs::create_dir(out.path()).expect("output directory");
+        fs::write(&existing, b"keep me").expect("existing output");
+        let args = [
+            "extract",
+            input.to_str().expect("input path"),
+            "--output",
+            out.path().to_str().expect("output path"),
+            "--select",
+            entry,
+        ];
+        assert_dry_run_fails_like_the_real_run(&args, "refusing to overwrite existing output");
+        assert_dry_run_succeeds(&[&args[..], &["--force"]].concat());
+        assert_eq!(
+            fs::read(&existing).expect("existing output"),
+            b"keep me",
+            "{input:?}"
+        );
+        assert_eq!(
+            fs::read_dir(out.path()).expect("output directory").count(),
+            1,
+            "{input:?} wrote another file"
+        );
+    }
+}
+
+#[test]
+fn extract_dry_run_only_checks_the_outputs_it_would_write() {
+    let temp = setup_temp_dir();
+    let out = temp.child("out");
+    let zip = zip_fixture(&temp);
+    fs::create_dir(out.path()).expect("output directory");
+    fs::write(out.path().join("game.bin"), b"keep me").expect("existing output");
+    let args = [
+        "extract",
+        zip.to_str().expect("zip path"),
+        "--output",
+        out.path().to_str().expect("output path"),
+    ];
+    assert_dry_run_fails_like_the_real_run(&args, "refusing to overwrite existing output");
+    assert_dry_run_succeeds(&[&args[..], &["--select", "bonus.sfc"]].concat());
+    assert_dry_run_fails_like_the_real_run(
+        &[&args[..], &["--filter", "patch"]].concat(),
+        "matched --filter patch",
+    );
+}
+
+#[test]
+fn extract_dry_run_rejects_an_input_or_destination_the_real_run_cannot_use() {
+    let temp = setup_temp_dir();
+    let zip = zip_fixture(&temp);
+    let plain = temp.child("game.bin");
+    let empty = temp.child("empty.zip");
+    fs::write(empty.path(), b"").expect("empty fixture");
+    let out = temp.child("out");
+    for (input, expected) in [
+        (plain.path(), "no registered container matched"),
+        (empty.path(), "is empty (0 bytes)"),
+    ] {
+        assert_dry_run_fails_like_the_real_run(
+            &[
+                "extract",
+                input.to_str().expect("input path"),
+                "--output",
+                out.path().to_str().expect("output path"),
+            ],
+            expected,
+        );
+    }
+    // The operating system words this one, so only the refusal itself is compared.
+    let report = run_single_json_event(
+        &[
+            "extract",
+            zip.to_str().expect("zip path"),
+            "--output",
+            plain.path().to_str().expect("output path"),
+            "--dry-run",
+            "--json",
+        ],
+        1,
+    );
+    let label = report["label"].as_str().expect("label");
+    assert!(label.contains("cannot write to"), "{label}");
+    assert_eq!(fs::read(plain.path()).expect("plain file"), b"game");
+}
+
+#[test]
+fn dry_runs_refuse_an_existing_output_unless_forced() {
+    let temp = setup_temp_dir();
+    let path = |name: &str| temp.path().join(name).to_str().expect("path").to_string();
+    fs::write(path("old.gba"), build_test_gba_rom(0x8000)).expect("original fixture");
+    let mut modified = build_test_gba_rom(0x8000);
+    modified[0x4000] ^= 0xff;
+    fs::write(path("new.gba"), &modified).expect("modified fixture");
+    fs::write(path("fix.ips"), b"PATCHEOF").expect("patch fixture");
+    compress_fixture(
+        Path::new(&path("old.gba")),
+        Path::new(&path("old.zip")),
+        &[],
+    );
+    let mut padded = build_test_gba_rom(0x8000);
+    padded.resize(0x40_0000, 0xff);
+    fs::write(path("padded.gba"), padded).expect("padded fixture");
+    let (old, new, patch) = (path("old.gba"), path("new.gba"), path("fix.ips"));
+    let (zipped, padded, weave) = (path("old.zip"), path("padded.gba"), path("source.json"));
+    command_stdout(
+        &[
+            "weave", "create", "--input", &old, "--patch", &patch, "--output", &weave, "--json",
+        ],
+        0,
+    );
+
+    let cases: [(&[&str], &str); 6] = [
+        (&["compress", &old], "existing.zip"),
+        (&["trim", &padded], "existing.gba"),
+        (
+            &["patch", "create", "--original", &old, "--modified", &new],
+            "existing.bps",
+        ),
+        (
+            &["weave", "create", "--input", &old, "--patch", &patch],
+            "existing.json",
+        ),
+        (
+            &["patch", "apply", "--input", &zipped, "--patch", &patch],
+            "from-archive.gba",
+        ),
+        (
+            &["patch", "apply", "--input", &old, "--weave", &weave],
+            "from-weave.gba",
+        ),
+    ];
+    for (command, name) in cases {
+        let output = path(name);
+        fs::write(&output, b"keep me").expect("existing output");
+        let args = [command, &["--output", &output]].concat();
+        let [dry, real] = [&["--dry-run"][..], &[]].map(|extra| {
+            let args = [&args[..], extra, &["--json"]].concat();
+            let report = run_single_json_event(&args, 1);
+            let label = report["label"].as_str().expect("label").to_string();
+            assert!(
+                label.contains("refusing to overwrite existing output"),
+                "{args:?}: {label}"
+            );
+            report
+        });
+        assert_eq!(dry["error_kind"], real["error_kind"], "{command:?}");
+        assert_dry_run_succeeds(&[&args[..], &["--force"]].concat());
+        assert_eq!(
+            fs::read(&output).expect("output"),
+            b"keep me",
+            "{command:?}"
+        );
+    }
+}
+
+#[test]
+fn patch_create_dry_run_skips_the_output_check_when_the_name_is_not_settled() {
+    let temp = setup_temp_dir();
+    let original = temp.child("old.bin");
+    let modified = temp.child("new.bin");
+    let output = temp.child("change.bps");
+    fs::write(original.path(), b"original").expect("original fixture");
+    fs::write(modified.path(), b"modified").expect("modified fixture");
+    fs::write(output.path(), b"keep me").expect("existing output");
+    assert_dry_run_succeeds(&[
+        "patch",
+        "create",
+        "--original",
+        original.path().to_str().expect("path"),
+        "--modified",
+        modified.path().to_str().expect("path"),
+        "--output",
+        output.path().to_str().expect("path"),
+        "--checksum-name",
+    ]);
+    assert_eq!(fs::read(output.path()).expect("output"), b"keep me");
+}
+
+#[test]
+fn ppf_undo_dry_run_refuses_an_existing_output_unless_forced() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("patched.bin");
+    let patch = temp.child("undo.ppf");
+    let output = temp.child("restored.bin");
+    fs::write(rom.path(), b"patched").expect("rom fixture");
+    fs::write(patch.path(), b"PPF30").expect("patch fixture");
+    fs::write(output.path(), b"keep me").expect("existing output");
+    let args = [
+        "tools",
+        "ppf-undo",
+        "--no-compress",
+        "--input",
+        rom.path().to_str().expect("rom path"),
+        "--patch",
+        patch.path().to_str().expect("patch path"),
+        "--output",
+        output.path().to_str().expect("output path"),
+    ];
+    let report = run_single_json_event(&[&args[..], &["--dry-run", "--json"]].concat(), 1);
+    let label = report["label"].as_str().expect("label");
+    assert!(
+        label.contains("refusing to overwrite existing output"),
+        "{label}"
+    );
+    assert_dry_run_succeeds(&[&args[..], &["--force"]].concat());
+    assert_eq!(fs::read(output.path()).expect("output"), b"keep me");
 }
