@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { documentNodes, parseDocument } from "../../scripts/html-document.mjs";
 import {
   createEmulatorDocument,
@@ -14,11 +14,29 @@ import {
   emulatorSystemZipUrl,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
+  getSaveFileCore,
   hasFdsDiskSignature,
   isDolphinDirectDiscName,
   isFdsGame,
   isWiiPlatform,
 } from "../../src/public/react/components/emulatorjs.ts";
+
+describe("PlayStation 2 behind the alpha tools setting", () => {
+  it.each([
+    [undefined, undefined],
+    ["false", undefined],
+    ["true", "tabstationtoo"],
+  ])("alpha tools %s: the core for a PS2 disc and memory card is %s", (setting, core) => {
+    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: setting } } });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    expect(getEmulatorJsCore("Sony PlayStation 2", "game.iso")).toBe(core);
+    expect(getSaveFileCore("card.ps2")).toBe(core);
+    expect(getEmulatorJsCore("Sony PlayStation", "game.chd")).toBe("psx");
+    expect(getSaveFileCore("card.mcr")).toBe("psx");
+  });
+});
 
 describe("getEmulatorJsCore", () => {
   it("maps save editor platform ids to playable cores", () => {
