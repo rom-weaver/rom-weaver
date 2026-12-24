@@ -16,9 +16,12 @@ const sorted = (values) => [...values].sort((left, right) => String(left).locale
 
 describe("generated format metadata parity", () => {
   it("keeps file filters derived from format registries", () => {
+    // A CIA is a ROM that only an explicit extract converts, so workflows MUST NOT open it as an archive.
+    const archiveFormats = ROM_WEAVER_CONTAINER_FORMATS.filter((format) => format.name !== "cia");
     expect(sorted(ROM_WEAVER_FILE_FILTERS.containerExtensions)).toEqual(
-      sorted(unique(ROM_WEAVER_CONTAINER_FORMATS.flatMap((format) => format.extensions))),
+      sorted(unique(archiveFormats.flatMap((format) => format.extensions))),
     );
+    expect(ROM_WEAVER_FILE_FILTERS.romExtensions).toContain(".cia");
     expect(ROM_WEAVER_FILE_FILTERS.patchExtensions).toEqual([
       ...ROM_WEAVER_PATCH_FORMATS.flatMap((format) => format.extensions),
       ".pds",

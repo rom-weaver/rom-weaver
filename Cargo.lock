@@ -1903,6 +1903,7 @@ dependencies = [
  "serde-big-array",
  "serde_json",
  "sha1",
+ "sha2",
  "simple_moving_average",
  "tar",
  "text_io",

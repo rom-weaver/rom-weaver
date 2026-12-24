@@ -13,6 +13,8 @@ mod checksum;
 #[path = "cli_smoke/checksum_output.rs"]
 mod checksum_output;
 
+#[path = "cli_smoke/cia.rs"]
+mod cia;
 #[path = "cli_smoke/cli_inputs.rs"]
 mod cli_inputs;
 

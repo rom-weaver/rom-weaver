@@ -139,6 +139,7 @@ fn checksum_reads_the_image_inside_an_ecm_file() {
 
 /// Every test source a coverage entry may name.
 const TEST_SOURCES: &[&str] = &[
+    include_str!("cia.rs"),
     include_str!("compress.rs"),
     include_str!("format_coverage.rs"),
     include_str!("patch.rs"),
@@ -225,6 +226,10 @@ const CONTAINER_EXTRACT: &[(&str, &str)] = &[
     ("wbfs", "split_wbfs_sets_extract_byte_exactly"),
     ("rvz", "rvz_compress_and_extract_round_trips"),
     ("z3ds", "z3ds_compress_probe_and_extract_round_trip"),
+    (
+        "cia",
+        "cia_extract_writes_a_cartridge_image_with_the_same_partitions",
+    ),
     ("xiso", "xiso_extract_yields_the_source_image_byte_exact"),
 ];
 

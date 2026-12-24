@@ -218,7 +218,7 @@ impl CliApp {
             )));
         }
 
-        self.containers.probe(source).ok_or_else(|| {
+        self.containers.probe_for_extract(source).ok_or_else(|| {
             Box::new(OperationReport::failed(
                 OperationFamily::Container,
                 None,

@@ -355,6 +355,16 @@ msgstr "{name} und ihre Teile sind länger, als der WBFS-Header angibt. Entferne
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} ist ein Update, ein herunterladbarer Inhalt oder ein Systemtitel. Nur Spiele, Demos und Homebrew lassen sich in CCI umwandeln."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaEncrypted"
+msgstr "{name} ist verschlüsselt, und rom-weaver hat keine Konsolenschlüssel. Entschlüssle die Datei zuerst und wandle sie dann um."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.noContainer"
 msgstr "{name} ist kein Archiv und kein Disc-Image, das Extrahieren öffnen kann."
 
@@ -1240,6 +1250,11 @@ msgstr "Big Endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "Anleitung: BIN/CUE zu CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.byteUnits.binary"
 msgstr "Binär (KiB, MiB, GiB)"
 
@@ -1690,6 +1705,11 @@ msgstr "CHD- oder RVZ-Datei wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseCiaFile"
+msgstr "CIA-Datei wählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.msu1.description"
 msgstr "Wähle einen Ordner, ein ZIP- oder .msu1-Archiv oder einzelne .msu- und .pcm-Dateien. Lade das Paket für {name} herunter, teste es mit der ROM oder füge es einem Weave hinzu."
 
@@ -1897,6 +1917,11 @@ msgstr "Lege fest, ob die ROM in einen geteilten Weave aufgenommen wird. Der Kom
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Wähle dein Original-ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertCiaGuide"
+msgstr "Anleitung: CIA zu CCI"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3737,11 +3762,6 @@ msgstr "IPS, IPS32, SOLID, BPS, UPS, VCDIFF/xdelta, GDIFF, HDiffPatch, APS, APSG
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqFreeQuestion"
 msgstr "Ist rom-weaver kostenlos?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.compressBinCueGuide"
-msgstr "Anleitung: BIN/CUE zu CHD"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

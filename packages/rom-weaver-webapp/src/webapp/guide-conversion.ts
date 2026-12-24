@@ -61,6 +61,10 @@ const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
     labelId: "ui.docs.chooseChecksumFiles",
     multiple: true,
   }),
+  "docs/convert-cia-to-cci": byExtension(["cia"], {
+    destination: "extract",
+    labelId: "ui.docs.chooseCiaFile",
+  }),
   "docs/convert-rvz-to-iso": EXTRACT_DISC_GUIDE,
   "docs/convert-to-chd": {
     accept: ".iso,.cue,.bin",

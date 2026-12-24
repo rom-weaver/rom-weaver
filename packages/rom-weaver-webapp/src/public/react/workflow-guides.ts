@@ -28,6 +28,7 @@ const EXTRACT_FORMAT_GUIDES = [
   { path: "docs/extract-chd", label: "ui.hero.extractChdGuide" },
   { path: "docs/convert-rvz-to-iso", label: "ui.hero.extractRvzGuide" },
   { path: "docs/extract-z3ds", label: "ui.hero.extractZ3dsGuide" },
+  { path: "docs/convert-cia-to-cci", label: "ui.hero.convertCiaGuide" },
 ] as const satisfies readonly WorkflowGuide[];
 
 /** Format-specific how-tos for Compress. */

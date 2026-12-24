@@ -14,6 +14,7 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
 - [Compress a ROM or disc image instead](#compress-a-rom-or-disc-image-instead)
   - [Create a CHD from a CUE/BIN set](#create-a-chd-from-a-cuebin-set)
   - [Extract an ISO from RVZ](#extract-an-iso-from-rvz)
+  - [Convert a 3DS CIA to CCI](#convert-a-3ds-cia-to-cci)
 - [Look up what is supported](#look-up-what-is-supported)
 
 <!-- END doctoc -->
@@ -101,6 +102,16 @@ rom-weaver extract --input game.rvz --output game-iso
 ```
 
 For `game.rvz`, the extracted file is `game-iso/game.iso`. Use RVZ for Dolphin-compatible GameCube and Wii libraries; use the ISO when another tool requires an uncompressed disc image.
+
+### Convert a 3DS CIA to CCI
+
+Extract a decrypted `.cia` package to write a `.cci` cartridge image:
+
+```sh
+rom-weaver extract --input game.cia --output game-cci
+```
+
+The result is `game-cci/game.cci`. Encrypted packages, updates, and downloadable content fail with an error that names the reason. The [format reference](../reference/formats.md#cia-to-cci) lists the limits.
 
 See [Choosing a compression format](../explanation/compression-formats.md) for which container fits which platform and when trimming beats compressing.
 

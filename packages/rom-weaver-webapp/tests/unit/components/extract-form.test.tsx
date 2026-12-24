@@ -155,6 +155,24 @@ describe("ExtractForm", () => {
     expect(getAgentWorkflow("extract")?.getState().skippedFiles).toEqual(["b.zip", "c.zip"]);
   });
 
+  it.each([
+    ["cia.encrypted", "game.cia is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it."],
+    [
+      "cia.unsupported_title",
+      "game.cia is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI.",
+    ],
+  ])("explains why a CIA refused with %s does not convert", async (engineCode, message) => {
+    runtime.extract.mockRejectedValue(
+      Object.assign(new Error(`engine text [${engineCode}]`), { details: { engineCode } }),
+    );
+    const view = render(<ExtractForm />);
+
+    addFile(new File(["cia"], "game.cia"));
+
+    expect(await screen.findByText(message)).toBeTruthy();
+    view.unmount();
+  });
+
   it("names a file that is not an archive instead of the internal storage path", async () => {
     runtime.extract.mockRejectedValue(
       Object.assign(new Error("no registered container matched `/work/notes.txt` [extract.no_container]"), {

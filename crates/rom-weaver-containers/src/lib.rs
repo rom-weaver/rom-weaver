@@ -80,11 +80,12 @@ use extract_support::{
     ContainerProgressContext, ExtractChunkWriter, ExtractHasher, ExtractIoBufferPool,
     ExtractedFileChecksum, attach_extract_checksum_details, copy_chunks_with_progress,
     create_extract_checksum, decode_tasks_ordered, emit_container_indeterminate_progress,
-    emit_container_step_progress, ensure_extract_output_available, hash_extracted_file,
-    stream_extract_identity,
+    emit_container_step_progress, ensure_extract_output_available, ensure_output_is_not_source,
+    hash_extracted_file, stream_extract_identity,
 };
 #[cfg(test)]
 use formats::SEVEN_Z;
+use formats::{CIA, GC_CISO, GCZ, NFS, PBP, RVZ, TGC, WBFS, WIA, XISO, Z3DS};
 pub use formats::{
     CompressFormatRecommendation, ContainerCapabilitiesMetadata, ContainerDefaultOutputMetadata,
     ContainerFormatMetadata, ContainerOutputExtensionStrategy, ContainerRegistry,
@@ -95,7 +96,6 @@ pub use formats::{
     is_likely_disc_image_source, recommend_container_for_identity, supported_create_format_names,
     supported_create_formats_text, unregistered_output_format_message,
 };
-use formats::{GC_CISO, GCZ, NFS, PBP, RVZ, TGC, WBFS, WIA, XISO, Z3DS};
 use libarchive_support::{
     LibarchiveCreateConfig, extract_regular_archive_with_libarchive, libarchive_close_read_stream,
     libarchive_open_read_stream, list_regular_archive_entries_with_libarchive,
@@ -224,10 +224,10 @@ pub(crate) use xiso::XisoContainerHandler;
 
 #[path = "handlers/nod_shared.rs"]
 mod nod_shared;
-pub(crate) use nod_shared::NodHandlerCore;
 #[cfg(test)]
 pub(crate) use nod_shared::write_disc_header_details;
 pub use nod_shared::write_raw_disc_header_details;
+pub(crate) use nod_shared::{NodHandlerCore, attach_integrity_warnings};
 
 #[path = "handlers/gc_ciso.rs"]
 mod gc_ciso;
@@ -255,6 +255,10 @@ pub(crate) use wbfs::WbfsContainerHandler;
 #[path = "handlers/rvz.rs"]
 mod rvz;
 pub(crate) use rvz::RvzContainerHandler;
+
+#[path = "handlers/cia.rs"]
+mod cia;
+pub(crate) use cia::CiaContainerHandler;
 
 #[path = "handlers/z3ds.rs"]
 mod z3ds;

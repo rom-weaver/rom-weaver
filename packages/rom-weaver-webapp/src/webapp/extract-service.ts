@@ -58,6 +58,9 @@ const extractErrorMessage = (localizer: Localizer, cause: unknown, file?: File):
   if (!file) return message;
   const engine = getEngineError(cause);
   if (engine?.code === "extract.no_container") return localizer.message("ui.extract.noContainer", { name: file.name });
+  if (engine?.code === "cia.encrypted") return localizer.message("ui.extract.ciaEncrypted", { name: file.name });
+  if (engine?.code === "cia.unsupported_title")
+    return localizer.message("ui.extract.ciaUnsupportedTitle", { name: file.name });
   const { actual, expected } = engine?.fields ?? {};
   if (engine?.code === "wbfs.size_mismatch" && typeof actual === "number" && typeof expected === "number")
     return wbfsSizeMessage(localizer, file, actual, expected);

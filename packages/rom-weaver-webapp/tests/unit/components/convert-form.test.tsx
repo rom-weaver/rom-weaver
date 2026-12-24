@@ -53,6 +53,24 @@ describe("ConvertForm", () => {
     unmount();
   });
 
+  it("converts a CIA package to a CCI when that output is chosen", async () => {
+    const extracted = output("game.cci");
+    runtime.extract.mockResolvedValue({ outputs: [extracted] });
+    const { unmount } = render(<ConvertForm />);
+    addFiles([new File(["cia"], "game.cia")]);
+    await ready();
+    const format = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+    expect(format.value).toBe("z3ds");
+    expect(Array.from(format.options, (option) => option.textContent)).toContain("CCI");
+    chooseFormat("none");
+    fireEvent.click(runButton());
+    fireEvent.click(await screen.findByRole("button", { name: /Download game\.cci/ }));
+
+    await waitFor(() => expect(extracted.saveAs).toHaveBeenCalledWith({ fileName: "game.cci", interactive: true }));
+    expect(service.compressFiles).not.toHaveBeenCalled();
+    unmount();
+  });
+
   it("compresses a raw file to the chosen format, and a format change discards the output", async () => {
     const compressed = output("release.7z");
     service.compressFiles.mockResolvedValue(compressed);

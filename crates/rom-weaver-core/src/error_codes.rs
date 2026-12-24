@@ -125,6 +125,13 @@ pub const ERROR_CODE_DISC_NOT_GAMECUBE_WII: &str = "disc.not_gamecube_wii";
 /// A z3ds create input is not 3DS content (NCSD, NCCH, CIA, or 3DSX).
 pub const ERROR_CODE_CONTAINER_NOT_3DS: &str = "container.not_3ds";
 
+/// A CIA or a partition in it is encrypted, and no console keys are available.
+pub const ERROR_CODE_CIA_ENCRYPTED: &str = "cia.encrypted";
+
+/// A CIA holds a title with no cartridge image form, such as an update or downloadable content.
+/// Carries `title_id`.
+pub const ERROR_CODE_CIA_UNSUPPORTED_TITLE: &str = "cia.unsupported_title";
+
 /// A patch file failed its own checksum, so the patch itself is damaged.
 pub const ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID: &str = "patch.file_checksum_invalid";
 
@@ -183,6 +190,14 @@ pub const ERROR_CODE_WORKFLOW_CODES: &[(&str, WorkflowErrorCode)] = &[
     ),
     (
         ERROR_CODE_CONTAINER_NOT_3DS,
+        WorkflowErrorCode::UnsupportedFormat,
+    ),
+    (
+        ERROR_CODE_CIA_ENCRYPTED,
+        WorkflowErrorCode::UnsupportedFormat,
+    ),
+    (
+        ERROR_CODE_CIA_UNSUPPORTED_TITLE,
         WorkflowErrorCode::UnsupportedFormat,
     ),
     (
