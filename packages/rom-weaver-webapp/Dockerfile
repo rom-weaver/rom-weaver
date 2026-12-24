@@ -143,6 +143,9 @@ COPY .config/mise.toml ./.config/mise.toml
 COPY crates ./crates
 COPY scripts/wasm ./scripts/wasm
 COPY scripts/cargo-target-dir.mjs scripts/gen-third-party-licenses.mjs ./scripts/
+# The license generator reads the emulator core's source and notice from these files.
+COPY packages/rom-weaver-webapp/vendor/emulatorjs.lock.json ./packages/rom-weaver-webapp/vendor/
+COPY packages/rom-weaver-webapp/vendor/emulatorjs/NOTICE ./packages/rom-weaver-webapp/vendor/emulatorjs/
 COPY --from=identify-packs-prebuilt /app/crates/rom-weaver-cli/data/identify/v1 /app/crates/rom-weaver-cli/data/identify/v1
 
 FROM identify-source AS wasm-inputs-source
