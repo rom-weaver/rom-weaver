@@ -9,10 +9,8 @@ use std::{
     path::Path,
 };
 
-#[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
-use std::sync::Arc;
 use std::{
-    sync::mpsc,
+    sync::{Arc, mpsc},
     thread,
     time::{Duration, SystemTime},
 };
@@ -233,8 +231,26 @@ pub struct StreamingChecksum {
 
 pub(super) enum StreamingChecksumInner {
     #[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
-    Async(ChunkHashWorkers<HasherBatch, Arc<[u8]>>),
-    Sync(HasherBatch),
+    Async(ChunkHashWorkers<HasherBatch, SharedChunk>),
+    Sync {
+        batch: HasherBatch,
+        recycler: Option<ChunkRecycler>,
+    },
+}
+
+/// Takes back a buffer passed to [`StreamingChecksum::update_owned`] once every hash has read it.
+pub type ChunkRecycler = Arc<dyn Fn(Vec<u8>) + Send + Sync>;
+
+/// One chunk shared by the hash workers without copying it.
+#[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
+#[derive(Clone)]
+pub(super) struct SharedChunk(Arc<Vec<u8>>);
+
+#[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
+impl AsRef<[u8]> for SharedChunk {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
 }
 
 impl StreamingChecksum {
@@ -305,9 +321,41 @@ impl StreamingChecksum {
         }
     }
 
+    /// Hashing for a producer that hands over every chunk with [`update_owned`](Self::update_owned)
+    /// and wants the buffers back through `recycler`. Any thread budget above one hashes on worker
+    /// threads, even for a single algorithm, because the producer has other work to overlap.
+    pub fn new_recycling(
+        algorithms: &[String],
+        max_threads: usize,
+        recycler: ChunkRecycler,
+    ) -> Result<Option<Self>> {
+        let algorithms = resolve_algorithms(algorithms)?;
+        if algorithms.is_empty() {
+            return Ok(None);
+        }
+        #[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
+        if max_threads > 1
+            && let Some(checksum) =
+                Self::spawn_workers(algorithms.clone(), max_threads, Some(recycler.clone()))
+        {
+            return Ok(Some(checksum));
+        }
+        #[cfg(all(target_family = "wasm", not(rom_weaver_wasi_threads)))]
+        let _ = max_threads;
+        Ok(Some(Self {
+            inner: StreamingChecksumInner::Sync {
+                batch: HasherBatch::new(algorithms),
+                recycler: Some(recycler),
+            },
+        }))
+    }
+
     pub(super) fn from_algorithms_sync(algorithms: Vec<Algorithm>) -> Self {
         Self {
-            inner: StreamingChecksumInner::Sync(HasherBatch::new(algorithms)),
+            inner: StreamingChecksumInner::Sync {
+                batch: HasherBatch::new(algorithms),
+                recycler: None,
+            },
         }
     }
 
@@ -315,6 +363,15 @@ impl StreamingChecksum {
     pub(super) fn try_from_algorithms_async(
         algorithms: Vec<Algorithm>,
         worker_count: usize,
+    ) -> Option<Self> {
+        Self::spawn_workers(algorithms, worker_count, None)
+    }
+
+    #[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
+    fn spawn_workers(
+        algorithms: Vec<Algorithm>,
+        worker_count: usize,
+        recycler: Option<ChunkRecycler>,
     ) -> Option<Self> {
         let batches = round_robin_groups(algorithms, worker_count)
             .into_iter()
@@ -325,7 +382,13 @@ impl StreamingChecksum {
             "streaming checksum",
             batches,
             2,
-            drop,
+            move |chunk: SharedChunk| {
+                if let Some(recycler) = &recycler
+                    && let Some(buffer) = Arc::into_inner(chunk.0)
+                {
+                    recycler(buffer);
+                }
+            },
         )
         .ok()?;
         Some(Self {
@@ -336,22 +399,26 @@ impl StreamingChecksum {
     pub fn update(&mut self, bytes: &[u8]) -> Result<()> {
         match &mut self.inner {
             #[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
-            StreamingChecksumInner::Async(workers) => workers.send(Arc::<[u8]>::from(bytes)),
-            StreamingChecksumInner::Sync(batch) => {
+            StreamingChecksumInner::Async(workers) => {
+                workers.send(SharedChunk(Arc::new(bytes.to_vec())))
+            }
+            StreamingChecksumInner::Sync { batch, .. } => {
                 batch.update(bytes);
                 Ok(())
             }
         }
     }
 
+    /// Like [`update`](Self::update) without a copy: hash workers share `bytes` itself.
     pub fn update_owned(&mut self, bytes: Vec<u8>) -> Result<()> {
         match &mut self.inner {
             #[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
-            StreamingChecksumInner::Async(workers) => {
-                workers.send(Arc::<[u8]>::from(bytes.into_boxed_slice()))
-            }
-            StreamingChecksumInner::Sync(batch) => {
+            StreamingChecksumInner::Async(workers) => workers.send(SharedChunk(Arc::new(bytes))),
+            StreamingChecksumInner::Sync { batch, recycler } => {
                 batch.update(&bytes);
+                if let Some(recycler) = recycler {
+                    recycler(bytes);
+                }
                 Ok(())
             }
         }
@@ -385,7 +452,7 @@ impl StreamingChecksum {
                     },
                 ))
             }
-            StreamingChecksumInner::Sync(batch) => {
+            StreamingChecksumInner::Sync { batch, .. } => {
                 Ok((batch.into_results(), StreamingChecksumTiming::default()))
             }
         }

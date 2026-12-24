@@ -1214,7 +1214,7 @@ pub(crate) enum ImageDigests {
     /// buffer returns to `buffers` once every worker has hashed it.
     Workers {
         workers: ChunkHashWorkers<DigestGroup, DigestChunk>,
-        buffers: Arc<ExtractIoBufferPool>,
+        buffers: Arc<IoBufferPool>,
     },
 }
 
@@ -1253,7 +1253,7 @@ impl ImageDigests {
         } else {
             // A queue of one chunk per worker is enough: hashing outpaces the copy, so a deeper
             // queue would only hold more buffers.
-            let buffers = Arc::new(ExtractIoBufferPool::new(chunk_bytes, workers + 2));
+            let buffers = Arc::new(IoBufferPool::new(chunk_bytes, workers + 2));
             let recycle = {
                 let buffers = Arc::clone(&buffers);
                 move |chunk: DigestChunk| {

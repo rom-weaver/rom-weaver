@@ -1,10 +1,10 @@
 use std::{
     collections::BTreeMap,
     fs::File,
-    io::{BufWriter, Read},
+    io::{BufWriter, Read, Write},
     path::{Path, PathBuf},
     sync::{
-        Mutex,
+        Arc, Mutex,
         atomic::{AtomicU8, AtomicU64, Ordering},
     },
 };
@@ -15,11 +15,11 @@ use rom_weaver_checksum::{
 };
 use rom_weaver_core::{
     ContainerByteProgress, OperationContext, OperationFamily, OperationReport, OperationStatus,
-    OrderedChunkWriter, OrderedStreamingMessages, ProgressEvent, Result, RomWeaverError,
-    ThreadExecution, bounded_items_for_threads, build_known_emitted_file_detail,
-    create_extract_output_file, detect_disc_sheet, emit_container_running_progress,
-    ensure_output_available, is_rom_filter_candidate_name, maybe_emit_container_byte_progress,
-    operation_report_details, ordered_streaming_compress,
+    OrderedStreamingMessages, ProgressEvent, Result, RomWeaverError, ThreadCapability,
+    ThreadExecution, build_known_emitted_file_detail, create_extract_output_file,
+    detect_disc_sheet, emit_container_running_progress, ensure_output_available,
+    is_rom_filter_candidate_name, maybe_emit_container_byte_progress, operation_report_details,
+    ordered_streaming_compress,
 };
 use serde_json::{Map, Value, json};
 use tracing::trace;
@@ -253,19 +253,20 @@ pub(crate) fn copy_chunks_with_progress<R: Read>(
     Ok(bytes_written)
 }
 
-/// Recycles the buffers that carry decoded bytes between extract threads: from the parallel
-/// libarchive workers to the writer thread, and from a disc copy to its NKit digest workers. A fresh
+/// Recycles the buffers that carry bytes between threads: from the parallel libarchive and z3ds
+/// workers to the writer thread, from a disc copy to its NKit digest workers, and from the z3ds
+/// create reader through its compressors to the writer. A fresh
 /// buffer per chunk is merely wasteful on a native allocator; on wasm the linear memory only ever
 /// grows, so the churn fragments a heap that never hands pages back. Each consumer returns a buffer
 /// once it is done with it, so steady state allocates nothing.
 #[derive(Debug)]
-pub(crate) struct ExtractIoBufferPool {
+pub(crate) struct IoBufferPool {
     buffers: Mutex<Vec<Vec<u8>>>,
     buffer_bytes: usize,
     max_buffers: usize,
 }
 
-impl ExtractIoBufferPool {
+impl IoBufferPool {
     pub(crate) fn new(buffer_bytes: usize, max_buffers: usize) -> Self {
         Self {
             buffers: Mutex::new(Vec::new()),
@@ -288,14 +289,33 @@ impl ExtractIoBufferPool {
         buffer
     }
 
+    /// An empty buffer with room for `len` bytes, recycled when one is idle. For callers that
+    /// append, so nothing is zeroed first. A `len` above `buffer_bytes` gets a one-off allocation,
+    /// which `recycle` frees again.
+    pub(crate) fn take_empty(&self, len: usize) -> Vec<u8> {
+        if len > self.buffer_bytes {
+            return Vec::with_capacity(len);
+        }
+        let recycled = self.buffers.lock().ok().and_then(|mut idle| idle.pop());
+        match recycled {
+            Some(mut buffer) => {
+                buffer.clear();
+                buffer
+            }
+            None => Vec::with_capacity(self.buffer_bytes),
+        }
+    }
+
     /// Buffers waiting to be reused.
     #[cfg(test)]
     pub(crate) fn idle_buffers(&self) -> usize {
         self.buffers.lock().map_or(0, |buffers| buffers.len())
     }
 
+    /// Keeps `buffer` for the next `take`. One of another size is freed instead: a smaller one
+    /// cannot be reused, and holding on to larger ones would raise peak memory.
     pub(crate) fn recycle(&self, buffer: Vec<u8>) {
-        if buffer.capacity() < self.buffer_bytes {
+        if buffer.capacity() != self.buffer_bytes {
             return;
         }
         if let Ok(mut buffers) = self.buffers.lock()
@@ -715,12 +735,22 @@ fn build_extract_checksum_emitted_file_detail(
 /// Run an ordered, threaded extract over `tasks`: decode each on a worker and hand finished chunks
 /// to `write_chunk` in strict ascending task order. Shared by the seekable single-file extract
 /// handlers (cso, z3ds); pairing each chunk with `task_len` lets `write_chunk` validate the
-/// decoded size without re-deriving it.
-pub(crate) fn decode_tasks_ordered<TTask, TChunk, TaskLen, Decode, WriteChunk>(
+/// decoded size without re-deriving it. Each worker keeps one `make_worker_state` value for all of
+/// its tasks, so handles and decode buffers can be reused instead of rebuilt per task.
+pub(crate) fn decode_tasks_ordered<
+    TTask,
+    TChunk,
+    TWorkerState,
+    TaskLen,
+    MakeWorkerState,
+    Decode,
+    WriteChunk,
+>(
     tasks: &[TTask],
     effective_threads: usize,
     messages: OrderedStreamingMessages,
     task_len: TaskLen,
+    make_worker_state: MakeWorkerState,
     decode: Decode,
     mut write_chunk: WriteChunk,
 ) -> Result<()>
@@ -728,7 +758,8 @@ where
     TTask: Clone + Send,
     TChunk: Send,
     TaskLen: Fn(&TTask) -> u64 + Sync,
-    Decode: Fn(TTask) -> Result<TChunk> + Sync,
+    MakeWorkerState: Fn() -> TWorkerState + Sync,
+    Decode: Fn(&mut TWorkerState, TTask) -> Result<TChunk> + Sync,
     WriteChunk: FnMut(TChunk, u64) -> Result<()>,
 {
     ordered_streaming_compress(
@@ -736,10 +767,10 @@ where
         effective_threads,
         messages,
         |_, task: &TTask| Ok(task.clone()),
-        || (),
-        |_, _, task: TTask| {
+        make_worker_state,
+        |state, _, task: TTask| {
             let len = task_len(&task);
-            decode(task).map(|chunk| (len, chunk))
+            decode(state, task).map(|chunk| (len, chunk))
         },
         |_, (len, chunk)| write_chunk(chunk, len),
     )
@@ -756,8 +787,11 @@ pub(crate) struct ExtractChunkWriter<'a> {
     format: &'static str,
     label: String,
     total_bytes: u64,
-    writer: OrderedChunkWriter<BufWriter<File>>,
+    writer: BufWriter<File>,
+    next_chunk_index: usize,
     checksum: Option<StreamingChecksum>,
+    /// Written chunks go back here for the decoders to fill again.
+    buffers: Option<Arc<IoBufferPool>>,
     /// Identity prefix captured from the decoded output for detection at finish (the
     /// plain checksum here doesn't retain bytes). No extra read.
     identity: IdentityPrefix,
@@ -775,24 +809,41 @@ impl<'a> ExtractChunkWriter<'a> {
         context: &'a OperationContext,
         execution: &'a ThreadExecution,
         format: &'static str,
-        label: String,
         total_bytes: u64,
         output_path: &Path,
         overwrite: bool,
+        buffers: Option<Arc<IoBufferPool>>,
     ) -> Result<Self> {
-        let writer = OrderedChunkWriter::new(
-            BufWriter::new(create_extract_output_file(output_path, overwrite)?),
-            bounded_items_for_threads(execution.effective_threads),
-        )?;
-        let checksum = create_extract_checksum(context, parallel_hashing_pays_off(total_bytes))?;
+        let writer = BufWriter::new(create_extract_output_file(output_path, overwrite)?);
+        let parallel_hashing = parallel_hashing_pays_off(total_bytes);
+        let checksum = match &buffers {
+            Some(buffers) => {
+                let hash_threads = if parallel_hashing {
+                    context
+                        .plan_threads(ThreadCapability::parallel(None))
+                        .effective_threads
+                } else {
+                    1
+                };
+                let buffers = buffers.clone();
+                StreamingChecksum::new_recycling(
+                    context.extract_checksum_algorithms(),
+                    hash_threads,
+                    Arc::new(move |buffer| buffers.recycle(buffer)),
+                )?
+            }
+            None => create_extract_checksum(context, parallel_hashing)?,
+        };
         Ok(Self {
             context,
             execution,
             format,
-            label,
+            label: format!("extracting `{format}`"),
             total_bytes,
             writer,
+            next_chunk_index: 0,
             checksum,
+            buffers,
             identity: IdentityPrefix::new(),
             identity_extension: output_extension(output_path),
             identity_emitted: false,
@@ -819,13 +870,17 @@ impl<'a> ExtractChunkWriter<'a> {
                 self.format, chunk_index, chunk_len, expected_len
             )));
         }
-        let ordered_index = u64::try_from(chunk_index).map_err(|_| {
-            RomWeaverError::Validation(format!("{} extract chunk index overflowed", self.format))
-        })?;
-        // `write` runs in strict ascending index order, so hashing here folds the bytes into the
-        // checksum in their final on-disk order (before `data` moves into the ordered writer).
+        // The decode pipeline delivers chunks in task order, so writing and hashing here both see
+        // the bytes in their final on-disk order.
+        if chunk_index != self.next_chunk_index {
+            return Err(RomWeaverError::Validation(format!(
+                "{} extract chunk {chunk_index} arrived out of order (expected {})",
+                self.format, self.next_chunk_index
+            )));
+        }
+        self.next_chunk_index += 1;
+        self.writer.write_all(&data)?;
         if let Some(checksum) = self.checksum.as_mut() {
-            checksum.update(&data)?;
             // Surface the platform/medium tag the instant enough bytes have decoded, using the
             // known final output length so size-dependent media resolves correctly.
             stream_extract_identity(
@@ -837,8 +892,10 @@ impl<'a> ExtractChunkWriter<'a> {
                 self.identity_extension.as_deref(),
                 &data,
             );
+            checksum.update_owned(data)?;
+        } else if let Some(buffers) = &self.buffers {
+            buffers.recycle(data);
         }
-        self.writer.write_chunk(ordered_index, data)?;
         if self.total_bytes > 0 {
             let completed = self
                 .progress_bytes
@@ -864,8 +921,8 @@ impl<'a> ExtractChunkWriter<'a> {
 
     /// Flush the ordered writer and finalize the extract checksum, returning the per-file checksum
     /// entry (empty when no `--checksum` was requested) for `output_path`.
-    pub(crate) fn finish(self, output_path: &Path) -> Result<Vec<ExtractedFileChecksum>> {
-        self.writer.finish()?;
+    pub(crate) fn finish(mut self, output_path: &Path) -> Result<Vec<ExtractedFileChecksum>> {
+        self.writer.flush()?;
         let mut checksums = Vec::new();
         if let Some(checksum) = self.checksum {
             let rom_identity = detect_emitted_identity(&self.identity, output_path);
@@ -890,7 +947,8 @@ mod tests {
     use std::sync::Arc;
 
     use rom_weaver_core::{
-        CancellationToken, OperationFamily, RecordingProgressSink, ThreadBudget,
+        CancellationToken, OperationFamily, OrderedChunkWriter, RecordingProgressSink,
+        ThreadBudget, bounded_items_for_threads,
     };
 
     struct TestDir {
@@ -1010,7 +1068,7 @@ mod tests {
 
     #[test]
     fn buffer_pool_hands_out_distinct_buffers_until_they_are_returned() {
-        let pool = ExtractIoBufferPool::new(64, 4);
+        let pool = IoBufferPool::new(64, 4);
         let first = pool.take();
         let second = pool.take();
         assert_eq!(first.len(), 64);
@@ -1034,7 +1092,7 @@ mod tests {
 
     #[test]
     fn buffer_pool_stops_retaining_past_its_ceiling() {
-        let pool = ExtractIoBufferPool::new(32, 2);
+        let pool = IoBufferPool::new(32, 2);
         for _ in 0..5 {
             pool.recycle(vec![0u8; 32]);
         }
@@ -1043,9 +1101,11 @@ mod tests {
 
     #[test]
     fn buffer_pool_rejects_undersized_buffers() {
-        let pool = ExtractIoBufferPool::new(32, 4);
+        let pool = IoBufferPool::new(32, 4);
         pool.recycle(vec![0u8; 8]);
         assert!(pool.buffers.lock().expect("pool lock").is_empty());
+        pool.recycle(pool.take_empty(33));
+        assert_eq!(pool.idle_buffers(), 0);
         // A short buffer that was never sized for this pool must not become a read window that
         // silently truncates a chunk.
         assert_eq!(pool.take().len(), 32);
@@ -1302,10 +1362,10 @@ mod tests {
             &context,
             &execution,
             "test",
-            "extracting".to_string(),
             total,
             &output_path,
             true,
+            None,
         )
         .expect("chunk writer");
         for (index, chunk) in chunks.iter().enumerate() {
@@ -1324,6 +1384,48 @@ mod tests {
     }
 
     #[test]
+    fn extract_chunk_writer_returns_buffers_and_rejects_chunks_out_of_order() {
+        for algorithms in [Vec::new(), vec!["crc32".to_string()]] {
+            let temp = TestDir::new(&format!("chunk-writer-pool-{}", algorithms.len()));
+            let (context, _sink) = recording_context(&temp);
+            let context = context.with_extract_checksum_algorithms(algorithms);
+            let execution = context
+                .single_thread_execution()
+                .expect("single-thread execution plan");
+            let buffers = Arc::new(IoBufferPool::new(16, 2));
+            let mut writer = ExtractChunkWriter::new(
+                &context,
+                &execution,
+                "test",
+                32,
+                &temp.child("game.nes"),
+                true,
+                Some(buffers.clone()),
+            )
+            .expect("chunk writer");
+
+            let mut chunk = buffers.take_empty(16);
+            let allocation = chunk.as_ptr();
+            chunk.extend_from_slice(&[7_u8; 16]);
+            writer.write(0, chunk, 16).expect("write chunk");
+            assert_eq!(buffers.idle_buffers(), 1);
+            let reused = buffers.take_empty(16);
+            assert_eq!(reused.as_ptr(), allocation);
+            assert!(reused.is_empty());
+
+            let error = writer
+                .write(2, vec![0_u8; 16], 16)
+                .expect_err("a skipped chunk must fail");
+            assert!(
+                error
+                    .to_string()
+                    .contains("chunk 2 arrived out of order (expected 1)"),
+                "unexpected error: {error}"
+            );
+        }
+    }
+
+    #[test]
     fn extract_chunk_writer_rejects_a_chunk_of_the_wrong_length() {
         let temp = TestDir::new("chunk-writer-bad-len");
         let (context, _sink) = recording_context(&temp);
@@ -1332,16 +1434,9 @@ mod tests {
             .expect("single-thread execution plan");
         let output_path = temp.child("game.nes");
 
-        let mut writer = ExtractChunkWriter::new(
-            &context,
-            &execution,
-            "test",
-            "extracting".to_string(),
-            16,
-            &output_path,
-            true,
-        )
-        .expect("chunk writer");
+        let mut writer =
+            ExtractChunkWriter::new(&context, &execution, "test", 16, &output_path, true, None)
+                .expect("chunk writer");
 
         let error = writer
             .write(0, vec![0_u8; 8], 16)
@@ -1379,7 +1474,8 @@ mod tests {
             effective_threads,
             messages,
             |_task: &usize| CHUNK_LEN as u64,
-            |task| Ok::<(usize, Vec<u8>), RomWeaverError>((task, vec![task as u8; CHUNK_LEN])),
+            || (),
+            |(), task| Ok::<(usize, Vec<u8>), RomWeaverError>((task, vec![task as u8; CHUNK_LEN])),
             |(index, data): (usize, Vec<u8>), _task_len| {
                 let chunk_index = u64::try_from(index).expect("chunk index fits u64");
                 writer.write_chunk(chunk_index, data)
