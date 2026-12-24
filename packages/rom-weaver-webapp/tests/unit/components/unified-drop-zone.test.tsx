@@ -6,9 +6,11 @@ import { UnifiedDropZone } from "../../../src/public/react/components/ds/unified
 import {
   APPLY_FORMAT_GUIDES,
   CHECKSUM_EXTRA_GUIDES,
+  COMPRESS_ABOUT_GUIDES,
   COMPRESS_FORMAT_GUIDES,
   EXTRACT_FORMAT_GUIDES,
   IDENTIFY_EXTRA_GUIDES,
+  localizeGuides,
   WORKFLOW_GUIDES,
 } from "../../../src/public/react/workflow-guides.ts";
 import { DOC_SOURCES } from "../../../src/webapp/docs-routing.mjs";
@@ -124,6 +126,12 @@ describe("UnifiedDropZone", () => {
         guide.path,
       ).toBe(true);
     }
+  });
+
+  it("opens the BIN/CUE section in English and the translated CHD guide elsewhere", () => {
+    const pathIn = (locale: string) => localizeGuides(COMPRESS_ABOUT_GUIDES, locale)[0]?.path;
+    expect(pathIn("en")).toBe("docs/convert-to-chd#convert-a-bincue-disc-to-chd");
+    expect(pathIn("pt-br")).toBe("docs/pt-br/convert-to-chd");
   });
 
   it("drops the help line once content is staged", () => {

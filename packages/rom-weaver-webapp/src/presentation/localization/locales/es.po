@@ -3740,6 +3740,11 @@ msgstr "¿Es gratis rom-weaver?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "Guía de BIN/CUE a CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.compressChdGuide"
 msgstr "Guía de ISO a CHD"
 

@@ -37,6 +37,12 @@ const COMPRESS_FORMAT_GUIDES = [
   { path: "docs/convert-to-z3ds", label: "ui.hero.compressZ3dsGuide" },
 ] as const satisfies readonly WorkflowGuide[];
 
+/** Compress's About list: the format guides, led by the BIN/CUE steps inside the CHD guide. */
+const COMPRESS_ABOUT_GUIDES = [
+  { path: "docs/convert-to-chd#convert-a-bincue-disc-to-chd", label: "ui.hero.compressBinCueGuide" },
+  ...COMPRESS_FORMAT_GUIDES,
+] as const satisfies readonly WorkflowGuide[];
+
 /** Checksum troubleshooting and lookup guides. */
 const CHECKSUM_EXTRA_GUIDES = [
   { path: "docs/fix-checksum-errors", label: "ui.hero.fixChecksumGuide" },
@@ -63,11 +69,12 @@ const APPLY_FORMAT_GUIDES = [
 /**
  * The guides in the reader's language: each one that has a translation for `locale`
  * (a lowercase code such as `pt-br`) points at it, and the rest stay as they are.
+ * A translation has its own heading anchors, so a section link opens the top of the page.
  */
 const localizeGuides = (guides: readonly WorkflowGuide[], locale: string): readonly WorkflowGuide[] =>
   guides.map((guide) => {
     const translation = DOC_SOURCES.find(
-      (source) => source.englishSlug === guide.path && source.locale?.toLowerCase() === locale,
+      (source) => source.englishSlug === guide.path.split("#", 1)[0] && source.locale?.toLowerCase() === locale,
     );
     return translation ? { ...guide, path: translation.slug } : guide;
   });
@@ -76,6 +83,7 @@ export {
   localizeGuides,
   APPLY_FORMAT_GUIDES,
   CHECKSUM_EXTRA_GUIDES,
+  COMPRESS_ABOUT_GUIDES,
   COMPRESS_FORMAT_GUIDES,
   EXTRACT_FORMAT_GUIDES,
   IDENTIFY_EXTRA_GUIDES,

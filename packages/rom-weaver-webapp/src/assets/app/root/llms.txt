@@ -42,6 +42,9 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Converter ISO ou BIN/CUE em CHD (português do Brasil)](https://rom-weaver.com/docs/pt-br/convert-to-chd): Compacte uma imagem de disco em CHD no navegador.
 - [Converter RVZ em ISO (português do Brasil)](https://rom-weaver.com/docs/pt-br/convert-rvz-to-iso): Extraia um RVZ de GameCube ou Wii para ISO no navegador.
 - [Aplicar um patch em uma ROM (português do Brasil)](https://rom-weaver.com/docs/pt-br/apply-rom-patches): Aplique patches BPS, IPS, UPS e xdelta no navegador e corrija erros de checksum.
+- [Convertir CHD a ISO, BIN/CUE o GDI (español)](https://rom-weaver.com/docs/es/extract-chd): Descomprime un CHD en el navegador, sin subir el disco.
+- [Convertir RVZ a ISO (español)](https://rom-weaver.com/docs/es/convert-rvz-to-iso): Extrae la ISO de un RVZ de GameCube o Wii en tu dispositivo.
+- [Parchear una ROM (español)](https://rom-weaver.com/docs/es/apply-rom-patches): Aplica parches BPS, IPS, UPS y xdelta en el navegador.
 - [Ubah CHD ke ISO, BIN/CUE, atau GDI (Bahasa Indonesia)](https://rom-weaver.com/docs/id/extract-chd): Ekstrak CHD langsung di browser tanpa mengunggah berkas.
 - [Ubah ISO atau BIN/CUE ke CHD (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-to-chd): Kompres satu cakram beserta semua treknya menjadi CHD.
 - [Ubah RVZ ke ISO (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-rvz-to-iso): Ekstrak ISO dari berkas RVZ GameCube atau Wii.
