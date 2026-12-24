@@ -9,6 +9,10 @@ import { sourceUrlOf } from "./ensure-emulatorjs.mjs";
 const vendorDir = fileURLToPath(new URL("../vendor/", import.meta.url));
 const lock = JSON.parse(readFileSync(join(vendorDir, "emulatorjs.lock.json"), "utf8"));
 
+test("a path without a source resolves against the CDN baseUrl", () => {
+  assert.equal(sourceUrlOf(lock, "loader.js"), `${lock.baseUrl}loader.js`);
+});
+
 test("a path with a source resolves to that URL", () => {
   const url = "https://example.test/release/dolphin-thread-wasm.data";
   const sourced = { baseUrl: "https://cdn.test/", sources: { "cores/dolphin-thread-wasm.data": url } };
