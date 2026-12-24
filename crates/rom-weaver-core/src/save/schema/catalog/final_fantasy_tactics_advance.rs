@@ -11,7 +11,7 @@ use std::ops::Range;
 const SAVE_SIZE: usize = 0x10000;
 const SECTOR: usize = 0x1000;
 const SIGNATURE: &[u8] = b"FFTEX000";
-/// Slot 2 is the suspended battle, which is not edited.
+/// Save slots 0 and 1. The header value 2 marks the suspended battle, which is not edited.
 const SLOTS: usize = 2;
 /// The checksum covers this many bytes of the joined sectors. Japan covers more.
 const SLOT_LENGTH: usize = 0x2fc4;

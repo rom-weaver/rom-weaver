@@ -75,29 +75,22 @@ impl LinkedSectors {
     }
 
     /// Returns only the newest copy, because the games never fall back to an older one.
-    /// Copies that share the highest counter are all returned.
+    /// A copy is invalid when it shares a sector with another slot, so an edit cannot damage both.
     pub(super) fn resolve(&self, save: &[u8], group: &Group) -> Vec<ResolvedCopy> {
-        let headers: Vec<_> = (0..save.len() / self.sector_size)
-            .filter(|sector| self.is_header(save, *sector))
-            .map(|sector| (sector, self.counter(save, sector)))
-            .collect();
-        let newest = headers.iter().map(|(_, counter)| *counter).max();
-        headers
-            .into_iter()
-            .filter(|(_, counter)| Some(*counter) == newest)
-            .map(|(sector, counter)| {
-                let spans = self.spans(save, sector, group);
-                ResolvedCopy {
-                    valid: spans.as_ref().is_some_and(|spans| {
-                        self.crc(save, spans) == self.stored_crc(save, sector)
-                    }),
-                    empty: false,
-                    counter: Some(counter),
-                    sections: Vec::new(),
-                    spans: spans.unwrap_or_default(),
-                }
-            })
-            .collect()
+        let Some(header) = self.newest_header(save, self.slot) else {
+            return Vec::new();
+        };
+        let spans = self.valid_spans(save, header, group);
+        let valid = spans
+            .as_ref()
+            .is_some_and(|spans| !self.shares_a_sector(save, spans, group));
+        vec![ResolvedCopy {
+            valid,
+            empty: false,
+            counter: Some(self.counter(save, header)),
+            sections: Vec::new(),
+            spans: spans.unwrap_or_default(),
+        }]
     }
 
     pub(super) fn repair_crc(&self, save: &mut [u8], spans: &[Span]) {
@@ -106,9 +99,42 @@ impl LinkedSectors {
         save[offset..offset + WORD].copy_from_slice(&crc.to_le_bytes());
     }
 
-    fn is_header(&self, save: &[u8], sector: usize) -> bool {
+    /// Returns the slot number of a header sector.
+    fn header_slot(&self, save: &[u8], sector: usize) -> Option<u8> {
         let bytes = &save[sector * self.sector_size..][..self.sector_size];
-        bytes.starts_with(&self.signature) && bytes[self.slot_offset] == self.slot
+        bytes
+            .starts_with(&self.signature)
+            .then(|| bytes[self.slot_offset])
+    }
+
+    /// The first sector wins a counter tie, as in Tactics Ogre: The Knight of Lodis.
+    fn newest_header(&self, save: &[u8], slot: u8) -> Option<usize> {
+        (0..save.len() / self.sector_size)
+            .rev()
+            .filter(|sector| self.header_slot(save, *sector) == Some(slot))
+            .max_by_key(|sector| self.counter(save, *sector))
+    }
+
+    /// Ignores damaged copies of other slots, whose old links can name reused sectors.
+    fn shares_a_sector(&self, save: &[u8], spans: &[Span], group: &Group) -> bool {
+        let others: HashSet<u8> = (0..save.len() / self.sector_size)
+            .filter_map(|sector| self.header_slot(save, sector))
+            .filter(|slot| *slot != self.slot)
+            .collect();
+        others
+            .into_iter()
+            .filter_map(|slot| self.valid_spans(save, self.newest_header(save, slot)?, group))
+            .flatten()
+            .any(|other| {
+                spans
+                    .iter()
+                    .any(|span| span.physical_offset == other.physical_offset)
+            })
+    }
+
+    fn valid_spans(&self, save: &[u8], header: usize, group: &Group) -> Option<Vec<Span>> {
+        self.spans(save, header, group)
+            .filter(|spans| self.crc(save, spans) == self.stored_crc(save, header))
     }
 
     fn counter(&self, save: &[u8], sector: usize) -> u32 {
@@ -245,13 +271,31 @@ mod tests {
     }
 
     #[test]
-    fn a_valid_copy_wins_a_counter_tie_with_a_damaged_one() {
-        for damaged in [0, 6] {
+    fn the_first_sector_wins_a_counter_tie_even_when_damaged() {
+        let mut save = vec![0xff; 8 * SECTOR];
+        put(&mut save, 9, [0, 1, 2]);
+        put(&mut save, 9, [6, 3, 5]);
+        save[6 * SECTOR + 20] = 0x55;
+        assert_eq!(selected(&save).unwrap()[20], 1);
+        save[20] = 0x55;
+        seal(&mut save, [6, 3, 5]);
+        assert_eq!(selected(&save), None);
+    }
+
+    #[test]
+    fn a_sector_shared_with_another_valid_slot_blocks_the_copy() {
+        for shared in [[6, 2, 5], [6, 0, 5]] {
             let mut save = vec![0xff; 8 * SECTOR];
-            put(&mut save, 9, [0, 1, 2]);
             put(&mut save, 9, [6, 3, 5]);
-            save[damaged * SECTOR + 20] = 0x55;
-            assert_eq!(selected(&save).unwrap()[20], 1, "{damaged}");
+            put(&mut save, 1, [0, 1, 2]);
+            save[12] = 2;
+            seal(&mut save, [0, 1, 2]);
+            assert!(selected(&save).is_some());
+            save[6 * SECTOR + 13] = shared[1] as u8;
+            seal(&mut save, shared);
+            assert_eq!(selected(&save), None, "{shared:?}");
+            save[SECTOR] ^= 1;
+            assert!(selected(&save).is_some(), "{shared:?}");
         }
     }
 
