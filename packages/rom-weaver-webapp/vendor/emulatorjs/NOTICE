@@ -20,7 +20,7 @@ Source: https://github.com/EmulatorJS/EmulatorJS
 
 The Azahar core (GPL-3.0-or-later; license.txt inside the core file) is rebuilt
 from Azahar 2127.1.1 with EmulatorJS's patches. Source and license:
-https://github.com/rom-weaver/azahar/releases/tag/emulatorjs-2127.1.1-rw4
+https://github.com/rom-weaver/azahar/releases/tag/emulatorjs-2127.1.1-rw5
 
 Self-hosted Dolphin core (GameCube):
 cores/dolphin-thread-wasm.data and dolphin/dolphin-sys.zip are a WebAssembly
