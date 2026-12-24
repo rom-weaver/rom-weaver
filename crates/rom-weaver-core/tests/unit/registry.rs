@@ -653,48 +653,49 @@ fn container_trait_defaults_describe_an_unimplemented_operation() {
     );
 }
 
-#[test]
-fn container_list_entry_records_default_maps_entries_without_sizes() {
-    struct ListOnlyHandler;
+/// Lists `a.bin` and `b.bin`, for the defaults built on `list_entries`.
+struct ListOnlyHandler;
 
-    impl ContainerHandlerOperations for ListOnlyHandler {
-        fn descriptor(&self) -> &'static FormatDescriptor {
-            &DEFAULTS_DESCRIPTOR
-        }
-
-        fn probe_details(
-            &self,
-            _request: &ContainerProbeRequest,
-            _context: &OperationContext,
-        ) -> Result<OperationReport> {
-            Ok(guard_report("probe_details"))
-        }
-
-        fn list_entries(
-            &self,
-            _request: &ContainerProbeRequest,
-            _context: &OperationContext,
-        ) -> Result<Vec<String>> {
-            Ok(vec!["a.bin".to_string(), "b.bin".to_string()])
-        }
-
-        fn extract(
-            &self,
-            _request: &ContainerExtractRequest,
-            _context: &OperationContext,
-        ) -> Result<OperationReport> {
-            Ok(guard_report("extract"))
-        }
-
-        fn create(
-            &self,
-            _request: &ContainerCreateRequest,
-            _context: &OperationContext,
-        ) -> Result<OperationReport> {
-            Ok(guard_report("create"))
-        }
+impl ContainerHandlerOperations for ListOnlyHandler {
+    fn descriptor(&self) -> &'static FormatDescriptor {
+        &DEFAULTS_DESCRIPTOR
     }
 
+    fn probe_details(
+        &self,
+        _request: &ContainerProbeRequest,
+        _context: &OperationContext,
+    ) -> Result<OperationReport> {
+        Ok(guard_report("probe_details"))
+    }
+
+    fn list_entries(
+        &self,
+        _request: &ContainerProbeRequest,
+        _context: &OperationContext,
+    ) -> Result<Vec<String>> {
+        Ok(vec!["a.bin".to_string(), "b.bin".to_string()])
+    }
+
+    fn extract(
+        &self,
+        _request: &ContainerExtractRequest,
+        _context: &OperationContext,
+    ) -> Result<OperationReport> {
+        Ok(guard_report("extract"))
+    }
+
+    fn create(
+        &self,
+        _request: &ContainerCreateRequest,
+        _context: &OperationContext,
+    ) -> Result<OperationReport> {
+        Ok(guard_report("create"))
+    }
+}
+
+#[test]
+fn container_list_entry_records_default_maps_entries_without_sizes() {
     let records = ListOnlyHandler
         .list_entry_records(&guard_probe_request(), &guard_context())
         .expect("records");
@@ -710,6 +711,36 @@ fn container_list_entry_records_default_maps_entries_without_sizes() {
                 size: None
             },
         ]
+    );
+}
+
+#[test]
+fn container_validate_extract_default_checks_the_listed_entries() {
+    let root = assert_fs::TempDir::new().expect("output directory");
+    std::fs::write(root.path().join("a.bin"), b"keep me").expect("existing output");
+    let validate = |selections: &[&str], overwrite: bool| {
+        let request = ContainerExtractRequest {
+            out_dir: root.path().to_path_buf(),
+            overwrite,
+            ..single_output_request(selections, ArchiveEntryKindFilter::default())
+        };
+        ListOnlyHandler
+            .validate_extract(&request, &guard_context())
+            .map_err(|error| error.to_string())
+    };
+
+    let refusal = validate(&[], false).expect_err("a.bin exists");
+    assert!(
+        refusal.contains("refusing to overwrite existing output"),
+        "{refusal}"
+    );
+    assert_eq!(validate(&[], true), Ok(()));
+    // Only the selected entries are written, so only they can collide.
+    assert_eq!(validate(&["b.bin"], false), Ok(()));
+    let missing = validate(&["b.bin", "c.bin"], true).expect_err("c.bin is not listed");
+    assert!(
+        missing.contains("requested selections were not found: c.bin"),
+        "{missing}"
     );
 }
 
