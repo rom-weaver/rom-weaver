@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import type { ReactNode } from "react";
 import type { KeptRomPlayback } from "../../../src/storage/browser/kept-roms.ts";
 import { createKeptRomQuotaError } from "../kept-rom-quota-fixture.ts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { RomWeaverError } from "../../../src/lib/errors.ts";
 import type { WorkflowProgress } from "../../../src/platform/browser/browser-api.ts";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
@@ -103,6 +103,13 @@ const stubObjectUrls = () => {
   return { createObjectUrl, revokeObjectUrl };
 };
 
+const enableAlphaTools = () => {
+  document.documentElement.dataset.alphaToolsEnabled = "true";
+  onTestFinished(() => {
+    delete document.documentElement.dataset.alphaToolsEnabled;
+  });
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   keptRomMocks.listKeptRoms.mockResolvedValue([]);
@@ -181,7 +188,24 @@ describe("EmulatorTestView", () => {
     expect(getEmulatorSessionState().entries).toEqual([]);
   });
 
+  it("does not play a PS2 disc while alpha tools are off", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
+      blob,
+      checksum: "b".repeat(40),
+      fileName,
+      platform: "Sony PlayStation 2",
+    }));
+
+    render(withSettings(<EmulatorTestView pageDrop={{ files: [new File(["disc"], "game.iso")], id: 1 }} />));
+
+    expect(await screen.findByText(/Cannot play game\.iso/)).toBeTruthy();
+    expect(getEmulatorSessionState().entries).toEqual([]);
+  });
+
   it("boots a PS2 disc with a .ps2 card dropped with it or onto it, instead of holding the card for a later ROM", async () => {
+    enableAlphaTools();
     stubObjectUrls();
     // PCSX2's .ps2 file: 16,384 pages of 528 bytes.
     const cardBytes = 16_384 * 528;
@@ -1301,6 +1325,7 @@ describe("keeping tested ROMs", () => {
   });
 
   it("keeps a PS2 disc under its own SHA-1, not the shared memory card's ID", async () => {
+    enableAlphaTools();
     Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
     const { original, started } = await load(true, { fileName: "game.iso", platform: "Sony PlayStation 2" });
     await started(undefined, "ps2-memory-card");

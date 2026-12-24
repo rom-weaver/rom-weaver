@@ -2,7 +2,7 @@
 
 Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS.
 
-Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, GameCube, PlayStation, and PlayStation 2 games.
+Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, GameCube, and PlayStation games.
 
 Your ROM stays on your device; no upload or account is required.
 
@@ -32,7 +32,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Check platform support
 
 1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For Wii, Nintendo 3DS, or Dreamcast games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
+2. For Wii, Nintendo 3DS, Dreamcast, or PlayStation 2 games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
 3. Keep the original ROM and use a copy when testing a patch.
 
 ## Load a ROM
@@ -44,9 +44,11 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
 You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
 
-A CHD that rom-weaver identifies as Sony PlayStation, PlayStation 2, or Sega Mega Drive or Genesis opens without extraction. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file. A `.chd` inside a ZIP or 7z archive works too: only the archive is unpacked. A CHD for any other platform, including Saturn, is extracted first.
+A CHD that rom-weaver identifies as Sony PlayStation, Sega Mega Drive or Genesis, or PlayStation 2 with alpha tools on opens without extraction. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file. A `.chd` inside a ZIP or 7z archive works too: only the archive is unpacked. A CHD for any other platform, including Saturn, is extracted first.
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
+
+PlayStation 2 support is an unfinished alpha feature and is off by default. To try it, open **Settings** and turn on **Enable alpha tools**. With it off, PlayStation 2 discs and `.ps2` memory cards do not load on Test.
 
 PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states are not available for PlayStation 2.
 

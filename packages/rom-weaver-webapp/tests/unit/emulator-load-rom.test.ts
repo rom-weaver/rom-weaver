@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildPbp, buildPbpDiscBytes } from "../wasm/pbp-fixture.mjs";
 import type { WorkflowProgress } from "../../src/platform/browser/browser-api.ts";
 import {
@@ -259,6 +259,10 @@ describe("CHD disc images", () => {
   };
 
   it("plays an archived PlayStation 2 CHD from storage without extracting the disc", async () => {
+    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     const disc = archiveChd();
     workflowMocks.probeRom.mockResolvedValueOnce({
       chd: { rawSha1: "c".repeat(40) },

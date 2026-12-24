@@ -1,6 +1,16 @@
 /** TabStationToo: PCSX2 in WebAssembly, packed as an EmulatorJS core by rom-weaver/TabStationToo. */
 const PS2_CORE = "tabstationtoo";
 
+/**
+ * PlayStation 2 is an alpha feature: it plays only while alpha tools are on in Settings. The page keeps that setting
+ * on its root element from boot. With it off, a PS2 disc or memory card is handled like any file no core plays.
+ */
+const isPs2Enabled = (): boolean =>
+  typeof document !== "undefined" && document.documentElement.dataset.alphaToolsEnabled === "true";
+
+const enabledCore = (core: string | undefined): string | undefined =>
+  core === PS2_CORE && !isPs2Enabled() ? undefined : core;
+
 const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "game-boy": "gb",
   "game-boy-color": "gb",
@@ -92,7 +102,7 @@ const isDolphinDirectDiscName = (fileName: string): boolean => DOLPHIN_DIRECT_DI
 
 const getEmulatorJsCore = (platform?: string, fileName?: string): string | undefined => {
   const normalizedPlatform = platform?.trim();
-  if (normalizedPlatform) return PLATFORM_CORES[normalizedPlatform];
+  if (normalizedPlatform) return enabledCore(PLATFORM_CORES[normalizedPlatform]);
   const match = fileName
     ?.trim()
     .toLowerCase()
@@ -116,7 +126,7 @@ const getSaveFileCore = (fileName: string): string | undefined => {
     .trim()
     .toLowerCase()
     .match(/\.[^./]+$/);
-  return match ? SAVE_EXTENSION_CORES[match[0]] : undefined;
+  return match ? enabledCore(SAVE_EXTENSION_CORES[match[0]]) : undefined;
 };
 
 /**
@@ -215,5 +225,6 @@ export {
   hasWebgl2,
   isDolphinDirectDiscName,
   isFdsGame,
+  isPs2Enabled,
   isWiiPlatform,
 };
