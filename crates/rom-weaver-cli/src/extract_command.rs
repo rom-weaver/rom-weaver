@@ -202,7 +202,15 @@ impl CliApp {
         ) {
             return Err(Box::new(report));
         }
+        self.probe_extract_container(source, probe_threads)
+    }
 
+    /// Finds the container handler for a readable extract input.
+    pub(super) fn probe_extract_container(
+        &self,
+        source: &Path,
+        probe_threads: Option<ThreadExecution>,
+    ) -> std::result::Result<Arc<dyn ContainerHandler>, Box<OperationReport>> {
         if std::fs::metadata(source).is_ok_and(|metadata| metadata.is_file() && metadata.len() == 0)
         {
             debug!(source = %source.display(), "extract refused: input file is empty");
