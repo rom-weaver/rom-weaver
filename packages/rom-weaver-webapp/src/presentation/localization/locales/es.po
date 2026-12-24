@@ -345,6 +345,11 @@ msgstr "Control deslizante de {label}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.installMethodGuide"
+msgstr "Guía de instalación para {method}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.subtitle"
 msgstr "{name}: ya hay una ROM original cargada."
 
@@ -6360,11 +6365,6 @@ msgstr "Mostrar detalles de {label}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.console.showAdvanced"
-msgstr "Mostrar avanzado"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.showChecksums"
 msgstr "Mostrar sumas de comprobación"
 
@@ -6727,16 +6727,6 @@ msgstr "El archivo contiene ese índice y los parches. Incluir la ROM original e
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.error"
 msgstr "No se pudo ejecutar la comprobación de arranque: {message}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.console.hiddenOpfs"
-msgstr "La lista de archivos OPFS está oculta."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.console.hiddenCachedFiles"
-msgstr "La lista de archivos en caché está oculta."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7222,11 +7212,6 @@ msgstr "hilos"
 #: src/presentation/localization/messages.ts
 msgid "settings.threads"
 msgstr "Hilos"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.console.hiddenSettings"
-msgstr "Los hilos, los códecs y el tamaño de bloque RVZ están ocultos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
