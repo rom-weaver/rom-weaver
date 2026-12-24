@@ -68,7 +68,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1753 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1756 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -147,8 +147,10 @@ Dragon Warrior does not store the level or the base stats. The game computes the
 | Castlevania: Circle of the Moon | 1 | No |
 | Castlevania: Harmony of Dissonance | 1 | No |
 | F-Zero: Maximum Velocity | 1 | No |
+| Final Fantasy Tactics Advance | 1 | Yes |
 | Final Fight One | 1 | No |
 | Fire Emblem: The Blazing Blade | 1 | No |
+| Fire Emblem: The Sacred Stones | 1 | Yes |
 | Golden Sun | 3 | No |
 | Golden Sun: The Lost Age | 3 | No |
 | Kingdom Hearts: Chain of Memories | 1 | No |
@@ -163,9 +165,14 @@ Dragon Warrior does not store the level or the base stats. The game computes the
 | Sonic Advance 2 | 1 | No |
 | Sonic Advance 3 | 1 | No |
 | Super Street Fighter II Turbo Revival | 1 | No |
+| Tactics Ogre: The Knight of Lodis | 1 | Yes |
 | The Legend of Zelda: The Minish Cap | 1 | No |
 | Wario Land 4 | 1 | No |
 | WarioWare, Inc.: Minigame Mania | 1 | No |
+
+Final Fantasy Tactics Advance covers the USA and Europe versions; the Japanese version uses another save layout and is not recognized. Fire Emblem: The Sacred Stones covers Europe, USA, and Japan. Tactics Ogre: The Knight of Lodis covers the USA version. The save of a Japanese copy of The Knight of Lodis cannot be told apart and is untested.
+
+These three games keep a suspended battle or chapter in a separate copy. An edit changes the save slots only, so a resumed battle keeps its earlier values.
 
 ### Nintendo 64
 
@@ -473,11 +480,12 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1775 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1753 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1778 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1756 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, or PS1 card block:
 
 - Game Boy Color: Stranded Kids.
+- Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, and Tactics Ogre: The Knight of Lodis.
 - Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
 - Nintendo Entertainment System: Dragon Warrior and The Legend of Zelda.
 - Sega 32X: Knuckles' Chaotix.

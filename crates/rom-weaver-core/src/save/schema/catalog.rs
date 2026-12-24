@@ -436,6 +436,30 @@ fn sum_and_xor(bytes: &[u8], range: std::ops::Range<usize>) -> (u16, u16) {
         })
 }
 
+/// Position of the first free entry, which holds item 0, in an inventory list.
+fn free_item_entry(items: impl IntoIterator<Item = usize>) -> Result<usize> {
+    items.into_iter().position(|item| item == 0).ok_or_else(|| {
+        validation(
+            "save_inventory_full",
+            "the item list is full, so a new item cannot be added",
+        )
+    })
+}
+
+/// Checksum of the system block that starts every GBA Fire Emblem save.
+fn fire_emblem_system_checksum(bytes: &[u8]) -> u16 {
+    let (sum, xor) = sum_and_xor(bytes, 0..0x50);
+    trace!(sum, xor, "fire emblem system checksum");
+    sum.wrapping_add(xor)
+}
+
+/// Checksum of one GBA Fire Emblem save block: the sum in the low half, the XOR in the high half.
+fn fire_emblem_block_checksum(bytes: &[u8], range: std::ops::Range<usize>) -> u32 {
+    let (sum, xor) = sum_and_xor(bytes, range);
+    trace!(sum, xor, "fire emblem block checksum");
+    u32::from(sum) | (u32::from(xor) << 16)
+}
+
 fn read_at(bytes: &[u8], offset: i64, storage: Storage) -> Result<i64> {
     let offset =
         usize::try_from(offset).map_err(|_| invalid("save read offset is out of range"))?;
@@ -487,8 +511,10 @@ pub(in crate::save) mod f_zero_maximum_velocity;
 pub(in crate::save) mod f_zero_x;
 pub(in crate::save) mod final_fantasy_crystal_chronicles;
 pub(in crate::save) mod final_fantasy_nes;
+pub(in crate::save) mod final_fantasy_tactics_advance;
 pub(in crate::save) mod final_fantasy_vi;
 pub(in crate::save) mod fire_emblem_the_blazing_blade;
+pub(in crate::save) mod fire_emblem_the_sacred_stones;
 pub(in crate::save) mod game_and_watch_gallery_3;
 pub(in crate::save) mod game_boy_camera;
 pub(in crate::save) mod gamecube_card;
@@ -589,6 +615,7 @@ pub(in crate::save) mod super_punch_out;
 pub(in crate::save) mod super_smash_bros;
 pub(in crate::save) mod super_smash_bros_brawl;
 pub(in crate::save) mod super_smash_bros_melee;
+pub(in crate::save) mod tactics_ogre_the_knight_of_lodis;
 pub(in crate::save) mod tales_of_phantasia;
 pub(in crate::save) mod theatrhythm_final_fantasy_curtain_call;
 mod timesplitters_2_counters;
@@ -626,6 +653,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(donkey_kong_country_3_dixie_kong_s_double_trouble::schemas());
             games.extend(donkey_kong_country::schemas());
             games.extend(final_fantasy_nes::schemas());
+            games.extend(final_fantasy_tactics_advance::schemas());
             games.extend(legend_of_zelda_nes::schemas());
             games.extend(mario_party_2::schemas());
             games.extend(mario_party::schemas());
@@ -704,6 +732,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_chrono_cross::schemas());
             games.extend(ps1_final_fantasy::schemas());
             games.extend(fire_emblem_the_blazing_blade::schemas());
+            games.extend(fire_emblem_the_sacred_stones::schemas());
             games.extend(azure_dreams::schemas());
             games.extend(crash_bandicoot::schemas());
             games.extend(ctr_crash_team_racing::schemas());
@@ -722,6 +751,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_kagero_deception_ii::schemas());
             games.extend(ps1_resident_evil::schemas());
             games.extend(ps1_silent_hill::schemas());
+            games.extend(tactics_ogre_the_knight_of_lodis::schemas());
             games.extend(tales_of_phantasia::schemas());
             games.extend(holy_magic_century::schemas());
             games.extend(mystical_ninja_starring_goemon::schemas());
