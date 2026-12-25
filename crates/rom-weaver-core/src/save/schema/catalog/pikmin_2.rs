@@ -4,8 +4,8 @@
 //! [`pikmin2MemoryCardMgr.cpp`](https://github.com/projectPiki/pikmin2/blob/33278d4d1bae66b2acad12e02b9dfb9e84350285/src/sysGCU/pikmin2MemoryCardMgr.cpp)
 //! and [`gamePlayDataMemCard.cpp`](https://github.com/projectPiki/pikmin2/blob/33278d4d1bae66b2acad12e02b9dfb9e84350285/src/plugProjectKandoU/gamePlayDataMemCard.cpp).
 
-use super::gamecube_card::{self, be32, word_sum_pair};
-use super::pikmin_slots::{Blocks, SLOTS, numbered_field, store_when_changed};
+use super::gamecube_card::{self, be32, word_sum_pair, word_sum_sealed};
+use super::pikmin_slots::{Blocks, SLOTS, store_when_changed};
 use super::*;
 use rules::{Check, Condition};
 
@@ -58,13 +58,9 @@ const COLORS: [(&str, &str, usize); 5] = [
 
 const STAGES: [(&str, &str); 3] = [("leaf", "leaf"), ("bud", "bud"), ("flower", "flower")];
 
-fn sealed(block: &[u8]) -> bool {
-    word_sum_pair(&block[..block.len() - 4]) == be32(block, block.len() - 4)
-}
-
 fn block_slot(block: &[u8]) -> Option<usize> {
     let slot = usize::from(block[8]);
-    (block.starts_with(b"PlVa0003") && slot < SLOTS && sealed(block)).then_some(slot)
+    (block.starts_with(b"PlVa0003") && slot < SLOTS && word_sum_sealed(block)).then_some(slot)
 }
 
 /// Whether the game data has the version and fixed counts the field offsets depend on.
@@ -83,8 +79,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     let supply = |id: &str, label: &str, offset: usize, max: i64| {
         BLOCKS.field(
             slot,
-            numbered_field(
-                slot,
+            catalog_field(
                 &format!("supplies.{id}"),
                 label,
                 start + offset,
@@ -102,8 +97,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     ];
     for (color, (group, name, _)) in COLORS.iter().enumerate() {
         for (stage, (stage_id, stage_name)) in STAGES.iter().enumerate() {
-            let definition = numbered_field(
-                slot,
+            let definition = catalog_field(
                 &format!("{group}.{stage_id}"),
                 &format!("stored {name} Pikmin ({stage_name})"),
                 start + storage_offset(color, stage),
@@ -124,7 +118,7 @@ fn options_valid(bytes: &[u8]) -> bool {
         .iter()
         .any(|&start| {
             let block = &bytes[start..start + gamecube_card::BLOCK_SIZE];
-            block.starts_with(b"OpVa0002") && sealed(block)
+            block.starts_with(b"OpVa0002") && word_sum_sealed(block)
         })
 }
 

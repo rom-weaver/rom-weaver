@@ -288,10 +288,15 @@ pub(super) fn slot_fields(table: &SlotTable) -> Vec<FieldDefinition> {
     fields
 }
 
-/// Whether the 0x2000-byte copy at `start` ends in the [`word_sum_pair`] of the bytes before it.
+/// Whether `block` ends in the [`word_sum_pair`] of the bytes before it.
+pub(super) fn word_sum_sealed(block: &[u8]) -> bool {
+    let end = block.len() - 4;
+    word_sum_pair(&block[..end]) == be32(block, end)
+}
+
+/// Whether the 0x2000-byte copy at `start` is [`word_sum_sealed`].
 fn word_sum_copy_valid(save: &[u8], start: usize) -> bool {
-    let end = start + BLOCK_SIZE - 4;
-    word_sum_pair(&save[start..end]) == be32(save, end)
+    word_sum_sealed(&save[start..start + BLOCK_SIZE])
 }
 
 /// Rejects a save whose group at `logical_start` has no valid copy.

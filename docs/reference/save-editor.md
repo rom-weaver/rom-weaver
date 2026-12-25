@@ -294,6 +294,8 @@ These GameCube games accept only some regions:
 
 GameCube Ocarina of Time covers the disc it shares with Master Quest and the Collector's Edition. GameCube Majora's Mask covers the Collector's Edition. The original The Legend of Zelda and Zelda II from the Collector's Edition are not supported.
 
+Some GameCube games keep older copies of a save. When the newest copy is damaged, the editor opens the newest valid one. It gives no warning, so check the values before you edit. In Pikmin and Pikmin 2, a file with no valid copy is not shown.
+
 ### Nintendo Wii
 
 | Game | Profiles | Automatic recognition |
@@ -620,7 +622,7 @@ An unsupported save still gets a physical format guess from its raw size. The re
 | Sega Master System and Game Gear | Cartridge SRAM 8 KiB, 32 KiB                                                                                        | None                                                  |
 | Sony PlayStation                 | Memory card 128 KiB                                                                                                 | `MC` at offset 0                                      |
 | Sony PlayStation 2               | Memory card 8 MiB, 8 MiB with ECC                                                                                   | `Sony PS2 Memory Card Format ` at offset 0             |
-| Nintendo GameCube                | Memory card file (`.gci`) of 2, 3, 4, 7, 9, 11, 12, 15, 17, 21, or 22 blocks                                                    | Alphanumeric game code and a valid directory entry    |
+| Nintendo GameCube                | Memory card file (`.gci`) of 2, 3, 4, 5, 7, 9, 11, 12, 15, 17, 19, 21, 22, 27, or 57 blocks                                     | Alphanumeric game code and a valid directory entry    |
 | PC Engine / TurboGrafx-CD         | Backup RAM 2 KiB | `HUBM` at offset 0 |
 | Sega Saturn                      | Internal backup RAM 32 KiB, 64 KiB (16-bit dump)                                                                    | `BackUpRam Format` header, contiguous or on odd bytes |
 
@@ -637,6 +639,6 @@ Pokémon generations after V remain unsupported. These saves have no editor:
 - Fire Emblem: Path of Radiance
 - the Sonic Adventure 2: Battle Chao file
 
-Zelda support is limited to A Link to the Past, Link’s Awakening, Oracle of Ages, Oracle of Seasons, Ocarina of Time, Majora’s Mask (Europe and USA FlashRAM, core fields), and The Minish Cap, within the fields and physical variants listed in the catalog. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
+Each Zelda game offers only the fields and physical variants that the catalog lists. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
 
 A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the battery save instead.

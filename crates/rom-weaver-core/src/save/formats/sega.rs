@@ -87,3 +87,24 @@ pub const FORMATS: &[SaveFormatDefinition] = &[
     sms("sms_sram_8k", "Cartridge SRAM 8 KiB", &[8 * 1024]),
     sms("sms_sram_32k", "Cartridge SRAM 32 KiB", &[32 * 1024]),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::super::candidate_save_formats;
+
+    #[test]
+    fn genesis_cartridge_sram_is_recognized_by_size() {
+        for (length, id) in [
+            (0x2000, "genesis_sram_8k"),
+            (0x4000, "genesis_sram_16k"),
+            (0x8000, "genesis_sram_32k"),
+            (0x10000, "genesis_sram_64k"),
+        ] {
+            let candidates = candidate_save_formats(&vec![0; length]);
+            assert!(
+                candidates.iter().any(|candidate| candidate.id == id),
+                "{length:#x} bytes: {id}"
+            );
+        }
+    }
+}

@@ -6,7 +6,7 @@
 //! [`playerState.cpp`](https://github.com/projectPiki/pikmin/blob/9a2163626a269ae7c699fc195cf91a5ca791044d/src/plugPikiKando/playerState.cpp).
 
 use super::gamecube_card::{self, be32};
-use super::pikmin_slots::{Blocks, SLOTS, numbered_field, store_when_changed};
+use super::pikmin_slots::{Blocks, SLOTS, store_when_changed};
 use super::*;
 use rules::{Check, Condition};
 
@@ -93,7 +93,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     let mut fields = vec![
         BLOCKS.field(
             slot,
-            numbered_field(slot, "journey.day", "day", start + DAY, Storage::U8)
+            catalog_field("journey.day", "day", start + DAY, Storage::U8)
                 .min(2)
                 .max(30),
             played,
@@ -101,8 +101,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     ];
     for (total, (group, color, index)) in COLORS.iter().enumerate() {
         for (stage, (stage_id, stage_name)) in STAGES.iter().enumerate() {
-            let definition = numbered_field(
-                slot,
+            let definition = catalog_field(
                 &format!("{group}.{stage_id}"),
                 &format!("{color} Pikmin in the Onion ({stage_name})"),
                 start + onion_offset(*index, stage),

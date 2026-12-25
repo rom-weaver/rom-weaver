@@ -6,7 +6,7 @@
 
 use super::gamecube_card::{self, be32};
 use super::*;
-use rules::{Check, Condition, ReadValue, Scalar, Store};
+use rules::{Check, Condition, ReadValue, Store};
 use std::ops::Range;
 
 const BLOCK: usize = gamecube_card::BLOCK_SIZE;
@@ -135,14 +135,6 @@ fn scramble(copies: &mut [u8]) {
 fn block_valid(bytes: &[u8], start: usize) -> bool {
     let block = &bytes[start..start + BLOCK];
     block[MARKER] == 0xc3 && crate::save::schema::crc32(&block[..CHECKSUM]) == be32(block, CHECKSUM)
-}
-
-fn scalar(offset: usize, storage: Storage) -> Scalar {
-    Scalar {
-        offset,
-        storage,
-        mask: None,
-    }
 }
 
 fn field(id: String, label: String, offset: usize, storage: Storage) -> FieldDefinition {

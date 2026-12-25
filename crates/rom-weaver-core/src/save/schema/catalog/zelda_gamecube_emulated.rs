@@ -473,29 +473,18 @@ mod tests {
             for (field, back, max) in [("rupees", 0, 99u16), ("deaths", 0x12, 999)] {
                 for value in [0, max] {
                     let output = apply(id, &original, field, value.into()).unwrap();
-                    for offset in copies {
-                        assert_eq!(
-                            output[offset - back..][..2],
-                            value.to_be_bytes(),
-                            "{id} {field}"
-                        );
-                    }
+                    let values = copies.map(|copy| copy - back);
+                    let written = values.map(|at| u16::from_be_bytes([output[at], output[at + 1]]));
+                    assert_eq!(written, [value; 2], "{id} {field}");
                     assert_eq!(apply(id, &output, field, value.into()).unwrap(), output);
                     assert!(recognized(id, &output), "{id} {field}");
                     // Only the two records, their checksums, and their blocks' words change.
-                    let changed: Vec<usize> = (0..output.len())
+                    let unexpected = (0..output.len())
                         .filter(|&at| output[at] != original[at])
-                        .collect();
-                    assert!(
-                        changed.iter().all(|&at| {
-                            copies
-                                .iter()
-                                .any(|&copy| (copy - back..copy - back + 2).contains(&at))
-                                || (at - 0x40) % 0x2000 < 4
-                                || is_record_checksum(&output, at)
-                        }),
-                        "{id} {field}: {changed:x?}"
-                    );
+                        .filter(|&at| !values.iter().any(|&value| (value..value + 2).contains(&at)))
+                        .filter(|&at| (at - 0x40) % 0x2000 >= 4)
+                        .find(|&at| !is_record_checksum(&output, at));
+                    assert_eq!(unexpected, None, "{id} {field}");
                 }
                 assert!(
                     apply(id, &original, field, u32::from(max) + 1).is_err(),

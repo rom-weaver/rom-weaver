@@ -231,10 +231,6 @@ fn slot_group(slot: usize) -> layout::Group {
     }
 }
 
-fn behavior(present: impl Fn(&[u8]) -> bool + Send + Sync + 'static) -> field::FieldBehavior {
-    gamecube_card::when_active(present)
-}
-
 fn party_fields(slot: usize) -> impl Iterator<Item = FieldDefinition> {
     let base = slot_base(slot);
     [
@@ -250,7 +246,9 @@ fn party_fields(slot: usize) -> impl Iterator<Item = FieldDefinition> {
             Storage::U32Be,
         )
         .max(9_999_999)
-        .behavior(behavior(move |bytes| slot_used(bytes, slot)))
+        .behavior(gamecube_card::when_active(move |bytes| {
+            slot_used(bytes, slot)
+        }))
     })
 }
 
@@ -277,7 +275,7 @@ impl Unit {
     }
 
     fn behavior(self) -> field::FieldBehavior {
-        behavior(move |bytes| unit_present(bytes, self.slot, self.index))
+        gamecube_card::when_active(move |bytes| unit_present(bytes, self.slot, self.index))
     }
 }
 
@@ -338,7 +336,7 @@ fn unit_fields(unit: Unit) -> Vec<FieldDefinition> {
                 )
                 .min(1)
                 .max(99)
-                .behavior(behavior(move |bytes| {
+                .behavior(gamecube_card::when_active(move |bytes| {
                     let start = unit.start() + entry;
                     unit_present(bytes, unit.slot, unit.index) && bytes[start..start + 2] != [0, 0]
                 })),
@@ -430,8 +428,8 @@ mod tests {
         put(bytes, start + 0x50, 4, checksum);
     }
 
-    /// A record of `slot` with 12 roster entries; `absent` entries are empty.
-    fn record(bytes: &mut [u8], record: usize, slot: u8, counter: u32, absent: &[usize]) {
+    /// Fills `record` as save `counter` of `slot`, with 12 roster entries; `absent` ones are empty.
+    fn fill(bytes: &mut [u8], record: usize, (slot, counter): (u8, u32), absent: &[usize]) {
         let start = start_of(record);
         bytes[start + 0x40..start + 0x44].copy_from_slice(b"FE8J");
         put(bytes, start + 0x48, 4, counter);
@@ -465,9 +463,9 @@ mod tests {
         for start in (0..6).map(start_of) {
             bytes[start + 0x40] = 0;
         }
-        record(&mut bytes, 0, 0, 300, &[]);
-        record(&mut bytes, 1, 0, 44, &[]);
-        record(&mut bytes, 5, 4, 7, &[3]);
+        fill(&mut bytes, 0, (0, 300), &[]);
+        fill(&mut bytes, 1, (0, 44), &[]);
+        fill(&mut bytes, 5, (4, 7), &[3]);
         bytes
     }
 
@@ -580,7 +578,7 @@ mod tests {
     #[test]
     fn the_highest_counter_is_current_wherever_its_record_sits() {
         let mut input = save();
-        record(&mut input, 2, 0, 301, &[]);
+        fill(&mut input, 2, (0, 301), &[]);
         let output = run(&input, &[("slot_1.party.gold", number(77))]).unwrap();
         let mut expected = input.clone();
         put(&mut expected, start_of(2) + 0xd4, 4, 77);

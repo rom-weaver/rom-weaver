@@ -74,11 +74,12 @@ impl Blocks {
         }
     }
 
-    /// A field of `slot`, shown while the slot's region holds its file and `present` holds for it.
+    /// `definition` as the field `slot_N.<id>` of `slot`.
+    /// It shows while the slot's region holds its file and `present` holds for that file.
     pub(super) fn field(
         self,
         slot: usize,
-        definition: FieldDefinition,
+        mut definition: FieldDefinition,
         present: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
     ) -> FieldDefinition {
         let region = self.region(slot);
@@ -87,6 +88,8 @@ impl Blocks {
             (self.slot)(block) == Some(slot) && present(block)
         });
         behavior.group = Some(group_id(slot));
+        definition.id = format!("{}.{}", group_id(slot), definition.id);
+        definition.label = format!("Slot {} {}", slot + 1, definition.label);
         definition.behavior(behavior)
     }
 
@@ -133,20 +136,4 @@ pub(super) fn store_when_changed(
             ))
         }),
     }
-}
-
-/// A numeric field `slot_N.<id>` of one block.
-pub(super) fn numbered_field(
-    slot: usize,
-    id: &str,
-    label: &str,
-    offset: usize,
-    storage: Storage,
-) -> FieldDefinition {
-    catalog_field(
-        &format!("slot_{}.{id}", slot + 1),
-        &format!("Slot {} {label}", slot + 1),
-        offset,
-        storage,
-    )
 }
