@@ -409,6 +409,13 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.extend(
         [
             "fire-emblem-the-blazing-blade",
+            "metroid-fusion",
+            "metroid-zero-mission",
+            "kirby-and-the-amazing-mirror",
+            "mega-man-battle-network",
+            "mega-man-battle-network-2",
+            "mega-man-battle-network-3",
+            "pokemon-mystery-dungeon-red-rescue-team",
             "fire-emblem-the-sacred-stones",
             "azure-dreams",
         ]

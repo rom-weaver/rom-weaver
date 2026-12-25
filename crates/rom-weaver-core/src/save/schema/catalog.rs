@@ -7,6 +7,14 @@ fn catalog_field(id: &str, label: &str, offset: usize, storage: Storage) -> Fiel
     FieldDefinition::new(id.into(), label.into(), offset, storage)
 }
 
+fn scalar(offset: usize, storage: Storage) -> rules::Scalar {
+    rules::Scalar {
+        offset,
+        storage,
+        mask: None,
+    }
+}
+
 /// A runtime that rejects any save failing `check`, and recognizes a save by it alone.
 fn recognized_runtime(check: rules::Check) -> runtime::Runtime {
     runtime::Runtime {
@@ -125,6 +133,74 @@ fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>)
     }
 }
 
+/// SharkPort exports store the 32 KiB of GBA SRAM in a 64 KiB payload.
+const PADDED_GBA_SRAM_SIZE: usize = 0x10000;
+
+/// Reads the first copy that `is_valid` accepts and writes edits to every copy. Fields use the
+/// offsets of `copies[0]`.
+fn backed_up_group(
+    id: String,
+    copies: &[usize],
+    length: usize,
+    is_valid: impl Fn(&[u8], usize) -> bool + Clone + Send + Sync + 'static,
+) -> layout::Group {
+    let candidates = copies
+        .iter()
+        .map(|&start| {
+            let is_valid = is_valid.clone();
+            layout::Candidate {
+                spans: vec![layout::Span {
+                    logical_offset: copies[0],
+                    physical_offset: start,
+                    length,
+                }],
+                predicates: vec![rules::Condition::new(move |bytes| {
+                    Ok(is_valid(bytes, start))
+                })],
+                ..Default::default()
+            }
+        })
+        .collect();
+    layout::Group {
+        id,
+        logical_offset: copies[0],
+        logical_length: length,
+        copies: layout::Copies::Fixed { candidates },
+        selection: layout::Selection::FirstValid,
+        write: layout::WritePolicy::CloneSelectedToAll,
+        empty: vec![0, 0xff],
+        empty_if_no_signature: false,
+    }
+}
+
+/// Warnings for a save made of `backed_up_group`s. `file` names one; `{slot}` becomes its number.
+fn backed_up_recovery(file: &str) -> runtime::Recovery {
+    let warning = |text: &str| {
+        Some(runtime::RecoveryOutcome {
+            state: SaveIntegrityState::ValidWithWarnings,
+            disable_editing: false,
+            issue: None,
+            warning: Some(format!("{file} {text}")),
+            field_warning: None,
+            edit_error: None,
+            parse_error: None,
+            section_id: false,
+        })
+    };
+    runtime::Recovery {
+        no_valid: runtime::Failure {
+            code: "save_checksum".into(),
+            message: "no file has a valid checksum".into(),
+        },
+        incomplete: None,
+        damaged: warning("has a damaged copy. The other copy is used."),
+        unrecoverable: warning("is damaged, so it is not shown."),
+        differing: None,
+        active_group: true,
+        zero_counter: true,
+    }
+}
+
 // A fixed-size record at `base` is a candidate when it is the first record `owns` accepts and
 // `valid` accepts its bytes (checksum or CRC).
 fn tagged_record_candidate(
@@ -155,6 +231,32 @@ fn test_handler(
     let handler = schemas().remove(index);
     let identity = handler.definitions().remove(0).identity;
     (handler, identity)
+}
+
+#[cfg(test)]
+fn test_input(bytes: &[u8]) -> SaveDetectionInput {
+    SaveDetectionInput {
+        bytes: bytes.to_vec(),
+        selected_game: None,
+        rom_sha1: None,
+    }
+}
+
+// The fields the handler at `index` shows, by ID.
+#[cfg(test)]
+fn test_values(
+    schemas: fn() -> Vec<SchemaSaveHandler>,
+    index: usize,
+    bytes: &[u8],
+) -> BTreeMap<String, SaveValue> {
+    let (handler, identity) = test_handler(schemas, index);
+    handler
+        .parse(&test_input(bytes), &identity)
+        .unwrap()
+        .fields
+        .into_iter()
+        .map(|field| (field.id, field.value))
+        .collect()
 }
 
 // Applies named edits to the handler at `index`; an unchanged save returns its input bytes.
@@ -528,6 +630,7 @@ mod gtc_real_saves;
 pub(in crate::save) mod half_minute_hero;
 pub(in crate::save) mod holy_magic_century;
 pub(in crate::save) mod kingdom_hearts_chain_of_memories;
+pub(in crate::save) mod kirby_and_the_amazing_mirror;
 pub(in crate::save) mod kirbys_adventure;
 pub(in crate::save) mod knuckles_chaotix;
 pub(in crate::save) mod konami_krazy_racers;
@@ -540,6 +643,8 @@ pub(in crate::save) mod mario_kart_64;
 pub(in crate::save) mod mario_party;
 pub(in crate::save) mod mario_party_2;
 pub(in crate::save) mod marvel_vs_capcom_2_new_age_of_heroes;
+pub(in crate::save) mod mega_man_battle_network;
+pub(in crate::save) mod metroid_gba;
 pub(in crate::save) mod micro_machines_64_turbo;
 pub(in crate::save) mod mission_impossible;
 pub(in crate::save) mod muramasa_the_demon_blade;
@@ -553,6 +658,7 @@ pub(in crate::save) mod phantasy_star;
 pub(in crate::save) mod playstation_card;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
+pub(in crate::save) mod pokemon_mystery_dungeon_red_rescue_team;
 pub(in crate::save) mod pokemon_snap;
 pub(in crate::save) mod pokemon_trading_card_game;
 #[cfg(test)]
@@ -732,6 +838,10 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_chrono_cross::schemas());
             games.extend(ps1_final_fantasy::schemas());
             games.extend(fire_emblem_the_blazing_blade::schemas());
+            games.extend(metroid_gba::schemas());
+            games.extend(kirby_and_the_amazing_mirror::schemas());
+            games.extend(mega_man_battle_network::schemas());
+            games.extend(pokemon_mystery_dungeon_red_rescue_team::schemas());
             games.extend(fire_emblem_the_sacred_stones::schemas());
             games.extend(azure_dreams::schemas());
             games.extend(crash_bandicoot::schemas());

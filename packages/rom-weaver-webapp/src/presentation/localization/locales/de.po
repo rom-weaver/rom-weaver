@@ -1525,6 +1525,11 @@ msgstr "Änderungen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.patchNotice"
+msgstr "Um das Format eines Patches zu ändern, brauchst du die Original-ROM. Füge beide in „Erstellen“ hinzu und wähle dann das neue Format."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.channel"
 msgstr "Kanal"
 
@@ -4747,6 +4752,11 @@ msgstr "Spielordner öffnen"
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.openInConvert"
 msgstr "In „Umwandeln“ öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchAction"
+msgstr "In „Erstellen“ öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

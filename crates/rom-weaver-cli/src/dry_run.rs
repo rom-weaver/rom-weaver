@@ -415,6 +415,14 @@ impl CliApp {
         {
             return outcome;
         }
+        for patch in &args.patches {
+            if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, patch) {
+                return outcome;
+            }
+        }
+        if let Some(message) = patch_create::patch_source_conflict(args) {
+            return self.plan_failed(command, OperationFamily::Patch, message);
+        }
         if args.modified.is_some() && !args.codes.is_empty() {
             return self.plan_failed(
                 command,
