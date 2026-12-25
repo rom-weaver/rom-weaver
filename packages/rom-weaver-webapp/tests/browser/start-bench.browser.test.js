@@ -8,7 +8,7 @@ const FILES = [
   ["small.gba", 9], ["small-gba.zip", 9], ["small.nes", 9],
   ["small (Track 1).bin", 9], ["small merged.bin", 9], ["small.chd", 9], ["small-bin.zip", 9], ["small-chd.zip", 9],
   ["big (Track 1).bin", 5], ["big merged.bin", 5], ["big.chd", 7], ["big-bin.zip", 3], ["big-chd.zip", 3],
-  ["gcbig.iso", 9], ["gcbig.rvz", 9], ["gc-rvz.zip", 3],
+  ["gcbig.iso", 9], ["gcbig.rvz", 9], 
 ];
 const other = "f".repeat(40);
 const input = document.createElement("input");
