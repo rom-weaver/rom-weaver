@@ -787,10 +787,6 @@ export type SaveSetCommand = { input: string, assignments: Array<string>, output
 
 export type SaveExportSchemaCommand = { input?: string, game?: string, rom_sha1?: string, };
 
-export type SaveLayout = "raw" | "dsv" | "sps" | "gsv" | "gme" | "vgs" | "vmp" | "n64-srm" | "n64-files";
-
-export type SaveConvertCommand = { input: Array<string>, format: SaveLayout, output?: string, size?: number, fill?: number, truncate?: boolean, swap_words?: boolean, split_paks?: boolean, template?: string, rom?: string, force?: boolean, };
-
 export type SaveCommands = { "type": "list-games", "args": SaveListGamesCommand } | { "type": "create", "args": SaveCreateCommand } | { "type": "identify", "args": SaveIdentifyCommand } | { "type": "inspect", "args": SaveInspectCommand } | { "type": "get", "args": SaveGetCommand } | { "type": "set", "args": SaveSetCommand } | { "type": "export-schema", "args": SaveExportSchemaCommand } | { "type": "convert", "args": SaveConvertCommand };
 
 export type WeaveChecks = { checksums?: { [key in string]: string },
