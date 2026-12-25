@@ -89,7 +89,7 @@ fn game() -> GameDefinition {
         recognition.reasons = vec![SaveRecognitionReason::ChecksumValid];
     }
     runtime.verifies_checksums = true;
-    runtime.recovery = Some(backed_up_recovery("Slot"));
+    runtime.recovery = Some(backed_up_recovery("Slot {slot}"));
     runtime.layout = Some(layout::Layout {
         groups: (0..FILE_COUNT)
             .map(|file| {

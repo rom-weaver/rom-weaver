@@ -288,7 +288,7 @@ fn game((id, name): (&str, &str), records: Records, description: &str) -> GameDe
         },
     ));
     runtime.verifies_checksums = true;
-    runtime.recovery = Some(backed_up_recovery("File"));
+    runtime.recovery = Some(backed_up_recovery("File {slot}"));
     runtime.layout = Some(layout::Layout {
         groups: (0..records.files.len())
             .map(|file| Slot::new(records, file).group())
@@ -644,6 +644,23 @@ mod tests {
         .unwrap();
         assert_eq!(edited[..0x2600], save[..0x2600]);
         assert_eq!(edited[0x2600 + 0xe4], 9);
+    }
+
+    #[test]
+    fn hides_a_file_with_a_valid_sum_but_a_wrong_marker_or_complement() {
+        let mut other_marker = fusion_save();
+        let mut other_complement = fusion_save();
+        for start in [0x200, 0x1400] {
+            let record = &mut other_marker[start..start + 0x1200];
+            record[0xf] = b'B';
+            seal(record);
+            other_complement[start + 0x14] ^= 1;
+        }
+        for save in [other_marker, other_complement] {
+            let values = values(FUSION_GAME, &save);
+            assert!(!values.contains_key("file_1.energy.current"));
+            assert!(values.contains_key("file_2.energy.current"));
+        }
     }
 
     #[test]

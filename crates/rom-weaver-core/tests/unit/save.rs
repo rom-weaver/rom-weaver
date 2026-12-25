@@ -412,6 +412,7 @@ fn registry_lists_every_game_with_format_metadata() {
             "metroid-fusion",
             "metroid-zero-mission",
             "kirby-and-the-amazing-mirror",
+            "pokemon-mystery-dungeon-red-rescue-team",
             "fire-emblem-the-sacred-stones",
             "azure-dreams",
         ]

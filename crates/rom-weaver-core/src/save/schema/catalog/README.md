@@ -64,6 +64,8 @@ Metroid Fusion follows facts from [mf](https://github.com/metroidret/mf/tree/0a5
 
 Kirby & The Amazing Mirror follows facts from [katam](https://github.com/jiangzhengwenjz/katam/tree/f88eeeec5425c9d356f4374737670aefa4ac9559). No code is copied.
 
+Pokémon Mystery Dungeon: Red Rescue Team follows facts from [pmd-red](https://github.com/pret/pmd-red/tree/b75098a56b72cf6f9cfb5f544269ab2557170501). No code is copied.
+
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
 Final Fantasy Crystal Chronicles uses the save layout and artifact names of [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491). That project is copyright 2026 Elia Pari and uses the [MIT License](LICENSE-FFCC-GCI).

@@ -162,14 +162,14 @@ fn backed_up_group(
     }
 }
 
-/// Warnings for a save whose files are `backed_up_group`s; `file` is what the game calls one.
+/// Warnings for a save made of `backed_up_group`s. `file` names one; `{slot}` becomes its number.
 fn backed_up_recovery(file: &str) -> runtime::Recovery {
     let warning = |text: &str| {
         Some(runtime::RecoveryOutcome {
             state: SaveIntegrityState::ValidWithWarnings,
             disable_editing: false,
             issue: None,
-            warning: Some(format!("{file} {{slot}} {text}")),
+            warning: Some(format!("{file} {text}")),
             field_warning: None,
             edit_error: None,
             parse_error: None,
@@ -620,6 +620,7 @@ pub(in crate::save) mod phantasy_star;
 pub(in crate::save) mod playstation_card;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
+pub(in crate::save) mod pokemon_mystery_dungeon_red_rescue_team;
 pub(in crate::save) mod pokemon_snap;
 pub(in crate::save) mod pokemon_trading_card_game;
 #[cfg(test)]
@@ -801,6 +802,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(fire_emblem_the_blazing_blade::schemas());
             games.extend(metroid_gba::schemas());
             games.extend(kirby_and_the_amazing_mirror::schemas());
+            games.extend(pokemon_mystery_dungeon_red_rescue_team::schemas());
             games.extend(fire_emblem_the_sacred_stones::schemas());
             games.extend(azure_dreams::schemas());
             games.extend(crash_bandicoot::schemas());
