@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1778 profiles: the original seven game-family definitions and 1756 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1785 profiles: the original seven game-family definitions and 1763 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -105,11 +105,18 @@ These profiles require a game-made template. These games are recognized without 
 - Gex 64: Enter the Gecko
 - Golden Axe Warrior
 - Holy Magic Century
+- Kirby & The Amazing Mirror
 - Knuckles' Chaotix
 - Majora's Mask
+- Mega Man Battle Network
+- Mega Man Battle Network 2
+- Mega Man Battle Network 3
+- Metroid Fusion
+- Metroid: Zero Mission
 - Micro Machines 64 Turbo
 - Mystical Ninja 2
 - Ogre Battle 64
+- Pokémon Mystery Dungeon: Red Rescue Team
 - Rayman 2
 - Shining Force III
 - Shining the Holy Ark
@@ -186,6 +193,13 @@ Every other profile here requires explicit game selection. They expose only the 
 | Final Fantasy Tactics Advance | 1 | Europe/USA: two slots in raw 64 KiB GBA flash | Gil, hero and clan names, clan level, item counts, and the level, experience, HP, MP, and stats of each unit; slot CRC-32 |
 | Tactics Ogre: The Knight of Lodis | 1 | USA: three slots in raw 64 KiB GBA flash | Goth, and the name, level, experience, HP, MP, stats, element, and alignment of each character; slot CRC-32 |
 | Fire Emblem: The Sacred Stones | 1 | Europe/USA/Japan: three slots in a raw 32 KiB GBA SRAM save, or a 64 KiB dump of it | Gold, and the level, experience, maximum HP, and stats of each unit; slot checksum |
+| Metroid Fusion | 1 | Europe/USA/Japan: three files, each with a backup copy, in a raw 32 KiB GBA SRAM save, or a 64 KiB dump of it | Energy, missiles, power bombs, beams, missile upgrades, suits, moves, and game time; file checksum |
+| Metroid: Zero Mission | 1 | Europe/USA/Japan: three files, each with a backup copy, in a raw 32 KiB GBA SRAM save, or a 64 KiB dump of it | Energy, missiles, super missiles, power bombs, beams, suits, moves, and game time; file checksum |
+| Kirby & The Amazing Mirror | 1 | Europe/USA/Japan: three files, each with a backup copy, in a raw 32 KiB GBA SRAM save, or a 64 KiB dump of it | Mirror Shards, maps, spray paints, Sound Player, and music sheets; file checksum |
+| Mega Man Battle Network | 1 | Europe/USA/Japan: one save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, maximum HP, zenny, and Mega Buster upgrades; save checksum |
+| Mega Man Battle Network 2 | 1 | Europe/USA/Japan: one save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, maximum HP, zenny, Mega Buster upgrades, Regular Memory, and subchips; save checksum |
+| Mega Man Battle Network 3 | 1 | Europe/USA/Japan: one White Version or Blue Version save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, zenny, BugFrags, and subchips; save checksum |
+| Pokémon Mystery Dungeon: Red Rescue Team | 1 | USA: one save, stored twice, in raw 128 KiB GBA flash | Money, money in the bank, rescue rank points, storage item counts, and friend areas; save checksum |
 | Kagero: Deception II | 45 | Single-block save in a raw 128 KiB PS1 card | Clear count, slain enemies, Ark, total Ark, playtime frames, and endings; per-frame checksums |
 | Resident Evil | 150 | Single-block save in a raw 128 KiB PS1 card | Health, ink ribbons used, playtime ticks, poison, and special unlocks; original and Director's Cut releases, no game checksum |
 | Silent Hill | 45 | Single-block save in a raw 128 KiB PS1 card | Health, game clear count, continues, and saves in each populated slot with its preview; xor checksums |
@@ -196,7 +210,7 @@ Every other profile here requires explicit game selection. They expose only the 
 
 Nintendo 64 saves also open from the files emulators write. A Mupen64Plus `.mpk` is four 32 KiB Controller Paks back to back. A libretro Mupen64Plus-Next `.srm` is 296,960 bytes: EEPROM (0x800), four Controller Paks, SRAM (0x8000), and FlashRAM (0x20000) ([`libretro_memory.h`](https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro_memory.h)). A profile reads and writes only its own device's bytes, in the first pak that holds its note. Every other byte stays as it was. A 32 KiB `.sra` with byte-reversed 32-bit words is read and written back in that order. This applies when it is not valid as stored.
 
-The additional save editors table lists 73 titles and 1423 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects an exact product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
+The additional save editors table lists 80 titles and 1430 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects an exact product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
 
 The existing container layer opens and preserves card wrappers and exports. These are DexDrive and Virtual Game Station card wrappers, and PS3 `.psv` and PSP `.vmp` exports. A PS3 `.psv` export of a single-block save opens like the card wrappers.
 

@@ -122,4 +122,21 @@ describe("ConvertForm", () => {
     expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
     unmount();
   });
+
+  it("offers Create for a staged patch, and still packs it", async () => {
+    const onUseFilesInCreate = vi.fn();
+    const { unmount } = render(<ConvertForm onUseFilesInCreate={onUseFilesInCreate} />);
+    addFiles([new File(["rom"], "game.sfc")]);
+    await ready();
+    expect(screen.queryByRole("button", { name: "Open in Create" })).toBeNull();
+
+    addFiles([new File(["PATCH"], "hack.ips")]);
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Open in Create" }));
+    expect(onUseFilesInCreate).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ name: "game.sfc" }),
+      expect.objectContaining({ name: "hack.ips" }),
+    ]);
+    unmount();
+  });
 });

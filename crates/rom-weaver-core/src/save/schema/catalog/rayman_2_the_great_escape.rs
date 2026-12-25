@@ -1826,14 +1826,6 @@ fn yellow_lum_count(bytes: &[u8], base: usize) -> i64 {
     if count == 999 && secret { 1000 } else { count }
 }
 
-fn scalar(offset: usize, storage: Storage) -> Scalar {
-    Scalar {
-        offset,
-        storage,
-        mask: None,
-    }
-}
-
 fn byte_store(offset: usize, value: impl Fn(&[u8]) -> i64 + Send + Sync + 'static) -> Store {
     Store {
         when: None,

@@ -60,6 +60,14 @@ Tactics Ogre: The Knight of Lodis follows facts from [totkol](https://github.com
 
 Fire Emblem: The Sacred Stones follows facts from [fireemblem8u](https://github.com/FireEmblemUniverse/fireemblem8u/tree/9b69898c1e27fa9e17283372aeb46b6bd160ee17). Its class limits were checked against the [published table](https://serenesforest.net/the-sacred-stones/classes/maximum-stats/). No code is copied.
 
+Metroid Fusion follows facts from [mf](https://github.com/metroidret/mf/tree/0a550c45e963108982a7a277fed301ed3d9b94ba), and Metroid: Zero Mission from [mzm](https://github.com/metroidret/mzm/tree/900e72e58684add737110a9244e75a71128e6d42). No code is copied.
+
+Kirby & The Amazing Mirror follows facts from [katam](https://github.com/jiangzhengwenjz/katam/tree/f88eeeec5425c9d356f4374737670aefa4ac9559). No code is copied.
+
+Mega Man Battle Network 1 to 3 follow facts from [MMBNSaveEditor](https://github.com/vgperson/MMBNSaveEditor/tree/3611239b68a4d9bf7f34ec10655df981bb7ab299). No code is copied.
+
+Pokémon Mystery Dungeon: Red Rescue Team follows facts from [pmd-red](https://github.com/pret/pmd-red/tree/b75098a56b72cf6f9cfb5f544269ab2557170501). No code is copied.
+
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
 Final Fantasy Crystal Chronicles uses the save layout and artifact names of [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491). That project is copyright 2026 Elia Pari and uses the [MIT License](LICENSE-FFCC-GCI).

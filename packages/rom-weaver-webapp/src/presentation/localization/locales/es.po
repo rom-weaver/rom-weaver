@@ -1515,6 +1515,11 @@ msgstr "Cambios"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.patchNotice"
+msgstr "Para cambiar el formato de un parche hace falta la ROM original. Añade ambos en Crear y elige el nuevo formato."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.channel"
 msgstr "Canal"
 
@@ -4735,6 +4740,11 @@ msgstr "Abrir en Convertir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.patchAction"
+msgstr "Abrir en Crear"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.noteConvertCompress"
 msgstr "Ábrelo en Comprimir para escribir otro formato de disco."
 
@@ -5265,13 +5275,13 @@ msgstr "Juega una ROM en tu navegador con EmulatorJS para comprobar que un juego
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.finished.play"
-msgstr "Jugar"
+msgid "ui.test.tutorial.play.title"
+msgstr "Juégalo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.tutorial.play.title"
-msgstr "Juégalo"
+msgid "ui.finished.play"
+msgstr "Jugar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
