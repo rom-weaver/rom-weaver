@@ -138,7 +138,7 @@ impl ContainerHandlerOperations for XisoContainerHandler {
             fs::create_dir_all(parent)?;
         }
 
-        ensure_output_is_not_source(XISO.name, &request.source, &output_path)?;
+        request.ensure_output_is_not_source(&output_path)?;
 
         let output_file = create_extract_output_file(&output_path, request.overwrite)?;
         let mut output = CancelCheckedImage {
@@ -261,8 +261,7 @@ impl ContainerHandlerOperations for XisoContainerHandler {
         let output_name = self.output_name(&request.source);
         request.ensure_single_output_selected(&output_name)?;
         let output_path = request.out_dir.join(output_name);
-        ensure_output_is_not_source(XISO.name, &request.source, &output_path)?;
-        check_output_available(&output_path, request.overwrite)
+        request.check_output(&output_path)
     }
 
     fn create(

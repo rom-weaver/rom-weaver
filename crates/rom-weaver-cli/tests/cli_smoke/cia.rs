@@ -188,7 +188,7 @@ fn an_existing_cci_is_kept_without_force_and_a_source_is_never_replaced() {
     fs::write(misnamed.path(), game().bytes()).expect("misnamed fixture");
     let report = run_extract(misnamed.path(), temp.path(), &["--force"], 1);
     let label = report["label"].as_str().expect("label");
-    assert!(label.contains("same file"), "{label}");
+    assert!(label.contains("over its own source file"), "{label}");
     assert_eq!(fs::read(misnamed.path()).expect("source"), game().bytes());
 }
 

@@ -1,5 +1,5 @@
 use super::*;
-use crate::path_access::paths_refer_to_same_file;
+use rom_weaver_core::paths_refer_to_same_file;
 
 /// The largest 3DS game card (8 GiB).
 const THREE_DS_MAX_CARD_SIZE: u64 = 8 << 30;

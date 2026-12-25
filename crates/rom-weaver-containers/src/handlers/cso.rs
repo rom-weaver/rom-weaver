@@ -601,6 +601,7 @@ impl ContainerHandlerOperations for CsoContainerHandler {
         request.ensure_single_output_selected(&output_name)?;
 
         let output_path = request.out_dir.join(&output_name);
+        request.ensure_output_is_not_source(&output_path)?;
         let layout = self.open_reader(&request.source)?.layout;
         let logical_bytes = layout.logical_bytes;
         debug!(

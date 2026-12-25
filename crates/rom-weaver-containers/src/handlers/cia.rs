@@ -397,7 +397,7 @@ impl CiaContainerHandler {
         let (source_file, package) = Self::read_package(&request.source)?;
         let layout = package.cci_layout()?;
         let output_path = request.out_dir.join(output_name);
-        ensure_output_is_not_source(CIA.name, &request.source, &output_path)?;
+        request.ensure_output_is_not_source(&output_path)?;
         Ok(CciPlan {
             source_file,
             package,
@@ -584,7 +584,7 @@ impl ContainerHandlerOperations for CiaContainerHandler {
         _context: &OperationContext,
     ) -> Result<()> {
         let plan = Self::plan_extract(request)?;
-        check_output_available(&plan.output_path, request.overwrite)
+        request.check_output(&plan.output_path)
     }
 
     fn create(

@@ -547,6 +547,7 @@ impl NodHandlerCore {
 
         fs::create_dir_all(&request.out_dir)?;
         let output_path = request.out_dir.join(output_name);
+        request.ensure_output_is_not_source(&output_path)?;
 
         let integrity = if matches!(self.nod_format, NodFormat::Wia | NodFormat::Rvz) {
             rom_weaver_core::ensure_output_available(&output_path, request.overwrite)?;

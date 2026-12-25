@@ -1129,6 +1129,7 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
 
         fs::create_dir_all(&request.out_dir)?;
         let output_path = request.out_dir.join(&output_name);
+        request.ensure_output_is_not_source(&output_path)?;
 
         let execution = context.plan_threads(ThreadCapability::parallel(Some(tasks.len().max(1))));
         debug!(

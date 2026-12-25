@@ -196,6 +196,7 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         let output_name = self.extract_name(&request.source, media_kind)?;
         request.ensure_single_output_selected(&output_name)?;
         let output_path = request.out_dir.join(&output_name);
+        request.ensure_output_is_not_source(&output_path)?;
         let extract_progress = self.progress_bytes_callback(
             context,
             &execution,
@@ -289,7 +290,7 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         );
         outputs
             .iter()
-            .try_for_each(|output| check_output_available(output, request.overwrite))
+            .try_for_each(|output| request.check_output(output))
     }
 
     fn validate_create(

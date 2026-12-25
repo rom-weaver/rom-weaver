@@ -35,6 +35,7 @@ zstd.workspace = true
 # Used only to query physical RAM for memory-bounded parallelism on native hosts.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 libc.workspace = true
+same-file.workspace = true
 
 [dev-dependencies]
 assert_fs.workspace = true

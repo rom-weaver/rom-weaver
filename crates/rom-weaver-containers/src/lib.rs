@@ -81,8 +81,8 @@ use extract_support::{
     ContainerProgressContext, ExtractChunkWriter, ExtractHasher, ExtractedFileChecksum,
     IoBufferPool, SharedExtractBuffers, attach_extract_checksum_details, copy_chunks_with_progress,
     create_extract_checksum, decode_tasks_ordered, emit_container_indeterminate_progress,
-    emit_container_step_progress, ensure_extract_output_available, ensure_output_is_not_source,
-    hash_extracted_file, shared_pool_decode_threads, stream_extract_identity,
+    emit_container_step_progress, ensure_extract_output_available, hash_extracted_file,
+    shared_pool_decode_threads, stream_extract_identity,
 };
 #[cfg(test)]
 use formats::SEVEN_Z;

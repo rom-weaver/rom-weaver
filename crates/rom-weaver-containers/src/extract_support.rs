@@ -623,28 +623,6 @@ impl ExtractHasher {
     }
 }
 
-/// Refuse an output that would overwrite the file it is read from.
-pub(crate) fn ensure_output_is_not_source(
-    format_name: &str,
-    source: &Path,
-    output_path: &Path,
-) -> Result<()> {
-    let same_path = source == output_path
-        || matches!(
-            (std::fs::canonicalize(source), std::fs::canonicalize(output_path)),
-            (Ok(source), Ok(output)) if source == output
-        );
-    #[cfg(not(target_arch = "wasm32"))]
-    let same_path = same_path || same_file::is_same_file(source, output_path).unwrap_or(false);
-    if same_path {
-        return Err(RomWeaverError::Validation(format!(
-            "{format_name} input and output resolve to the same file: `{}`",
-            output_path.display()
-        )));
-    }
-    Ok(())
-}
-
 /// Hash an already-written extract output with a second read. For handlers whose writer is not
 /// sequential (the XDVDFS rebuild seeks), so bytes cannot be hashed as they are written. Returns
 /// `None` when no `--checksum` was requested or the output is filtered out by `--checksum-rom`.
