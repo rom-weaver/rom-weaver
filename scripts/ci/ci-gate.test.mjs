@@ -57,8 +57,12 @@ const assertedGroups = () =>
 // merges.
 const WAITED_FOR = new Set(["cli-release-attest", "emulator-runtime-attest", "wasm-attest"]);
 
+// Checked by a gate step that reads the run's jobs, not through `needs`. In `needs`, a leg that
+// never gets a macOS runner would hold the gate until GitHub cancels it.
+const POLLED = new Set(["webapp-webkit-e2e"]);
+
 test("the gate waits for every gating job and checks each one", () => {
-  const gating = Object.keys(ci.jobs).filter((name) => !NON_GATING.has(name));
+  const gating = Object.keys(ci.jobs).filter((name) => !NON_GATING.has(name) && !POLLED.has(name));
   assert.deepEqual([...gate.needs].sort(), [...gating, ...WAITED_FOR].sort());
   const checked = new Set(
     gate.steps.flatMap((step) =>
@@ -85,9 +89,6 @@ test("each asserted group shares its selection flags with the jobs' own conditio
   const browser = groups.find(({ jobs }) => jobs.includes("webapp-browser"));
   assert.equal(browser.selected, "${{ needs.changes.outputs.webapp_browser }}");
   assert.deepEqual(browser.jobs, ["webapp-browser"]);
-  const webkit = groups.find(({ jobs }) => jobs.includes("webapp-webkit-e2e"));
-  assert.equal(webkit.selected, "${{ needs.changes.outputs.webkit_e2e }}");
-  assert.deepEqual(webkit.jobs, ["webapp-webkit-e2e"]);
   const lint = groups.find(({ jobs }) => jobs.includes("rust-lint"));
   assert.equal(lint.selected, "${{ needs.changes.outputs.rust_lint }}");
   assert.deepEqual(lint.jobs, ["rust-lint"]);
@@ -147,4 +148,27 @@ test("each WebKit E2E leg runs its own shard", () => {
     ci.jobs["webapp-webkit-e2e"].steps.at(-1).run,
     /test:e2e:webapp:webkit -- --\$\{\{ matrix\.shard \}\}$/u,
   );
+});
+
+test("the gate checks every WebKit leg by name, and only an ordinary pull request may miss a runner", () => {
+  const job = ci.jobs["webapp-webkit-e2e"];
+  assert.ok(!gate.needs.includes("webapp-webkit-e2e"));
+  assert.ok(job.if.includes("needs.changes.outputs.webkit_e2e == 'true'"));
+  const legs = job.strategy.matrix.shard.map((shard) => job.name.replace("${{ matrix.shard }}", shard));
+  assert.ok(legs.length > 0);
+  const verify = gate.steps.find(({ name }) => name === "Verify WebKit E2E job");
+  assert.equal(
+    verify.run.trim(),
+    [
+      "node scripts/ci/assert-webkit-jobs.mjs",
+      "'${{ needs.changes.result }}'",
+      "'${{ needs.changes.outputs.webkit_e2e }}'",
+      "'${{ needs.changes.outputs.full_matrix }}'",
+      ...legs.map((leg) => `'${leg}'`),
+    ].join(" "),
+  );
+  assert.equal(gate.steps.at(-1), verify, "its wait never delays another group's error");
+  assert.deepEqual(gate.permissions, { contents: "read", actions: "read" });
+  // A leg may queue, then run for the job's whole timeout.
+  assert.ok(gate["timeout-minutes"] > job["timeout-minutes"]);
 });
