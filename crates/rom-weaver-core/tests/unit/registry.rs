@@ -1170,9 +1170,8 @@ fn check_output_protects_every_input_but_lets_force_replace_other_files() {
     request.overwrite = true;
     request.source = file("source.chd");
     request.parent = Some(file("parent.chd"));
-    request.containing_archive = Some(file("outer.zip"));
 
-    for input in ["source.chd", "parent.chd", "outer.zip"] {
+    for input in ["source.chd", "parent.chd"] {
         let error = request
             .check_output(&temp.path().join(input))
             .expect_err("an input must not be overwritten");

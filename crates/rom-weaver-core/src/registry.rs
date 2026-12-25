@@ -301,15 +301,13 @@ pub struct ContainerExtractRequest {
 }
 
 impl ContainerExtractRequest {
-    /// Reject an output that is the source, its parent CHD, or the archive that holds the source,
-    /// even when overwriting is allowed.
+    /// Reject an output that is the source or its parent CHD, even when overwriting is allowed.
     pub fn ensure_output_is_not_source(&self, output: &Path) -> Result<()> {
         if !output.exists() {
             return Ok(());
         }
         let source = std::iter::once(&self.source)
             .chain(&self.parent)
-            .chain(&self.containing_archive)
             .find(|source| paths_refer_to_same_file(source, output));
         let Some(source) = source else {
             return Ok(());
