@@ -57,7 +57,7 @@ jobs:
         with:
           name: wasm-prod
           path: packages/rom-weaver-webapp/src/wasm
-          run-id: "51747544761"
+          run-id: "51754309885"
           github-token: ${{ github.token }}
       - run: bash bench/make.sh
       - uses: actions/download-artifact@v8
