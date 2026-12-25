@@ -1600,6 +1600,11 @@ msgstr "Start-ROM prüfen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.save.warnings"
+msgstr "Prüfe den Spielstand im Spiel: {warnings}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr "Prüfe dein Ausgangs-ROM"
 
@@ -1752,6 +1757,11 @@ msgstr "Sicheres Weave wählen"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseSupported"
 msgstr "Wähle einen unterstützten Spielstand, um seine Felder zu prüfen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.chooseSystem"
+msgstr "System auswählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3430,8 +3440,18 @@ msgstr "vollständige Tabelle"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gba"
+msgstr "Game Boy Advance"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.rom"
 msgstr "Game-Boy-Advance-ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gb"
+msgstr "Game Boy und Game Boy Color"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3470,6 +3490,16 @@ msgstr "Spiel, System oder Prüfsumme"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gamecube"
+msgstr "GameCube"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.gci"
+msgstr "GameCube-Spielstände (.gci)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr "GameShark-SP-Spielstand (.sps)"
 
@@ -3482,6 +3512,16 @@ msgstr "GameShark-SP-Snapshot (.gsv)"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.gamesharkSp"
 msgstr "GameShark-SP-Container"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.genesis"
+msgstr "Genesis und Mega Drive"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.genesisRom"
+msgstr "Genesis-ROM (optional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3707,6 +3747,11 @@ msgstr "Importwarnungen"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.importReplaces"
 msgstr "Der Import ersetzt den gespeicherten Spielstand für {label}, zuletzt geändert am {date}. Exportiere ihn vorher, um ihn zu behalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importAddsToCard"
+msgstr "Der Import fügt diesen Spielstand zu {label} hinzu, zuletzt geändert am {date}, und ersetzt dort den Spielstand desselben Spiels. Exportiere die Karte vorher, um sie zu behalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4145,6 +4190,11 @@ msgstr "Manuelle Eingabe"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.sms"
+msgstr "Master System und Game Gear"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.quality"
 msgstr "Qualität"
 
@@ -4345,6 +4395,11 @@ msgstr "Einen PPF3-Patch rückgängig machen? Öffne"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.nes"
+msgstr "NES"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.nested"
 msgstr "Verschachtelte Archive werden dekomprimiert; ROMs und Patches werden automatisch gefunden."
 
@@ -4382,6 +4437,16 @@ msgstr "Nightly-Build"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.ninjaUnsupported"
 msgstr "NINJA1-Header werden erkannt, aber NINJA1-Patches können nicht angewendet werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.n64"
+msgstr "Nintendo 64"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.nds"
+msgstr "Nintendo DS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5335,6 +5400,31 @@ msgstr "Spieler"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.psx"
+msgstr "PlayStation"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ps2"
+msgstr "PlayStation 2"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.ps2"
+msgstr "PlayStation-2-Speicherkarte (.ps2)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.psu"
+msgstr "Einzelne PlayStation-2-Spielstände (.psu)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.mcs"
+msgstr "Einzelne PlayStation-Spielstände (.mcs)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.candidates"
 msgstr "Mögliche Treffer"
 
@@ -5487,6 +5577,11 @@ msgstr "Spielstände und ROMs vor automatischem Löschen schützen"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindPs2Card"
 msgstr "PS2-Memory-Card"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.psv"
+msgstr "PS3-Spielstände für PlayStation (.psv)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5990,6 +6085,11 @@ msgstr "RetroArch führt jedes Spiel der Playlist unter dem Namen auf, den Ident
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.retroarch"
+msgstr "RetroArch-Spielstand, je nach System"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.retroArch"
 msgstr "RetroArch-Softpatch-Namen werden unterstützt."
 
@@ -6175,6 +6275,16 @@ msgstr "Anleitung: RVZ zu ISO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.saturn32k"
+msgstr "Saturn-Backup-RAM, 32 KiB"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.saturn64k"
+msgstr "Saturn-Backup-RAM, 64-KiB-Dump"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.save"
 msgstr "Speichern"
 
@@ -6207,6 +6317,16 @@ msgstr "Spielstand-Dateien"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout"
 msgstr "Spielstandformat"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.save.preview"
+msgstr "Spielstand geladen und Spiel als Vorschau neu gestartet: Fortschritt darin wird nicht gespeichert. Importiere ihn unter Spielstände und Speicher, um ihn zu behalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.save.cardPreview"
+msgstr "Spielstand als Vorschau geladen: Deine GameCube-Karte enthält diesen Spielstand schon, oder die Speicherung von Spielständen ist aus. Fortschritt in diesem Spiel wird nicht gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6357,6 +6477,11 @@ msgstr "Neuigkeiten ansehen"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr "Unterstützte Formate ansehen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.saturn"
+msgstr "Sega Saturn"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6650,6 +6775,11 @@ msgstr "Strip patcht die headerlosen Bytes, wenn der Patch für eine ROM ohne Ko
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.snes"
+msgstr "Super Nintendo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.footer.donateShort"
 msgstr "Fördern"
 
@@ -6732,6 +6862,11 @@ msgstr "Wechsle zu Einfach, um wieder eine Schublade pro Datei zu sehen. Deine W
 #: src/presentation/localization/messages.ts
 msgid "ui.related.hintTool"
 msgstr "Wechselt den Tab"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system"
+msgstr "System"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6927,11 +7062,6 @@ msgstr "Der kombinierte Patch ist in diesem Browser nicht verfügbar."
 #: src/presentation/localization/messages.ts
 msgid "ui.about.trimBody3"
 msgstr "Der Download ist standardmäßig ZIP für DS- und GBA-ROMs und Z3DS für 3DS-ROMs. GameCube- und Wii-Discs lassen sich nicht kürzen; wandle sie stattdessen mit Komprimieren in RVZ um."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.rawDataMissing"
-msgstr "Der bearbeitete Spielstand enthält die erwarteten rohen Spieldaten nicht mehr."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

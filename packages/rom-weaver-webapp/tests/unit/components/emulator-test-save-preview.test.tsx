@@ -18,6 +18,9 @@ vi.mock("../../../src/public/react/emulator-audio-context.ts", () => ({
 }));
 
 const loadRomMock = vi.hoisted(() => vi.fn());
+vi.mock("../../../src/platform/browser/browser-save-convert-api.ts", () => ({
+  convertSaves: async ({ files }: { files: File[] }) => ({ files, warnings: [] }),
+}));
 const pending = vi.hoisted(() => ({ clear: vi.fn(), read: vi.fn() }));
 
 vi.mock("../../../src/public/react/components/emulator-load-rom.ts", () => ({

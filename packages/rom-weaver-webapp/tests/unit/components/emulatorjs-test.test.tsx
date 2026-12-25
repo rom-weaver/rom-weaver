@@ -35,6 +35,9 @@ const pendingSaveMocks = vi.hoisted(() => ({
   stagePendingTestSave: vi.fn(),
 }));
 
+const convertSavesMock = vi.hoisted(() => vi.fn());
+vi.mock("../../../src/platform/browser/browser-save-convert-api.ts", () => ({ convertSaves: convertSavesMock }));
+
 vi.mock("../../../src/public/react/components/emulator-load-rom.ts", () => ({
   loadEmulatorRom: loadRomMock,
   releaseLoadedEmulatorRom: (loaded?: { release?: () => Promise<void> }) => void loaded?.release?.(),
@@ -118,6 +121,8 @@ beforeEach(() => {
   pendingSaveMocks.readPendingTestSave.mockResolvedValue(undefined);
   pendingSaveMocks.clearPendingTestSave.mockResolvedValue(undefined);
   pendingSaveMocks.loadDroppedSram.mockResolvedValue("stored");
+  // Most of these saves are already in the core's own layout, which the converter returns as they are.
+  convertSavesMock.mockReset().mockImplementation(async ({ files }: { files: File[] }) => ({ files, warnings: [] }));
   loadRomMock.mockReset();
   loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
     blob,
@@ -280,6 +285,7 @@ describe("EmulatorTestView", () => {
 
     it("refuses to hold a card of the wrong size", async () => {
       enableAlphaTools();
+      convertSavesMock.mockRejectedValue(new Error("this target needs a PlayStation 2 save"));
       drop(new File([new Uint8Array(8)], "card.ps2"));
 
       expect(await screen.findByText(/Could not load card\.ps2/)).toBeTruthy();
@@ -528,6 +534,196 @@ describe("EmulatorTestView", () => {
     );
     expect(loadRomMock).toHaveBeenCalledWith(expect.any(File), "game.nes", expect.anything());
     expect(getEmulatorSessionState().entries[0]?.savePreviewRevision).toBe(1);
+  });
+
+  describe("saves that need a conversion", () => {
+    const loadsAs = (platform?: string) => {
+      stubObjectUrls();
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+      loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
+        blob,
+        checksum: "b".repeat(40),
+        fileName,
+        ...(platform ? { platform } : {}),
+      }));
+    };
+    const drop = (...files: File[]) => render(withSettings(<EmulatorTestView pageDrop={{ files, id: 1 }} />));
+    const save = (name: string) => new File([new Uint8Array([4])], name);
+    const converted = new Uint8Array([8, 9]);
+
+    it("stores what the core reads and shows what the conversion could not check", async () => {
+      loadsAs();
+      convertSavesMock.mockResolvedValue({ files: [new File([converted], "a.sav")], warnings: ["check the clock"] });
+      drop(new File(["rom"], "game.nds"), save("game.dsv"));
+
+      await waitFor(() =>
+        expect(pendingSaveMocks.loadDroppedSram).toHaveBeenCalledWith("b".repeat(40), converted, "game.nds"),
+      );
+      expect(convertSavesMock.mock.calls[0]?.[0]).toMatchObject({ format: "retroarch", system: "nds" });
+      expect(await screen.findByText(/check the clock/)).toBeTruthy();
+    });
+
+    it("starts the game without a save that does not convert, and says why", async () => {
+      loadsAs();
+      convertSavesMock.mockRejectedValue(new Error("this save layout belongs to another system"));
+      drop(new File(["rom"], "game.nes"), save("game.sps"));
+
+      await screen.findByTitle("EmulatorJS test for game.nes");
+      expect(await screen.findByText(/Could not load game\.sps/)).toBeTruthy();
+      expect(screen.getByText(/belongs to another system/)).toBeTruthy();
+      expect(pendingSaveMocks.loadDroppedSram).not.toHaveBeenCalled();
+    });
+
+    it("keeps holding a save that does not convert for the loaded game", async () => {
+      loadsAs();
+      pendingSaveMocks.readPendingTestSave.mockResolvedValue({
+        bytes: new Uint8Array([4]),
+        fileName: "held.sps",
+        slot: "dropped",
+        updatedAt: 1,
+      });
+      convertSavesMock.mockRejectedValue(new Error("this save layout belongs to another system"));
+      drop(new File(["rom"], "game.nes"));
+
+      await screen.findByTitle("EmulatorJS test for game.nes");
+      expect(await screen.findByText(/Could not load held\.sps/)).toBeTruthy();
+      expect(pendingSaveMocks.clearPendingTestSave).not.toHaveBeenCalled();
+      expect(screen.getByText("held.sps")).toBeTruthy();
+    });
+
+    it("loads the separate files of a Nintendo 64 save together", async () => {
+      loadsAs();
+      const parts = [save("zelda.sra"), save("zelda.mpk")];
+      drop(new File(["rom"], "zelda.z64"), ...parts);
+
+      await waitFor(() => expect(pendingSaveMocks.loadDroppedSram).toHaveBeenCalledOnce());
+      const files: File[] = convertSavesMock.mock.calls[0]?.[0].files ?? [];
+      expect(files.map((file) => file.name)).toEqual(["zelda.sra", "zelda.mpk"]);
+      expect(screen.queryByText(/Only one save loads at a time/)).toBeNull();
+    });
+
+    it("hands a GameCube save to the card of the player", async () => {
+      loadsAs("Nintendo GameCube");
+      convertSavesMock.mockResolvedValue({ files: [new File([new Uint8Array(0x40)], "a.gci")], warnings: [] });
+      drop(new File(["disc"], "game.iso"), save("game.gcs"));
+
+      await screen.findByTitle("EmulatorJS test for game.iso");
+      const host = Reflect.get(globalThis, "__romWeaverEmulatorCardFiles") as {
+        get: (id: string) => { files: unknown[] } | null;
+      };
+      expect(host.get("b".repeat(40))?.files).toHaveLength(1);
+      expect(pendingSaveMocks.loadDroppedSram).not.toHaveBeenCalled();
+      // Only the player can tell that the card already has the save.
+      const frame = (await screen.findByTitle("EmulatorJS test for game.iso")) as HTMLIFrameElement;
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            data: { gameId: "b".repeat(40), kind: "sram-loaded", preview: true, source: "rom-weaver-emulator" },
+            source: frame.contentWindow,
+          }),
+        );
+      });
+      expect(await screen.findByText(/your GameCube card already has this save/)).toBeTruthy();
+    });
+
+    it("holds a GameCube save until the player has put it on the card", async () => {
+      loadsAs("Nintendo GameCube");
+      const held = { bytes: new Uint8Array([4]), fileName: "game.gcs", slot: "dropped", updatedAt: 1 };
+      pendingSaveMocks.readPendingTestSave.mockResolvedValue(held);
+      convertSavesMock.mockResolvedValue({ files: [new File([new Uint8Array(0x40)], "a.gci")], warnings: [] });
+      drop(new File(["disc"], "game.iso"));
+
+      await screen.findByTitle("EmulatorJS test for game.iso");
+      expect(pendingSaveMocks.clearPendingTestSave).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+      expect(await screen.findByText("game.gcs")).toBeTruthy();
+
+      cleanup();
+      drop(new File(["disc"], "game.iso"));
+      const frame = (await screen.findByTitle("EmulatorJS test for game.iso")) as HTMLIFrameElement;
+      const report = { gameId: "b".repeat(40), kind: "sram-loaded", preview: false, source: "rom-weaver-emulator" };
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { data: report, source: frame.contentWindow }));
+      });
+      await waitFor(() => expect(pendingSaveMocks.clearPendingTestSave).toHaveBeenCalledWith("dropped"));
+    });
+
+    it("holds a save for the next ROM when the game stops during its conversion", async () => {
+      loadsAs();
+      addEntry(entry());
+      let finish: (value: unknown) => void = () => undefined;
+      convertSavesMock.mockImplementation(async () => new Promise((resolve) => (finish = resolve)));
+      drop(save("game.srm"));
+      await waitFor(() => expect(convertSavesMock).toHaveBeenCalledOnce());
+      fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+      await act(async () => finish({ files: [save("game.srm")], warnings: [] }));
+
+      await waitFor(() => expect(pendingSaveMocks.stagePendingTestSave).toHaveBeenCalledOnce());
+      expect(pendingSaveMocks.loadDroppedSram).not.toHaveBeenCalled();
+    });
+
+    it("plays the newer of two saves when the older one converts last", async () => {
+      loadsAs();
+      addEntry(entry());
+      const finish: ((value: unknown) => void)[] = [];
+      convertSavesMock.mockImplementation(async () => new Promise((resolve) => finish.push(resolve)));
+      const view = drop(save("old.srm"));
+      await waitFor(() => expect(finish).toHaveLength(1));
+      view.rerender(withSettings(<EmulatorTestView pageDrop={{ files: [save("new.srm")], id: 2 }} />));
+      await waitFor(() => expect(finish).toHaveLength(2));
+      await act(async () => finish[1]?.({ files: [new File([converted], "new.srm")], warnings: [] }));
+      await act(async () => finish[0]?.({ files: [save("old.srm")], warnings: [] }));
+
+      expect(pendingSaveMocks.loadDroppedSram.mock.calls.map((call) => call[1])).toEqual([converted]);
+    });
+
+    it("still loads the ROM when saves for another system cannot be joined", async () => {
+      loadsAs();
+      convertSavesMock.mockRejectedValue(new Error("two files hold the same Nintendo 64 device"));
+      drop(new File(["rom"], "game.nes"), save("a.eep"), save("b.eep"));
+
+      await screen.findByTitle("EmulatorJS test for game.nes");
+      expect(await screen.findByText(/Could not load a\.eep/)).toBeTruthy();
+    });
+
+    it("drops an old error and old warnings once another save loads", async () => {
+      loadsAs();
+      addEntry(entry());
+      convertSavesMock.mockRejectedValueOnce(new Error("the save file is cut short"));
+      const view = drop(save("bad.srm"));
+      expect(await screen.findByText(/Could not load bad\.srm/)).toBeTruthy();
+
+      convertSavesMock.mockResolvedValueOnce({ files: [save("good.srm")], warnings: ["check the clock"] });
+      view.rerender(withSettings(<EmulatorTestView pageDrop={{ files: [save("good.srm")], id: 2 }} />));
+      expect(await screen.findByText(/check the clock/)).toBeTruthy();
+      expect(screen.queryByText(/Could not load bad\.srm/)).toBeNull();
+      // The Save editor restarts the game with an edit of its own.
+      act(() => restartCurrentGameWithSave("game"));
+      await waitFor(() => expect(screen.queryByText(/check the clock/)).toBeNull());
+    });
+
+    it("shows what joining Nintendo 64 files could not check once their ROM loads", async () => {
+      loadsAs();
+      const held = { bytes: new Uint8Array(296_960), fileName: "a.srm", slot: "dropped", updatedAt: 1 };
+      pendingSaveMocks.stagePendingTestSave.mockResolvedValue(held);
+      convertSavesMock.mockResolvedValueOnce({
+        files: [new File([new Uint8Array(296_960)], "a.srm")],
+        warnings: ["the byte order could not be told"],
+      });
+      const view = drop(save("a.eep"), save("a.sra"));
+      await waitFor(() => expect(pendingSaveMocks.stagePendingTestSave).toHaveBeenCalledOnce());
+      pendingSaveMocks.readPendingTestSave.mockResolvedValue(held);
+      const rom = { files: [new File(["rom"], "a.z64")], id: 2 };
+      view.rerender(withSettings(<EmulatorTestView pageDrop={rom} />));
+      expect(await screen.findByText(/byte order could not be told/)).toBeTruthy();
+    });
+
+    it("says that a PSP game's save cannot be loaded, and never gives it a held save", async () => {
+      loadsAs("Sony Playstation Portable");
+      drop(new File(["disc"], "game.iso"), save("game.sav"));
+      expect(await screen.findByText(/keeps each save as a folder of files/)).toBeTruthy();
+      expect(convertSavesMock).not.toHaveBeenCalled();
+    });
   });
 
   it("discards a staged save from its tray", async () => {

@@ -6,6 +6,7 @@ import {
   listEmulatorSaves,
   replaceEmulatorSaveSram,
   setEmulatorSavePreview,
+  stageEmulatorCardFiles,
   stagePendingTestSave,
   type EmulatorSaveRecord,
 } from "../../storage/browser/emulator-saves.ts";
@@ -37,6 +38,7 @@ import { WorkflowOutputStep } from "../../public/react/components/ds/workflow-ou
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { createEmulatorGameIdentity } from "../../public/react/components/emulator-document.ts";
 import { getEmulatorJsCore } from "../../public/react/components/emulatorjs.ts";
 import { restartCurrentGameWithSave, useEmulatorSession } from "../../public/react/emulator-session-store.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
@@ -60,6 +62,14 @@ import { useRequestedProfile, useResetSnapshot, undoResetAction } from "./save-e
 import { SaveNumberField } from "./save-number-field.tsx";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { useSaveDownload, type SaveCompression } from "../use-save-download.ts";
+import {
+  editedSaveLayouts,
+  isMissingChoice,
+  layoutExtension,
+  NO_SAVE_CHOICES,
+  toConvertArgs,
+} from "../save-convert-options.ts";
+import { SaveLayoutOptions } from "./save-layout-options.tsx";
 
 type SaveEditorProps = {
   onSessionChange: (active: boolean) => void;
@@ -150,6 +160,8 @@ const candidateFromRecognition = (recognition?: SaveRecognition): SaveCandidate 
 };
 
 const formatAssignment = (field: SaveField, value: string) => `${field.id}=${value}`;
+/** Prefixes a format choice that converts the edited save, so it never reads as a plain extension. */
+const LAYOUT_CHOICE = "layout:";
 const saveExtensionOf = (name: string) => /\.([^.]+)$/.exec(name)?.[1] ?? "sav";
 // A wrapped save (.sps/.xps/.gsv) stays wrapped on output, so the edited file
 // keeps the source extension instead of forcing .sav.
@@ -402,6 +414,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const converting = !source && sourceMode === "convert";
   const [outputBase, setOutputBase] = useState<string | null>(null);
   const [outputExtension, setOutputExtension] = useState<string | null>(null);
+  const [pickedLayoutId, setPickedLayoutId] = useState<string | null>(null);
+  const [layoutChoices, setLayoutChoices] = useState(NO_SAVE_CHOICES);
+  const [writtenExtension, setWrittenExtension] = useState<string>();
   const [compression, setCompression] = useState<SaveCompression>("none");
   const [browseOpened, setBrowseOpened] = useState(false);
   const [browseFilter, setBrowseFilter] = useState<BrowseFilter>(EMPTY_BROWSE_FILTER);
@@ -423,11 +438,23 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const selectSourceRef = useRef<(file: File, romSha1?: string) => void>(() => undefined);
 
   const defaultBase = source ? defaultSaveBase(source.name) : "";
-  const sourceExtension = source ? saveExtensionOf(source.name) : "sav";
-  const extension = outputExtension ?? sourceExtension;
+  const sourceExtension = writtenExtension ?? (source ? saveExtensionOf(source.name) : "sav");
+  const layouts = document
+    ? editedSaveLayouts(document.platform, containerKind).filter((layout) => layout.extension !== sourceExtension)
+    : [];
+  const layout = layouts.find((option) => option.id === pickedLayoutId);
+  /** The edited save's own extension. A chosen layout converts that file. */
+  const writeExtension = outputExtension ?? sourceExtension;
+  const extension = layout ? layoutExtension(layout, source?.name ?? "", null) : writeExtension;
   const outputName = stripSaveExtension(sanitizeTypedOutputName(outputBase ?? defaultBase), extension) || defaultBase;
-  const saveName = `${outputName}.${extension}`;
-  const { disposeZip, download, isReady, publish } = useSaveDownload({ compression, outputName, saveName });
+  const saveName = `${outputName}.${writeExtension}`;
+  const missingLayoutFile = layout !== undefined && isMissingChoice(layout, layoutChoices);
+  const { disposeZip, download, isReady, keptName, publish, warnings } = useSaveDownload({
+    compression,
+    conversion: layout && { ...toConvertArgs(layout, layoutChoices), extension },
+    outputName,
+    saveName,
+  });
 
   const startRequest = () => {
     requestAbortRef.current?.abort();
@@ -453,6 +480,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setSource(null);
     setOutputBase(null);
     setOutputExtension(null);
+    setPickedLayoutId(null);
+    setLayoutChoices(NO_SAVE_CHOICES);
+    setWrittenExtension(undefined);
     setOpenedFromBrowse(false);
     setDocument(null);
     setRecognition(undefined);
@@ -585,6 +615,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       setPotentialFormat(result.potentialFormat);
       setContainerName(result.containerName);
       setContainerKind(result.containerKind);
+      setWrittenExtension(result.outputExtension);
       const game = requestedGame ?? candidateFromRecognition(result.recognition)?.identity.id;
       if (game) await inspectSelected(file, game, romSha1, activeRequest);
     } catch (cause) {
@@ -741,22 +772,23 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       const currentOutput = output ?? (assignments.length ? await writeEditedSave(false) : undefined);
       if (assignments.length && !currentOutput) return;
       const saveBlob = currentOutput ? await readRuntimeOutputBlob(currentOutput) : source;
-      const { inspectSave } = await loadSaveApi();
-      const { rawSave } = await inspectSave({
-        fileName: source.name,
-        game: document.identity.id,
-        rawSave: true,
-        romSha1: sourceRomSha1,
-        source: saveBlob,
-      });
-      if (!rawSave) throw new Error(localizer.message("ui.saves.editor.rawDataMissing"));
-      if (canTest && testGame?.checksum) {
+      const save = new File([saveBlob], source.name);
+      if (canTest && testCore && testGame?.checksum) {
+        const { saveId } = createEmulatorGameIdentity({
+          checksum: testGame.checksum,
+          core: testCore,
+          fileName: testGame.fileName,
+        });
+        const { convertPlayerSave } = await import("../../public/react/emulator-player-save.ts");
+        const { bytes, cardFiles } = await convertPlayerSave([save], { core: testCore, rom: testGame.blob });
         await clearPendingTestSave("handoff");
-        setEmulatorSavePreview(testGame.checksum, rawSave);
+        if (bytes) setEmulatorSavePreview(saveId, bytes);
+        if (cardFiles) stageEmulatorCardFiles(saveId, cardFiles, true);
         restartCurrentGameWithSave(testGame.id);
       } else {
         await stagePendingTestSave({
-          data: rawSave,
+          // Test converts it once its ROM is loaded.
+          data: save,
           fileName: source.name,
           gameId: document.identity.id,
           platform: document.platform,
@@ -988,7 +1020,13 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       },
       write: {
         description: "Write and download an edited save.",
-        enabled: !!document && (pendingChanges.length > 0 || generated) && !busy && !hasErrors && !output,
+        enabled:
+          !!document &&
+          (pendingChanges.length > 0 || generated) &&
+          !busy &&
+          !hasErrors &&
+          !missingLayoutFile &&
+          !output,
         execute: () => void writeEditedSave(),
       },
       download: {
@@ -1488,7 +1526,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 onTest={() => void testSave()}
                 onWrite={() => void prepareEditedSave()}
                 testDisabled={!document || busy || hasErrors}
-                writeDisabled={hasNothingToWrite || busy || hasErrors}
+                writeDisabled={hasNothingToWrite || busy || hasErrors || missingLayoutFile}
               />
             }
             compress={{
@@ -1510,10 +1548,29 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
             disabled={busy}
             fileName={outputBase ?? defaultBase}
             fileNameId="save-editor-output-name"
-            format={extension}
-            formatOptions={extensionChoices.map((value) => ({ label: `.${value}`, value }))}
-            notice={<SaveChangeSummary generated={generated} pendingChanges={pendingChanges} preview={preview} />}
-            meta={<span className="mono">{compression === "none" ? saveName : `${outputName}.${compression}`}</span>}
+            format={layout ? `${LAYOUT_CHOICE}${layout.id}` : writeExtension}
+            formatOptions={[
+              ...extensionChoices.map((value) => ({ label: `.${value}`, value })),
+              ...layouts.map(({ id, labelId }) => ({
+                label: localizer.message(labelId),
+                value: `${LAYOUT_CHOICE}${id}`,
+              })),
+            ]}
+            notice={
+              <>
+                <SaveChangeSummary generated={generated} pendingChanges={pendingChanges} preview={preview} />
+                {warnings.map((warning) => (
+                  <Notice key={warning} level="warn">
+                    {warning}
+                  </Notice>
+                ))}
+              </>
+            }
+            meta={
+              <span className="mono">
+                {keptName ?? `${outputName}.${compression === "none" ? extension : compression}`}
+              </span>
+            }
             num="3"
             onFileNameChange={(value) => {
               setOutputBase(value);
@@ -1521,13 +1578,31 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
               setPreview(null);
             }}
             onFormatChange={(value) => {
-              setOutputExtension(value);
+              const isLayout = value.startsWith(LAYOUT_CHOICE);
+              setPickedLayoutId(isLayout ? value.slice(LAYOUT_CHOICE.length) : null);
+              setOutputExtension(isLayout ? null : value);
+              // A template belongs to one layout.
+              setLayoutChoices(NO_SAVE_CHOICES);
               clearOutput();
               setPreview(null);
             }}
             outputExtensions={[extension]}
             secondary={
               <>
+                {layout ? (
+                  <div className="weave-job-fields">
+                    <SaveLayoutOptions
+                      choices={layoutChoices}
+                      disabled={busy}
+                      idPrefix="save-editor"
+                      layout={layout}
+                      onChange={(update) => {
+                        setLayoutChoices((current) => ({ ...current, ...update }));
+                        clearOutput();
+                      }}
+                    />
+                  </div>
+                ) : null}
                 <SaveEditActions
                   busy={busy}
                   canTest={canTest}

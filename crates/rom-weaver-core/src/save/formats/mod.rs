@@ -1,6 +1,6 @@
 mod game_boy;
 mod gamecube;
-pub(super) use gamecube::{BLOCK_SIZE, HEADER_SIZE, directory_entry_fits, file_size};
+pub(super) use gamecube::{BLOCK_SIZE, HEADER_SIZE, directory_entry_fits, file_size, is_gci};
 mod gba;
 mod nes;
 mod nintendo_64;
@@ -10,6 +10,7 @@ mod pc_engine;
 mod playstation;
 mod playstation2;
 mod saturn;
+pub(super) use saturn::{is_backup_ram, is_interleaved_backup_ram};
 mod sega;
 mod snes;
 

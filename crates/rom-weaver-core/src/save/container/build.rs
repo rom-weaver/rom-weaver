@@ -5,9 +5,10 @@ use tracing::trace;
 
 use super::{
     DESMUME_COOKIE, DESMUME_NOTICE, DEXDRIVE_HEADER_SIZE, DEXDRIVE_MAGIC, MEMORY_CARD_FRAME_SIZE,
-    PS1_SIGNATURE_SIZE, Ps1Signature, SHARK_PORT_INFO_SIZE, SHARK_PORT_MAGIC, VGS_HEADER_SIZE,
-    VGS_MAGIC, VMP_HEADER_SIZE, VMP_MAGIC, VMP_SEED_OFFSET, VMP_SIGNATURE_OFFSET, ps1_signature,
-    shark_port_checksum,
+    PS1_SIGNATURE_SIZE, PSV_HEADER_SIZE, PSV_MAGIC, PSV_PRODUCT_OFFSET, PSV_SAVE_SIZE_OFFSET,
+    PSV_SAVE_TYPE_OFFSET, PSV_SAVE_TYPE_PS1, PSV_SEED_OFFSET, PSV_SIGNATURE_OFFSET, Ps1Signature,
+    SHARK_PORT_INFO_SIZE, SHARK_PORT_MAGIC, VGS_HEADER_SIZE, VGS_MAGIC, VMP_HEADER_SIZE, VMP_MAGIC,
+    VMP_SEED_OFFSET, VMP_SIGNATURE_OFFSET, ps1_signature, shark_port_checksum,
 };
 use crate::{Result, RomWeaverError, ValidationCodeError};
 
@@ -135,18 +136,50 @@ pub(in crate::save) fn build_vgs_card(card: &[u8]) -> Vec<u8> {
     [&header[..], card].concat()
 }
 
+/// A signed PS3 `.psv` of one PlayStation save, with the header `MakePsvSave` of MemcardRex writes.
+/// `data` is the save's whole blocks and `product` its card directory name.
+pub(in crate::save) fn build_ps3_psv(product: &[u8], data: &[u8]) -> Vec<u8> {
+    const DATA_OFFSET_FIELD: usize = 0x44;
+    const DISPLAY_SIZE_FIELD: usize = 0x5c;
+    let mut out = vec![0u8; PSV_HEADER_SIZE];
+    out[..PSV_MAGIC.len()].copy_from_slice(PSV_MAGIC);
+    out[0x38] = 0x14;
+    out[PSV_SAVE_TYPE_OFFSET] = PSV_SAVE_TYPE_PS1 as u8;
+    out[DATA_OFFSET_FIELD] = PSV_HEADER_SIZE as u8;
+    out[0x49] = 2;
+    out[0x60..0x62].copy_from_slice(&[3, 0x90]);
+    for field in [PSV_SAVE_SIZE_OFFSET, DISPLAY_SIZE_FIELD] {
+        out[field..field + 4].copy_from_slice(&(data.len() as u32).to_le_bytes());
+    }
+    out[PSV_PRODUCT_OFFSET..][..product.len()].copy_from_slice(product);
+    out.extend_from_slice(data);
+    sign(
+        out,
+        Ps1Signature {
+            seed: PSV_SEED_OFFSET,
+            hash: PSV_SIGNATURE_OFFSET,
+        },
+    )
+}
+
 /// A signed PSP `.vmp`. Like MemcardRex (`MakeVmpCard`), the signature seed is the SHA-1 of the
 /// unsigned file.
 pub(in crate::save) fn build_psp_vmp(card: &[u8]) -> Vec<u8> {
     let mut header = [0u8; VMP_HEADER_SIZE];
     header[..VMP_MAGIC.len()].copy_from_slice(VMP_MAGIC);
     header[4] = VMP_HEADER_SIZE as u8;
-    let mut out = [&header[..], card].concat();
+    sign(
+        [&header[..], card].concat(),
+        Ps1Signature {
+            seed: VMP_SEED_OFFSET,
+            hash: VMP_SIGNATURE_OFFSET,
+        },
+    )
+}
+
+/// Fills in a new signature. The seed is free to choose, and this takes the unsigned file's SHA-1.
+fn sign(mut out: Vec<u8>, signature: Ps1Signature) -> Vec<u8> {
     let seed: [u8; PS1_SIGNATURE_SIZE] = Sha1::digest(&out).into();
-    let signature = Ps1Signature {
-        seed: VMP_SEED_OFFSET,
-        hash: VMP_SIGNATURE_OFFSET,
-    };
     out[signature.seed..][..PS1_SIGNATURE_SIZE].copy_from_slice(&seed);
     let hash = ps1_signature(&out, signature);
     out[signature.hash..][..PS1_SIGNATURE_SIZE].copy_from_slice(&hash);

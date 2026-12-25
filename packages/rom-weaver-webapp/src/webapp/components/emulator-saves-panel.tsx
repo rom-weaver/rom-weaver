@@ -5,7 +5,13 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
-import { isPs2CardName, areAlphaToolsEnabled } from "../../public/react/components/emulatorjs.ts";
+import {
+  areAlphaToolsEnabled,
+  getSaveFileCore,
+  isPs2CardName,
+  PS2_CORE,
+} from "../../public/react/components/emulatorjs.ts";
+import { convertPlayerSave, MEMORY_CARD_SAVE_ERROR, readRawSave } from "../../public/react/emulator-player-save.ts";
 import {
   createEmulatorSaveExport,
   deleteEmulatorSave,
@@ -26,6 +32,22 @@ import {
 
 const formatSaveSize = (value: Uint8Array | undefined, localizer: Localizer) =>
   value ? formatByteSize(value.byteLength) : localizer.message("ui.saves.emulator.none");
+
+/**
+ * A save whose name says its system is converted to what that core reads. Any other is taken out of its wrapper. A
+ * PS2 or GameCube save belongs to no one ROM: it goes onto a memory card.
+ */
+const readImportedSave = async (file: File): Promise<Uint8Array> => {
+  const core = getSaveFileCore(file.name);
+  if (!core) return readRawSave(file);
+  const { bytes } = core === PS2_CORE ? {} : await convertPlayerSave([file], { core });
+  if (!bytes) throw new Error(MEMORY_CARD_SAVE_ERROR);
+  return bytes;
+};
+
+/** A whole card replaces the stored one. An export of one save is added to a copy of it. */
+const readImportedCard = async (file: File): Promise<File | Uint8Array | undefined> =>
+  isPs2CardName(file.name) ? file : (await convertPlayerSave([file], { core: PS2_CORE })).bytes;
 
 type ReadyEmulatorSaveExport = {
   blob: Blob;
@@ -177,7 +199,7 @@ const EmulatorSavesPanel = ({
     if (importingRef.current) return;
     let kind: ImportKind = "sram";
     if (/\.(json|zip)$/i.test(file.name) || file.type === "application/zip") kind = "combined";
-    else if (areAlphaToolsEnabled() && isPs2CardName(file.name)) kind = "ps2Card";
+    else if (getSaveFileCore(file.name) === PS2_CORE) kind = "ps2Card";
     else if (/\.(state|ss\d*|savestate)$/i.test(file.name)) kind = "state";
     setImportSha1("");
     setPendingImports([{ file, kind }]);
@@ -197,9 +219,11 @@ const EmulatorSavesPanel = ({
       if (pendingImport.kind === "combined") {
         await importSaveBackup(pendingImport.file);
       } else if (pendingImport.kind === "ps2Card") {
-        await importPs2MemoryCard(pendingImport.file);
+        await importPs2MemoryCard(await readImportedCard(pendingImport.file));
       } else {
-        await importEmulatorSavePart({ data: pendingImport.file, part: pendingImport.kind, sha1: importSha1 });
+        const { file, kind } = pendingImport;
+        const data = kind === "sram" ? await readImportedSave(file) : file;
+        await importEmulatorSavePart({ data, part: kind, sha1: importSha1 });
       }
       finishPendingImport(pendingImport);
       await refresh();
@@ -210,6 +234,8 @@ const EmulatorSavesPanel = ({
       setImporting(false);
     }
   };
+
+  const addsToCard = pendingImport?.kind === "ps2Card" && !isPs2CardName(pendingImport.file.name);
 
   return (
     <section aria-labelledby="emulator-saves-title" className="emulator-saves-panel">
@@ -308,10 +334,13 @@ const EmulatorSavesPanel = ({
           ) : null}
           {replacedSave ? (
             <p className="emulator-saves-error">
-              {localizer.message("ui.saves.emulator.importReplaces", {
-                date: new Date(replacedSave.updatedAt).toLocaleString(localizer.locale),
-                label: replacedSave.label,
-              })}
+              {localizer.message(
+                addsToCard ? "ui.saves.emulator.importAddsToCard" : "ui.saves.emulator.importReplaces",
+                {
+                  date: new Date(replacedSave.updatedAt).toLocaleString(localizer.locale),
+                  label: replacedSave.label,
+                },
+              )}
             </p>
           ) : null}
           <div className="emulator-save-import-actions">

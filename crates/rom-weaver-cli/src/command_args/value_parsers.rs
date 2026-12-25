@@ -122,6 +122,20 @@ pub(super) fn save_layout_parser() -> impl clap::builder::TypedValueParser<Value
     })
 }
 
+/// Accepts the ids of [`SaveSystem`] and lists them, each with its name, in help and completions.
+pub(super) fn save_system_parser() -> impl clap::builder::TypedValueParser<Value = SaveSystem> {
+    use clap::builder::{PossibleValue, PossibleValuesParser, TypedValueParser as _};
+    PossibleValuesParser::new(
+        SaveSystem::ALL.map(|system| PossibleValue::new(system.id()).help(system.display_name())),
+    )
+    .try_map(|id| {
+        SaveSystem::ALL
+            .into_iter()
+            .find(|system| system.id() == id)
+            .ok_or("unknown save system")
+    })
+}
+
 /// A save size in bytes, or with a `K` (1024) or `M` (1024 × 1024) suffix.
 pub(super) fn parse_save_size(raw: &str) -> std::result::Result<u32, String> {
     let text = raw.trim();

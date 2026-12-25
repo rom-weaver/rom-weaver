@@ -302,10 +302,22 @@ pub struct SaveConvertCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            long,
+            value_name = "SYSTEM",
+            value_parser = save_system_parser(),
+            required_if_eq("format", "retroarch"),
+            help = "System whose RetroArch core reads the save; the retroarch format needs it"
+        )
+    )]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub system: Option<SaveSystem>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
             short,
             long,
             value_name = "PATH",
-            help = "Where to write the converted save; a folder for n64-files [default: beside the input]"
+            help = "Where to write the converted save; a folder for n64-files, or when a memory card holds several saves [default: beside the input]"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -369,7 +381,7 @@ pub struct SaveConvertCommand {
         arg(
             long,
             value_name = "FILE",
-            help = "Existing file in the target layout; its header, or its other Nintendo 64 devices, are kept"
+            help = "Existing file in the target layout; its header, its other Nintendo 64 devices, or its other PlayStation 2 saves are kept"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -380,7 +392,7 @@ pub struct SaveConvertCommand {
             long,
             value_name = "ROM",
             conflicts_with = "template",
-            help = "Game Boy Advance ROM the save belongs to; a new .sps needs it"
+            help = "ROM the save belongs to; a new .sps needs the Game Boy Advance ROM, and a Genesis ROM settles the byte layout"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]

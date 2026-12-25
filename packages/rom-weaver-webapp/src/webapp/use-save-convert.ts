@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BrowserSaveConvertInput } from "../platform/browser/browser-save-convert-api.ts";
 import { triggerBrowserDownload } from "../platform/browser/browser-download.ts";
-import { toApplyWorkflowSettings, useRomWeaverSettings } from "../public/react/settings-context.tsx";
+import { useRomWeaverSettings } from "../public/react/settings-context.tsx";
 import { readRuntimeOutputBlob } from "../storage/vfs/runtime-output.ts";
+import { packSaveFiles } from "./pack-save-files.ts";
+import { convertedExtension } from "./save-convert-options.ts";
 
 type SaveConvertResult = { file: File; warnings: string[] };
 type SaveConvertRun = Omit<BrowserSaveConvertInput, "signal"> & {
-  /** The download's name. Several converted files go into a ZIP of this name. */
-  fileName: string;
+  /** The download's extension. Several converted files go into a ZIP instead. */
+  extension: string;
 };
 
 /** Converts saves and keeps the finished download until the next run or `clear`. */
@@ -19,16 +21,7 @@ export function useSaveConvert() {
   const [result, setResult] = useState<SaveConvertResult | null>(null);
 
   const packFiles = async (files: File[], baseName: string): Promise<Blob> => {
-    const [{ compressFiles }, { browserRuntime }] = await Promise.all([
-      import("./compress-service.ts"),
-      import("../platform/browser/workflow-runtime.ts"),
-    ]);
-    const options = toApplyWorkflowSettings(settings);
-    const output = await compressFiles(
-      files,
-      { ...options, output: { ...options.output, compression: "zip", outputName: baseName } },
-      browserRuntime,
-    );
+    const output = await packSaveFiles(files, { compression: "zip", outputName: baseName, settings });
     try {
       return await readRuntimeOutputBlob(output);
     } finally {
@@ -46,7 +39,7 @@ export function useSaveConvert() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const run = async ({ fileName, ...input }: SaveConvertRun) => {
+  const run = async ({ extension, ...input }: SaveConvertRun) => {
     clear();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -54,8 +47,10 @@ export function useSaveConvert() {
     try {
       const { convertSaves } = await import("../platform/browser/browser-save-convert-api.ts");
       const { files, warnings } = await convertSaves({ ...input, signal: controller.signal });
-      const [single] = files;
-      const packed = single && input.format !== "n64-files" ? single : await packFiles(files, input.baseName);
+      const [first, ...others] = files;
+      const single = others.length || input.format === "n64-files" ? undefined : first;
+      const fileName = `${input.baseName}.${single ? convertedExtension(single, input.format, extension) : "zip"}`;
+      const packed = single ?? (await packFiles(files, input.baseName));
       if (controller.signal.aborted) return;
       const file = new File([packed], fileName, { type: "application/octet-stream" });
       setResult({ file, warnings });

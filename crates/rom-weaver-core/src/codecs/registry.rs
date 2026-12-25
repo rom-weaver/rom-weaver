@@ -17,7 +17,7 @@ mod helpers;
 pub use self::helpers::{
     DeflateDecodeIntoBufferResult, decode_bzip2_exact, decode_deflate_exact,
     decode_deflate_into_buffer, decode_lzma_with_props, decode_lzma2, decode_xz_exact,
-    decode_zlib_exact, decode_zstd_exact, encode_xz_preset, encode_zstd,
+    decode_zlib_exact, decode_zstd_exact, encode_xz_preset, encode_zlib, encode_zstd,
 };
 
 #[cfg(test)]

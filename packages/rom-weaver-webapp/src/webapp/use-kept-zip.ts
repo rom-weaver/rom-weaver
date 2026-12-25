@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicOutput } from "../types/workflow-runtime-types.ts";
 
-type WriteZipInput = {
+/** What a kept download needs. A finished archive or any other written output has it. */
+export type KeptOutput = Pick<PublicOutput, "dispose" | "fileName" | "prepareDownload" | "size"> & {
+  saveAs: (options?: { fileName?: string; interactive?: boolean }) => Promise<void>;
+};
+
+type WriteZipInput<Output extends KeptOutput> = {
   /** The name to save under. It defaults to the ZIP's own. */
   fileName?: string;
   /** Runs once the finished ZIP is kept. */
   onKept?: () => void;
   /** Writes the ZIP. It MUST stop when the signal aborts. */
-  write: (signal: AbortSignal) => Promise<PublicOutput>;
+  write: (signal: AbortSignal) => Promise<Output>;
 };
 
 /**
@@ -15,10 +20,10 @@ type WriteZipInput = {
  * The ZIP MUST stay in storage until it is replaced. Disposing it early cancels a large download
  * mid-transfer. Unmounting aborts the write in `zipAbortRef` and frees the kept ZIP.
  */
-export function useKeptZip() {
+export function useKeptZip<Output extends KeptOutput = PublicOutput>() {
   const zipAbortRef = useRef<AbortController | null>(null);
-  const keptZipRef = useRef<PublicOutput | null>(null);
-  const [keptZip, setKeptZip] = useState<PublicOutput | null>(null);
+  const keptZipRef = useRef<Output | null>(null);
+  const [keptZip, setKeptZip] = useState<Output | null>(null);
 
   const disposeZip = useCallback(() => {
     const old = keptZipRef.current;
@@ -28,7 +33,7 @@ export function useKeptZip() {
   }, []);
 
   /** Keeps a finished ZIP. Frees it instead when a cancel or an unmount aborted the write first. Returns whether it was kept. */
-  const keepZip = useCallback((output: PublicOutput, signal: AbortSignal) => {
+  const keepZip = useCallback((output: Output, signal: AbortSignal) => {
     if (signal.aborted) {
       void output.dispose();
       return false;
@@ -40,7 +45,7 @@ export function useKeptZip() {
 
   // Saves without a tap: the write's tap is too old for an iOS share sheet (#1893).
   const writeZip = useCallback(
-    async ({ fileName, onKept, write }: WriteZipInput) => {
+    async ({ fileName, onKept, write }: WriteZipInput<Output>) => {
       const abort = new AbortController();
       zipAbortRef.current = abort;
       // Free the last ZIP first. A second one then needs no more free space than the first.
@@ -63,7 +68,7 @@ export function useKeptZip() {
   );
 
   // The download tap. It MUST be the tap's first await.
-  const saveKeptZip = (output: PublicOutput, fileName?: string) =>
+  const saveKeptZip = (output: KeptOutput, fileName?: string) =>
     output.saveAs({ fileName: fileName ?? output.fileName, interactive: true });
 
   useEffect(

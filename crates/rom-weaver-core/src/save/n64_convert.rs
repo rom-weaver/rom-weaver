@@ -2,7 +2,9 @@
 
 use tracing::trace;
 
+use super::container::{SaveContainerKind, is_damaged_container, unwrap_save_container};
 use super::convert::{SaveConvertInput, SaveLayout, convert_error};
+use super::convert_cards::{source_damaged, source_unsupported};
 use super::formats::MUPEN64PLUS_COMBINED_SIZE;
 use super::n64_container::{
     EEPROM_REGION, FLASH_OFFSET, FLASH_SIZE, PAK_COUNT, PAK_SET_SIZE, PAK_SIZE, PAKS_OFFSET,
@@ -47,6 +49,31 @@ pub(super) fn swap_save_words(bytes: &mut [u8]) -> Result<()> {
     Ok(())
 }
 
+/// The inputs' names and bytes, without a DexDrive header or RetroArch's compression.
+pub(super) fn unwrap_inputs(inputs: &[SaveConvertInput<'_>]) -> Result<Vec<(String, Vec<u8>)>> {
+    inputs
+        .iter()
+        .map(|input| match unwrap_save_container(input.bytes) {
+            Some((container, bytes)) => match container.kind() {
+                SaveContainerKind::RetroArchCompressed => Ok((input.name.into(), bytes)),
+                // The header names no device, and the bytes are always one Controller Pak.
+                SaveContainerKind::N64DexDrive => Ok((format!("{}.mpk", input.name), bytes)),
+                kind => Err(source_unsupported(kind)),
+            },
+            None if is_damaged_container(input.bytes) => Err(source_damaged()),
+            None => Ok((input.name.into(), input.bytes.to_vec())),
+        })
+        .collect()
+}
+
+/// Whether a separate file is the SRAM or FlashRAM, whose words emulators may store reversed.
+pub(super) fn is_sram_or_flash(name: &str, bytes: &[u8]) -> bool {
+    matches!(
+        classify(&SaveConvertInput { name, bytes }),
+        Ok(N64Part::Sram | N64Part::Flash)
+    )
+}
+
 /// The combined save of `inputs`: one combined file, or the separate files of one game. Devices with
 /// no file keep the template's bytes, or are blank. Returns the source's description too.
 pub(super) fn combine(
@@ -69,9 +96,15 @@ pub(super) fn combine(
         }
         return Ok((SaveLayout::N64Srm.display_name().into(), combined));
     }
+    let template = template.map(|bytes| match unwrap_save_container(bytes) {
+        Some((container, inner)) if container.kind() == SaveContainerKind::RetroArchCompressed => {
+            inner
+        }
+        _ => bytes.to_vec(),
+    });
     let mut combined = match template {
         None => blank_combined(),
-        Some(template) if is_combined(template) => template.to_vec(),
+        Some(template) if is_combined(&template) => template,
         Some(_) => {
             return Err(convert_error(
                 "save_convert_template_invalid",
@@ -85,27 +118,46 @@ pub(super) fn combine(
             "this target needs at least one save file",
         ));
     }
-    let mut names = Vec::new();
-    let mut paks = 0;
-    let mut filled = Vec::new();
+    let mut parts = Vec::new();
     for input in inputs {
         let part = classify(input)?;
-        trace!(name = input.name, ?part, "classified an N64 save file");
-        let duplicate = filled.contains(&part) && !matches!(part, N64Part::Paks(_));
-        let next_pak = paks;
-        if let N64Part::Paks(count) = part {
-            paks += count;
-        }
-        if duplicate || paks > PAK_COUNT {
+        let slot = match part {
+            N64Part::Paks(1) => pak_slot(input.name),
+            _ => None,
+        };
+        trace!(
+            name = input.name,
+            ?part,
+            ?slot,
+            "classified an N64 save file"
+        );
+        parts.push((input, part, slot));
+    }
+    let mut names: Vec<_> = parts.iter().map(|(_, part, _)| part.name()).collect();
+    // A pak whose name has its number goes there, and the others fill the slots that are left.
+    parts.sort_by_key(|(_, _, slot)| slot.is_none());
+    let mut paks = [false; PAK_COUNT];
+    let mut filled = Vec::new();
+    for (input, part, slot) in parts {
+        let place = match part {
+            N64Part::Paks(count) => (0..=PAK_COUNT - count).find(|start| {
+                slot.is_none_or(|slot| slot == *start)
+                    && !paks[*start..start + count].contains(&true)
+            }),
+            _ => (!filled.contains(&part)).then_some(0),
+        };
+        let Some(place) = place else {
             return Err(RomWeaverError::ValidationCode(
                 ValidationCodeError::new("save_convert_input_duplicate")
                     .with_message("two files hold the same Nintendo 64 device")
                     .with_field("file", input.name),
             ));
+        };
+        if let N64Part::Paks(count) = part {
+            paks[place..place + count].fill(true);
         }
         filled.push(part);
-        names.push(part.name());
-        write_part(&mut combined, part, next_pak, input.bytes, swap);
+        write_part(&mut combined, part, place, input.bytes, swap);
     }
     names.dedup();
     Ok((format!("Nintendo 64 {}", names.join(", ")), combined))
@@ -120,6 +172,14 @@ impl N64Part {
             Self::Paks(_) => "Controller Pak",
         }
     }
+}
+
+/// The slot that `split` put in a pak's name: `game-3.mpk` is the third.
+fn pak_slot(name: &str) -> Option<usize> {
+    let (stem, _) = name.rsplit_once('.')?;
+    let (_, number) = stem.rsplit_once('-')?;
+    let number: usize = number.parse().ok()?;
+    (1..=PAK_COUNT).contains(&number).then(|| number - 1)
 }
 
 /// The extension names the device. Any other extension falls back to the size and pak checksum.

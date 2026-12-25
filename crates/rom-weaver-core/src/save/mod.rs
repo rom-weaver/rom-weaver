@@ -1,11 +1,15 @@
 mod container;
 mod convert;
+mod convert_cards;
 pub mod formats;
+mod gamecube_card;
+mod lzari;
 mod n64_container;
 mod n64_convert;
 #[cfg(test)]
 #[path = "../../tests/unit/n64_save_container.rs"]
 mod n64_save_container;
+mod player;
 #[cfg(test)]
 #[path = "../../tests/unit/pokemon_gen1.rs"]
 mod pokemon_gen1;
@@ -21,6 +25,7 @@ mod pokemon_gen4;
 #[cfg(test)]
 #[path = "../../tests/unit/pokemon_gen5.rs"]
 mod pokemon_gen5;
+mod ps2_archive;
 #[cfg(test)]
 #[path = "../../tests/unit/ps2_catalog.rs"]
 mod ps2_catalog;
@@ -34,9 +39,13 @@ mod ps2_fixtures;
 #[cfg(test)]
 #[path = "../../tests/unit/ps2_save_container.rs"]
 mod ps2_save_container;
+mod ps2_writer;
 #[cfg(test)]
 #[path = "../../tests/unit/save_convert.rs"]
 mod save_convert;
+#[cfg(test)]
+#[path = "../../tests/unit/save_layouts.rs"]
+mod save_layouts;
 pub mod schema;
 #[cfg(test)]
 #[path = "../../tests/unit/super_mario_world.rs"]
@@ -60,14 +69,17 @@ pub use container::{
     RAW_SAVE_FILE_EXTENSIONS, SaveContainer, SaveContainerKind, unwrap_save_container,
     unwrap_save_container_for,
 };
+use convert::raw_extension;
 pub use convert::{
-    ConvertedSave, DEFAULT_SAVE_FILL, MAX_CONVERTED_SAVE_SIZE, SaveConversion, SaveConvertInput,
-    SaveConvertOptions, SaveLayout, convert_save,
+    ConvertedSave, DEFAULT_SAVE_FILL, MAX_CONVERTED_SAVE_SIZE, SAVE_ROM_HEADER_SIZE,
+    SaveConversion, SaveConvertInput, SaveConvertOptions, SaveLayout, convert_save,
 };
 pub use formats::{
     SaveFormatCandidate, SaveFormatDefinition, all_save_formats, candidate_save_formats,
 };
+use gamecube_card::GameCubeFile;
 use n64_container::{N64Device, N64Layout, N64Window};
+pub use player::SaveSystem;
 pub use schema::SchemaSaveHandler;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -488,7 +500,7 @@ impl SaveGameRegistry {
         if !recognition.candidates.is_empty() {
             return recognition;
         }
-        self.detect_in_n64_windows(input.as_ref())
+        self.detect_in_windows(input.as_ref())
             .unwrap_or(recognition)
     }
 
@@ -499,8 +511,10 @@ impl SaveGameRegistry {
         if input.selected_game.is_some() {
             return None;
         }
+        let exported = ps2_archive::to_psu(&input.bytes);
+        let container = exported.as_ref().map_or(&input.bytes, |(_, psu)| psu);
         let mut candidates: Vec<SaveGameCandidate> = Vec::new();
-        for (game, directories) in ps2_container::games_in(&input.bytes) {
+        for (game, directories) in ps2_container::games_in(container) {
             let selections = match directories.as_slice() {
                 [_] => vec![game.to_string()],
                 _ => directories
@@ -536,12 +550,45 @@ impl SaveGameRegistry {
         summarize_recognition(candidates, reasons)
     }
 
-    /// Recognition over every window of an N64 multi-device or word-swapped file. `None` when the
-    /// file has no such layout or no window holds a recognized game.
-    fn detect_in_n64_windows(&self, input: &SaveDetectionInput) -> Option<SaveRecognition> {
-        let layout = N64Layout::of(&input.bytes)?;
+    /// Whether Nintendo 64 SRAM or FlashRAM is in the console's byte order, or has each 32-bit word
+    /// reversed. `None` when no game's own save rules tell the two apart.
+    pub(super) fn is_n64_console_order(&self, bytes: &[u8]) -> Option<bool> {
+        let reordered = |word: [usize; n64_container::WORD]| -> Vec<u8> {
+            bytes
+                .chunks_exact(n64_container::WORD)
+                .flat_map(|chunk| word.map(|index| chunk[index]))
+                .collect()
+        };
+        let reversed = reordered([3, 2, 1, 0]);
+        // A game that also takes this order checks nothing, so its answer means nothing.
+        let shuffled = reordered([1, 0, 3, 2]);
+        let mut console = false;
+        let mut emulator = false;
+        for handler in &self.handlers {
+            for definition in handler.definitions() {
+                let fits = N64_PLATFORMS.contains(&definition.platform.as_str())
+                    && definition
+                        .supported_save_sizes
+                        .contains(&(bytes.len() as u32));
+                if !fits || accepts_save(handler, &definition, shuffled.clone()) {
+                    continue;
+                }
+                let takes_plain = accepts_save(handler, &definition, bytes.to_vec());
+                let takes_reversed = accepts_save(handler, &definition, reversed.clone());
+                console |= takes_plain && !takes_reversed;
+                emulator |= takes_reversed && !takes_plain;
+            }
+        }
+        debug!(console, emulator, "checked the byte order of an N64 save");
+        (console != emulator).then_some(console)
+    }
+
+    /// Recognition over every window of an N64 multi-device or word-swapped file, or over every file
+    /// of a GameCube memory card. `None` when the input is neither or no window holds a recognized game.
+    fn detect_in_windows(&self, input: &SaveDetectionInput) -> Option<SaveRecognition> {
+        let windows = SaveWindow::all_of(&input.bytes)?;
         let mut candidates: Vec<SaveGameCandidate> = Vec::new();
-        for window in layout.all_windows() {
+        for window in windows {
             let window_input = SaveDetectionInput {
                 bytes: window.read(&input.bytes),
                 ..input.clone()
@@ -555,11 +602,7 @@ impl SaveGameRegistry {
                 }
             }
         }
-        debug!(
-            layout = layout.display_name(),
-            found = candidates.len(),
-            "detected saves in N64 windows"
-        );
+        debug!(found = candidates.len(), "detected saves in windows");
         (!candidates.is_empty()).then(|| summarize_recognition(candidates, Vec::new()))
     }
 
@@ -586,7 +629,7 @@ impl SaveGameRegistry {
     ) -> Result<SaveDocument> {
         let (container, input) = normalize_container_input(input, Some(&game.id));
         let (handler, definition) = self.handler_for(game)?;
-        let window = select_n64_window(handler, &definition, input.as_ref());
+        let window = select_window(handler, &definition, input.as_ref());
         let mut document = match &window {
             Some(selected) => handler.parse(&selected.input, &definition.identity)?,
             None => handler.parse(input.as_ref(), &definition.identity)?,
@@ -602,11 +645,12 @@ impl SaveGameRegistry {
     }
 
     /// The bytes of `game`'s own save, with the wrapper removed. For an N64 multi-device or
-    /// word-swapped file, only the game's window, in the game's byte order.
+    /// word-swapped file, only the game's window, in the game's byte order. For a GameCube memory
+    /// card, the game's file as a `.gci`.
     pub fn raw_save(&self, input: &SaveDetectionInput, game: &SaveGameIdentity) -> Result<Vec<u8>> {
         let (_, input) = normalize_container_input(input, Some(&game.id));
         let (handler, definition) = self.handler_for(game)?;
-        let bytes = match select_n64_window(handler, &definition, input.as_ref()) {
+        let bytes = match select_window(handler, &definition, input.as_ref()) {
             Some(selected) => selected.input.bytes,
             None => input.bytes.clone(),
         };
@@ -623,7 +667,7 @@ impl SaveGameRegistry {
     ) -> Result<SaveEditResult> {
         let (container, input) = normalize_container_input(input, Some(&game.id));
         let (handler, definition) = self.handler_for(game)?;
-        let window = select_n64_window(handler, &definition, input.as_ref());
+        let window = select_window(handler, &definition, input.as_ref());
         let mut result = match &window {
             Some(selected) => {
                 handler.apply(&selected.input, &definition.identity, edits, dry_run)?
@@ -696,24 +740,136 @@ fn summarize_recognition(
     }
 }
 
-/// The part of an N64 save file a game edits, with that part's bytes as the game's input.
-struct SelectedN64Window {
-    layout: N64Layout,
-    window: N64Window,
-    input: SaveDetectionInput,
+/// The part of a multi-save file that one game edits.
+#[derive(Clone, Debug)]
+enum SaveWindow {
+    N64 {
+        layout: N64Layout,
+        window: N64Window,
+    },
+    GameCube(GameCubeFile),
 }
 
-impl SelectedN64Window {
-    fn warning(&self) -> String {
-        format!(
-            "the save is inside a {} file; the output keeps every byte outside the edited part",
-            self.layout.display_name()
-        )
+impl SaveWindow {
+    /// Every window of `bytes`, for detection without a chosen game. `None` when the file is one save.
+    fn all_of(bytes: &[u8]) -> Option<Vec<Self>> {
+        if let Some(layout) = N64Layout::of(bytes) {
+            let windows = layout.all_windows().into_iter();
+            return Some(windows.map(|window| Self::N64 { layout, window }).collect());
+        }
+        let (files, _) = gamecube_card::read_files(bytes)?;
+        Some(files.into_iter().map(Self::GameCube).collect())
     }
+
+    fn read(&self, file: &[u8]) -> Vec<u8> {
+        match self {
+            Self::N64 { window, .. } => window.read(file),
+            Self::GameCube(entry) => entry.read(file),
+        }
+    }
+
+    fn write(&self, file: &[u8], edited: &[u8]) -> Vec<u8> {
+        match self {
+            Self::N64 { window, .. } => window.write(file, edited),
+            Self::GameCube(entry) => entry.write(file, edited),
+        }
+    }
+}
+
+/// The part of a file a game edits, with that part's bytes as the game's input.
+struct SelectedWindow {
+    window: SaveWindow,
+    input: SaveDetectionInput,
+    /// Names of the game's other files on the same card, which stay as they are.
+    others: Vec<String>,
+}
+
+impl SelectedWindow {
+    fn warning(&self) -> String {
+        let container = match &self.window {
+            SaveWindow::N64 { layout, .. } => layout.display_name(),
+            SaveWindow::GameCube(_) => "GameCube memory card",
+        };
+        let mut warning = format!(
+            "the save is inside a {container} file; the output keeps every byte outside the edited part"
+        );
+        if !self.others.is_empty() {
+            warning.push_str(&format!(
+                "; the card also holds {} of this game, which stay as they are (convert the card to gci to edit them)",
+                self.others.join(", ")
+            ));
+        }
+        warning
+    }
+}
+
+/// The window of `input` that `handler` reads for `definition`, or `None` when the input is the
+/// game's own save.
+fn select_window(
+    handler: &SchemaSaveHandler,
+    definition: &SaveGameDefinition,
+    input: &SaveDetectionInput,
+) -> Option<SelectedWindow> {
+    if N64_PLATFORMS.contains(&definition.platform.as_str()) {
+        return select_n64_window(handler, definition, input);
+    }
+    if definition.platform == GAMECUBE_PLATFORM {
+        return select_gamecube_file(handler, definition, input);
+    }
+    None
+}
+
+const GAMECUBE_PLATFORM: &str = "gamecube";
+
+/// The first file of a GameCube memory card that `handler` recognizes for `definition`.
+fn select_gamecube_file(
+    handler: &SchemaSaveHandler,
+    definition: &SaveGameDefinition,
+    input: &SaveDetectionInput,
+) -> Option<SelectedWindow> {
+    let mut found = gamecube_card::read_files(&input.bytes)?
+        .0
+        .into_iter()
+        .filter_map(|file| {
+            let candidate = SaveDetectionInput {
+                bytes: file.read(&input.bytes),
+                selected_game: Some(definition.identity.id.clone()),
+                rom_sha1: input.rom_sha1.clone(),
+            };
+            let recognized = matches!(
+                handler.recognize(&candidate).outcome,
+                SaveRecognitionOutcome::Recognized { .. }
+            );
+            recognized.then_some((file, candidate))
+        });
+    let (file, selected) = found.next()?;
+    let others = found.map(|(file, _)| file.name(&input.bytes)).collect();
+    Some(SelectedWindow {
+        window: SaveWindow::GameCube(file),
+        input: selected,
+        others,
+    })
 }
 
 /// The catalog uses both ids for this platform.
 const N64_PLATFORMS: [&str; 2] = ["n64", "nintendo-64"];
+
+/// Whether `handler` reads `bytes` as a sound save of `definition`.
+fn accepts_save(
+    handler: &SchemaSaveHandler,
+    definition: &SaveGameDefinition,
+    bytes: Vec<u8>,
+) -> bool {
+    let input = SaveDetectionInput {
+        bytes,
+        selected_game: Some(definition.identity.id.clone()),
+        rom_sha1: None,
+    };
+    matches!(
+        handler.recognize(&input).outcome,
+        SaveRecognitionOutcome::Recognized { .. }
+    ) && handler.parse(&input, &definition.identity).is_ok()
+}
 
 /// The first window of an N64 multi-device or word-swapped file that `handler` recognizes for
 /// `definition`. `None` leaves the input to the handler as it is.
@@ -722,7 +878,7 @@ fn select_n64_window(
     handler: &SchemaSaveHandler,
     definition: &SaveGameDefinition,
     input: &SaveDetectionInput,
-) -> Option<SelectedN64Window> {
+) -> Option<SelectedWindow> {
     if !N64_PLATFORMS.contains(&definition.platform.as_str()) {
         return None;
     }
@@ -750,13 +906,13 @@ fn select_n64_window(
         trace!(game = %definition.identity.id, "SRAM reads without word swapping");
         return None;
     }
-    let tried: Vec<SelectedN64Window> = layout
+    let tried: Vec<SelectedWindow> = layout
         .windows(device)
         .into_iter()
-        .map(|window| SelectedN64Window {
-            layout,
+        .map(|window| SelectedWindow {
             input: with_bytes(window.read(&input.bytes)),
-            window,
+            window: SaveWindow::N64 { layout, window },
+            others: Vec::new(),
         })
         .filter(|selected| recognized(&selected.input))
         .collect();
@@ -794,10 +950,13 @@ fn normalize_container_input<'a>(
 }
 
 fn attach_container_warnings(warnings: &mut Vec<String>, container: &SaveContainer) {
-    warnings.push(format!(
-        "the save is inside a {} wrapper; the output keeps the wrapper",
-        container.kind().display_name()
-    ));
+    let name = container.kind().display_name();
+    warnings.push(match container.output_extension() {
+        Some(extension) => {
+            format!("the save is inside a {name} wrapper; the output is a .{extension} file")
+        }
+        None => format!("the save is inside a {name} wrapper; the output keeps the wrapper"),
+    });
     warnings.extend(container.warnings().iter().cloned());
 }
 

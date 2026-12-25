@@ -180,3 +180,120 @@ fn save_convert_rejects_bad_sizes_and_fill_bytes() {
         assert!(stderr.contains(value), "{option} {value}: {stderr}");
     }
 }
+
+/// A PlayStation card with a one-block save in each of `products`.
+fn playstation_card(products: &[&str]) -> Vec<u8> {
+    let mut card = vec![0u8; 128 * KIB];
+    card[..2].copy_from_slice(b"MC");
+    for (index, product) in products.iter().enumerate() {
+        let block = index + 1;
+        let frame = &mut card[block * 0x80..][..0x80];
+        frame[0] = 0x51;
+        frame[5] = 0x20;
+        frame[8..10].fill(0xff);
+        frame[10..10 + product.len()].copy_from_slice(product.as_bytes());
+        frame[0x7f] = frame[..0x7f].iter().fold(0, |sum, byte| sum ^ byte);
+        card[block * 0x2000..][..2].copy_from_slice(b"SC");
+        card[block * 0x2000 + 2] = block as u8;
+    }
+    card
+}
+
+#[test]
+fn save_convert_splits_a_card_into_a_folder_and_one_save_into_a_file() {
+    let temp = setup_temp_dir();
+    let two = write(
+        &temp,
+        "two.mcr",
+        &playstation_card(&["BASLUS-1", "BASLUS-2"]),
+    );
+    let folder = temp.child("saves").path().to_path_buf();
+    let split = [path_str(&two), "-f", "mcs", "-o", path_str(&folder)];
+    let report = convert(&split, 0);
+    let outputs = report["details"]["save_convert"]["outputs"]
+        .as_array()
+        .unwrap();
+    assert_eq!(outputs.len(), 2);
+    let single = folder.join("two-BASLUS-2.mcs");
+    let bytes = fs::read(&single).unwrap();
+    assert_eq!(bytes.len(), 0x80 + 0x2000);
+    assert_eq!(&bytes[0x80..0x83], b"SC\x02");
+
+    let one = write(&temp, "one.mcr", &playstation_card(&["BASLUS-1"]));
+    let file = temp.child("one.mcs").path().to_path_buf();
+    convert(&[path_str(&one), "-f", "mcs", "-o", path_str(&file)], 0);
+    assert_eq!(fs::metadata(&file).unwrap().len(), 0x80 + 0x2000);
+    // A path that ends in a separator is a folder, made when it is missing.
+    let new_folder = format!("{}/", path_str(temp.child("new").path()));
+    let into_new = [path_str(&one), "-f", "mcs", "-o", &new_folder];
+    convert(&into_new, 0);
+    assert!(temp.child("new/one.mcs").path().is_file());
+    // With an existing folder as the output, the file goes into it.
+    convert(&[path_str(&one), "-f", "mcs", "-o", path_str(&folder)], 0);
+    assert!(folder.join("one.mcs").is_file());
+}
+
+#[test]
+fn save_convert_writes_the_save_of_a_named_retroarch_core() {
+    let temp = setup_temp_dir();
+    let save = pseudo_random_bytes(32 * KIB, 21);
+    let input = write(&temp, "zelda.sra", &save);
+    let base = ["save", "convert", path_str(&input), "-f", "retroarch"];
+    let without_system = command_output_with_env(&base, &[], 2);
+    assert!(String::from_utf8_lossy(&without_system.stderr).contains("--system"));
+
+    let report = convert(&[&base[2..], &["--system", "n64"]].concat(), 0);
+    let srm = temp.child("zelda.srm").path().to_path_buf();
+    assert_eq!(fs::metadata(&srm).unwrap().len(), 296_960);
+    assert!(
+        report["warnings"][0]
+            .as_str()
+            .unwrap()
+            .contains("byte order")
+    );
+
+    let wrong = convert(&[&base[2..], &["--system", "psx"]].concat(), 1);
+    assert_eq!(error_code(&wrong), "save_convert_not_ps1_card");
+}
+
+#[test]
+fn save_convert_streams_no_format_that_can_write_several_files() {
+    let temp = setup_temp_dir();
+    let input = write(&temp, "card.mcr", &playstation_card(&["BASLUS-1"]));
+    for format in ["mcs", "psv", "psu", "gci", "n64-files"] {
+        let args = ["save", "convert", path_str(&input), "-f", format, "-o", "-"];
+        assert!(
+            command_output_with_env(&args, &[], 2).stdout.is_empty(),
+            "{format}"
+        );
+    }
+}
+
+#[test]
+fn save_convert_puts_a_cheat_device_export_onto_a_memory_card() {
+    let export = fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../rom-weaver-core/tests/fixtures/saves/ps2-export.max"),
+    )
+    .unwrap();
+    let temp = setup_temp_dir();
+    let input = write(&temp, "game.max", &export);
+    convert(&[path_str(&input), "-f", "psu"], 0);
+    let psu = temp.child("game.psu").path().to_path_buf();
+    convert(&[path_str(&psu), "-f", "ps2"], 0);
+    let card = temp.child("game.ps2").path().to_path_buf();
+    assert_eq!(fs::metadata(&card).unwrap().len(), 8_650_752);
+
+    // The save replaces its older copy on the card, which is then the same card again.
+    let again = temp.child("again.ps2").path().to_path_buf();
+    let onto_card = ["-f", "ps2", "--template", path_str(&card), "-o"];
+    convert(
+        &[&[path_str(&input)], &onto_card[..], &[path_str(&again)]].concat(),
+        0,
+    );
+    assert!(fs::read(card).unwrap() == fs::read(&again).unwrap());
+    // The template is the card to keep, so it is never the output.
+    let blocked = [path_str(&input), "-f", "ps2", "--template"];
+    let over_template = [path_str(&again), "-o", path_str(&again), "--force"];
+    convert(&[&blocked[..], &over_template[..]].concat(), 1);
+}

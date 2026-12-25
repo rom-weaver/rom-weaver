@@ -5,6 +5,7 @@ use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use sha1::{Digest, Sha1};
 use tracing::{debug, trace};
 
+use super::ps2_archive;
 use super::ps2_container::{self, Ps2Layout, Ps2Save};
 use crate::{Result, RomWeaverError, ValidationCodeError};
 
@@ -12,8 +13,12 @@ mod dreamcast;
 use dreamcast::DreamcastFile;
 mod build;
 pub(super) use build::{
-    build_desmume_dsv, build_dexdrive_card, build_psp_vmp, build_shark_port_save, build_vgs_card,
+    build_desmume_dsv, build_dexdrive_card, build_ps3_psv, build_psp_vmp, build_shark_port_save,
+    build_vgs_card,
 };
+mod headers;
+mod recoded;
+use recoded::Recoding;
 
 // SharkPortSave (.sps) and GameShark SP snapshot (.gsv) layouts follow VBA-M's
 // CPUReadGSASnapshot / CPUWriteGSASnapshot / CPUReadGSASPSnapshot:
@@ -32,6 +37,8 @@ const GSV_SAVE_SIZE: usize = 128 * 1024;
 const DESMUME_NOTICE: &[u8] =
     b"|<--Snip above here to create a raw sav by excluding this DeSmuME savedata footer:";
 const DESMUME_COOKIE: &[u8] = b"|-DESMUME SAVE-|";
+/// Enough of the notice to know a footer that was cut.
+const DESMUME_NOTICE_START: usize = 16;
 const DESMUME_FOOTER_SIZE: usize = DESMUME_NOTICE.len() + 6 * 4 + DESMUME_COOKIE.len();
 
 // DexDrive (.gme) and Connectix VGS (.mem/.vgs) PlayStation memory card images
@@ -78,7 +85,7 @@ const HMAC_SHA1_BLOCK_SIZE: usize = 64;
 /// Wrapper extensions come from [`SaveContainerKind::file_extensions`].
 pub const RAW_SAVE_FILE_EXTENSIONS: &[&str] = &[
     "sav", "srm", "sra", "eep", "fla", "mpk", "mcr", "mcd", "bkr", "gci", "dat", "bk", "rcdat",
-    "ssm",
+    "ssm", "vms", "raw", "gcp",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,6 +118,31 @@ pub enum SaveContainerKind {
     Ps2MemoryCard,
     /// PlayStation 2 `.psu` export: one save directory. The editor sees the game's save file.
     Ps2Psu,
+    /// PlayStation 2 Action Replay MAX `.max`: a compressed save directory, edited as a `.psu`.
+    Ps2ActionReplayMax,
+    /// PlayStation 2 CodeBreaker `.cbs`: an encrypted save directory, edited as a `.psu`.
+    Ps2CodeBreaker,
+    /// PlayStation 2 SharkPort or X-Port export (`.sps`, `.xps`), edited as a `.psu`.
+    Ps2SharkPort,
+    /// PlayStation `.mcs`/`.ps1`: a card directory frame before one save. The editor shows it
+    /// as a 128 KiB card, like [`Self::Ps3Psv`].
+    Ps1SingleSave,
+    /// PlayStation Action Replay `.psx`: a 54-byte header before one save.
+    Ps1ActionReplay,
+    /// Nintendo DS Action Replay `.duc`/`.dss`: a header before the raw save.
+    ActionReplayDs,
+    /// GameCube GameShark `.gcs`: the editor sees the `.gci` inside.
+    GameCubeGameShark,
+    /// GameCube MaxDrive `.sav`: a `.gci` with a longer header and swapped directory bytes.
+    GameCubeMaxDrive,
+    /// Nintendo 64 DexDrive `.n64`: a 0x1040-byte header before one Controller Pak.
+    N64DexDrive,
+    /// A RetroArch save written with save compression on.
+    RetroArchCompressed,
+    /// A no$gba `.sav`: a header before the raw save, which may be run-length packed.
+    NoCashGba,
+    /// A raw cartridge save followed by the emulator's real-time clock record.
+    ClockRecord,
 }
 
 impl SaveContainerKind {
@@ -127,11 +159,24 @@ impl SaveContainerKind {
             Self::DreamcastDci => "dreamcast_dci",
             Self::Ps2MemoryCard => "ps2_memory_card",
             Self::Ps2Psu => "ps2_psu",
+            Self::Ps2ActionReplayMax => "ps2_max",
+            Self::Ps2CodeBreaker => "ps2_cbs",
+            Self::Ps2SharkPort => "ps2_shark_port",
+            Self::Ps1SingleSave => "ps1_mcs",
+            Self::Ps1ActionReplay => "ps1_action_replay",
+            Self::ActionReplayDs => "action_replay_ds",
+            Self::GameCubeGameShark => "gamecube_gcs",
+            Self::GameCubeMaxDrive => "gamecube_max_drive",
+            Self::N64DexDrive => "n64_dexdrive",
+            Self::RetroArchCompressed => "retroarch_compressed",
+            Self::NoCashGba => "nocash_gba",
+            Self::ClockRecord => "clock_record",
         }
     }
 
-    /// Every wrapper kind, in picker order.
-    pub const ALL: [Self; 11] = [
+    /// Every wrapper kind that has file extensions of its own, in picker order. The others use an
+    /// extension of a raw save or of another kind and are only told apart by their content.
+    pub const ALL: [Self; 17] = [
         Self::SharkPortSave,
         Self::GameSharkSpSnapshot,
         Self::DesmumeFooter,
@@ -143,9 +188,16 @@ impl SaveContainerKind {
         Self::DreamcastDci,
         Self::Ps2MemoryCard,
         Self::Ps2Psu,
+        Self::Ps2ActionReplayMax,
+        Self::Ps2CodeBreaker,
+        Self::Ps1SingleSave,
+        Self::Ps1ActionReplay,
+        Self::ActionReplayDs,
+        Self::GameCubeGameShark,
     ];
 
-    /// File extensions (lowercase, no dot) that name this wrapper.
+    /// File extensions (lowercase, no dot) that name this wrapper alone. Empty when the wrapper
+    /// shares its extension, such as `.sav`.
     pub const fn file_extensions(self) -> &'static [&'static str] {
         match self {
             Self::SharkPortSave => &["sps", "xps"],
@@ -159,6 +211,18 @@ impl SaveContainerKind {
             Self::DreamcastDci => &["dci"],
             Self::Ps2MemoryCard => &["ps2"],
             Self::Ps2Psu => &["psu"],
+            Self::Ps2ActionReplayMax => &["max"],
+            Self::Ps2CodeBreaker => &["cbs"],
+            Self::Ps1SingleSave => &["mcs", "ps1"],
+            Self::Ps1ActionReplay => &["psx"],
+            Self::ActionReplayDs => &["duc", "dss"],
+            Self::GameCubeGameShark => &["gcs"],
+            Self::Ps2SharkPort
+            | Self::GameCubeMaxDrive
+            | Self::N64DexDrive
+            | Self::RetroArchCompressed
+            | Self::NoCashGba
+            | Self::ClockRecord => &[],
         }
     }
 
@@ -175,6 +239,18 @@ impl SaveContainerKind {
             Self::DreamcastDci => "Dreamcast save (.dci)",
             Self::Ps2MemoryCard => "PlayStation 2 memory card (.ps2)",
             Self::Ps2Psu => "PlayStation 2 save export (.psu)",
+            Self::Ps2ActionReplayMax => "PlayStation 2 Action Replay MAX save (.max)",
+            Self::Ps2CodeBreaker => "PlayStation 2 CodeBreaker save (.cbs)",
+            Self::Ps2SharkPort => "PlayStation 2 SharkPort save (.sps, .xps)",
+            Self::Ps1SingleSave => "PlayStation single save (.mcs)",
+            Self::Ps1ActionReplay => "PlayStation Action Replay save (.psx)",
+            Self::ActionReplayDs => "Action Replay DS save (.duc)",
+            Self::GameCubeGameShark => "GameCube GameShark save (.gcs)",
+            Self::GameCubeMaxDrive => "GameCube MaxDrive save (.sav)",
+            Self::N64DexDrive => "Nintendo 64 DexDrive Controller Pak (.n64)",
+            Self::RetroArchCompressed => "RetroArch compressed save",
+            Self::NoCashGba => "no$gba save (.sav)",
+            Self::ClockRecord => "save with a real-time clock record",
         }
     }
 }
@@ -196,6 +272,13 @@ pub struct SaveContainer {
     dreamcast: Option<DreamcastFile>,
     /// PlayStation 2 containers: the game's save file scattered through `outer`.
     ps2: Option<Ps2Save>,
+    /// One PlayStation save without its card: where `outer` keeps the product code that the
+    /// synthesized card's directory needs.
+    ps1_product: Option<usize>,
+    /// GameCube wrappers: the `.gci` directory entry the editor sees before the file's blocks.
+    gci_entry: Option<headers::GciEntry>,
+    /// The save is packed or compressed in `outer`, so `inner` is not its byte range.
+    recoding: Option<Recoding>,
     warnings: Vec<String>,
 }
 
@@ -206,8 +289,37 @@ struct Ps1Signature {
 }
 
 impl SaveContainer {
+    /// A wrapper whose raw save is the `inner` range of `bytes`. Parsers add what else they found.
+    fn plain(kind: SaveContainerKind, bytes: &[u8], inner: Range<usize>) -> Self {
+        Self {
+            kind,
+            outer: bytes.to_vec(),
+            inner,
+            checksum: None,
+            signature: None,
+            dreamcast: None,
+            ps2: None,
+            ps1_product: None,
+            gci_entry: None,
+            recoding: None,
+            warnings: Vec::new(),
+        }
+    }
+
     pub fn kind(&self) -> SaveContainerKind {
         self.kind
+    }
+
+    /// The extension of the file [`Self::wrap`] returns when it is not in the input's layout.
+    /// The PlayStation 2 cheat device exports come back as a `.psu`.
+    pub fn output_extension(&self) -> Option<&'static str> {
+        matches!(
+            self.kind,
+            SaveContainerKind::Ps2ActionReplayMax
+                | SaveContainerKind::Ps2CodeBreaker
+                | SaveContainerKind::Ps2SharkPort
+        )
+        .then_some("psu")
     }
 
     pub fn warnings(&self) -> &[String] {
@@ -215,6 +327,9 @@ impl SaveContainer {
     }
 
     pub fn inner_bytes(&self) -> Vec<u8> {
+        if let Some(recoding) = &self.recoding {
+            return recoding.inner().to_vec();
+        }
         if let Some(file) = &self.dreamcast {
             return file.read(&self.outer);
         }
@@ -222,20 +337,13 @@ impl SaveContainer {
             return ps2.read(&self.outer);
         }
         let payload = &self.outer[self.inner.clone()];
-        if self.is_psv() {
-            psv_card(
-                payload,
-                &self.outer[PSV_PRODUCT_OFFSET..][..PSV_PRODUCT_SIZE],
-            )
-        } else {
-            payload.to_vec()
+        if let Some(product) = self.ps1_product {
+            return psv_card(payload, &self.outer[product..][..PSV_PRODUCT_SIZE]);
         }
-    }
-
-    /// A `.psv` holds one save; `inner` is its payload and the editor sees a
-    /// card built around it.
-    fn is_psv(&self) -> bool {
-        self.kind == SaveContainerKind::Ps3Psv && self.ps2.is_none()
+        match &self.gci_entry {
+            Some(entry) => [&entry.read(&self.outer)[..], payload].concat(),
+            None => payload.to_vec(),
+        }
     }
 
     /// Whether [`Self::inner_bytes`] is everything the file saves, not one game's file of a card.
@@ -245,8 +353,12 @@ impl SaveContainer {
 
     /// The size [`Self::wrap`] takes.
     pub(super) fn inner_len(&self) -> usize {
-        if self.is_psv() {
+        if let Some(recoding) = &self.recoding {
+            recoding.inner().len()
+        } else if self.ps1_product.is_some() {
             MEMORY_CARD_SIZE
+        } else if self.gci_entry.is_some() {
+            headers::GCI_ENTRY_SIZE + self.inner.len()
         } else {
             self.inner.len()
         }
@@ -266,6 +378,9 @@ impl SaveContainer {
                     .with_field("actual_size", inner.len()),
             ));
         }
+        if let Some(recoding) = &self.recoding {
+            return recoding.encode(&self.outer, inner);
+        }
         if let Some(file) = &self.dreamcast {
             return file.write(&self.outer, inner).ok_or_else(|| {
                 RomWeaverError::ValidationCode(
@@ -275,12 +390,16 @@ impl SaveContainer {
                 )
             });
         }
-        let payload = if self.is_psv() {
+        let mut outer = self.outer.clone();
+        let payload = if self.ps1_product.is_some() {
             &inner[MEMORY_CARD_BLOCK_SIZE..][..self.inner.len()]
+        } else if let Some(entry) = &self.gci_entry {
+            let (directory_entry, blocks) = inner.split_at(headers::GCI_ENTRY_SIZE);
+            entry.write(&mut outer, directory_entry);
+            blocks
         } else {
             inner
         };
-        let mut outer = self.outer.clone();
         match &self.ps2 {
             Some(ps2) => ps2.write(&mut outer, payload),
             None => outer[self.inner.clone()].copy_from_slice(payload),
@@ -320,7 +439,9 @@ pub fn unwrap_save_container_for(
         .or_else(|| parse_psv(bytes))
         .or_else(|| parse_vmp(bytes))
         .or_else(|| parse_ps2(bytes, selected_game))
-        .or_else(|| parse_dreamcast(bytes))?;
+        .or_else(|| parse_dreamcast(bytes))
+        .or_else(|| recoded::parse(bytes))
+        .or_else(|| headers::parse(bytes))?;
     let inner = container.inner_bytes();
     debug!(
         kind = container.kind.display_name(),
@@ -329,6 +450,25 @@ pub fn unwrap_save_container_for(
         "unwrapped a save container"
     );
     Some((container, inner))
+}
+
+/// Whether `bytes` open like a wrapper that [`unwrap_save_container`] then refused, so they are a
+/// damaged or cut file and not a raw save.
+pub(super) fn is_damaged_container(bytes: &[u8]) -> bool {
+    let opens_like = |magic: &[u8]| bytes.starts_with(magic);
+    let footer = &bytes[bytes.len().saturating_sub(DESMUME_FOOTER_SIZE)..];
+    ps2_archive::is_export(bytes)
+        || ps2_container::is_container(bytes)
+        || bytes.get(GSV_FOOTER_OFFSET..GSV_HEADER_SIZE) == Some(GSV_FOOTER)
+        || footer
+            .windows(DESMUME_NOTICE_START)
+            .any(|window| window == &DESMUME_NOTICE[..DESMUME_NOTICE_START])
+        || headers::is_cut_ps1_save(bytes)
+        || [DEXDRIVE_MAGIC, VGS_MAGIC, PSV_MAGIC, VMP_MAGIC]
+            .into_iter()
+            .chain(headers::MAGICS)
+            .chain(recoded::MAGICS)
+            .any(opens_like)
 }
 
 fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
@@ -350,6 +490,10 @@ fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
         cursor += len;
     }
     let payload_len = read_u32(bytes, &mut cursor)? as usize;
+    if ps2_archive::is_shark_port_directory(bytes.get(cursor..)?) {
+        trace!("the SharkPortSave holds a PlayStation 2 directory");
+        return None;
+    }
     if payload_len <= SHARK_PORT_INFO_SIZE {
         trace!(payload_len, "SharkPortSave payload has no save data");
         return None;
@@ -369,14 +513,9 @@ fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
         ));
     }
     Some(SaveContainer {
-        kind: SaveContainerKind::SharkPortSave,
-        outer: bytes.to_vec(),
-        inner,
         checksum: Some((payload, crc_cursor - 4)),
-        signature: None,
-        dreamcast: None,
-        ps2: None,
         warnings,
+        ..SaveContainer::plain(SaveContainerKind::SharkPortSave, bytes, inner)
     })
 }
 
@@ -389,16 +528,11 @@ fn parse_gsv(bytes: &[u8]) -> Option<SaveContainer> {
     if bytes.get(GSV_FOOTER_OFFSET..GSV_FOOTER_OFFSET + GSV_FOOTER.len())? != GSV_FOOTER {
         return None;
     }
-    Some(SaveContainer {
-        kind: SaveContainerKind::GameSharkSpSnapshot,
-        outer: bytes.to_vec(),
-        inner: GSV_HEADER_SIZE..GSV_HEADER_SIZE + GSV_SAVE_SIZE,
-        checksum: None,
-        signature: None,
-        dreamcast: None,
-        ps2: None,
-        warnings: Vec::new(),
-    })
+    Some(SaveContainer::plain(
+        SaveContainerKind::GameSharkSpSnapshot,
+        bytes,
+        GSV_HEADER_SIZE..GSV_HEADER_SIZE + GSV_SAVE_SIZE,
+    ))
 }
 
 /// The raw save is everything before the footer, at DeSmuME's padded size.
@@ -424,14 +558,8 @@ fn parse_desmume(bytes: &[u8]) -> Option<SaveContainer> {
     }
     trace!(actual_size, padded_size, "parsed DeSmuME .dsv footer");
     Some(SaveContainer {
-        kind: SaveContainerKind::DesmumeFooter,
-        outer: bytes.to_vec(),
-        inner: 0..footer_start,
-        checksum: None,
-        signature: None,
-        dreamcast: None,
-        ps2: None,
         warnings,
+        ..SaveContainer::plain(SaveContainerKind::DesmumeFooter, bytes, 0..footer_start)
     })
 }
 
@@ -462,16 +590,7 @@ fn parse_fixed_header(
     if bytes.len() != header_size + MEMORY_CARD_SIZE || !bytes.starts_with(magic) {
         return None;
     }
-    Some(SaveContainer {
-        kind,
-        outer: bytes.to_vec(),
-        inner: header_size..bytes.len(),
-        checksum: None,
-        signature: None,
-        dreamcast: None,
-        ps2: None,
-        warnings: Vec::new(),
-    })
+    Some(SaveContainer::plain(kind, bytes, header_size..bytes.len()))
 }
 
 /// A PS3 `.psv` holding one PS1 save. The payload after the header is the
@@ -501,14 +620,14 @@ fn parse_psv(bytes: &[u8]) -> Option<SaveContainer> {
         hash: PSV_SIGNATURE_OFFSET,
     };
     Some(SaveContainer {
-        kind: SaveContainerKind::Ps3Psv,
-        outer: bytes.to_vec(),
-        inner: PSV_HEADER_SIZE..bytes.len(),
-        checksum: None,
         signature: Some(signature),
-        dreamcast: None,
-        ps2: None,
+        ps1_product: Some(PSV_PRODUCT_OFFSET),
         warnings: signature_warnings(bytes, signature),
+        ..SaveContainer::plain(
+            SaveContainerKind::Ps3Psv,
+            bytes,
+            PSV_HEADER_SIZE..bytes.len(),
+        )
     })
 }
 
@@ -516,28 +635,30 @@ fn parse_psv(bytes: &[u8]) -> Option<SaveContainer> {
 /// (or the first catalog game's, with no selection). A `.psv` keeps its stored signature and gets
 /// a warning. The signature uses a PlayStation 2 key this editor does not have.
 fn parse_ps2(bytes: &[u8], selected_game: Option<&str>) -> Option<SaveContainer> {
+    let archive = ps2_archive::to_psu(bytes);
+    let bytes = archive.as_ref().map_or(bytes, |(_, psu)| psu);
     let ps2 = ps2_container::parse(bytes, selected_game)?;
-    let kind = match ps2.layout {
-        Ps2Layout::MemoryCard => SaveContainerKind::Ps2MemoryCard,
-        Ps2Layout::Psu => SaveContainerKind::Ps2Psu,
-        Ps2Layout::Psv => SaveContainerKind::Ps3Psv,
+    let kind = match (&archive, ps2.layout) {
+        (Some((archive, _)), _) => archive.container_kind(),
+        (None, Ps2Layout::MemoryCard) => SaveContainerKind::Ps2MemoryCard,
+        (None, Ps2Layout::Psu) => SaveContainerKind::Ps2Psu,
+        (None, Ps2Layout::Psv) => SaveContainerKind::Ps3Psv,
     };
     let mut warnings = ps2.warnings.clone();
+    if archive.is_some() {
+        warnings.push("this format is only read, so an edited save is written as a .psu".into());
+    }
     if matches!(ps2.layout, Ps2Layout::Psv) {
         warnings.push(
             "the PlayStation 2 .psv export signature is not recomputed; an edited file needs re-signing before a PS3 accepts it"
                 .into(),
         );
     }
+    let inner = ps2.start()..ps2.start() + ps2.len();
     Some(SaveContainer {
-        kind,
-        outer: bytes.to_vec(),
-        inner: ps2.start()..ps2.start() + ps2.len(),
-        checksum: None,
-        signature: None,
-        dreamcast: None,
         ps2: Some(ps2),
         warnings,
+        ..SaveContainer::plain(kind, bytes, inner)
     })
 }
 
@@ -550,14 +671,13 @@ fn parse_vmp(bytes: &[u8]) -> Option<SaveContainer> {
         hash: VMP_SIGNATURE_OFFSET,
     };
     Some(SaveContainer {
-        kind: SaveContainerKind::PspVmp,
-        outer: bytes.to_vec(),
-        inner: VMP_HEADER_SIZE..bytes.len(),
-        checksum: None,
         signature: Some(signature),
-        dreamcast: None,
-        ps2: None,
         warnings: signature_warnings(bytes, signature),
+        ..SaveContainer::plain(
+            SaveContainerKind::PspVmp,
+            bytes,
+            VMP_HEADER_SIZE..bytes.len(),
+        )
     })
 }
 
@@ -569,15 +689,10 @@ fn parse_dreamcast(bytes: &[u8]) -> Option<SaveContainer> {
     } else {
         SaveContainerKind::DreamcastDci
     };
+    let inner = start..start + file.len();
     Some(SaveContainer {
-        kind,
-        outer: bytes.to_vec(),
-        inner: start..start + file.len(),
-        checksum: None,
-        signature: None,
         dreamcast: Some(file),
-        ps2: None,
-        warnings: Vec::new(),
+        ..SaveContainer::plain(kind, bytes, inner)
     })
 }
 

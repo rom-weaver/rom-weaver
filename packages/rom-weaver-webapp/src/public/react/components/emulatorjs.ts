@@ -17,12 +17,25 @@ const areAlphaToolsEnabled = (): boolean =>
 const enabledCore = (core: string | undefined): string | undefined =>
   core && ALPHA_CORES.has(core) && !areAlphaToolsEnabled() ? undefined : core;
 
+/** Both the save catalog's platform ids and the ROM database's names. */
 const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "3ds": N3DS_CORE,
   "game-boy": "gb",
+  "game-boy-advance": "gba",
   "game-boy-color": "gb",
+  gamecube: "dolphin",
   gba: "gba",
+  genesis: "segaMD",
+  "master-system": "segaMS",
+  n64: "n64",
   nds: "nds",
+  nes: "nes",
+  "nintendo-64": "n64",
+  "nintendo-ds": "nds",
+  playstation: "psx",
+  "playstation-2": PS2_CORE,
+  psx: "psx",
+  saturn: "segaSaturn",
   snes: "snes",
   "Atari 7800": "atari7800",
   "Atari Lynx": "lynx",
@@ -151,27 +164,58 @@ const getEmulatorJsCore = (platform?: string, fileName?: string): string | undef
   return extension ? enabledCore(EXTENSION_CORES[extension]) : undefined;
 };
 
-/** Save extensions only one system writes; `.sav` and `.srm` are shared by many, so they name no core. */
+/**
+ * Save extensions only one system writes. `.sav` and `.srm` are shared by many, and so are `.sps` and `.psv`, so
+ * they name no core.
+ */
 const SAVE_EXTENSION_CORES: Readonly<Record<string, string>> = {
+  ".cbs": PS2_CORE,
+  ".dss": "nds",
+  ".dsv": "nds",
+  ".duc": "nds",
   ".eep": "n64",
   ".fla": "n64",
+  ".gci": "dolphin",
+  ".gcp": "dolphin",
+  ".gcs": "dolphin",
+  ".gme": "psx",
+  ".gsv": "gba",
+  ".max": PS2_CORE,
   ".mcd": "psx",
   ".mcr": "psx",
+  ".mcs": "psx",
+  ".mem": "psx",
   ".mpk": "n64",
+  ".ps1": "psx",
   ".ps2": PS2_CORE,
+  ".psu": PS2_CORE,
+  ".psx": "psx",
   ".sra": "n64",
+  ".vgs": "psx",
+  ".vmp": "psx",
+  ".xps": PS2_CORE,
 };
 
-/** PCSX2's memory card file. Its name counts even while alpha tools are off, unlike `getSaveFileCore`. */
-const isPs2CardName = (fileName: string): boolean => /\.ps2$/i.test(fileName.trim());
+/** Dolphin's own card image, such as `MemoryCardA.USA.raw`. Any other `.raw` is a disc track. */
+const isGameCubeCardName = (fileName: string): boolean =>
+  /(?:^|[\\/])MemoryCard[AB][^\\/]*\.raw$/i.test(fileName.trim());
 
-const getSaveFileCore = (fileName: string): string | undefined => {
+const namedSaveCore = (fileName: string): string | undefined => {
+  if (isGameCubeCardName(fileName)) return "dolphin";
   const match = fileName
     .trim()
     .toLowerCase()
     .match(/\.[^./]+$/);
-  return match ? enabledCore(SAVE_EXTENSION_CORES[match[0]]) : undefined;
+  return match ? SAVE_EXTENSION_CORES[match[0]] : undefined;
 };
+
+/** PCSX2's memory card file. */
+const isPs2CardName = (fileName: string): boolean => /\.ps2$/i.test(fileName.trim());
+
+/** A PS2 memory card or an export of one save. Its name counts even while alpha tools are off, unlike `getSaveFileCore`. */
+const isPs2SaveName = (fileName: string): boolean => namedSaveCore(fileName) === PS2_CORE;
+
+const getSaveFileCore = (fileName: string): string | undefined => enabledCore(namedSaveCore(fileName));
 
 /**
  * Famicom Disk System images run on the nes core (fceumm), which needs the FDS
@@ -270,7 +314,9 @@ export {
   hasWebgl2,
   isDolphinDirectDiscName,
   isFdsGame,
+  isGameCubeCardName,
   isPs2CardName,
+  isPs2SaveName,
   areAlphaToolsEnabled,
   isWiiPlatform,
 };

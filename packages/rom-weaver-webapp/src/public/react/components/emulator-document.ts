@@ -788,6 +788,82 @@ const GAMECUBE_PLAYER = `
 ${HOOK_PLAYER}
       })();`;
 
+/**
+ * Dolphin keeps its card as one `.gci` file per save, and reads them only as the core starts. RetroArch gives each
+ * core its own folder under EmulatorJS's save folder (`sort_savefiles_enable`), named after the core's library.
+ */
+const DOLPHIN_CARD_DIR = "/data/saves/dolphin-emu/User/GC/";
+
+/**
+ * Put the page's staged saves on the GameCube card. EmulatorJS has restored its save folder from the browser's
+ * storage by `saveDatabaseLoaded`, and the core has not started. A card that already has one of the saves MUST keep
+ * it, so the staged saves then play from a folder that nothing stores.
+ */
+const createGameCubeCardScript = (saveId: string) => `
+      (() => {
+        const gameId = ${toScriptString(saveId)};
+        const host = window.parent !== window ? window.parent.__romWeaverEmulatorCardFiles : null;
+        const card = host ? host.get(gameId) : null;
+        if (!card) return;
+        const saveDir = '/data/saves';
+        const report = (kind, preview) =>
+          window.parent.postMessage({ source: 'rom-weaver-emulator', kind, gameId, preview }, '*');
+        // The game code, the maker code, and the file name together name a save on a card.
+        const identity = (bytes) => [...bytes.subarray(0, 6), ...bytes.subarray(8, 40)].join();
+        const placeSaves = (FS) => {
+          const makeDir = (path) => {
+            let current = '';
+            for (const part of path.split('/').filter(Boolean)) {
+              current += '/' + part;
+              if (!FS.analyzePath(current).exists) FS.mkdir(current);
+            }
+          };
+          const placed = card.files.map(({ bytes, path }) => ({ bytes, path: ${toScriptString(DOLPHIN_CARD_DIR)} + path }));
+          const folderOf = (path) => path.slice(0, path.lastIndexOf('/'));
+          const stored = new Set();
+          for (const folder of new Set(placed.map(({ path }) => folderOf(path)))) {
+            if (!FS.analyzePath(folder).exists) continue;
+            for (const name of FS.readdir(folder)) {
+              if (/\\.gci$/i.test(name)) stored.add(identity(FS.readFile(folder + '/' + name)));
+            }
+          }
+          const preview = !card.keep || placed.some(({ bytes }) => stored.has(identity(bytes)));
+          if (preview) {
+            // The restore queued a write to the browser's storage, which reads the files by path. It MUST NOT run on
+            // the folder below, because it would replace every stored save with the preview.
+            const { IDBFS } = FS.filesystems;
+            if (IDBFS) IDBFS.syncfs = IDBFS.reconcile = (...args) => args[args.length - 1](null);
+            FS.unmount(saveDir);
+            FS.mount(FS.filesystems.MEMFS, {}, saveDir);
+          }
+          for (const { bytes, path } of placed) {
+            makeDir(folderOf(path));
+            FS.writeFile(path, bytes);
+          }
+          if (!preview) host.stored(gameId);
+          return preview;
+        };
+        let emulator;
+        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
+        Object.defineProperty(window, 'EJS_emulator', {
+          configurable: true,
+          get: () => emulator,
+          set: (value) => {
+            emulator = value;
+            if (previous && previous.set) previous.set(value);
+            if (!value || typeof value.on !== 'function') return;
+            value.on('saveDatabaseLoaded', (FS) => {
+              try {
+                report('sram-loaded', placeSaves(FS));
+              } catch (error) {
+                console.error('Could not put the save on the GameCube card', error);
+                report('sram-load-failed', false);
+              }
+            });
+          },
+        });
+      })();`;
+
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${PREPARE_EMULATORJS}</script>${
@@ -812,7 +888,12 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
       core === "dolphin"
         ? `
     <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
-    <script>${GAMECUBE_PLAYER}</script>`
+    <script>${GAMECUBE_PLAYER}</script>${
+      options.headless
+        ? ""
+        : `
+    <script>${createGameCubeCardScript(options.saveId || gameName)}</script>`
+    }`
         : ""
     }${
       options.headless
