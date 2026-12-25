@@ -96,7 +96,7 @@ Star Fox Adventures follows facts from [SFA-Decomp](https://github.com/zcanann/S
 
 The Legend of Zelda: Four Swords Adventures follows facts from [fsa](https://github.com/sh1ftmaker/fsa/tree/149e2d9990acaa898074eb3afae0f925060b040e), and Phantasy Star Online from [newserv](https://github.com/fuzziqersoftware/newserv/tree/4443ae975a291571f0cb8c5a99912eeaa2381d42). No code is copied.
 
-The Pokémon Mystery Dungeon: Explorers games follow facts from [SkyEditor](https://github.com/evandixon/SkyEditor.SaveEditor/tree/b351a59), [universal-save-editor](https://github.com/Lucasifium/universal-save-editor/tree/eb1c3d35b489c04e5fcd05b004aba149c754f937), [pmdsky-debug](https://github.com/UsernameFodder/pmdsky-debug/tree/f26d4835ffb3db4a27298b1fbbf260737b5ab239), and [pmd-sky](https://github.com/pret/pmd-sky/tree/0952645cc9ef21b19945f9c1fd36499704dabd81). Blue Rescue Team follows the same source as Red Rescue Team. No code is copied.
+The Pokémon Mystery Dungeon: Explorers games follow facts from [SkyEditor](https://github.com/evandixon/SkyEditor.SaveEditor/tree/b351a59), [universal-save-editor](https://github.com/Lucasifium/universal-save-editor/tree/eb1c3d35b489c04e5fcd05b004aba149c754f937), [pmdsky-debug](https://github.com/UsernameFodder/pmdsky-debug/tree/f26d4835ffb3db4a27298b1fbbf260737b5ab239), and [pmd-sky](https://github.com/pret/pmd-sky/tree/0952645cc9ef21b19945f9c1fd36499704dabd81). Blue Rescue Team follows pmd-red for its layout. SkyEditor gives its USA and Europe differences and character codes. No code is copied.
 
 Dragon Quest IX follows facts from the [DQIX editor](https://github.com/DQIX/editor/tree/890f35e) and [dq9-rust](https://github.com/FabLrc/dq9-rust/tree/c0feeb2). No code is copied.
 

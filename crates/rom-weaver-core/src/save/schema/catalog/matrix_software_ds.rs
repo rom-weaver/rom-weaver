@@ -27,11 +27,7 @@ impl Format {
     }
 
     pub(super) fn sum(self, bytes: &[u8], start: usize) -> u32 {
-        bytes[start + DATA..start + self.slot_length]
-            .chunks_exact(4)
-            .fold(0, |sum, word| {
-                sum.wrapping_add(u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
-            })
+        le_word_sum(&bytes[start + DATA..start + self.slot_length])
     }
 
     pub(super) fn is_valid(self, bytes: &[u8], start: usize) -> bool {
@@ -41,18 +37,11 @@ impl Format {
     }
 
     fn checksum_store(self, start: usize) -> rules::Store {
-        let stored = scalar(start + STORED_SUM, Storage::U32Le);
-        rules::Store {
-            when: None,
-            destination: stored.clone(),
-            value: rules::ReadValue::with_original(move |original, bytes| {
-                if self.is_valid(original, start) {
-                    Ok(i64::from(self.sum(bytes, start)))
-                } else {
-                    stored.read(bytes)
-                }
-            }),
-        }
+        valid_block_checksum_store(
+            scalar(start + STORED_SUM, Storage::U32Le),
+            move |original| self.is_valid(original, start),
+            move |bytes| self.sum(bytes, start).into(),
+        )
     }
 
     /// Shows `fields` only while the slot at `start` is valid.

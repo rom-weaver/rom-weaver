@@ -419,12 +419,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 
 impl Release {
     fn stored_sum(&self, bytes: &[u8], start: usize) -> u32 {
-        (start + 4..start + RECORD_LENGTH)
-            .step_by(4)
-            .fold(0_u32, |sum, offset| {
-                sum.wrapping_add(layout::read_u32(bytes, offset))
-            })
-            .wrapping_sub(self.sum_deficit)
+        le_word_sum(&bytes[start + 4..start + RECORD_LENGTH]).wrapping_sub(self.sum_deficit)
     }
 
     fn is_valid(&self, bytes: &[u8], start: usize) -> bool {
@@ -627,69 +622,72 @@ mod tests {
 
     #[test]
     fn blue_fields_write_their_literal_offsets_in_both_copies() {
-        for (profile, europe, shift) in [(1, false, 0), (2, true, 4)] {
-            for size in [0x40000, 0x80000] {
-                let before = blue_save(europe, size, &[]);
-                let values = test_values(schemas, profile, &before);
-                assert_eq!(values["team.name"], SaveValue::Text("Ab".into()));
-                assert_eq!(values["team.money"], SaveValue::U32(11_546));
-                assert_eq!(values["storage.gravelerock"], SaveValue::U32(10));
-                assert_eq!(values["friend_area.mt_deepgreen"], SaveValue::Bool(true));
-                let unchanged: Vec<_> = values
-                    .iter()
-                    .map(|(id, value)| (id.as_str(), value.clone()))
-                    .collect();
-                let run = |edits: &[(&str, SaveValue)]| {
-                    test_run(schemas, profile, &test_input(&before), edits)
-                };
-                assert_eq!(run(&unchanged).unwrap(), before);
-                for (field, value, offset, stored) in [
-                    (
-                        "team.name",
-                        SaveValue::Text("Z".into()),
-                        0x4ec8,
-                        &b"Z\0\0\0\0\0\0\0\0\0"[..],
-                    ),
-                    (
-                        "team.money",
-                        SaveValue::U32(99_999),
-                        0x4e6c,
-                        &[0x9f, 0x86, 1],
-                    ),
-                    (
-                        "team.savings",
-                        SaveValue::U32(9_999_999),
-                        0x4e6f,
-                        &[0x7f, 0x96, 0x98],
-                    ),
-                    (
-                        "team.rank_points",
-                        SaveValue::U32(99_999_999),
-                        0x4ed3,
-                        &[0xff, 0xe0, 0xf5, 0x05],
-                    ),
-                    (
-                        "friend_area.final_island",
-                        SaveValue::Bool(true),
-                        0x4edf,
-                        &[2],
-                    ),
-                    // Item 7 fills bits 530 to 539 of the stream.
-                    ("storage.gravelerock", SaveValue::U32(0), 0x4d32, &[0]),
-                ] {
-                    let after = run(&[(field, value)]).unwrap();
-                    let mut expected = stored.to_vec();
-                    if field == "friend_area.final_island" {
-                        expected[0] |= before[offset + shift];
-                    }
-                    let edits = [(offset + shift, expected.as_slice())];
-                    assert_eq!(after, blue_save(europe, size, &edits), "{field}");
+        for (profile, europe, shift, size) in [
+            (1, false, 0, 0x40000),
+            (1, false, 0, 0x80000),
+            (2, true, 4, 0x40000),
+            (2, true, 4, 0x80000),
+        ] {
+            let before = blue_save(europe, size, &[]);
+            let values = test_values(schemas, profile, &before);
+            assert_eq!(values["team.name"], SaveValue::Text("Ab".into()));
+            assert_eq!(values["team.money"], SaveValue::U32(11_546));
+            assert_eq!(values["storage.gravelerock"], SaveValue::U32(10));
+            assert_eq!(values["friend_area.mt_deepgreen"], SaveValue::Bool(true));
+            let unchanged: Vec<_> = values
+                .iter()
+                .map(|(id, value)| (id.as_str(), value.clone()))
+                .collect();
+            let run = |edits: &[(&str, SaveValue)]| {
+                test_run(schemas, profile, &test_input(&before), edits)
+            };
+            assert_eq!(run(&unchanged).unwrap(), before);
+            for (field, value, offset, stored) in [
+                (
+                    "team.name",
+                    SaveValue::Text("Z".into()),
+                    0x4ec8,
+                    &b"Z\0\0\0\0\0\0\0\0\0"[..],
+                ),
+                (
+                    "team.money",
+                    SaveValue::U32(99_999),
+                    0x4e6c,
+                    &[0x9f, 0x86, 1],
+                ),
+                (
+                    "team.savings",
+                    SaveValue::U32(9_999_999),
+                    0x4e6f,
+                    &[0x7f, 0x96, 0x98],
+                ),
+                (
+                    "team.rank_points",
+                    SaveValue::U32(99_999_999),
+                    0x4ed3,
+                    &[0xff, 0xe0, 0xf5, 0x05],
+                ),
+                (
+                    "friend_area.final_island",
+                    SaveValue::Bool(true),
+                    0x4edf,
+                    &[2],
+                ),
+                // Item 7 fills bits 530 to 539 of the stream.
+                ("storage.gravelerock", SaveValue::U32(0), 0x4d32, &[0]),
+            ] {
+                let after = run(&[(field, value)]).unwrap();
+                let mut expected = stored.to_vec();
+                if field == "friend_area.final_island" {
+                    expected[0] |= before[offset + shift];
                 }
-                assert_eq!(
-                    test_error_code(run(&[("team.name", SaveValue::Text(String::new()))])),
-                    "pmd_team_name_blank"
-                );
+                let edits = [(offset + shift, expected.as_slice())];
+                assert_eq!(after, blue_save(europe, size, &edits), "{field}");
             }
+            assert_eq!(
+                test_error_code(run(&[("team.name", SaveValue::Text(String::new()))])),
+                "pmd_team_name_blank"
+            );
         }
     }
 

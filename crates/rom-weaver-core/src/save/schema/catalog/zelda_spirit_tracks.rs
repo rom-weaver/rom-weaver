@@ -10,10 +10,13 @@
 
 use super::super::crc16_ccitt;
 use super::*;
+use std::num::NonZeroUsize;
 use tracing::debug;
 
 const SAVE_SIZE: usize = 0x10_0000;
 const SLOT_STRIDE: usize = 0x7_a700;
+/// The information, treasure, and profile blocks.
+const GROUPS_PER_FILE: usize = 3;
 /// The two 32-byte headers that the game writes after the files.
 const HEADERS: [usize; 2] = [0xf_4e00, 0xf_4e20];
 const HEADER_START: [u8; 6] = [0x3f, 0x2e, 0x1d, 0x0c, 0x1a, 0x00];
@@ -114,18 +117,11 @@ impl Block {
 
     /// Recomputes the checksum of a valid block. MUST run after every other store of the block.
     fn checksum_store(self) -> rules::Store {
-        let stored = scalar(self.start + self.length - 2, Storage::U16Le);
-        rules::Store {
-            when: None,
-            destination: stored.clone(),
-            value: rules::ReadValue::with_original(move |original, bytes| {
-                if self.is_valid(original, self.start) {
-                    Ok(i64::from(self.checksum(bytes, self.start)))
-                } else {
-                    stored.read(bytes)
-                }
-            }),
-        }
+        valid_block_checksum_store(
+            scalar(self.start + self.length - 2, Storage::U16Le),
+            move |original| self.is_valid(original, self.start),
+            move |bytes| self.checksum(bytes, self.start).into(),
+        )
     }
 }
 
@@ -190,9 +186,10 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     ));
     runtime.verifies_checksums = true;
     runtime.recovery = Some(backed_up_recovery("Slot {slot}"));
+    runtime.groups_per_slot = NonZeroUsize::new(GROUPS_PER_FILE);
     runtime.layout = Some(layout::Layout {
         groups: (0..2)
-            .flat_map(|slot| {
+            .flat_map(|slot| -> [layout::Group; GROUPS_PER_FILE] {
                 let number = slot + 1;
                 let file = file(slot);
                 [
@@ -251,7 +248,6 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
         Ok(bytes[information + NAME..information + NAME + 2] != [0, 0])
     });
     let in_block = |mut field: FieldDefinition, group: String, present: rules::Condition| {
-        // `FieldDefinition::behavior` would drop the name codec.
         field.behavior.group = Some(group);
         field.behavior.present_when = Some(present.clone());
         field.behavior.editable_when = Some(present);
@@ -609,6 +605,34 @@ mod tests {
             test_values(schemas, 0, &after)["slot_2.player.rupees"],
             number(3)
         );
+    }
+
+    #[test]
+    fn a_damaged_copy_warning_names_its_slot() {
+        let mut bytes = save(&[(0x7_a700 + 0xda2, b'Q')]);
+        // One information copy of file 2 and one treasure copy of file 1.
+        bytes[0x7_a700 + 0xcc] ^= 1;
+        bytes[0x1c00 + 0x10] ^= 1;
+        let (handler, identity) = test_handler(schemas, 0);
+        let document = handler.parse(&test_input(&bytes), &identity).unwrap();
+        assert_eq!(
+            document.warnings,
+            [
+                "Slot 1 has a damaged copy. The other copy is used.",
+                "Slot 2 has a damaged copy. The other copy is used.",
+            ]
+        );
+        for field in &document.fields {
+            let file = u8::from(field.id.starts_with("slot_2."));
+            assert_eq!(field.section_id, file, "{}", field.id);
+        }
+        // With no readable block in file 1, file 2 is the active one.
+        for (offset, length) in [(0, 0xe00), (0x1c00, 0x80), (0x1d00, 0x400)] {
+            bytes[offset] ^= 1;
+            bytes[offset + length] ^= 1;
+        }
+        let document = handler.parse(&test_input(&bytes), &identity).unwrap();
+        assert_eq!(document.active_slot, 1);
     }
 
     #[test]

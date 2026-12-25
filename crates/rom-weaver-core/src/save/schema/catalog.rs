@@ -178,6 +178,32 @@ fn backed_up_group(
     }
 }
 
+/// Recomputes `stored` only for a block that was valid before the edit.
+fn valid_block_checksum_store(
+    stored: rules::Scalar,
+    is_valid: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
+    checksum: impl Fn(&[u8]) -> i64 + Send + Sync + 'static,
+) -> rules::Store {
+    rules::Store {
+        when: None,
+        destination: stored.clone(),
+        value: rules::ReadValue::with_original(move |original, bytes| {
+            if is_valid(original) {
+                Ok(checksum(bytes))
+            } else {
+                stored.read(bytes)
+            }
+        }),
+    }
+}
+
+/// The wrapping sum of the little-endian words.
+fn le_word_sum(bytes: &[u8]) -> u32 {
+    bytes.chunks_exact(4).fold(0, |sum, word| {
+        sum.wrapping_add(u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
+    })
+}
+
 /// Warnings for a save made of `backed_up_group`s. `file` names one; `{slot}` becomes its number.
 fn backed_up_recovery(file: &str) -> runtime::Recovery {
     let warning = |text: &str| {

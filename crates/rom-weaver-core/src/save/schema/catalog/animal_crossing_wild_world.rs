@@ -70,11 +70,9 @@ fn word_sum(block: &[u8]) -> u16 {
 }
 
 fn is_valid(bytes: &[u8], start: usize) -> bool {
-    // A save of another game can hold a town copy left on the same card.
-    let town_or_erased = [0, BLOCK]
-        .into_iter()
-        .all(|copy| REGION_CODES.contains(&bytes[copy]) || matches!(bytes[copy], 0 | 0xff));
-    town_or_erased
+    // Another game's save starts at offset 0 and can keep a later town copy.
+    let starts_like_a_town = REGION_CODES.contains(&bytes[0]) || matches!(bytes[0], 0 | 0xff);
+    starts_like_a_town
         && REGION_CODES.contains(&bytes[start])
         && word_sum(&bytes[start..start + BLOCK]) == 0
 }
@@ -205,7 +203,6 @@ fn player_fields(player: usize) -> Vec<FieldDefinition> {
     fields
         .into_iter()
         .map(|mut field| {
-            // `FieldDefinition::behavior` would drop the name codec.
             field.behavior.present_when = Some(lives.clone());
             field.behavior.editable_when = Some(lives.clone());
             field
@@ -358,6 +355,15 @@ mod tests {
             let after = run(&bytes, &[("player_1.wallet", number(9))]).unwrap();
             assert_eq!(after, save(&[(0x1b4c, 9)]));
         }
+    }
+
+    #[test]
+    fn a_damaged_region_byte_in_the_second_copy_keeps_the_first() {
+        let mut bytes = save(&[]);
+        bytes[COPY] = 0x32;
+        assert_eq!(wallet(&bytes), number(100));
+        let after = run(&bytes, &[("player_1.wallet", number(9))]).unwrap();
+        assert_eq!(after, save(&[(0x1b4c, 9)]));
     }
 
     #[test]

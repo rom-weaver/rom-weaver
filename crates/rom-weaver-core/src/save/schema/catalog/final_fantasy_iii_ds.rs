@@ -54,7 +54,7 @@ fn character_fields(slot: usize, character: usize, base: usize) -> Vec<FieldDefi
     let name = CHARACTERS[character];
     let field = |id: &str, label: &str, offset: usize, storage: Storage| {
         catalog_field(
-            &format!("slot{}_character{}.{id}", slot + 1, character + 1),
+            &format!("slot_{}.character{}.{id}", slot + 1, character + 1),
             &format!("Slot {} {name} {label}", slot + 1),
             base + offset,
             storage,
@@ -97,7 +97,7 @@ fn character_base(slot: usize, character: usize) -> usize {
 fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     let mut fields = vec![
         catalog_field(
-            &format!("slot{}_party.gil", slot + 1),
+            &format!("slot_{}.party.gil", slot + 1),
             &format!("Slot {} gil", slot + 1),
             FORMAT.start(slot) + GIL,
             Storage::U32Le,
@@ -181,16 +181,16 @@ mod tests {
     #[test]
     fn fields_write_their_offsets_and_the_slot_sum() {
         let cases = [
-            ("slot1_party.gil", 9_999_999, 0x1928, 4),
-            ("slot2_party.gil", 1, SLOT + 0x1928, 4),
-            ("slot1_character1.level", 99, 0x7f, 1),
-            ("slot1_character1.experience", 9_999_999, 0x80, 4),
-            ("slot1_character1.hp", 90, 0x88, 4),
-            ("slot1_character1.maximum_hp", 9999, 0x8c, 4),
-            ("slot1_character1.job_level_freelancer", 99, 0x174, 1),
-            ("slot1_character1.job_level_ninja", 2, 0x32c, 1),
+            ("slot_1.party.gil", 9_999_999, 0x1928, 4),
+            ("slot_2.party.gil", 1, SLOT + 0x1928, 4),
+            ("slot_1.character1.level", 99, 0x7f, 1),
+            ("slot_1.character1.experience", 9_999_999, 0x80, 4),
+            ("slot_1.character1.hp", 90, 0x88, 4),
+            ("slot_1.character1.maximum_hp", 9999, 0x8c, 4),
+            ("slot_1.character1.job_level_freelancer", 99, 0x174, 1),
+            ("slot_1.character1.job_level_ninja", 2, 0x32c, 1),
             (
-                "slot2_character4.job_level_ninja",
+                "slot_2.character4.job_level_ninja",
                 99,
                 SLOT + 0x32c + 3 * 0x2ec,
                 1,
@@ -222,13 +222,13 @@ mod tests {
         let original = save();
         assert_eq!(run(&original, &[]).unwrap(), original);
         for (field, value) in [
-            ("slot1_party.gil", 10_000_000),
-            ("slot1_character1.level", 0),
-            ("slot1_character1.level", 100),
-            ("slot1_character1.hp", 91),
-            ("slot1_character1.maximum_hp", 49),
-            ("slot1_character1.job_level_sage", 100),
-            ("slot3_party.gil", 1),
+            ("slot_1.party.gil", 10_000_000),
+            ("slot_1.character1.level", 0),
+            ("slot_1.character1.level", 100),
+            ("slot_1.character1.hp", 91),
+            ("slot_1.character1.maximum_hp", 49),
+            ("slot_1.character1.job_level_sage", 100),
+            ("slot_3.party.gil", 1),
         ] {
             let result = run(&original, &[(field, SaveValue::U32(value))]);
             assert!(result.is_err(), "{field} {value}");
@@ -238,8 +238,8 @@ mod tests {
     #[test]
     fn current_and_maximum_hp_change_together() {
         let edits = [
-            ("slot1_character1.hp", SaveValue::U32(9999)),
-            ("slot1_character1.maximum_hp", SaveValue::U32(9999)),
+            ("slot_1.character1.hp", SaveValue::U32(9999)),
+            ("slot_1.character1.maximum_hp", SaveValue::U32(9999)),
         ];
         assert!(run(&save(), &edits).is_ok());
     }
@@ -249,10 +249,10 @@ mod tests {
         let mut bytes = save();
         bytes[SLOT + 0x1928] ^= 1;
         let values = test_values(schemas, 0, &bytes);
-        assert!(values.contains_key("slot1_party.gil"));
-        assert!(!values.contains_key("slot2_party.gil"));
-        assert!(!values.contains_key("slot3_party.gil"));
-        let output = run(&bytes, &[("slot1_party.gil", SaveValue::U32(5))]).unwrap();
+        assert!(values.contains_key("slot_1.party.gil"));
+        assert!(!values.contains_key("slot_2.party.gil"));
+        assert!(!values.contains_key("slot_3.party.gil"));
+        let output = run(&bytes, &[("slot_1.party.gil", SaveValue::U32(5))]).unwrap();
         assert_eq!(output[SLOT..], bytes[SLOT..]);
     }
 
@@ -262,8 +262,8 @@ mod tests {
         bytes[0x70 + 0x2ec] = 0;
         seal(&mut bytes, FORMAT, 0);
         let values = test_values(schemas, 0, &bytes);
-        assert!(!values.contains_key("slot1_character2.level"));
-        assert!(values.contains_key("slot1_character1.level"));
+        assert!(!values.contains_key("slot_1.character2.level"));
+        assert!(values.contains_key("slot_1.character1.level"));
     }
 
     #[test]

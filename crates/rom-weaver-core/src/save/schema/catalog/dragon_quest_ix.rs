@@ -78,19 +78,26 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     )
 }
 
-/// Whether the slot at `start` is a readable adventure log or quick save.
-fn is_valid(bytes: &[u8], start: usize, quick_save: bool) -> bool {
+/// What a slot holds.
+#[derive(Clone, Copy, PartialEq)]
+enum SlotKind {
+    AdventureLog,
+    QuickSave,
+}
+
+/// Whether the slot at `start` is readable and holds `kind`.
+fn is_valid(bytes: &[u8], start: usize, kind: SlotKind) -> bool {
     let slot = &bytes[start..start + SLOT_SIZE];
     slot[VERSION.0..].starts_with(VERSION.1)
         && slot[EXISTS_FLAG] != 0
-        && (slot[QUICK_SAVE_FLAG] != 0) == quick_save
+        && (slot[QUICK_SAVE_FLAG] != 0) == (kind == SlotKind::QuickSave)
         && CHECKSUMS
             .iter()
             .all(|&(stored, first, end)| layout::read_u32(slot, stored) == crc32(&slot[first..end]))
 }
 
 /// One place the edited slot can be read from. `mirror` names the slot that gets the same data.
-fn candidate(start: usize, quick_save: bool, mirror: Option<usize>) -> layout::Candidate {
+fn candidate(start: usize, kind: SlotKind, mirror: Option<usize>) -> layout::Candidate {
     layout::Candidate {
         spans: vec![layout::Span {
             logical_offset: DATA_START,
@@ -98,7 +105,7 @@ fn candidate(start: usize, quick_save: bool, mirror: Option<usize>) -> layout::C
             length: DATA_LENGTH,
         }],
         predicates: vec![rules::Condition::new(move |bytes| {
-            Ok(is_valid(bytes, start, quick_save))
+            Ok(is_valid(bytes, start, kind))
         })],
         repairs: mirror
             .map(|other| layout::Repair::Mirror {
@@ -118,9 +125,9 @@ fn game() -> GameDefinition {
         "the save has no valid magic, version, and checksums",
         |bytes| {
             bytes.starts_with(MAGIC)
-                && (is_valid(bytes, 0, false)
-                    || is_valid(bytes, SLOT_SIZE, false)
-                    || is_valid(bytes, SLOT_SIZE, true))
+                && (is_valid(bytes, 0, SlotKind::AdventureLog)
+                    || is_valid(bytes, SLOT_SIZE, SlotKind::AdventureLog)
+                    || is_valid(bytes, SLOT_SIZE, SlotKind::QuickSave))
         },
     ));
     runtime.verifies_checksums = true;
@@ -131,9 +138,9 @@ fn game() -> GameDefinition {
             logical_length: DATA_LENGTH,
             copies: layout::Copies::Fixed {
                 candidates: vec![
-                    candidate(SLOT_SIZE, true, None),
-                    candidate(0, false, Some(SLOT_SIZE)),
-                    candidate(SLOT_SIZE, false, Some(0)),
+                    candidate(SLOT_SIZE, SlotKind::QuickSave, None),
+                    candidate(0, SlotKind::AdventureLog, Some(SLOT_SIZE)),
+                    candidate(SLOT_SIZE, SlotKind::AdventureLog, Some(0)),
                 ],
             },
             selection: layout::Selection::FirstValid,

@@ -47,18 +47,11 @@ fn is_valid(bytes: &[u8], start: usize) -> bool {
 }
 
 fn checksum_store(start: usize) -> rules::Store {
-    let stored = scalar(start, Storage::U32Le);
-    rules::Store {
-        when: None,
-        destination: stored.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            if is_valid(original, start) {
-                Ok(i64::from(sum(bytes, start)))
-            } else {
-                stored.read(bytes)
-            }
-        }),
-    }
+    valid_block_checksum_store(
+        scalar(start, Storage::U32Le),
+        move |original| is_valid(original, start),
+        move |bytes| sum(bytes, start).into(),
+    )
 }
 
 fn name_codec() -> text::TextCodec {
@@ -90,7 +83,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     let (start, number) = (slot_start(slot), slot + 1);
     let amount = |id: &str, label: &str, offset: usize, storage: Storage| {
         catalog_field(
-            &format!("slot{number}_party.{id}"),
+            &format!("slot_{number}.party.{id}"),
             &format!("Slot {number} {label}"),
             start + offset,
             storage,
@@ -105,7 +98,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     fields.extend(names().map(|(id, name, offset)| {
         name_text(
             catalog_field(
-                &format!("slot{number}_names.{id}"),
+                &format!("slot_{number}.names.{id}"),
                 &format!("Slot {number} name of {name}"),
                 start + offset,
                 Storage::Ascii,
@@ -215,38 +208,38 @@ mod tests {
         let text = |name: &str| SaveValue::Text(name.into());
         let cases = [
             (
-                "slot1_party.gold",
+                "slot_1.party.gold",
                 SaveValue::U32(9_999_999),
                 0xd6c,
                 vec![0x7f, 0x96, 0x98, 0],
             ),
             (
-                "slot1_party.silver_points",
+                "slot_1.party.silver_points",
                 SaveValue::U32(255),
                 0x2a2,
                 vec![255],
             ),
-            ("slot1_party.cat_food", SaveValue::U32(9), 0x2af, vec![9]),
+            ("slot_1.party.cat_food", SaveValue::U32(9), 0x2af, vec![9]),
             (
-                "slot1_names.crono",
+                "slot_1.names.crono",
                 text("Ab"),
                 0xcc0,
                 vec![0x82, 0x60, 0x82, 0x82, 0, 0, 0, 0, 0, 0],
             ),
             (
-                "slot1_names.magus",
+                "slot_1.names.magus",
                 text("Z9?!a"),
                 0xd20,
                 vec![0x82, 0x79, 0x82, 0x58, 0x81, 0x48, 0x81, 0x49, 0x82, 0x81],
             ),
             (
-                "slot1_names.epoch",
+                "slot_1.names.epoch",
                 text("E"),
                 0xd30,
                 vec![0x82, 0x64, 0, 0, 0, 0, 0, 0, 0, 0],
             ),
             (
-                "slot3_party.gold",
+                "slot_3.party.gold",
                 SaveValue::U32(1),
                 0xd6c + 2 * SLOT,
                 vec![1, 0, 0, 0],
@@ -275,15 +268,18 @@ mod tests {
         let original = save();
         assert_eq!(run(&original, &[]).unwrap(), original);
         let values = test_values(schemas, 0, &original);
-        assert_eq!(values["slot1_names.crono"], SaveValue::Text("Crono".into()));
-        assert!(!values.contains_key("slot2_party.gold"));
+        assert_eq!(
+            values["slot_1.names.crono"],
+            SaveValue::Text("Crono".into())
+        );
+        assert!(!values.contains_key("slot_2.party.gold"));
         for (field, value) in [
-            ("slot1_party.gold", SaveValue::U32(10_000_000)),
-            ("slot1_party.cat_food", SaveValue::U32(256)),
-            ("slot1_names.crono", SaveValue::Text(String::new())),
-            ("slot1_names.crono", SaveValue::Text("Sixsix".into())),
-            ("slot1_names.crono", SaveValue::Text("a b".into())),
-            ("slot2_party.gold", SaveValue::U32(1)),
+            ("slot_1.party.gold", SaveValue::U32(10_000_000)),
+            ("slot_1.party.cat_food", SaveValue::U32(256)),
+            ("slot_1.names.crono", SaveValue::Text(String::new())),
+            ("slot_1.names.crono", SaveValue::Text("Sixsix".into())),
+            ("slot_1.names.crono", SaveValue::Text("a b".into())),
+            ("slot_2.party.gold", SaveValue::U32(1)),
         ] {
             assert!(
                 run(&original, &[(field, value.clone())]).is_err(),
@@ -296,8 +292,8 @@ mod tests {
     fn a_damaged_slot_stays_unchanged_while_another_is_edited() {
         let mut bytes = save();
         bytes[0x28 + 2 * SLOT + 0x100] ^= 1;
-        assert!(!test_values(schemas, 0, &bytes).contains_key("slot3_party.gold"));
-        let output = run(&bytes, &[("slot1_party.gold", SaveValue::U32(5))]).unwrap();
+        assert!(!test_values(schemas, 0, &bytes).contains_key("slot_3.party.gold"));
+        let output = run(&bytes, &[("slot_1.party.gold", SaveValue::U32(5))]).unwrap();
         assert_eq!(output[0x28 + SLOT..], bytes[0x28 + SLOT..]);
     }
 

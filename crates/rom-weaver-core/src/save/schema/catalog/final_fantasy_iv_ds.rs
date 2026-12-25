@@ -50,7 +50,7 @@ fn character_fields(slot: usize, character: usize) -> Vec<FieldDefinition> {
     let name = CHARACTERS[character];
     let field = |id: &str, label: &str, offset: usize, storage: Storage| {
         catalog_field(
-            &format!("slot{}_{}.{id}", slot + 1, id_part(name)),
+            &format!("slot_{}.{}.{id}", slot + 1, id_part(name)),
             &format!("Slot {} {name} {label}", slot + 1),
             base + offset,
             storage,
@@ -90,7 +90,7 @@ fn character_fields(slot: usize, character: usize) -> Vec<FieldDefinition> {
 fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     let mut fields = vec![
         catalog_field(
-            &format!("slot{}_party.gil", slot + 1),
+            &format!("slot_{}.party.gil", slot + 1),
             &format!("Slot {} gil", slot + 1),
             FORMAT.start(slot) + GIL,
             Storage::U32Le,
@@ -171,17 +171,17 @@ mod tests {
     #[test]
     fn fields_write_their_offsets_and_the_slot_sum() {
         let cases = [
-            ("slot1_party.gil", 9_999_999, 0x21e8, 4),
-            ("slot1_cecil_dark_knight.level", 99, 0xa4, 1),
-            ("slot1_cecil_dark_knight.experience", 9_999_999, 0xa8, 4),
-            ("slot1_cecil_dark_knight.hp", 90, 0xb0, 4),
-            ("slot1_cecil_dark_knight.maximum_hp", 9999, 0xb4, 4),
-            ("slot1_cecil_dark_knight.mp", 9, 0xb8, 4),
-            ("slot1_cecil_dark_knight.maximum_mp", 999, 0xbc, 4),
-            ("slot1_cecil_dark_knight.strength", 99, 0x25a, 1),
-            ("slot1_kain.stamina", 99, 0x25b + 2 * 0x1c0, 1),
-            ("slot1_fusoya.level", 99, 0xa4 + 13 * 0x1c0, 1),
-            ("slot1_fusoya.spirit", 99, 0x25e + 13 * 0x1c0, 1),
+            ("slot_1.party.gil", 9_999_999, 0x21e8, 4),
+            ("slot_1.cecil_dark_knight.level", 99, 0xa4, 1),
+            ("slot_1.cecil_dark_knight.experience", 9_999_999, 0xa8, 4),
+            ("slot_1.cecil_dark_knight.hp", 90, 0xb0, 4),
+            ("slot_1.cecil_dark_knight.maximum_hp", 9999, 0xb4, 4),
+            ("slot_1.cecil_dark_knight.mp", 9, 0xb8, 4),
+            ("slot_1.cecil_dark_knight.maximum_mp", 999, 0xbc, 4),
+            ("slot_1.cecil_dark_knight.strength", 99, 0x25a, 1),
+            ("slot_1.kain.stamina", 99, 0x25b + 2 * 0x1c0, 1),
+            ("slot_1.fusoya.level", 99, 0xa4 + 13 * 0x1c0, 1),
+            ("slot_1.fusoya.spirit", 99, 0x25e + 13 * 0x1c0, 1),
         ];
         let original = save();
         for (field, value, offset, width) in cases {
@@ -208,14 +208,14 @@ mod tests {
         let original = save();
         assert_eq!(run(&original, &[]).unwrap(), original);
         for (field, value) in [
-            ("slot1_party.gil", 10_000_000),
-            ("slot1_kain.level", 100),
-            ("slot1_kain.hp", 91),
-            ("slot1_kain.mp", 10),
-            ("slot1_kain.maximum_mp", 4),
-            ("slot1_kain.spirit", 0),
-            ("slot2_party.gil", 1),
-            ("slot3_kain.level", 2),
+            ("slot_1.party.gil", 10_000_000),
+            ("slot_1.kain.level", 100),
+            ("slot_1.kain.hp", 91),
+            ("slot_1.kain.mp", 10),
+            ("slot_1.kain.maximum_mp", 4),
+            ("slot_1.kain.spirit", 0),
+            ("slot_2.party.gil", 1),
+            ("slot_3.kain.level", 2),
         ] {
             let result = run(&original, &[(field, SaveValue::U32(value))]);
             assert!(result.is_err(), "{field} {value}");
@@ -227,8 +227,8 @@ mod tests {
         let mut bytes = save();
         bytes[SLOT..2 * SLOT].copy_from_slice(&save()[..SLOT]);
         bytes[SLOT + 0x21e8] ^= 1;
-        assert!(!test_values(schemas, 0, &bytes).contains_key("slot2_party.gil"));
-        let output = run(&bytes, &[("slot1_party.gil", SaveValue::U32(5))]).unwrap();
+        assert!(!test_values(schemas, 0, &bytes).contains_key("slot_2.party.gil"));
+        let output = run(&bytes, &[("slot_1.party.gil", SaveValue::U32(5))]).unwrap();
         assert_eq!(output[SLOT..], bytes[SLOT..]);
     }
 

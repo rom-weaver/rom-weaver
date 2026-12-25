@@ -80,11 +80,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 
 impl Release {
     fn word_sum(&self, bytes: &[u8], start: usize) -> u32 {
-        (start + 4..start + self.record_length)
-            .step_by(4)
-            .fold(0_u32, |sum, offset| {
-                sum.wrapping_add(layout::read_u32(bytes, offset))
-            })
+        le_word_sum(&bytes[start + 4..start + self.record_length])
     }
 
     fn is_valid(&self, bytes: &[u8], start: usize) -> bool {
