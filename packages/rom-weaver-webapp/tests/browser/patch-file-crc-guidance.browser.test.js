@@ -137,15 +137,12 @@ for (const format of ["bps", "ups"]) {
       }),
     );
     const row = () => document.querySelector("#rom-weaver-list-patch-stack .file.bad");
-    await expect
-      .poll(() => row()?.textContent, { timeout: 60000 })
-      .toContain("Choose the ROM that this patch was made for");
+    await expect.poll(() => row()?.textContent, { timeout: 60000 }).toContain("This patch needs a different ROM");
     setFormControlValue(document.getElementById("rom-weaver-select-patch-target-1"), "rom");
     await expect.poll(() => row()?.textContent).toContain("expected a different ROM");
     expect(row().textContent).not.toContain("Patch file is damaged");
     expect(document.getElementById("rom-weaver-button-apply").getAttribute("aria-disabled")).toBe("true");
     // The card says which ROM is needed and offers the way on, so step 4 repeats none of it.
-    await expect.poll(() => row()?.textContent).toContain("This patch needs a different ROM");
     expect(row().textContent).toContain("wrong.bin");
     expect(document.getElementById("rom-weaver-button-choose-another-rom")).not.toBeNull();
     expect(document.getElementById("rom-weaver-checkbox-checksum-override")).toBeNull();
