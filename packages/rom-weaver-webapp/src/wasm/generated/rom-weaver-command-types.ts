@@ -14,6 +14,7 @@ export const KNOWN_COMMAND_TYPES = [
   "patch",
   "weave",
   "save",
+  "rom",
   "tools",
   "plan-extract-batch",
   "bundle"
@@ -133,7 +134,11 @@ export function assertKnownRomWeaverSaveCommandType(
 export const KNOWN_TOOLS_COMMAND_TYPES = [
   "ppf-undo",
   "msu1",
-  "lpl"
+  "lpl",
+  "header-remove",
+  "header-add",
+  "n64-byte-order",
+  "repair-checksum"
 ] as const;
 
 export type KnownRomWeaverToolsCommandType = typeof KNOWN_TOOLS_COMMAND_TYPES[number];
@@ -151,6 +156,27 @@ export function assertKnownRomWeaverToolsCommandType(
   if (!type) throw new TypeError(`${label} requires a string ${field}`);
   if (isKnownRomWeaverToolsCommandType(type)) return type;
   throw new TypeError(`${label} has unsupported ${field}: ${type} (known: ${formatKnownTypes(KNOWN_TOOLS_COMMAND_TYPES)})`);
+}
+
+export const KNOWN_ROM_COMMAND_TYPES = [
+  "info"
+] as const;
+
+export type KnownRomWeaverRomCommandType = typeof KNOWN_ROM_COMMAND_TYPES[number];
+
+export function isKnownRomWeaverRomCommandType(value: unknown): value is KnownRomWeaverRomCommandType {
+  return typeof value === 'string' && (KNOWN_ROM_COMMAND_TYPES as readonly string[]).includes(value);
+}
+
+export function assertKnownRomWeaverRomCommandType(
+  value: unknown,
+  label = 'rom-weaver rom command',
+  field = '`type` field',
+): KnownRomWeaverRomCommandType {
+  const type = typeof value === 'string' ? value.trim() : '';
+  if (!type) throw new TypeError(`${label} requires a string ${field}`);
+  if (isKnownRomWeaverRomCommandType(type)) return type;
+  throw new TypeError(`${label} has unsupported ${field}: ${type} (known: ${formatKnownTypes(KNOWN_ROM_COMMAND_TYPES)})`);
 }
 
 function formatKnownTypes(types: readonly string[]): string {

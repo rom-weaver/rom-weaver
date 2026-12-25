@@ -1,0 +1,607 @@
+//! `rom info` and the `tools header-remove`, `header-add`, `n64-byte-order` and
+//! `repair-checksum` commands.
+//!
+//! Each tool runs the same routine `patch apply` uses for the matching option, so its output has
+//! the same bytes: [`CliApp::copy_skipping_prefix`] for `--output-header strip`,
+//! [`CliApp::copy_with_optional_header`] for `--output-header keep`,
+//! [`CliApp::rewrite_n64_byte_order`] for `--n64-byte-order`, and
+//! [`CliApp::repair_checksum_file_in_place`] for `--repair-checksum`.
+
+use super::rom_header_info::{
+    ROM_TAIL_BYTES, RomHeaderChecksum, RomHeaderInfo, RomHeaderSource, STORED_CHECKSUM_FIELD,
+    find_gba_save_marker, gba_save_marker_overlap, parse_rom_header,
+};
+use super::*;
+
+pub(super) const ROM_INFO_COMMAND: &str = "rom-info";
+pub(super) const HEADER_REMOVE_COMMAND: &str = "tools-header-remove";
+pub(super) const HEADER_ADD_COMMAND: &str = "tools-header-add";
+pub(super) const N64_BYTE_ORDER_COMMAND: &str = "tools-n64-byte-order";
+pub(super) const REPAIR_CHECKSUM_COMMAND: &str = "tools-repair-checksum";
+
+/// The JSON key `rom info` puts its [`RomHeaderInfo`] under.
+pub(super) const ROM_INFO_DETAILS_KEY: &str = "rom_info";
+
+/// The systems `rom info` names when a file has no header it can read.
+const ROM_INFO_SYSTEMS: &str = "NES, Famicom Disk System, SNES, N64, Game Boy, Game Boy Color, \
+GBA, NDS, Mega Drive, 32X, Master System, Game Gear, Neo Geo Pocket, Virtual Boy, Atari 7800, \
+Atari Lynx and PC Engine (copier header only)";
+
+/// GBA ROMs larger than this are not scanned for a save library name.
+const GBA_SAVE_SCAN_LIMIT: u64 = 64 * 1024 * 1024;
+const GBA_SAVE_SCAN_CHUNK: usize = 1024 * 1024;
+
+/// What a header tool reads and where it writes, gathered from its command arguments.
+struct HeaderToolRequest<'a> {
+    command: &'static str,
+    input: &'a Path,
+    output: &'a Path,
+    select: &'a [String],
+    no_extract: bool,
+    no_ignore: bool,
+    threads: ThreadBudget,
+    force: bool,
+}
+
+/// The ROM a header tool works on once any archive is extracted.
+struct ResolvedHeaderToolInput {
+    path: PathBuf,
+    notes: Vec<String>,
+}
+
+/// What one header tool did to the bytes, for its report.
+struct HeaderToolResult {
+    stage: &'static str,
+    label: String,
+    details: Value,
+    warnings: Vec<String>,
+}
+
+impl CliApp {
+    pub(super) fn run_rom(&self, command: RomCommands) -> AppRunOutcome {
+        match command {
+            RomCommands::Info(args) => self.run_rom_info(args),
+        }
+    }
+
+    fn run_rom_info(&self, args: RomInfoCommand) -> AppRunOutcome {
+        let command = ROM_INFO_COMMAND;
+        if let Some(report) =
+            self.require_readable_file(OperationFamily::Command, None, &args.input, None)
+        {
+            return self.finish(command, report);
+        }
+        let context = self.context(args.threads);
+        let mut temp_paths = Vec::new();
+        let report = self
+            .prepare_rom_info(&args, &context, &mut temp_paths)
+            .unwrap_or_else(|error| {
+                OperationReport::failed_with_error(
+                    OperationFamily::Command,
+                    None,
+                    "inspect",
+                    error,
+                    context.single_thread_execution(),
+                )
+            });
+        Self::cleanup_temp_paths(&temp_paths);
+        self.finish(command, report)
+    }
+
+    fn prepare_rom_info(
+        &self,
+        args: &RomInfoCommand,
+        context: &OperationContext,
+        temp_paths: &mut Vec<PathBuf>,
+    ) -> Result<OperationReport> {
+        let resolved = self.resolve_header_tool_input(
+            ROM_INFO_COMMAND,
+            &args.input,
+            &args.select,
+            (args.no_extract, args.no_ignore),
+            context,
+            temp_paths,
+        )?;
+        let Some(info) = Self::inspect_rom_header(&resolved.path, context, temp_paths)? else {
+            return Err(RomWeaverError::Validation(format!(
+                "no supported ROM header found in `{}`; rom info reads {ROM_INFO_SYSTEMS}",
+                args.input.display()
+            )));
+        };
+        let mut label = info.system_name.clone();
+        if let Some(title) = &info.title {
+            label.push_str(&format!(": {title}"));
+        }
+        for note in &resolved.notes {
+            label.push_str(&format!("; {note}"));
+        }
+        let mut report = OperationReport::succeeded(
+            OperationFamily::Command,
+            Some(info.system.clone()),
+            "inspect",
+            label,
+            Some(100.0),
+            context.single_thread_execution(),
+        );
+        report.details = Some(json!({ ROM_INFO_DETAILS_KEY: info }));
+        Ok(report)
+    }
+
+    /// Reads the header of the ROM at `path` and checks its stored checksum, or returns `None`
+    /// when no supported system's header is there. `path`'s extension guides detection, as it
+    /// does for `patch apply`.
+    pub(super) fn inspect_rom_header(
+        path: &Path,
+        context: &OperationContext,
+        temp_paths: &mut Vec<PathBuf>,
+    ) -> Result<Option<RomHeaderInfo>> {
+        let Some(mut info) = Self::read_rom_header(path)? else {
+            return Ok(None);
+        };
+        let stored = info.stored_checksum();
+        info.fields
+            .retain(|field| field.name != STORED_CHECKSUM_FIELD);
+        let Some(stored) = stored else {
+            return Ok(Some(info));
+        };
+        let Some(profile) = info.checksum_profile() else {
+            debug!(system = %info.system, "rom info: stored checksum cannot be checked here");
+            info.fields.push(RomHeaderField {
+                name: "Checksum (not checked)".to_string(),
+                value: stored,
+            });
+            return Ok(Some(info));
+        };
+        let scratch = context.temp_paths().next_path(
+            "rom-info-checksum",
+            path.extension().and_then(|value| value.to_str()),
+        );
+        if let Some(parent) = scratch.parent() {
+            fs::create_dir_all(parent).io_op(IoOp::CreateDir, parent)?;
+        }
+        temp_paths.push(scratch.clone());
+        let outcome = Self::validate_checksum_file(path, Some(path), &scratch)?;
+        let valid = outcome.matched_without_changes.contains(&profile);
+        let repaired = outcome.repaired_profiles.contains(&profile);
+        if !valid && !repaired {
+            // The repair did not recognise this header (a size it refuses, for instance), so it
+            // has no verdict to give.
+            trace!(
+                profile,
+                "rom info: checksum profile did not match the header"
+            );
+            info.fields.push(RomHeaderField {
+                name: "Checksum (not checked)".to_string(),
+                value: stored,
+            });
+            return Ok(Some(info));
+        }
+        let expected = if valid {
+            Some(stored.clone())
+        } else {
+            Self::read_rom_header(&scratch)?.and_then(|repaired| repaired.stored_checksum())
+        };
+        info.checksum = Some(RomHeaderChecksum {
+            stored,
+            expected,
+            valid,
+        });
+        Ok(Some(info))
+    }
+
+    /// Parses the header at `path` without checking its checksum.
+    fn read_rom_header(path: &Path) -> Result<Option<RomHeaderInfo>> {
+        let len = fs::metadata(path).io_op(IoOp::Inspect, path)?.len();
+        let mut file = File::open(path).io_op(IoOp::Open, path)?;
+        let prefix = rom_weaver_core::read_up_to(&mut file, ROM_HEADER_SCAN_BYTES)?;
+        let tail = if len > prefix.len() as u64 {
+            let tail_len = ROM_TAIL_BYTES.min(usize::try_from(len).unwrap_or(ROM_TAIL_BYTES));
+            file.seek(SeekFrom::Start(len - tail_len as u64))?;
+            rom_weaver_core::read_up_to(&mut file, tail_len)?
+        } else {
+            prefix[prefix.len().saturating_sub(ROM_TAIL_BYTES)..].to_vec()
+        };
+        let gba_save_marker =
+            if header_has_gba_boot_signature(&prefix) && len <= GBA_SAVE_SCAN_LIMIT {
+                Self::scan_gba_save_marker(path)?
+            } else {
+                None
+            };
+        let extension = Self::dotted_extension(path);
+        Ok(parse_rom_header(&RomHeaderSource {
+            prefix: &prefix,
+            tail: &tail,
+            len,
+            extension: extension.as_deref(),
+            gba_save_marker,
+        }))
+    }
+
+    /// `path`'s extension with its dot, lowercased, as header detection takes it.
+    fn dotted_extension(path: &Path) -> Option<String> {
+        path.extension()
+            .and_then(|value| value.to_str())
+            .map(|value| format!(".{}", value.to_ascii_lowercase()))
+    }
+
+    /// The save library a GBA ROM links, found by reading the whole file in overlapping chunks.
+    fn scan_gba_save_marker(path: &Path) -> Result<Option<usize>> {
+        let mut file = BufReader::new(File::open(path).io_op(IoOp::Open, path)?);
+        let overlap = gba_save_marker_overlap();
+        let mut window = Vec::with_capacity(GBA_SAVE_SCAN_CHUNK + overlap);
+        let mut chunk = vec![0_u8; GBA_SAVE_SCAN_CHUNK];
+        loop {
+            let read = file.read(&mut chunk)?;
+            if read == 0 {
+                return Ok(None);
+            }
+            window.extend_from_slice(&chunk[..read]);
+            if let Some((index, _)) = find_gba_save_marker(&window) {
+                trace!(path = %path.display(), index, "GBA save library found");
+                return Ok(Some(index));
+            }
+            let keep = window.len().min(overlap.saturating_sub(1));
+            window.drain(..window.len() - keep);
+        }
+    }
+
+    /// Checks a header tool's input and output, resolves any archive, and runs `transform` from
+    /// the resolved ROM into a staged file that is published to `--output` once it succeeds.
+    fn run_header_tool(
+        &self,
+        request: &HeaderToolRequest<'_>,
+        extra_inputs: &[&Path],
+        transform: impl FnOnce(&Path, &Path) -> Result<HeaderToolResult>,
+    ) -> AppRunOutcome {
+        let command = request.command;
+        for path in std::iter::once(request.input).chain(extra_inputs.iter().copied()) {
+            if let Some(report) =
+                self.require_readable_file(OperationFamily::Command, None, path, None)
+            {
+                return self.finish(command, report);
+            }
+            if super::path_access::paths_refer_to_same_file(path, request.output) {
+                return self.finish(
+                    command,
+                    OperationReport::failed(
+                        OperationFamily::Command,
+                        None,
+                        "validate",
+                        format!(
+                            "--output and `{}` resolve to the same file; choose a different --output path",
+                            path.display()
+                        ),
+                        None,
+                    ),
+                );
+            }
+        }
+        if let Err(error) = Self::require_tool_outputs_available(
+            std::slice::from_ref(&request.output.to_path_buf()),
+            request.force,
+        ) {
+            return self.finish(
+                command,
+                OperationReport::failed_with_error(
+                    OperationFamily::Command,
+                    None,
+                    "validate",
+                    error,
+                    None,
+                ),
+            );
+        }
+        let context = self.context(request.threads);
+        let mut temp_paths = Vec::new();
+        let report = self
+            .prepare_header_tool(request, &context, &mut temp_paths, transform)
+            .unwrap_or_else(|error| {
+                OperationReport::failed_with_error(
+                    OperationFamily::Command,
+                    None,
+                    "write",
+                    error,
+                    context.single_thread_execution(),
+                )
+            });
+        Self::cleanup_temp_paths(&temp_paths);
+        self.finish(command, report)
+    }
+
+    fn prepare_header_tool(
+        &self,
+        request: &HeaderToolRequest<'_>,
+        context: &OperationContext,
+        temp_paths: &mut Vec<PathBuf>,
+        transform: impl FnOnce(&Path, &Path) -> Result<HeaderToolResult>,
+    ) -> Result<OperationReport> {
+        let resolved = self.resolve_header_tool_input(
+            request.command,
+            request.input,
+            request.select,
+            (request.no_extract, request.no_ignore),
+            context,
+            temp_paths,
+        )?;
+        if super::path_access::paths_refer_to_same_file(&resolved.path, request.output) {
+            return Err(RomWeaverError::Validation(format!(
+                "--output and `{}` resolve to the same file; choose a different --output path",
+                resolved.path.display()
+            )));
+        }
+        self.emit_running(
+            OperationLabel {
+                command: request.command,
+                family: OperationFamily::Command,
+                format: None,
+            },
+            "write",
+            format!("writing `{}`", request.output.display()),
+            Some(0.0),
+            context.single_thread_execution(),
+        );
+        let staged = context.temp_paths().next_path(
+            "header-tool-output",
+            request.output.extension().and_then(|value| value.to_str()),
+        );
+        temp_paths.push(staged.clone());
+        let result = transform(&resolved.path, &staged)?;
+        context.cancel().check()?;
+        Self::require_tool_outputs_available(
+            std::slice::from_ref(&request.output.to_path_buf()),
+            request.force,
+        )?;
+        if let Some(parent) = request
+            .output
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            fs::create_dir_all(parent).io_op(IoOp::CreateDir, parent)?;
+        }
+        Self::publish_tool_output(&staged, request.output, request.force)?;
+        let mut label = format!("{}; wrote `{}`", result.label, request.output.display());
+        for note in &resolved.notes {
+            label.push_str(&format!("; {note}"));
+        }
+        for warning in &result.warnings {
+            label.push_str(&format!("; warning: {warning}"));
+        }
+        let mut report = OperationReport::succeeded(
+            OperationFamily::Command,
+            None,
+            result.stage,
+            label,
+            Some(100.0),
+            context.single_thread_execution(),
+        );
+        report.details = Some(result.details);
+        Self::append_report_warnings(&mut report, result.warnings);
+        Ok(Self::attach_emitted_files_details(
+            report,
+            vec![request.output.to_path_buf()],
+            Some("rom"),
+        ))
+    }
+
+    /// Extracts the ROM from an archive input, as `patch apply` does, unless `--no-extract`.
+    fn resolve_header_tool_input(
+        &self,
+        command: &'static str,
+        input: &Path,
+        select: &[String],
+        (no_extract, no_ignore): (bool, bool),
+        context: &OperationContext,
+        temp_paths: &mut Vec<PathBuf>,
+    ) -> Result<ResolvedHeaderToolInput> {
+        let resolved = self.resolve_source_with_auto_extract(
+            input,
+            select,
+            context,
+            AutoExtractResolutionLabels {
+                command,
+                family: OperationFamily::Command,
+                format: None,
+                source_label: "ROM",
+                temp_prefix: "header-tool-input-extract",
+            },
+            AutoExtractResolutionFlags {
+                no_extract,
+                no_ignore,
+                kind_filter: Self::archive_entry_kind_filter(true, false),
+                stop_on_single_payload_codec: false,
+            },
+            true,
+        )?;
+        temp_paths.extend(resolved.cleanup_paths);
+        let mut notes = Vec::new();
+        if resolved.extracted_archives > 0 {
+            notes.push(format!(
+                "ROM resolved via {} container extract step(s)",
+                resolved.extracted_archives
+            ));
+        }
+        Ok(ResolvedHeaderToolInput {
+            path: resolved.source,
+            notes,
+        })
+    }
+
+    pub(super) fn run_header_remove(&self, args: HeaderRemoveCommand) -> AppRunOutcome {
+        let request = HeaderToolRequest {
+            command: HEADER_REMOVE_COMMAND,
+            input: &args.input,
+            output: &args.output,
+            select: &args.select,
+            no_extract: args.no_extract,
+            no_ignore: args.no_ignore,
+            threads: args.threads,
+            force: args.force,
+        };
+        self.run_header_tool(&request, &[], |input, staged| {
+            let header = Self::detect_strippable_rom_header(input)?;
+            let bytes = header.stripped_bytes().unwrap_or(ROM_HEADER_BYTES);
+            debug!(header = ?header.header, bytes, "removing ROM header");
+            Self::copy_skipping_prefix(input, staged, bytes as u64)?;
+            let kind = super::rom_header_info::removable_header_kind_for(
+                header.header,
+                Self::dotted_extension(input).as_deref(),
+            );
+            Ok(HeaderToolResult {
+                stage: "strip",
+                label: format!("removed {bytes}-byte {kind} header"),
+                details: json!({ "header": { "kind": kind, "bytes": bytes } }),
+                warnings: Vec::new(),
+            })
+        })
+    }
+
+    pub(super) fn run_header_add(&self, args: HeaderAddCommand) -> AppRunOutcome {
+        let request = HeaderToolRequest {
+            command: HEADER_ADD_COMMAND,
+            input: &args.input,
+            output: &args.output,
+            select: &args.select,
+            no_extract: args.no_extract,
+            no_ignore: args.no_ignore,
+            threads: args.threads,
+            force: args.force,
+        };
+        let from = args.from.clone();
+        let blank = args.blank;
+        let extra: Vec<&Path> = from.iter().map(PathBuf::as_path).collect();
+        self.run_header_tool(&request, &extra, |input, staged| {
+            if let Ok(existing) = Self::detect_strippable_rom_header(input) {
+                return Err(RomWeaverError::Validation(format!(
+                    "`{}` already has a {} header; remove it first with `tools header-remove`",
+                    input.display(),
+                    super::rom_header_info::removable_header_kind_for(existing.header, Self::dotted_extension(input).as_deref())
+                )));
+            }
+            let (header, kind, source) = match (&from, blank) {
+                (Some(from), _) => {
+                    let matched = Self::detect_strippable_rom_header(from)?;
+                    let bytes = matched.stripped_bytes().unwrap_or(ROM_HEADER_BYTES);
+                    let mut header = vec![0_u8; bytes];
+                    File::open(from)
+                        .io_op(IoOp::Open, from)?
+                        .read_exact(&mut header)?;
+                    (
+                        header,
+                        super::rom_header_info::removable_header_kind_for(matched.header, Self::dotted_extension(from).as_deref()),
+                        json!(from.display().to_string()),
+                    )
+                }
+                (None, Some(BlankCopierHeader::Snes)) => {
+                    (vec![0_u8; ROM_HEADER_BYTES], "snes-copier", json!("blank"))
+                }
+                (None, Some(BlankCopierHeader::Pce)) => {
+                    (vec![0_u8; ROM_HEADER_BYTES], "pce-copier", json!("blank"))
+                }
+                (None, None) => {
+                    return Err(RomWeaverError::Validation(
+                        "tools header-add needs --from ROM or --blank snes|pce".to_string(),
+                    ));
+                }
+            };
+            debug!(kind, bytes = header.len(), "adding ROM header");
+            Self::copy_with_optional_header(input, staged, Some(&header))?;
+            Ok(HeaderToolResult {
+                stage: "add-header",
+                label: format!("added {}-byte {kind} header", header.len()),
+                details: json!({ "header": { "kind": kind, "bytes": header.len(), "source": source } }),
+                warnings: Vec::new(),
+            })
+        })
+    }
+
+    pub(super) fn run_n64_byte_order(&self, args: N64ByteOrderCommand) -> AppRunOutcome {
+        let request = HeaderToolRequest {
+            command: N64_BYTE_ORDER_COMMAND,
+            input: &args.input,
+            output: &args.output,
+            select: &args.select,
+            no_extract: args.no_extract,
+            no_ignore: args.no_ignore,
+            threads: args.threads,
+            force: args.force,
+        };
+        let target = args.to;
+        self.run_header_tool(&request, &[], |input, staged| {
+            let Some(from) = Self::detect_n64_byte_order_path(input)? else {
+                return Err(RomWeaverError::Validation(format!(
+                    "`{}` is not an N64 ROM: its first word is not an N64 header in any byte order",
+                    input.display()
+                )));
+            };
+            let to = target.order();
+            debug!(from = from.id(), to = to.id(), "rewriting N64 byte order");
+            let label = if from == to {
+                Self::copy_with_optional_header(input, staged, None)?;
+                format!("ROM is already {}; copied unchanged", target.id())
+            } else {
+                Self::rewrite_n64_byte_order(input, staged, from, to)?;
+                format!(
+                    "converted N64 ROM from {} to {}",
+                    N64ByteOrderTarget::from_order(from).id(),
+                    target.id()
+                )
+            };
+            Ok(HeaderToolResult {
+                stage: "convert",
+                label,
+                details: json!({
+                    "n64_byte_order": {
+                        "from": N64ByteOrderTarget::from_order(from),
+                        "to": target,
+                    }
+                }),
+                warnings: Vec::new(),
+            })
+        })
+    }
+
+    pub(super) fn run_repair_checksum(&self, args: RepairChecksumCommand) -> AppRunOutcome {
+        let request = HeaderToolRequest {
+            command: REPAIR_CHECKSUM_COMMAND,
+            input: &args.input,
+            output: &args.output,
+            select: &args.select,
+            no_extract: args.no_extract,
+            no_ignore: args.no_ignore,
+            threads: args.threads,
+            force: args.force,
+        };
+        self.run_header_tool(&request, &[], |input, staged| {
+            Self::copy_with_optional_header(input, staged, None)?;
+            let outcome = Self::repair_checksum_file_in_place(staged, Some(input))?;
+            let mut warnings = Vec::new();
+            let label = if !outcome.repaired_profiles.is_empty() {
+                format!(
+                    "repaired internal checksum ({})",
+                    outcome.repaired_profiles.join(", ")
+                )
+            } else if !outcome.matched_without_changes.is_empty() {
+                format!(
+                    "internal checksum already valid ({}); copied unchanged",
+                    outcome.matched_without_changes.join(", ")
+                )
+            } else {
+                warnings.push(
+                    "no supported header repair profile matched; output left unchanged".to_string(),
+                );
+                "no checksum repaired".to_string()
+            };
+            Ok(HeaderToolResult {
+                stage: "repair",
+                label,
+                details: json!({
+                    "checksum_repair": {
+                        "repaired": outcome.repaired_profiles,
+                        "already_valid": outcome.matched_without_changes,
+                    }
+                }),
+                warnings,
+            })
+        })
+    }
+}

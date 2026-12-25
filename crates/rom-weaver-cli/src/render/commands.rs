@@ -29,6 +29,10 @@ impl OutputSelection {
             Commands::Save(SaveCommands::Create(args)) => args.output.clone(),
             Commands::Save(SaveCommands::Set(args)) => args.output.clone(),
             Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(args.output.clone()),
+            Commands::Tools(ToolsCommands::HeaderRemove(args)) => Some(args.output.clone()),
+            Commands::Tools(ToolsCommands::HeaderAdd(args)) => Some(args.output.clone()),
+            Commands::Tools(ToolsCommands::N64ByteOrder(args)) => Some(args.output.clone()),
+            Commands::Tools(ToolsCommands::RepairChecksum(args)) => Some(args.output.clone()),
             Commands::Trim(args) => {
                 selection.suppress_files = args.in_place;
                 args.output.clone()
@@ -99,8 +103,18 @@ pub(super) fn render_success(
         // A successful trim prints nothing on stdout. `render_verbose` (`-v`) and
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
-        "extract" | "compress" | "playlist" | "patch-apply" | "bundle-create"
-        | "tools-ppf-undo" | "tools-msu1" | "tools-lpl" => {
+        "extract"
+        | "compress"
+        | "playlist"
+        | "patch-apply"
+        | "bundle-create"
+        | "tools-ppf-undo"
+        | "tools-msu1"
+        | "tools-lpl"
+        | "tools-header-remove"
+        | "tools-header-add"
+        | "tools-n64-byte-order"
+        | "tools-repair-checksum" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {
@@ -132,6 +146,7 @@ pub(super) fn render_success(
         "save-set" | "save-create" if !has_emitted_files(event) => render_no_write(surface, event),
         "save-set" | "save-create" => render_emitted_files(surface, event, selection),
         "save-export-schema" => render_save_schema(surface, event),
+        "rom-info" => render_rom_info(surface, event),
         _ => render_details_or_label(surface, event),
     }
 }
@@ -187,6 +202,10 @@ const CONFIRMED_OUTPUT_COMMANDS: &[&str] = &[
     "save-create",
     "save-set",
     "tools-ppf-undo",
+    "tools-header-remove",
+    "tools-header-add",
+    "tools-n64-byte-order",
+    "tools-repair-checksum",
 ];
 
 /// `wrote PATH (size, codec)` lines for `-o/--output` files that `shows_file` hides from stdout.
@@ -445,6 +464,81 @@ fn container_field(save: &Value) -> String {
             || "none".to_string(),
             |container| string_field(container, "name"),
         )
+}
+
+/// `rom info`: the common header fields, then any system-specific ones, as `key: value` lines.
+fn render_rom_info(surface: &Surface, event: &ProgressEvent) {
+    let Some(info) = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("rom_info"))
+    else {
+        return label_line(surface, event);
+    };
+    let text = |key: &str| info.get(key).and_then(Value::as_str).map(str::to_string);
+    let size = |key: &str| {
+        info.get(key).and_then(Value::as_u64).map(|bytes| {
+            format!(
+                "{} ({bytes} bytes)",
+                crate::rom_header_info::format_bytes(bytes)
+            )
+        })
+    };
+    let mut rows: Vec<(String, String)> = Vec::new();
+    let mut push = |name: &str, value: Option<String>| {
+        if let Some(value) = value {
+            rows.push((name.to_string(), value));
+        }
+    };
+    push("System", text("system_name"));
+    push("Title", text("title"));
+    push("Game code", text("game_code"));
+    push("Maker", text("maker"));
+    push("Region", text("region"));
+    push("Version", text("version"));
+    push("Cartridge type", text("cartridge_type"));
+    push("ROM size", size("rom_size_bytes"));
+    push("Save type", text("save_type"));
+    push("Save size", size("save_size_bytes"));
+    push("Byte order", text("byte_order"));
+    if let Some(header) = info
+        .get("removable_header")
+        .filter(|value| !value.is_null())
+    {
+        let kind = header
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or("copier");
+        let bytes = header.get("bytes").and_then(Value::as_u64).unwrap_or(0);
+        push("Removable header", Some(format!("{kind}, {bytes} bytes")));
+    }
+    if let Some(checksum) = info.get("checksum").filter(|value| !value.is_null()) {
+        let stored = checksum.get("stored").and_then(Value::as_str).unwrap_or("");
+        let value = if checksum.get("valid").and_then(Value::as_bool) == Some(true) {
+            format!("{stored} (valid)")
+        } else {
+            match checksum.get("expected").and_then(Value::as_str) {
+                Some(expected) => format!("{stored} (invalid, expected {expected})"),
+                None => format!("{stored} (invalid)"),
+            }
+        };
+        push("Checksum", Some(value));
+    }
+    for field in info
+        .get("fields")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        push(
+            &string_field(field, "name"),
+            field
+                .get("value")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+        );
+    }
+    surface.key_values(&rows);
 }
 
 fn render_save_inspect(surface: &Surface, event: &ProgressEvent) {
