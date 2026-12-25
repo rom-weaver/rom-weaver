@@ -419,8 +419,9 @@ Inputs are compared as raw files, including any archive or compressed container.
 Extract both ROMs first to create a patch for their payloads. For a raw container
 patch, apply with --no-extract --no-compress to reconstruct Modified exactly.
 
-Instead of a second ROM, --code builds the patch from Game Genie or
-GameShark/Pro Action Replay codes."
+Instead of a second ROM, --patch converts an existing patch to the output
+format, and --code builds the patch from Game Genie or GameShark/Pro Action
+Replay codes."
         )
     )]
     Create(Box<PatchCreateCommand>),

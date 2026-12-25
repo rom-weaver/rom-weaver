@@ -35,11 +35,14 @@ import { type ExtractSelection, percentText, skippedNotice } from "../extract-se
 import { useCompressRun } from "../use-compress-run.ts";
 import { useExtractSession } from "../use-extract-session.ts";
 import { useValidatedInputs } from "../use-validated-inputs.ts";
+import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
 import { ExtractSplitModal } from "./extract-split-modal.tsx";
 
 type ConvertFormProps = {
   pageDrop?: PageFileDrop | null;
   onSessionChange?: (active: boolean) => void;
+  /** Hands staged patches to Create, which can change their format. */
+  onUseFilesInCreate?: (files: File[]) => void;
 };
 type StagedFile = { file: File; id: number };
 
@@ -55,7 +58,7 @@ const singleOutputName = (typedName: string, outputFileName: string): string => 
 };
 
 /** Convert compresses raw files or extracts compressed files in one step. */
-const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
+const ConvertForm = ({ pageDrop, onSessionChange, onUseFilesInCreate }: ConvertFormProps) => {
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
   const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
@@ -346,6 +349,7 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
       )}
+      <ConvertPatchNotice files={files} onUseFilesInCreate={disabled ? undefined : onUseFilesInCreate} />
       {extractSelection && skipped.length ? (
         <Notice level="warn" onDismiss={() => setSkippedDismissed(true)}>
           {skippedNotice(localizer, extractSelection.file, skipped)}

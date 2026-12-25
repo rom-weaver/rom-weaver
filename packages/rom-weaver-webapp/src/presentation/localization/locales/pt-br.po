@@ -1149,6 +1149,11 @@ msgstr "big endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "Guia de BIN/CUE para CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.byteUnits.binary"
 msgstr ""
 
@@ -1391,6 +1396,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchNotice"
+msgstr "Para mudar o formato de um patch, é preciso ter a ROM original. Adicione os dois em Criar e escolha o novo formato."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3424,10 +3434,6 @@ msgstr "Como os arquivos são abertos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.identified"
 msgstr "Identificada"
 
@@ -3650,11 +3656,6 @@ msgstr "IPS, IPS32, SOLID, BPS, UPS, VCDIFF/xdelta, GDIFF, HDiffPatch, APS, APSG
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqFreeQuestion"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.compressBinCueGuide"
-msgstr "Guia de BIN/CUE para CHD"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4590,6 +4591,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.openFolder"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchAction"
+msgstr "Abrir em Criar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

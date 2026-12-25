@@ -1245,6 +1245,11 @@ msgstr "big endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "Guía de BIN/CUE a CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.byteUnits.binary"
 msgstr "Binario (KiB, MiB, GiB)"
 
@@ -1487,6 +1492,11 @@ msgstr "Cambiar sistema"
 #: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr "Cambios"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchNotice"
+msgstr "Para cambiar el formato de un parche hace falta la ROM original. Añade ambos en Crear y elige el nuevo formato."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3745,11 +3755,6 @@ msgstr "¿Es gratis rom-weaver?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.compressBinCueGuide"
-msgstr "Guía de BIN/CUE a CHD"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.compressChdGuide"
 msgstr "Guía de ISO a CHD"
 
@@ -4682,6 +4687,11 @@ msgstr "Abre Comprimir, añade la imagen ISO, BIN/CUE o GDI y elige CHD. Las ISO
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.openFolder"
 msgstr "Abrir carpeta del juego"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchAction"
+msgstr "Abrir en Crear"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

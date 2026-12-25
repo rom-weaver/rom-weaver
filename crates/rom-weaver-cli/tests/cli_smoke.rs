@@ -53,6 +53,9 @@ mod patch;
 #[path = "cli_smoke/patch_cli_usability.rs"]
 mod patch_cli_usability;
 
+#[path = "cli_smoke/patch_convert.rs"]
+mod patch_convert;
+
 #[path = "cli_smoke/patch_disc.rs"]
 mod patch_disc;
 

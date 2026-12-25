@@ -1245,6 +1245,11 @@ msgstr "big endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "BIN/CUE to CHD guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.byteUnits.binary"
 msgstr "Binary (KiB, MiB, GiB)"
 
@@ -1487,6 +1492,11 @@ msgstr "Change system"
 #: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr "Changes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchNotice"
+msgstr "Changing a patch's format needs the original ROM. Add both in Create, then pick the new format."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3745,11 +3755,6 @@ msgstr "Is rom-weaver free?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.compressBinCueGuide"
-msgstr "BIN/CUE to CHD guide"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.compressChdGuide"
 msgstr "ISO to CHD guide"
 
@@ -4682,6 +4687,11 @@ msgstr "Open Compress, add the ISO, BIN/CUE, or GDI image, and choose CHD. GameC
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.openFolder"
 msgstr "Open game folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchAction"
+msgstr "Open in Create"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

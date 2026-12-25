@@ -712,6 +712,59 @@ filter_accessors!(PatchApplyCommand);
 
 #[cfg(not(target_arch = "wasm32"))]
 impl PatchApplyCommand {
+    /// A plain `patch apply` of `patches` to `input`, with every other option at its default.
+    pub(crate) fn with_defaults(input: PathBuf, patches: Vec<PathBuf>) -> Self {
+        Self {
+            input,
+            select: Vec::new(),
+            target: None,
+            filter: Vec::new(),
+            no_extract: false,
+            no_ignore: false,
+            patches,
+            patch_select: Vec::new(),
+            output: None,
+            bundle: None,
+            with_patches: Vec::new(),
+            without_patches: Vec::new(),
+            without_cheats: false,
+            no_compress: false,
+            compress_format: None,
+            compress_codec: Vec::new(),
+            compress_level: None,
+            assume_in: Vec::new(),
+            expect_in: Vec::new(),
+            patch_header: Vec::new(),
+            patch_basis: Vec::new(),
+            patch_id: Vec::new(),
+            patch_input: Vec::new(),
+            patch_target: Vec::new(),
+            patch_input_check: Vec::new(),
+            patch_output_check: Vec::new(),
+            default_patch_basis: None,
+            output_header: None,
+            repair_checksum: false,
+            n64_byte_order: Vec::new(),
+            ignore_checksum_validation: false,
+            expect_out: Vec::new(),
+            codes: Vec::new(),
+            code_system: None,
+            code_kind: default_code_kind(),
+            cheat_records: Vec::new(),
+            cheat_positions: Vec::new(),
+            cheat_selection: CheatSelectionArgs::default(),
+            emit_bundle: None,
+            msu1: Vec::new(),
+            tui: false,
+            threads: ThreadBudget::default(),
+            force: false,
+            dry_run: false,
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl PatchApplyCommand {
     /// Expand positional `--patch-header` occurrences into one mode per `--patch`.
     /// Each occurrence applies to the most recent preceding `--patch` and carries
     /// forward until the next occurrence; an occurrence before any `--patch` (or a
