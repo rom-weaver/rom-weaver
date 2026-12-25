@@ -3,8 +3,7 @@
 //! Field offsets, item names, and checksums are facts from
 //! [SymphoniaSaveEdit](https://github.com/Meth962/SymphoniaSaveEdit/tree/476214d31bdc610ebf77ea443e0c6cb1eb40aeb0)
 //! (`SaveObj/GCSave.cs`, `Globals.cs`).
-//! Real saves supplied the copies of gald and level that the load screen reads,
-//! the GRADE offset, and the stack limit of 20.
+//! Real saves gave the load screen copies, the GRADE offset, and the stack limit.
 
 use super::*;
 use tracing::debug;

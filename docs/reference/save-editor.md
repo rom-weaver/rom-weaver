@@ -294,7 +294,7 @@ These GameCube games accept only some regions:
 
 GameCube Ocarina of Time covers the disc it shares with Master Quest and the Collector's Edition. GameCube Majora's Mask covers the Collector's Edition. The original The Legend of Zelda and Zelda II from the Collector's Edition are not supported.
 
-Some GameCube games keep older copies of a save. When the newest copy is damaged, the editor opens the newest valid one. It gives no warning, so check the values before you edit. In Pikmin and Pikmin 2, a file with no valid copy is not shown.
+Some GameCube games keep older copies of a save. When the newest copy is damaged, the editor opens the newest valid one. It gives no warning. In Pikmin and Pikmin 2, a file with no valid copy is not shown.
 
 ### Nintendo Wii
 
