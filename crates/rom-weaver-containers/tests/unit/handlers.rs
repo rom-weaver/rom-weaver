@@ -804,17 +804,7 @@ mod tests {
             fs::write(&request.output, damaged).expect("write damaged z3ds");
             let error = Z3dsContainerHandler
                 .extract(
-                    &rom_weaver_core::ContainerExtractRequest {
-                        source: request.output.clone(),
-                        out_dir: out_dir.clone(),
-                        selections: Vec::new(),
-                        kind_filter: rom_weaver_core::ArchiveEntryKindFilter::default(),
-                        containing_archive: None,
-                        split_bin: false,
-                        ignore_common_files: false,
-                        overwrite: true,
-                        parent: None,
-                    },
+                    &forced_extract_request(request.output.clone(), &out_dir),
                     &context,
                 )
                 .expect_err("mismatched size should fail");
