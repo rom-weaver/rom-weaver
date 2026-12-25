@@ -23,9 +23,9 @@ Items and Pokédex flags depend on the generation. Files stay on your device.
 - Game Boy Advance: Ruby, Sapphire, Emerald, FireRed, and LeafGreen.
 - Nintendo DS: Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2, and White 2.
 
-The editor reads the English retail layouts. It cannot change party Pokémon or box contents. [Editable fields](../reference/save-editor.md#editable-fields) lists what each generation exposes; Generation IV has no Pokédex or inventory fields.
+For these games, the editor reads the English retail layouts. It cannot change their party Pokémon or box contents. [Editable fields](../reference/save-editor.md#editable-fields) lists what each generation exposes; Generation IV has no Pokédex or inventory fields.
 
-Pokémon Trading Card Game and Pokémon Snap have their own profiles; see [Games by platform](../reference/save-editor.md#games-by-platform).
+Pokémon Trading Card Game and Pokémon Snap have their own profiles. So do the GameCube games Pokémon Colosseum, Pokémon XD, and Pokémon Box. See [Games by platform](../reference/save-editor.md#games-by-platform).
 
 ## What do you need?
 

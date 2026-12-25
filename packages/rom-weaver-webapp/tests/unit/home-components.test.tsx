@@ -59,6 +59,7 @@ describe("HomePage", () => {
     expect(guides?.querySelector("a[href='/tools/docs/convert-to-rvz']")?.textContent).toBe("ISO to RVZ guide");
     expect(guides?.querySelector("a[href='/tools/docs/extract-z3ds']")?.textContent).toBe("Z3DS to 3DS guide");
     expect(guides?.querySelector("a[href='/tools/docs/convert-to-z3ds']")?.textContent).toBe("3DS to Z3DS guide");
+    expect(guides?.querySelector("a[href='/tools/docs/convert-cia-to-cci']")?.textContent).toBe("CIA to CCI guide");
     const offline = container.querySelector("a[href='/tools/docs/browser-settings#prepare-for-offline-use']");
     expect(offline?.textContent).toBe("Prepare for offline use");
     expect(offline?.parentElement?.textContent).toContain("separate downloads");
@@ -121,7 +122,7 @@ describe("HomePage", () => {
     expect(container.querySelector("a[href='/tools/docs/features']")?.textContent).toContain("See what");
     expect(container.querySelector("a[href='/tools/docs/faq']")).not.toBeNull();
     const formatHeadings = Array.from(container.querySelectorAll(".home-format-group h3"), (item) => item.textContent);
-    expect(formatHeadings).toEqual(["20 patch formats", "26 archive and disc formats", "8 checksum types"]);
+    expect(formatHeadings).toEqual(["20 patch formats", "27 archive and disc formats", "8 checksum types"]);
     const patchChips = Array.from(
       container.querySelectorAll(".home-format-group:first-child .home-chips li"),
       (chip) => chip.textContent,

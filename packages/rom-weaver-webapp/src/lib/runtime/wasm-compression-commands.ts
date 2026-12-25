@@ -25,6 +25,7 @@ import {
   getContainerEntriesFromProbe,
   getEmittedFiles,
   getRunResultTiming,
+  getRunResultWarnings,
   getTerminalEvent,
 } from "./run-result-parsing.ts";
 import { runRomWeaverJson, relaySimpleProgress } from "./wasm-command-shared.ts";
@@ -186,11 +187,13 @@ const runRomWeaverExtractWorker = async (
   );
   ensureRomWeaverSuccess(result, "Extraction failed");
   const timing = getRunResultTiming(result);
+  const warnings = getRunResultWarnings(result);
   return getEmittedFiles(result).map((emitted) => ({
     fileName: emitted.fileName || getPathBaseName(emitted.path, "output.bin"),
     filePath: emitted.path,
     size: emitted.sizeBytes,
     timing,
+    warnings,
   }));
 };
 

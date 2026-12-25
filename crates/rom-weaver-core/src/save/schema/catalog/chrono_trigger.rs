@@ -67,14 +67,6 @@ fn next_experience(level: i64, experience: i64) -> i64 {
         .map_or(0, |threshold| threshold - experience)
 }
 
-fn scalar(offset: usize, storage: Storage) -> Scalar {
-    Scalar {
-        offset,
-        storage,
-        mask: None,
-    }
-}
-
 fn store(
     offset: usize,
     storage: Storage,

@@ -1198,7 +1198,7 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await waitFor(() =>
       expect(
-        screen.getByText("No emulator saves yet. Save a game in Test to open its in-game save here."),
+        screen.getByText("No emulator saves yet. Save a game in the Emulator to open its in-game save here."),
       ).toBeTruthy(),
     );
     expect(screen.queryByRole("button", { name: /State only/ })).toBeNull();

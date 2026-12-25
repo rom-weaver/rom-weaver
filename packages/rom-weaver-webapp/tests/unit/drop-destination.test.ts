@@ -22,6 +22,7 @@ describe("classifyDropEntry", () => {
     expect(classifyDropEntry({ name: "game.sfc" })).toBe("rom");
     expect(classifyDropEntry({ name: "game.sav" })).toBe("save");
     expect(classifyDropEntry({ name: "game.ssm" })).toBe("save");
+    expect(classifyDropEntry({ name: "game.brm" })).toBe("save");
     expect(classifyDropEntry({ name: "readme.txt" })).toBe("unknown");
   });
 
@@ -239,6 +240,10 @@ describe("planRoutedDrop", () => {
     const z3ds = guideFilesFor(GUIDE_CONVERSIONS["docs/convert-to-z3ds"]);
     expect((await planRoutedDrop([file("game.3ds")], "compress", z3ds)).openView).toBe("compress");
     expect((await planRoutedDrop([file("game.sfc")], "compress", z3ds)).openView).not.toBe("compress");
+    const ciaGuide = GUIDE_CONVERSIONS["docs/convert-cia-to-cci"];
+    expect(ciaGuide?.destination).toBe("convert");
+    expect((await planRoutedDrop([file("game.cia")], "convert", guideFilesFor(ciaGuide))).openView).toBe("convert");
+    expect((await planRoutedDrop([file("game.cci")], "convert", guideFilesFor(ciaGuide))).openView).not.toBe("convert");
   });
 
   it("keeps an ISO guide for Compress from taking a cue sheet", async () => {

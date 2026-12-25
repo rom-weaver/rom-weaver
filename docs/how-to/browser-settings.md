@@ -63,7 +63,7 @@ Paste an error into **Find** to reach its steps here. Storage and memory are dif
 The job's error reads "Couldn't save the result. Free up storage, or choose a folder the browser can write to."
 
 1. Select **Open Saves & storage** in the error, or open **Settings**, then **Saves & storage**.
-2. Delete kept Test ROMs you no longer need. Deleting a kept ROM keeps its save.
+2. Delete kept ROMs you no longer need. Deleting a kept ROM keeps its save.
 3. Clear any **Optional ROM databases** selection you do not use. You can download it again later.
 4. Close **Saves & storage**, then select **Try again**.
 
@@ -83,11 +83,11 @@ If the error keeps coming back for the same file, use the [native CLI](../tutori
 
 rom-weaver finds a save by the ROM's SHA-1 checksum, not its file name. A patched, trimmed, or differently dumped ROM has another SHA-1, so it does not find the original ROM's save. PlayStation, Saturn, and GameCube discs use a save ID instead, which [most formats of a disc share](../reference/formats.md#browser-save-ids).
 
-1. Load the ROM on Test. The panel above the player shows its file name and SHA-1, or its save ID for a disc.
+1. Load the ROM in the Emulator. The panel above the player shows its file name and SHA-1, or its save ID for a disc.
 2. Open **Settings**, then **Saves & storage**, and compare that value with each save's ROM fingerprint.
 3. If no fingerprint matches, load the exact ROM you played before, or [import the save](test-roms-in-browser.md#export-and-restore-a-save) with the value shown for the ROM you load now.
 
-New saves are not stored while **Store emulator saves on this device** is off. A save dropped without its ROM waits on Test until you add a ROM for the same system.
+New saves are not stored while **Store emulator saves on this device** is off. A save dropped without its ROM waits in the Emulator until you add a ROM for the same system.
 
 ### This archive is damaged or unsupported
 

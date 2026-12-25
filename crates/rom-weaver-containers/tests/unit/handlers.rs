@@ -646,7 +646,7 @@ mod tests {
             vec![
                 "zip", "zipx", "7z", "rar", "tar", "tar.gz", "tar.bz2", "tar.xz", "gz", "bz2",
                 "xz", "zst", "lz4", "ecm", "cso", "pbp", "chd", "gc-ciso", "gcz", "wia", "tgc",
-                "nfs", "wbfs", "rvz", "z3ds", "xiso"
+                "nfs", "wbfs", "rvz", "z3ds", "cia", "xiso"
             ]
         );
     }
@@ -696,6 +696,8 @@ mod tests {
         assert_eq!(resolved_name("game.zcia"), Some("z3ds"));
         // Extract-only containers still resolve; the create capability is the caller's concern.
         assert_eq!(resolved_name("disc.cso"), Some("cso"));
+        // Only an explicit extract converts a CIA, so the output name picks nothing.
+        assert_eq!(resolved_name("game.cia"), None);
         // Unknown / non-container extensions and extensionless names resolve to nothing.
         assert_eq!(resolved_name("rom.gba"), None);
         assert_eq!(resolved_name("rom"), None);
@@ -2196,6 +2198,34 @@ mod tests {
         let extracted = fs::read(output_dir.join("disc.iso")).expect("read extracted output");
         assert_eq!(extracted, source);
 
+        let _ = fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
+    fn forced_cso_extract_refuses_to_write_over_its_own_source() {
+        let temp_dir = temp_dir_path("cso-own-source");
+        fs::create_dir_all(&temp_dir).expect("temp dir");
+        let plain = temp_dir.join("plain.bin");
+        fs::write(&plain, vec![7; TEST_CSO_BLOCK_BYTES * 2]).expect("plain fixture");
+        let source = temp_dir.join("disc.cso");
+        write_test_cso(&plain, &source);
+        fs::hard_link(&source, temp_dir.join("disc.iso")).expect("link the source");
+        let before = fs::read(&source).expect("read source");
+
+        let error = ContainerRegistry::new()
+            .find_by_name("cso")
+            .expect("cso handler")
+            .extract(
+                &forced_extract_request(source.clone(), &temp_dir),
+                &test_context(&temp_dir, 1),
+            )
+            .expect_err("extracting over the source must fail");
+
+        assert!(
+            error.to_string().contains("over its own source file"),
+            "{error}"
+        );
+        assert!(fs::read(&source).expect("read source") == before);
         let _ = fs::remove_dir_all(temp_dir);
     }
 

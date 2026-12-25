@@ -402,7 +402,7 @@ fn plan_playlist(
         if detect_disc_sheet(input).is_none()
             && named
                 .iter()
-                .any(|track| super::path_access::paths_refer_to_same_file(input, track))
+                .any(|track| rom_weaver_core::paths_refer_to_same_file(input, track))
         {
             trace!(input = %input.display(), "playlist input is a track file of a given sheet");
             continue;
@@ -701,7 +701,7 @@ fn unique_entries(entries: Vec<BundleEntry>) -> Result<Vec<BundleEntry>> {
         {
             if let (BundleSource::File(left), BundleSource::File(right)) =
                 (&taken.source, &entry.source)
-                && super::path_access::paths_refer_to_same_file(left, right)
+                && rom_weaver_core::paths_refer_to_same_file(left, right)
             {
                 continue;
             }
@@ -1220,7 +1220,7 @@ fn checked_output_kind(args: &PlaylistCommand) -> Result<PlaylistOutput> {
 pub(super) fn check_file_output_is_free(inputs: &[PathBuf], output: &Path) -> Result<()> {
     if let Some(input) = inputs
         .iter()
-        .find(|input| super::path_access::paths_refer_to_same_file(input, output))
+        .find(|input| rom_weaver_core::paths_refer_to_same_file(input, output))
     {
         return Err(RomWeaverError::Validation(format!(
             "playlist output and input `{}` are the same file",

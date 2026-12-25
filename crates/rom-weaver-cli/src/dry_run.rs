@@ -415,6 +415,14 @@ impl CliApp {
         {
             return outcome;
         }
+        for patch in &args.patches {
+            if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, patch) {
+                return outcome;
+            }
+        }
+        if let Some(message) = patch_create::patch_source_conflict(args) {
+            return self.plan_failed(command, OperationFamily::Patch, message);
+        }
         if args.modified.is_some() && !args.codes.is_empty() {
             return self.plan_failed(
                 command,
@@ -588,7 +596,7 @@ impl CliApp {
             }
         };
         for source in [&args.rom, &args.patch] {
-            if crate::path_access::paths_refer_to_same_file(source, &output) {
+            if rom_weaver_core::paths_refer_to_same_file(source, &output) {
                 return self.plan_failed(command, OperationFamily::Patch,
                     "PPF undo output and source resolve to the same file; choose a different --output path");
             }

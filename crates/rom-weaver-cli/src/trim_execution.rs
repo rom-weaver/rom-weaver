@@ -1,5 +1,5 @@
 use super::*;
-use crate::path_access::paths_refer_to_same_file;
+use rom_weaver_core::paths_refer_to_same_file;
 
 /// The largest 3DS game card (8 GiB).
 const THREE_DS_MAX_CARD_SIZE: u64 = 8 << 30;
@@ -794,18 +794,6 @@ impl CliApp {
         Ok(())
     }
 
-    fn three_ds_media_unit(header: &[u8; 0x200]) -> Result<u64> {
-        // Sizes MUST use the unit exponent in the NCSD/NCCH flags, rather than assuming 512-byte units.
-        // https://www.3dbrew.org/wiki/NCSD#Partition_Flags and https://www.3dbrew.org/wiki/NCCH#NCCH_Flags
-        let shift = u32::from(header[0x18E]);
-        if shift > 22 {
-            return Err(RomWeaverError::Validation(
-                "invalid 3DS media unit size".into(),
-            ));
-        }
-        Ok(0x200_u64 << shift)
-    }
-
     /// The bytes a 3DS image's partitions reach, and for an NCSD cart image the card size its
     /// header declares.
     fn three_ds_data_extent(
@@ -816,7 +804,7 @@ impl CliApp {
         let mut file = File::open(source)?;
         let mut header = [0_u8; 0x200];
         file.read_exact(&mut header)?;
-        let unit = Self::three_ds_media_unit(&header)?;
+        let unit = rom_weaver_containers::three_ds_media_unit(&header)?;
         let mut card_size = None;
         let extent = match &header[0x100..0x104] {
             b"NCCH" => u64::from(Self::read_u32_le(&header, 0x104, "NCCH size")?) * unit,
@@ -870,7 +858,7 @@ impl CliApp {
                     file.read_exact(&mut partition_header)?;
                     let content_size =
                         u64::from(Self::read_u32_le(&partition_header, 0x104, "NCCH size")?)
-                            * Self::three_ds_media_unit(&partition_header)?;
+                            * rom_weaver_containers::three_ds_media_unit(&partition_header)?;
                     if &partition_header[0x100..0x104] != b"NCCH"
                         || content_size < 0x200
                         || content_size > length

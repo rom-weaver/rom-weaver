@@ -896,7 +896,9 @@ fn check_disc_outputs(
             (*write_cue, &output.cue_name),
         ] {
             if write {
-                check_output(&request.out_dir.join(name), request.overwrite)?;
+                let output_path = request.out_dir.join(name);
+                request.ensure_output_is_not_source(&output_path)?;
+                check_output(&output_path, request.overwrite)?;
             }
         }
     }

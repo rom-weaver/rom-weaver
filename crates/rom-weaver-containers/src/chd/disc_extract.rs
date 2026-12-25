@@ -1372,6 +1372,9 @@ impl ChdContainerHandler {
         let cue_path = request.out_dir.join(format!("{stem}.cue"));
         let extract_progress = self.disc_extract_progress(context, &execution, header);
         let plan = self.plan_cd_selection(&layout, request, stem)?;
+        cd_plan_outputs(request, stem, &plan)
+            .iter()
+            .try_for_each(|output| request.ensure_output_is_not_source(output))?;
         let selection_requested = plan.selection_requested;
 
         // Each writer registers its output with `cleanup` only after the file is
@@ -1524,18 +1527,7 @@ impl ChdContainerHandler {
         let layout = self.read_disc_tracks(chd, DiscKind::CdRom)?;
         let stem = disc_output_stem(request);
         let plan = self.plan_cd_selection(&layout, request, stem)?;
-        let mut outputs = Vec::new();
-        if plan.write_cue {
-            outputs.push(request.out_dir.join(format!("{stem}.cue")));
-        }
-        if plan.write_single_bin {
-            outputs.push(request.out_dir.join(&plan.single_bin_name));
-        }
-        outputs.extend(selected_track_paths(
-            request,
-            &plan.split_track_names,
-            &plan.write_split_tracks,
-        ));
+        let outputs = cd_plan_outputs(request, stem, &plan);
         ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "cd")?;
         Ok(outputs)
     }
@@ -1549,11 +1541,7 @@ impl ChdContainerHandler {
         let layout = self.read_disc_tracks(chd, DiscKind::GdRom)?;
         let stem = disc_output_stem(request);
         let plan = self.plan_gd_selection(&layout, request, stem)?;
-        let mut outputs = selected_track_paths(request, &plan.track_names, &plan.write_tracks)
-            .collect::<Vec<_>>();
-        if plan.write_gdi {
-            outputs.push(request.out_dir.join(format!("{stem}.gdi")));
-        }
+        let outputs = gd_plan_outputs(request, stem, &plan);
         ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "gd")?;
         Ok(outputs)
     }
@@ -1936,6 +1924,9 @@ impl ChdContainerHandler {
         let gdi_path = request.out_dir.join(format!("{stem}.gdi"));
         let extract_progress = self.disc_extract_progress(context, &execution, header);
         let plan = self.plan_gd_selection(&layout, request, stem)?;
+        gd_plan_outputs(request, stem, &plan)
+            .iter()
+            .try_for_each(|output| request.ensure_output_is_not_source(output))?;
 
         // Each track/gdi writer registers its output with `cleanup` only after
         // the file is created, so a mid-decode error removes the partial files
@@ -2335,6 +2326,41 @@ fn disc_output_stem(request: &ContainerExtractRequest) -> &str {
         .and_then(|value| value.to_str())
         .filter(|value| !value.is_empty())
         .unwrap_or("output")
+}
+
+/// The files a CD extract writes for `plan`.
+fn cd_plan_outputs(
+    request: &ContainerExtractRequest,
+    stem: &str,
+    plan: &CdSelectionPlan,
+) -> Vec<PathBuf> {
+    let mut outputs = Vec::new();
+    if plan.write_cue {
+        outputs.push(request.out_dir.join(format!("{stem}.cue")));
+    }
+    if plan.write_single_bin {
+        outputs.push(request.out_dir.join(&plan.single_bin_name));
+    }
+    outputs.extend(selected_track_paths(
+        request,
+        &plan.split_track_names,
+        &plan.write_split_tracks,
+    ));
+    outputs
+}
+
+/// The files a GD-ROM extract writes for `plan`.
+fn gd_plan_outputs(
+    request: &ContainerExtractRequest,
+    stem: &str,
+    plan: &GdSelectionPlan,
+) -> Vec<PathBuf> {
+    let mut outputs =
+        selected_track_paths(request, &plan.track_names, &plan.write_tracks).collect::<Vec<_>>();
+    if plan.write_gdi {
+        outputs.push(request.out_dir.join(format!("{stem}.gdi")));
+    }
+    outputs
 }
 
 /// Output paths of the tracks marked in `write_tracks`, which is parallel to `track_names`.

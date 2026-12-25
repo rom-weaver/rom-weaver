@@ -326,7 +326,7 @@ msgstr "{file} passt nicht zu diesem Spielstand. Du wählst als Nächstes eine a
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.title"
-msgstr "{fileName} ist in Test pausiert."
+msgstr "{fileName} ist im Emulator pausiert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -357,6 +357,21 @@ msgstr "{name} - eine Original-ROM ist bereits geladen."
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.wbfsLong"
 msgstr "{name} und ihre Teile sind länger, als der WBFS-Header angibt. Entferne alle .wbf-Teile, die nicht zu diesem Satz gehören."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaUseConvert"
+msgstr "{name} ist ein Nintendo-3DS-Paket, kein Archiv. „Umwandeln“ macht daraus ein CCI-Cartridge-Image."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} ist ein Update, ein herunterladbarer Inhalt oder ein Systemtitel. Nur Spiele, Demos und Homebrew lassen sich in CCI umwandeln."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaEncrypted"
+msgstr "{name} ist verschlüsselt, und rom-weaver hat keine Konsolenschlüssel. Entschlüssle die Datei zuerst und wandle sie dann um."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1211,7 +1226,7 @@ msgstr "Zurück zu den Ergebnissen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.open"
-msgstr "Zurück zu Test"
+msgstr "Zurück zum Emulator"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1245,6 +1260,11 @@ msgstr "Big Endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "Anleitung: BIN/CUE zu CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.byteUnits.binary"
 msgstr "Binär (KiB, MiB, GiB)"
 
@@ -1266,12 +1286,12 @@ msgstr "Startet"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.hint"
-msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die im Test-Tab spielbar sind."
+msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die der eingebaute Emulator abspielen kann."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.verifyBootAfterApplyHelp"
-msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die im Test-Tab spielbar sind."
+msgstr "Startet das Ergebnis nach dem Anwenden in einem verborgenen Emulator. Geprüft werden nur Systeme, die der eingebaute Emulator abspielen kann."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1301,7 +1321,7 @@ msgstr "Spiele für {platform} durchsuchen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.storageFull.keptUsage"
-msgstr "Der Browserspeicher ist voll. Gespeicherte Test-ROMs belegen {size}. ROMs löschen, um Platz freizugeben."
+msgstr "Der Browserspeicher ist voll. Gespeicherte ROMs belegen {size}. ROMs löschen, um Platz freizugeben."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1487,6 +1507,11 @@ msgstr "System ändern"
 #: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr "Änderungen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchNotice"
+msgstr "Um das Format eines Patches zu ändern, brauchst du die Original-ROM. Füge beide in „Erstellen“ hinzu und wähle dann das neue Format."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1695,6 +1720,11 @@ msgstr "CHD- oder RVZ-Datei wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseCiaFile"
+msgstr "CIA-Datei wählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.msu1.description"
 msgstr "Wähle einen Ordner, ein ZIP- oder .msu1-Archiv oder einzelne .msu- und .pcm-Dateien. Lade das Paket für {name} herunter, teste es mit der ROM oder füge es einem Weave hinzu."
 
@@ -1886,7 +1916,7 @@ msgstr "Lege fest, ob der Download automatisch startet und ob seine Schaltfläch
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.postApplyTest"
-msgstr "Lege fest, ob der Test automatisch geöffnet wird und ob seine Schaltfläche sichtbar bleibt."
+msgstr "Lege fest, ob der Emulator automatisch geöffnet wird und ob seine Schaltfläche sichtbar bleibt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1902,6 +1932,11 @@ msgstr "Lege fest, ob die ROM in einen geteilten Weave aufgenommen wird. Der Kom
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Wähle dein Original-ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertCiaGuide"
+msgstr "Anleitung: CIA zu CCI"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2970,6 +3005,11 @@ msgstr "Füge eine unterstützte ROM direkt oder in einem Archiv hinzu, um das S
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.related.testTool"
+msgstr "Emulator"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.wrappers"
 msgstr "Emulator- und Memorycard-Container"
 
@@ -3745,11 +3785,6 @@ msgstr "Ist rom-weaver kostenlos?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.compressBinCueGuide"
-msgstr "Anleitung: BIN/CUE zu CHD"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.compressChdGuide"
 msgstr "Anleitung: ISO zu CHD"
 
@@ -3856,7 +3891,7 @@ msgstr "Behält diese Auswahl bei"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.title"
-msgstr "Gespeicherte Test-ROMs"
+msgstr "Gespeicherte ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4346,7 +4381,7 @@ msgstr "Noch keine Emulator-Spielstände"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noEmulatorSaves"
-msgstr "Noch keine Emulator-Spielstände. Speichere ein Spiel im Test, um dessen SRAM hier zu öffnen."
+msgstr "Noch keine Emulator-Spielstände. Speichere ein Spiel im Emulator, um dessen SRAM hier zu öffnen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4406,7 +4441,12 @@ msgstr "Kein ROM in den Identifikationsdaten hat diese Prüfsumme."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testNone"
-msgstr "Im Test ist keine ROM geladen. Du wählst als Nächstes eine aus."
+msgstr "Im Emulator ist keine ROM geladen. Du wählst als Nächstes eine aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.empty"
+msgstr "Auf diesem Gerät sind keine ROMs gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4417,11 +4457,6 @@ msgstr "Keine auswählbaren Dateien in dieser Quelle"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noProfiles"
 msgstr "Kein unterstütztes Profil passt zu dieser Spielstandgröße."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.empty"
-msgstr "Auf diesem Gerät sind keine Test-ROMs gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4685,6 +4720,16 @@ msgstr "Spielordner öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.openInConvert"
+msgstr "In „Umwandeln“ öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchAction"
+msgstr "In „Erstellen“ öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.openTest"
 msgstr "Im Test-Tab öffnen"
 
@@ -4705,11 +4750,6 @@ msgstr "Öffne Optionen, um den Codec oder die Komprimierungsstufe zu ändern. U
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.postTest"
-msgstr "Test nach Anwenden"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.openProfile"
 msgstr "Profil öffnen"
 
@@ -4725,8 +4765,13 @@ msgstr "Für immer Open Source"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.postTest"
+msgstr "Emulator nach dem Anwenden öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.postApplyTestBehavior"
-msgstr "Test nach Anwenden"
+msgstr "Emulator nach dem Anwenden öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5011,7 +5056,7 @@ msgstr "Patch-Dateiname"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteApplyFirst"
-msgstr "Zuerst patchen, dann beim Ergebnis auf Testen drücken."
+msgstr "Zuerst patchen, dann das Ergebnis spielen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5211,12 +5256,12 @@ msgstr "Spiel testen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.emptyBody"
-msgstr "Spiele eine ROM im Test oder importiere einen rom-weaver-Spielstand."
+msgstr "Spiele eine ROM im Emulator oder importiere einen rom-weaver-Spielstand."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody1"
-msgstr "Spiele eine ROM mit EmulatorJS im Browser, um zu prüfen, ob ein Spiel oder ein neuer Patch funktioniert. Testen unterstützt Spiele für NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation und weitere Systeme."
+msgstr "Spiele eine ROM mit EmulatorJS im Browser, um zu prüfen, ob ein Spiel oder ein neuer Patch funktioniert. Der Emulator unterstützt Spiele für NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation und weitere Systeme."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5242,11 +5287,6 @@ msgstr "Spiele unterstützte Spiele in diesem Tab, bevor du etwas speicherst."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestUnpatched"
 msgstr "Das ROM ungepatcht spielen. Die Patches bleiben weg."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.related.testTool"
-msgstr "Test-Tool"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6680,11 +6720,6 @@ msgstr "Test"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.applyBeforeTestBody"
-msgstr "Test spielt ein ROM so, wie es ist. Wende zuerst die Patches an und drücke dann beim gepatchten Ergebnis auf Testen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.file.test"
 msgstr "ROM testen"
 
@@ -6761,7 +6796,7 @@ msgstr "Die Cheat-Datenbank ist nicht verfügbar. Der Offline-Zugriff beginnt, n
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.timeout"
-msgstr "Die Prüfung endete nach {seconds} s ohne Ergebnis. Öffne es zur Kontrolle im Test-Tab."
+msgstr "Die Prüfung endete nach {seconds} s ohne Ergebnis. Öffne es zur Kontrolle im Emulator."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6822,6 +6857,11 @@ msgstr "Die Ausgabe des bearbeiteten Spielstands ist nicht mehr verfügbar."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.failedToStart"
 msgstr "Der Emulator konnte dieses ROM nicht starten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.applyBeforeTestBody"
+msgstr "Der Emulator spielt ein ROM so, wie es ist. Wende zuerst die Patches an und spiele dann das gepatchte Ergebnis."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -143,6 +143,8 @@ Unpack an archive or single-payload compressed format into a directory.
 Archives found inside the input are unpacked too, up to eight levels deep. Pass
 --no-nested-extract to stop after the first layer.
 
+A decrypted Nintendo 3DS .cia file becomes a .cci cartridge image.
+
 Existing files are never overwritten: if any output file is already there, the
 whole extraction stops before writing. Pass --force to overwrite instead."
         )
@@ -419,8 +421,9 @@ Inputs are compared as raw files, including any archive or compressed container.
 Extract both ROMs first to create a patch for their payloads. For a raw container
 patch, apply with --no-extract --no-compress to reconstruct Modified exactly.
 
-Instead of a second ROM, --code builds the patch from Game Genie or
-GameShark/Pro Action Replay codes."
+Instead of a second ROM, --patch converts an existing patch to the output
+format, and --code builds the patch from Game Genie or GameShark/Pro Action
+Replay codes."
         )
     )]
     Create(Box<PatchCreateCommand>),

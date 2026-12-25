@@ -1,3 +1,4 @@
+use super::cia::CIA_HEADER_SIZE_BYTES;
 use super::*;
 use rom_weaver_checksum::parallel_hashing_pays_off;
 use rom_weaver_core::{
@@ -1128,6 +1129,7 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
 
         fs::create_dir_all(&request.out_dir)?;
         let output_path = request.out_dir.join(&output_name);
+        request.ensure_output_is_not_source(&output_path)?;
 
         let execution = context.plan_threads(ThreadCapability::parallel(Some(tasks.len().max(1))));
         debug!(
@@ -1414,9 +1416,6 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
 
 /// Offset of the NCSD/NCCH magic inside real `.3ds`/`.cci`/`.cxi` images.
 const NCSD_MAGIC_OFFSET: usize = 0x100;
-
-/// A CIA starts with its little-endian header size, 0x2020.
-const CIA_HEADER_SIZE_BYTES: [u8; 4] = [0x20, 0x20, 0, 0];
 
 /// The Z3DS header's underlying magic for a payload, as upstream Azahar writes it: `NCSD`
 /// (.3ds/.cci), `NCCH` (.cxi), `CIA\0` (.cia) or `3DSX`. Real NCSD/NCCH images carry their magic

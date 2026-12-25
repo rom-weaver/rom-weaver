@@ -92,7 +92,7 @@ A Super Nintendo weave can carry an MSU-1 audio pack. Include only a pack that y
 4. Select **Include the selected MSU-1 pack**. On Weave it is in the **Weave** step's **Options**. On Apply it is in **Download the weave**. The option appears only after you choose a pack.
 5. Download the weave as in [Turn on weave output and download it](#turn-on-bundle-output-and-download-it).
 
-The weave stores the pack's `.msu` and `.pcm` files. When someone opens the weave on Apply, **Rename an MSU-1 audio pack** holds the pack, named for their output ROM, and Test plays the result with it.
+The weave stores the pack's `.msu` and `.pcm` files. When someone opens the weave on Apply, **Rename an MSU-1 audio pack** holds the pack, named for their output ROM, and the Emulator plays the result with it.
 
 ## Test the finished download
 
@@ -109,7 +109,7 @@ Test the actual archive you will publish:
 
 Test rejection too: add a harmless wrong sample file and confirm the weave requests the matching ROM instead of producing output.
 
-For a weave with an MSU-1 pack, check the pack after reopening the archive. Open **Rename an MSU-1 audio pack** and confirm that its track count matches the pack and that it lists no missing or damaged tracks. Then open the result in Test, confirm **MSU-1 pack attached**, and listen to a scene that uses a track from the pack. The attached status shows only that the files arrived; listening shows that they play.
+For a weave with an MSU-1 pack, check the pack after reopening the archive. Open **Rename an MSU-1 audio pack** and confirm that its track count matches the pack and that it lists no missing or damaged tracks. Then open the result in the Emulator, confirm **MSU-1 pack attached**, and listen to a scene that uses a track from the pack. The attached status shows only that the files arrived; listening shows that they play.
 
 Compare the same checksum algorithm on both files. Playing tests only the paths you exercise, not every patch combination.
 
