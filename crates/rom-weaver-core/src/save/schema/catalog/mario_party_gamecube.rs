@@ -14,7 +14,6 @@
 //! (`include/game/gamework.h`, `include/game/gamework_enum.h`, `src/game/gamework.c`).
 //! Its save code is not decompiled.
 //! So its file and backup positions follow Mario Party 5.
-//! Real saves confirm those positions, the 0xcb2-byte files, and every checksum.
 //! Board names follow [Super Mario Wiki](https://www.mariowiki.com/Mario_Party_6).
 
 use super::*;

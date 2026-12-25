@@ -324,8 +324,7 @@ impl Bag {
             .map_or(0, |(_, count)| i64::from(count))
     }
 
-    /// One pouch after the requested counts apply.
-    /// A count of 0 removes every entry of the item and moves the later entries down.
+    /// One pouch after the requested counts apply; a count of 0 removes the item.
     /// Removals come first, so one edit can swap items in a full pouch.
     fn planned(&self, bytes: &[u8], pouch_index: usize) -> Result<Vec<(u16, u16)>> {
         let pouch = &self.title.pouches[pouch_index];

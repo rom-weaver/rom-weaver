@@ -5,8 +5,6 @@
 //! `src/SaveFileFormats.hh` (`PSOGCIFileHeader`, `PSOGCCharacterFile`), `src/SaveFileFormats.cc`,
 //! `src/PSOEncryption.cc`, `src/PlayerInventory.hh`, `src/LevelTable.hh`, and
 //! `src/StaticGameData.cc`. No code was copied.
-//! Decryption, both checksums, and re-encryption are confirmed on the real Japanese save that
-//! newserv keeps as a test file. No other region's save was found.
 //!
 //! The game derives the outer key from its system file, which is not part of this `.gci`.
 //! Every stream word is linear in the key, and the serial number is padded with zeros.
@@ -25,7 +23,7 @@ const FILE: usize = gamecube_card::file_size(11);
 const SHUFFLE_BLOCK: usize = 0x100;
 /// Words that are zero in every file: serial number and access key padding.
 const ZERO_WORDS: [usize; 3] = [0x11534, 0x11538, 0x11548];
-/// Most solutions tried for one zero word.
+/// The most solutions the key search tries for one zero word.
 const MAX_KEY_DOUBLINGS: u32 = 8;
 /// The decoded image keeps the key in the file's unused last bytes.
 const MARKER: usize = FILE - 8;

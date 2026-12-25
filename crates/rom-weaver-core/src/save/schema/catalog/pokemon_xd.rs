@@ -30,7 +30,7 @@ const SECTION_OFFSETS: usize = 0x40;
 /// Section offsets count from here.
 const SECTIONS_START: usize = 0xa8;
 const SECTION_ALIGNMENT: usize = 0x10;
-/// Each section takes its aligned length and this many bytes more, in every real save.
+/// Each section takes its aligned length and this many bytes more.
 const SECTION_GAP: usize = 0x10;
 /// The order the codec shows the sections in: the trainer, the configuration, then the rest.
 const SHOWN_ORDER: [usize; SECTION_COUNT] = [1, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];

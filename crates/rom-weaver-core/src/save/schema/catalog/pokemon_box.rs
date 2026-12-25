@@ -130,8 +130,8 @@ fn default_name_reads_empty(start: usize) -> field::FieldBehavior {
 
 /// The byte to store at `offset` of the name at `start`.
 ///
-/// The codec writes an empty name as 0xff bytes. A default name keeps its bytes, and a cleared
-/// name becomes zeros. A leading space would read back as the default name, so it is refused.
+/// A default name keeps its bytes, and a cleared name becomes zeros.
+/// A leading space marks a default name, so a new name MUST NOT start with one.
 fn stored_name_byte(original: &[u8], bytes: &[u8], start: usize, offset: usize) -> Result<i64> {
     let name = start..start + usize::from(NAME_LENGTH);
     if bytes[start] == 0 && bytes[name.clone()] != original[name] {

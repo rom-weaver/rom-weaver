@@ -4,8 +4,7 @@
 //! [smb-decomp](https://github.com/camthesaxman/smb-decomp/tree/5cd6ffccf3f8508231c7cd9cce5b722be4465a2b)
 //! project: `src/types.h` (`MemcardGameData`), `src/memcard.c`, `src/code_5.c`,
 //! `src/course.c`, and `src/name_entry.c`. No code was copied.
-//! The USA and Japanese layouts are confirmed on one real save each.
-//! No European save or source was found, so that release is not accepted.
+//! Only the USA and Japanese releases are accepted.
 
 use super::gamecube_card::{self, Region};
 use super::*;
