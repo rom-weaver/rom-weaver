@@ -1,4 +1,4 @@
-//! Mario Party 4 (USA) and Mario Party 5 (USA and Europe), GameCube `.gci`.
+//! Mario Party 4 (USA), 5 (USA and Europe), and 6 (USA), GameCube `.gci`.
 //!
 //! Layouts, limits, and checksums are facts from the CC0 decompilations of
 //! [Mario Party 4](https://github.com/mariopartyrd/marioparty4/tree/5b01c79b4910525e3fc5aa312eddd6d014e7f337)
@@ -8,6 +8,14 @@
 //! `src/game/gamework.c`, `src/game/saveload.c`).
 //! The names of Mario Party 5's second to fourth boards follow
 //! [Super Mario Wiki](https://www.mariowiki.com/Mario_Party_5).
+//!
+//! Mario Party 6 follows the CC0 decompilation of
+//! [its data structure](https://github.com/mariopartyrd/marioparty6/tree/a56adea71eb0d6f5b16ee7cef80a9111adec9636)
+//! (`include/game/gamework.h`, `include/game/gamework_enum.h`, `src/game/gamework.c`).
+//! Its save code is not decompiled.
+//! So its file and backup positions follow Mario Party 5.
+//! Real saves confirm those positions, the 0xcb2-byte files, and every checksum.
+//! Board names follow [Super Mario Wiki](https://www.mariowiki.com/Mario_Party_6).
 
 use super::*;
 
@@ -154,7 +162,7 @@ static FIFTH: gamecube_card::Spec = gamecube_card::Spec {
 /// The comment, banner, and icon have their own checksum.
 const BANNER_LENGTH: usize = 0x2040;
 const BOXES: usize = 3;
-const BOX_LENGTH: usize = 0x145e;
+const FIFTH_BOX_LENGTH: usize = 0x145e;
 /// The first box and its backup.
 const FIRST_BOX: usize = gamecube_card::HEADER_SIZE + BANNER_LENGTH + 2;
 const FIRST_BACKUP: usize = gamecube_card::HEADER_SIZE + 0x6000;
@@ -181,36 +189,57 @@ const FIFTH_CHARACTERS: [&str; 10] = [
     "Koopa Kid",
 ];
 
-fn box_checksum(start: usize) -> ChecksumDefinition {
-    complemented_sum(start, BOX_LENGTH - 2)
+fn box_checksum(start: usize, length: usize) -> ChecksumDefinition {
+    complemented_sum(start, length - 2)
 }
 
-fn box_fields(index: usize) -> Vec<FieldDefinition> {
-    let start = FIRST_BOX + index * BOX_LENGTH;
-    let number = index + 1;
-    // The layout also hides a file whose two copies both fail their checksum.
-    let mut behavior = gamecube_card::when_active(move |bytes| bytes[start..].starts_with(b"SAVE"));
-    behavior.group = Some(format!("box_{number}"));
-    let field = |id: &str, label: &str, offset: usize, storage| {
+/// One of the three files of a game that keeps a backup of each.
+struct FileBox {
+    number: usize,
+    start: usize,
+    behavior: field::FieldBehavior,
+}
+
+impl FileBox {
+    fn new(index: usize, length: usize) -> Self {
+        let start = FIRST_BOX + index * length;
+        // The layout also hides a file whose two copies both fail their checksum.
+        let mut behavior =
+            gamecube_card::when_active(move |bytes| bytes[start..].starts_with(b"SAVE"));
+        behavior.group = Some(format!("box_{}", index + 1));
+        Self {
+            number: index + 1,
+            start,
+            behavior,
+        }
+    }
+
+    fn field(&self, id: &str, label: &str, offset: usize, storage: Storage) -> FieldDefinition {
+        let number = self.number;
         catalog_field(
             &format!("box_{number}.{id}"),
             &format!("File {number} {label}"),
-            start + offset,
+            self.start + offset,
             storage,
         )
-        .behavior(behavior.clone())
-    };
+        .behavior(self.behavior.clone())
+    }
+}
+
+fn fifth_fields(file: &FileBox) -> Vec<FieldDefinition> {
     let mut fields = vec![
-        field("records.total_stars", "total stars", 0xa, Storage::U16Be).max(10_000),
-        field("options.rumble", "rumble", 8, Storage::U8).max(1),
-        field(
+        file.field("records.total_stars", "total stars", 0xa, Storage::U16Be)
+            .max(10_000),
+        file.field("options.rumble", "rumble", 8, Storage::U8)
+            .max(1),
+        file.field(
             "unlocks.bowser_nightmare",
             "Bowser Nightmare unlocked",
             0x424,
             Storage::Bit,
         )
         .bit(5),
-        field(
+        file.field(
             "unlocks.intense_difficulty",
             "Intense difficulty unlocked",
             0x424,
@@ -221,7 +250,7 @@ fn box_fields(index: usize) -> Vec<FieldDefinition> {
     for (board, name) in FIFTH_BOARDS.into_iter().enumerate() {
         let prefix = board_id(name);
         fields.push(
-            field(
+            file.field(
                 &format!("{prefix}.play_count"),
                 &format!("{name} play count"),
                 0x134 + 2 * board,
@@ -233,7 +262,7 @@ fn box_fields(index: usize) -> Vec<FieldDefinition> {
             let column = 20 * board + 2 * character;
             for (id, label, table) in [("stars", "stars", 0x148), ("coins", "coins", 0x210)] {
                 fields.push(
-                    field(
+                    file.field(
                         &format!("{prefix}.{}_max_{id}", id_part(character_name)),
                         &format!("{name} {character_name} most {label}"),
                         table + column,
@@ -247,26 +276,69 @@ fn box_fields(index: usize) -> Vec<FieldDefinition> {
     fields
 }
 
-fn box_group(index: usize) -> layout::Group {
-    let start = FIRST_BOX + index * BOX_LENGTH;
-    let candidates = [start, FIRST_BACKUP + index * BOX_LENGTH]
+static SIXTH: gamecube_card::Spec = gamecube_card::Spec {
+    id: "mario-party-6",
+    title: "Mario Party 6",
+    description: "Edits each file's Star Bank stars, board play counts, and rumble in a GameCube \
+        .gci save, updates the file's backup copy, and repairs checksums. Unlocks, Star Bank \
+        purchases, minigames, and Solo Mode stay unchanged. USA.",
+    prefixes: &[b"GP6E01\xff"],
+    size: gamecube_card::file_size(5),
+    extra: Some(|bytes| name_starts(bytes, b"MARIPA6")),
+};
+
+const SIXTH_BOX_LENGTH: usize = 0xcb2;
+const SIXTH_BOARDS: [&str; 6] = [
+    "Towering Treetop",
+    "E. Gadd's Garage",
+    "Faire Square",
+    "Snowflake Lake",
+    "Castaway Bay",
+    "Clockwork Castle",
+];
+
+/// Offsets are those of `GwCommon`, which opens each file.
+fn sixth_fields(file: &FileBox) -> Vec<FieldDefinition> {
+    let mut fields = vec![
+        file.field("star_bank.stars", "Star Bank stars", 0x59a, Storage::U16Be)
+            .max(9_999),
+        file.field("options.rumble", "rumble", 6, Storage::Bit)
+            .bit(2),
+    ];
+    for (board, name) in SIXTH_BOARDS.into_iter().enumerate() {
+        fields.push(
+            file.field(
+                &format!("{}.play_count", board_id(name)),
+                &format!("{name} play count"),
+                0x188 + 2 * board,
+                Storage::U16Be,
+            )
+            .max(99),
+        );
+    }
+    fields
+}
+
+fn box_group(index: usize, length: usize) -> layout::Group {
+    let start = FIRST_BOX + index * length;
+    let candidates = [start, FIRST_BACKUP + index * length]
         .into_iter()
         .map(|physical| {
             layout::Candidate {
                 spans: vec![layout::Span {
                     logical_offset: start,
                     physical_offset: physical,
-                    length: BOX_LENGTH,
+                    length,
                 }],
                 ..Default::default()
             }
-            .with_checksum(box_checksum(physical))
+            .with_checksum(box_checksum(physical, length))
         })
         .collect();
     layout::Group {
         id: format!("box_{}", index + 1),
         logical_offset: start,
-        logical_length: BOX_LENGTH,
+        logical_length: length,
         copies: layout::Copies::Fixed { candidates },
         selection: layout::Selection::FirstValid,
         // The game copies every file to its backup when it saves.
@@ -276,18 +348,33 @@ fn box_group(index: usize) -> layout::Group {
     }
 }
 
-fn fifth() -> GameDefinition {
-    let mut game =
-        gamecube_card::definition(&FIFTH, (0..BOXES).flat_map(box_fields).collect::<Vec<_>>());
+/// A game of three `length`-byte files after the banner, each with a backup.
+fn boxed_game(
+    spec: &'static gamecube_card::Spec,
+    length: usize,
+    fields: fn(&FileBox) -> Vec<FieldDefinition>,
+) -> GameDefinition {
+    let fields = (0..BOXES)
+        .flat_map(|index| fields(&FileBox::new(index, length)))
+        .collect::<Vec<_>>();
+    let mut game = gamecube_card::definition(spec, fields);
     game.checksums = vec![complemented_sum(gamecube_card::HEADER_SIZE, BANNER_LENGTH)];
     game.runtime.layout = Some(layout::Layout {
-        groups: (0..BOXES).map(box_group).collect(),
+        groups: (0..BOXES).map(|index| box_group(index, length)).collect(),
     });
     game
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(vec![fourth(), fifth()], BTreeMap::new(), false)
+    build(
+        vec![
+            fourth(),
+            boxed_game(&FIFTH, FIFTH_BOX_LENGTH, fifth_fields),
+            boxed_game(&SIXTH, SIXTH_BOX_LENGTH, sixth_fields),
+        ],
+        BTreeMap::new(),
+        false,
+    )
 }
 
 #[cfg(test)]
@@ -297,6 +384,7 @@ mod tests {
 
     const FOUR: usize = 0;
     const FIVE: usize = 1;
+    const SIX: usize = 2;
 
     fn sum_not(bytes: &[u8]) -> u32 {
         0xffff - bytes.iter().map(|&byte| u32::from(byte)).sum::<u32>() % 0x1_0000
@@ -336,6 +424,31 @@ mod tests {
             bytes[start + 0x424] = 0b1100_0001;
             fix_box(&mut bytes, start);
             bytes.copy_within(start..start + 0x145e, BACKUP_STARTS[index]);
+        }
+        bytes
+    }
+
+    const SIXTH_STARTS: [usize; 3] = [0x2082, 0x2d34, 0x39e6];
+    const SIXTH_BACKUPS: [usize; 3] = [0x6040, 0x6cf2, 0x79a4];
+
+    fn fix_sixth(bytes: &mut [u8], index: usize) {
+        let start = SIXTH_STARTS[index];
+        let value = sum_not(&bytes[start..start + 0xcb0]);
+        put(bytes, start + 0xcb0, 2, value);
+        bytes.copy_within(start..start + 0xcb2, SIXTH_BACKUPS[index]);
+    }
+
+    /// File 1 and file 3 in use, file 2 never used.
+    fn sixth_save() -> Vec<u8> {
+        let mut bytes = fixture(b"GP6E01\xff", 0xa040);
+        bytes[8..15].copy_from_slice(b"MARIPA6");
+        let banner = sum_not(&bytes[0x40..0x2080]);
+        put(&mut bytes, 0x2080, 2, banner);
+        for (index, magic) in [b"SAVE", b"EMPT", b"SAVE"].into_iter().enumerate() {
+            let start = SIXTH_STARTS[index];
+            bytes[start..start + 4].copy_from_slice(magic);
+            bytes[start + 6] = 0b0011_0001;
+            fix_sixth(&mut bytes, index);
         }
         bytes
     }
@@ -396,6 +509,43 @@ mod tests {
     }
 
     #[test]
+    fn sixth_edits_change_both_copies_and_their_checksums() {
+        let input = sixth_save();
+        // Field ID, file, file offset, width, value written, typed from the sources.
+        for (id, index, offset, width, value, stored) in [
+            ("box_1.star_bank.stars", 0, 0x261c, 2, 9_999, 9_999),
+            ("box_1.towering_treetop.play_count", 0, 0x220a, 2, 99, 99),
+            ("box_3.clockwork_castle.play_count", 2, 0x3b78, 2, 4, 4),
+            ("box_1.options.rumble", 0, 0x2088, 1, 1, 0b0011_0101),
+        ] {
+            let value = if id.ends_with("rumble") {
+                SaveValue::Bool(true)
+            } else {
+                SaveValue::U32(value)
+            };
+            let output = run(SIX, &input, &[(id, value)]).unwrap();
+            let mut expected = input.clone();
+            put(&mut expected, offset, width, stored);
+            fix_sixth(&mut expected, index);
+            assert_eq!(output, expected, "{id}");
+        }
+    }
+
+    #[test]
+    fn a_sixth_file_with_no_valid_copy_stays_unchanged() {
+        let mut input = sixth_save();
+        input[SIXTH_STARTS[0] + 0x100] ^= 0x55;
+        input[SIXTH_BACKUPS[0] + 0x100] ^= 0x55;
+        let edit = [("box_1.star_bank.stars", SaveValue::U32(1))];
+        assert!(run(SIX, &input, &edit).is_err());
+        let edits = [("box_3.star_bank.stars", SaveValue::U32(1))];
+        let output = run(SIX, &input, &edits).unwrap();
+        assert_eq!(output[0x2082..0x2d34], input[0x2082..0x2d34]);
+        assert_eq!(output[0x6040..0x6cf2], input[0x6040..0x6cf2]);
+        assert!(!test_values(schemas, SIX, &input).contains_key("box_2.star_bank.stars"));
+    }
+
+    #[test]
     fn unlocks_set_one_bit() {
         for (game, id, offset, stored) in [
             (FOUR, "unlocks.bowsers_gnarly_party", 0x218e, 0b1110_1000),
@@ -421,14 +571,19 @@ mod tests {
 
     #[test]
     fn writing_every_current_value_changes_nothing() {
-        for (game, input) in [(FOUR, fourth_save()), (FIVE, fifth_save())] {
+        for (game, input) in [
+            (FOUR, fourth_save()),
+            (FIVE, fifth_save()),
+            (SIX, sixth_save()),
+        ] {
             let mut bytes = input;
             // Clear the patterned values that are above each field's limit.
             let fields = test_values(schemas, game, &bytes);
             let edits: Vec<(&str, SaveValue)> = fields
                 .keys()
                 .map(|id| {
-                    let value = if id.contains("unlocks") {
+                    let value = if id.contains("unlocks") || (game == SIX && id.ends_with("rumble"))
+                    {
                         SaveValue::Bool(true)
                     } else {
                         SaveValue::U32(1)
@@ -451,6 +606,8 @@ mod tests {
             (FOUR, fourth_save(), "options.rumble", 2),
             (FIVE, fifth_save(), "box_1.sweet_dream.play_count", 100),
             (FIVE, fifth_save(), "box_1.sweet_dream.boo_max_stars", 1_000),
+            (SIX, sixth_save(), "box_1.star_bank.stars", 10_000),
+            (SIX, sixth_save(), "box_1.faire_square.play_count", 100),
         ] {
             assert!(
                 run(game, &input, &[(id, SaveValue::U32(value))]).is_err(),
@@ -517,7 +674,11 @@ mod tests {
                 SaveRecognitionOutcome::Recognized { .. }
             )
         };
-        for (game, valid, checked) in [(FOUR, fourth_save(), 0x100), (FIVE, fifth_save(), 0x100)] {
+        for (game, valid, checked) in [
+            (FOUR, fourth_save(), 0x100),
+            (FIVE, fifth_save(), 0x100),
+            (SIX, sixth_save(), 0x100),
+        ] {
             assert!(recognized(game, &valid));
             for offset in [3, 8, checked] {
                 let mut bytes = valid.clone();
