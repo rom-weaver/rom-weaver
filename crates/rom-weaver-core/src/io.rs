@@ -108,6 +108,32 @@ pub fn ensure_output_available(output_path: &Path, overwrite: bool) -> Result<()
     Ok(())
 }
 
+/// True when `left` and `right` name the same file: equal paths, equal
+/// canonical paths, or the same device/inode (hard links, bind mounts).
+pub fn paths_refer_to_same_file(left: &Path, right: &Path) -> bool {
+    left == right
+        || matches!(
+            (fs::canonicalize(left), fs::canonicalize(right)),
+            (Ok(left), Ok(right)) if left == right
+        )
+        || native_file_identity_matches(left, right)
+}
+
+// same-file compares dev/inode on Unix and volume serial + file index on
+// Windows. The Windows half cannot be written against std on stable: the
+// MetadataExt equivalents are still unstable behind `windows_by_handle`
+// (rust-lang/rust#63010), which is why the previous hand-rolled cfg(windows)
+// branch never compiled.
+#[cfg(not(target_family = "wasm"))]
+pub fn native_file_identity_matches(left: &Path, right: &Path) -> bool {
+    same_file::is_same_file(left, right).unwrap_or(false)
+}
+
+#[cfg(target_family = "wasm")]
+pub fn native_file_identity_matches(_left: &Path, _right: &Path) -> bool {
+    false
+}
+
 /// The checks of [`ensure_output_available`] without claiming the name, for a dry run
 /// that writes nothing.
 pub fn check_output_available(output_path: &Path, overwrite: bool) -> Result<()> {

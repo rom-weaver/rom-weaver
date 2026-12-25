@@ -20,42 +20,6 @@ pub(crate) struct StreamContainerHandler {
     compression: StreamCompression,
 }
 
-/// True when `output` already exists and is the file `source` names (same path, canonical path, or
-/// device/inode). An extension-less wrapper extracts to its own name, so extracting into its own
-/// directory would truncate the stream being read.
-fn output_is_source(source: &Path, output: &Path) -> bool {
-    if source == output {
-        return true;
-    }
-    if !output.exists() {
-        return false;
-    }
-    if matches!(
-        (fs::canonicalize(source), fs::canonicalize(output)),
-        (Ok(left), Ok(right)) if left == right
-    ) {
-        return true;
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        same_file::is_same_file(source, output).unwrap_or(false)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        false
-    }
-}
-
-fn ensure_output_is_not_source(source: &Path, output: &Path) -> Result<()> {
-    if output_is_source(source, output) {
-        return Err(RomWeaverError::Validation(format!(
-            "refusing to write the extracted payload over its own source file `{}`; choose a different output directory",
-            source.display()
-        )));
-    }
-    Ok(())
-}
-
 impl StreamContainerHandler {
     pub(crate) const fn new(
         descriptor: &'static FormatDescriptor,
@@ -474,7 +438,7 @@ impl ContainerHandlerOperations for StreamContainerHandler {
             "stream payload accepted by kind filter"
         );
         let output_path = request.out_dir.join(&output_name);
-        ensure_output_is_not_source(&request.source, &output_path)?;
+        request.ensure_output_is_not_source(&output_path)?;
         let (written, checksum) =
             self.extract_payload(request, &output_path, context, &execution)?;
         selections.ensure_all_matched()?;
@@ -507,8 +471,7 @@ impl ContainerHandlerOperations for StreamContainerHandler {
         let output_name = self.output_name(&request.source);
         request.ensure_single_output_selected(&output_name)?;
         let output_path = request.out_dir.join(output_name);
-        ensure_output_is_not_source(&request.source, &output_path)?;
-        check_output_available(&output_path, request.overwrite)
+        request.check_output(&output_path)
     }
 
     fn create(

@@ -1157,3 +1157,34 @@ fn format_descriptor_matches_a_non_utf8_file_name_by_its_ascii_extension() {
     let other = Path::new(OsStr::from_bytes(b"disc\xe9.zip"));
     assert!(!MATCH_DESCRIPTOR.matches_path(other));
 }
+
+#[test]
+fn check_output_protects_every_input_but_lets_force_replace_other_files() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let file = |name: &str| {
+        let path = temp.path().join(name);
+        std::fs::write(&path, name).expect("fixture");
+        path
+    };
+    let mut request = single_output_request(&[], ArchiveEntryKindFilter::default());
+    request.overwrite = true;
+    request.source = file("source.chd");
+    request.parent = Some(file("parent.chd"));
+    request.containing_archive = Some(file("outer.zip"));
+
+    for input in ["source.chd", "parent.chd", "outer.zip"] {
+        let error = request
+            .check_output(&temp.path().join(input))
+            .expect_err("an input must not be overwritten");
+        assert!(error.to_string().contains(input), "{error}");
+    }
+    let unrelated = file("other.bin");
+    request
+        .check_output(&unrelated)
+        .expect("force replaces an unrelated file");
+    request
+        .check_output(&temp.path().join("new.bin"))
+        .expect("a new output is allowed");
+    request.overwrite = false;
+    assert!(request.check_output(&unrelated).is_err());
+}

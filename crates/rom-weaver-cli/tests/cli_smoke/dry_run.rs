@@ -687,6 +687,54 @@ fn extract_dry_run_refuses_an_existing_output_unless_forced() {
     }
 }
 
+/// Each output is a hard link to the archive being read, as if the archive had the name of the file
+/// it holds.
+#[test]
+fn forced_extract_refuses_to_write_over_its_own_source() {
+    let temp = setup_temp_dir();
+    let path = |name: &str| temp.path().join(name);
+    let mut fixtures = extract_fixtures(&temp);
+    let mut cartridge = pseudo_random_bytes(8192, 5);
+    cartridge[0x100..0x104].copy_from_slice(b"NCSD");
+    fs::write(path("cartridge.3ds"), cartridge).expect("3ds fixture");
+    compress_fixture(
+        &path("cartridge.3ds"),
+        &path("cart.zcci"),
+        &["--format", "z3ds"],
+    );
+    fixtures.push((path("cart.zcci"), "cart.cci", "cart.cci"));
+    compress_fixture(&path("gc.iso"), &path("wii.rvz"), &["--format", "rvz"]);
+    fixtures.push((path("wii.rvz"), "wii.iso", "wii.iso"));
+
+    for (input, entry, written) in fixtures {
+        let out = temp.child(format!("own-{entry}"));
+        fs::create_dir(out.path()).expect("output directory");
+        fs::hard_link(&input, out.path().join(written)).expect("link the source");
+        let before = fs::read(&input).expect("source");
+        assert_dry_run_fails_like_the_real_run(
+            &[
+                "extract",
+                input.to_str().expect("input path"),
+                "--output",
+                out.path().to_str().expect("output path"),
+                "--select",
+                entry,
+                "--force",
+            ],
+            "over its own source file",
+        );
+        assert!(
+            fs::read(&input).expect("source") == before,
+            "{input:?} changed"
+        );
+        assert_eq!(
+            fs::read_dir(out.path()).expect("output directory").count(),
+            1,
+            "{input:?} wrote or removed a file"
+        );
+    }
+}
+
 #[test]
 fn extract_dry_run_only_checks_the_outputs_it_would_write() {
     let temp = setup_temp_dir();
