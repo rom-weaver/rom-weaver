@@ -620,6 +620,7 @@ pub(in crate::save) mod fire_emblem_the_sacred_stones;
 pub(in crate::save) mod game_and_watch_gallery_3;
 pub(in crate::save) mod game_boy_camera;
 pub(in crate::save) mod gamecube_card;
+mod genesis_sram;
 pub(in crate::save) mod gex_64_enter_the_gecko;
 pub(in crate::save) mod golden_axe_warrior;
 pub(in crate::save) mod golden_sun;

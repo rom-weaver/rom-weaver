@@ -113,7 +113,7 @@ fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -
             futures, Time Stones, and the next special stage. Finds the save through the backup \
             RAM directory and leaves other games' files unchanged. Requires a game-made template."
             .into(),
-        ..GameDefinition::new(id.into(), name.into(), "segacd".into(), size)
+        ..GameDefinition::new(id.into(), name.into(), "sega-cd".into(), size)
     }
 }
 

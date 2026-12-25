@@ -13,6 +13,7 @@
 //! Genesis Plus GX writes 64 KiB files:
 //! <https://github.com/libretro/Genesis-Plus-GX/blob/51348f65738b0c75f4b8b4488fbc67645e3769af/sdl/sdl2/main.c>.
 
+use super::genesis_sram::Lane;
 use super::*;
 use tracing::debug;
 
@@ -302,29 +303,20 @@ struct Stat {
     current_mask: u8,
 }
 
-/// Maps battery RAM bytes to the file. `stride` is 1 for packed files and 2 for files that keep
-/// the RAM on their odd bytes.
-pub(super) fn genesis_sram_layout(logical_length: usize, stride: usize) -> layout::Layout {
+fn sram_layout(logical_length: usize, lane: Lane) -> layout::Layout {
     // A candidate holds at most 4096 spans.
     const GROUP_LENGTH: usize = 0x1000;
     let groups = (0..logical_length)
         .step_by(GROUP_LENGTH)
         .map(|start| {
             let length = (logical_length - start).min(GROUP_LENGTH);
-            let spans = (start..start + length)
-                .map(|offset| layout::Span {
-                    logical_offset: offset,
-                    physical_offset: offset * stride + stride - 1,
-                    length: 1,
-                })
-                .collect();
             layout::Group {
                 id: format!("data_{start:x}"),
                 logical_offset: start,
                 logical_length: length,
                 copies: layout::Copies::Fixed {
                     candidates: vec![layout::Candidate {
-                        spans,
+                        spans: lane.spans(start, start, length),
                         ..Default::default()
                     }],
                 },
@@ -344,7 +336,12 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         character: char::REPLACEMENT_CHARACTER,
     };
     let odd_lane = {
-        let mut game = definition("shining-force-ii", "Shining Force II", ODD_LANE_SIZE, 2);
+        let mut game = definition(
+            "shining-force-ii",
+            "Shining Force II",
+            ODD_LANE_SIZE,
+            Lane::Odd,
+        );
         game.padded_sizes = vec![PADDED_SIZE];
         game
     };
@@ -352,7 +349,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         "shining-force-ii-packed",
         "Shining Force II (packed save)",
         SRAM_SIZE,
-        1,
+        Lane::Packed,
     );
     debug!(
         fields = odd_lane.fields.len(),
@@ -365,7 +362,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     )
 }
 
-fn definition(id: &str, name: &str, save_size: usize, stride: usize) -> GameDefinition {
+fn definition(id: &str, name: &str, save_size: usize, lane: Lane) -> GameDefinition {
     let check = rules::Check::new(
         "shining_force_ii_checksum",
         "no Shining Force II slot has a valid signature and checksum",
@@ -377,7 +374,7 @@ fn definition(id: &str, name: &str, save_size: usize, stride: usize) -> GameDefi
     let mut runtime = recognized_runtime(check);
     runtime.verifies_checksums = true;
     runtime.logical_size = Some(SCRATCH_BASE + SLOTS.len() * CARAVAN_SCRATCH);
-    runtime.layout = Some(genesis_sram_layout(SRAM_SIZE, stride));
+    runtime.layout = Some(sram_layout(SRAM_SIZE, lane));
     let mut fields = Vec::new();
     for slot in SLOTS {
         fields.push(

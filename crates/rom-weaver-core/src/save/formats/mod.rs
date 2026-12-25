@@ -165,6 +165,25 @@ mod tests {
     }
 
     #[test]
+    fn sega_cd_backup_ram_needs_its_footer() {
+        for (size, volume, id) in [
+            (0x2000, 0x2000, "sega_cd_backup_ram_8k"),
+            (0x12000, 0x2000, "sega_cd_backup_ram_72k"),
+            (0x80000, 0x80000, "sega_cd_ram_cartridge_512k"),
+        ] {
+            let is_listed = |bytes: &[u8]| {
+                candidate_save_formats(bytes)
+                    .iter()
+                    .any(|candidate| candidate.id == id)
+            };
+            let mut save = vec![0u8; size];
+            assert!(!is_listed(&save), "{id}");
+            save[volume - 32..][..11].copy_from_slice(b"SEGA_CD_ROM");
+            assert!(is_listed(&save), "{id}");
+        }
+    }
+
+    #[test]
     fn unknown_sizes_have_no_candidates() {
         assert!(candidate_save_formats(&[0u8; 1000]).is_empty());
         assert!(candidate_save_formats(&[]).is_empty());
