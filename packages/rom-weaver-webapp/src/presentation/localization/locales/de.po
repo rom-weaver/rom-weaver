@@ -241,7 +241,7 @@ msgstr "{count, plural, one {# deaktiviert} other {# deaktiviert}}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.offCount"
-msgstr "{count, plural, one {# Patch ist aus - ankreuzen zum Einschließen} other {# Patches sind aus - ankreuzen zum Einschließen}}"
+msgstr "{count, plural, one {# Patch ist aus - zum Einschließen einschalten} other {# Patches sind aus - zum Einschließen einschalten}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -875,6 +875,11 @@ msgstr "Füge deine Patch-Dateien hinzu"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.onboardingHelp"
+msgstr "Zeigt unter leeren Ablageflächen einen Link für einen geführten Übungslauf mit Dateien, die rom-weaver mitliefert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedSummary"
 msgstr "Ergänzt Schubladen für Dateien, Identifizieren und Disc-Sheets sowie Zeitangaben."
 
@@ -885,8 +890,18 @@ msgstr "Fügt jeder Dateikarte die Bereiche Dateien, Identifizieren und Disc-Bla
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsHelp"
+msgstr "Fügt dem Emulator unfertige Systeme hinzu: PlayStation 2 und Nintendo 3DS. Manche Spiele laufen möglicherweise nicht."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.console.advanced"
 msgstr "Erweitert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.fixChecksumHelp"
+msgstr "Korrigiert nach dem Patchen die Prüfsumme in der Spieldatei, sofern das System eine hat. Manche Konsolen und Emulatoren lehnen eine ROM mit falscher Prüfsumme ab."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3896,12 +3911,17 @@ msgstr "Die ROMs hier behalten. Die Patches werden ignoriert."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
-msgstr "Diese offline vorhalten. Nicht angehakte Datenbanken werden weiterhin bei Bedarf geladen, wenn ein ROM sie braucht; das Abwählen entfernt die zwischengespeicherte Kopie."
+msgstr "Diese offline vorhalten. Ausgeschaltete Datenbanken werden weiterhin geladen, wenn ein ROM sie braucht. Das Ausschalten entfernt die zwischengespeicherte Kopie."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.titleEmphasis"
 msgstr "Deine Dateien bleiben auf deinem Gerät."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.keepTestedRomsHelp"
+msgstr "Behält eine Kopie jeder ROM, die du im Emulator spielst, damit du sie ohne erneutes Hinzufügen öffnen kannst. Beim Ausschalten bleiben vorhandene Kopien erhalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4697,11 +4717,6 @@ msgstr "Schließe eine ROM nur ein, wenn du sie vertreiben darfst. Das Teilen ur
 #: src/presentation/localization/messages.ts
 msgid "settings.requireInputChecksumMatch"
 msgstr "Eingabe-Übereinstimmung erzwingen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.description"
-msgstr "Bei aktivierter Einstellung werden getestete ROMs gespeichert. Ausschalten behält vorhandene Dateien."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6145,6 +6160,11 @@ msgstr "ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.description"
+msgstr "Bei aktivierter Einstellung werden getestete ROMs gespeichert. Ausschalten behält vorhandene Dateien."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.rvzCodec"
 msgstr "RVZ"
 
@@ -6475,6 +6495,11 @@ msgstr "Schnellstart-Links mit Beispielen anzeigen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.supportPromptHelp"
+msgstr "Zeigt unter dem Download eine kleine Karte mit Links, um einen Kaffee zu spendieren oder dem Projekt einen Stern zu geben."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simple"
 msgstr "Einfach"
 
@@ -6597,6 +6622,11 @@ msgstr "Schritte zur Behebung (öffnet in einem neuen Tab)"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.unload"
 msgstr "Stoppen und entladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.requireInputChecksumMatchHelp"
+msgstr "Hält das Anwenden an, wenn ein Patch für eine andere ROM erstellt wurde. Du kannst ihn trotzdem anwenden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
