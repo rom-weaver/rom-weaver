@@ -1,5 +1,5 @@
 use super::super::rules::{Check, Condition, ReadValue, Scalar, Store};
-use super::genesis_sram::{Lane, points_within_maximum, sram_group};
+use super::genesis_sram::{Lane, sram_group};
 use super::*;
 
 // Layout, checksum, and limits: https://github.com/squidfeatures/ps4disasm/blob/8a658314850904c6888969f90177779845133a7e/ps4.asm
@@ -27,6 +27,19 @@ const STATS: [(&str, &str, usize, Option<usize>); 4] = [
     ("agility", "agility", 0x1e, Some(0x28)),
     ("dexterity", "dexterity", 0x21, None),
 ];
+
+/// Keeps a Phantasy Star character's current HP or TP at or below its maximum.
+pub(super) fn points_within_maximum(
+    current: rules::Scalar,
+    maximum: rules::Scalar,
+) -> rules::Store {
+    within_maximum(
+        current,
+        maximum,
+        "phantasy_star_current_above_maximum",
+        "current HP or TP cannot be more than its maximum",
+    )
+}
 
 fn slot_base(slot: usize) -> usize {
     HEADER_SIZE + slot * SLOT_SIZE

@@ -99,7 +99,8 @@ fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -
         recognition.reasons = vec![SaveRecognitionReason::SignatureValid];
     }
     runtime.logical_size = Some(FILE_SIZE);
-    runtime.layout = Some(file_layout());
+    let copies = layout::Copies::Located(layout::Locator::new(file_offset));
+    runtime.layout = Some(file_layout(FILE_SIZE, copies));
     GameDefinition {
         fields,
         runtime,
@@ -108,22 +109,6 @@ fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -
             RAM directory and leaves other games' files unchanged. Requires a game-made template."
             .into(),
         ..GameDefinition::new(id.into(), name.into(), "sega-cd".into(), size)
-    }
-}
-
-/// The file is where the directory says it is.
-fn file_layout() -> layout::Layout {
-    layout::Layout {
-        groups: vec![layout::Group {
-            id: "file".into(),
-            logical_offset: 0,
-            logical_length: FILE_SIZE,
-            copies: layout::Copies::Located(layout::Locator::new(file_offset)),
-            selection: layout::Selection::FirstValid,
-            write: layout::WritePolicy::Selected,
-            empty: Vec::new(),
-            empty_if_no_signature: false,
-        }],
     }
 }
 
@@ -445,6 +430,7 @@ mod tests {
                 let text = |value: &str| SaveValue::Text(value.into());
                 check(id, text("0AZ"), offset, &[1, 11, 36, 0]);
                 check(id, text("B"), offset, &[12, 0, 0, 0]);
+                check(id, text("A'Z"), offset, &[11, 37, 36, 0]);
                 let long = editor.edit(&bytes, id, text("ABCD"));
                 assert_eq!(test_error_code(long), "save_name_length", "{id}");
                 let lower = editor.edit(&bytes, id, text("a"));

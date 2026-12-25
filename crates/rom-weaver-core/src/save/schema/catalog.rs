@@ -119,12 +119,17 @@ fn word_order_group(
 
 // One record group: the first valid candidate is read and receives the edit.
 fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>) -> layout::Layout {
+    file_layout(logical_length, layout::Copies::Fixed { candidates })
+}
+
+/// One record group that `copies` finds.
+fn file_layout(logical_length: usize, copies: layout::Copies) -> layout::Layout {
     layout::Layout {
         groups: vec![layout::Group {
             id: "file".into(),
             logical_offset: 0,
             logical_length,
-            copies: layout::Copies::Fixed { candidates },
+            copies,
             selection: layout::Selection::FirstValid,
             write: layout::WritePolicy::Selected,
             empty: Vec::new(),

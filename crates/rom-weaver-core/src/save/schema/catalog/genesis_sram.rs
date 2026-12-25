@@ -62,19 +62,6 @@ pub(super) fn sram_layout(logical_length: usize, lane: Lane) -> layout::Layout {
     layout::Layout { groups }
 }
 
-/// Keeps a Phantasy Star character's current HP or TP at or below its maximum.
-pub(super) fn points_within_maximum(
-    current: rules::Scalar,
-    maximum: rules::Scalar,
-) -> rules::Store {
-    within_maximum(
-        current,
-        maximum,
-        "phantasy_star_current_above_maximum",
-        "current HP or TP cannot be more than its maximum",
-    )
-}
-
 /// Maps one range of cartridge SRAM. A save filled with an `empty` byte counts as unused.
 pub(super) fn sram_group(
     id: String,
