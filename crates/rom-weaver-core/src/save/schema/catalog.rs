@@ -335,6 +335,22 @@ fn within_maximum(
     }
 }
 
+/// Writes an edited value to its copy too. An unedited value leaves the copy as it is.
+fn copied_when_changed(source: rules::Scalar, copy: rules::Scalar) -> rules::Store {
+    rules::Store {
+        when: None,
+        destination: copy.clone(),
+        value: rules::ReadValue::with_original(move |original, bytes| {
+            let value = source.read(bytes)?;
+            if value == source.read(original)? {
+                copy.read(bytes)
+            } else {
+                Ok(value)
+            }
+        }),
+    }
+}
+
 /// Refuses an edit that leaves only `blank` bytes in the name at `name`.
 fn refuse_blank_name(
     name: std::ops::Range<usize>,
@@ -663,8 +679,8 @@ pub(in crate::save) mod fire_emblem_the_sacred_stones;
 pub(in crate::save) mod game_and_watch_gallery_3;
 pub(in crate::save) mod game_boy_camera;
 pub(in crate::save) mod gamecube_card;
-mod genesis_sram;
 pub(in crate::save) mod gamecube_current_copy;
+mod genesis_sram;
 pub(in crate::save) mod gex_64_enter_the_gecko;
 pub(in crate::save) mod golden_axe_warrior;
 pub(in crate::save) mod golden_sun;
@@ -794,8 +810,8 @@ pub(in crate::save) mod wario_land_super_mario_land_3;
 pub(in crate::save) mod warioware_inc;
 pub(in crate::save) mod yoshis_story;
 pub(in crate::save) mod zelda_a_link_to_the_past;
-pub(in crate::save) mod zelda_ii;
 pub(in crate::save) mod zelda_gamecube_emulated;
+pub(in crate::save) mod zelda_ii;
 pub(in crate::save) mod zelda_links_awakening;
 pub(in crate::save) mod zelda_majoras_mask;
 pub(in crate::save) mod zelda_minish_cap;

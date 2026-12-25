@@ -80,6 +80,12 @@ Super Mario 64 DS follows facts from [sm64ds-decomp](https://github.com/tangosde
 
 Sonic the Hedgehog CD follows the [save format notes](https://github.com/jcfieldsdev/sonic-cd-save-editor/blob/e43b4ac93d0b3975acf645f259424314e002c067/CD%20save%20format.md) of sonic-cd-save-editor. The backup RAM directory follows facts from [save-file-converter](https://github.com/euan-forrester/save-file-converter/tree/cbb550b59068227c7b53bb055e3c1e2d5b0531d2). No code is copied.
 
+Pikmin follows facts from [pikmin](https://github.com/projectPiki/pikmin/tree/9a2163626a269ae7c699fc195cf91a5ca791044d), Pikmin 2 from [pikmin2](https://github.com/projectPiki/pikmin2/tree/33278d4d1bae66b2acad12e02b9dfb9e84350285), and Mario Kart: Double Dash!! from [mkdd](https://github.com/doldecomp/mkdd/tree/0c3baef1ba96867f4ebbcdde02f7a43624224a85). No code is copied.
+
+Mario Party 4 follows facts from [marioparty4](https://github.com/mariopartyrd/marioparty4/tree/5b01c79b4910525e3fc5aa312eddd6d014e7f337), and Mario Party 5 from [marioparty5](https://github.com/mariopartyrd/marioparty5/tree/721f6ce7d0faf2f70f75e744665b060d184442dd). No code is copied.
+
+Tales of Symphonia follows facts from [SymphoniaSaveEdit](https://github.com/Meth962/SymphoniaSaveEdit/tree/476214d31bdc610ebf77ea443e0c6cb1eb40aeb0), and Animal Crossing from [ac-decomp](https://github.com/ACreTeam/ac-decomp/tree/986dce2514c2d4a2ba5fefb75360fa3e4f3a04c0). No code is copied.
+
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
 Final Fantasy Crystal Chronicles uses the save layout and artifact names of [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491). That project is copyright 2026 Elia Pari and uses the [MIT License](LICENSE-FFCC-GCI).
@@ -101,3 +107,5 @@ The Mystical Ninja 2 USA and Europe and Blast Corps Controller Pak profiles use 
 Gex 64 is not included because its fields are password-encoded.
 
 The GameCube, PlayStation 2, Dreamcast, Wii, PSP, Nintendo 3DS, and PC modules use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory, and the [source catalog](../../../../../../data/save-schemas/README.md#gamecube-playstation-2-and-other-platform-profiles) lists the modules, profile counts, and accepted storage. These profiles require explicit selection or container recognition and a game-made template.
+
+Fire Emblem: Path of Radiance and the GameCube versions of Ocarina of Time and Majora's Mask use revision [`40a7dbc6b3b34c05e06141f5312acacc8efbf434`](https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434) of the same source. The other GameCube games credited above use their own sources.

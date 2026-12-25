@@ -69,7 +69,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1778 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1797 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -262,18 +262,37 @@ New Super Mario Bros. and Super Mario 64 DS accept raw 8 KiB saves. Action Repla
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
 | 007: Agent Under Fire (GameCube) | 1 | Yes |
+| Animal Crossing | 1 | Yes |
 | Final Fantasy Crystal Chronicles (GameCube) | 1 | Yes |
+| Fire Emblem: Path of Radiance | 1 | Yes |
 | Luigi's Mansion | 1 | Yes |
+| Mario Kart: Double Dash!! | 1 | Yes |
+| Mario Party 4 | 1 | Yes |
+| Mario Party 5 | 1 | Yes |
 | Paper Mario: The Thousand-Year Door | 1 | Yes |
+| Pikmin | 1 | Yes |
+| Pikmin 2 | 1 | Yes |
 | Resident Evil Zero | 3 | Yes |
 | Skies of Arcadia Legends | 1 | Yes |
 | Sonic Adventure 2: Battle | 1 | Yes |
 | SoulCalibur II (GameCube) | 3 | Yes |
 | Super Mario Sunshine | 1 | Yes |
 | Super Smash Bros. Melee | 1 | Yes |
+| Tales of Symphonia | 1 | Yes |
+| The Legend of Zelda: Majora's Mask (GameCube) | 2 | Yes |
+| The Legend of Zelda: Ocarina of Time (GameCube) | 6 | Yes |
+| The Legend of Zelda: Ocarina of Time Master Quest (GameCube) | 3 | Yes |
 | The Legend of Zelda: The Wind Waker | 1 | Yes |
 | The Legend of Zelda: Twilight Princess (GameCube) | 1 | Yes |
 | TimeSplitters 2 (GameCube) | 1 | Yes |
+
+These GameCube games accept only some regions:
+
+- Animal Crossing, Mario Party 5, and Pikmin: Europe and USA.
+- Mario Party 4 and Pikmin 2: USA.
+- Tales of Symphonia: USA, Germany, and Japan.
+
+GameCube Ocarina of Time covers the disc it shares with Master Quest and the Collector's Edition. GameCube Majora's Mask covers the Collector's Edition. The original The Legend of Zelda and Zelda II from the Collector's Edition are not supported.
 
 ### Nintendo Wii
 
@@ -523,7 +542,7 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1800 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1778 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1819 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1797 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
 
@@ -541,7 +560,7 @@ The original game families retain automatic recognition. These additional famili
 
 GameCube, PSP, and Dreamcast titles marked **Yes** in [Games by platform](#games-by-platform) are recognized unselected. So are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Theatrhythm Curtain Call and Rogue Legacy have no signature and need a game selection.
 
-A file can hold several slots of one game, such as two filled Shining the Holy Ark files or both Majora's Mask files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
+A file can hold several slots of one game, such as two filled Shining the Holy Ark files, both Majora's Mask files, or two GameCube Ocarina of Time files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. The browser shows one card per title; a title with several regions or card blocks lists them in a **Region and card block** select beside an **Open** button. A compatible physical format or save size does not make an unrecognized game editable.
 
@@ -601,7 +620,7 @@ An unsupported save still gets a physical format guess from its raw size. The re
 | Sega Master System and Game Gear | Cartridge SRAM 8 KiB, 32 KiB                                                                                        | None                                                  |
 | Sony PlayStation                 | Memory card 128 KiB                                                                                                 | `MC` at offset 0                                      |
 | Sony PlayStation 2               | Memory card 8 MiB, 8 MiB with ECC                                                                                   | `Sony PS2 Memory Card Format ` at offset 0             |
-| Nintendo GameCube                | Memory card file (`.gci`) of 2, 3, 4, 7, 9, 11, 12, 17, or 22 blocks                                                    | Alphanumeric game code and a valid directory entry    |
+| Nintendo GameCube                | Memory card file (`.gci`) of 2, 3, 4, 7, 9, 11, 12, 15, 17, 21, or 22 blocks                                                    | Alphanumeric game code and a valid directory entry    |
 | PC Engine / TurboGrafx-CD         | Backup RAM 2 KiB | `HUBM` at offset 0 |
 | Sega Saturn                      | Internal backup RAM 32 KiB, 64 KiB (16-bit dump)                                                                    | `BackUpRam Format` header, contiguous or on odd bytes |
 

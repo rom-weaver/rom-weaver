@@ -575,22 +575,6 @@ fn fields() -> Vec<FieldDefinition> {
     fields
 }
 
-/// Writes an edited value to its load screen copy too.
-fn copied_when_changed(source: rules::Scalar, copy: rules::Scalar) -> rules::Store {
-    rules::Store {
-        when: None,
-        destination: copy.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            let value = source.read(bytes)?;
-            if value == source.read(original)? {
-                copy.read(bytes)
-            } else {
-                Ok(value)
-            }
-        }),
-    }
-}
-
 fn checksum(index: usize) -> ChecksumDefinition {
     ChecksumDefinition {
         start: Some(CHECKSUMS + 8),
