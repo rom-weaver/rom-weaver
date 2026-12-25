@@ -453,6 +453,20 @@
 .rw-app .workflow-panel-head[data-fit="4"] .panel-view-toggle span {
   display: none;
 }
+/* Without its word a bare number says little and is too narrow to press. */
+.rw-app .panel-threads-icon {
+  display: none;
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.rw-app .workflow-panel-head:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .panel-threads-btn {
+  justify-content: center;
+  min-inline-size: 24px;
+}
+.rw-app .workflow-panel-head:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .panel-threads-icon {
+  display: block;
+}
 /* the word goes only from sight: it still names the button, so the
    accessible name keeps matching the visible count */
 .rw-app .workflow-panel-head:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .panel-threads-word {

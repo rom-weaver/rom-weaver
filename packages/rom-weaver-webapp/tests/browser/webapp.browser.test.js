@@ -907,6 +907,9 @@ test("the workflow heading sheds labels only when they would cover the step titl
   const toggleLabels = [...document.querySelectorAll("#panel-patcher .panel-view-toggle span")];
   expect(toggleLabels.map((label) => label.textContent)).toEqual(["Simple", "Detailed"]);
   for (const label of toggleLabels) expect(getComputedStyle(label).display).not.toBe("none");
+  // A count without its word shows an icon, and stays wide enough to press.
+  const threads = document.querySelector("#panel-patcher .panel-threads-btn");
+  expect(threads.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
   await page.viewport(1280, 900);
 });
 
@@ -926,7 +929,7 @@ test("each view word picks its own view, and pressing the current word changes n
     const y = rect.top + rect.height / 2;
     document
       .elementFromPoint(x, y)
-      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 }));
   };
   press("Simple");
   expect(onDetailedViewEnabledChange).not.toHaveBeenCalled();
