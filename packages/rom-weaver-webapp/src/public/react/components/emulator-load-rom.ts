@@ -48,8 +48,8 @@ const discSaveIdentity = (discId: string, ownIds: () => Promise<string[]>): Save
   };
 };
 
-/** A CD's save is shared by its formats when the core plays more than one and the engine named the disc. */
-const cdSaveIdentity = (
+/** A disc's save is shared by its formats when the core plays more than one and the engine named the disc. */
+const sharedSaveIdentity = (
   core: string | undefined,
   discId: string | undefined,
   ownId: string,
@@ -218,7 +218,7 @@ const playableChd = (probe: RomProbe, blob: Blob, fileName: string, archived: bo
   if (!payloadSha1) throw new Error("The CHD header carries no SHA-1, so rom-weaver cannot identify its saves.");
   return {
     blob,
-    ...cdSaveIdentity(core, probe.discId, payloadSha1),
+    ...sharedSaveIdentity(core, probe.discId, payloadSha1),
     fileName,
     ...(probe.platform ? { platform: probe.platform } : {}),
   };
@@ -277,20 +277,6 @@ const loadEmulatorDirectDisc = async (
   return { blob, ...identity, fileName, platform };
 };
 
-/** A GameCube disc out of an archive has a SHA-1 from extraction, and needs a look at the disc for the shared ID. */
-const extractedDiscSaveIdentity = async (
-  blob: Blob,
-  fileName: string,
-  platform: string | undefined,
-  sha1: string,
-  probeRom: ProbeRom,
-  signal: AbortSignal | undefined,
-): Promise<SaveIdentity | undefined> => {
-  if (!(isDolphinDirectDiscName(fileName) && getEmulatorJsCore(platform) === "dolphin")) return undefined;
-  const discId = normalizedSha1((await probeRom(blob, fileName, { discId: true, signal })).discId);
-  return discId ? discSaveIdentity(discId, async () => [sha1]) : undefined;
-};
-
 type LoadedEmulatorRom = {
   blob: Blob;
   /** Names the game's save: the ROM's SHA-1, or for a disc the ID that its formats share. */
@@ -342,7 +328,7 @@ const loadEmulatorPbp = async (
   }
   return {
     blob: prepared.blob,
-    ...cdSaveIdentity(getEmulatorJsCore("Sony PlayStation"), prepared.discId, checksum),
+    ...sharedSaveIdentity(getEmulatorJsCore("Sony PlayStation"), prepared.discId, checksum),
     expandedSizeBytes: prepared.expandedSizeBytes,
     fileName: fileName.trim().replace(/\.pbp$/i, ".zip"),
     platform: "Sony PlayStation",
@@ -421,7 +407,7 @@ const readEmulatorRom = async (
       if (!checksum) throw new Error("rom-weaver did not return the ROM SHA-1 checksum.");
       const core = getEmulatorJsCore(bare.platform, fileName);
       await assertPlayable3ds(core, readBlobRange(blob));
-      const identity = cdSaveIdentity(core, bare.checksums?.[DISC_ID_ALGORITHM], checksum);
+      const identity = sharedSaveIdentity(core, bare.checksums?.[DISC_ID_ALGORITHM], checksum);
       return { blob, ...identity, fileName, ...(bare.platform ? { platform: bare.platform } : {}) };
     }
     const chosen = pickEmulatorRomOutput(outputs);
@@ -449,15 +435,13 @@ const readEmulatorRom = async (
     const romFileName = (await cookedBinIsoName(chosen, outputs, getIngestOutputBlob)) ?? chosen.fileName;
     const extracted = await getIngestOutputFile(chosen);
     await assertPlayable3ds(getEmulatorJsCore(platform, romFileName), readBlobRange(extracted));
-    const identity =
-      (await extractedDiscSaveIdentity(extracted, romFileName, platform, checksum, probeRom, options.signal)) ??
-      cdSaveIdentity(
-        getEmulatorJsCore(platform ?? chd?.platform, romFileName),
-        chd ? chd.discId : chosen.checksums?.[DISC_ID_ALGORITHM],
-        checksum,
-        // Archived discs played as they were for a while, with their saves under the CHD's payload SHA-1.
-        options.archivedChd ? chdPayloadSha1(chd) : undefined,
-      );
+    const identity = sharedSaveIdentity(
+      getEmulatorJsCore(platform ?? chd?.platform, romFileName),
+      chd ? chd.discId : chosen.checksums?.[DISC_ID_ALGORITHM],
+      checksum,
+      // Archived discs played as they were for a while, with their saves under the CHD's payload SHA-1.
+      options.archivedChd ? chdPayloadSha1(chd) : undefined,
+    );
     kept = chosen;
     const release = createReleaseOnce(() => chosen.dispose());
     return { blob: extracted, ...identity, fileName: romFileName, release, ...(platform ? { platform } : {}) };

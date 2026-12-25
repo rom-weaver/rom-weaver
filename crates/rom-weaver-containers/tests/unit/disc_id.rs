@@ -118,10 +118,10 @@ fn pieces_are_spread_over_the_file_data_and_stay_inside_it() {
     let fst = table(&[(100_000_000, big), (0x10000, big), (0x9000, 0)]);
     let pieces = file_pieces(&fst, 1_459_978_240);
     assert_eq!(pieces.len(), 16);
-    assert_eq!(pieces[0], (0x10000, 262_144));
-    assert_eq!(pieces[1], (0x10000 + 4 * 1024 * 1024, 262_144));
-    assert_eq!(pieces[8], (100_000_000, 262_144));
-    assert_eq!(pieces[15], (100_000_000 + 28 * 1024 * 1024, 262_144));
+    assert_eq!(pieces[0], (0x10000, 65_536));
+    assert_eq!(pieces[1], (0x10000 + 4 * 1024 * 1024, 65_536));
+    assert_eq!(pieces[8], (100_000_000, 65_536));
+    assert_eq!(pieces[15], (100_000_000 + 28 * 1024 * 1024, 65_536));
 
     // A piece ends with its file, and small files are covered whole.
     let fst = table(&[(0x10000, 100), (0x20000, 100)]);
@@ -144,7 +144,7 @@ fn a_table_that_declares_an_impossible_size_is_an_error() {
     let mut iso = build_gamecube_iso();
     iso[0x428..0x42c].fill(0xff);
     let blocks = crate::nod::io::block::new(Box::new(iso)).expect("fixture opens");
-    let mut disc = GameCubeDisc::new(blocks).expect("header").expect("disc");
+    let mut disc = BlockDisc::new(blocks).expect("header").expect("disc");
     let error = gamecube_disc_id(&mut disc).expect_err("too large");
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
 }

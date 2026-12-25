@@ -934,7 +934,7 @@ describe("one save for every format of a disc", () => {
     workflowMocks.ingestRom.mockResolvedValueOnce({
       outputs: [
         {
-          checksums: { sha1: "e".repeat(40) },
+          checksums: { "disc-id": DISC_ID, sha1: "e".repeat(40) },
           dispose: workflowMocks.outputDispose,
           fileName: "Game.iso",
           romType: { platform: "Nintendo GameCube" },
@@ -942,7 +942,6 @@ describe("one save for every format of a disc", () => {
       ],
       result: { assets: [] },
     });
-    workflowMocks.probeRom.mockResolvedValueOnce({ discId: DISC_ID, entries: [], platform: "Nintendo GameCube" });
     await expect(saveIdsOf(new Blob(["zip"]), "game.zip")).resolves.toEqual({
       ids: ["e".repeat(40), DISC_ID],
       saveId: DISC_ID,

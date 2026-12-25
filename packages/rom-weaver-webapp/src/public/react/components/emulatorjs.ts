@@ -108,10 +108,10 @@ const getEmulatorJsAspectRatio = (core?: string): string =>
 const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD", PS2_CORE]);
 
 /**
- * Cores that play a CD both as a BIN and as a compressed copy, so both copies use one save. A PlayStation 2 game
+ * Cores that play a disc both as a plain image and as a compressed copy, so both use one save. A PlayStation 2 game
  * is left out, because every one of them saves to the same memory card.
  */
-const SHARED_DISC_SAVE_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
+const SHARED_DISC_SAVE_CORES: ReadonlySet<string> = new Set(["dolphin", "psx", "segaSaturn"]);
 
 const coreSharesDiscSaves = (core?: string): boolean => !!core && SHARED_DISC_SAVE_CORES.has(core);
 
