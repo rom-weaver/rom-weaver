@@ -467,14 +467,14 @@ struct FieldSchema {
     editable: bool,
     inverted: bool,
     copies: Vec<usize>,
-    choices: Vec<Choice>,
+    choices: Arc<[Choice]>,
     mask: Option<u32>,
     behavior: field::StoredBehavior,
     codec: Option<Arc<text::TextCodec>>,
     array_guards: Vec<field::ArrayGuard>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Choice {
     name: String,
     value: i64,
@@ -542,6 +542,7 @@ impl GameSchema {
         }
         let mut field_ids = HashSet::new();
         let mut fields = Vec::with_capacity(raw.fields.len());
+        let mut choice_lists = HashSet::new();
         for field in raw.fields {
             if !field_ids.insert(field.id.clone()) {
                 return Err(invalid("schema field IDs must be unique per game"));
@@ -555,7 +556,9 @@ impl GameSchema {
             {
                 return Err(invalid("a field references an unknown layout group"));
             }
-            fields.push(FieldSchema::build(field, logical_size)?);
+            let mut field = FieldSchema::build(field, logical_size)?;
+            field.share_choices(&mut choice_lists);
+            fields.push(field);
         }
         let mut storage_fields = Vec::new();
         for field in &fields {
@@ -1123,6 +1126,14 @@ impl FieldSchema {
             codec: None,
             array_guards: raw.array_guards,
         })
+    }
+    /// Uses the equal list in `lists` when there is one. Hundreds of fields can offer the same items.
+    fn share_choices(&mut self, lists: &mut HashSet<Arc<[Choice]>>) {
+        if let Some(list) = lists.get(&self.choices) {
+            self.choices = Arc::clone(list);
+        } else {
+            lists.insert(Arc::clone(&self.choices));
+        }
     }
     fn span(&self) -> (usize, usize) {
         (self.offset, self.offset + self.length)

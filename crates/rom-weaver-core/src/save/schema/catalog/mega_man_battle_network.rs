@@ -131,12 +131,19 @@ fn second() -> GameDefinition {
     );
     game.fields.extend(subchip_fields(SECOND_SUBCHIPS));
     game.runtime.after_edit = vec![hp_limit_store(SECOND_HP)];
-    game.runtime.after_edit.extend(
-        SECOND_HP
-            .into_iter()
-            .zip(SECOND_WORKING_HP)
-            .map(|(source, copy)| copied_when_changed(source, copy)),
-    );
+    game.runtime
+        .after_edit
+        .extend(
+            SECOND_HP
+                .into_iter()
+                .zip(SECOND_WORKING_HP)
+                .map(|(source, copy)| {
+                    copied_when_changed(
+                        scalar(source, Storage::U16Le),
+                        scalar(copy, Storage::U16Le),
+                    )
+                }),
+        );
     game.runtime
         .after_edit
         .extend(subchip_limit_stores(SECOND_SUBCHIPS, SECOND_SUBCHIP_LIMIT));
@@ -165,7 +172,10 @@ fn third() -> GameDefinition {
     game.fields.extend(subchip_fields(THIRD_SUBCHIPS));
     game.runtime.after_edit = vec![
         hp_limit_store(THIRD_HP),
-        copied_when_changed(THIRD_HP[0], THIRD_WORKING_HP),
+        copied_when_changed(
+            scalar(THIRD_HP[0], Storage::U16Le),
+            scalar(THIRD_WORKING_HP, Storage::U16Le),
+        ),
     ];
     game.runtime
         .after_edit
@@ -278,24 +288,6 @@ fn subchip_limit_stores(offset: usize, limit: usize) -> impl Iterator<Item = rul
             "the save cannot hold that many of a subchip",
         )
     })
-}
-
-/// Writes an edited 16-bit value to its working copy too.
-fn copied_when_changed(source: usize, copy: usize) -> rules::Store {
-    let source = scalar(source, Storage::U16Le);
-    let copy = scalar(copy, Storage::U16Le);
-    rules::Store {
-        when: None,
-        destination: copy.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            let value = source.read(bytes)?;
-            if value == source.read(original)? {
-                copy.read(bytes)
-            } else {
-                Ok(value)
-            }
-        }),
-    }
 }
 
 #[cfg(test)]

@@ -29,12 +29,14 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | The Minish Cap | Game Boy Advance | 8 KiB EEPROM | Mysterious Shell quantities |
 | Ocarina of Time | Nintendo 64 | 32 KiB SRAM | Death count and rupees |
 | Majora's Mask | Nintendo 64 | 128 KiB FlashRAM, Europe and USA | Rupees, health, magic, equipment, items, masks, bottles, songs, owl statues, and the Bombers' Notebook |
+| Ocarina of Time, Ocarina of Time Master Quest | GameCube | `.gci` | Death count and rupees |
+| Majora's Mask | GameCube, Collector's Edition | `.gci` | The same fields as the Nintendo 64 version |
 
 The Oracle games do not expose item slots, seed counts, names, or location. [Save Editor support](../reference/save-editor.md#unsupported-data) lists the limits for each game.
 
 ## What do you need?
 
-- The game's battery save from your emulator, such as a `.sav`, `.srm`, `.sra`, or `.fla` file. An emulator save state does not work.
+- The game's battery save from your emulator, such as a `.sav`, `.srm`, `.sra`, `.fla`, or `.gci` file. An emulator save state does not work.
 - For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens.
 - Ocarina of Time needs the canonical big-endian byte order. The Minish Cap needs the EEPROM with its eight-byte words reversed. For those two games, the editor rejects other byte orders.
 
@@ -46,6 +48,9 @@ The Oracle games do not expose item slots, seed counts, names, or location. [Sav
    - Zelda II
    - A Link to the Past
    - Majora's Mask
+   - Ocarina of Time and Majora's Mask on GameCube
+
+   When a save holds several used files, pick the one to edit.
 3. For the other games, select **Choose game profile**. Pick the game and the slot you saved in, such as **The Legend of Zelda: Oracle of Ages — Slot 1**. Then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Change the fields, then select **Preview changes**.

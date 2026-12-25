@@ -183,6 +183,8 @@ fn registry_lists_every_game_with_format_metadata() {
         "legend-of-zelda-nes",
         "mario-party-2-canonical-eeprom",
         "mario-party-canonical-eeprom",
+        "mario-party-4",
+        "mario-party-5",
         "pokemon-red-schema",
         "pokemon-blue-schema",
         "pokemon-yellow-schema",
@@ -269,6 +271,7 @@ fn registry_lists_every_game_with_format_metadata() {
         "zelda-oracle-of-seasons-slot-2",
         "zelda-oracle-of-seasons-slot-3",
         "mario-kart-64",
+        "mario-kart-double-dash",
         "actraiser-europe",
         "actraiser-usa",
         "actraiser-japan",
@@ -316,6 +319,8 @@ fn registry_lists_every_game_with_format_metadata() {
         "phantasy-star-iv-packed-8192",
         "phantasy-star-iv-16384",
         "phantasy-star-iv-65536",
+        "pikmin",
+        "pikmin-2",
         "castlevania-aria-of-sorrow",
         "castlevania-circle-of-the-moon",
         "1080-snowboarding",
@@ -358,6 +363,18 @@ fn registry_lists_every_game_with_format_metadata() {
         .extend((1..=3).map(|slot| format!("zelda-ocarina-of-time-canonical-sram-file-{slot}")));
     expected
         .extend((1..=2).map(|file| format!("zelda-majoras-mask-canonical-flashram-file-{file}")));
+    expected.extend(
+        [
+            ("ocarina-of-time", 3),
+            ("ocarina-of-time-master-quest", 3),
+            ("ocarina-of-time-collectors-edition", 3),
+            ("majoras-mask-collectors-edition", 2),
+        ]
+        .into_iter()
+        .flat_map(|(game, files)| {
+            (1..=files).map(move |file| format!("zelda-{game}-gamecube-file-{file}"))
+        }),
+    );
     for region in ["europe", "usa"] {
         expected
             .extend((1..=4).map(|slot| format!("castlevania-{region}-controller-pak-slot-{slot}")));
@@ -519,6 +536,7 @@ fn registry_lists_every_game_with_format_metadata() {
     }
     expected.push("tactics-ogre-the-knight-of-lodis".into());
     expected.extend(tales_of_phantasia_ids());
+    expected.push("tales-of-symphonia".into());
     expected.extend(
         ["europe", "usa", "japan", "france", "germany"]
             .map(|region| format!("holy-magic-century-controller-pak-{region}")),
@@ -585,6 +603,8 @@ fn registry_lists_every_game_with_format_metadata() {
             "007-agent-under-fire-gamecube",
             "legend-of-zelda-the-twilight-princess-gamecube",
             "final-fantasy-crystal-chronicles-gamecube",
+            "animal-crossing",
+            "fire-emblem-path-of-radiance",
             "paper-mario-the-thousand-year-door",
         ]
         .map(String::from),

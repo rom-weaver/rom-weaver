@@ -28,6 +28,9 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | Mario Kart 64 | Nintendo 64 | 2 KiB EEPROM | Mario GP cup trophies, sound mode, and Time Trial records |
 | Paper Mario | Nintendo 64 | 128 KiB FlashRAM | Coins, Star Pieces, and Star Points |
 | Mario Party, Mario Party 2 | Nintendo 64 | 2 KiB EEPROM | Progression, board records, and minigame records |
+| Mario Kart: Double Dash!! | GameCube | `.gci` system file | Unlocked karts and features, Grand Prix results, Time Trial records, and the record name |
+| Mario Party 4 | GameCube, USA | `.gci` | Board records, total stars, unlocks, and rumble |
+| Mario Party 5 | GameCube, Europe and USA | `.gci` | Board records, total stars, unlocks, and rumble in each file |
 | Super Mario 64 DS | Nintendo DS | 8 KiB raw save | Unlocked characters, and the stars, coin record, and cannon of each main course |
 | New Super Mario Bros. | Nintendo DS | 8 KiB raw save | Lives, coins, power-up, stored item, and Star Coins spent |
 | Wario Land: Super Mario Land 3 | Game Boy | 8 KiB SRAM | Gold, lives, and hearts as raw stored values in three slots |
@@ -36,7 +39,7 @@ The [schema catalog](../../data/save-schemas/README.md) lists every field and om
 
 ## What do you need?
 
-- The game's battery save from your emulator, such as `.srm`, `.sav`, `.eep`, or `.fla`. An emulator save state does not work.
+- The game's battery save from your emulator, such as `.srm`, `.sav`, `.eep`, `.fla`, or `.gci`. An emulator save state does not work.
 - For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens. Super Mario 64, Paper Mario, and both Mario Party games need the canonical byte order. The editor rejects a byte-swapped save.
 
 ## Edit the save
@@ -46,6 +49,9 @@ The [schema catalog](../../data/save-schemas/README.md) lists every field and om
    - Super Mario World
    - Super Mario 64 DS
    - New Super Mario Bros.
+   - Mario Kart: Double Dash!!
+   - Mario Party 4
+   - Mario Party 5
 3. For the other games, select **Choose game profile**. Pick the game and file, such as **Super Mario 64 (EEPROM, Mario A)**, then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Change the fields, then select **Preview changes**.

@@ -52,6 +52,30 @@ fn padded_sizes_cannot_expand_the_editable_payload() {
 }
 
 #[test]
+fn fields_with_equal_choices_share_one_list() {
+    let item = |id: &str, offset: usize, names: [&str; 2]| {
+        let choices = names.into_iter().zip(0..).map(|(name, value)| FieldChoice {
+            name: name.into(),
+            value,
+        });
+        field(id, offset, Storage::U8).choices(choices.collect())
+    };
+    let raw = game(
+        vec![
+            item("first", 0, ["None", "Sword"]),
+            item("second", 1, ["None", "Sword"]),
+            item("other", 2, ["None", "Shield"]),
+        ],
+        16,
+    );
+    let built = GameSchema::build(raw).unwrap();
+    let [first, second, other] = [0, 1, 2].map(|index| &built.fields[index].choices);
+    assert!(Arc::ptr_eq(first, second));
+    assert_eq!(first[1].name, "Sword");
+    assert_eq!(other[1].name, "Shield");
+}
+
+#[test]
 fn gapped_masks_are_limited_to_enum_fields_and_keep_other_bits() {
     let choices = vec![
         FieldChoice {
