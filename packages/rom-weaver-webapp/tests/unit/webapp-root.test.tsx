@@ -1060,6 +1060,23 @@ describe("page-level drag and drop", () => {
     expect(called("onSelectView")).not.toHaveBeenCalled();
   });
 
+  it("leaves an empty Apply as it was when the question about picked files is closed", async () => {
+    const { container } = await renderRoot({ currentView: "patcher" });
+    await waitFor(() => expect(container.querySelector("#rom-weaver-input-file-unified")).toBeTruthy(), {
+      timeout: 5000,
+    });
+    const input = container.querySelector("#rom-weaver-input-file-unified") as HTMLInputElement;
+    expect(container.querySelector("#panel-patcher .drop.hero")).toBeTruthy();
+
+    Object.defineProperty(input, "files", { value: [new File(["save"], "game.sav")] });
+    fireEvent.change(input);
+
+    await waitFor(() => expect(container.querySelector(".route-modal")).toBeTruthy());
+    fireEvent.click(container.querySelector(".route-modal .dlg-x") as HTMLButtonElement);
+    await waitFor(() => expect(container.querySelector(".route-modal")).toBeNull());
+    expect(container.querySelector("#panel-patcher .drop.hero")).toBeTruthy();
+  });
+
   it("hands a picked file straight to a page that can use it", async () => {
     const { container } = await renderRoot({ currentView: "extract" });
     await waitFor(() => expect(container.querySelector("#extract-input-picker")).toBeTruthy(), { timeout: 5000 });
