@@ -260,6 +260,7 @@ pub(crate) use rvz::RvzContainerHandler;
 #[path = "handlers/cia.rs"]
 mod cia;
 pub(crate) use cia::CiaContainerHandler;
+pub use cia::three_ds_media_unit;
 
 #[path = "handlers/z3ds.rs"]
 mod z3ds;

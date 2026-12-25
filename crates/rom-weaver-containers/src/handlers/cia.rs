@@ -13,6 +13,7 @@ use rom_weaver_core::{
     ERROR_CODE_CIA_ENCRYPTED, ERROR_CODE_CIA_UNSUPPORTED_TITLE, ValidationCodeError,
 };
 use sha2::{Digest as _, Sha256};
+use std::ops::Range;
 use tracing::debug;
 
 /// A CIA starts with its little-endian header size, 0x2020.
@@ -30,6 +31,8 @@ const TMD_CONTENT_ENCRYPTED: u16 = 0x0001;
 const TMD_MAX_SIZE: u64 = 4 * 1024 * 1024;
 
 const MEDIA_UNIT: u64 = 0x200;
+/// The largest exponent whose unit fits in 32 bits.
+const MEDIA_UNIT_MAX_SHIFT: u8 = 22;
 const NCCH_HEADER_SIZE: usize = 0x200;
 const NCCH_FLAG_NO_CRYPTO: u8 = 0x04;
 
@@ -148,6 +151,19 @@ fn require_cartridge_title(title_id: u64) -> Result<()> {
         .with_field("title_id", format!("{title_id:016X}"))))
 }
 
+/// The bytes in one size unit of a Nintendo 3DS NCSD or NCCH header. Sizes MUST use the unit
+/// exponent in the header's flags, rather than assuming 512-byte units:
+/// <https://www.3dbrew.org/wiki/NCSD#Partition_Flags>, <https://www.3dbrew.org/wiki/NCCH#NCCH_Flags>.
+pub fn three_ds_media_unit(header: &[u8; NCCH_HEADER_SIZE]) -> Result<u64> {
+    let shift = header[0x18E];
+    if shift > MEDIA_UNIT_MAX_SHIFT {
+        return Err(RomWeaverError::Validation(
+            "invalid 3DS media unit size".into(),
+        ));
+    }
+    Ok(MEDIA_UNIT << shift)
+}
+
 /// The bytes an NCCH partition says it holds, and proof that it is readable without keys.
 fn check_ncch_header(index: u16, header: &[u8; NCCH_HEADER_SIZE], size: u64) -> Result<()> {
     // An encrypted content has a clear flag in neither place, so its magic is noise.
@@ -158,14 +174,8 @@ fn check_ncch_header(index: u16, header: &[u8; NCCH_HEADER_SIZE], size: u64) -> 
         debug!(index, "cia content is an encrypted NCCH");
         return Err(encrypted_error());
     }
-    let unit_shift = u32::from(header[0x18E]);
     let ncch_size = u64::from(u32_le(header, 0x104)?)
-        .checked_mul(
-            MEDIA_UNIT
-                .checked_shl(unit_shift)
-                .filter(|unit| *unit > 0 && unit_shift <= 22)
-                .ok_or_else(|| invalid(format!("content {index} has a bad media unit size")))?,
-        )
+        .checked_mul(three_ds_media_unit(header)?)
         .ok_or_else(|| invalid(format!("content {index} has a bad size")))?;
     if ncch_size < NCCH_HEADER_SIZE as u64 || ncch_size > size {
         return Err(invalid(format!(
@@ -212,7 +222,7 @@ impl CiaPackage {
         file.seek(SeekFrom::Start(tmd_offset))?;
         let mut tmd = vec![0_u8; tmd_size as usize];
         file.read_exact(&mut tmd)?;
-        let package = Self::from_tmd(file, &header, &tmd, content_offset, content_end)?;
+        let package = Self::from_tmd(file, &header, &tmd, content_offset..content_end)?;
         debug!(
             source = %source.display(),
             title_id = %format!("{:016X}", package.title_id),
@@ -228,8 +238,7 @@ impl CiaPackage {
         file: &mut File,
         cia_header: &[u8],
         tmd: &[u8],
-        content_offset: u64,
-        content_end: u64,
+        content_section: Range<u64>,
     ) -> Result<Self> {
         let signature = signature_size(array_at(tmd, 0).map(u32::from_be_bytes)?)?;
         let body = tmd
@@ -243,7 +252,7 @@ impl CiaPackage {
         let content_count = usize::from(u16_be(body, 0x9E)?);
 
         let mut contents = Vec::new();
-        let mut offset = content_offset;
+        let mut offset = content_section.start;
         for record_index in 0..content_count {
             let record: [u8; TMD_CONTENT_RECORD_SIZE] = array_at(
                 body,
@@ -276,7 +285,7 @@ impl CiaPackage {
             let size = u64_be(&record, 0x08)?;
             let end = offset
                 .checked_add(size)
-                .filter(|end| *end <= content_end)
+                .filter(|end| *end <= content_section.end)
                 .ok_or_else(|| invalid(format!("content {index} runs past the content section")))?;
             if size < NCCH_HEADER_SIZE as u64 {
                 return Err(invalid(format!("content {index} is too small")));
@@ -360,6 +369,14 @@ impl CiaPackage {
     }
 }
 
+/// A conversion that passed every check, with its output not yet written.
+struct CciPlan {
+    source_file: File,
+    package: CiaPackage,
+    layout: CciLayout,
+    output_path: PathBuf,
+}
+
 impl CiaContainerHandler {
     fn output_name(source: &Path) -> String {
         let stem = source
@@ -377,43 +394,51 @@ impl CiaContainerHandler {
     }
 
     /// Everything that can refuse the conversion before any output exists.
-    fn plan_extract(
-        request: &ContainerExtractRequest,
-    ) -> Result<(File, CiaPackage, CciLayout, PathBuf)> {
+    fn plan_extract(request: &ContainerExtractRequest) -> Result<CciPlan> {
         let output_name = Self::output_name(&request.source);
         request.ensure_single_output_selected(&output_name)?;
         let (source_file, package) = Self::read_package(&request.source)?;
         let layout = package.cci_layout()?;
         let output_path = request.out_dir.join(output_name);
         ensure_output_is_not_source(CIA.name, &request.source, &output_path)?;
-        Ok((source_file, package, layout, output_path))
+        Ok(CciPlan {
+            source_file,
+            package,
+            layout,
+            output_path,
+        })
     }
+}
 
+impl CciPlan {
     /// Writes the CCI in one forward pass and returns a warning for each content whose bytes do
     /// not match the hash in the title metadata.
     fn write_cci(
-        source_file: File,
-        package: &CiaPackage,
-        layout: &CciLayout,
+        &mut self,
         progress: &ContainerProgressContext<'_>,
         mut write: impl FnMut(&[u8]) -> Result<()>,
     ) -> Result<Vec<String>> {
+        let Self {
+            source_file,
+            package,
+            layout,
+            ..
+        } = self;
         let context = progress.context;
         let label = format!("extracting `{}`", CIA.name);
         let bucket = AtomicU8::new(0);
         write(&package.cci_header(layout)?)?;
         let mut written = CCI_HEADER_SIZE as u64;
-        let mut reader = source_file;
         let mut buffer = vec![0_u8; copy_progress_buffer_size(layout.file_size)];
         let mut warnings = Vec::new();
         for (content, partition) in package.contents.iter().zip(&layout.partitions) {
-            reader.seek(SeekFrom::Start(content.offset))?;
+            source_file.seek(SeekFrom::Start(content.offset))?;
             let mut digest = Sha256::new();
             let mut remaining = content.size;
             while remaining > 0 {
                 context.cancel().check()?;
                 let wanted = remaining.min(buffer.len() as u64) as usize;
-                reader.read_exact(&mut buffer[..wanted])?;
+                source_file.read_exact(&mut buffer[..wanted])?;
                 digest.update(&buffer[..wanted]);
                 write(&buffer[..wanted])?;
                 remaining -= wanted as u64;
@@ -494,39 +519,38 @@ impl ContainerHandlerOperations for CiaContainerHandler {
         request: &ContainerExtractRequest,
         context: &OperationContext,
     ) -> Result<OperationReport> {
-        let (source_file, package, layout, output_path) = Self::plan_extract(request)?;
+        let mut plan = Self::plan_extract(request)?;
+        let output_path = plan.output_path.clone();
+        let CciLayout {
+            file_size,
+            card_size,
+            ..
+        } = plan.layout;
         let execution = context.plan_threads(ThreadCapability::single_threaded());
-        debug!(
-            format = CIA.name,
-            file_size = layout.file_size,
-            card_size = layout.card_size,
-            "cia to cci start"
-        );
+        debug!(format = CIA.name, file_size, card_size, "cia to cci start");
 
         fs::create_dir_all(&request.out_dir)?;
-        let mut hasher = ExtractHasher::new(context, Some(layout.file_size), &output_path, 1)?;
+        let mut hasher = ExtractHasher::new(context, Some(file_size), &output_path, 1)?;
         let mut output =
             BufWriter::new(create_extract_output_file(&output_path, request.overwrite)?);
-        let written = Self::write_cci(
-            source_file,
-            &package,
-            &layout,
-            &ContainerProgressContext {
-                context,
-                command: "extract",
-                format: CIA.name,
-                stage: "extract",
-                thread_execution: Some(&execution),
-            },
-            |bytes| {
-                hasher.update(bytes)?;
-                Ok(output.write_all(bytes)?)
-            },
-        )
-        .and_then(|warnings| {
-            output.flush()?;
-            Ok(warnings)
-        });
+        let written = plan
+            .write_cci(
+                &ContainerProgressContext {
+                    context,
+                    command: "extract",
+                    format: CIA.name,
+                    stage: "extract",
+                    thread_execution: Some(&execution),
+                },
+                |bytes| {
+                    hasher.update(bytes)?;
+                    Ok(output.write_all(bytes)?)
+                },
+            )
+            .and_then(|warnings| {
+                output.flush()?;
+                Ok(warnings)
+            });
         // Close the output first: Windows cannot remove an open file.
         drop(output);
         let finished = written.and_then(|warnings| Ok((warnings, hasher.finish(&output_path)?)));
@@ -546,12 +570,12 @@ impl ContainerHandlerOperations for CiaContainerHandler {
                 "converted `{}` to `{}` ({} bytes written)",
                 request.source.display(),
                 output_path.display(),
-                layout.file_size
+                file_size
             ),
             Some(100.0),
             Some(execution.clone()),
         );
-        let report = attach_extraction_details(report, 1, 1, layout.file_size, &execution);
+        let report = attach_extraction_details(report, 1, 1, file_size, &execution);
         let mut report = attach_extract_checksum_details(report, checksum.into_iter().collect());
         attach_integrity_warnings(&mut report, warnings);
         Ok(attach_emitted_file_paths(report, &[output_path]))
@@ -562,8 +586,8 @@ impl ContainerHandlerOperations for CiaContainerHandler {
         request: &ContainerExtractRequest,
         _context: &OperationContext,
     ) -> Result<()> {
-        let (_, _, _, output_path) = Self::plan_extract(request)?;
-        check_output_available(&output_path, request.overwrite)
+        let plan = Self::plan_extract(request)?;
+        check_output_available(&plan.output_path, request.overwrite)
     }
 
     fn create(
