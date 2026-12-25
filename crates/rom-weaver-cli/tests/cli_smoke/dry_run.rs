@@ -687,8 +687,6 @@ fn extract_dry_run_refuses_an_existing_output_unless_forced() {
     }
 }
 
-/// Each output is a hard link to the archive being read, as if the archive had the name of the file
-/// it holds.
 #[test]
 fn forced_extract_refuses_to_write_over_its_own_source() {
     let temp = setup_temp_dir();

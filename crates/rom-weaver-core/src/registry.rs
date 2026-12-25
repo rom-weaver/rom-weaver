@@ -301,7 +301,7 @@ pub struct ContainerExtractRequest {
 }
 
 impl ContainerExtractRequest {
-    /// Reject an output that is the source or its parent CHD, even when overwriting is allowed.
+    /// Reject an output that is the source or parent CHD, even when overwriting is allowed.
     pub fn ensure_output_is_not_source(&self, output: &Path) -> Result<()> {
         if !output.exists() {
             return Ok(());
