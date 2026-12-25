@@ -234,6 +234,8 @@ const runFile = (file, vitestArgs) =>
 
 // Vitest prints one "FAIL  <project>  <file> > <suite> > <test>" line per failed test.
 const FAILED_TEST_LINE_REGEX = /^\s*FAIL\s+\S+\s+\S+\s+>\s+(.+?)\s*$/gm;
+// Vitest adds this to the line when one test fails with the same error several times.
+const REPEATED_ERROR_SUFFIX_REGEX = / \(\d+ times\)$/;
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // A retry that reruns only the tests that failed costs seconds; rerunning the
@@ -245,7 +247,7 @@ export const narrowedRetryArgs = (output, vitestArgs = []) => {
   const names = new Set(
     [...output.replace(ANSI_ESCAPE_REGEX, "").matchAll(FAILED_TEST_LINE_REGEX)].map((match) =>
       // Vitest matches the pattern against the same " > " joined name it prints.
-      escapeRegExp(match[1]),
+      escapeRegExp(match[1].replace(REPEATED_ERROR_SUFFIX_REGEX, "")),
     ),
   );
   return names.size ? ["-t", `(?:${[...names].join("|")})`] : null;
@@ -257,9 +259,13 @@ const summarizeOutput = (output) => {
   return last ? last[1].replace(/\s+/g, " ").trim() : "no test summary";
 };
 
-// A name filter that matches nothing exits 0 with every test skipped, which
-// says nothing about the failures being retried.
-export const didRetryPass = ({ code, output }) => code === 0 && /\b[1-9]\d* passed\b/.test(summarizeOutput(output));
+const countTests = (output, outcome) =>
+  Number(summarizeOutput(output).match(new RegExp(`(\\d+) ${outcome}\\b`))?.[1] ?? 0);
+
+// A name filter that misses a failed test still exits 0 with that test skipped,
+// so the retry must pass at least as many tests as failed.
+export const didRetryPass = (initialOutput, { code, output }) =>
+  code === 0 && countTests(output, "passed") >= Math.max(1, countTests(initialOutput, "failed"));
 
 export const main = async () => {
   const { listOnly, shard, rest } = extractRunnerFlags(process.argv.slice(2));
@@ -317,9 +323,11 @@ export const main = async () => {
         // A narrowed pass is real evidence; a narrowed failure falls through to
         // the whole file, so a test that needs its neighbours is never lost.
         result = await runFile(file, [...vitestArgs, ...narrowed]);
-        process.stdout.write(`  ${didRetryPass(result) ? "PASS" : "FAIL"} (failed tests only)  ${name}\n`);
+        process.stdout.write(
+          `  ${didRetryPass(results.get(file).output, result) ? "PASS" : "FAIL"} (failed tests only)  ${name}\n`,
+        );
       }
-      if (!(result && didRetryPass(result))) result = await runFile(file, vitestArgs);
+      if (!(result && didRetryPass(results.get(file).output, result))) result = await runFile(file, vitestArgs);
       results.set(file, result);
       const status = result.code === 0 ? "PASS (recovered)" : "FAIL";
       process.stdout.write(`  ${status}  ${name}  -  ${summarizeOutput(result.output)}\n`);

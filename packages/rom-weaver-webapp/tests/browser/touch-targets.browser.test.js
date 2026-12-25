@@ -53,6 +53,16 @@ test.each([
     button("left:50px;top:50px;width:24px;height:24px") + button("left:20px;top:20px;width:40px;height:40px", "Other"),
     'covered by button "Other"',
   ],
+  [
+    "a short label that takes taps for its hidden input",
+    '<label style="display:block;height:16px;width:200px"><input type="checkbox" style="position:absolute;width:1px;height:1px;pointer-events:none">Name</label>',
+    "needs 24px: input",
+  ],
+  [
+    "a small link next to only an arrow",
+    '<p style="font-size:12px;line-height:14px"><a href="#a">Version one</a> →</p>',
+    'needs 24px: a "Version one"',
+  ],
 ])("reports %s", (_name, html, problem) => {
   document.body.innerHTML = html;
   expect(findTouchTargetProblems()).toEqual([expect.stringContaining(problem)]);

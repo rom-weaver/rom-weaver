@@ -314,10 +314,18 @@ test("narrowedRetryArgs: reruns only the failed tests, matching the full name Vi
   ]);
 });
 
-test("didRetryPass: a retry that skipped every test is not a pass", () => {
-  assert.equal(didRetryPass({ code: 0, output: "      Tests  97 skipped (97)" }), false);
-  assert.equal(didRetryPass({ code: 0, output: "      Tests  1 passed | 20 skipped (21)" }), true);
-  assert.equal(didRetryPass({ code: 1, output: "      Tests  1 failed | 1 passed (2)" }), false);
+test("didRetryPass: every test that failed has to pass, not be skipped", () => {
+  const initial = "      Tests  2 failed | 19 passed (21)";
+  const retry = (code, tests) => didRetryPass(initial, { code, output: `      Tests  ${tests}` });
+  assert.equal(retry(0, "21 skipped (21)"), false);
+  assert.equal(retry(0, "1 passed | 20 skipped (21)"), false);
+  assert.equal(retry(0, "2 passed | 19 skipped (21)"), true);
+  assert.equal(retry(1, "1 failed | 2 passed (21)"), false);
+});
+
+test("narrowedRetryArgs: drops the count Vitest adds for repeated errors", () => {
+  const output = " FAIL   chromium  tests/browser/a.browser.test.js > suite > slider (2 times)";
+  assert.deepEqual(narrowedRetryArgs(output), ["-t", "(?:suite > slider)"]);
 });
 
 test("narrowedRetryArgs: falls back to the whole file without a named failure or with a name filter", () => {

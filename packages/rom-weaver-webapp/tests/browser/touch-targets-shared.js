@@ -5,8 +5,8 @@
 
 const MIN_TARGET_PX = 24;
 const STEP_PX = 0.5;
-// Fractional layout can shave part of a pixel off an edge.
-const TOLERANCE_PX = 0.5;
+// Each side can read up to one step short when a control sits between whole pixels.
+const TOLERANCE_PX = 2 * STEP_PX;
 // Far enough from the center to prove the minimum without walking a whole row.
 const REACH_PX = 40;
 
@@ -39,17 +39,22 @@ const describeControl = (control) => {
   return `${control.localName}${id}${classes} "${label}"`;
 };
 
+const tapSurfaces = (control) =>
+  [control, ...(control.labels ?? [])].filter((element) => getComputedStyle(element).pointerEvents !== "none");
+
 const acceptsTaps = (control) =>
   !control.closest("[inert]") &&
   control.checkVisibility({ visibilityProperty: true }) &&
-  getComputedStyle(control).pointerEvents !== "none";
+  tapSurfaces(control).length > 0;
 
 /** WCAG 2.5.8 exempts a link whose height is set by the text around it. */
 const isLinkInText = (control) => {
   if (control.localName !== "a" || getComputedStyle(control).display !== "inline") return false;
   let block = control.parentElement;
   while (getComputedStyle(block).display === "inline") block = block.parentElement;
-  return block.textContent.trim().length > control.textContent.trim().length;
+  const surroundings = block.cloneNode(true);
+  for (const link of surroundings.querySelectorAll("a")) link.remove();
+  return /\p{L}/u.test(surroundings.textContent);
 };
 
 /** The control a tap at this point activates, following labels. */
@@ -106,7 +111,7 @@ const findIntruder = (control, { x, y }) => {
 
 const findProblem = (control) => {
   control.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
-  const boxes = [control, ...(control.labels ?? [])]
+  const boxes = tapSurfaces(control)
     .map((element) => element.getBoundingClientRect())
     .filter((box) => !isOutOfReach(box));
   if (boxes.length === 0) return null;

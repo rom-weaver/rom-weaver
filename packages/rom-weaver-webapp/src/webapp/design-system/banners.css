@@ -401,9 +401,6 @@
   overflow-wrap: anywhere;
 }
 .rw-app .changelog-head-link {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 24px;
   font-size: 0.78rem;
   white-space: nowrap;
 }
@@ -429,9 +426,6 @@
   color: var(--ink-3);
 }
 .rw-app .changelog-more {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
   font-size: 0.82rem;
 }
 /* Every link in this dialog sits inside running text with no other affordance -
@@ -446,6 +440,15 @@
   text-decoration-thickness: 1px;
   text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
   text-underline-offset: 0.18em;
+}
+.rw-app .changelog-head-transition a,
+.rw-app .changelog-head-link,
+.rw-app .changelog-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
 }
 /* The two standalone "go read the rest" links, which are the ones a reader is
    actually looking for. */
