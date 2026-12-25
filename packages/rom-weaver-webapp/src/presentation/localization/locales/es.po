@@ -415,6 +415,11 @@ msgstr "{page} no usará este archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingPercentDesc"
+msgstr "{percent} % listo. Puedes seguir usando rom-weaver."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.selection.count"
 msgstr "{selected} de {total} seleccionados"
 
@@ -1417,11 +1422,6 @@ msgstr "Guarda la app en Ajustes antes de desconectarte. Las bases de datos, los
 #: src/presentation/localization/messages.ts
 msgid "ui.status.cachedFiles"
 msgstr "Archivos sin conexión en caché"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingDesc"
-msgstr "Guardando la aplicación en caché para que funcione sin conexión…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2830,6 +2830,11 @@ msgstr "Descargar otra vez"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.runtime.downloadDetails"
+msgstr "Detalles de la descarga"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.downloadEdited"
 msgstr "Descargar copia editada"
 
@@ -3812,26 +3817,6 @@ msgstr "Instala con uno de estos"
 #: src/presentation/localization/messages.ts
 msgid "ui.status.envPwa"
 msgstr "Aplicación instalada (PWA)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingApp"
-msgstr "Instalando la aplicación"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingAppProgress"
-msgstr "Instalando la aplicación: {percent} %"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installing"
-msgstr "Instalando la copia sin conexión"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingProgress"
-msgstr "Instalando la copia sin conexión: {percent} %"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6190,6 +6175,11 @@ msgstr "rom-weaver es un parcheador de ROM gratuito y de código abierto, ademá
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingDesc"
+msgstr "rom-weaver se está guardando en este navegador. Puedes seguir usándolo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.readyDesc"
 msgstr "rom-weaver está en la caché de este navegador para usarlo sin conexión. Si tienes conexión, puede descargar contenido más reciente."
 
@@ -6325,8 +6315,28 @@ msgstr "Partidas y almacenamiento"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.runtime.installing"
+msgstr "Guardando una copia sin conexión"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingProgress"
+msgstr "Guardando una copia sin conexión: {percent} %"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.supportNote"
 msgstr "Guardar en una carpeta o renombrar los discos donde están requiere Chrome o Edge en un ordenador. En cualquier navegador puedes descargar un ZIP con la lista y los discos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingApp"
+msgstr "Guardando la aplicación"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingAppProgress"
+msgstr "Guardando la aplicación: {percent} %"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7912,6 +7922,11 @@ msgstr "Qué puede hacer rom-weaver"
 #: src/presentation/localization/messages.ts
 msgid "ui.console.logsDescription"
 msgstr "Lo que hizo rom-weaver en esta pestaña."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.legend"
+msgstr "Qué puede mostrar el icono sin conexión"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -415,6 +415,11 @@ msgstr "{page} verwendet diese Datei nicht"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingPercentDesc"
+msgstr "{percent} % fertig. Du kannst rom-weaver weiter benutzen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.selection.count"
 msgstr "{selected} von {total} ausgewählt"
 
@@ -1417,11 +1422,6 @@ msgstr "Speichere die App in den Einstellungen, bevor du offline gehst. Datenban
 #: src/presentation/localization/messages.ts
 msgid "ui.status.cachedFiles"
 msgstr "Zwischengespeicherte Offline-Dateien"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingDesc"
-msgstr "Die App wird für die Offline-Nutzung zwischengespeichert…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2830,6 +2830,11 @@ msgstr "Erneut herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.runtime.downloadDetails"
+msgstr "Details zum Download"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.downloadEdited"
 msgstr "Bearbeitete Kopie herunterladen"
 
@@ -3812,26 +3817,6 @@ msgstr "Installieren mit"
 #: src/presentation/localization/messages.ts
 msgid "ui.status.envPwa"
 msgstr "Installierte App (PWA)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingApp"
-msgstr "App wird installiert"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingAppProgress"
-msgstr "App wird installiert: {percent} %"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installing"
-msgstr "Offline-Kopie wird installiert"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingProgress"
-msgstr "Offline-Kopie wird installiert: {percent} %"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6190,6 +6175,11 @@ msgstr "rom-weaver ist ein kostenloser, quelloffener ROM-Patcher und ein ROM-Wer
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingDesc"
+msgstr "rom-weaver wird in diesem Browser gespeichert. Du kannst es weiter benutzen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.readyDesc"
 msgstr "rom-weaver ist in diesem Browser für die Offline-Nutzung zwischengespeichert. Wenn du online bist, kann die App neuere Inhalte laden."
 
@@ -6325,8 +6315,28 @@ msgstr "Spielstände & Speicher"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.runtime.installing"
+msgstr "Offline-Kopie wird gespeichert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingProgress"
+msgstr "Offline-Kopie wird gespeichert: {percent} %"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.supportNote"
 msgstr "Das Speichern in einen Ordner und das Umbenennen von Discs an Ort und Stelle erfordern Chrome oder Edge auf einem Computer. In jedem Browser kannst du eine ZIP-Datei mit der Playlist und den Discs herunterladen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingApp"
+msgstr "App wird gespeichert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingAppProgress"
+msgstr "App wird gespeichert: {percent} %"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7912,6 +7922,11 @@ msgstr "Was rom-weaver kann"
 #: src/presentation/localization/messages.ts
 msgid "ui.console.logsDescription"
 msgstr "Was rom-weaver in diesem Tab getan hat."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.legend"
+msgstr "Was das Offline-Symbol zeigen kann"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

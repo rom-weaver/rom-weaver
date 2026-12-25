@@ -1446,10 +1446,10 @@ test("navigation Offline app keeps a plain label and opens the current offline v
   expect(navRow("Offline app", ".menu-sheet").querySelector(".nav-row-state")).toBeNull();
   navRow("Offline app", ".menu-sheet").click();
   await expect
-    .poll(() => document.querySelector(".log-dlg[open] #logpanel-offline .sw-legend [data-current]"))
+    .poll(() => document.querySelector(".log-dlg[open] #logpanel-offline .offline-group > [data-current]"))
     .toBeTruthy();
   expect(
-    document.querySelector(".log-dlg #logpanel-offline .sw-legend [data-current] .sw-legend-label")?.textContent,
+    document.querySelector(".log-dlg #logpanel-offline .offline-group > [data-current] .sw-legend-label")?.textContent,
   ).toContain("Update available");
   await page.viewport(1280, 900);
 });

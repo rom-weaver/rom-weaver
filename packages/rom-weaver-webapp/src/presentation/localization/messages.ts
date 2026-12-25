@@ -2836,19 +2836,25 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "The offline copy is off, so rom-weaver needs the network on each visit. Patching still runs on this device.",
   }),
-  "ui.runtime.installing": msg({ id: "ui.runtime.installing", message: "Installing offline copy" }),
+  "ui.runtime.installing": msg({ id: "ui.runtime.installing", message: "Saving an offline copy" }),
   "ui.runtime.installingDesc": msg({
     id: "ui.runtime.installingDesc",
-    message: "Caching the app so it can run offline…",
+    message: "rom-weaver is being saved in this browser. You can keep using it.",
   }),
+  "ui.runtime.installingPercentDesc": msg({
+    id: "ui.runtime.installingPercentDesc",
+    message: "{percent}% done. You can keep using rom-weaver.",
+  }),
+  "ui.runtime.legend": msg({ id: "ui.runtime.legend", message: "What the offline icon can show" }),
+  "ui.runtime.downloadDetails": msg({ id: "ui.runtime.downloadDetails", message: "Download details" }),
   "ui.runtime.installingProgress": msg({
     id: "ui.runtime.installingProgress",
-    message: "Installing offline copy: {percent}%",
+    message: "Saving an offline copy: {percent}%",
   }),
-  "ui.runtime.installingApp": msg({ id: "ui.runtime.installingApp", message: "Installing app" }),
+  "ui.runtime.installingApp": msg({ id: "ui.runtime.installingApp", message: "Saving the app" }),
   "ui.runtime.installingAppProgress": msg({
     id: "ui.runtime.installingAppProgress",
-    message: "Installing app: {percent}%",
+    message: "Saving the app: {percent}%",
   }),
   "ui.runtime.detailFiles": msg({
     id: "ui.runtime.detailFiles",
