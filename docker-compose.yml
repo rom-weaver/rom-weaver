@@ -7,6 +7,8 @@
 # The container serves HTTP on 8080 for an HTTPS reverse proxy. Set HTTPS_PORT
 # for standalone TLS; mount the certificate directory as described in the guide.
 # Set BASE_PATH (for example /rom-weaver/) when a proxy serves it under a subpath.
+# Put ROM_WEAVER_DEFAULT_* lines (for example ROM_WEAVER_DEFAULT_LANGUAGE=fr) in rom-weaver.env
+# beside this file to seed the settings every visitor starts from; see the self-hosting guide.
 services:
   webapp:
     build:
@@ -24,5 +26,8 @@ services:
       HTTPS_PORT: "${HTTPS_PORT:-}"
     volumes:
       - "${HTTPS_CERT_DIR:-./certs}:/certs:ro"
+    env_file:
+      - path: ./rom-weaver.env
+        required: false
     command: ["--config-file", "/etc/sws.toml"]
     restart: unless-stopped

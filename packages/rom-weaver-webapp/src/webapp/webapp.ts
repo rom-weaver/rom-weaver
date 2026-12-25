@@ -41,7 +41,13 @@ import { createPwaServiceWorkerClient } from "./pwa/pwa-service-worker-client.ts
 import { setOfflineWarmupEnabled } from "./pwa/offline-warmup-client.ts";
 import { createServiceWorkerBootGate } from "./pwa/service-worker-boot-gate.ts";
 import { createBrowserLocalizer, preloadCatalog } from "../presentation/localization/index.ts";
-import { getDefaultSettings, LOCAL_STORAGE_SETTINGS_ID, type SettingsState } from "./settings/settings-state.ts";
+import {
+  applyHostDefaultSettings,
+  getBuiltInDefaultSettings,
+  LOCAL_STORAGE_SETTINGS_ID,
+  loadSettings,
+  type SettingsState,
+} from "./settings/settings-state.ts";
 import { captureShellClicks, replayShellClicks, replayShellSelections } from "./shell-click-replay.ts";
 import {
   getUnloadConfirmationMessageId,
@@ -334,6 +340,9 @@ const urlSessionParse =
 for (const warning of urlSessionParse.warnings) {
   logger.warn(`url session: ${warning}`);
 }
+const settingsStorage = typeof localStorage === "undefined" ? undefined : localStorage;
+// Before the controller loads saved settings: they start from the defaults a self-hosted server seeds.
+applyHostDefaultSettings(settingsStorage);
 const webappController = createWebappRootController({
   initialHistoryMode: isNotFoundPage ? "none" : "replace",
   onApplySettings: applySettingsToRuntime,
@@ -343,7 +352,7 @@ const webappController = createWebappRootController({
     if (field) field.focus();
   },
   onLocalizationChange: () => undefined,
-  storage: typeof localStorage === "undefined" ? undefined : localStorage,
+  storage: settingsStorage,
 });
 applySettingsToRuntime(webappController.getState().settings);
 if (FORCE_HTTPS_HOSTS.indexOf(location.hostname) !== -1 && location.protocol === "http:")
@@ -593,12 +602,14 @@ const renderWebappRoot = (): undefined => {
   if (!shouldHydrate) dropRequestedOutputFromUrl();
   const hydrationSettings = shouldHydrate
     ? {
-        ...getDefaultSettings(),
+        // The prerendered shell knows only the built-in defaults; server defaults apply after hydration.
+        ...getBuiltInDefaultSettings(),
         alphaToolsEnabled: readHydrationAlphaToolsEnabled(),
         language: document.documentElement.lang || "en",
         // index.html also paints the runtime chip from this flag, so the first client render must agree.
         offlineCopyEnabled: document.documentElement.dataset.offlineCopyEnabled !== "false",
-        threads: state.settings.threads,
+        // index.html paints the thread count from saved settings alone, before host-config/settings.js runs.
+        threads: loadSettings(settingsStorage, getBuiltInDefaultSettings()).threads,
       }
     : state.settings;
   const rootState: WebappRootProps["state"] = shouldHydrate
