@@ -31,6 +31,7 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | Mario Kart: Double Dash!! | GameCube | `.gci` system file | Unlocked karts and features, Grand Prix results, Time Trial records, and the record name |
 | Mario Party 4 | GameCube, USA | `.gci` | Board records, total stars, unlocks, and rumble |
 | Mario Party 5 | GameCube, Europe and USA | `.gci` | Board records, total stars, unlocks, and rumble in each file |
+| Mario Party 6 | GameCube, USA | `.gci` | Star Bank stars, board play counts, and rumble in each file |
 | Super Mario 64 DS | Nintendo DS | 8 KiB raw save | Unlocked characters, and the stars, coin record, and cannon of each main course |
 | New Super Mario Bros. | Nintendo DS | 8 KiB raw save | Lives, coins, power-up, stored item, and Star Coins spent |
 | Wario Land: Super Mario Land 3 | Game Boy | 8 KiB SRAM | Gold, lives, and hearts as raw stored values in three slots |
@@ -52,6 +53,7 @@ The [schema catalog](../../data/save-schemas/README.md) lists every field and om
    - Mario Kart: Double Dash!!
    - Mario Party 4
    - Mario Party 5
+   - Mario Party 6
 3. For the other games, select **Choose game profile**. Pick the game and file, such as **Super Mario 64 (EEPROM, Mario A)**, then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Change the fields, then select **Preview changes**.

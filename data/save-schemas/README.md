@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1819 profiles: the original seven game-family definitions and 1797 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1830 profiles: the original seven game-family definitions and 1808 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -362,17 +362,17 @@ Link's Awakening stores no checksum in these layouts. Its write path also follow
 
 These 64 profiles cover:
 
-- 13 GameCube titles (17 profiles)
+- 34 GameCube titles (46 profiles)
 - 17 PlayStation 2 titles (33 profiles)
-- 11 titles on Dreamcast, Wii, PlayStation Portable (PSP), Nintendo 3DS, and PC (14 profiles)
+- 12 titles on Dreamcast, Wii, PlayStation Portable (PSP), Nintendo 3DS, and PC (15 profiles)
 
 Every profile requires a game-made template; none has a fresh initializer. Final Fantasy Crystal Chronicles follows [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491) (copyright 2026 Elia Pari, MIT License). It edits gil and adds artifacts for each character, for Europe and USA. While a character visits another memory card, the artifacts at home and the gil of the visiting copy are read-only. All other layouts and checksum rules are adapted from Game Tools Collection (copyright 2024 RyudoSynbios, MIT License) revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory.
 
 | Platform | Modules | Titles | Profiles | Accepted storage |
 | --- | --- | ---: | ---: | --- |
-| GameCube | `gamecube_card.rs` (shared runtime), `luigi_s_mansion.rs`, `super_mario_sunshine.rs`, `resident_evil_zero.rs`, `sonic_adventure_2_battle.rs`, `soulcalibur_ii_gamecube.rs`, `timesplitters_2_gamecube.rs`, `super_smash_bros_melee.rs`, `agent_under_fire_gamecube.rs`, `zelda_twilight_princess_gamecube.rs`, `paper_mario_the_thousand_year_door.rs`, `skies_of_arcadia_legends.rs`, `zelda_wind_waker.rs`, `final_fantasy_crystal_chronicles.rs`, `pikmin_slots.rs` (shared by both Pikmin games), `pikmin.rs`, `pikmin_2.rs`, `mario_kart_double_dash.rs`, `mario_party_gamecube.rs` (two titles), `tales_of_symphonia.rs`, `gamecube_current_copy.rs` (shared copy choice), `animal_crossing.rs`, `fire_emblem_path_of_radiance.rs`, `zelda_gamecube_emulated.rs` (three titles) | 24 | 36 | One `.gci` card file; not a raw card image |
+| GameCube | `gamecube_card.rs` (shared runtime), `luigi_s_mansion.rs`, `super_mario_sunshine.rs`, `resident_evil_zero.rs`, `sonic_adventure_2_battle.rs`, `soulcalibur_ii_gamecube.rs`, `timesplitters_2_gamecube.rs`, `super_smash_bros_melee.rs`, `agent_under_fire_gamecube.rs`, `zelda_twilight_princess_gamecube.rs`, `paper_mario_the_thousand_year_door.rs`, `skies_of_arcadia_legends.rs`, `zelda_wind_waker.rs`, `final_fantasy_crystal_chronicles.rs`, `pikmin_slots.rs` (shared by both Pikmin games), `pikmin.rs`, `pikmin_2.rs`, `mario_kart_double_dash.rs`, `mario_party_gamecube.rs` (three titles), `tales_of_symphonia.rs`, `gamecube_current_copy.rs` (shared copy choice), `animal_crossing.rs`, `fire_emblem_path_of_radiance.rs`, `zelda_gamecube_emulated.rs` (three titles), `wave_race_blue_storm.rs`, `zelda_four_swords_adventures.rs`, `phantasy_star_online.rs`, `pokemon_gamecube.rs` (shared by Colosseum and XD), `pokemon_colosseum.rs`, `pokemon_xd.rs`, `pokemon_box.rs`, `super_monkey_ball.rs`, `sonic_adventure.rs` (also Dreamcast), `star_fox_adventures.rs` | 34 | 46 | One `.gci` card file; not a raw card image |
 | PlayStation 2 | `ps2_checksum.rs` (shared checksums), `ps2_dot_hack.rs`, `ps2_007_agent_under_fire.rs`, `ps2_dead_or_alive_2.rs`, `ps2_devil_may_cry.rs`, `ps2_dragon_ball_z_budokai_tenkaichi_2.rs`, `ps2_dragon_quest_the_journey_of_the_cursed_king.rs`, `ps2_final_fantasy_x.rs`, `ps2_grandia_ii.rs`, `ps2_kingdom_hearts.rs`, `ps2_kingdom_hearts_ii.rs`, `ps2_shin_megami_tensei_lucifer_s_call.rs`, `ps2_soulcalibur_ii.rs`, `ps2_the_bouncer.rs`, `ps2_timesplitters_2.rs` | 17 | 33 | One save file from an 8 MiB `.ps2` card (with or without ECC), a `.psu`, or a PS2 `.psv` |
-| Dreamcast | `marvel_vs_capcom_2_new_age_of_heroes.rs` | 1 | 1 | The game file of a 128 KiB VMU `.bin` or a `.dci` |
+| Dreamcast | `marvel_vs_capcom_2_new_age_of_heroes.rs`, `sonic_adventure.rs` | 2 | 2 | The game file of a 128 KiB VMU `.bin` or a `.dci` |
 | Wii | `super_mario_galaxy.rs` (two titles), `super_smash_bros_brawl.rs`, `muramasa_the_demon_blade.rs`, `legend_of_zelda_the_twilight_princess_wii.rs`, `dragon_ball_z_budokai_tenkaichi_2_wii.rs` | 6 | 8 | One plain save file |
 | PSP | `half_minute_hero.rs`, `dissidia_012_duodecim_final_fantasy.rs` | 2 | 3 | One plain save file |
 | Nintendo 3DS | `theatrhythm_final_fantasy_curtain_call.rs` | 1 | 1 | One plain save file |

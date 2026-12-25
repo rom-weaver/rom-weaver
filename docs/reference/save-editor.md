@@ -69,7 +69,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1797 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1808 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -269,27 +269,38 @@ New Super Mario Bros. and Super Mario 64 DS accept raw 8 KiB saves. Action Repla
 | Mario Kart: Double Dash!! | 1 | Yes |
 | Mario Party 4 | 1 | Yes |
 | Mario Party 5 | 1 | Yes |
+| Mario Party 6 | 1 | Yes |
 | Paper Mario: The Thousand-Year Door | 1 | Yes |
-| Pikmin | 1 | Yes |
+| Phantasy Star Online Episode I & II | 1 | Yes |
 | Pikmin 2 | 1 | Yes |
+| Pikmin | 1 | Yes |
+| Pokémon Box: Ruby & Sapphire | 1 | Yes |
+| Pokémon Colosseum | 1 | Yes |
+| Pokémon XD: Gale of Darkness | 1 | Yes |
 | Resident Evil Zero | 3 | Yes |
 | Skies of Arcadia Legends | 1 | Yes |
 | Sonic Adventure 2: Battle | 1 | Yes |
+| Sonic Adventure DX | 1 | Yes |
 | SoulCalibur II (GameCube) | 3 | Yes |
+| Star Fox Adventures | 1 | Yes |
 | Super Mario Sunshine | 1 | Yes |
+| Super Monkey Ball | 1 | Yes |
 | Super Smash Bros. Melee | 1 | Yes |
 | Tales of Symphonia | 1 | Yes |
+| The Legend of Zelda: Four Swords Adventures | 1 | Yes |
 | The Legend of Zelda: Majora's Mask (GameCube) | 2 | Yes |
 | The Legend of Zelda: Ocarina of Time (GameCube) | 6 | Yes |
 | The Legend of Zelda: Ocarina of Time Master Quest (GameCube) | 3 | Yes |
 | The Legend of Zelda: The Wind Waker | 1 | Yes |
 | The Legend of Zelda: Twilight Princess (GameCube) | 1 | Yes |
 | TimeSplitters 2 (GameCube) | 1 | Yes |
+| Wave Race: Blue Storm | 1 | Yes |
 
 These GameCube games accept only some regions:
 
-- Animal Crossing, Mario Party 5, and Pikmin: Europe and USA.
-- Mario Party 4 and Pikmin 2: USA.
+- Animal Crossing, Mario Party 5, Pikmin, and Pokémon Box: Europe and USA.
+- Mario Party 4, Mario Party 6, and Pikmin 2: USA.
+- Super Monkey Ball: USA and Japan.
 - Tales of Symphonia: USA, Germany, and Japan.
 
 GameCube Ocarina of Time covers the disc it shares with Master Quest and the Collector's Edition. GameCube Majora's Mask covers the Collector's Edition. The original The Legend of Zelda and Zelda II from the Collector's Edition are not supported.
@@ -361,6 +372,9 @@ The editor finds the Sonic CD save in the backup RAM directory. Saves from other
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
 | Marvel vs. Capcom 2: New Age of Heroes | 1 | Yes |
+| Sonic Adventure | 1 | Yes |
+
+A memory card image that holds both games opens Marvel vs. Capcom 2.
 
 ### PC Engine CD
 
@@ -544,7 +558,7 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1819 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1797 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1830 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1808 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
 
@@ -622,7 +636,7 @@ An unsupported save still gets a physical format guess from its raw size. The re
 | Sega Master System and Game Gear | Cartridge SRAM 8 KiB, 32 KiB                                                                                        | None                                                  |
 | Sony PlayStation                 | Memory card 128 KiB                                                                                                 | `MC` at offset 0                                      |
 | Sony PlayStation 2               | Memory card 8 MiB, 8 MiB with ECC                                                                                   | `Sony PS2 Memory Card Format ` at offset 0             |
-| Nintendo GameCube                | Memory card file (`.gci`) of 2, 3, 4, 5, 7, 9, 11, 12, 15, 17, 19, 21, 22, 27, or 57 blocks                                     | Alphanumeric game code and a valid directory entry    |
+| Nintendo GameCube                | Memory card file (`.gci`) of 1 to 5, 7, 9, 11, 12, 15, 17, 19, 21, 22, 27, 43, 48, 57, or 59 blocks                             | Alphanumeric game code and a valid directory entry    |
 | PC Engine / TurboGrafx-CD         | Backup RAM 2 KiB | `HUBM` at offset 0 |
 | Sega Saturn                      | Internal backup RAM 32 KiB, 64 KiB (16-bit dump)                                                                    | `BackUpRam Format` header, contiguous or on odd bytes |
 
@@ -639,6 +653,6 @@ Pokémon generations after V remain unsupported. These saves have no editor:
 - Fire Emblem: Path of Radiance
 - the Sonic Adventure 2: Battle Chao file
 
-Each Zelda game offers only the fields and physical variants that the catalog lists. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
+Each Zelda game offers only the fields and physical variants that the catalog lists. In Generation I to V games, the editor does not change party Pokémon or box contents. In Pokémon Colosseum and Pokémon XD, it changes friendship, effort values, and individual values of party Pokémon. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
 
 A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the battery save instead.
