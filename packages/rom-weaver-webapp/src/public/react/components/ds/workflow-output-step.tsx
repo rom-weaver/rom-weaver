@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Localizer } from "../../../../presentation/localization/index.ts";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { FinishedNote, isKnownSaved } from "./finished-note.tsx";
 import { type DownloadMeta, FileProgress, type FileProgressProps, RunButton } from "./feedback.tsx";
@@ -72,6 +73,19 @@ const WorkflowOutputStep = ({
   </StepSection>
 );
 
+/** The button after the file is saved: the size sits at the end of the first line, the kind of file under it. */
+const describeAnotherCopy = (download: DownloadMeta, localizer: Localizer): DownloadMeta => ({
+  action: localizer.message("ui.finished.downloadAgain"),
+  name: [
+    download.format,
+    download.savedSize ? localizer.message("ui.output.savedSize", { size: download.savedSize }) : "",
+    download.ratio,
+  ]
+    .filter(Boolean)
+    .join(" · "),
+  total: download.size,
+});
+
 const OutputRunAction = ({
   children,
   disabled,
@@ -85,7 +99,7 @@ const OutputRunAction = ({
 }: OutputRunActionProps) => {
   const localizer = useUiLocalizer();
   if (progress) return <FileProgress {...progress} run />;
-  const saved = !!(finished && download) && isKnownSaved(finished.saveStarted);
+  const saved = !!finished && !!download && isKnownSaved(finished.saveStarted);
   // Once the file is saved, what comes next leads. Until then the download does.
   const next = finished?.next;
   const nextButton = next ? (
@@ -101,11 +115,7 @@ const OutputRunAction = ({
       <RunButton
         ariaLabel={saved ? localizer.message("ui.output.downloadFileAgain", { name: finished.fileName }) : undefined}
         disabled={disabled}
-        download={
-          saved
-            ? { ...download, action: localizer.message("ui.finished.downloadAgain"), name: download?.format }
-            : download
-        }
+        download={saved ? describeAnotherCopy(download, localizer) : download}
         icon={icon}
         id={id}
         onClick={onClick}
