@@ -137,7 +137,7 @@ test(
   () => {
     const seeded = runEntrypoint({ ROM_WEAVER_DEFAULT_THREADS: "2" }, { writable: false });
     assert.equal(seeded.status, 73);
-    assert.match(seeded.stderr, /with --read-only, add --tmpfs .*host-config/);
+    assert.match(seeded.stderr, /with --read-only, add --tmpfs .*host-config:mode=1777/);
     const plain = runEntrypoint({}, { writable: false });
     assert.equal(plain.status, 0, plain.stderr);
   },

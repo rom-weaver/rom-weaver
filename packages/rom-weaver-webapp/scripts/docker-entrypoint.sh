@@ -124,7 +124,8 @@ if [ -w "$host_config_dir" ]; then
   chmod 0644 "$host_settings_tmp"
   mv -f "$host_settings_tmp" "$host_config_dir/settings.js"
 elif [ "$host_settings_json" != "{}" ]; then
-  echo "ROM_WEAVER_DEFAULT_* needs a writable $host_config_dir; with --read-only, add --tmpfs $host_config_dir" >&2
+  # Docker mounts a tmpfs root-owned and 0755 unless told otherwise, and the server user is not root.
+  echo "ROM_WEAVER_DEFAULT_* needs a writable $host_config_dir; with --read-only, add --tmpfs $host_config_dir:mode=1777" >&2
   exit 73
 fi
 if [ "$host_settings_json" != "{}" ]; then

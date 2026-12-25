@@ -641,7 +641,7 @@ async function checkSeededSettings({ plain, seeded, seededReadOnly }) {
   assert.equal(logs.status, 0, `docker logs ${seeded.container} failed: ${logs.stderr}`);
   assert.match(logs.stdout + logs.stderr, /ROM_WEAVER_DEFAULT_\*: visitors without a saved choice start from/);
   for (const [extra, code, message] of [
-    [["--read-only", "--env", "ROM_WEAVER_DEFAULT_THREADS=2"], 73, /--tmpfs \/srv\/host-config/],
+    [["--read-only", "--env", "ROM_WEAVER_DEFAULT_THREADS=2"], 73, /--tmpfs \/srv\/host-config:mode=1777/],
     [["--env", "ROM_WEAVER_DEFAULT_LANGAUGE=fr"], 64, /ROM_WEAVER_DEFAULT_LANGAUGE is not a setting/],
     [["--env", "ROM_WEAVER_DEFAULT_FIX_CHECKSUM=maybe"], 64, /is not a boolean/],
   ]) {
@@ -713,7 +713,7 @@ async function checkWebapp() {
   const seededReadOnly = await start("seeded-ro", values.image, [
     "--read-only",
     "--tmpfs",
-    "/srv/host-config",
+    "/srv/host-config:mode=1777",
     "--env",
     "ROM_WEAVER_DEFAULT_ZIP_CODEC=zstd:3",
   ]);
