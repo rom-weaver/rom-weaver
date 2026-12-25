@@ -447,11 +447,10 @@ fn game(release: &'static Release) -> GameDefinition {
             |bytes, start| release.is_valid(bytes, start),
         )],
     });
-    runtime.after_edit = vec![rules::Store {
-        when: None,
-        destination: scalar(COPIES[0], Storage::U32Le),
-        value: rules::ReadValue::new(|bytes| Ok(i64::from(release.stored_sum(bytes, COPIES[0])))),
-    }];
+    runtime.after_edit = vec![rules::Store::new(
+        scalar(COPIES[0], Storage::U32Le),
+        |bytes| Ok(i64::from(release.stored_sum(bytes, COPIES[0]))),
+    )];
     let mut fields = fields(release.shift);
     let description = match release.blue_region {
         None => {

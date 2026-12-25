@@ -692,9 +692,13 @@ pub(in crate::save) mod donkey_kong_country_2_diddy_s_kong_quest;
 pub(in crate::save) mod donkey_kong_country_3_dixie_kong_s_double_trouble;
 pub(in crate::save) mod donkey_kong_land;
 pub(in crate::save) mod dragon_ball_z_budokai_tenkaichi_2_wii;
+pub(in crate::save) mod dragon_quest_ds;
 pub(in crate::save) mod dragon_quest_ix;
+pub(in crate::save) mod dragon_quest_monsters_joker;
+pub(in crate::save) mod dragon_quest_monsters_joker_2_professional;
 pub(in crate::save) mod dragon_warrior;
 pub(in crate::save) mod earthbound;
+pub(in crate::save) mod etrian_odyssey;
 pub(in crate::save) mod f_zero;
 pub(in crate::save) mod f_zero_maximum_velocity;
 pub(in crate::save) mod f_zero_x;
@@ -702,6 +706,7 @@ pub(in crate::save) mod final_fantasy_crystal_chronicles;
 pub(in crate::save) mod final_fantasy_iii_ds;
 pub(in crate::save) mod final_fantasy_iv_ds;
 pub(in crate::save) mod final_fantasy_nes;
+pub(in crate::save) mod final_fantasy_tactics_a2;
 pub(in crate::save) mod final_fantasy_tactics_advance;
 pub(in crate::save) mod final_fantasy_vi;
 pub(in crate::save) mod fire_emblem_path_of_radiance;
@@ -731,6 +736,7 @@ pub(in crate::save) mod legend_of_zelda_nes;
 pub(in crate::save) mod legend_of_zelda_the_twilight_princess_wii;
 pub(in crate::save) mod luigi_s_mansion;
 pub(in crate::save) mod lylat_wars;
+pub(in crate::save) mod mario_and_luigi_bowsers_inside_story;
 pub(in crate::save) mod mario_kart_64;
 pub(in crate::save) mod mario_kart_double_dash;
 pub(in crate::save) mod mario_kart_ds;
@@ -844,6 +850,7 @@ pub(in crate::save) mod theatrhythm_final_fantasy_curtain_call;
 mod timesplitters_2_counters;
 pub(in crate::save) mod timesplitters_2_gamecube;
 pub(in crate::save) mod tomb_raider_ii_starring_lara_croft;
+pub(in crate::save) mod tomodachi_collection;
 pub(in crate::save) mod tony_hawk_s_skateboarding;
 pub(in crate::save) mod ultima_quest_of_the_avatar;
 pub(in crate::save) mod wario_land_3;
@@ -852,6 +859,7 @@ pub(in crate::save) mod wario_land_ii;
 pub(in crate::save) mod wario_land_super_mario_land_3;
 pub(in crate::save) mod warioware_inc;
 pub(in crate::save) mod wave_race_blue_storm;
+pub(in crate::save) mod wwe_smackdown_vs_raw_2010;
 pub(in crate::save) mod yoshis_story;
 pub(in crate::save) mod zelda_a_link_to_the_past;
 pub(in crate::save) mod zelda_four_swords_adventures;
@@ -968,12 +976,20 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(zelda_minish_cap::schemas());
             games.extend(sonic_rush::schemas());
             games.extend(castlevania_ds::schemas());
+            games.extend(etrian_odyssey::schemas());
+            games.extend(mario_and_luigi_bowsers_inside_story::schemas());
+            games.extend(wwe_smackdown_vs_raw_2010::schemas());
+            games.extend(tomodachi_collection::schemas());
+            games.extend(final_fantasy_tactics_a2::schemas());
             games.extend(super_mario_64_ds::schemas());
             games.extend(new_super_mario_bros::schemas());
             games.extend(mario_kart_ds::schemas());
             games.extend(final_fantasy_iii_ds::schemas());
             games.extend(final_fantasy_iv_ds::schemas());
             games.extend(chrono_trigger_ds::schemas());
+            games.extend(dragon_quest_ds::schemas());
+            games.extend(dragon_quest_monsters_joker::schemas());
+            games.extend(dragon_quest_monsters_joker_2_professional::schemas());
             games.extend(game_boy_camera::schemas());
             games.extend(kingdom_hearts_chain_of_memories::schemas());
             games.extend(banjo_kazooie::schemas());
@@ -1173,6 +1189,19 @@ fn with_glyphs(mut codec: text::TextCodec, extra: &[(char, u32)]) -> text::TextC
         glyphs.extend(extra.iter().copied());
     }
     codec
+}
+
+/// Shows and allows editing `fields` only while `present` holds.
+fn present_while(
+    mut fields: Vec<FieldDefinition>,
+    present: impl Fn(&[u8]) -> bool + Clone + Send + Sync + 'static,
+) -> Vec<FieldDefinition> {
+    let condition = rules::Condition::new(move |bytes| Ok(present(bytes)));
+    for field in &mut fields {
+        field.behavior.present_when = Some(condition.clone());
+        field.behavior.editable_when = Some(condition.clone());
+    }
+    fields
 }
 
 /// Edit check that rejects an edited save when any `(current, maximum)` pair has the current value above the maximum.

@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1841 profiles: the original seven game-family definitions and 1819 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1854 profiles: the original seven game-family definitions and 1832 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -101,10 +101,17 @@ These profiles require a game-made template. These games are recognized without 
 - Blast Corps (Controller Pak)
 - Castlevania (Nintendo 64)
 - Chrono Trigger (Nintendo DS)
+- Dragon Quest IV: Chapters of the Chosen
 - Dragon Quest IX: Sentinels of the Starry Skies
+- Dragon Quest Monsters: Joker
+- Dragon Quest Monsters: Joker 2 Professional
+- Dragon Quest V: Hand of the Heavenly Bride
 - Dragon Warrior
+- Etrian Odyssey
+- Etrian Odyssey II: Heroes of Lagaard
 - Final Fantasy III (Nintendo DS)
 - Final Fantasy IV (Nintendo DS)
+- Final Fantasy Tactics A2: Grimoire of the Rift
 - Final Fantasy Tactics Advance
 - Fire Emblem: The Sacred Stones
 - Gex 64: Enter the Gecko
@@ -113,6 +120,7 @@ These profiles require a game-made template. These games are recognized without 
 - Kirby & The Amazing Mirror
 - Knuckles' Chaotix
 - Majora's Mask
+- Mario & Luigi: Bowser's Inside Story
 - Mario Kart DS
 - Mega Man Battle Network
 - Mega Man Battle Network 2
@@ -141,7 +149,9 @@ These profiles require a game-made template. These games are recognized without 
 - Tekken 3
 - The Legend of Zelda (NES)
 - The Legend of Zelda: Spirit Tracks
+- Tomodachi Collection
 - Ultima: Quest of the Avatar
+- WWE SmackDown vs. Raw 2010 (Nintendo DS)
 - Zelda II: The Adventure of Link
 
 Every other profile here requires explicit game selection. They expose only the fields listed here. Checksums and structural validation do not establish that a synthetic save or an arbitrary combination of field values is playable.
@@ -235,6 +245,16 @@ Every other profile here requires explicit game selection. They expose only the 
 | Final Fantasy III (Nintendo DS) | 1 | Three slots in a raw 64 KiB Nintendo DS save | Gil, and each character's level, experience, HP, maximum HP, and job levels; slot checksum |
 | Final Fantasy IV (Nintendo DS) | 1 | Three slots in a raw 64 KiB Nintendo DS save | Gil, and each character's level, experience, HP, MP, and five stats; slot checksum |
 | Chrono Trigger (Nintendo DS) | 1 | Three slots in a raw 64 KiB Nintendo DS save | Gold, Silver Points, cat food, and the names of the characters and the Epoch; slot checksum |
+| Dragon Quest IV: Chapters of the Chosen | 2 | USA/Europe, and Japan: three logs and a quick save in a raw 64 KiB Nintendo DS save, or padded to 256 KiB | Gold and casino coins of each chapter, gold in the bank, mini medals, and each character's experience, HP, MP, and attributes; log checksum |
+| Dragon Quest V: Hand of the Heavenly Bride | 1 | Three logs and a quick save in a raw 64 KiB Nintendo DS save, or padded to 256 KiB | Gold, gold in the bank, casino coins, and each story character's experience, HP, MP, and attributes; log checksum |
+| Dragon Quest Monsters: Joker | 2 | One adventure log and one quick save in a raw 256 KiB Nintendo DS save | Gold, gold in the bank, and each monster's experience, skill points, maximum HP and MP, and attributes; save and monster checksums |
+| Dragon Quest Monsters: Joker 2 Professional | 1 | One save in a raw 64 KiB Nintendo DS save | Gold, gold in the bank, and each monster's experience, skill points, and four attributes; header and data checksums |
+| Etrian Odyssey | 1 | One save, stored twice, in a raw 64 KiB Nintendo DS save | Money, guild name, and each character's name, level, experience, skill points, boost gauge, HP, and TP; data checksum |
+| Etrian Odyssey II: Heroes of Lagaard | 1 | One save, stored twice, in a raw 256 KiB Nintendo DS save | Money; data checksum |
+| Final Fantasy Tactics A2: Grimoire of the Rift | 2 | Two slots in a raw 64 KiB Nintendo DS save, or a 512 KiB save | Gil, clan points, and each member's level, experience, speed, maximum HP, and attributes; slot checksum |
+| Mario & Luigi: Bowser's Inside Story | 1 | Two files, each stored twice, in a raw 8 KiB Nintendo DS save | Coins, item counts, and the stats, level, and experience of Mario, Luigi, and Bowser; file checksum |
+| Tomodachi Collection | 1 | Japan: one save in a raw 512 KiB Nintendo DS save | Each islander's level, level meter, and fullness; block checksums |
+| WWE SmackDown vs. Raw 2010 (Nintendo DS) | 1 | One save in a raw 8 KiB Nintendo DS save | Card collection, and the brand and attributes of the three Original wrestlers; block checksums |
 | Kagero: Deception II | 45 | Single-block save in a raw 128 KiB PS1 card | Clear count, slain enemies, Ark, total Ark, playtime frames, and endings; per-frame checksums |
 | Resident Evil | 150 | Single-block save in a raw 128 KiB PS1 card | Health, ink ribbons used, playtime ticks, poison, and special unlocks; original and Director's Cut releases, no game checksum |
 | Silent Hill | 45 | Single-block save in a raw 128 KiB PS1 card | Health, game clear count, continues, and saves in each populated slot with its preview; xor checksums |
