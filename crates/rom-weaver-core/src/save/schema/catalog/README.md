@@ -187,3 +187,31 @@ Gex 64 is not included because its fields are password-encoded.
 The GameCube, PlayStation 2, Dreamcast, Wii, PSP, Nintendo 3DS, and PC modules use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory, and the [source catalog](../../../../../../data/save-schemas/README.md#gamecube-playstation-2-and-other-platform-profiles) lists the modules, profile counts, and accepted storage. These profiles require explicit selection or container recognition and a game-made template.
 
 Fire Emblem: Path of Radiance and the GameCube versions of Ocarina of Time and Majora's Mask use revision [`40a7dbc6b3b34c05e06141f5312acacc8efbf434`](https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434) of the same source. The other GameCube games credited above use their own sources.
+
+Crash Bandicoot 2 follows facts from [PSDX](https://github.com/giuse94/PSDX/blob/bc99b5ba6921d5ee466fff0291519e2b6f8b4a31/PSDX/PsxSaveData.cs) and [tonyhax](https://github.com/socram8888/tonyhax/blob/6c9d18ccbdfd3ffc3dc5f0eb373a50600199e208/entrypoints/fix-crash-checksum.sh). No code is copied.
+
+Jak and Daxter and Jak II follow facts from [jak-project](https://github.com/open-goal/jak-project/tree/042158f89b86d971186c1dce94d6b03ef32ee180). No code is copied.
+
+Ratchet & Clank, Going Commando, and Up Your Arsenal follow facts from [slimseditor](https://github.com/RatchetModding/slimseditor/tree/e4cd47d2bb65566dca66799669f2672fd7a5f395). No code is copied.
+
+Persona 3 and Persona 3 FES follow facts from [Game Tools Collection](https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/shin-megami-tensei-persona-3/saveEditor) and [Izanagi](https://github.com/Raikaru/Izanagi/blob/049379852c3a907620a32a30885af4ca30ef40dc/src/platform/memcard/save_image.c). No code is copied.
+
+Persona 4 follows facts from [Izanagi](https://github.com/Raikaru/Izanagi/tree/049379852c3a907620a32a30885af4ca30ef40dc). No code is copied.
+
+Breath of Fire III follows facts from [bof3-save-editor](https://github.com/glitch-in-the-herring/bof3-save-editor/tree/7c93fd3ef7328eae119594aaf1ed20e81a177e85/src/utils). No code is copied.
+
+Breath of Fire IV follows facts from [bof4-save-editor](https://github.com/glitch-in-the-herring/bof4-save-editor/tree/94b37a85af64c3a7a28d265afbc3efefcd5e4343). No code is copied.
+
+Mario Kart 7, Final Fantasy Explorers, and Rhythm Heaven Megamix follow facts from [savegame-editors](https://github.com/marcrobledo/savegame-editors/tree/2afd6b7). No code is copied.
+
+The Legend of Zelda: A Link Between Worlds follows facts from [TLOZ-A-Link-Between-Worlds-Save-Editor](https://github.com/Brionjv/TLOZ-A-Link-Between-Worlds-Save-Editor/blob/6b9dcc9/TLOZ-A-Link-Between-Worlds-Save-Editor/Form1.vb). No code is copied.
+
+Dragon Quest VII (3DS) follows facts from [DQ7](https://github.com/turtle-insect/DQ7/tree/f42b058/DQ7). No code is copied.
+
+Animal Crossing: New Leaf follows facts from [acnl-editor](https://github.com/marcrobledo/acnl-editor/tree/4db2946/js) and [ACSE](https://github.com/Cuyler36/ACSE/tree/23563b1/ACSE.Core). No code is copied.
+
+Kid Icarus: Uprising follows facts from [savegame-editors](https://github.com/marcrobledo/savegame-editors/blob/2afd6b7/kid-icarus-uprising/kid-icarus-uprising.js), [Kid-Icarus-Uprising-Save-Editor](https://github.com/GolyBidoof/Kid-Icarus-Uprising-Save-Editor/blob/e055e44e94/Form1.cs), and [KIUEdit](https://github.com/SchuyBlu/KIUEdit/blob/362eaa531b/src/file.c). No code is copied.
+
+Kirby's Blowout Blast follows facts from [KirbysBlowoutBlastSaveEditor](https://github.com/Xzonn/KirbysBlowoutBlastSaveEditor/blob/195bb6f6a3/KBB_Save_Editor.cs), [Kirby-Blowout-Blast-Save-Editor](https://github.com/newluigidev/Kirby-Blowout-Blast-Save-Editor/blob/90e8fdc563/Form1.cs), and [savegame-editors](https://github.com/marcrobledo/savegame-editors/blob/2afd6b7/kirbys-blowout-blast/kirbys-blowout-blast.js). No code is copied.
+
+Pokémon X, Y, Omega Ruby, and Alpha Sapphire follow facts from [PKHeX](https://github.com/kwsch/PKHeX/tree/3937423/PKHeX.Core/Saves). No code is copied.

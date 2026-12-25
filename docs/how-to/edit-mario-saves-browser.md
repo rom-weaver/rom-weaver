@@ -37,6 +37,7 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | New Super Mario Bros. | Nintendo DS | 8 KiB raw save | Lives, coins, power-up, stored item, and Star Coins spent |
 | Mario & Luigi: Bowser's Inside Story | Nintendo DS | 8 KiB raw save | Coins, item counts, and the stats, level, and experience of Mario, Luigi, and Bowser |
 | Mario Kart DS | Nintendo DS | 256 KiB raw save | Nickname, unlocks, Grand Prix ranks, and mission ranks |
+| Mario Kart 7 | Nintendo 3DS | Decrypted `system0.dat` to `system2.dat` | Coins, StreetPass tags, online wins and losses, and VR points |
 | Wario Land: Super Mario Land 3 | Game Boy | 8 KiB SRAM | Gold, lives, and hearts as raw stored values in three slots |
 
 The [schema catalog](../../data/save-schemas/README.md) lists every field and omission for each game.
@@ -56,6 +57,7 @@ The [schema catalog](../../data/save-schemas/README.md) lists every field and om
    - New Super Mario Bros.
    - Mario & Luigi: Bowser's Inside Story
    - Mario Kart DS
+   - Mario Kart 7
    - Mario Kart: Double Dash!!
    - Mario Party 4
    - Mario Party 5

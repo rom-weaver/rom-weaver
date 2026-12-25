@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1894 profiles: the original seven game-family definitions and 1872 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 2035 profiles: the original seven game-family definitions and 2013 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -98,7 +98,10 @@ The Generation I and II definitions use Rust loops and shared constructors for r
 These profiles require a game-made template. These games are recognized without a game selection:
 
 - Animal Crossing: Wild World
+- Animal Crossing: New Leaf
 - Blast Corps (Controller Pak)
+- Breath of Fire III
+- Breath of Fire IV
 - Castlevania (Nintendo 64)
 - Chrono Trigger (Nintendo DS)
 - Crystalis
@@ -107,6 +110,7 @@ These profiles require a game-made template. These games are recognized without 
 - Dragon Quest Monsters: Joker
 - Dragon Quest Monsters: Joker 2 Professional
 - Dragon Quest V: Hand of the Heavenly Bride
+- Dragon Quest VII: Fragments of the Forgotten Past
 - Dragon Warrior
 - Dragon Warrior III
 - Dragon Warrior IV
@@ -126,6 +130,8 @@ These profiles require a game-made template. These games are recognized without 
 - Gex 64: Enter the Gecko
 - Golden Axe Warrior
 - Holy Magic Century
+- Jak and Daxter: The Precursor Legacy
+- Jak II
 - Kirby & The Amazing Mirror
 - Kirby 64: The Crystal Shards
 - Knuckles' Chaotix
@@ -133,6 +139,7 @@ These profiles require a game-made template. These games are recognized without 
 - Lufia & The Fortress of Doom
 - Majora's Mask
 - Mario & Luigi: Bowser's Inside Story
+- Mario Kart 7
 - Mario Kart DS
 - Mega Man Battle Network
 - Mega Man Battle Network 2
@@ -148,14 +155,22 @@ These profiles require a game-made template. These games are recognized without 
 - New Super Mario Bros.
 - Ogre Battle 64
 - Perfect Dark
+- Persona 3
+- Persona 3 FES
+- Persona 4
 - Phantasy Star II
 - Phantasy Star IV
 - Pokémon Mystery Dungeon: Blue Rescue Team
 - Pokémon Mystery Dungeon: Explorers of Sky
 - Pokémon Mystery Dungeon: Explorers of Time / Darkness
 - Pokémon Mystery Dungeon: Red Rescue Team
+- Pokémon Omega Ruby and Alpha Sapphire
 - Pokémon Pinball
 - Pokémon Pinball: Ruby & Sapphire
+- Pokémon X and Y
+- Ratchet & Clank
+- Ratchet & Clank: Going Commando
+- Ratchet & Clank: Up Your Arsenal
 - Rayman 2
 - Seiken Densetsu 3 / Trials of Mana (SNES)
 - Shining Force CD
@@ -172,6 +187,7 @@ These profiles require a game-made template. These games are recognized without 
 - Tekken 2
 - Tekken 3
 - The Legend of Zelda (NES)
+- The Legend of Zelda: A Link Between Worlds
 - The Legend of Zelda: Spirit Tracks
 - Tomodachi Collection
 - Ultima: Quest of the Avatar
@@ -220,6 +236,9 @@ Every other profile here requires explicit game selection. They expose only the 
 | Tekken | 45 | Single-block save in a raw 128 KiB PS1 card | Difficulty and character unlocks |
 | Tekken 2 | 45 | Single-block save in a raw 128 KiB PS1 card, Europe/USA/Japan | Character unlock and defeated flags, survivor and usage records, and options and key presets; obfuscated payload decoded, checksum repaired |
 | Tekken 3 | 45 | Single-block save in a raw 128 KiB PS1 card, Europe/Australia/USA/Japan | Character, costume, and mode unlocks, arcade completion, Tekken Force, survivor and usage records, and options and key presets; obfuscated payload decoded, checksum repaired |
+| Breath of Fire III | 30 | Single-block save in a raw 128 KiB PS1 card, Europe/USA | Zenny, and each character level, experience, HP, and AP; block checksum |
+| Breath of Fire IV | 45 | Single-block save in a raw 128 KiB PS1 card, Europe/USA/Japan | Zenny, game points, and each character level, experience, HP, and AP; block checksum |
+| Crash Bandicoot 2: Cortex Strikes Back | 45 | Single-block save in a raw 128 KiB PS1 card, Europe/USA/Japan | Name, lives, wumpa fruit, and Aku Aku masks in four slots; block checksum |
 | Rayman | 45 | Single-block save in a raw 128 KiB PS1 card | Lives and Tings |
 | Castlevania: Symphony of the Night | 60 | Single-block save in a raw 128 KiB PS1 card | Gold with its preview and experience |
 | Grandia | 75 | Single-block save in a raw 128 KiB PS1 card | Gold pieces |
@@ -313,7 +332,7 @@ Every other profile here requires explicit game selection. They expose only the 
 
 Nintendo 64 saves also open from the files emulators write. A Mupen64Plus `.mpk` is four 32 KiB Controller Paks back to back. A libretro Mupen64Plus-Next `.srm` is 296,960 bytes: EEPROM (0x800), four Controller Paks, SRAM (0x8000), and FlashRAM (0x20000) ([`libretro_memory.h`](https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro_memory.h)). A profile reads and writes only its own device's bytes, in the first pak that holds its note. Every other byte stays as it was. A 32 KiB `.sra` with byte-reversed 32-bit words is read and written back in that order. This applies when it is not valid as stored.
 
-The additional save editors table lists 80 titles and 1430 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects an exact product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
+The additional save editors table lists 131 rows and 1,629 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects a product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
 
 The existing container layer opens and preserves card wrappers and exports. These are DexDrive and Virtual Game Station card wrappers, and PS3 `.psv` and PSP `.vmp` exports. A PS3 `.psv` export of a single-block save opens like the card wrappers.
 
@@ -447,22 +466,22 @@ Link's Awakening stores no checksum in these layouts. Its write path also follow
 
 ## GameCube, PlayStation 2, and other platform profiles
 
-These 94 profiles cover:
+These 115 profiles cover:
 
 - 34 GameCube titles (46 profiles)
-- 17 PlayStation 2 titles (33 profiles)
-- 12 titles on Dreamcast, Wii, PlayStation Portable (PSP), Nintendo 3DS, and PC (15 profiles)
+- 25 PlayStation 2 titles (43 profiles)
+- 22 titles on Dreamcast, Wii, PlayStation Portable (PSP), Nintendo 3DS, and PC (26 profiles)
 
 Every profile requires a game-made template; none has a fresh initializer. Final Fantasy Crystal Chronicles follows [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491) (copyright 2026 Elia Pari, MIT License). It edits gil and adds artifacts for each character, for Europe and USA. While a character visits another memory card, the artifacts at home and the gil of the visiting copy are read-only. All other layouts and checksum rules are adapted from Game Tools Collection (copyright 2024 RyudoSynbios, MIT License) revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory.
 
 | Platform | Modules | Titles | Profiles | Accepted storage |
 | --- | --- | ---: | ---: | --- |
 | GameCube | `gamecube_card.rs` (shared runtime), `luigi_s_mansion.rs`, `super_mario_sunshine.rs`, `resident_evil_zero.rs`, `sonic_adventure_2_battle.rs`, `soulcalibur_ii_gamecube.rs`, `timesplitters_2_gamecube.rs`, `super_smash_bros_melee.rs`, `agent_under_fire_gamecube.rs`, `zelda_twilight_princess_gamecube.rs`, `paper_mario_the_thousand_year_door.rs`, `skies_of_arcadia_legends.rs`, `zelda_wind_waker.rs`, `final_fantasy_crystal_chronicles.rs`, `pikmin_slots.rs` (shared by both Pikmin games), `pikmin.rs`, `pikmin_2.rs`, `mario_kart_double_dash.rs`, `mario_party_gamecube.rs` (three titles), `tales_of_symphonia.rs`, `gamecube_current_copy.rs` (shared copy choice), `animal_crossing.rs`, `fire_emblem_path_of_radiance.rs`, `zelda_gamecube_emulated.rs` (three titles), `wave_race_blue_storm.rs`, `zelda_four_swords_adventures.rs`, `phantasy_star_online.rs`, `pokemon_gamecube.rs` (shared by Colosseum and XD), `pokemon_colosseum.rs`, `pokemon_xd.rs`, `pokemon_box.rs`, `super_monkey_ball.rs`, `sonic_adventure.rs` (also Dreamcast), `star_fox_adventures.rs` | 34 | 46 | One `.gci` card file; not a raw card image |
-| PlayStation 2 | `ps2_checksum.rs` (shared checksums), `ps2_dot_hack.rs`, `ps2_007_agent_under_fire.rs`, `ps2_dead_or_alive_2.rs`, `ps2_devil_may_cry.rs`, `ps2_dragon_ball_z_budokai_tenkaichi_2.rs`, `ps2_dragon_quest_the_journey_of_the_cursed_king.rs`, `ps2_final_fantasy_x.rs`, `ps2_grandia_ii.rs`, `ps2_kingdom_hearts.rs`, `ps2_kingdom_hearts_ii.rs`, `ps2_shin_megami_tensei_lucifer_s_call.rs`, `ps2_soulcalibur_ii.rs`, `ps2_the_bouncer.rs`, `ps2_timesplitters_2.rs` | 17 | 33 | One save file from an 8 MiB `.ps2` card (with or without ECC), a `.psu`, or a PS2 `.psv` |
+| PlayStation 2 | `ps2_checksum.rs` (shared checksums), `ps2_slots.rs` (shared slot support), `persona_records.rs` (shared Persona records), `ps2_dot_hack.rs`, `ps2_007_agent_under_fire.rs`, `ps2_dead_or_alive_2.rs`, `ps2_devil_may_cry.rs`, `ps2_dragon_ball_z_budokai_tenkaichi_2.rs`, `ps2_dragon_quest_the_journey_of_the_cursed_king.rs`, `ps2_final_fantasy_x.rs`, `ps2_grandia_ii.rs`, `ps2_jak.rs` (two titles), `ps2_kingdom_hearts.rs`, `ps2_kingdom_hearts_ii.rs`, `ps2_persona_3.rs` (two titles), `ps2_persona_4.rs`, `ps2_ratchet_and_clank.rs` (three titles), `ps2_shin_megami_tensei_lucifer_s_call.rs`, `ps2_soulcalibur_ii.rs`, `ps2_the_bouncer.rs`, `ps2_timesplitters_2.rs` | 25 | 43 | One save file from an 8 MiB `.ps2` card (with or without ECC), a `.psu`, or a PS2 `.psv` |
 | Dreamcast | `marvel_vs_capcom_2_new_age_of_heroes.rs`, `sonic_adventure.rs` | 2 | 2 | The game file of a 128 KiB VMU `.bin` or a `.dci` |
 | Wii | `super_mario_galaxy.rs` (two titles), `super_smash_bros_brawl.rs`, `muramasa_the_demon_blade.rs`, `legend_of_zelda_the_twilight_princess_wii.rs`, `dragon_ball_z_budokai_tenkaichi_2_wii.rs` | 6 | 8 | One plain save file |
 | PSP | `half_minute_hero.rs`, `dissidia_012_duodecim_final_fantasy.rs` | 2 | 3 | One plain save file |
-| Nintendo 3DS | `theatrhythm_final_fantasy_curtain_call.rs` | 1 | 1 | One plain save file |
+| Nintendo 3DS | `animal_crossing_new_leaf.rs`, `dragon_quest_vii.rs`, `final_fantasy_explorers.rs`, `kid_icarus_uprising.rs`, `kirbys_blowout_blast.rs`, `legend_of_zelda_a_link_between_worlds.rs`, `mario_kart_7.rs`, `pokemon_3ds.rs` (two pairs), `rhythm_heaven_megamix.rs`, `theatrhythm_final_fantasy_curtain_call.rs` | 11 | 12 | One plain save file |
 | PC (Steam) | `rogue_legacy.rs` (manor file) | 1 | 1 | One plain save file |
 
 Shared code: `checked_file.rs` serves the Wii, PSP, Dreamcast, 3DS, and PC modules, and `soulcalibur_ii_cipher.rs` and `timesplitters_2_counters.rs` serve both platforms of those two games.
