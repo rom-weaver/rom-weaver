@@ -360,7 +360,7 @@ Link's Awakening stores no checksum in these layouts. Its write path also follow
 
 ## GameCube, PlayStation 2, and other platform profiles
 
-These 64 profiles cover:
+These 94 profiles cover:
 
 - 34 GameCube titles (46 profiles)
 - 17 PlayStation 2 titles (33 profiles)
