@@ -31,7 +31,7 @@ For a disc inside ZIP, 7z, or another supported container, add the container to 
 2. Enter the output filename without its extension.
 3. Keep the default compression settings, or open **Options** to change the level or block size.
 4. Select **Compress** and wait for the result.
-5. Select **Download** and save the `.rvz` file.
+5. The `.rvz` file downloads when it is ready. If it did not save, select the **Download** button.
 
 Block size defaults to 131072 bytes. Enter a power of two from 32768 to 1073741824 bytes. Examples include 32768, 65536, and 1048576. Invalid values show an error before compression starts.
 

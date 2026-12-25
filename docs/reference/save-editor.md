@@ -70,7 +70,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1808 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1819 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -239,14 +239,23 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Animal Crossing: Wild World | 1 | Yes |
 | Castlevania: Dawn of Sorrow | 1 | No |
 | Castlevania: Order of Ecclesia | 1 | No |
 | Castlevania: Portrait of Ruin | 1 | No |
+| Chrono Trigger (Nintendo DS) | 1 | Yes |
+| Dragon Quest IX: Sentinels of the Starry Skies | 1 | Yes |
+| Final Fantasy III (Nintendo DS) | 1 | Yes |
+| Final Fantasy IV (Nintendo DS) | 1 | Yes |
+| Mario Kart DS | 1 | Yes |
 | New Super Mario Bros. | 1 | Yes |
 | Pokémon Black | 1 | Yes |
 | Pokémon Black 2 | 1 | Yes |
 | Pokémon Diamond | 1 | Yes |
 | Pokémon HeartGold | 1 | Yes |
+| Pokémon Mystery Dungeon: Blue Rescue Team | 2 | Yes |
+| Pokémon Mystery Dungeon: Explorers of Sky | 1 | Yes |
+| Pokémon Mystery Dungeon: Explorers of Time / Darkness | 1 | Yes |
 | Pokémon Pearl | 1 | Yes |
 | Pokémon Platinum | 1 | Yes |
 | Pokémon SoulSilver | 1 | Yes |
@@ -255,8 +264,21 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 | Solatorobo: Red the Hunter | 1 | No |
 | Sonic Rush | 1 | No |
 | Super Mario 64 DS | 1 | Yes |
+| The Legend of Zelda: Spirit Tracks | 1 | Yes |
 
-New Super Mario Bros. and Super Mario 64 DS accept raw 8 KiB saves. Action Replay `.duc` files are not supported.
+Automatically recognized games, except Pokémon Generation IV and V, accept raw saves of these sizes:
+
+- New Super Mario Bros. and Super Mario 64 DS: 8 KiB.
+- Chrono Trigger, Final Fantasy III, and Final Fantasy IV: 64 KiB.
+- Dragon Quest IX: 64 KiB, or padded to 256 KiB or 512 KiB.
+- The Mystery Dungeon Explorers games: 128 KiB, or padded to 256 KiB or 512 KiB.
+- Animal Crossing: Wild World and Mario Kart DS: 256 KiB.
+- Blue Rescue Team: 256 KiB, or padded to 512 KiB.
+- Spirit Tracks: 1 MiB.
+
+Action Replay `.duc` and `.dst` files are not supported.
+
+Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versions. Japanese Final Fantasy IV and Animal Crossing: Wild World saves use other layouts. They are not recognized. The Japanese versions of the other games are untested.
 
 ### Nintendo GameCube
 
@@ -559,7 +581,7 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1830 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1808 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1841 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1819 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
 
@@ -567,7 +589,7 @@ The original game families retain automatic recognition. These additional famili
 - Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Mega Man Battle Network 1 to 3, Metroid Fusion, Metroid: Zero Mission, Pokémon Mystery Dungeon: Red Rescue Team, and Tactics Ogre: The Knight of Lodis.
 - Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
 - Nintendo Entertainment System: Dragon Warrior, The Legend of Zelda, Ultima: Quest of the Avatar, and Zelda II: The Adventure of Link.
-- Nintendo DS: New Super Mario Bros. and Super Mario 64 DS.
+- Nintendo DS: Animal Crossing: Wild World, Chrono Trigger, Dragon Quest IX, Final Fantasy III, Final Fantasy IV, Mario Kart DS, New Super Mario Bros., Pokémon Mystery Dungeon: Blue Rescue Team, Pokémon Mystery Dungeon: Explorers of Sky and Explorers of Time / Darkness, Super Mario 64 DS, and The Legend of Zelda: Spirit Tracks.
 - Sega Genesis: Phantasy Star II, Phantasy Star IV, and Shining Force II.
 - Sega CD: Sonic the Hedgehog CD.
 - Sega 32X: Knuckles' Chaotix.

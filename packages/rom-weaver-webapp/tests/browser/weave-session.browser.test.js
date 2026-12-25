@@ -3,6 +3,8 @@ import { expect, test, vi } from "vitest";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import {
+  acceptChecksumOverride,
+  getChecksumOverride,
   clickApplyButton,
   getOutputFileNameValue,
   getPatchStackFileNames,
@@ -25,7 +27,6 @@ import {
   SAMPLE_ROM,
   buildSampleWeave,
   loadWrongSampleRom,
-  getChecksumOverride,
   mountStrict,
   sha256Hex,
   captureDownloads,
@@ -378,7 +379,7 @@ test("weave expected-ROM checks accept the matching ROM", async () => {
     }),
   );
   await waitForApplyButtonEnabled();
-  expect(document.getElementById("rom-weaver-checkbox-checksum-override")).toBeNull();
+  expect(getChecksumOverride()).toBeNull();
   await clickApplyButton();
   expect(await waitForApplyOutcome()).toEqual({ kind: "download" });
 });
@@ -399,10 +400,7 @@ for (const { checks, label } of [
           pageDrop: { files: [weaveArchive, romFile], id: 1 },
         }),
       );
-      const override = await waitForState(() => {
-        const checkbox = document.getElementById("rom-weaver-checkbox-checksum-override");
-        return checkbox instanceof HTMLInputElement ? checkbox : null;
-      }, 60000);
+      await waitForState(getChecksumOverride, 60000);
       await expect
         .poll(() => document.querySelector("#rom-weaver-list-patch-stack .file.bad .cks-match.bad"), {
           timeout: 60000,
@@ -412,7 +410,7 @@ for (const { checks, label } of [
       await expect.poll(() => getOutputFileNameValue(), { timeout: 30000 }).toContain("expected-rom-output");
       expect(applySpy).not.toHaveBeenCalled();
 
-      override.click();
+      await acceptChecksumOverride();
       await waitForApplyButtonEnabled();
       await clickApplyButton();
       expect(await waitForApplyOutcome()).toEqual({ kind: "download" });
@@ -475,10 +473,10 @@ test("sample weave rejects a wrong ROM until the override is checked", async () 
   const applySpy = vi.spyOn(browserRuntime.patch, "applyPatch");
   try {
     mountStrict([weaveArchive, romFile]);
-    const override = await waitForState(getChecksumOverride, 60000);
+    await waitForState(getChecksumOverride, 60000);
     await expect.poll(() => getOutputFileNameValue(), { timeout: 30000 }).toContain("rom-weaver");
     expect(applySpy).not.toHaveBeenCalled();
-    override.click();
+    await acceptChecksumOverride();
     await waitForApplyButtonEnabled();
     await clickApplyButton();
     expect(await waitForApplyOutcome()).toEqual({ kind: "download" });
@@ -669,9 +667,9 @@ test("Apply anyway bypasses the weave final-output check like every other check"
     [romFile, weaveArchive],
   );
   try {
-    const override = await waitForState(getChecksumOverride, 60000);
+    await waitForState(getChecksumOverride, 60000);
     await expect.poll(() => getOutputFileNameValue(), { timeout: 30000 }).toBe("audit");
-    override.click();
+    await acceptChecksumOverride();
     await waitForApplyButtonEnabled();
     await clickApplyButton();
     expect(await waitForApplyOutcome()).toEqual({ kind: "download" });

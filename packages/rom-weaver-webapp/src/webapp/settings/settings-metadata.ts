@@ -324,6 +324,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("alphaToolsEnabled"),
     labelId: "settings.alphaToolsEnabled",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.alphaToolsHelp"),
   },
   byteUnits: {
     defaultValue: "decimal",
@@ -373,6 +374,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("keepTestedRomsEnabled"),
     labelId: "settings.keepTestedRomsEnabled",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.keepTestedRomsHelp"),
   },
   postApplyDownloadBehavior: {
     defaultValue: "auto-show",
@@ -512,6 +514,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("fixChecksum"),
     labelId: "settings.fixChecksum",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.fixChecksumHelp"),
   },
   identifiedOutputName: {
     defaultValue: true,
@@ -571,6 +574,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("onboardingEnabled"),
     labelId: "settings.onboardingEnabled",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.onboardingHelp"),
   },
   offlineCopyEnabled: {
     defaultValue: true,
@@ -590,6 +594,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("supportPromptEnabled"),
     labelId: "settings.supportPromptEnabled",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.supportPromptHelp"),
   },
   requireInputChecksumMatch: {
     defaultValue: true,
@@ -599,6 +604,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("requireInputChecksumMatch"),
     labelId: "settings.requireInputChecksumMatch",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.requireInputChecksumMatchHelp"),
   },
   rvzBlockSize: {
     defaultValue: COMPRESSION_DEFAULTS.rvzBlockSize,
@@ -728,10 +734,23 @@ const SETTINGS_FIELD_ID_TO_KEY = SETTINGS_FIELD_ORDER.reduce<Record<string, Sett
   return mapping;
 }, {});
 
-const getSettingsFieldDefaultValue = <K extends SettingsFieldKey>(fieldKey: K): SettingsState[K] => {
+const getBuiltInSettingsFieldDefaultValue = <K extends SettingsFieldKey>(fieldKey: K): SettingsState[K] => {
   const defaultValue = SETTINGS_FIELD_METADATA[fieldKey].defaultValue;
   return typeof defaultValue === "function" ? (defaultValue as () => SettingsState[K])() : defaultValue;
 };
+
+// Defaults a self-hosted server seeds for its visitors (see host-settings.ts). They replace the
+// built-in defaults everywhere except hydration, which MUST match the prerendered shell.
+let hostDefaultSettings: Partial<SettingsState> = {};
+
+const setHostDefaultSettings = (settings: Partial<SettingsState>) => {
+  hostDefaultSettings = Object.assign({}, settings);
+};
+
+const getSettingsFieldDefaultValue = <K extends SettingsFieldKey>(fieldKey: K): SettingsState[K] =>
+  Object.hasOwn(hostDefaultSettings, fieldKey)
+    ? (hostDefaultSettings[fieldKey] as SettingsState[K])
+    : getBuiltInSettingsFieldDefaultValue(fieldKey);
 
 const resolveSettingsFieldTextValue = (
   value: DynamicSettingsText | undefined,
@@ -822,6 +841,13 @@ const getDefaultSettings = (): SettingsState => {
   return settings as SettingsState;
 };
 
+/** The defaults without the server's seeded ones: what the prerendered shell was rendered with. */
+const getBuiltInDefaultSettings = (): SettingsState => {
+  const settings = {} as Record<SettingsFieldKey, SettingsState[SettingsFieldKey]>;
+  for (const fieldKey of SETTINGS_FIELD_ORDER) settings[fieldKey] = getBuiltInSettingsFieldDefaultValue(fieldKey);
+  return settings as SettingsState;
+};
+
 const copySettings = (source: SettingsState): SettingsState => Object.assign({}, source);
 
 export type {
@@ -840,6 +866,7 @@ export {
   settingsGroupId,
   SETTINGS_PANEL_SECTIONS,
   getCompressionProfileFromIndex,
+  getBuiltInDefaultSettings,
   getDefaultSettings,
   getDefaultThreads,
   getSettingsChoiceLabel,
@@ -862,4 +889,5 @@ export {
   SETTINGS_FIELD_ORDER,
   SETTINGS_PANEL_FIELD_ORDER,
   SETTINGS_VALID_COMPRESSION_PROFILES,
+  setHostDefaultSettings,
 };

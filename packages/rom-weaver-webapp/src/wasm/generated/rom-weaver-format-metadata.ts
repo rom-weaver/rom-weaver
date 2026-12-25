@@ -2601,6 +2601,7 @@ export const ROM_WEAVER_THREADED_COMMANDS = [
   "patch/create",
   "patch/validate",
   "playlist",
+  "tools/chd-verify",
   "tools/lpl",
   "tools/ppf-undo",
   "trim",

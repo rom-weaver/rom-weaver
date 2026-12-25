@@ -135,7 +135,7 @@
   scroll-margin-block-end: calc(var(--dock-h, 0px) + var(--sp-l));
 }
 /* On the Apply step the run button (Apply & download, then Download again) spans the card like
-   the Open in the Test tab button under it, at every width. */
+   the Play it button under it, at every width. */
 .rw-app .apply-output .btn.run {
   max-width: none;
 }

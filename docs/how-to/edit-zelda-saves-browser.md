@@ -27,6 +27,7 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | Oracle of Ages | Game Boy Color | 8 KiB SRAM | Core values, equipment levels, key items, essences, seeds, dungeon items, and warp flags |
 | Oracle of Seasons | Game Boy Color | 8 KiB SRAM | Core values, equipment levels, key items, essences, seeds, dungeon items, and warp flags |
 | The Minish Cap | Game Boy Advance | 8 KiB EEPROM | Mysterious Shell quantities |
+| Spirit Tracks | Nintendo DS | 1 MiB raw save | Name, rupees, arrows, bombs, potions, and treasures |
 | Ocarina of Time | Nintendo 64 | 32 KiB SRAM | Death count and rupees |
 | Majora's Mask | Nintendo 64 | 128 KiB FlashRAM, Europe and USA | Rupees, health, magic, equipment, items, masks, bottles, songs, owl statues, and the Bombers' Notebook |
 | Ocarina of Time, Ocarina of Time Master Quest | GameCube | `.gci` | Death count and rupees |
@@ -51,6 +52,7 @@ The Oracle games do not expose item slots, seed counts, names, or location. [Sav
    - Majora's Mask
    - Ocarina of Time and Majora's Mask on GameCube
    - Four Swords Adventures
+   - Spirit Tracks
 
    When a save holds several used files, pick the one to edit.
 3. For the other games, select **Choose game profile**. Pick the game and the slot you saved in, such as **The Legend of Zelda: Oracle of Ages — Slot 1**. Then select **Open profile**.

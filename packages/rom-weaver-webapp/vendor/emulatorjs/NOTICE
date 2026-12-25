@@ -16,7 +16,7 @@ Self-hosted cores:
 @emulatorjs/core-snes9x (LICENSE)
 @emulatorjs/core-yabause
 tabstationtoo (GPL-3.0-or-later): PCSX2 compiled to WebAssembly and packed as an
-EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulatorjs-core-cb6e53e
+EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulatorjs-core-3dbc3a8
 
 Source: https://github.com/EmulatorJS/EmulatorJS
 
