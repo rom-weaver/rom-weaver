@@ -731,15 +731,15 @@ fn build_extract_checksum_emitted_file_detail(
     Some(Value::Object(entry))
 }
 
-/// Most threads a shared-pool disc extract uses for decode plus checksum workers. The browser
+/// Most threads a shared-pool extract uses for decode plus checksum workers. The browser
 /// WASI pool is capped at 20 workers (`MAX_BROWSER_THREAD_POOL_SIZE`); 16 leaves slots for the
 /// coordinating thread and parked workers, and is the budget the browser GD-ROM repro passes at.
-pub(crate) const SHARED_POOL_DISC_THREAD_LIMIT: usize = 16;
+pub(crate) const SHARED_POOL_EXTRACT_THREAD_LIMIT: usize = 16;
 
 /// Decode threads that fit in the shared browser pool beside `checksum_workers`.
 pub(crate) fn shared_pool_decode_threads(decode_threads: usize, checksum_workers: usize) -> usize {
     decode_threads
-        .min(SHARED_POOL_DISC_THREAD_LIMIT.saturating_sub(checksum_workers))
+        .min(SHARED_POOL_EXTRACT_THREAD_LIMIT.saturating_sub(checksum_workers))
         .max(1)
 }
 

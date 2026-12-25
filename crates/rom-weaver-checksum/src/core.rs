@@ -286,7 +286,7 @@ impl StreamingChecksum {
                 context.plan_threads(ThreadCapability::parallel(Some(algorithms.len())));
             if execution.used_parallelism
                 && let Some(checksum) =
-                    Self::try_from_algorithms_async(algorithms.clone(), execution.effective_threads)
+                    Self::spawn_workers(algorithms.clone(), execution.effective_threads, None)
             {
                 return Ok(Some(checksum));
             }
@@ -345,14 +345,6 @@ impl StreamingChecksum {
                 recycler: None,
             },
         }
-    }
-
-    #[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
-    pub(super) fn try_from_algorithms_async(
-        algorithms: Vec<Algorithm>,
-        worker_count: usize,
-    ) -> Option<Self> {
-        Self::spawn_workers(algorithms, worker_count, None)
     }
 
     #[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
