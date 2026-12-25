@@ -324,15 +324,33 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         SRAM_SIZE,
         Lane::Packed,
     );
-    debug!(
-        fields = odd_lane.fields.len(),
-        "built Shining Force II save schema"
-    );
-    build(
+    build_shared_fields(
         vec![odd_lane, packed],
         BTreeMap::from([(NAME_CODEC.into(), codec)]),
         false,
+        &|_| {
+            let fields = fields();
+            debug!(fields = fields.len(), "built Shining Force II save schema");
+            fields
+        },
     )
+}
+
+fn fields() -> Vec<FieldDefinition> {
+    let mut fields = Vec::new();
+    for slot in SLOTS {
+        fields.push(
+            slot.field("force.gold", "gold", slot.base + GOLD, Storage::U32Be)
+                .min(0)
+                .max(GOLD_MAXIMUM),
+        );
+        for (number, ally) in ALLIES.iter().enumerate() {
+            let record = slot.base + number * RECORD_SIZE;
+            fields.extend(character_fields(slot, ally, record));
+        }
+        fields.extend(caravan_fields(slot));
+    }
+    fields
 }
 
 fn definition(id: &str, name: &str, save_size: usize, lane: Lane) -> GameDefinition {
@@ -348,19 +366,11 @@ fn definition(id: &str, name: &str, save_size: usize, lane: Lane) -> GameDefinit
     runtime.verifies_checksums = true;
     runtime.logical_size = Some(SCRATCH_BASE + SLOTS.len() * CARAVAN_SCRATCH);
     runtime.layout = Some(sram_layout(SRAM_SIZE, lane));
-    let mut fields = Vec::new();
     for slot in SLOTS {
-        fields.push(
-            slot.field("force.gold", "gold", slot.base + GOLD, Storage::U32Be)
-                .min(0)
-                .max(GOLD_MAXIMUM),
-        );
-        for (number, ally) in ALLIES.iter().enumerate() {
+        for number in 0..ALLIES.len() {
             let record = slot.base + number * RECORD_SIZE;
-            fields.extend(character_fields(slot, ally, record));
             runtime.after_edit.extend(character_stores(record));
         }
-        fields.extend(caravan_fields(slot));
         runtime.after_edit.extend(caravan_stores(slot));
     }
     // Checksums go last, after every store that changes a slot.
@@ -368,7 +378,6 @@ fn definition(id: &str, name: &str, save_size: usize, lane: Lane) -> GameDefinit
         .after_edit
         .extend(SLOTS.into_iter().map(checksum_store));
     GameDefinition {
-        fields,
         runtime,
         description: "Edits gold, the caravan, and character names, levels, experience, health, \
             magic, and base stats in both slots. Characters who have not joined yet are listed too. \

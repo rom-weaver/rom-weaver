@@ -217,12 +217,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     fields
 }
 
-fn definition(
-    id: &str,
-    name: &str,
-    codec: ByteCodec,
-    fields: Vec<FieldDefinition>,
-) -> GameDefinition {
+fn definition(id: &str, name: &str, codec: ByteCodec) -> GameDefinition {
     // The codec covers the whole save.
     let size = codec.region.end;
     let mirrored = size == MIRRORED_SIZE;
@@ -273,18 +268,12 @@ fn definition(
             story progress stay unchanged. The load screen shows a new level after the next save \
             in the game. Requires a game-made template."
             .into(),
-        fields,
         runtime,
         ..GameDefinition::new(id.into(), name.into(), "nintendo-ds".into(), size)
     }
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let fields: Vec<_> = (0..SLOTS).flat_map(slot_fields).collect();
-    debug!(
-        fields = fields.len(),
-        "built Final Fantasy Tactics A2 save schema"
-    );
     let games = vec![
         definition(
             "final-fantasy-tactics-a2",
@@ -294,7 +283,6 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 decode: decrypt,
                 encode: encrypt,
             },
-            fields.clone(),
         ),
         definition(
             "final-fantasy-tactics-a2-512k",
@@ -304,10 +292,16 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 decode: decrypt_mirrored,
                 encode: encrypt_mirrored,
             },
-            fields,
         ),
     ];
-    build(games, BTreeMap::new(), false)
+    build_shared_fields(games, BTreeMap::new(), false, &|_| {
+        let fields: Vec<_> = (0..SLOTS).flat_map(slot_fields).collect();
+        debug!(
+            fields = fields.len(),
+            "built Final Fantasy Tactics A2 save schema"
+        );
+        fields
+    })
 }
 
 #[cfg(test)]

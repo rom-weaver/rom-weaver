@@ -48,12 +48,59 @@ fn build(
         .collect()
 }
 
+/// Builds one profile per game. Games with the same key share one field list.
+///
+/// `games` MUST have no fields. `fields` receives a game's index and returns its list. Every save
+/// command builds the whole catalog. So only the first game of a key is asked. Tests ask for every
+/// game and compare the lists. They cannot compare the closures inside a field.
+fn build_keyed_fields(
+    games: Vec<(usize, GameDefinition)>,
+    codecs: BTreeMap<String, TextCodec>,
+    require_selection: bool,
+    fields: &dyn Fn(usize) -> Vec<FieldDefinition>,
+) -> Vec<SchemaSaveHandler> {
+    let (keys, mut games): (Vec<_>, Vec<_>) = games.into_iter().unzip();
+    let sources: Vec<usize> = keys
+        .iter()
+        .enumerate()
+        .map(|(index, key)| keys.iter().position(|other| other == key).unwrap_or(index))
+        .collect();
+    debug_assert!(games.iter().all(|game| game.fields.is_empty()));
+    #[cfg(test)]
+    let variants = games.clone();
+    for (index, game) in games.iter_mut().enumerate() {
+        if sources[index] == index {
+            game.fields = fields(index);
+        }
+    }
+    let mut handlers = build(games, codecs.clone(), require_selection);
+    for (index, &source) in sources.iter().enumerate() {
+        let shared = handlers[source].clone();
+        handlers[index].share_fields_of(&shared);
+    }
+    #[cfg(test)]
+    for (index, mut game) in variants.into_iter().enumerate() {
+        game.fields = fields(index);
+        let own = build(vec![game], codecs.clone(), require_selection);
+        handlers[index].assert_same_fields(&own[0]);
+    }
+    handlers
+}
+
+/// Like [`build_keyed_fields`], but every game shares one list.
+fn build_shared_fields(
+    games: Vec<GameDefinition>,
+    codecs: BTreeMap<String, TextCodec>,
+    require_selection: bool,
+    fields: &dyn Fn(usize) -> Vec<FieldDefinition>,
+) -> Vec<SchemaSaveHandler> {
+    let games = games.into_iter().map(|game| (0, game)).collect();
+    build_keyed_fields(games, codecs, require_selection, fields)
+}
+
 /// Builds one profile per memory card block and release of a PS1 game whose releases share a
 /// layout. Releases are `(region, product)` pairs. `fields` receives a block, and `profile`
 /// receives block, region, and product and leaves the fields empty.
-///
-/// Only the first release of a block builds its fields, because every save command builds the whole
-/// catalog. The other releases share that list.
 fn build_block_releases(
     releases: &[(&str, &'static str)],
     codecs: BTreeMap<String, TextCodec>,
@@ -62,22 +109,11 @@ fn build_block_releases(
 ) -> Vec<SchemaSaveHandler> {
     (1..=playstation_card::BLOCKS)
         .flat_map(|block| {
-            let mut block_fields = fields(block);
             let games = releases
                 .iter()
-                .map(|(region, product)| {
-                    let mut game = profile(block, region, product);
-                    game.fields = std::mem::take(&mut block_fields);
-                    game
-                })
+                .map(|(region, product)| profile(block, region, product))
                 .collect();
-            let mut handlers = build(games, codecs.clone(), true);
-            if let Some((first, rest)) = handlers.split_first_mut() {
-                for handler in rest {
-                    handler.share_fields_of(first);
-                }
-            }
-            handlers
+            build_shared_fields(games, codecs.clone(), true, &|_| fields(block))
         })
         .collect()
 }
@@ -683,6 +719,7 @@ mod checked_file;
 pub(in crate::save) mod chrono_trigger;
 pub(in crate::save) mod chrono_trigger_ds;
 pub(in crate::save) mod crash_bandicoot;
+pub(in crate::save) mod crystalis;
 pub(in crate::save) mod ctr_crash_team_racing;
 pub(in crate::save) mod diddy_kong_racing;
 pub(in crate::save) mod dissidia_012_duodecim_final_fantasy;
@@ -697,12 +734,19 @@ pub(in crate::save) mod dragon_quest_ix;
 pub(in crate::save) mod dragon_quest_monsters_joker;
 pub(in crate::save) mod dragon_quest_monsters_joker_2_professional;
 pub(in crate::save) mod dragon_warrior;
+pub(in crate::save) mod dragon_warrior_iii;
+pub(in crate::save) mod dragon_warrior_iv;
+mod dragon_warrior_log;
 pub(in crate::save) mod earthbound;
+pub(in crate::save) mod earthbound_beginnings;
 pub(in crate::save) mod etrian_odyssey;
 pub(in crate::save) mod f_zero;
 pub(in crate::save) mod f_zero_maximum_velocity;
 pub(in crate::save) mod f_zero_x;
+pub(in crate::save) mod famicom_final_fantasy;
 pub(in crate::save) mod final_fantasy_crystal_chronicles;
+pub(in crate::save) mod final_fantasy_ii;
+pub(in crate::save) mod final_fantasy_iii;
 pub(in crate::save) mod final_fantasy_iii_ds;
 pub(in crate::save) mod final_fantasy_iv_ds;
 pub(in crate::save) mod final_fantasy_nes;
@@ -732,6 +776,7 @@ pub(in crate::save) mod kirbys_adventure;
 pub(in crate::save) mod knuckles_chaotix;
 pub(in crate::save) mod konami_krazy_racers;
 pub(in crate::save) mod kurukuru_kururin;
+pub(in crate::save) mod landstalker;
 pub(in crate::save) mod legend_of_zelda_nes;
 pub(in crate::save) mod legend_of_zelda_the_twilight_princess_wii;
 pub(in crate::save) mod luigi_s_mansion;
@@ -812,9 +857,12 @@ pub(in crate::save) mod rogue_legacy;
 pub(in crate::save) mod rondo_of_blood;
 pub(in crate::save) mod secret_of_evermore;
 pub(in crate::save) mod secret_of_mana;
+mod sega_cd_backup;
 pub(in crate::save) mod shining_force;
 pub(in crate::save) mod shining_force_3;
+pub(in crate::save) mod shining_force_cd;
 pub(in crate::save) mod shining_force_ii;
+pub(in crate::save) mod shining_in_the_darkness;
 pub(in crate::save) mod shining_the_holy_ark;
 pub(in crate::save) mod skies_of_arcadia_legends;
 pub(in crate::save) mod snowboarding_1080;
@@ -843,6 +891,7 @@ pub(in crate::save) mod super_punch_out;
 pub(in crate::save) mod super_smash_bros;
 pub(in crate::save) mod super_smash_bros_brawl;
 pub(in crate::save) mod super_smash_bros_melee;
+pub(in crate::save) mod sword_of_vermilion;
 pub(in crate::save) mod tactics_ogre_the_knight_of_lodis;
 pub(in crate::save) mod tales_of_phantasia;
 pub(in crate::save) mod tales_of_symphonia;
@@ -878,6 +927,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
     static CATALOG: std::sync::OnceLock<Vec<SchemaSaveHandler>> = std::sync::OnceLock::new();
     CATALOG
         .get_or_init(|| {
+            let _shared_data = super::SharedData::start_catalog();
             let mut games = Vec::new();
             games.extend(builtin_pokemon_gen2::schemas());
             games.extend(builtin_pokemon_gen3::schemas());
@@ -913,6 +963,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(zelda_a_link_to_the_past::schemas());
             games.extend(kirbys_adventure::schemas());
             games.extend(dragon_warrior::schemas());
+            games.extend(dragon_warrior_iii::schemas());
+            games.extend(dragon_warrior_iv::schemas());
             games.extend(knuckles_chaotix::schemas());
             games.extend(f_zero::schemas());
             games.extend(game_and_watch_gallery_3::schemas());
@@ -935,11 +987,16 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(actraiser::schemas());
             games.extend(chrono_trigger::schemas());
             games.extend(earthbound::schemas());
+            games.extend(earthbound_beginnings::schemas());
             games.extend(super_punch_out::schemas());
             games.extend(sonic_3::schemas());
             games.extend(shining_force::schemas());
             games.extend(shining_force_ii::schemas());
             games.extend(soleil::schemas());
+            games.extend(landstalker::schemas());
+            games.extend(shining_in_the_darkness::schemas());
+            games.extend(shining_force_cd::schemas());
+            games.extend(sword_of_vermilion::schemas());
             games.extend(phantasy_star::schemas());
             games.extend(phantasy_star_ii::schemas());
             games.extend(phantasy_star_iv::schemas());
@@ -1005,6 +1062,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(fire_emblem_the_sacred_stones::schemas());
             games.extend(azure_dreams::schemas());
             games.extend(crash_bandicoot::schemas());
+            games.extend(crystalis::schemas());
             games.extend(ctr_crash_team_racing::schemas());
             games.extend(gran_turismo::schemas());
             games.extend(tomb_raider_ii_starring_lara_croft::schemas());
@@ -1052,6 +1110,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(agent_under_fire_gamecube::schemas());
             games.extend(zelda_twilight_princess_gamecube::schemas());
             games.extend(final_fantasy_crystal_chronicles::schemas());
+            games.extend(final_fantasy_iii::schemas());
+            games.extend(final_fantasy_ii::schemas());
             games.extend(animal_crossing::schemas());
             games.extend(animal_crossing_wild_world::schemas());
             games.extend(zelda_spirit_tracks::schemas());

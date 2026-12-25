@@ -241,6 +241,8 @@ fn registry_lists_every_game_with_format_metadata() {
         "kirbys-adventure-canada-slot-2",
         "kirbys-adventure-canada-slot-3",
         "dragon-warrior-nes",
+        "dragon-warrior-iii-nes",
+        "dragon-warrior-iv-nes",
         "knuckles-chaotix-512",
         "knuckles-chaotix-1024",
         "f-zero",
@@ -284,6 +286,7 @@ fn registry_lists_every_game_with_format_metadata() {
         "earthbound-slot-1",
         "earthbound-slot-2",
         "earthbound-slot-3",
+        "earthbound-beginnings",
         "super-punch-out-slot-1",
         "super-punch-out-slot-2",
         "super-punch-out-slot-3",
@@ -305,6 +308,22 @@ fn registry_lists_every_game_with_format_metadata() {
         "soleil-8704",
         "soleil-12800",
         "soleil-65536",
+        "landstalker-packed-8192",
+        "landstalker-8240",
+        "landstalker-16384",
+        "landstalker-32768",
+        "landstalker-65536",
+        "shining-in-the-darkness-packed-8192",
+        "shining-in-the-darkness-16384",
+        "shining-in-the-darkness-32768",
+        "shining-in-the-darkness-65536",
+        "shining-force-cd",
+        "shining-force-cd-cartridge",
+        "shining-force-cd-512k",
+        "sword-of-vermilion-packed-8192",
+        "sword-of-vermilion-16384",
+        "sword-of-vermilion-32768",
+        "sword-of-vermilion-65536",
         "phantasy-star-slot-1",
         "phantasy-star-slot-2",
         "phantasy-star-slot-3",
@@ -478,6 +497,7 @@ fn registry_lists_every_game_with_format_metadata() {
         .map(str::to_owned),
     );
     expected.extend(crash_bandicoot_ids());
+    expected.push("crystalis".into());
     for block in 1..=15 {
         expected.extend(
             ["europe", "usa", "japan"]
@@ -641,6 +661,9 @@ fn registry_lists_every_game_with_format_metadata() {
             "007-agent-under-fire-gamecube",
             "legend-of-zelda-the-twilight-princess-gamecube",
             "final-fantasy-crystal-chronicles-gamecube",
+            "final-fantasy-iii-famicom",
+            "final-fantasy-ii-famicom",
+            "final-fantasy-i-ii-famicom",
             "animal-crossing",
             "animal-crossing-wild-world",
             "zelda-spirit-tracks",
