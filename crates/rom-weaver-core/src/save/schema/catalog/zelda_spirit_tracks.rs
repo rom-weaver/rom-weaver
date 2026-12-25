@@ -185,7 +185,12 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         is_recognized,
     ));
     runtime.verifies_checksums = true;
-    runtime.recovery = Some(backed_up_recovery("Slot {slot}"));
+    let mut recovery = backed_up_recovery("Slot {slot}");
+    if let Some(outcome) = &mut recovery.unrecoverable {
+        // A slot has three blocks, so the others can still be shown.
+        outcome.warning = Some("Part of slot {slot} is damaged. That part stays unchanged.".into());
+    }
+    runtime.recovery = Some(recovery);
     runtime.groups_per_slot = NonZeroUsize::new(GROUPS_PER_FILE);
     runtime.layout = Some(layout::Layout {
         groups: (0..2)
@@ -605,6 +610,28 @@ mod tests {
             test_values(schemas, 0, &after)["slot_2.player.rupees"],
             number(3)
         );
+    }
+
+    #[test]
+    fn a_damaged_block_keeps_the_rest_of_its_slot() {
+        let mut bytes = save(&[]);
+        for copy in [0x1c00, 0x1c80] {
+            bytes[copy + 0x10] ^= 1;
+        }
+        let (handler, identity) = test_handler(schemas, 0);
+        let document = handler.parse(&test_input(&bytes), &identity).unwrap();
+        assert_eq!(
+            document.warnings,
+            ["Part of slot 1 is damaged. That part stays unchanged."]
+        );
+        let shows = |prefix: &str| {
+            document
+                .fields
+                .iter()
+                .any(|field| field.id.starts_with(prefix))
+        };
+        assert!(!shows("slot_1.treasures."));
+        assert!(shows("slot_1.player."));
     }
 
     #[test]
