@@ -1,4 +1,5 @@
 //! Mega Man Battle Network, Battle Network 2, and Battle Network 3.
+//! Battle Network 4, 5, and 6 are in the `masked` module.
 //!
 //! Each game keeps one save. Its checksum is the byte sum of the save area without the checksum,
 //! plus a number that depends on the game version.
@@ -9,6 +10,8 @@
 
 use super::*;
 use tracing::debug;
+
+mod masked;
 
 const SAVE_SIZE: usize = 0x8000;
 const CHECKSUM_LENGTH: usize = 4;
@@ -25,11 +28,18 @@ const SUBCHIP_NAMES: [&str; 6] = [
     "MiniEnrg", "FullEnrg", "SneakRun", "Untrap", "LocEnemy", "Unlocker",
 ];
 
+/// The bytes the checksum covers, and where the checksum is.
+#[derive(Clone, Copy, Debug)]
+struct SumArea {
+    start: usize,
+    end: usize,
+    checksum: usize,
+}
+
 /// Where a game keeps its checksum and title.
 #[derive(Clone, Copy, Debug)]
 struct SaveArea {
-    length: usize,
-    checksum: usize,
+    sum: SumArea,
     title: usize,
     title_text: &'static [u8],
     /// The number each version adds to the byte sum.
@@ -37,8 +47,11 @@ struct SaveArea {
 }
 
 const FIRST: SaveArea = SaveArea {
-    length: 0x2308,
-    checksum: 0x3f0,
+    sum: SumArea {
+        start: 0,
+        end: 0x2308,
+        checksum: 0x3f0,
+    },
     title: 0x3fc,
     // The rest of the build date differs by region.
     title_text: b"ROCKMAN EXE 20010",
@@ -48,8 +61,11 @@ const FIRST_HP: [usize; 2] = [0x22c, 0x22e];
 const FIRST_BUSTER: usize = 0x224;
 
 const SECOND: SaveArea = SaveArea {
-    length: 0x3a78,
-    checksum: 0x114c,
+    sum: SumArea {
+        start: 0,
+        end: 0x3a78,
+        checksum: 0x114c,
+    },
     title: 0x1198,
     title_text: b"ROCKMANEXE2 20011016",
     addends: &[0x16],
@@ -64,8 +80,11 @@ const STYLE_MASK: u8 = 0x3f;
 const HUB_STYLE: u8 = 0x28;
 
 const THIRD: SaveArea = SaveArea {
-    length: 0x57b0,
-    checksum: 0x1dd8,
+    sum: SumArea {
+        start: 0,
+        end: 0x57b0,
+        checksum: 0x1dd8,
+    },
     title: 0x1e00,
     title_text: b"ROCKMANEXE3 20021002",
     // White Version, then Blue Version.
@@ -77,7 +96,8 @@ const THIRD_SUBCHIPS: usize = 0x1a30;
 const THIRD_SUBCHIP_LIMIT: usize = 0x1a25;
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let games = vec![first(), second(), third()];
+    let mut games = vec![first(), second(), third()];
+    games.extend(masked::games());
     for game in &games {
         debug!(
             game = game.id,
@@ -99,7 +119,7 @@ fn first() -> GameDefinition {
     game.fields = hp_fields(FIRST_HP).into();
     game.fields.push(zenny_field(0x284));
     game.fields.extend(buster_fields(FIRST_BUSTER));
-    game.runtime.after_edit = vec![hp_limit_store(FIRST_HP), checksum_store(FIRST)];
+    game.runtime.after_edit = vec![hp_limit_store(FIRST_HP), checksum_store(FIRST.sum)];
     game
 }
 
@@ -120,15 +140,8 @@ fn second() -> GameDefinition {
     }
     game.fields.push(zenny_field(0xe34));
     game.fields.extend(buster_fields(SECOND_BUSTER));
-    game.fields.push(
-        catalog_field(
-            "mega_man.regular_memory",
-            "Regular Memory",
-            0xdd7,
-            Storage::U8,
-        )
-        .max(REGULAR_MEMORY_MAXIMUM),
-    );
+    game.fields
+        .push(regular_memory_field("Regular Memory", 0xdd7));
     game.fields.extend(subchip_fields(SECOND_SUBCHIPS));
     game.runtime.after_edit = vec![hp_limit_store(SECOND_HP)];
     game.runtime
@@ -147,7 +160,7 @@ fn second() -> GameDefinition {
     game.runtime
         .after_edit
         .extend(subchip_limit_stores(SECOND_SUBCHIPS, SECOND_SUBCHIP_LIMIT));
-    game.runtime.after_edit.push(checksum_store(SECOND));
+    game.runtime.after_edit.push(checksum_store(SECOND.sum));
     game
 }
 
@@ -166,9 +179,7 @@ fn third() -> GameDefinition {
         maximum.max(THIRD_HP_MAXIMUM).editable(false),
         zenny_field(0x18f4),
     ];
-    game.fields.push(
-        catalog_field("items.bug_frags", "BugFrags", 0x18f8, Storage::U32Le).max(BUG_FRAG_MAXIMUM),
-    );
+    game.fields.push(bug_frag_field(0x18f8));
     game.fields.extend(subchip_fields(THIRD_SUBCHIPS));
     game.runtime.after_edit = vec![
         hp_limit_store(THIRD_HP),
@@ -180,18 +191,27 @@ fn third() -> GameDefinition {
     game.runtime
         .after_edit
         .extend(subchip_limit_stores(THIRD_SUBCHIPS, THIRD_SUBCHIP_LIMIT));
-    game.runtime.after_edit.push(checksum_store(THIRD));
+    game.runtime.after_edit.push(checksum_store(THIRD.sum));
     game
 }
 
 fn game(id: &str, name: &str, description: &str, area: SaveArea) -> GameDefinition {
+    game_with_check(id, name, description, move |bytes| {
+        bytes[area.title..].starts_with(area.title_text)
+            && area.addends.contains(&checksum_addend(bytes, area.sum))
+    })
+}
+
+fn game_with_check(
+    id: &str,
+    name: &str,
+    description: &str,
+    is_save: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
+) -> GameDefinition {
     let mut runtime = recognized_runtime(rules::Check::new(
         "mega_man_battle_network_save",
         "the save has no valid title and checksum",
-        move |bytes| {
-            bytes[area.title..].starts_with(area.title_text)
-                && area.addends.contains(&checksum_addend(bytes, area))
-        },
+        is_save,
     ));
     runtime.verifies_checksums = true;
     GameDefinition {
@@ -202,19 +222,19 @@ fn game(id: &str, name: &str, description: &str, area: SaveArea) -> GameDefiniti
     }
 }
 
-fn byte_sum(bytes: &[u8], area: SaveArea) -> u32 {
+fn byte_sum(bytes: &[u8], area: SumArea) -> u32 {
     let sum = |range: std::ops::Range<usize>| -> u32 {
         bytes[range].iter().map(|&byte| u32::from(byte)).sum()
     };
-    sum(0..area.checksum) + sum(area.checksum + CHECKSUM_LENGTH..area.length)
+    sum(area.start..area.checksum) + sum(area.checksum + CHECKSUM_LENGTH..area.end)
 }
 
-fn checksum_addend(bytes: &[u8], area: SaveArea) -> u32 {
+fn checksum_addend(bytes: &[u8], area: SumArea) -> u32 {
     layout::read_u32(bytes, area.checksum).wrapping_sub(byte_sum(bytes, area))
 }
 
 /// MUST run after every other store.
-fn checksum_store(area: SaveArea) -> rules::Store {
+fn checksum_store(area: SumArea) -> rules::Store {
     rules::Store {
         when: None,
         destination: scalar(area.checksum, Storage::U32Le),
@@ -237,6 +257,14 @@ fn hp_fields([current, maximum]: [usize; 2]) -> [FieldDefinition; 2] {
 
 fn zenny_field(offset: usize) -> FieldDefinition {
     catalog_field("items.zenny", "Zenny", offset, Storage::U32Le).max(ZENNY_MAXIMUM)
+}
+
+fn bug_frag_field(offset: usize) -> FieldDefinition {
+    catalog_field("items.bug_frags", "BugFrags", offset, Storage::U32Le).max(BUG_FRAG_MAXIMUM)
+}
+
+fn regular_memory_field(label: &str, offset: usize) -> FieldDefinition {
+    catalog_field("mega_man.regular_memory", label, offset, Storage::U8).max(REGULAR_MEMORY_MAXIMUM)
 }
 
 fn buster_fields(offset: usize) -> impl Iterator<Item = FieldDefinition> {

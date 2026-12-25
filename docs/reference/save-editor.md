@@ -69,7 +69,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1855 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1872 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -110,21 +110,30 @@ The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk Syst
 | --- | ---: | --- |
 | ActRaiser | 3 | No |
 | Chrono Trigger | 3 | No |
-| Donkey Kong Country | 6 | No |
 | Donkey Kong Country 2: Diddy's Kong Quest | 3 | No |
 | Donkey Kong Country 3: Dixie Kong's Double Trouble! | 3 | No |
+| Donkey Kong Country | 6 | No |
 | EarthBound | 3 | No |
 | F-Zero | 1 | No |
+| Final Fantasy IV / Final Fantasy II (SNES) | 1 | Yes |
+| Final Fantasy V (SNES) | 1 | Yes |
 | Final Fantasy VI | 3 | No |
+| Lufia & The Fortress of Doom | 1 | Yes |
 | Mystic Quest Legend | 3 | No |
 | Secret of Evermore | 8 | No |
 | Secret of Mana | 4 | No |
+| Seiken Densetsu 3 / Trials of Mana (SNES) | 1 | Yes |
 | Super Mario Kart | 1 | No |
 | Super Mario RPG: Legend of the Seven Stars | 4 | No |
+| Super Mario World 2: Yoshi's Island | 1 | Yes |
 | Super Mario World | 4 | Yes |
 | Super Metroid | 6 | No |
 | Super Punch-Out!! | 8 | No |
 | The Legend of Zelda: A Link to the Past | 4 | Yes |
+
+Final Fantasy IV covers the Japanese version and the USA version, which is titled Final Fantasy II. The USA version is untested.
+
+The Final Fantasy IV, Final Fantasy V, Lufia, Seiken Densetsu 3, and Yoshi's Island profiles hold every slot of a save. A new level does not change the other values.
 
 ### Game Boy
 
@@ -132,6 +141,7 @@ The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk Syst
 | --- | ---: | --- |
 | Donkey Kong Land | 1 | No |
 | Game Boy Camera | 1 | No |
+| Metroid II: Return of Samus | 1 | Yes |
 | Pokémon Blue | 2 | Asks: Blue or Red |
 | Pokémon Red | 2 | Asks: Red or Blue |
 | Pokémon Yellow | 2 | Yes |
@@ -143,9 +153,11 @@ The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk Syst
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
 | Azure Dreams | 1 | No |
+| Dragon Warrior Monsters | 1 | Yes |
 | Game & Watch Gallery 3 | 1 | No |
 | Pokémon Crystal | 2 | Yes |
 | Pokémon Gold | 2 | Asks: Gold or Silver |
+| Pokémon Pinball | 1 | Yes |
 | Pokémon Silver | 2 | Asks: Silver or Gold |
 | Pokémon Trading Card Game | 1 | No |
 | Stranded Kids | 6 | Yes |
@@ -174,20 +186,24 @@ The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk Syst
 | Kirby & The Amazing Mirror | 1 | Yes |
 | Konami Krazy Racers | 1 | No |
 | Kuru Kuru Kururin | 1 | No |
-| Mega Man Battle Network | 1 | Yes |
 | Mega Man Battle Network 2 | 1 | Yes |
 | Mega Man Battle Network 3 | 1 | Yes |
+| Mega Man Battle Network 4 | 1 | Yes |
+| Mega Man Battle Network 5 | 1 | Yes |
+| Mega Man Battle Network 6 | 1 | Yes |
+| Mega Man Battle Network | 1 | Yes |
 | Metroid Fusion | 1 | Yes |
 | Metroid: Zero Mission | 1 | Yes |
 | Pokémon Emerald | 1 | Yes |
 | Pokémon FireRed | 1 | Asks: FireRed or LeafGreen |
 | Pokémon LeafGreen | 1 | Asks: LeafGreen or FireRed |
 | Pokémon Mystery Dungeon: Red Rescue Team | 1 | Yes |
+| Pokémon Pinball: Ruby & Sapphire | 1 | Yes |
 | Pokémon Ruby | 1 | Asks: Ruby or Sapphire |
 | Pokémon Sapphire | 1 | Asks: Sapphire or Ruby |
-| Sonic Advance | 1 | No |
 | Sonic Advance 2 | 1 | No |
 | Sonic Advance 3 | 1 | No |
+| Sonic Advance | 1 | No |
 | Super Street Fighter II Turbo Revival | 1 | No |
 | Tactics Ogre: The Knight of Lodis | 1 | Yes |
 | The Legend of Zelda: The Minish Cap | 1 | No |
@@ -206,11 +222,11 @@ Pokémon Mystery Dungeon: Red Rescue Team covers the USA version. The Japanese v
 
 The game keeps two copies of its save, and an edit writes both. Recruited Pokémon, the toolbox, jobs, and story progress stay unchanged.
 
-Mega Man Battle Network 1 to 3 cover Europe, USA, and Japan. The third game covers White Version and Blue Version. The European Blue Version is untested.
+Mega Man Battle Network 1 to 6 cover Europe, USA, and Japan. The third game covers White Version and Blue Version. The European Blue Version is untested.
 
 An edit cannot leave HP above the maximum HP. It cannot leave a subchip above what the save can hold. Chips, folders, items, and story progress stay unchanged.
 
-Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is equipped. Battle Network 3 shows maximum HP as read-only, because the Navi Customizer sets it.
+Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is equipped. Battle Network 3 to 6 show maximum HP as read-only, because the Navi Customizer sets it.
 
 ### Nintendo 64
 
@@ -228,16 +244,18 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 | Gex 64: Enter the Gecko | 2 | Yes |
 | GoldenEye 007 | 4 | No |
 | Holy Magic Century | 5 | Yes |
+| Kirby 64: The Crystal Shards | 1 | Yes |
 | Lylat Wars / Star Fox 64 | 1 | No |
 | Mario Kart 64 | 1 | No |
-| Mario Party | 1 | No |
 | Mario Party 2 | 1 | No |
+| Mario Party | 1 | No |
 | Micro Machines 64 Turbo | 2 | Yes |
 | Mission: Impossible | 1 | No |
 | Mystical Ninja 2 Starring Goemon | 12 | Yes |
 | Mystical Ninja Starring Goemon | 3 | No |
 | Ogre Battle 64: Person of Lordly Caliber | 2 | Yes |
 | Paper Mario | 4 | No |
+| Perfect Dark | 4 | Yes |
 | Pokémon Snap | 2 | No |
 | Rayman 2: The Great Escape | 2 | Yes |
 | Super Mario 64 | 4 | No |
@@ -245,6 +263,8 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 | The Legend of Zelda: Majora's Mask | 2 | Yes |
 | The Legend of Zelda: Ocarina of Time | 3 | No |
 | Yoshi's Story | 3 | No |
+
+Perfect Dark has one cartridge-save profile and three Controller Pak note profiles, one per region. Kirby 64 and the Perfect Dark cartridge save are untested with a real save.
 
 ### Nintendo DS
 
@@ -611,13 +631,15 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1877 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1855 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1894 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1872 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
 
-- Game Boy Color: Stranded Kids.
-- Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Mega Man Battle Network 1 to 3, Metroid Fusion, Metroid: Zero Mission, Pokémon Mystery Dungeon: Red Rescue Team, and Tactics Ogre: The Knight of Lodis.
-- Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
+- Super Nintendo: Final Fantasy IV, Final Fantasy V, Lufia & The Fortress of Doom, Seiken Densetsu 3, and Yoshi's Island.
+- Game Boy: Metroid II: Return of Samus.
+- Game Boy Color: Dragon Warrior Monsters, Pokémon Pinball, and Stranded Kids.
+- Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Mega Man Battle Network 1 to 6, Metroid Fusion, Metroid: Zero Mission, Pokémon Mystery Dungeon: Red Rescue Team, Pokémon Pinball: Ruby & Sapphire, and Tactics Ogre: The Knight of Lodis.
+- Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Kirby 64: The Crystal Shards, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Perfect Dark, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
 - Nintendo Entertainment System: Crystalis, Dragon Warrior, Dragon Warrior III, Dragon Warrior IV, EarthBound Beginnings, Final Fantasy II and III (Famicom), The Legend of Zelda, Ultima: Quest of the Avatar, and Zelda II: The Adventure of Link.
 - Nintendo DS: Animal Crossing: Wild World, Chrono Trigger, Dragon Quest IV, Dragon Quest IX, Dragon Quest Monsters: Joker, Dragon Quest Monsters: Joker 2 Professional, Dragon Quest V, Etrian Odyssey I and II, Final Fantasy III, Final Fantasy IV, Final Fantasy Tactics A2, The Legend of Zelda: Spirit Tracks, Mario & Luigi: Bowser's Inside Story, Mario Kart DS, New Super Mario Bros., Pokémon Mystery Dungeon: Blue Rescue Team, Pokémon Mystery Dungeon: Explorers of Sky and Explorers of Time / Darkness, Super Mario 64 DS, Tomodachi Collection, and WWE SmackDown vs. Raw 2010.
 - Sega Genesis: Landstalker, Phantasy Star II, Phantasy Star IV, Shining Force II, Shining in the Darkness, and Sword of Vermilion.
