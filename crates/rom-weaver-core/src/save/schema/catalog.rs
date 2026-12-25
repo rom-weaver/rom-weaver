@@ -125,6 +125,71 @@ fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>)
     }
 }
 
+/// A record stored `copies.len()` times. The first copy `is_valid` accepts is read, and an edit
+/// writes every copy. Fields use the offsets of the first copy.
+fn backed_up_group(
+    id: String,
+    copies: &[usize],
+    length: usize,
+    is_valid: impl Fn(&[u8], usize) -> bool + Clone + Send + Sync + 'static,
+) -> layout::Group {
+    let candidates = copies
+        .iter()
+        .map(|&start| {
+            let is_valid = is_valid.clone();
+            layout::Candidate {
+                spans: vec![layout::Span {
+                    logical_offset: copies[0],
+                    physical_offset: start,
+                    length,
+                }],
+                predicates: vec![rules::Condition::new(move |bytes| {
+                    Ok(is_valid(bytes, start))
+                })],
+                ..Default::default()
+            }
+        })
+        .collect();
+    layout::Group {
+        id,
+        logical_offset: copies[0],
+        logical_length: length,
+        copies: layout::Copies::Fixed { candidates },
+        selection: layout::Selection::FirstValid,
+        write: layout::WritePolicy::CloneSelectedToAll,
+        empty: vec![0, 0xff],
+        empty_if_no_signature: false,
+    }
+}
+
+/// Warnings for a save whose files are `backed_up_group`s; `file` is what the game calls one.
+fn backed_up_recovery(file: &str) -> runtime::Recovery {
+    let warning = |text: &str| {
+        Some(runtime::RecoveryOutcome {
+            state: SaveIntegrityState::ValidWithWarnings,
+            disable_editing: false,
+            issue: None,
+            warning: Some(format!("{file} {{slot}} {text}")),
+            field_warning: None,
+            edit_error: None,
+            parse_error: None,
+            section_id: false,
+        })
+    };
+    runtime::Recovery {
+        no_valid: runtime::Failure {
+            code: "save_checksum".into(),
+            message: "no file has a valid checksum".into(),
+        },
+        incomplete: None,
+        damaged: warning("has a damaged copy. The other copy is used."),
+        unrecoverable: warning("is damaged, so it is not shown."),
+        differing: None,
+        active_group: true,
+        zero_counter: true,
+    }
+}
+
 // A fixed-size record at `base` is a candidate when it is the first record `owns` accepts and
 // `valid` accepts its bytes (checksum or CRC).
 fn tagged_record_candidate(
@@ -528,6 +593,7 @@ mod gtc_real_saves;
 pub(in crate::save) mod half_minute_hero;
 pub(in crate::save) mod holy_magic_century;
 pub(in crate::save) mod kingdom_hearts_chain_of_memories;
+pub(in crate::save) mod kirby_and_the_amazing_mirror;
 pub(in crate::save) mod kirbys_adventure;
 pub(in crate::save) mod knuckles_chaotix;
 pub(in crate::save) mod konami_krazy_racers;
@@ -540,6 +606,7 @@ pub(in crate::save) mod mario_kart_64;
 pub(in crate::save) mod mario_party;
 pub(in crate::save) mod mario_party_2;
 pub(in crate::save) mod marvel_vs_capcom_2_new_age_of_heroes;
+pub(in crate::save) mod metroid_gba;
 pub(in crate::save) mod micro_machines_64_turbo;
 pub(in crate::save) mod mission_impossible;
 pub(in crate::save) mod muramasa_the_demon_blade;
@@ -732,6 +799,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_chrono_cross::schemas());
             games.extend(ps1_final_fantasy::schemas());
             games.extend(fire_emblem_the_blazing_blade::schemas());
+            games.extend(metroid_gba::schemas());
+            games.extend(kirby_and_the_amazing_mirror::schemas());
             games.extend(fire_emblem_the_sacred_stones::schemas());
             games.extend(azure_dreams::schemas());
             games.extend(crash_bandicoot::schemas());
