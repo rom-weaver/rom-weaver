@@ -3,8 +3,8 @@
 //!
 //! Layout, the byte swap, and the file CRC follow the MIT-licensed Game Tools Collection helpers at
 //! https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/utils/common/dreamcast
-//! A VMU image is searched for the files named in [`SAVE_FILE_NAMES`].
-//! An image holding none or several of them is not unwrapped.
+//! A VMU image is searched for the files named in [`SAVE_FILE_NAMES`], one game at a time.
+//! The first game with a file on the card is opened, unless it has several.
 //! A card with two regional copies is not edited blindly.
 
 use super::super::n64_container::swap_words;
@@ -26,8 +26,10 @@ const DCI_BLOCKS_OFFSET: usize = 0x18;
 const FAT_ENTRY_LAST: u16 = 0xfffa;
 const VMS_CRC_OFFSET: usize = 0x46;
 
-/// Directory names of the game files the catalog edits.
-const SAVE_FILE_NAMES: &[&[u8; NAME_LENGTH]] = &[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"];
+/// Directory names of the game files the catalog edits, one list per game.
+/// A card with files of two games opens the first game listed.
+const SAVE_FILE_NAMES: &[&[&[u8; NAME_LENGTH]]] =
+    &[&[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"], &[b"SONICADV_INT"]];
 
 /// Where the bytes of one game file live in the outer image.
 #[derive(Clone, Debug)]
@@ -43,8 +45,8 @@ fn u16_at(bytes: &[u8], offset: usize) -> Option<usize> {
     Some(usize::from(u16::from_le_bytes([pair[0], pair[1]])))
 }
 
-fn is_save_name(name: &[u8]) -> bool {
-    SAVE_FILE_NAMES.iter().any(|known| known.as_slice() == name)
+fn is_listed(names: &[&[u8; NAME_LENGTH]], name: &[u8]) -> bool {
+    names.iter().any(|known| known.as_slice() == name)
 }
 
 impl DreamcastFile {
@@ -76,8 +78,11 @@ impl DreamcastFile {
             pieces: vec![(DCI_HEADER_SIZE, payload)],
             swapped: true,
         };
-        (known_kind && is_save_name(name) && shaped && file.vms_size(&file.read(bytes)).is_some())
-            .then_some(file)
+        (known_kind
+            && SAVE_FILE_NAMES.iter().any(|names| is_listed(names, name))
+            && shaped
+            && file.vms_size(&file.read(bytes)).is_some())
+        .then_some(file)
     }
 
     fn parse_vmu(bytes: &[u8]) -> Option<Self> {
@@ -95,27 +100,29 @@ impl DreamcastFile {
         {
             return None;
         }
-        let mut found = None;
-        for block in (directory_block + 1 - directory_blocks..=directory_block).rev() {
-            for entry in
+        let entries: Vec<&[u8]> = (directory_block + 1 - directory_blocks..=directory_block)
+            .rev()
+            .flat_map(|block| {
                 bytes[block * BLOCK_SIZE..][..BLOCK_SIZE].chunks_exact(DIRECTORY_ENTRY_SIZE)
-            {
-                let name = &entry[NAME_OFFSET..NAME_OFFSET + NAME_LENGTH];
-                if entry[0] != DATA_FILE_TYPE || !is_save_name(name) {
-                    continue;
-                }
-                if found
-                    .replace(Self::vmu_chain(bytes, fat_block, entry)?)
-                    .is_some()
-                {
-                    debug!("the VMU holds several Dreamcast game files");
-                    return None;
-                }
+            })
+            .filter(|entry| entry[0] == DATA_FILE_TYPE)
+            .collect();
+        for names in SAVE_FILE_NAMES {
+            let mut matches = entries
+                .iter()
+                .filter(|entry| is_listed(names, &entry[NAME_OFFSET..NAME_OFFSET + NAME_LENGTH]));
+            let Some(entry) = matches.next() else {
+                continue;
+            };
+            if matches.next().is_some() {
+                debug!("the VMU holds several files of one game");
+                return None;
             }
+            let file = Self::vmu_chain(bytes, fat_block, entry)?;
+            file.vms_size(&file.read(bytes))?;
+            return Some(file);
         }
-        let file = found?;
-        file.vms_size(&file.read(bytes))?;
-        Some(file)
+        None
     }
 
     /// Follows a directory entry's block chain through the file allocation table.
@@ -431,6 +438,19 @@ mod tests {
     fn two_matching_files_are_ambiguous() {
         let image = vmu(&[(NAME, 199), (b"MVLVS.C2_SYS", 150)]);
         assert!(unwrap_save_container(&image).is_none());
+    }
+
+    #[test]
+    fn a_card_with_two_games_opens_the_first_game_listed() {
+        let image = vmu(&[(b"SONICADV_INT", 199), (NAME, 150)]);
+        let (container, mut inner) = unwrap_save_container(&image).expect("vmu");
+        inner[0x400] ^= 1;
+        let output = container.wrap(&inner).unwrap();
+        let changed = output.iter().zip(&image).position(|(new, old)| new != old);
+        assert!(
+            changed.is_some_and(|offset| offset / BLOCK_SIZE > 140 && offset / BLOCK_SIZE <= 150)
+        );
+        assert!(unwrap_save_container(&vmu(&[(b"SONICADV_INT", 199)])).is_some());
     }
 
     #[test]

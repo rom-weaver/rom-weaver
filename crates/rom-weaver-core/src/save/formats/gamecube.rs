@@ -32,6 +32,7 @@ pub const FORMATS: &[SaveFormatDefinition] = &[SaveFormatDefinition {
     platform: "gamecube",
     platform_name: "Nintendo GameCube",
     supported_sizes: &[
+        file_size(1),
         file_size(2),
         file_size(3),
         file_size(4),
