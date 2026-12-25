@@ -257,6 +257,44 @@ describe("checksum mismatch recovery", () => {
     expect((override as HTMLInputElement).checked).toBe(false);
   });
 
+  it("moves the recovery to the patch card when the ROM is the problem", () => {
+    const setChecksumOverride = vi.fn();
+    const ui = Object.assign(createEmptyPatcherUiState(), { setChecksumOverride });
+    ui.romInputs = [romRow("game.bin")];
+    ui.checksumOverride = { ...ui.checksumOverride, disabled: false, visible: true };
+    const { container } = renderView({
+      outputOverrides: {
+        applyButton: { blocked: true, disabled: false, label: "", loading: false, progress: null, title: "" },
+      } as Partial<PatcherOutputState>,
+      patches: [
+        {
+          ...patchItem("fix.bps"),
+          sourceChecksumState: "invalid",
+          validationState: "invalid",
+          validationValues: ["in crc32=dd88761c"],
+        },
+      ],
+      ui,
+    });
+    const card = container.querySelector("#rom-weaver-list-patch-stack .file.bad");
+    expect(card?.textContent).toContain("This patch needs a different ROM");
+    expect(card?.textContent).toContain("a ROM with CRC32 DD88761C");
+    // Step 4 says only what it waits for.
+    expect(container.querySelector("#rom-weaver-checkbox-checksum-override")).toBeNull();
+    expect(container.querySelector("#rom-weaver-apply-blocked-reason")?.textContent).toBe(
+      "Waiting for a matching ROM.",
+    );
+
+    const pickerClick = vi.fn();
+    container.querySelector("#rom-weaver-input-file-unified")?.addEventListener("click", pickerClick);
+    fireEvent.click(container.querySelector("#rom-weaver-button-choose-another-rom") as HTMLElement);
+    expect(pickerClick).toHaveBeenCalledTimes(1);
+    fireEvent.click(container.querySelector("#rom-weaver-button-patch-anyway") as HTMLElement);
+    expect(setChecksumOverride).not.toHaveBeenCalled();
+    fireEvent.click(container.querySelector("#rom-weaver-button-patch-anyway-confirm") as HTMLElement);
+    expect(setChecksumOverride).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it("does not offer a mismatch override or recovery when checks pass", () => {
     const { container } = renderView({ ui: createEmptyPatcherUiState() });
     expect(container.querySelector("a[href='/docs/fix-checksum-errors']")).toBeNull();

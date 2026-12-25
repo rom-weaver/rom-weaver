@@ -360,18 +360,13 @@ msgstr "{name} und ihre Teile sind länger, als der WBFS-Header angibt. Entferne
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.ciaUnsupportedTitle"
-msgstr "{name} ist ein Update, ein herunterladbarer Inhalt oder ein Systemtitel. Nur Spiele, Demos und Homebrew lassen sich in CCI umwandeln."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} ist ein Nintendo-3DS-Paket, kein Archiv. „Umwandeln“ macht daraus ein CCI-Cartridge-Image."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.openInConvert"
-msgstr "In „Umwandeln“ öffnen"
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} ist ein Update, ein herunterladbarer Inhalt oder ein Systemtitel. Nur Spiele, Demos und Homebrew lassen sich in CCI umwandeln."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -457,6 +452,16 @@ msgstr "A"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.infoFormats"
 msgstr "Eine .zip enthält die Playlist und Kopien der Discs, nach dem Spiel benannt, komprimiert und für dein Frontend angeordnet. Eine .m3u ist nur die Playlist: Lege sie in den Ordner, der die Discs enthält."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.sizeOnly"
+msgstr "eine ROM mit {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.sizeAndCrc"
+msgstr "eine ROM mit {size} und CRC32 {crc32}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -547,6 +552,11 @@ msgstr "Ein ROM- und Patch-Toolkit"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.flowApplyBring"
 msgstr "Eine ROM und einen oder mehrere Patches, in der Reihenfolge deiner Wahl."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.crcOnly"
+msgstr "eine ROM mit CRC32 {crc32}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1797,6 +1807,11 @@ msgstr "ISO-Datei wählen"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseDiscImage"
 msgstr "ISO- oder CUE/BIN-Disc wählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.choose"
+msgstr "Andere ROM wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3475,6 +3490,11 @@ msgstr "Hat geklappt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.goBack"
+msgstr "Zurück"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindGuide"
 msgstr "Anleitung"
 
@@ -3552,6 +3572,11 @@ msgstr "Eingabeverarbeitung"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.title"
 msgstr "Eingabeverarbeitung"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.help"
+msgstr "So findest du die richtige ROM (öffnet in einem neuen Tab)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3797,6 +3822,11 @@ msgstr "Es richtet sich an alle, die Übersetzungen, Fixes und Romhacks spielen,
 #: src/presentation/localization/messages.ts
 msgid "ui.about.mismatchAnswer"
 msgstr "Meist ist es die falsche Region oder Revision, sie hat einen Header oder ist bereits gepatcht."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.needs"
+msgstr "Gebraucht"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4715,6 +4745,11 @@ msgstr "Spielordner öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.openInConvert"
+msgstr "In „Umwandeln“ öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.openTest"
 msgstr "Im Test-Tab öffnen"
 
@@ -5052,6 +5087,11 @@ msgstr "Patch-Format"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.patchGcWiiGuide"
 msgstr "GameCube- und Wii-Spiele patchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anyway"
+msgstr "Trotzdem patchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6880,6 +6920,11 @@ msgstr "Das Spiel konnte nicht identifiziert werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anywayRisk"
+msgstr "Das Spiel startet vielleicht nicht oder geht später kaputt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.body"
 msgstr "Das Spiel läuft in deinem Browser. Das Player-Menü enthält Steuerung, Speicherstände und Spielstände."
 
@@ -6967,6 +7012,11 @@ msgstr "Die Patch-Prüfungen passen nicht zu dieser ROM."
 #: src/presentation/localization/messages.ts
 msgid "error.PATCH_APPLY_FAILED"
 msgstr "Das Anwenden des Patches ist fehlgeschlagen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.needsUnknown"
+msgstr "Der Patch nennt seine ROM nicht. Sieh auf der Seite nach, von der du ihn heruntergeladen hast."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7200,6 +7250,11 @@ msgstr "Das Parsen des Patches ist fehlgeschlagen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.title"
+msgstr "Dieser Patch braucht eine andere ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.PATCH_TARGET_MISMATCH"
 msgstr "Das Patch-Ziel passt nicht zur gewählten Eingabe."
 
@@ -7415,6 +7470,11 @@ msgstr "Unverändert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.undo"
+msgstr "Rückgängig"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.toolsThesis"
 msgstr "Mach den Patch rückgängig."
 
@@ -7602,6 +7662,11 @@ msgstr "Quelltext auf GitHub"
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.waitForDownload"
 msgstr "Warte, bis der Download abgeschlossen ist, und füge die Datei dann erneut hinzu."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.waitingForRom"
+msgstr "Wartet auf eine passende ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7860,6 +7925,11 @@ msgstr "Ja. ROMs und Patches in ZIP, 7z, RAR und verschachtelten Archiven öffne
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.added"
+msgstr "Hinzugefügt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeMixedBody"
 msgstr "Du hast mehr als ein ROM und dazu Patches hinzugefügt. Jede Seite verwendet nur einen Teil davon."
 
@@ -7882,6 +7952,11 @@ msgstr "Du kannst fortfahren, aber das Ergebnis kann von der Absicht des Autors 
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.choseByHand"
 msgstr "Du hast {platform} von Hand gewählt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anywayOn"
+msgstr "Du hast dich entschieden, trotzdem zu patchen. Das Spiel startet vielleicht nicht oder geht später kaputt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

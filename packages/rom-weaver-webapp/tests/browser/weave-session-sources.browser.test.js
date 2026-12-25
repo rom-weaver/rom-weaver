@@ -8,6 +8,8 @@ import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { loadWeaveUrlSession } from "../../src/webapp/url-session/weave-url-session.ts";
 import {
+  acceptChecksumOverride,
+  getChecksumOverride,
   clickApplyButton,
   getOutputFileNameValue,
   getPatchStackFileNames,
@@ -44,7 +46,6 @@ import {
   ipsFile,
   buildSampleWeave,
   loadWrongSampleRom,
-  getChecksumOverride,
   IPS_EOF,
   IPS_HEADER,
 } from "./weave-session-shared.js";
@@ -741,9 +742,9 @@ for (const romKind of ["matching", "wrong"]) {
         .poll(() => getPatchToggles().map((toggle) => toggle.checked), { timeout: 30000 })
         .toEqual([true, true]);
       if (romKind === "wrong") {
-        const override = await waitForState(getChecksumOverride, 60000);
+        await waitForState(getChecksumOverride, 60000);
         expect(applySpy).not.toHaveBeenCalled();
-        override.click();
+        await acceptChecksumOverride();
       }
       await waitForApplyButtonEnabled();
       if (romKind === "matching") expect(getChecksumOverride()).toBeNull();

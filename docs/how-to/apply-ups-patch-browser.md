@@ -64,13 +64,13 @@ A UPS patch also matches the ROM it produces. With an already patched copy, **Ch
 
 ## If the checks fail
 
-With the wrong ROM, the patch card shows **Checks failed** and **Input checks do not match the ROM**. **Apply & download** is blocked.
+With the wrong ROM, the patch card says **This patch needs a different ROM**. It names the ROM the patch needs and the one you added. **Apply & download** is blocked.
 
 Open the ROM card's **Checks** to compare the values. **Computed** is your ROM, and **Expected** is what the patch wants.
 
-The usual causes are the wrong region or revision, or a ROM changed by another patch. Find the ROM with the expected CRC32 and drop it into **Inputs**; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
+The usual causes are the wrong region or revision, or a ROM changed by another patch. Tap **Choose another ROM** and pick the right one; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
 
-**Apply anyway despite patch and ROM check mismatch** skips the check. It does not repair the ROM, so the result may not work.
+**Patch it anyway** skips the check. It does not repair the ROM, so the result may not work.
 
 If the card shows **Patch file is damaged**, download the patch again. Then open the card's **Patch actions** menu and choose **Replace patch**. Apply cannot check the ROM against a damaged patch.
 
