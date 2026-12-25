@@ -1,6 +1,6 @@
 # How to edit Pokémon saves online
 
-Edit a Pokémon save from Generation I to V with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Change trainer details, money, and badges, then download an edited copy.
+Edit a Pokémon save from Generation I to VI with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Change trainer details, money, and badges, then download an edited copy.
 
 Items and Pokédex flags depend on the generation. Files stay on your device.
 
@@ -22,6 +22,7 @@ Items and Pokédex flags depend on the generation. Files stay on your device.
 - Game Boy Color: Gold, Silver, and Crystal.
 - Game Boy Advance: Ruby, Sapphire, Emerald, FireRed, and LeafGreen.
 - Nintendo DS: Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2, and White 2.
+- Nintendo 3DS: X, Y, Omega Ruby, and Alpha Sapphire.
 
 For these games, the editor reads the English retail layouts. It cannot change their party Pokémon or box contents. [Editable fields](../reference/save-editor.md#editable-fields) lists what each generation exposes; Generation IV has no Pokédex or inventory fields.
 

@@ -514,6 +514,11 @@ fn registry_lists_every_game_with_format_metadata() {
         .map(str::to_owned),
     );
     expected.extend(crash_bandicoot_ids());
+    expected.extend(block_ids(&[("crash-bandicoot-2-ps1", &["europe"][..])]));
+    expected.extend(block_ids(&[(
+        "crash-bandicoot-2-ps1",
+        &["usa", "japan"][..],
+    )]));
     expected.push("crystalis".into());
     for block in 1..=15 {
         expected.extend(
@@ -595,7 +600,6 @@ fn registry_lists_every_game_with_format_metadata() {
                 "directorscut-germany",
             ][..],
         ),
-        ("silent-hill", &["europe", "usa", "japan"][..]),
     ] {
         for block in 1..=15 {
             expected.extend(
@@ -605,6 +609,23 @@ fn registry_lists_every_game_with_format_metadata() {
             );
         }
     }
+    for block in 1..=15 {
+        expected.extend(
+            [
+                "breath-of-fire-iii-europe",
+                "breath-of-fire-iii-usa",
+                "breath-of-fire-iv-europe",
+                "breath-of-fire-iv-usa",
+                "breath-of-fire-iv-japan",
+            ]
+            .iter()
+            .map(|prefix| format!("{prefix}-block-{block}")),
+        );
+    }
+    expected.extend(block_ids(&[(
+        "silent-hill",
+        &["europe", "usa", "japan"][..],
+    )]));
     expected.push("tactics-ogre-the-knight-of-lodis".into());
     expected.extend(tales_of_phantasia_ids());
     expected.push("tales-of-symphonia".into());
@@ -701,6 +722,17 @@ fn registry_lists_every_game_with_format_metadata() {
             "dissidia-012-duodecim-final-fantasy",
             "dissidia-012-duodecim-final-fantasy-japan",
             "theatrhythm-final-fantasy-curtain-call",
+            "animal-crossing-new-leaf-welcome-amiibo",
+            "animal-crossing-new-leaf",
+            "dragon-quest-vii-3ds",
+            "final-fantasy-explorers",
+            "kid-icarus-uprising",
+            "kirbys-blowout-blast",
+            "legend-of-zelda-a-link-between-worlds",
+            "mario-kart-7",
+            "rhythm-heaven-megamix",
+            "pokemon-x-y",
+            "pokemon-omega-ruby-alpha-sapphire",
             "super-smash-bros-brawl",
             "super-smash-bros-brawl-subspace-emissary",
             "muramasa-the-demon-blade",
@@ -723,6 +755,11 @@ fn registry_lists_every_game_with_format_metadata() {
             "devil-may-cry-ps2-slot-9",
             "devil-may-cry-ps2-slot-10",
             "devil-may-cry-ps2-system",
+            "jak-and-daxter-ps2",
+            "jak-ii-ps2",
+            "ratchet-and-clank-ps2",
+            "ratchet-and-clank-going-commando-ps2",
+            "ratchet-and-clank-up-your-arsenal-ps2",
             "dot-hack-infection-ps2-europe",
             "dot-hack-infection-ps2-usa-japan",
             "dot-hack-mutation-ps2-europe-usa",
@@ -737,6 +774,11 @@ fn registry_lists_every_game_with_format_metadata() {
             "kingdom-hearts-ps2",
             "kingdom-hearts-ii-ps2",
             "shin-megami-tensei-lucifer-s-call-ps2",
+            "persona-3-ps2-europe-usa",
+            "persona-3-ps2-japan-korea",
+            "persona-3-fes-ps2-europe-usa",
+            "persona-3-fes-ps2-japan-korea",
+            "persona-4-ps2",
             "soulcalibur-ii-ps2-europe",
             "soulcalibur-ii-ps2-usa",
             "soulcalibur-ii-ps2-japan",

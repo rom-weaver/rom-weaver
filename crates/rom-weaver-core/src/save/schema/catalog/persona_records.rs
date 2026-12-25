@@ -166,7 +166,7 @@ mod tests {
             .game
             .fields
             .iter()
-            .map(|field| field.id.clone())
+            .map(|field| field.id.to_string())
             .collect()
     }
 

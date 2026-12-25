@@ -69,7 +69,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1872 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 2013 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -389,7 +389,23 @@ Some GameCube games keep older copies of a save. When the newest copy is damaged
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Animal Crossing: New Leaf | 2 | Yes |
+| Dragon Quest VII: Fragments of the Forgotten Past | 1 | Yes |
+| Final Fantasy Explorers | 1 | No |
+| Kid Icarus: Uprising | 1 | No |
+| Kirby's Blowout Blast | 1 | No |
+| Mario Kart 7 | 1 | Yes |
+| Pokémon Omega Ruby and Alpha Sapphire | 1 | Yes |
+| Pokémon X and Y | 1 | Yes |
+| Rhythm Heaven Megamix | 1 | No |
+| The Legend of Zelda: A Link Between Worlds | 1 | Yes |
 | Theatrhythm Final Fantasy Curtain Call | 1 | No |
+
+Nintendo 3DS profiles edit decrypted save files.
+
+Pokémon X, Y, Omega Ruby, and Alpha Sapphire leave boxes, the party, the Pokédex, and items unchanged.
+
+Animal Crossing: New Leaf leaves names and items unchanged. Kid Icarus: Uprising leaves weapons and records unchanged. Final Fantasy Explorers leaves items and equipment unchanged.
 
 ### Sega Master System
 
@@ -474,19 +490,34 @@ An unselected container lists every catalog game that has a complete save in it.
 | Dragon Quest: Journey of the Cursed King | 1 |
 | Final Fantasy X | 1 |
 | Grandia II | 1 |
-| Kingdom Hearts | 1 |
+| Jak and Daxter: The Precursor Legacy | 1 |
+| Jak II | 1 |
 | Kingdom Hearts II | 1 |
+| Kingdom Hearts | 1 |
+| Persona 3 FES | 2 |
+| Persona 3 | 2 |
+| Persona 4 | 1 |
+| Ratchet & Clank | 1 |
+| Ratchet & Clank: Going Commando | 1 |
+| Ratchet & Clank: Up Your Arsenal | 1 |
 | Shin Megami Tensei: Lucifer's Call | 1 |
 | SoulCalibur II | 4 |
 | The Bouncer | 1 |
 | TimeSplitters 2 | 1 |
 
+Jak and Ratchet & Clank cover Europe and USA. Persona 3 and Persona 3 FES cover Europe, USA, Japan, and Korea. Persona 4 covers USA.
+
+Persona 3, Persona 3 FES, and Persona 4 leave names, personas, skills, items, social links, and the date unchanged. Jak edits only the newer bank. Ratchet & Clank leaves unlock flags and gadgets unchanged.
+
 ### PlayStation
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Breath of Fire III | 30 | Yes |
+| Breath of Fire IV | 45 | Yes |
 | Castlevania: Symphony of the Night | 60 | No |
 | Chrono Cross | 30 | No |
+| Crash Bandicoot 2: Cortex Strikes Back | 45 | No |
 | Crash Bandicoot | 135 | No |
 | CTR: Crash Team Racing | 45 | No |
 | Final Fantasy IX | 105 | No |
@@ -497,17 +528,21 @@ An unselected container lists every catalog game that has a complete save in it.
 | Grandia | 75 | No |
 | Kagero: Deception II | 45 | No |
 | Rayman | 45 | No |
-| Resident Evil | 75 | No |
 | Resident Evil Director's Cut | 75 | No |
+| Resident Evil | 75 | No |
 | Silent Hill | 45 | No |
 | Tales of Phantasia | 15 | No |
-| Tekken | 45 | No |
 | Tekken 2 | 45 | Yes |
 | Tekken 3 | 45 | Yes |
+| Tekken | 45 | No |
 | Tomb Raider II Starring Lara Croft | 90 | No |
 | Tony Hawk's Pro Skater 2 | 30 | No |
 | Tony Hawk's Skateboarding | 45 | No |
 | Yu-Gi-Oh! Forbidden Memories | 105 | No |
+
+Breath of Fire III covers Europe and USA. Breath of Fire IV and Crash Bandicoot 2 cover Europe, USA, and Japan.
+
+Breath of Fire III and IV leave names, stats, skills, items, and masters unchanged. Crash Bandicoot 2 leaves gems, crystals, and options unchanged.
 
 ### PlayStation Portable
 
@@ -631,7 +666,7 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1894 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1872 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 2035 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 2013 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
 
@@ -647,9 +682,10 @@ The original game families retain automatic recognition. These additional famili
 - Sega 32X: Knuckles' Chaotix.
 - Sega Master System: Golden Axe Warrior.
 - Sega Saturn: Shining Force III and Shining the Holy Ark.
-- PlayStation: Tekken 2 and Tekken 3.
+- PlayStation: Breath of Fire III, Breath of Fire IV, Tekken 2, and Tekken 3.
+- Nintendo 3DS: Animal Crossing: New Leaf, Dragon Quest VII: Fragments of the Forgotten Past, Mario Kart 7, Pokémon Omega Ruby and Alpha Sapphire, Pokémon X and Y, and The Legend of Zelda: A Link Between Worlds.
 
-GameCube, PSP, and Dreamcast titles marked **Yes** in [Games by platform](#games-by-platform) are recognized unselected. So are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Theatrhythm Curtain Call and Rogue Legacy have no signature and need a game selection.
+GameCube, PSP, and Dreamcast titles marked **Yes** in [Games by platform](#games-by-platform) are recognized unselected. So are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Final Fantasy Explorers, Kid Icarus: Uprising, Kirby's Blowout Blast, Rhythm Heaven Megamix, Theatrhythm Curtain Call, and Rogue Legacy have no signature and need a game selection.
 
 A file can hold several slots of one game, such as two filled Shining the Holy Ark files, both Majora's Mask files, or two GameCube Ocarina of Time files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
