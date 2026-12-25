@@ -925,6 +925,14 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
             ZeekstdSeekTable::from_seekable(&mut table_reader)
                 .map_err(|error| self.map_zstd_error("extract seek table", error))?
         };
+        if header.uncompressed_size != seek_table.size_decomp() {
+            return Err(RomWeaverError::Validation(format!(
+                "source `{}` has an uncompressed size of {} bytes in its z3ds header but holds {} bytes",
+                request.source.display(),
+                header.uncompressed_size,
+                seek_table.size_decomp()
+            )));
+        }
         let tasks =
             self.build_extract_tasks(&seek_table, context.thread_budget().requested_threads())?;
 
