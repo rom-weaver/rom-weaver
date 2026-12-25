@@ -42,7 +42,10 @@ The [schema catalog](../../data/save-schemas/README.md) lists every field and om
 ## Edit the save
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the save file. Super Mario World, Super Mario 64 DS, and New Super Mario Bros. open without a game choice.
+2. Add the save file. These games open without a game choice:
+   - Super Mario World
+   - Super Mario 64 DS
+   - New Super Mario Bros.
 3. For the other games, select **Choose game profile**. Pick the game and file, such as **Super Mario 64 (EEPROM, Mario A)**, then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Change the fields, then select **Preview changes**.

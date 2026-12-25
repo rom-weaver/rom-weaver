@@ -314,7 +314,7 @@ fn byte_store(
     )
 }
 
-/// Refuses an edit that leaves `current` above `maximum`, but not a pair the save already held.
+/// Refuses an edit that leaves `current` above `maximum`, unless the save already held that pair.
 fn within_maximum(
     current: rules::Scalar,
     maximum: rules::Scalar,

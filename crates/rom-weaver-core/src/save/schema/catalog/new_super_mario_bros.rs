@@ -159,7 +159,7 @@ mod tests {
     use super::super::nds_mirrored_block::test_support::write_block;
     use super::*;
 
-    /// Files 1 and 3 are saved with 50 of 120 Star Coins spent; file 2 is unused.
+    /// Files 1 and 3 are saved with 50 of 120 Star Coins spent. File 2 is unused.
     fn save(edits: &[(usize, usize, u8)]) -> Vec<u8> {
         let mut bytes = vec![0; 0x2000];
         for (slot, start) in SLOT_STARTS.into_iter().enumerate() {

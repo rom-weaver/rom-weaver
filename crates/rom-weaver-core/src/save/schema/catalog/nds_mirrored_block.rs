@@ -1,7 +1,7 @@
 //! The save block of Nintendo's first-party DS games such as Super Mario 64 DS.
 //!
 //! A block is a 16-bit rolling checksum, an 8-byte magic, and the data. The game writes it twice,
-//! 0x1000 bytes apart, and reads the second copy only when the first is invalid.
+//! 0x1000 bytes apart. It reads the second copy only when the first is invalid.
 //!
 //! Facts only, from `SaveData2.cpp` in
 //! <https://github.com/tangosdev/sm64ds-decomp/tree/3d7a941a1a6ac1c88f5b706ec2a058fdc69b65f0>.
@@ -73,7 +73,7 @@ fn byte_sum(magic: &[u8]) -> u16 {
     magic.iter().map(|&byte| u16::from(byte)).sum()
 }
 
-/// A definition that edits `blocks`, each one slot, and needs one of them to be valid.
+/// A definition that edits `blocks`. Each block is one slot, and one of them MUST be valid.
 pub(super) fn game(id: &str, name: &str, blocks: Vec<Block>) -> GameDefinition {
     let groups = blocks
         .iter()

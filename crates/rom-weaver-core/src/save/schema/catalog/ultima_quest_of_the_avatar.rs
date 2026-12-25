@@ -1,8 +1,8 @@
 use super::super::rules::{Condition, ReadValue, Scalar, Store};
 use super::*;
 
-// Offsets, value names, limits, alphabet and the check bytes come from facts in hack4u
-// (GPL-2.0; its document is GFDL 1.2; no code or text copied):
+// Offsets, value names, limits, alphabet, and check bytes are facts from hack4u (GPL-2.0).
+// Its document is GFDL 1.2. No code or text is copied.
 // https://github.com/jdratlif/hack4u/blob/bdc243643d6568e456c27b5dbc822fe4b46d4cba/docs/sram-hacking.txt
 // The project's sample save confirms slot 1 only. It also shows max HP as level times 100.
 
@@ -560,7 +560,7 @@ mod tests {
         bytes[0x1906 + slot] = sum ^ 0x55;
     }
 
-    // Three slots with a hero "A" and level 1 characters at 100 HP with 50 maximum MP.
+    // Three slots with a hero "A" and level 1 characters. Each has 100 HP and 50 maximum MP.
     fn save() -> Vec<u8> {
         let mut bytes = vec![0; 8192];
         for slot in 0..3 {
@@ -572,7 +572,7 @@ mod tests {
                 bytes[start + 0x81 + index * 2] = 100;
                 bytes[start + 0x99 + index] = 50;
             }
-            // Unknown summed bytes must survive.
+            // Unknown summed bytes MUST survive.
             bytes[start + 0x1ff] = 0xa7;
             seal(&mut bytes, slot);
         }
@@ -648,7 +648,7 @@ mod tests {
         }
     }
 
-    // Both values write only the field, the bytes linked to it, and the slot's check bytes.
+    // Both values write only the field, its linked bytes, and the slot's check bytes.
     fn assert_field_writes(bytes: &[u8], slot: usize, (id, offset, width, low, high): Row) {
         let id = format!("slot_{}.{id}", slot + 1);
         let start = offset + slot * 0x200;
@@ -714,7 +714,7 @@ mod tests {
 
     #[test]
     fn writing_current_values_changes_no_bytes() {
-        // An avatarhood bit that disagrees with its virtue must stay.
+        // An avatarhood bit that disagrees with its virtue MUST stay.
         let bytes = save_with(0x1a14, 0x01);
         let fields = values(&bytes);
         let edits: Vec<_> = fields
@@ -790,7 +790,7 @@ mod tests {
 
     #[test]
     fn names_of_every_length_are_terminated() {
-        // The sixth byte of a six-letter name must not trail a new name.
+        // The sixth byte of a six-letter name MUST NOT trail a new name.
         let bytes = save_with(0x1a07, 0xd9);
         for length in 1..=5 {
             let name = &"BBBBB"[..length];

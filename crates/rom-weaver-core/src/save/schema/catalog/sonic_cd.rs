@@ -1,7 +1,7 @@
 //! Sonic the Hedgehog CD (Sega CD backup RAM).
 //!
-//! Backup RAM holds files from many games. A directory at the end of the volume names each file and
-//! its first 64-byte block. Sonic CD's file is 11 plain blocks with no checksum.
+//! Backup RAM holds files from many games. A directory at the volume's end names each file and its
+//! first 64-byte block. Sonic CD's file is 11 plain blocks with no checksum.
 //!
 //! Field layout, facts only:
 //! <https://github.com/jcfieldsdev/sonic-cd-save-editor/blob/e43b4ac93d0b3975acf645f259424314e002c067/CD%20save%20format.md>.
@@ -88,7 +88,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 }
 
 fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -> GameDefinition {
-    // The file has no checksum: the directory entry's CRC locates it.
+    // The file has no checksum. The cyclic redundancy check (CRC) of its directory entry locates it.
     let check = rules::Check::new(
         "sonic_cd_empty",
         "the backup RAM has no used Sonic CD save",
@@ -124,7 +124,7 @@ fn file_offset(volume: &[u8]) -> Option<usize> {
         let entry = read_entry(volume, footer - number * ENCODED_ENTRY_SIZE)?;
         entry.starts_with(FILE_NAME).then_some(entry)
     })?;
-    // Byte 11 marks an encoded file; bytes 12 to 16 are the start block and block count.
+    // Byte 11 marks an encoded file. Bytes 12 to 15 hold the start block and the block count.
     let word = |offset: usize| usize::from(u16::from_be_bytes([entry[offset], entry[offset + 1]]));
     let start = word(12) * BLOCK_SIZE;
     let is_plain = entry[11] == 0 && word(14) * BLOCK_SIZE == FILE_SIZE;
@@ -133,7 +133,7 @@ fn file_offset(volume: &[u8]) -> Option<usize> {
 }
 
 /// Decodes the entry at `offset`. An encoded block keeps 36 bytes in the top six bits of its first
-/// 48: a CRC, two entries, and the inverted CRC.
+/// 48. They hold a CRC, two entries, and the inverted CRC.
 fn read_entry(volume: &[u8], offset: usize) -> Option<[u8; ENTRY_SIZE]> {
     let block = offset - offset % BLOCK_SIZE;
     let mut decoded = [0; 36];
@@ -273,7 +273,7 @@ fn initials_field(id: &str, label: &str, offset: usize) -> FieldDefinition {
 mod tests {
     use super::*;
 
-    // One directory block: the CRC, two entries, and the inverted CRC in the top six bits.
+    // One directory block: CRC, two entries, and inverted CRC in the top six bits.
     fn directory_block(entries: [(&[u8; 11], u8, u16, u16); 2]) -> [u8; 64] {
         let mut data = Vec::new();
         for (name, encoded, start, blocks) in entries {

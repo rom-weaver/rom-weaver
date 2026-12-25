@@ -3,8 +3,8 @@
 //! Each of the three files is one block of `nds_mirrored_block`. The minigame block, shared by
 //! the files, stays unchanged.
 //!
-//! Layout and rules, facts only, from `SaveBlock.h`, `SaveData.cpp`, `SublevelToLevel.cpp`,
-//! and `d_a_coin.cpp` (the 100-coin star is star 0) in
+//! Facts only, from `SaveBlock.h`, `SaveData.cpp`, `SublevelToLevel.cpp`, and `d_a_coin.cpp`.
+//! The last file shows that the 100-coin star is star 0.
 //! <https://github.com/tangosdev/sm64ds-decomp/tree/3d7a941a1a6ac1c88f5b706ec2a058fdc69b65f0>.
 
 use super::nds_mirrored_block::{Block, game};

@@ -531,7 +531,7 @@ fn has_requests(bytes: &[u8], slot: Slot) -> bool {
     bytes[flags..flags + ITEMS.len()].contains(&1)
 }
 
-/// The original caravan after the requested counts apply. Extra copies leave from the end and new
+/// The original caravan after the requested counts apply. Extra copies leave from the end. New
 /// copies join the end, as the game adds them.
 fn planned_caravan(original: &[u8], bytes: &[u8], slot: Slot) -> Result<Vec<u8>> {
     let mut caravan = slot.caravan(original).to_vec();
@@ -564,7 +564,7 @@ fn planned_caravan(original: &[u8], bytes: &[u8], slot: Slot) -> Result<Vec<u8>>
 // Writes the planned caravan and its count, then zeroes the requests.
 fn caravan_stores(slot: Slot) -> impl Iterator<Item = rules::Store> {
     let items = slot.base + CARAVAN_ITEMS;
-    // The count is a big-endian word of at most 64, so only its low byte changes.
+    // The count is a big-endian word up to 64, so only its low byte changes.
     let count = slot.base + CARAVAN_COUNT + 1;
     let entries = (0..CARAVAN_CAPACITY).map(move |entry| {
         byte_store_from_original(items + entry, None, move |original, bytes| {
@@ -721,7 +721,7 @@ mod tests {
         ),
     ];
 
-    /// Checks that an edit stores `value` and changes only the field, its equipped copy, and the checksum.
+    /// Checks that an edit stores `value`. Only the field, its equipped copy, and the checksum change.
     fn check_number(bytes: &[u8], id: &str, bytes_of_field: std::ops::Range<usize>, value: u32) {
         let stride = bytes.len() / 0x2000;
         let output = run(bytes, &[(id, number(value))]).unwrap();

@@ -20,8 +20,8 @@ pub struct FieldBehavior {
     pub unknown_choice: Option<UnknownChoice>,
 }
 
-/// A field's behavior as the catalog keeps it. The catalog holds hundreds of thousands of fields,
-/// so the settings that few of them use share one optional allocation.
+/// A field's behavior as the catalog keeps it. The catalog holds hundreds of thousands of fields.
+/// Settings that few of them use share one optional allocation.
 #[derive(Clone, Debug)]
 pub struct StoredBehavior {
     pub group: Option<String>,

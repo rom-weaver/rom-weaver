@@ -58,7 +58,7 @@ fn slot_group(slot: usize, lane: Lane) -> layout::Group {
     }
 }
 
-// A block with no valid copy holds unrelated file bytes, so it must keep them.
+// A block with no valid copy holds unrelated file bytes, so it MUST keep them.
 fn checksum_store(slot: usize) -> Store {
     let base = slot * BLOCK_SIZE;
     let stored = scalar(base + CHECKSUM, Storage::U16Be);

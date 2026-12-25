@@ -1,8 +1,8 @@
 use super::super::rules::Condition;
 use super::*;
 
-// Save layout, copies, markers, name keyboard and limits come from the game's code in
-// z2disassembly (CC0), src/prg5.asm (load, save, name entry), prg0.asm and prg7.asm (item use):
+// Layout, copies, markers, name keyboard, and limits come from z2disassembly (CC0).
+// src/prg5.asm loads, saves, and enters names. prg0.asm and prg7.asm use items.
 // https://github.com/FiendsOfTheElements/z2disassembly/tree/c4c3a4c7d4156b41f54f726dc40644d45812ad29
 // z2se (GPL-2.0-or-later, facts only) agrees on the slot offsets:
 // https://github.com/jdratlif/z2se/tree/0c070aacf521ff674934a0448e093f63ad186664/source/model
@@ -75,8 +75,8 @@ impl Slot {
         SECOND_COPY + self.0 * SLOT_LENGTH
     }
 
-    // A blank name marks an empty slot. A slot whose second copy is about to replace a different
-    // loaded copy is hidden until the game has settled it.
+    // A blank name marks an empty slot. A slot is hidden while its second copy would replace a
+    // different loaded copy. Loading the save in the game settles it.
     fn is_used(self, bytes: &[u8]) -> bool {
         let loaded = &bytes[self.loaded()..self.loaded() + SLOT_LENGTH];
         let settled = bytes[MARKERS[self.0]] != RESTORE_SECOND_COPY
@@ -208,7 +208,7 @@ fn update_second_copy(slot: Slot) -> impl Iterator<Item = rules::Store> {
 
 fn definition() -> GameDefinition {
     let slots = (0..SLOT_COUNT).map(Slot);
-    // A file of one repeated marker value passes the markers, so one slot needs real levels too.
+    // A file of one repeated marker value passes the markers. One slot MUST also hold real levels.
     let signature = rules::Check::new(
         "zelda_ii_save",
         "this file is not a save of Zelda II: its save slot markers or levels are missing",
@@ -384,7 +384,7 @@ mod tests {
     #[test]
     fn every_field_writes_both_copies_and_nothing_else_in_every_slot() {
         let mut bytes = save();
-        // Unknown bytes around the slots must survive.
+        // Unknown bytes around the slots MUST survive.
         bytes[0x0098..0x1400].fill(0xa7);
         bytes[0x173b..].fill(0x7a);
         assert_eq!(values(&bytes).len(), table().len() * 3);

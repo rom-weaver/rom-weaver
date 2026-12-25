@@ -90,7 +90,7 @@ The Dragon Warrior and The Legend of Zelda profiles cover the USA cartridges. Ne
 
 Dragon Warrior does not store the level or the base stats. The game computes the level from the experience, and the stats from the level and the name, so a new name can change the stats.
 
-The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk System version of Zelda II is not supported. Zelda II stores no checksum. After the game is finished, its containers, items, and keys are read-only, because the game resets them when it loads the file.
+The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk System version of Zelda II is not supported. Zelda II stores no checksum. After the game is finished, its containers, items, and keys are read-only. The game resets them when it loads the file.
 
 ### Super Nintendo
 
@@ -312,7 +312,7 @@ A Phantasy Star save does not record its region. With the other region's profile
 | Soleil | 5 | No |
 | Sonic 3 | 3 | No |
 
-Each Phantasy Star II, Phantasy Star IV, and Shining Force II profile covers one save file layout. The editor selects it automatically.
+Each Phantasy Star II, Phantasy Star IV, and Shining Force II profile covers one save layout. The editor selects it automatically.
 
 ### Sega CD
 
