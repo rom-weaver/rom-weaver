@@ -10,6 +10,7 @@ use crate::{Result, RomWeaverError, ValidationCodeError};
 
 mod dreamcast;
 use dreamcast::DreamcastFile;
+pub(super) use dreamcast::{VMS_CRC_OFFSET, vms_crc};
 
 // SharkPortSave (.sps) and GameShark SP snapshot (.gsv) layouts follow VBA-M's
 // CPUReadGSASnapshot / CPUWriteGSASnapshot / CPUReadGSASPSnapshot:
@@ -77,7 +78,7 @@ const HMAC_SHA1_BLOCK_SIZE: usize = 64;
 /// Wrapper extensions come from [`SaveContainerKind::file_extensions`].
 pub const RAW_SAVE_FILE_EXTENSIONS: &[&str] = &[
     "sav", "srm", "sra", "eep", "fla", "mpk", "mcr", "mcd", "bkr", "gci", "dat", "bk", "rcdat",
-    "ssm",
+    "ssm", "brm",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

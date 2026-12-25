@@ -1,4 +1,6 @@
 use std::collections::HashSet;
+use std::fmt;
+use std::sync::Arc;
 
 use super::super::SaveSection;
 #[cfg(test)]
@@ -49,6 +51,47 @@ pub enum Copies {
         signature: u32,
     },
     Linked(LinkedSectors),
+    /// One copy at an offset that the save names, such as in a directory.
+    Located(Locator),
+}
+
+type LocatorCallback = dyn Fn(&[u8]) -> Option<usize> + Send + Sync;
+
+/// Finds the physical offset of a group's only copy.
+#[derive(Clone)]
+pub struct Locator(Arc<LocatorCallback>);
+
+impl Locator {
+    pub fn new(find: impl Fn(&[u8]) -> Option<usize> + Send + Sync + 'static) -> Self {
+        Self(Arc::new(find))
+    }
+
+    fn resolve(&self, save: &[u8], group: &Group) -> ResolvedCopy {
+        let span = (self.0)(save)
+            .filter(|offset| {
+                offset
+                    .checked_add(group.logical_length)
+                    .is_some_and(|end| end <= save.len())
+            })
+            .map(|physical_offset| Span {
+                logical_offset: group.logical_offset,
+                physical_offset,
+                length: group.logical_length,
+            });
+        ResolvedCopy {
+            valid: span.is_some(),
+            empty: false,
+            counter: None,
+            sections: Vec::new(),
+            spans: span.into_iter().collect(),
+        }
+    }
+}
+
+impl fmt::Debug for Locator {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Locator(..)")
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -465,6 +508,7 @@ impl Group {
                     .ok_or_else(|| invalid("layout integrity work overflows"))
             }
             Copies::Linked(sectors) => sectors.integrity_bytes(self.logical_length, save_size),
+            Copies::Located(_) => Ok(self.logical_length),
         }
     }
 
@@ -608,6 +652,7 @@ impl Group {
                 }
             }
             Copies::Linked(sectors) => sectors.validate(self.logical_length, save_size)?,
+            Copies::Located(_) => check_span(0, self.logical_length, save_size, "located copy")?,
         }
         Ok(())
     }
@@ -741,6 +786,7 @@ impl Group {
                 })
                 .collect(),
             Copies::Linked(sectors) => Ok(sectors.resolve(save, self)),
+            Copies::Located(locator) => Ok(vec![locator.resolve(save, self)]),
         }
     }
 }

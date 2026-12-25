@@ -1205,7 +1205,7 @@ msgstr "Inicia"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.hint"
-msgstr "Inicia o resultado em um emulador oculto depois de aplicar. Só são verificados os sistemas que a aba Testar consegue executar."
+msgstr "Inicia o resultado em um emulador oculto depois de aplicar. Só são verificados os sistemas que o emulador integrado consegue executar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1875,6 +1875,11 @@ msgstr "Limpar seleção"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.workflow.startOver"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.resetTitle"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -2554,6 +2559,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardConfirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.discs"
 msgstr ""
 
@@ -2925,6 +2940,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.testDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.related.testTool"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -3774,6 +3794,11 @@ msgstr "manter a atual ({order})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardCancel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.header.keepInfo"
 msgstr "Manter cabeçalho: a saída modificada leva o cabeçalho da ROM."
 
@@ -3859,6 +3884,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.exit"
 msgstr "Sair do guia"
 
@@ -3871,6 +3901,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionUnchanged"
 msgstr "Não alterar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadPlaylist"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveBody"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4379,17 +4419,17 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.empty"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.select.noSelectableFiles"
 msgstr "Nenhum arquivo selecionável nesta origem"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noProfiles"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.empty"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4679,13 +4719,13 @@ msgstr "Abra-o no Extrair para descompactá-lo em arquivos de disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.compressBody3"
+msgid "ui.confirm.leaveConfirm"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.postTest"
-msgstr "Abrir o Jogar depois de aplicar"
+msgid "ui.about.compressBody3"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4701,6 +4741,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSource"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.postTest"
+msgstr "Abrir o emulador depois de aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4990,7 +5035,7 @@ msgstr "Nome do arquivo de patch"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteApplyFirst"
-msgstr "Aplique o patch primeiro e depois pressione Testar no resultado."
+msgstr "Aplique o patch primeiro e depois jogue o resultado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5226,11 +5271,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestUnpatched"
 msgstr "Jogue a ROM sem modificações. Os patches ficam de fora."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.related.testTool"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5625,6 +5665,16 @@ msgstr "Solte para adicionar os arquivos"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.update.reload"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadConfirm"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6464,6 +6514,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.stay"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.replaceNote"
 msgstr "Continue em Patches e trapaças com esta ROM como original."
 
@@ -6664,11 +6719,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.applyBeforeTestBody"
-msgstr "O Testar executa a ROM como ela está. Aplique os patches primeiro e depois pressione Testar no resultado."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.file.test"
 msgstr "Testar ROM"
 
@@ -6745,7 +6795,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.timeout"
-msgstr "A verificação parou após {seconds} s sem resultado. Abra na aba Testar para conferir."
+msgstr "A verificação parou após {seconds} s sem resultado. Abra no emulador para conferir."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6806,6 +6856,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.failedToStart"
 msgstr "O emulador não conseguiu iniciar esta ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.applyBeforeTestBody"
+msgstr "O emulador executa a ROM como ela está. Aplique os patches primeiro e depois jogue o resultado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7174,7 +7229,17 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.resetBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.workflow.startOverBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadWork"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7871,6 +7936,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.anywayOn"
 msgstr "Você escolheu aplicar o patch mesmo assim. O jogo pode não iniciar ou falhar mais adiante."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadSettings"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

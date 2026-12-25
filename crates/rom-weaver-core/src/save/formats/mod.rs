@@ -23,6 +23,7 @@ pub use playstation2::{
     MEMORY_CARD_ECC_SIZE, MEMORY_CARD_MAGIC, MEMORY_CARD_RAW_SIZE, Ps2FileName, Ps2SaveFile,
     SAVE_FILES,
 };
+pub(crate) use sega::{SEGA_CD_JOINED_SIZE, is_sega_cd_backup_ram};
 pub use snes::SNES_SRAM_8K;
 
 /// One physical save layout an emulator or dumper writes to disk. `signature`
@@ -162,6 +163,25 @@ mod tests {
                 .iter()
                 .all(|candidate| candidate.id != "psx_memory_card_128k")
         );
+    }
+
+    #[test]
+    fn sega_cd_backup_ram_needs_its_footer() {
+        for (size, volume, id) in [
+            (0x2000, 0x2000, "sega_cd_backup_ram_8k"),
+            (0x12000, 0x2000, "sega_cd_backup_ram_72k"),
+            (0x80000, 0x80000, "sega_cd_ram_cartridge_512k"),
+        ] {
+            let is_listed = |bytes: &[u8]| {
+                candidate_save_formats(bytes)
+                    .iter()
+                    .any(|candidate| candidate.id == id)
+            };
+            let mut save = vec![0u8; size];
+            assert!(!is_listed(&save), "{id}");
+            save[volume - 32..][..11].copy_from_slice(b"SEGA_CD_ROM");
+            assert!(is_listed(&save), "{id}");
+        }
     }
 
     #[test]
