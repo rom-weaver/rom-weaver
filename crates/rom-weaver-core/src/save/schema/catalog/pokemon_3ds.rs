@@ -1,9 +1,8 @@
 //! Pokémon X/Y and Omega Ruby/Alpha Sapphire trainer values.
 //!
-//! The decrypted `main` file holds blocks at 0x200 boundaries and a table in its last 0x200 bytes.
+//! The decrypted `main` file holds blocks at 0x200 boundaries. Its last 0x200 bytes hold a table.
 //! The table has one length, ID, and CRC-16 per block.
-//! Block lengths, offsets, and limits are facts from PKHeX (GPL-3.0) at revision 3937423; no code
-//! is copied: https://github.com/kwsch/PKHeX/tree/3937423/PKHeX.Core/Saves
+//! Block lengths, offsets, and limits come from PKHeX (GPL-3.0) at 3937423; no code is copied: https://github.com/kwsch/PKHeX/tree/3937423/PKHeX.Core/Saves
 
 use super::*;
 use crate::save::schema::crc16_ccitt;

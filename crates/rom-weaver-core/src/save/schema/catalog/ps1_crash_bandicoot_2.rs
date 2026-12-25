@@ -5,7 +5,7 @@ use rules::Condition;
 // Slot fields follow PSDX (Unlicense). tonyhax (WTFPL) gives the checksum and the USA data offset.
 // https://github.com/giuse94/PSDX/blob/bc99b5ba6921d5ee466fff0291519e2b6f8b4a31/PSDX/PsxSaveData.cs
 // https://github.com/socram8888/tonyhax/blob/6c9d18ccbdfd3ffc3dc5f0eb373a50600199e208/entrypoints/fix-crash-checksum.sh
-// The four slots follow the block's title and icon frames, so more icon frames move them.
+// The four slots follow the block's title and icon frames. More icon frames shift them.
 // One word-sum checksum, stored in the first slot, covers all of them.
 const TITLE: &str = "Crash Bandicoot 2: Cortex Strikes Back";
 const SLOTS: usize = 4;

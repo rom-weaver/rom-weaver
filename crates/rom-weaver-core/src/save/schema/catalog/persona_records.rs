@@ -4,8 +4,8 @@ use tracing::trace;
 
 // Persona 3 and Persona 4 save files hold a summary and then a stream of records.
 // Each record is a u32 tag, a u32 length, and the data. The last record has tag 0x2000.
-// Its single byte is the byte sum of all earlier records, and four 0xFF bytes follow it.
-// The summary ends with the byte sum of bytes 4 up to that checksum, then one zero byte.
+// Its single byte is the byte sum of all earlier records. Four 0xFF bytes follow it.
+// The summary ends with the byte sum from byte 4 to that checksum. One zero byte follows.
 // https://github.com/Raikaru/Izanagi/blob/049379852c3a907620a32a30885af4ca30ef40dc/src/platform/memcard/save_image.c
 const SUMMARY_START: usize = 4;
 const END_TAG: u32 = 0x2000;

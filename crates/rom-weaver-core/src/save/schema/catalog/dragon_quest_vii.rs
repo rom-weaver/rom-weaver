@@ -1,7 +1,7 @@
 use super::checked_file::{Sum, runtime};
 use super::*;
 
-// Offsets and the checksum are facts from the GPL-3.0 editor at revision f42b058; no code is copied.
+// Offsets and checksum come from the GPL-3.0 editor at f42b058; no code is copied.
 // https://github.com/turtle-insect/DQ7/blob/f42b058/DQ7/SaveData.cs
 // https://github.com/turtle-insect/DQ7/blob/f42b058/DQ7/DataContext.cs
 // https://github.com/turtle-insect/DQ7/blob/f42b058/DQ7/Charactor.cs
@@ -101,7 +101,10 @@ fn game() -> GameDefinition {
     runtime.after_edit.splice(0..0, limits);
     GameDefinition {
         fields: fields(),
-        description: "Edits the gold, coins, mini medals, and each character's level, experience, HP, and MP in a decrypted 3DS Dragon Quest VII save.".into(),
+        description:
+            "Edits gold, coins, and mini medals in a decrypted 3DS Dragon Quest VII save. \
+            Also edits each character's level, experience, HP, and MP."
+                .into(),
         runtime,
         ..GameDefinition::new(
             "dragon-quest-vii-3ds".into(),

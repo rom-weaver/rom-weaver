@@ -4,8 +4,9 @@ use super::*;
 // Section checksums and the value offsets follow Slim's Editor (GPL-3.0, facts only).
 // https://github.com/RatchetModding/slimseditor/blob/e4cd47d2bb65566dca66799669f2672fd7a5f395/slimscbindings.c
 // https://github.com/RatchetModding/slimseditor/tree/e4cd47d2bb65566dca66799669f2672fd7a5f395/slimseditor/game
-// A slot file starts with the size of its global section and of one level section, headers included.
-// Sections follow, each a u32 length, a u32 checksum, and tagged blocks of u32 type and length.
+// A slot file starts with its global and level section sizes, headers included.
+// Each section has a u32 length, a u32 checksum, and tagged blocks. Each block has a u32 type and
+// length.
 // Ammunition and experience are arrays indexed by the item's number.
 const FIRST_SECTION: usize = 8;
 const SECTION_HEADER: usize = 8;

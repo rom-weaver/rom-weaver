@@ -149,7 +149,7 @@ fn tag_header(data: &[u8], tag: usize) -> (u16, u32, u16) {
     (half(tag + 14), u32_at(data, tag + 8), half(tag + 12))
 }
 
-/// Rows of the continue point name beyond its first, when the tags up to it are in place.
+/// Rows of the continue point name beyond its first. The tags up to it MUST be in place.
 fn extra_rows(data: &[u8], game: &Game) -> Option<usize> {
     let (name_type, name_length, _) = tag_header(data, NAME_TAG);
     let (kind, length, size) = tag_header(data, game.continue_tag);
@@ -162,7 +162,7 @@ fn extra_rows(data: &[u8], game: &Game) -> Option<usize> {
     fits.then(|| rows - 1)
 }
 
-/// Whether `bank` passes the game's load tests and has its tags where `extra` rows put them.
+/// Whether `bank` passes the game's load tests and places tags where `extra` rows expect.
 fn bank_valid(bank: &[u8], game: &Game, extra: usize) -> bool {
     let footer = HEADER + game.data_size;
     let data = &bank[HEADER..footer];
@@ -213,7 +213,7 @@ fn candidate(game: &'static Game, slot: usize, side: usize, extra: usize) -> lay
     }
 }
 
-/// Stores the checksum of a slot's edited data, summed in file order, in its header and footer.
+/// Stores a slot's checksum in its header and footer. The edited data is summed in file order.
 fn checksum_stores(game: &'static Game, slot: usize) -> [Store; 2] {
     let start = slot * game.file_size();
     let data = start + HEADER..start + HEADER + game.data_size;
@@ -356,7 +356,7 @@ mod tests {
         let mut sum = 0u32;
         for word in bank[0x400..FOOTER].chunks_exact(4) {
             let rotated = sum.rotate_left(1);
-            // A rotate keeps the top bit, which the game's shift and sign fill flip into all bits.
+            // A rotate keeps the top bit. The game's shift and sign fill flip it into all bits.
             let carry = if sum >> 31 == 1 { 0xffff_fffe } else { 0 };
             sum = rotated ^ carry ^ u32::from_le_bytes(word.try_into().unwrap()) ^ 0x1234_5678;
         }

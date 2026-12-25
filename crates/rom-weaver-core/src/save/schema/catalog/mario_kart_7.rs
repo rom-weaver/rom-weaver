@@ -32,7 +32,9 @@ fn fields() -> Vec<FieldDefinition> {
 fn game() -> GameDefinition {
     GameDefinition {
         fields: fields(),
-        description: "Edits the coins, StreetPass tags, online record, and VR points of a decrypted Mario Kart 7 system file.".into(),
+        description: "Edits coins, StreetPass tags, online record, and VR points in a decrypted \
+            Mario Kart 7 system file."
+            .into(),
         runtime: runtime(
             "mario_kart_7",
             "Mario Kart 7",

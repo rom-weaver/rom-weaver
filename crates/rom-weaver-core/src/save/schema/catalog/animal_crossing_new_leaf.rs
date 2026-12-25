@@ -91,7 +91,7 @@ fn crc32c(bytes: &[u8]) -> u32 {
     })
 }
 
-// An encrypted integer is a scrambled word, a `u16` salt, a rotation byte, and a check byte.
+// An encrypted integer holds a scrambled word, `u16` salt, rotation byte, and check byte.
 fn word(bytes: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes([
         bytes[offset],
