@@ -3,7 +3,11 @@ import { act, fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
-import { getDefaultSettings, getSettingsUiState } from "../../src/webapp/settings/settings-state.ts";
+import {
+  getDefaultSettings,
+  getSettingsUiState,
+  SETTINGS_FIELD_METADATA,
+} from "../../src/webapp/settings/settings-state.ts";
 import { setAdvancedSettings } from "../../src/webapp/advanced-settings.ts";
 import { SettingsPanel } from "../../src/webapp/webapp-settings.tsx";
 import { createEmptyValidationState } from "../../src/webapp/webapp-state-types.ts";
@@ -51,6 +55,25 @@ describe("SettingsPanel sections", () => {
     expect(checkbox.checked).toBe(true);
     fireEvent.click(checkbox);
     expect(onDraftChange).toHaveBeenCalledWith("offlineCopyEnabled", false);
+  });
+
+  it("explains every setting that turns something on or off", () => {
+    const draftSettings = getDefaultSettings();
+    const { container, getByRole } = render(
+      <RomWeaverSettingsProvider settings={draftSettings}>
+        <SettingsPanel
+          draftSettings={draftSettings}
+          onDraftChange={() => undefined}
+          uiState={getSettingsUiState(draftSettings)}
+          validation={createEmptyValidationState()}
+        />
+      </RomWeaverSettingsProvider>,
+    );
+    const names = Object.values(SETTINGS_FIELD_METADATA)
+      .filter((field) => field.kind === "checkbox" && container.querySelector(`#${field.id}`))
+      .map((field) => field.label);
+    expect(names).toContain("Enable alpha tools");
+    for (const name of names) expect(getByRole("button", { name: `About ${name}` })).toBeTruthy();
   });
 
   it("separates Webapp presentation and Behavior workflow settings", () => {

@@ -241,7 +241,7 @@ msgstr "{count, plural, one {# off} other {# off}}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.offCount"
-msgstr "{count, plural, one {# patch is off - tick it to include it} other {# patches are off - tick them to include them}}"
+msgstr "{count, plural, one {# patch is off - turn it on to include it} other {# patches are off - turn them on to include them}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -360,18 +360,13 @@ msgstr "{name} and its parts are longer than its WBFS header says. Remove any .w
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.ciaUnsupportedTitle"
-msgstr "{name} is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.openInConvert"
-msgstr "Open in Convert"
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -880,6 +875,11 @@ msgstr "Add your patch files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.onboardingHelp"
+msgstr "Adds a link such as “Patch a practice ROM” below empty drop zones. It starts a guided run with files that rom-weaver supplies."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedSummary"
 msgstr "Adds Files, Identify and disc-sheet drawers, plus timings."
 
@@ -890,8 +890,18 @@ msgstr "Adds Files, Identify, and disc-sheet drawers to every file card, plus ti
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsHelp"
+msgstr "Adds unfinished systems to the Emulator: PlayStation 2 and Nintendo 3DS. Some games may not run."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.console.advanced"
 msgstr "Advanced"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.fixChecksumHelp"
+msgstr "After patching, corrects the checksum stored inside the game file, for systems that have one. Some consoles and emulators reject a ROM when it is wrong."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1041,12 +1051,12 @@ msgstr "Apply cheat codes to ROMs"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlockedDamagedPatch"
-msgstr "Apply is blocked because the patch file is damaged. Replace the patch, or tick “Apply anyway” to use it as is."
+msgstr "Apply is blocked because the patch file is damaged. Replace the patch, or turn on “Apply anyway” to use it as is."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlocked"
-msgstr "Apply is blocked by a failed patch check. Fix the patch or ROM, or tick “Apply anyway” where it is offered."
+msgstr "Apply is blocked by a failed patch check. Fix the patch or ROM, or turn on “Apply anyway” where it is offered."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3876,12 +3886,17 @@ msgstr "Keep the ROMs here. The patches are ignored."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
-msgstr "Keep these offline. Unticked databases are still downloaded on demand when a ROM needs them; unticking one removes its cached copy."
+msgstr "Keep these offline. Databases that are off still download when a ROM needs them. Turning one off removes its cached copy."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.titleEmphasis"
 msgstr "Keep your files on your device."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.keepTestedRomsHelp"
+msgstr "Keeps a copy of each ROM you play in the Emulator, so you can open it again without adding the file. Turning this off keeps the copies you already have."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4665,11 +4680,6 @@ msgstr "Only patch ROMs whose checksum matches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.description"
-msgstr "Only tested ROMs are kept when the setting is on. Turning it off keeps existing files."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.open"
 msgstr "Open"
 
@@ -4717,6 +4727,11 @@ msgstr "Open Compress, add the ISO, BIN/CUE, or GDI image, and choose CHD. GameC
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.openFolder"
 msgstr "Open game folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.openInConvert"
+msgstr "Open in Convert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6095,6 +6110,11 @@ msgstr "ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.description"
+msgstr "ROMs you play are kept only while “Keep tested ROMs on this device” is on. Turning it off keeps existing files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.rvzCodec"
 msgstr "RVZ"
 
@@ -6425,6 +6445,11 @@ msgstr "Show practice-run links"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.supportPromptHelp"
+msgstr "Shows a small card under the download, with links to buy a coffee or star the project."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simple"
 msgstr "Simple"
 
@@ -6542,6 +6567,11 @@ msgstr "Steps to fix this (opens in a new tab)"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.unload"
 msgstr "Stop and unload"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.requireInputChecksumMatchHelp"
+msgstr "Stops Apply when a patch was made for a different ROM. You can still choose to patch it anyway."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

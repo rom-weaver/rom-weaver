@@ -145,7 +145,7 @@ msgstr "{count, plural, one {# desativado} other {# desativados}}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.offCount"
-msgstr "{count, plural, one {# patch está desativado - marque-o para incluí-lo} other {# patches estão desativados - marque-os para incluí-los}}"
+msgstr "{count, plural, one {# patch está desativado - ative-o para incluí-lo} other {# patches estão desativados - ative-os para incluí-los}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -264,18 +264,13 @@ msgstr "{name} e suas partes são maiores do que o cabeçalho WBFS indica. Remov
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.ciaUnsupportedTitle"
-msgstr "{name} é uma atualização, conteúdo para download ou um título do sistema. Só jogos, demos e homebrew podem ser convertidos para CCI."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} é um pacote de Nintendo 3DS, não um arquivo compactado. O Converter transforma o pacote em uma imagem de cartucho CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.openInConvert"
-msgstr "Abrir no Converter"
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} é uma atualização, conteúdo para download ou um título do sistema. Só jogos, demos e homebrew podem ser convertidos para CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -784,6 +779,11 @@ msgstr "Adicione os arquivos de patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.onboardingHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedSummary"
 msgstr "Adiciona os painéis Arquivos, Identificar e folha do disco, além dos tempos."
 
@@ -794,7 +794,17 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.console.advanced"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.fixChecksumHelp"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -945,12 +955,12 @@ msgstr "Aplique códigos de trapaça em ROMs"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlockedDamagedPatch"
-msgstr "A aplicação está bloqueada porque o arquivo de patch está danificado. Substitua o patch ou marque “Aplicar mesmo assim” para usá-lo como está."
+msgstr "A aplicação está bloqueada porque o arquivo de patch está danificado. Substitua o patch ou ative “Aplicar mesmo assim” para usá-lo como está."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlocked"
-msgstr "A aplicação está bloqueada por uma verificação de patch que falhou. Corrija o patch ou a ROM, ou marque “Aplicar mesmo assim” onde a opção aparecer."
+msgstr "A aplicação está bloqueada por uma verificação de patch que falhou. Corrija o patch ou a ROM, ou ative “Aplicar mesmo assim” onde a opção aparecer."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3789,6 +3799,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.keepTestedRomsHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.related.hintCarriesSelection"
 msgstr ""
 
@@ -4569,11 +4584,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.description"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.open"
 msgstr ""
 
@@ -4621,6 +4631,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.openFolder"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.openInConvert"
+msgstr "Abrir no Converter"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5999,6 +6014,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.rvzCodec"
 msgstr ""
 
@@ -6329,6 +6349,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.supportPromptHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simple"
 msgstr "Simples"
 
@@ -6445,6 +6470,11 @@ msgstr "Passos para corrigir isso (abre em uma nova aba)"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.unload"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.requireInputChecksumMatchHelp"
 msgstr ""
 
 #. js-lingui-explicit-id

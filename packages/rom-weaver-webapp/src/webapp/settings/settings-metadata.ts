@@ -324,6 +324,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("alphaToolsEnabled"),
     labelId: "settings.alphaToolsEnabled",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.alphaToolsHelp"),
   },
   byteUnits: {
     defaultValue: "decimal",
@@ -373,6 +374,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("keepTestedRomsEnabled"),
     labelId: "settings.keepTestedRomsEnabled",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.keepTestedRomsHelp"),
   },
   postApplyDownloadBehavior: {
     defaultValue: "auto-show",
@@ -512,6 +514,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("fixChecksum"),
     labelId: "settings.fixChecksum",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.fixChecksumHelp"),
   },
   identifiedOutputName: {
     defaultValue: true,
@@ -571,6 +574,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("onboardingEnabled"),
     labelId: "settings.onboardingEnabled",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.onboardingHelp"),
   },
   offlineCopyEnabled: {
     defaultValue: true,
@@ -590,6 +594,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("supportPromptEnabled"),
     labelId: "settings.supportPromptEnabled",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.supportPromptHelp"),
   },
   requireInputChecksumMatch: {
     defaultValue: true,
@@ -599,6 +604,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("requireInputChecksumMatch"),
     labelId: "settings.requireInputChecksumMatch",
     layout: "large",
+    suggestion: (_context, localizer) => localizer.message("settings.requireInputChecksumMatchHelp"),
   },
   rvzBlockSize: {
     defaultValue: COMPRESSION_DEFAULTS.rvzBlockSize,
