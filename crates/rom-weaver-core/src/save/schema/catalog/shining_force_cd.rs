@@ -527,14 +527,14 @@ mod tests {
     fn shows_no_slot_for_a_missing_file_inside_another_file() {
         let mut file = volume(8192, &[]);
         file.extend(volume(65536, &[(b"SFCD_DAT_01", 100)]));
-        // Slot 3's book would be at byte 0x449 of this file in the raw save.
+        // The internal save's book would be at byte 0x449 of this file in the raw save.
         let mut inside = data();
         inside[0x449] = 1;
         put(&mut file, 8192, 100, &inside);
         let values = test_values(schemas, JOINED, &file);
         assert!(values.contains_key("slot_1.party.gold"));
         assert!(values.keys().all(|id| id.starts_with("slot_1.")));
-        let missing = run(JOINED, &file, &[("slot_3.party.gold", number(9))]);
+        let missing = run(JOINED, &file, &[("slot_5.party.gold", number(9))]);
         assert_eq!(test_error_code(missing), "save_field_unknown");
     }
 
