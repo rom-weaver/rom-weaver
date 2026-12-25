@@ -442,9 +442,8 @@ function createWorkerStreamChannel({
   payload: RomWeaverWorkerRequest;
   requestId: number;
 }) {
-  if (payload?.type !== "runJson" || typeof BroadcastChannel !== "function" || !hasAnyStreamHandler(handlers)) {
-    return null;
-  }
+  // A run without handlers needs the channel too: a crashed thread reports through it.
+  if (payload?.type !== "runJson" || typeof BroadcastChannel !== "function") return null;
 
   const name = `rom-weaver-wasm-stream:${Date.now()}:${Math.random().toString(16).slice(2)}:${requestId}`;
   const channel = new BroadcastChannel(name);
@@ -474,15 +473,6 @@ function createWorkerStreamChannel({
       channel.close();
     },
   };
-}
-
-function hasAnyStreamHandler(handlers: WorkerStreamHandlers | null | undefined): boolean {
-  return Boolean(
-    typeof handlers?.onEvent === "function" ||
-    typeof handlers?.onNonJsonLine === "function" ||
-    typeof handlers?.onTraceEvent === "function" ||
-    typeof handlers?.onTraceNonJsonLine === "function",
-  );
 }
 
 function dispatchStreamMessage(handlers: WorkerStreamHandlers, message: RomWeaverWorkerStreamMessage) {

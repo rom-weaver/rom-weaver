@@ -29,27 +29,43 @@ const damageFirstHunk = (source) => {
   return bytes;
 };
 
-const extract = (bytes) => {
+const extract = (bytes, handlers) => {
   const path = `/work/engine-crash-${crypto.randomUUID()}.chd`;
   return runWithRomWeaverOutputScope(path, "extracted", [], async (outputPath) => {
     ownedScopes.add(outputPath.slice(0, outputPath.lastIndexOf("/")));
     return runRomWeaverJson(toTypedRunInput(["extract", "--input", path, "--out-dir", outputPath, "--threads", "4"]), {
+      ...handlers,
       interactiveSelectionEnabled: false,
       virtualFiles: [{ path, source: new Blob([bytes]) }],
     });
   });
 };
 
-test("a crashed engine thread fails its run instead of hanging, and the next run works", async () => {
-  const source = await (await loadFixtureFile(CHD_INPUT)).arrayBuffer();
+// The crash report travels with a run's progress lines, but a run that listens to none MUST get it too.
+test.each(["with", "without"])(
+  "a crashed engine thread fails a run %s progress handlers instead of hanging, and the next run works",
+  async (how) => {
+    const source = await (await loadFixtureFile(CHD_INPUT)).arrayBuffer();
+    const lines = [];
+    const handlers = how === "with" ? { onTraceNonJsonLine: (line) => lines.push(line) } : {};
 
-  const crash = await extract(damageFirstHunk(source)).then(
-    (result) => ({ result }),
-    (error) => ({ error }),
-  );
-  expect(crash.result, JSON.stringify(crash.result?.events?.at(-1))).toBeUndefined();
-  expect(crash.error?.message).toMatch(/^rom-weaver engine crashed/);
-  expect(toRomWeaverError(crash.error).code).toBe("WORKER_FAILED");
+    let hangTimer;
+    const hang = new Promise((resolve) => {
+      hangTimer = globalThis.setTimeout(resolve, 30_000, "hung");
+    });
+    const outcome = await Promise.race([
+      extract(damageFirstHunk(source), handlers).then(
+        () => "finished",
+        (error) => error,
+      ),
+      hang,
+    ]);
+    globalThis.clearTimeout(hangTimer);
+    expect(outcome, lines.slice(-25).join("\n")).toBeInstanceOf(Error);
+    expect(outcome.message).toMatch(/^rom-weaver engine crashed/);
+    expect(toRomWeaverError(outcome).code).toBe("WORKER_FAILED");
 
-  assertRunJsonSucceeded(await extract(new Uint8Array(source)));
-}, 60_000);
+    assertRunJsonSucceeded(await extract(new Uint8Array(source)));
+  },
+  60_000,
+);
