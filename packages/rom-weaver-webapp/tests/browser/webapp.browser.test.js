@@ -931,6 +931,10 @@ test("each view word picks its own view, and pressing the current word changes n
       .elementFromPoint(x, y)
       .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 }));
   };
+  // The input the words replace takes no room, so they fill the control from edge to edge.
+  const control = document.querySelector("#panel-patcher .view-switch").getBoundingClientRect();
+  expect(word("Simple").getBoundingClientRect().left - control.left).toBeLessThanOrEqual(3);
+  expect(control.right - word("Detailed").getBoundingClientRect().right).toBeLessThanOrEqual(3);
   press("Simple");
   expect(onDetailedViewEnabledChange).not.toHaveBeenCalled();
   press("Detailed");
