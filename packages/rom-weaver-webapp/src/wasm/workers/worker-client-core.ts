@@ -144,6 +144,7 @@ export class RomWeaverWorkerClientCore {
     this._nextRequestId += 1;
     const streamChannel = createWorkerStreamChannel({
       handlers,
+      onError: (event) => this._onMessage(event),
       payload,
       requestId,
     });
@@ -422,6 +423,7 @@ function isWorkerResponseMessage(value: unknown): value is RomWeaverWorkerRespon
 function isWorkerStreamMessage(value: unknown): value is RomWeaverWorkerStreamMessage {
   if (!isWorkerResponseMessage(value)) return false;
   return (
+    value.type === "error" ||
     value.type === "event" ||
     value.type === "nonJsonLine" ||
     value.type === "traceEvent" ||
@@ -431,10 +433,12 @@ function isWorkerStreamMessage(value: unknown): value is RomWeaverWorkerStreamMe
 
 function createWorkerStreamChannel({
   handlers,
+  onError,
   payload,
   requestId,
 }: {
   handlers: WorkerStreamHandlers;
+  onError: (event: Event) => void;
   payload: RomWeaverWorkerRequest;
   requestId: number;
 }) {
@@ -447,6 +451,11 @@ function createWorkerStreamChannel({
   channel.onmessage = (event) => {
     const message = event?.data;
     if (!isWorkerStreamMessage(message) || message.requestId !== requestId) return;
+    // A thread trapped. The runner may be blocked on it for good, so the request settles from here.
+    if (message.type === "error") {
+      onError(event);
+      return;
+    }
     try {
       dispatchStreamMessage(handlers, message);
     } catch {
