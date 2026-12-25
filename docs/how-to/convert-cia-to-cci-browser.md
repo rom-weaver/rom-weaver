@@ -46,6 +46,6 @@ Convert writes `practice-package.cci` at 18,944 bytes. Its SHA-1 in [Checksum fi
 
 Open the `.cci` in your emulator. Keep the `.cia` until you check it.
 
-The new cartridge header is unsigned. The conversion was tested with synthetic packages, not with an emulator, a console, or a flash cart.
+The new cartridge header is unsigned. Two homebrew packages, converted with the command-line build, started in Azahar 2127.1.1. The conversion was not tested on a console or a flash cart, or with a real game that has save data.
 
 To make the result smaller, [compress it to ZCCI](convert-to-z3ds-browser.md). To convert in a terminal, use the [CLI archive guide](work-with-archives.md#convert-a-3ds-cia-to-cci). The [format reference](../reference/formats.md#cia-to-cci) lists what the new header holds.
