@@ -225,14 +225,13 @@ describe("ExtractForm", () => {
 
   it("shows the warnings of a finished extraction until another file replaces it", async () => {
     runtime.extract.mockResolvedValueOnce({ outputs: [output("game.iso")], warnings: ["partition 0 is damaged"] });
-    runtime.extract.mockResolvedValueOnce({ outputs: [output("other.iso")] });
-    const view = render(<ExtractForm />);
+    const view = render(<ExtractForm onUseFilesInConvert={vi.fn()} />);
 
     addFile(new File(["rvz"], "game.rvz"));
     expect(await screen.findByText("partition 0 is damaged")).toBeTruthy();
 
-    addFile(new File(["rvz"], "other.rvz"), "Replace the file");
-    expect(await screen.findByText("other.iso")).toBeTruthy();
+    addFile(new File(["cia"], "game.cia"), "Replace the file");
+    expect(screen.getByRole("button", { name: "Open in Convert" })).toBeTruthy();
     expect(screen.queryByText("partition 0 is damaged")).toBeNull();
     view.unmount();
   });
