@@ -826,6 +826,7 @@ pub(in crate::save) mod pikmin;
 pub(in crate::save) mod pikmin_2;
 mod pikmin_slots;
 pub(in crate::save) mod playstation_card;
+pub(in crate::save) mod pokemon_3ds;
 pub(in crate::save) mod pokemon_box;
 pub(in crate::save) mod pokemon_colosseum;
 mod pokemon_gamecube;
@@ -1171,6 +1172,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(legend_of_zelda_a_link_between_worlds::schemas());
             games.extend(mario_kart_7::schemas());
             games.extend(rhythm_heaven_megamix::schemas());
+            games.extend(pokemon_3ds::schemas());
             games.extend(super_smash_bros_brawl::schemas());
             games.extend(muramasa_the_demon_blade::schemas());
             games.extend(legend_of_zelda_the_twilight_princess_wii::schemas());
