@@ -46,7 +46,10 @@ pub const FORMATS: &[SaveFormatDefinition] = &[SaveFormatDefinition {
         file_size(21),
         file_size(22),
         file_size(27),
+        file_size(43),
+        file_size(48),
         file_size(57),
+        file_size(59),
     ],
     signature: Some(is_gci),
 }];

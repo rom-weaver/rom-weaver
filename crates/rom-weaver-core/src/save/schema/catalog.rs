@@ -726,11 +726,15 @@ pub(in crate::save) mod pikmin;
 pub(in crate::save) mod pikmin_2;
 mod pikmin_slots;
 pub(in crate::save) mod playstation_card;
+pub(in crate::save) mod pokemon_box;
+pub(in crate::save) mod pokemon_colosseum;
+mod pokemon_gamecube;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
 pub(in crate::save) mod pokemon_mystery_dungeon_red_rescue_team;
 pub(in crate::save) mod pokemon_snap;
 pub(in crate::save) mod pokemon_trading_card_game;
+pub(in crate::save) mod pokemon_xd;
 #[cfg(test)]
 mod ps1_action_support;
 pub(in crate::save) mod ps1_chrono_cross;
@@ -945,6 +949,9 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(banjo_tooie::schemas());
             games.extend(donkey_kong_64::schemas());
             games.extend(pokemon_snap::schemas());
+            games.extend(pokemon_colosseum::schemas());
+            games.extend(pokemon_xd::schemas());
+            games.extend(pokemon_box::schemas());
             games.extend(ps1_final_fantasy_ix::schemas());
             games.extend(ps1_final_fantasy_tactics::schemas());
             games.extend(ps1_kagero_deception_ii::schemas());
