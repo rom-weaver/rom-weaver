@@ -106,6 +106,7 @@ fn probe_auto_extract_source(
     let probe_request = ContainerProbeRequest {
         source: current_source.to_path_buf(),
         split_bin: false,
+        parent: None,
     };
     if let Err(error) = handler.probe_details(&probe_request, context) {
         // A short signature can match raw ROM bytes by chance. Only a
@@ -309,6 +310,7 @@ impl CliApp {
                     &ContainerProbeRequest {
                         source: current.clone(),
                         split_bin: true,
+                        parent: None,
                     },
                     context,
                 )?;
@@ -746,6 +748,7 @@ impl CliApp {
                 overwrite: true,
                 source_label: labels.source_label,
                 allow_multi_select: false,
+                parent: None,
             },
             context,
         )

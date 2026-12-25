@@ -9,6 +9,7 @@ Most runtime unsigned integers are parsed by `rom_weaver_core::env`; the table n
 
 - [Command-scoped configuration](#command-scoped-configuration)
 - [Runtime knobs](#runtime-knobs)
+- [Webapp container defaults](#webapp-container-defaults)
 - [Test / build-only knobs](#test--build-only-knobs)
 - [Browser / PWA runtime handles (`window.*` globals)](#browser--pwa-runtime-handles-window-globals)
 - [Webapp build/test/bench tooling (`*.mjs`)](#webapp-buildtestbench-tooling-mjs)
@@ -35,6 +36,42 @@ The browser OPFS runner likewise has no constructor-level `program`, `argv0`, or
 | `ROM_WEAVER_ZIP_ZSTD_MEM_BUDGET_MB` | u64 (MiB) | physical RAM / 2 on Linux/macOS, 512 MiB on wasm, 2 GiB fallback elsewhere | `crates/rom-weaver-containers/src/handlers/zip.rs` | Memory budget that caps zstd multi-thread job count for zip create. |
 | `ROM_WEAVER_7Z_MEM_BUDGET_MB` | u64 (MiB) | physical RAM / 2 on Linux/macOS, 1 GiB on wasm, 2 GiB fallback elsewhere | `crates/rom-weaver-containers/src/handlers/sevenz.rs` (raw `std::env::var`) | Memory budget that caps the LZMA2 multi-thread count for 7z create. Invalid text is silently ignored. |
 | `ROM_WEAVER_7Z_ENCODER` | `liblzma` | 7-Zip SDK encoder | `handlers/sevenz.rs` planner and `archive_write_set_format_7zip.c` writer (raw `getenv`) | Selects the seeded parallel-block liblzma LZMA2 encoder for 7z create instead of the default 7-Zip SDK one. Output is slightly smaller than 7zz's, at a large time cost on inputs bigger than the dictionary; any other value keeps the SDK encoder. Native builds only - the wasm build never compiles the SDK encoder in, so it always uses liblzma and ignores this. |
+
+## Webapp container defaults
+
+The webapp Docker image reads these variables at startup and writes them to `host-config/settings.js`, which the app loads before it starts. Each one sets the value that a visitor without a saved choice starts from; a visitor's own saved choice still wins. [Seed default settings](self-hosting.md#seed-default-settings) covers the procedure.
+
+Each name is `ROM_WEAVER_DEFAULT_` plus the setting in SCREAMING_SNAKE case. As with the CLI's variables, an empty value counts as unset. Booleans accept `true`, `false`, `1`, `0`, `yes`, `no`, `on`, and `off` in any letter case. Codec values use the CLI's `CODEC[:LEVEL]` spelling. The container refuses to start on an unknown `ROM_WEAVER_DEFAULT_` name, a boolean it cannot read, or a value with a control character. The browser checks every other value with the rules it applies to saved settings; it ignores a value they reject, keeps the built-in default, and logs a warning in the browser console.
+
+| Variable | Settings control | Values | Built-in default |
+| --- | --- | --- | --- |
+| `ROM_WEAVER_DEFAULT_DEFAULT_COMPRESSION` | Download format | `7z/special`, `zip/special`, `special only`, `7z only`, `zip only`, `none` | `zip/special` |
+| `ROM_WEAVER_DEFAULT_ACCENT` | Accent | `madder`, `woad`, `violet`, `verdigris`, `teal`, `plum` | channel accent |
+| `ROM_WEAVER_DEFAULT_LANGUAGE` | Language | `en`, `de`, `es`, `pt-br` | the browser's language |
+| `ROM_WEAVER_DEFAULT_BYTE_UNITS` | File size units | `decimal`, `binary` | `decimal` |
+| `ROM_WEAVER_DEFAULT_LOG_LEVEL` | Log level | `off`, `error`, `warn`, `info`, `debug`, `trace` | `info` |
+| `ROM_WEAVER_DEFAULT_DETAILED_VIEW_ENABLED` | Show detailed file information | boolean | `false` |
+| `ROM_WEAVER_DEFAULT_ALPHA_TOOLS_ENABLED` | Enable alpha tools | boolean | `false` |
+| `ROM_WEAVER_DEFAULT_EMULATOR_SAVE_STORAGE_ENABLED` | Store emulator saves on this device | boolean | `true` |
+| `ROM_WEAVER_DEFAULT_KEEP_TESTED_ROMS_ENABLED` | Keep tested ROMs on this device | boolean | `false` |
+| `ROM_WEAVER_DEFAULT_OFFLINE_COPY_ENABLED` | Keep an offline copy | boolean | `true` |
+| `ROM_WEAVER_DEFAULT_ONBOARDING_ENABLED` | Show practice-run links | boolean | `true` |
+| `ROM_WEAVER_DEFAULT_SUPPORT_PROMPT_ENABLED` | Ask for support after a run | boolean | `true` |
+| `ROM_WEAVER_DEFAULT_FIX_CHECKSUM` | Repair the header checksum | boolean | `false` |
+| `ROM_WEAVER_DEFAULT_IDENTIFIED_OUTPUT_NAME` | Name outputs after the identified title | boolean | `true` |
+| `ROM_WEAVER_DEFAULT_REQUIRE_INPUT_CHECKSUM_MATCH` | Only patch ROMs whose checksum matches | boolean | `true` |
+| `ROM_WEAVER_DEFAULT_WEAVE_PACKAGE` | What a shared weave includes | `patches`, `rom` | `patches` |
+| `ROM_WEAVER_DEFAULT_POST_APPLY_DOWNLOAD_BEHAVIOR` | Download after patching | `auto-show`, `show` | `auto-show` |
+| `ROM_WEAVER_DEFAULT_POST_APPLY_TEST_BEHAVIOR` | Open Test after patching | `show`, `auto-show`, `hide` | `show` |
+| `ROM_WEAVER_DEFAULT_VERIFY_BOOT_AFTER_APPLY` | Verify boot after Apply | boolean | `false` |
+| `ROM_WEAVER_DEFAULT_COMPRESSION_PROFILE` | Compression level | `min`, `very-low`, `low`, `medium`, `high`, `very-high`, `max` | `max` |
+| `ROM_WEAVER_DEFAULT_CHD_CREATE_CD_CODECS` | Advanced: CHD CD codecs | comma-separated `cdzs`, `cdlz`, `cdzl`, `cdfl`, each with an optional `:LEVEL` | `cdlz,cdzl,cdfl` |
+| `ROM_WEAVER_DEFAULT_CHD_CREATE_DVD_CODECS` | Advanced: CHD DVD codecs | comma-separated `zstd`, `lzma`, `zlib`, `huff`, `flac`, each with an optional `:LEVEL` | `lzma,zlib,huff,flac` |
+| `ROM_WEAVER_DEFAULT_RVZ_CODEC` | Advanced: RVZ codec | `zstd[:LEVEL]` | `zstd` |
+| `ROM_WEAVER_DEFAULT_RVZ_BLOCK_SIZE` | Advanced: RVZ block size | power of two from 32768 bytes | `131072` |
+| `ROM_WEAVER_DEFAULT_SEVEN_ZIP_CODEC` | Advanced: 7z codec | `lzma2[:LEVEL]` | `lzma2` |
+| `ROM_WEAVER_DEFAULT_ZIP_CODEC` | Advanced: ZIP codec | `deflate`, `store`, or `zstd`, with an optional `:LEVEL` | `deflate` |
+| `ROM_WEAVER_DEFAULT_THREADS` | Advanced: Threads | `auto` or a thread count | `auto` |
 
 ## Test / build-only knobs
 

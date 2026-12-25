@@ -40,6 +40,8 @@ pub(super) struct CompressPlan {
     pub(super) codec: Option<String>,
     pub(super) level: Option<i32>,
     pub(super) rvz_block_size: Option<u32>,
+    /// Parent CHD for a differential CHD (`compress --parent`).
+    pub(super) parent: Option<PathBuf>,
     create_threads: Option<ThreadExecution>,
 }
 
@@ -70,6 +72,7 @@ impl CliApp {
             codec = ?args.codec,
             level = ?args.level,
             rvz_block_size = ?args.rvz_block_size,
+            parent = ?args.parent.as_ref().map(|path| path.display().to_string()),
             threads = %args.threads,
             "starting compress command"
         );
@@ -81,6 +84,7 @@ impl CliApp {
             output,
             codec,
             level: level_profile,
+            parent,
             force,
             dry_run,
             threads,
@@ -157,6 +161,33 @@ impl CliApp {
         };
         let mut plan = plan;
         plan.rvz_block_size = rvz_block_size;
+        if let Some(parent) = parent {
+            let refusal = self
+                .require_readable_file(
+                    OperationFamily::Container,
+                    Some(plan.resolved_format.clone()),
+                    &parent,
+                    probe_threads.clone(),
+                )
+                .or_else(|| {
+                    (!plan.handler.descriptor().matches_name("chd")).then(|| {
+                        OperationReport::failed(
+                            OperationFamily::Container,
+                            Some(plan.resolved_format.clone()),
+                            "validate",
+                            format!(
+                                "--parent writes a differential CHD, so it needs CHD output; the output format is {}",
+                                plan.resolved_format
+                            ),
+                            probe_threads.clone(),
+                        )
+                    })
+                });
+            if let Some(report) = refusal {
+                return self.finish("compress", report);
+            }
+            plan.parent = Some(parent);
+        }
         if let Err(error) = ensure_split_wbfs_inputs_complete(&input, &plan.resolved_format)
             .and_then(|()| ensure_compress_preserves_inputs(&input, &output, &plan.resolved_format))
         {
@@ -389,6 +420,7 @@ impl CliApp {
             codec,
             level,
             rvz_block_size: None,
+            parent: None,
             create_threads,
         })
     }
@@ -408,7 +440,7 @@ impl CliApp {
             format: plan.resolved_format.clone(),
             codec: plan.codec.clone(),
             level: plan.level,
-            parent: None,
+            parent: plan.parent.clone(),
         };
         // The real run's create fails on a bad codec, level, entry name, or input medium; a
         // dry run must fail the same way instead of promising a write that cannot happen.
@@ -470,6 +502,7 @@ impl CliApp {
             archive_names,
             codec,
             level,
+            parent,
             create_threads,
         } = plan;
         self.emit_running(
@@ -523,7 +556,7 @@ impl CliApp {
             format: resolved_format.clone(),
             codec,
             level,
-            parent: None,
+            parent,
         };
         let mut report = handler
             .create(&request, context)

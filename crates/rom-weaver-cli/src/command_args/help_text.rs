@@ -1,3 +1,9 @@
+/// Help for `--parent` on commands that read a CHD.
+pub const CHD_PARENT_READ_HELP: &str = "Parent CHD of a differential CHD input, which stores only what differs from it. Needed to read the input's data";
+
+/// Help for `--parent` on `compress`.
+pub const CHD_PARENT_CREATE_HELP: &str = "Write a differential CHD that stores only what differs from this parent CHD. The parent needs the same hunk and unit size";
+
 /// Shared wording for the archive-lookup flags. Every command that can reach
 /// inside a container takes the same four, so they read the same everywhere.
 pub const SELECT_HELP: &str =
