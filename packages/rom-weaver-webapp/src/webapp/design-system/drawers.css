@@ -79,8 +79,7 @@
   grid-column: 1 / -1;
 }
 .rw-app .cks > .drawer-action:has(> .is-apply-only) {
-  position: relative;
-  inset: auto;
+  position: static;
   margin-inline-end: var(--cks-pad);
 }
 .rw-app .cks.is-integrated:has(> .drawer-action > .is-apply-only) > .cks-head {
