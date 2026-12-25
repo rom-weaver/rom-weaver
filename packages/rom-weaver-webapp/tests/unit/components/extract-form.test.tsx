@@ -164,6 +164,8 @@ describe("ExtractForm", () => {
 
     const notice = "game.CIA is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image.";
     expect(screen.getByRole("status").textContent).toContain(notice);
+    // The full-size drop zone would push the notice below the visible page.
+    expect(screen.queryByLabelText("Drop an archive or disc image to extract it")).toBeNull();
     expect(getAgentWorkflow("extract")?.getState().error).toBe(notice);
     expect(screen.queryByRole("button", { name: "Extract again" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open in Convert" }));
@@ -182,9 +184,7 @@ describe("ExtractForm", () => {
     view.rerender(<ExtractForm pageDrop={{ files: [new File(["cia"], "game.cia")], id: 1 }} />);
 
     await waitFor(() => expect(getWorkbenchActivity("extract")?.state).toBe("idle"));
-    expect((screen.getByLabelText("Drop an archive or disc image to extract it") as HTMLInputElement).disabled).toBe(
-      false,
-    );
+    expect((screen.getByLabelText("Replace the file") as HTMLInputElement).disabled).toBe(false);
     view.unmount();
   });
 
@@ -216,7 +216,7 @@ describe("ExtractForm", () => {
     runtime.extract.mockResolvedValue({ outputs: [output("game.nds")] });
     const view = render(<ExtractForm onUseFilesInConvert={vi.fn()} />);
     addFile(new File(["cia"], "game.cia"));
-    addFile(new File(["zip"], "game.zip"));
+    addFile(new File(["zip"], "game.zip"), "Replace the file");
 
     expect(await screen.findByText("game.nds")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open in Convert" })).toBeNull();

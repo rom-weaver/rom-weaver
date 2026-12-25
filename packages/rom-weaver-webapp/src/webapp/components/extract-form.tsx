@@ -147,7 +147,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
     <section className="panel extract-tool" id="extract-container">
       <UnifiedDropZone
         addLabel={localizer.message("ui.extract.replaceFile")}
-        big={!source}
+        big={!usedFile}
         disabled={busy || downloadBusy}
         extraGuides={localizeGuides(EXTRACT_FORMAT_GUIDES, localizer.locale)}
         guide={WORKFLOW_GUIDES.extract}
