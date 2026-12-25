@@ -77,6 +77,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `save create` | Write a fresh supported save or a checked copy of an existing template. |
 | `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game. |
 | `tools ppf-undo` | Undo a PPF3 patch, using the undo data stored inside it. |
+| `tools chd-verify` | Check that a CHD's data matches the SHA-1 checksums stored in its header, without writing anything. |
 | `tools msu1` | Rename an MSU-1 audio pack to match a ROM, and check its tracks. |
 | `tools lpl` | Write a RetroArch `.lpl` playlist that lists each file under the name Identify finds. |
 | `setup` | Install the offline identify and cheat databases. |
@@ -241,6 +242,8 @@ Joined archives extract normally, including complete archives with volume-like n
 
 `extract` rejects an output that refers to its source file, even with `--force`. This includes symbolic links and native hard links.
 
+`--parent CHD` names the parent of a differential CHD, which stores only the hunks that differ from its parent. `probe` and `extract` take it to read a differential CHD; `probe` then reports the parent's SHA-1 as `details.chd.parent_sha1`. `compress --format chd --parent CHD` writes a differential CHD against that parent; it needs CHD output and is refused for any other format. The parent's SHA-1 must match the one the child records. A wrong parent, a parent passed for a CHD that has none, or `--parent` with a non-CHD input is an error. Without `--parent`, `probe` still reports a differential CHD's header and parent SHA-1, but `extract` fails and names the missing parent. Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extractcd -ip` and the reverse; a parent that is itself a differential CHD is not supported.
+
 ## Convert
 
 `convert INPUT --output PATH` reads one file and writes it in the format the output extension names. `--format` overrides the extension, with a warning when they disagree. A container input is unpacked first, up to eight levels deep.
@@ -267,6 +270,7 @@ These conversions are refused, with the formats the input can become:
 - Between unrelated systems or media, such as a cartridge ROM to `.iso`.
 - To a format rom-weaver reads but cannot write, such as CSO, WBFS, GCZ, RAR, or TAR.
 - From one patch format to another without `--original`, because that needs the ROM.
+- From a differential CHD, because `convert` takes no parent. Use `extract --parent` first, then convert the disc it writes.
 - To the format the file already has. Containers are the exception: `game.chd` to another `.chd` packs it again, for example with a different `--codec`.
 
 `--original ROM` converts a patch to any patch format that [rom-weaver can create](formats.md#patch-formats): `convert hack.ips --original game.sfc --output hack.bps`. It runs the same code as [`patch create --patch`](#patch-creation-metadata) and reports it as `convert`, so the new patch fits the `--original` file as supplied, and the same inputs are refused. The patch can be inside an archive, where `--select` picks one; the ROM cannot. `--codec`, `--level`, `--rvz-block-size`, and `--split-bin` are refused with it. Use `patch create` to merge patches or to set options such as `--ignore-checksum-validation`.
@@ -708,6 +712,16 @@ For disc sheets, `--target` selects a track when ambiguous. Raw `.cue`/`.gdi` ou
 Compression flags and aliases follow [Apply's output policy](#output-and-compression). `.bin` requires `--no-compress` or an explicit format; extension/format disagreement warns. `--threads` controls extraction and compression.
 
 Procedures: [Undo PPF in the browser](../how-to/undo-ppf-browser.md) and [Undo PPF from the CLI](../how-to/cli-apply.md#undo-a-ppf-patch).
+
+`tools chd-verify` decodes every hunk of a CHD and compares the result with the checksums in its header: the data SHA-1 and, for CHD v4 and later, the overall SHA-1 that also covers the checksummed metadata. It writes no output file.
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input CHD` | Required. The CHD to check. |
+| `--parent CHD` | The parent of a differential CHD. Required for a differential CHD, refused for any other. |
+| `-j`, `--threads auto\|N` | Threads for decoding. Default `auto`. |
+
+The command fails, with exit code 1, when a hunk cannot be read or decoded (the error names the hunk) or when a computed SHA-1 differs from the stored one (the error gives both). A CHD whose header stores no SHA-1 passes with a warning, because there is nothing to compare. `details.chd` holds `hunks`, `logical_bytes`, `computed_raw_sha1`, `raw_sha1`, `sha1`, `parent_sha1`, and `sha1_verified`.
 
 `tools msu1` copies an MSU-1 audio pack under the names a ROM needs: `<name>.msu` for the data file and `<name>-N.pcm` for each track, where `<name>` is the ROM's file name without its extension. For a ROM in a `.zip`, `.zipx`, or `.7z` file, `<name>` drops both extensions, so `Game (Hack).sfc.zip` gives `Game (Hack)`. The source files stay as they are.
 

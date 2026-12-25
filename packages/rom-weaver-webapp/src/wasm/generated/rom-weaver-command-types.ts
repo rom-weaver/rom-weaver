@@ -132,6 +132,7 @@ export function assertKnownRomWeaverSaveCommandType(
 
 export const KNOWN_TOOLS_COMMAND_TYPES = [
   "ppf-undo",
+  "chd-verify",
   "msu1",
   "lpl"
 ] as const;

@@ -160,12 +160,19 @@ async function start(name, image, extra = []) {
     ...extra,
     image,
   );
-  const port = docker(
-    "inspect",
-    "--format",
-    '{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}',
-    container,
-  );
+  let port;
+  try {
+    port = docker(
+      "inspect",
+      "--format",
+      '{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}',
+      container,
+    );
+  } catch (error) {
+    // No published port means the container already exited; its logs say why.
+    const logs = spawnSync("docker", ["logs", container], { encoding: "utf8" });
+    assert.fail(`${container} exited before it published a port:\n${logs.stdout}${logs.stderr}\n${error.message}`);
+  }
   return { container, origin: `http://127.0.0.1:${port}` };
 }
 
@@ -532,6 +539,7 @@ async function checkCachePolicy(origin, prefix) {
     ["/apply-rom-patches/", "no-cache"],
     ["/.well-known/api-catalog", "no-cache"],
     ["/manifest.json", "no-cache"],
+    ["/host-config/settings.js", "no-cache"],
     ["/rom-weaver-service-worker.js", "no-cache"],
     [`/${asset.path}`, "max-age=31536000"],
   ];
@@ -608,6 +616,80 @@ async function checkNotFound(origin, prefix) {
   console.log(`PASS missing paths answer 404 without long caching: ${origin}${prefix}`);
 }
 
+// ROM_WEAVER_DEFAULT_* (docs/hosting/self-hosting.md#seed-default-settings): the entrypoint writes
+// host-config/settings.js, every visitor starts from those values, and a visitor's saved choice wins.
+async function checkSeededSettings({ plain, seeded, seededReadOnly }) {
+  const settingsScript = async (origin) => {
+    const response = await fetch(`${origin}/host-config/settings.js`, {
+      headers: { "Accept-Encoding": "br, gzip" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(response.status, 200, `${origin}/host-config/settings.js`);
+    assert.match(response.headers.get("content-type") ?? "", /javascript/);
+    assert.equal(response.headers.get("cache-control"), "no-cache");
+    assert.equal(response.headers.get("cross-origin-embedder-policy"), "require-corp");
+    return response.text();
+  };
+  assert.match(await settingsScript(plain.origin), /globalThis\.ROM_WEAVER_HOST_SETTINGS = \{\};/);
+  // The entrypoint writes the keys in settings order and the booleans as JSON booleans.
+  assert.match(
+    await settingsScript(seeded.origin),
+    /globalThis\.ROM_WEAVER_HOST_SETTINGS = \{"byteUnits":"binary","onboardingEnabled":false,"threads":"2"\};/,
+  );
+  assert.match(await settingsScript(seededReadOnly.origin), /\{"zipCodec":"zstd:3"\};/);
+  const logs = spawnSync("docker", ["logs", seeded.container], { encoding: "utf8" });
+  assert.equal(logs.status, 0, `docker logs ${seeded.container} failed: ${logs.stderr}`);
+  assert.match(logs.stdout + logs.stderr, /ROM_WEAVER_DEFAULT_\*: visitors without a saved choice start from/);
+  for (const [extra, code, message] of [
+    [["--read-only", "--env", "ROM_WEAVER_DEFAULT_THREADS=2"], 73, /--tmpfs \/srv\/host-config:mode=1777/],
+    [["--env", "ROM_WEAVER_DEFAULT_LANGAUGE=fr"], 64, /ROM_WEAVER_DEFAULT_LANGAUGE is not a setting/],
+    [["--env", "ROM_WEAVER_DEFAULT_FIX_CHECKSUM=maybe"], 64, /is not a boolean/],
+  ]) {
+    assert.throws(
+      () => docker("run", "--rm", ...extra, values.image),
+      (error) => error.status === code && message.test(String(error.stderr ?? error.message)),
+      extra.join(" "),
+    );
+  }
+
+  const require = createRequire(resolve("packages/rom-weaver-webapp/package.json"));
+  const { chromium } = require("playwright");
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env.ROM_WEAVER_SYSTEM_CHROME === "1" ? { channel: "chrome" } : {}),
+    env: { ...process.env, TMPDIR: scratch },
+  });
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const onboarding = async (expected) => {
+      await page.locator("#webapp-root:not([aria-busy])").waitFor({ state: "attached", timeout: 60_000 });
+      await page.waitForFunction(
+        (value) => document.documentElement.dataset.onboardingEnabled === value,
+        expected,
+        { timeout: 30_000 },
+      );
+    };
+    await page.goto(`${seeded.origin}/apply-rom-patches`, { waitUntil: "load" });
+    await onboarding("false");
+    assert.deepEqual(
+      JSON.parse((await page.evaluate(() => localStorage.getItem("rom-weaver-host-settings"))) ?? "null"),
+      { byteUnits: "binary", onboardingEnabled: false, threads: "2" },
+      "the browser keeps the server defaults for offline visits",
+    );
+    await page.evaluate(() =>
+      localStorage.setItem("rom-weaver-settings", JSON.stringify({ common: { onboardingEnabled: true }, version: 10 })),
+    );
+    await page.reload({ waitUntil: "load" });
+    await onboarding("true");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+  console.log("PASS ROM_WEAVER_DEFAULT_* seeds visitor defaults, and a saved choice wins");
+}
+
 async function checkWebapp() {
   docker("network", "create", id);
   networkCreated = true;
@@ -617,11 +699,32 @@ async function checkWebapp() {
   // Proxies spell the prefix without the outer slashes; the container accepts that too.
   const bare = await start("bare", values.image, ["--env", "BASE_PATH=rom-weaver"]);
   const tls = await start("tls", values.image, ["--env", "HTTPS_PORT=8443"]);
+  const seeded = await start("seeded", values.image, [
+    "--env",
+    "ROM_WEAVER_DEFAULT_THREADS=2",
+    "--env",
+    "ROM_WEAVER_DEFAULT_ONBOARDING_ENABLED=false",
+    "--env",
+    "ROM_WEAVER_DEFAULT_BYTE_UNITS=binary",
+    // Empty counts as unset, as it does for the CLI's variables.
+    "--env",
+    "ROM_WEAVER_DEFAULT_ACCENT=",
+  ]);
+  const seededReadOnly = await start("seeded-ro", values.image, [
+    "--read-only",
+    "--tmpfs",
+    "/srv/host-config:mode=1777",
+    "--env",
+    "ROM_WEAVER_DEFAULT_ZIP_CODEC=zstd:3",
+  ]);
   // Started together so their health waits overlap instead of adding up.
   const mounted = await startMountedCertificates();
   await Promise.all(
-    [web, sub, bare, tls, mounted.pair, mounted.named].map(({ container }) => healthy(container)),
+    [web, sub, bare, tls, seeded, seededReadOnly, mounted.pair, mounted.named].map(({ container }) =>
+      healthy(container),
+    ),
   );
+  await checkSeededSettings({ plain: web, seeded, seededReadOnly });
   await checkContentEncoding(web.origin);
   const barePage = await fetch(`${bare.origin}/no-such-route/`);
   assert.equal(barePage.status, 404);
