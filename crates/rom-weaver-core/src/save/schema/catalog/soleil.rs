@@ -1,4 +1,5 @@
 use super::super::rules::{Check, Condition, ReadValue, Scalar, Store};
+use super::genesis_sram::{Lane, sram_layout};
 use super::*;
 
 // Layout, fields, and checksum: https://github.com/RyudoSynbios/game-tools-collection/tree/8fb075e7c130da9e72c3c46ec8efa447a252ad88/src/lib/templates/soleil/saveEditor
@@ -32,33 +33,6 @@ fn definition(size: usize) -> GameDefinition {
         section_id: None,
         warning: None,
     };
-    let groups = (0..logical_size)
-        .step_by(4096)
-        .map(|start| {
-            let length = (logical_size - start).min(4096);
-            layout::Group {
-                id: format!("data_{start:x}"),
-                logical_offset: start,
-                logical_length: length,
-                copies: layout::Copies::Fixed {
-                    candidates: vec![layout::Candidate {
-                        spans: (start..start + length)
-                            .map(|offset| layout::Span {
-                                logical_offset: offset,
-                                physical_offset: offset * 2 + 1,
-                                length: 1,
-                            })
-                            .collect(),
-                        ..Default::default()
-                    }],
-                },
-                selection: layout::Selection::FirstValid,
-                write: layout::WritePolicy::Selected,
-                empty: vec![0xff],
-                empty_if_no_signature: false,
-            }
-        })
-        .collect();
     let mut fields = Vec::new();
     let mut stores = Vec::new();
     for slot in 0..slots {
@@ -138,7 +112,7 @@ fn definition(size: usize) -> GameDefinition {
             value: ReadValue::new(move |bytes| Ok(i64::from(checksum(bytes, base)))),
         });
     }
-    GameDefinition { fields, description: "Edits all present Soleil (Crusader of Centy) slots in odd-byte Genesis SRAM dumps and repairs each initialized slot checksum. Requires a game-made template.".into(), runtime: runtime::Runtime { verifies_checksums: true, logical_size: Some(logical_size), layout: Some(layout::Layout { groups }), recognition: Some(runtime::Recognition { checks: vec![check.clone()], reasons: vec![SaveRecognitionReason::ChecksumValid, SaveRecognitionReason::SignatureValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: false }), checks: vec![check], after_edit: stores, ..Default::default() }, ..GameDefinition::new(format!("soleil-{size}"), "Soleil (Crusader of Centy)".into(), "genesis".into(), size) }
+    GameDefinition { fields, description: "Edits all present Soleil (Crusader of Centy) slots in odd-byte Genesis SRAM dumps and repairs each initialized slot checksum. Requires a game-made template.".into(), runtime: runtime::Runtime { verifies_checksums: true, logical_size: Some(logical_size), layout: Some(sram_layout(logical_size, Lane::Odd)), recognition: Some(runtime::Recognition { checks: vec![check.clone()], reasons: vec![SaveRecognitionReason::ChecksumValid, SaveRecognitionReason::SignatureValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: false }), checks: vec![check], after_edit: stores, ..Default::default() }, ..GameDefinition::new(format!("soleil-{size}"), "Soleil (Crusader of Centy)".into(), "genesis".into(), size) }
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {

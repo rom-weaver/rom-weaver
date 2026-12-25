@@ -1492,6 +1492,8 @@ function WebappRoot({
           body={confirmationDialog.message}
           cancelLabel={confirmationDialog.cancelLabel}
           confirmLabel={confirmationDialog.confirmLabel}
+          danger
+          leaving={confirmationDialog.level === "leave"}
           onCancel={actions.onCancelConfirmation}
           onConfirm={actions.onConfirmConfirmation}
           open={confirmationDialog.open}

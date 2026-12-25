@@ -326,7 +326,7 @@ const StatusRows = ({
       </span>
       <div className="sw-cache-action">
         <button
-          className="btn primary"
+          className={showRemove ? "btn danger" : "btn primary"}
           disabled={runtimeState === "disabled" || (showRemove ? removing : downloadRequested)}
           onClick={() => {
             if (removePointerDown.current) {
