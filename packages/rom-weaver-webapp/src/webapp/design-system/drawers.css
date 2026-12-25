@@ -955,6 +955,47 @@
   font-size: 0.74rem;
   color: var(--ink-2);
 }
+/* The wrong-ROM well answers "which ROM?" before it offers a way on. */
+.rw-app .pfault-facts {
+  display: grid;
+  gap: var(--sp-2xs);
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.rw-app .pfault-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-s);
+}
+.rw-app .pfault-facts dt {
+  flex: none;
+  min-width: 5.5em;
+  color: var(--ink-2);
+}
+.rw-app .pfault-facts dd {
+  flex: 1 1 12em;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rw-app .pfault-risk {
+  margin: var(--sp-2xs) 0 0;
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.rw-app .pfault-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+  margin-block-start: var(--sp-s);
+}
+.rw-app .pfault-help {
+  align-self: flex-start;
+  margin-block-start: var(--sp-2xs);
+  font-size: 0.74rem;
+}
 @keyframes pverdict-in {
   from {
     opacity: 0;

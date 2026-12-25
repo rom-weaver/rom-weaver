@@ -61,14 +61,14 @@ Setelah mengubah urutan, buka **Checks** lagi. Sebuah patch bisa dibuat untuk RO
 
 ## Jika ROM tidak cocok
 
-Kartu patch menampilkan **Checks failed**, dan proses diblokir. Penyebab yang paling umum:
+Kartu patch menampilkan **This patch needs a different ROM** beserta nama ROM yang dibutuhkan, dan proses diblokir. Penyebab yang paling umum:
 
 - wilayah atau revisi berbeda dari yang dipakai pembuat patch;
 - ROM sudah pernah diberi patch lain;
 - header copier berlebih atau hilang pada ROM Super Nintendo;
 - urutan patch salah.
 
-Bandingkan nilai **Computed** dengan **Expected**, lalu ganti ROM-nya. **Apply anyway** hanya melewati pemeriksaan dan tidak memperbaiki ROM. Jika kartu menampilkan **Patch file is damaged**, unduh ulang patch tersebut.
+Pilih **Choose another ROM** untuk mengganti ROM-nya. **Patch it anyway** hanya melewati pemeriksaan dan tidak memperbaiki ROM. Jika kartu menampilkan **Patch file is damaged**, unduh ulang patch tersebut.
 
 [Memperbaiki galat checksum (bahasa Inggris)](../../how-to/fix-checksum-errors.md) membahas setiap penyebab secara berurutan.
 
