@@ -990,6 +990,11 @@ msgstr "wird nach Patch {n} angewendet"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.runsOnLabel"
+msgstr "Angewendet auf"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipOnly"
 msgstr "Gilt für eine .zip. Im Ordner bleiben die Discs an ihrem Platz und in ihrem Format."
 
@@ -1225,8 +1230,18 @@ msgstr "Auto gleicht die Patch-Quellprüfsumme mit allen drei N64-Byte-Reihenfol
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.headerAuto"
+msgstr "Automatisch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchInputs.auto"
 msgstr "Automatisch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.headerAutoResolved"
+msgstr "Automatisch ({mode})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1237,6 +1252,11 @@ msgstr "Automatische Erkennung"
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.offlineDisabledDetail"
 msgstr "Automatische Offline-Downloads sind deaktiviert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.n64Auto"
+msgstr "Automatisch: {order}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1395,8 +1415,8 @@ msgstr "vom Weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.patch.n64Auto"
-msgstr "Byte-Reihenfolge automatisch ({order})"
+msgid "ui.patch.n64Label"
+msgstr "Byte-Reihenfolge"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3570,16 +3590,6 @@ msgstr "Header"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.patch.headerAuto"
-msgstr "Header automatisch"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.headerAutoResolved"
-msgstr "Header automatisch ({mode})"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.header"
 msgstr "Headeroptionen"
 
@@ -3921,7 +3931,7 @@ msgstr "aktuelle behalten"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64KeepCurrent"
-msgstr "aktuelle behalten ({order})"
+msgstr "Aktuelle behalten: {order}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5761,7 +5771,12 @@ msgstr "Vorabprüfung bestanden"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightPassedUncompared"
-msgstr "Vorabprüfung bestanden, nichts verglichen"
+msgstr "Bereit zum Anwenden, nicht geprüft"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.preflightUncomparedShort"
+msgstr "Bereit, nicht geprüft"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6102,6 +6117,11 @@ msgstr "ROM-Datenbank: {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.testThesis"
 msgstr "Probiere deine ROM aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.headerLabel"
+msgstr "ROM-Header"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

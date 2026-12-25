@@ -69,6 +69,31 @@
 .rw-app .drawer-action .is-apply-only .info-btn:active {
   color: var(--ink-4);
 }
+/* The uncompared mark carries words, so it takes a grid column beside the head
+   instead of the fixed space an icon gets. */
+.rw-app .cks:has(> .drawer-action > .is-apply-only) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.rw-app .cks:has(> .drawer-action > .is-apply-only) > .cks-body {
+  grid-column: 1 / -1;
+}
+.rw-app .cks > .drawer-action:has(> .is-apply-only) {
+  position: relative;
+  inset: auto;
+  margin-inline-end: var(--cks-pad);
+}
+.rw-app .cks.is-integrated:has(> .drawer-action > .is-apply-only) > .cks-head {
+  padding-inline-end: var(--sp-s);
+}
+.rw-app .drawer-action .is-apply-only .info-btn {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  width: auto;
+  font-size: var(--badge-fs);
+  white-space: nowrap;
+}
 .rw-app .drawer-action .info-btn::before {
   position: absolute;
   inset-inline: 4px;
