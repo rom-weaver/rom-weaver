@@ -20,6 +20,7 @@ const GSV_HEADER_SIZE: usize = 0x430;
 const GSV_FOOTER_OFFSET: usize = 0x42c;
 const GSV_FOOTER: &[u8] = b"xV4\x12";
 const GSV_SAVE_SIZE: usize = 128 * 1024;
+const GSV_TYPE_OFFSET: usize = 0x1c;
 
 // DeSmuME appends a footer after the padded raw save: an 0x52-byte notice, six
 // little-endian u32 fields (actual size, padded size, type, address size,
@@ -367,24 +368,42 @@ fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
 }
 
 /// VBA-M checks only the footer and reads 128 KiB after the header, so bytes
-/// past the save are kept verbatim rather than rejected.
+/// past the save are kept verbatim rather than rejected. A shorter file holds
+/// the size its save type code gives.
 fn parse_gsv(bytes: &[u8]) -> Option<SaveContainer> {
-    if bytes.len() < GSV_HEADER_SIZE + GSV_SAVE_SIZE {
-        return None;
-    }
     if bytes.get(GSV_FOOTER_OFFSET..GSV_FOOTER_OFFSET + GSV_FOOTER.len())? != GSV_FOOTER {
         return None;
     }
+    let payload_size = bytes.len() - GSV_HEADER_SIZE;
+    let save_size = if payload_size >= GSV_SAVE_SIZE {
+        GSV_SAVE_SIZE
+    } else {
+        let mut type_cursor = GSV_TYPE_OFFSET;
+        let type_code = read_u32(bytes, &mut type_cursor)?;
+        gsv_type_size(type_code).filter(|&size| size <= payload_size)?
+    };
     Some(SaveContainer {
         kind: SaveContainerKind::GameSharkSpSnapshot,
         outer: bytes.to_vec(),
-        inner: GSV_HEADER_SIZE..GSV_HEADER_SIZE + GSV_SAVE_SIZE,
+        inner: GSV_HEADER_SIZE..GSV_HEADER_SIZE + save_size,
         checksum: None,
         signature: None,
         dreamcast: None,
         ps2: None,
         warnings: Vec::new(),
     })
+}
+
+/// Save type codes from mGBA's reader:
+/// <https://github.com/mgba-emu/mgba/blob/0.10.5/src/gba/sharkport.c>.
+fn gsv_type_size(code: u32) -> Option<usize> {
+    match code {
+        2 => Some(32 * 1024),
+        3 => Some(512),
+        4 => Some(8 * 1024),
+        5 => Some(64 * 1024),
+        _ => None,
+    }
 }
 
 /// The raw save is everything before the footer, at DeSmuME's padded size.
@@ -794,6 +813,25 @@ mod tests {
         assert_eq!(container.kind(), SaveContainerKind::GameSharkSpSnapshot);
         assert_eq!(inner.len(), GSV_SAVE_SIZE);
         assert_eq!(container.wrap(&inner).unwrap(), wrapped);
+    }
+
+    #[test]
+    fn a_short_gsv_holds_the_size_of_its_save_type() {
+        let snapshot = |type_code: u8, payload: usize| {
+            let mut wrapped = vec![0u8; GSV_HEADER_SIZE];
+            wrapped[GSV_TYPE_OFFSET] = type_code;
+            wrapped[GSV_FOOTER_OFFSET..].copy_from_slice(GSV_FOOTER);
+            wrapped.resize(GSV_HEADER_SIZE + payload, 0x22);
+            wrapped
+        };
+        for (type_code, size) in [(2, 0x8000), (3, 0x200), (4, 0x2000), (5, 0x10000)] {
+            let wrapped = snapshot(type_code, size);
+            let (container, inner) = unwrap_save_container(&wrapped).expect("gsv");
+            assert_eq!(inner, vec![0x22; size]);
+            assert_eq!(container.wrap(&inner).unwrap(), wrapped);
+            assert!(unwrap_save_container(&snapshot(type_code, size - 1)).is_none());
+        }
+        assert!(unwrap_save_container(&snapshot(0, 0x8000)).is_none());
     }
 
     #[test]

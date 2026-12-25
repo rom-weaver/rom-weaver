@@ -520,7 +520,7 @@ The editor removes these wrappers before recognition and puts them back on outpu
 | Container                         | Extensions     | Layout                                                      | Checksum             |
 | --------------------------------- | -------------- | ----------------------------------------------------------- | -------------------- |
 | GameShark SP save (SharkPortSave) | `.sps`, `.xps` | Length-prefixed strings, a 28-byte game block, the raw save | Recomputed on output |
-| GameShark SP snapshot             | `.gsv`         | 1072-byte header, 128 KiB raw flash                         | None                 |
+| GameShark SP snapshot             | `.gsv`         | 1072-byte header, then the raw save: 128 KiB, or the size its save type gives in a shorter file | None                 |
 | DeSmuME save                      | `.dsv`         | Raw save, then a 122-byte footer                            | None                 |
 | DexDrive memory card              | `.gme`         | 3904-byte header, 128 KiB raw card                          | None                 |
 | Virtual Game Station memory card  | `.mem`, `.vgs` | 64-byte header, 128 KiB raw card                            | None                 |
