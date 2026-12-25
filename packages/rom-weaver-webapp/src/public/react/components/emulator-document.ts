@@ -279,16 +279,10 @@ const HOOK_GAME_FILE = `
         const game = games ? games.get(String(window.EJS_gameUrl).split('#')[0]) : null;
         const hookGameFile = (fetchBuffer, writeGame) => {
           const fetched = new WeakSet();
-          const nativeFetch = window.fetch;
-          window.fetch = function (input) {
-            if (input !== window.EJS_gameUrl) return nativeFetch.apply(this, arguments);
-            return Promise.resolve({
-              arrayBuffer: () => fetchBuffer().then((buffer) => {
-                fetched.add(buffer);
-                return buffer;
-              }),
-            });
-          };
+          ${createGameFetchScript(`fetchBuffer().then((buffer) => {
+            fetched.add(buffer);
+            return buffer;
+          })`)}
           let emulator;
           const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
           Object.defineProperty(window, 'EJS_emulator', {

@@ -112,6 +112,8 @@ type BrowserIngestRomOptions = {
   identifyBounded?: boolean;
   interactiveSelectionEnabled?: boolean;
   preserveNestedFormats?: string[];
+  /** For a multi-track CD: one BIN per track (true) or one merged BIN (false). Omit to ask. */
+  splitBin?: boolean;
   onProgress?: Parameters<NonNullable<NonNullable<typeof browserRuntime.ingest>["run"]>>[0]["onProgress"];
   signal?: AbortSignal;
 };
@@ -130,6 +132,7 @@ const ingestRom = async (source: Blob, fileName: string, options: BrowserIngestR
     identifyBounded: options.identifyBounded,
     interactiveSelectionEnabled: options.interactiveSelectionEnabled,
     preserveNestedFormats: options.preserveNestedFormats,
+    splitBin: options.splitBin,
     onProgress: options.onProgress,
     signal: options.signal,
     source,

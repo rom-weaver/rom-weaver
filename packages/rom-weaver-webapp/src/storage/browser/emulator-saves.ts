@@ -28,6 +28,13 @@ const PS2_MEMORY_CARD_ID = "ps2-memory-card";
 const PS2_MEMORY_CARD_LABEL = "PlayStation 2 memory card";
 /** PCSX2's 8 MB card with ECC: 16,384 pages of 528 bytes. */
 const PS2_MEMORY_CARD_BYTES = 8_650_752;
+
+const assertPs2MemoryCard = (bytes: Uint8Array) => {
+  if (bytes.byteLength !== PS2_MEMORY_CARD_BYTES) {
+    throw new Error(`A PS2 memory card has ${PS2_MEMORY_CARD_BYTES} bytes; this file has ${bytes.byteLength}.`);
+  }
+};
+
 const savePreviews = new Map<string, Uint8Array>();
 
 const setEmulatorSavePreview = (gameId: string, bytes: Uint8Array) => {
@@ -611,6 +618,7 @@ const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
 
 const importEmulatorSave = async (file: Blob): Promise<EmulatorSaveRecord> => {
   const record = await parseEmulatorSaveFile(file);
+  if (record.gameId === PS2_MEMORY_CARD_ID && record.sram) assertPs2MemoryCard(record.sram);
   await writeEmulatorSave(record);
   return record;
 };
@@ -818,12 +826,6 @@ const importEmulatorSavePart = async ({ part, sha1, data }: EmulatorSavePartImpo
   );
 };
 
-const assertPs2MemoryCard = (bytes: Uint8Array) => {
-  if (bytes.byteLength !== PS2_MEMORY_CARD_BYTES) {
-    throw new Error(`A PS2 memory card has ${PS2_MEMORY_CARD_BYTES} bytes; this file has ${bytes.byteLength}.`);
-  }
-};
-
 /**
  * A dropped raw save is stored for its ROM so later progress persists. A ROM that already has stored SRAM
  * MUST keep it, so the upload then only plays as a preview, as it does while save storage is off or fails.
@@ -1015,6 +1017,7 @@ const configureEmulatorSaveStorage = (enabled: boolean) => {
 
 export type { EmulatorSaveRecord, PendingTestSave };
 export {
+  assertPs2MemoryCard,
   PS2_MEMORY_CARD_ID,
   clearPendingTestSave,
   clearEmulatorSavePreview,
@@ -1033,7 +1036,6 @@ export {
   readEmulatorSave,
   readPendingTestSave,
   readPendingTestSaves,
-  readPs2MemoryCard,
   replaceEmulatorSaveSram,
   setEmulatorSavePreview,
   stagePendingTestSave,

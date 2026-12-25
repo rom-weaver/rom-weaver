@@ -162,6 +162,9 @@ const SAVE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".sra": "n64",
 };
 
+/** PCSX2's memory card file. Its name counts even while alpha tools are off, unlike `getSaveFileCore`. */
+const isPs2CardName = (fileName: string): boolean => /\.ps2$/i.test(fileName.trim());
+
 const getSaveFileCore = (fileName: string): string | undefined => {
   const match = fileName
     .trim()
@@ -267,6 +270,7 @@ export {
   hasWebgl2,
   isDolphinDirectDiscName,
   isFdsGame,
+  isPs2CardName,
   areAlphaToolsEnabled,
   isWiiPlatform,
 };

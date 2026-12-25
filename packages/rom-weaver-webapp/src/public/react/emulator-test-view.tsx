@@ -16,6 +16,7 @@ import {
   readPendingTestSaves,
   setEmulatorSavePreview,
   stagePendingTestSave,
+  assertPs2MemoryCard,
   type PendingTestSave,
 } from "../../storage/browser/emulator-saves.ts";
 import { bumpOfflineWarmupPriority } from "../../webapp/pwa/offline-warmup-client.ts";
@@ -54,6 +55,7 @@ import {
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
+  isPs2CardName,
   emulatorAssetUrl,
   emulatorBiosUrl,
   hasFdsDiskSignature,
@@ -138,17 +140,51 @@ const currentFdsStart = (
   fdsBytes: { blob: Blob; isFds: boolean } | null,
 ) => (blob && game && fdsBytes?.blob === blob ? fdsStartOf(game, fdsBytes.isFds) : undefined);
 
+/** Holds a dropped save for a later ROM. A card of the wrong size is refused here, not when a PS2 disc loads. */
+const holdDroppedSave = async (save: File): Promise<PendingTestSave> => {
+  if (isPs2CardName(save.name)) assertPs2MemoryCard(await readImportBytes(save));
+  return stagePendingTestSave({ data: save, fileName: save.name, slot: "dropped" });
+};
+
 /**
- * A save dropped with a ROM goes into the game (`romSave`). The PS2 core loads only memory cards, so it holds any
- * other save for a later ROM (`heldDrop`).
+ * A save dropped with a ROM goes into the game (`romSave`). A memory card fits only the PS2 core, and that core loads
+ * nothing else, so any other pairing holds the save for a later ROM (`heldDrop`).
  */
 const routeDroppedSave = async (
   core: string,
   save: File | undefined,
 ): Promise<{ heldDrop?: PendingTestSave; romSave?: File }> => {
   if (!save) return {};
-  if (core !== PS2_CORE || getSaveFileCore(save.name) === core) return { romSave: save };
-  return { heldDrop: await stagePendingTestSave({ data: save, fileName: save.name, slot: "dropped" }) };
+  if (isPs2CardName(save.name) === (core === PS2_CORE)) return { romSave: save };
+  return { heldDrop: await holdDroppedSave(save) };
+};
+
+/**
+ * The system a held save names, by platform (Save editor) or, for a raw drop, by file extension. A memory card is
+ * known by name, because turning alpha tools off MUST NOT turn it into a save for any system.
+ */
+const heldSaveCore = (held: PendingTestSave): string | undefined => {
+  if (held.platform) return getEmulatorJsCore(held.platform);
+  return isPs2CardName(held.fileName) ? PS2_CORE : getSaveFileCore(held.fileName);
+};
+
+/** `acceptsUnnamed` lets in a save whose name fits any system. */
+const heldSaveFits = (
+  held: PendingTestSave,
+  rom: { acceptsUnnamed: boolean; checksum: string; core: string },
+): boolean => {
+  if (held.romSha1 && held.romSha1.toLowerCase() !== rom.checksum.toLowerCase()) return false;
+  const heldCore = heldSaveCore(held);
+  if (heldCore) return heldCore === rom.core;
+  if (held.platform || rom.core === PS2_CORE) return false;
+  return rom.acceptsUnnamed;
+};
+
+/** Clears the held save that went into the game, unless `heldDrop` has already replaced it in the same slot. */
+const clearLoadedSave = async (loaded: PendingTestSave | undefined, heldDrop: PendingTestSave | undefined) => {
+  if (!loaded) return;
+  if (heldDrop && heldDrop.slot === loaded.slot) return;
+  await clearPendingTestSave(loaded.slot);
 };
 
 type EmulatorTestViewProps = {
@@ -597,21 +633,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         pendingReadRevisionRef.current += 1;
         setPendingSave(held[0]);
         const { heldDrop, romSave } = await routeDroppedSave(core, save);
-        // A held save names its system by platform (Save editor) or, for a raw drop, by file extension. One that
-        // names neither yields to a save dropped with this ROM and to the guided sample.
-        const heldFits = (candidate: PendingTestSave) => {
-          const heldCore = candidate.platform
-            ? getEmulatorJsCore(candidate.platform)
-            : getSaveFileCore(candidate.fileName);
-          const systemFits = heldCore
-            ? heldCore === core
-            : !(candidate.platform || romSave || keepHeldSave || core === PS2_CORE);
-          return (
-            systemFits && (!candidate.romSha1 || candidate.romSha1.toLowerCase() === loaded.checksum.toLowerCase())
-          );
-        };
         // A save dropped with the ROM wins; a fitting held save then stays held for a later load.
-        const matched = romSave ? undefined : held.find(heldFits);
+        const matched = romSave
+          ? undefined
+          : held.find((candidate) =>
+              heldSaveFits(candidate, { acceptsUnnamed: !keepHeldSave, checksum: loaded.checksum, core }),
+            );
         // A save the visitor dropped is theirs to keep, so it is stored. The Save editor's copy stays a
         // preview: it is a test of an edit, not a replacement. The file is read before anything changes, so
         // an unreadable save fails the load without losing the held save.
@@ -625,7 +652,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           ? await loadDroppedSram(identity.saveId, droppedBytes, loaded.fileName)
           : undefined;
         if (cancelled()) return false;
-        if (matched) await clearPendingTestSave(matched.slot);
+        await clearLoadedSave(matched, heldDrop);
         if (cancelled()) return false;
         if (prepareAudio) prepareEmulatorAudioContext(identity.gameName);
         const previewBytes =
@@ -638,9 +665,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         const remaining = heldDrop ?? held.find((candidate) => candidate !== matched);
         setPendingSave(remaining);
         const shown = held[0];
-        const shownCore = shown?.platform
-          ? getEmulatorJsCore(shown.platform)
-          : shown && getSaveFileCore(shown.fileName);
+        const shownCore = shown && heldSaveCore(shown);
         if (shown && shown !== matched && shownCore && !save) {
           setError({
             detail: shown.romSha1
@@ -692,7 +717,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       void (async () => {
         try {
           if (await applySaveToCurrentGame(save)) return;
-          const staged = await stagePendingTestSave({ data: save, fileName: save.name, slot: "dropped" });
+          const staged = await holdDroppedSave(save);
           pendingReadRevisionRef.current += 1;
           setPendingSave(staged);
         } catch (reason) {
