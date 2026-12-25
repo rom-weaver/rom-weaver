@@ -6,13 +6,20 @@ import {
   type SavePreview,
   type SaveValue,
 } from "../../lib/runtime/save-editor-result.ts";
+import type { MessageId } from "../../presentation/localization/catalog.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { join } from "../../public/react/components/ds/cx.ts";
 import { Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { SaveGameBrowser, type BrowseFilter } from "./save-game-browser.tsx";
 
-type SourceMode = "drop" | "browse";
+export type SourceMode = "drop" | "browse" | "convert";
+
+const SOURCE_TABS: readonly { labelId: MessageId; mode: SourceMode }[] = [
+  { labelId: "ui.saves.browse.drop", mode: "drop" },
+  { labelId: "ui.saves.browse.find", mode: "browse" },
+  { labelId: "ui.convert.run", mode: "convert" },
+];
 
 type PendingChange = { field: SaveField; next: SaveValue; original: SaveValue };
 
@@ -23,7 +30,7 @@ export const displayValue = (value: SaveValue, localizer: Localizer) => {
   return text;
 };
 
-/** Switches between dropping a save and browsing the games that can start one. */
+/** Switches between dropping a save, browsing the games that can start one, and converting save files. */
 export const SaveSourceTabs = ({
   busy,
   onChange,
@@ -37,7 +44,7 @@ export const SaveSourceTabs = ({
   return (
     <fieldset className="seg seg-fit save-editor-source-tabs">
       <legend className="sr-only">{localizer.message("ui.saves.browse.tabs")}</legend>
-      {(["drop", "browse"] as const).map((mode) => (
+      {SOURCE_TABS.map(({ labelId, mode }) => (
         <button
           aria-pressed={sourceMode === mode}
           className="seg-btn"
@@ -46,7 +53,7 @@ export const SaveSourceTabs = ({
           onClick={() => onChange(mode)}
           type="button"
         >
-          {localizer.message(mode === "drop" ? "ui.saves.browse.drop" : "ui.saves.browse.find")}
+          {localizer.message(labelId)}
         </button>
       ))}
     </fieldset>

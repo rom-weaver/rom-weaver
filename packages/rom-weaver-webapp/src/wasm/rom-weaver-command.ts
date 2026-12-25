@@ -136,7 +136,8 @@ export function createRomWeaverCommand<TType extends RomWeaverCommandLabel>(
     case "save-inspect":
     case "save-get":
     case "save-set":
-    case "save-export-schema": {
+    case "save-export-schema":
+    case "save-convert": {
       const separator = type.indexOf("-");
       const family = type.slice(0, separator);
       const command = {

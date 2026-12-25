@@ -125,6 +125,8 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Edit PS1 memory card saves](https://rom-weaver.com/docs/ps1-save-editor): Browser steps to edit a game save inside a PlayStation memory card, including Final Fantasy VII to IX and Resident Evil.
 - [Create game saves in the browser](https://rom-weaver.com/docs/create-game-saves-browser): Generate fresh Super Mario World or Zelda saves and edit their properties before download.
 - [Create game saves with the CLI](https://rom-weaver.com/docs/create-game-saves-cli): Generate fresh saves or validated copies from existing save templates.
+- [Convert game saves in the browser](https://rom-weaver.com/docs/convert-game-saves-browser): Browser steps to convert a DeSmuME .dsv, GameShark SP, PlayStation card, or Nintendo 64 save to another emulator's or flashcart's format or size.
+- [Convert game saves with the CLI](https://rom-weaver.com/docs/convert-game-saves-cli): The same conversions with save convert.
 - [Save Editor development](https://rom-weaver.com/docs/game-save-development): Shared save handler architecture, integrity boundary, and contributor flow.
 
 ## Documentation

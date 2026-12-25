@@ -51,8 +51,10 @@ import {
   SaveChangeSummary,
   SaveSourceTabs,
   displayValue,
+  type SourceMode,
 } from "./save-editor-parts.tsx";
 import { EMPTY_BROWSE_FILTER, type BrowseFilter } from "./save-game-browser.tsx";
+import { SaveConverter } from "./save-converter.tsx";
 import { platformLabel, profileFitsSaveSize } from "./save-platform.ts";
 import { useRequestedProfile, useResetSnapshot, undoResetAction } from "./save-editor-state.ts";
 import { SaveNumberField } from "./save-number-field.tsx";
@@ -394,7 +396,10 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [selectedSlot, setSelectedSlot] = useState("");
   const [fieldQuery, setFieldQuery] = useState("");
   const [generated, setGenerated] = useState(false);
-  const [sourceMode, setSourceMode] = useState<"drop" | "browse">("drop");
+  const [sourceMode, setSourceMode] = useState<SourceMode>("drop");
+  const [convertOpened, setConvertOpened] = useState(false);
+  const [converterActive, setConverterActive] = useState(false);
+  const converting = !source && sourceMode === "convert";
   const [outputBase, setOutputBase] = useState<string | null>(null);
   const [outputExtension, setOutputExtension] = useState<string | null>(null);
   const [compression, setCompression] = useState<SaveCompression>("none");
@@ -474,8 +479,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     forgetReset();
   }, [clearOutput, forgetReset]);
   useEffect(() => {
-    onSessionChange(Boolean(source || document || output || Object.keys(values).length));
-  }, [document, onSessionChange, output, source, values]);
+    onSessionChange(Boolean(source || document || output || converterActive || Object.keys(values).length));
+  }, [converterActive, document, onSessionChange, output, source, values]);
   useEffect(() => {
     const state = busy ? "running" : error ? "failed" : output ? "done" : source || document ? "ready" : "idle";
     setWorkbenchActivity("save-editor", { state });
@@ -621,12 +626,12 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     }
   };
   useEffect(() => {
-    if (!(pageDrop && pageDrop.id !== handledDropRef.current)) return;
+    if (converting || !(pageDrop && pageDrop.id !== handledDropRef.current)) return;
     handledDropRef.current = pageDrop.id;
     const file = pageDrop.files.find((candidate) => !/\.ppf$/i.test(candidate.name));
     if (file) selectSourceRef.current(file);
     pageDrop.onConsumed?.();
-  }, [pageDrop]);
+  }, [converting, pageDrop]);
   const validateField = (field: SaveField, text: string): string => {
     if (field.kind === "unsigned_integer" || field.kind === "signed_integer") {
       const integerError = integerFieldError(field, text, localizer);
@@ -1326,13 +1331,12 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setSourceMode("browse");
     setBrowseOpened(true);
   };
-  const sourceTabs = source ? null : (
-    <SaveSourceTabs
-      busy={busy}
-      onChange={(mode) => (mode === "browse" ? showBrowseTab() : setSourceMode(mode))}
-      sourceMode={sourceMode}
-    />
-  );
+  const selectSourceTab = (mode: SourceMode) => {
+    if (mode === "browse") return showBrowseTab();
+    if (mode === "convert") setConvertOpened(true);
+    setSourceMode(mode);
+  };
+  const sourceTabs = source ? null : <SaveSourceTabs busy={busy} onChange={selectSourceTab} sourceMode={sourceMode} />;
   const browsePanel =
     !source && browseOpened ? (
       <SaveBrowsePanel
@@ -1351,6 +1355,13 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     <section className="panel save-editor" id="save-editor-container">
       {sourceTabs}
       {browsePanel}
+      {convertOpened ? (
+        <SaveConverter
+          hidden={!converting}
+          onSessionChange={setConverterActive}
+          pageDrop={converting ? pageDrop : null}
+        />
+      ) : null}
       {source || sourceMode === "drop" ? (
         <UnifiedDropZone
           accept={SAVE_ACCEPT}
@@ -1548,7 +1559,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
             woven={!!output}
           />
         </>
-      ) : (
+      ) : converting ? null : (
         <GhostSteps steps={GHOST_STEPS.map((step) => ({ num: step.num, title: localizer.message(step.titleId) }))} />
       )}
     </section>

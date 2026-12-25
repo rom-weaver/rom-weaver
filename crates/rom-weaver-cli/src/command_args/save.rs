@@ -274,3 +274,122 @@ pub struct SaveExportSchemaCommand {
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub rom_sha1: Option<String>,
 }
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+pub struct SaveConvertCommand {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            value_name = "SAVE",
+            required = true,
+            help = "Save file to convert. For a Nintendo 64 format, list every separate save of the game"
+        )
+    )]
+    pub input: Vec<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'f',
+            long,
+            value_name = "FORMAT",
+            value_parser = save_layout_parser(),
+            help = "Layout to write"
+        )
+    )]
+    pub format: SaveLayout,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short,
+            long,
+            value_name = "PATH",
+            help = "Where to write the converted save; a folder for n64-files [default: beside the input]"
+        )
+    )]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub output: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "SIZE",
+            value_parser = parse_save_size,
+            help = "Pad or trim the raw save to this size, in bytes or as 32K or 1M"
+        )
+    )]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub size: Option<u32>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "HEX",
+            value_parser = parse_fill_byte,
+            requires = "size",
+            help = "Byte to pad with [default: ff]"
+        )
+    )]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub fill: Option<u8>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            requires = "size",
+            help = "Let --size cut bytes that hold data, such as a real-time clock footer"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub truncate: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            help = "Reverse each 32-bit word of Nintendo 64 SRAM and FlashRAM, to move between Mupen64Plus or Project64 and a flashcart"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub swap_words: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            help = "Write one 32 KiB file per Controller Pak instead of the 128 KiB Mupen64Plus file"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub split_paks: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "FILE",
+            help = "Existing file in the target layout; its header, or its other Nintendo 64 devices, are kept"
+        )
+    )]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub template: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "ROM",
+            conflicts_with = "template",
+            help = "Game Boy Advance ROM the save belongs to; a new .sps needs it"
+        )
+    )]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub rom: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long, help = "Replace existing output files")
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub force: bool,
+}

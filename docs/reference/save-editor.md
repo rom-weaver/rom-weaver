@@ -35,6 +35,7 @@ The Save Editor changes persistent game save files across supported platforms an
 - [Save generation](#save-generation)
 - [Built-in schema catalog](#built-in-schema-catalog)
 - [Save containers](#save-containers)
+- [Save conversion](#save-conversion)
 - [Physical save formats](#physical-save-formats)
 - [Unsupported data](#unsupported-data)
 
@@ -618,6 +619,46 @@ A `.psv` opens as a 128 KiB card with the save in block 1, and only the save's b
 A GameShark SP checksum that does not match produces a warning, not a rejection. A DeSmuME footer whose padded size disagrees with the file produces a warning.
 
 `save identify` reports the container under `container`, the raw save size under `save_size`, and the file size under `file_size`.
+
+## Save conversion
+
+`save convert` and the editor's **Convert** tab write a save in another layout. Conversion reads the file layout only, so it takes saves from games that have no editor.
+
+| Target | `--format` | Browser name | Source | Output |
+| --- | --- | --- | --- | --- |
+| Raw save | `raw` | Raw save | A raw save, `.dsv`, `.sps`, `.xps`, `.gsv`, `.gme`, `.mem`, `.vgs`, `.vmp`, or a PS1 `.psv` | The save chip's bytes |
+| DeSmuME save | `dsv` | DeSmuME (.dsv) | As for raw, at 512 bytes, 8 KiB, 32 KiB, 64 KiB, or a power of two from 256 KiB to 64 MiB | Raw save and a 122-byte footer |
+| GameShark SP save | `sps` | GameShark SP save (.sps) | As for raw, at 32, 64, or 128 KiB, and the game's ROM | SharkPortSave with a new checksum |
+| GameShark SP snapshot | `gsv` | GameShark SP snapshot (.gsv) | As for raw, and an existing `.gsv` | The existing file's header and the new save |
+| DexDrive memory card | `gme` | DexDrive memory card (.gme) | A 128 KiB PlayStation card, raw or wrapped | Card with a DexDrive header |
+| Virtual Game Station memory card | `vgs` | Virtual Game Station card (.mem) | A 128 KiB PlayStation card, raw or wrapped | Card with a 64-byte header |
+| PSP PlayStation memory card | `vmp` | PSP or PS Vita card (.vmp) | A 128 KiB PlayStation card, raw or wrapped | Signed card |
+| Mupen64Plus combined save | `n64-srm` | Mupen64Plus combined save (.srm) | Separate Nintendo 64 files, or another combined save | 296,960-byte `.srm` |
+| Separate Nintendo 64 files | `n64-files` | Separate Nintendo 64 files | A combined save, or separate files | `.eep`, `.mpk`, `.sra`, and `.fla` |
+
+The options change the result. The browser has no fill byte option.
+
+| Option | Browser name | Targets | Effect |
+| --- | --- | --- | --- |
+| `--size SIZE` | Save size | All but the Nintendo 64 targets | Pads or trims the raw save before it is wrapped. Accepts bytes, or `K` and `M` suffixes, up to 128 MiB. |
+| `--fill BYTE` | None | All but the Nintendo 64 targets | The hexadecimal byte that pads a save. The default is `ff`. |
+| `--truncate` | Cut data that doesn't fit | With a size | Lets a smaller size cut bytes that hold data. |
+| `--swap-words` | Swap byte order between flashcart and emulator | `raw`, `n64-srm`, `n64-files` | Reverses each 32-bit word. The Nintendo 64 targets swap SRAM and FlashRAM only. |
+| `--split-paks` | Write one file per Controller Pak | `n64-files` | Writes `-1.mpk` to `-4.mpk`, 32 KiB each, in place of one 128 KiB `.mpk`. |
+| `--rom FILE` | Game Boy Advance ROM | `sps` | Supplies the game name that emulators check on import. |
+| `--template FILE` | Existing save in this format | `dsv`, `sps`, `gsv`, `gme`, `vgs`, `vmp`, `n64-srm` | Copies the header or footer of an existing file. For `n64-srm`, keeps its bytes for each device without a source file. The CLI alone takes one for `sps`. |
+
+- A smaller size removes a tail of `00` or `ff` bytes. Any other tail is an error unless cutting data is allowed.
+- A round trip returns the raw save's bytes. A wrapper's own header or footer comes back byte for byte only from a template.
+- A new `.dsv` names one of DeSmuME's save chip types. DeSmuME has no 128 KiB type.
+- An `.sps` holds at least 64 KiB, so a 32 KiB save is padded and reported with a warning.
+- A `.psv` source becomes a card that holds only that save. No target writes a `.psv`.
+- `.eep`, `.sra`, `.fla`, and `.mpk` name their Nintendo 64 device. For any other extension, the size and the Controller Pak checksum decide.
+- A combined save marks each device it lacks as blank: `ff` bytes for EEPROM, SRAM, and FlashRAM, and a formatted Controller Pak. Splitting writes no file for a blank device. RetroArch gives each pak a random serial number, so its own `.srm` files always give an `.mpk`.
+- A 512-byte `.eep` is padded to the 2 KiB that Mupen64Plus uses, and splitting returns 2 KiB.
+- PlayStation 2 cards, Dreamcast VMU files, GameCube card files, and emulator save states have no conversion.
+
+[Convert saves in the browser](../how-to/convert-game-saves-browser.md) and [from the CLI](../how-to/convert-game-saves-cli.md) give the procedures.
 
 ## Physical save formats
 

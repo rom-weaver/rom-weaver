@@ -11,6 +11,10 @@ use crate::{Result, RomWeaverError, ValidationCodeError};
 mod dreamcast;
 use dreamcast::DreamcastFile;
 pub(super) use dreamcast::{VMS_CRC_OFFSET, vms_crc};
+mod build;
+pub(super) use build::{
+    build_desmume_dsv, build_dexdrive_card, build_psp_vmp, build_shark_port_save, build_vgs_card,
+};
 
 // SharkPortSave (.sps) and GameShark SP snapshot (.gsv) layouts follow VBA-M's
 // CPUReadGSASnapshot / CPUWriteGSASnapshot / CPUReadGSASPSnapshot:
@@ -249,16 +253,26 @@ impl SaveContainer {
         self.kind == SaveContainerKind::Ps3Psv && self.ps2.is_none()
     }
 
+    /// Whether [`Self::inner_bytes`] is everything the file saves, not one game's file of a card.
+    pub(super) fn holds_whole_save(&self) -> bool {
+        self.ps2.is_none() && self.dreamcast.is_none()
+    }
+
+    /// The size [`Self::wrap`] takes.
+    pub(super) fn inner_len(&self) -> usize {
+        if self.is_psv() {
+            MEMORY_CARD_SIZE
+        } else {
+            self.inner.len()
+        }
+    }
+
     pub fn inner_offset(&self) -> usize {
         self.inner.start
     }
 
     pub fn wrap(&self, inner: &[u8]) -> Result<Vec<u8>> {
-        let expected_size = if self.is_psv() {
-            MEMORY_CARD_SIZE
-        } else {
-            self.inner.len()
-        };
+        let expected_size = self.inner_len();
         if inner.len() != expected_size {
             return Err(RomWeaverError::ValidationCode(
                 ValidationCodeError::new("save_container_size_changed")

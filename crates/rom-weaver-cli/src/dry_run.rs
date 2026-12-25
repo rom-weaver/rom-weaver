@@ -58,6 +58,9 @@ impl CliApp {
                 OperationFamily::Save,
                 input,
             )),
+            Commands::Save(SaveCommands::Convert(args)) => {
+                Some(self.plan_save_convert_dry_run(args))
+            }
             Commands::Patch(PatchCommands::Validate(args)) => {
                 Some(self.plan_patch_validate_dry_run(args))
             }
@@ -372,6 +375,25 @@ impl CliApp {
                     writes: vec![plan.output().display().to_string()],
                     warnings: plan.warnings(),
                     command_details: Some(("lpl", json!(plan))),
+                    ..PlanReportOptions::default()
+                },
+            ),
+            Err(report) => self.finish(command, *report),
+        }
+    }
+
+    /// Converts in memory as a run does, so the plan lists the exact files.
+    fn plan_save_convert_dry_run(&self, args: &SaveConvertCommand) -> AppRunOutcome {
+        let command = "save-convert";
+        match self.plan_save_convert(args) {
+            Ok(plan) => self.plan_report(
+                command,
+                OperationFamily::Save,
+                "dry run: would write the converted save; nothing written",
+                PlanReportOptions {
+                    writes: plan.writes(),
+                    warnings: plan.warnings(),
+                    command_details: Some(("save_convert", plan.details(args.format))),
                     ..PlanReportOptions::default()
                 },
             ),

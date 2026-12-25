@@ -1,0 +1,93 @@
+# Convert game saves with the CLI
+
+Use `save convert` to write a save in the file format or size that another emulator or a flashcart expects. It works for any game on the supported systems and never changes the source file.
+
+The [conversion reference](../reference/save-editor.md#save-conversion) lists every format and what each one accepts.
+
+<!-- START doctoc -->
+## Table of contents
+
+- [Convert a DeSmuME save](#convert-a-desmume-save)
+- [Join and split Nintendo 64 saves](#join-and-split-nintendo-64-saves)
+- [Convert a GameShark SP save](#convert-a-gameshark-sp-save)
+- [Pad or trim a save](#pad-or-trim-a-save)
+- [Check the converted save](#check-the-converted-save)
+
+<!-- END doctoc -->
+
+## Convert a DeSmuME save
+
+Write the raw save that a flashcart or another emulator reads:
+
+```bash
+rom-weaver save convert game.dsv --format raw -o game.sav
+```
+
+Convert it back:
+
+```bash
+rom-weaver save convert game.sav --format dsv -o game.dsv
+```
+
+To get the original `.dsv` back byte for byte, take its footer from the original file:
+
+```bash
+rom-weaver save convert game.sav --format dsv --template original.dsv -o restored.dsv
+```
+
+## Join and split Nintendo 64 saves
+
+Join one game's separate files into the save that the Mupen64Plus-Next core of RetroArch reads:
+
+```bash
+rom-weaver save convert game.eep game.mpk --format n64-srm -o game.srm
+```
+
+Split it again into a folder:
+
+```bash
+rom-weaver save convert game.srm --format n64-files -o saves/
+```
+
+Flashcarts store SRAM and FlashRAM in the other byte order and use one file per Controller Pak. Add `--swap-words` in both directions, and `--split-paks` when you split:
+
+```bash
+rom-weaver save convert game.sra --format n64-srm --swap-words -o game.srm
+rom-weaver save convert game.srm --format n64-files --swap-words --split-paks -o flashcart/
+```
+
+## Convert a GameShark SP save
+
+Take the raw save out of an `.sps`:
+
+```bash
+rom-weaver save convert game.sps --format raw -o game.sav
+```
+
+A new `.sps` names its game, so it needs the ROM:
+
+```bash
+rom-weaver save convert game.sav --format sps --rom game.gba -o game.sps
+```
+
+## Pad or trim a save
+
+Set the size that the flashcart expects. Padding uses `ff` bytes unless `--fill` names another byte:
+
+```bash
+rom-weaver save convert game.sav --format raw --size 128K -o padded.sav
+```
+
+A smaller size only removes unused space. If the bytes past the new size hold data, the command stops with `save_convert_data_loss`. Check the size first. Add `--truncate` only to drop data that you know is extra, such as a clock record that an emulator adds.
+
+## Check the converted save
+
+Preview the output files without writing them:
+
+```bash
+rom-weaver save convert game.srm --format n64-files --dry-run
+```
+
+Keep the original save. Load the converted file in the target emulator or flashcart and check your progress before you replace anything.
+
+For browser steps, use [Convert game saves in the browser](convert-game-saves-browser.md).

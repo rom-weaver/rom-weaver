@@ -33,6 +33,7 @@ mod render;
 #[cfg(not(target_arch = "wasm32"))]
 mod rom_test;
 mod save_command;
+mod save_convert;
 #[cfg(not(target_arch = "wasm32"))]
 mod stdout_output;
 #[cfg(not(target_arch = "wasm32"))]
@@ -74,7 +75,7 @@ use rom_weaver_core::{
     OperationFamily, OperationReport, OperationStatus, PatchApplyRequest, PatchCheckScopes,
     PatchChecksumValidation, PatchCreateFormatOptions, PatchCreateRequest, PatchEndpointSelection,
     PatchValidateRequest, ProgressEvent, ProgressSink, PromptCandidate, Result, RomWeaverError,
-    Selection, SelectionList, SelectionMatcher, SelectionPrompter, SolidPatchMetadata,
+    SaveLayout, Selection, SelectionList, SelectionMatcher, SelectionPrompter, SolidPatchMetadata,
     StagedOutput, ThreadBudget, ThreadCapability, ThreadExecution, UnsupportedOp,
     ValidationCodeError, XdeltaSecondaryMode, check_output_available, detect_disc_sheet,
     emit_variant_plan, ensure_output_available, enumerate_disc_sheet_refs, env_u64,
@@ -610,6 +611,24 @@ pub enum SaveCommands {
         command(about = "Print the generic field schema for a supported game save")
     )]
     ExportSchema(SaveExportSchemaCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Convert a save between emulator and flashcart layouts",
+            long_about = "\
+Convert a save between emulator and flashcart layouts, without changing the
+game's data.
+
+  rom-weaver save convert game.dsv --format raw
+  rom-weaver save convert game.sav --format raw --size 512K
+  rom-weaver save convert game.eep game.mpk --format n64-srm
+  rom-weaver save convert game.srm --format n64-files --output saves
+
+The source layout is detected. Converting to a layout with a header writes a new
+header. Pass the original file as --template to get its exact bytes back."
+        )
+    )]
+    Convert(SaveConvertCommand),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1924,10 +1943,10 @@ pub use command_args::{
     IdentifySubcommands, IngestCommand, LplCommand, Msu1Command, PATCH_APPLY_ABOUT,
     PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
     PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
-    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, SaveCreateCommand,
-    SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand,
-    SaveListGamesCommand, SaveSetCommand, SetupCommand, TrimCommand, WeaveCreateCommand,
-    WeaveCreatePatchSpec, WeaveParseCommand,
+    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, SaveConvertCommand,
+    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
+    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TrimCommand,
+    WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

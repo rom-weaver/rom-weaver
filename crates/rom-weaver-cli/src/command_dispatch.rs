@@ -118,6 +118,7 @@ impl CliApp {
             Commands::Save(SaveCommands::Get(_)) => "save-get",
             Commands::Save(SaveCommands::Set(_)) => "save-set",
             Commands::Save(SaveCommands::ExportSchema(_)) => "save-export-schema",
+            Commands::Save(SaveCommands::Convert(_)) => "save-convert",
             Commands::Tools(ToolsCommands::PpfUndo(_)) => "tools-ppf-undo",
             Commands::Tools(ToolsCommands::Msu1(_)) => "tools-msu1",
             Commands::Tools(ToolsCommands::Lpl(_)) => "tools-lpl",
