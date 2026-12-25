@@ -15,9 +15,13 @@ afterEach(() => {
 
 const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 
+/** The color that the ROM shows, or how far the player got, which a failed test then reports. */
 const backdrop = async () => {
   const player = currentPlayer();
-  if (!player?.__romWeaverGameStarted) return undefined;
+  if (!player?.__romWeaverGameStarted) {
+    const page = player ? player.document.body?.innerText : document.querySelector("#emulator-test-player")?.innerText;
+    return `${player ? "not started" : "no player"}: ${page?.trim().slice(0, 400)}`;
+  }
   const png = await player.EJS_emulator.gameManager.screenshot();
   const bitmap = await createImageBitmap(new Blob([png], { type: "image/png" }));
   const canvas = document.createElement("canvas");
@@ -29,7 +33,7 @@ const backdrop = async () => {
   const [red, green] = context.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
   if (green > 200 && red < 20) return "green";
   if (red > 200 && green < 20) return "red";
-  return undefined;
+  return `red ${red}, green ${green}`;
 };
 
 test("Test ROM plays loose and archived MSU-1 files in Snes9x and drops them on removal", async () => {
@@ -78,4 +82,18 @@ test("Test ROM plays loose and archived MSU-1 files in Snes9x and drops them on 
   } finally {
     await archive.output.dispose();
   }
+}, 120_000);
+
+test("Test ROM keeps its MSU-1 pack when a save is dropped before the pack is on", async () => {
+  render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+  const mainInput = document.getElementById("emulator-test-file-input");
+  selectFileInputs(mainInput, [new File([buildMsu1TestRom()], "Game.sfc")]);
+  await expect.poll(backdrop).toBe("red");
+
+  selectFileInputs(mainInput, [
+    new File([msu1TestData], "Soundtrack.msu"),
+    new File([buildMsu1TestTrack()], "Soundtrack-1.pcm"),
+  ]);
+  selectFileInputs(mainInput, [new File([new Uint8Array(2048)], "Game.srm")]);
+  await expect.poll(backdrop).toBe("green");
 }, 120_000);

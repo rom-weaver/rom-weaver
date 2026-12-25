@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
@@ -18,9 +18,10 @@ vi.mock("../../../src/public/react/emulator-audio-context.ts", () => ({
 }));
 
 const loadRomMock = vi.hoisted(() => vi.fn());
-vi.mock("../../../src/platform/browser/browser-save-convert-api.ts", () => ({
-  convertSaves: async ({ files }: { files: File[] }) => ({ files, warnings: [] }),
-}));
+const convertSaves = vi.hoisted(() => vi.fn());
+vi.mock("../../../src/platform/browser/browser-save-convert-api.ts", () => ({ convertSaves }));
+const planPack = vi.hoisted(() => vi.fn());
+vi.mock("../../../src/platform/browser/browser-msu1-api.ts", () => ({ planBrowserMsu1Pack: planPack }));
 const pending = vi.hoisted(() => ({ clear: vi.fn(), read: vi.fn() }));
 
 vi.mock("../../../src/public/react/components/emulator-load-rom.ts", () => ({
@@ -50,12 +51,12 @@ const withStorageOff = (children: ReactNode) => (
   <RomWeaverSettingsProvider settings={{ emulatorSaveStorageEnabled: false }}>{children}</RomWeaverSettingsProvider>
 );
 
-const addCurrentGame = () =>
+const addCurrentGame = (core = "nes") =>
   addEntry({
     blob: new Blob(["rom"]),
     checksum: SHA1,
-    core: "nes",
-    fileName: "game.nes",
+    core,
+    fileName: `game.${core}`,
     id: "current",
     sizeBytes: 3,
     source: "local",
@@ -95,6 +96,8 @@ beforeEach(() => {
   Object.assign(TestURL, { createObjectURL: vi.fn().mockReturnValue("blob:created"), revokeObjectURL: vi.fn() });
   vi.stubGlobal("URL", TestURL);
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+  convertSaves.mockImplementation(async ({ files }: { files: File[] }) => ({ files, warnings: [] }));
+  planPack.mockReturnValue(new Promise(() => undefined));
   pending.read.mockResolvedValue([]);
   pending.clear.mockResolvedValue(undefined);
   loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({ blob, checksum: SHA1, fileName }));
@@ -142,5 +145,40 @@ describe("EmulatorTestView save previews for the current ROM", () => {
 
     await waitFor(() => expect(getEmulatorSessionState().entries[0]?.savePreviewRevision).toBe(1));
     expect(requestSram()).toEqual(new Uint8Array([7]));
+  });
+
+  const pack = () => [new File(["MSU"], "music.msu"), new File(["PCM"], "music-1.pcm")];
+  const current = () => getEmulatorSessionState().entries[0];
+
+  it("puts a dropped save and MSU-1 pack on the current game in one restart", async () => {
+    let finish: (value: { files: File[]; warnings: string[] }) => void = () => undefined;
+    convertSaves.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    addCurrentGame("snes");
+    const save = new File([new Uint8Array([4, 5])], "game.srm");
+    const files = pack();
+    render(withStorageOff(<EmulatorTestView pageDrop={{ files: [save, ...files], id: 1 }} />));
+
+    await waitFor(() => expect(convertSaves).toHaveBeenCalled());
+    expect(current()?.pendingMsu1Files).toBeUndefined();
+    finish({ files: [save], warnings: [] });
+
+    await waitFor(() => expect(current()?.savePreviewRevision).toBe(1));
+    expect(current()?.pendingMsu1Files).toEqual(files);
+    await waitFor(() => expect(planPack).toHaveBeenCalledTimes(1));
+  });
+
+  it("attaches a dropped MSU-1 pack when the save with it does not convert", async () => {
+    convertSaves.mockRejectedValue(new Error("not a save"));
+    addCurrentGame("snes");
+    const files = pack();
+    render(withStorageOff(<EmulatorTestView pageDrop={{ files: [new File(["x"], "game.srm"), ...files], id: 1 }} />));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not load game.srm.");
+    expect(current()?.pendingMsu1Files).toEqual(files);
+    expect(current()?.savePreviewRevision).toBeUndefined();
   });
 });

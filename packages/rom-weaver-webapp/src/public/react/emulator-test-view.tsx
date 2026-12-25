@@ -783,7 +783,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   // A save dropped alone waits for the next ROM, like a save the Save editor hands over. It survives a
   // reload only while save storage is on.
   const applySaveToCurrentGame = useCallback(
-    async (saves: readonly File[]): Promise<boolean> => {
+    async (saves: readonly File[], beforeRestart: () => void): Promise<boolean> => {
       const game = loadedGameRef.current?.game;
       const identity = loadedGameRef.current?.identity;
       const [first] = saves;
@@ -803,26 +803,11 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       const revision = (loadedGameRef.current.game.savePreviewRevision ?? 0) + 1;
       setSaveWarnings({ gameId: game.id, list: save.warnings, revision });
       setError(null);
+      beforeRestart();
       restartCurrentGameWithSave(game.id);
       return true;
     },
     [busy],
-  );
-  const stageOrApplyDroppedSave = useCallback(
-    (saves: readonly File[]) => {
-      void (async () => {
-        try {
-          if (await applySaveToCurrentGame(saves)) return;
-          const { held, warnings } = await holdDroppedSave(saves);
-          pendingReadRevisionRef.current += 1;
-          if (held) heldWarningsRef.current = { fileName: held.fileName, list: warnings };
-          setPendingSave(held);
-        } catch (reason) {
-          setError(saveFailure(saves, reason));
-        }
-      })();
-    },
-    [applySaveToCurrentGame],
   );
   const attachDroppedMsu1 = useCallback(
     (msu1Files: File[]) => {
@@ -838,6 +823,31 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     },
     [currentGame, localizer],
   );
+  const stageOrApplyDroppedSave = useCallback(
+    (saves: readonly File[], msu1Files: File[]) => {
+      // The pack goes on with the save, so the game restarts once and the engine reads one of them at a time.
+      let packWaits = msu1Files.length > 0;
+      const attachPack = () => {
+        if (packWaits) attachDroppedMsu1(msu1Files);
+        packWaits = false;
+      };
+      void (async () => {
+        try {
+          const applied = await applySaveToCurrentGame(saves, attachPack);
+          attachPack();
+          if (applied) return;
+          const { held, warnings } = await holdDroppedSave(saves);
+          pendingReadRevisionRef.current += 1;
+          if (held) heldWarningsRef.current = { fileName: held.fileName, list: warnings };
+          setPendingSave(held);
+        } catch (reason) {
+          attachPack();
+          setError(saveFailure(saves, reason));
+        }
+      })();
+    },
+    [applySaveToCurrentGame, attachDroppedMsu1],
+  );
   const handleDroppedFiles = useCallback(
     (files: File[]) => {
       const saves = files.filter((file) => isSaveFileName(file.name));
@@ -852,8 +862,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         used[0] && ignored.length ? { names: ignored.map((file) => file.name), used: used[0].name } : undefined,
       );
       if (!roms.length && (used.length || msu1Files.length)) {
-        if (used.length) stageOrApplyDroppedSave(used);
-        if (msu1Files.length) attachDroppedMsu1(msu1Files);
+        if (used.length) stageOrApplyDroppedSave(used, msu1Files);
+        else attachDroppedMsu1(msu1Files);
         return;
       }
       void handleFiles(roms, true, used, false, msu1Files);
