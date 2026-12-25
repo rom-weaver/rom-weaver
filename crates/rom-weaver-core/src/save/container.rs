@@ -395,12 +395,11 @@ fn parse_gsv(bytes: &[u8]) -> Option<SaveContainer> {
 }
 
 /// Save type codes from mGBA's reader:
-/// <https://github.com/mgba-emu/mgba/blob/0.10.5/src/gba/sharkport.c>.
+/// <https://github.com/mgba-emu/mgba/blob/0.10.5/src/gba/sharkport.c>. The EEPROM codes, 3 and 4, are
+/// left out because mGBA reverses the bytes of those saves and VBA-M does not.
 fn gsv_type_size(code: u32) -> Option<usize> {
     match code {
         2 => Some(32 * 1024),
-        3 => Some(512),
-        4 => Some(8 * 1024),
         5 => Some(64 * 1024),
         _ => None,
     }
@@ -824,12 +823,15 @@ mod tests {
             wrapped.resize(GSV_HEADER_SIZE + payload, 0x22);
             wrapped
         };
-        for (type_code, size) in [(2, 0x8000), (3, 0x200), (4, 0x2000), (5, 0x10000)] {
+        for (type_code, size) in [(2, 0x8000), (5, 0x10000)] {
             let wrapped = snapshot(type_code, size);
             let (container, inner) = unwrap_save_container(&wrapped).expect("gsv");
             assert_eq!(inner, vec![0x22; size]);
             assert_eq!(container.wrap(&inner).unwrap(), wrapped);
             assert!(unwrap_save_container(&snapshot(type_code, size - 1)).is_none());
+        }
+        for eeprom in [3, 4] {
+            assert!(unwrap_save_container(&snapshot(eeprom, 0x2000)).is_none());
         }
         assert!(unwrap_save_container(&snapshot(0, 0x8000)).is_none());
     }
