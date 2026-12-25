@@ -1714,13 +1714,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.choose"
-msgstr "Escolher outra ROM"
+msgid "ui.test.tutorial.chooseRom"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.tutorial.chooseRom"
-msgstr ""
+msgid "ui.wrongRom.choose"
+msgstr "Escolher outra ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6919,11 +6919,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.needsUnknown"
-msgstr "O patch não informa a ROM. Confira a página de onde você o baixou."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "error.PATCH_FILE_DAMAGED"
 msgstr ""
 
@@ -6976,6 +6971,11 @@ msgstr "O índice obrigatório rom-weaver-weave.json contém a versão do esquem
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.missingChecksum"
 msgstr "A ROM guardada não tem checksum SHA-1."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.needsUnknown"
+msgstr "a ROM indicada na página de onde você baixou o patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

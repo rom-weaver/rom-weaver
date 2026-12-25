@@ -171,7 +171,7 @@ describe("WrongRomWell", () => {
   it("shows the engine's message only when the patch does not name its ROM", () => {
     expect(render(<Harness />).container.textContent).not.toContain("Target window checksum mismatch");
     const { container } = render(<Harness needs="" />);
-    expect(container.textContent).toContain("The patch does not name its ROM");
+    expect(container.textContent).toContain("the ROM named on the page you downloaded the patch from");
     expect(container.textContent).toContain("Target window checksum mismatch");
   });
 

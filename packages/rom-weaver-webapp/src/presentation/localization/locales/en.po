@@ -1810,12 +1810,12 @@ msgstr "Choose an ISO or CUE/BIN disc"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.choose"
+msgid "ui.test.tutorial.chooseRom"
 msgstr "Choose another ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.tutorial.chooseRom"
+msgid "ui.wrongRom.choose"
 msgstr "Choose another ROM"
 
 #. js-lingui-explicit-id
@@ -7015,11 +7015,6 @@ msgstr "The patch couldn't be applied. Check that it was made for this ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.needsUnknown"
-msgstr "The patch does not name its ROM. Check the page you downloaded it from."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "error.PATCH_FILE_DAMAGED"
 msgstr "The patch file is damaged (its checksum is invalid). Obtain a fresh copy and replace this patch."
 
@@ -7072,6 +7067,11 @@ msgstr "The required rom-weaver-weave.json index contains the schema version, RO
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.missingChecksum"
 msgstr "The retained ROM has no SHA-1 checksum."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.needsUnknown"
+msgstr "the ROM named on the page you downloaded the patch from"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -1810,13 +1810,13 @@ msgstr "ISO- oder CUE/BIN-Disc wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.choose"
-msgstr "Andere ROM wählen"
+msgid "ui.test.tutorial.chooseRom"
+msgstr "Anderes ROM wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.tutorial.chooseRom"
-msgstr "Anderes ROM wählen"
+msgid "ui.wrongRom.choose"
+msgstr "Andere ROM wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7015,11 +7015,6 @@ msgstr "Das Anwenden des Patches ist fehlgeschlagen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.needsUnknown"
-msgstr "Der Patch nennt seine ROM nicht. Sieh auf der Seite nach, von der du ihn heruntergeladen hast."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "error.PATCH_FILE_DAMAGED"
 msgstr "Die Patch-Datei ist beschädigt (ihre Prüfsumme ist ungültig). Besorge eine neue Kopie und ersetze diesen Patch."
 
@@ -7072,6 +7067,11 @@ msgstr "Der erforderliche Index rom-weaver-weave.json enthält die Schemaversion
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.missingChecksum"
 msgstr "Das gespeicherte ROM hat keine SHA-1-Prüfsumme."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.needsUnknown"
+msgstr "die ROM, die auf der Download-Seite des Patches genannt wird"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

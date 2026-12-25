@@ -1810,12 +1810,12 @@ msgstr "Elegir un disco ISO o CUE/BIN"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.choose"
+msgid "ui.test.tutorial.chooseRom"
 msgstr "Elegir otra ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.tutorial.chooseRom"
+msgid "ui.wrongRom.choose"
 msgstr "Elegir otra ROM"
 
 #. js-lingui-explicit-id
@@ -7015,11 +7015,6 @@ msgstr "No se pudo aplicar el parche."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.needsUnknown"
-msgstr "El parche no indica su ROM. Consulta la página de donde lo descargaste."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "error.PATCH_FILE_DAMAGED"
 msgstr "El archivo del parche está dañado (su suma de verificación no es válida). Consigue una copia nueva y reemplaza este parche."
 
@@ -7072,6 +7067,11 @@ msgstr "El índice obligatorio rom-weaver-weave.json contiene la versión del es
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.missingChecksum"
 msgstr "La ROM guardada no tiene una suma de verificación SHA-1."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.needsUnknown"
+msgstr "la ROM indicada en la página de donde descargaste el parche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

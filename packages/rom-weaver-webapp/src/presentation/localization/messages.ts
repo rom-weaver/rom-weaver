@@ -1463,7 +1463,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.wrongRom.needs": msg({ id: "ui.wrongRom.needs", message: "It needs" }),
   "ui.wrongRom.needsUnknown": msg({
     id: "ui.wrongRom.needsUnknown",
-    message: "The patch does not name its ROM. Check the page you downloaded it from.",
+    message: "the ROM named on the page you downloaded the patch from",
   }),
   "ui.wrongRom.added": msg({ id: "ui.wrongRom.added", message: "You added" }),
   "ui.wrongRom.sizeAndCrc": msg({ id: "ui.wrongRom.sizeAndCrc", message: "a {size} ROM with CRC32 {crc32}" }),
