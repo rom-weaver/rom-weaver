@@ -18,7 +18,6 @@ const CHECKSUM_SEED: u32 = 0x9753_8642;
 const WORLD: usize = 0;
 /// The word an erased file holds in every field.
 const ERASED: [u8; 4] = [0x99; 4];
-const PERCENT: usize = 0x10;
 const SHARDS: usize = 0x3c;
 const SHARD_BYTES_PER_WORLD: usize = 4;
 const SHARDS_PER_STAGE: u8 = 3;
@@ -68,16 +67,7 @@ fn file_fields(file: usize) -> Vec<FieldDefinition> {
             ..Default::default()
         })
     };
-    let mut fields = vec![
-        field(
-            "file",
-            "percent_complete",
-            "percent complete",
-            PERCENT,
-            Storage::U8,
-        )
-        .max(100),
-    ];
+    let mut fields = Vec::new();
     for (world, &(world_id, world_name, stages)) in WORLDS.iter().enumerate() {
         for stage in 0..stages {
             let offset = SHARDS + world * SHARD_BYTES_PER_WORLD + stage;
@@ -117,8 +107,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     runtime.save_format = Some("n64_eeprom_512".into());
     let game = GameDefinition {
         fields: (0..FILES).flat_map(file_fields).collect(),
-        description: "Edits the crystal shards and the percent complete of each used file. World \
-            progress, enemy cards, records, and settings stay unchanged. The game keeps a backup of \
+        description: "Edits the crystal shards of each used file. World progress, the percent \
+            complete, enemy cards, records, and settings stay unchanged. The game keeps a backup of \
             each file and renews it from the edited one. Requires a game-made template."
             .into(),
         runtime,
@@ -170,8 +160,7 @@ mod tests {
     #[test]
     fn reads_only_the_used_file() {
         let values = test_values(schemas, 0, &save(SAVE_SIZE));
-        assert_eq!(values.len(), 1 + 22 * 3);
-        assert_eq!(values["slot_1.file.percent_complete"], SaveValue::U32(42));
+        assert_eq!(values.len(), 22 * 3);
         for (id, held) in [
             ("slot_1.pop_star.stage_1_shard_1", true),
             ("slot_1.pop_star.stage_1_shard_2", false),
@@ -201,17 +190,8 @@ mod tests {
     }
 
     #[test]
-    fn percent_is_limited_and_current_values_change_nothing() {
+    fn current_values_change_nothing_and_unused_files_stay_closed() {
         let bytes = save(SAVE_SIZE);
-        let edit = |value| {
-            set(
-                &bytes,
-                &[("slot_1.file.percent_complete", SaveValue::U32(value))],
-            )
-        };
-        assert_eq!(edit(100).unwrap()[0x20], 100);
-        assert_eq!(edit(0).unwrap()[0x20], 0);
-        assert!(edit(101).is_err());
         let values = test_values(schemas, 0, &bytes);
         let edits: Vec<_> = values
             .iter()
@@ -219,10 +199,10 @@ mod tests {
             .collect();
         assert_eq!(set(&bytes, &edits).unwrap(), bytes);
         for id in [
-            "slot_2.file.percent_complete",
-            "slot_3.file.percent_complete",
+            "slot_2.pop_star.stage_1_shard_1",
+            "slot_3.pop_star.stage_1_shard_1",
         ] {
-            assert!(set(&bytes, &[(id, SaveValue::U32(1))]).is_err(), "{id}");
+            assert!(set(&bytes, &[(id, SaveValue::Bool(true))]).is_err(), "{id}");
         }
     }
 
