@@ -25,6 +25,17 @@ extension, this flag wins and a warning is printed.
 Common alternate spellings are accepted, so `7zip` works as well as `7z` and
 `3ds` as well as `z3ds`. The CLI guide lists every alias.";
 
+/// `convert` also writes uncompressed outputs, so its format names are wider than `compress`'s.
+pub const CONVERT_FORMAT_LONG_HELP: &str = "\
+Output format: zip, 7z, chd, rvz, z3ds, or the extension of an uncompressed
+output such as iso, gcm, cue, gdi, cci, or z64.
+
+Normally you do not need this: the format comes from the --output extension.
+Pass it when the output name has no usable extension. If it disagrees with the
+extension, this flag wins and a warning is printed.
+
+`3ds` means an uncompressed .3ds image here; use `z3ds` for the compressed one.";
+
 pub const CODEC_HELP: &str =
     "Compression method to use, as codec or codec:level (repeatable, comma-separable)";
 

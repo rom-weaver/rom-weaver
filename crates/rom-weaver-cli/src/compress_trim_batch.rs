@@ -29,15 +29,17 @@ struct TrimBatchState {
     emitted_outputs: Vec<PathBuf>,
 }
 
-/// The resolved output format, codec, level, and handler for one `compress` run.
-struct CompressPlan {
-    handler: Arc<dyn ContainerHandler>,
-    resolved_format: String,
-    format_warning: Option<String>,
-    archive_names: Option<Vec<String>>,
-    codec: Option<String>,
-    level: Option<i32>,
-    rvz_block_size: Option<u32>,
+/// The resolved output format, codec, level, and handler for one `compress` or `convert` run.
+pub(super) struct CompressPlan {
+    /// The command whose progress events the create step reports.
+    pub(super) command: &'static str,
+    pub(super) handler: Arc<dyn ContainerHandler>,
+    pub(super) resolved_format: String,
+    pub(super) format_warning: Option<String>,
+    pub(super) archive_names: Option<Vec<String>>,
+    pub(super) codec: Option<String>,
+    pub(super) level: Option<i32>,
+    pub(super) rvz_block_size: Option<u32>,
     create_threads: Option<ThreadExecution>,
 }
 
@@ -303,7 +305,7 @@ impl CliApp {
     }
 
     /// Resolves the output format, codec, level, and create-capable handler for `compress`.
-    fn plan_compress(
+    pub(super) fn plan_compress(
         &self,
         requested_format: Option<String>,
         output: &Path,
@@ -379,6 +381,7 @@ impl CliApp {
         }
         let create_threads = Some(context.plan_threads(capabilities.create_threads.clone()));
         Ok(CompressPlan {
+            command: "compress",
             handler,
             resolved_format,
             format_warning,
@@ -451,7 +454,7 @@ impl CliApp {
         report
     }
 
-    fn compress_create(
+    pub(super) fn compress_create(
         &self,
         plan: CompressPlan,
         input: Vec<PathBuf>,
@@ -459,6 +462,7 @@ impl CliApp {
         context: &OperationContext,
     ) -> OperationReport {
         let CompressPlan {
+            command,
             rvz_block_size,
             handler,
             resolved_format,
@@ -470,7 +474,7 @@ impl CliApp {
         } = plan;
         self.emit_running(
             OperationLabel {
-                command: "compress",
+                command,
                 family: OperationFamily::Container,
                 format: Some(handler.descriptor().name),
             },
@@ -485,7 +489,7 @@ impl CliApp {
         );
         self.emit_running(
             OperationLabel {
-                command: "compress",
+                command,
                 family: OperationFamily::Container,
                 format: Some(handler.descriptor().name),
             },
@@ -552,7 +556,7 @@ impl CliApp {
             };
             self.emit_running(
                 OperationLabel {
-                    command: "compress",
+                    command,
                     family: OperationFamily::Container,
                     format: Some(handler.descriptor().name),
                 },
@@ -1630,7 +1634,11 @@ fn rename_reported_path(mut report: OperationReport, from: &Path, to: &Path) -> 
     report
 }
 
-fn ensure_compress_preserves_inputs(inputs: &[PathBuf], output: &Path, format: &str) -> Result<()> {
+pub(super) fn ensure_compress_preserves_inputs(
+    inputs: &[PathBuf],
+    output: &Path,
+    format: &str,
+) -> Result<()> {
     if !output.exists() {
         return Ok(());
     }
@@ -1678,7 +1686,7 @@ fn ensure_compress_preserves_inputs(inputs: &[PathBuf], output: &Path, format: &
 }
 
 /// Whether `path` is an XDVDFS image, judged by content. Misnamed or unreadable files are not.
-fn is_xdvdfs_image(path: &Path) -> bool {
+pub(super) fn is_xdvdfs_image(path: &Path) -> bool {
     File::open(path).is_ok_and(|file| XdvdfsOffsetWrapper::new(BufReader::new(file)).is_ok())
 }
 

@@ -24,6 +24,8 @@ mod archive_selection;
 mod cheat;
 mod checksum;
 mod compress;
+#[cfg(not(target_arch = "wasm32"))]
+mod convert;
 mod extract;
 #[cfg(not(target_arch = "wasm32"))]
 mod help_text;
@@ -50,6 +52,8 @@ pub use archive_selection::*;
 pub use cheat::*;
 pub use checksum::*;
 pub use compress::*;
+#[cfg(not(target_arch = "wasm32"))]
+pub use convert::*;
 pub use extract::*;
 #[cfg(not(target_arch = "wasm32"))]
 pub use help_text::*;
