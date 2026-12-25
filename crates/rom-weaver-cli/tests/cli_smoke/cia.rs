@@ -186,9 +186,11 @@ fn an_existing_cci_is_kept_without_force_and_a_source_is_never_replaced() {
     // A CIA that already has the output's name.
     let misnamed = temp.child("misnamed.cci");
     fs::write(misnamed.path(), game().bytes()).expect("misnamed fixture");
-    let report = run_extract(misnamed.path(), temp.path(), &["--force"], 1);
-    let label = report["label"].as_str().expect("label");
-    assert!(label.contains("over its own source file"), "{label}");
+    for flags in [&["--force"][..], &["--force", "--dry-run"]] {
+        let report = run_extract(misnamed.path(), temp.path(), flags, 1);
+        let label = report["label"].as_str().expect("label");
+        assert!(label.contains("over its own source file"), "{label}");
+    }
     assert_eq!(fs::read(misnamed.path()).expect("source"), game().bytes());
 }
 

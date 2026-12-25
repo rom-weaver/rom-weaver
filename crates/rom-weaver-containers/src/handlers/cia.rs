@@ -390,19 +390,17 @@ impl CiaContainerHandler {
         Ok((file, package))
     }
 
-    /// Everything that can refuse the conversion before any output exists.
+    /// Reads the package and refuses one that cannot become a CCI. Callers check the output path.
     fn plan_extract(request: &ContainerExtractRequest) -> Result<CciPlan> {
         let output_name = Self::output_name(&request.source);
         request.ensure_single_output_selected(&output_name)?;
         let (source_file, package) = Self::read_package(&request.source)?;
         let layout = package.cci_layout()?;
-        let output_path = request.out_dir.join(output_name);
-        request.ensure_output_is_not_source(&output_path)?;
         Ok(CciPlan {
             source_file,
             package,
             layout,
-            output_path,
+            output_path: request.out_dir.join(output_name),
         })
     }
 }
@@ -527,6 +525,7 @@ impl ContainerHandlerOperations for CiaContainerHandler {
         debug!(format = CIA.name, file_size, card_size, "cia to cci start");
 
         fs::create_dir_all(&request.out_dir)?;
+        request.ensure_output_is_not_source(&output_path)?;
         let mut hasher = ExtractHasher::new(context, Some(file_size), &output_path, 1)?;
         let mut output =
             BufWriter::new(create_extract_output_file(&output_path, request.overwrite)?);
