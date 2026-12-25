@@ -1,6 +1,6 @@
 # CIA to CCI: convert 3DS files online
 
-Convert a decrypted Nintendo 3DS `.cia` package to a `.cci` cartridge image in your browser, without uploads. The game's partitions are copied unchanged.
+Convert a decrypted Nintendo 3DS `.cia` to a `.cci` cartridge image in your browser. Nothing is uploaded. The game's partitions are copied unchanged.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -48,6 +48,6 @@ Open the `.cci` in your emulator. Keep the `.cia` until you check it.
 
 If Convert warns that content **does not match its SHA-256**, the CIA may be damaged. Some decryption tools keep the old hash, so a good file can also show this.
 
-The new cartridge header is unsigned. The conversion is untested on a console or a flash cart. Real games with save data are also untested.
+The new cartridge header is unsigned. Two converted homebrew packages start in Azahar 2127.1.1. The conversion is untested on a console or a flash cart. Real games with save data are also untested.
 
 To make the result smaller, [compress it to ZCCI](convert-to-z3ds-browser.md). To convert in a terminal, use the [CLI archive guide](work-with-archives.md#convert-a-3ds-cia-to-cci). The [format reference](../reference/formats.md#cia-to-cci) lists what the new header holds.

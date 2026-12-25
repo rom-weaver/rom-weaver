@@ -16,7 +16,7 @@ type ConvertFormat = typeof RAW_OUTPUT | ReturnType<typeof getCompressFormats>[n
 /** Whether a staged set holds a compressed or container file. Convert extracts such a file rather than compressing it. */
 const isCompressedSet = (files: File[]): boolean => files.some(isOpenableCompressInput);
 
-/** Whether the set is one CIA package. Other tools read it as a plain ROM; Convert writes a CCI. */
+/** Whether the set is one CIA package. Other tools read it as a plain ROM. Its raw output is a CCI. */
 const isCiaPackage = (files: File[]): boolean => files.length === 1 && files.every(isCiaFile);
 
 /** Compressed inputs can extract or convert directly to a different supported ROM format. */
