@@ -1336,7 +1336,13 @@ function WebappRoot({
                       updateReady={pageUpdate.ready}
                     />,
                   )}
-                  {workflowPanel("extract", <ExtractRouteForm pageDrop={pageDropFor("extract")} />)}
+                  {workflowPanel(
+                    "extract",
+                    <ExtractRouteForm
+                      onUseFilesInConvert={(files) => deliverDrop("convert", files)}
+                      pageDrop={pageDropFor("extract")}
+                    />,
+                  )}
                   {workflowPanel(
                     "compress",
                     <CompressRouteForm

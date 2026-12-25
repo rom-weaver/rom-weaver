@@ -22,12 +22,13 @@ import {
   useRomWeaverSettings,
   useUiLocalizer,
 } from "../../public/react/settings-context.tsx";
-import { localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { CONVERT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import {
   type ConvertFormat,
   getConvertFormats,
   getDefaultConvertFormat,
+  isCiaPackage,
   RAW_OUTPUT,
   selectConvertExtractSource,
 } from "../convert-service.ts";
@@ -96,7 +97,9 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
   const format = formats.find((value) => value === activeFormat) || defaultFormat;
   const isRaw = format === RAW_OUTPUT;
   const source = current?.source ?? null;
-  const formatOptions = createOutputOptions(formats, source, { [RAW_OUTPUT]: localizer.message("ui.convert.raw") });
+  const formatOptions = createOutputOptions(formats, source, {
+    [RAW_OUTPUT]: isCiaPackage(files) ? "CCI" : localizer.message("ui.convert.raw"),
+  });
   const panel = isRaw ? null : buildCompressPanel(format, activeSettings, source);
   // A raw extract is named after its source file, not an earlier loose file.
   const nameFile = (isRaw ? selectConvertExtractSource(files)?.file : undefined) ?? files[0];
@@ -272,7 +275,10 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
         }
         big={!files.length}
         disabled={disabled}
-        extraGuides={localizeGuides([WORKFLOW_GUIDES.compress, WORKFLOW_GUIDES.extract], localizer.locale)}
+        extraGuides={localizeGuides(
+          [WORKFLOW_GUIDES.compress, WORKFLOW_GUIDES.extract, ...CONVERT_FORMAT_GUIDES],
+          localizer.locale,
+        )}
         guide={WORKFLOW_GUIDES.convert}
         heroLabel={localizer.message("ui.convert.drop")}
         heroLabelCoarse={localizer.message("ui.convert.tap")}
@@ -351,6 +357,11 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
           {skippedNotice(localizer, extractSelection.file, skipped)}
         </Notice>
       ) : null}
+      {extractSession.warnings.map((warning) => (
+        <Notice key={warning} level="warn">
+          {warning}
+        </Notice>
+      ))}
       {error ? (
         <Notice level="error" onDismiss={clearErrors} onRetry={() => void run()}>
           {error}

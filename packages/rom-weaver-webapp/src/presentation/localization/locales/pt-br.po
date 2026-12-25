@@ -264,6 +264,26 @@ msgstr "{name} e suas partes são maiores do que o cabeçalho WBFS indica. Remov
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} é uma atualização, conteúdo para download ou um título do sistema. Só jogos, demos e homebrew podem ser convertidos para CCI."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaUseConvert"
+msgstr "{name} é um pacote de Nintendo 3DS, não um arquivo compactado. O Converter transforma o pacote em uma imagem de cartucho CCI."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.openInConvert"
+msgstr "Abrir no Converter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.extract.ciaEncrypted"
+msgstr "{name} está criptografado, e o rom-weaver não tem chaves de console. Descriptografe o arquivo primeiro e depois converta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.noContainer"
 msgstr "{name} não é um arquivo compactado nem uma imagem de disco que o Extrair consiga abrir."
 
@@ -1149,6 +1169,11 @@ msgstr "big endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "Guia de BIN/CUE para CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.byteUnits.binary"
 msgstr ""
 
@@ -1599,6 +1624,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.chooseCiaFile"
+msgstr "Escolher um arquivo CIA"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.msu1.description"
 msgstr "Escolha uma pasta, um arquivo ZIP ou .msu1, ou arquivos .msu e .pcm avulsos. Baixe o pacote com o nome de {name}, teste-o com a ROM ou inclua-o em um weave."
 
@@ -1806,6 +1836,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Escolha sua ROM original"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertCiaGuide"
+msgstr "Guia de CIA para CCI"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3424,10 +3459,6 @@ msgstr "Como os arquivos são abertos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.identified"
 msgstr "Identificada"
 
@@ -3650,11 +3681,6 @@ msgstr "IPS, IPS32, SOLID, BPS, UPS, VCDIFF/xdelta, GDIFF, HDiffPatch, APS, APSG
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqFreeQuestion"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.compressBinCueGuide"
-msgstr "Guia de BIN/CUE para CHD"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -646,7 +646,7 @@ mod tests {
             vec![
                 "zip", "zipx", "7z", "rar", "tar", "tar.gz", "tar.bz2", "tar.xz", "gz", "bz2",
                 "xz", "zst", "lz4", "ecm", "cso", "pbp", "chd", "gc-ciso", "gcz", "wia", "tgc",
-                "nfs", "wbfs", "rvz", "z3ds", "xiso"
+                "nfs", "wbfs", "rvz", "z3ds", "cia", "xiso"
             ]
         );
     }
@@ -696,6 +696,8 @@ mod tests {
         assert_eq!(resolved_name("game.zcia"), Some("z3ds"));
         // Extract-only containers still resolve; the create capability is the caller's concern.
         assert_eq!(resolved_name("disc.cso"), Some("cso"));
+        // Only an explicit extract converts a CIA, so the output name picks nothing.
+        assert_eq!(resolved_name("game.cia"), None);
         // Unknown / non-container extensions and extensionless names resolve to nothing.
         assert_eq!(resolved_name("rom.gba"), None);
         assert_eq!(resolved_name("rom"), None);

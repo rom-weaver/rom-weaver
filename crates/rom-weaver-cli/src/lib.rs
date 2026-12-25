@@ -143,6 +143,8 @@ Unpack an archive or single-payload compressed format into a directory.
 Archives found inside the input are unpacked too, up to eight levels deep. Pass
 --no-nested-extract to stop after the first layer.
 
+A decrypted Nintendo 3DS .cia file becomes a .cci cartridge image.
+
 Existing files are never overwritten: if any output file is already there, the
 whole extraction stops before writing. Pass --force to overwrite instead."
         )

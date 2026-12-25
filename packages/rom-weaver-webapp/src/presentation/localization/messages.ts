@@ -116,6 +116,20 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.extract.cancelled",
     message: "Extraction cancelled. Choose Extract again to pick a track layout.",
   }),
+  "ui.extract.ciaUseConvert": msg({
+    id: "ui.extract.ciaUseConvert",
+    message: "{name} is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image.",
+  }),
+  "ui.extract.openInConvert": msg({ id: "ui.extract.openInConvert", message: "Open in Convert" }),
+  "ui.extract.ciaEncrypted": msg({
+    id: "ui.extract.ciaEncrypted",
+    message: "{name} is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it.",
+  }),
+  "ui.extract.ciaUnsupportedTitle": msg({
+    id: "ui.extract.ciaUnsupportedTitle",
+    message:
+      "{name} is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI.",
+  }),
   "ui.extract.noContainer": msg({
     id: "ui.extract.noContainer",
     message: "{name} is not an archive or disc image that Extract can open.",
@@ -2060,6 +2074,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.extractChdGuide": msg({ id: "ui.hero.extractChdGuide", message: "CHD to ISO guide" }),
   "ui.hero.extractRvzGuide": msg({ id: "ui.hero.extractRvzGuide", message: "RVZ to ISO guide" }),
   "ui.hero.extractZ3dsGuide": msg({ id: "ui.hero.extractZ3dsGuide", message: "Z3DS to 3DS guide" }),
+  "ui.hero.convertCiaGuide": msg({ id: "ui.hero.convertCiaGuide", message: "CIA to CCI guide" }),
   "ui.hero.extractGuide": msg({ id: "ui.hero.extractGuide", message: "Read the Extract guide" }),
   "ui.hero.fixChecksumGuide": msg({ id: "ui.hero.fixChecksumGuide", message: "Fix checksum errors" }),
   "ui.hero.identifyGuide": msg({ id: "ui.hero.identifyGuide", message: "Read the Identify guide" }),
@@ -2628,6 +2643,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.docs.chooseRomToTrim": msg({ id: "ui.docs.chooseRomToTrim", message: "Choose a ROM to trim" }),
   "ui.docs.chooseRoms": msg({ id: "ui.docs.chooseRoms", message: "Choose ROMs or archives" }),
   "ui.docs.chooseZ3dsFile": msg({ id: "ui.docs.chooseZ3dsFile", message: "Choose a Z3DS file" }),
+  "ui.docs.chooseCiaFile": msg({ id: "ui.docs.chooseCiaFile", message: "Choose a CIA file" }),
   "ui.docs.toolApplyCheats": msg({
     id: "ui.docs.toolApplyCheats",
     message: "Apply cheat codes",
