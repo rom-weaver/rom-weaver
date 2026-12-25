@@ -51,7 +51,12 @@ pub(super) fn sram_layout(logical_length: usize, lane: Lane) -> layout::Layout {
         .step_by(GROUP_LENGTH)
         .map(|start| {
             let length = (logical_length - start).min(GROUP_LENGTH);
-            sram_group(format!("data_{start:x}"), start, length, lane, vec![0xff])
+            sram_group(
+                format!("data_{start:x}"),
+                start..start + length,
+                lane,
+                vec![0xff],
+            )
         })
         .collect();
     layout::Layout { groups }
@@ -73,18 +78,17 @@ pub(super) fn points_within_maximum(
 /// Maps one range of cartridge SRAM. A save filled with an `empty` byte counts as unused.
 pub(super) fn sram_group(
     id: String,
-    start: usize,
-    length: usize,
+    range: std::ops::Range<usize>,
     lane: Lane,
     empty: Vec<u8>,
 ) -> layout::Group {
     layout::Group {
         id,
-        logical_offset: start,
-        logical_length: length,
+        logical_offset: range.start,
+        logical_length: range.len(),
         copies: layout::Copies::Fixed {
             candidates: vec![layout::Candidate {
-                spans: lane.spans(start, start, length),
+                spans: lane.spans(range.start, range.start, range.len()),
                 ..Default::default()
             }],
         },

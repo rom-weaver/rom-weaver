@@ -309,8 +309,6 @@ fn byte_store(
     )
 }
 
-// Like `byte_store`, but the value also reads the save as it was before any edit, as
-// `(original, edited)`.
 /// Refuses an edit that leaves `current` above `maximum`, but not a pair the save already held.
 fn within_maximum(
     current: rules::Scalar,
@@ -347,6 +345,8 @@ fn refuse_blank_name(
     })
 }
 
+// Like `byte_store`, but the value also reads the save as it was before any edit, as
+// `(original, edited)`.
 fn byte_store_from_original(
     offset: usize,
     mask: Option<u32>,

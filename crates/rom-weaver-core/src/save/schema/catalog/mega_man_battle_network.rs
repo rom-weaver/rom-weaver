@@ -260,7 +260,7 @@ fn subchip_fields(offset: usize) -> impl Iterator<Item = FieldDefinition> {
 }
 
 fn hp_limit_store([current, maximum]: [usize; 2]) -> rules::Store {
-    limit_store(
+    within_maximum(
         scalar(current, Storage::U16Le),
         scalar(maximum, Storage::U16Le),
         "save_hp_above_maximum",
@@ -271,35 +271,13 @@ fn hp_limit_store([current, maximum]: [usize; 2]) -> rules::Store {
 /// The SubMem count at `limit` is how many of each subchip Mega Man can carry.
 fn subchip_limit_stores(offset: usize, limit: usize) -> impl Iterator<Item = rules::Store> {
     (0..SUBCHIP_NAMES.len()).map(move |index| {
-        limit_store(
+        within_maximum(
             scalar(offset + index, Storage::U8),
             scalar(limit, Storage::U8),
             "save_subchip_limit",
             "the save cannot hold that many of a subchip",
         )
     })
-}
-
-/// Rejects an edit that leaves `value` above `limit`. A stored higher value stays until either is
-/// edited.
-fn limit_store(
-    value: rules::Scalar,
-    limit: rules::Scalar,
-    code: &'static str,
-    message: &'static str,
-) -> rules::Store {
-    rules::Store {
-        when: None,
-        destination: value.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            let after = (value.read(bytes)?, limit.read(bytes)?);
-            let before = (value.read(original)?, limit.read(original)?);
-            if after.0 > after.1 && after != before {
-                return Err(validation(code, message));
-            }
-            Ok(after.0)
-        }),
-    }
 }
 
 /// Writes an edited 16-bit value to its working copy too.

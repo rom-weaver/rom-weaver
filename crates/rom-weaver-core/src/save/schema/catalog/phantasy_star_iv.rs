@@ -164,8 +164,7 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
     let logical_size = slot_base(slots);
     let mut groups = vec![sram_group(
         "header".into(),
-        0,
-        HEADER_SIZE,
+        0..HEADER_SIZE,
         lane,
         Vec::new(),
     )];
@@ -174,8 +173,7 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
     for slot in 0..slots {
         groups.push(sram_group(
             format!("block_{}", slot + 1),
-            slot_base(slot),
-            SLOT_SIZE,
+            slot_base(slot)..slot_base(slot) + SLOT_SIZE,
             lane,
             Vec::new(),
         ));
