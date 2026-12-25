@@ -241,6 +241,8 @@ const ZIP_ZSTD_CODEC =
  * The settings panel's sections, in display order. Shared with Find so a
  * setting can be reached by name from anywhere in the app. `title` is the stable
  * English key (anchor ids, Find keywords); `titleId` is what the UI shows.
+ * A wide panel splits this list into two columns, so its order keeps them close
+ * in height both with the Advanced groups (Codecs and RVZ) and without them.
  */
 const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title: string; titleId?: MessageId }> = [
   {
@@ -259,6 +261,17 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
     titleId: "ui.settings.section.webapp",
   },
   {
+    fields: ["zipCodec", "sevenZipCodec", "rvzCodec", "chdCreateCdCodecs", "chdCreateDvdCodecs"],
+    title: "Codecs",
+    titleId: "ui.settings.section.codecs",
+  },
+  { fields: ["rvzBlockSize"], title: "RVZ" },
+  {
+    fields: ["defaultCompression", "compressionProfile", "threads"],
+    title: "Compression",
+    titleId: "ui.settings.section.compression",
+  },
+  {
     fields: [
       "weavePackage",
       "postApplyDownloadBehavior",
@@ -273,17 +286,6 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
     title: "Behavior",
     titleId: "ui.settings.section.behavior",
   },
-  {
-    fields: ["defaultCompression", "compressionProfile", "threads"],
-    title: "Compression",
-    titleId: "ui.settings.section.compression",
-  },
-  {
-    fields: ["zipCodec", "sevenZipCodec", "rvzCodec", "chdCreateCdCodecs", "chdCreateDvdCodecs"],
-    title: "Codecs",
-    titleId: "ui.settings.section.codecs",
-  },
-  { fields: ["rvzBlockSize"], title: "RVZ" },
 ];
 
 /** Anchor id of a settings panel group. */

@@ -85,6 +85,23 @@ impl XisoContainerHandler {
     }
 }
 
+fn ensure_output_is_not_source(source: &Path, output: &Path) -> Result<()> {
+    let same_path = source == output
+        || matches!(
+            (fs::canonicalize(source), fs::canonicalize(output)),
+            (Ok(source), Ok(output)) if source == output
+        );
+    #[cfg(not(target_arch = "wasm32"))]
+    let same_path = same_path || same_file::is_same_file(source, output).unwrap_or(false);
+    if same_path {
+        return Err(RomWeaverError::Validation(format!(
+            "xiso input and output resolve to the same file: `{}`",
+            output.display()
+        )));
+    }
+    Ok(())
+}
+
 impl ContainerHandlerOperations for XisoContainerHandler {
     fn descriptor(&self) -> &'static FormatDescriptor {
         &XISO
@@ -138,20 +155,7 @@ impl ContainerHandlerOperations for XisoContainerHandler {
             fs::create_dir_all(parent)?;
         }
 
-        let same_path = request.source == output_path
-            || matches!(
-                (fs::canonicalize(&request.source), fs::canonicalize(&output_path)),
-                (Ok(source), Ok(output)) if source == output
-            );
-        #[cfg(not(target_arch = "wasm32"))]
-        let same_path =
-            same_path || same_file::is_same_file(&request.source, &output_path).unwrap_or(false);
-        if same_path {
-            return Err(RomWeaverError::Validation(format!(
-                "xiso input and output resolve to the same file: `{}`",
-                output_path.display()
-            )));
-        }
+        ensure_output_is_not_source(&request.source, &output_path)?;
 
         let output_file = create_extract_output_file(&output_path, request.overwrite)?;
         let mut output = CancelCheckedImage {
@@ -264,6 +268,18 @@ impl ContainerHandlerOperations for XisoContainerHandler {
         );
         let report = attach_extract_checksum_details(report, checksum.into_iter().collect());
         Ok(attach_emitted_file_paths(report, &[output_path]))
+    }
+
+    fn validate_extract(
+        &self,
+        request: &ContainerExtractRequest,
+        _context: &OperationContext,
+    ) -> Result<()> {
+        let output_name = self.output_name(&request.source);
+        request.ensure_single_output_selected(&output_name)?;
+        let output_path = request.out_dir.join(output_name);
+        ensure_output_is_not_source(&request.source, &output_path)?;
+        check_output_available(&output_path, request.overwrite)
     }
 
     fn create(

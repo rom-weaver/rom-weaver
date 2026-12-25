@@ -4,6 +4,7 @@
 //! shared `Commands` enum.
 
 use crate::compression_planning::CHD_CREATE_CODECS;
+use clap::builder::{PossibleValue, PossibleValuesParser};
 use rom_weaver_app::compression_metadata;
 use rom_weaver_checksum::supported_algorithms;
 use rom_weaver_containers::container_format_metadata;
@@ -50,7 +51,68 @@ fn codecs_for_format(format: &str) -> Vec<&'static str> {
     codecs
 }
 
-pub(crate) fn report() -> Value {
+/// Accepts every container and patch format name in the registries, plus their
+/// aliases, so an unknown name fails as an argument error that lists the real ones.
+pub(crate) fn format_name_parser() -> PossibleValuesParser {
+    let containers = container_format_metadata()
+        .into_iter()
+        .map(|format| (format.name, format.aliases));
+    let patches = PatchRegistry::new()
+        .handlers()
+        .iter()
+        .map(|handler| handler.descriptor())
+        .map(|descriptor| (descriptor.name, descriptor.aliases))
+        .collect::<Vec<_>>();
+    containers
+        .chain(patches)
+        .map(|(name, aliases)| PossibleValue::new(name).aliases(aliases.iter().copied()))
+        .collect::<Vec<_>>()
+        .into()
+}
+
+fn names_format(entry: &Value, requested: &str) -> bool {
+    entry["name"]
+        .as_str()
+        .into_iter()
+        .chain(
+            entry["aliases"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str),
+        )
+        .any(|name| name.eq_ignore_ascii_case(requested))
+}
+
+/// The catalog, or with `format` the same object narrowed to that format and the
+/// codecs it can be created with. Checksum algorithms belong to no one format, so
+/// the narrowed object leaves them out.
+pub(crate) fn report(format: Option<&str>) -> Value {
+    let mut report = catalog();
+    let Some(requested) = format else {
+        return report;
+    };
+    for family in ["containers", "patches"] {
+        if let Some(entries) = report[family].as_array_mut() {
+            entries.retain(|entry| names_format(entry, requested));
+        }
+    }
+    let used = report["containers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|container| strings(container, "codecs"))
+        .collect::<Vec<_>>();
+    if let Some(codecs) = report["codecs"].as_array_mut() {
+        codecs.retain(|codec| used.iter().any(|name| codec["name"] == name.as_str()));
+    }
+    if let Some(fields) = report.as_object_mut() {
+        fields.remove("checksumAlgorithms");
+    }
+    report
+}
+
+fn catalog() -> Value {
     let containers = container_format_metadata()
         .into_iter()
         .map(|format| {
@@ -127,14 +189,57 @@ fn flags(value: &Value, keys: &[&str]) -> String {
     join(&set)
 }
 
-/// Print the report. `json` mirrors the global `--json` flag.
-pub fn print_formats(json_output: bool) {
-    let report = report();
+fn codec_levels(codec: &Value) -> String {
+    match (codec["minLevel"].as_i64(), codec["maxLevel"].as_i64()) {
+        (Some(min), Some(max)) => format!("levels {min} to {max}"),
+        _ => "no levels".to_string(),
+    }
+}
+
+fn print_format_details(report: &Value) {
+    for (family, title, operations) in [
+        ("containers", "container format", &["create", "extract"][..]),
+        ("patches", "patch format", &["apply", "create", "parse"][..]),
+    ] {
+        for format in report[family].as_array().into_iter().flatten() {
+            let name = format["name"].as_str().unwrap_or("?");
+            crate::stdout_output::write(format_args!(
+                "{name} ({title})\n  operations: {}\n  extensions: {}\n",
+                flags(format, operations),
+                strings(format, "extensions").join(", ")
+            ));
+            let aliases = strings(format, "aliases");
+            if !aliases.is_empty() {
+                crate::stdout_output::write(format_args!("  aliases: {}\n", aliases.join(", ")));
+            }
+        }
+    }
+    let codecs = report["codecs"].as_array().map_or(&[][..], Vec::as_slice);
+    if !codecs.is_empty() {
+        crate::stdout_output::write(format_args!("  codecs:\n"));
+    }
+    for codec in codecs {
+        crate::stdout_output::write(format_args!(
+            "    {:<8} {}\n",
+            codec["name"].as_str().unwrap_or("?"),
+            codec_levels(codec)
+        ));
+    }
+}
+
+/// Print the report, narrowed to `format` when given. `json` mirrors the global
+/// `--json` flag.
+pub fn print_formats(format: Option<&str>, json_output: bool) {
+    let report = report(format);
     if json_output {
         crate::stdout_output::write(format_args!(
             "{}\n",
             serde_json::to_string(&report).unwrap_or_else(|_| "{}".to_string())
         ));
+        return;
+    }
+    if format.is_some() {
+        print_format_details(&report);
         return;
     }
     crate::stdout_output::write(format_args!("Container formats\n"));

@@ -843,6 +843,66 @@ impl PbpContainerHandler {
     }
 }
 
+/// The discs `request` writes, each with whether its CUE and its BIN are written. A selected
+/// CUE brings its BIN along.
+fn plan_disc_extract(
+    request: &ContainerExtractRequest,
+    outputs: &[PbpDiscOutput],
+) -> Result<Vec<(usize, bool, bool)>> {
+    let selection_requested = !request.selections.is_empty();
+    let mut selections = SelectionMatcher::new(&request.selections);
+    let mut extract_plan = Vec::new();
+    for (disc_index, output) in outputs.iter().enumerate() {
+        let cue_selected = selections.matches(&output.cue_name);
+        let bin_selected = selections.matches(&output.bin_name);
+        let write_cue = (!selection_requested || cue_selected)
+            && request.kind_filter.matches_payload_name(&output.cue_name);
+        let mut write_bin = (!selection_requested || bin_selected)
+            && request.kind_filter.matches_payload_name(&output.bin_name);
+        if selection_requested && cue_selected && !write_bin {
+            write_bin = request.kind_filter.matches_payload_name(&output.bin_name);
+        }
+        if write_cue || write_bin {
+            extract_plan.push((disc_index, write_cue, write_bin));
+        }
+    }
+    selections.ensure_all_matched()?;
+    if request.kind_filter.enabled() && extract_plan.is_empty() {
+        return Err(RomWeaverError::no_matching_extract_entries(
+            &request.source,
+            &request.kind_filter.flag_label(),
+            "",
+        ));
+    }
+    if selection_requested && extract_plan.is_empty() {
+        return Err(RomWeaverError::Validation(
+            "requested selections resolved to no extractable pbp outputs".into(),
+        ));
+    }
+    Ok(extract_plan)
+}
+
+/// Run `check_output` on every file `extract_plan` writes.
+fn check_disc_outputs(
+    request: &ContainerExtractRequest,
+    outputs: &[PbpDiscOutput],
+    extract_plan: &[(usize, bool, bool)],
+    check_output: fn(&Path, bool) -> Result<()>,
+) -> Result<()> {
+    for (disc_index, write_cue, write_bin) in extract_plan {
+        let output = &outputs[*disc_index];
+        for (write, name) in [
+            (*write_bin, &output.bin_name),
+            (*write_cue, &output.cue_name),
+        ] {
+            if write {
+                check_output(&request.out_dir.join(name), request.overwrite)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 impl ContainerHandlerOperations for PbpContainerHandler {
     fn descriptor(&self) -> &'static FormatDescriptor {
         &PBP
@@ -935,6 +995,18 @@ impl ContainerHandlerOperations for PbpContainerHandler {
         Ok(entries)
     }
 
+    fn validate_extract(
+        &self,
+        request: &ContainerExtractRequest,
+        _context: &OperationContext,
+    ) -> Result<()> {
+        let archive = self.parse_archive(&request.source)?;
+        Self::ensure_has_ps1_discs(&request.source, &archive)?;
+        let outputs = self.build_disc_outputs(&request.source, archive.discs.len());
+        let extract_plan = plan_disc_extract(request, &outputs)?;
+        check_disc_outputs(request, &outputs, &extract_plan, check_output_available)
+    }
+
     fn extract(
         &self,
         request: &ContainerExtractRequest,
@@ -946,52 +1018,16 @@ impl ContainerHandlerOperations for PbpContainerHandler {
         fs::create_dir_all(&request.out_dir)?;
 
         let selection_requested = !request.selections.is_empty();
-        let mut selections = SelectionMatcher::new(&request.selections);
-        let mut extract_plan = Vec::new();
-        for (disc_index, output) in outputs.iter().enumerate() {
-            let cue_selected = selections.matches(&output.cue_name);
-            let bin_selected = selections.matches(&output.bin_name);
-            let write_cue = (!selection_requested || cue_selected)
-                && request.kind_filter.matches_payload_name(&output.cue_name);
-            let mut write_bin = (!selection_requested || bin_selected)
-                && request.kind_filter.matches_payload_name(&output.bin_name);
-            if selection_requested && cue_selected && !write_bin {
-                write_bin = request.kind_filter.matches_payload_name(&output.bin_name);
-            }
-            if write_cue || write_bin {
-                extract_plan.push((disc_index, write_cue, write_bin));
-            }
-        }
-        selections.ensure_all_matched()?;
-        if request.kind_filter.enabled() && extract_plan.is_empty() {
-            return Err(RomWeaverError::no_matching_extract_entries(
-                &request.source,
-                &request.kind_filter.flag_label(),
-                "",
-            ));
-        }
-        if selection_requested && extract_plan.is_empty() {
-            return Err(RomWeaverError::Validation(
-                "requested selections resolved to no extractable pbp outputs".into(),
-            ));
-        }
+        let extract_plan = plan_disc_extract(request, &outputs)?;
         // Check every output before writing any, so an existing file for a later disc
         // refuses the run instead of stopping it after earlier discs were written. New
         // outputs are registered, so a cancel during a later disc removes this one too.
-        for (disc_index, write_cue, write_bin) in &extract_plan {
-            let output = &outputs[*disc_index];
-            for (write, name) in [
-                (*write_bin, &output.bin_name),
-                (*write_cue, &output.cue_name),
-            ] {
-                if write {
-                    ensure_extract_output_available(
-                        &request.out_dir.join(name),
-                        request.overwrite,
-                    )?;
-                }
-            }
-        }
+        check_disc_outputs(
+            request,
+            &outputs,
+            &extract_plan,
+            ensure_extract_output_available,
+        )?;
         let total_extract_bytes =
             extract_plan
                 .iter()

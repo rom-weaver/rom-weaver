@@ -92,6 +92,15 @@ impl CliApp {
             && unresolved_source
             && self.containers.find_by_output_extension(output).is_none()
         {
+            if let Err(error) = check_output_available(output, args.force) {
+                return OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "validate",
+                    error,
+                    thread_execution,
+                );
+            }
             let mut report =
                 Self::patch_apply_dry_run_report(input, patches, output, None, thread_execution);
             report.label = format!(

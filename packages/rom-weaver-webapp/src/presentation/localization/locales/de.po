@@ -345,6 +345,11 @@ msgstr "Schieberegler für {label}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.installMethodGuide"
+msgstr "Installationsanleitung für {method}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.subtitle"
 msgstr "{name} - eine Original-ROM ist bereits geladen."
 
@@ -6365,11 +6370,6 @@ msgstr "Details zu {label} anzeigen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.console.showAdvanced"
-msgstr "Erweitert anzeigen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.showChecksums"
 msgstr "Prüfsummen anzeigen"
 
@@ -6732,16 +6732,6 @@ msgstr "Das Archiv enthält diesen Index und die Patch-Dateien. Das Original-ROM
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.error"
 msgstr "Die Startprüfung konnte nicht ausgeführt werden: {message}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.console.hiddenOpfs"
-msgstr "Die OPFS-Dateiliste ist ausgeblendet."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.console.hiddenCachedFiles"
-msgstr "Die Liste der zwischengespeicherten Dateien ist ausgeblendet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7227,11 +7217,6 @@ msgstr "Threads"
 #: src/presentation/localization/messages.ts
 msgid "settings.threads"
 msgstr "Threads"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.console.hiddenSettings"
-msgstr "Threads, Codecs und die RVZ-Blockgröße sind ausgeblendet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

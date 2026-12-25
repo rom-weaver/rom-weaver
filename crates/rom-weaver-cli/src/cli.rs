@@ -347,9 +347,21 @@ List what this build supports, read straight from its registries: container
 formats (and whether each can be created, extracted, or both), patch formats,
 the codecs each container format accepts, and the checksum algorithms.
 
+Name a format, such as `formats zip`, to show only its operations, extensions,
+codecs, and the levels each codec accepts.
+
 Pass --json for the machine-readable form."
     )]
-    Formats,
+    Formats {
+        #[arg(
+            value_name = "FORMAT",
+            value_parser = crate::formats_command::format_name_parser(),
+            ignore_case = true,
+            hide_possible_values = true,
+            help = "Show only this format; accepts a container or patch format name"
+        )]
+        format: Option<String>,
+    },
 }
 
 /// The width clap lays help out at when no terminal reports one.
@@ -798,7 +810,7 @@ fn print_bundle_schema(mode: OutputMode) -> ExitCode {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn print_native_formats(cli: &Cli, mode: OutputMode) -> ExitCode {
+fn print_native_formats(cli: &Cli, format: Option<&str>, mode: OutputMode) -> ExitCode {
     if mode == OutputMode::JsonLines {
         native_output::print_event(
             mode,
@@ -806,12 +818,12 @@ fn print_native_formats(cli: &Cli, mode: OutputMode) -> ExitCode {
                 "formats",
                 "formats",
                 "listed supported formats",
-                Some(crate::formats_command::report()),
+                Some(crate::formats_command::report(format)),
             ),
             0,
         );
     } else {
-        print_formats(mode.is_json());
+        print_formats(format, mode.is_json());
     }
     if cli.verbose > 0 && !cli.quiet {
         native_output::diagnostic(
@@ -870,11 +882,11 @@ fn run_native_command(cli: &Cli, mode: OutputMode, command: &str) -> ExitCode {
             },
         );
     }
-    if let CliCommand::Formats = &cli.command {
+    if let CliCommand::Formats { format } = &cli.command {
         if cli.dry_run {
             return print_native_dry_run_plan("formats", Vec::new(), mode);
         }
-        return print_native_formats(cli, mode);
+        return print_native_formats(cli, format.as_deref(), mode);
     }
     // `weave schema` prints the raw JSON Schema to stdout (redirect it to a
     // file / point an editor at it), before any command runs.
@@ -1067,7 +1079,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
         CliCommand::Emulator(_) => Some("emulator"),
         CliCommand::Completions { .. } => Some("completions"),
         CliCommand::Man { .. } => Some("man"),
-        CliCommand::Formats => Some("formats"),
+        CliCommand::Formats { .. } => Some("formats"),
         CliCommand::App(Commands::Bundle(WeaveCommands::Schema)) => Some("bundle-schema"),
         _ => None,
     };
