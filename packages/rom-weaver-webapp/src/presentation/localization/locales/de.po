@@ -1955,6 +1955,11 @@ msgstr "Leeren und neu starten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.resetTitle"
+msgstr "Alles leeren?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.clearExpectedRom"
 msgstr "Erwartetes ROM löschen"
 
@@ -2627,6 +2632,16 @@ msgstr "Disc-Dateien"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.condition.unsupported_media_profile"
 msgstr "Medienprofil nicht unterstützt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardConfirm"
+msgstr "Änderungen verwerfen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardTitle"
+msgstr "Änderungen an den Einstellungen verwerfen?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3840,6 +3855,11 @@ msgstr "aktuelle behalten ({order})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardCancel"
+msgstr "Weiter bearbeiten"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.header.keepInfo"
 msgstr "Header behalten: Die gepatchte Ausgabe enthält den ROM-Header."
 
@@ -3925,6 +3945,11 @@ msgstr "Layout weicht ab"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveTitle"
+msgstr "App verlassen und Arbeit verlieren?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.exit"
 msgstr "Anleitung verlassen"
 
@@ -3937,6 +3962,16 @@ msgstr "Lass die ROM bei einer reinen Patch-Veröffentlichung weg, damit jede Pe
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionUnchanged"
 msgstr "Unverändert lassen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadPlaylist"
+msgstr "Wenn du Playlist erstellen jetzt verlässt, können Discs nur halb umbenannt sein oder das ZIP geht verloren. Trotzdem verlassen?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveBody"
+msgstr "Wenn du die App verlässt, können hinzugefügte Dateien und fertige Ausgaben verloren gehen. Link trotzdem öffnen?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4742,6 +4777,11 @@ msgstr "In Komprimieren öffnen, um ein anderes Disc-Format zu schreiben."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteConvertExtract"
 msgstr "In Extrahieren öffnen, um sie in Disc-Dateien zu entpacken."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveConfirm"
+msgstr "Link öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5685,6 +5725,16 @@ msgstr "Neu laden"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadTitle"
+msgstr "Neu laden und Änderungen verlieren?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadConfirm"
+msgstr "Jetzt neu laden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.update.reloadNow"
 msgstr "Jetzt neu laden"
 
@@ -6520,6 +6570,11 @@ msgstr "Status"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.stay"
+msgstr "Hier bleiben"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.replaceNote"
 msgstr "In Patches & Cheats bleiben und diese ROM als Original verwenden."
 
@@ -7215,8 +7270,18 @@ msgstr "Das Patch-Ziel passt nicht zur gewählten Eingabe."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.resetBody"
+msgstr "Dadurch werden die Dateien und Ergebnisse in allen Tools entfernt. Deine gespeicherten Einstellungen bleiben erhalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.workflow.startOverBody"
 msgstr "Dadurch werden die Dateien und Ergebnisse auf dieser Seite entfernt. Deine gespeicherten Einstellungen und andere Tabs bleiben erhalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadWork"
+msgstr "Dadurch werden deine geöffneten Dateien, Änderungen und Ergebnisse entfernt. Deine gespeicherten Einstellungen bleiben erhalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7892,6 +7957,16 @@ msgstr "Du kannst fortfahren, aber das Ergebnis kann von der Absicht des Autors 
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.choseByHand"
 msgstr "Du hast {platform} von Hand gewählt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardBody"
+msgstr "Du hast ungespeicherte Änderungen an den Einstellungen. Einstellungen schließen und verwerfen?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadSettings"
+msgstr "Du hast ungespeicherte Änderungen an den Einstellungen. Neu laden und verlieren?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

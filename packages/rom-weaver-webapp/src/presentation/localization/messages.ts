@@ -51,6 +51,39 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.compress.z3dsNeeds3ds",
     message: "Z3DS only stores Nintendo 3DS files, and {name} is not one. Choose another output format.",
   }),
+  "ui.confirm.discardBody": msg({
+    id: "ui.confirm.discardBody",
+    message: "You have unsaved settings changes. Close settings and discard them?",
+  }),
+  "ui.confirm.discardCancel": msg({ id: "ui.confirm.discardCancel", message: "Keep editing" }),
+  "ui.confirm.discardConfirm": msg({ id: "ui.confirm.discardConfirm", message: "Discard changes" }),
+  "ui.confirm.discardTitle": msg({ id: "ui.confirm.discardTitle", message: "Discard settings changes?" }),
+  "ui.confirm.leaveBody": msg({
+    id: "ui.confirm.leaveBody",
+    message: "Leaving the app may lose your added files and finished output. Open the link anyway?",
+  }),
+  "ui.confirm.leaveConfirm": msg({ id: "ui.confirm.leaveConfirm", message: "Open link" }),
+  "ui.confirm.leaveTitle": msg({ id: "ui.confirm.leaveTitle", message: "Leave and lose work?" }),
+  "ui.confirm.reloadConfirm": msg({ id: "ui.confirm.reloadConfirm", message: "Reload now" }),
+  "ui.confirm.reloadPlaylist": msg({
+    id: "ui.confirm.reloadPlaylist",
+    message: "Leaving Make playlist now can leave discs half renamed or lose its ZIP. Leave anyway?",
+  }),
+  "ui.confirm.reloadSettings": msg({
+    id: "ui.confirm.reloadSettings",
+    message: "You have unsaved settings changes. Reload and lose them?",
+  }),
+  "ui.confirm.reloadTitle": msg({ id: "ui.confirm.reloadTitle", message: "Reload and lose changes?" }),
+  "ui.confirm.reloadWork": msg({
+    id: "ui.confirm.reloadWork",
+    message: "This removes the files, changes, and results you have open. Your saved settings are kept.",
+  }),
+  "ui.confirm.resetBody": msg({
+    id: "ui.confirm.resetBody",
+    message: "This removes the files and results in every tool. Your saved settings are kept.",
+  }),
+  "ui.confirm.resetTitle": msg({ id: "ui.confirm.resetTitle", message: "Clear everything?" }),
+  "ui.confirm.stay": msg({ id: "ui.confirm.stay", message: "Stay here" }),
   "ui.workflow.startOver": msg({ id: "ui.workflow.startOver", message: "Clear and start over" }),
   "ui.workflow.startOverBody": msg({
     id: "ui.workflow.startOverBody",
