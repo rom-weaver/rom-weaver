@@ -93,8 +93,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     runtime.after_edit = limits;
     let game = GameDefinition {
         description: "Edits the gil, and each character's level, experience, HP, and MP, in all \
-            four slots. A new level does not change the other values, and the game recalculates \
-            maximum HP and MP at a level up. Stats come from the job, so they are not edited. \
+            four slots. A new level leaves other values unchanged. The game recalculates maximum \
+            HP and MP on level up. Stats come from the job, so they are not edited. \
             Items, jobs, abilities, names, and story progress stay unchanged. Requires a \
             game-made template."
             .into(),

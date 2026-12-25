@@ -76,7 +76,7 @@ fn character_fields(slot: usize, index: usize) -> Vec<FieldDefinition> {
     SLOTS.present_while(slot, fields, move |bytes| bytes[base] & 0x3f != 0)
 }
 
-/// Moves the equipped value with its base stat, within the 1 to 99 the game allows.
+/// Moves the equipped value with its base stat, within 1 to 99.
 fn equipped_stat(base: usize) -> Store {
     let equipped = base + EQUIPPED_STAT;
     Store {
@@ -114,11 +114,12 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     stores.append(&mut runtime.after_edit);
     runtime.after_edit = stores;
     let game = GameDefinition {
-        description: "Edits the gil, and each party member's level, HP, MP, experience, and base \
-            stats, in all four slots. A new level does not change the other values. Items, \
+        description:
+            "Edits gil and each party member's level, HP, MP, experience, and base stats. \
+            Covers all four slots. A new level does not change the other values. Items, \
             equipment, spells, status, and story progress stay unchanged. Requires a game-made \
             template."
-            .into(),
+                .into(),
         fields,
         runtime,
         ..GameDefinition::new(

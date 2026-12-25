@@ -57,7 +57,7 @@ impl Member {
         self.slot * SLOT_SIZE + MENU + self.index * MENU_STRIDE
     }
 
-    /// The offsets of the level, HP, MP, maximum HP, and maximum MP, each with its copy.
+    /// Offsets of level, HP, MP, maximum HP, and maximum MP, each with its copy.
     fn copies(self) -> [(usize, usize, Storage); 5] {
         let (data, menu) = (self.data(), self.menu());
         [

@@ -1,6 +1,6 @@
 use super::*;
 
-// The save keeps no checksum: the game reads a slot that starts with its magic number.
+// The save has no checksum. The game reads any slot that starts with its magic number.
 // Slot layout, item bits, and the packed decimal counters come from the MIT-licensed disassembly:
 // https://github.com/alex-west/M2RoS/blob/031aea34cb1a6c6aae0f27b55dd2a6fe7c36b810/SRC/ram/sram.asm
 // https://github.com/alex-west/M2RoS/blob/031aea34cb1a6c6aae0f27b55dd2a6fe7c36b810/SRC/bank_001.asm#L1041-L1085
@@ -189,7 +189,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 mod tests {
     use super::*;
 
-    // Slot 1 holds a game; slot 2 is erased the way the game erases it; slot 3 was never used.
+    // Slot 1 holds a game. Slot 2 is erased the way the game does it. Slot 3 was never used.
     fn save() -> Vec<u8> {
         let mut bytes = vec![0xff; SAVE_SIZE];
         for base in [0x00, 0x40] {

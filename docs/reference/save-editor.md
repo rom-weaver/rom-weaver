@@ -264,7 +264,7 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 | The Legend of Zelda: Ocarina of Time | 3 | No |
 | Yoshi's Story | 3 | No |
 
-Perfect Dark has one profile for the cartridge save and three for the Controller Pak note, one per region. Kirby 64 and the Perfect Dark cartridge save are untested with a real save.
+Perfect Dark has one cartridge-save profile and three Controller Pak note profiles, one per region. Kirby 64 and the Perfect Dark cartridge save are untested with a real save.
 
 ### Nintendo DS
 

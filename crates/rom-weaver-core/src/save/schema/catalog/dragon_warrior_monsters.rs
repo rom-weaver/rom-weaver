@@ -171,8 +171,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     fields.extend((0..MONSTERS).flat_map(monster_fields));
     let game = GameDefinition {
         fields,
-        description: "Edits gold and the nickname, level, experience, and stats of the 20 farm \
-            monsters, which include the party. A new level does not change the stats. Items, \
+        description: "Edits gold and the 20 farm monsters' nicknames, levels, experience, and \
+            stats. The farm includes the party. A new level does not change the stats. Items, \
             skills, species, and sleeping monsters stay unchanged. Requires a game-made template."
             .into(),
         runtime,

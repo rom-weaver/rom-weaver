@@ -12,7 +12,7 @@ const SLOTS: usize = 4;
 const HEADER_SIZE: usize = 0x10;
 const BODY_SIZE: usize = 160;
 const FILE_SIZE: usize = HEADER_SIZE + BODY_SIZE;
-/// Agent files follow the largest save in the logical image, so an absent slot reads as zeros.
+/// Agent files follow the largest save in the logical image. Absent slots read as zeros.
 const SLOT_BASE: usize = 0x2000;
 const BODY_CHECKSUM: usize = 4;
 const TYPE_TERMINATOR: u32 = 0x004;
