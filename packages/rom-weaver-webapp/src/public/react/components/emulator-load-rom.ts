@@ -1,6 +1,6 @@
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
 import { isRomFileName } from "../file-classification.ts";
-import { coreReadsChd, getEmulatorJsCore, isDolphinDirectDiscName, isWiiPlatform } from "./emulatorjs.ts";
+import { coreReadsChd, getEmulatorJsCore, isDolphinDirectDiscName, isWiiPlatform, PS2_CORE } from "./emulatorjs.ts";
 
 type BrowserApi = typeof import("../../../platform/browser/browser-api.ts");
 type IngestRom = BrowserApi["ingestRom"];
@@ -9,6 +9,8 @@ type ArchiveOutput = Awaited<ReturnType<IngestRom>>["outputs"][number];
 type LoadEmulatorRomOptions = {
   onProgress?: (progress: WorkflowProgress) => void;
   signal?: AbortSignal;
+  /** Set for a CHD that came out of a ZIP or 7z. */
+  archivedChd?: boolean;
 };
 
 const normalizedSha1 = (value: string | undefined): string | undefined => {
@@ -78,6 +80,9 @@ const cookedBinIsoName = async (
  * `undefined` when the disc belongs to a core that cannot read a CHD (ppsspp)
  * or the probe named no platform at all, leaving the caller to extract the
  * disc as it did before.
+ *
+ * An archived CHD plays as-is only on PlayStation 2. Saves of other archived discs are stored under the extracted
+ * disc's SHA-1, so those MUST still be extracted or their saves are lost.
  */
 const loadEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom, options: LoadEmulatorRomOptions) => {
   let sequence = 0;
@@ -94,7 +99,8 @@ const loadEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom,
       }),
     signal: options.signal,
   });
-  if (!coreReadsChd(getEmulatorJsCore(probe.platform, fileName))) return undefined;
+  const core = getEmulatorJsCore(probe.platform, fileName);
+  if (!(options.archivedChd ? core === PS2_CORE : coreReadsChd(core))) return undefined;
   const checksum = normalizedSha1(probe.chd?.rawSha1) || normalizedSha1(probe.chd?.sha1);
   if (!checksum) throw new Error("The CHD header carries no SHA-1, so rom-weaver cannot identify its saves.");
   return { blob, checksum, fileName, ...(probe.platform ? { platform: probe.platform } : {}) };
@@ -175,13 +181,53 @@ const releaseLoadedEmulatorRom = (loaded: Pick<LoadedEmulatorRom, "release"> | u
   void loaded?.release?.().catch(() => undefined);
 };
 
+/** Bundles every disc of a PS1 PBP. Returns `undefined` for another PBP, such as a PSP one, which loads whole. */
+const loadEmulatorPbp = async (
+  blob: Blob,
+  fileName: string,
+  api: BrowserApi,
+  options: NonNullable<Parameters<BrowserApi["prepareEmulatorPbp"]>[3]>,
+): Promise<LoadedEmulatorRom | undefined> => {
+  // The probe MUST validate the section table and every PS1 disc before preparing the complete-disc bundle.
+  const probe = await api.probeRom(blob, fileName, { signal: options.signal });
+  if (!probe.pbp) return undefined;
+  const prepared = await api.prepareEmulatorPbp(blob, fileName, probe.pbp.discCount, options);
+  const checksum = normalizedSha1(prepared.checksum);
+  if (!checksum) {
+    await prepared.release?.();
+    throw new Error("rom-weaver did not return the PBP SHA-1 checksum.");
+  }
+  return {
+    blob: prepared.blob,
+    checksum,
+    expandedSizeBytes: prepared.expandedSizeBytes,
+    fileName: fileName.trim().replace(/\.pbp$/i, ".zip"),
+    platform: "Sony PlayStation",
+    ...(prepared.release ? { release: prepared.release } : {}),
+  };
+};
+
+/** Plays an archived CHD from storage, or the disc extracted from it. Takes over disposing of `chd`. */
+const loadArchivedChd = async (chd: ArchiveOutput, archived: Blob, options: LoadEmulatorRomOptions) => {
+  const release = createReleaseOnce(() => chd.dispose());
+  try {
+    const loaded = await loadEmulatorRom(archived, chd.fileName, { ...options, archivedChd: true });
+    if (loaded.blob === archived) return { ...loaded, release };
+    await release();
+    return loaded;
+  } catch (error) {
+    await release();
+    throw error;
+  }
+};
+
 const loadEmulatorRom = async (
   blob: Blob,
   fileName: string,
   options: LoadEmulatorRomOptions = {},
 ): Promise<LoadedEmulatorRom> => {
-  const { getIngestOutputBlob, getIngestOutputFile, ingestRom, prepareEmulatorPbp, probeRom } =
-    await import("../../../platform/browser/browser-api.ts");
+  const api = await import("../../../platform/browser/browser-api.ts");
+  const { getIngestOutputBlob, getIngestOutputFile, ingestRom, probeRom } = api;
   let sequence = 0;
   const onProgress = (progress: { label?: string; message?: string; percent?: number | null; stage?: string }) =>
     options.onProgress?.({
@@ -194,27 +240,8 @@ const loadEmulatorRom = async (
       workflow: "apply",
     });
   if (/\.pbp$/i.test(fileName.trim())) {
-    // The probe MUST validate the section table and every PS1 disc before preparing the complete-disc bundle.
-    const probe = await probeRom(blob, fileName, { signal: options.signal });
-    if (probe.pbp) {
-      const prepared = await prepareEmulatorPbp(blob, fileName, probe.pbp.discCount, {
-        onProgress,
-        signal: options.signal,
-      });
-      const checksum = normalizedSha1(prepared.checksum);
-      if (!checksum) {
-        await prepared.release?.();
-        throw new Error("rom-weaver did not return the PBP SHA-1 checksum.");
-      }
-      return {
-        blob: prepared.blob,
-        checksum,
-        expandedSizeBytes: prepared.expandedSizeBytes,
-        fileName: fileName.trim().replace(/\.pbp$/i, ".zip"),
-        platform: "Sony PlayStation",
-        ...(prepared.release ? { release: prepared.release } : {}),
-      };
-    }
+    const loaded = await loadEmulatorPbp(blob, fileName, api, { onProgress, signal: options.signal });
+    if (loaded) return loaded;
   }
   if (isChdFileName(fileName)) {
     const loaded = await loadEmulatorChd(blob, fileName, probeRom, options);
@@ -256,21 +283,9 @@ const loadEmulatorRom = async (
       return await loadEmulatorRom(extracted, chosen.fileName, options);
     }
     if (isChdFileName(chosen.fileName) && !isChdFileName(fileName)) {
-      // A core that reads CHD plays the archived CHD from storage; any other core gets the disc extracted from it.
       const archived = await getIngestOutputFile(chosen);
       kept = chosen;
-      const disposeArchived = () => chosen.dispose();
-      try {
-        const loaded = await loadEmulatorRom(archived, chosen.fileName, options);
-        if (loaded.blob !== archived) {
-          await disposeArchived().catch(() => undefined);
-          return loaded;
-        }
-        return { ...loaded, release: createReleaseOnce(disposeArchived) };
-      } catch (error) {
-        await disposeArchived().catch(() => undefined);
-        throw error;
-      }
+      return await loadArchivedChd(chosen, archived, options);
     }
     const platform = chosen.romType?.platform;
     const romFileName = (await cookedBinIsoName(chosen, outputs, getIngestOutputBlob)) ?? chosen.fileName;

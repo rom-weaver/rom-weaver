@@ -28,7 +28,7 @@ import { setWorkbenchActivity } from "../../src/lib/activity-store.ts";
 import {
   configureEmulatorSaveStorage,
   PS2_MEMORY_CARD_ID,
-  readPs2MemoryCard,
+  registerEmulatorSaveBridge,
   setEmulatorSavePreview,
 } from "../../src/storage/browser/emulator-saves.ts";
 import {
@@ -95,7 +95,26 @@ describe("emulator session store", () => {
     configureEmulatorSaveStorage(false);
     onTestFinished(() => configureEmulatorSaveStorage(true));
 
-    expect((await readPs2MemoryCard()).byteLength).toBe(16_384 * 528);
+    const player = { postMessage: vi.fn() };
+    let ask: ((event: unknown) => void) | undefined;
+    const host = {
+      addEventListener: (_type: string, listener: (event: unknown) => void) => {
+        ask = listener;
+      },
+      origin: "https://app.test",
+      removeEventListener: () => undefined,
+    };
+    const frame = {
+      contentWindow: player,
+      hasAttribute: () => false,
+      isConnected: true,
+      ownerDocument: { defaultView: host },
+    } as unknown as HTMLIFrameElement;
+    onTestFinished(registerEmulatorSaveBridge(frame, PS2_MEMORY_CARD_ID));
+    const data = { gameId: PS2_MEMORY_CARD_ID, kind: "request-load-sram", source: "rom-weaver-emulator" };
+    ask?.({ data, origin: host.origin, source: player });
+    await vi.waitFor(() => expect(player.postMessage).toHaveBeenCalledOnce());
+    expect(player.postMessage.mock.calls[0]?.[0].data.byteLength).toBe(16_384 * 528);
   });
 
   it("adds and replaces an entry with the same id", () => {

@@ -254,16 +254,10 @@ const HOOK_GAME_FILE = `
         const game = games ? games.get(window.EJS_gameUrl) : null;
         const hookGameFile = (fetchBuffer, writeGame) => {
           const fetched = new WeakSet();
-          const nativeFetch = window.fetch;
-          window.fetch = function (input) {
-            if (input !== window.EJS_gameUrl) return nativeFetch.apply(this, arguments);
-            return Promise.resolve({
-              arrayBuffer: () => fetchBuffer().then((buffer) => {
-                fetched.add(buffer);
-                return buffer;
-              }),
-            });
-          };
+          ${createGameFetchScript(`fetchBuffer().then((buffer) => {
+            fetched.add(buffer);
+            return buffer;
+          })`)}
           let emulator;
           Object.defineProperty(window, 'EJS_emulator', {
             configurable: true,
@@ -398,6 +392,23 @@ const LABEL_MENU_BUTTONS = `
         label();
       })();`;
 
+/** Shows the labels in a script's `names` map in the control settings menu, and only there. */
+const NAME_CONTROLS = `const nameControls = () => {
+          if (typeof EmulatorJS !== "function") return;
+          document.removeEventListener("load", nameControls, true);
+          const createControlSettingMenu = EmulatorJS.prototype.createControlSettingMenu;
+          EmulatorJS.prototype.createControlSettingMenu = function () {
+            const localization = this.localization;
+            this.localization = (text, log) => localization.call(this, names[text] ?? text, log);
+            try {
+              return createControlSettingMenu.call(this);
+            } finally {
+              delete this.localization;
+            }
+          };
+        };
+        document.addEventListener("load", nameControls, true);`;
+
 /**
  * EmulatorJS 4.2.3 has no PlayStation 2 control scheme. This sets a PlayStation touch layout with both sticks and
  * gives the controls menu the names of the buttons the core reads each row as. The names are swapped in only while
@@ -421,21 +432,7 @@ const PS2_CONTROLS = `
           { type: "button", text: "R1", id: "r1", location: "top", right: 10, bold: true, block: true, input_value: 11 },
         ];
         const names = { A: "CIRCLE", B: "CROSS", X: "TRIANGLE", Y: "SQUARE", L: "L1", R: "R1" };
-        const nameControls = () => {
-          if (typeof EmulatorJS !== "function") return;
-          document.removeEventListener("load", nameControls, true);
-          const createControlSettingMenu = EmulatorJS.prototype.createControlSettingMenu;
-          EmulatorJS.prototype.createControlSettingMenu = function () {
-            const localization = this.localization;
-            this.localization = (text, log) => localization.call(this, names[text] ?? text, log);
-            try {
-              return createControlSettingMenu.call(this);
-            } finally {
-              delete this.localization;
-            }
-          };
-        };
-        document.addEventListener("load", nameControls, true);
+        ${NAME_CONTROLS}
       })();`;
 
 /**
@@ -680,26 +677,12 @@ const GAMECUBE_CONTROLS = `
           { type: "button", text: "Fast", id: "speed_fast", location: "center", left: -35, top: 50, fontSize: 15, block: true, input_value: 27 },
           { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },
         ];
-        const gameCubeNames = {
+        const names = {
           SELECT: "TRIFORCE COIN", L: "TRIFORCE TEST", R: "Z", L2: "L", R2: "R", L3: "L ANALOG", R3: "R ANALOG",
           "L STICK UP": "STICK UP", "L STICK DOWN": "STICK DOWN", "L STICK LEFT": "STICK LEFT", "L STICK RIGHT": "STICK RIGHT",
           "R STICK UP": "C-STICK UP", "R STICK DOWN": "C-STICK DOWN", "R STICK LEFT": "C-STICK LEFT", "R STICK RIGHT": "C-STICK RIGHT",
         };
-        const nameControls = () => {
-          if (typeof EmulatorJS !== "function") return;
-          document.removeEventListener("load", nameControls, true);
-          const createControlSettingMenu = EmulatorJS.prototype.createControlSettingMenu;
-          EmulatorJS.prototype.createControlSettingMenu = function () {
-            const localization = this.localization;
-            this.localization = (text, log) => localization.call(this, gameCubeNames[text] ?? text, log);
-            try {
-              return createControlSettingMenu.call(this);
-            } finally {
-              delete this.localization;
-            }
-          };
-        };
-        document.addEventListener("load", nameControls, true);
+        ${NAME_CONTROLS}
       })();`;
 
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `

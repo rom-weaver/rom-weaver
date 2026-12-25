@@ -16,7 +16,7 @@ Self-hosted cores:
 @emulatorjs/core-snes9x (LICENSE)
 @emulatorjs/core-yabause
 tabstationtoo (GPL-3.0-or-later): PCSX2 compiled to WebAssembly and packed as an
-EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulatorjs-core
+EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulatorjs-core-cb6e53e
 
 Source: https://github.com/EmulatorJS/EmulatorJS
 
@@ -38,4 +38,4 @@ Sega Saturn BIOS replacement, unmodified boot.rom from the release. Source and
 license: https://github.com/rom-weaver/saturn-open-bios/releases/tag/v0.2.0-rw.0
 data/cores/tabstationtoo-bios.bin is OpenPS2BIOS 0.8 (MIT) with PS2SDK modules
 (Academic Free License 2.0), a free PlayStation 2 BIOS replacement. Source and
-licenses: https://github.com/rom-weaver/OpenPS2BIOS/tree/rom-weaver-memory-cards
+licenses: https://github.com/rom-weaver/OpenPS2BIOS/tree/rom-weaver-memory-cards-2ab9ad6

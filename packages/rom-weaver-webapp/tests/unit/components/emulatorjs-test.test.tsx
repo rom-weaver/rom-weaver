@@ -240,6 +240,64 @@ describe("EmulatorTestView", () => {
     expect(pendingSaveMocks.stagePendingTestSave).not.toHaveBeenCalled();
   });
 
+  describe("held PS2 memory cards", () => {
+    const card = () => new File([new Uint8Array(16_384 * 528)], "card.ps2");
+    const heldCard = { bytes: new Uint8Array([7]), fileName: "card.ps2", slot: "dropped" as const, updatedAt: 1 };
+    const loadsAs = (platform?: string) => {
+      stubObjectUrls();
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+      Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+      loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
+        blob,
+        checksum: "b".repeat(40),
+        fileName,
+        ...(platform ? { platform } : {}),
+      }));
+    };
+    const drop = (...files: File[]) => render(withSettings(<EmulatorTestView pageDrop={{ files, id: 1 }} />));
+
+    it("holds a card dropped with another system's ROM instead of storing it as that ROM's save", async () => {
+      enableAlphaTools();
+      loadsAs();
+      pendingSaveMocks.stagePendingTestSave.mockResolvedValue(heldCard);
+      drop(new File(["ROM"], "game.nes"), card());
+
+      await screen.findByTitle("EmulatorJS test for game.nes");
+      expect(pendingSaveMocks.stagePendingTestSave).toHaveBeenCalledOnce();
+      expect(pendingSaveMocks.loadDroppedSram).not.toHaveBeenCalled();
+    });
+
+    it("keeps a held card out of another system's ROM after alpha tools are turned off", async () => {
+      loadsAs();
+      pendingSaveMocks.readPendingTestSave.mockResolvedValue(heldCard);
+      drop(new File(["ROM"], "game.nes"));
+
+      await screen.findByTitle("EmulatorJS test for game.nes");
+      expect(pendingSaveMocks.loadDroppedSram).not.toHaveBeenCalled();
+      expect(pendingSaveMocks.clearPendingTestSave).not.toHaveBeenCalled();
+    });
+
+    it("refuses to hold a card of the wrong size", async () => {
+      enableAlphaTools();
+      drop(new File([new Uint8Array(8)], "card.ps2"));
+
+      expect(await screen.findByText(/Could not load card\.ps2/)).toBeTruthy();
+      expect(pendingSaveMocks.stagePendingTestSave).not.toHaveBeenCalled();
+    });
+
+    it("keeps a save held from this drop when it replaced the card the disc loads", async () => {
+      enableAlphaTools();
+      loadsAs("Sony PlayStation 2");
+      pendingSaveMocks.readPendingTestSave.mockResolvedValue(heldCard);
+      pendingSaveMocks.stagePendingTestSave.mockResolvedValue({ ...heldCard, fileName: "notes.srm" });
+      drop(new File(["disc"], "game.iso"), new File(["save"], "notes.srm"));
+
+      await screen.findByTitle("EmulatorJS test for game.iso");
+      expect(pendingSaveMocks.loadDroppedSram).toHaveBeenCalledWith("ps2-memory-card", heldCard.bytes, "game.iso");
+      expect(pendingSaveMocks.clearPendingTestSave).not.toHaveBeenCalled();
+    });
+  });
+
   it("tells a player that loads after its view was hidden to pause", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);

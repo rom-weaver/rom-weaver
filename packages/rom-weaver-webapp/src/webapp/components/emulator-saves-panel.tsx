@@ -5,7 +5,7 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
-import { isPs2Enabled } from "../../public/react/components/emulatorjs.ts";
+import { isPs2CardName, isPs2Enabled } from "../../public/react/components/emulatorjs.ts";
 import {
   createEmulatorSaveExport,
   deleteEmulatorSave,
@@ -177,7 +177,7 @@ const EmulatorSavesPanel = ({
     if (importingRef.current) return;
     let kind: ImportKind = "sram";
     if (/\.(json|zip)$/i.test(file.name) || file.type === "application/zip") kind = "combined";
-    else if (isPs2Enabled() && /\.ps2$/i.test(file.name)) kind = "ps2Card";
+    else if (isPs2Enabled() && isPs2CardName(file.name)) kind = "ps2Card";
     else if (/\.(state|ss\d*|savestate)$/i.test(file.name)) kind = "state";
     setImportSha1("");
     setPendingImports([{ file, kind }]);

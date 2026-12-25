@@ -281,13 +281,12 @@ describe("CHD disc images", () => {
     expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
   });
 
-  it("extracts an archived CHD whose core cannot read one and drops the stored CHD", async () => {
+  it.each([
+    ["Sega Saturn", "its core cannot read one"],
+    ["Sony PlayStation", "its saves are stored under the extracted disc's SHA-1"],
+  ])("extracts an archived %s CHD and drops the stored CHD, because %s", async (platform) => {
     archiveChd();
-    workflowMocks.probeRom.mockResolvedValueOnce({
-      chd: { rawSha1: "c".repeat(40) },
-      entries: [],
-      platform: "Sega Saturn",
-    });
+    workflowMocks.probeRom.mockResolvedValueOnce({ chd: { rawSha1: "c".repeat(40) }, entries: [], platform });
 
     await expect(loadEmulatorRom(new Blob(["zip"]), "game.zip")).resolves.toMatchObject({ fileName: "game.nes" });
     expect(workflowMocks.ingestRom).toHaveBeenCalledTimes(2);
