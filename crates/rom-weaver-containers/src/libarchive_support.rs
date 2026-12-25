@@ -2019,6 +2019,7 @@ fn check_libarchive_destinations(
     for task in tasks {
         ensure_extract_path_has_no_links(&request.out_dir, &task.output_path)?;
         if !task.is_dir {
+            request.ensure_output_is_not_source(&task.output_path)?;
             check_output(&task.output_path, request.overwrite)?;
         }
     }

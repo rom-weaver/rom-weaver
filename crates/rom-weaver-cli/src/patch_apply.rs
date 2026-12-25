@@ -9,7 +9,7 @@ use super::patch_commands::{
 };
 use super::weave_apply::WeaveApplyResolution;
 use super::weave_parse::{normalized_member_path, weave_validation};
-use crate::path_access::paths_refer_to_same_file;
+use rom_weaver_core::paths_refer_to_same_file;
 
 use rom_weaver_patches::basis_probe::PatchBasis;
 
