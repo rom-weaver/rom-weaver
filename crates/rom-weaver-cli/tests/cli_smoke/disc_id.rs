@@ -179,3 +179,20 @@ fn a_disc_without_one_id_for_every_container_reports_none() {
         checksum_value(iso.path(), "sha1")
     );
 }
+
+#[test]
+fn a_gamecube_disc_has_one_disc_id_as_an_iso_an_rvz_and_an_archive() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("disc.iso");
+    let rvz = temp.child("disc.rvz");
+    fs::write(iso.path(), build_test_gamecube_iso(3 * 1024 * 1024)).expect("iso");
+    compress(iso.path(), rvz.path(), &[]);
+    let id = probe_details(iso.path())["disc_id"].clone();
+    assert_eq!(id.as_str().map(str::len), Some(40));
+    assert_eq!(probe_details(rvz.path())["disc_id"], id);
+    for (input, name) in [(&iso, "iso.zip"), (&rvz, "rvz.zip")] {
+        let zip = temp.child(name);
+        compress(input.path(), zip.path(), &[]);
+        assert_eq!(ingest_checksums(zip.path(), "disc.iso")["disc-id"], id);
+    }
+}

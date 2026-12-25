@@ -84,7 +84,10 @@ const save = (gameId, byte) => ({
 const formatsOf = {
   "GameCube disc": async () => {
     const iso = new File([buildGameCubeIso()], "disc.iso");
-    return [iso, await compress({ format: "rvz", source: iso }, "disc.rvz")];
+    const rvz = await compress({ format: "rvz", source: iso }, "disc.rvz");
+    const zip = await compress({ entries: [{ file: iso, fileName: iso.name }], format: "zip" }, "disc.zip");
+    const zippedRvz = await compress({ entries: [{ file: rvz, fileName: rvz.name }], format: "zip" }, "rvz.zip");
+    return [iso, rvz, zip, zippedRvz];
   },
   "PlayStation disc": async () => {
     const bytes = buildPlayStationBin();
