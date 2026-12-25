@@ -160,12 +160,19 @@ async function start(name, image, extra = []) {
     ...extra,
     image,
   );
-  const port = docker(
-    "inspect",
-    "--format",
-    '{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}',
-    container,
-  );
+  let port;
+  try {
+    port = docker(
+      "inspect",
+      "--format",
+      '{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}',
+      container,
+    );
+  } catch (error) {
+    // No published port means the container already exited; its logs say why.
+    const logs = spawnSync("docker", ["logs", container], { encoding: "utf8" });
+    assert.fail(`${container} exited before it published a port:\n${logs.stdout}${logs.stderr}\n${error.message}`);
+  }
   return { container, origin: `http://127.0.0.1:${port}` };
 }
 
