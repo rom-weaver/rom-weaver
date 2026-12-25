@@ -8,6 +8,7 @@ import {
   isRomFileName,
   isWeaveFileName,
 } from "./file-classification.ts";
+import { isPs2Enabled } from "./components/emulatorjs.ts";
 
 /**
  * Pure routing for drops that pick a workflow: the landing page sends files to
@@ -66,6 +67,8 @@ type DropRedirect = {
 
 /** Matches the raw saves the Save editor reads; wrapped formats need its conversion first. */
 const SAVE_NAME = /\.(?:sav|srm|sra|eep|fla|mpk|mcr|mcd|ssm)$/i;
+/** A PS2 memory card, which the PS2 player takes whole. */
+const PS2_CARD_NAME = /\.ps2$/i;
 /**
  * The backups Saves & storage exports; `getCompressedFileName` turns the JSON name into the ZIP one. Browsers
  * download a repeat export as `name (1).zip`, so a counter MAY follow the marker.
@@ -79,7 +82,7 @@ const baseName = (name: string) => name.split(/[\\/]/).pop() || name;
 /** `translation.bps.zip` → true: the archive's own name says what it carries. */
 const isPatchArchiveName = (name: string) => isPatchFileName(baseName(name).replace(/\.[^.]+$/, ""));
 
-const isSaveFileName = (name: string) => SAVE_NAME.test(name);
+const isSaveFileName = (name: string) => SAVE_NAME.test(name) || (isPs2Enabled() && PS2_CARD_NAME.test(name));
 
 const isEmulatorSaveExportName = (name: string) => EMULATOR_SAVE_EXPORT_NAME.test(name);
 

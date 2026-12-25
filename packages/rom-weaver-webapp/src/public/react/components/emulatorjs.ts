@@ -1,3 +1,16 @@
+/** TabStationToo: PCSX2 in WebAssembly, packed as an EmulatorJS core by rom-weaver/TabStationToo. */
+const PS2_CORE = "tabstationtoo";
+
+/**
+ * PlayStation 2 is an alpha feature: it plays only while alpha tools are on in Settings. The page keeps that setting
+ * on its root element from boot. With it off, a PS2 disc or memory card is handled like any file no core plays.
+ */
+const isPs2Enabled = (): boolean =>
+  typeof document !== "undefined" && document.documentElement.dataset.alphaToolsEnabled === "true";
+
+const enabledCore = (core: string | undefined): string | undefined =>
+  core === PS2_CORE && !isPs2Enabled() ? undefined : core;
+
 const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "game-boy": "gb",
   "game-boy-color": "gb",
@@ -18,6 +31,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "Sega Mega Drive _ Genesis": "segaMD",
   "Sega Saturn": "segaSaturn",
   "Sony PlayStation": "psx",
+  "Sony PlayStation 2": PS2_CORE,
   "Sony Playstation Portable": "psp",
 };
 
@@ -63,12 +77,12 @@ const getEmulatorJsAspectRatio = (core?: string): string =>
 /**
  * The vendored cores that read a CHD themselves, taken from each core's
  * libretro `valid_extensions` and reader code: pcsx_rearmed and
- * genesis_plus_gx read `chd`. yabause advertises `chd` but its `ISOCDInit` has
+ * genesis_plus_gx read `chd`, and so does PCSX2. yabause advertises `chd` but its `ISOCDInit` has
  * no CHD reader and rejects the file as a raw ISO, so a Saturn CHD is
  * extracted first. Every other core needs the disc extracted too - ppsspp
  * accepts only `elf, iso, cso, prx, pbp`, and smsplus no disc image at all.
  */
-const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD"]);
+const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD", PS2_CORE]);
 
 const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has(core);
 
@@ -88,7 +102,7 @@ const isDolphinDirectDiscName = (fileName: string): boolean => DOLPHIN_DIRECT_DI
 
 const getEmulatorJsCore = (platform?: string, fileName?: string): string | undefined => {
   const normalizedPlatform = platform?.trim();
-  if (normalizedPlatform) return PLATFORM_CORES[normalizedPlatform];
+  if (normalizedPlatform) return enabledCore(PLATFORM_CORES[normalizedPlatform]);
   const match = fileName
     ?.trim()
     .toLowerCase()
@@ -103,6 +117,7 @@ const SAVE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".mcd": "psx",
   ".mcr": "psx",
   ".mpk": "n64",
+  ".ps2": PS2_CORE,
   ".sra": "n64",
 };
 
@@ -111,7 +126,7 @@ const getSaveFileCore = (fileName: string): string | undefined => {
     .trim()
     .toLowerCase()
     .match(/\.[^./]+$/);
-  return match ? SAVE_EXTENSION_CORES[match[0]] : undefined;
+  return match ? enabledCore(SAVE_EXTENSION_CORES[match[0]]) : undefined;
 };
 
 /**
@@ -171,6 +186,7 @@ const emulatorAssetUrl = (path: string) =>
 // `saturn_bios.bin` from its system folder. EmulatorJS names the
 // downloaded BIOS after the URL's last path segment.
 const CORE_BIOS_PATHS: Readonly<Record<string, string>> = {
+  [PS2_CORE]: "emulatorjs/data/cores/tabstationtoo-bios.bin",
   segaSaturn: "emulatorjs/bios/saturn_bios.bin",
 };
 
@@ -196,6 +212,7 @@ const emulatorSystemZipUrl = (core: string): string | undefined =>
   core === "dolphin" ? emulatorAssetUrl(DOLPHIN_SYSTEM_ZIP_PATH) : undefined;
 
 export {
+  PS2_CORE,
   coreReadsChd,
   emulatorAssetUrl,
   emulatorBiosUrl,
@@ -208,5 +225,6 @@ export {
   hasWebgl2,
   isDolphinDirectDiscName,
   isFdsGame,
+  isPs2Enabled,
   isWiiPlatform,
 };

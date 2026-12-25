@@ -310,6 +310,9 @@
         // early - both are locale-independent.
         const english = (document.documentElement.lang || "en").indexOf("en") === 0;
         const setRuntimeStatus = (state) => {
+          // Hydration MUST render this state. Another tab can finish the offline copy, or a worker can take
+          // control, before React loads, so React reads the state here instead of resolving it again.
+          document.documentElement.dataset.runtimeState = state;
           // The Offline app nav row wears the same live glyph as the chips.
           for (const slot of document.querySelectorAll(".nav-runtime")) {
             const icon = slot.querySelector("svg");

@@ -61,6 +61,7 @@ import {
   fdsStartOf,
   isWiiPlatform,
   emulatorSystemZipUrl,
+  PS2_CORE,
 } from "./components/emulatorjs.ts";
 import { isSaveFileName } from "./drop-destination.ts";
 import { ROM_FILE_EXTENSIONS } from "./file-classification.ts";
@@ -137,6 +138,19 @@ const currentFdsStart = (
   fdsBytes: { blob: Blob; isFds: boolean } | null,
 ) => (blob && game && fdsBytes?.blob === blob ? fdsStartOf(game, fdsBytes.isFds) : undefined);
 
+/**
+ * A save dropped with a ROM goes into the game (`romSave`). The PS2 core loads only memory cards, so it holds any
+ * other save for a later ROM (`heldDrop`).
+ */
+const routeDroppedSave = async (
+  core: string,
+  save: File | undefined,
+): Promise<{ heldDrop?: PendingTestSave; romSave?: File }> => {
+  if (!save) return {};
+  if (core !== PS2_CORE || getSaveFileCore(save.name) === core) return { romSave: save };
+  return { heldDrop: await stagePendingTestSave({ data: save, fileName: save.name, slot: "dropped" }) };
+};
+
 type EmulatorTestViewProps = {
   /** False while another workflow tab is shown; the running game pauses until the view returns. */
   active?: boolean;
@@ -194,6 +208,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     [currentGame],
   );
   const saveId = currentIdentity?.saveId;
+  const romSha1 = currentIdentity?.checksum;
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
   const msu1Pack = currentGame?.msu1Pack;
   useEffect(() => {
@@ -216,7 +231,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   }, [currentGameId, localizer, pendingMsu1Files, saveId]);
   useEffect(() => {
     setKeepNotice("");
-    if (!currentGame?.originalFile || currentGame.source !== "local" || !saveId) return;
+    if (!currentGame?.originalFile || currentGame.source !== "local" || !(saveId && romSha1)) return;
     const file = currentGame.originalFile;
     let current = true;
     const started = (event: MessageEvent) => {
@@ -225,7 +240,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       if (data?.source !== "rom-weaver-emulator" || data.kind !== "game-started" || data.gameId !== saveId) return;
       if (keptFilesRef.current.has(file)) return;
       keptFilesRef.current.add(file);
-      void keepTestRom(saveId, file)
+      void keepTestRom(romSha1, file)
         .then(() => {
           window.dispatchEvent(new Event("rom-weaver-kept-roms-changed"));
         })
@@ -238,7 +253,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       current = false;
       window.removeEventListener("message", started);
     };
-  }, [currentGame, saveId]);
+  }, [currentGame, romSha1, saveId]);
   const loadedGameRef = useRef<
     { game: EmulatorSessionEntry; identity: NonNullable<typeof currentIdentity> } | undefined
   >(undefined);
@@ -307,22 +322,19 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     return () => disposeEmulatorAudioContext(currentGameName);
   }, [currentGameName]);
 
+  const sendVisibility = useCallback(() => {
+    if (!saveId) return;
+    const kind = document.hidden || !active ? "visibility-pause" : "visibility-resume";
+    iframeRef.current?.contentWindow?.postMessage({ gameId: saveId, kind, source: "rom-weaver-emulator" }, "*");
+  }, [active, saveId]);
+
   useEffect(() => {
-    if (!currentIdentity) return undefined;
-    const sendVisibility = (kind: "visibility-pause" | "visibility-resume") => {
-      iframeRef.current?.contentWindow?.postMessage(
-        { gameId: currentIdentity.saveId, kind, source: "rom-weaver-emulator" },
-        "*",
-      );
-    };
-    const hidden = () => document.hidden || !active;
-    const handleVisibilityChange = () => sendVisibility(hidden() ? "visibility-pause" : "visibility-resume");
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("visibilitychange", sendVisibility);
     // Leaving for another workflow tab hides the panel without a visibility
     // event, so the active flip drives the same pause/resume the tab switch does.
-    handleVisibilityChange();
-    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [currentIdentity, active]);
+    sendVisibility();
+    return () => document.removeEventListener("visibilitychange", sendVisibility);
+  }, [sendVisibility]);
 
   useEffect(() => {
     if (!currentGame) return;
@@ -569,25 +581,28 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         if (cancelled()) return false;
         pendingReadRevisionRef.current += 1;
         setPendingSave(held[0]);
+        const { heldDrop, romSave } = await routeDroppedSave(core, save);
         // A held save names its system by platform (Save editor) or, for a raw drop, by file extension. One that
         // names neither yields to a save dropped with this ROM and to the guided sample.
         const heldFits = (candidate: PendingTestSave) => {
           const heldCore = candidate.platform
             ? getEmulatorJsCore(candidate.platform)
             : getSaveFileCore(candidate.fileName);
-          const systemFits = heldCore ? heldCore === core : !(candidate.platform || save || keepHeldSave);
+          const systemFits = heldCore
+            ? heldCore === core
+            : !(candidate.platform || romSave || keepHeldSave || core === PS2_CORE);
           return (
             systemFits && (!candidate.romSha1 || candidate.romSha1.toLowerCase() === loaded.checksum.toLowerCase())
           );
         };
         // A save dropped with the ROM wins; a fitting held save then stays held for a later load.
-        const matched = save ? undefined : held.find(heldFits);
+        const matched = romSave ? undefined : held.find(heldFits);
         // A save the visitor dropped is theirs to keep, so it is stored. The Save editor's copy stays a
         // preview: it is a test of an edit, not a replacement. The file is read before anything changes, so
         // an unreadable save fails the load without losing the held save.
         let droppedBytes: Uint8Array | undefined;
         if (matched) droppedBytes = matched.platform ? undefined : matched.bytes;
-        else if (save) droppedBytes = await readImportBytes(save);
+        else if (romSave) droppedBytes = await readImportBytes(romSave);
         if (cancelled()) return false;
         const identity = createEmulatorGameIdentity(entry);
         // Stored before the player mounts so it boots once, with the save already in place.
@@ -605,7 +620,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         // Replacing the current game with the same ROM clears that ROM's preview, so it is set after addEntry.
         if (previewBytes) setEmulatorSavePreview(identity.saveId, previewBytes);
         setPreviewOnlyGameId(droppedOutcome === "preview" ? entry.id : undefined);
-        const remaining = held.find((candidate) => candidate !== matched);
+        const remaining = heldDrop ?? held.find((candidate) => candidate !== matched);
         setPendingSave(remaining);
         const shown = held[0];
         const shownCore = shown?.platform
@@ -647,7 +662,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       const identity = loadedGameRef.current?.identity;
       if (!(game?.core && identity) || busy) return false;
       const saveCore = getSaveFileCore(save.name);
-      if (saveCore && saveCore !== game.core) return false;
+      if (game.core === PS2_CORE ? saveCore !== PS2_CORE : saveCore && saveCore !== game.core) return false;
       const bytes = await readImportBytes(save);
       const outcome = await loadDroppedSram(identity.saveId, bytes, game.fileName);
       if (loadedGameRef.current?.game.id !== game.id) return true;
@@ -1211,6 +1226,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                       allow="autoplay; fullscreen; gamepad"
                       allowFullScreen
                       key={`${currentGame.id}:${gameUrl}:${currentGame.savePreviewRevision ?? 0}`}
+                      // The view can be hidden before the player exists to hear about it.
+                      onLoad={sendVisibility}
                       ref={registerPlayerFrame}
                       referrerPolicy="no-referrer"
                       srcDoc={createEmulatorDocument(dataUrl, gameUrl, currentIdentity.gameName, currentCore, {

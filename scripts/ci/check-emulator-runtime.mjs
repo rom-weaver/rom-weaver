@@ -88,7 +88,7 @@ const browserLock = JSON.parse(
   ),
 );
 // Cores hosted outside the EmulatorJS CDN have a "sources" entry.
-// The browser-only Dolphin build has no native counterpart.
+// The browser-only Dolphin and TabStationToo (PCSX2) builds have no native counterpart.
 const browserCores = Object.keys(browserLock.files).flatMap((filename) => {
   if (filename in (browserLock.sources ?? {})) return [];
   const match = /^cores\/(.+)-thread-wasm\.data$/.exec(filename);

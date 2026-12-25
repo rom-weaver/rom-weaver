@@ -9,7 +9,7 @@ import {
   listenForServiceWorkerLog,
   persistOfflineReady,
   queryOfflineReadyState,
-  readPersistedOfflineReady,
+  readInitialOfflineReady,
   scheduleOfflineWarmup,
 } from "./pwa/offline-warmup-client.ts";
 
@@ -18,7 +18,7 @@ const useOfflineStatus = () => {
   // Offline readiness requires the app, EmulatorJS, and required or selected identify groups to be cached.
   // Unknown or incomplete progress keeps the status at installing.
   const [offlineProgress, setOfflineProgress] = useState<OfflineWarmupDisplayProgress | null>(() =>
-    readPersistedOfflineReady() ? { cachedBytes: 0, ready: true, totalBytes: 0 } : null,
+    readInitialOfflineReady() ? { cachedBytes: 0, ready: true, totalBytes: 0 } : null,
   );
   const [previewUpdateDismissed, setPreviewUpdateDismissed] = useState(false);
   const [previewRuntimeState, setPreviewRuntimeState] = useState<RuntimeState | null>(null);

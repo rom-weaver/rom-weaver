@@ -138,6 +138,39 @@ for (const width of [390, 600, 1280]) {
   });
 }
 
+test("an open codec list stays on screen when the window changes size", async () => {
+  await page.viewport(1280, 720);
+  root.render(createElement(SettingsPanelHarness));
+  const advanced = page.getByRole("switch", { name: /advanced/i });
+  await expect.element(advanced).toBeVisible();
+  // The preference outlives the test in localStorage.
+  const wasOn = advanced.element().getAttribute("aria-checked") === "true";
+  if (!wasOn) await advanced.click();
+  try {
+    await expect.poll(() => document.querySelector(".codec-combobox input")).not.toBeNull();
+    const input = document.querySelector(".codec-combobox input");
+    await page.elementLocator(input).click();
+    await expect.poll(() => document.querySelector(".codec-combobox-option")).not.toBeNull();
+    await page.viewport(390, 844);
+    // Safari scrolls the dialog back to its top here, which leaves the field below the window's edge.
+    const scroller = input.closest(".settings-body");
+    scroller.scrollTop = 0;
+    scroller.style.paddingTop = "720px";
+    await page.viewport(1280, 720);
+    await expect
+      .poll(
+        () => {
+          const rect = document.querySelector(".codec-combobox-option")?.getBoundingClientRect();
+          return !!rect && innerWidth === 1280 && rect.top >= 0 && rect.bottom <= innerHeight;
+        },
+        { timeout: 5_000 },
+      )
+      .toBe(true);
+  } finally {
+    if (!wasOn) await advanced.click();
+  }
+});
+
 for (const width of [320, 1280]) {
   for (const language of ["en", "de", "es", "pt-br"]) {
     test(`Settings toggle targets do not overlap adjacent help at ${width}px in ${language}`, async () => {

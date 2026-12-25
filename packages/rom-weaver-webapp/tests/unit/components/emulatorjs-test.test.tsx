@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import type { ReactNode } from "react";
 import type { KeptRomPlayback } from "../../../src/storage/browser/kept-roms.ts";
 import { createKeptRomQuotaError } from "../kept-rom-quota-fixture.ts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { RomWeaverError } from "../../../src/lib/errors.ts";
 import type { WorkflowProgress } from "../../../src/platform/browser/browser-api.ts";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
@@ -60,10 +60,11 @@ vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
     options?: { biosUrl?: string; systemZipUrl?: string },
   ) =>
     `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}</body></html>`,
-  createEmulatorGameIdentity: ({ checksum }: { checksum: string }) => ({
+  createEmulatorGameIdentity: ({ checksum, core }: { checksum: string; core?: string }) => ({
+    checksum,
     gameId: 1,
     gameName: checksum,
-    saveId: checksum,
+    saveId: core === "tabstationtoo" ? "ps2-memory-card" : checksum,
   }),
 }));
 
@@ -100,6 +101,13 @@ const stubObjectUrls = () => {
   Object.assign(TestURL, { createObjectURL: createObjectUrl, revokeObjectURL: revokeObjectUrl });
   vi.stubGlobal("URL", TestURL);
   return { createObjectUrl, revokeObjectUrl };
+};
+
+const enableAlphaTools = () => {
+  document.documentElement.dataset.alphaToolsEnabled = "true";
+  onTestFinished(() => {
+    delete document.documentElement.dataset.alphaToolsEnabled;
+  });
 };
 
 beforeEach(() => {
@@ -178,6 +186,79 @@ describe("EmulatorTestView", () => {
     );
     act(() => releaseLargeEntries());
     expect(getEmulatorSessionState().entries).toEqual([]);
+  });
+
+  it("does not play a PS2 disc while alpha tools are off", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
+      blob,
+      checksum: "b".repeat(40),
+      fileName,
+      platform: "Sony PlayStation 2",
+    }));
+
+    render(withSettings(<EmulatorTestView pageDrop={{ files: [new File(["disc"], "game.iso")], id: 1 }} />));
+
+    expect(await screen.findByText(/Cannot play game\.iso/)).toBeTruthy();
+    expect(getEmulatorSessionState().entries).toEqual([]);
+  });
+
+  it("boots a PS2 disc with a .ps2 card dropped with it or onto it, instead of holding the card for a later ROM", async () => {
+    enableAlphaTools();
+    stubObjectUrls();
+    // PCSX2's .ps2 file: 16,384 pages of 528 bytes.
+    const cardBytes = 16_384 * 528;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+    loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
+      blob,
+      checksum: "b".repeat(40),
+      fileName,
+      platform: "Sony PlayStation 2",
+    }));
+    const card = (fill: number) => new File([new Uint8Array(cardBytes).fill(fill)], "Memory Card 1.ps2");
+    const droppedCards = () =>
+      pendingSaveMocks.loadDroppedSram.mock.calls.map(([saveId, bytes]) => [saveId, (bytes as Uint8Array)[0]]);
+
+    const view = render(
+      withSettings(<EmulatorTestView pageDrop={{ files: [new File(["disc"], "game.chd"), card(1)], id: 1 }} />),
+    );
+
+    const frame = await screen.findByTitle("EmulatorJS test for game.chd");
+    expect(await frameBiosUrl("game.chd")).toContain("tabstationtoo-bios.bin");
+    expect(droppedCards()).toEqual([["ps2-memory-card", 1]]);
+    // A card dropped alone restarts the running PS2 game with it.
+    view.rerender(withSettings(<EmulatorTestView pageDrop={{ files: [card(2)], id: 2 }} />));
+    await waitFor(() =>
+      expect(droppedCards()).toEqual([
+        ["ps2-memory-card", 1],
+        ["ps2-memory-card", 2],
+      ]),
+    );
+    await waitFor(() => expect(screen.getByTitle("EmulatorJS test for game.chd")).not.toBe(frame));
+    expect(pendingSaveMocks.stagePendingTestSave).not.toHaveBeenCalled();
+  });
+
+  it("tells a player that loads after its view was hidden to pause", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+    const checksum = "b".repeat(40);
+    loadRomMock.mockResolvedValueOnce({ blob: new Blob(["ROM"]), checksum, fileName: "game.nes" });
+    render(
+      withSettings(<EmulatorTestView active={false} pageDrop={{ files: [new File(["ROM"], "game.nes")], id: 1 }} />),
+    );
+    const frame = (await screen.findByTitle("EmulatorJS test for game.nes")) as HTMLIFrameElement;
+    if (!frame.contentWindow) throw new Error("The player frame has no window");
+    const postMessage = vi.spyOn(frame.contentWindow, "postMessage");
+
+    fireEvent.load(frame);
+
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+      { gameId: checksum, kind: "visibility-pause", source: "rom-weaver-emulator" },
+      "*",
+    );
   });
 
   it("opens a matching uploaded ROM with the saved upload", async () => {
@@ -1207,11 +1288,11 @@ describe("fallback fullscreen game validation", () => {
 });
 
 describe("keeping tested ROMs", () => {
-  const load = async (enabled: boolean) => {
+  const load = async (enabled: boolean, rom: { fileName: string; platform?: string } = { fileName: "game.nes" }) => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     const original = new File(["compressed archive"], "v1.2 #2; Pokémon.zip");
-    loadRomMock.mockResolvedValueOnce({ blob: new Blob(["ROM"]), checksum: "b".repeat(40), fileName: "game.nes" });
+    loadRomMock.mockResolvedValueOnce({ blob: new Blob(["ROM"]), checksum: "b".repeat(40), ...rom });
     render(
       <RomWeaverSettingsProvider settings={{ keepTestedRomsEnabled: enabled }}>
         <EmulatorTestView />
@@ -1221,12 +1302,12 @@ describe("keeping tested ROMs", () => {
     await waitFor(() => expect(document.querySelector("iframe")).toBeTruthy());
     const frame = document.querySelector("iframe");
     if (!frame) throw new Error("The loaded game has no player frame");
-    const started = async (source: MessageEventSource | null = frame.contentWindow) =>
+    const started = async (source: MessageEventSource | null = frame.contentWindow, gameId = "b".repeat(40)) =>
       await act(() =>
         window.dispatchEvent(
           new MessageEvent("message", {
             source,
-            data: { source: "rom-weaver-emulator", gameId: "b".repeat(40), kind: "game-started" },
+            data: { source: "rom-weaver-emulator", gameId, kind: "game-started" },
           }),
         ),
       );
@@ -1240,6 +1321,14 @@ describe("keeping tested ROMs", () => {
     expect(keptRomMocks.keepTestRom).not.toHaveBeenCalled();
     await started();
     await started();
+    await waitFor(() => expect(keptRomMocks.keepTestRom).toHaveBeenCalledExactlyOnceWith("b".repeat(40), original));
+  });
+
+  it("keeps a PS2 disc under its own SHA-1, not the shared memory card's ID", async () => {
+    enableAlphaTools();
+    Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+    const { original, started } = await load(true, { fileName: "game.iso", platform: "Sony PlayStation 2" });
+    await started(undefined, "ps2-memory-card");
     await waitFor(() => expect(keptRomMocks.keepTestRom).toHaveBeenCalledExactlyOnceWith("b".repeat(40), original));
   });
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { documentNodes, parseDocument } from "../../scripts/html-document.mjs";
 import {
   createEmulatorDocument,
@@ -14,11 +14,29 @@ import {
   emulatorSystemZipUrl,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
+  getSaveFileCore,
   hasFdsDiskSignature,
   isDolphinDirectDiscName,
   isFdsGame,
   isWiiPlatform,
 } from "../../src/public/react/components/emulatorjs.ts";
+
+describe("PlayStation 2 behind the alpha tools setting", () => {
+  it.each([
+    [undefined, undefined],
+    ["false", undefined],
+    ["true", "tabstationtoo"],
+  ])("alpha tools %s: the core for a PS2 disc and memory card is %s", (setting, core) => {
+    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: setting } } });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    expect(getEmulatorJsCore("Sony PlayStation 2", "game.iso")).toBe(core);
+    expect(getSaveFileCore("card.ps2")).toBe(core);
+    expect(getEmulatorJsCore("Sony PlayStation", "game.chd")).toBe("psx");
+    expect(getSaveFileCore("card.mcr")).toBe("psx");
+  });
+});
 
 describe("getEmulatorJsCore", () => {
   it("maps save editor platform ids to playable cores", () => {
@@ -124,6 +142,13 @@ describe("emulatorBiosUrl", () => {
 
   it("starts Saturn with its bundled BIOS", () => {
     expect(emulatorBiosUrl("segaSaturn", false)).toMatch(/\/emulatorjs\/bios\/saturn_bios\.bin$/);
+  });
+
+  it("starts PS2 with its bundled BIOS, a file the lock pins", () => {
+    const path = "cores/tabstationtoo-bios.bin";
+    const { files } = JSON.parse(readFileSync("vendor/emulatorjs.lock.json", "utf8"));
+    expect(files[path]).toMatch(/^[0-9a-f]{64}$/);
+    expect(emulatorBiosUrl("tabstationtoo", false)).toMatch(new RegExp(`/emulatorjs/data/${path}$`));
   });
 
   it("gives other cores no BIOS", () => {
@@ -511,6 +536,42 @@ describe("createEmulatorDocument", () => {
     expect(calls).toEqual(["save", "pause", "play", "save", "pause", "play", "pause"]);
   });
 
+  it("pauses a game that starts while its view is hidden, and plays it when the view returns", () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.gba", "gba");
+    const source = document.indexOf('const source = "rom-weaver-emulator"');
+    const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
+    let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
+    const parent = { postMessage: () => undefined };
+    // EmulatorJS reports itself paused until the game starts.
+    const emulator = {
+      pause: () => {
+        emulator.paused = true;
+      },
+      paused: true,
+      play: () => {
+        emulator.paused = false;
+      },
+    };
+    const window = {
+      EJS_emulator: emulator,
+      addEventListener: (_kind: string, listener: typeof onMessage) => {
+        onMessage = listener;
+      },
+      parent,
+    };
+    const scope: { EJS_onGameStart?: () => void; window: typeof window } = { window };
+    const visibility = (kind: string) =>
+      onMessage?.({ source: parent, data: { gameId: "game.gba", kind, source: "rom-weaver-emulator" } });
+
+    runInNewContext(script, scope);
+    visibility("visibility-pause");
+    emulator.paused = false;
+    scope.EJS_onGameStart?.();
+    expect(emulator.paused).toBe(true);
+    visibility("visibility-resume");
+    expect(emulator.paused).toBe(false);
+  });
+
   it("neutralizes the EmulatorJS version check before the loader runs", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
     const start = document.indexOf("Object.defineProperty(window, 'EmulatorJS'");
@@ -590,6 +651,35 @@ describe("createEmulatorDocument", () => {
     expect(start).toBeLessThan(document.indexOf("loader.js"));
     return document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
   };
+
+  it("gives the PS2 core the disc as a Blob to read in pieces, and EmulatorJS a placeholder", async () => {
+    const disc = new Blob([new Uint8Array(64)]);
+    const read = vi.spyOn(disc, "arrayBuffer");
+    const gameUrl = createEmulatorGameUrl(disc);
+    const nativeFetch = vi.fn();
+    const window: Record<string, unknown> = { EJS_gameUrl: gameUrl, fetch: nativeFetch, parent: globalThis };
+    const html = createEmulatorDocument("/emulatorjs/data/", gameUrl, "game.iso", "tabstationtoo");
+    const at = html.indexOf("window.EJS_tabStationToo =");
+    const script = html.slice(html.lastIndexOf("(() => {", at), html.indexOf("})();", at) + 5);
+    try {
+      runInNewContext(script, { window });
+      expect(window.EJS_tabStationToo).toEqual({ disc, waitForCard: true });
+      expect((await (await (window.fetch as typeof fetch)(gameUrl)).arrayBuffer()).byteLength).toBe(4);
+      expect(read).not.toHaveBeenCalled();
+      expect(nativeFetch).not.toHaveBeenCalled();
+    } finally {
+      revokeEmulatorGameUrl(gameUrl);
+    }
+    expect(createEmulatorDocument("/d/", "blob:x", "game.iso", "tabstationtoo", { headless: true })).toContain(
+      "waitForCard: false",
+    );
+  });
+
+  it("gives every PS2 game the shared memory card, and its own settings", () => {
+    const checksum = "c".repeat(40);
+    const identity = createEmulatorGameIdentity({ checksum, core: "tabstationtoo", fileName: "game.iso" });
+    expect(identity).toMatchObject({ gameName: `${checksum}.iso`, saveId: "ps2-memory-card" });
+  });
 
   it("reads the game Blob once and lets the EmulatorJS file system keep that buffer", async () => {
     const game = new Blob([new Uint8Array([1, 2, 3])]);
@@ -743,7 +833,7 @@ describe("emulator game identity", () => {
     },
   );
 
-  it.each(["psx", "segaSaturn"])("keeps the .bin extension of a %s disc track", (core) => {
+  it.each(["psx", "segaSaturn", "tabstationtoo"])("keeps the .bin extension of a %s disc track", (core) => {
     const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
     expect(createEmulatorGameIdentity({ checksum, core, fileName: "Game.bin" }).gameName).toBe(`${checksum}.bin`);
   });

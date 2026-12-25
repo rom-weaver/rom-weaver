@@ -20,11 +20,15 @@ test("a path with a source resolves to that URL", () => {
   assert.equal(sourceUrlOf(sourced, "loader.js"), "https://cdn.test/loader.js");
 });
 
-test("every lock source is a hash-pinned release asset and the vendored bytes match", () => {
+test("every lock source is a hash-pinned rom-weaver file and the vendored bytes match", () => {
   const sourced = Object.entries(lock.sources);
-  assert.ok(sourced.length > 0, "the Dolphin files have sources");
+  assert.ok(sourced.length > 0, "the Dolphin and PlayStation 2 cores have sources");
   for (const [relativePath, url] of sourced) {
-    assert.match(url, /^https:\/\/github\.com\/rom-weaver\/dolphin\/releases\/download\/emulatorjs-v[\d.]+\/[\w.-]+$/);
+    // A release asset, or a licence at a full commit id: neither moves under the hash.
+    assert.match(
+      url,
+      /^https:\/\/(github\.com\/rom-weaver\/\w+\/releases\/download\/[\w.-]+|raw\.githubusercontent\.com\/rom-weaver\/\w+\/[0-9a-f]{40})\/[\w./-]+$/,
+    );
     assert.match(lock.files[relativePath] ?? "", /^[0-9a-f]{64}$/, `${relativePath} has a files hash`);
     const vendored = join(vendorDir, "emulatorjs", "data", relativePath);
     if (!existsSync(vendored)) continue;

@@ -255,6 +255,8 @@ const createWebappRootController = (options: ControllerOptions) => {
     if (optionsForApply?.draftSettings) nextState.draftSettings = optionsForApply.draftSettings;
     if (optionsForApply?.syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
     if (optionsForApply?.validation) nextState.validation = optionsForApply.validation;
+    // Set before the state change: its render reads the attribute to tell whether PS2 games can play.
+    document.documentElement.dataset.alphaToolsEnabled = nextSettings.alphaToolsEnabled ? "true" : "false";
     setState(nextState);
     if (nextCurrentView !== currentView) {
       writeWorkflowViewToPath(nextCurrentView, "replace");
