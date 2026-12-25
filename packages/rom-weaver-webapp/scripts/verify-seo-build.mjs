@@ -873,6 +873,7 @@ for (const [route, panel] of Object.entries({
   "file-checksum": "panel-checksum",
   "create-rom-patch": "panel-creator",
   "convert-files": "panel-convert",
+  "convert-save": "panel-convert",
   "extract-files": "panel-extract",
   "identify-rom": "panel-identify",
   "create-m3u-playlist": "panel-playlist",

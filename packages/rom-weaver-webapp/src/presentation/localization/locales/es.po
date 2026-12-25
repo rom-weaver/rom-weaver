@@ -650,6 +650,11 @@ msgstr "Acerca de comprimir ROM e imágenes de disco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveTitle"
+msgstr "Acerca de convertir partidas guardadas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.convertTitle"
 msgstr "Acerca de convertir ROM e imágenes de disco"
 
@@ -2265,6 +2270,11 @@ msgstr "Convertir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.toolConvertSave"
+msgstr "Convertir una partida guardada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertThesis"
 msgstr "Convierte partidas guardadas entre emuladores y flashcarts."
 
@@ -3165,6 +3175,11 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody1"
+msgstr "Los emuladores y las flashcarts guardan la misma partida en formatos de archivo distintos. Esta herramienta cambia el formato o el tamaño para que una partida creada en uno se cargue en otro."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsEnabled"
 msgstr "Activar herramientas alfa"
 
@@ -3226,7 +3241,7 @@ msgstr "Cada resultado es un archivo nuevo."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
-msgstr "Todo se ejecuta localmente en tu navegador sin subidas. Para archivar varios archivos o filtrar entradas de archivo, usa Comprimir o Extraer."
+msgstr "Todo se ejecuta localmente en tu navegador sin subidas. Para archivar varios archivos o filtrar entradas de archivo, usa Comprimir o Extraer. Para convertir partidas guardadas, elige Partidas encima de la zona de carga."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3957,6 +3972,11 @@ msgstr "Suele ser otra región o revisión, tener una cabecera o estar ya parche
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.needs"
 msgstr "Necesita"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody3"
+msgstr "Funciona con cualquier juego de los sistemas compatibles y conserva el contenido de la partida. Para cambiar lo que contiene, usa el editor de partidas. Los estados guardados del emulador no se pueden convertir."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6315,6 +6335,11 @@ msgstr "ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.modeFiles"
+msgstr "ROMs y archivos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.description"
 msgstr "Solo se guardan las ROMs probadas con la opción activada. Desactivarla conserva los archivos."
 
@@ -6422,6 +6447,11 @@ msgstr "{fileName} guardado en {folder}"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
 msgstr "{size} ahorrados"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.modeSaves"
+msgstr "Partidas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7680,6 +7710,11 @@ msgstr "Probar con archivos de ejemplo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody2"
+msgstr "Convierte una partida DSV de DeSmuME o de GameShark SP en un SAV sin procesar y viceversa, une partidas separadas de Nintendo 64 en un SRM de Mupen64Plus o pasa una tarjeta de memoria de PlayStation entre archivos DexDrive, PSP y sin procesar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionAll"
 msgstr "Activar todos"
 
@@ -8047,6 +8082,11 @@ msgstr "Qué significan los estados sin conexión"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.descriptionPlaceholder"
 msgstr "Qué cambia este parche"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.modeLabel"
+msgstr "Qué convertir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

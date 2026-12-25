@@ -15,6 +15,7 @@ import {
   Repeat,
   RotateCcw,
   Save as SaveIcon,
+  SaveAll,
   ScanSearch,
   Scissors,
   Spool,
@@ -245,7 +246,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   },
 ];
 
-const CHEAT_ENTRY_LINKS: WorkflowEntryLink[] = [
+const ENTRY_LINKS: WorkflowEntryLink[] = [
   { href: "apply-cheats", icon: <WandSparkles aria-hidden="true" />, id: "apply-cheats", label: "Apply cheats" },
   {
     href: "create-rom-cheat-patch",
@@ -253,9 +254,16 @@ const CHEAT_ENTRY_LINKS: WorkflowEntryLink[] = [
     id: "create-rom-cheat-patch",
     label: "Create cheat patch",
   },
+  {
+    after: "convert",
+    href: "convert-save",
+    icon: <SaveAll aria-hidden="true" />,
+    id: "convert-save",
+    label: "Convert save",
+  },
 ];
-const resolveCheatEntryLinks = (baseUrl: string) =>
-  CHEAT_ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl) }));
+const resolveEntryLinks = (baseUrl: string) =>
+  ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl) }));
 
 // Alpha tabs come from ALPHA_WORKFLOW_VIEWS, the set selectView gates on. Beta tabs are open to everyone and only show a chip.
 const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
@@ -775,7 +783,7 @@ function WebappRoot({
     [resolvedAssetBaseUrl],
   );
 
-  const mastheadEntryLinks = useMemo(() => resolveCheatEntryLinks(resolvedAssetBaseUrl), [resolvedAssetBaseUrl]);
+  const mastheadEntryLinks = useMemo(() => resolveEntryLinks(resolvedAssetBaseUrl), [resolvedAssetBaseUrl]);
 
   // The settings console draws its own copy of the phone dock: a modal makes the real one inert.
   const dockTabs = useMemo(() => mastheadTabs.filter((tab) => tab.dock && !tab.alpha), [mastheadTabs]);
@@ -1361,6 +1369,7 @@ function WebappRoot({
                   {workflowPanel(
                     "convert",
                     <ConvertRouteForm
+                      entry={workflowEntry === "convert-save" ? "saves" : undefined}
                       onSessionChange={actions.onConvertSessionChange}
                       onUseFilesInCreate={(files) => deliverDrop("creator", files)}
                       pageDrop={pageDropFor("convert")}

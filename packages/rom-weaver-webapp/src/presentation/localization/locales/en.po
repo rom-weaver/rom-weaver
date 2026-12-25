@@ -650,6 +650,11 @@ msgstr "About compressing ROMs and disc images"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveTitle"
+msgstr "About converting game saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.convertTitle"
 msgstr "About converting ROMs and disc images"
 
@@ -2265,6 +2270,11 @@ msgstr "Convert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.toolConvertSave"
+msgstr "Convert a game save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertThesis"
 msgstr "Convert game saves between emulators and flashcarts."
 
@@ -3165,6 +3175,11 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody1"
+msgstr "Emulators and flashcarts store the same save in different file formats. This tool changes the format or size, so a save you made in one can load in another."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsEnabled"
 msgstr "Enable alpha tools"
 
@@ -3226,7 +3241,7 @@ msgstr "Every result is a new file."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
-msgstr "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract."
+msgstr "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract. To convert game saves, choose Saves above the drop area."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3957,6 +3972,11 @@ msgstr "It is usually the wrong region or revision, has a header, or is already 
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.needs"
 msgstr "It needs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody3"
+msgstr "It works for any game on the supported systems and keeps the save's contents. To change what is inside a save, use the Save Editor. Emulator save states can't be converted."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6315,6 +6335,11 @@ msgstr "ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.modeFiles"
+msgstr "ROMs and files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.description"
 msgstr "ROMs you play are kept only while “Keep tested ROMs on this device” is on. Turning it off keeps existing files."
 
@@ -6422,6 +6447,11 @@ msgstr "Saved {fileName} in {folder}"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
 msgstr "saved {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.modeSaves"
+msgstr "Saves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7680,6 +7710,11 @@ msgstr "Try with sample files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody2"
+msgstr "Turn a DeSmuME DSV or GameShark SP save into a raw SAV and back, join separate Nintendo 64 saves into one Mupen64Plus SRM, or move a PlayStation memory card between DexDrive, PSP, and raw files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionAll"
 msgstr "Turn all on"
 
@@ -8047,6 +8082,11 @@ msgstr "What the offline states mean"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.descriptionPlaceholder"
 msgstr "What this patch changes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.modeLabel"
+msgstr "What to convert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

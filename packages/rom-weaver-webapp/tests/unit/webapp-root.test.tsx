@@ -1201,6 +1201,15 @@ describe("the settings draft flow", () => {
     });
   };
 
+  it("opens the Convert page ready for saves from its own navigation row", async () => {
+    const { container } = await renderRoot({ currentView: "convert", workflowEntry: "convert-save" });
+    await waitFor(() => expect(container.querySelector("#save-converter-input-picker")).not.toBeNull());
+    const row = container.querySelector("#tab-convert-save") as HTMLAnchorElement;
+    expect(row.getAttribute("href")).toBe("/convert-save");
+    expect(row.getAttribute("aria-current")).toBe("page");
+    expect(document.title).toContain("Convert game saves online");
+  });
+
   it("leaves a cheats page from the settings page's own bottom bar", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true, workflowEntry: "apply-cheats" });
     const settings = await openSettings(container);

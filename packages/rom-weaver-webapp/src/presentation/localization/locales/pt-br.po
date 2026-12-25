@@ -554,6 +554,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveTitle"
+msgstr "Sobre a conversão de saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.convertTitle"
 msgstr ""
 
@@ -2169,6 +2174,11 @@ msgstr "Converter"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.toolConvertSave"
+msgstr "Converter um save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertThesis"
 msgstr "Converta saves entre emuladores e flashcarts."
 
@@ -3069,6 +3079,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody1"
+msgstr "Emuladores e flashcarts guardam o mesmo save em formatos de arquivo diferentes. Esta ferramenta muda o formato ou o tamanho para que um save criado em um carregue em outro."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsEnabled"
 msgstr ""
 
@@ -3861,6 +3876,11 @@ msgstr "Geralmente é de outra região ou revisão, tem um cabeçalho ou já rec
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.needs"
 msgstr "Precisa de"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody3"
+msgstr "Funciona com qualquer jogo dos sistemas compatíveis e mantém o conteúdo do save. Para mudar o que há dentro dele, use o editor de saves. Os save states do emulador não podem ser convertidos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6219,6 +6239,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.modeFiles"
+msgstr "ROMs e arquivos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.description"
 msgstr ""
 
@@ -6326,6 +6351,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
 msgstr "economia de {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.modeSaves"
+msgstr "Saves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7584,6 +7614,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody2"
+msgstr "Transforme um save DSV do DeSmuME ou do GameShark SP em um SAV bruto e vice-versa, junte saves separados de Nintendo 64 em um SRM do Mupen64Plus ou passe um cartão de memória de PlayStation entre arquivos DexDrive, PSP e brutos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionAll"
 msgstr "Ativar todos"
 
@@ -7951,6 +7986,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.descriptionPlaceholder"
 msgstr "O que este patch altera"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.modeLabel"
+msgstr "O que converter"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

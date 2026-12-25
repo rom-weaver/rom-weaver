@@ -97,6 +97,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Compress ISO, BIN/CUE, or GDI to CHD, GameCube or Wii ISO to RVZ, and 3DS ROMs to Z3DS. Turn CHD, RVZ, Z3DS, and archives back into raw files.",
   }),
+  "ui.convert.modeLabel": msg({ id: "ui.convert.modeLabel", message: "What to convert" }),
+  "ui.convert.modeFiles": msg({ id: "ui.convert.modeFiles", message: "ROMs and files" }),
+  "ui.convert.modeSaves": msg({ id: "ui.convert.modeSaves", message: "Saves" }),
   "ui.convert.drop": msg({ id: "ui.convert.drop", message: "Drop a ROM or disc image to convert it" }),
   "ui.convert.tap": msg({ id: "ui.convert.tap", message: "Tap to add a ROM or disc image to convert" }),
   "ui.convert.local": msg({
@@ -2344,7 +2347,23 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.convertBody3": msg({
     id: "ui.about.convertBody3",
     message:
-      "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract.",
+      "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract. To convert game saves, choose Saves above the drop area.",
+  }),
+  "ui.about.convertSaveTitle": msg({ id: "ui.about.convertSaveTitle", message: "About converting game saves" }),
+  "ui.about.convertSaveBody1": msg({
+    id: "ui.about.convertSaveBody1",
+    message:
+      "Emulators and flashcarts store the same save in different file formats. This tool changes the format or size, so a save you made in one can load in another.",
+  }),
+  "ui.about.convertSaveBody2": msg({
+    id: "ui.about.convertSaveBody2",
+    message:
+      "Turn a DeSmuME DSV or GameShark SP save into a raw SAV and back, join separate Nintendo 64 saves into one Mupen64Plus SRM, or move a PlayStation memory card between DexDrive, PSP, and raw files.",
+  }),
+  "ui.about.convertSaveBody3": msg({
+    id: "ui.about.convertSaveBody3",
+    message:
+      "It works for any game on the supported systems and keeps the save's contents. To change what is inside a save, use the Save Editor. Emulator save states can't be converted.",
   }),
   "ui.about.compressBody1": msg({
     id: "ui.about.compressBody1",
@@ -2780,6 +2799,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.docs.toolChecksum": msg({ id: "ui.docs.toolChecksum", message: "Calculate ROM checksums" }),
   "ui.docs.toolCompress": msg({ id: "ui.docs.toolCompress", message: "Compress and convert ROMs" }),
   "ui.docs.toolConvert": msg({ id: "ui.docs.toolConvert", message: "Convert ROMs and disc images" }),
+  "ui.docs.toolConvertSave": msg({ id: "ui.docs.toolConvertSave", message: "Convert a game save" }),
   "ui.docs.toolExtract": msg({ id: "ui.docs.toolExtract", message: "Extract and convert ROMs" }),
   "ui.docs.toolIdentify": msg({ id: "ui.docs.toolIdentify", message: "Identify ROMs" }),
   "ui.docs.toolTest": msg({ id: "ui.docs.toolTest", message: "Play ROMs" }),

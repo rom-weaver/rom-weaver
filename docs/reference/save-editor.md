@@ -644,7 +644,7 @@ A GameShark SP checksum that does not match produces a warning, not a rejection.
 
 ## Save conversion
 
-`save convert` and the editor's **Convert** tab write a save in another layout. Conversion reads the file layout only, so it takes saves from games that have no editor.
+`save convert` and [Convert save](https://rom-weaver.com/convert-save) in the browser app write a save in another layout. Conversion reads the file layout only, so it takes saves from games that have no editor.
 
 | Target | `--format` | Browser name | Source | Output |
 | --- | --- | --- | --- | --- |

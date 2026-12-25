@@ -182,6 +182,14 @@ export const WORKFLOW_ROUTE_LASTMOD_SOURCES = Object.freeze({
   ],
   "convert-files": [
     "src/webapp/components/convert-form.tsx",
+    "src/webapp/components/convert-tool.tsx",
+    "src/public/react/workflow-guides.ts",
+    "src/webapp/components/workflow-about.tsx",
+  ],
+  "convert-save": [
+    "src/webapp/components/convert-tool.tsx",
+    "src/webapp/components/save-converter.tsx",
+    "src/webapp/save-convert-options.ts",
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
   ],
@@ -339,6 +347,10 @@ const WORKFLOW_MARKDOWN_GUIDES = {
   "create-rom-cheat-patch": {
     slug: "docs/create-rom-patches",
     sections: ["Build from patches and cheats"],
+  },
+  "convert-save": {
+    slug: "docs/convert-game-saves-browser",
+    sections: ["Convert a save", "Change a save's size", "Check the converted save"],
   },
 };
 

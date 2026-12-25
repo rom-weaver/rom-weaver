@@ -54,6 +54,7 @@ const WORKFLOW_ABOUT: Partial<Record<AboutRouteKey, AboutCopy>> = {
   checksum: aboutCopy("checksum"),
   compress: aboutCopy("compress", { guides: COMPRESS_ABOUT_GUIDES }),
   convert: aboutCopy("convert", { guides: CONVERT_FORMAT_GUIDES }),
+  "convert-save": aboutCopy("convertSave"),
   "create-rom-cheat-patch": aboutCopy("createCheats"),
   creator: aboutCopy("create"),
   extract: aboutCopy("extract", { guides: EXTRACT_FORMAT_GUIDES }),

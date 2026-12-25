@@ -650,6 +650,11 @@ msgstr "Über das Komprimieren von ROMs und Disc-Images"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveTitle"
+msgstr "Über das Umwandeln von Spielständen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.convertTitle"
 msgstr "Über das Konvertieren von ROMs und Disc-Images"
 
@@ -2265,6 +2270,11 @@ msgstr "Konvertieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.toolConvertSave"
+msgstr "Spielstand umwandeln"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertThesis"
 msgstr "Spielstände zwischen Emulatoren und Flashcarts umwandeln."
 
@@ -3165,6 +3175,11 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody1"
+msgstr "Emulatoren und Flashcarts speichern denselben Spielstand in unterschiedlichen Dateiformaten. Dieses Werkzeug ändert Format oder Größe, damit ein Spielstand aus dem einen auch im anderen lädt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsEnabled"
 msgstr "Alpha-Tools aktivieren"
 
@@ -3226,7 +3241,7 @@ msgstr "Jedes Ergebnis ist eine neue Datei."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
-msgstr "Alles läuft lokal im Browser ohne Uploads. Für Mehrdatei-Archive oder das Filtern von Archiveinträgen nutze Komprimieren oder Entpacken."
+msgstr "Alles läuft lokal im Browser ohne Uploads. Für Mehrdatei-Archive oder das Filtern von Archiveinträgen nutze Komprimieren oder Entpacken. Zum Umwandeln von Spielständen wähle über dem Ablagebereich „Spielstände“."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3957,6 +3972,11 @@ msgstr "Meist ist es die falsche Region oder Revision, sie hat einen Header oder
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.needs"
 msgstr "Gebraucht"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody3"
+msgstr "Das funktioniert mit jedem Spiel der unterstützten Systeme und lässt den Inhalt des Spielstands unverändert. Um den Inhalt zu ändern, nutze den Spielstand-Editor. Savestates von Emulatoren lassen sich nicht umwandeln."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6315,6 +6335,11 @@ msgstr "ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.modeFiles"
+msgstr "ROMs und Dateien"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.description"
 msgstr "Bei aktivierter Einstellung werden getestete ROMs gespeichert. Ausschalten behält vorhandene Dateien."
 
@@ -6422,6 +6447,11 @@ msgstr "{fileName} in {folder} gespeichert"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
 msgstr "{size} gespart"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.modeSaves"
+msgstr "Spielstände"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7680,6 +7710,11 @@ msgstr "Mit Beispieldateien ausprobieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody2"
+msgstr "Wandle einen DeSmuME-DSV- oder GameShark-SP-Spielstand in eine rohe SAV-Datei um und zurück, füge einzelne Nintendo-64-Spielstände zu einer Mupen64Plus-SRM-Datei zusammen oder übertrage eine PlayStation-Speicherkarte zwischen DexDrive-, PSP- und Rohdateien."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionAll"
 msgstr "Alle einschalten"
 
@@ -8047,6 +8082,11 @@ msgstr "Was die Offline-Zustände bedeuten"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.descriptionPlaceholder"
 msgstr "Was dieser Patch ändert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.modeLabel"
+msgstr "Was umgewandelt wird"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

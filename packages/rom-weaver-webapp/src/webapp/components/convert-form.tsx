@@ -40,6 +40,10 @@ import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
 import { ExtractSplitModal } from "./extract-split-modal.tsx";
 
 type ConvertFormProps = {
+  /** True while the save converter shows; the form keeps its files. */
+  hidden?: boolean;
+  /** Offers the first files to the save converter. `true` means it took them. */
+  onHandOver?: (files: File[]) => boolean;
   pageDrop?: PageFileDrop | null;
   onSessionChange?: (active: boolean) => void;
   /** Hands staged patches to Create, which can change their format. */
@@ -59,7 +63,13 @@ const singleOutputName = (typedName: string, outputFileName: string): string => 
 };
 
 /** Convert compresses raw files or extracts compressed files in one step. */
-const ConvertForm = ({ pageDrop, onSessionChange, onUseFilesInCreate }: ConvertFormProps) => {
+const ConvertForm = ({
+  hidden = false,
+  onHandOver,
+  onSessionChange,
+  onUseFilesInCreate,
+  pageDrop,
+}: ConvertFormProps) => {
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
   const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
@@ -135,11 +145,12 @@ const ConvertForm = ({ pageDrop, onSessionChange, onUseFilesInCreate }: ConvertF
   const stageFiles = useCallback(
     (added: File[]) => {
       if (!added.length || disabled) return;
+      if (!files.length && onHandOver?.(added)) return;
       clearOutputs();
       clearErrors();
       setStagedFiles((previous) => [...previous, ...added.map((file) => ({ file, id: ++nextFileId.current }))]);
     },
-    [clearErrors, clearOutputs, disabled],
+    [clearErrors, clearOutputs, disabled, files.length, onHandOver],
   );
 
   useEffect(() => {
@@ -270,134 +281,138 @@ const ConvertForm = ({ pageDrop, onSessionChange, onUseFilesInCreate }: ConvertF
   const skipped = extractSelection && !skippedDismissed ? extractSelection.skipped : [];
 
   return (
-    <section className="panel convert-tool" id="convert-container">
-      <UnifiedDropZone
-        addLabel={localizer.message("ui.drop.addFiles")}
-        afterDropZone={
-          stagedFiles.length ? (
-            <div className="cards compress-files">
-              {stagedFiles.map(({ file, id }) => (
-                <FileCard
-                  key={id}
-                  meta={<span className="fsize mono">{formatByteSize(file.size)}</span>}
-                  name={<span className="nm mono">{file.name}</span>}
-                  onRemove={disabled ? undefined : () => removeFile(id)}
-                  removeLabel={localizer.message("ui.compress.removeFile", { name: file.name })}
-                />
-              ))}
-            </div>
-          ) : null
-        }
-        big={!files.length}
-        disabled={disabled}
-        extraGuides={localizeGuides(
-          [WORKFLOW_GUIDES.compress, WORKFLOW_GUIDES.extract, ...CONVERT_FORMAT_GUIDES],
-          localizer.locale,
-        )}
-        guide={WORKFLOW_GUIDES.convert}
-        heroLabel={localizer.message("ui.convert.drop")}
-        heroLabelCoarse={localizer.message("ui.convert.tap")}
-        info={<p>{localizer.message("ui.convert.local")}</p>}
-        inputId="convert-input-picker"
-        lead={{ line1: "ui.hero.convertThesis", description: "ui.hero.convertDescription" }}
-        multiple
-        onFiles={stageFiles}
-      />
-      {files.length ? (
-        <WorkflowOutputStep
-          action={
-            <OutputRunAction
-              disabled={disabled || staging}
-              download={downloadMeta}
-              finished={
-                downloadMeta
-                  ? {
-                      fileName: downloadMeta.name,
-                      saveStarted: isRaw ? !!extractSession.savedName : compressRun.saveStarted,
-                    }
-                  : undefined
-              }
-              icon={hasOutput ? <Download aria-hidden="true" /> : <Repeat aria-hidden="true" />}
-              id="convert-run"
-              onClick={() => void (hasOutput ? download() : run())}
-              progress={
-                busy || progress
-                  ? {
-                      label: progress?.label || localizer.message("ui.convert.running"),
-                      percent: progress?.percent ?? null,
-                      value: percentText(progress?.percent ?? null),
-                      onCancel: cancel,
-                    }
-                  : undefined
-              }
-            >
-              {localizer.message("ui.convert.run")}
-            </OutputRunAction>
+    <>
+      <div hidden={hidden} id="convert-container">
+        <UnifiedDropZone
+          addLabel={localizer.message("ui.drop.addFiles")}
+          afterDropZone={
+            stagedFiles.length ? (
+              <div className="cards compress-files">
+                {stagedFiles.map(({ file, id }) => (
+                  <FileCard
+                    key={id}
+                    meta={<span className="fsize mono">{formatByteSize(file.size)}</span>}
+                    name={<span className="nm mono">{file.name}</span>}
+                    onRemove={disabled ? undefined : () => removeFile(id)}
+                    removeLabel={localizer.message("ui.compress.removeFile", { name: file.name })}
+                  />
+                ))}
+              </div>
+            ) : null
           }
-          compress={buildOutputCompressionPanel({
-            disabled,
-            fields: panel?.fields,
-            note: panel?.note,
-            onFieldChange: (key, value, updates) => {
-              clearOutputs();
-              setOverrides((previous) => ({ ...previous, ...(updates || { [key]: value }) }));
-            },
-          })}
-          disabled={disabled || staging}
-          fileName={outputName || generatedName}
-          fileNameLabel={localizer.message("ui.apply.outputFilename")}
-          format={format}
-          formatOptions={formatOptions}
-          formatPending={staging}
-          meta={<span className="rb mono">{formatByteSize(totalSize)}</span>}
-          num="2"
-          onFileNameChange={(value) => {
-            clearOutputs();
-            setOutputName(value);
-          }}
-          onFormatChange={(value) => {
-            clearOutputs();
-            setSelectedFormat(value);
-          }}
-          // A compressed output saves the container itself, so its extension leads the warning.
-          outputExtensions={
-            isRaw
-              ? null
-              : [
-                  ...getOutputExtensions([], format, { inputFileName: files[0]?.name }),
-                  ...files.map((file) => getLiteralFileNameExtension(file.name)),
-                ]
-          }
-          secondary={<StartOverButton disabled={disabled || staging} show={hasOutput} />}
-          title={localizer.message("ui.apply.outputOptions.output")}
-          woven={hasOutput}
+          big={!files.length}
+          disabled={disabled}
+          extraGuides={localizeGuides(
+            [WORKFLOW_GUIDES.compress, WORKFLOW_GUIDES.extract, ...CONVERT_FORMAT_GUIDES],
+            localizer.locale,
+          )}
+          guide={WORKFLOW_GUIDES.convert}
+          heading={!hidden}
+          heroLabel={localizer.message("ui.convert.drop")}
+          heroLabelCoarse={localizer.message("ui.convert.tap")}
+          info={<p>{localizer.message("ui.convert.local")}</p>}
+          inputId="convert-input-picker"
+          lead={{ line1: "ui.hero.convertThesis", description: "ui.hero.convertDescription" }}
+          multiple
+          onFiles={stageFiles}
         />
-      ) : (
-        <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
-      )}
-      <ConvertPatchNotice files={files} onUseFilesInCreate={disabled ? undefined : onUseFilesInCreate} />
-      {extractSelection && skipped.length ? (
-        <Notice level="warn" onDismiss={() => setSkippedDismissed(true)}>
-          {skippedNotice(localizer, extractSelection.file, skipped)}
-        </Notice>
-      ) : null}
-      {extractSession.warnings.map((warning) => (
-        <Notice key={warning} level="warn">
-          {warning}
-        </Notice>
-      ))}
-      {error ? (
-        <Notice level="error" onDismiss={clearErrors} onRetry={() => void run()}>
-          {error}
-        </Notice>
-      ) : null}
+        {files.length ? (
+          <WorkflowOutputStep
+            action={
+              <OutputRunAction
+                disabled={disabled || staging}
+                download={downloadMeta}
+                finished={
+                  downloadMeta
+                    ? {
+                        fileName: downloadMeta.name,
+                        saveStarted: isRaw ? !!extractSession.savedName : compressRun.saveStarted,
+                      }
+                    : undefined
+                }
+                icon={hasOutput ? <Download aria-hidden="true" /> : <Repeat aria-hidden="true" />}
+                id="convert-run"
+                onClick={() => void (hasOutput ? download() : run())}
+                progress={
+                  busy || progress
+                    ? {
+                        label: progress?.label || localizer.message("ui.convert.running"),
+                        percent: progress?.percent ?? null,
+                        value: percentText(progress?.percent ?? null),
+                        onCancel: cancel,
+                      }
+                    : undefined
+                }
+              >
+                {localizer.message("ui.convert.run")}
+              </OutputRunAction>
+            }
+            compress={buildOutputCompressionPanel({
+              disabled,
+              fields: panel?.fields,
+              note: panel?.note,
+              onFieldChange: (key, value, updates) => {
+                clearOutputs();
+                setOverrides((previous) => ({ ...previous, ...(updates || { [key]: value }) }));
+              },
+            })}
+            disabled={disabled || staging}
+            fileName={outputName || generatedName}
+            fileNameLabel={localizer.message("ui.apply.outputFilename")}
+            format={format}
+            formatOptions={formatOptions}
+            formatPending={staging}
+            meta={<span className="rb mono">{formatByteSize(totalSize)}</span>}
+            num="2"
+            onFileNameChange={(value) => {
+              clearOutputs();
+              setOutputName(value);
+            }}
+            onFormatChange={(value) => {
+              clearOutputs();
+              setSelectedFormat(value);
+            }}
+            // A compressed output saves the container itself, so its extension leads the warning.
+            outputExtensions={
+              isRaw
+                ? null
+                : [
+                    ...getOutputExtensions([], format, { inputFileName: files[0]?.name }),
+                    ...files.map((file) => getLiteralFileNameExtension(file.name)),
+                  ]
+            }
+            secondary={<StartOverButton disabled={disabled || staging} show={hasOutput} />}
+            title={localizer.message("ui.apply.outputOptions.output")}
+            woven={hasOutput}
+          />
+        ) : (
+          <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
+        )}
+        <ConvertPatchNotice files={files} onUseFilesInCreate={disabled ? undefined : onUseFilesInCreate} />
+        {extractSelection && skipped.length ? (
+          <Notice level="warn" onDismiss={() => setSkippedDismissed(true)}>
+            {skippedNotice(localizer, extractSelection.file, skipped)}
+          </Notice>
+        ) : null}
+        {extractSession.warnings.map((warning) => (
+          <Notice key={warning} level="warn">
+            {warning}
+          </Notice>
+        ))}
+        {error ? (
+          <Notice level="error" onDismiss={clearErrors} onRetry={() => void run()}>
+            {error}
+          </Notice>
+        ) : null}
+      </div>
+      {/* A hidden parent would keep the dialog from showing. */}
       <ExtractSplitModal
         file={extractSession.splitPrompt}
         onCancel={extractSession.cancelSplitPrompt}
         onChoose={(file, splitBin) => void extractSession.extract(file, splitBin, extractSelection?.companions)}
       />
-    </section>
+    </>
   );
 };
 
-export { ConvertForm, type ConvertFormProps };
+export { ConvertForm };
