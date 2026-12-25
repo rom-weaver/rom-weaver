@@ -72,6 +72,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.convert.raw": msg({ id: "ui.convert.raw", message: "Raw / extracted" }),
   "ui.convert.running": msg({ id: "ui.convert.running", message: "Converting…" }),
+  "ui.convert.patchNotice": msg({
+    id: "ui.convert.patchNotice",
+    message: "Changing a patch's format needs the original ROM. Add both in Create, then pick the new format.",
+  }),
+  "ui.convert.patchAction": msg({ id: "ui.convert.patchAction", message: "Open in Create" }),
   "ui.convert.run": msg({ id: "ui.convert.run", message: "Convert" }),
   "ui.selection.selectAll": msg({ id: "ui.selection.selectAll", message: "Select all" }),
   "ui.selection.clearAll": msg({ id: "ui.selection.clearAll", message: "Clear all" }),

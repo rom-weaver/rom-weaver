@@ -1550,6 +1550,11 @@ msgstr "Cambios"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.patchNotice"
+msgstr "Para cambiar el formato de un parche hace falta la ROM original. Añade ambos en Crear y elige el nuevo formato."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.channel"
 msgstr "Canal"
 
@@ -4787,6 +4792,11 @@ msgstr "Abrir carpeta del juego"
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.openInConvert"
 msgstr "Abrir en Convertir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchAction"
+msgstr "Abrir en Crear"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
