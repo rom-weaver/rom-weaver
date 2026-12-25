@@ -401,6 +401,9 @@
   overflow-wrap: anywhere;
 }
 .rw-app .changelog-head-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
   font-size: 0.78rem;
   white-space: nowrap;
 }
