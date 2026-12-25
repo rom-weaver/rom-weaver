@@ -86,11 +86,31 @@ fn plausible(bytes: &[u8]) -> bool {
         && stages().all(|(offset, ..)| plausible_stage(bytes, offset))
 }
 
+fn score_checks() -> Vec<rules::Store> {
+    stages()
+        .map(|(offset, ..)| {
+            within_maximum(
+                scalar(offset + 4, Storage::U32Le),
+                scalar(offset, Storage::U32Le),
+                "kirby_best_score",
+                "the best score cannot be below the second score",
+            )
+        })
+        .collect()
+}
+
 fn game() -> GameDefinition {
+    let mut runtime = runtime(
+        "kirbys_blowout_blast",
+        "Kirby's Blowout Blast",
+        plausible,
+        Vec::new(),
+    );
+    runtime.after_edit.splice(0..0, score_checks());
     GameDefinition {
         fields: fields(),
         description: "Edits the amiibo statues and each played stage's best score and medal in a decrypted Kirby's Blowout Blast savedata.dat. A best score cannot drop below the second score.".into(),
-        runtime: runtime("kirbys_blowout_blast", "Kirby's Blowout Blast", plausible, Vec::new()),
+        runtime,
         ..GameDefinition::new(
             "kirbys-blowout-blast".into(),
             "Kirby's Blowout Blast".into(),
@@ -152,6 +172,13 @@ mod tests {
         assert_eq!(offsets.len(), 46);
         assert_eq!(offsets[..5], [0x28, 0x44, 0x60, 0x7c, 0xc4]);
         assert_eq!(offsets[45], 0x614);
+    }
+
+    #[test]
+    fn a_best_score_below_the_second_names_the_rule() {
+        let edit = [("stage_1_1.best_score", SaveValue::U32(399))];
+        let error = apply(schemas, &save(), &edit).unwrap_err();
+        assert!(error.to_string().contains("kirby_best_score"), "{error}");
     }
 
     #[test]
