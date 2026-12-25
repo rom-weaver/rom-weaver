@@ -1,4 +1,4 @@
-use super::persona_records::{copy_level_to_summary, guard, number};
+use super::persona_records::{character, copy_level_to_summary, guard, number};
 use super::*;
 
 // Fields MUST follow this MIT-licensed source (LICENSE-GAME-TOOLS-COLLECTION).
@@ -77,41 +77,6 @@ const PARTY_HP: usize = 0x63b9;
 const PERSONA_LEVEL: usize = 0x64ad;
 const LEVEL: usize = 0x72;
 
-fn character(prefix: &str, name: &str, offsets: [usize; 4]) -> [FieldDefinition; 4] {
-    let [level, experience, hp, sp] = offsets;
-    [
-        number(
-            &format!("{prefix}level"),
-            &format!("{name}level"),
-            level,
-            Storage::U8,
-            99,
-        )
-        .min(1),
-        number(
-            &format!("{prefix}experience"),
-            &format!("{name}experience"),
-            experience,
-            Storage::U32Le,
-            9_999_999,
-        ),
-        number(
-            &format!("{prefix}hp"),
-            &format!("{name}HP"),
-            hp,
-            Storage::U16Le,
-            999,
-        ),
-        number(
-            &format!("{prefix}sp"),
-            &format!("{name}SP"),
-            sp,
-            Storage::U16Le,
-            999,
-        ),
-    ]
-}
-
 fn definition(layout: Layout) -> GameDefinition {
     let body = |offset: usize| offset - layout.name_shift;
     let mut game = GameDefinition::new(
@@ -125,8 +90,7 @@ fn definition(layout: Layout) -> GameDefinition {
     game.fields = vec![number(
         "yen",
         "Yen",
-        body(0x5d60),
-        Storage::U32Le,
+        (body(0x5d60), Storage::U32Le),
         9_999_999,
     )];
     for (id, label, offset) in [
@@ -135,7 +99,7 @@ fn definition(layout: Layout) -> GameDefinition {
         ("courage", "Courage points", 0xac),
     ] {
         game.fields
-            .push(number(id, label, body(offset), Storage::U16Le, 999));
+            .push(number(id, label, (body(offset), Storage::U16Le), 999));
     }
     game.fields.extend(character(
         "",

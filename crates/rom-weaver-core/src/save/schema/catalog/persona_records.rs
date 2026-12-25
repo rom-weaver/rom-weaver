@@ -85,14 +85,40 @@ pub(super) fn guard(game: &mut GameDefinition, summary_checksum: usize) {
 }
 
 /// A number field limited to `0..=max`.
-pub(super) fn number(
-    id: &str,
-    label: &str,
-    offset: usize,
-    storage: Storage,
-    max: i64,
-) -> FieldDefinition {
-    catalog_field(id, label, offset, storage).min(0).max(max)
+pub(super) fn number(id: &str, label: &str, at: (usize, Storage), max: i64) -> FieldDefinition {
+    catalog_field(id, label, at.0, at.1).min(0).max(max)
+}
+
+/// Level, experience, HP, and SP fields for one character.
+pub(super) fn character(prefix: &str, name: &str, offsets: [usize; 4]) -> [FieldDefinition; 4] {
+    let [level, experience, hp, sp] = offsets;
+    [
+        number(
+            &format!("{prefix}level"),
+            &format!("{name}level"),
+            (level, Storage::U8),
+            99,
+        )
+        .min(1),
+        number(
+            &format!("{prefix}experience"),
+            &format!("{name}experience"),
+            (experience, Storage::U32Le),
+            9_999_999,
+        ),
+        number(
+            &format!("{prefix}hp"),
+            &format!("{name}HP"),
+            (hp, Storage::U16Le),
+            999,
+        ),
+        number(
+            &format!("{prefix}sp"),
+            &format!("{name}SP"),
+            (sp, Storage::U16Le),
+            999,
+        ),
+    ]
 }
 
 /// Writes an edited protagonist level to the summary shown on the load screen.

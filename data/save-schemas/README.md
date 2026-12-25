@@ -104,7 +104,6 @@ These profiles require a game-made template. These games are recognized without 
 - Breath of Fire IV
 - Castlevania (Nintendo 64)
 - Chrono Trigger (Nintendo DS)
-- Crash Bandicoot 2: Cortex Strikes Back
 - Crystalis
 - Dragon Quest IV: Chapters of the Chosen
 - Dragon Quest IX: Sentinels of the Starry Skies
@@ -119,7 +118,6 @@ These profiles require a game-made template. These games are recognized without 
 - EarthBound Beginnings / Mother
 - Etrian Odyssey
 - Etrian Odyssey II: Heroes of Lagaard
-- Final Fantasy Explorers
 - Final Fantasy II (Famicom)
 - Final Fantasy III (Famicom)
 - Final Fantasy III (Nintendo DS)
@@ -134,10 +132,8 @@ These profiles require a game-made template. These games are recognized without 
 - Holy Magic Century
 - Jak and Daxter: The Precursor Legacy
 - Jak II
-- Kid Icarus: Uprising
 - Kirby & The Amazing Mirror
 - Kirby 64: The Crystal Shards
-- Kirby's Blowout Blast
 - Knuckles' Chaotix
 - Landstalker: The Treasures of King Nole
 - Lufia & The Fortress of Doom
@@ -176,7 +172,6 @@ These profiles require a game-made template. These games are recognized without 
 - Ratchet & Clank: Going Commando
 - Ratchet & Clank: Up Your Arsenal
 - Rayman 2
-- Rhythm Heaven Megamix
 - Seiken Densetsu 3 / Trials of Mana (SNES)
 - Shining Force CD
 - Shining Force II
@@ -337,7 +332,7 @@ Every other profile here requires explicit game selection. They expose only the 
 
 Nintendo 64 saves also open from the files emulators write. A Mupen64Plus `.mpk` is four 32 KiB Controller Paks back to back. A libretro Mupen64Plus-Next `.srm` is 296,960 bytes: EEPROM (0x800), four Controller Paks, SRAM (0x8000), and FlashRAM (0x20000) ([`libretro_memory.h`](https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro_memory.h)). A profile reads and writes only its own device's bytes, in the first pak that holds its note. Every other byte stays as it was. A 32 KiB `.sra` with byte-reversed 32-bit words is read and written back in that order. This applies when it is not valid as stored.
 
-The additional save editors table lists 80 titles and 1430 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects an exact product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
+The additional save editors table lists 131 rows and 1,629 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects an exact product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
 
 The existing container layer opens and preserves card wrappers and exports. These are DexDrive and Virtual Game Station card wrappers, and PS3 `.psv` and PSP `.vmp` exports. A PS3 `.psv` export of a single-block save opens like the card wrappers.
 
