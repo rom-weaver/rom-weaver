@@ -189,7 +189,7 @@ The import merges with any other save part for the same SHA-1. You can select **
 
 To load a raw SRAM file without its SHA-1:
 
-1. Drop the `.sav`, `.srm`, `.sra`, `.eep`, `.fla`, `.mpk`, `.mcr`, or `.mcd` file on the home page or on Test. You can drop its ROM with it.
+1. Drop the `.sav`, `.srm`, `.sra`, `.eep`, `.fla`, `.mpk`, `.mcr`, or `.mcd` file on Test, or on the home page and select **Play with it**. You can drop its ROM with it; the home page then opens Test without asking.
 2. If you dropped the save alone, add the ROM for that game on Test, unless the game is already loaded.
 
 The game restarts with the save. rom-weaver stores the save for that ROM if the ROM has no stored SRAM. Otherwise the save plays as a preview: Test says so, and progress in it is not stored. Import it in **Saves & storage** to replace the stored save.

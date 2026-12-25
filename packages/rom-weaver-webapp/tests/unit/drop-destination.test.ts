@@ -79,14 +79,24 @@ describe("planDropDestinations", () => {
     expect(plan("Pokemon Red.gb", "Pokemon Red.sav")).toEqual({ destinations: ["test"], mixed: false });
   });
 
-  it("sends a save alone to Test, and saves with patches to Apply", () => {
-    expect(plan("Pokemon Red.sav")).toEqual({ destinations: ["test"], mixed: false });
+  it("asks whether to edit or play a save alone, and sends saves with patches to Apply", () => {
+    expect(plan("Pokemon Red.sav")).toEqual({ destinations: ["save-editor", "test"], mixed: false });
     expect(plan("Pokemon Red.sav", "fix.ips")).toEqual({ destinations: ["patcher"], mixed: false });
   });
 
   it("sends two ROMs to Create and a disc to Apply or Test", () => {
     expect(plan("original.sfc", "my-hack.sfc")).toEqual({ destinations: ["creator"], mixed: false });
     expect(plan("game.cue", "game (Track 1).bin").destinations).toEqual(["patcher", "test"]);
+  });
+
+  it("offers a playlist for the numbered discs of one game", () => {
+    expect(plan("Moon (Disc 1).chd", "Moon (Disc 2).chd").destinations).toEqual(["playlist", "creator"]);
+    // Each disc is a sheet with its tracks, which stay folded into it.
+    expect(
+      plan("Moon (Disc 1).cue", "Moon (Disc 1).bin", "Moon (Disc 2).cue", "Moon (Disc 2).bin").destinations,
+    ).toEqual(["playlist", "creator"]);
+    expect(plan("Moon (Disc 1).chd", "Sun (Disc 2).chd").destinations).toEqual(["creator"]);
+    expect(plan("Moon (Disc 1).chd", "Moon (Disc 1) (Edited).chd").destinations).toEqual(["creator"]);
   });
 
   it("asks Create or Apply, flagged mixed, for several ROMs with patches", () => {
@@ -274,5 +284,8 @@ describe("isUsableDropFile", () => {
     expect(isUsableDropFile("creator", "game.sfc")).toBe(true);
     expect(isUsableDropFile("test", "game.sav")).toBe(true);
     expect(isUsableDropFile("patcher", "game.sav")).toBe(false);
+    expect(isUsableDropFile("save-editor", "game.sav")).toBe(true);
+    expect(isUsableDropFile("save-editor", "game.sfc")).toBe(false);
+    expect(isUsableDropFile("convert", "game.chd")).toBe(true);
   });
 });
