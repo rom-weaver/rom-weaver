@@ -757,6 +757,7 @@ const createFast7zScript = () => `
       (() => {
         const source = ${toScriptString(EMULATOR_7Z_WORKER_SOURCE)};
         const NativeWorker = window.Worker;
+        if (typeof NativeWorker !== 'function') return;
         let downloadStock = null;
         let fastNext = false;
         class FastWorker {
