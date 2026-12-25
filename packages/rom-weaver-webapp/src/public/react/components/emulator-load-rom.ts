@@ -297,7 +297,7 @@ const loadEmulatorRom = async (
   }
   const { outputs, result } = await ingestRom(blob, fileName, {
     identify: false,
-    preserveNestedFormats: ["pbp"],
+    preserveNestedFormats: isChdFileName(fileName) ? ["pbp"] : ["pbp", "chd"],
     onProgress,
     signal: options.signal,
   });
@@ -334,6 +334,23 @@ const loadEmulatorRom = async (
       const extracted = await getIngestOutputBlob(chosen);
       await releaseOutputs();
       return await loadEmulatorRom(extracted, chosen.fileName, options);
+    }
+    if (isChdFileName(chosen.fileName) && !isChdFileName(fileName)) {
+      // A core that reads CHD plays the archived CHD from storage; any other core gets the disc extracted from it.
+      const archived = await getIngestOutputFile(chosen);
+      kept = chosen;
+      const disposeArchived = () => chosen.dispose();
+      try {
+        const loaded = await loadEmulatorRom(archived, chosen.fileName, options);
+        if (loaded.blob !== archived) {
+          await disposeArchived().catch(() => undefined);
+          return loaded;
+        }
+        return { ...loaded, release: createReleaseOnce(disposeArchived) };
+      } catch (error) {
+        await disposeArchived().catch(() => undefined);
+        throw error;
+      }
     }
     const romFileName = (await cookedBinIsoName(chosen, outputs, getIngestOutputBlob)) ?? chosen.fileName;
     const extracted = await getIngestOutputFile(chosen);

@@ -3696,6 +3696,23 @@ describe("BIOS HEAD route", () => {
     expect(harness.fetchStub.calls).toHaveLength(0);
   });
 
+  it("answers for the PS2 BIOS, which is stored with the EmulatorJS cores", async () => {
+    const url = `${APP_ORIGIN}/emulatorjs/data/cores/tabstationtoo-bios.bin`;
+    const harness = await loadWorker({
+      seedCaches: async (cacheStorage) => {
+        const cached = new Response("bios", { headers: { "content-length": "4" }, status: 200 });
+        await (await cacheStorage.open(EMULATORJS_CACHE_NAME)).put(url, cached);
+      },
+    });
+
+    const response = await routed(harness, requireRoute(3), head(url));
+    expect(response.headers.get("content-length")).toBe("4");
+
+    const download = await routed(harness, requireRoute(1), new Request(url));
+    await expect(download.text()).resolves.toBe("bios");
+    expect(harness.fetchStub.calls).toHaveLength(0);
+  });
+
   it("passes a successful network answer through when the file is not cached", async () => {
     const harness = await loadBiosWorker();
     harness.fetchStub.handlers.set(

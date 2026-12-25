@@ -5,13 +5,16 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
+import { isPs2Enabled } from "../../public/react/components/emulatorjs.ts";
 import {
   createEmulatorSaveExport,
   deleteEmulatorSave,
   importEmulatorSave,
   importEmulatorSavePart,
+  importPs2MemoryCard,
   listEmulatorSaves,
   parseEmulatorSaveFile,
+  PS2_MEMORY_CARD_ID,
   readEmulatorSave,
   type EmulatorSaveRecord,
 } from "../../storage/browser/emulator-saves.ts";
@@ -36,7 +39,12 @@ type EmulatorSaveImportRequest = {
   id: number;
 };
 
-type ImportKind = "combined" | "sram" | "state";
+type ImportKind = "combined" | "ps2Card" | "sram" | "state";
+
+/** Raw SRAM and save states belong to one ROM, named by its SHA-1. */
+const needsRomSha1 = (kind: ImportKind) => kind === "sram" || kind === "state";
+
+const isSha1 = (value: string) => /^[a-f0-9]{40}$/.test(value);
 
 type PendingImport = {
   file: File;
@@ -52,8 +60,9 @@ const importSaveBackup = async (file: File) => importEmulatorSave(await readSave
 /** The stored save an import would overwrite, so the form can say what is lost before it happens. */
 const findReplacedSave = async ({ file, kind }: PendingImport, sha1: string) => {
   if (kind === "combined") return readEmulatorSave((await parseEmulatorSaveFile(await readSaveBackup(file))).gameId);
+  if (kind === "ps2Card") return readEmulatorSave(PS2_MEMORY_CARD_ID);
   const gameId = sha1.trim().toLowerCase();
-  if (!/^[a-f0-9]{40}$/.test(gameId)) return undefined;
+  if (!isSha1(gameId)) return undefined;
   const existing = await readEmulatorSave(gameId);
   return existing?.[kind] ? existing : undefined;
 };
@@ -168,6 +177,7 @@ const EmulatorSavesPanel = ({
     if (importingRef.current) return;
     let kind: ImportKind = "sram";
     if (/\.(json|zip)$/i.test(file.name) || file.type === "application/zip") kind = "combined";
+    else if (isPs2Enabled() && /\.ps2$/i.test(file.name)) kind = "ps2Card";
     else if (/\.(state|ss\d*|savestate)$/i.test(file.name)) kind = "state";
     setImportSha1("");
     setPendingImports([{ file, kind }]);
@@ -186,6 +196,8 @@ const EmulatorSavesPanel = ({
     try {
       if (pendingImport.kind === "combined") {
         await importSaveBackup(pendingImport.file);
+      } else if (pendingImport.kind === "ps2Card") {
+        await importPs2MemoryCard(pendingImport.file);
       } else {
         await importEmulatorSavePart({ data: pendingImport.file, part: pendingImport.kind, sha1: importSha1 });
       }
@@ -275,9 +287,12 @@ const EmulatorSavesPanel = ({
           >
             <option value="combined">{localizer.message("ui.saves.emulator.kindCombined")}</option>
             <option value="sram">SRAM</option>
+            {isPs2Enabled() ? (
+              <option value="ps2Card">{localizer.message("ui.saves.emulator.kindPs2Card")}</option>
+            ) : null}
             <option value="state">{localizer.message("ui.saves.emulator.kindState")}</option>
           </DropdownSelect>
-          {pendingImport.kind === "combined" ? null : (
+          {needsRomSha1(pendingImport.kind) ? (
             <>
               <label htmlFor="emulator-save-import-sha1">{localizer.message("ui.saves.emulator.romSha1")}</label>
               <input
@@ -290,7 +305,7 @@ const EmulatorSavesPanel = ({
                 value={importSha1}
               />
             </>
-          )}
+          ) : null}
           {replacedSave ? (
             <p className="emulator-saves-error">
               {localizer.message("ui.saves.emulator.importReplaces", {
@@ -302,7 +317,7 @@ const EmulatorSavesPanel = ({
           <div className="emulator-save-import-actions">
             <button
               className="btn slim primary"
-              disabled={importing || (pendingImport.kind !== "combined" && !importSha1.trim())}
+              disabled={importing || (needsRomSha1(pendingImport.kind) && !importSha1.trim())}
               type="submit"
             >
               {localizer.message("ui.saves.emulator.import")}
@@ -332,9 +347,11 @@ const EmulatorSavesPanel = ({
             <li className="emulator-save-row" key={save.gameId}>
               <div className="emulator-save-info">
                 <strong>{save.label}</strong>
-                <span className="emulator-save-sha">
-                  {localizer.message("ui.saves.emulator.fingerprint", { sha1: save.gameId })}
-                </span>
+                {isSha1(save.gameId) ? (
+                  <span className="emulator-save-sha">
+                    {localizer.message("ui.saves.emulator.fingerprint", { sha1: save.gameId })}
+                  </span>
+                ) : null}
                 <span className="emulator-save-sizes">
                   {localizer.message("ui.saves.emulator.sizes", {
                     sram: formatSaveSize(save.sram, localizer),
