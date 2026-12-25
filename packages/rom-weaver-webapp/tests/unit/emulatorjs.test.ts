@@ -726,14 +726,17 @@ describe("createEmulatorDocument", () => {
     const read = vi.spyOn(disc, "arrayBuffer");
     const gameUrl = createEmulatorGameUrl(disc);
     const nativeFetch = vi.fn();
-    const window: Record<string, unknown> = { EJS_gameUrl: gameUrl, fetch: nativeFetch, parent: globalThis };
+    // The page adds the file name to the game URL after a "#".
+    const playerUrl = `${gameUrl}#/game.iso`;
+    const window: Record<string, unknown> = { EJS_gameUrl: playerUrl, fetch: nativeFetch, parent: globalThis };
     const html = createEmulatorDocument("/emulatorjs/data/", gameUrl, "game.iso", "tabstationtoo");
+    expect(html).toContain(`#/game.iso`);
     const at = html.indexOf("window.EJS_tabStationToo =");
     const script = html.slice(html.lastIndexOf("(() => {", at), html.indexOf("})();", at) + 5);
     try {
       runInNewContext(script, { window });
       expect(window.EJS_tabStationToo).toEqual({ disc, waitForCard: true });
-      expect((await (await (window.fetch as typeof fetch)(gameUrl)).arrayBuffer()).byteLength).toBe(4);
+      expect((await (await (window.fetch as typeof fetch)(playerUrl)).arrayBuffer()).byteLength).toBe(4);
       expect(read).not.toHaveBeenCalled();
       expect(nativeFetch).not.toHaveBeenCalled();
     } finally {
@@ -742,6 +745,34 @@ describe("createEmulatorDocument", () => {
     expect(createEmulatorDocument("/d/", "blob:x", "game.iso", "tabstationtoo", { headless: true })).toContain(
       "waitForCard: false",
     );
+  });
+
+  it("names the PS2 controls and gives the core the player's elements when the loader sets the player", () => {
+    const html = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.iso", "tabstationtoo");
+    const at = html.indexOf("const buttonNames =");
+    const script = html.slice(html.lastIndexOf("(() => {", at), html.indexOf("})();", at) + 5);
+    const createRow = (id: string, name: string) => {
+      const attributes: Record<string, string> = { "data-id": id, "data-label": name };
+      const label = { innerText: `${name}:` };
+      return {
+        addEventListener: () => undefined,
+        getAttribute: (key: string) => attributes[key],
+        label,
+        querySelector: () => label,
+        setAttribute: (key: string, value: string) => {
+          attributes[key] = value;
+        },
+      };
+    };
+    const rows = [createRow("0", "B"), createRow("8", "A"), createRow("3", "START")];
+    const window: Record<string, unknown> = {};
+    runInNewContext(script, { window });
+    const elements = { bottomBar: {} };
+    window.EJS_emulator = {
+      frontend: { controlMenu: { querySelectorAll: () => rows }, elements, localization: (text: string) => text },
+    };
+    expect(window.EJS_emulator).toMatchObject({ elements });
+    expect(rows.map(({ label }) => label.innerText)).toEqual(["CROSS:", "CIRCLE:", "START:"]);
   });
 
   it("gives every PS2 game the shared memory card, and its own settings", () => {

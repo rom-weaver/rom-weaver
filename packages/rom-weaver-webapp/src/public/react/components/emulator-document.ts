@@ -259,8 +259,9 @@ const PREPARE_EMULATORJS = `
         });
       })();`;
 
+/** The game URL ends in a `#` part that carries the file name; the Blob is stored under the URL without it. */
 const FIND_GAME_BLOB =
-  "(window.parent !== window ? window.parent.__romWeaverEmulatorGames : null)?.get(window.EJS_gameUrl)";
+  "(window.parent !== window ? window.parent.__romWeaverEmulatorGames : null)?.get(String(window.EJS_gameUrl).split('#')[0])";
 
 /** Answer EmulatorJS's request for the game with `bufferExpression`, a promise of an ArrayBuffer. */
 const createGameFetchScript = (bufferExpression: string) => `const nativeFetch = window.fetch;
@@ -470,9 +471,54 @@ const LABEL_MENU_BUTTONS = `
       })();`;
 
 /**
- * EmulatorJS 4.2.3 has no PlayStation 2 control scheme. This sets a PlayStation touch layout with both sticks and
- * gives the controls menu the names of the buttons the core reads each row as. The names are swapped in only while
- * EmulatorJS builds that menu, once its script has loaded and before the loader creates the player.
+ * Name the controls menu's rows from the enclosing script's `buttonNames`, keyed by RetroArch button number, and let
+ * a core built for EmulatorJS 4.2.3 save states. EmulatorJS builds the menu in its constructor, so the rows are
+ * renamed when the loader puts the finished player on `window.EJS_emulator`.
+ */
+const HOOK_PLAYER = `        // The core is built for EmulatorJS 4.2.3, which read a state through save_state_info: "size|address|1",
+        // or an error message first. Newer versions call this function on the core instead.
+        const addStateSaving = (module) => {
+          if (typeof module.EmulatorJSGetState === "function") return;
+          const saveStateInfo = module.cwrap("save_state_info", "string", []);
+          module.EmulatorJSGetState = () => {
+            const [size, address, saved] = saveStateInfo().split("|");
+            if (saved !== "1") throw new Error(size);
+            return module.HEAPU8.slice(Number(address), Number(address) + Number(size));
+          };
+        };
+        const nameControls = (frontend) => {
+          for (const row of frontend.controlMenu.querySelectorAll(".ejs_control_bar[data-id]")) {
+            const name = buttonNames[row.getAttribute("data-id")];
+            if (!name) continue;
+            const previousLabel = row.getAttribute("data-label");
+            const label = frontend.localization(name);
+            row.setAttribute("data-label", label);
+            row.querySelector("label").innerText = label + ":";
+            // EmulatorJS's own listener fills the "press a key" popup with the old label first.
+            row.addEventListener("mousedown", () => {
+              const popup = frontend.controlPopup;
+              popup.innerText = popup.innerText.replace("[ " + previousLabel + " ]", "[ " + label + " ]");
+            });
+          }
+        };
+        let emulator;
+        const previous = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
+        Object.defineProperty(window, "EJS_emulator", {
+          configurable: true,
+          get: () => emulator,
+          set: (value) => {
+            emulator = value;
+            if (previous && previous.set) previous.set(value);
+            // The PS2 core reads the player's parts from where EmulatorJS 4.2.3 kept them.
+            if (value && value.frontend && !value.elements) value.elements = value.frontend.elements;
+            if (value && value.frontend && value.frontend.controlMenu) nameControls(value.frontend);
+            if (value && typeof value.on === "function") value.on("saveDatabaseLoaded", () => addStateSaving(value.gameManager.Module));
+          },
+        });`;
+
+/**
+ * EmulatorJS has no PlayStation 2 control scheme. This sets a PlayStation touch layout with both sticks and gives the
+ * controls menu the names of the buttons the core reads each row as.
  */
 const PS2_CONTROLS = `
       (() => {
@@ -491,22 +537,9 @@ const PS2_CONTROLS = `
           { type: "button", text: "R2", id: "r2", location: "top", right: 10, top: -40, bold: true, block: true, input_value: 13 },
           { type: "button", text: "R1", id: "r1", location: "top", right: 10, bold: true, block: true, input_value: 11 },
         ];
-        const names = { A: "CIRCLE", B: "CROSS", X: "TRIANGLE", Y: "SQUARE", L: "L1", R: "R1" };
-        const nameControls = () => {
-          if (typeof EmulatorJS !== "function") return;
-          document.removeEventListener("load", nameControls, true);
-          const createControlSettingMenu = EmulatorJS.prototype.createControlSettingMenu;
-          EmulatorJS.prototype.createControlSettingMenu = function () {
-            const localization = this.localization;
-            this.localization = (text, log) => localization.call(this, names[text] ?? text, log);
-            try {
-              return createControlSettingMenu.call(this);
-            } finally {
-              delete this.localization;
-            }
-          };
-        };
-        document.addEventListener("load", nameControls, true);
+        // Keyed by RetroArch button number, since the row labels may be translated.
+        const buttonNames = { 0: "CROSS", 1: "SQUARE", 8: "CIRCLE", 9: "TRIANGLE", 10: "L1", 11: "R1" };
+${HOOK_PLAYER}
       })();`;
 
 /**
@@ -753,49 +786,12 @@ const GAMECUBE_PLAYER = `
           { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },
         ];
         // Keyed by RetroArch button number, since the row labels may be translated.
-        const gameCubeNames = {
+        const buttonNames = {
           2: "TRIFORCE COIN", 10: "TRIFORCE TEST", 11: "Z", 12: "L", 13: "R", 14: "L ANALOG", 15: "R ANALOG",
           16: "STICK RIGHT", 17: "STICK LEFT", 18: "STICK DOWN", 19: "STICK UP",
           20: "C-STICK RIGHT", 21: "C-STICK LEFT", 22: "C-STICK DOWN", 23: "C-STICK UP",
         };
-        // The core is built for EmulatorJS 4.2.3, which read a state through save_state_info: "size|address|1",
-        // or an error message first. Newer versions call this function on the core instead.
-        const addStateSaving = (module) => {
-          if (typeof module.EmulatorJSGetState === "function") return;
-          const saveStateInfo = module.cwrap("save_state_info", "string", []);
-          module.EmulatorJSGetState = () => {
-            const [size, address, saved] = saveStateInfo().split("|");
-            if (saved !== "1") throw new Error(size);
-            return module.HEAPU8.slice(Number(address), Number(address) + Number(size));
-          };
-        };
-        const nameControls = (frontend) => {
-          for (const row of frontend.controlMenu.querySelectorAll(".ejs_control_bar[data-id]")) {
-            const name = gameCubeNames[row.getAttribute("data-id")];
-            if (!name) continue;
-            const previousLabel = row.getAttribute("data-label");
-            const label = frontend.localization(name);
-            row.setAttribute("data-label", label);
-            row.querySelector("label").innerText = label + ":";
-            // EmulatorJS's own listener fills the "press a key" popup with the old label first.
-            row.addEventListener("mousedown", () => {
-              const popup = frontend.controlPopup;
-              popup.innerText = popup.innerText.replace("[ " + previousLabel + " ]", "[ " + label + " ]");
-            });
-          }
-        };
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
-        Object.defineProperty(window, "EJS_emulator", {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
-            if (value && value.frontend && value.frontend.controlMenu) nameControls(value.frontend);
-            if (value && typeof value.on === "function") value.on("saveDatabaseLoaded", () => addStateSaving(value.gameManager.Module));
-          },
-        });
+${HOOK_PLAYER}
       })();`;
 
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
