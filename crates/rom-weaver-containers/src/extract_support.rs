@@ -252,12 +252,9 @@ pub(crate) fn copy_chunks_with_progress<R: Read>(
     Ok(bytes_written)
 }
 
-/// Recycles the buffers that carry bytes between threads: from the parallel libarchive and z3ds
-/// workers to the writer thread, from a disc copy to its NKit digest workers, and from the z3ds
-/// create reader through its compressors to the writer. A fresh
-/// buffer per chunk is merely wasteful on a native allocator; on wasm the linear memory only ever
-/// grows, so the churn fragments a heap that never hands pages back. Each consumer returns a buffer
-/// once it is done with it, so steady state allocates nothing.
+/// Recycles the buffers that carry bytes between threads. WASM linear memory only ever grows, so a
+/// fresh buffer per chunk would fragment a heap that never hands pages back. Each consumer returns
+/// a buffer once it is done with it, so steady state allocates nothing.
 #[derive(Debug)]
 pub(crate) struct IoBufferPool {
     buffers: Mutex<Vec<Vec<u8>>>,
@@ -733,7 +730,7 @@ fn build_extract_checksum_emitted_file_detail(
 
 /// Most threads a shared-pool extract uses for decode plus checksum workers. The browser
 /// WASI pool is capped at 20 workers (`MAX_BROWSER_THREAD_POOL_SIZE`); 16 leaves slots for the
-/// coordinating thread and parked workers, and is the budget the browser GD-ROM repro passes at.
+/// coordinating thread and parked workers.
 pub(crate) const SHARED_POOL_EXTRACT_THREAD_LIMIT: usize = 16;
 
 /// Decode threads that fit in the shared browser pool beside `checksum_workers`.
@@ -751,10 +748,10 @@ pub(crate) struct SharedExtractBuffers {
 }
 
 /// Run an ordered, threaded extract over `tasks`: decode each on a worker and hand finished chunks
-/// to `write_chunk` in strict ascending task order. Shared by the seekable single-file extract
-/// handlers (cso, z3ds); pairing each chunk with `task_len` lets `write_chunk` validate the
-/// decoded size without re-deriving it. Each worker keeps one `TWorkerState`, which starts at its
-/// default, so handles and decode buffers can be reused instead of rebuilt per task.
+/// to `write_chunk` in strict ascending task order. Pairing each chunk with `task_len` lets
+/// `write_chunk` validate the decoded size without re-deriving it. Each worker keeps one
+/// `TWorkerState`, which starts at its default, so handles and decode buffers can be reused instead
+/// of rebuilt per task.
 pub(crate) fn decode_tasks_ordered<TTask, TChunk, TWorkerState, TaskLen, Decode, WriteChunk>(
     tasks: &[TTask],
     effective_threads: usize,

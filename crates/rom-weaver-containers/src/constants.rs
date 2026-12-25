@@ -24,16 +24,16 @@ pub(crate) const Z3DS_DEFAULT_COMPRESSION_LEVEL: i32 = 3;
 pub(crate) const Z3DS_MIN_COMPRESSION_LEVEL: i32 = -7;
 pub(crate) const Z3DS_MAX_COMPRESSION_LEVEL: i32 = 22;
 /// Maximum frame-aligned span per extract task. Twice as many decoded spans as threads are in
-/// flight, so this sets the extract's peak memory; 4 MiB measured no faster than 2 MiB. Smaller
-/// inputs shrink tasks to keep requested threads busy without re-decoding frame prefixes.
+/// flight, so this sets the extract's peak memory. Smaller inputs shrink tasks to keep requested
+/// threads busy without re-decoding frame prefixes.
 pub(crate) const Z3DS_EXTRACT_MAX_CHUNK_BYTES: usize = 2 * 1024 * 1024;
 /// How many extract tasks to aim for per requested thread. >1 gives the scheduler slack to balance
 /// uneven frame compressibility across workers instead of stalling on one slow tail task.
 pub(crate) const Z3DS_EXTRACT_TASKS_PER_THREAD: usize = 4;
 /// Most compressed bytes an extract worker reads at once, as a run of whole frames. It covers an
 /// incompressible frame of the default size. A larger frame is streamed instead, so memory stays
-/// bounded by zstd's window. A browser read above 256 KiB skips the 4 MiB read cache that each open
-/// file would otherwise allocate.
+/// bounded by zstd's window. In the browser, files and reads above 256 KiB skip the 4 MiB read
+/// cache that each open file would otherwise allocate.
 pub(crate) const Z3DS_EXTRACT_READ_BYTES: usize = Z3DS_DEFAULT_FRAME_SIZE_BYTES + 64 * 1024;
 /// Scratch buffer size for streaming a frame group out of the decoder into the output chunk. Keeps
 /// the transient decode buffer small and constant regardless of how large an extract task spans.

@@ -6298,8 +6298,8 @@ mod tests {
         let _ = fs::remove_dir_all(temp_dir);
     }
 
-    /// Buffers are recycled between frames, so a short last frame must not carry bytes over from
-    /// the frame that used its buffer before, and the thread count must not change the file.
+    /// Buffers are recycled between frames, so a short last frame MUST NOT carry bytes over from
+    /// the frame that used its buffer before. The thread count MUST NOT change the file.
     #[test]
     fn z3ds_create_writes_the_same_bytes_at_every_thread_count() {
         const MIB: usize = 1024 * 1024;

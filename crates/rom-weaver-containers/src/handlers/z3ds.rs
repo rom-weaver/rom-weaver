@@ -471,7 +471,7 @@ fn z3ds_compressor_context_bytes(level: i32) -> usize {
 /// Heap the threaded create needs: the shared margin, each worker's 2 MiB thread stack and lazily
 /// built zstd context, and the frame buffers: one per frame in flight (`bounded_items_for_threads`),
 /// raw or compressed, plus the one each worker is compressing into. These are allocated while
-/// siblings run, so they must be reserved on the coordinating thread first.
+/// siblings run, so they MUST be reserved on the coordinating thread first.
 pub(crate) fn z3ds_create_heap_reserve(workers: usize, level: i32) -> usize {
     const THREAD_STACK_BYTES: usize = 2 * 1024 * 1024;
     let frame_buffers = bounded_items_for_threads(workers).saturating_add(workers);
@@ -807,9 +807,9 @@ impl Z3dsContainerHandler {
         self.extract_whole_frames(decoder, input, task)
     }
 
-    /// Decode a task whose compressed frames fit in memory: read a run of whole frames, then
-    /// decode each one straight into the output chunk. This skips zstd's streaming window and the
-    /// copies out of it, and gives browser workers one large read instead of many small ones.
+    /// Decode a task whose compressed frames fit in memory. Whole frames are read in runs and
+    /// decoded straight into the output chunk. This skips zstd's streaming window and gives
+    /// browser workers one large read instead of many small ones.
     fn extract_whole_frames(
         &self,
         decoder: &mut Z3dsFrameDecoder,
