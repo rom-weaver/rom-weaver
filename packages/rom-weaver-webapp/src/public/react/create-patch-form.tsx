@@ -1294,7 +1294,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
               href: resolveAssetUrl(resolvedAssetBaseUrl, CREATE_SAMPLE_ARCHIVE),
               name: CREATE_SAMPLE_ARCHIVE,
             }}
-            loadingBody="RomWeaver is loading two tiny ROMs, then fingerprinting the untouched and edited versions."
+            loadingBody="rom-weaver is loading two tiny ROMs, then fingerprinting the untouched and edited versions."
             onClose={closeSampleTutorial}
             ready={sampleTutorialReady}
             steps={getCreateSampleTutorialSteps(localizer)}

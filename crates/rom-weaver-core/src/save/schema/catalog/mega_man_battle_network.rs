@@ -131,12 +131,19 @@ fn second() -> GameDefinition {
     );
     game.fields.extend(subchip_fields(SECOND_SUBCHIPS));
     game.runtime.after_edit = vec![hp_limit_store(SECOND_HP)];
-    game.runtime.after_edit.extend(
-        SECOND_HP
-            .into_iter()
-            .zip(SECOND_WORKING_HP)
-            .map(|(source, copy)| copied_when_changed(source, copy)),
-    );
+    game.runtime
+        .after_edit
+        .extend(
+            SECOND_HP
+                .into_iter()
+                .zip(SECOND_WORKING_HP)
+                .map(|(source, copy)| {
+                    copied_when_changed(
+                        scalar(source, Storage::U16Le),
+                        scalar(copy, Storage::U16Le),
+                    )
+                }),
+        );
     game.runtime
         .after_edit
         .extend(subchip_limit_stores(SECOND_SUBCHIPS, SECOND_SUBCHIP_LIMIT));
@@ -165,7 +172,10 @@ fn third() -> GameDefinition {
     game.fields.extend(subchip_fields(THIRD_SUBCHIPS));
     game.runtime.after_edit = vec![
         hp_limit_store(THIRD_HP),
-        copied_when_changed(THIRD_HP[0], THIRD_WORKING_HP),
+        copied_when_changed(
+            scalar(THIRD_HP[0], Storage::U16Le),
+            scalar(THIRD_WORKING_HP, Storage::U16Le),
+        ),
     ];
     game.runtime
         .after_edit
@@ -260,7 +270,7 @@ fn subchip_fields(offset: usize) -> impl Iterator<Item = FieldDefinition> {
 }
 
 fn hp_limit_store([current, maximum]: [usize; 2]) -> rules::Store {
-    limit_store(
+    within_maximum(
         scalar(current, Storage::U16Le),
         scalar(maximum, Storage::U16Le),
         "save_hp_above_maximum",
@@ -271,53 +281,13 @@ fn hp_limit_store([current, maximum]: [usize; 2]) -> rules::Store {
 /// The SubMem count at `limit` is how many of each subchip Mega Man can carry.
 fn subchip_limit_stores(offset: usize, limit: usize) -> impl Iterator<Item = rules::Store> {
     (0..SUBCHIP_NAMES.len()).map(move |index| {
-        limit_store(
+        within_maximum(
             scalar(offset + index, Storage::U8),
             scalar(limit, Storage::U8),
             "save_subchip_limit",
             "the save cannot hold that many of a subchip",
         )
     })
-}
-
-/// Rejects an edit that leaves `value` above `limit`. A stored higher value stays until either is
-/// edited.
-fn limit_store(
-    value: rules::Scalar,
-    limit: rules::Scalar,
-    code: &'static str,
-    message: &'static str,
-) -> rules::Store {
-    rules::Store {
-        when: None,
-        destination: value.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            let after = (value.read(bytes)?, limit.read(bytes)?);
-            let before = (value.read(original)?, limit.read(original)?);
-            if after.0 > after.1 && after != before {
-                return Err(validation(code, message));
-            }
-            Ok(after.0)
-        }),
-    }
-}
-
-/// Writes an edited 16-bit value to its working copy too.
-fn copied_when_changed(source: usize, copy: usize) -> rules::Store {
-    let source = scalar(source, Storage::U16Le);
-    let copy = scalar(copy, Storage::U16Le);
-    rules::Store {
-        when: None,
-        destination: copy.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            let value = source.read(bytes)?;
-            if value == source.read(original)? {
-                copy.read(bytes)
-            } else {
-                Ok(value)
-            }
-        }),
-    }
 }
 
 #[cfg(test)]

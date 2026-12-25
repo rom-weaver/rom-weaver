@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1785 profiles: the original seven game-family definitions and 1763 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1830 profiles: the original seven game-family definitions and 1808 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -115,16 +115,24 @@ These profiles require a game-made template. These games are recognized without 
 - Metroid: Zero Mission
 - Micro Machines 64 Turbo
 - Mystical Ninja 2
+- New Super Mario Bros.
 - Ogre Battle 64
+- Phantasy Star II
+- Phantasy Star IV
 - Pokémon Mystery Dungeon: Red Rescue Team
 - Rayman 2
+- Shining Force II
 - Shining Force III
 - Shining the Holy Ark
+- Sonic the Hedgehog CD
 - Stranded Kids
+- Super Mario 64 DS
 - Tactics Ogre: The Knight of Lodis
 - Tekken 2
 - Tekken 3
 - The Legend of Zelda (NES)
+- Ultima: Quest of the Avatar
+- Zelda II: The Adventure of Link
 
 Every other profile here requires explicit game selection. They expose only the fields listed here. Checksums and structural validation do not establish that a synthetic save or an arbitrary combination of field values is playable.
 
@@ -200,6 +208,14 @@ Every other profile here requires explicit game selection. They expose only the 
 | Mega Man Battle Network 2 | 1 | Europe/USA/Japan: one save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, maximum HP, zenny, Mega Buster upgrades, Regular Memory, and subchips; save checksum |
 | Mega Man Battle Network 3 | 1 | Europe/USA/Japan: one White Version or Blue Version save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, zenny, BugFrags, and subchips; save checksum |
 | Pokémon Mystery Dungeon: Red Rescue Team | 1 | USA: one save, stored twice, in raw 128 KiB GBA flash | Money, money in the bank, rescue rank points, storage item counts, and friend areas; save checksum |
+| Zelda II: The Adventure of Link | 1 | USA: three slots, each stored twice, in a raw 8 KiB NES save | Name, levels, spells, techniques, containers, items, and keys; no checksum |
+| Ultima: Quest of the Avatar | 1 | USA: three slots in a raw 8 KiB NES save | Name, virtues, runes, stones, spells, herbs, gold, supplies, quest items, and each character's level, HP, MP, stats, and experience; four check bytes for each slot, one in the slot and three in a shared table |
+| Phantasy Star II | 3 | Four slots, each with a backup, in packed 8 KiB, odd-byte 16 KiB, or odd-byte 64 KiB SRAM | Meseta and each character's experience, HP, TP, and base stats; block checksum |
+| Phantasy Star IV | 4 | Up to three slots in odd-byte or packed 8 KiB, odd-byte 16 KiB, or odd-byte 64 KiB SRAM | Meseta and each character's experience, HP, TP, and base stats; slot checksum |
+| Shining Force II | 2 | Two slots in odd-byte 16 KiB SRAM, a 64 KiB dump of it, or packed 8 KiB SRAM | Gold, caravan items, and each character's name, level, experience, HP, MP, and base stats; slot checksum |
+| Sonic the Hedgehog CD | 2 | One save in 8 KiB Sega CD backup RAM, alone or followed by a 64 KiB RAM cartridge, or in a 512 KiB RAM cartridge | Current round, completed zones, good futures, Time Stones, next special stage, default initials, and time attack records; no checksum |
+| Super Mario 64 DS | 1 | Three files, each stored twice, in a raw 8 KiB Nintendo DS save | Unlocked characters, and the stars, coin record, and cannon of each main course; file checksum |
+| New Super Mario Bros. | 1 | Three files, each stored twice, in a raw 8 KiB Nintendo DS save | Lives, coins, power-up, stored item, and Star Coins spent; file checksum |
 | Kagero: Deception II | 45 | Single-block save in a raw 128 KiB PS1 card | Clear count, slain enemies, Ark, total Ark, playtime frames, and endings; per-frame checksums |
 | Resident Evil | 150 | Single-block save in a raw 128 KiB PS1 card | Health, ink ribbons used, playtime ticks, poison, and special unlocks; original and Director's Cut releases, no game checksum |
 | Silent Hill | 45 | Single-block save in a raw 128 KiB PS1 card | Health, game clear count, continues, and saves in each populated slot with its preview; xor checksums |
@@ -344,19 +360,19 @@ Link's Awakening stores no checksum in these layouts. Its write path also follow
 
 ## GameCube, PlayStation 2, and other platform profiles
 
-These 64 profiles cover:
+These 94 profiles cover:
 
-- 13 GameCube titles (17 profiles)
+- 34 GameCube titles (46 profiles)
 - 17 PlayStation 2 titles (33 profiles)
-- 11 titles on Dreamcast, Wii, PlayStation Portable (PSP), Nintendo 3DS, and PC (14 profiles)
+- 12 titles on Dreamcast, Wii, PlayStation Portable (PSP), Nintendo 3DS, and PC (15 profiles)
 
 Every profile requires a game-made template; none has a fresh initializer. Final Fantasy Crystal Chronicles follows [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491) (copyright 2026 Elia Pari, MIT License). It edits gil and adds artifacts for each character, for Europe and USA. While a character visits another memory card, the artifacts at home and the gil of the visiting copy are read-only. All other layouts and checksum rules are adapted from Game Tools Collection (copyright 2024 RyudoSynbios, MIT License) revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory.
 
 | Platform | Modules | Titles | Profiles | Accepted storage |
 | --- | --- | ---: | ---: | --- |
-| GameCube | `gamecube_card.rs` (shared runtime), `luigi_s_mansion.rs`, `super_mario_sunshine.rs`, `resident_evil_zero.rs`, `sonic_adventure_2_battle.rs`, `soulcalibur_ii_gamecube.rs`, `timesplitters_2_gamecube.rs`, `super_smash_bros_melee.rs`, `agent_under_fire_gamecube.rs`, `zelda_twilight_princess_gamecube.rs`, `paper_mario_the_thousand_year_door.rs`, `skies_of_arcadia_legends.rs`, `zelda_wind_waker.rs`, `final_fantasy_crystal_chronicles.rs` | 13 | 17 | One `.gci` card file; not a raw card image |
+| GameCube | `gamecube_card.rs` (shared runtime), `luigi_s_mansion.rs`, `super_mario_sunshine.rs`, `resident_evil_zero.rs`, `sonic_adventure_2_battle.rs`, `soulcalibur_ii_gamecube.rs`, `timesplitters_2_gamecube.rs`, `super_smash_bros_melee.rs`, `agent_under_fire_gamecube.rs`, `zelda_twilight_princess_gamecube.rs`, `paper_mario_the_thousand_year_door.rs`, `skies_of_arcadia_legends.rs`, `zelda_wind_waker.rs`, `final_fantasy_crystal_chronicles.rs`, `pikmin_slots.rs` (shared by both Pikmin games), `pikmin.rs`, `pikmin_2.rs`, `mario_kart_double_dash.rs`, `mario_party_gamecube.rs` (three titles), `tales_of_symphonia.rs`, `gamecube_current_copy.rs` (shared copy choice), `animal_crossing.rs`, `fire_emblem_path_of_radiance.rs`, `zelda_gamecube_emulated.rs` (three titles), `wave_race_blue_storm.rs`, `zelda_four_swords_adventures.rs`, `phantasy_star_online.rs`, `pokemon_gamecube.rs` (shared by Colosseum and XD), `pokemon_colosseum.rs`, `pokemon_xd.rs`, `pokemon_box.rs`, `super_monkey_ball.rs`, `sonic_adventure.rs` (also Dreamcast), `star_fox_adventures.rs` | 34 | 46 | One `.gci` card file; not a raw card image |
 | PlayStation 2 | `ps2_checksum.rs` (shared checksums), `ps2_dot_hack.rs`, `ps2_007_agent_under_fire.rs`, `ps2_dead_or_alive_2.rs`, `ps2_devil_may_cry.rs`, `ps2_dragon_ball_z_budokai_tenkaichi_2.rs`, `ps2_dragon_quest_the_journey_of_the_cursed_king.rs`, `ps2_final_fantasy_x.rs`, `ps2_grandia_ii.rs`, `ps2_kingdom_hearts.rs`, `ps2_kingdom_hearts_ii.rs`, `ps2_shin_megami_tensei_lucifer_s_call.rs`, `ps2_soulcalibur_ii.rs`, `ps2_the_bouncer.rs`, `ps2_timesplitters_2.rs` | 17 | 33 | One save file from an 8 MiB `.ps2` card (with or without ECC), a `.psu`, or a PS2 `.psv` |
-| Dreamcast | `marvel_vs_capcom_2_new_age_of_heroes.rs` | 1 | 1 | The game file of a 128 KiB VMU `.bin` or a `.dci` |
+| Dreamcast | `marvel_vs_capcom_2_new_age_of_heroes.rs`, `sonic_adventure.rs` | 2 | 2 | The game file of a 128 KiB VMU `.bin` or a `.dci` |
 | Wii | `super_mario_galaxy.rs` (two titles), `super_smash_bros_brawl.rs`, `muramasa_the_demon_blade.rs`, `legend_of_zelda_the_twilight_princess_wii.rs`, `dragon_ball_z_budokai_tenkaichi_2_wii.rs` | 6 | 8 | One plain save file |
 | PSP | `half_minute_hero.rs`, `dissidia_012_duodecim_final_fantasy.rs` | 2 | 3 | One plain save file |
 | Nintendo 3DS | `theatrhythm_final_fantasy_curtain_call.rs` | 1 | 1 | One plain save file |
