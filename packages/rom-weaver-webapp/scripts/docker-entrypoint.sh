@@ -116,17 +116,22 @@ BEGIN {
   print "{" json "}"
 }')
 
-if [ -w "$host_config_dir" ]; then
-  host_settings_tmp=$(mktemp "$host_config_dir/.settings.js.XXXXXX")
+# Try the write rather than test -w: busybox test only checks permission bits, so it calls a
+# directory on a --read-only root writable.
+if host_settings_tmp=$(mktemp "$host_config_dir/.settings.js.XXXXXX" 2>/dev/null) &&
   printf '%s\n' \
     "// Written by the container at startup from ROM_WEAVER_DEFAULT_* variables." \
-    "globalThis.ROM_WEAVER_HOST_SETTINGS = $host_settings_json;" >"$host_settings_tmp"
-  chmod 0644 "$host_settings_tmp"
-  mv -f "$host_settings_tmp" "$host_config_dir/settings.js"
-elif [ "$host_settings_json" != "{}" ]; then
-  # Docker mounts a tmpfs root-owned and 0755 unless told otherwise, and the server user is not root.
-  echo "ROM_WEAVER_DEFAULT_* needs a writable $host_config_dir; with --read-only, add --tmpfs $host_config_dir:mode=1777" >&2
-  exit 73
+    "globalThis.ROM_WEAVER_HOST_SETTINGS = $host_settings_json;" >"$host_settings_tmp" &&
+  chmod 0644 "$host_settings_tmp" &&
+  mv -f "$host_settings_tmp" "$host_config_dir/settings.js"; then
+  :
+else
+  if [ -n "${host_settings_tmp:-}" ]; then rm -f "$host_settings_tmp"; fi
+  if [ "$host_settings_json" != "{}" ]; then
+    # Docker mounts a tmpfs root-owned and 0755 unless told otherwise, and the server user is not root.
+    echo "ROM_WEAVER_DEFAULT_* needs a writable $host_config_dir; with --read-only, add --tmpfs $host_config_dir:mode=1777" >&2
+    exit 73
+  fi
 fi
 if [ "$host_settings_json" != "{}" ]; then
   printf 'ROM_WEAVER_DEFAULT_*: visitors without a saved choice start from %s\n' "$host_settings_json" >&2
