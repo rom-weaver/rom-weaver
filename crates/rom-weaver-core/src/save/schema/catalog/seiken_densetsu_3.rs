@@ -202,6 +202,12 @@ mod tests {
             seal(&mut expected, offsets[0] / SLOT_SIZE);
             assert_eq!(edited, expected, "{field}");
         }
+        let edited = run(
+            &original,
+            &[("slot_1.party.luc", SaveValue::U32(9_999_999))],
+        )
+        .unwrap();
+        assert_eq!(edited[0x7fe..0x800], [0x7f, 0x03]);
     }
 
     #[test]

@@ -4,7 +4,7 @@
 //! https://github.com/brunovalads/yoshisisland-disassembly/blob/fb79f7994fb19146de35c02fb98fee8af5877372/disassembly/bank10.asm
 //! `save_game` gives the layout. The code at `$10:8000` gives the checksums and backups.
 use super::*;
-use rules::{Condition, ReadValue, Store};
+use rules::{ReadValue, Store};
 
 const SIZE: usize = 0x8000;
 // Some emulators write 64 KiB for the 32 KiB of cartridge RAM.
@@ -87,14 +87,6 @@ fn checksum_stores(slot: usize) -> [Store; 2] {
     })
 }
 
-fn shown_while(
-    mut field: FieldDefinition,
-    present: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
-) -> FieldDefinition {
-    field.behavior.present_when = Some(Condition::new(move |bytes| Ok(present(bytes))));
-    field
-}
-
 fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     let number = slot + 1;
     let start = record(slot);
@@ -105,7 +97,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
         Storage::U16Le,
     )
     .max(LIVES_MAXIMUM);
-    let mut fields = vec![shown_while(lives, move |bytes| is_valid(bytes, slot))];
+    let mut fields = present_while(vec![lives], move |bytes| is_valid(bytes, slot));
     for world in 1..=WORLD_COUNT {
         for stage in 0..STAGES_PER_WORLD {
             let offset = start + SCORES + (world - 1) * WORLD_STRIDE + stage;
@@ -126,7 +118,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
             .mask(0x7f)
             .max(SCORE_MAXIMUM);
             // The game keeps a score only for an open stage.
-            fields.push(shown_while(score, move |bytes| {
+            fields.extend(present_while(vec![score], move |bytes| {
                 is_valid(bytes, slot) && bytes[offset] & UNLOCKED != 0
             }));
         }
@@ -225,6 +217,9 @@ mod tests {
             seal(&mut expected, (offset - FILES) / RECORD_SIZE);
             assert_eq!(edited, expected, "{field}");
         }
+        let edited = run(&original, &[("slot_1.status.lives", SaveValue::U32(255))]).unwrap();
+        assert_eq!(edited[0x7e70..0x7e72], [0x71, 0x44]);
+        assert_eq!(edited[0x7e76..0x7e78], [0x71, 0x44]);
     }
 
     #[test]

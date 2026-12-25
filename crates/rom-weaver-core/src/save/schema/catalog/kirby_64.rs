@@ -55,17 +55,13 @@ fn is_used(bytes: &[u8], file: usize) -> bool {
 fn file_fields(file: usize) -> Vec<FieldDefinition> {
     let start = file_start(file);
     let number = file + 1;
-    let field = |group: &str, id: &str, label: &str, offset: usize, storage: Storage| {
+    let field = |group: &str, id: &str, label: &str, offset: usize| {
         catalog_field(
             &format!("slot_{number}.{group}.{id}"),
             &format!("File {number} {label}"),
             start + offset,
-            storage,
+            Storage::Bit,
         )
-        .behavior(field::FieldBehavior {
-            present_when: Some(rules::Condition::new(move |bytes| Ok(is_used(bytes, file)))),
-            ..Default::default()
-        })
     };
     let mut fields = Vec::new();
     for (world, &(world_id, world_name, stages)) in WORLDS.iter().enumerate() {
@@ -78,13 +74,12 @@ fn file_fields(file: usize) -> Vec<FieldDefinition> {
                     &format!("stage_{stage}_shard_{piece}"),
                     &format!("{world_name} stage {stage} crystal shard {piece}"),
                     offset,
-                    Storage::Bit,
                 )
                 .bit(shard)
             }));
         }
     }
-    fields
+    present_while(fields, move |bytes| is_used(bytes, file))
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
@@ -108,8 +103,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let game = GameDefinition {
         fields: (0..FILES).flat_map(file_fields).collect(),
         description: "Edits the crystal shards of each used file. World progress, the percent \
-            complete, enemy cards, records, and settings stay unchanged. The game keeps a backup of \
-            each file and renews it from the edited one. Requires a game-made template."
+            complete, enemy cards, records, and settings stay unchanged. Requires a game-made \
+            template."
             .into(),
         runtime,
         padded_sizes: vec![PADDED_SIZE],

@@ -143,19 +143,12 @@ fn is_present(bytes: &[u8], slot: usize) -> bool {
 fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     let body = slot_start(slot) + HEADER_SIZE;
     let number = slot + 1;
-    let behavior = move || field::FieldBehavior {
-        present_when: Some(rules::Condition::new(move |bytes| {
-            Ok(is_present(bytes, slot))
-        })),
-        ..Default::default()
-    };
     let name = catalog_field(
         &format!("slot_{number}.profile.name"),
         &format!("Slot {number} agent name"),
         body,
         Storage::Ascii,
-    )
-    .behavior(behavior());
+    );
     let mut fields = vec![name_text(name, NAME_LENGTH, NAME_LENGTH, NAME_CODEC)];
     for (difficulty, (group, difficulty_name)) in DIFFICULTIES.iter().enumerate() {
         fields.extend(STAGES.iter().enumerate().map(|(stage, (id, stage_name))| {
@@ -173,10 +166,9 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
             )
             .mask(mask)
             .max(MAX_SECONDS)
-            .behavior(behavior())
         }));
     }
-    fields
+    present_while(fields, move |bytes| is_present(bytes, slot))
 }
 
 fn slot_group(slot: usize) -> layout::Group {
@@ -204,13 +196,21 @@ fn runtime(save_format: &str) -> runtime::Runtime {
         groups: (0..SLOTS).map(slot_group).collect(),
     });
     runtime.after_edit = (0..SLOTS)
-        .map(|slot| {
+        .flat_map(|slot| {
             let file = slot_start(slot);
-            valid_block_checksum_store(
-                scalar(file + BODY_CHECKSUM, Storage::U32Be),
-                move |bytes| is_present(bytes, slot) && body_is_valid(bytes, file),
-                move |bytes| i64::from(checksum(&bytes[file + HEADER_SIZE..file + FILE_SIZE])),
-            )
+            let body = file + HEADER_SIZE;
+            [
+                refuse_blank_name(
+                    body..body + usize::from(NAME_LENGTH),
+                    &[0, b' '],
+                    "pd_blank_name",
+                ),
+                valid_block_checksum_store(
+                    scalar(file + BODY_CHECKSUM, Storage::U32Be),
+                    move |bytes| is_present(bytes, slot) && body_is_valid(bytes, file),
+                    move |bytes| i64::from(checksum(&bytes[body..file + FILE_SIZE])),
+                ),
+            ]
         })
         .collect();
     runtime.save_format = Some(save_format.into());
@@ -369,6 +369,8 @@ mod tests {
                 SaveValue::U32(seconds)
             );
         }
+        let edited = set(&bytes, &[("slot_1.agent.defection", SaveValue::U32(0))]).unwrap();
+        assert_eq!(edited[FIRST + 4..FIRST + 8], [0xf4, 0xf9, 0xa3, 0xa6]);
     }
 
     #[test]
@@ -383,6 +385,8 @@ mod tests {
             assert_eq!(output[FIRST + 16..FIRST + 26], stored);
         }
         for (name, code) in [
+            ("", "pd_blank_name"),
+            ("   ", "pd_blank_name"),
             ("Bond 007 !!", "save_name_length"),
             ("a-b", "save_name_charset"),
         ] {

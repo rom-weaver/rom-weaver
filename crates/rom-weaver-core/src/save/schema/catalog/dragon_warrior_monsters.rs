@@ -79,12 +79,6 @@ fn monster_fields(monster: usize) -> Vec<FieldDefinition> {
             base + offset,
             storage,
         )
-        .behavior(field::FieldBehavior {
-            present_when: Some(rules::Condition::new(move |bytes| {
-                Ok(is_present(bytes, monster))
-            })),
-            ..Default::default()
-        })
     };
     let name = field("nickname", "nickname", NAME, Storage::Ascii);
     let mut fields = vec![
@@ -97,33 +91,35 @@ fn monster_fields(monster: usize) -> Vec<FieldDefinition> {
     fields.extend(STATS.iter().map(|&(id, label, offset, min, max)| {
         field(id, label, offset, Storage::U16Le).min(min).max(max)
     }));
-    fields
+    present_while(fields, move |bytes| is_present(bytes, monster))
 }
 
 fn monster_checks(monster: usize) -> [rules::Store; 4] {
     let base = monster_start(monster);
-    let pair = |current: usize, maximum: usize, storage: Storage| {
-        (
+    let limit = |(current, maximum), storage, code, message| {
+        within_maximum(
             scalar(base + current, storage),
             scalar(base + maximum, storage),
+            code,
+            message,
         )
-    };
-    let limit = |pair: (rules::Scalar, rules::Scalar), code, message| {
-        within_maximum(pair.0, pair.1, code, message)
     };
     [
         limit(
-            pair(LEVEL, MAX_LEVEL, Storage::U8),
+            (LEVEL, MAX_LEVEL),
+            Storage::U8,
             "dwm_level",
             "the level is above the monster's maximum level",
         ),
         limit(
-            pair(HP, MAX_HP, Storage::U16Le),
+            (HP, MAX_HP),
+            Storage::U16Le,
             "dwm_hp",
             "HP is above maximum HP",
         ),
         limit(
-            pair(MP, MAX_MP, Storage::U16Le),
+            (MP, MAX_MP),
+            Storage::U16Le,
             "dwm_mp",
             "MP is above maximum MP",
         ),

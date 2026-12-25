@@ -61,15 +61,12 @@ impl MarkedSlots {
     pub(super) fn present_while(
         self,
         slot: usize,
-        mut fields: Vec<FieldDefinition>,
+        fields: Vec<FieldDefinition>,
         member: impl Fn(&[u8]) -> bool + Clone + Send + Sync + 'static,
     ) -> Vec<FieldDefinition> {
-        let condition =
-            Condition::new(move |bytes| Ok((self.is_valid)(bytes, slot) && member(bytes)));
-        for field in &mut fields {
-            field.behavior.present_when = Some(condition.clone());
-        }
-        fields
+        present_while(fields, move |bytes| {
+            (self.is_valid)(bytes, slot) && member(bytes)
+        })
     }
 }
 

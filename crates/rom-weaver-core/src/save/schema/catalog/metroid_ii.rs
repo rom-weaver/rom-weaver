@@ -104,10 +104,6 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
             base + offset,
             storage,
         )
-        .behavior(field::FieldBehavior {
-            present_when: Some(rules::Condition::new(move |bytes| Ok(is_used(bytes, slot)))),
-            ..Default::default()
-        })
     };
     let mut fields = vec![
         field("samus.health", "health", HEALTH, Storage::BcdLe)
@@ -141,7 +137,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
             .length(1)
             .max(59),
     );
-    fields
+    present_while(fields, move |bytes| is_used(bytes, slot))
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
