@@ -19,6 +19,7 @@ The Save Editor changes persistent game save files across supported platforms an
   - [Nintendo 3DS](#nintendo-3ds)
   - [Sega Master System](#sega-master-system)
   - [Sega Genesis](#sega-genesis)
+  - [Sega CD](#sega-cd)
   - [Sega 32X](#sega-32x)
   - [Sega Saturn](#sega-saturn)
   - [Sega Dreamcast](#sega-dreamcast)
@@ -69,7 +70,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1756 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1808 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -83,10 +84,14 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Final Fantasy | 1 | No |
 | Kirby's Adventure | 9 | No |
 | The Legend of Zelda | 1 | Yes |
+| Ultima: Quest of the Avatar | 1 | Yes |
+| Zelda II: The Adventure of Link | 1 | Yes |
 
 The Dragon Warrior and The Legend of Zelda profiles cover the USA cartridges. Neither save records its region, so a save from another cartridge with the same layout is also recognized. The Famicom Disk System version of The Legend of Zelda uses another format and is not supported.
 
 Dragon Warrior does not store the level or the base stats. The game computes the level from the experience, and the stats from the level and the name, so a new name can change the stats.
+
+The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk System version of Zelda II is not supported. Zelda II stores no checksum. After the game is finished, its containers, items, and keys are read-only. The game resets them when it loads the file.
 
 ### Super Nintendo
 
@@ -155,11 +160,18 @@ Dragon Warrior does not store the level or the base stats. The game computes the
 | Golden Sun | 3 | No |
 | Golden Sun: The Lost Age | 3 | No |
 | Kingdom Hearts: Chain of Memories | 1 | No |
+| Kirby & The Amazing Mirror | 1 | Yes |
 | Konami Krazy Racers | 1 | No |
 | Kuru Kuru Kururin | 1 | No |
+| Mega Man Battle Network | 1 | Yes |
+| Mega Man Battle Network 2 | 1 | Yes |
+| Mega Man Battle Network 3 | 1 | Yes |
+| Metroid Fusion | 1 | Yes |
+| Metroid: Zero Mission | 1 | Yes |
 | Pokémon Emerald | 1 | Yes |
 | Pokémon FireRed | 1 | Asks: FireRed or LeafGreen |
 | Pokémon LeafGreen | 1 | Asks: LeafGreen or FireRed |
+| Pokémon Mystery Dungeon: Red Rescue Team | 1 | Yes |
 | Pokémon Ruby | 1 | Asks: Ruby or Sapphire |
 | Pokémon Sapphire | 1 | Asks: Sapphire or Ruby |
 | Sonic Advance | 1 | No |
@@ -174,6 +186,20 @@ Dragon Warrior does not store the level or the base stats. The game computes the
 Final Fantasy Tactics Advance covers the USA and Europe versions; the Japanese version uses another save layout and is not recognized. Fire Emblem: The Sacred Stones covers Europe, USA, and Japan. Tactics Ogre: The Knight of Lodis covers the USA version. The save of a Japanese copy of The Knight of Lodis cannot be told apart and is untested.
 
 These three games keep a suspended battle or chapter in a separate copy. An edit changes the save slots only, so a resumed battle keeps its earlier values.
+
+Metroid Fusion, Metroid: Zero Mission, and Kirby & The Amazing Mirror cover Europe, USA, and Japan. Each file has a backup copy, and an edit writes both. When one copy is damaged, the editor reads the other. A file that holds no progress is not shown.
+
+Story events, doors, rooms, and collected tanks or chests stay unchanged. In Zero Mission, three items stay inactive until Samus is fully powered. They are Plasma Beam, Space Jump, and Gravity Suit.
+
+Pokémon Mystery Dungeon: Red Rescue Team covers the USA version. The Japanese version uses another save layout and is not recognized. The European version is untested.
+
+The game keeps two copies of its save, and an edit writes both. Recruited Pokémon, the toolbox, jobs, and story progress stay unchanged.
+
+Mega Man Battle Network 1 to 3 cover Europe, USA, and Japan. The third game covers White Version and Blue Version. The European Blue Version is untested.
+
+An edit cannot leave HP above the maximum HP. It cannot leave a subchip above what the save can hold. Chips, folders, items, and story progress stay unchanged.
+
+Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is equipped. Battle Network 3 shows maximum HP as read-only, because the Navi Customizer sets it.
 
 ### Nintendo 64
 
@@ -216,6 +242,7 @@ These three games keep a suspended battle or chapter in a separate copy. An edit
 | Castlevania: Dawn of Sorrow | 1 | No |
 | Castlevania: Order of Ecclesia | 1 | No |
 | Castlevania: Portrait of Ruin | 1 | No |
+| New Super Mario Bros. | 1 | Yes |
 | Pokémon Black | 1 | Yes |
 | Pokémon Black 2 | 1 | Yes |
 | Pokémon Diamond | 1 | Yes |
@@ -227,24 +254,59 @@ These three games keep a suspended battle or chapter in a separate copy. An edit
 | Pokémon White 2 | 1 | Yes |
 | Solatorobo: Red the Hunter | 1 | No |
 | Sonic Rush | 1 | No |
+| Super Mario 64 DS | 1 | Yes |
+
+New Super Mario Bros. and Super Mario 64 DS accept raw 8 KiB saves. Action Replay `.duc` files are not supported.
 
 ### Nintendo GameCube
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
 | 007: Agent Under Fire (GameCube) | 1 | Yes |
+| Animal Crossing | 1 | Yes |
 | Final Fantasy Crystal Chronicles (GameCube) | 1 | Yes |
+| Fire Emblem: Path of Radiance | 1 | Yes |
 | Luigi's Mansion | 1 | Yes |
+| Mario Kart: Double Dash!! | 1 | Yes |
+| Mario Party 4 | 1 | Yes |
+| Mario Party 5 | 1 | Yes |
+| Mario Party 6 | 1 | Yes |
 | Paper Mario: The Thousand-Year Door | 1 | Yes |
+| Phantasy Star Online Episode I & II | 1 | Yes |
+| Pikmin 2 | 1 | Yes |
+| Pikmin | 1 | Yes |
+| Pokémon Box: Ruby & Sapphire | 1 | Yes |
+| Pokémon Colosseum | 1 | Yes |
+| Pokémon XD: Gale of Darkness | 1 | Yes |
 | Resident Evil Zero | 3 | Yes |
 | Skies of Arcadia Legends | 1 | Yes |
 | Sonic Adventure 2: Battle | 1 | Yes |
+| Sonic Adventure DX | 1 | Yes |
 | SoulCalibur II (GameCube) | 3 | Yes |
+| Star Fox Adventures | 1 | Yes |
 | Super Mario Sunshine | 1 | Yes |
+| Super Monkey Ball | 1 | Yes |
 | Super Smash Bros. Melee | 1 | Yes |
+| Tales of Symphonia | 1 | Yes |
+| The Legend of Zelda: Four Swords Adventures | 1 | Yes |
+| The Legend of Zelda: Majora's Mask (GameCube) | 2 | Yes |
+| The Legend of Zelda: Ocarina of Time (GameCube) | 6 | Yes |
+| The Legend of Zelda: Ocarina of Time Master Quest (GameCube) | 3 | Yes |
 | The Legend of Zelda: The Wind Waker | 1 | Yes |
 | The Legend of Zelda: Twilight Princess (GameCube) | 1 | Yes |
 | TimeSplitters 2 (GameCube) | 1 | Yes |
+| Wave Race: Blue Storm | 1 | Yes |
+
+These GameCube games accept only some regions:
+
+- Animal Crossing, Mario Party 5, Pikmin, and Pokémon Box: Europe and USA.
+- Mario Party 4, Mario Party 6, and Pikmin 2: USA.
+- Super Monkey Ball: USA and Japan.
+- Tales of Symphonia: USA, Germany, and Japan.
+
+GameCube Ocarina of Time covers the disc it shares with Master Quest and the Collector's Edition. GameCube Majora's Mask covers the Collector's Edition. The original The Legend of Zelda and Zelda II from the Collector's Edition are not supported.
+
+Some GameCube games keep older copies of a save. When the newest copy is damaged, the editor opens the newest valid one. It gives no warning. In Pikmin and Pikmin 2, a file with no valid copy is not shown.
 
 ### Nintendo Wii
 
@@ -276,9 +338,22 @@ A Phantasy Star save does not record its region. With the other region's profile
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Phantasy Star II | 3 | Yes |
+| Phantasy Star IV | 4 | Yes |
 | Shining Force | 3 | No |
+| Shining Force II | 2 | Yes |
 | Soleil | 5 | No |
 | Sonic 3 | 3 | No |
+
+Each Phantasy Star II, Phantasy Star IV, and Shining Force II profile covers one save layout. The editor selects it automatically.
+
+### Sega CD
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Sonic the Hedgehog CD | 2 | Yes |
+
+The editor finds the Sonic CD save in the backup RAM directory. Saves from other games in the same file do not change.
 
 ### Sega 32X
 
@@ -298,6 +373,9 @@ A Phantasy Star save does not record its region. With the other region's profile
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
 | Marvel vs. Capcom 2: New Age of Heroes | 1 | Yes |
+| Sonic Adventure | 1 | Yes |
+
+A memory card image that holds both games opens Marvel vs. Capcom 2.
 
 ### PC Engine CD
 
@@ -481,14 +559,17 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1778 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1756 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1830 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1808 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
-The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, or PS1 card block:
+The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
 
 - Game Boy Color: Stranded Kids.
-- Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, and Tactics Ogre: The Knight of Lodis.
+- Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Mega Man Battle Network 1 to 3, Metroid Fusion, Metroid: Zero Mission, Pokémon Mystery Dungeon: Red Rescue Team, and Tactics Ogre: The Knight of Lodis.
 - Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
-- Nintendo Entertainment System: Dragon Warrior and The Legend of Zelda.
+- Nintendo Entertainment System: Dragon Warrior, The Legend of Zelda, Ultima: Quest of the Avatar, and Zelda II: The Adventure of Link.
+- Nintendo DS: New Super Mario Bros. and Super Mario 64 DS.
+- Sega Genesis: Phantasy Star II, Phantasy Star IV, and Shining Force II.
+- Sega CD: Sonic the Hedgehog CD.
 - Sega 32X: Knuckles' Chaotix.
 - Sega Master System: Golden Axe Warrior.
 - Sega Saturn: Shining Force III and Shining the Holy Ark.
@@ -496,7 +577,7 @@ The original game families retain automatic recognition. These additional famili
 
 GameCube, PSP, and Dreamcast titles marked **Yes** in [Games by platform](#games-by-platform) are recognized unselected. So are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Theatrhythm Curtain Call and Rogue Legacy have no signature and need a game selection.
 
-A file can hold several slots of one game, such as two filled Shining the Holy Ark files or both Majora's Mask files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
+A file can hold several slots of one game, such as two filled Shining the Holy Ark files, both Majora's Mask files, or two GameCube Ocarina of Time files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. The browser shows one card per title; a title with several regions or card blocks lists them in a **Region and card block** select beside an **Open** button. A compatible physical format or save size does not make an unrecognized game editable.
 
@@ -521,7 +602,7 @@ The editor removes these wrappers before recognition and puts them back on outpu
 | Container                         | Extensions     | Layout                                                      | Checksum             |
 | --------------------------------- | -------------- | ----------------------------------------------------------- | -------------------- |
 | GameShark SP save (SharkPortSave) | `.sps`, `.xps` | Length-prefixed strings, a 28-byte game block, the raw save | Recomputed on output |
-| GameShark SP snapshot             | `.gsv`         | 1072-byte header, 128 KiB raw flash                         | None                 |
+| GameShark SP snapshot             | `.gsv`         | 1072-byte header, then the raw save: 128 KiB, or the size its save type gives in a shorter file. EEPROM saves have each 8 bytes reversed | None                 |
 | DeSmuME save                      | `.dsv`         | Raw save, then a 122-byte footer                            | None                 |
 | DexDrive memory card              | `.gme`         | 3904-byte header, 128 KiB raw card                          | None                 |
 | Virtual Game Station memory card  | `.mem`, `.vgs` | 64-byte header, 128 KiB raw card                            | None                 |
@@ -591,11 +672,12 @@ An unsupported save still gets a physical format guess from its raw size. The re
 | Super Nintendo                   | Battery SRAM 2 KiB, 8 KiB, 32 KiB, 64 KiB, 128 KiB                                                                  | None                                                  |
 | Nintendo 64                      | EEPROM 512 B, EEPROM 2 KiB, SRAM 32 KiB, FlashRAM 128 KiB, Controller Pak 32 KiB, Mupen64Plus Controller Pak set 128 KiB, Mupen64Plus combined save 290 KiB | None                                                  |
 | Nintendo DS                      | 512 B, 8 KiB, 64 KiB, 128 KiB, 256 KiB, 512 KiB, 1 MiB, 8 MiB, 32 MiB                                               | None                                                  |
-| Sega Genesis and Mega Drive      | Cartridge SRAM 8 KiB, 32 KiB, 64 KiB                                                                                | None                                                  |
+| Sega Genesis and Mega Drive      | Cartridge SRAM 8 KiB, 16 KiB, 32 KiB, 64 KiB                                                                          | None                                                  |
+| Sega CD and Mega-CD | Internal backup RAM 8 KiB, internal backup RAM with a 64 KiB RAM cartridge, RAM cartridge 512 KiB | `SEGA_CD_ROM` near the end of the backup RAM |
 | Sega Master System and Game Gear | Cartridge SRAM 8 KiB, 32 KiB                                                                                        | None                                                  |
 | Sony PlayStation                 | Memory card 128 KiB                                                                                                 | `MC` at offset 0                                      |
 | Sony PlayStation 2               | Memory card 8 MiB, 8 MiB with ECC                                                                                   | `Sony PS2 Memory Card Format ` at offset 0             |
-| Nintendo GameCube                | Memory card file (`.gci`) of 2, 3, 4, 7, 9, 11, 12, 17, or 22 blocks                                                    | Alphanumeric game code and a valid directory entry    |
+| Nintendo GameCube                | Memory card file (`.gci`) of 1 to 5, 7, 9, 11, 12, 15, 17, 19, 21, 22, 27, 43, 48, 57, or 59 blocks                             | Alphanumeric game code and a valid directory entry    |
 | PC Engine / TurboGrafx-CD         | Backup RAM 2 KiB | `HUBM` at offset 0 |
 | Sega Saturn                      | Internal backup RAM 32 KiB, 64 KiB (16-bit dump)                                                                    | `BackUpRam Format` header, contiguous or on odd bytes |
 
@@ -612,6 +694,8 @@ Pokémon generations after V remain unsupported. These saves have no editor:
 - Fire Emblem: Path of Radiance
 - the Sonic Adventure 2: Battle Chao file
 
-Zelda support is limited to A Link to the Past, Link’s Awakening, Oracle of Ages, Oracle of Seasons, Ocarina of Time, Majora’s Mask (Europe and USA FlashRAM, core fields), and The Minish Cap, within the fields and physical variants listed in the catalog. The editor does not change party Pokémon or box contents. Generation IV and V Pokédex data and Generation IV inventory remain unsupported. Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
+Each Zelda game offers only the fields and physical variants that the catalog lists. In Generation I to V games, the editor does not change party Pokémon or box contents. In Pokémon Colosseum and Pokémon XD, it changes friendship, effort values, and individual values of party Pokémon. Generation IV and V Pokédex data and Generation IV inventory remain unsupported.
+
+Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
 
 A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the battery save instead.

@@ -66,7 +66,7 @@ type DropRedirect = {
 };
 
 /** Matches the raw saves the Save editor reads; wrapped formats need its conversion first. */
-const SAVE_NAME = /\.(?:sav|srm|sra|eep|fla|mpk|mcr|mcd|ssm)$/i;
+const SAVE_NAME = /\.(?:sav|srm|sra|eep|fla|mpk|mcr|mcd|ssm|brm)$/i;
 /**
  * The backups Saves & storage exports; `getCompressedFileName` turns the JSON name into the ZIP one. Browsers
  * download a repeat export as `name (1).zip`, so a counter MAY follow the marker.
@@ -240,8 +240,8 @@ const planConversionDestination = async (
   return destination;
 };
 
-/** Every tool a guide's picker can open: the disc conversions, plus checksum, identify, and trim. */
-type GuideDestination = ConversionDestination | "checksum" | "identify" | "trim";
+/** Every tool a guide's picker can open: the disc conversions, plus checksum, convert, identify, and trim. */
+type GuideDestination = ConversionDestination | "checksum" | "convert" | "identify" | "trim";
 
 /** The files a guide takes when it is not a disc conversion: a name pattern, and whether it takes just one. */
 type GuideFiles = { names: RegExp; single: boolean };

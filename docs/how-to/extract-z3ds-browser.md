@@ -59,7 +59,7 @@ A `.z3ds` file can produce `.cci` when its contents identify a cartridge image. 
 
 A `.zcci` is a `.cci` cartridge image compressed with Z3DS. Decompressing it gives back the `.cci`.
 
-Check the [Z3DS filename reference](../reference/formats.md#z3ds-filename-variants) for the complete mapping. Renaming `.zcia` to `.z3ds` does not convert CIA contents into a cartridge image.
+Check the [Z3DS filename reference](../reference/formats.md#z3ds-filename-variants) for the complete mapping. Renaming `.zcia` to `.z3ds` does not convert CIA contents into a cartridge image. To do that, [convert the CIA to CCI](convert-cia-to-cci-browser.md).
 
 ## If the conversion fails
 

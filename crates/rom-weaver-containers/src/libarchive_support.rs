@@ -14,7 +14,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use crate::extract_support::ExtractIoBufferPool;
+use crate::extract_support::IoBufferPool;
 use crate::libarchive::{
     EntryFileType, EntrySpec, ReadArchive, ReadFilter as LibarchiveReadFilter,
     RegularArchiveProbeFormat as LibarchiveProbeFormat, SelectedRegularArchiveEntry, WriteArchive,
@@ -1365,7 +1365,7 @@ impl ExtractChecksumTimingSample<'_> {
 /// bytes past the read length, and sending the full window would hand the writer stale data. An
 /// empty return means end of entry, and the buffer goes straight back to the pool.
 fn read_pooled_extract_chunk<R: Read + ?Sized>(
-    pool: &ExtractIoBufferPool,
+    pool: &IoBufferPool,
     reader: &mut R,
 ) -> IoResult<Vec<u8>> {
     let mut buffer = pool.take();
@@ -1400,7 +1400,7 @@ fn extract_libarchive_task_chunk_to_sender(
     chunk: &[LibarchiveExtractTask],
     format_name: &str,
     sender: &mpsc::SyncSender<LibarchiveExtractOutput>,
-    buffer_pool: &ExtractIoBufferPool,
+    buffer_pool: &IoBufferPool,
 ) -> Result<()> {
     if chunk.is_empty() {
         return Ok(());
@@ -1609,7 +1609,7 @@ fn extract_libarchive_tasks_serial(
 struct LibarchiveParallelExtractWriter<'a> {
     context: &'a OperationContext,
     progress: &'a LibarchiveExtractProgress<'a>,
-    buffer_pool: &'a ExtractIoBufferPool,
+    buffer_pool: &'a IoBufferPool,
     format_name: &'static str,
     overwrite: bool,
     hasher_share: usize,
@@ -1782,7 +1782,7 @@ fn extract_libarchive_tasks_parallel(
     // Buffers live in one of three places: a worker filling one, the channel, or the writer.
     // Sizing the free list to that ceiling means recycling never drops a buffer and the steady
     // state stops allocating entirely.
-    let buffer_pool = ExtractIoBufferPool::new(
+    let buffer_pool = IoBufferPool::new(
         LIBARCHIVE_PARALLEL_EXTRACT_CHUNK_BYTES,
         worker_count
             .saturating_add(inflight_items)
@@ -2019,6 +2019,7 @@ fn check_libarchive_destinations(
     for task in tasks {
         ensure_extract_path_has_no_links(&request.out_dir, &task.output_path)?;
         if !task.is_dir {
+            request.ensure_output_is_not_source(&task.output_path)?;
             check_output(&task.output_path, request.overwrite)?;
         }
     }
@@ -2217,7 +2218,7 @@ mod tests {
 
     #[test]
     fn pooled_chunks_never_expose_stale_bytes_after_a_short_read() {
-        let pool = ExtractIoBufferPool::new(16, 4);
+        let pool = IoBufferPool::new(16, 4);
         let mut reader = ScriptedReader {
             chunks: vec![(0xAA, 16), (0xBB, 4)],
             position: 0,

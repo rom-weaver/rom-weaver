@@ -24,10 +24,12 @@ Add the `hif_*.nfs` parts and `htk.bin` together. For split Wii Backup File Syst
 
 ## Choose the output
 
-1. In **Output**, pick a format. A raw file lists the formats it can be compressed to. A compressed file or archive lists **Raw / extracted**.
+1. In **Output**, pick a format. A raw file lists the formats it can be compressed to. A compressed file or archive lists **Raw / extracted**. A `.cia` file starts on [**CCI**](convert-cia-to-cci-browser.md).
 2. Change the output filename if you want.
 3. For a compressed format, open **Options** to change the codec or level.
 4. Select **Convert**.
+
+To change a patch's format, such as IPS to BPS, choose **Open in Create** and [convert the patch](convert-patch-format-browser.md) with its original ROM. Convert itself only packs a patch into ZIP or 7z.
 
 For multi-track CD CHDs, choose one merged BIN or one BIN per track.
 

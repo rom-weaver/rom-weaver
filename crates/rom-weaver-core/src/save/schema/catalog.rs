@@ -7,6 +7,14 @@ fn catalog_field(id: &str, label: &str, offset: usize, storage: Storage) -> Fiel
     FieldDefinition::new(id.into(), label.into(), offset, storage)
 }
 
+fn scalar(offset: usize, storage: Storage) -> rules::Scalar {
+    rules::Scalar {
+        offset,
+        storage,
+        mask: None,
+    }
+}
+
 /// A runtime that rejects any save failing `check`, and recognizes a save by it alone.
 fn recognized_runtime(check: rules::Check) -> runtime::Runtime {
     runtime::Runtime {
@@ -111,17 +119,90 @@ fn word_order_group(
 
 // One record group: the first valid candidate is read and receives the edit.
 fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>) -> layout::Layout {
+    file_layout(logical_length, layout::Copies::Fixed { candidates })
+}
+
+/// One record group that `copies` finds.
+fn file_layout(logical_length: usize, copies: layout::Copies) -> layout::Layout {
     layout::Layout {
         groups: vec![layout::Group {
             id: "file".into(),
             logical_offset: 0,
             logical_length,
-            copies: layout::Copies::Fixed { candidates },
+            copies,
             selection: layout::Selection::FirstValid,
             write: layout::WritePolicy::Selected,
             empty: Vec::new(),
             empty_if_no_signature: false,
         }],
+    }
+}
+
+/// SharkPort exports store the 32 KiB of GBA SRAM in a 64 KiB payload.
+const PADDED_GBA_SRAM_SIZE: usize = 0x10000;
+
+/// Reads the first copy that `is_valid` accepts and writes edits to every copy. Fields use the
+/// offsets of `copies[0]`.
+fn backed_up_group(
+    id: String,
+    copies: &[usize],
+    length: usize,
+    is_valid: impl Fn(&[u8], usize) -> bool + Clone + Send + Sync + 'static,
+) -> layout::Group {
+    let candidates = copies
+        .iter()
+        .map(|&start| {
+            let is_valid = is_valid.clone();
+            layout::Candidate {
+                spans: vec![layout::Span {
+                    logical_offset: copies[0],
+                    physical_offset: start,
+                    length,
+                }],
+                predicates: vec![rules::Condition::new(move |bytes| {
+                    Ok(is_valid(bytes, start))
+                })],
+                ..Default::default()
+            }
+        })
+        .collect();
+    layout::Group {
+        id,
+        logical_offset: copies[0],
+        logical_length: length,
+        copies: layout::Copies::Fixed { candidates },
+        selection: layout::Selection::FirstValid,
+        write: layout::WritePolicy::CloneSelectedToAll,
+        empty: vec![0, 0xff],
+        empty_if_no_signature: false,
+    }
+}
+
+/// Warnings for a save made of `backed_up_group`s. `file` names one; `{slot}` becomes its number.
+fn backed_up_recovery(file: &str) -> runtime::Recovery {
+    let warning = |text: &str| {
+        Some(runtime::RecoveryOutcome {
+            state: SaveIntegrityState::ValidWithWarnings,
+            disable_editing: false,
+            issue: None,
+            warning: Some(format!("{file} {text}")),
+            field_warning: None,
+            edit_error: None,
+            parse_error: None,
+            section_id: false,
+        })
+    };
+    runtime::Recovery {
+        no_valid: runtime::Failure {
+            code: "save_checksum".into(),
+            message: "no file has a valid checksum".into(),
+        },
+        incomplete: None,
+        damaged: warning("has a damaged copy. The other copy is used."),
+        unrecoverable: warning("is damaged, so it is not shown."),
+        differing: None,
+        active_group: true,
+        zero_counter: true,
     }
 }
 
@@ -155,6 +236,32 @@ fn test_handler(
     let handler = schemas().remove(index);
     let identity = handler.definitions().remove(0).identity;
     (handler, identity)
+}
+
+#[cfg(test)]
+fn test_input(bytes: &[u8]) -> SaveDetectionInput {
+    SaveDetectionInput {
+        bytes: bytes.to_vec(),
+        selected_game: None,
+        rom_sha1: None,
+    }
+}
+
+// The fields the handler at `index` shows, by ID.
+#[cfg(test)]
+fn test_values(
+    schemas: fn() -> Vec<SchemaSaveHandler>,
+    index: usize,
+    bytes: &[u8],
+) -> BTreeMap<String, SaveValue> {
+    let (handler, identity) = test_handler(schemas, index);
+    handler
+        .parse(&test_input(bytes), &identity)
+        .unwrap()
+        .fields
+        .into_iter()
+        .map(|field| (field.id, field.value))
+        .collect()
 }
 
 // Applies named edits to the handler at `index`; an unchanged save returns its input bytes.
@@ -205,6 +312,58 @@ fn byte_store(
         mask,
         rules::ReadValue::new(move |bytes| Ok(value(bytes))),
     )
+}
+
+/// Refuses an edit that leaves `current` above `maximum`, unless the save already held that pair.
+fn within_maximum(
+    current: rules::Scalar,
+    maximum: rules::Scalar,
+    code: &'static str,
+    message: &'static str,
+) -> rules::Store {
+    rules::Store {
+        when: None,
+        destination: current.clone(),
+        value: rules::ReadValue::with_original(move |original, bytes| {
+            let after = (current.read(bytes)?, maximum.read(bytes)?);
+            let before = (current.read(original)?, maximum.read(original)?);
+            if after.0 > after.1 && after != before {
+                return Err(validation(code, message));
+            }
+            Ok(after.0)
+        }),
+    }
+}
+
+/// Writes an edited value to its copy too. An unedited value leaves the copy as it is.
+fn copied_when_changed(source: rules::Scalar, copy: rules::Scalar) -> rules::Store {
+    rules::Store {
+        when: None,
+        destination: copy.clone(),
+        value: rules::ReadValue::with_original(move |original, bytes| {
+            let value = source.read(bytes)?;
+            if value == source.read(original)? {
+                copy.read(bytes)
+            } else {
+                Ok(value)
+            }
+        }),
+    }
+}
+
+/// Refuses an edit that leaves only `blank` bytes in the name at `name`.
+fn refuse_blank_name(
+    name: std::ops::Range<usize>,
+    blank: &'static [u8],
+    code: &'static str,
+) -> rules::Store {
+    byte_store_from_original(name.start, None, move |original, bytes| {
+        let edited = &bytes[name.clone()];
+        if *edited != original[name.clone()] && edited.iter().all(|byte| blank.contains(byte)) {
+            return Err(validation(code, "the name cannot be blank"));
+        }
+        Ok(edited[0].into())
+    })
 }
 
 // Like `byte_store`, but the value also reads the save as it was before any edit, as
@@ -474,6 +633,7 @@ fn read_at(bytes: &[u8], offset: i64, storage: Storage) -> Result<i64> {
 pub(in crate::save) mod actraiser;
 pub(in crate::save) mod advance_wars;
 pub(in crate::save) mod agent_under_fire_gamecube;
+pub(in crate::save) mod animal_crossing;
 pub(in crate::save) mod azure_dreams;
 pub(in crate::save) mod banjo_kazooie;
 pub(in crate::save) mod banjo_tooie;
@@ -513,11 +673,14 @@ pub(in crate::save) mod final_fantasy_crystal_chronicles;
 pub(in crate::save) mod final_fantasy_nes;
 pub(in crate::save) mod final_fantasy_tactics_advance;
 pub(in crate::save) mod final_fantasy_vi;
+pub(in crate::save) mod fire_emblem_path_of_radiance;
 pub(in crate::save) mod fire_emblem_the_blazing_blade;
 pub(in crate::save) mod fire_emblem_the_sacred_stones;
 pub(in crate::save) mod game_and_watch_gallery_3;
 pub(in crate::save) mod game_boy_camera;
 pub(in crate::save) mod gamecube_card;
+pub(in crate::save) mod gamecube_current_copy;
+mod genesis_sram;
 pub(in crate::save) mod gex_64_enter_the_gecko;
 pub(in crate::save) mod golden_axe_warrior;
 pub(in crate::save) mod golden_sun;
@@ -528,6 +691,7 @@ mod gtc_real_saves;
 pub(in crate::save) mod half_minute_hero;
 pub(in crate::save) mod holy_magic_century;
 pub(in crate::save) mod kingdom_hearts_chain_of_memories;
+pub(in crate::save) mod kirby_and_the_amazing_mirror;
 pub(in crate::save) mod kirbys_adventure;
 pub(in crate::save) mod knuckles_chaotix;
 pub(in crate::save) mod konami_krazy_racers;
@@ -537,24 +701,41 @@ pub(in crate::save) mod legend_of_zelda_the_twilight_princess_wii;
 pub(in crate::save) mod luigi_s_mansion;
 pub(in crate::save) mod lylat_wars;
 pub(in crate::save) mod mario_kart_64;
+pub(in crate::save) mod mario_kart_double_dash;
 pub(in crate::save) mod mario_party;
 pub(in crate::save) mod mario_party_2;
+pub(in crate::save) mod mario_party_gamecube;
 pub(in crate::save) mod marvel_vs_capcom_2_new_age_of_heroes;
+pub(in crate::save) mod mega_man_battle_network;
+pub(in crate::save) mod metroid_gba;
 pub(in crate::save) mod micro_machines_64_turbo;
 pub(in crate::save) mod mission_impossible;
 pub(in crate::save) mod muramasa_the_demon_blade;
 pub(in crate::save) mod mystic_quest_legend;
 pub(in crate::save) mod mystical_ninja_2_starring_goemon;
 pub(in crate::save) mod mystical_ninja_starring_goemon;
+mod nds_mirrored_block;
+pub(in crate::save) mod new_super_mario_bros;
 pub(in crate::save) mod ogre_battle_64;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod paper_mario_the_thousand_year_door;
 pub(in crate::save) mod phantasy_star;
+pub(in crate::save) mod phantasy_star_ii;
+pub(in crate::save) mod phantasy_star_iv;
+pub(in crate::save) mod phantasy_star_online;
+pub(in crate::save) mod pikmin;
+pub(in crate::save) mod pikmin_2;
+mod pikmin_slots;
 pub(in crate::save) mod playstation_card;
+pub(in crate::save) mod pokemon_box;
+pub(in crate::save) mod pokemon_colosseum;
+mod pokemon_gamecube;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
+pub(in crate::save) mod pokemon_mystery_dungeon_red_rescue_team;
 pub(in crate::save) mod pokemon_snap;
 pub(in crate::save) mod pokemon_trading_card_game;
+pub(in crate::save) mod pokemon_xd;
 #[cfg(test)]
 mod ps1_action_support;
 pub(in crate::save) mod ps1_chrono_cross;
@@ -592,6 +773,7 @@ pub(in crate::save) mod secret_of_evermore;
 pub(in crate::save) mod secret_of_mana;
 pub(in crate::save) mod shining_force;
 pub(in crate::save) mod shining_force_3;
+pub(in crate::save) mod shining_force_ii;
 pub(in crate::save) mod shining_the_holy_ark;
 pub(in crate::save) mod skies_of_arcadia_legends;
 pub(in crate::save) mod snowboarding_1080;
@@ -599,36 +781,47 @@ pub(in crate::save) mod solatorobo_red_the_hunter;
 pub(in crate::save) mod soleil;
 pub(in crate::save) mod sonic_3;
 pub(in crate::save) mod sonic_advance_series;
+pub(in crate::save) mod sonic_adventure;
 pub(in crate::save) mod sonic_adventure_2_battle;
+pub(in crate::save) mod sonic_cd;
 pub(in crate::save) mod sonic_rush;
 mod soulcalibur_ii_cipher;
 pub(in crate::save) mod soulcalibur_ii_gamecube;
+pub(in crate::save) mod star_fox_adventures;
 pub(in crate::save) mod stranded_kids;
 pub(in crate::save) mod super_mario_64;
+pub(in crate::save) mod super_mario_64_ds;
 pub(in crate::save) mod super_mario_galaxy;
 pub(in crate::save) mod super_mario_kart;
 pub(in crate::save) mod super_mario_rpg;
 pub(in crate::save) mod super_mario_sunshine;
 pub(in crate::save) mod super_mario_world;
 pub(in crate::save) mod super_metroid;
+pub(in crate::save) mod super_monkey_ball;
 pub(in crate::save) mod super_punch_out;
 pub(in crate::save) mod super_smash_bros;
 pub(in crate::save) mod super_smash_bros_brawl;
 pub(in crate::save) mod super_smash_bros_melee;
 pub(in crate::save) mod tactics_ogre_the_knight_of_lodis;
 pub(in crate::save) mod tales_of_phantasia;
+pub(in crate::save) mod tales_of_symphonia;
 pub(in crate::save) mod theatrhythm_final_fantasy_curtain_call;
 mod timesplitters_2_counters;
 pub(in crate::save) mod timesplitters_2_gamecube;
 pub(in crate::save) mod tomb_raider_ii_starring_lara_croft;
 pub(in crate::save) mod tony_hawk_s_skateboarding;
+pub(in crate::save) mod ultima_quest_of_the_avatar;
 pub(in crate::save) mod wario_land_3;
 pub(in crate::save) mod wario_land_4;
 pub(in crate::save) mod wario_land_ii;
 pub(in crate::save) mod wario_land_super_mario_land_3;
 pub(in crate::save) mod warioware_inc;
+pub(in crate::save) mod wave_race_blue_storm;
 pub(in crate::save) mod yoshis_story;
 pub(in crate::save) mod zelda_a_link_to_the_past;
+pub(in crate::save) mod zelda_four_swords_adventures;
+pub(in crate::save) mod zelda_gamecube_emulated;
+pub(in crate::save) mod zelda_ii;
 pub(in crate::save) mod zelda_links_awakening;
 pub(in crate::save) mod zelda_majoras_mask;
 pub(in crate::save) mod zelda_minish_cap;
@@ -657,6 +850,9 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(legend_of_zelda_nes::schemas());
             games.extend(mario_party_2::schemas());
             games.extend(mario_party::schemas());
+            games.extend(mario_party_gamecube::schemas());
+            games.extend(wave_race_blue_storm::schemas());
+            games.extend(zelda_four_swords_adventures::schemas());
             games.extend(pokemon_generation_i::schemas());
             games.extend(pokemon_generation_ii::schemas());
             games.extend(secret_of_evermore::schemas());
@@ -667,7 +863,9 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(super_mario_rpg::schemas());
             games.extend(super_mario_world::schemas());
             games.extend(super_metroid::schemas());
+            games.extend(ultima_quest_of_the_avatar::schemas());
             games.extend(wario_land_super_mario_land_3::schemas());
+            games.extend(zelda_ii::schemas());
             games.extend(zelda_a_link_to_the_past::schemas());
             games.extend(kirbys_adventure::schemas());
             games.extend(dragon_warrior::schemas());
@@ -689,14 +887,21 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(zelda_oracle_of_ages::schemas());
             games.extend(zelda_oracle_of_seasons::schemas());
             games.extend(mario_kart_64::schemas());
+            games.extend(mario_kart_double_dash::schemas());
             games.extend(actraiser::schemas());
             games.extend(chrono_trigger::schemas());
             games.extend(earthbound::schemas());
             games.extend(super_punch_out::schemas());
             games.extend(sonic_3::schemas());
             games.extend(shining_force::schemas());
+            games.extend(shining_force_ii::schemas());
             games.extend(soleil::schemas());
             games.extend(phantasy_star::schemas());
+            games.extend(phantasy_star_ii::schemas());
+            games.extend(phantasy_star_iv::schemas());
+            games.extend(phantasy_star_online::schemas());
+            games.extend(pikmin::schemas());
+            games.extend(pikmin_2::schemas());
             games.extend(castlevania_aria_of_sorrow::schemas());
             games.extend(castlevania_circle_of_the_moon::schemas());
             games.extend(snowboarding_1080::schemas());
@@ -714,6 +919,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(paper_mario::schemas());
             games.extend(zelda_ocarina_of_time::schemas());
             games.extend(zelda_majoras_mask::schemas());
+            games.extend(zelda_gamecube_emulated::schemas());
             games.extend(castlevania::schemas());
             games.extend(wario_land_4::schemas());
             games.extend(konami_krazy_racers::schemas());
@@ -726,12 +932,18 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(zelda_minish_cap::schemas());
             games.extend(sonic_rush::schemas());
             games.extend(castlevania_ds::schemas());
+            games.extend(super_mario_64_ds::schemas());
+            games.extend(new_super_mario_bros::schemas());
             games.extend(game_boy_camera::schemas());
             games.extend(kingdom_hearts_chain_of_memories::schemas());
             games.extend(banjo_kazooie::schemas());
             games.extend(ps1_chrono_cross::schemas());
             games.extend(ps1_final_fantasy::schemas());
             games.extend(fire_emblem_the_blazing_blade::schemas());
+            games.extend(metroid_gba::schemas());
+            games.extend(kirby_and_the_amazing_mirror::schemas());
+            games.extend(mega_man_battle_network::schemas());
+            games.extend(pokemon_mystery_dungeon_red_rescue_team::schemas());
             games.extend(fire_emblem_the_sacred_stones::schemas());
             games.extend(azure_dreams::schemas());
             games.extend(crash_bandicoot::schemas());
@@ -746,6 +958,9 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(banjo_tooie::schemas());
             games.extend(donkey_kong_64::schemas());
             games.extend(pokemon_snap::schemas());
+            games.extend(pokemon_colosseum::schemas());
+            games.extend(pokemon_xd::schemas());
+            games.extend(pokemon_box::schemas());
             games.extend(ps1_final_fantasy_ix::schemas());
             games.extend(ps1_final_fantasy_tactics::schemas());
             games.extend(ps1_kagero_deception_ii::schemas());
@@ -753,6 +968,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_silent_hill::schemas());
             games.extend(tactics_ogre_the_knight_of_lodis::schemas());
             games.extend(tales_of_phantasia::schemas());
+            games.extend(tales_of_symphonia::schemas());
             games.extend(holy_magic_century::schemas());
             games.extend(mystical_ninja_starring_goemon::schemas());
             games.extend(ps1_tekken_obfuscated::schemas());
@@ -765,15 +981,21 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(skies_of_arcadia_legends::schemas());
             games.extend(zelda_wind_waker::schemas());
             games.extend(luigi_s_mansion::schemas());
+            games.extend(super_monkey_ball::schemas());
             games.extend(super_mario_sunshine::schemas());
             games.extend(resident_evil_zero::schemas());
             games.extend(sonic_adventure_2_battle::schemas());
+            games.extend(sonic_cd::schemas());
+            games.extend(sonic_adventure::schemas());
+            games.extend(star_fox_adventures::schemas());
             games.extend(soulcalibur_ii_gamecube::schemas());
             games.extend(timesplitters_2_gamecube::schemas());
             games.extend(super_smash_bros_melee::schemas());
             games.extend(agent_under_fire_gamecube::schemas());
             games.extend(zelda_twilight_princess_gamecube::schemas());
             games.extend(final_fantasy_crystal_chronicles::schemas());
+            games.extend(animal_crossing::schemas());
+            games.extend(fire_emblem_path_of_radiance::schemas());
             games.extend(paper_mario_the_thousand_year_door::schemas());
             games.extend(marvel_vs_capcom_2_new_age_of_heroes::schemas());
             games.extend(super_mario_galaxy::schemas());

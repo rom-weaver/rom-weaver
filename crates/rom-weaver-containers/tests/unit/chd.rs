@@ -48,7 +48,8 @@ fn shared_pool_disc_extract_keeps_decode_and_checksum_workers_within_the_budget(
                 assert!(per_output <= algorithms.max(1));
                 assert!(
                     split.decode_threads + checksum_workers
-                        <= operation_threads.min(disc_extract::SHARED_POOL_DISC_THREAD_LIMIT),
+                        <= operation_threads
+                            .min(crate::extract_support::SHARED_POOL_EXTRACT_THREAD_LIMIT),
                     "{operation_threads} threads, {outputs} outputs, {algorithms} algorithms"
                 );
             }
@@ -109,10 +110,12 @@ fn shared_pool_single_output_extract_caps_decode_threads_only_past_the_pool_limi
             assert!(split.decode_threads <= operation_threads);
             assert!(
                 split.decode_threads + checksum_workers
-                    <= disc_extract::SHARED_POOL_DISC_THREAD_LIMIT,
+                    <= crate::extract_support::SHARED_POOL_EXTRACT_THREAD_LIMIT,
                 "{operation_threads} threads, {algorithms} algorithms"
             );
-            if operation_threads + checksum_workers <= disc_extract::SHARED_POOL_DISC_THREAD_LIMIT {
+            if operation_threads + checksum_workers
+                <= crate::extract_support::SHARED_POOL_EXTRACT_THREAD_LIMIT
+            {
                 assert_eq!(
                     split.decode_threads, operation_threads,
                     "{operation_threads} threads, {algorithms} algorithms"

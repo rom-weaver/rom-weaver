@@ -61,7 +61,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `emulator info` | Verify and describe the installed native test runtime. |
 | `cheat list` | List the cheat database's entries for a ROM, with each one's delivery. |
 | `patch apply` | Apply one or more patches to a ROM, in order. |
-| `patch create` | Build a patch from an original ROM and a changed one. |
+| `patch create` | Build a patch from an original ROM and a changed one, or convert a patch to another format. |
 | `patch validate` | Check patch application without keeping an output ROM. |
 | `weave create` | Write a `rom-weaver-weave.json` recipe from local files. |
 | `weave parse` | Read a weave recipe and report what it points at. |
@@ -90,7 +90,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 
 `trim --output` reads its extension the way `compress` and `patch apply` do. `.zip` and `.7z` pack the trimmed file inside the archive: it carries the output name without the archive extension, ending in the file's own extension (`game.zip` holds `game.nds`). `.z3ds` (3DS ROMs; `.zcci` is accepted for a cartridge image (NCSD) and `.zcxi` for an NCCH image, while `.zcia`, `.z3dsx`, and a descriptor that does not match the file's payload are rejected), and `.xiso` and `.xiso.iso` (XISO discs, which write the rebuilt XISO itself; an XISO is never written as CHD) are accepted only for the input they suit, and any other container extension is an error. An error writes nothing, and a dry run reports it. A name that matches no container writes the trimmed file itself. GameCube and Wii discs are not trim inputs; `compress` writes them as RVZ. [Trim a ROM from the CLI](../how-to/cli-trim.md#choose-the-output-format) has the table.
 
-Output flags remain `-o`/`--output` on commands that accept them. `patch create` takes `--original` and `--modified`. The other short flags are `-j` threads, `-f` format, `-s` select, `-a` algorithm, `-d` database, `-e` extension, `-n` dry run, `-v` verbose, `-q` quiet, and `-y` yes. `rom-weaver <command> --help` lists each command's flags.
+Output flags remain `-o`/`--output` on commands that accept them. `patch create` takes `--original` with `--modified` or `--patch`. The other short flags are `-j` threads, `-f` format, `-s` select, `-a` algorithm, `-d` database, `-e` extension, `-n` dry run, `-v` verbose, `-q` quiet, and `-y` yes. `rom-weaver <command> --help` lists each command's flags.
 
 `identify`, `probe`, and `checksum` accept `-` as either the positional file or the `--input` value to read from stdin.
 
@@ -238,7 +238,7 @@ Joined archives extract normally, including complete archives with volume-like n
 
 `extract --split-bin` writes a CD-format CHD as a CUE plus one Redump-style `<name> (Track N).bin` per track instead of one merged BIN; it is ignored, with a warning, for non-CHD input. `probe --split-bin` lists the per-track BIN files of a CD-format CHD. `probe --trim-members` implies `--no-extract` and, for a container input, adds `trim_members` to the JSON details, decided without extracting anything: `extract` is empty when a `trim` of the input would extract nothing, and otherwise names the first member it would extract, where the check stops; `gamecube_wii_discs` counts the GameCube/Wii discs it recognized, which is every disc only when `extract` is empty. It is `null` when the container cannot list its members, and absent for inputs that are not containers.
 
-XISO extraction rejects an output that refers to its source file, including symbolic links and native hard links, even with `--force`.
+`extract` rejects an output that refers to its source file, even with `--force`. This includes symbolic links and native hard links.
 
 ## Native ROM testing
 
@@ -461,7 +461,7 @@ These flags also appear under `Cheats` in `patch apply`, `patch create`, and `we
 
 `patch apply --cheat` bakes the selected entries into the output ROM, after the patch chain. Selecting an `unsupported` entry fails the run.
 
-`patch create --cheat` puts the selected `rom` entries in the patch and names selected entries it cannot bake in `details.skipped_cheats`. Without `--cheat`, it requires `--modified` or `--code`.
+`patch create --cheat` puts the selected `rom` entries in the patch and names selected entries it cannot bake in `details.skipped_cheats`. Without `--cheat`, it requires `--modified`, `--patch`, or `--code`.
 
 The directory layout is in [Cheat database reference](cheat-database.md). The recipes are in [Bake cheat codes into a ROM](../how-to/bake-cheat-codes.md).
 
@@ -580,7 +580,9 @@ Under `--plan` and `--independent`, structural parser failures set `unreadable: 
 
 ## Patch creation metadata
 
-`patch create` rejects an output that refers to either input file, including symbolic links and native hard links, even with `--force`.
+`patch create --patch PATH` takes the place of `--modified`. It applies the patch to a temporary copy of `--original`, as `patch apply` does, then writes the difference in the output format. Repeated `--patch` flags apply in order and become one patch. The new patch fits the `--original` file as supplied, with its copier header and N64 byte order. `--ignore-checksum-validation` also covers the source patch's own checks. The flag cannot be combined with `--modified`, `--code`, `--cheat`, or `--plan`. It rejects an archive, compressed container, or disc sheet as `--original`, and a DCP patch. [Convert a patch to another format](../how-to/cli-create.md#convert-a-patch-to-another-format) has the recipe.
+
+`patch create` rejects an output that refers to any input file, including symbolic links and native hard links, even with `--force`.
 
 `patch create --format bps` indexes both inputs in memory under a 1 GiB suffix-index budget, so the original and modified files can total at most 214,748,364 bytes (about 204.8 MiB). A larger pair fails from file sizes alone, before any input is read, with an error that names this cap and suggests xdelta. With `--code` or `--cheat` the pair is the original twice (cheats patch bytes in place), so an original above 107,374,182 bytes fails before the cheats are applied. `--plan` omits `bps` from the format candidates for such a pair, selects xdelta as the default format, and reports the cap as `limits.bps_max_combined_input_bytes`. The webapp applies the same cap.
 

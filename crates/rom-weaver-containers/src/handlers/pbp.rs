@@ -896,7 +896,9 @@ fn check_disc_outputs(
             (*write_cue, &output.cue_name),
         ] {
             if write {
-                check_output(&request.out_dir.join(name), request.overwrite)?;
+                let output_path = request.out_dir.join(name);
+                request.ensure_output_is_not_source(&output_path)?;
+                check_output(&output_path, request.overwrite)?;
             }
         }
     }
@@ -1101,7 +1103,7 @@ impl ContainerHandlerOperations for PbpContainerHandler {
                         execution.effective_threads,
                         Self::extract_pipeline_messages(),
                         |task: &PbpDiscExtractTask| task.expected_len,
-                        |task| self.decode_disc_extract_task(&source, disc, &task),
+                        |(), task| self.decode_disc_extract_task(&source, disc, &task),
                         |chunk: PbpDiscDecodedChunk, task_len| {
                             progress_context.cancel().check()?;
                             let chunk_len = u64::try_from(chunk.data.len()).map_err(|_| {

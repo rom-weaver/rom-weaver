@@ -395,7 +395,8 @@ const createBrowserArchiveRuntime = (workerIo: RuntimeWorkerIo): Partial<Workflo
               return Object.assign(output, { relativePath });
             }),
           );
-          return createCompressionExtractResult(outputs);
+          // Every file of a run carries that run's warnings.
+          return { ...createCompressionExtractResult(outputs), warnings: extracted[0]?.warnings };
         } catch (error) {
           await outputScope.cleanup().catch(() => undefined);
           throw error;

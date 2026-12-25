@@ -22,12 +22,13 @@ import {
   useRomWeaverSettings,
   useUiLocalizer,
 } from "../../public/react/settings-context.tsx";
-import { localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { CONVERT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import {
   type ConvertFormat,
   getConvertFormats,
   getDefaultConvertFormat,
+  isCiaPackage,
   RAW_OUTPUT,
   selectConvertExtractSource,
 } from "../convert-service.ts";
@@ -35,11 +36,14 @@ import { type ExtractSelection, percentText, skippedNotice } from "../extract-se
 import { useCompressRun } from "../use-compress-run.ts";
 import { useExtractSession } from "../use-extract-session.ts";
 import { useValidatedInputs } from "../use-validated-inputs.ts";
+import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
 import { ExtractSplitModal } from "./extract-split-modal.tsx";
 
 type ConvertFormProps = {
   pageDrop?: PageFileDrop | null;
   onSessionChange?: (active: boolean) => void;
+  /** Hands staged patches to Create, which can change their format. */
+  onUseFilesInCreate?: (files: File[]) => void;
 };
 type StagedFile = { file: File; id: number };
 
@@ -55,7 +59,7 @@ const singleOutputName = (typedName: string, outputFileName: string): string => 
 };
 
 /** Convert compresses raw files or extracts compressed files in one step. */
-const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
+const ConvertForm = ({ pageDrop, onSessionChange, onUseFilesInCreate }: ConvertFormProps) => {
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
   const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
@@ -96,7 +100,9 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
   const format = formats.find((value) => value === activeFormat) || defaultFormat;
   const isRaw = format === RAW_OUTPUT;
   const source = current?.source ?? null;
-  const formatOptions = createOutputOptions(formats, source, { [RAW_OUTPUT]: localizer.message("ui.convert.raw") });
+  const formatOptions = createOutputOptions(formats, source, {
+    [RAW_OUTPUT]: isCiaPackage(files) ? "CCI" : localizer.message("ui.convert.raw"),
+  });
   const panel = isRaw ? null : buildCompressPanel(format, activeSettings, source);
   // A raw extract is named after its source file, not an earlier loose file.
   const nameFile = (isRaw ? selectConvertExtractSource(files)?.file : undefined) ?? files[0];
@@ -272,7 +278,10 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
         }
         big={!files.length}
         disabled={disabled}
-        extraGuides={localizeGuides([WORKFLOW_GUIDES.compress, WORKFLOW_GUIDES.extract], localizer.locale)}
+        extraGuides={localizeGuides(
+          [WORKFLOW_GUIDES.compress, WORKFLOW_GUIDES.extract, ...CONVERT_FORMAT_GUIDES],
+          localizer.locale,
+        )}
         guide={WORKFLOW_GUIDES.convert}
         heroLabel={localizer.message("ui.convert.drop")}
         heroLabelCoarse={localizer.message("ui.convert.tap")}
@@ -346,11 +355,17 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
       )}
+      <ConvertPatchNotice files={files} onUseFilesInCreate={disabled ? undefined : onUseFilesInCreate} />
       {extractSelection && skipped.length ? (
         <Notice level="warn" onDismiss={() => setSkippedDismissed(true)}>
           {skippedNotice(localizer, extractSelection.file, skipped)}
         </Notice>
       ) : null}
+      {extractSession.warnings.map((warning) => (
+        <Notice key={warning} level="warn">
+          {warning}
+        </Notice>
+      ))}
       {error ? (
         <Notice level="error" onDismiss={clearErrors} onRetry={() => void run()}>
           {error}

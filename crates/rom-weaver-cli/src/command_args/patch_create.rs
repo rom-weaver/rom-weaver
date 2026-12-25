@@ -13,12 +13,37 @@ pub struct PatchCreateCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "The changed ROM. Leave out when using --code, which produces the changed ROM for you"
+            help = "The changed ROM. Leave out when using --patch or --code, which produce the changed ROM for you"
         )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub modified: Option<PathBuf>,
+    /// Native-only: `serde(skip)` keeps the wasm wire and the generated
+    /// TypeScript unchanged; the webapp applies and creates in two steps.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "patch",
+            value_name = "PATH",
+            action = ArgAction::Append,
+            help = "Convert this patch to the output format instead of comparing a second ROM. Repeat to merge several, in order; cannot be used with --modified, --code, or --cheat",
+            long_help = "\
+Convert this patch to the output format instead of comparing a second ROM:
+
+  --original game.sfc --patch hack.ips --output hack.bps
+
+--original must be the ROM the patch was made for. rom-weaver applies the patch
+to a temporary copy, then compares the copy with --original. The new patch fits
+the --original file as you supplied it, header and N64 byte order included.
+
+Repeat it to merge several patches into one. They run in the order given, each
+on the result of the last. Cannot be used with --modified, --code, or --cheat."
+        )
+    )]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub patches: Vec<PathBuf>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -65,7 +90,7 @@ and `bsdiff` as well as `bdf`. The CLI guide lists every alias."
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Write the patch even when the format's own consistency checks fail, and leave its checksums out"
+            help = "Write the patch even when the format's own consistency checks fail, and leave its checksums out. Also applies a --patch whose checksums do not match"
         )
     )]
     #[serde(default)]

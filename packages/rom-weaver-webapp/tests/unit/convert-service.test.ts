@@ -25,6 +25,14 @@ describe("getConvertFormats", () => {
     },
   );
 
+  it("offers a CIA package its CCI conversion and the formats that store the CIA itself", async () => {
+    expect(await formatsOf([file("game.cia")])).toEqual(["none", "zip", "7z", "z3ds"]);
+    expect(await formatsOf([file("GAME.CIA")])).toContain("none");
+    // A CCI is already the cartridge image, and several files only archive together.
+    expect(await formatsOf([file("game.cci")])).not.toContain("none");
+    expect(await formatsOf([file("one.cia"), file("two.cia")])).toEqual(["zip", "7z"]);
+  });
+
   it("treats a set holding any container as compressed, whatever the file order", async () => {
     expect(await formatsOf([file("htk.bin"), file("hif_000000.nfs")])).toEqual(["none"]);
   });
@@ -35,9 +43,21 @@ describe("getDefaultConvertFormat", () => {
     expect(getDefaultConvertFormat(await validateCompressInputs([file("game.chd")]), DEFAULT_OPTIONS)).toBe("none");
     expect(getDefaultConvertFormat(await validateCompressInputs([file("game.sfc")]), DEFAULT_OPTIONS)).toBe("zip");
   });
+
+  it("defaults a CIA package to its CCI, and several packages to an archive", async () => {
+    const defaultOf = async (files: File[]) =>
+      getDefaultConvertFormat(await validateCompressInputs(files), DEFAULT_OPTIONS);
+    expect(await defaultOf([file("game.cia")])).toBe("none");
+    expect(await defaultOf([file("one.cia"), file("two.cia")])).toBe("zip");
+  });
 });
 
 describe("selectConvertExtractSource", () => {
+  it("opens a CIA package itself", () => {
+    const cia = file("game.cia");
+    expect(selectConvertExtractSource([cia])).toEqual({ companions: [], file: cia, skipped: [] });
+  });
+
   it("opens the container when a companion or loose file comes first", () => {
     const key = file("htk.bin");
     const head = file("hif_000000.nfs");

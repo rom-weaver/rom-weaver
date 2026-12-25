@@ -37,8 +37,10 @@ describe("PausedGameBanner", () => {
     addEntry(entry());
     render(withSettings(<PausedGameBanner active onOpenTest={onOpenTest} />));
 
-    expect(screen.getByRole("status").textContent).toBe(`disc.chd is paused in Test. ${WARNING}Back to Test`);
-    fireEvent.click(screen.getByRole("button", { name: "Back to Test" }));
+    expect(screen.getByRole("status").textContent).toBe(
+      `disc.chd is paused in the Emulator. ${WARNING}Back to the Emulator`,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back to the Emulator" }));
     expect(onOpenTest).toHaveBeenCalledOnce();
   });
 
@@ -57,7 +59,7 @@ describe("PausedGameBanner", () => {
     origin.remove();
 
     act(() => addEntry(entry({ fileName: "next.chd", id: "next" })));
-    expect(screen.getByRole("status").textContent).toContain("next.chd is paused in Test.");
+    expect(screen.getByRole("status").textContent).toContain("next.chd is paused in the Emulator.");
 
     act(() => addEntry(entry({ fileName: "cartridge.gba", id: "cartridge", sizeBytes: 32 * 1024 * 1024 })));
     expect(screen.queryByRole("status")).toBeNull();

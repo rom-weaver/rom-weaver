@@ -6,10 +6,7 @@ pub(super) fn split_checksum_thread_budget(operation_threads: usize, output_coun
     (operation_threads / output_count.max(1)).max(1)
 }
 
-/// Most threads a shared-pool CHD extract uses for decode plus checksum workers. The browser
-/// WASI pool is capped at 20 workers (`MAX_BROWSER_THREAD_POOL_SIZE`); 16 leaves slots for the
-/// coordinating thread and parked workers, and is the budget the browser GD-ROM repro passes at.
-pub(super) const SHARED_POOL_DISC_THREAD_LIMIT: usize = 16;
+use crate::extract_support::{SHARED_POOL_EXTRACT_THREAD_LIMIT, shared_pool_decode_threads};
 
 /// How a CHD extract spends its thread budget on the decode wave and the per-output checksum
 /// workers that run beside it.
@@ -26,7 +23,7 @@ pub(super) struct DiscThreadSplit {
 ///
 /// A `shared_worker_pool` host (browser WASI threads) serves every spawn from one bounded
 /// pool that cannot grow, and the checksum workers stay alive for the whole extract while the
-/// decode wave runs, so together they MUST NOT exceed [`SHARED_POOL_DISC_THREAD_LIMIT`]: the
+/// decode wave runs, so together they MUST NOT exceed [`SHARED_POOL_EXTRACT_THREAD_LIMIT`]: the
 /// pool holds at most 20 workers however many threads are requested (an "auto" budget follows
 /// the reported core count). A one-thread checksum share hashes inline and takes no pool slot.
 ///
@@ -56,13 +53,11 @@ pub(super) fn split_disc_threads(
         let per_output = algorithm_count.min(operation_threads).max(1);
         let checksum_workers = if per_output > 1 { per_output } else { 0 };
         return DiscThreadSplit {
-            decode_threads: operation_threads
-                .min(SHARED_POOL_DISC_THREAD_LIMIT.saturating_sub(checksum_workers))
-                .max(1),
+            decode_threads: shared_pool_decode_threads(operation_threads, checksum_workers),
             checksum_threads: Some(per_output),
         };
     }
-    let operation_threads = operation_threads.min(SHARED_POOL_DISC_THREAD_LIMIT);
+    let operation_threads = operation_threads.min(SHARED_POOL_EXTRACT_THREAD_LIMIT);
     let per_output = (operation_threads / 2 / output_count)
         .min(algorithm_count)
         .max(1);
@@ -1336,6 +1331,9 @@ impl ChdContainerHandler {
         let cue_path = request.out_dir.join(format!("{stem}.cue"));
         let extract_progress = self.disc_extract_progress(context, &execution, header);
         let plan = self.plan_cd_selection(&layout, request, stem)?;
+        cd_plan_outputs(request, stem, &plan)
+            .iter()
+            .try_for_each(|output| request.ensure_output_is_not_source(output))?;
         let selection_requested = plan.selection_requested;
 
         // Each writer registers its output with `cleanup` only after the file is
@@ -1488,18 +1486,7 @@ impl ChdContainerHandler {
         let layout = self.read_disc_tracks(chd, DiscKind::CdRom)?;
         let stem = disc_output_stem(request);
         let plan = self.plan_cd_selection(&layout, request, stem)?;
-        let mut outputs = Vec::new();
-        if plan.write_cue {
-            outputs.push(request.out_dir.join(format!("{stem}.cue")));
-        }
-        if plan.write_single_bin {
-            outputs.push(request.out_dir.join(&plan.single_bin_name));
-        }
-        outputs.extend(selected_track_paths(
-            request,
-            &plan.split_track_names,
-            &plan.write_split_tracks,
-        ));
+        let outputs = cd_plan_outputs(request, stem, &plan);
         ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "cd")?;
         Ok(outputs)
     }
@@ -1513,11 +1500,7 @@ impl ChdContainerHandler {
         let layout = self.read_disc_tracks(chd, DiscKind::GdRom)?;
         let stem = disc_output_stem(request);
         let plan = self.plan_gd_selection(&layout, request, stem)?;
-        let mut outputs = selected_track_paths(request, &plan.track_names, &plan.write_tracks)
-            .collect::<Vec<_>>();
-        if plan.write_gdi {
-            outputs.push(request.out_dir.join(format!("{stem}.gdi")));
-        }
+        let outputs = gd_plan_outputs(request, stem, &plan);
         ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "gd")?;
         Ok(outputs)
     }
@@ -1900,6 +1883,9 @@ impl ChdContainerHandler {
         let gdi_path = request.out_dir.join(format!("{stem}.gdi"));
         let extract_progress = self.disc_extract_progress(context, &execution, header);
         let plan = self.plan_gd_selection(&layout, request, stem)?;
+        gd_plan_outputs(request, stem, &plan)
+            .iter()
+            .try_for_each(|output| request.ensure_output_is_not_source(output))?;
 
         // Each track/gdi writer registers its output with `cleanup` only after
         // the file is created, so a mid-decode error removes the partial files
@@ -2299,6 +2285,41 @@ fn disc_output_stem(request: &ContainerExtractRequest) -> &str {
         .and_then(|value| value.to_str())
         .filter(|value| !value.is_empty())
         .unwrap_or("output")
+}
+
+/// The files a CD extract writes for `plan`.
+fn cd_plan_outputs(
+    request: &ContainerExtractRequest,
+    stem: &str,
+    plan: &CdSelectionPlan,
+) -> Vec<PathBuf> {
+    let mut outputs = Vec::new();
+    if plan.write_cue {
+        outputs.push(request.out_dir.join(format!("{stem}.cue")));
+    }
+    if plan.write_single_bin {
+        outputs.push(request.out_dir.join(&plan.single_bin_name));
+    }
+    outputs.extend(selected_track_paths(
+        request,
+        &plan.split_track_names,
+        &plan.write_split_tracks,
+    ));
+    outputs
+}
+
+/// The files a GD-ROM extract writes for `plan`.
+fn gd_plan_outputs(
+    request: &ContainerExtractRequest,
+    stem: &str,
+    plan: &GdSelectionPlan,
+) -> Vec<PathBuf> {
+    let mut outputs =
+        selected_track_paths(request, &plan.track_names, &plan.write_tracks).collect::<Vec<_>>();
+    if plan.write_gdi {
+        outputs.push(request.out_dir.join(format!("{stem}.gdi")));
+    }
+    outputs
 }
 
 /// Output paths of the tracks marked in `write_tracks`, which is parallel to `track_names`.

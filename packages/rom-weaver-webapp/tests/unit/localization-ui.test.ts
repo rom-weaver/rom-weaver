@@ -121,7 +121,7 @@ describe("ui catalog", () => {
     expect(getSettingsFieldLabel("emulatorSaveStorageEnabled", de)).toBe(
       "Emulator-Spielstände auf diesem Gerät speichern",
     );
-    expect(getSettingsFieldLabel("postApplyTestBehavior", de)).toBe("Test nach Anwenden");
+    expect(getSettingsFieldLabel("postApplyTestBehavior", de)).toBe("Emulator nach dem Anwenden öffnen");
   });
 });
 

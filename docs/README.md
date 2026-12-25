@@ -61,6 +61,7 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | Compress a GameCube or Wii ISO | [Compress ISO to RVZ](how-to/convert-to-rvz-browser.md) |
 | Compress a Nintendo 3DS ROM | [Create a Z3DS file](how-to/convert-to-z3ds-browser.md) |
 | Decompress Z3DS, ZCCI, ZCXI, ZCIA, or Z3DSX | [Extract a Nintendo 3DS file](how-to/extract-z3ds-browser.md) |
+| Convert a Nintendo 3DS CIA to CCI | [Convert CIA to CCI](how-to/convert-cia-to-cci-browser.md) |
 | Use cheat codes | [Add cheats](how-to/use-browser-cheats.md) |
 | Play a game or back up progress | [Play and test a ROM](how-to/test-roms-in-browser.md) |
 | Change saved progress | [Edit a save](how-to/edit-gen3-saves.md) or [create a fresh save](how-to/create-game-saves-browser.md) |
@@ -120,6 +121,7 @@ Procedures for specific tasks.
 - [Compress GameCube or Wii ISO to RVZ](how-to/convert-to-rvz-browser.md)
 - [Compress 3DS ROMs to Z3DS or ZCCI](how-to/convert-to-z3ds-browser.md)
 - [Decompress Z3DS or ZCCI to CCI](how-to/extract-z3ds-browser.md)
+- [Convert CIA to CCI](how-to/convert-cia-to-cci-browser.md)
 - [Trim a ROM](how-to/trim-roms-browser.md)
 - [Make an M3U playlist](how-to/make-playlist-browser.md)
 - [Undo a PPF patch](how-to/undo-ppf-browser.md)
