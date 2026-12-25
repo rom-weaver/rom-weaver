@@ -364,6 +364,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.sizeOnly"
+msgstr "uma ROM de {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.sizeAndCrc"
+msgstr "uma ROM de {size} com CRC32 {crc32}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.lpl.badDbName"
 msgstr ""
 
@@ -451,6 +461,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.flowApplyBring"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.crcOnly"
+msgstr "uma ROM com CRC32 {crc32}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1726,6 +1741,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.chooseRom"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.choose"
+msgstr "Escolher outra ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3434,6 +3454,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.goBack"
+msgstr "Voltar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindGuide"
 msgstr ""
 
@@ -3511,6 +3536,11 @@ msgstr "Como os arquivos são abertos"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.title"
 msgstr "Como os arquivos são abertos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.help"
+msgstr "Como encontrar a ROM certa (abre em uma nova aba)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3756,6 +3786,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.about.mismatchAnswer"
 msgstr "Geralmente é de outra região ou revisão, tem um cabeçalho ou já recebeu um patch."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.needs"
+msgstr "Precisa de"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5041,6 +5076,11 @@ msgstr "Formato do patch"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.patchGcWiiGuide"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anyway"
+msgstr "Aplicar o patch mesmo assim"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6899,6 +6939,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anywayRisk"
+msgstr "O jogo pode não iniciar ou falhar mais adiante."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.body"
 msgstr ""
 
@@ -7041,6 +7086,11 @@ msgstr "O índice obrigatório rom-weaver-weave.json contém a versão do esquem
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.missingChecksum"
 msgstr "A ROM guardada não tem checksum SHA-1."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.needsUnknown"
+msgstr "a ROM indicada na página de onde você baixou o patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7216,6 +7266,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "error.PATCH_PARSE_FAILED"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.title"
+msgstr "Este patch precisa de outra ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7449,6 +7504,11 @@ msgstr "Sem alterações"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.undo"
+msgstr "Desfazer"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.toolsThesis"
 msgstr ""
 
@@ -7636,6 +7696,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.waitForDownload"
 msgstr "Aguarde o download terminar e adicione o arquivo de novo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.waitingForRom"
+msgstr "Aguardando uma ROM compatível."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7894,6 +7959,11 @@ msgstr "Sim. ROMs e patches dentro de ZIP, 7z, RAR e arquivos aninhados abrem di
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.added"
+msgstr "Você adicionou"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeMixedBody"
 msgstr "Você adicionou mais de uma ROM, além de patches. Cada página usa só alguns deles."
 
@@ -7916,6 +7986,11 @@ msgstr "Você pode continuar, mas o resultado pode não ser o que espera."
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.choseByHand"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anywayOn"
+msgstr "Você escolheu aplicar o patch mesmo assim. O jogo pode não iniciar ou falhar mais adiante."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

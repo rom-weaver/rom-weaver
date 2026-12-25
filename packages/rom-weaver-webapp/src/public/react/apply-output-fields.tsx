@@ -11,6 +11,7 @@ import type { BrowserApplyResult } from "../../platform/browser/browser-api.ts";
 import { usePressThroughLayoutShift } from "../../presentation/react/use-press-through-layout-shift.ts";
 import type { ProgressViewModel } from "../../presentation/workflow-presentation.ts";
 import type { RomCheckActuals } from "./apply-patch-input-checks.ts";
+import { getRomDisplayName } from "./apply-wrong-rom.ts";
 import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
 import { FieldInfoToggle } from "./components/ds/compress-panel.tsx";
 import { Drawer, DrawerReadout } from "./components/ds/drawer.tsx";
@@ -325,6 +326,7 @@ export const ApplyOutputAction = ({
   outputState,
   uiController,
   uiState,
+  wrongRomOnCard,
 }: {
   applyTotalTime: PatcherOutputState["totalTiming"];
   selectionEnabled: boolean;
@@ -346,6 +348,8 @@ export const ApplyOutputAction = ({
   outputState: PatcherOutputState;
   uiController: PatcherUiController;
   uiState: ReturnType<PatcherUiController["getState"]>;
+  /** A patch card already explains the wrong ROM and offers the way on, so this step stays quiet. */
+  wrongRomOnCard?: boolean;
 }) => {
   const settings = useRomWeaverSettings();
   const postApplyDownloadBehavior = usePostApplyDownloadBehaviorValue(settings.postApplyDownloadBehavior);
@@ -362,7 +366,7 @@ export const ApplyOutputAction = ({
         noticeController={noticeController}
         onRetry={() => controllers.output.runPrimaryAction()}
       />
-      <ChecksumOverrideRow state={uiState.checksumOverride} uiController={uiController} />
+      {wrongRomOnCard ? null : <ChecksumOverrideRow state={uiState.checksumOverride} uiController={uiController} />}
       <div className={disabledPatchCount ? "reveal is-open" : "reveal"} hidden={!disabledPatchCount}>
         <p aria-live="polite" className="patch-off-note">
           <TriangleAlert aria-hidden="true" />
@@ -376,6 +380,7 @@ export const ApplyOutputAction = ({
         />
       ) : null}
       <PatcherPrimaryAction
+        blockedReason={wrongRomOnCard ? localizer.message("ui.output.waitingForRom") : undefined}
         controller={controllers.output}
         disableRun={!selectionEnabled || !!weaveVerificationError || !!cheatHeaderStripConflict}
         disableReason={weaveVerificationError || cheatHeaderStripConflict || undefined}
@@ -405,7 +410,7 @@ export const ApplyOutputAction = ({
           <span>{localizer.message("ui.apply.weaveTrackChecksSkipped")}</span>
         </p>
       ) : null}
-      {weaveTools?.outputVerification ? (
+      {weaveTools?.outputVerification && !(wrongRomOnCard && !uiState.checksumOverride.checked) ? (
         <p aria-live="polite" className="patch-off-note" id="rom-weaver-weave-output-unverified">
           <TriangleAlert aria-hidden="true" />
           <span>{weaveTools.outputVerification.message}</span>
@@ -422,6 +427,7 @@ export const buildRomActualsById = (romInputs: RomInputRowState[]) => {
       bytes: typeof row.size === "number" ? row.size : row.sourceSize,
       crc32: row.info.crc32 || undefined,
       md5: row.info.md5 || undefined,
+      name: getRomDisplayName(row),
       sha1: row.info.sha1 || undefined,
     };
     actualsById.set(row.id, actuals);
