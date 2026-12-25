@@ -787,6 +787,47 @@ mod tests {
     }
 
     #[test]
+    fn z3ds_extract_rejects_a_header_size_that_differs_from_the_seek_table() {
+        let mut payload = vec![0xa5_u8; 4096];
+        payload[0x100..0x104].copy_from_slice(b"NCSD");
+        let (request, temp_dir) = z3ds_create_request("size-mismatch", &payload);
+        let context = test_context(&temp_dir, 1);
+        Z3dsContainerHandler
+            .create(&request, &context)
+            .expect("z3ds create succeeds");
+        let valid = fs::read(&request.output).expect("read z3ds");
+        let out_dir = temp_dir.join("out");
+
+        for header_size in [4095_u64, 4097] {
+            let mut damaged = valid.clone();
+            damaged[24..32].copy_from_slice(&header_size.to_le_bytes());
+            fs::write(&request.output, damaged).expect("write damaged z3ds");
+            let error = Z3dsContainerHandler
+                .extract(
+                    &rom_weaver_core::ContainerExtractRequest {
+                        source: request.output.clone(),
+                        out_dir: out_dir.clone(),
+                        selections: Vec::new(),
+                        kind_filter: rom_weaver_core::ArchiveEntryKindFilter::default(),
+                        containing_archive: None,
+                        split_bin: false,
+                        ignore_common_files: false,
+                        overwrite: true,
+                        parent: None,
+                    },
+                    &context,
+                )
+                .expect_err("mismatched size should fail");
+            assert!(
+                matches!(error, RomWeaverError::Validation(ref message) if message.contains("uncompressed size")),
+                "unexpected error: {error:?}"
+            );
+            assert!(!out_dir.exists(), "header_size={header_size}");
+        }
+        let _ = fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
     fn z3ds_create_writes_upstream_underlying_magic_for_real_images() {
         let mut ncsd = vec![0xa5_u8; 4096];
         ncsd[0x100..0x104].copy_from_slice(b"NCSD");
