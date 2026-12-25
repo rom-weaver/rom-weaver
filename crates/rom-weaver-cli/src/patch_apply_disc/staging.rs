@@ -225,7 +225,7 @@ fn check_case_alias(source: &Path, name: &str, file: &DiscFile) -> Result<()> {
             file.name
         )));
     }
-    if !crate::path_access::paths_refer_to_same_file(&alias, &file.path) {
+    if !rom_weaver_core::paths_refer_to_same_file(&alias, &file.path) {
         return Err(RomWeaverError::Validation(format!(
             "disc sheet `{}` references `{}` and `{name}`, which differ only by case but are different files",
             source.display(),

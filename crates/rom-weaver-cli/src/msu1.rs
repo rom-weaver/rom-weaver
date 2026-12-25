@@ -492,7 +492,7 @@ pub(super) fn plan_checked_pack(
         )));
     }
     for ((source, _), path) in pack.materialized_files().zip(plan.target_paths()) {
-        if !super::path_access::paths_refer_to_same_file(source, &path) {
+        if !rom_weaver_core::paths_refer_to_same_file(source, &path) {
             rom_weaver_core::check_output_available(&path, force)?;
         }
     }
@@ -701,7 +701,7 @@ fn copy_pack_files(pack: &Msu1Pack, plan: &Msu1PackPlan, force: bool) -> Result<
     let result = (|| -> Result<()> {
         for ((source, _), target) in pack.materialized_files().zip(plan.target_paths()) {
             token.check()?;
-            if super::path_access::paths_refer_to_same_file(source, &target) {
+            if rom_weaver_core::paths_refer_to_same_file(source, &target) {
                 written.push(target);
                 continue;
             }

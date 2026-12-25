@@ -2200,6 +2200,34 @@ mod tests {
     }
 
     #[test]
+    fn forced_cso_extract_refuses_to_write_over_its_own_source() {
+        let temp_dir = temp_dir_path("cso-own-source");
+        fs::create_dir_all(&temp_dir).expect("temp dir");
+        let plain = temp_dir.join("plain.bin");
+        fs::write(&plain, vec![7; TEST_CSO_BLOCK_BYTES * 2]).expect("plain fixture");
+        let source = temp_dir.join("disc.cso");
+        write_test_cso(&plain, &source);
+        fs::hard_link(&source, temp_dir.join("disc.iso")).expect("link the source");
+        let before = fs::read(&source).expect("read source");
+
+        let error = ContainerRegistry::new()
+            .find_by_name("cso")
+            .expect("cso handler")
+            .extract(
+                &forced_extract_request(source.clone(), &temp_dir),
+                &test_context(&temp_dir, 1),
+            )
+            .expect_err("extracting over the source must fail");
+
+        assert!(
+            error.to_string().contains("over its own source file"),
+            "{error}"
+        );
+        assert!(fs::read(&source).expect("read source") == before);
+        let _ = fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
     fn cso_v1_extract_round_trips_deflate_raw_and_aligned_blocks() {
         let temp_dir = temp_dir_path("cso-v1-extract");
         fs::create_dir_all(&temp_dir).expect("temp dir");
