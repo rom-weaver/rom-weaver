@@ -18,17 +18,18 @@ Files stay on your device.
 
 ## Which games work?
 
-The editor opens 31 Game Boy Advance games, including:
+The editor opens 34 Game Boy Advance games, including:
 
 - Pokémon Ruby, Sapphire, Emerald, FireRed, and LeafGreen: [Edit Pokémon saves](edit-pokemon-saves-browser.md).
 - Fire Emblem: The Blazing Blade and The Sacred Stones, Golden Sun, Golden Sun: The Lost Age, and Advance Wars.
 - Final Fantasy Tactics Advance and Tactics Ogre: The Knight of Lodis.
 - Pokémon Mystery Dungeon: Red Rescue Team.
 - Metroid Fusion, Metroid: Zero Mission, and Kirby & The Amazing Mirror.
+- Mega Man Battle Network 1 to 3.
 - Castlevania: Aria of Sorrow, Circle of the Moon, and Harmony of Dissonance.
 - Sonic Advance 1 to 3, Wario Land 4, WarioWare, Inc.: Minigame Mania, and The Legend of Zelda: The Minish Cap.
 
-[Games by platform](../reference/save-editor.md#game-boy-advance) lists all 31. Each game exposes only its listed fields. Golden Sun lists gold and its step count. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game.
+[Games by platform](../reference/save-editor.md#game-boy-advance) lists all 34. Each game exposes only its listed fields. Golden Sun lists gold and its step count. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game.
 
 A save that matches a supported size is not editable unless its game is listed.
 
@@ -44,6 +45,7 @@ A save that matches a supported size is not editable unless its game is listed.
    - Final Fantasy Tactics Advance
    - Fire Emblem: The Sacred Stones
    - Kirby & The Amazing Mirror
+   - Mega Man Battle Network 1 to 3
    - Metroid Fusion
    - Metroid: Zero Mission
    - Pokémon Emerald

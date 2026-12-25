@@ -68,7 +68,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1760 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1763 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -157,6 +157,9 @@ Dragon Warrior does not store the level or the base stats. The game computes the
 | Kirby & The Amazing Mirror | 1 | Yes |
 | Konami Krazy Racers | 1 | No |
 | Kuru Kuru Kururin | 1 | No |
+| Mega Man Battle Network | 1 | Yes |
+| Mega Man Battle Network 2 | 1 | Yes |
+| Mega Man Battle Network 3 | 1 | Yes |
 | Metroid Fusion | 1 | Yes |
 | Metroid: Zero Mission | 1 | Yes |
 | Pokémon Emerald | 1 | Yes |
@@ -185,6 +188,10 @@ Story events, doors, rooms, and collected tanks or chests stay unchanged. In Zer
 Pokémon Mystery Dungeon: Red Rescue Team covers the USA version. The Japanese version uses another save layout and is not recognized. The European version is untested.
 
 The game keeps two copies of its save, and an edit writes both. Recruited Pokémon, the toolbox, jobs, and story progress stay unchanged.
+
+Mega Man Battle Network 1 to 3 cover Europe, USA, and Japan. The third game covers White Version and Blue Version. The European Blue Version is untested. HP cannot go above the maximum HP. Subchips cannot go above what the save can hold.
+
+Battle Network 2 hides HP while Hub Style, which halves it, is equipped. Battle Network 3 shows maximum HP as read-only, because the Navi Customizer sets it. Chips, folders, items, and story progress stay unchanged.
 
 ### Nintendo 64
 
@@ -492,12 +499,12 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1782 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1760 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1785 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1763 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
 
 - Game Boy Color: Stranded Kids.
-- Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Metroid Fusion, Metroid: Zero Mission, Pokémon Mystery Dungeon: Red Rescue Team, and Tactics Ogre: The Knight of Lodis.
+- Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Mega Man Battle Network 1 to 3, Metroid Fusion, Metroid: Zero Mission, Pokémon Mystery Dungeon: Red Rescue Team, and Tactics Ogre: The Knight of Lodis.
 - Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
 - Nintendo Entertainment System: Dragon Warrior and The Legend of Zelda.
 - Sega 32X: Knuckles' Chaotix.
