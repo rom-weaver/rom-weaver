@@ -244,8 +244,8 @@ export const narrowedRetryArgs = (output, vitestArgs = []) => {
   if (vitestArgs.some((entry) => entry === "-t" || entry.startsWith("--testNamePattern"))) return null;
   const names = new Set(
     [...output.replace(ANSI_ESCAPE_REGEX, "").matchAll(FAILED_TEST_LINE_REGEX)].map((match) =>
-      // Vitest matches the pattern against suite and test names joined by spaces.
-      escapeRegExp(match[1].split(" > ").join(" ")),
+      // Vitest matches the pattern against the same " > " joined name it prints.
+      escapeRegExp(match[1]),
     ),
   );
   return names.size ? ["-t", `(?:${[...names].join("|")})`] : null;
@@ -256,6 +256,10 @@ const summarizeOutput = (output) => {
   const last = matches.at(-1);
   return last ? last[1].replace(/\s+/g, " ").trim() : "no test summary";
 };
+
+// A name filter that matches nothing exits 0 with every test skipped, which
+// says nothing about the failures being retried.
+export const didRetryPass = ({ code, output }) => code === 0 && /\b[1-9]\d* passed\b/.test(summarizeOutput(output));
 
 export const main = async () => {
   const { listOnly, shard, rest } = extractRunnerFlags(process.argv.slice(2));
@@ -313,9 +317,9 @@ export const main = async () => {
         // A narrowed pass is real evidence; a narrowed failure falls through to
         // the whole file, so a test that needs its neighbours is never lost.
         result = await runFile(file, [...vitestArgs, ...narrowed]);
-        process.stdout.write(`  ${result.code === 0 ? "PASS" : "FAIL"} (failed tests only)  ${name}\n`);
+        process.stdout.write(`  ${didRetryPass(result) ? "PASS" : "FAIL"} (failed tests only)  ${name}\n`);
       }
-      if (!result || result.code !== 0) result = await runFile(file, vitestArgs);
+      if (!(result && didRetryPass(result))) result = await runFile(file, vitestArgs);
       results.set(file, result);
       const status = result.code === 0 ? "PASS (recovered)" : "FAIL";
       process.stdout.write(`  ${status}  ${name}  -  ${summarizeOutput(result.output)}\n`);
