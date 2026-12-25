@@ -131,7 +131,7 @@ fn game() -> GameDefinition {
         runtime: FORMAT.runtime(limits),
         ..GameDefinition::new(
             "final-fantasy-iv-ds".into(),
-            "Final Fantasy IV".into(),
+            "Final Fantasy IV (Nintendo DS)".into(),
             "nintendo-ds".into(),
             SAVE_SIZE,
         )
