@@ -1211,6 +1211,22 @@ mod tests {
     }
 
     #[test]
+    fn rejects_more_checksum_work_than_the_limit() {
+        const MIB: usize = 1024 * 1024;
+        let with_checksums = |count| {
+            let mut layout = fixed_layout(WritePolicy::Selected, Selection::FirstValid);
+            let Copies::Fixed { candidates } = &mut layout.groups[0].copies else {
+                unreachable!()
+            };
+            candidates[0].checksums = vec![tagged_checksum(0, MIB, MIB, None, None); count];
+            layout.validate(MIB + 8, 4)
+        };
+        // The spans and signatures also count toward the limit.
+        assert!(with_checksums(MAX_INTEGRITY_BYTES / MIB - 1).is_ok());
+        assert!(with_checksums(MAX_INTEGRITY_BYTES / MIB).is_err());
+    }
+
+    #[test]
     fn gen3_checksum_folds_little_endian_words() {
         let mut bytes = vec![0; 10];
         bytes[..8].copy_from_slice(&[0xff, 0xff, 0, 0, 2, 0, 1, 0]);
