@@ -83,6 +83,29 @@ impl Ps2SaveFile {
     }
 }
 
+const JAK_BANKS: [Ps2FileName; 7] = [
+    Ps2FileName::Exact("bank1.bin"),
+    Ps2FileName::Exact("bank2.bin"),
+    Ps2FileName::Exact("bank3.bin"),
+    Ps2FileName::Exact("bank4.bin"),
+    Ps2FileName::Exact("bank5.bin"),
+    Ps2FileName::Exact("bank6.bin"),
+    Ps2FileName::Exact("bank7.bin"),
+];
+
+const FIVE_SAVE_FILES: [Ps2FileName; 4] = [
+    Ps2FileName::Exact("save1.bin"),
+    Ps2FileName::Exact("save2.bin"),
+    Ps2FileName::Exact("save3.bin"),
+    Ps2FileName::Exact("save4.bin"),
+];
+
+const FOUR_SAVE_FILES: [Ps2FileName; 3] = [
+    Ps2FileName::Exact("save1.bin"),
+    Ps2FileName::Exact("save2.bin"),
+    Ps2FileName::Exact("save3.bin"),
+];
+
 /// The save-file location of every PS2 catalog game, one row per region.
 pub const SAVE_FILES: &[Ps2SaveFile] = &[
     // 007: Agent Under Fire: Europe, USA, Korea.
@@ -432,6 +455,57 @@ pub const SAVE_FILES: &[Ps2SaveFile] = &[
         "BISLPS-25202DOTHACK",
         &DOT_HACK_SLOTS,
     ),
+    // The banks of the four save files, or the slot files, in order.
+    split(
+        "jak-and-daxter-ps2",
+        "BASCUS-97124",
+        "bank0.bin",
+        &JAK_BANKS,
+    ),
+    split(
+        "jak-and-daxter-ps2",
+        "BESCES-50361",
+        "bank0.bin",
+        &JAK_BANKS,
+    ),
+    split("jak-ii-ps2", "BASCUS-97265", "bank0.bin", &JAK_BANKS),
+    split("jak-ii-ps2", "BESCES-51608", "bank0.bin", &JAK_BANKS),
+    split(
+        "ratchet-and-clank-ps2",
+        "BASCUS-97199",
+        "save0.bin",
+        &FIVE_SAVE_FILES,
+    ),
+    split(
+        "ratchet-and-clank-ps2",
+        "BESCES-50916",
+        "save0.bin",
+        &FIVE_SAVE_FILES,
+    ),
+    split(
+        "ratchet-and-clank-going-commando-ps2",
+        "BASCUS-97268",
+        "save0.bin",
+        &FOUR_SAVE_FILES,
+    ),
+    split(
+        "ratchet-and-clank-going-commando-ps2",
+        "BESCES-51607",
+        "save0.bin",
+        &FOUR_SAVE_FILES,
+    ),
+    split(
+        "ratchet-and-clank-up-your-arsenal-ps2",
+        "BASCUS-97353",
+        "save0.bin",
+        &FOUR_SAVE_FILES,
+    ),
+    split(
+        "ratchet-and-clank-up-your-arsenal-ps2",
+        "BESCES-52456",
+        "save0.bin",
+        &FOUR_SAVE_FILES,
+    ),
 ];
 
 const fn same_name(game: &'static str, directory_prefix: &'static str) -> Ps2SaveFile {
@@ -448,6 +522,21 @@ const fn save_file(
         directory_prefix,
         file,
         then: &[],
+    }
+}
+
+/// A game whose payload is `first` followed by `then`.
+const fn split(
+    game: &'static str,
+    directory_prefix: &'static str,
+    first: &'static str,
+    then: &'static [Ps2FileName],
+) -> Ps2SaveFile {
+    Ps2SaveFile {
+        game,
+        directory_prefix,
+        file: Ps2FileName::Exact(first),
+        then,
     }
 }
 
