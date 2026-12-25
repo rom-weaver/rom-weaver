@@ -1752,13 +1752,20 @@ describe("apply workflow view - completed output actions", () => {
     postApplyDownloadBehavior: PostApplyActionBehavior,
     postApplyTestBehavior: PostApplyActionBehavior,
     fileName = "game.nes",
+    pendingDownloadSaved = false,
   ) =>
     renderView({
       emulatorOutput: { fileName, getBlob: async () => new Blob(["rom"]), id: "output-1" },
-      outputOverrides: { disabled: false, pendingDownloadFileName: fileName },
+      outputOverrides: { disabled: false, pendingDownloadFileName: fileName, pendingDownloadSaved },
       settings: { postApplyDownloadBehavior, postApplyTestBehavior },
       ui: { ...createEmptyPatcherUiState(), romInputs: [romRow(fileName)] },
     });
+  /** The finished step's buttons in order, each with whether it leads. */
+  const finishedButtons = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll("#rom-weaver-button-apply, #rom-weaver-button-test-emulator"), (button) => [
+      button.id,
+      button.classList.contains("primary"),
+    ]);
 
   const downloadBehaviorValues = ["auto-show", "show"] as const;
   const testBehaviorValues = ["show", "auto-show", "hide"] as const;
@@ -1817,10 +1824,29 @@ describe("apply workflow view - completed output actions", () => {
     expect(container.querySelector("#rom-weaver-button-test-emulator")).toBeNull();
   });
 
-  it("labels the button by where it goes, not by playing", () => {
+  it("offers to play the finished ROM, after the download", () => {
     const { container } = completedOutputView("show", "show");
     const label = container.querySelector("#rom-weaver-button-test-emulator .play-label");
-    expect(label?.textContent).toBe("Open in the Test tab");
+    expect(label?.textContent).toBe("Play it");
+    expect(finishedButtons(container)).toEqual([
+      ["rom-weaver-button-apply", true],
+      ["rom-weaver-button-test-emulator", false],
+    ]);
+    expect(container.querySelector(".finished-note")?.textContent).toBe("Done. game.nes is ready to download.");
+  });
+
+  it("keeps the download first once the finished ROM is saved", () => {
+    const { container } = completedOutputView("show", "show", "game.nes", true);
+    expect(finishedButtons(container)).toEqual([
+      ["rom-weaver-button-apply", true],
+      ["rom-weaver-button-test-emulator", false],
+    ]);
+    expect(container.querySelector(".finished-note")?.textContent).toBe("Done. game.nes is in your downloads.");
+  });
+
+  it("keeps the download first when the finished ROM cannot be played", () => {
+    const { container } = completedOutputView("show", "show", "game.bin", true);
+    expect(finishedButtons(container)[0]).toEqual(["rom-weaver-button-apply", true]);
   });
 
   it("loads a finished output into the emulator session", async () => {

@@ -4,7 +4,7 @@ import { CreateSourceModeToggle } from "./create-source-mode-toggle.tsx";
 import { countDropEntries, readDropEntries } from "./drop-destination.ts";
 import type { PageFileDrop } from "./patcher-form.ts";
 import { WorkflowErrorMessage } from "./workflow-error-message.tsx";
-import { Download, GitCompare } from "lucide-react";
+import { Download, GitCompare, Stamp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getPreferredCreatePatchFormat } from "../../lib/create/patch-format-limits.ts";
 import { getOutputExtensions } from "../../lib/output/output-name-validation.ts";
@@ -104,6 +104,9 @@ import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workfl
  * workflow outright; clearing either source does too, since the surviving one
  * has to be re-staged against a fresh workflow.
  */
+/** Apply takes a copy in memory, so a very large patch is left to the ordinary download. */
+const MAX_TRY_PATCH_BYTES = 64 * 1024 * 1024;
+
 const resolveCreateStagingPlan = (
   previousSync: { modifiedKey: string; originalKey: string; settingsKey: string },
   next: {
@@ -1065,6 +1068,25 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     [],
   );
 
+  const markSaveStarted = (saveAs: CompletedCreateOutput["saveAs"]) =>
+    setCompletedOutput((current) => (current?.saveAs === saveAs ? { ...current, saveStarted: true } : current));
+
+  // Apply gets a copy: this form frees its own output as soon as an input or option changes.
+  const tryPatch = async () => {
+    if (!(completedOutput?.getBlob && original instanceof File)) return;
+    try {
+      const bytes = await (await completedOutput.getBlob()).arrayBuffer();
+      props.onTryPatch?.([original, new File([bytes], completedOutput.fileName)]);
+    } catch (error) {
+      setOutputWorkflowMessage(error instanceof Error ? error : new Error(String(error)));
+    }
+  };
+  const canTryPatch =
+    !!props.onTryPatch &&
+    !!completedOutput?.getBlob &&
+    original instanceof File &&
+    (completedOutput.size ?? 0) <= MAX_TRY_PATCH_BYTES;
+
   const runCreate = async () => {
     if (busy) {
       setCreateQueued(false);
@@ -1075,6 +1097,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       setCreateQueued(false);
       try {
         await completedOutput.saveAs({ interactive: true });
+        markSaveStarted(completedOutput.saveAs);
       } catch (error) {
         const normalizedError = error instanceof Error ? error : new Error(String(error));
         setOutputWorkflowMessage(normalizedError);
@@ -1159,12 +1182,16 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
         fileName: result.output.fileName,
         patchType,
         rawSize: result.sizeSummary?.rawSize,
+        getBlob: result.output.getBlob,
         saveAs: result.output.saveAs,
         size: result.sizeSummary?.outputSize ?? result.output.size,
         warnings: withoutIdenticalInputsWarning(result.warnings),
       });
       setProgress(null);
-      if (typeof window !== "undefined") await result.output.saveAs();
+      if (typeof window !== "undefined") {
+        await result.output.saveAs();
+        markSaveStarted(result.output.saveAs);
+      }
       props.onCreateComplete?.(result);
     });
   };
@@ -1372,6 +1399,22 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
         <OutputRunAction
           disabled={actionDisabled}
           download={completedOutput ? getCompletedDownloadMeta(completedOutput) : undefined}
+          finished={
+            completedOutput
+              ? {
+                  fileName: completedOutput.fileName,
+                  next: canTryPatch
+                    ? {
+                        icon: <Stamp aria-hidden="true" />,
+                        id: "patch-builder-button-try",
+                        label: localizer.message("ui.finished.tryPatch"),
+                        onClick: () => void tryPatch(),
+                      }
+                    : undefined,
+                  saveStarted: completedOutput.saveStarted,
+                }
+              : undefined
+          }
           icon={
             completedOutput ? <Download aria-hidden="true" /> : busy ? undefined : <GitCompare aria-hidden="true" />
           }

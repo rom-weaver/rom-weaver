@@ -120,6 +120,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.emulator.openTest"
+#~ msgstr "Im Test-Tab öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -2710,6 +2715,16 @@ msgstr "Bearbeiten der Patch-Details beenden"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.finished.saved"
+msgstr "Fertig. {fileName} ist in deinen Downloads."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.ready"
+msgstr "Fertig. {fileName} steht zum Herunterladen bereit."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.download"
 msgstr "Herunterladen"
 
@@ -2787,6 +2802,11 @@ msgstr "Download nach Anwenden"
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
 msgstr "Download nach Anwenden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.downloadAgain"
+msgstr "Erneut herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4780,11 +4800,6 @@ msgstr "In „Erstellen“ öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.emulator.openTest"
-msgstr "Im Test-Tab öffnen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.noteConvertCompress"
 msgstr "In Komprimieren öffnen, um ein anderes Disc-Format zu schreiben."
 
@@ -5322,6 +5337,11 @@ msgstr "Spiele eine ROM mit EmulatorJS im Browser, um zu prüfen, ob ein Spiel o
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Spiel es"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.play"
+msgstr "Spielen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7472,6 +7492,11 @@ msgstr "Erneut versuchen"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryIt"
 msgstr "Probier es aus"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.tryPatch"
+msgstr "Patch ausprobieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

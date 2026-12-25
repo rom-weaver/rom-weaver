@@ -120,6 +120,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.emulator.openTest"
+#~ msgstr "Abrir en la pestaña Prueba"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -2710,6 +2715,16 @@ msgstr "Terminar de editar los detalles del parche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.finished.saved"
+msgstr "Listo. {fileName} está en tus descargas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.ready"
+msgstr "Listo. Ya puedes descargar {fileName}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.download"
 msgstr "Descargar"
 
@@ -2787,6 +2802,11 @@ msgstr "Descarga después de aplicar"
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
 msgstr "Descarga después de aplicar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.downloadAgain"
+msgstr "Descargar otra vez"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4780,11 +4800,6 @@ msgstr "Abrir en Crear"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.emulator.openTest"
-msgstr "Abrir en la pestaña Prueba"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.noteConvertCompress"
 msgstr "Ábrelo en Comprimir para escribir otro formato de disco."
 
@@ -5322,6 +5337,11 @@ msgstr "Juega una ROM en tu navegador con EmulatorJS para comprobar que un juego
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Juégalo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.play"
+msgstr "Jugar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7472,6 +7492,11 @@ msgstr "Reintentar"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryIt"
 msgstr "Pruébalo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.tryPatch"
+msgstr "Probar el parche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

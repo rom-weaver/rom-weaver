@@ -489,3 +489,20 @@
   color: var(--ink-4);
   content: "-";
 }
+
+/* The finished step opens with this line: what was made, and where it is. */
+.rw-app .finished-note {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rw-app .finished-note svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--verified);
+}
