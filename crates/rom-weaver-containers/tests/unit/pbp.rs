@@ -897,6 +897,7 @@ fn a_blank_disc_id_header_probes_as_unknown() {
             &ContainerProbeRequest {
                 source: path,
                 split_bin: false,
+                parent: None,
             },
             &context,
         )
@@ -1548,6 +1549,7 @@ fn check_zero_padding_before_index_end_marker(multi_disc: bool) {
             &ContainerProbeRequest {
                 source,
                 split_bin: false,
+                parent: None,
             },
             &test_context(temp.path()),
         )
@@ -1617,6 +1619,7 @@ fn probe_reports_stored_blocks_from_the_validated_disc_indexes() {
                 &ContainerProbeRequest {
                     source,
                     split_bin: false,
+                    parent: None,
                 },
                 &test_context(temp.path()),
             )
@@ -1636,6 +1639,7 @@ fn probe_reports_stored_blocks_from_the_validated_disc_indexes() {
             &ContainerProbeRequest {
                 source,
                 split_bin: false,
+                parent: None,
             },
             &test_context(temp.path()),
         )
@@ -1659,6 +1663,7 @@ fn probe_ignores_unused_populated_index_blocks() {
             &ContainerProbeRequest {
                 source,
                 split_bin: false,
+                parent: None,
             },
             &test_context(temp.path()),
         )
@@ -1686,6 +1691,7 @@ fn probe_reports_end_offsets_only_when_every_disc_has_a_validated_marker() {
                 &ContainerProbeRequest {
                     source,
                     split_bin: false,
+                    parent: None,
                 },
                 &test_context(temp.path()),
             )

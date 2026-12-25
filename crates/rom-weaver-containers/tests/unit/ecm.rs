@@ -101,6 +101,7 @@ fn probe_details_reports_decoded_size_and_prefix_reads_decode() {
     let request = ContainerProbeRequest {
         source: source.clone(),
         split_bin: false,
+        parent: None,
     };
     let report = handler
         .probe_details(&request, &context(&dir))
