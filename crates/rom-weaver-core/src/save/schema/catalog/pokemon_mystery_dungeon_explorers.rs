@@ -111,11 +111,9 @@ fn game(release: &'static Release) -> GameDefinition {
     });
     runtime.after_edit = vec![
         team_name::refuse_blank(release.team_name),
-        rules::Store {
-            when: None,
-            destination: scalar(0, Storage::U32Le),
-            value: rules::ReadValue::new(move |bytes| Ok(i64::from(release.word_sum(bytes, 0)))),
-        },
+        rules::Store::new(scalar(0, Storage::U32Le), move |bytes| {
+            Ok(i64::from(release.word_sum(bytes, 0)))
+        }),
     ];
     let game = GameDefinition {
         description: "Edits the team's name, carried money, bank money, and rank points. An edit \

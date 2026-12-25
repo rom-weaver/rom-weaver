@@ -100,6 +100,22 @@ The Pokémon Mystery Dungeon: Explorers games follow facts from [SkyEditor](http
 
 Dragon Quest IX follows facts from the [DQIX editor](https://github.com/DQIX/editor/tree/890f35e) and [dq9-rust](https://github.com/FabLrc/dq9-rust/tree/c0feeb2). No code is copied.
 
+Etrian Odyssey and Etrian Odyssey II follow facts from the [Etrian Odyssey save converter](https://github.com/Herdemus/etrian-odyssey-ds-to-hd/releases/tag/V1.5). No code is copied.
+
+Mario & Luigi: Bowser's Inside Story follows facts from [Cheatoglobin](https://github.com/MnL-Modding/Cheatoglobin/tree/daa427311f50995b6cc2cff5fa96cf867157fb9a). No code is copied.
+
+WWE SmackDown vs. Raw 2010 follows facts from [svr2010-nds-save-editor](https://github.com/lynchreborn/svr2010-nds-save-editor/tree/7579b2a7dfe1bf57ce3dd79799b13474917c00b7). No code is copied.
+
+Tomodachi Collection follows facts from [tomocolle](https://github.com/manta89640/tomocolle/tree/fdf19a6). No code is copied.
+
+Final Fantasy Tactics A2 follows facts from [ffta2-tool](https://github.com/izaac/ffta2-tool/tree/defcc7d2f873bf83e9635f2370059b13a32ff4b9). No code is copied.
+
+Dragon Quest IV and V (Nintendo DS) follow facts from [DQIV-DECOMP](https://github.com/GoldieLeGenie/DQIV-DECOMP/tree/ab3676c), [DQV-DECOMP](https://github.com/GoldieLeGenie/DQV-DECOMP/tree/16e6a94), and [dq4-immigrant-editor](https://github.com/IvanFerrel/dq4-immigrant-editor/tree/b097c49). No code is copied.
+
+Dragon Quest Monsters: Joker follows facts from [dqmjse](https://github.com/axx1611/dqmjse/tree/0ee8f84e9f43740e644bfa9315b6a76315a3d981), [dqmj1_save_editor](https://github.com/ExcaliburZero/dqmj1_save_editor/tree/013b80f), and [dqmj1_rom_editor](https://github.com/ExcaliburZero/dqmj1_rom_editor/tree/f5b4710). No code is copied.
+
+Dragon Quest Monsters: Joker 2 Professional follows facts from [DQMJ2Pro_Translation](https://github.com/saneezore07/DQMJ2Pro_Translation/tree/65b5bc99d9bdb12d8b399795abc108a01fa6cf55), [dqmj2p-save-editor](https://github.com/ovcr-Darktooth/dqmj2p-save-editor/tree/1f6f27d), and [dqmj2_save_files](https://github.com/ExcaliburZero/dqmj2_save_files/tree/61c0a2a7003065dd869ec77526cb118d1f181f7e). No code is copied.
+
 The Legend of Zelda: Spirit Tracks follows facts from [st](https://github.com/zeldaret/st/tree/1ef177200ad1bcedba7c09ec745eb6da05e113c0). No code is copied.
 
 Animal Crossing: Wild World follows facts from [acww-decomp](https://github.com/banatic/acww-decomp/tree/8d1504cbf76b1397771aef792abbc79409c4c641), [leaflet-wild-world](https://github.com/oddnebula/leaflet-wild-world/tree/f36f9e6a3030d86f24ed49c1cc7c93a9c1be6ea3), [ACSE](https://github.com/Cuyler36/ACSE/tree/23563b168f4afd705aa3b48da807978644c715df), and [WildEdit](https://github.com/Universal-Team/WildEdit/tree/b584943b2bd23ede9ab306dc4e3565ecc8d24167). No code is copied.
