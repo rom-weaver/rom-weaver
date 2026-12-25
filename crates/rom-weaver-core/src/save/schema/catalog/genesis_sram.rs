@@ -43,6 +43,48 @@ impl Lane {
     }
 }
 
+/// A slot the game stores twice in SRAM.
+pub(super) struct BackedUpSlot {
+    pub(super) id: String,
+    /// SRAM offset of the first copy, which is also its logical offset.
+    pub(super) start: usize,
+    /// SRAM offset of the second copy.
+    pub(super) backup: usize,
+    pub(super) length: usize,
+    pub(super) is_valid: fn(&[u8]) -> bool,
+}
+
+/// Reads the first valid copy of `slot` and writes edits to both.
+pub(super) fn backed_up_slot_group(slot: BackedUpSlot, lane: Lane) -> layout::Group {
+    let BackedUpSlot {
+        id,
+        start: base,
+        backup,
+        length,
+        is_valid,
+    } = slot;
+    let candidates = [base, backup]
+        .into_iter()
+        .map(|start| layout::Candidate {
+            spans: lane.spans(base, start, length),
+            predicates: vec![rules::Condition::new(move |save| {
+                Ok(is_valid(&lane.read(save, start, length)))
+            })],
+            ..Default::default()
+        })
+        .collect();
+    layout::Group {
+        id,
+        logical_offset: base,
+        logical_length: length,
+        copies: layout::Copies::Fixed { candidates },
+        selection: layout::Selection::FirstValid,
+        write: layout::WritePolicy::CloneSelectedToAll,
+        empty: vec![0, 0xff],
+        empty_if_no_signature: false,
+    }
+}
+
 /// Maps cartridge SRAM bytes to the file.
 pub(super) fn sram_layout(logical_length: usize, lane: Lane) -> layout::Layout {
     // A candidate holds at most 4096 spans.

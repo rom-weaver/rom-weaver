@@ -7,7 +7,6 @@ use super::*;
 // https://github.com/Nathan-R-Og/mother/tree/e62bf5c433d13baf28e196e30fd951256c373dd3
 // Data Crystal gives the same slots, offsets, and check (GFDL 1.2, facts only).
 // https://datacrystal.tcrf.net/wiki/EarthBound_Beginnings/RAM_map
-// No real save was available.
 
 const SLOT_COUNT: usize = 3;
 const SLOTS: usize = 0x1700;

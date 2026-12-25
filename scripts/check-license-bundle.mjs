@@ -35,7 +35,14 @@ runMain(() => {
     for (const [filename, notice] of Object.entries(notices)) {
       if (!notice.includes("RyudoSynbios/game-tools-collection"))
         throw new Error(`${filename} is missing save catalog attribution`);
+      if (!notice.includes("superctr/buram")) throw new Error(`${filename} is missing the buram port`);
     }
+    const buramLicense = join(
+      output,
+      "third_party/licenses/source-superctr-buram-98c27a650be9c8f8e35271f44f5d127ba450edb6/LICENSE-BURAM",
+    );
+    if (!readFileSync(buramLicense, "utf8").includes("Ian Karlsson"))
+      throw new Error("the shipped buram license does not name its author");
     const noticesPage = readFileSync(join(output, "notices.md"), "utf8");
     if (!noticesPage.startsWith("# Notices\n"))
       throw new Error("generated webapp notices page is missing");

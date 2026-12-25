@@ -1,5 +1,5 @@
 use super::super::rules::Store;
-use super::famicom_final_fantasy::{SealedSlot, follow_base_stat, shown_from_one};
+use super::famicom_final_fantasy::{SealedSlot, Slot, follow_base_stat, shown_from_one};
 use super::*;
 
 // Offsets, the slot check, and limits come from everything8215's disassembly.
@@ -7,8 +7,6 @@ use super::*;
 // ff3j.asm writes and checks a slot at 3D/AE5C and 3D/AE97.
 // https://github.com/everything8215/ff3/tree/1acef8117120ff891003de249b1a74bc8d94d674
 // Stats cap at 99 (3D/AD45), HP at 9999 (35/BEF7), and gil at 9999999 (3F/F618).
-// A save of an English-patched cartridge confirms the layout and the check.
-// https://archive.org/details/ffiii-famicom-save-file
 
 const SLOT_COUNT: usize = 3;
 const SLOT_LENGTH: usize = 0x400;
@@ -17,8 +15,6 @@ const MARKER: usize = 0x19;
 // Offsets inside a slot.
 const CAPACITY_POINTS: usize = 0x1b;
 const GIL: usize = 0x1c;
-const CHARACTERS: usize = 0x100;
-const CHARACTER_LENGTH: usize = 0x40;
 const MEMBER_COUNT: usize = 4;
 
 // Offsets inside a character record.
@@ -46,55 +42,21 @@ const STATS: [(&str, &str); 5] = [
     ("spirit", "spirit"),
 ];
 
-#[derive(Clone, Copy)]
-struct Slot {
-    number: usize,
-    block: SealedSlot,
+fn slots() -> impl Iterator<Item = Slot> + Clone {
+    let first = SealedSlot {
+        start: SLOT_LENGTH,
+        length: SLOT_LENGTH,
+        marker: MARKER,
+    };
+    Slot::all(first, SLOT_COUNT)
 }
 
-impl Slot {
-    fn new(index: usize) -> Self {
-        Self {
-            number: index + 1,
-            block: SealedSlot {
-                start: (index + 1) * SLOT_LENGTH,
-                length: SLOT_LENGTH,
-                marker: MARKER,
-            },
-        }
-    }
-
-    fn all() -> impl Iterator<Item = Self> + Clone {
-        (0..SLOT_COUNT).map(Self::new)
-    }
-
-    fn record(self, member: usize) -> usize {
-        self.block.start + CHARACTERS + member * CHARACTER_LENGTH
-    }
-
-    fn holds_party(self, bytes: &[u8]) -> bool {
-        self.block.is_intact(bytes)
-            && (0..MEMBER_COUNT).all(|member| {
-                let record = self.record(member);
-                bytes[record + JOB] < JOB_COUNT && bytes[record + LEVEL] <= TOP_STORED_LEVEL
-            })
-    }
-
-    fn field(
-        self,
-        (id, label): (&str, &str),
-        (offset, storage): (usize, Storage),
-    ) -> FieldDefinition {
-        let number = self.number;
-        let mut field = catalog_field(
-            &format!("slot_{number}.{id}"),
-            &format!("Slot {number}: {label}"),
-            offset,
-            storage,
-        );
-        field.behavior.present_when = Some(self.block.when_intact());
-        field
-    }
+fn holds_party(slot: Slot, bytes: &[u8]) -> bool {
+    slot.block.is_intact(bytes)
+        && (0..MEMBER_COUNT).all(|member| {
+            let record = slot.record(member);
+            bytes[record + JOB] < JOB_COUNT && bytes[record + LEVEL] <= TOP_STORED_LEVEL
+        })
 }
 
 fn member_fields(slot: Slot, member: usize) -> Vec<FieldDefinition> {
@@ -201,13 +163,13 @@ fn definition() -> GameDefinition {
     let signature = rules::Check::new(
         "final_fantasy_iii_save",
         "this file is not a save of the Famicom Final Fantasy III: no save slot passes its check",
-        |bytes| Slot::all().any(|slot| slot.holds_party(bytes)),
+        |bytes| slots().any(|slot| holds_party(slot, bytes)),
     );
     let mut runtime = recognized_runtime(signature);
     runtime.verifies_checksums = true;
-    runtime.after_edit = Slot::all().flat_map(slot_stores).collect();
+    runtime.after_edit = slots().flat_map(slot_stores).collect();
     GameDefinition {
-        fields: Slot::all().flat_map(slot_fields).collect(),
+        fields: slots().flat_map(slot_fields).collect(),
         description: "Edits the three save slots of the Famicom Final Fantasy III and repairs each edited slot's check byte. The quick working copy is left alone, so load a slot after editing. An edited base stat keeps its equipment bonus. The game recalculates stats and max MP when a level or job changes.".into(),
         runtime,
         ..GameDefinition::new(

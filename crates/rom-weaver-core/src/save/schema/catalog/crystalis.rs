@@ -7,7 +7,6 @@ use super::*;
 // https://github.com/crystalisdisassembly/crystalisdisassembly/tree/b049e8be6238b6b790dd0ffdae41dd1d6048b9b2
 // crystalis-randomizer: notes/save and notes/ram agree on the layout.
 // https://github.com/crystalis-randomizer/crystalis-randomizer/tree/497731dfe666fd51f6e6335d8dcd67385c0b696b
-// No real save was available.
 // The stored 8-bit sum is read only when the copies differ, and it never matches.
 
 const SLOT_COUNT: usize = 2;

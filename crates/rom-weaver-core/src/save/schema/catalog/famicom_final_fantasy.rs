@@ -43,6 +43,49 @@ impl SealedSlot {
     }
 }
 
+// Offsets inside a slot, the same in both games.
+const CHARACTERS: usize = 0x100;
+pub(super) const CHARACTER_LENGTH: usize = 0x40;
+
+#[derive(Clone, Copy)]
+pub(super) struct Slot {
+    pub(super) number: usize,
+    pub(super) block: SealedSlot,
+}
+
+impl Slot {
+    /// `count` adjacent slots, starting with `first`.
+    pub(super) fn all(first: SealedSlot, count: usize) -> impl Iterator<Item = Self> + Clone {
+        (0..count).map(move |index| Self {
+            number: index + 1,
+            block: SealedSlot {
+                start: first.start + index * first.length,
+                ..first
+            },
+        })
+    }
+
+    pub(super) fn record(self, member: usize) -> usize {
+        self.block.start + CHARACTERS + member * CHARACTER_LENGTH
+    }
+
+    pub(super) fn field(
+        self,
+        (id, label): (&str, &str),
+        (offset, storage): (usize, Storage),
+    ) -> FieldDefinition {
+        let number = self.number;
+        let mut field = catalog_field(
+            &format!("slot_{number}.{id}"),
+            &format!("Slot {number}: {label}"),
+            offset,
+            storage,
+        );
+        field.behavior.present_when = Some(self.block.when_intact());
+        field
+    }
+}
+
 /// A level the game stores from zero and shows from one.
 pub(super) fn shown_from_one(
     mut field: FieldDefinition,

@@ -24,6 +24,8 @@ const FILES: [(&[u8; 11], &str); 5] = [
     (b"SFCD_DAT_04", "Slot 4"),
     (b"SFCD_DAT_00", "Internal save"),
 ];
+/// Slots follow the largest volume, so a slot without a file reads as zeros.
+const SLOTS_START: usize = CARTRIDGE_SIZE;
 /// Fills the unused half of a decoded file, so only decoded files are encoded again.
 const DECODED: &[u8; DATA_SIZE] = b"rom-weaver decoded SFCD file\0\0\0\0";
 
@@ -137,11 +139,19 @@ fn file_offset(save: &[u8], name: &[u8; 11]) -> Option<usize> {
     is_decoded(&save[offset..offset + file.length()]).then_some(offset)
 }
 
+const fn slot_start(slot: usize) -> usize {
+    SLOTS_START + slot * FILE_SIZE
+}
+
+fn slot_id(slot: usize) -> String {
+    format!("slot_{}", slot + 1)
+}
+
 fn slot_group(slot: usize) -> layout::Group {
     let name = FILES[slot].0;
     layout::Group {
-        id: format!("slot_{}", slot + 1),
-        logical_offset: slot * FILE_SIZE,
+        id: slot_id(slot),
+        logical_offset: slot_start(slot),
         logical_length: FILE_SIZE,
         copies: layout::Copies::Located(layout::Locator::new(move |save| file_offset(save, name))),
         selection: layout::Selection::FirstValid,
@@ -152,17 +162,17 @@ fn slot_group(slot: usize) -> layout::Group {
 }
 
 fn is_used(bytes: &[u8], slot: usize) -> bool {
-    (1..=4).contains(&bytes[slot * FILE_SIZE + BOOK])
+    (1..=4).contains(&bytes[slot_start(slot) + BOOK])
 }
 
 // An unused record starts with 0x00 or 0xFF.
 fn has_character(bytes: &[u8], slot: usize, record: usize) -> bool {
-    is_used(bytes, slot) && !matches!(bytes[slot * FILE_SIZE + record], 0 | 0xff)
+    is_used(bytes, slot) && !matches!(bytes[slot_start(slot) + record], 0 | 0xff)
 }
 
 fn character_fields(slot: usize, index: usize) -> Vec<FieldDefinition> {
     let record = index * RECORD_SIZE;
-    let base = slot * FILE_SIZE + record;
+    let base = slot_start(slot) + record;
     let field = |id: &str, label: &str, offset: usize, storage: Storage| {
         FieldDefinition::new(
             format!("slot_{}.character_{:02}.{id}", slot + 1, index + 1),
@@ -171,6 +181,7 @@ fn character_fields(slot: usize, index: usize) -> Vec<FieldDefinition> {
             storage,
         )
         .behavior(field::FieldBehavior {
+            group: Some(slot_id(slot)),
             present_when: Some(rules::Condition::new(move |bytes| {
                 Ok(has_character(bytes, slot, record))
             })),
@@ -221,12 +232,13 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     let gold = FieldDefinition::new(
         format!("slot_{}.party.gold", slot + 1),
         format!("{} gold", FILES[slot].1),
-        slot * FILE_SIZE + GOLD,
+        slot_start(slot) + GOLD,
         Storage::U32Be,
     )
     .min(0)
     .max(GOLD_MAXIMUM)
     .behavior(field::FieldBehavior {
+        group: Some(slot_id(slot)),
         present_when: Some(rules::Condition::new(move |bytes| Ok(is_used(bytes, slot)))),
         ..Default::default()
     });
@@ -281,14 +293,14 @@ fn definition(size: usize) -> GameDefinition {
         decode,
         encode,
     });
-    runtime.logical_size = Some(FILES.len() * FILE_SIZE);
+    runtime.logical_size = Some(slot_start(FILES.len()));
     runtime.layout = Some(layout::Layout {
         groups: (0..FILES.len()).map(slot_group).collect(),
     });
     runtime.after_edit = (0..FILES.len())
         .flat_map(|slot| {
             (0..RECORDS)
-                .flat_map(move |index| character_stores(slot * FILE_SIZE + index * RECORD_SIZE))
+                .flat_map(move |index| character_stores(slot_start(slot) + index * RECORD_SIZE))
         })
         .collect();
     let id = match size {
@@ -335,7 +347,7 @@ mod tests {
     const INTERNAL: usize = 0;
     const JOINED: usize = 1;
 
-    // Worked out with a separate encoder that matched every block of four game-made volumes.
+    // Worked out with a separate encoder, not with `encode_block`.
     #[rustfmt::skip]
     const ENCODED_BLOCK: [u8; 64] = [
         0x6c, 0x2b, 0x21, 0x06, 0x09, 0x03, 0xf0, 0x59, 0x1e, 0x4b, 0x41, 0xac, 0x30, 0x8d, 0x96,
@@ -355,6 +367,8 @@ mod tests {
         data[0xb60..0xb64].copy_from_slice(&500u32.to_be_bytes());
         data[0xbc9] = 1;
         data[0x500] = 0x5a;
+        // In an internal volume this byte sits where slot 1's book would be in the raw save.
+        data[0xb49] = 1;
         data
     }
 
@@ -501,6 +515,37 @@ mod tests {
         assert_eq!(output[start + 99 * 64..], file[start + 99 * 64..]);
         let damaged = run(JOINED, &file, &[("slot_1.party.gold", number(9))]);
         assert_eq!(test_error_code(damaged), "save_field_unknown");
+    }
+
+    // Writes `data` as the file that starts at `block` of the volume at `volume_start`.
+    fn put(save: &mut [u8], volume_start: usize, block: usize, data: &[u8]) {
+        let at = volume_start + 64 * block;
+        save[at..at + 99 * 64].copy_from_slice(&encoded(data));
+    }
+
+    #[test]
+    fn shows_no_slot_for_a_missing_file_inside_another_file() {
+        let mut file = volume(8192, &[]);
+        file.extend(volume(65536, &[(b"SFCD_DAT_01", 100)]));
+        // Slot 3's book would be at byte 0x449 of this file in the raw save.
+        let mut inside = data();
+        inside[0x449] = 1;
+        put(&mut file, 8192, 100, &inside);
+        let values = test_values(schemas, JOINED, &file);
+        assert!(values.contains_key("slot_1.party.gold"));
+        assert!(values.keys().all(|id| id.starts_with("slot_1.")));
+        let missing = run(JOINED, &file, &[("slot_3.party.gold", number(9))]);
+        assert_eq!(test_error_code(missing), "save_field_unknown");
+    }
+
+    #[test]
+    fn refuses_a_volume_whose_only_file_is_unused() {
+        let mut unused = data();
+        unused[0xbc9] = 0;
+        let mut file = internal();
+        put(&mut file, 0, 2, &unused);
+        let result = run(INTERNAL, &file, &[]);
+        assert_eq!(test_error_code(result), "shining_force_cd_file");
     }
 
     #[test]

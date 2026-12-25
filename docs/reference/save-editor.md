@@ -98,7 +98,7 @@ Dragon Warrior does not store the level or the base stats. The game computes the
 
 The Dragon Warrior III and IV profiles cover the USA cartridges. The Famicom versions are not recognized.
 
-The Famicom Final Fantasy games and EarthBound Beginnings also keep a working copy of the current game. The editor changes only the save slots. Load a slot after editing.
+The Famicom Final Fantasy games and EarthBound Beginnings also keep a working copy of the current game. The editor changes only the save slots. An edit shows after that slot is loaded.
 
 Crystalis and EarthBound Beginnings are untested with a real save.
 

@@ -1,5 +1,7 @@
 use super::super::rules::{Condition, Store};
-use super::famicom_final_fantasy::{SealedSlot, follow_base_stat, shown_from_one};
+use super::famicom_final_fantasy::{
+    CHARACTER_LENGTH, SealedSlot, Slot, follow_base_stat, shown_from_one,
+};
 use super::*;
 
 // Offsets, the slot check, and limits of gil and stats come from everything8215's disassembly.
@@ -8,7 +10,7 @@ use super::*;
 // https://github.com/everything8215/ff2/tree/8d26190877e02151c57fd9124a7831377ab0d57b
 // The weapon skill order and the HP, MP and level caps come from SaveForge (facts only).
 // https://github.com/Noxxionmurph/SaveForge
-// A save of the English Final Fantasy I & II cartridge confirms all five blocks.
+// The combined English Final Fantasy I & II cartridge:
 // https://github.com/topcatromhacking-lgtm/FFI-II-Famicom-English-Restoration
 
 const SLOT_COUNT: usize = 4;
@@ -19,9 +21,7 @@ const COMBINED_BANK: usize = 0x6000;
 
 // Offsets inside a slot.
 const GIL: usize = 0x1c;
-const CHARACTERS: usize = 0x100;
 const SKILLS: usize = 0x200;
-const CHARACTER_LENGTH: usize = 0x40;
 const GUEST: usize = 3;
 
 // Offsets inside a character record.
@@ -70,77 +70,42 @@ const SKILL_LEVELS: [(&str, &str, usize); 10] = [
     ("magic_evade_level", "magic evade level", 0x32),
 ];
 
-#[derive(Clone, Copy)]
-struct Slot {
-    number: usize,
-    block: SealedSlot,
+fn slots(bank: usize) -> impl Iterator<Item = Slot> + Clone {
+    let first = SealedSlot {
+        start: bank + SLOT_LENGTH,
+        length: SLOT_LENGTH,
+        marker: MARKER,
+    };
+    Slot::all(first, SLOT_COUNT)
 }
 
-impl Slot {
-    fn new(bank: usize, index: usize) -> Self {
-        Self {
-            number: index + 1,
-            block: SealedSlot {
-                start: bank + (index + 1) * SLOT_LENGTH,
-                length: SLOT_LENGTH,
-                marker: MARKER,
-            },
-        }
-    }
+fn skill_record(slot: Slot, member: usize) -> usize {
+    slot.block.start + SKILLS + member * CHARACTER_LENGTH
+}
 
-    fn all(bank: usize) -> impl Iterator<Item = Self> + Clone {
-        (0..SLOT_COUNT).map(move |index| Self::new(bank, index))
-    }
+// A real slot keeps the three fixed heroes in the first three places.
+fn holds_party(slot: Slot, bytes: &[u8]) -> bool {
+    slot.block.is_intact(bytes)
+        && (0..GUEST).all(|member| usize::from(bytes[slot.record(member) + ID] & 0x0f) == member)
+}
 
-    fn record(self, member: usize) -> usize {
-        self.block.start + CHARACTERS + member * CHARACTER_LENGTH
-    }
-
-    fn skills(self, member: usize) -> usize {
-        self.block.start + SKILLS + member * CHARACTER_LENGTH
-    }
-
-    // A real slot keeps the three fixed heroes in the first three places.
-    fn holds_party(self, bytes: &[u8]) -> bool {
-        self.block.is_intact(bytes)
-            && (0..GUEST)
-                .all(|member| usize::from(bytes[self.record(member) + ID] & 0x0f) == member)
-    }
-
-    fn field(
-        self,
-        (id, label): (&str, &str),
-        (offset, storage): (usize, Storage),
-    ) -> FieldDefinition {
-        let number = self.number;
-        let mut field = catalog_field(
-            &format!("slot_{number}.{id}"),
-            &format!("Slot {number}: {label}"),
-            offset,
-            storage,
-        );
-        field.behavior.present_when = Some(self.block.when_intact());
-        field
-    }
-
-    // A field that needs one more condition than an intact slot.
-    fn guarded(
-        self,
-        mut field: FieldDefinition,
-        shown: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
-    ) -> FieldDefinition {
-        let block = self.block;
-        field.behavior.present_when = Some(Condition::new(move |bytes| {
-            Ok(block.is_intact(bytes) && shown(bytes))
-        }));
-        field
-    }
+// A field that needs one more condition than an intact slot.
+fn guarded(
+    slot: Slot,
+    mut field: FieldDefinition,
+    shown: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
+) -> FieldDefinition {
+    let block = slot.block;
+    field.behavior.present_when = Some(Condition::new(move |bytes| {
+        Ok(block.is_intact(bytes) && shown(bytes))
+    }));
+    field
 }
 
 fn member_fields(slot: Slot, member: usize) -> Vec<FieldDefinition> {
     let (key, name) = MEMBERS[member];
     let record = slot.record(member);
-    let skills = slot.skills(member);
+    let skills = skill_record(slot, member);
     let field = |id: &str, label: &str, place: (usize, Storage)| {
         slot.field((&format!("{key}.{id}"), &format!("{name} {label}")), place)
     };
@@ -172,7 +137,7 @@ fn member_fields(slot: Slot, member: usize) -> Vec<FieldDefinition> {
         let label = format!("spell {} level", spell + 1);
         let level = shown_from_one(field(&id, &label, (offset, Storage::U8)), offset, 16);
         let learned = record + SPELL_LIST + spell;
-        slot.guarded(level, move |bytes| bytes[learned] != 0)
+        guarded(slot, level, move |bytes| bytes[learned] != 0)
     }));
     if member == GUEST {
         let presence = skills + PRESENCE;
@@ -230,13 +195,13 @@ fn definition(id: &str, title: &str, bank: usize) -> GameDefinition {
     let signature = rules::Check::new(
         "final_fantasy_ii_save",
         "this file is not a save of the Famicom Final Fantasy II: no save slot passes its check",
-        move |bytes| Slot::all(bank).any(|slot| slot.holds_party(bytes)),
+        move |bytes| slots(bank).any(|slot| holds_party(slot, bytes)),
     );
     let mut runtime = recognized_runtime(signature);
     runtime.verifies_checksums = true;
-    runtime.after_edit = Slot::all(bank).flat_map(slot_stores).collect();
+    runtime.after_edit = slots(bank).flat_map(slot_stores).collect();
     GameDefinition {
-        fields: Slot::all(bank).flat_map(slot_fields).collect(),
+        fields: slots(bank).flat_map(slot_fields).collect(),
         description: "Edits the four save slots of the Famicom Final Fantasy II and repairs each edited slot's check byte. The quick working copy is left alone, so load a slot after editing. An edited base stat keeps its equipment bonus. Spell levels follow the order of each character's spell list.".into(),
         runtime,
         ..GameDefinition::new(id.into(), title.into(), "nes".into(), bank + 8192)

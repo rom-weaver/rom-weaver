@@ -6,9 +6,9 @@
 //! Layout, checksum, and limits, facts only:
 //! <https://github.com/RAMPKORV/sword-of-vermilion-disassembly/tree/95cb975454ba5be5358dafbb926d8c89f5bacb00>
 //! (`src/sram.asm`, `constants.asm`, `src/items.asm`, `src/script.asm`). Its `sram_format.md`
-//! puts the checksum at 0x2A8. The code and a game-made save put it at 0x29E.
+//! puts the checksum at 0x2A8. The code puts it at 0x29E.
 
-use super::genesis_sram::Lane;
+use super::genesis_sram::{BackedUpSlot, Lane, backed_up_slot_group};
 use super::*;
 
 const SLOT_STRIDE: usize = 0x540;
@@ -70,26 +70,14 @@ fn is_used(bytes: &[u8], slot: usize) -> bool {
 // The game writes both copies and loads the backup when the first fails.
 fn slot_group(slot: usize, lane: Lane) -> layout::Group {
     let base = slot * SLOT_STRIDE;
-    let candidates = [base, base + COPY_SIZE]
-        .into_iter()
-        .map(|start| layout::Candidate {
-            spans: lane.spans(base, start, COPY_SIZE),
-            predicates: vec![rules::Condition::new(move |save| {
-                Ok(is_valid_copy(&lane.read(save, start, COPY_SIZE)))
-            })],
-            ..Default::default()
-        })
-        .collect();
-    layout::Group {
+    let copies = BackedUpSlot {
         id: format!("slot_{}", slot + 1),
-        logical_offset: base,
-        logical_length: COPY_SIZE,
-        copies: layout::Copies::Fixed { candidates },
-        selection: layout::Selection::FirstValid,
-        write: layout::WritePolicy::CloneSelectedToAll,
-        empty: vec![0, 0xff],
-        empty_if_no_signature: false,
-    }
+        start: base,
+        backup: base + COPY_SIZE,
+        length: COPY_SIZE,
+        is_valid: is_valid_copy,
+    };
+    backed_up_slot_group(copies, lane)
 }
 
 // A slot with no valid copy MUST keep its bytes.

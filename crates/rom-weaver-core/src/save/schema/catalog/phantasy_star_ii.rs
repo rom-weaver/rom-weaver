@@ -1,5 +1,5 @@
 use super::super::rules::{Check, Condition, ReadValue, Store};
-use super::genesis_sram::Lane;
+use super::genesis_sram::{BackedUpSlot, Lane, backed_up_slot_group};
 use super::phantasy_star_iv::points_within_maximum;
 use super::*;
 
@@ -36,26 +36,14 @@ fn is_used(bytes: &[u8], slot: usize) -> bool {
 // Block `slot + 4` is the backup. The game writes both and loads the backup when the first fails.
 fn slot_group(slot: usize, lane: Lane) -> layout::Group {
     let base = slot * BLOCK_SIZE;
-    let candidates = [base, base + SLOTS * BLOCK_SIZE]
-        .into_iter()
-        .map(|start| layout::Candidate {
-            spans: lane.spans(base, start, BLOCK_SIZE),
-            predicates: vec![Condition::new(move |save| {
-                Ok(is_valid_block(&lane.read(save, start, BLOCK_SIZE)))
-            })],
-            ..Default::default()
-        })
-        .collect();
-    layout::Group {
+    let block = BackedUpSlot {
         id: format!("block_{}", slot + 1),
-        logical_offset: base,
-        logical_length: BLOCK_SIZE,
-        copies: layout::Copies::Fixed { candidates },
-        selection: layout::Selection::FirstValid,
-        write: layout::WritePolicy::CloneSelectedToAll,
-        empty: vec![0, 0xff],
-        empty_if_no_signature: false,
-    }
+        start: base,
+        backup: base + SLOTS * BLOCK_SIZE,
+        length: BLOCK_SIZE,
+        is_valid: is_valid_block,
+    };
+    backed_up_slot_group(block, lane)
 }
 
 // A block with no valid copy holds unrelated file bytes, so it MUST keep them.
