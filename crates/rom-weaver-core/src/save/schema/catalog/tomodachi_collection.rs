@@ -2,8 +2,8 @@
 //!
 //! The save has two halves of 0x40000 bytes. Each block starts with a 16-byte text and ends with
 //! the complement of the sum of its other 32-bit words. The islanders are 100 such blocks. The
-//! game saves to the halves in turn. The half with the higher play time is the newer one. An edit
-//! writes each changed byte to both halves.
+//! halves can hold different saves. Each header has the time of its save. The later half is shown.
+//! An edit writes each changed byte to both halves.
 //!
 //! Facts only, from `SaveBlocks.h`, `GameData.h`, and `Character.h` in
 //! <https://github.com/manta89640/tomocolle/tree/fdf19a6>.
@@ -15,8 +15,8 @@ const SAVE_SIZE: usize = 0x80000;
 const HALVES: [usize; 2] = [0, 0x40000];
 const HEADER_MAGIC: &[u8] = b"TOMODACHI-FAIRY\0";
 const HEADER_LENGTH: usize = 0x100;
-/// The play time in the header. It only grows.
-const PLAY_TIME: usize = 0x20;
+/// The console clock at the time of the save, in seconds since 2000.
+const SAVE_TIME: usize = 0x34;
 const ISLANDER_MAGIC: &[u8] = b"MaaMiiMuuMeeMoo\0";
 const ISLANDERS: usize = 0x1000;
 const ISLANDER_COUNT: usize = 100;
@@ -79,7 +79,7 @@ fn islander_group(index: usize) -> layout::Group {
                 checksum(half, HEADER_LENGTH),
                 checksum(half + start, ISLANDER_LENGTH),
             ],
-            counter: Some(scalar(half + PLAY_TIME, Storage::U32Le)),
+            counter: Some(scalar(half + SAVE_TIME, Storage::U32Le)),
             ..Default::default()
         })
         .to_vec();
@@ -288,10 +288,12 @@ mod tests {
     }
 
     #[test]
-    fn shows_the_half_with_the_higher_play_time() {
+    fn shows_the_later_half_even_when_it_holds_less_money() {
         for (half, level) in [(0, 3), (0x40000, 7)] {
             let mut bytes = save(&[], &[(0x110b, 7)]);
-            bytes[half + 0x20] = 1;
+            bytes[half + 0x34] = 1;
+            bytes[(half ^ 0x40000) + 0x20] = 1;
+            sign(&mut bytes, half ^ 0x40000, 0x100);
             sign(&mut bytes, half, 0x100);
             let values = test_values(schemas, 0, &bytes);
             assert_eq!(values["islander_001.level"], SaveValue::U32(level));
