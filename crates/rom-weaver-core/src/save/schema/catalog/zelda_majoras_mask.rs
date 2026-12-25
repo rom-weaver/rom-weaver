@@ -5,7 +5,7 @@ use tracing::{debug, trace};
 // Slot layout, checksum, linked writes, and item tables MUST follow the pinned MIT source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/legend-of-zelda-the-majora-s-mask/saveEditor
 // Only the Nintendo 64 Europe and USA FlashRAM layout is exposed. Left out: the Japanese release (three slots,
-// no owl save, different offsets), GameCube images, name, trading items, C-buttons, and event flags.
+// no owl save, different offsets), name, trading items, C-buttons, and event flags.
 const FLASH_SIZE: usize = 0x20000;
 const SLOT_SIZE: usize = 0x4000;
 const SAVE_SIZE: usize = 0x2000;
@@ -558,44 +558,74 @@ fn candidate(base: usize, owl: bool, swapped: bool) -> layout::Candidate {
     }
 }
 
+/// The editable fields of one file.
+pub(super) fn file_fields() -> Vec<FieldDefinition> {
+    fields(0)
+}
+
+/// The owl and main saves of file `slot` in a FlashRAM image at `flash_start`.
+/// `byte_orders` lists whether to look for word-reversed copies, unswapped ones, or both.
+pub(super) fn file_runtime(
+    flash_start: usize,
+    slot: usize,
+    byte_orders: &[bool],
+) -> runtime::Runtime {
+    // The owl save area wins only when it holds a valid slot; upstream selects it by signature alone.
+    let candidates = [
+        (OWL_BASES[slot], true),
+        (OWL_BASES[slot], false),
+        (slot * SLOT_SIZE, true),
+        (slot * SLOT_SIZE, false),
+    ]
+    .into_iter()
+    .flat_map(|(base, owl)| {
+        byte_orders
+            .iter()
+            .map(move |&swapped| candidate(flash_start + base, owl, swapped))
+    })
+    .collect();
+    runtime::Runtime {
+        verifies_checksums: true,
+        logical_size: Some(LOGICAL_SIZE),
+        layout: Some(layout::Layout {
+            groups: vec![layout::Group {
+                id: "file".into(),
+                logical_offset: 0,
+                logical_length: LOGICAL_SIZE,
+                copies: layout::Copies::Fixed { candidates },
+                selection: layout::Selection::FirstValid,
+                write: layout::WritePolicy::Selected,
+                empty: Vec::new(),
+                empty_if_no_signature: false,
+            }],
+        }),
+        // A candidate is valid only with its ZELDA3 signature and checksum.
+        // A valid group is the evidence.
+        recognition: Some(runtime::Recognition {
+            checks: Vec::new(),
+            reasons: vec![
+                SaveRecognitionReason::SignatureValid,
+                SaveRecognitionReason::ChecksumValid,
+            ],
+            confidence: SaveRecognitionConfidence::High,
+            incomplete_confidence: None,
+            selected_reason: true,
+            empty_top_level_reasons: false,
+        }),
+        checks: checks(0),
+        ..Default::default()
+    }
+}
+
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let games = (0..SLOTS).map(|slot| {
-        // The owl save area wins only when it holds a valid slot; upstream selects it by signature alone.
-        let candidates = [OWL_BASES[slot], slot * SLOT_SIZE]
-            .into_iter()
-            .flat_map(|base| {
-                [(true, true), (true, false), (false, true), (false, false)]
-                    .map(|(owl, swapped)| candidate(base, owl, swapped))
-            })
-            .collect();
         debug!(slot, "building Majora's Mask slot schema");
         GameDefinition {
-            fields: fields(0),
-            description: "Edits core progress, equipment, quantities, items, masks, bottles, songs and owl statues in one file of 128 KiB Europe/USA FlashRAM, canonical or with each 32-bit word reversed as real dumps store it. Prefers the owl save area when it holds a valid file, otherwise the main save area, and repairs that copy's checksum. Other files and unexposed event flags remain unchanged. Japanese and GameCube saves are unsupported. Requires a game-made template.".into(),
+            fields: file_fields(),
+            description: "Edits core progress, equipment, quantities, items, masks, bottles, songs and owl statues in one file of 128 KiB Europe/USA FlashRAM, canonical or with each 32-bit word reversed as real dumps store it. Prefers the owl save area when it holds a valid file, otherwise the main save area, and repairs that copy's checksum. Other files and unexposed event flags remain unchanged. Japanese saves are unsupported, and GameCube card files use separate profiles. Requires a game-made template.".into(),
             runtime: runtime::Runtime {
- verifies_checksums: true,
-                logical_size: Some(LOGICAL_SIZE),
-                layout: Some(layout::Layout { groups: vec![layout::Group {
-                    id: "file".into(), logical_offset: 0, logical_length: LOGICAL_SIZE,
-                    copies: layout::Copies::Fixed { candidates }, selection: layout::Selection::FirstValid,
-                    write: layout::WritePolicy::Selected, empty: Vec::new(), empty_if_no_signature: false,
-                }] }),
-                // A candidate is valid only with its ZELDA3 signature and checksum.
-                // A valid group is the evidence.
-                recognition: Some(runtime::Recognition {
-                    checks: Vec::new(),
-                    reasons: vec![
-                        SaveRecognitionReason::SignatureValid,
-                        SaveRecognitionReason::ChecksumValid,
-                    ],
-                    confidence: SaveRecognitionConfidence::High,
-                    incomplete_confidence: None,
-                    selected_reason: true,
-                    empty_top_level_reasons: false,
-                }),
-                checks: checks(0),
                 save_format: Some("n64_flashram_128k".into()),
-                ..Default::default()
+                ..file_runtime(0, slot, &[true, false])
             },
             ..GameDefinition::new(
                 format!("zelda-majoras-mask-canonical-flashram-file-{}", slot + 1),

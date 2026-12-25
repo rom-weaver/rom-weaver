@@ -2703,7 +2703,8 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "dat",
     "bk",
     "rcdat",
-    "ssm"
+    "ssm",
+    "brm"
   ]
 } as const;
 

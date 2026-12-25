@@ -395,7 +395,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("postApplyTestBehavior"),
     labelId: "settings.postApplyTestBehavior",
     options: POST_APPLY_TEST_BEHAVIOR_OPTIONS.map(withPostApplyLabelId),
-    validationLabel: "Open Test after patching",
+    validationLabel: "Open the Emulator after patching",
     validValues: POST_APPLY_TEST_BEHAVIOR_OPTIONS.map((option) => option.value),
   },
   verifyBootAfterApply: {

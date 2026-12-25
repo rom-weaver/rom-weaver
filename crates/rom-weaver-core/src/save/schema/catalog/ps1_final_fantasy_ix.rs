@@ -1,3 +1,4 @@
+use super::super::crc16_mcrf4xx;
 use super::playstation_card::{self, BLOCK_SIZE};
 use super::*;
 
@@ -18,17 +19,6 @@ const RELEASES: [(&str, &str, u32); 7] = [
     ("spain", "SLES-02969", 50),
 ];
 
-fn crc(bytes: &[u8]) -> u16 {
-    let mut value = 0xffffu16;
-    for byte in bytes {
-        value ^= u16::from(*byte);
-        for _ in 0..8 {
-            value = (value >> 1) ^ if value & 1 != 0 { 0x8408 } else { 0 };
-        }
-    }
-    value
-}
-
 fn integrity(game: &mut GameDefinition, base: usize) {
     playstation_card::integrity(
         game,
@@ -41,7 +31,7 @@ fn integrity(game: &mut GameDefinition, base: usize) {
             span: BLOCK_SIZE,
         },
         |_| true,
-        |block| u32::from(crc(&block[CRC_START..CRC_END])),
+        |block| u32::from(crc16_mcrf4xx(&block[CRC_START..CRC_END])),
     );
 }
 
@@ -90,9 +80,9 @@ mod tests {
 
     #[test]
     fn crc_has_the_catalogue_check_value() {
-        assert_eq!(crc(b"123456789"), 0x6f91);
-        assert_eq!(crc(&[]), 0xffff);
-        assert_eq!(crc(&[0]), 0x0f87);
+        assert_eq!(crc16_mcrf4xx(b"123456789"), 0x6f91);
+        assert_eq!(crc16_mcrf4xx(&[]), 0xffff);
+        assert_eq!(crc16_mcrf4xx(&[0]), 0x0f87);
     }
 
     // Payload bytes follow a fixed pattern that the expected CRC below was computed from
@@ -103,7 +93,7 @@ mod tests {
         for offset in 0x200..CRC_END {
             bytes[base + offset] = (offset * 7 + 3) as u8;
         }
-        let checksum = crc(&bytes[base..base + CRC_END]);
+        let checksum = crc16_mcrf4xx(&bytes[base..base + CRC_END]);
         bytes[base + CRC_OFFSET..base + CRC_OFFSET + 2].copy_from_slice(&checksum.to_le_bytes());
         bytes
     }
@@ -138,7 +128,7 @@ mod tests {
                 &output[base + 0x12c..base + 0x130],
                 &(ticks * 3600).to_le_bytes()
             );
-            let checksum = crc(&output[base..base + CRC_END]);
+            let checksum = crc16_mcrf4xx(&output[base..base + CRC_END]);
             assert_eq!(
                 &output[base + CRC_OFFSET..base + CRC_OFFSET + 2],
                 &checksum.to_le_bytes()

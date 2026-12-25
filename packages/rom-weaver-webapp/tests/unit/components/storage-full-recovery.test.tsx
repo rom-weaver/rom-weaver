@@ -19,7 +19,7 @@ it("shows kept usage, opens Storage, and offers a real retry after deletion", as
   window.addEventListener("rom-weaver-open-storage", open);
   try {
     render(<WorkflowErrorMessage message="STORAGE_FULL: Free up storage and try again." onRetry={retry} />);
-    expect(await screen.findByText(/Kept Test ROMs use 1.02 KB/)).toBeTruthy();
+    expect(await screen.findByText(/Kept ROMs use 1.02 KB/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open Saves & storage" }));
     expect(open).toHaveBeenCalledOnce();
