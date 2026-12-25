@@ -634,6 +634,7 @@ pub(in crate::save) mod actraiser;
 pub(in crate::save) mod advance_wars;
 pub(in crate::save) mod agent_under_fire_gamecube;
 pub(in crate::save) mod animal_crossing;
+pub(in crate::save) mod animal_crossing_wild_world;
 pub(in crate::save) mod azure_dreams;
 pub(in crate::save) mod banjo_kazooie;
 pub(in crate::save) mod banjo_tooie;
@@ -831,6 +832,7 @@ pub(in crate::save) mod zelda_minish_cap;
 pub(in crate::save) mod zelda_ocarina_of_time;
 pub(in crate::save) mod zelda_oracle_of_ages;
 pub(in crate::save) mod zelda_oracle_of_seasons;
+pub(in crate::save) mod zelda_spirit_tracks;
 pub(in crate::save) mod zelda_twilight_princess_gamecube;
 pub(in crate::save) mod zelda_wind_waker;
 pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
@@ -1000,6 +1002,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(zelda_twilight_princess_gamecube::schemas());
             games.extend(final_fantasy_crystal_chronicles::schemas());
             games.extend(animal_crossing::schemas());
+            games.extend(animal_crossing_wild_world::schemas());
+            games.extend(zelda_spirit_tracks::schemas());
             games.extend(fire_emblem_path_of_radiance::schemas());
             games.extend(paper_mario_the_thousand_year_door::schemas());
             games.extend(marvel_vs_capcom_2_new_age_of_heroes::schemas());
