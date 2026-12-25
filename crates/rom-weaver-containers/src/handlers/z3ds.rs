@@ -1,6 +1,6 @@
 use super::cia::CIA_HEADER_SIZE_BYTES;
 use super::*;
-use rom_weaver_checksum::parallel_hashing_pays_off;
+use rom_weaver_checksum::{STREAMING_CHECKSUM_QUEUE_CHUNKS, parallel_hashing_pays_off};
 use rom_weaver_core::{
     IoOp, IoResultExt, bounded_items_for_threads, parallel_heap_reserve, reserve_parallel_heap,
 };
@@ -464,10 +464,13 @@ impl<R: Read + Seek> Seek for Z3dsPayloadReader<R> {
     }
 }
 
+const MIB: usize = 1024 * 1024;
+/// Stack of each worker thread.
+const THREAD_STACK_BYTES: usize = 2 * MIB;
+
 /// Resident size of one zstd compression context after a 1 MiB frame, measured with
 /// `ZSTD_sizeof_CCtx` at levels 3 (1.2 MiB), 10 (10.5 MiB), and 19 through 22 (17.3 MiB).
 fn z3ds_compressor_context_bytes(level: i32) -> usize {
-    const MIB: usize = 1024 * 1024;
     match level {
         ..=3 => 2 * MIB,
         4..=12 => 11 * MIB,
@@ -480,7 +483,6 @@ fn z3ds_compressor_context_bytes(level: i32) -> usize {
 /// raw or compressed, plus the one each worker is compressing into. These are allocated while
 /// siblings run, so they MUST be reserved on the coordinating thread first.
 pub(crate) fn z3ds_create_heap_reserve(workers: usize, level: i32) -> usize {
-    const THREAD_STACK_BYTES: usize = 2 * 1024 * 1024;
     let frame_buffers = bounded_items_for_threads(workers).saturating_add(workers);
     frame_buffers
         .saturating_mul(Z3DS_DEFAULT_FRAME_SIZE_BYTES)
@@ -494,20 +496,18 @@ pub(crate) fn z3ds_create_heap_reserve(workers: usize, level: i32) -> usize {
 /// each worker's 2 MiB stack, and the zstd window each decoder streams through. Workers allocate all
 /// of these while siblings run, so they MUST be reserved on the coordinating thread first.
 ///
-/// These frames set the peak, so the margin is smaller than the shared one to keep the peak where it
-/// was without the reservation.
+/// These frames set the peak, so the margin is smaller than the shared one to limit how far the
+/// reservation raises it.
 fn z3ds_extract_heap_reserve(
     threads: &Z3dsExtractThreads,
     task_count: usize,
     largest_task: usize,
     window: usize,
 ) -> usize {
-    const MIB: usize = 1024 * 1024;
-    const THREAD_STACK_BYTES: usize = 2 * MIB;
     /// zstd's context and block buffers, plus the read and copy buffers.
     const DECODER_SCRATCH_BYTES: usize = MIB;
-    /// Chunks the writer has handed to the checksum workers: two queued and one being hashed.
-    const HASH_QUEUE_CHUNKS: usize = 3;
+    /// Chunks the writer has handed to the checksum workers: the queued ones and one being hashed.
+    const HASH_QUEUE_CHUNKS: usize = STREAMING_CHECKSUM_QUEUE_CHUNKS + 1;
     const MARGIN_BYTES: usize = 8 * MIB;
     let queued_chunks = if threads.hash_workers > 0 {
         HASH_QUEUE_CHUNKS
@@ -995,10 +995,7 @@ impl Z3dsContainerHandler {
         source.seek(SeekFrom::Start(
             input.header.payload_offset().saturating_add(start),
         ))?;
-        let mut bytes = Vec::new();
-        source
-            .take(len.min(FRAME_HEADER_MAX_BYTES))
-            .read_to_end(&mut bytes)?;
+        let bytes = rom_weaver_core::read_up_to(source, len.min(FRAME_HEADER_MAX_BYTES) as usize)?;
         Ok(match zstd::zstd_safe::get_frame_header(&bytes) {
             Ok(zstd::zstd_safe::FrameHeaderStatus::Complete(header)) => header.windowSize,
             _ => 0,
