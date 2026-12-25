@@ -295,6 +295,11 @@ msgstr "{count, plural, one {# archivo renombrado y {fileName} guardado en {fold
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.wrongPageBody"
+msgstr "{count, plural, one {Esta página no puede usar este archivo.} other {Esta página no puede usar estos archivos.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.msu1.summary"
 msgstr "{count} {count, plural, one {pista} other {pistas}} de {pack}, renombradas como {name}."
 
@@ -4907,6 +4912,11 @@ msgstr "Abrir en Convertir"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.patchAction"
 msgstr "Abrir en Crear"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteStayAnyway"
+msgstr "Abrir aquí de todos modos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

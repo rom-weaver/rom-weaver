@@ -2024,6 +2024,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.routeWeaveBody": msg({ id: "ui.drop.routeWeaveBody", message: "Apply its patches, or edit the recipe." }),
   "ui.drop.routeWeaveTitle": msg({ id: "ui.drop.routeWeaveTitle", message: "What do you want to do with this weave?" }),
   "ui.drop.stayOn": msg({ id: "ui.drop.stayOn", message: "Stay on {page}" }),
+  "ui.drop.noteStayAnyway": msg({ id: "ui.drop.noteStayAnyway", message: "Open it here anyway." }),
+  "ui.drop.wrongPageBody": msg({
+    id: "ui.drop.wrongPageBody",
+    message: "{count, plural, one {This page can't use this file.} other {This page can't use these files.}}",
+  }),
   "ui.drop.duplicateBody": msg({
     id: "ui.drop.duplicateBody",
     message: "The selected inputs appear to be the same ROM. Use them as Original and Modified?",

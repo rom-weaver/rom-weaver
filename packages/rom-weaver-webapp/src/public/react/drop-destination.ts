@@ -9,7 +9,7 @@ import {
   isWeaveFileName,
 } from "./file-classification.ts";
 import { isPs2CardName, areAlphaToolsEnabled } from "./components/emulatorjs.ts";
-import { isDiscSet } from "./drop-choices.ts";
+import { canPlay, isDiscSet } from "./drop-choices.ts";
 
 /**
  * Pure routing for drops that pick a workflow: the landing page sends files to
@@ -67,6 +67,17 @@ type DropRedirect = {
   reason: DropRedirectReason;
   to: DropDestination;
 };
+
+/** Dumps of cartridges and installed titles: one game, never a disc or an archive. */
+const CARTRIDGE_NAME =
+  /\.(?:nds|dsi|srl|gba|3dsx?|cci|cxi|n64|z64|v64|nes|sfc|smc|gen|md|gbc?|pce|a78|lnx|msx|sms|gg|tg16|vb|vboy|ngp|ngc|mx1|mx2|j64|jag|col|cv|sv|int)$/i;
+/** Raw discs and executables with nothing packed inside. An ISO may be an Xbox disc, which Extract opens. */
+const UNPACKED_NAME = /\.(?:cue|gdi|gcm|dol)$/i;
+/** Dumps the engine trims by name, plus the containers and generic names that may hold one. */
+const MAY_TRIM_NAME = /\.(?:nds|dsi|srl|gba|3ds|cci|cxi|zcci|zcxi|z3ds|iso|xiso|chd|cso|ciso|ecm|bin|img|rom|app)$/i;
+/** Disc containers that never hold a dump Trim takes. */
+const NEVER_TRIMS_NAME = /\.(?:gcz|rvz|tgc|wbfs|wia|nfs|pbp|zcia|z3dsx)$/i;
+const PPF_NAME = /\.ppf$/i;
 
 /** Matches the raw saves the Save editor reads; wrapped formats need its conversion first. */
 const SAVE_NAME = /\.(?:sav|srm|sra|eep|fla|mpk|mcr|mcd|ssm|brm)$/i;
@@ -175,6 +186,38 @@ const planDropRedirect = (view: string, { patches, roms, unlistedArchives }: Dro
     redirect = { reason: "romsMakePatch", to: "creator" };
   if (redirect) logger.debug("drop belongs in another workflow", { from: view, patches, roms, ...redirect });
   return redirect;
+};
+
+/**
+ * Pages that turn some files away, and how to tell by name. A rule MUST be certain, because a match
+ * interrupts the visitor: a name that may still work is left to the page. Pages that take any file
+ * (Checksum, Compress, Convert, Create) have no rule.
+ */
+const TURNS_AWAY: Record<string, (name: string, kind: DropFileKind) => boolean> = {
+  extract: (name, kind) => kind === "patch" || kind === "save" || CARTRIDGE_NAME.test(name) || UNPACKED_NAME.test(name),
+  identify: (_name, kind) => kind === "patch" || kind === "save",
+  patcher: (_name, kind) => kind === "save",
+  playlist: (name, kind) => kind === "patch" || kind === "save" || CARTRIDGE_NAME.test(name),
+  "ppf-undo": (name, kind) => kind === "save" || (kind === "patch" && !PPF_NAME.test(name) && !isArchiveFileName(name)),
+  "save-editor": (_name, kind) => kind === "patch" || kind === "rom",
+  test: (name, kind) => kind === "rom" && !canPlay(name),
+  trim: (name, kind) =>
+    kind === "save" ||
+    (kind === "rom" && (NEVER_TRIMS_NAME.test(name) || !(MAY_TRIM_NAME.test(name) || isArchiveFileName(name)))),
+  weave: (_name, kind) => kind === "save",
+};
+
+/** Whether `view` can use none of the files, so the visitor is asked where they go instead. */
+const isWrongPageDrop = (view: string, entries: readonly DropEntry[]): boolean => {
+  const turnsAway = TURNS_AWAY[view];
+  if (!(turnsAway && entries.length)) return false;
+  // A sheet speaks for its tracks, whose names alone could be anything.
+  const hasSheet = entries.some((entry) => SHEET_NAME.test(entry.name));
+  const wrong = entries.every(
+    (entry) => (hasSheet && TRACK_NAME.test(entry.name)) || turnsAway(entry.name, classifyDropEntry(entry)),
+  );
+  if (wrong) logger.debug("page can use none of the files", { from: view, names: entries.map((entry) => entry.name) });
+  return wrong;
 };
 
 const USABLE_KINDS: Record<string, readonly DropFileKind[]> = {
@@ -333,6 +376,7 @@ export {
   isEmulatorSaveExportName,
   isSaveFileName,
   isUsableDropFile,
+  isWrongPageDrop,
   planDropDestinations,
   planDropRedirect,
   readDropEntries,

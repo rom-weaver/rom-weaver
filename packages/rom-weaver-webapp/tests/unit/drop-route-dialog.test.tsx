@@ -11,7 +11,11 @@ const files = (...names: string[]) => names.map((name) => new File(["x"], name))
 const renderDialog = (
   from: WebappView,
   dropped: File[],
-  { conversion, entries }: { conversion?: ConversionDestination; entries?: DropEntry[] } = {},
+  {
+    conversion,
+    entries,
+    wrongPage,
+  }: { conversion?: ConversionDestination; entries?: DropEntry[]; wrongPage?: boolean } = {},
 ) => {
   const delivered: { files: string[]; view: WebappView }[] = [];
   render(
@@ -20,7 +24,7 @@ const renderDialog = (
         labelFor={(view) => (view === "trim" ? "Trim ROM" : view)}
         onCancel={() => undefined}
         onDeliver={(view, chosen) => delivered.push({ files: chosen.map((file) => file.name), view })}
-        request={{ conversion, entries, files: dropped, from, id: 1 }}
+        request={{ chooseDestination: wrongPage, conversion, entries, files: dropped, from, id: 1, wrongPage }}
       />
     </RomWeaverSettingsProvider>,
   );
@@ -122,5 +126,28 @@ describe("DropRouteDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Select all" }));
     fireEvent.click(screen.getByRole("button", { name: "Open 4 files in Create Patch" }));
     expect(delivered).toEqual([{ files: ["original.sfc", "my-hack.sfc", "fix.ips", "game.sav"], view: "creator" }]);
+  });
+
+  it("offers the landing page's jobs on a page that can't use a ROM, with staying last", () => {
+    const delivered = renderDialog("extract", files("moon.gba"), { wrongPage: true });
+    expect(screen.getByText("What do you want to do with this ROM?")).toBeTruthy();
+    expect(screen.getByText("This page can't use this file.")).toBeTruthy();
+    expect(choices()).toEqual(["Patch it", "Emulate", "Identify it", "Trim it", "Stay on extract"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Stay on extract / }));
+    expect(delivered).toEqual([{ files: ["moon.gba"], view: "extract" }]);
+  });
+
+  it("never offers the page that can't use the file as a job", () => {
+    renderDialog("identify", files("moon.sav"), { wrongPage: true });
+    expect(choices()).toEqual(["Edit the save", "Play with it", "Stay on identify"]);
+  });
+
+  it("asks before leaving a tool even when one other tool fits", () => {
+    const delivered = renderDialog("identify", files("a.ips", "b.bps"), { wrongPage: true });
+    expect(screen.getByText("Where should these go?")).toBeTruthy();
+    expect(screen.getByText("This page can't use these files.")).toBeTruthy();
+    expect(choices()).toEqual(["Apply Patches", "Stay on identify"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Apply Patches / }));
+    expect(delivered).toEqual([{ files: ["a.ips", "b.bps"], view: "patcher" }]);
   });
 });

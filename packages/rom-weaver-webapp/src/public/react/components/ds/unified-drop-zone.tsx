@@ -5,6 +5,7 @@ import { markDropReceived } from "../../../../lib/perf/op-perf-marks.ts";
 import type { MessageId } from "../../../../presentation/localization/catalog.ts";
 import { resolveAssetUrl } from "../../asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../settings-context.tsx";
+import { FileClaimContext } from "./file-claim-context.tsx";
 import { HeroDetailsContext } from "./hero-details-context.tsx";
 import { DropZone, InfoPopover, StepSection } from "./layout.tsx";
 
@@ -147,6 +148,7 @@ const UnifiedDropZone = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const big = Boolean(dropZoneProps.big);
   const heroDetails = useContext(HeroDetailsContext);
+  const claimFiles = useContext(FileClaimContext);
   const emit = (files: File[]) => {
     // Open the perceived-latency window: a drop/selection just began, measured against the first wasm
     // progress event (see lib/perf/op-perf-marks.ts → romweaver:before-start).
@@ -155,6 +157,7 @@ const UnifiedDropZone = ({
       count: files.length,
       names: files.map((file) => file.name),
     });
+    if (claimFiles?.(files)) return;
     onFiles(files);
   };
   const supportedFormats = supported?.length ? <SupportedFormats groups={supported} /> : null;
