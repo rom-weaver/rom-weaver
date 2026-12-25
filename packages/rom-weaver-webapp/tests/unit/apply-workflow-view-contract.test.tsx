@@ -1824,7 +1824,7 @@ describe("apply workflow view - completed output actions", () => {
     expect(container.querySelector("#rom-weaver-button-test-emulator")).toBeNull();
   });
 
-  it("offers to play the finished ROM, after the download while it is unsaved", () => {
+  it("offers to play the finished ROM, after the download", () => {
     const { container } = completedOutputView("show", "show");
     const label = container.querySelector("#rom-weaver-button-test-emulator .play-label");
     expect(label?.textContent).toBe("Play it");
@@ -1835,11 +1835,11 @@ describe("apply workflow view - completed output actions", () => {
     expect(container.querySelector(".finished-note")?.textContent).toBe("Done. game.nes is ready to download.");
   });
 
-  it("leads with playing once the finished ROM is saved", () => {
+  it("keeps the download first once the finished ROM is saved", () => {
     const { container } = completedOutputView("show", "show", "game.nes", true);
     expect(finishedButtons(container)).toEqual([
-      ["rom-weaver-button-test-emulator", true],
-      ["rom-weaver-button-apply", false],
+      ["rom-weaver-button-apply", true],
+      ["rom-weaver-button-test-emulator", false],
     ]);
     expect(container.querySelector(".finished-note")?.textContent).toBe("Done. game.nes is in your downloads.");
   });

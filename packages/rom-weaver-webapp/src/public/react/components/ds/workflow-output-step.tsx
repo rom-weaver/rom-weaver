@@ -100,18 +100,11 @@ const OutputRunAction = ({
   const localizer = useUiLocalizer();
   if (progress) return <FileProgress {...progress} run />;
   const saved = !!finished && !!download && isKnownSaved(finished.saveStarted);
-  // Once the file is saved, what comes next leads. Until then the download does.
+  // The download leads, saved or not. The next job follows it.
   const next = finished?.next;
-  const nextButton = next ? (
-    <button className={saved ? "btn primary run" : "btn run"} id={next.id} onClick={next.onClick} type="button">
-      {next.icon}
-      {next.label}
-    </button>
-  ) : null;
   return (
     <>
       {finished && download ? <FinishedNote fileName={finished.fileName} saveStarted={finished.saveStarted} /> : null}
-      {saved ? nextButton : null}
       <RunButton
         ariaLabel={saved ? localizer.message("ui.output.downloadFileAgain", { name: finished.fileName }) : undefined}
         disabled={disabled}
@@ -119,12 +112,16 @@ const OutputRunAction = ({
         icon={icon}
         id={id}
         onClick={onClick}
-        quiet={saved && !!finished.next}
         title={title}
       >
         {children}
       </RunButton>
-      {saved ? null : nextButton}
+      {next ? (
+        <button className="btn run" id={next.id} onClick={next.onClick} type="button">
+          {next.icon}
+          {next.label}
+        </button>
+      ) : null}
     </>
   );
 };

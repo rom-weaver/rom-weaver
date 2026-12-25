@@ -262,7 +262,6 @@ const RunButton = ({
   download,
   ariaLabel,
   id,
-  quiet,
   title,
   type = "button",
 }: {
@@ -274,8 +273,6 @@ const RunButton = ({
   /** Accessible label (e.g. the full output filename behind a format-only face). */
   ariaLabel?: string;
   id?: string;
-  /** Steps back for a likelier next action beside it. */
-  quiet?: boolean;
   /** Hint shown on hover, such as how to download again. */
   title?: string;
   type?: "button" | "submit";
@@ -286,7 +283,7 @@ const RunButton = ({
   return (
     <button
       aria-label={ariaLabel}
-      className={join(quiet ? "btn run" : "btn primary run", download && "download-btn dl")}
+      className={join("btn primary run", download && "download-btn dl")}
       disabled={disabled}
       id={id}
       onClick={onClick}

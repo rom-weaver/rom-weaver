@@ -35,13 +35,13 @@ afterEach(() => {
 });
 
 describe("a finished run", () => {
-  it("says where the saved file is, and leads with what comes next", () => {
+  it("says where the saved file is, and leads with another download", () => {
     const onNext = vi.fn();
     const { container } = renderFinished(true, onNext);
     expect(screen.getByRole("status").textContent).toBe("Done. hack.bps is in your downloads.");
     expect(buttonIds(container)).toEqual([
-      ["next", true],
-      ["download", false],
+      ["download", true],
+      ["next", false],
     ]);
     const again = screen.getByRole("button", { name: "Download hack.bps again" });
     expect(again.textContent).toBe("Download againPatch .bps64 B");
@@ -49,7 +49,7 @@ describe("a finished run", () => {
     expect(onNext).toHaveBeenCalledOnce();
   });
 
-  it("leads with the download until a save has started", () => {
+  it("offers the first download until a save has started", () => {
     const { container } = renderFinished(false);
     expect(screen.getByRole("status").textContent).toBe("Done. hack.bps is ready to download.");
     expect(buttonIds(container)).toEqual([

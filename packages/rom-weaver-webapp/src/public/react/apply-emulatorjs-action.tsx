@@ -22,7 +22,6 @@ export const EmulatorJsAction = ({
   onSelectView,
   output,
   platform,
-  primary,
   shown,
 }: {
   core: string | undefined;
@@ -31,8 +30,6 @@ export const EmulatorJsAction = ({
   onSelectView?: (view: "test") => void;
   output?: BrowserApplyResult["output"] | null;
   platform?: string;
-  /** The finished step leads with this button. */
-  primary?: boolean;
   shown: boolean;
 }) => {
   const localizer = useUiLocalizer();
@@ -109,7 +106,7 @@ export const EmulatorJsAction = ({
     <div className="emulatorjs-test">
       <button
         aria-busy={loading}
-        className={primary ? "btn primary run" : "btn play"}
+        className="btn play"
         disabled={loading}
         id="rom-weaver-button-test-emulator"
         onClick={() => void openInEmulator()}
@@ -119,7 +116,7 @@ export const EmulatorJsAction = ({
         <span className="play-label">
           {loading ? localizer.message("ui.apply.emulator.preparing") : localizer.message("ui.finished.play")}
         </span>
-        {primary ? null : <span className="play-core mono">{core}</span>}
+        <span className="play-core mono">{core}</span>
       </button>
       {error ? (
         <p className="emulatorjs-error" role="alert">
