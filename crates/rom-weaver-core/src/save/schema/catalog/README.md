@@ -68,6 +68,18 @@ Mega Man Battle Network 1 to 3 follow facts from [MMBNSaveEditor](https://github
 
 Pokémon Mystery Dungeon: Red Rescue Team follows facts from [pmd-red](https://github.com/pret/pmd-red/tree/b75098a56b72cf6f9cfb5f544269ab2557170501). No code is copied.
 
+Zelda II: The Adventure of Link follows the game code as disassembled in [z2disassembly](https://github.com/FiendsOfTheElements/z2disassembly/tree/c4c3a4c7d4156b41f54f726dc40644d45812ad29). Its slot offsets agree with [z2se](https://github.com/jdratlif/z2se/tree/0c070aacf521ff674934a0448e093f63ad186664). No code is copied.
+
+Ultima: Quest of the Avatar follows facts from [hack4u](https://github.com/jdratlif/hack4u/tree/bdc243643d6568e456c27b5dbc822fe4b46d4cba). No code is copied.
+
+Phantasy Star II follows facts from [SEGA_ps2_disasm](https://github.com/jon13doe/SEGA_ps2_disasm/tree/9a83e6afd4e0592a310392fde9c0d43724c7485a), and Phantasy Star IV from [ps4disasm](https://github.com/squidfeatures/ps4disasm/tree/8a658314850904c6888969f90177779845133a7e). No code is copied.
+
+Shining Force II follows facts from [SF2DISASM](https://github.com/ShiningForceCentral/SF2DISASM/tree/921163e4912b1d5c1239a46f51c4df848d393a1b). No code is copied.
+
+Super Mario 64 DS follows facts from [sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp/tree/3d7a941a1a6ac1c88f5b706ec2a058fdc69b65f0). New Super Mario Bros. follows facts from [NSMB-Code-Reference](https://github.com/MammaMiaTeam/NSMB-Code-Reference/tree/f0d558928cc0ba879c0f7f822251788773e89254), [New-Super-Mario-Bros-Save-Editor](https://github.com/newluigidev/New-Super-Mario-Bros-Save-Editor/tree/3d7360e), and [nsmbds](https://github.com/tylzars/nsmbds/tree/64a58d0c1b11c236cf0486a13df0820d34dfa0da). No code is copied.
+
+Sonic the Hedgehog CD follows the [save format notes](https://github.com/jcfieldsdev/sonic-cd-save-editor/blob/e43b4ac93d0b3975acf645f259424314e002c067/CD%20save%20format.md) of sonic-cd-save-editor. The backup RAM directory follows facts from [save-file-converter](https://github.com/euan-forrester/save-file-converter/tree/cbb550b59068227c7b53bb055e3c1e2d5b0531d2). No code is copied.
+
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
 Final Fantasy Crystal Chronicles uses the save layout and artifact names of [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491). That project is copyright 2026 Elia Pari and uses the [MIT License](LICENSE-FFCC-GCI).

@@ -119,12 +119,17 @@ fn word_order_group(
 
 // One record group: the first valid candidate is read and receives the edit.
 fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>) -> layout::Layout {
+    file_layout(logical_length, layout::Copies::Fixed { candidates })
+}
+
+/// One record group that `copies` finds.
+fn file_layout(logical_length: usize, copies: layout::Copies) -> layout::Layout {
     layout::Layout {
         groups: vec![layout::Group {
             id: "file".into(),
             logical_offset: 0,
             logical_length,
-            copies: layout::Copies::Fixed { candidates },
+            copies,
             selection: layout::Selection::FirstValid,
             write: layout::WritePolicy::Selected,
             empty: Vec::new(),
@@ -307,6 +312,42 @@ fn byte_store(
         mask,
         rules::ReadValue::new(move |bytes| Ok(value(bytes))),
     )
+}
+
+/// Refuses an edit that leaves `current` above `maximum`, unless the save already held that pair.
+fn within_maximum(
+    current: rules::Scalar,
+    maximum: rules::Scalar,
+    code: &'static str,
+    message: &'static str,
+) -> rules::Store {
+    rules::Store {
+        when: None,
+        destination: current.clone(),
+        value: rules::ReadValue::with_original(move |original, bytes| {
+            let after = (current.read(bytes)?, maximum.read(bytes)?);
+            let before = (current.read(original)?, maximum.read(original)?);
+            if after.0 > after.1 && after != before {
+                return Err(validation(code, message));
+            }
+            Ok(after.0)
+        }),
+    }
+}
+
+/// Refuses an edit that leaves only `blank` bytes in the name at `name`.
+fn refuse_blank_name(
+    name: std::ops::Range<usize>,
+    blank: &'static [u8],
+    code: &'static str,
+) -> rules::Store {
+    byte_store_from_original(name.start, None, move |original, bytes| {
+        let edited = &bytes[name.clone()];
+        if *edited != original[name.clone()] && edited.iter().all(|byte| blank.contains(byte)) {
+            return Err(validation(code, "the name cannot be blank"));
+        }
+        Ok(edited[0].into())
+    })
 }
 
 // Like `byte_store`, but the value also reads the save as it was before any edit, as
@@ -620,6 +661,7 @@ pub(in crate::save) mod fire_emblem_the_sacred_stones;
 pub(in crate::save) mod game_and_watch_gallery_3;
 pub(in crate::save) mod game_boy_camera;
 pub(in crate::save) mod gamecube_card;
+mod genesis_sram;
 pub(in crate::save) mod gex_64_enter_the_gecko;
 pub(in crate::save) mod golden_axe_warrior;
 pub(in crate::save) mod golden_sun;
@@ -651,10 +693,14 @@ pub(in crate::save) mod muramasa_the_demon_blade;
 pub(in crate::save) mod mystic_quest_legend;
 pub(in crate::save) mod mystical_ninja_2_starring_goemon;
 pub(in crate::save) mod mystical_ninja_starring_goemon;
+mod nds_mirrored_block;
+pub(in crate::save) mod new_super_mario_bros;
 pub(in crate::save) mod ogre_battle_64;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod paper_mario_the_thousand_year_door;
 pub(in crate::save) mod phantasy_star;
+pub(in crate::save) mod phantasy_star_ii;
+pub(in crate::save) mod phantasy_star_iv;
 pub(in crate::save) mod playstation_card;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
@@ -698,6 +744,7 @@ pub(in crate::save) mod secret_of_evermore;
 pub(in crate::save) mod secret_of_mana;
 pub(in crate::save) mod shining_force;
 pub(in crate::save) mod shining_force_3;
+pub(in crate::save) mod shining_force_ii;
 pub(in crate::save) mod shining_the_holy_ark;
 pub(in crate::save) mod skies_of_arcadia_legends;
 pub(in crate::save) mod snowboarding_1080;
@@ -706,11 +753,13 @@ pub(in crate::save) mod soleil;
 pub(in crate::save) mod sonic_3;
 pub(in crate::save) mod sonic_advance_series;
 pub(in crate::save) mod sonic_adventure_2_battle;
+pub(in crate::save) mod sonic_cd;
 pub(in crate::save) mod sonic_rush;
 mod soulcalibur_ii_cipher;
 pub(in crate::save) mod soulcalibur_ii_gamecube;
 pub(in crate::save) mod stranded_kids;
 pub(in crate::save) mod super_mario_64;
+pub(in crate::save) mod super_mario_64_ds;
 pub(in crate::save) mod super_mario_galaxy;
 pub(in crate::save) mod super_mario_kart;
 pub(in crate::save) mod super_mario_rpg;
@@ -728,6 +777,7 @@ mod timesplitters_2_counters;
 pub(in crate::save) mod timesplitters_2_gamecube;
 pub(in crate::save) mod tomb_raider_ii_starring_lara_croft;
 pub(in crate::save) mod tony_hawk_s_skateboarding;
+pub(in crate::save) mod ultima_quest_of_the_avatar;
 pub(in crate::save) mod wario_land_3;
 pub(in crate::save) mod wario_land_4;
 pub(in crate::save) mod wario_land_ii;
@@ -735,6 +785,7 @@ pub(in crate::save) mod wario_land_super_mario_land_3;
 pub(in crate::save) mod warioware_inc;
 pub(in crate::save) mod yoshis_story;
 pub(in crate::save) mod zelda_a_link_to_the_past;
+pub(in crate::save) mod zelda_ii;
 pub(in crate::save) mod zelda_links_awakening;
 pub(in crate::save) mod zelda_majoras_mask;
 pub(in crate::save) mod zelda_minish_cap;
@@ -773,7 +824,9 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(super_mario_rpg::schemas());
             games.extend(super_mario_world::schemas());
             games.extend(super_metroid::schemas());
+            games.extend(ultima_quest_of_the_avatar::schemas());
             games.extend(wario_land_super_mario_land_3::schemas());
+            games.extend(zelda_ii::schemas());
             games.extend(zelda_a_link_to_the_past::schemas());
             games.extend(kirbys_adventure::schemas());
             games.extend(dragon_warrior::schemas());
@@ -801,8 +854,11 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(super_punch_out::schemas());
             games.extend(sonic_3::schemas());
             games.extend(shining_force::schemas());
+            games.extend(shining_force_ii::schemas());
             games.extend(soleil::schemas());
             games.extend(phantasy_star::schemas());
+            games.extend(phantasy_star_ii::schemas());
+            games.extend(phantasy_star_iv::schemas());
             games.extend(castlevania_aria_of_sorrow::schemas());
             games.extend(castlevania_circle_of_the_moon::schemas());
             games.extend(snowboarding_1080::schemas());
@@ -832,6 +888,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(zelda_minish_cap::schemas());
             games.extend(sonic_rush::schemas());
             games.extend(castlevania_ds::schemas());
+            games.extend(super_mario_64_ds::schemas());
+            games.extend(new_super_mario_bros::schemas());
             games.extend(game_boy_camera::schemas());
             games.extend(kingdom_hearts_chain_of_memories::schemas());
             games.extend(banjo_kazooie::schemas());
@@ -878,6 +936,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(super_mario_sunshine::schemas());
             games.extend(resident_evil_zero::schemas());
             games.extend(sonic_adventure_2_battle::schemas());
+            games.extend(sonic_cd::schemas());
             games.extend(soulcalibur_ii_gamecube::schemas());
             games.extend(timesplitters_2_gamecube::schemas());
             games.extend(super_smash_bros_melee::schemas());

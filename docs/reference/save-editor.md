@@ -19,6 +19,7 @@ The Save Editor changes persistent game save files across supported platforms an
   - [Nintendo 3DS](#nintendo-3ds)
   - [Sega Master System](#sega-master-system)
   - [Sega Genesis](#sega-genesis)
+  - [Sega CD](#sega-cd)
   - [Sega 32X](#sega-32x)
   - [Sega Saturn](#sega-saturn)
   - [Sega Dreamcast](#sega-dreamcast)
@@ -68,7 +69,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1763 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1778 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -82,10 +83,14 @@ Every title in the default registry, as reported by `save list-games`. A profile
 | Final Fantasy | 1 | No |
 | Kirby's Adventure | 9 | No |
 | The Legend of Zelda | 1 | Yes |
+| Ultima: Quest of the Avatar | 1 | Yes |
+| Zelda II: The Adventure of Link | 1 | Yes |
 
 The Dragon Warrior and The Legend of Zelda profiles cover the USA cartridges. Neither save records its region, so a save from another cartridge with the same layout is also recognized. The Famicom Disk System version of The Legend of Zelda uses another format and is not supported.
 
 Dragon Warrior does not store the level or the base stats. The game computes the level from the experience, and the stats from the level and the name, so a new name can change the stats.
+
+The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk System version of Zelda II is not supported. Zelda II stores no checksum. After the game is finished, its containers, items, and keys are read-only. The game resets them when it loads the file.
 
 ### Super Nintendo
 
@@ -236,6 +241,7 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 | Castlevania: Dawn of Sorrow | 1 | No |
 | Castlevania: Order of Ecclesia | 1 | No |
 | Castlevania: Portrait of Ruin | 1 | No |
+| New Super Mario Bros. | 1 | Yes |
 | Pokémon Black | 1 | Yes |
 | Pokémon Black 2 | 1 | Yes |
 | Pokémon Diamond | 1 | Yes |
@@ -247,6 +253,9 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 | Pokémon White 2 | 1 | Yes |
 | Solatorobo: Red the Hunter | 1 | No |
 | Sonic Rush | 1 | No |
+| Super Mario 64 DS | 1 | Yes |
+
+New Super Mario Bros. and Super Mario 64 DS accept raw 8 KiB saves. Action Replay `.duc` files are not supported.
 
 ### Nintendo GameCube
 
@@ -296,9 +305,22 @@ A Phantasy Star save does not record its region. With the other region's profile
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Phantasy Star II | 3 | Yes |
+| Phantasy Star IV | 4 | Yes |
 | Shining Force | 3 | No |
+| Shining Force II | 2 | Yes |
 | Soleil | 5 | No |
 | Sonic 3 | 3 | No |
+
+Each Phantasy Star II, Phantasy Star IV, and Shining Force II profile covers one save layout. The editor selects it automatically.
+
+### Sega CD
+
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| Sonic the Hedgehog CD | 2 | Yes |
+
+The editor finds the Sonic CD save in the backup RAM directory. Saves from other games in the same file do not change.
 
 ### Sega 32X
 
@@ -501,14 +523,17 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1785 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1763 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1800 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1778 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
 
 - Game Boy Color: Stranded Kids.
 - Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Mega Man Battle Network 1 to 3, Metroid Fusion, Metroid: Zero Mission, Pokémon Mystery Dungeon: Red Rescue Team, and Tactics Ogre: The Knight of Lodis.
 - Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
-- Nintendo Entertainment System: Dragon Warrior and The Legend of Zelda.
+- Nintendo Entertainment System: Dragon Warrior, The Legend of Zelda, Ultima: Quest of the Avatar, and Zelda II: The Adventure of Link.
+- Nintendo DS: New Super Mario Bros. and Super Mario 64 DS.
+- Sega Genesis: Phantasy Star II, Phantasy Star IV, and Shining Force II.
+- Sega CD: Sonic the Hedgehog CD.
 - Sega 32X: Knuckles' Chaotix.
 - Sega Master System: Golden Axe Warrior.
 - Sega Saturn: Shining Force III and Shining the Holy Ark.
@@ -571,7 +596,8 @@ An unsupported save still gets a physical format guess from its raw size. The re
 | Super Nintendo                   | Battery SRAM 2 KiB, 8 KiB, 32 KiB, 64 KiB, 128 KiB                                                                  | None                                                  |
 | Nintendo 64                      | EEPROM 512 B, EEPROM 2 KiB, SRAM 32 KiB, FlashRAM 128 KiB, Controller Pak 32 KiB, Mupen64Plus Controller Pak set 128 KiB, Mupen64Plus combined save 290 KiB | None                                                  |
 | Nintendo DS                      | 512 B, 8 KiB, 64 KiB, 128 KiB, 256 KiB, 512 KiB, 1 MiB, 8 MiB, 32 MiB                                               | None                                                  |
-| Sega Genesis and Mega Drive      | Cartridge SRAM 8 KiB, 32 KiB, 64 KiB                                                                                | None                                                  |
+| Sega Genesis and Mega Drive      | Cartridge SRAM 8 KiB, 16 KiB, 32 KiB, 64 KiB                                                                          | None                                                  |
+| Sega CD and Mega-CD | Internal backup RAM 8 KiB, internal backup RAM with a 64 KiB RAM cartridge, RAM cartridge 512 KiB | `SEGA_CD_ROM` near the end of the backup RAM |
 | Sega Master System and Game Gear | Cartridge SRAM 8 KiB, 32 KiB                                                                                        | None                                                  |
 | Sony PlayStation                 | Memory card 128 KiB                                                                                                 | `MC` at offset 0                                      |
 | Sony PlayStation 2               | Memory card 8 MiB, 8 MiB with ECC                                                                                   | `Sony PS2 Memory Card Format ` at offset 0             |

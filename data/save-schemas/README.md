@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1785 profiles: the original seven game-family definitions and 1763 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1800 profiles: the original seven game-family definitions and 1778 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -115,16 +115,24 @@ These profiles require a game-made template. These games are recognized without 
 - Metroid: Zero Mission
 - Micro Machines 64 Turbo
 - Mystical Ninja 2
+- New Super Mario Bros.
 - Ogre Battle 64
+- Phantasy Star II
+- Phantasy Star IV
 - Pokémon Mystery Dungeon: Red Rescue Team
 - Rayman 2
+- Shining Force II
 - Shining Force III
 - Shining the Holy Ark
+- Sonic the Hedgehog CD
 - Stranded Kids
+- Super Mario 64 DS
 - Tactics Ogre: The Knight of Lodis
 - Tekken 2
 - Tekken 3
 - The Legend of Zelda (NES)
+- Ultima: Quest of the Avatar
+- Zelda II: The Adventure of Link
 
 Every other profile here requires explicit game selection. They expose only the fields listed here. Checksums and structural validation do not establish that a synthetic save or an arbitrary combination of field values is playable.
 
@@ -200,6 +208,14 @@ Every other profile here requires explicit game selection. They expose only the 
 | Mega Man Battle Network 2 | 1 | Europe/USA/Japan: one save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, maximum HP, zenny, Mega Buster upgrades, Regular Memory, and subchips; save checksum |
 | Mega Man Battle Network 3 | 1 | Europe/USA/Japan: one White Version or Blue Version save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, zenny, BugFrags, and subchips; save checksum |
 | Pokémon Mystery Dungeon: Red Rescue Team | 1 | USA: one save, stored twice, in raw 128 KiB GBA flash | Money, money in the bank, rescue rank points, storage item counts, and friend areas; save checksum |
+| Zelda II: The Adventure of Link | 1 | USA: three slots, each stored twice, in a raw 8 KiB NES save | Name, levels, spells, techniques, containers, items, and keys; no checksum |
+| Ultima: Quest of the Avatar | 1 | USA: three slots in a raw 8 KiB NES save | Name, virtues, runes, stones, spells, herbs, gold, supplies, quest items, and each character's level, HP, MP, stats, and experience; four check bytes for each slot, one in the slot and three in a shared table |
+| Phantasy Star II | 3 | Four slots, each with a backup, in packed 8 KiB, odd-byte 16 KiB, or odd-byte 64 KiB SRAM | Meseta and each character's experience, HP, TP, and base stats; block checksum |
+| Phantasy Star IV | 4 | Up to three slots in odd-byte or packed 8 KiB, odd-byte 16 KiB, or odd-byte 64 KiB SRAM | Meseta and each character's experience, HP, TP, and base stats; slot checksum |
+| Shining Force II | 2 | Two slots in odd-byte 16 KiB SRAM, a 64 KiB dump of it, or packed 8 KiB SRAM | Gold, caravan items, and each character's name, level, experience, HP, MP, and base stats; slot checksum |
+| Sonic the Hedgehog CD | 2 | One save in 8 KiB Sega CD backup RAM, alone or followed by a 64 KiB RAM cartridge, or in a 512 KiB RAM cartridge | Current round, completed zones, good futures, Time Stones, next special stage, default initials, and time attack records; no checksum |
+| Super Mario 64 DS | 1 | Three files, each stored twice, in a raw 8 KiB Nintendo DS save | Unlocked characters, and the stars, coin record, and cannon of each main course; file checksum |
+| New Super Mario Bros. | 1 | Three files, each stored twice, in a raw 8 KiB Nintendo DS save | Lives, coins, power-up, stored item, and Star Coins spent; file checksum |
 | Kagero: Deception II | 45 | Single-block save in a raw 128 KiB PS1 card | Clear count, slain enemies, Ark, total Ark, playtime frames, and endings; per-frame checksums |
 | Resident Evil | 150 | Single-block save in a raw 128 KiB PS1 card | Health, ink ribbons used, playtime ticks, poison, and special unlocks; original and Director's Cut releases, no game checksum |
 | Silent Hill | 45 | Single-block save in a raw 128 KiB PS1 card | Health, game clear count, continues, and saves in each populated slot with its preview; xor checksums |
