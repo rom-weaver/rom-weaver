@@ -535,7 +535,7 @@ describe("service worker bridge", () => {
     await flush();
     expect(latest().confirmationDialog).toMatchObject({
       confirmLabel: "Reload now",
-      message: "You have an in-progress patching session. Reload and lose those changes?",
+      message: "This removes the files, changes, and results you have open. Your saved settings are kept.",
       open: true,
       title: "Reload and lose changes?",
     });
@@ -649,7 +649,7 @@ describe("confirmation dialog", () => {
     await flush();
     expect(latest().confirmationDialog).toMatchObject({
       confirmLabel: "Open link",
-      message: "Leaving the app may lose your staged files and finished output. Open the link anyway?",
+      message: "Leaving the app may lose your added files and finished output. Open the link anyway?",
       open: true,
       title: "Leave and lose work?",
     });
@@ -672,7 +672,7 @@ describe("confirmation dialog", () => {
 
     latest().actions.onReset();
     await flush();
-    expect(latest().confirmationDialog.title).toBe("Reset the page?");
+    expect(latest().confirmationDialog.title).toBe("Clear everything?");
 
     const navigation = latest().actions.onConfirmExternalNavigation();
     await flush();
@@ -719,6 +719,23 @@ describe("settings actions", () => {
     latest().actions.onConfirmConfirmation();
     await flush();
     expect(latest().state.draftSettings.accent).toBe(getDefaultSettings().accent);
+  });
+
+  it("asks in the language the user picked", async () => {
+    await loadWebapp();
+    const { preloadCatalog } = await import("../../src/presentation/localization/index.ts");
+    await preloadCatalog("de");
+    latest().actions.onLanguageChange("de");
+    latest().actions.onOpenSettings();
+    latest().actions.onDraftChange("accent", otherOptionValue("accent"));
+    await flush();
+
+    latest().actions.onCloseSettings();
+    await flush();
+    expect(latest().confirmationDialog).toMatchObject({
+      cancelLabel: "Weiter bearbeiten",
+      confirmLabel: "Änderungen verwerfen",
+    });
   });
 
   it("keeps the draft when the discard prompt is declined", async () => {
@@ -892,8 +909,8 @@ describe("page reset", () => {
     latest().actions.onReset();
     await flush();
     expect(latest().confirmationDialog).toMatchObject({
-      confirmLabel: "Reset page",
-      message: "Resetting will clear the current page state. Continue?",
+      confirmLabel: "Clear and start over",
+      message: "This removes the files and results in every tool. Your saved settings are kept.",
       open: true,
     });
 

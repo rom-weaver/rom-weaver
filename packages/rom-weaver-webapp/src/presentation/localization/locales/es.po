@@ -360,18 +360,13 @@ msgstr "{name} y sus partes son más largos de lo que indica la cabecera WBFS. Q
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.ciaUnsupportedTitle"
-msgstr "{name} es una actualización, contenido descargable o un título del sistema. Solo los juegos, las demos y el homebrew se convierten a CCI."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} es un paquete de Nintendo 3DS, no un archivo comprimido. Convertir lo transforma en una imagen de cartucho CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.openInConvert"
-msgstr "Abrir en Convertir"
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} es una actualización, contenido descargable o un título del sistema. Solo los juegos, las demos y el homebrew se convierten a CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1960,6 +1955,11 @@ msgstr "Borrar y empezar de nuevo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.resetTitle"
+msgstr "¿Borrar todo?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.clearExpectedRom"
 msgstr "Borrar la ROM esperada"
 
@@ -2632,6 +2632,16 @@ msgstr "Archivos de disco"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.condition.unsupported_media_profile"
 msgstr "Perfil de medio no compatible"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardConfirm"
+msgstr "Descartar cambios"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardTitle"
+msgstr "¿Descartar los cambios de los ajustes?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3840,6 +3850,11 @@ msgstr "mantener actual ({order})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardCancel"
+msgstr "Seguir editando"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.header.keepInfo"
 msgstr "Conservar encabezado: la salida parcheada conserva el encabezado de la ROM."
 
@@ -3925,6 +3940,11 @@ msgstr "la estructura difiere"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveTitle"
+msgstr "¿Salir y perder el trabajo?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.exit"
 msgstr "Salir de la guía"
 
@@ -3937,6 +3957,16 @@ msgstr "Deja fuera la ROM en una publicación solo de parches, para que cada jug
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionUnchanged"
 msgstr "Dejar sin cambios"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadPlaylist"
+msgstr "Si sales ahora de Crear lista, los discos pueden quedar a medio renombrar o se puede perder el ZIP. ¿Salir de todos modos?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveBody"
+msgstr "Al salir de la app puedes perder los archivos añadidos y los resultados. ¿Abrir el enlace de todos modos?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4720,6 +4750,11 @@ msgstr "Abrir carpeta del juego"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.openInConvert"
+msgstr "Abrir en Convertir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.patchAction"
 msgstr "Abrir en Crear"
 
@@ -4737,6 +4772,11 @@ msgstr "Ábrelo en Comprimir para escribir otro formato de disco."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteConvertExtract"
 msgstr "Ábrelo en Extraer para descomprimirlo en archivos de disco."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveConfirm"
+msgstr "Abrir enlace"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5685,6 +5725,16 @@ msgstr "Recargar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadTitle"
+msgstr "¿Recargar y perder los cambios?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadConfirm"
+msgstr "Recargar ahora"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.update.reloadNow"
 msgstr "Recargar ahora"
 
@@ -6520,6 +6570,11 @@ msgstr "Estado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.stay"
+msgstr "Quedarse aquí"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.replaceNote"
 msgstr "Quedarse en Parches y trucos con esta ROM como original."
 
@@ -7215,8 +7270,18 @@ msgstr "El destino del parche no coincide con la entrada seleccionada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.resetBody"
+msgstr "Esto elimina los archivos y resultados de todas las herramientas. Tus ajustes guardados se conservan."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.workflow.startOverBody"
 msgstr "Esto elimina los archivos y resultados de esta página. Tus ajustes guardados y las demás pestañas se conservan."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadWork"
+msgstr "Esto elimina los archivos, cambios y resultados que tienes abiertos. Tus ajustes guardados se conservan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7892,6 +7957,16 @@ msgstr "Aún puedes continuar, pero el resultado puede diferir de lo que pretend
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.choseByHand"
 msgstr "Elegiste {platform} a mano."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardBody"
+msgstr "Tienes cambios sin guardar en los ajustes. ¿Cerrar los ajustes y descartarlos?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadSettings"
+msgstr "Tienes cambios sin guardar en los ajustes. ¿Recargar y perderlos?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
