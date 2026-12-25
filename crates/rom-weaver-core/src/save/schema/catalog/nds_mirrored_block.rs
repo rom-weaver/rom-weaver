@@ -54,18 +54,11 @@ impl Block {
 
     /// Recomputes the checksum of a valid block. MUST run after every other store of the block.
     pub(super) fn checksum_store(self) -> rules::Store {
-        let stored = scalar(self.start, Storage::U16Le);
-        rules::Store {
-            when: None,
-            destination: stored.clone(),
-            value: rules::ReadValue::with_original(move |original, bytes| {
-                if self.is_valid(original, self.start) {
-                    Ok(i64::from(self.checksum(bytes, self.start)))
-                } else {
-                    stored.read(bytes)
-                }
-            }),
-        }
+        valid_block_checksum_store(
+            scalar(self.start, Storage::U16Le),
+            move |original| self.is_valid(original, self.start),
+            move |bytes| self.checksum(bytes, self.start).into(),
+        )
     }
 }
 

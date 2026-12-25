@@ -15,6 +15,7 @@ import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
 import { FieldInfoToggle } from "./components/ds/compress-panel.tsx";
 import { Drawer, DrawerReadout } from "./components/ds/drawer.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
+import { FinishedNote } from "./components/ds/finished-note.tsx";
 import { OutputField } from "./components/ds/output-card.tsx";
 import { WorkflowOutputStep } from "./components/ds/workflow-output-step.tsx";
 import { PatcherPrimaryAction } from "./components/patcher-output-controls.tsx";
@@ -368,6 +369,12 @@ export const ApplyOutputAction = ({
           <span>{disabledPatchCount ? localizer.messageCount("ui.patch.offCount", disabledPatchCount) : ""}</span>
         </p>
       </div>
+      {completedOutput ? (
+        <FinishedNote
+          fileName={outputState.pendingDownloadFileName || ""}
+          saveStarted={outputState.pendingDownloadSaved}
+        />
+      ) : null}
       <PatcherPrimaryAction
         controller={controllers.output}
         disableRun={!selectionEnabled || !!weaveVerificationError || !!cheatHeaderStripConflict}

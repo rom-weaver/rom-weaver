@@ -120,6 +120,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.emulator.openTest"
+#~ msgstr "Abrir en la pestaña Prueba"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 #~ msgid "ui.drop.routeDiscBody"
 #~ msgstr "Conviértelo o úsalo tal como está."
 
@@ -261,7 +266,7 @@ msgstr "{count, plural, one {# desactivado} other {# desactivados}}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.offCount"
-msgstr "{count, plural, one {# parche está desactivado - márcalo para incluirlo} other {# parches están desactivados - márcalos para incluirlos}}"
+msgstr "{count, plural, one {# parche está desactivado - actívalo para incluirlo} other {# parches están desactivados - actívalos para incluirlos}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -910,6 +915,11 @@ msgstr "Agrega tus archivos de parches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.onboardingHelp"
+msgstr "Añade bajo las zonas de carga vacías un enlace a una práctica guiada con archivos que incluye rom-weaver."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedSummary"
 msgstr "Añade cajones de Archivos, Identificar y hojas de disco, además de tiempos."
 
@@ -920,8 +930,18 @@ msgstr "Añade los paneles Archivos, Identificar y hoja de disco a cada tarjeta 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsHelp"
+msgstr "Añade al emulador sistemas sin terminar: PlayStation 2 y Nintendo 3DS. Puede que algunos juegos no funcionen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.console.advanced"
 msgstr "Avanzado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.fixChecksumHelp"
+msgstr "Tras aplicar el parche, corrige la suma de verificación guardada en el archivo del juego, en los sistemas que la tienen. Algunas consolas y emuladores rechazan una ROM si es incorrecta."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1071,12 +1091,12 @@ msgstr "Aplica códigos de trucos a ROMs"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlockedDamagedPatch"
-msgstr "Aplicar está bloqueado porque el archivo del parche está dañado. Reemplaza el parche o marca «Aplicar de todos modos» para usarlo tal cual."
+msgstr "Aplicar está bloqueado porque el archivo del parche está dañado. Reemplaza el parche o activa «Aplicar de todos modos» para usarlo tal cual."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlocked"
-msgstr "Aplicar está bloqueado por una comprobación de parche fallida. Corrige el parche o la ROM, o marca «Aplicar de todos modos» donde aparezca."
+msgstr "Aplicar está bloqueado por una comprobación de parche fallida. Corrige el parche o la ROM, o activa «Aplicar de todos modos» donde aparezca."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2730,6 +2750,16 @@ msgstr "Terminar de editar los detalles del parche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.finished.saved"
+msgstr "Listo. {fileName} está en tus descargas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.ready"
+msgstr "Listo. Ya puedes descargar {fileName}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.download"
 msgstr "Descargar"
 
@@ -2807,6 +2837,11 @@ msgstr "Descarga después de aplicar"
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
 msgstr "Descarga después de aplicar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.downloadAgain"
+msgstr "Descargar otra vez"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3951,12 +3986,17 @@ msgstr "Conserva las ROMs aquí. Los parches se ignoran."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
-msgstr "Mantener sin conexión. Las bases de datos no marcadas se descargan a petición cuando un ROM las necesita; desmarcar una elimina su copia en caché."
+msgstr "Mantener sin conexión. Las bases de datos desactivadas se descargan cuando una ROM las necesita. Desactivar una elimina su copia en caché."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.titleEmphasis"
 msgstr "Tus archivos se quedan en tu dispositivo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.keepTestedRomsHelp"
+msgstr "Guarda una copia de cada ROM que juegas en el emulador para volver a abrirla sin añadir el archivo. Al desactivarlo se conservan las copias que ya tienes."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4775,11 +4815,6 @@ msgstr "Exigir coincidencia de entrada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.description"
-msgstr "Solo se guardan las ROMs probadas con la opción activada. Desactivarla conserva los archivos."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.open"
 msgstr "Abrir"
 
@@ -4837,11 +4872,6 @@ msgstr "Abrir en Convertir"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.patchAction"
 msgstr "Abrir en Crear"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.emulator.openTest"
-msgstr "Abrir en la pestaña Prueba"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5367,6 +5397,11 @@ msgstr "Juega una ROM en tu navegador con EmulatorJS para comprobar que un juego
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Juégalo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.play"
+msgstr "Jugar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6215,6 +6250,11 @@ msgstr "ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.description"
+msgstr "Solo se guardan las ROMs probadas con la opción activada. Desactivarla conserva los archivos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.rvzCodec"
 msgstr "RVZ"
 
@@ -6545,6 +6585,11 @@ msgstr "Mostrar los enlaces de inicio rápido con ejemplos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.supportPromptHelp"
+msgstr "Muestra una pequeña tarjeta bajo la descarga, con enlaces para invitar a un café o dar una estrella al proyecto."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simple"
 msgstr "Simple"
 
@@ -6667,6 +6712,11 @@ msgstr "Pasos para solucionarlo (se abre en una pestaña nueva)"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.unload"
 msgstr "Detener y descargar de memoria"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.requireInputChecksumMatchHelp"
+msgstr "Detiene la aplicación cuando un parche se hizo para otra ROM. Aun así puedes elegir aplicarlo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7527,6 +7577,11 @@ msgstr "Reintentar"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryIt"
 msgstr "Pruébalo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.tryPatch"
+msgstr "Probar el parche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

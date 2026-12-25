@@ -32,7 +32,10 @@ const formatOptions = () => [...document.querySelector(FORMAT).options].map((opt
 const runAndDownload = async () => {
   await expect.poll(() => document.querySelector(RUN)?.disabled).toBe(false);
   document.querySelector(RUN).click();
-  await expect.poll(() => document.querySelector(RUN)?.textContent ?? "", { timeout: 60000 }).toContain("Download");
+  // The finished file downloads by itself, and its button offers another copy.
+  await expect
+    .poll(() => document.querySelector(RUN)?.textContent ?? "", { timeout: 60000 })
+    .toContain("Download again");
   const saved = await commands.clickAndReadDownload(RUN);
   return { ...saved, bytes: Uint8Array.from(atob(saved.contentBase64), (char) => char.charCodeAt(0)) };
 };

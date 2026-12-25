@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1830 profiles: the original seven game-family definitions and 1808 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1841 profiles: the original seven game-family definitions and 1819 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -97,9 +97,14 @@ The Generation I and II definitions use Rust loops and shared constructors for r
 
 These profiles require a game-made template. These games are recognized without a game selection:
 
+- Animal Crossing: Wild World
 - Blast Corps (Controller Pak)
 - Castlevania (Nintendo 64)
+- Chrono Trigger (Nintendo DS)
+- Dragon Quest IX: Sentinels of the Starry Skies
 - Dragon Warrior
+- Final Fantasy III (Nintendo DS)
+- Final Fantasy IV (Nintendo DS)
 - Final Fantasy Tactics Advance
 - Fire Emblem: The Sacred Stones
 - Gex 64: Enter the Gecko
@@ -108,6 +113,7 @@ These profiles require a game-made template. These games are recognized without 
 - Kirby & The Amazing Mirror
 - Knuckles' Chaotix
 - Majora's Mask
+- Mario Kart DS
 - Mega Man Battle Network
 - Mega Man Battle Network 2
 - Mega Man Battle Network 3
@@ -119,6 +125,9 @@ These profiles require a game-made template. These games are recognized without 
 - Ogre Battle 64
 - Phantasy Star II
 - Phantasy Star IV
+- Pokémon Mystery Dungeon: Blue Rescue Team
+- Pokémon Mystery Dungeon: Explorers of Sky
+- Pokémon Mystery Dungeon: Explorers of Time / Darkness
 - Pokémon Mystery Dungeon: Red Rescue Team
 - Rayman 2
 - Shining Force II
@@ -131,6 +140,7 @@ These profiles require a game-made template. These games are recognized without 
 - Tekken 2
 - Tekken 3
 - The Legend of Zelda (NES)
+- The Legend of Zelda: Spirit Tracks
 - Ultima: Quest of the Avatar
 - Zelda II: The Adventure of Link
 
@@ -216,6 +226,15 @@ Every other profile here requires explicit game selection. They expose only the 
 | Sonic the Hedgehog CD | 2 | One save in 8 KiB Sega CD backup RAM, alone or followed by a 64 KiB RAM cartridge, or in a 512 KiB RAM cartridge | Current round, completed zones, good futures, Time Stones, next special stage, default initials, and time attack records; no checksum |
 | Super Mario 64 DS | 1 | Three files, each stored twice, in a raw 8 KiB Nintendo DS save | Unlocked characters, and the stars, coin record, and cannon of each main course; file checksum |
 | New Super Mario Bros. | 1 | Three files, each stored twice, in a raw 8 KiB Nintendo DS save | Lives, coins, power-up, stored item, and Star Coins spent; file checksum |
+| Animal Crossing: Wild World | 1 | USA/Europe: one town, stored twice, in a raw 256 KiB Nintendo DS save | House loan, and each resident's wallet and savings; town checksum |
+| Pokémon Mystery Dungeon: Blue Rescue Team | 2 | USA, and Europe: one save, stored twice, in a raw 256 KiB Nintendo DS save, or padded to 512 KiB | Team name, money, money in the bank, rescue rank points, storage item counts, and friend areas; save checksum |
+| Pokémon Mystery Dungeon: Explorers of Sky, Pokémon Mystery Dungeon: Explorers of Time / Darkness | 2 | One save, stored twice, in a raw 128 KiB Nintendo DS save, or padded to 256 KiB or 512 KiB | Team name, money, money in the bank, and rank points; save checksum |
+| Dragon Quest IX: Sentinels of the Starry Skies | 1 | An adventure log and a quick save in a raw 64 KiB Nintendo DS save, or padded to 256 KiB or 512 KiB | Gold, gold in the bank, mini medals, and each character's name, skill points, levels, and experience; slot checksums |
+| The Legend of Zelda: Spirit Tracks | 1 | Two files, each block stored twice, in a raw 1 MiB Nintendo DS save | Name, rupees, arrows, bombs, potions, and treasures; block checksum |
+| Mario Kart DS | 1 | One encrypted save in a raw 256 KiB Nintendo DS save | Nickname, unlocks, Grand Prix ranks, and mission ranks; section checksums |
+| Final Fantasy III (Nintendo DS) | 1 | Three slots in a raw 64 KiB Nintendo DS save | Gil, and each character's level, experience, HP, maximum HP, and job levels; slot checksum |
+| Final Fantasy IV (Nintendo DS) | 1 | Three slots in a raw 64 KiB Nintendo DS save | Gil, and each character's level, experience, HP, MP, and five stats; slot checksum |
+| Chrono Trigger (Nintendo DS) | 1 | Three slots in a raw 64 KiB Nintendo DS save | Gold, Silver Points, cat food, and the names of the characters and the Epoch; slot checksum |
 | Kagero: Deception II | 45 | Single-block save in a raw 128 KiB PS1 card | Clear count, slain enemies, Ark, total Ark, playtime frames, and endings; per-frame checksums |
 | Resident Evil | 150 | Single-block save in a raw 128 KiB PS1 card | Health, ink ribbons used, playtime ticks, poison, and special unlocks; original and Director's Cut releases, no game checksum |
 | Silent Hill | 45 | Single-block save in a raw 128 KiB PS1 card | Health, game clear count, continues, and saves in each populated slot with its preview; xor checksums |

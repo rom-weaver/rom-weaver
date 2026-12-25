@@ -24,6 +24,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.emulator.openTest"
+#~ msgstr "Abrir na aba Testar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 #~ msgid "ui.drop.routeDiscBody"
 #~ msgstr "Converta-o ou use-o como está."
 
@@ -165,7 +170,7 @@ msgstr "{count, plural, one {# desativado} other {# desativados}}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.offCount"
-msgstr "{count, plural, one {# patch está desativado - marque-o para incluí-lo} other {# patches estão desativados - marque-os para incluí-los}}"
+msgstr "{count, plural, one {# patch está desativado - ative-o para incluí-lo} other {# patches estão desativados - ative-os para incluí-los}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -814,6 +819,11 @@ msgstr "Adicione os arquivos de patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.onboardingHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedSummary"
 msgstr "Adiciona os painéis Arquivos, Identificar e folha do disco, além dos tempos."
 
@@ -824,7 +834,17 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.console.advanced"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.fixChecksumHelp"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -975,12 +995,12 @@ msgstr "Aplique códigos de trapaça em ROMs"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlockedDamagedPatch"
-msgstr "A aplicação está bloqueada porque o arquivo de patch está danificado. Substitua o patch ou marque “Aplicar mesmo assim” para usá-lo como está."
+msgstr "A aplicação está bloqueada porque o arquivo de patch está danificado. Substitua o patch ou ative “Aplicar mesmo assim” para usá-lo como está."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.applyBlocked"
-msgstr "A aplicação está bloqueada por uma verificação de patch que falhou. Corrija o patch ou a ROM, ou marque “Aplicar mesmo assim” onde a opção aparecer."
+msgstr "A aplicação está bloqueada por uma verificação de patch que falhou. Corrija o patch ou a ROM, ou ative “Aplicar mesmo assim” onde a opção aparecer."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2634,6 +2654,16 @@ msgstr "Concluir a edição dos detalhes do patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.finished.saved"
+msgstr "Pronto. {fileName} está nos seus downloads."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.ready"
+msgstr "Pronto. {fileName} já pode ser baixado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.download"
 msgstr "Baixar"
 
@@ -2711,6 +2741,11 @@ msgstr "Baixar depois de aplicar"
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.downloadAgain"
+msgstr "Baixar de novo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3864,6 +3899,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.keepTestedRomsHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.related.hintCarriesSelection"
 msgstr ""
 
@@ -4679,11 +4719,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.description"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.open"
 msgstr ""
 
@@ -4741,11 +4776,6 @@ msgstr "Abrir no Converter"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.patchAction"
 msgstr "Abrir em Criar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.emulator.openTest"
-msgstr "Abrir na aba Testar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5271,6 +5301,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.play"
+msgstr "Jogar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6119,6 +6154,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.rvzCodec"
 msgstr ""
 
@@ -6449,6 +6489,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.supportPromptHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simple"
 msgstr "Simples"
 
@@ -6570,6 +6615,11 @@ msgstr "Passos para corrigir isso (abre em uma nova aba)"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.unload"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.requireInputChecksumMatchHelp"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7431,6 +7481,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryIt"
 msgstr "Experimente"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.tryPatch"
+msgstr "Testar o patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
