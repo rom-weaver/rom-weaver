@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { buildFlagEnv, codegenUnitsArgs, WORKSPACE_CRATES } from "./build-app.mjs";
 import { createWasmSourceFingerprint } from "./wasm-source-fingerprint.mjs";
 import { PINNED_CRATE_VERSION } from "./wasm-version-pin.mjs";
 
@@ -213,4 +214,30 @@ test("cargo builds from a copy of the WASM sources with pinned versions", { skip
   } finally {
     fs.rmSync(project.dir, { recursive: true, force: true });
   }
+});
+
+test("codegen units apply to every workspace crate and to no dependency", { skip }, () => {
+  const members = [...fs.readFileSync(new URL("../../Cargo.toml", import.meta.url), "utf8").match(/^members = \[([^\]]*)\]/m)[1].matchAll(/"crates\/([^"]+)"/g)].map(([, name]) => name);
+  assert.deepEqual([...WORKSPACE_CRATES].sort(), members.sort());
+
+  const project = createProject();
+  try {
+    project.run("dev");
+    project.run("dev", { ROM_WEAVER_WASM_CODEGEN_UNITS: "" });
+    project.run("dev", { ROM_WEAVER_WASM_CODEGEN_UNITS: "16" });
+    const [unset, empty, parallel] = project.cargoCalls();
+    assert.doesNotMatch(unset, /codegen-units/);
+    assert.equal(empty, unset, "an empty value builds what ships");
+    assert.deepEqual(
+      [...parallel.matchAll(/--config (profile\S*)/g)].map(([, setting]) => setting),
+      WORKSPACE_CRATES.map((name) => `profile.wasm-release.package.${name}.codegen-units=16`),
+    );
+  } finally {
+    fs.rmSync(project.dir, { recursive: true, force: true });
+  }
+});
+
+test("codegen units reject a value Cargo would misread, and enter the local cache key", () => {
+  for (const units of ["0", "-1", "16 --offline", "many"]) assert.throws(() => codegenUnitsArgs(units), /positive integer/);
+  assert.notEqual(buildFlagEnv({ ROM_WEAVER_WASM_CODEGEN_UNITS: "16" }), buildFlagEnv({}));
 });

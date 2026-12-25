@@ -95,6 +95,20 @@ export function targetRustflagsArgs({ cargoHome, sysroot, target, extraFlags = [
   return ["--config", `target.${target}.rustflags=${JSON.stringify([...flags, ...extraFlags])}`];
 }
 
+// The crates the module links. A profile override for a package outside the build only prints a warning.
+export const WORKSPACE_CRATES = ["rom-weaver-checksum", "rom-weaver-cli", "rom-weaver-containers", "rom-weaver-core", "rom-weaver-patches"];
+
+/**
+ * Splits each workspace crate into `units` pieces that compile in parallel. The module works the
+ * same, but its bytes differ from the shipped one. Only pull request CI sets this. Dependencies
+ * keep the profile's setting, so a restored target directory still serves them.
+ */
+export function codegenUnitsArgs(units = "") {
+  if (!units) return [];
+  if (!/^[1-9]\d*$/.test(units)) throw new Error(`ROM_WEAVER_WASM_CODEGEN_UNITS MUST be a positive integer, got '${units}'`);
+  return WORKSPACE_CRATES.flatMap((name) => ["--config", `profile.wasm-release.package.${name}.codegen-units=${units}`]);
+}
+
 const isPinnedWorkspaceFile = (path) => path === "Cargo.toml" || path === "Cargo.lock" || path.startsWith("crates/");
 
 // Deletes stale files, then the directories they empty. A file may then take a removed directory's name.
@@ -131,7 +145,7 @@ function syncPinnedWorkspace({ root, workspaceDir }) {
 // Environment that reaches rustc or the C compilers as flags. Compiler paths
 // stay out of the cache key: they differ per checkout, and the wrapper scripts
 // they name are part of the source fingerprint.
-const BUILD_FLAG_ENV = /^(?:RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|CARGO_PROFILE_|CARGO_TARGET_WASM32_|(?:(?:HOST|TARGET)_)?C(?:XX)?FLAGS|CC_SHELL_ESCAPED_FLAGS|CRATE_CC_NO_DEFAULTS)/;
+const BUILD_FLAG_ENV = /^(?:ROM_WEAVER_WASM_CODEGEN_UNITS$|RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|CARGO_PROFILE_|CARGO_TARGET_WASM32_|(?:(?:HOST|TARGET)_)?C(?:XX)?FLAGS|CC_SHELL_ESCAPED_FLAGS|CRATE_CC_NO_DEFAULTS)/;
 export const buildFlagEnv = (env) =>
   JSON.stringify(
     Object.keys(env)
@@ -283,7 +297,7 @@ function buildArtifact({ mode, root, target, artifact, builtArtifact, fingerprin
     extraFlags: mode === "fast" ? FAST_RUSTFLAGS : [],
   });
   // Cargo reads .cargo/config.toml from the working directory, so the build stays in the checkout.
-  run("cargo", ["build", "--manifest-path", join(workspaceDir, "Cargo.toml"), "--target-dir", targetDir, "-p", "rom-weaver-cli", "--no-default-features", "--features", "wasm-app", "--example", "rom-weaver-app", "--profile", "wasm-release", "--target", target, ...rustflagsArgs], { cwd: root });
+  run("cargo", ["build", "--manifest-path", join(workspaceDir, "Cargo.toml"), "--target-dir", targetDir, "-p", "rom-weaver-cli", "--no-default-features", "--features", "wasm-app", "--example", "rom-weaver-app", "--profile", "wasm-release", "--target", target, ...rustflagsArgs, ...codegenUnitsArgs(env.ROM_WEAVER_WASM_CODEGEN_UNITS)], { cwd: root });
 
   if (mode === "prod") {
     const fingerprint = productionFingerprint({

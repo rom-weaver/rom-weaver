@@ -355,3 +355,11 @@ test("jobs that read the release pull request flag get it from the classifier", 
     assert.ok([ci.jobs[name].needs].flat().includes("changes"), `${name} needs changes`);
   }
 });
+
+test("only an ordinary pull request builds the module with parallel codegen units", () => {
+  const units = step(ci.jobs.wasm, "Build production WASM").env.ROM_WEAVER_WASM_CODEGEN_UNITS;
+  assert.equal(units, "${{ github.event_name == 'pull_request' && env.RELEASE_PR_WASM != 'true' && '16' || '' }}");
+  // Nothing else may set it: every other build is one that ships or is compared with one.
+  for (const [name, text] of [["ci.yml", read("ci.yml")], ["release.yml", read("release.yml")]])
+    assert.equal(text.split("ROM_WEAVER_WASM_CODEGEN_UNITS").length - 1, name === "ci.yml" ? 1 : 0, name);
+});
