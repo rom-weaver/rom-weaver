@@ -174,8 +174,10 @@ fn check_ncch_header(index: u16, header: &[u8; NCCH_HEADER_SIZE], size: u64) -> 
         debug!(index, "cia content is an encrypted NCCH");
         return Err(encrypted_error());
     }
+    let media_unit = three_ds_media_unit(header)
+        .map_err(|_| invalid(format!("content {index} has a bad media unit size")))?;
     let ncch_size = u64::from(u32_le(header, 0x104)?)
-        .checked_mul(three_ds_media_unit(header)?)
+        .checked_mul(media_unit)
         .ok_or_else(|| invalid(format!("content {index} has a bad size")))?;
     if ncch_size < NCCH_HEADER_SIZE as u64 || ncch_size > size {
         return Err(invalid(format!(

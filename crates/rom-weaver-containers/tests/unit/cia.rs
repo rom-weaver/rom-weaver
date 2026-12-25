@@ -248,7 +248,10 @@ fn a_partition_must_be_an_ncch_that_fits_its_content() {
     for shift in [23, 64, 255] {
         scaled.contents[0].data[0x18E] = shift;
         let error = error_of(&scaled.bytes()).to_string();
-        assert!(error.contains("media unit"), "{shift}: {error}");
+        assert!(
+            error.contains("content 0 has a bad media unit size"),
+            "{shift}: {error}"
+        );
     }
 }
 
