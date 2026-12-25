@@ -819,6 +819,7 @@ pub(in crate::save) mod pokemon_generation_ii;
 pub(in crate::save) mod pokemon_mystery_dungeon_explorers;
 pub(in crate::save) mod pokemon_mystery_dungeon_rescue_team;
 mod pokemon_mystery_dungeon_team_name;
+pub(in crate::save) mod pokemon_pinball;
 pub(in crate::save) mod pokemon_snap;
 pub(in crate::save) mod pokemon_trading_card_game;
 pub(in crate::save) mod pokemon_xd;
@@ -1056,6 +1057,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(metroid_gba::schemas());
             games.extend(kirby_and_the_amazing_mirror::schemas());
             games.extend(mega_man_battle_network::schemas());
+            games.extend(pokemon_pinball::schemas());
             games.extend(pokemon_mystery_dungeon_rescue_team::schemas());
             games.extend(pokemon_mystery_dungeon_explorers::schemas());
             games.extend(dragon_quest_ix::schemas());
