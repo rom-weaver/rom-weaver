@@ -265,7 +265,7 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 | Super Mario 64 DS | 1 | Yes |
 | The Legend of Zelda: Spirit Tracks | 1 | Yes |
 
-The automatically recognized games other than Pokémon Generation IV and V accept raw saves of these sizes:
+Automatically recognized games, except Pokémon Generation IV and V, accept raw saves of these sizes:
 
 - New Super Mario Bros. and Super Mario 64 DS: 8 KiB.
 - Chrono Trigger, Final Fantasy III, and Final Fantasy IV: 64 KiB.
@@ -277,7 +277,7 @@ The automatically recognized games other than Pokémon Generation IV and V accep
 
 Action Replay `.duc` and `.dst` files are not supported.
 
-Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versions. The Japanese versions of Final Fantasy IV and Animal Crossing: Wild World use other layouts and are not recognized. The Japanese versions of the other games are untested.
+Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versions. Japanese Final Fantasy IV and Animal Crossing: Wild World saves use other layouts. They are not recognized. The Japanese versions of the other games are untested.
 
 ### Nintendo GameCube
 

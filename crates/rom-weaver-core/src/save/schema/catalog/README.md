@@ -106,7 +106,7 @@ Animal Crossing: Wild World follows facts from [acww-decomp](https://github.com/
 
 Mario Kart DS follows facts from [mkds-re](https://github.com/XorTroll/mkds-re/tree/4124540cfc0526f4febed62fe3227518f0f64f47) and [MKDS-Save-Editor](https://github.com/SuuperW/MKDS-Save-Editor/tree/fb5ee28c75e3c133ee8b836447d610dd901955f2). No code is copied.
 
-For Nintendo DS, Final Fantasy III follows facts from [Thundaga](https://github.com/ff3saveedit/Thundaga/tree/f1c105734a8d0708b3eb2778c7959d150ce482d5), Final Fantasy IV from [Final-Fantasy-4-DS-Save-Editor](https://github.com/KFenole/Final-Fantasy-4-DS-Save-Editor/tree/06bf0e0a02c0aef4619bb534409e2ea25e1fd51d), and Chrono Trigger from [ChronoTrigger](https://github.com/turtle-insect/ChronoTrigger/tree/c8330043ff458b2722a545db6d705729c5d86aaa). No code is copied.
+For Nintendo DS, Final Fantasy III follows facts from [Thundaga](https://github.com/ff3saveedit/Thundaga/tree/f1c105734a8d0708b3eb2778c7959d150ce482d5). Final Fantasy IV follows [Final-Fantasy-4-DS-Save-Editor](https://github.com/KFenole/Final-Fantasy-4-DS-Save-Editor/tree/06bf0e0a02c0aef4619bb534409e2ea25e1fd51d). Chrono Trigger follows [ChronoTrigger](https://github.com/turtle-insect/ChronoTrigger/tree/c8330043ff458b2722a545db6d705729c5d86aaa). No code is copied.
 
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 

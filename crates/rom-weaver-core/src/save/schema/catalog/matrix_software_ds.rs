@@ -88,7 +88,7 @@ impl Format {
 pub(super) mod test_support {
     use super::*;
 
-    /// Writes the magic, size word, and sum of a slot around the data already in it.
+    /// Writes a slot's magic, size word, and sum around its existing data.
     pub(in super::super) fn seal(bytes: &mut [u8], format: Format, slot: usize) {
         let start = slot * format.slot_length;
         bytes[start..start + format.magic.len()].copy_from_slice(format.magic);

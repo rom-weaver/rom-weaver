@@ -1,9 +1,9 @@
 //! Animal Crossing: Wild World, USA and Europe.
 //!
 //! A raw 256 KiB save stores the town block twice, one copy after the other. The 16-bit words of
-//! each copy sum to zero. With two good copies the game loads the second when their serial bytes
-//! match, and the first when they differ. The inner checksums and the letter storage cover no
-//! field here.
+//! each copy sum to zero. With two good copies, the game loads the second when their serial bytes
+//! match. Otherwise it loads the first. The inner checksums and the letter storage cover no field
+//! here.
 //!
 //! Facts only:
 //! - The copy choice: `boot_screen.c` and `card_save.c` in

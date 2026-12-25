@@ -215,7 +215,7 @@ const UNLOCK_FLAGS: [(&str, &str); 24] = [
     ("rob", "R.O.B."),
 ];
 
-/// Returns the word to XOR with word `index` of a section whose first key is `first`.
+/// Returns the key word for word `index` of a section with first key `first`.
 fn key_word(first: usize, index: usize) -> u32 {
     let a = index / (TABLE_B.len() * TABLE_C.len());
     KEY_TABLE[(first + a / TABLE_A.len()) % KEY_TABLE.len()]
@@ -247,7 +247,7 @@ fn transform(bytes: &mut [u8]) {
     }
 }
 
-/// The CRC-16 of a decoded section, with the two words at its end read as zero.
+/// The CRC-16 of a decoded section, with its last two words read as zero.
 fn checksum(bytes: &[u8], section: Section) -> i64 {
     let mut plain = bytes[section.start..section.start + section.length - 4].to_vec();
     plain[section.key_at..section.key_at + 4].copy_from_slice(section.magic);
@@ -446,7 +446,7 @@ mod tests {
         encrypt(section, key_at, length, first);
     }
 
-    // A nickname of "Ab", a saved record for every cup but the last, and one cleared mission.
+    // Sets a nickname, one record per cup but the last, and a cleared mission.
     fn save() -> Vec<u8> {
         let mut bytes = vec![0u8; SAVE_SIZE];
         bytes[..8].copy_from_slice(b"MKDSSV10");

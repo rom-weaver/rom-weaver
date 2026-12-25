@@ -1,6 +1,6 @@
 //! Chrono Trigger (Nintendo DS).
 //!
-//! A raw 64 KiB save holds a 0x28-byte header and then three slots of 0x2800 bytes.
+//! A raw 64 KiB save has a 0x28-byte header, then three 0x2800-byte slots.
 //! A slot starts with the sum of its other bytes.
 //! An edit rewrites the sum of a valid slot. A damaged or unused slot keeps its bytes.
 //! The system data after the slots stays unchanged.

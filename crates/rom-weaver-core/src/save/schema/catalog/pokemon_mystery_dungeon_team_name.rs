@@ -32,7 +32,7 @@ pub(super) fn codecs() -> BTreeMap<String, TextCodec> {
         &[('é', 0xe9)],
     );
     codec.terminators = vec![0];
-    // A real `?` is a valid character, so an unknown byte MUST NOT read as one.
+    // A real `?` is a valid character. An unknown byte MUST NOT read as one.
     codec.decode_invalid = text::DecodeInvalid::Replacement {
         character: char::REPLACEMENT_CHARACTER,
     };

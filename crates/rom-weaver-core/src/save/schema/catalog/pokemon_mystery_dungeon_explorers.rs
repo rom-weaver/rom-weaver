@@ -65,7 +65,7 @@ const RELEASES: [Release; 2] = [
         money_bit: 0x96d6 * 8 + 5,
         savings_bit: 0x96dc * 8 + 5,
         rank_points: 0x9702,
-        // No source states the game's limit. The top rank needs far fewer points.
+        // No source states this limit.
         rank_points_maximum: 100_000,
     },
 ];

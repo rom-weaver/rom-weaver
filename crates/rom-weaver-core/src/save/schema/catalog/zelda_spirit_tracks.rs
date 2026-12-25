@@ -1,7 +1,7 @@
 //! The Legend of Zelda: Spirit Tracks.
 //!
 //! A raw 1 MiB save holds two files, 0x7A700 bytes apart. Each file stores every block twice,
-//! one copy after the other, and each copy ends with its CRC-16. A header after the files marks
+//! one copy after the other. Each copy ends with its CRC-16. A header after the files marks
 //! the save as this game's.
 //!
 //! Facts only, from `SaveFile.hpp`, `019_SaveManager.cpp`, `ItemManager.hpp`, `Item.hpp`, and
