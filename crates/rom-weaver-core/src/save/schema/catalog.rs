@@ -51,7 +51,7 @@ fn build(
 /// Builds one profile per game. Games with the same key share one field list.
 ///
 /// `games` MUST have no fields. `fields` receives a game's index and returns its list. Every save
-/// command builds the whole catalog, so only the first game of a key is asked. Tests ask for every
+/// command builds the whole catalog. So only the first game of a key is asked. Tests ask for every
 /// game and compare the lists. They cannot compare the closures inside a field.
 fn build_keyed_fields(
     games: Vec<(usize, GameDefinition)>,
@@ -927,6 +927,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
     static CATALOG: std::sync::OnceLock<Vec<SchemaSaveHandler>> = std::sync::OnceLock::new();
     CATALOG
         .get_or_init(|| {
+            let _shared_data = super::SharedData::start_catalog();
             let mut games = Vec::new();
             games.extend(builtin_pokemon_gen2::schemas());
             games.extend(builtin_pokemon_gen3::schemas());
