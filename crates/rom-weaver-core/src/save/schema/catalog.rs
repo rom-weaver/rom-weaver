@@ -7,6 +7,14 @@ fn catalog_field(id: &str, label: &str, offset: usize, storage: Storage) -> Fiel
     FieldDefinition::new(id.into(), label.into(), offset, storage)
 }
 
+fn scalar(offset: usize, storage: Storage) -> rules::Scalar {
+    rules::Scalar {
+        offset,
+        storage,
+        mask: None,
+    }
+}
+
 /// A runtime that rejects any save failing `check`, and recognizes a save by it alone.
 fn recognized_runtime(check: rules::Check) -> runtime::Runtime {
     runtime::Runtime {
@@ -635,6 +643,7 @@ pub(in crate::save) mod mario_kart_64;
 pub(in crate::save) mod mario_party;
 pub(in crate::save) mod mario_party_2;
 pub(in crate::save) mod marvel_vs_capcom_2_new_age_of_heroes;
+pub(in crate::save) mod mega_man_battle_network;
 pub(in crate::save) mod metroid_gba;
 pub(in crate::save) mod micro_machines_64_turbo;
 pub(in crate::save) mod mission_impossible;
@@ -831,6 +840,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(fire_emblem_the_blazing_blade::schemas());
             games.extend(metroid_gba::schemas());
             games.extend(kirby_and_the_amazing_mirror::schemas());
+            games.extend(mega_man_battle_network::schemas());
             games.extend(pokemon_mystery_dungeon_red_rescue_team::schemas());
             games.extend(fire_emblem_the_sacred_stones::schemas());
             games.extend(azure_dreams::schemas());
