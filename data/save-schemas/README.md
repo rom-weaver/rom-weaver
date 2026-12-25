@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1854 profiles: the original seven game-family definitions and 1832 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1877 profiles: the original seven game-family definitions and 1855 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -101,14 +101,20 @@ These profiles require a game-made template. These games are recognized without 
 - Blast Corps (Controller Pak)
 - Castlevania (Nintendo 64)
 - Chrono Trigger (Nintendo DS)
+- Crystalis
 - Dragon Quest IV: Chapters of the Chosen
 - Dragon Quest IX: Sentinels of the Starry Skies
 - Dragon Quest Monsters: Joker
 - Dragon Quest Monsters: Joker 2 Professional
 - Dragon Quest V: Hand of the Heavenly Bride
 - Dragon Warrior
+- Dragon Warrior III
+- Dragon Warrior IV
+- EarthBound Beginnings / Mother
 - Etrian Odyssey
 - Etrian Odyssey II: Heroes of Lagaard
+- Final Fantasy II (Famicom)
+- Final Fantasy III (Famicom)
 - Final Fantasy III (Nintendo DS)
 - Final Fantasy IV (Nintendo DS)
 - Final Fantasy Tactics A2: Grimoire of the Rift
@@ -119,6 +125,7 @@ These profiles require a game-made template. These games are recognized without 
 - Holy Magic Century
 - Kirby & The Amazing Mirror
 - Knuckles' Chaotix
+- Landstalker: The Treasures of King Nole
 - Majora's Mask
 - Mario & Luigi: Bowser's Inside Story
 - Mario Kart DS
@@ -138,12 +145,15 @@ These profiles require a game-made template. These games are recognized without 
 - Pokémon Mystery Dungeon: Explorers of Time / Darkness
 - Pokémon Mystery Dungeon: Red Rescue Team
 - Rayman 2
+- Shining Force CD
 - Shining Force II
 - Shining Force III
+- Shining in the Darkness
 - Shining the Holy Ark
 - Sonic the Hedgehog CD
 - Stranded Kids
 - Super Mario 64 DS
+- Sword of Vermilion
 - Tactics Ogre: The Knight of Lodis
 - Tekken 2
 - Tekken 3
@@ -218,6 +228,8 @@ Every other profile here requires explicit game selection. They expose only the 
 | Ogre Battle 64: Person of Lordly Caliber | 2 | USA: two slots in a 32 KiB SRAM save, or notes in a Controller Pak | Goth, chaos frame, character names, levels, experience, and equipment counts; slot checksums and name copies |
 | The Legend of Zelda | 1 | USA: three slots in a raw 8 KiB NES save | Name, hearts, rupees, keys, bombs, equipment, items, triforce pieces, compasses, maps, death count, and quest; slot checksum |
 | Dragon Warrior | 1 | USA: three slots in a raw 8 KiB NES save | Name, experience, gold, HP, MP, magic keys, herbs, items, equipment, message speed, and quest progress; all ten copies of each slot with checksums |
+| Dragon Warrior III | 1 | USA: three logs in a raw 8 KiB NES save | Gold, vault gold, and each character's name, level, experience, HP, MP, and five stats; log checksum |
+| Dragon Warrior IV | 1 | USA: three logs in a raw 8 KiB NES save | Hero name, gold, vault gold, casino coins, small medals, and each character's level, experience, HP, MP, and five stats; log checksum |
 | Final Fantasy Tactics Advance | 1 | Europe/USA: two slots in raw 64 KiB GBA flash | Gil, hero and clan names, clan level, item counts, and the level, experience, HP, MP, and stats of each unit; slot CRC-32 |
 | Tactics Ogre: The Knight of Lodis | 1 | USA: three slots in raw 64 KiB GBA flash | Goth, and the name, level, experience, HP, MP, stats, element, and alignment of each character; slot CRC-32 |
 | Fire Emblem: The Sacred Stones | 1 | Europe/USA/Japan: three slots in a raw 32 KiB GBA SRAM save, or a 64 KiB dump of it | Gold, and the level, experience, maximum HP, and stats of each unit; slot checksum |
@@ -230,10 +242,18 @@ Every other profile here requires explicit game selection. They expose only the 
 | Pokémon Mystery Dungeon: Red Rescue Team | 1 | USA: one save, stored twice, in raw 128 KiB GBA flash | Money, money in the bank, rescue rank points, storage item counts, and friend areas; save checksum |
 | Zelda II: The Adventure of Link | 1 | USA: three slots, each stored twice, in a raw 8 KiB NES save | Name, levels, spells, techniques, containers, items, and keys; no checksum |
 | Ultima: Quest of the Avatar | 1 | USA: three slots in a raw 8 KiB NES save | Name, virtues, runes, stones, spells, herbs, gold, supplies, quest items, and each character's level, HP, MP, stats, and experience; four check bytes for each slot, one in the slot and three in a shared table |
+| Final Fantasy III (Famicom) | 1 | Three slots in a raw 8 KiB NES save | Gil, capacity points, and each character's level, experience, HP, five stats, and job levels; slot check byte |
+| Final Fantasy II (Famicom) | 2 | Four slots in a raw 8 KiB NES save, or in the 32 KiB save of Final Fantasy I & II | Gil, and each character's HP, MP, base stats, and weapon, shield, and evasion levels; slot check byte |
+| EarthBound Beginnings / Mother | 1 | Three slots in a raw 8 KiB NES save | Cash, bank money, and each character's level, experience, HP, PP, and five stats; slot check word |
+| Crystalis | 1 | Two slots, each stored twice, in a raw 8 KiB NES save | Level, experience, money, HP, and MP; copy comparison, no checksum |
 | Phantasy Star II | 3 | Four slots, each with a backup, in packed 8 KiB, odd-byte 16 KiB, or odd-byte 64 KiB SRAM | Meseta and each character's experience, HP, TP, and base stats; block checksum |
 | Phantasy Star IV | 4 | Up to three slots in odd-byte or packed 8 KiB, odd-byte 16 KiB, or odd-byte 64 KiB SRAM | Meseta and each character's experience, HP, TP, and base stats; slot checksum |
 | Shining Force II | 2 | Two slots in odd-byte 16 KiB SRAM, a 64 KiB dump of it, or packed 8 KiB SRAM | Gold, caravan items, and each character's name, level, experience, HP, MP, and base stats; slot checksum |
+| Landstalker: The Treasures of King Nole | 5 | Four slots in packed 8 KiB, odd-byte 8,240 bytes, 16 KiB, 32 KiB, or 64 KiB SRAM | Gold, health, item counts, and equipment; slot checksum |
+| Shining in the Darkness | 4 | Three slots in packed 8 KiB, or odd-byte 16 KiB, 32 KiB, or 64 KiB SRAM | Gold, and each hero's experience, HP, MP, attack, speed, luck, and IQ; slot checksum |
+| Sword of Vermilion | 4 | Three slots, each with a backup, in packed 8 KiB, or odd-byte 16 KiB, 32 KiB, or 64 KiB SRAM | Kims, experience, HP, MP, and five stats; slot checksum |
 | Sonic the Hedgehog CD | 2 | One save in 8 KiB Sega CD backup RAM, alone or followed by a 64 KiB RAM cartridge, or in a 512 KiB RAM cartridge | Current round, completed zones, good futures, Time Stones, next special stage, default initials, and time attack records; no checksum |
+| Shining Force CD | 3 | Up to five save files in 8 KiB Sega CD backup RAM, alone or followed by a 64 KiB RAM cartridge, or in a 512 KiB RAM cartridge | Gold, and each character's experience, HP, MP, and base stats; block CRCs and parity |
 | Super Mario 64 DS | 1 | Three files, each stored twice, in a raw 8 KiB Nintendo DS save | Unlocked characters, and the stars, coin record, and cannon of each main course; file checksum |
 | New Super Mario Bros. | 1 | Three files, each stored twice, in a raw 8 KiB Nintendo DS save | Lives, coins, power-up, stored item, and Star Coins spent; file checksum |
 | Animal Crossing: Wild World | 1 | USA/Europe: one town, stored twice, in a raw 256 KiB Nintendo DS save | House loan, and each resident's wallet and savings; town checksum |

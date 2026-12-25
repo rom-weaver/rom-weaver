@@ -74,6 +74,26 @@ Ultima: Quest of the Avatar follows facts from [hack4u](https://github.com/jdrat
 
 Phantasy Star II follows facts from [SEGA_ps2_disasm](https://github.com/jon13doe/SEGA_ps2_disasm/tree/9a83e6afd4e0592a310392fde9c0d43724c7485a), and Phantasy Star IV from [ps4disasm](https://github.com/squidfeatures/ps4disasm/tree/8a658314850904c6888969f90177779845133a7e). No code is copied.
 
+Dragon Warrior III follows facts from [DragonWarrior3](https://github.com/zeromus/DragonWarrior3/tree/b35d5fd). No code is copied.
+
+Dragon Warrior IV follows facts from [DW4_Disassembly](https://github.com/JEschete/DW4_Disassembly/tree/bbcf840) and the [Data Crystal RAM map](https://datacrystal.tcrf.net/wiki/Dragon_Warrior_IV/RAM_map). No code is copied.
+
+Final Fantasy III (Famicom) follows facts from [ff3](https://github.com/everything8215/ff3/tree/1acef8117120ff891003de249b1a74bc8d94d674). No code is copied.
+
+Final Fantasy II (Famicom) follows facts from [ff2](https://github.com/everything8215/ff2/tree/8d26190877e02151c57fd9124a7831377ab0d57b) and [SaveForge](https://github.com/Noxxionmurph/SaveForge/tree/4b04cbff5cc2019023c7a4a60942d227f71dec0c). No code is copied.
+
+EarthBound Beginnings follows facts from [mother](https://github.com/Nathan-R-Og/mother/tree/e62bf5c433d13baf28e196e30fd951256c373dd3) and the [Data Crystal RAM map](https://datacrystal.tcrf.net/wiki/EarthBound_Beginnings/RAM_map). No code is copied.
+
+Crystalis follows facts from [crystalisdisassembly](https://github.com/crystalisdisassembly/crystalisdisassembly/tree/b049e8be6238b6b790dd0ffdae41dd1d6048b9b2) and [crystalis-randomizer](https://github.com/crystalis-randomizer/crystalis-randomizer/tree/497731dfe666fd51f6e6335d8dcd67385c0b696b). No code is copied.
+
+Landstalker follows facts from [landstalker_disasm](https://github.com/lordmir/landstalker_disasm/tree/2193834022afcdf646c4c4083c4b33aa20ced31a) and [LSUSDISASM](https://github.com/LandstalkerCentral/LSUSDISASM/tree/09099fe72a1de8012518d0891bcf3893dc196b88). No code is copied.
+
+Shining in the Darkness follows facts from [SITDDISASM](https://github.com/ShiningForceCentral/SITDDISASM/tree/d790e3c8ac2d9c723266140ea9c6cdabf4a602df) and [ShiningEditor](https://github.com/Fuindin/ShiningEditor/tree/57a87b9ce25e2adabd5783d01cf5a5558642bd45). No code is copied.
+
+Sword of Vermilion follows facts from [sword-of-vermilion-disassembly](https://github.com/RAMPKORV/sword-of-vermilion-disassembly/tree/95cb975454ba5be5358dafbb926d8c89f5bacb00). No code is copied.
+
+Shining Force CD follows facts from [ShiningEditor](https://github.com/Fuindin/ShiningEditor/tree/57a87b9ce25e2adabd5783d01cf5a5558642bd45). The Sega CD block encoding is ported from [buram](https://github.com/superctr/buram/tree/98c27a650be9c8f8e35271f44f5d127ba450edb6) under its [MIT license](LICENSE-BURAM).
+
 Shining Force II follows facts from [SF2DISASM](https://github.com/ShiningForceCentral/SF2DISASM/tree/921163e4912b1d5c1239a46f51c4df848d393a1b). No code is copied.
 
 Super Mario 64 DS follows facts from [sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp/tree/3d7a941a1a6ac1c88f5b706ec2a058fdc69b65f0). New Super Mario Bros. follows facts from [NSMB-Code-Reference](https://github.com/MammaMiaTeam/NSMB-Code-Reference/tree/f0d558928cc0ba879c0f7f822251788773e89254), [New-Super-Mario-Bros-Save-Editor](https://github.com/newluigidev/New-Super-Mario-Bros-Save-Editor/tree/3d7360e), and [nsmbds](https://github.com/tylzars/nsmbds/tree/64a58d0c1b11c236cf0486a13df0820d34dfa0da). No code is copied.

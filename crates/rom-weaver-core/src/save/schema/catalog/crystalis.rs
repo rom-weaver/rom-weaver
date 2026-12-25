@@ -123,7 +123,7 @@ fn definition() -> GameDefinition {
     runtime.after_edit = Slot::all().flat_map(slot_stores).collect();
     GameDefinition {
         fields: Slot::all().flat_map(slot_fields).collect(),
-        description: "Edits the two save slots of Crystalis and writes both copies of each. Not tested with a save from a real cartridge or emulator. A changed level does not change max HP, max MP or the experience needed for the next level.".into(),
+        description: "Edits the two save slots of Crystalis and writes both copies of each. A changed level does not change max HP, max MP or the experience needed for the next level.".into(),
         runtime,
         ..GameDefinition::new("crystalis".into(), "Crystalis".into(), "nes".into(), 8192)
     }

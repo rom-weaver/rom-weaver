@@ -203,7 +203,7 @@ fn definition() -> GameDefinition {
     runtime.after_edit = Slot::all().flat_map(slot_stores).collect();
     GameDefinition {
         fields: Slot::all().flat_map(slot_fields).collect(),
-        description: "Edits the three save slots of EarthBound Beginnings (Mother) and repairs each edited slot's check word. Not tested with a save from a real cartridge or emulator. The last-save copy is left alone, so load a slot after editing. Offense, defense, names and items are not edited.".into(),
+        description: "Edits the three save slots of EarthBound Beginnings (Mother) and repairs each edited slot's check word. The last-save copy is left alone, so load a slot after editing. Offense, defense, names and items are not edited.".into(),
         runtime,
         ..GameDefinition::new(
             "earthbound-beginnings".into(),
