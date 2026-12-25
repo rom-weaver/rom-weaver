@@ -51,6 +51,39 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.compress.z3dsNeeds3ds",
     message: "Z3DS only stores Nintendo 3DS files, and {name} is not one. Choose another output format.",
   }),
+  "ui.confirm.discardBody": msg({
+    id: "ui.confirm.discardBody",
+    message: "You have unsaved settings changes. Close settings and discard them?",
+  }),
+  "ui.confirm.discardCancel": msg({ id: "ui.confirm.discardCancel", message: "Keep editing" }),
+  "ui.confirm.discardConfirm": msg({ id: "ui.confirm.discardConfirm", message: "Discard changes" }),
+  "ui.confirm.discardTitle": msg({ id: "ui.confirm.discardTitle", message: "Discard settings changes?" }),
+  "ui.confirm.leaveBody": msg({
+    id: "ui.confirm.leaveBody",
+    message: "Leaving the app may lose your added files and finished output. Open the link anyway?",
+  }),
+  "ui.confirm.leaveConfirm": msg({ id: "ui.confirm.leaveConfirm", message: "Open link" }),
+  "ui.confirm.leaveTitle": msg({ id: "ui.confirm.leaveTitle", message: "Leave and lose work?" }),
+  "ui.confirm.reloadConfirm": msg({ id: "ui.confirm.reloadConfirm", message: "Reload now" }),
+  "ui.confirm.reloadPlaylist": msg({
+    id: "ui.confirm.reloadPlaylist",
+    message: "Leaving Make playlist now can leave discs half renamed or lose its ZIP. Leave anyway?",
+  }),
+  "ui.confirm.reloadSettings": msg({
+    id: "ui.confirm.reloadSettings",
+    message: "You have unsaved settings changes. Reload and lose them?",
+  }),
+  "ui.confirm.reloadTitle": msg({ id: "ui.confirm.reloadTitle", message: "Reload and lose changes?" }),
+  "ui.confirm.reloadWork": msg({
+    id: "ui.confirm.reloadWork",
+    message: "This removes the files, changes, and results you have open. Your saved settings are kept.",
+  }),
+  "ui.confirm.resetBody": msg({
+    id: "ui.confirm.resetBody",
+    message: "This removes the files and results in every tool. Your saved settings are kept.",
+  }),
+  "ui.confirm.resetTitle": msg({ id: "ui.confirm.resetTitle", message: "Clear everything?" }),
+  "ui.confirm.stay": msg({ id: "ui.confirm.stay", message: "Stay here" }),
   "ui.workflow.startOver": msg({ id: "ui.workflow.startOver", message: "Clear and start over" }),
   "ui.workflow.startOverBody": msg({
     id: "ui.workflow.startOverBody",
@@ -597,7 +630,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.apply.emulator.missingChecksum",
     message: "The retained ROM has no SHA-1 checksum.",
   }),
-  "ui.apply.emulator.openTest": msg({ id: "ui.apply.emulator.openTest", message: "Open in the Test tab" }),
   "ui.apply.emulator.prepareFailed": msg({
     id: "ui.apply.emulator.prepareFailed",
     message: "Could not prepare the output for EmulatorJS.",
@@ -1362,7 +1394,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.output.applyBlocked": msg({
     id: "ui.output.applyBlocked",
     message:
-      "Apply is blocked by a failed patch check. Fix the patch or ROM, or tick “Apply anyway” where it is offered.",
+      "Apply is blocked by a failed patch check. Fix the patch or ROM, or turn on “Apply anyway” where it is offered.",
   }),
   "ui.output.cancelApply": msg({ id: "ui.output.cancelApply", message: "Cancel applying" }),
   "ui.output.downloadFormatAgain": msg({ id: "ui.output.downloadFormatAgain", message: "Download {format} again" }),
@@ -1450,7 +1482,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.output.applyBlockedDamagedPatch": msg({
     id: "ui.output.applyBlockedDamagedPatch",
     message:
-      "Apply is blocked because the patch file is damaged. Replace the patch, or tick “Apply anyway” to use it as is.",
+      "Apply is blocked because the patch file is damaged. Replace the patch, or turn on “Apply anyway” to use it as is.",
   }),
   "ui.patch.validationUnreadableHint": msg({
     id: "ui.patch.validationUnreadableHint",
@@ -1464,7 +1496,36 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.patch.validationMismatchOverride",
     message: "Choose the ROM that this patch was made for, or turn on Apply anyway in step 4.",
   }),
+  "ui.finished.saved": msg({ id: "ui.finished.saved", message: "Done. {fileName} is in your downloads." }),
+  "ui.finished.ready": msg({ id: "ui.finished.ready", message: "Done. {fileName} is ready to download." }),
+  "ui.finished.downloadAgain": msg({ id: "ui.finished.downloadAgain", message: "Download again" }),
+  "ui.finished.play": msg({ id: "ui.finished.play", message: "Play it" }),
+  "ui.finished.tryPatch": msg({ id: "ui.finished.tryPatch", message: "Try the patch" }),
   "ui.patch.version": msg({ id: "ui.patch.version", message: "Version" }),
+  "ui.wrongRom.title": msg({ id: "ui.wrongRom.title", message: "This patch needs a different ROM" }),
+  "ui.wrongRom.needs": msg({ id: "ui.wrongRom.needs", message: "It needs" }),
+  "ui.wrongRom.needsUnknown": msg({
+    id: "ui.wrongRom.needsUnknown",
+    message: "the ROM named on the page you downloaded the patch from",
+  }),
+  "ui.wrongRom.added": msg({ id: "ui.wrongRom.added", message: "You added" }),
+  "ui.wrongRom.sizeAndCrc": msg({ id: "ui.wrongRom.sizeAndCrc", message: "a {size} ROM with CRC32 {crc32}" }),
+  "ui.wrongRom.sizeOnly": msg({ id: "ui.wrongRom.sizeOnly", message: "a {size} ROM" }),
+  "ui.wrongRom.crcOnly": msg({ id: "ui.wrongRom.crcOnly", message: "a ROM with CRC32 {crc32}" }),
+  "ui.wrongRom.choose": msg({ id: "ui.wrongRom.choose", message: "Choose another ROM" }),
+  "ui.wrongRom.help": msg({ id: "ui.wrongRom.help", message: "How to find the right ROM (opens in a new tab)" }),
+  "ui.wrongRom.anyway": msg({ id: "ui.wrongRom.anyway", message: "Patch it anyway" }),
+  "ui.wrongRom.anywayRisk": msg({
+    id: "ui.wrongRom.anywayRisk",
+    message: "The game may not start, or may break later.",
+  }),
+  "ui.wrongRom.anywayOn": msg({
+    id: "ui.wrongRom.anywayOn",
+    message: "You chose to patch it anyway. The game may not start, or may break later.",
+  }),
+  "ui.wrongRom.goBack": msg({ id: "ui.wrongRom.goBack", message: "Go back" }),
+  "ui.wrongRom.undo": msg({ id: "ui.wrongRom.undo", message: "Undo" }),
+  "ui.output.waitingForRom": msg({ id: "ui.output.waitingForRom", message: "Waiting for a matching ROM." }),
   "ui.tutorial.actions": msg({ id: "ui.tutorial.actions", message: "On this card" }),
   "ui.tutorial.back": msg({ id: "ui.tutorial.back", message: "Back" }),
   "ui.tutorial.continue": msg({ id: "ui.tutorial.continue", message: "Continue" }),
@@ -1660,7 +1721,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.keptRoms.title": msg({ id: "ui.keptRoms.title", message: "Kept ROMs" }),
   "ui.keptRoms.description": msg({
     id: "ui.keptRoms.description",
-    message: "Only tested ROMs are kept when the setting is on. Turning it off keeps existing files.",
+    message:
+      "ROMs you play are kept only while “Keep tested ROMs on this device” is on. Turning it off keeps existing files.",
   }),
   "ui.keptRoms.protect": msg({ id: "ui.keptRoms.protect", message: "Protect saves and ROMs from automatic removal" }),
   "ui.keptRoms.persistence.granted": msg({
@@ -1708,6 +1770,33 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "settings.supportPromptEnabled": msg({
     id: "settings.supportPromptEnabled",
     message: "Ask for support after a run",
+  }),
+  "settings.alphaToolsHelp": msg({
+    id: "settings.alphaToolsHelp",
+    message: "Adds unfinished systems to the Emulator: PlayStation 2 and Nintendo 3DS. Some games may not run.",
+  }),
+  "settings.keepTestedRomsHelp": msg({
+    id: "settings.keepTestedRomsHelp",
+    message:
+      "Keeps a copy of each ROM you play in the Emulator, so you can open it again without adding the file. Turning this off keeps the copies you already have.",
+  }),
+  "settings.fixChecksumHelp": msg({
+    id: "settings.fixChecksumHelp",
+    message:
+      "After patching, corrects the checksum stored inside the game file, for systems that have one. Some consoles and emulators reject a ROM when it is wrong.",
+  }),
+  "settings.onboardingHelp": msg({
+    id: "settings.onboardingHelp",
+    message:
+      "Adds a link such as “Patch a practice ROM” below empty drop zones. It starts a guided run with files that rom-weaver supplies.",
+  }),
+  "settings.supportPromptHelp": msg({
+    id: "settings.supportPromptHelp",
+    message: "Shows a small card under the download, with links to buy a coffee or star the project.",
+  }),
+  "settings.requireInputChecksumMatchHelp": msg({
+    id: "settings.requireInputChecksumMatchHelp",
+    message: "Stops Apply when a patch was made for a different ROM. You can still choose to patch it anyway.",
   }),
   "settings.offlineCopyHelp": msg({
     id: "settings.offlineCopyHelp",
@@ -2634,7 +2723,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.patch.offCount": msg({
     id: "ui.patch.offCount",
     message:
-      "{count, plural, one {# patch is off - tick it to include it} other {# patches are off - tick them to include them}}",
+      "{count, plural, one {# patch is off - turn it on to include it} other {# patches are off - turn them on to include them}}",
   }),
   "ui.related.applyTool": msg({ id: "ui.related.applyTool", message: "Apply tool" }),
   "ui.docs.tools": msg({ id: "ui.docs.tools", message: "Tools for this guide" }),
@@ -2827,7 +2916,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.settings.identifyPacksNote": msg({
     id: "ui.settings.identifyPacksNote",
     message:
-      "Keep these offline. Unticked databases are still downloaded on demand when a ROM needs them; unticking one removes its cached copy.",
+      "Keep these offline. Databases that are off still download when a ROM needs them. Turning one off removes its cached copy.",
   }),
   "ui.settings.identifyPacksFailed": msg({
     id: "ui.settings.identifyPacksFailed",

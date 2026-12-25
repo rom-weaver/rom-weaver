@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use super::{
     layout::{Layout, Resolved},
     rules::{Check, Store},
@@ -63,6 +65,8 @@ pub struct Runtime {
     /// Byte masking the game applies to each slot before saving.
     pub slot_mask: Option<SlotMask>,
     pub layout: Option<Layout>,
+    /// How many consecutive layout groups make one save slot. `None` means one.
+    pub groups_per_slot: Option<NonZeroUsize>,
     pub recognition: Option<Recognition>,
     /// The checks verify a checksum over save data (not just plausibility). Only the checksum
     /// helpers and schemas with real checksum rules set it; it decides `checksums_absent`.
@@ -450,7 +454,7 @@ impl GameSchema {
                     .ok_or_else(|| policy.no_valid.error())?;
                 let selected = first.1.selected.expect("selected group");
                 output.active_slot = if policy.active_group {
-                    first.0 as u8
+                    self.slot_of_group(first.0) as u8
                 } else {
                     selected as u8
                 };
@@ -464,7 +468,7 @@ impl GameSchema {
                             && let Some(index) =
                                 layout.groups.iter().position(|group| group.id == group_id)
                         {
-                            field.section_id = index as u8;
+                            field.section_id = self.slot_of_group(index) as u8;
                         }
                     }
                 }
@@ -489,7 +493,7 @@ impl GameSchema {
                         continue;
                     };
                     if let Some(outcome) = outcome {
-                        apply_recovery(&mut output, outcome, index)?;
+                        apply_recovery(&mut output, outcome, self.slot_of_group(index))?;
                     }
                 }
             }
@@ -519,6 +523,10 @@ impl GameSchema {
         output.handler_id = definition.handler_id;
         output.save_size = self.save_size as u32;
         Ok(output)
+    }
+
+    fn slot_of_group(&self, group: usize) -> usize {
+        group / self.runtime.groups_per_slot.map_or(1, NonZeroUsize::get)
     }
 
     pub(super) fn apply_edits(
@@ -685,12 +693,12 @@ impl GameSchema {
 fn apply_recovery(
     document: &mut SaveDocument,
     outcome: &RecoveryOutcome,
-    index: usize,
+    slot: usize,
 ) -> Result<()> {
     if let Some(error) = &outcome.parse_error {
         return Err(error.error());
     }
-    let render = |text: &str| text.replace("{slot}", &(index + 1).to_string());
+    let render = |text: &str| text.replace("{slot}", &(slot + 1).to_string());
     let severity = |state: &SaveIntegrityState| match state {
         SaveIntegrityState::Valid => 0,
         SaveIntegrityState::ValidWithWarnings => 1,
@@ -704,7 +712,7 @@ fn apply_recovery(
         document.integrity.issues.push(SaveIntegrityIssue {
             code: issue.code.clone(),
             message: render(&issue.message),
-            section_id: outcome.section_id.then_some(index as u8),
+            section_id: outcome.section_id.then_some(slot as u8),
         });
     }
     if let Some(warning) = &outcome.warning {

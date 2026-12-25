@@ -96,6 +96,8 @@ type CompletedTrimOutput = {
   fileName: string;
   inputSize?: number;
   rawSize?: number;
+  /** A save has started, so the file is in the downloads where the browser allows it. */
+  saveStarted?: boolean;
   saveAs: (destination?: BrowserSaveDestination) => Promise<void>;
   size?: number;
 };
@@ -218,6 +220,9 @@ const TrimOutputAction = ({
             mode,
           )
         : undefined
+    }
+    finished={
+      completedOutput ? { fileName: completedOutput.fileName, saveStarted: completedOutput.saveStarted } : undefined
     }
     icon={
       completedOutput ? (
@@ -402,14 +407,17 @@ const handleTrimRunClick = ({
 const downloadCompletedTrimOutput = async ({
   completedOutput,
   notifyError,
+  onSaveStarted,
   setOutputWorkflowMessage,
 }: {
   completedOutput: CompletedTrimOutput;
   notifyError: (error: Error) => void;
+  onSaveStarted: (saveAs: CompletedTrimOutput["saveAs"]) => void;
   setOutputWorkflowMessage: (error: Error) => void;
 }) => {
   try {
     await completedOutput.saveAs({ interactive: true });
+    onSaveStarted(completedOutput.saveAs);
   } catch (error) {
     const normalizedError = error instanceof Error ? error : new Error(String(error));
     setOutputWorkflowMessage(normalizedError);
@@ -1022,10 +1030,18 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     trimWorkflowOverride,
   ]);
 
+  const markSaveStarted = (saveAs: CompletedTrimOutput["saveAs"]) =>
+    setCompletedOutput((current) => (current?.saveAs === saveAs ? { ...current, saveStarted: true } : current));
+
   const runTrim = async () => {
     if (completedOutput) {
       setTrimQueued(false);
-      await downloadCompletedTrimOutput({ completedOutput, notifyError, setOutputWorkflowMessage });
+      await downloadCompletedTrimOutput({
+        completedOutput,
+        notifyError,
+        onSaveStarted: markSaveStarted,
+        setOutputWorkflowMessage,
+      });
       return;
     }
     const stagedSource = source;
@@ -1127,7 +1143,10 @@ function TrimPatchForm(props: TrimPatchFormProps) {
       setCompletedCompressionTimeMs(compressionTimeMs);
       setCompletedTrimTimeMs(trimTimeMs);
       setProgress(null);
-      if (typeof window !== "undefined") await result.output.saveAs();
+      if (typeof window !== "undefined") {
+        await result.output.saveAs();
+        markSaveStarted(result.output.saveAs);
+      }
       props.onTrimComplete?.(result);
     });
   };

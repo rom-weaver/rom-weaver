@@ -33,7 +33,7 @@ For a ROM inside ZIP, 7z, or an existing compressed 3DS file, add that file to C
 2. Enter the output filename without its extension.
 3. Keep the default compression level, or open **Options** to change it.
 4. Select **Compress** and wait for the result.
-5. Select **Download** and save the compressed file.
+5. The compressed file downloads when it is ready. If it did not save, select the **Download** button.
 
 The Z3DS option covers every supported 3DS subtype. For example, a `.cia` input produces `.zcia`, while `.3dsx` produces `.z3dsx`.
 

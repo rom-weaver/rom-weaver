@@ -112,6 +112,25 @@ describe("Modal", () => {
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
+  it("marks a confirm that loses work in red, with a bin unless it goes somewhere else", () => {
+    const actions = { onCancel: vi.fn(), onConfirm: vi.fn() };
+    const dialog = (props: { danger?: boolean; leaving?: boolean }) => (
+      <ConfirmDialog {...actions} {...props} body="Body" confirmLabel="Go" open title="Sure?" />
+    );
+    const { rerender } = render(dialog({}));
+    const confirm = () => screen.getByRole("button", { name: "Go" });
+    expect(confirm().className).toBe("btn primary");
+    expect(confirm().querySelector(".lucide-check")).toBeTruthy();
+
+    rerender(dialog({ danger: true }));
+    expect(confirm().className).toBe("btn danger");
+    expect(confirm().querySelector(".lucide-trash-2, .lucide-trash2")).toBeTruthy();
+
+    rerender(dialog({ danger: true, leaving: true }));
+    expect(confirm().className).toBe("btn danger");
+    expect(confirm().querySelector("svg")).toBeNull();
+  });
+
   it("falls back to the document body and can hide the close button", () => {
     const onClose = vi.fn();
     render(

@@ -537,6 +537,7 @@ describe("manual offline installation", () => {
       offlineProgress: { ready: status === "active", cachedBytes: 10, totalBytes: 10 },
     });
     expect(view.getByRole("button", { name }).hasAttribute("disabled")).toBe(status === "off");
+    expect(view.getByRole("button", { name }).className).toBe(status === "off" ? "btn primary" : "btn danger");
     if (status === "off") {
       fireEvent.click(view.getByRole("button", { name }));
       expect(downloadOfflineCopy).not.toHaveBeenCalled();

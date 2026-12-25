@@ -40,12 +40,17 @@ import { isFilePickerOpen } from "./file-picker-state.ts";
 import { createPwaServiceWorkerClient } from "./pwa/pwa-service-worker-client.ts";
 import { setOfflineWarmupEnabled } from "./pwa/offline-warmup-client.ts";
 import { createServiceWorkerBootGate } from "./pwa/service-worker-boot-gate.ts";
-import { preloadCatalog } from "../presentation/localization/index.ts";
-import { getDefaultSettings, LOCAL_STORAGE_SETTINGS_ID, type SettingsState } from "./settings/settings-state.ts";
+import { createBrowserLocalizer, preloadCatalog } from "../presentation/localization/index.ts";
+import {
+  applyHostDefaultSettings,
+  getBuiltInDefaultSettings,
+  LOCAL_STORAGE_SETTINGS_ID,
+  loadSettings,
+  type SettingsState,
+} from "./settings/settings-state.ts";
 import { captureShellClicks, replayShellClicks, replayShellSelections } from "./shell-click-replay.ts";
 import {
-  getDiscardSettingsConfirmationMessage,
-  getUnloadConfirmationMessage,
+  getUnloadConfirmationMessageId,
   shouldConfirmDiscardSettings,
   shouldWarnBeforeUnload,
 } from "./unload-guard.ts";
@@ -136,6 +141,9 @@ function closeConfirmationDialog(accepted: boolean) {
   resolver?.(accepted);
 }
 
+/** For text built outside React, in the language the user picked. */
+const getAppLocalizer = () => createBrowserLocalizer(webappController.getState().settings.language);
+
 function requestConfirmation(
   options: Omit<ConfirmationDialogState, "open"> &
     Partial<Pick<ConfirmationDialogState, "confirmLabel" | "cancelLabel" | "level">>,
@@ -178,12 +186,13 @@ function requestAgentApproval(description: string) {
 async function confirmReloadUpdate() {
   const navigationGuardState = getNavigationGuardState();
   if (!shouldWarnBeforeUnload(navigationGuardState)) return true;
+  const localizer = getAppLocalizer();
   return requestConfirmation({
-    cancelLabel: "Stay here",
-    confirmLabel: "Reload now",
-    level: "warning",
-    message: getUnloadConfirmationMessage(navigationGuardState),
-    title: "Reload and lose changes?",
+    cancelLabel: localizer.message("ui.confirm.stay"),
+    confirmLabel: localizer.message("ui.confirm.reloadConfirm"),
+    level: "leave",
+    message: localizer.message(getUnloadConfirmationMessageId(navigationGuardState)),
+    title: localizer.message("ui.confirm.reloadTitle"),
   });
 }
 
@@ -331,6 +340,9 @@ const urlSessionParse =
 for (const warning of urlSessionParse.warnings) {
   logger.warn(`url session: ${warning}`);
 }
+const settingsStorage = typeof localStorage === "undefined" ? undefined : localStorage;
+// Before the controller loads saved settings: they start from the defaults a self-hosted server seeds.
+applyHostDefaultSettings(settingsStorage);
 const webappController = createWebappRootController({
   initialHistoryMode: isNotFoundPage ? "none" : "replace",
   onApplySettings: applySettingsToRuntime,
@@ -340,7 +352,7 @@ const webappController = createWebappRootController({
     if (field) field.focus();
   },
   onLocalizationChange: () => undefined,
-  storage: typeof localStorage === "undefined" ? undefined : localStorage,
+  storage: settingsStorage,
 });
 applySettingsToRuntime(webappController.getState().settings);
 if (FORCE_HTTPS_HOSTS.indexOf(location.hostname) !== -1 && location.protocol === "http:")
@@ -590,12 +602,14 @@ const renderWebappRoot = (): undefined => {
   if (!shouldHydrate) dropRequestedOutputFromUrl();
   const hydrationSettings = shouldHydrate
     ? {
-        ...getDefaultSettings(),
+        // The prerendered shell knows only the built-in defaults; server defaults apply after hydration.
+        ...getBuiltInDefaultSettings(),
         alphaToolsEnabled: readHydrationAlphaToolsEnabled(),
         language: document.documentElement.lang || "en",
         // index.html also paints the runtime chip from this flag, so the first client render must agree.
         offlineCopyEnabled: document.documentElement.dataset.offlineCopyEnabled !== "false",
-        threads: state.settings.threads,
+        // index.html paints the thread count from saved settings alone, before host-config/settings.js runs.
+        threads: loadSettings(settingsStorage, getBuiltInDefaultSettings()).threads,
       }
     : state.settings;
   const rootState: WebappRootProps["state"] = shouldHydrate
@@ -617,12 +631,13 @@ const renderWebappRoot = (): undefined => {
           return;
         }
         void (async () => {
+          const localizer = getAppLocalizer();
           const accepted = await requestConfirmation({
-            cancelLabel: "Keep editing",
-            confirmLabel: "Discard changes",
-            level: "warning",
-            message: getDiscardSettingsConfirmationMessage(),
-            title: "Discard settings changes?",
+            cancelLabel: localizer.message("ui.confirm.discardCancel"),
+            confirmLabel: localizer.message("ui.confirm.discardConfirm"),
+            level: "discard",
+            message: localizer.message("ui.confirm.discardBody"),
+            title: localizer.message("ui.confirm.discardTitle"),
           });
           if (accepted) webappController.discardDraftSettings();
         })();
@@ -632,12 +647,13 @@ const renderWebappRoot = (): undefined => {
       onConfirmExternalNavigation: async () => {
         const navigationGuardState = getNavigationGuardState();
         if (!shouldWarnBeforeUnload(navigationGuardState)) return true;
+        const localizer = getAppLocalizer();
         return requestConfirmation({
-          cancelLabel: "Stay here",
-          confirmLabel: "Open link",
-          level: "warning",
-          message: "Leaving the app may lose your staged files and finished output. Open the link anyway?",
-          title: "Leave and lose work?",
+          cancelLabel: localizer.message("ui.confirm.stay"),
+          confirmLabel: localizer.message("ui.confirm.leaveConfirm"),
+          level: "leave",
+          message: localizer.message("ui.confirm.leaveBody"),
+          title: localizer.message("ui.confirm.leaveTitle"),
         });
       },
       onCreatorModifiedChange: (file) => webappController.setCreatorModifiedState(file),
@@ -660,12 +676,13 @@ const renderWebappRoot = (): undefined => {
       },
       onReset: () => {
         void (async () => {
+          const localizer = getAppLocalizer();
           const accepted = await requestConfirmation({
-            cancelLabel: "Stay here",
-            confirmLabel: "Reset page",
-            level: "warning",
-            message: "Resetting will clear the current page state. Continue?",
-            title: "Reset the page?",
+            cancelLabel: localizer.message("ui.common.cancel"),
+            confirmLabel: localizer.message("ui.workflow.startOver"),
+            level: "discard",
+            message: localizer.message("ui.confirm.resetBody"),
+            title: localizer.message("ui.confirm.resetTitle"),
           });
           if (!accepted) return;
           await resetRomWeaverRunner({ terminate: true });

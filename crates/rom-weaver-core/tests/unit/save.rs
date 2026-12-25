@@ -407,6 +407,10 @@ fn registry_lists_every_game_with_format_metadata() {
             "castlevania-portrait-of-ruin",
             "super-mario-64-ds",
             "new-super-mario-bros",
+            "mario-kart-ds",
+            "final-fantasy-iii-ds",
+            "final-fantasy-iv-ds",
+            "chrono-trigger-ds",
             "game-boy-camera",
             "kingdom-hearts-chain-of-memories",
         ]
@@ -450,6 +454,11 @@ fn registry_lists_every_game_with_format_metadata() {
             "mega-man-battle-network-2",
             "mega-man-battle-network-3",
             "pokemon-mystery-dungeon-red-rescue-team",
+            "pokemon-mystery-dungeon-blue-rescue-team",
+            "pokemon-mystery-dungeon-blue-rescue-team-europe",
+            "pokemon-mystery-dungeon-explorers-of-sky",
+            "pokemon-mystery-dungeon-explorers-of-time-darkness",
+            "dragon-quest-ix",
             "fire-emblem-the-sacred-stones",
             "azure-dreams",
         ]
@@ -620,6 +629,8 @@ fn registry_lists_every_game_with_format_metadata() {
             "legend-of-zelda-the-twilight-princess-gamecube",
             "final-fantasy-crystal-chronicles-gamecube",
             "animal-crossing",
+            "animal-crossing-wild-world",
+            "zelda-spirit-tracks",
             "fire-emblem-path-of-radiance",
             "paper-mario-the-thousand-year-door",
         ]

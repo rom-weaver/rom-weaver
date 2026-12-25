@@ -21,6 +21,7 @@ macro_rules! filter_accessors {
 }
 
 mod archive_selection;
+mod chd_verify;
 mod cheat;
 mod checksum;
 mod compress;
@@ -47,6 +48,7 @@ mod weave_create;
 mod weave_parse;
 
 pub use archive_selection::*;
+pub use chd_verify::*;
 pub use cheat::*;
 pub use checksum::*;
 pub use compress::*;

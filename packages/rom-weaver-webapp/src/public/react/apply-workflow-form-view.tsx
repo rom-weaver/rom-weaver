@@ -10,6 +10,7 @@ import type { ParsedWeaveChecks } from "../../types/weave.ts";
 import { RelatedStrip } from "../../webapp/components/related-strip.tsx";
 import { getCheatHeaderStripConflict } from "../../lib/cheats/header-guard.ts";
 import { ApplyPatchListStep } from "./apply-patch-list-step.tsx";
+import { findWrongRomPatchIndex, hasDamagedPatch, type WrongRomRecovery } from "./apply-wrong-rom.ts";
 import { ReviewOutputShortcut } from "./apply-review-output-shortcut.tsx";
 import type { CheatStackRenderState } from "./components/cheat-database-section.tsx";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
@@ -913,6 +914,15 @@ function ApplyWorkflowFormView({
       ) : null}
     </>
   );
+  const wrongRomOnCard = findWrongRomPatchIndex(patches, disabledPatchFlags) >= 0;
+  const wrongRomRecovery: WrongRomRecovery = {
+    accepted: uiState.checksumOverride.checked,
+    available: uiState.checksumOverride.visible,
+    disabled: uiState.checksumOverride.disabled,
+    includesDamagedPatch: hasDamagedPatch(patches, disabledPatchFlags),
+    onAcceptedChange: (accepted) => uiController.setChecksumOverride?.(accepted),
+    onChooseRom: openUnifiedPicker,
+  };
   const patchesNeedsInput = (
     <NeedsInput onClick={openUnifiedPicker}>{localizer.message("ui.apply.needsPatches")}</NeedsInput>
   );
@@ -942,6 +952,7 @@ function ApplyWorkflowFormView({
       outputState={outputState}
       uiController={uiController}
       uiState={uiState}
+      wrongRomOnCard={wrongRomOnCard}
     />
   );
   // Keep the optional sharing job available after Apply once the bench has content.
@@ -1190,6 +1201,7 @@ function ApplyWorkflowFormView({
                 weaveSessionMatches={weaveSessionMatches}
                 disabledFlags={disabledPatchFlags}
                 emptyState={patchesNeedsInput}
+                expectedRomName={singleRom ? weaveRomExpectation?.name : undefined}
                 fault={applyFailed}
                 onDraftValidityChange={(index, error) => {
                   const id = patchIds[index];
@@ -1219,6 +1231,7 @@ function ApplyWorkflowFormView({
                   />
                 }
                 woven={wovenSteps}
+                wrongRomRecovery={wrongRomRecovery}
               />
             );
             return romInputs.length === 1 && cheats

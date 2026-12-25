@@ -8,6 +8,8 @@
     // Loaded by scripts/prerender.mjs through Vite's ssrLoadModule (a string,
     // not a JS import), so knip cannot trace it.
     "src/webapp/prerender-entry.tsx",
+    // Loaded by a <script> tag in index.html before the bundle; the Docker entrypoint rewrites it.
+    "src/assets/app/root/host-config/settings.js",
     // Invoked by the webapp Dockerfile; Knip does not trace Dockerfile commands.
     "scripts/compress-static-assets.mjs",
     "scripts/version.mjs",

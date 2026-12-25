@@ -13,6 +13,7 @@ import type { PatchInputBasis } from "./patch-input-basis.ts";
 import type { CheatStackRenderState } from "./components/cheat-database-section.tsx";
 import { chainChipText } from "./apply-patch-chain-labels.tsx";
 import type { RomCheckActuals } from "./apply-patch-input-checks.ts";
+import { findWrongRomPatchIndex, type WrongRomRecovery } from "./apply-wrong-rom.ts";
 import { PatchCard } from "./apply-patch-card.tsx";
 import { EditableCheckRow } from "./apply-patch-check-row.tsx";
 
@@ -152,6 +153,7 @@ const ApplyPatchListStep = ({
   weaveSessionMatches,
   disabledFlags,
   emptyState,
+  expectedRomName,
   fault,
   weaveMeta,
   onWeaveMetaChange,
@@ -171,6 +173,7 @@ const ApplyPatchListStep = ({
   stripDisabled,
   cheats,
   woven,
+  wrongRomRecovery,
 }: {
   title?: ReactNode;
   headerExtra?: ReactNode;
@@ -182,6 +185,8 @@ const ApplyPatchListStep = ({
   disabledFlags?: readonly boolean[];
   /** Fixture shown when no patches are present. */
   emptyState?: ReactNode;
+  /** The loaded weave's name for the ROM this run needs. */
+  expectedRomName?: string;
   fault?: boolean;
   /** Per-index editable weave metadata. */
   weaveMeta?: readonly (WeavePatchMeta | undefined)[];
@@ -207,6 +212,8 @@ const ApplyPatchListStep = ({
   stripDisabled?: boolean;
   cheats?: CheatStackRenderState;
   woven?: boolean;
+  /** The way on from a wrong ROM, shown on the first card that needs another one. */
+  wrongRomRecovery?: WrongRomRecovery;
 }) => {
   const [bulkEditing, setBulkEditing] = useState(false);
   const [cheatOrder, setCheatOrder] = useState<Array<{ id: string; position: number }>>([]);
@@ -288,6 +295,7 @@ const ApplyPatchListStep = ({
     .filter((patchIndex) => !disabledFlags?.[patchIndex]);
   const chainInputIndex = enabledIndexes[0] ?? -1;
   const chainOutputIndex = enabledIndexes.at(-1) ?? -1;
+  const wrongRomIndex = findWrongRomPatchIndex(patches, disabledFlags);
   // An earlier enabled patch on the same target lane feeds this patch implicitly.
   const implicitPredecessors = patches.map(
     (item, index) =>
@@ -402,6 +410,7 @@ const ApplyPatchListStep = ({
                 localizer,
                 patches.map((patch, patchIndex) => weaveMeta?.[patchIndex]?.name || patch.fileName),
               )}
+              expectedRomName={expectedRomName}
               handleProps={reorderList.handleProps(orderIndex)}
               hasImplicitPredecessor={implicitPredecessors[index] ?? false}
               index={index}
@@ -435,6 +444,7 @@ const ApplyPatchListStep = ({
               sharedRomChecks={sharedRomChecks}
               stripDisabled={stripDisabled}
               total={visibleEntries.length}
+              wrongRomRecovery={index === wrongRomIndex ? wrongRomRecovery : undefined}
             />
           );
         })}

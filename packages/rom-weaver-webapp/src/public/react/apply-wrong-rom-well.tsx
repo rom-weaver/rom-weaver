@@ -1,0 +1,141 @@
+import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { WrongRomRecovery } from "./apply-wrong-rom.ts";
+import { resolveAssetUrl } from "./asset-url.ts";
+import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "./settings-context.tsx";
+
+type Phase = "idle" | "confirming" | "accepted";
+
+/** "Choose another ROM" first, and a two-step way past the check for a person who means it. */
+const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
+  const localizer = useUiLocalizer();
+  const assetBaseUrl = useRomWeaverAssetBaseUrl();
+  const [confirming, setConfirming] = useState(false);
+  const phase: Phase = recovery.accepted ? "accepted" : confirming ? "confirming" : "idle";
+  const focusAfterChangeRef = useRef(false);
+  const anywayRef = useRef<HTMLButtonElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  // Each step replaces the button that was pressed, so focus moves to its successor.
+  useEffect(() => {
+    if (!focusAfterChangeRef.current) return;
+    focusAfterChangeRef.current = false;
+    (phase === "idle" ? anywayRef : backRef).current?.focus();
+  }, [phase]);
+  const step = (change: () => void) => () => {
+    focusAfterChangeRef.current = true;
+    change();
+  };
+  const accept = (accepted: boolean) => {
+    setConfirming(false);
+    recovery.onAcceptedChange(accepted);
+  };
+  return (
+    <>
+      <p aria-live="polite" className="pfault-risk" hidden={phase === "idle"} id="rom-weaver-patch-anyway-risk">
+        {phase === "idle"
+          ? ""
+          : localizer.message(phase === "accepted" ? "ui.wrongRom.anywayOn" : "ui.wrongRom.anywayRisk")}
+        {phase !== "idle" && recovery.includesDamagedPatch
+          ? ` ${localizer.message("ui.apply.validation.damagedPatchWarning")}`
+          : ""}
+      </p>
+      <div className="pfault-actions">
+        {phase === "confirming" ? null : (
+          <button
+            className="btn primary"
+            disabled={recovery.disabled}
+            id="rom-weaver-button-choose-another-rom"
+            onClick={recovery.onChooseRom}
+            type="button"
+          >
+            {localizer.message("ui.wrongRom.choose")}
+          </button>
+        )}
+        {phase === "idle" && recovery.available ? (
+          <button
+            className="btn ghost"
+            disabled={recovery.disabled}
+            id="rom-weaver-button-patch-anyway"
+            onClick={step(() => setConfirming(true))}
+            ref={anywayRef}
+            type="button"
+          >
+            {localizer.message("ui.wrongRom.anyway")}
+          </button>
+        ) : null}
+        {phase === "idle" ? null : (
+          <button
+            aria-describedby="rom-weaver-patch-anyway-risk"
+            className="btn"
+            disabled={recovery.disabled}
+            id="rom-weaver-button-patch-anyway-back"
+            onClick={step(() => accept(false))}
+            ref={backRef}
+            type="button"
+          >
+            {localizer.message(phase === "accepted" ? "ui.wrongRom.undo" : "ui.wrongRom.goBack")}
+          </button>
+        )}
+        {phase === "confirming" ? (
+          <button
+            aria-describedby="rom-weaver-patch-anyway-risk"
+            className="btn danger"
+            disabled={recovery.disabled}
+            id="rom-weaver-button-patch-anyway-confirm"
+            onClick={step(() => accept(true))}
+            type="button"
+          >
+            {localizer.message("ui.wrongRom.anyway")}
+          </button>
+        ) : null}
+      </div>
+      <a
+        className="pfault-help"
+        href={resolveAssetUrl(assetBaseUrl, "docs/fix-checksum-errors")}
+        rel="noreferrer"
+        target="_blank"
+      >
+        {localizer.message("ui.wrongRom.help")}
+      </a>
+    </>
+  );
+};
+
+/** The patch was made for another ROM: which one it needs, which one it got, and the way on. */
+export const WrongRomWell = ({
+  added,
+  detail,
+  needs,
+  recovery,
+}: {
+  added: string;
+  /** The engine's own message, shown when the patch does not say which ROM it needs. */
+  detail: string;
+  needs: string;
+  /** Left out on every wrong-ROM card after the first. */
+  recovery?: WrongRomRecovery;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="pverdict pfault">
+      <div className="pfault-title">
+        <X aria-hidden="true" />
+        <span>{localizer.message("ui.wrongRom.title")}</span>
+      </div>
+      <dl className="pfault-facts">
+        <div>
+          <dt>{localizer.message("ui.wrongRom.needs")}</dt>
+          <dd>{needs || localizer.message("ui.wrongRom.needsUnknown")}</dd>
+        </div>
+        {added ? (
+          <div>
+            <dt>{localizer.message("ui.wrongRom.added")}</dt>
+            <dd>{added}</dd>
+          </div>
+        ) : null}
+      </dl>
+      {needs || !detail ? null : <p className="pfault-detail">{detail}</p>}
+      {recovery ? <WrongRomActions recovery={recovery} /> : null}
+    </div>
+  );
+};
