@@ -20,7 +20,7 @@ Use the game's own save, not an emulator save state. Conversion never changes th
 
 ## Convert a save
 
-1. Open [Save Editor](https://rom-weaver.com/rom-save-editor) and select the **Convert** tab above the drop zone.
+1. Open [Convert save](https://rom-weaver.com/convert-save). It is the [Convert](https://rom-weaver.com/convert-files) page with **Saves** selected.
 2. Drop the save, or select **Add files**.
 3. Under **Convert to**, choose the **Save format** that the other emulator or flashcart uses. To take a save out of a `.dsv`, `.sps`, or other wrapper, choose **Raw save**.
 4. Change the output name if you need to, then select **Convert**. The download starts where the browser allows it. Select the button again to save the file again.
@@ -41,6 +41,8 @@ If DeSmuME has no save chip of that size, set **Save size** to the size of the g
 3. Select **Convert**.
 
 To go back, add the `.srm`. **Separate Nintendo 64 files** is already selected, and the files download as a ZIP. For a flashcart, turn on both **Swap byte order between flashcart and emulator** and **Write one file per Controller Pak**.
+
+A DexDrive `.n64` file has the extension of a ROM, so the page moves it to **ROMs and files**. Select **Saves** before you add it.
 
 ## Make a GameShark SP save
 

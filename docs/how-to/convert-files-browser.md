@@ -4,6 +4,8 @@ Convert compatible ROMs and disc images to Compressed Hunks of Data (CHD), Dolph
 
 Extract those formats and archives into raw files. Each conversion runs locally in your browser without uploads.
 
+The same page converts game saves: select **Saves** above the drop zone, then follow [Convert game saves](convert-game-saves-browser.md).
+
 Use [Compress](convert-roms-browser.md) to select archive entries or bundle files into ZIP or 7z. Use [Extract](extract-files-browser.md) to choose which extracted files to download.
 
 <!-- START doctoc -->
@@ -18,7 +20,7 @@ Use [Compress](convert-roms-browser.md) to select archive entries or bundle file
 ## Add a file
 
 1. Open [Convert](https://rom-weaver.com/convert-files).
-2. Add a ROM, a disc image, or a compressed file. For BIN/CUE or GDI, add the sheet and every track together.
+2. Under **ROMs and files**, add a ROM, a disc image, or a compressed file. For BIN/CUE or GDI, add the sheet and every track together.
 
 Add the `hif_*.nfs` parts and `htk.bin` together. For split Wii Backup File System (WBFS) discs on FAT32, add the `.wbfs` file. Include every numbered part (`.wbf1`, `.wbf2`, …).
 
@@ -37,8 +39,9 @@ Convert does not chain steps. To convert CHD to RVZ, extract the ISO first. Then
 
 ## Download the result
 
-1. Select **Download** when the output is ready.
+1. The result downloads when it is ready.
 2. A conversion that produces several files, such as a BIN/CUE disc, downloads as one ZIP.
-3. If the ZIP did not save, select **Download** again. This can happen in an installed iOS web app.
+3. For another copy, select **Download again**.
+4. If the result did not save, select the **Download** button. This can happen in an installed iOS web app.
 
 Changing the input or output options clears the result. Leaving the page also clears it.

@@ -83,7 +83,7 @@ To test a patched ROM online, send the Apply result directly to the browser play
 
 1. Load your ROM and patches on the [Apply Patches page](https://rom-weaver.com/apply-rom-patches).
 2. Under **Options**, keep **Open the Emulator after patching** on **With a button** (or choose **Automatically**), then apply the patches.
-3. Select **Open in the Test tab** after Apply finishes. If the button is disabled because the platform cannot be tested, use another emulator or the target hardware.
+3. Select **Play it** after Apply finishes. If the button is disabled because the platform cannot be tested, use another emulator or the target hardware.
 4. Play far enough to exercise the patched content.
 5. Return to Apply and download the result if you have not downloaded it.
 

@@ -59,6 +59,7 @@ const LINK_AUDIT_WORKFLOW_ROUTES = [
   "file-checksum",
   "compress-files",
   "convert-files",
+  "convert-save",
   "extract-files",
   "rom-emulator",
   "apply-patches",
@@ -1499,7 +1500,7 @@ const runPpfUndoJourney = async (createContext, baseUrl) => {
       if (download.suggestedFilename() !== "patched-restored.bin") {
         throw new Error(`PPF Undo: unexpected output filename ${download.suggestedFilename()}`);
       }
-      await page.getByRole("button", { name: "Download patched-restored.bin", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Download patched-restored.bin again", exact: true }).waitFor();
     };
     await restoreAndCheck();
     for (const { buffer, name, error } of [
@@ -1522,7 +1523,7 @@ const runPpfUndoJourney = async (createContext, baseUrl) => {
       });
       await restore.waitFor({ state: "visible" });
       if (downloads.length !== previousDownloads) throw new Error(`PPF Undo: ${name} triggered a download`);
-      if (await page.getByRole("button", { name: "Download patched-restored.bin", exact: true }).count()) {
+      if (await page.getByRole("button", { name: "Download patched-restored.bin again", exact: true }).count()) {
         throw new Error(`PPF Undo: ${name} left a downloadable output`);
       }
       await picker.setInputFiles(patchFile(validPatch, "overlapping.ppf"));

@@ -1063,6 +1063,7 @@ Fixture description.
     ["docs/id/extract-chd", "extract", "/extract-files", "Extract and convert ROMs"],
     ["docs/pt-br/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
     ["docs/convert-files-browser", "convert", "/convert-files", "Convert ROMs and disc images"],
+    ["docs/convert-game-saves-browser", "convert", "/convert-save", "Convert a game save"],
     ["docs/convert-cia-to-cci", "convert", "/convert-files", "Convert ROMs and disc images"],
     ["docs/play-roms", "test", "/rom-emulator", "Play ROMs"],
     ["docs/trim-roms-browser", "trim", "/trim-rom", "Trim ROMs"],

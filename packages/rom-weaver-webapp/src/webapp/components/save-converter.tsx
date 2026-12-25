@@ -1,5 +1,6 @@
 import { Download, Repeat } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
@@ -30,13 +31,17 @@ import { SaveLayoutOptions } from "./save-layout-options.tsx";
 
 type SaveConverterProps = {
   hidden: boolean;
+  /** Offers the first files to the file converter. `true` means it took them. */
+  onHandOver?: (files: File[]) => boolean;
   onSessionChange: (active: boolean) => void;
   pageDrop?: PageFileDrop | null;
 };
 type StagedSave = { file: File; id: number };
 
-/** Converts saves between emulator and flashcart layouts, for any game. It stays mounted while another tab shows. */
-export const SaveConverter = ({ hidden, onSessionChange, pageDrop }: SaveConverterProps) => {
+const ACTIVITY_KEY = "save-converter";
+
+/** Converts saves between emulator and flashcart layouts, for any game. It stays mounted while the file converter shows. */
+export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }: SaveConverterProps) => {
   const localizer = useUiLocalizer();
   const { busy, clear, download, error, result, run } = useSaveConvert();
   const [staged, setStaged] = useState<StagedSave[]>([]);
@@ -55,11 +60,12 @@ export const SaveConverter = ({ hidden, onSessionChange, pageDrop }: SaveConvert
 
   const addFiles = useCallback(
     (added: File[]) => {
-      if (!added.length) return;
+      if (!added.length || busy) return;
+      if (!staged.length && onHandOver?.(added)) return;
       clear();
       setStaged((current) => [...current, ...added.map((file) => ({ file, id: ++nextIdRef.current }))]);
     },
-    [clear],
+    [busy, clear, onHandOver, staged.length],
   );
   useEffect(() => {
     if (!pageDrop || pageDrop.id === handledDropRef.current) return;
@@ -68,6 +74,11 @@ export const SaveConverter = ({ hidden, onSessionChange, pageDrop }: SaveConvert
     pageDrop.onConsumed?.();
   }, [addFiles, pageDrop]);
   useEffect(() => onSessionChange(staged.length > 0), [onSessionChange, staged.length]);
+  useEffect(() => {
+    const state = busy ? "running" : error ? "failed" : result ? "done" : staged.length ? "ready" : "idle";
+    setWorkbenchActivity(ACTIVITY_KEY, { state });
+  }, [busy, error, result, staged.length]);
+  useEffect(() => () => setWorkbenchActivity(ACTIVITY_KEY, { state: "idle" }), []);
 
   const startOver = () => {
     clear();

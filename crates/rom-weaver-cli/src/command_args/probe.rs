@@ -38,4 +38,11 @@ pub struct ProbeCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub trim_members: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long = "parent", value_name = "CHD", help = CHD_PARENT_READ_HELP)
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub parent: Option<PathBuf>,
 }

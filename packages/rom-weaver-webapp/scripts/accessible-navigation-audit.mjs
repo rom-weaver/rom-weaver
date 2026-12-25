@@ -181,14 +181,14 @@ export const runAccessibleNavigationAudit = async (createContext, baseUrl) => {
       await expect(settings).toBeFocused();
 
       const reset = page.getByRole("button", { name: "Reset", exact: true });
-      const confirmation = page.getByRole("dialog", { name: "Reset the page?", exact: true });
+      const confirmation = page.getByRole("dialog", { name: "Clear everything?", exact: true });
       await auditDialogKeyboard(page, reset, confirmation);
       await page.keyboard.press("Enter");
       await expect(confirmation).toBeVisible();
       const snapshot = await confirmation.ariaSnapshot();
-      expect(snapshot).toMatch(/- dialog "Reset the page\?"/);
-      expect(snapshot).toMatch(/- button "Stay here"/);
-      const cancel = confirmation.getByRole("button", { name: "Stay here", exact: true });
+      expect(snapshot).toMatch(/- dialog "Clear everything\?"/);
+      expect(snapshot).toMatch(/- button "Cancel"/);
+      const cancel = confirmation.getByRole("button", { name: "Cancel", exact: true });
       await tabTo(page, cancel);
       await page.keyboard.press("Enter");
       await expect(confirmation).toBeHidden();

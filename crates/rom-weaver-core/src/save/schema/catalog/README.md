@@ -96,6 +96,18 @@ Star Fox Adventures follows facts from [SFA-Decomp](https://github.com/zcanann/S
 
 The Legend of Zelda: Four Swords Adventures follows facts from [fsa](https://github.com/sh1ftmaker/fsa/tree/149e2d9990acaa898074eb3afae0f925060b040e), and Phantasy Star Online from [newserv](https://github.com/fuzziqersoftware/newserv/tree/4443ae975a291571f0cb8c5a99912eeaa2381d42). No code is copied.
 
+The Pokémon Mystery Dungeon: Explorers games follow facts from [SkyEditor](https://github.com/evandixon/SkyEditor.SaveEditor/tree/b351a59), [universal-save-editor](https://github.com/Lucasifium/universal-save-editor/tree/eb1c3d35b489c04e5fcd05b004aba149c754f937), [pmdsky-debug](https://github.com/UsernameFodder/pmdsky-debug/tree/f26d4835ffb3db4a27298b1fbbf260737b5ab239), and [pmd-sky](https://github.com/pret/pmd-sky/tree/0952645cc9ef21b19945f9c1fd36499704dabd81). Blue Rescue Team follows pmd-red for its layout. SkyEditor gives its USA and Europe differences and character codes. No code is copied.
+
+Dragon Quest IX follows facts from the [DQIX editor](https://github.com/DQIX/editor/tree/890f35e) and [dq9-rust](https://github.com/FabLrc/dq9-rust/tree/c0feeb2). No code is copied.
+
+The Legend of Zelda: Spirit Tracks follows facts from [st](https://github.com/zeldaret/st/tree/1ef177200ad1bcedba7c09ec745eb6da05e113c0). No code is copied.
+
+Animal Crossing: Wild World follows facts from [acww-decomp](https://github.com/banatic/acww-decomp/tree/8d1504cbf76b1397771aef792abbc79409c4c641), [leaflet-wild-world](https://github.com/oddnebula/leaflet-wild-world/tree/f36f9e6a3030d86f24ed49c1cc7c93a9c1be6ea3), [ACSE](https://github.com/Cuyler36/ACSE/tree/23563b168f4afd705aa3b48da807978644c715df), and [WildEdit](https://github.com/Universal-Team/WildEdit/tree/b584943b2bd23ede9ab306dc4e3565ecc8d24167). No code is copied.
+
+Mario Kart DS follows facts from [mkds-re](https://github.com/XorTroll/mkds-re/tree/4124540cfc0526f4febed62fe3227518f0f64f47) and [MKDS-Save-Editor](https://github.com/SuuperW/MKDS-Save-Editor/tree/fb5ee28c75e3c133ee8b836447d610dd901955f2). No code is copied.
+
+For Nintendo DS, Final Fantasy III follows facts from [Thundaga](https://github.com/ff3saveedit/Thundaga/tree/f1c105734a8d0708b3eb2778c7959d150ce482d5). Final Fantasy IV follows [Final-Fantasy-4-DS-Save-Editor](https://github.com/KFenole/Final-Fantasy-4-DS-Save-Editor/tree/06bf0e0a02c0aef4619bb534409e2ea25e1fd51d). Chrono Trigger follows [ChronoTrigger](https://github.com/turtle-insect/ChronoTrigger/tree/c8330043ff458b2722a545db6d705729c5d86aaa). No code is copied.
+
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
 Final Fantasy Crystal Chronicles uses the save layout and artifact names of [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491). That project is copyright 2026 Elia Pari and uses the [MIT License](LICENSE-FFCC-GCI).

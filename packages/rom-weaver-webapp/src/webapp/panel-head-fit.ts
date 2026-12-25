@@ -12,9 +12,13 @@ const TITLE_CLEARANCE_PX = 8;
 const MAX_FIT_LEVEL = 3;
 const STEP_HEAD_SELECTOR = ".workflow-body .step > .step-head";
 
+/** The first step on show. A form can keep its steps mounted while its sibling shows. */
+const findStepHead = (panel: HTMLElement): HTMLElement | null =>
+  [...panel.querySelectorAll<HTMLElement>(STEP_HEAD_SELECTOR)].find((head) => !head.closest("[hidden]")) ?? null;
+
 /** Right edge of the first step's number, title text, and the info mark after it. */
 const readTitleEnd = (panel: HTMLElement, head: HTMLElement): number | null => {
-  const stepHead = panel.querySelector<HTMLElement>(STEP_HEAD_SELECTOR);
+  const stepHead = findStepHead(panel);
   const title = stepHead?.querySelector<HTMLElement>(":scope > .step-title");
   if (!(stepHead && title)) return null;
   const headRect = head.getBoundingClientRect();
@@ -69,7 +73,7 @@ const fitHeadToTabs = (panel: HTMLElement, head: HTMLElement) => {
   head.dataset.below = "";
   head.dataset.fit = "0";
   const tabs = panel.querySelector<HTMLElement>(".save-editor-source-tabs");
-  const stepHead = panel.querySelector<HTMLElement>(STEP_HEAD_SELECTOR);
+  const stepHead = findStepHead(panel);
   const below = stepHead?.getBoundingClientRect().top ?? tabs?.getBoundingClientRect().bottom;
   if (!(body && below !== undefined)) return;
   if (!stepHead) {
@@ -101,7 +105,7 @@ const fitPanelHead = (panel: HTMLElement, head: HTMLElement) => {
   fitHeadToTabs(panel, head);
   if (readTitleEnd(panel, head) === null) return;
   if (shedLabelsUntilClear(head, () => readTitleEnd(panel, head))) return;
-  const stepHead = panel.querySelector<HTMLElement>(STEP_HEAD_SELECTOR);
+  const stepHead = findStepHead(panel);
   if (!stepHead) return;
   const room = stepHead.getBoundingClientRect().right - head.getBoundingClientRect().left + TITLE_CLEARANCE_PX;
   stepHead.style.setProperty("--panel-head-room", `${Math.ceil(room)}px`);
@@ -114,7 +118,7 @@ const fitPanelHead = (panel: HTMLElement, head: HTMLElement) => {
  * They stop short of it, or take their own row when the title row is full.
  */
 const clearHeaderButtons = (panel: HTMLElement, head: HTMLElement) => {
-  const stepHead = panel.querySelector<HTMLElement>(STEP_HEAD_SELECTOR);
+  const stepHead = findStepHead(panel);
   const buttons = stepHead?.querySelector<HTMLElement>(":scope > .step-head-buttons");
   const headRect = head.getBoundingClientRect();
   if (!(stepHead && buttons && headRect.width)) return;
