@@ -1191,6 +1191,19 @@ fn with_glyphs(mut codec: text::TextCodec, extra: &[(char, u32)]) -> text::TextC
     codec
 }
 
+/// Shows and allows editing `fields` only while `present` holds.
+fn present_while(
+    mut fields: Vec<FieldDefinition>,
+    present: impl Fn(&[u8]) -> bool + Clone + Send + Sync + 'static,
+) -> Vec<FieldDefinition> {
+    let condition = rules::Condition::new(move |bytes| Ok(present(bytes)));
+    for field in &mut fields {
+        field.behavior.present_when = Some(condition.clone());
+        field.behavior.editable_when = Some(condition.clone());
+    }
+    fields
+}
+
 /// Edit check that rejects an edited save when any `(current, maximum)` pair has the current value above the maximum.
 fn capacity_check(message: String, pairs: Vec<(rules::Scalar, rules::Scalar)>) -> rules::Check {
     rules::Check {

@@ -4,13 +4,19 @@
 //! the quick save's magic after resuming it. A word sum covers each, and each monster has a value
 //! sum.
 //!
+//! Japanese and other releases share this layout but not the name table, and no known save value
+//! tells them apart. The names pick the profile. Both match when the names do not decide.
+//!
 //! Facts only:
 //! - `dqmjsav.c` in <https://github.com/axx1611/dqmjse/tree/0ee8f84e9f43740e644bfa9315b6a76315a3d981>:
 //!   both offsets, the sums, the monster record, and the limits. That editor also edits the quick
 //!   save while it has the magic.
 //! - `raw_save_data.rs` and `save_data_manager.rs` in
 //!   <https://github.com/ExcaliburZero/dqmj1_save_editor/tree/013b80f>: the word sum, gold,
-//!   banked gold, and the monster list.
+//!   banked gold, the monster list, and the Latin name table.
+//! - `strings/encoding_na.rs` and `encoding_jp.rs` in
+//!   <https://github.com/ExcaliburZero/dqmj1_rom_editor/tree/f5b4710/dqmj1_rom_util/src>: both
+//!   name tables.
 
 use super::*;
 use tracing::debug;
@@ -29,6 +35,15 @@ const MONSTER_COUNT: usize = 100;
 
 const NAME_LENGTH: u8 = 11;
 const NAME_END: u32 = 0xff;
+const PLAYER_NAME: usize = 0x178;
+const PLAYER_NAME_LENGTH: usize = 12;
+/// A capital then a small letter in the English table. Japanese reads them as Latin then hiragana.
+const ENGLISH_CAPITALS: std::ops::RangeInclusive<u8> = 0x0b..=0x23;
+const ENGLISH_SMALL_LETTERS: std::ops::RangeInclusive<u8> = 0x25..=0x3e;
+/// Japanese kana and voicing marks. English names rarely hold two of these side by side.
+const KANA: std::ops::RangeInclusive<u8> = 0x3f..=0x93;
+/// Codes inside [KANA] that English names use. A real English save holds 0x8C.
+const ENGLISH_CODES_AMONG_KANA: [u8; 8] = [0x55, 0x57, 0x70, 0x71, 0x87, 0x8c, 0x8d, 0x8e];
 const SPECIES: usize = 0x0c;
 const LEVEL: usize = 0x72;
 const CURRENT_HP: usize = 0x80;
@@ -108,29 +123,76 @@ fn monster_start(index: usize) -> usize {
     MONSTERS + index * MONSTER_STRIDE
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum NameTable {
+    English,
+    Japanese,
+}
+
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut game = game();
-    game.fields = vec![
+    let mut fields = vec![
         money_field("gold", "Gold", GOLD),
         money_field("bank", "Banked gold", BANK_GOLD),
     ];
+    let mut stores = Vec::new();
     for index in 0..MONSTER_COUNT {
-        game.fields.extend(monster_fields(index));
-        game.runtime.after_edit.extend(monster_stores(index));
+        fields.extend(monster_fields(index));
+        stores.extend(monster_stores(index));
     }
-    game.runtime.after_edit.push(checksum_store());
+    stores.push(checksum_store());
     debug!(
-        fields = game.fields.len(),
+        fields = fields.len(),
         "built Dragon Quest Monsters: Joker save schema"
     );
-    build(
-        vec![game],
-        BTreeMap::from([("dqm_name".into(), name_codec())]),
-        false,
-    )
+    [NameTable::English, NameTable::Japanese]
+        .into_iter()
+        .flat_map(|table| {
+            let mut game = game(table);
+            game.fields.clone_from(&fields);
+            game.runtime.after_edit.clone_from(&stores);
+            let codecs = BTreeMap::from([("dqm_name".into(), name_codec(table))]);
+            build(vec![game], codecs, false)
+        })
+        .collect()
 }
 
-fn game() -> GameDefinition {
+/// Whether the player and monster names leave `table` possible.
+fn names_allow(bytes: &[u8], table: NameTable) -> bool {
+    let monsters = (0..MONSTER_COUNT)
+        .map(monster_start)
+        .filter(|start| word(bytes, start + SPECIES) != 0)
+        .map(|start| &bytes[start..start + usize::from(NAME_LENGTH)]);
+    let player = &bytes[PLAYER_NAME..PLAYER_NAME + PLAYER_NAME_LENGTH];
+    let (mut english, mut japanese) = (false, false);
+    for name in monsters.chain([player]) {
+        let name = name.split(|&code| u32::from(code) == NAME_END).next();
+        for pair in name.unwrap_or_default().windows(2) {
+            english |=
+                ENGLISH_CAPITALS.contains(&pair[0]) && ENGLISH_SMALL_LETTERS.contains(&pair[1]);
+            japanese |= pair.iter().all(is_japanese_only);
+        }
+    }
+    match table {
+        NameTable::English => english || !japanese,
+        NameTable::Japanese => japanese || !english,
+    }
+}
+
+fn is_japanese_only(code: &u8) -> bool {
+    KANA.contains(code) && !ENGLISH_CODES_AMONG_KANA.contains(code)
+}
+
+fn game(table: NameTable) -> GameDefinition {
+    let (id, title) = match table {
+        NameTable::English => (
+            "dragon-quest-monsters-joker",
+            "Dragon Quest Monsters: Joker",
+        ),
+        NameTable::Japanese => (
+            "dragon-quest-monsters-joker-japan",
+            "Dragon Quest Monsters: Joker (Japan)",
+        ),
+    };
     let candidates = [QUICK_SAVE, 0]
         .into_iter()
         .map(|start| layout::Candidate {
@@ -151,6 +213,13 @@ fn game() -> GameDefinition {
         |bytes| is_valid(bytes, 0),
     ));
     runtime.verifies_checksums = true;
+    if let Some(recognition) = &mut runtime.recognition {
+        recognition.checks.push(rules::Check::new(
+            "name_table",
+            "the names belong to the other release",
+            move |bytes| names_allow(bytes, table),
+        ));
+    }
     runtime.layout = Some(single_file_layout(BLOCK_LENGTH, candidates));
     GameDefinition {
         description: "Edits gold, banked gold, and each monster's experience, skill points, \
@@ -159,12 +228,7 @@ fn game() -> GameDefinition {
             Requires a game-made template."
             .into(),
         runtime,
-        ..GameDefinition::new(
-            "dragon-quest-monsters-joker".into(),
-            "Dragon Quest Monsters: Joker".into(),
-            "nintendo-ds".into(),
-            SAVE_SIZE,
-        )
+        ..GameDefinition::new(id.into(), title.into(), "nintendo-ds".into(), SAVE_SIZE)
     }
 }
 
@@ -172,10 +236,41 @@ fn money_field(id: &str, label: &str, offset: usize) -> FieldDefinition {
     catalog_field(&format!("money.{id}"), label, offset, Storage::U32Le).max(GOLD_MAXIMUM)
 }
 
-fn name_codec() -> text::TextCodec {
+fn name_codec(table: NameTable) -> text::TextCodec {
+    let runs: &[(u32, &str)] = match table {
+        NameTable::English => &[
+            (
+                0,
+                "0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+            ),
+            (0x55, "Ü"),
+            (0x57, "á"),
+            (0x70, "!?"),
+            (0x87, "+"),
+            (0x8d, "ⅡⅢ"),
+            (0x9a, "‘’"),
+            (0xac, ".&"),
+            (0xcc, "-,"),
+        ],
+        NameTable::Japanese => &[
+            (0, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+            (
+                0x24,
+                "あぁいぃうぅえぇおぉかきくけこさしすせそたちつってとなにぬねの",
+            ),
+            (0x43, "はひふへほまみむめもやゃゆゅよょらりるれろわをん"),
+            (
+                0x5b,
+                "アァイィウゥエェオォカキクケコサシスセソタチツッテトナニヌネノ",
+            ),
+            (0x7a, "ハヒフヘホマミムメモヤャユュヨョラリルレロワヲン"),
+            (0x94, "。「」『』“”?!"),
+            (0xa0, ".ー~/*()+:…"),
+        ],
+    };
     let mut codec = with_glyphs(
         ascii_name_codec("", NAME_LENGTH.into(), NAME_END, false, "monster name"),
-        &glyph_runs(&[(0, "0123456789"), (0x0a, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")]),
+        &glyph_runs(runs),
     );
     codec.terminators = vec![NAME_END];
     codec
@@ -211,12 +306,7 @@ fn monster_fields(index: usize) -> Vec<FieldDefinition> {
             .max(STATUS_MAXIMUM)
     }));
     let species = start + SPECIES;
-    let occupied = rules::Condition::new(move |bytes| Ok(word(bytes, species) != 0));
-    for field in &mut fields {
-        field.behavior.present_when = Some(occupied.clone());
-        field.behavior.editable_when = Some(occupied.clone());
-    }
-    fields
+    present_while(fields, move |bytes| word(bytes, species) != 0)
 }
 
 /// Carries an edited attribute to its base value, then repairs the monster sum.
@@ -290,11 +380,9 @@ fn monster_checksum_store(start: usize) -> rules::Store {
 
 /// MUST run after every other store.
 fn checksum_store() -> rules::Store {
-    rules::Store {
-        when: None,
-        destination: scalar(CHECKSUM, Storage::U32Le),
-        value: rules::ReadValue::new(|bytes| Ok(i64::from(checksum(bytes, 0)))),
-    }
+    rules::Store::new(scalar(CHECKSUM, Storage::U32Le), |bytes| {
+        Ok(i64::from(checksum(bytes, 0)))
+    })
 }
 
 #[cfg(test)]
@@ -327,12 +415,15 @@ mod tests {
     /// Species 6, sex 1, level 7, base HP 40 shown as 55, and 5 skill points.
     const SUM: u32 = 6 + 1 + 7 + 40 + 55 + 5;
 
+    /// `Slime` in the English table and `スライム` in the Japanese one.
+    const SLIME: &[u8] = &[0x1d, 0x30, 0x2d, 0x31, 0x29, 0xff];
+    const SURAIMU: &[u8] = &[0x6c, 0x8a, 0x5d, 0x81, 0xff];
+
     fn write_block(bytes: &mut [u8], start: usize) {
         bytes[start..start + 0xa700].fill(0);
         put(bytes, start, b"DQM\0");
         for monster in [start + 0x65c, start + 0x65c + 99 * 0x194] {
-            // The name `AB`.
-            put(bytes, monster, &[0x0a, 0x0b, 0xff]);
+            put(bytes, monster, SLIME);
             put(bytes, monster + 0x0c, &[6]);
             put(bytes, monster + 0x10, &[1]);
             put(bytes, monster + 0x72, &[7]);
@@ -458,7 +549,7 @@ mod tests {
     #[test]
     fn shows_names_and_hides_empty_monsters() {
         let values = test_values(schemas, 0, &save());
-        assert_eq!(values["monster_1.name"], SaveValue::Text("AB".into()));
+        assert_eq!(values["monster_1.name"], SaveValue::Text("Slime".into()));
         assert!(!values.contains_key("monster_2.experience"));
         let unchanged: Vec<_> = values
             .iter()
@@ -467,6 +558,51 @@ mod tests {
             .collect();
         assert_eq!(unchanged.len(), 2 + 2 * 8);
         assert_eq!(run(&save(), &unchanged).unwrap(), save());
+    }
+
+    /// Each profile's reading of monster 1's name, or `None` when the profile rejects the names.
+    fn readings(names: [&[u8]; 2]) -> [Option<String>; 2] {
+        let mut bytes = save();
+        for (monster, name) in [0x65c, 0x65c + 99 * 0x194].into_iter().zip(names) {
+            bytes[monster..monster + 11].fill(0xff);
+            put(&mut bytes, monster, name);
+        }
+        seal(&mut bytes, 0, [SUM; 2]);
+        [0, 1].map(|profile| {
+            let recognition = schemas()[profile].recognize(&test_input(&bytes));
+            if recognition.candidates.is_empty() {
+                return None;
+            }
+            match &test_values(schemas, profile, &bytes)["monster_1.name"] {
+                SaveValue::Text(name) => Some(name.clone()),
+                value => panic!("name is not text: {value:?}"),
+            }
+        })
+    }
+
+    /// First and last monster names, then each profile's reading of the first.
+    type NameCase = (&'static [u8], &'static [u8], [Option<&'static str>; 2]);
+
+    #[test]
+    fn names_pick_the_table_and_both_stay_open_when_unsure() {
+        // `METAL`, `Rhap` with the unmapped code 0x8C, and `おに`.
+        let metal: &[u8] = &[0x16, 0x0e, 0x1d, 0x0a, 0x15, 0xff];
+        let rhap: &[u8] = &[0x1c, 0x2c, 0x25, 0x34, 0x0a, 0x8c, 0xff];
+        let oni: &[u8] = &[0x2c, 0x3f, 0xff];
+        let cases: [NameCase; 6] = [
+            (SLIME, SLIME, [Some("Slime"), None]),
+            (rhap, rhap, [Some("Rhap ?"), None]),
+            (SURAIMU, SURAIMU, [None, Some("スライム")]),
+            // One kana name settles the whole file.
+            (metal, SURAIMU, [None, Some("METAL")]),
+            // Nothing decides, so the user picks.
+            (oni, metal, [Some("h?"), Some("おに")]),
+            (SLIME, SURAIMU, [Some("Slime"), Some("Tくぉけぅ")]),
+        ];
+        for (first, last, expected) in cases {
+            let expected = expected.map(|name| name.map(String::from));
+            assert_eq!(readings([first, last]), expected, "{first:x?} {last:x?}");
+        }
     }
 
     #[test]

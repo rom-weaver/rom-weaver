@@ -343,18 +343,6 @@ fn fourth_character(bank: Bank, index: usize, base: usize) -> Vec<FieldDefinitio
     })
 }
 
-fn present_while(
-    mut fields: Vec<FieldDefinition>,
-    present: impl Fn(&[u8]) -> bool + Clone + Send + Sync + 'static,
-) -> Vec<FieldDefinition> {
-    let condition = rules::Condition::new(move |bytes| Ok(present(bytes)));
-    for field in &mut fields {
-        field.behavior.present_when = Some(condition.clone());
-        field.behavior.editable_when = Some(condition.clone());
-    }
-    fields
-}
-
 const FIFTH_GOLD: usize = 0x14;
 const FIFTH_BANK_GOLD: usize = 0x18;
 const FIFTH_CASINO_COINS: usize = 0x1c;

@@ -422,6 +422,7 @@ fn registry_lists_every_game_with_format_metadata() {
             "dragon-quest-iv-ds-japan",
             "dragon-quest-v-ds",
             "dragon-quest-monsters-joker",
+            "dragon-quest-monsters-joker-japan",
             "dragon-quest-monsters-joker-2-professional",
             "game-boy-camera",
             "kingdom-hearts-chain-of-memories",

@@ -102,11 +102,9 @@ fn game() -> GameDefinition {
 
 /// The data sum MUST be stored before the header sum, which covers it.
 fn sum_store(offset: usize, sum: fn(&[u8], usize) -> u32) -> rules::Store {
-    rules::Store {
-        when: None,
-        destination: scalar(offset, Storage::U32Le),
-        value: rules::ReadValue::new(move |bytes| Ok(i64::from(sum(bytes, 0)))),
-    }
+    rules::Store::new(scalar(offset, Storage::U32Le), move |bytes| {
+        Ok(i64::from(sum(bytes, 0)))
+    })
 }
 
 fn monster_fields(index: usize) -> Vec<FieldDefinition> {
@@ -123,7 +121,7 @@ fn monster_fields(index: usize) -> Vec<FieldDefinition> {
     let status = |id: &str, label: &str, offset: usize| {
         field(id, label, offset, Storage::U16Le).max(STATUS_MAXIMUM)
     };
-    let mut fields = vec![
+    let fields = vec![
         field("level", "level", 0x30, Storage::U8).editable(false),
         field("experience", "experience", 0x34, Storage::U32Le).max(EXPERIENCE_MAXIMUM),
         status("skill_points", "skill points", 0x3c),
@@ -132,15 +130,10 @@ fn monster_fields(index: usize) -> Vec<FieldDefinition> {
         status("agility", "agility", 0x2c),
         status("wisdom", "wisdom", 0x2e),
     ];
-    let occupied = rules::Condition::new(move |bytes: &[u8]| {
-        Ok(layout::read_u32(bytes, start + CREATION_ID) != 0
-            && bytes[start + SPECIES..start + SPECIES + 2] != [0, 0])
-    });
-    for field in &mut fields {
-        field.behavior.present_when = Some(occupied.clone());
-        field.behavior.editable_when = Some(occupied.clone());
-    }
-    fields
+    present_while(fields, move |bytes| {
+        layout::read_u32(bytes, start + CREATION_ID) != 0
+            && bytes[start + SPECIES..start + SPECIES + 2] != [0, 0]
+    })
 }
 
 #[cfg(test)]

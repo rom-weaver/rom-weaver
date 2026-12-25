@@ -69,7 +69,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1831 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 1832 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -246,7 +246,7 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 | Dragon Quest IV: Chapters of the Chosen | 2 | Yes |
 | Dragon Quest IX: Sentinels of the Starry Skies | 1 | Yes |
 | Dragon Quest Monsters: Joker 2 Professional | 1 | Yes |
-| Dragon Quest Monsters: Joker | 1 | Yes |
+| Dragon Quest Monsters: Joker | 2 | Yes |
 | Dragon Quest V: Hand of the Heavenly Bride | 1 | Yes |
 | Etrian Odyssey II: Heroes of Lagaard | 1 | Yes |
 | Etrian Odyssey | 1 | Yes |
@@ -290,7 +290,7 @@ Automatically recognized games, except Pokémon Generation IV and V, accept raw 
 
 Action Replay `.duc` and `.dst` files are not supported.
 
-Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versions. Japanese Final Fantasy IV and Animal Crossing: Wild World saves use other layouts. They are not recognized. Dragon Quest IV has a profile for the USA and Europe versions, and one for the Japanese version. Joker 2 Professional and Tomodachi Collection were sold only in Japan. The Japanese versions of the other games are untested, except Dragon Quest V.
+Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versions. Japanese Final Fantasy IV and Animal Crossing: Wild World saves use other layouts. They are not recognized. Dragon Quest IV has a profile for the USA and Europe versions, and one for the Japanese version. Dragon Quest Monsters: Joker also has two such profiles. The monster names tell them apart. When the names fit both, both profiles are offered. Joker 2 Professional and Tomodachi Collection were sold only in Japan. The Japanese versions of the other games are untested, except Dragon Quest V.
 
 ### Nintendo GameCube
 
@@ -593,7 +593,7 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1853 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1831 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 1854 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1831 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
 

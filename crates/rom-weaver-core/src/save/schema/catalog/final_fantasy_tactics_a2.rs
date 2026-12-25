@@ -7,7 +7,8 @@
 //!
 //! Facts only, from `docs/save_architecture.md` and `ffta2_tool/crypto.py` in
 //! <https://github.com/izaac/ffta2-tool/tree/defcc7d2f873bf83e9635f2370059b13a32ff4b9>.
-//! The document quotes the game's own cipher, checksum, and table code.
+//! The document quotes the game's own cipher, checksum, and table code. `docs/save_format_map.md`
+//! gives the order of current and maximum HP.
 
 use super::super::runtime::ByteCodec;
 use super::*;
@@ -42,8 +43,8 @@ const JOB_ID: usize = 0x0e;
 const LEVEL: usize = 0x22;
 const EXPERIENCE: usize = 0x23;
 const SPEED: usize = 0x24;
-const HP: usize = 0x3c;
-const HP_COPY: usize = 0x3e;
+const CURRENT_HP: usize = 0x3c;
+const MAXIMUM_HP: usize = 0x3e;
 const GIL_MAXIMUM: i64 = 99_999_999;
 const CLAN_POINTS_MAXIMUM: i64 = 9_999;
 const LEVEL_MAXIMUM: i64 = 99;
@@ -174,7 +175,7 @@ fn unit_fields(slot: usize, unit: usize) -> Vec<FieldDefinition> {
             .max(LEVEL_MAXIMUM),
         field("experience", "experience", EXPERIENCE, Storage::U8).max(EXPERIENCE_MAXIMUM),
         field("speed", "speed", SPEED, Storage::U8),
-        field("hp", "HP", HP, Storage::U16Le)
+        field("maximum_hp", "maximum HP", MAXIMUM_HP, Storage::U16Le)
             .min(1)
             .max(STAT_MAXIMUM),
     ];
@@ -258,18 +259,19 @@ fn definition(
             (0..UNIT_COUNT).map(move |unit| {
                 let start = slot_start(slot) + UNITS + unit * UNIT_STRIDE;
                 copied_when_changed(
-                    scalar(start + HP, Storage::U16Le),
-                    scalar(start + HP_COPY, Storage::U16Le),
+                    scalar(start + MAXIMUM_HP, Storage::U16Le),
+                    scalar(start + CURRENT_HP, Storage::U16Le),
                 )
             })
         })
         .chain((0..SLOTS).map(|slot| checksum_store(slot_start(slot))))
         .collect();
     GameDefinition {
-        description: "Edits the gil, clan points, and each member's level, experience, speed, HP, \
-            attack, defense, magick, and resistance in Slot 1 and Slot 2. Jobs, abilities, items, \
-            names, the quicksave, and story progress stay unchanged. The load screen shows a new \
-            level after the next save in the game. Requires a game-made template."
+        description: "Edits the gil, clan points, and each member's level, experience, speed, \
+            maximum HP, attack, defense, magick, and resistance in Slot 1 and Slot 2. Current HP \
+            follows an edit of the maximum. Jobs, abilities, items, names, the quicksave, and \
+            story progress stay unchanged. The load screen shows a new level after the next save \
+            in the game. Requires a game-made template."
             .into(),
         fields,
         runtime,
@@ -360,20 +362,19 @@ mod tests {
             }
             put_sum(&mut bytes, table, 0xdc);
         }
-        let member = [(0x2664, 40), (0x80 + 0x0d, 1), (0xa2, 5), (0xbc, 30)];
+        let member = [(0x2664, 40), (0x80 + 0x0d, 1), (0xa2, 5), (0xbe, 30)];
         put_record(&mut bytes, 0, &member);
         put_record(&mut bytes, 1, &[(0x2664, 50)]);
         put_record(&mut bytes, 2, first);
         bytes
     }
 
-    /// One member at level 20 with 300 HP, 5 gil, and a byte no field covers.
+    /// One member at level 20 with 200 of 300 HP, 5 gil, and a byte no field covers.
     const PLAYED: &[(usize, u8)] = &[
         (0x2664, 5),
         (0x80 + 0x0e, 9),
         (0x80 + 0x22, 20),
-        (0x80 + 0x3c, 44),
-        (0x80 + 0x3d, 1),
+        (0x80 + 0x3c, 200),
         (0x80 + 0x3e, 44),
         (0x80 + 0x3f, 1),
         (0x2000, 0x5a),
@@ -424,15 +425,18 @@ mod tests {
     }
 
     #[test]
-    fn hp_is_written_twice_and_both_banks_stay_equal() {
+    fn current_hp_follows_the_maximum_and_both_banks_stay_equal() {
         let expected = with(&[(0xbc, 0xe7), (0xbd, 3), (0xbe, 0xe7), (0xbf, 3)]);
         for (before, expected) in [
             (with(&[]), expected.clone()),
             (mirrored(&with(&[])), mirrored(&expected)),
         ] {
-            assert_eq!(run(&before, "slot_1.unit_01.hp", 999).unwrap(), expected);
-            assert!(run(&before, "slot_1.unit_01.hp", 0).is_err());
-            assert!(run(&before, "slot_1.unit_01.hp", 1000).is_err());
+            assert_eq!(
+                run(&before, "slot_1.unit_01.maximum_hp", 999).unwrap(),
+                expected
+            );
+            assert!(run(&before, "slot_1.unit_01.maximum_hp", 0).is_err());
+            assert!(run(&before, "slot_1.unit_01.maximum_hp", 1000).is_err());
             assert!(run(&before, "slot_1.unit_01.level", 0).is_err());
         }
     }
@@ -443,7 +447,7 @@ mod tests {
         let values = test_values(schemas, 0, &before);
         assert_eq!(values["slot_1.gil"], SaveValue::U32(5));
         assert_eq!(values["slot_2.gil"], SaveValue::U32(40));
-        assert_eq!(values["slot_1.unit_01.hp"], SaveValue::U32(300));
+        assert_eq!(values["slot_1.unit_01.maximum_hp"], SaveValue::U32(300));
         // Two slots of 2 clan values and one member of 8 values.
         assert_eq!(values.len(), 2 * (2 + 8));
         let edits: Vec<_> = values

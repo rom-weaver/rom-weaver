@@ -112,7 +112,7 @@ Final Fantasy Tactics A2 follows facts from [ffta2-tool](https://github.com/izaa
 
 The Nintendo DS versions of Dragon Quest IV and V follow facts from [DQIV-DECOMP](https://github.com/GoldieLeGenie/DQIV-DECOMP/tree/ab3676c), [DQV-DECOMP](https://github.com/GoldieLeGenie/DQV-DECOMP/tree/16e6a94), and [dq4-immigrant-editor](https://github.com/IvanFerrel/dq4-immigrant-editor/tree/b097c49). No code is copied.
 
-Dragon Quest Monsters: Joker follows facts from [dqmjse](https://github.com/axx1611/dqmjse/tree/0ee8f84e9f43740e644bfa9315b6a76315a3d981) and [dqmj1_save_editor](https://github.com/ExcaliburZero/dqmj1_save_editor/tree/013b80f). No code is copied.
+Dragon Quest Monsters: Joker follows facts from [dqmjse](https://github.com/axx1611/dqmjse/tree/0ee8f84e9f43740e644bfa9315b6a76315a3d981), [dqmj1_save_editor](https://github.com/ExcaliburZero/dqmj1_save_editor/tree/013b80f), and [dqmj1_rom_editor](https://github.com/ExcaliburZero/dqmj1_rom_editor/tree/f5b4710). No code is copied.
 
 Dragon Quest Monsters: Joker 2 Professional follows facts from [DQMJ2Pro_Translation](https://github.com/saneezore07/DQMJ2Pro_Translation/tree/65b5bc99d9bdb12d8b399795abc108a01fa6cf55), [dqmj2p-save-editor](https://github.com/ovcr-Darktooth/dqmj2p-save-editor/tree/1f6f27d), and [dqmj2_save_files](https://github.com/ExcaliburZero/dqmj2_save_files/tree/61c0a2a7003065dd869ec77526cb118d1f181f7e). No code is copied.
 
