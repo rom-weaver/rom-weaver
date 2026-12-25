@@ -189,9 +189,11 @@ Pokémon Mystery Dungeon: Red Rescue Team covers the USA version. The Japanese v
 
 The game keeps two copies of its save, and an edit writes both. Recruited Pokémon, the toolbox, jobs, and story progress stay unchanged.
 
-Mega Man Battle Network 1 to 3 cover Europe, USA, and Japan. The third game covers White Version and Blue Version. The European Blue Version is untested. HP cannot go above the maximum HP. Subchips cannot go above what the save can hold.
+Mega Man Battle Network 1 to 3 cover Europe, USA, and Japan. The third game covers White Version and Blue Version. The European Blue Version is untested.
 
-Battle Network 2 hides HP while Hub Style, which halves it, is equipped. Battle Network 3 shows maximum HP as read-only, because the Navi Customizer sets it. Chips, folders, items, and story progress stay unchanged.
+An edit cannot leave HP above the maximum HP. It cannot leave a subchip above what the save can hold. Chips, folders, items, and story progress stay unchanged.
+
+Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is equipped. Battle Network 3 shows maximum HP as read-only, because the Navi Customizer sets it.
 
 ### Nintendo 64
 

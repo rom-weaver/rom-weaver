@@ -16,6 +16,8 @@ const ZENNY_MAXIMUM: i64 = 9_999_999;
 const BUG_FRAG_MAXIMUM: i64 = 9_999;
 const BASE_HP_MINIMUM: i64 = 100;
 const BASE_HP_MAXIMUM: i64 = 1_000;
+// Navi Customizer programs add to the base HP.
+const THIRD_HP_MAXIMUM: i64 = 3_200;
 const BUSTER_UPGRADE_MAXIMUM: i64 = 4;
 const REGULAR_MEMORY_MAXIMUM: i64 = 50;
 const SUBCHIP_LIMIT_MAXIMUM: i64 = 8;
@@ -55,6 +57,8 @@ const SECOND: SaveArea = SaveArea {
 const SECOND_HP: [usize; 2] = [0x1130, 0x1132];
 const SECOND_WORKING_HP: [usize; 2] = [0xde0, 0xde2];
 const SECOND_BUSTER: usize = 0x1128;
+const SECOND_SUBCHIPS: usize = 0xef0;
+const SECOND_SUBCHIP_LIMIT: usize = 0xee5;
 const SECOND_STYLE: usize = 0xdc1;
 const STYLE_MASK: u8 = 0x3f;
 const HUB_STYLE: u8 = 0x28;
@@ -69,9 +73,19 @@ const THIRD: SaveArea = SaveArea {
 };
 const THIRD_HP: [usize; 2] = [0x18a0, 0x18a2];
 const THIRD_WORKING_HP: usize = 0x1dc4;
+const THIRD_SUBCHIPS: usize = 0x1a30;
+const THIRD_SUBCHIP_LIMIT: usize = 0x1a25;
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(vec![first(), second(), third()], BTreeMap::new(), false)
+    let games = vec![first(), second(), third()];
+    for game in &games {
+        debug!(
+            game = game.id,
+            fields = game.fields.len(),
+            "built Mega Man Battle Network save schema"
+        );
+    }
+    build(games, BTreeMap::new(), false)
 }
 
 fn first() -> GameDefinition {
@@ -86,7 +100,7 @@ fn first() -> GameDefinition {
     game.fields.push(zenny_field(0x284));
     game.fields.extend(buster_fields(FIRST_BUSTER));
     game.runtime.after_edit = vec![hp_limit_store(FIRST_HP), checksum_store(FIRST)];
-    finish(game)
+    game
 }
 
 fn second() -> GameDefinition {
@@ -115,7 +129,7 @@ fn second() -> GameDefinition {
         )
         .max(REGULAR_MEMORY_MAXIMUM),
     );
-    game.fields.extend(subchip_fields(0xef0));
+    game.fields.extend(subchip_fields(SECOND_SUBCHIPS));
     game.runtime.after_edit = vec![hp_limit_store(SECOND_HP)];
     game.runtime.after_edit.extend(
         SECOND_HP
@@ -125,9 +139,9 @@ fn second() -> GameDefinition {
     );
     game.runtime
         .after_edit
-        .extend(subchip_limit_stores(0xef0, 0xee5));
+        .extend(subchip_limit_stores(SECOND_SUBCHIPS, SECOND_SUBCHIP_LIMIT));
     game.runtime.after_edit.push(checksum_store(SECOND));
-    finish(game)
+    game
 }
 
 fn third() -> GameDefinition {
@@ -140,20 +154,24 @@ fn third() -> GameDefinition {
         THIRD,
     );
     let [current, maximum] = hp_fields(THIRD_HP);
-    game.fields = vec![current, maximum.editable(false), zenny_field(0x18f4)];
+    game.fields = vec![
+        current,
+        maximum.max(THIRD_HP_MAXIMUM).editable(false),
+        zenny_field(0x18f4),
+    ];
     game.fields.push(
         catalog_field("items.bug_frags", "BugFrags", 0x18f8, Storage::U32Le).max(BUG_FRAG_MAXIMUM),
     );
-    game.fields.extend(subchip_fields(0x1a30));
+    game.fields.extend(subchip_fields(THIRD_SUBCHIPS));
     game.runtime.after_edit = vec![
         hp_limit_store(THIRD_HP),
         copied_when_changed(THIRD_HP[0], THIRD_WORKING_HP),
     ];
     game.runtime
         .after_edit
-        .extend(subchip_limit_stores(0x1a30, 0x1a25));
+        .extend(subchip_limit_stores(THIRD_SUBCHIPS, THIRD_SUBCHIP_LIMIT));
     game.runtime.after_edit.push(checksum_store(THIRD));
-    finish(game)
+    game
 }
 
 fn game(id: &str, name: &str, description: &str, area: SaveArea) -> GameDefinition {
@@ -174,15 +192,6 @@ fn game(id: &str, name: &str, description: &str, area: SaveArea) -> GameDefiniti
     }
 }
 
-fn finish(game: GameDefinition) -> GameDefinition {
-    debug!(
-        game = game.id,
-        fields = game.fields.len(),
-        "built Mega Man Battle Network save schema"
-    );
-    game
-}
-
 fn byte_sum(bytes: &[u8], area: SaveArea) -> u32 {
     let sum = |range: std::ops::Range<usize>| -> u32 {
         bytes[range].iter().map(|&byte| u32::from(byte)).sum()
@@ -198,24 +207,12 @@ fn checksum_addend(bytes: &[u8], area: SaveArea) -> u32 {
 fn checksum_store(area: SaveArea) -> rules::Store {
     rules::Store {
         when: None,
-        destination: rules::Scalar {
-            offset: area.checksum,
-            storage: Storage::U32Le,
-            mask: None,
-        },
+        destination: scalar(area.checksum, Storage::U32Le),
         value: rules::ReadValue::with_original(move |original, bytes| {
             Ok(i64::from(
                 byte_sum(bytes, area).wrapping_add(checksum_addend(original, area)),
             ))
         }),
-    }
-}
-
-fn scalar(offset: usize, storage: Storage) -> rules::Scalar {
-    rules::Scalar {
-        offset,
-        storage,
-        mask: None,
     }
 }
 
@@ -327,7 +324,6 @@ fn copied_when_changed(source: usize, copy: usize) -> rules::Store {
 mod tests {
     use super::*;
 
-    /// Writes `values` and the title into a zeroed save, then a checksum of the sum plus `addend`.
     fn save(
         title: (usize, &[u8]),
         checksum: usize,
@@ -345,21 +341,21 @@ mod tests {
         bytes
     }
 
-    // 580 of 580 HP, 16,530 zenny, and Attack, Rapid, and Charge upgrades of 4, 3, and 2.
+    // 560 of 580 HP, 16,530 zenny, Attack 4, Rapid 3, and Charge 2.
     fn first_save() -> Vec<u8> {
         save(
             (0x3fc, b"ROCKMAN EXE 20010727"),
             0x3f0,
             0x16,
             &[
-                (0x22c, &[0x44, 0x02, 0x44, 0x02]),
+                (0x22c, &[0x30, 0x02, 0x44, 0x02]),
                 (0x284, &[0x92, 0x40, 0, 0]),
                 (0x224, &[4, 3, 2]),
             ],
         )
     }
 
-    // 820 of 820 HP, 7 SubMem, 5 MiniEnrg, 43 MB, and `style`.
+    // 800 of 820 HP, 7 SubMem, 5 MiniEnrg, 43 Regular Memory, and `style`.
     fn second_save(style: u8, working_hp: [u8; 4]) -> Vec<u8> {
         save(
             (0x1198, b"ROCKMANEXE2 20011016"),
@@ -371,12 +367,12 @@ mod tests {
                 (0xde0, &working_hp),
                 (0xee5, &[7]),
                 (0xef0, &[5]),
-                (0x1130, &[0x34, 0x03, 0x34, 0x03]),
+                (0x1130, &[0x20, 0x03, 0x34, 0x03]),
             ],
         )
     }
 
-    // 120 of 820 HP, 309 BugFrags, 8 SubMem, and 2 Unlocker.
+    // 120 of 820 HP, 309 BugFrags, 7 SubMem, and 2 Unlocker.
     fn third_save(addend: u32) -> Vec<u8> {
         save(
             (0x1e00, b"ROCKMANEXE3 20021002"),
@@ -385,7 +381,7 @@ mod tests {
             &[
                 (0x18a0, &[0x78, 0, 0x34, 0x03]),
                 (0x18f8, &[0x35, 0x01, 0, 0]),
-                (0x1a25, &[8]),
+                (0x1a25, &[7]),
                 (0x1a35, &[2]),
                 (0x1dc4, &[0x78, 0]),
             ],
@@ -397,12 +393,8 @@ mod tests {
     }
 
     fn changes(before: &[u8], after: &[u8]) -> Vec<(usize, u8)> {
-        assert_eq!(before.len(), after.len());
-        let pairs = before.iter().zip(after).enumerate();
-        pairs
-            .filter(|(_, (before, after))| before != after)
-            .map(|(offset, (_, &after))| (offset, after))
-            .collect()
+        let offsets = changed_offsets(before, after).into_iter();
+        offsets.map(|offset| (offset, after[offset])).collect()
     }
 
     type ExpectedFields = &'static [(&'static str, u32)];
@@ -414,7 +406,7 @@ mod tests {
                 0,
                 first_save(),
                 &[
-                    ("mega_man.hp", 580),
+                    ("mega_man.hp", 560),
                     ("mega_man.maximum_hp", 580),
                     ("items.zenny", 16_530),
                     ("mega_buster.attack", 4),
@@ -426,7 +418,7 @@ mod tests {
                 1,
                 second_save(0x8a, [0x34, 0x03, 0x34, 0x03]),
                 &[
-                    ("mega_man.hp", 820),
+                    ("mega_man.hp", 800),
                     ("mega_man.regular_memory", 43),
                     ("subchip.minienrg", 5),
                 ],
@@ -503,8 +495,10 @@ mod tests {
         let second = second_save(0, [0x34, 0x03, 0x34, 0x03]);
         for (index, bytes, field, value) in [
             (0, first_save(), "mega_man.hp", 581),
+            (1, second.clone(), "mega_man.hp", 821),
             (1, second.clone(), "subchip.untrap", 8),
             (2, third_save(0x16), "mega_man.hp", 821),
+            (2, third_save(0x16), "subchip.untrap", 8),
         ] {
             assert!(
                 run(index, &bytes, &[(field, SaveValue::U32(value))]).is_err(),
@@ -529,7 +523,7 @@ mod tests {
         // A stored amount above the limit does not block other edits.
         let mut over = second;
         over[0x1130] = 0x35;
-        over[0x114c] += 1;
+        over[0x114c] += 0x15;
         assert!(run(1, &over, &[("items.zenny", SaveValue::U32(1))]).is_ok());
     }
 }

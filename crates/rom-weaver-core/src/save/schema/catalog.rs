@@ -7,6 +7,14 @@ fn catalog_field(id: &str, label: &str, offset: usize, storage: Storage) -> Fiel
     FieldDefinition::new(id.into(), label.into(), offset, storage)
 }
 
+fn scalar(offset: usize, storage: Storage) -> rules::Scalar {
+    rules::Scalar {
+        offset,
+        storage,
+        mask: None,
+    }
+}
+
 /// A runtime that rejects any save failing `check`, and recognizes a save by it alone.
 fn recognized_runtime(check: rules::Check) -> runtime::Runtime {
     runtime::Runtime {
