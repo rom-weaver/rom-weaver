@@ -171,7 +171,7 @@ fn unit_fields(slot: usize, unit: usize) -> Vec<FieldDefinition> {
     let (slot, unit) = (slot + 1, unit + 1);
     let field = |id: &str, label: &str, offset: usize, storage: Storage| {
         catalog_field(
-            &format!("slot_{slot}_unit_{unit:02}.{id}"),
+            &format!("slot_{slot}.unit_{unit:02}.{id}"),
             &format!("Slot {slot} unit {unit} {label}"),
             start + offset,
             storage,
@@ -415,13 +415,13 @@ mod tests {
         for (field, offset, width, maximum) in [
             ("slot_1.gil", 0x2664, 4, 99_999_999u32),
             ("slot_1.clan_points", 0x2668, 2, 9_999),
-            ("slot_1_unit_01.level", 0xa2, 1, 99),
-            ("slot_1_unit_01.experience", 0xa3, 1, 99),
-            ("slot_1_unit_01.speed", 0xa4, 1, 255),
-            ("slot_1_unit_01.attack", 0xc4, 2, 999),
-            ("slot_1_unit_01.defense", 0xc6, 2, 999),
-            ("slot_1_unit_01.magick", 0xc8, 2, 999),
-            ("slot_1_unit_01.resistance", 0xca, 2, 999),
+            ("slot_1.unit_01.level", 0xa2, 1, 99),
+            ("slot_1.unit_01.experience", 0xa3, 1, 99),
+            ("slot_1.unit_01.speed", 0xa4, 1, 255),
+            ("slot_1.unit_01.attack", 0xc4, 2, 999),
+            ("slot_1.unit_01.defense", 0xc6, 2, 999),
+            ("slot_1.unit_01.magick", 0xc8, 2, 999),
+            ("slot_1.unit_01.resistance", 0xca, 2, 999),
         ] {
             let before = with(&[]);
             let after = run(&before, field, maximum).unwrap();
@@ -439,10 +439,10 @@ mod tests {
             (with(&[]), expected.clone()),
             (mirrored(&with(&[])), mirrored(&expected)),
         ] {
-            assert_eq!(run(&before, "slot_1_unit_01.hp", 999).unwrap(), expected);
-            assert!(run(&before, "slot_1_unit_01.hp", 0).is_err());
-            assert!(run(&before, "slot_1_unit_01.hp", 1000).is_err());
-            assert!(run(&before, "slot_1_unit_01.level", 0).is_err());
+            assert_eq!(run(&before, "slot_1.unit_01.hp", 999).unwrap(), expected);
+            assert!(run(&before, "slot_1.unit_01.hp", 0).is_err());
+            assert!(run(&before, "slot_1.unit_01.hp", 1000).is_err());
+            assert!(run(&before, "slot_1.unit_01.level", 0).is_err());
         }
     }
 
@@ -452,7 +452,7 @@ mod tests {
         let values = test_values(schemas, 0, &before);
         assert_eq!(values["slot_1.gil"], SaveValue::U32(5));
         assert_eq!(values["slot_2.gil"], SaveValue::U32(40));
-        assert_eq!(values["slot_1_unit_01.hp"], SaveValue::U32(300));
+        assert_eq!(values["slot_1.unit_01.hp"], SaveValue::U32(300));
         // Two slots of 2 clan values and one member of 8 values.
         assert_eq!(values.len(), 2 * (2 + 8));
         let edits: Vec<_> = values

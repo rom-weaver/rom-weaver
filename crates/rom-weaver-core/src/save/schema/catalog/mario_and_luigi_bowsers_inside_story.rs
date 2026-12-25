@@ -154,7 +154,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
     let number = slot + 1;
     let field = |id: String, label: String, offset: usize, storage: Storage| {
         catalog_field(
-            &format!("slot_{number}{id}"),
+            &format!("slot_{number}.{id}"),
             &format!("Slot {number} {label}"),
             start + offset,
             storage,
@@ -166,7 +166,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
         let prefix = id_part(name);
         fields.push(
             field(
-                format!("_{prefix}.level"),
+                format!("{prefix}.level"),
                 format!("{name} level"),
                 record + LEVEL,
                 Storage::U8,
@@ -176,7 +176,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
         );
         fields.push(
             field(
-                format!("_{prefix}.experience"),
+                format!("{prefix}.experience"),
                 format!("{name} experience"),
                 record + EXPERIENCE,
                 Storage::U24Le,
@@ -190,7 +190,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
             };
             fields.push(
                 field(
-                    format!("_{prefix}.{}", id_part(stat)),
+                    format!("{prefix}.{}", id_part(stat)),
                     format!("{name} {stat}"),
                     record + index * 2,
                     Storage::U16Le,
@@ -200,14 +200,14 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
             );
         }
     }
-    fields.push(field(".coins".into(), "coins".into(), COINS, Storage::U32Le).max(COINS_MAXIMUM));
+    fields.push(field("coins".into(), "coins".into(), COINS, Storage::U32Le).max(COINS_MAXIMUM));
     for (index, name) in ITEM_NAMES.into_iter().enumerate() {
         if name.is_empty() {
             continue;
         }
         fields.push(
             field(
-                format!("_items.{}", id_part(name)),
+                format!("items.{}", id_part(name)),
                 name.into(),
                 ITEMS + index,
                 Storage::U8,
@@ -295,18 +295,18 @@ mod tests {
     fn each_field_writes_its_literal_offset_up_to_its_maximum() {
         // Field, slot offset, width, minimum, maximum.
         for (field, offset, width, minimum, maximum) in [
-            ("_mario.level", 0x10, 1, 1, 99),
-            ("_mario.experience", 0x11, 3, 0, 9_999_999),
-            ("_mario.maximum_hp", 0x00, 2, 1, 999),
-            ("_mario.sp", 0x0e, 2, 0, 999),
-            ("_luigi.maximum_sp", 0x1e, 2, 0, 999),
-            ("_bowser.horn", 0x42, 2, 0, 999),
-            ("_bowser.level", 0x48, 1, 1, 99),
-            (".coins", 0x54, 4, 0, 999_999),
-            ("_items.mushroom", 0x58, 1, 0, 99),
-            ("_items.retry_clock", 0x6f, 1, 0, 99),
+            ("mario.level", 0x10, 1, 1, 99),
+            ("mario.experience", 0x11, 3, 0, 9_999_999),
+            ("mario.maximum_hp", 0x00, 2, 1, 999),
+            ("mario.sp", 0x0e, 2, 0, 999),
+            ("luigi.maximum_sp", 0x1e, 2, 0, 999),
+            ("bowser.horn", 0x42, 2, 0, 999),
+            ("bowser.level", 0x48, 1, 1, 99),
+            ("coins", 0x54, 4, 0, 999_999),
+            ("items.mushroom", 0x58, 1, 0, 99),
+            ("items.retry_clock", 0x6f, 1, 0, 99),
         ] {
-            let id = format!("slot_1{field}");
+            let id = format!("slot_1.{field}");
             let before = save(PLAYED);
             let after = run(&before, &id, maximum).unwrap();
             assert_eq!(after, with(offset, &maximum.to_le_bytes()[..width]), "{id}");
@@ -339,7 +339,7 @@ mod tests {
         let mut damaged = save(PLAYED);
         damaged[0x10 + LEVEL] = 50;
         assert_eq!(
-            test_values(schemas, 0, &damaged)["slot_1_mario.level"],
+            test_values(schemas, 0, &damaged)["slot_1.mario.level"],
             SaveValue::U32(7)
         );
         assert_eq!(run(&damaged, "slot_1.coins", 9).unwrap(), with(COINS, &[9]));
