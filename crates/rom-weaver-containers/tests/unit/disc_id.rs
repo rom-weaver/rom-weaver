@@ -117,11 +117,11 @@ fn pieces_are_spread_over_the_file_data_and_stay_inside_it() {
     let big = 32 * 1024 * 1024;
     let fst = table(&[(100_000_000, big), (0x10000, big), (0x9000, 0)]);
     let pieces = file_pieces(&fst, 1_459_978_240);
-    assert_eq!(pieces.len(), 16);
-    assert_eq!(pieces[0], (0x10000, 65_536));
-    assert_eq!(pieces[1], (0x10000 + 4 * 1024 * 1024, 65_536));
-    assert_eq!(pieces[8], (100_000_000, 65_536));
-    assert_eq!(pieces[15], (100_000_000 + 28 * 1024 * 1024, 65_536));
+    assert_eq!(pieces.len(), 8);
+    assert_eq!(pieces[0], (0x10000, 131_072));
+    assert_eq!(pieces[1], (0x10000 + 8 * 1024 * 1024, 131_072));
+    assert_eq!(pieces[4], (100_000_000, 131_072));
+    assert_eq!(pieces[7], (100_000_000 + 24 * 1024 * 1024, 131_072));
 
     // A piece ends with its file, and small files are covered whole.
     let fst = table(&[(0x10000, 100), (0x20000, 100)]);
@@ -144,7 +144,41 @@ fn a_table_that_declares_an_impossible_size_is_an_error() {
     let mut iso = build_gamecube_iso();
     iso[0x428..0x42c].fill(0xff);
     let blocks = crate::nod::io::block::new(Box::new(iso)).expect("fixture opens");
-    let mut disc = BlockDisc::new(blocks).expect("header").expect("disc");
+    let mut disc = GameCubeDisc::new(blocks).expect("header").expect("disc");
     let error = gamecube_disc_id(&mut disc).expect_err("too large");
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+}
+
+#[test]
+fn the_read_ahead_stream_returns_the_file_bytes_with_few_reads() {
+    let bytes = (0..3 * 1024 * 1024_u32)
+        .map(|index| (index * 31 + (index >> 8)) as u8)
+        .collect::<Vec<_>>();
+    let path = TempPath::new(
+        std::env::temp_dir().join(format!("rom-weaver-read-ahead-{}", std::process::id())),
+    );
+    fs::write(&*path, &bytes).expect("file");
+    let mut stream = ReadAheadStream::new(&path);
+    assert_eq!(stream.stream_len().expect("length"), bytes.len() as u64);
+    let mut windows = Vec::new();
+    let read = |stream: &mut ReadAheadStream, offset: usize, len: usize| {
+        let mut buf = vec![0; len];
+        stream.read_exact_at(&mut buf, offset as u64).expect("read");
+        assert_eq!(buf, bytes[offset..offset + len], "{len} at {offset}");
+    };
+    for offset in (0..2 * 1024 * 1024).step_by(32 * 1024) {
+        read(&mut stream, offset, 32 * 1024);
+        if windows.last() != Some(&stream.window_start) {
+            windows.push(stream.window_start);
+        }
+    }
+    // 256 KiB, then 512 KiB, 1 MiB and what is left of the file.
+    assert_eq!(windows, [0, 256 * 1024, 768 * 1024, 1792 * 1024]);
+    read(&mut stream, 100, 1024 * 1024);
+    read(&mut stream, bytes.len() - 10, 10);
+    let mut past_end = [0; 11];
+    let error = stream
+        .read_exact_at(&mut past_end, bytes.len() as u64 - 10)
+        .expect_err("past the end");
+    assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
 }

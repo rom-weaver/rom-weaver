@@ -344,7 +344,7 @@ The Test page stores a save under a 40-digit ID, not under the file name. For mo
 | System | Formats that share a save | What the ID covers |
 | ------ | ------------------------- | ------------------ |
 | PlayStation, Saturn | Track 1 BIN, one BIN of all tracks, CHD with compressed hunks, single-disc PBP, and an archive of any of these | Every sector of the first track, up to the end of its ISO volume. Audio tracks are not covered. |
-| GameCube | ISO, GCM, RVZ, WIA, GCZ, CISO, and an ISO in an archive | The disc header, the main executable, the file table, and 16 evenly spaced 64 KiB pieces of the file data. |
+| GameCube | ISO, GCM, RVZ, WIA, GCZ, CISO, and an ISO in an archive | The disc header, the main executable, the file table, and 8 evenly spaced 128 KiB pieces of the file data. |
 | PSP | ISO, CSO, and CHD | The SHA-1 of the ISO. |
 | Nintendo 3DS | CCI or `.3ds` and its `.zcci` or `.z3ds`; CXI and its `.zcxi`; 3DSX and its `.z3dsx` | The SHA-1 of the uncompressed file. |
 | PlayStation 2 | Every game | None. All games share one memory card. |

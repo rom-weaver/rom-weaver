@@ -3,7 +3,7 @@
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rom_weaver_core::{Result, file_starts_with};
 use sha1::{Digest, Sha1};
@@ -12,8 +12,8 @@ use zerocopy::{FromZeros, IntoBytes};
 
 use crate::chd::{CHD_SIGNATURE, ChdContainerHandler};
 use crate::nod::disc::{BI2_SIZE, BOOT_SIZE, DiscHeader, MINI_DVD_SIZE, SECTOR_SIZE, fst::Fst};
-use crate::nod::io::block::{Block, BlockReader};
-use crate::nod_shared::open_disc_blocks;
+use crate::nod::io::block::{self, Block, BlockReader};
+use crate::nod::read::DiscStream;
 
 const GAMECUBE_DOMAIN: &[u8] = b"rom-weaver gamecube disc id 1\0";
 const FST_OFFSET_FIELD: usize = 0x424;
@@ -24,8 +24,8 @@ const DOL_SIZES_OFFSET: usize = 0x90;
 /// A GameCube has 24 MiB of main memory, so a larger executable or file table is not real.
 const MAX_LOADED_BYTES: u64 = 24 * 1024 * 1024;
 /// A WIA image decodes 2 MiB for each piece, so the ID takes only a few.
-const FILE_PIECES: u64 = 16;
-const FILE_PIECE_BYTES: u64 = 64 * 1024;
+const FILE_PIECES: u64 = 8;
+const FILE_PIECE_BYTES: u64 = 128 * 1024;
 
 /// The ID of the CD or GameCube disc in `source`, or `None` for an image without one: another
 /// system's disc, a file that is no disc, or a CHD that does not store its hunk CRCs.
@@ -35,75 +35,102 @@ pub fn read_disc_id(source: &Path) -> Result<Option<String>> {
     if file_starts_with(source, &CHD_SIGNATURE) {
         return ChdContainerHandler.read_disc_id(source);
     }
-    if let Some(mut image) = RawDisc::open(source)? {
-        let id = gamecube_disc_id(&mut image)?;
-        return Ok(Some(id));
-    }
-    let Ok(blocks) = open_disc_blocks(source) else {
+    let Ok(blocks) = block::new(Box::new(ReadAheadStream::new(source))) else {
         trace!(source = %source.display(), "no disc id: not a disc image");
         return Ok(None);
     };
-    let Some(mut disc) = BlockDisc::new(blocks)? else {
+    let Some(mut disc) = GameCubeDisc::new(blocks)? else {
         trace!(source = %source.display(), "no disc id: not a GameCube disc");
         return Ok(None);
     };
     Ok(Some(gamecube_disc_id(&mut disc)?))
 }
 
-/// The decoded bytes of a GameCube disc.
-trait GameCubeDisc {
-    fn size(&self) -> u64;
+const MIN_READ_BYTES: usize = 256 * 1024;
+const MAX_READ_BYTES: usize = 2 * 1024 * 1024;
 
-    fn read_checked(&mut self, offset: u64, bytes: &mut [u8]) -> io::Result<()>;
+/// Turns the many small reads of an image into a few large ones. In the browser every read crosses
+/// to another thread, so their number decides how long an ID takes.
+struct ReadAheadStream {
+    path: PathBuf,
+    file: Option<(File, u64)>,
+    window: Vec<u8>,
+    window_start: u64,
+}
 
-    fn read(&mut self, offset: u64, len: u64) -> io::Result<Vec<u8>> {
-        if len > MAX_LOADED_BYTES || offset.saturating_add(len) > self.size() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("GameCube disc declares {len} bytes at {offset:#x}"),
-            ));
+impl ReadAheadStream {
+    fn new(path: &Path) -> Self {
+        Self {
+            path: path.to_path_buf(),
+            file: None,
+            window: Vec::new(),
+            window_start: 0,
         }
-        let mut bytes = vec![0; len as usize];
-        self.read_checked(offset, &mut bytes)?;
-        Ok(bytes)
     }
-}
 
-/// A plain ISO or GCM image. Each range is one read, which matters in the browser, where every
-/// read crosses to another thread.
-struct RawDisc {
-    file: File,
-    size: u64,
-}
-
-impl RawDisc {
-    fn open(source: &Path) -> io::Result<Option<Self>> {
-        let mut file = File::open(source)?;
-        let size = file.metadata()?.len();
-        let mut header = DiscHeader::new_zeroed();
-        if size < size_of::<DiscHeader>() as u64 {
-            return Ok(None);
+    fn file(&mut self) -> io::Result<&mut (File, u64)> {
+        if self.file.is_none() {
+            let mut file = File::open(&self.path)?;
+            let len = file.seek(SeekFrom::End(0))?;
+            self.file = Some((file, len));
         }
-        file.read_exact(header.as_mut_bytes())?;
-        // A container never has the disc magic at this offset.
-        Ok(header.is_gamecube().then_some(Self { file, size }))
+        self.file
+            .as_mut()
+            .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
+    }
+
+    fn window_end(&self) -> u64 {
+        self.window_start + self.window.len() as u64
     }
 }
 
-impl GameCubeDisc for RawDisc {
-    fn size(&self) -> u64 {
-        self.size
-    }
-
-    fn read_checked(&mut self, offset: u64, bytes: &mut [u8]) -> io::Result<()> {
-        self.file.seek(SeekFrom::Start(offset))?;
-        self.file.read_exact(bytes)
+impl Clone for ReadAheadStream {
+    /// A clone opens the file itself, because a WASI descriptor belongs to one thread.
+    fn clone(&self) -> Self {
+        Self::new(&self.path)
     }
 }
 
-/// A disc in a container. Decodes only the blocks that a range touches; nod's `DiscReader` decodes
-/// 2 MiB at a time.
-struct BlockDisc {
+impl DiscStream for ReadAheadStream {
+    fn read_exact_at(&mut self, mut buf: &mut [u8], mut offset: u64) -> io::Result<()> {
+        while !buf.is_empty() {
+            if (self.window_start..self.window_end()).contains(&offset) {
+                let start = (offset - self.window_start) as usize;
+                let count = buf.len().min(self.window.len() - start);
+                let (filled, rest) = buf.split_at_mut(count);
+                filled.copy_from_slice(&self.window[start..start + count]);
+                offset += count as u64;
+                buf = rest;
+                continue;
+            }
+            // A read that goes on where the last one ended is part of a long run, so read further.
+            let ahead = if offset == self.window_end() {
+                (self.window.len() * 2).clamp(MIN_READ_BYTES, MAX_READ_BYTES)
+            } else {
+                MIN_READ_BYTES
+            };
+            let mut window = std::mem::take(&mut self.window);
+            let (file, len) = self.file()?;
+            let left = usize::try_from(len.saturating_sub(offset)).unwrap_or(usize::MAX);
+            if left == 0 {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+            window.resize(buf.len().max(ahead).min(left), 0);
+            file.seek(SeekFrom::Start(offset))?;
+            file.read_exact(&mut window)?;
+            self.window = window;
+            self.window_start = offset;
+        }
+        Ok(())
+    }
+
+    fn stream_len(&mut self) -> io::Result<u64> {
+        Ok(self.file()?.1)
+    }
+}
+
+/// Decodes only the blocks that a range touches; nod's `DiscReader` decodes 2 MiB at a time.
+struct GameCubeDisc {
     blocks: Box<dyn BlockReader>,
     block: Block,
     block_data: Box<[u8]>,
@@ -111,7 +138,7 @@ struct BlockDisc {
     size: u64,
 }
 
-impl BlockDisc {
+impl GameCubeDisc {
     fn new(blocks: Box<dyn BlockReader>) -> io::Result<Option<Self>> {
         let mut disc = Self {
             block: Block::default(),
@@ -124,15 +151,18 @@ impl BlockDisc {
         disc.header.as_mut_bytes().copy_from_slice(&header);
         Ok(disc.header.is_gamecube().then_some(disc))
     }
-}
 
-impl GameCubeDisc for BlockDisc {
-    fn size(&self) -> u64 {
-        self.size
-    }
-
-    fn read_checked(&mut self, mut position: u64, mut bytes: &mut [u8]) -> io::Result<()> {
-        while !bytes.is_empty() {
+    fn read(&mut self, offset: u64, len: u64) -> io::Result<Vec<u8>> {
+        let end = offset.saturating_add(len);
+        if len > MAX_LOADED_BYTES || end > self.size {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("GameCube disc declares {len} bytes at {offset:#x}"),
+            ));
+        }
+        let mut bytes = Vec::with_capacity(len as usize);
+        let mut position = offset;
+        while position < end {
             let sector = (position / SECTOR_SIZE as u64) as u32;
             if !self.block.contains(sector) {
                 self.block = self.blocks.read_block(&mut self.block_data, sector)?;
@@ -141,12 +171,11 @@ impl GameCubeDisc for BlockDisc {
             self.block
                 .copy_sector(&mut data, &self.block_data, sector, &self.header, None)?;
             let start = (position % SECTOR_SIZE as u64) as usize;
-            let (filled, rest) = bytes.split_at_mut((SECTOR_SIZE - start).min(bytes.len()));
-            filled.copy_from_slice(&data[start..start + filled.len()]);
-            position += filled.len() as u64;
-            bytes = rest;
+            let count = (SECTOR_SIZE - start).min((end - position) as usize);
+            bytes.extend_from_slice(&data[start..start + count]);
+            position += count as u64;
         }
-        Ok(())
+        Ok(bytes)
     }
 }
 
@@ -161,7 +190,7 @@ fn be_u32(bytes: &[u8], offset: usize) -> u64 {
 
 /// SHA-1 of the disc header, the main executable, the file table, and evenly spaced pieces of the
 /// file data. Bytes outside files are left out, because GCZ and CISO images can drop them.
-fn gamecube_disc_id(disc: &mut impl GameCubeDisc) -> io::Result<String> {
+fn gamecube_disc_id(disc: &mut GameCubeDisc) -> io::Result<String> {
     let mut digest = Sha1::new();
     digest.update(GAMECUBE_DOMAIN);
     let head = disc.read(0, (BOOT_SIZE + BI2_SIZE) as u64)?;
@@ -188,7 +217,7 @@ fn gamecube_disc_id(disc: &mut impl GameCubeDisc) -> io::Result<String> {
         disc.read(fst_offset, fst_size)?
     };
     digest.update(&fst);
-    let pieces = file_pieces(&fst, disc.size());
+    let pieces = file_pieces(&fst, disc.size);
     debug!(
         dol_offset,
         fst_size,
