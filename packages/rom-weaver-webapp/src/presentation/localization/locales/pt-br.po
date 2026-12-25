@@ -1419,6 +1419,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.patchNotice"
+msgstr "Para mudar o formato de um patch, é preciso ter a ROM original. Adicione os dois em Criar e escolha o novo formato."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.channel"
 msgstr ""
 
@@ -4616,6 +4621,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.openFolder"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchAction"
+msgstr "Abrir em Criar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

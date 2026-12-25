@@ -1515,6 +1515,11 @@ msgstr "Changes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.patchNotice"
+msgstr "Changing a patch's format needs the original ROM. Add both in Create, then pick the new format."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.channel"
 msgstr "Channel"
 
@@ -4712,6 +4717,11 @@ msgstr "Open Compress, add the ISO, BIN/CUE, or GDI image, and choose CHD. GameC
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.openFolder"
 msgstr "Open game folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.patchAction"
+msgstr "Open in Create"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

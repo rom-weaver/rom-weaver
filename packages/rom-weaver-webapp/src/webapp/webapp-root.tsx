@@ -1356,6 +1356,7 @@ function WebappRoot({
                     "convert",
                     <ConvertRouteForm
                       onSessionChange={actions.onConvertSessionChange}
+                      onUseFilesInCreate={(files) => deliverDrop("creator", files)}
                       pageDrop={pageDropFor("convert")}
                     />,
                   )}
