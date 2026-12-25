@@ -795,6 +795,7 @@ pub(in crate::save) mod warioware_inc;
 pub(in crate::save) mod yoshis_story;
 pub(in crate::save) mod zelda_a_link_to_the_past;
 pub(in crate::save) mod zelda_ii;
+pub(in crate::save) mod zelda_gamecube_emulated;
 pub(in crate::save) mod zelda_links_awakening;
 pub(in crate::save) mod zelda_majoras_mask;
 pub(in crate::save) mod zelda_minish_cap;
@@ -889,6 +890,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(paper_mario::schemas());
             games.extend(zelda_ocarina_of_time::schemas());
             games.extend(zelda_majoras_mask::schemas());
+            games.extend(zelda_gamecube_emulated::schemas());
             games.extend(castlevania::schemas());
             games.extend(wario_land_4::schemas());
             games.extend(konami_krazy_racers::schemas());
