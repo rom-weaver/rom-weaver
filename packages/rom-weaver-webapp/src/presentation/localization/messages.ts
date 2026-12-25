@@ -1237,6 +1237,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.home.goPpfUndo": msg({ id: "ui.home.goPpfUndo", message: "PPF undo" }),
   "ui.home.installMethod": msg({ id: "ui.home.installMethod", message: "Install method" }),
+  "ui.home.installMethodGuide": msg({ id: "ui.home.installMethodGuide", message: "{method} install guide" }),
   "ui.home.patchFormats": msg({ id: "ui.home.patchFormats", message: "{count} patch formats" }),
   "ui.home.eyebrow": msg({
     id: "ui.home.eyebrow",
@@ -2012,15 +2013,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.console.advanced": msg({ id: "ui.console.advanced", message: "Advanced" }),
   "ui.console.advancedHint": msg({ id: "ui.console.advancedHint", message: "Codecs, threads, raw file lists" }),
-  "ui.console.hiddenCachedFiles": msg({
-    id: "ui.console.hiddenCachedFiles",
-    message: "The cached file list is hidden.",
-  }),
-  "ui.console.hiddenOpfs": msg({ id: "ui.console.hiddenOpfs", message: "The browser's stored-file list is hidden." }),
-  "ui.console.hiddenSettings": msg({
-    id: "ui.console.hiddenSettings",
-    message: "Threads, codecs and the RVZ block size are hidden.",
-  }),
   "ui.console.licenses": msg({ id: "ui.console.licenses", message: "Licenses" }),
   "ui.console.logsDescription": msg({ id: "ui.console.logsDescription", message: "What rom-weaver did in this tab." }),
   "ui.console.offline": msg({ id: "ui.console.offline", message: "Offline app" }),
@@ -2033,7 +2025,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.console.settingsDescription",
     message: "Theme and accent apply immediately. Other settings apply when you save.",
   }),
-  "ui.console.showAdvanced": msg({ id: "ui.console.showAdvanced", message: "Show advanced" }),
   "ui.console.storage": msg({ id: "ui.console.storage", message: "Saves & storage" }),
   "ui.console.storageDescription": msg({
     id: "ui.console.storageDescription",
@@ -3210,6 +3201,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.emulator.fileType": msg({ id: "ui.saves.emulator.fileType", message: "File type" }),
   "ui.saves.emulator.kindCombined": msg({ id: "ui.saves.emulator.kindCombined", message: "rom-weaver exported save" }),
   "ui.saves.emulator.kindState": msg({ id: "ui.saves.emulator.kindState", message: "Save state" }),
+  "ui.saves.emulator.kindPs2Card": msg({ id: "ui.saves.emulator.kindPs2Card", message: "PS2 memory card" }),
   "ui.saves.emulator.romSha1": msg({ id: "ui.saves.emulator.romSha1", message: "ROM SHA-1" }),
   "ui.saves.emulator.import": msg({ id: "ui.saves.emulator.import", message: "Import" }),
   "ui.saves.emulator.emptyTitle": msg({ id: "ui.saves.emulator.emptyTitle", message: "No emulator saves yet" }),

@@ -667,12 +667,23 @@ impl ChdContainerHandler {
         };
         let (user_data, user_total_len, extension) = match frame_bytes {
             Some(frame) => {
+                // `chdman createcd` stores an ISO as cooked 2048-byte sectors, each padded to a
+                // full frame. The volume descriptor then opens its frame with no sync or header.
+                const COOKED_SECTOR_BYTES: usize = 2048;
+                let cooked = prefix
+                    .get(16 * frame..)
+                    .is_some_and(|descriptor| descriptor.starts_with(b"\x01CD001"));
+                let (sector_bytes, extension) = if cooked {
+                    (COOKED_SECTOR_BYTES, ".iso")
+                } else {
+                    (Self::CD_SECTOR_DATA_BYTES, ".bin")
+                };
                 let mut user = Vec::with_capacity(prefix.len());
                 for chunk in prefix.chunks(frame) {
-                    user.extend_from_slice(&chunk[..chunk.len().min(Self::CD_SECTOR_DATA_BYTES)]);
+                    user.extend_from_slice(&chunk[..chunk.len().min(sector_bytes)]);
                 }
                 let frames = header.logical_bytes / frame as u64;
-                (user, frames * Self::CD_SECTOR_DATA_BYTES as u64, ".bin")
+                (user, frames * sector_bytes as u64, extension)
             }
             None => (prefix, header.logical_bytes, ".iso"),
         };

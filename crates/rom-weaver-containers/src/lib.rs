@@ -64,7 +64,7 @@ use rom_weaver_core::{
 };
 use serde_json::{Map, Value, json};
 use zeekstd::{DecodeOptions as ZeekstdDecodeOptions, SeekTable as ZeekstdSeekTable};
-use zstd::bulk::Compressor as ZstdCompressor;
+use zstd::bulk::{Compressor as ZstdCompressor, Decompressor as ZstdDecompressor};
 
 use archive_entries::{ArchiveInputEntry, collect_create_entries, sum_input_file_bytes};
 pub use archive_formats::{
@@ -73,15 +73,16 @@ pub use archive_formats::{
 use constants::{
     LIBARCHIVE_CREATE_IO_BUFFER_BYTES, LIBARCHIVE_CREATE_ZSTD_IO_BUFFER_BYTES,
     LIBARCHIVE_EXTRACT_IO_BUFFER_BYTES, Z3DS_DECODE_BUFFER_BYTES, Z3DS_DEFAULT_COMPRESSION_LEVEL,
-    Z3DS_DEFAULT_FRAME_SIZE_BYTES, Z3DS_EXTRACT_MAX_CHUNK_BYTES, Z3DS_EXTRACT_TASKS_PER_THREAD,
-    Z3DS_MAX_COMPRESSION_LEVEL, Z3DS_MIN_COMPRESSION_LEVEL, copy_progress_buffer_size,
+    Z3DS_DEFAULT_FRAME_SIZE_BYTES, Z3DS_EXTRACT_MAX_CHUNK_BYTES, Z3DS_EXTRACT_READ_BYTES,
+    Z3DS_EXTRACT_TASKS_PER_THREAD, Z3DS_MAX_COMPRESSION_LEVEL, Z3DS_MIN_COMPRESSION_LEVEL,
+    copy_progress_buffer_size,
 };
 use extract_support::{
-    ContainerProgressContext, ExtractChunkWriter, ExtractHasher, ExtractIoBufferPool,
-    ExtractedFileChecksum, attach_extract_checksum_details, copy_chunks_with_progress,
+    ContainerProgressContext, ExtractChunkWriter, ExtractHasher, ExtractedFileChecksum,
+    IoBufferPool, SharedExtractBuffers, attach_extract_checksum_details, copy_chunks_with_progress,
     create_extract_checksum, decode_tasks_ordered, emit_container_indeterminate_progress,
     emit_container_step_progress, ensure_extract_output_available, ensure_output_is_not_source,
-    hash_extracted_file, stream_extract_identity,
+    hash_extracted_file, shared_pool_decode_threads, stream_extract_identity,
 };
 #[cfg(test)]
 use formats::SEVEN_Z;

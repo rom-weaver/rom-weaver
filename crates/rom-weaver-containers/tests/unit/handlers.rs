@@ -656,10 +656,10 @@ mod tests {
         use super::super::z3ds::z3ds_create_heap_reserve;
         const MIB: usize = 1024 * 1024;
 
-        // 16 workers: 4 * 16 frames of 1 MiB, a 2 MiB stack plus a context per worker, and the
-        // shared 32 MiB margin.
-        assert_eq!(z3ds_create_heap_reserve(16, 22), (64 + 16 * 20 + 32) * MIB);
-        assert_eq!(z3ds_create_heap_reserve(16, 3), (64 + 16 * 4 + 32) * MIB);
+        // 16 workers: 3 * 16 frame buffers of 1 MiB, a 2 MiB stack plus a context per worker, and
+        // the shared 32 MiB margin.
+        assert_eq!(z3ds_create_heap_reserve(16, 22), (48 + 16 * 20 + 32) * MIB);
+        assert_eq!(z3ds_create_heap_reserve(16, 3), (48 + 16 * 4 + 32) * MIB);
         // 8 workers at level 13+ fit the 256 MiB memory rung.
         assert!(z3ds_create_heap_reserve(8, 22) < 256 * MIB);
         assert_eq!(z3ds_create_heap_reserve(usize::MAX, 22), usize::MAX);
@@ -786,6 +786,37 @@ mod tests {
         let written = fs::read(&request.output).expect("read z3ds");
         assert_eq!(&written[..4], b"Z3DS");
         written[4..8].try_into().expect("underlying magic")
+    }
+
+    #[test]
+    fn z3ds_extract_rejects_a_header_size_that_differs_from_the_seek_table() {
+        let mut payload = vec![0xa5_u8; 4096];
+        payload[0x100..0x104].copy_from_slice(b"NCSD");
+        let (request, temp_dir) = z3ds_create_request("size-mismatch", &payload);
+        let context = test_context(&temp_dir, 1);
+        Z3dsContainerHandler
+            .create(&request, &context)
+            .expect("z3ds create succeeds");
+        let valid = fs::read(&request.output).expect("read z3ds");
+        let out_dir = temp_dir.join("out");
+
+        for header_size in [4095_u64, 4097] {
+            let mut damaged = valid.clone();
+            damaged[24..32].copy_from_slice(&header_size.to_le_bytes());
+            fs::write(&request.output, damaged).expect("write damaged z3ds");
+            let error = Z3dsContainerHandler
+                .extract(
+                    &forced_extract_request(request.output.clone(), &out_dir),
+                    &context,
+                )
+                .expect_err("mismatched size should fail");
+            assert!(
+                matches!(error, RomWeaverError::Validation(ref message) if message.contains("uncompressed size")),
+                "unexpected error: {error:?}"
+            );
+            assert!(!out_dir.exists(), "header_size={header_size}");
+        }
+        let _ = fs::remove_dir_all(temp_dir);
     }
 
     #[test]
@@ -6140,6 +6171,195 @@ mod tests {
         raw[10..12].copy_from_slice(&header_size.to_le_bytes());
         // metadata_size (12..16), compressed_size (16..24), uncompressed_size (24..32) left zero
         raw
+    }
+
+    /// Bytes that zstd cannot shrink.
+    fn incompressible_bytes(len: usize, mut state: u64) -> Vec<u8> {
+        let mut bytes = Vec::with_capacity(len + 8);
+        while bytes.len() < len {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            bytes.extend_from_slice(&state.to_le_bytes());
+        }
+        bytes.truncate(len);
+        bytes
+    }
+
+    /// Writes `frames` as a z3ds the way another tool would, with frames of any size. `log` may
+    /// change the decoded length the seek table records for a frame.
+    fn write_foreign_z3ds(path: &Path, frames: &[Vec<u8>], log: impl Fn(usize, u32) -> u32) {
+        let mut seek_table = zeekstd::SeekTable::new();
+        let mut payload = Vec::new();
+        let mut uncompressed = 0_u64;
+        for (index, frame) in frames.iter().enumerate() {
+            let compressed = zstd::bulk::compress(frame, 3).expect("compress frame");
+            let decoded_len = log(index, u32::try_from(frame.len()).expect("frame length"));
+            seek_table
+                .log_frame(compressed.len() as u32, decoded_len)
+                .expect("log frame");
+            uncompressed += u64::from(decoded_len);
+            payload.extend_from_slice(&compressed);
+        }
+        seek_table
+            .into_serializer()
+            .read_to_end(&mut payload)
+            .expect("seek table");
+        let mut raw = build_z3ds_header(*b"Z3DS", 1, 0x20);
+        raw[4..8].copy_from_slice(b"NCSD");
+        raw[16..24].copy_from_slice(&(payload.len() as u64).to_le_bytes());
+        raw[24..32].copy_from_slice(&uncompressed.to_le_bytes());
+        let mut file = raw.to_vec();
+        file.extend_from_slice(&payload);
+        fs::write(path, file).expect("write z3ds");
+    }
+
+    fn extract_z3ds(
+        source: &Path,
+        out_dir: &Path,
+        context: &OperationContext,
+    ) -> rom_weaver_core::Result<rom_weaver_core::OperationReport> {
+        Z3dsContainerHandler.extract(
+            &rom_weaver_core::ContainerExtractRequest {
+                source: source.to_path_buf(),
+                out_dir: out_dir.to_path_buf(),
+                selections: Vec::new(),
+                kind_filter: rom_weaver_core::ArchiveEntryKindFilter::default(),
+                containing_archive: None,
+                split_bin: false,
+                ignore_common_files: false,
+                overwrite: true,
+                parent: None,
+            },
+            context,
+        )
+    }
+
+    /// Frames above the whole-frame read limit are streamed and smaller ones are decoded in one
+    /// step, so one file mixes both, plus runs of small frames and one frame just at the default
+    /// size that zstd stores uncompressed.
+    #[test]
+    fn z3ds_extract_decodes_foreign_frame_sizes_at_every_thread_count() {
+        const KIB: usize = 1024;
+        let temp_dir = temp_dir_path("z3ds-foreign-frames");
+        fs::create_dir_all(&temp_dir).expect("temp dir");
+        let source = temp_dir.join("game.zcci");
+        let mut frames = vec![
+            incompressible_bytes(3 * 1024 * KIB, 1),
+            incompressible_bytes(1024 * KIB, 2),
+        ];
+        frames.extend((0..9).map(|index| incompressible_bytes(256 * KIB, 3 + index)));
+        frames.push(vec![0xff; 1024 * KIB]);
+        frames.push(vec![0xff; 5 * 1024 * KIB]);
+        frames.push(incompressible_bytes(77, 20));
+        write_foreign_z3ds(&source, &frames, |_, len| len);
+        let expected = frames.concat();
+        let expected_sha1 = rom_weaver_checksum::StreamingChecksum::new(&["sha1".to_string()])
+            .and_then(|checksum| {
+                let mut checksum = checksum.expect("sha1");
+                checksum.update(&expected)?;
+                checksum.finalize()
+            })
+            .expect("expected sha1");
+
+        for threads in [1, 2, 4] {
+            for algorithms in [
+                vec![],
+                vec!["sha1".to_string()],
+                vec!["crc32".to_string(), "sha1".to_string()],
+            ] {
+                let out_dir = temp_dir.join(format!("out-{threads}-{}", algorithms.len()));
+                let context = test_context(&temp_dir, threads)
+                    .with_extract_checksum_algorithms(algorithms.clone());
+                let report = extract_z3ds(&source, &out_dir, &context).expect("z3ds extract");
+                let extracted = fs::read(out_dir.join("game.cci")).expect("extracted");
+                assert!(
+                    extracted == expected,
+                    "threads={threads} algorithms={algorithms:?}"
+                );
+                if !algorithms.is_empty() {
+                    let details = report.details.expect("details");
+                    assert_eq!(
+                        details["emitted_files"][0]["checksums"]["sha1"],
+                        serde_json::json!(expected_sha1["sha1"]),
+                        "threads={threads} algorithms={algorithms:?}"
+                    );
+                }
+            }
+        }
+        let _ = fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
+    fn z3ds_extract_rejects_a_frame_that_does_not_match_the_seek_table() {
+        let temp_dir = temp_dir_path("z3ds-frame-mismatch");
+        fs::create_dir_all(&temp_dir).expect("temp dir");
+        let frames = [vec![1_u8; 4096], vec![2_u8; 4096], vec![3_u8; 4096]];
+
+        let too_long = temp_dir.join("long.zcci");
+        write_foreign_z3ds(
+            &too_long,
+            &frames,
+            |index, len| if index == 1 { len + 1 } else { len },
+        );
+        let error = extract_z3ds(
+            &too_long,
+            &temp_dir.join("long"),
+            &test_context(&temp_dir, 1),
+        )
+        .expect_err("short frame must fail");
+        assert!(
+            error
+                .to_string()
+                .contains("z3ds extract frame 1 decoded to 4096 bytes but expected 4097"),
+            "unexpected error: {error}"
+        );
+        assert!(!temp_dir.join("long").join("long.cci").exists());
+
+        let corrupt = temp_dir.join("corrupt.zcci");
+        write_foreign_z3ds(&corrupt, &frames, |_, len| len);
+        let mut bytes = fs::read(&corrupt).expect("read z3ds");
+        bytes[0x20] ^= 0xff;
+        fs::write(&corrupt, bytes).expect("corrupt the first frame magic");
+        let error = extract_z3ds(&corrupt, &temp_dir.join("bad"), &test_context(&temp_dir, 1))
+            .expect_err("corrupt frame must fail");
+        assert!(
+            error.to_string().contains("z3ds extract failed in frame 0"),
+            "unexpected error: {error}"
+        );
+        assert!(!temp_dir.join("bad").join("corrupt.cci").exists());
+        let _ = fs::remove_dir_all(temp_dir);
+    }
+
+    /// Buffers are recycled between frames, so a short last frame MUST NOT carry bytes over from
+    /// the frame that used its buffer before. The thread count MUST NOT change the file.
+    #[test]
+    fn z3ds_create_writes_the_same_bytes_at_every_thread_count() {
+        const MIB: usize = 1024 * 1024;
+        let mut payload = incompressible_bytes(2 * MIB, 7);
+        payload.extend(vec![0xff_u8; 3 * MIB]);
+        payload.extend((0..MIB).map(|index| (index % 251) as u8));
+        payload.extend(incompressible_bytes(12_345, 8));
+        payload[0x100..0x104].copy_from_slice(b"NCSD");
+
+        let mut written = Vec::new();
+        for threads in [1, 2, 4] {
+            let (request, temp_dir) = z3ds_create_request(&format!("threads-{threads}"), &payload);
+            Z3dsContainerHandler
+                .create(&request, &test_context(&temp_dir, threads))
+                .expect("z3ds create");
+            written.push(fs::read(&request.output).expect("read z3ds"));
+            extract_z3ds(
+                &request.output,
+                &temp_dir.join("out"),
+                &test_context(&temp_dir, threads),
+            )
+            .expect("z3ds extract");
+            let extracted = fs::read(temp_dir.join("out").join("out.cci")).expect("extracted");
+            assert!(extracted == payload, "threads={threads}");
+            let _ = fs::remove_dir_all(temp_dir);
+        }
+        assert!(written[0] == written[1] && written[1] == written[2]);
     }
 
     fn z3ds_probe_request(source: &Path) -> rom_weaver_core::ContainerProbeRequest {

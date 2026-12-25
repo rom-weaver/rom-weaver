@@ -74,6 +74,29 @@ test("only this repository's release pull request into main uploads runtimes and
   assert.equal(uploads("push", undefined, false), true, "main does");
 });
 
+test("only an ordinary pull request leaves out the Intel Mac leg", () => {
+  const skip = ciJobs["emulator-runtime"].with["skip-intel-mac"];
+  const skips = (event, fullNative) => evaluate(skip, { github: pullRequestContext({ event }), needs: { changes: { outputs: { full_native: fullNative } } } });
+  assert.equal(skips("pull_request", "false"), true);
+  assert.equal(skips("pull_request", "true"), false, "the release pull request builds every platform");
+  assert.equal(skips("push", "false"), false, "main publishes every platform");
+  assert.equal(skips("schedule", "true"), false);
+  assert.equal(runtimeWorkflow.on.workflow_call.inputs["skip-intel-mac"].default, false, "a release builds every platform");
+
+  const plan = runtimeWorkflow.jobs.key.steps.find((step) => step.id === "plan");
+  const planned = (env) => {
+    const output = join(makeTempDir("runtime-legs-"), "output");
+    writeFileSync(output, "");
+    const result = spawnSync("bash", ["-e", "-c", plan.run], { encoding: "utf8", env: { ...process.env, CACHED: "false", GITHUB_OUTPUT: output, LEGS: plan.env.LEGS, SKIP_INTEL_MAC: "false", SKIP_MACOS: "true", ...env } });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(readFileSync(output, "utf8").replace("matrix=", "")).include.map((leg) => leg.platform).toSorted();
+  };
+  assert.deepEqual(planned({}), PLATFORMS.toSorted());
+  assert.deepEqual(planned({ SKIP_INTEL_MAC: "true" }), ["darwin-arm64", "linux-x64-gnu", "win32-x64"]);
+  assert.deepEqual(planned({ CACHED: "true", SKIP_INTEL_MAC: "true" }), ["linux-x64-gnu", "win32-x64"]);
+  assert.deepEqual(planned({ CACHED: "true", SKIP_MACOS: "false" }), PLATFORMS.toSorted());
+});
+
 test("the release pull request reuses the published runtime on every platform; the nightly builds it", () => {
   const { reuse, ...inputs } = ciJobs["emulator-runtime"].with;
   const evaluateWith = (expression, event, outputs, context = {}) => evaluate(expression, { github: pullRequestContext({ event, ...context }), needs: { changes: { outputs } } });

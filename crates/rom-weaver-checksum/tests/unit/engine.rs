@@ -1148,6 +1148,40 @@ fn streaming_checksum_new_parallel_low_thread_counts_match_sync() {
 }
 
 #[test]
+fn streaming_checksum_new_recycling_returns_every_buffer_once() {
+    use std::sync::{Arc, Mutex};
+    for algorithms in [
+        vec!["sha1".to_string()],
+        vec!["crc32".into(), "sha1".into()],
+    ] {
+        for max_threads in [1usize, 2, 4] {
+            let returned = Arc::new(Mutex::new(Vec::new()));
+            let sink = returned.clone();
+            let mut checksum = StreamingChecksum::new_recycling(
+                &algorithms,
+                max_threads,
+                Arc::new(move |buffer| sink.lock().expect("sink").push(buffer)),
+            )
+            .expect("recycling checksum")
+            .expect("algorithms");
+            for chunk in [b"hello ".to_vec(), b"world".to_vec()] {
+                checksum.update_owned(chunk).expect("owned update");
+            }
+            let (values, timing) = checksum.finalize_timed().expect("finalize");
+            assert_eq!(values["sha1"], "2aae6c35c94fcfb415dbe95f408b9ce91ee846ed");
+            assert_eq!(timing.threaded, max_threads > 1);
+            assert_eq!(
+                *returned.lock().expect("returned"),
+                [b"hello ".to_vec(), b"world".to_vec()],
+                "algorithms={algorithms:?} max_threads={max_threads}"
+            );
+        }
+    }
+    let none = StreamingChecksum::new_recycling(&[], 4, Arc::new(drop)).expect("no algorithms");
+    assert!(none.is_none());
+}
+
+#[test]
 fn finalize_timed_reports_default_timing_for_sync_path() {
     let algorithms = vec!["crc32".into()];
     let mut checksum = StreamingChecksum::new(&algorithms)

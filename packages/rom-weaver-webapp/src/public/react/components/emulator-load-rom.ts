@@ -1,6 +1,17 @@
+import {
+  isZ3dsCompressedExtension,
+  z3dsCompressedExtensionForSourceExtension,
+} from "../../../lib/compression/z3ds-subtypes.ts";
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
 import { isRomFileName } from "../file-classification.ts";
-import { coreReadsChd, getEmulatorJsCore, isDolphinDirectDiscName, isWiiPlatform } from "./emulatorjs.ts";
+import {
+  coreReadsChd,
+  coreReadsZ3ds,
+  getEmulatorJsCore,
+  isDolphinDirectDiscName,
+  isWiiPlatform,
+  PS2_CORE,
+} from "./emulatorjs.ts";
 
 type BrowserApi = typeof import("../../../platform/browser/browser-api.ts");
 type IngestRom = BrowserApi["ingestRom"];
@@ -9,6 +20,8 @@ type ArchiveOutput = Awaited<ReturnType<IngestRom>>["outputs"][number];
 type LoadEmulatorRomOptions = {
   onProgress?: (progress: WorkflowProgress) => void;
   signal?: AbortSignal;
+  /** Set for a CHD that came out of a ZIP or 7z. */
+  archivedChd?: boolean;
 };
 
 const normalizedSha1 = (value: string | undefined): string | undefined => {
@@ -44,6 +57,67 @@ const renameRomToOutput = (outputFileName: string, romFileName: string) => {
 
 const isChdFileName = (fileName: string) => /\.chd$/i.test(fileName.trim());
 
+const extensionOf = (fileName: string) =>
+  fileName
+    .trim()
+    .toLowerCase()
+    .match(/\.([^./]+)$/)?.[1] ?? "";
+
+/**
+ * The name a Z3DS source plays under when its core reads it compressed: the
+ * source's stem with the compressed extension of the payload that came out,
+ * so a generic `.z3ds` holding a cartridge image plays as `.zcci`. Returns
+ * `undefined` for any other source, or a payload the core cannot read
+ * compressed, such as a CIA.
+ */
+const compressedPlayName = (sourceName: string, payloadName: string, platform: string | undefined) => {
+  if (!isZ3dsCompressedExtension(extensionOf(sourceName))) return undefined;
+  const compressed = z3dsCompressedExtensionForSourceExtension(extensionOf(payloadName));
+  if (!compressed) return undefined;
+  const name = `${sourceName.trim().replace(/\.[^./]+$/, "")}.${compressed}`;
+  return coreReadsZ3ds(getEmulatorJsCore(platform, payloadName), name) ? name : undefined;
+};
+
+type ReadRange = (offset: number, length: number) => Promise<Uint8Array>;
+
+const readBlobRange =
+  (blob: Blob): ReadRange =>
+  async (offset, length) =>
+    new Uint8Array(await blob.slice(offset, offset + length).arrayBuffer());
+
+const MEDIA_UNIT_SIZE = 0x200;
+const NCCH_NO_CRYPTO_FLAG = 0x04;
+
+const hasMagic = (bytes: Uint8Array, magic: string) =>
+  bytes.length >= 0x104 && String.fromCharCode(...bytes.subarray(0x100, 0x104)) === magic;
+
+/**
+ * Whether a 3DS cartridge image (NCSD) or executable (NCCH) is still encrypted.
+ * Azahar refuses an NCCH without the no-crypto flag, and EmulatorJS then shows
+ * only a black screen, because the core's message reaches the console in debug
+ * mode alone. Anything that is neither, such as a 3DSX, reads as not encrypted.
+ */
+const is3dsImageEncrypted = async (read: ReadRange): Promise<boolean> => {
+  const head = await read(0, MEDIA_UNIT_SIZE);
+  let ncchOffset = 0;
+  if (hasMagic(head, "NCSD")) {
+    if (head.length < 0x128) return false;
+    ncchOffset = new DataView(head.buffer, head.byteOffset, head.byteLength).getUint32(0x120, true) * MEDIA_UNIT_SIZE;
+  } else if (!hasMagic(head, "NCCH")) {
+    return false;
+  }
+  const ncch = ncchOffset ? await read(ncchOffset, MEDIA_UNIT_SIZE) : head;
+  return hasMagic(ncch, "NCCH") && ((ncch[0x18f] ?? 0) & NCCH_NO_CRYPTO_FLAG) === 0;
+};
+
+const ENCRYPTED_3DS_MESSAGE =
+  "This 3DS game is encrypted, and the 3DS player can only run decrypted games. Decrypt it first, then try again.";
+
+/** Stop an encrypted 3DS game before EmulatorJS starts it on a black screen. */
+const assertPlayable3ds = async (core: string | undefined, read: ReadRange) => {
+  if (core === "3ds" && (await is3dsImageEncrypted(read))) throw new Error(ENCRYPTED_3DS_MESSAGE);
+};
+
 const baseName = (fileName: string) => fileName.replace(/^.*[\\/]/, "").toLowerCase();
 
 /**
@@ -78,6 +152,9 @@ const cookedBinIsoName = async (
  * `undefined` when the disc belongs to a core that cannot read a CHD (ppsspp)
  * or the probe named no platform at all, leaving the caller to extract the
  * disc as it did before.
+ *
+ * An archived CHD plays as-is only on PlayStation 2. Other archived discs keep their saves under the extracted
+ * disc's SHA-1. They MUST still be extracted, or those saves are lost.
  */
 const loadEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom, options: LoadEmulatorRomOptions) => {
   let sequence = 0;
@@ -94,7 +171,8 @@ const loadEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom,
       }),
     signal: options.signal,
   });
-  if (!coreReadsChd(getEmulatorJsCore(probe.platform, fileName))) return undefined;
+  const core = getEmulatorJsCore(probe.platform, fileName);
+  if (!(options.archivedChd ? core === PS2_CORE : coreReadsChd(core))) return undefined;
   const checksum = normalizedSha1(probe.chd?.rawSha1) || normalizedSha1(probe.chd?.sha1);
   if (!checksum) throw new Error("The CHD header carries no SHA-1, so rom-weaver cannot identify its saves.");
   return { blob, checksum, fileName, ...(probe.platform ? { platform: probe.platform } : {}) };
@@ -175,13 +253,53 @@ const releaseLoadedEmulatorRom = (loaded: Pick<LoadedEmulatorRom, "release"> | u
   void loaded?.release?.().catch(() => undefined);
 };
 
+/** Bundles every disc of a PS1 PBP. Returns `undefined` for another PBP, such as a PSP one, which loads whole. */
+const loadEmulatorPbp = async (
+  blob: Blob,
+  fileName: string,
+  api: BrowserApi,
+  options: NonNullable<Parameters<BrowserApi["prepareEmulatorPbp"]>[3]>,
+): Promise<LoadedEmulatorRom | undefined> => {
+  // The probe MUST validate the section table and every PS1 disc before preparing the complete-disc bundle.
+  const probe = await api.probeRom(blob, fileName, { signal: options.signal });
+  if (!probe.pbp) return undefined;
+  const prepared = await api.prepareEmulatorPbp(blob, fileName, probe.pbp.discCount, options);
+  const checksum = normalizedSha1(prepared.checksum);
+  if (!checksum) {
+    await prepared.release?.();
+    throw new Error("rom-weaver did not return the PBP SHA-1 checksum.");
+  }
+  return {
+    blob: prepared.blob,
+    checksum,
+    expandedSizeBytes: prepared.expandedSizeBytes,
+    fileName: fileName.trim().replace(/\.pbp$/i, ".zip"),
+    platform: "Sony PlayStation",
+    ...(prepared.release ? { release: prepared.release } : {}),
+  };
+};
+
+/** Plays an archived CHD from storage, or the disc extracted from it. Takes over disposing of `chd`. */
+const loadArchivedChd = async (chd: ArchiveOutput, archived: Blob, options: LoadEmulatorRomOptions) => {
+  const release = createReleaseOnce(() => chd.dispose());
+  try {
+    const loaded = await loadEmulatorRom(archived, chd.fileName, { ...options, archivedChd: true });
+    if (loaded.blob === archived) return { ...loaded, release };
+    await release();
+    return loaded;
+  } catch (error) {
+    await release();
+    throw error;
+  }
+};
+
 const loadEmulatorRom = async (
   blob: Blob,
   fileName: string,
   options: LoadEmulatorRomOptions = {},
 ): Promise<LoadedEmulatorRom> => {
-  const { getIngestOutputBlob, getIngestOutputFile, ingestRom, prepareEmulatorPbp, probeRom } =
-    await import("../../../platform/browser/browser-api.ts");
+  const api = await import("../../../platform/browser/browser-api.ts");
+  const { getIngestOutputBlob, getIngestOutputFile, ingestRom, probeRom, readIngestOutputRange } = api;
   let sequence = 0;
   const onProgress = (progress: { label?: string; message?: string; percent?: number | null; stage?: string }) =>
     options.onProgress?.({
@@ -194,27 +312,8 @@ const loadEmulatorRom = async (
       workflow: "apply",
     });
   if (/\.pbp$/i.test(fileName.trim())) {
-    // The probe MUST validate the section table and every PS1 disc before preparing the complete-disc bundle.
-    const probe = await probeRom(blob, fileName, { signal: options.signal });
-    if (probe.pbp) {
-      const prepared = await prepareEmulatorPbp(blob, fileName, probe.pbp.discCount, {
-        onProgress,
-        signal: options.signal,
-      });
-      const checksum = normalizedSha1(prepared.checksum);
-      if (!checksum) {
-        await prepared.release?.();
-        throw new Error("rom-weaver did not return the PBP SHA-1 checksum.");
-      }
-      return {
-        blob: prepared.blob,
-        checksum,
-        expandedSizeBytes: prepared.expandedSizeBytes,
-        fileName: fileName.trim().replace(/\.pbp$/i, ".zip"),
-        platform: "Sony PlayStation",
-        ...(prepared.release ? { release: prepared.release } : {}),
-      };
-    }
+    const loaded = await loadEmulatorPbp(blob, fileName, api, { onProgress, signal: options.signal });
+    if (loaded) return loaded;
   }
   if (isChdFileName(fileName)) {
     const loaded = await loadEmulatorChd(blob, fileName, probeRom, options);
@@ -226,7 +325,9 @@ const loadEmulatorRom = async (
   }
   const { outputs, result } = await ingestRom(blob, fileName, {
     identify: false,
-    preserveNestedFormats: ["pbp"],
+    preserveNestedFormats: isChdFileName(fileName) ? ["pbp"] : ["pbp", "chd"],
+    // Saves of an archived disc are stored under the SHA-1 of all its tracks in one BIN.
+    ...(options.archivedChd ? { splitBin: false } : {}),
     onProgress,
     signal: options.signal,
   });
@@ -244,20 +345,34 @@ const loadEmulatorRom = async (
     if (bare) {
       const checksum = normalizedSha1(bare.checksums?.sha1);
       if (!checksum) throw new Error("rom-weaver did not return the ROM SHA-1 checksum.");
+      await assertPlayable3ds(getEmulatorJsCore(bare.platform, fileName), readBlobRange(blob));
       return { blob, checksum, fileName, ...(bare.platform ? { platform: bare.platform } : {}) };
     }
     const chosen = pickEmulatorRomOutput(outputs);
     const checksum = normalizedSha1(chosen.checksums?.sha1);
     if (!checksum) throw new Error("rom-weaver did not return the extracted ROM SHA-1 checksum.");
+    const platform = chosen.romType?.platform;
+    // Saves stay keyed by the payload's SHA-1, so a compressed game shares them with its uncompressed copy.
+    const playName = outputs.length === 1 ? compressedPlayName(fileName, chosen.fileName, platform) : undefined;
+    if (playName) {
+      // The payload's header is still in the ingest output; read only that, not the whole game.
+      await assertPlayable3ds("3ds", (offset, length) => readIngestOutputRange(chosen, offset, length));
+      return { blob, checksum, fileName: playName, ...(platform ? { platform } : {}) };
+    }
     if (/\.pbp$/i.test(chosen.fileName.trim())) {
       // The extracted Blob outlives its output; release the ingest copy before the bundle stages another.
       const extracted = await getIngestOutputBlob(chosen);
       await releaseOutputs();
       return await loadEmulatorRom(extracted, chosen.fileName, options);
     }
-    const platform = chosen.romType?.platform;
+    if (isChdFileName(chosen.fileName) && !isChdFileName(fileName)) {
+      const archived = await getIngestOutputFile(chosen);
+      kept = chosen;
+      return await loadArchivedChd(chosen, archived, options);
+    }
     const romFileName = (await cookedBinIsoName(chosen, outputs, getIngestOutputBlob)) ?? chosen.fileName;
     const extracted = await getIngestOutputFile(chosen);
+    await assertPlayable3ds(getEmulatorJsCore(platform, romFileName), readBlobRange(extracted));
     kept = chosen;
     const release = createReleaseOnce(() => chosen.dispose());
     return { blob: extracted, checksum, fileName: romFileName, release, ...(platform ? { platform } : {}) };

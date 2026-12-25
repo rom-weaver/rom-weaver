@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { documentNodes, parseDocument } from "../../scripts/html-document.mjs";
 import {
   createEmulatorDocument,
@@ -14,11 +14,46 @@ import {
   emulatorSystemZipUrl,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
+  getSaveFileCore,
   hasFdsDiskSignature,
   isDolphinDirectDiscName,
   isFdsGame,
   isWiiPlatform,
 } from "../../src/public/react/components/emulatorjs.ts";
+
+const stubAlphaTools = (setting: string | undefined) => {
+  vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: setting } } });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+};
+
+describe("cores behind the alpha tools setting", () => {
+  it.each([
+    [undefined, undefined],
+    ["false", undefined],
+    ["true", "3ds"],
+  ])("alpha tools %s: the core for a 3DS game is %s", (setting, core) => {
+    stubAlphaTools(setting);
+    expect(getEmulatorJsCore("Nintendo 3DS")).toBe(core);
+    expect(getEmulatorJsCore("3ds")).toBe(core);
+    for (const ext of ["3ds", "3dsx", "cci", "cxi", "z3dsx", "zcci", "zcxi"])
+      expect(getEmulatorJsCore(undefined, `game.${ext}`)).toBe(core);
+    expect(getEmulatorJsCore("Nintendo DS", "game.nds")).toBe("nds");
+  });
+
+  it.each([
+    [undefined, undefined],
+    ["false", undefined],
+    ["true", "tabstationtoo"],
+  ])("alpha tools %s: the core for a PS2 disc and memory card is %s", (setting, core) => {
+    stubAlphaTools(setting);
+    expect(getEmulatorJsCore("Sony PlayStation 2", "game.iso")).toBe(core);
+    expect(getSaveFileCore("card.ps2")).toBe(core);
+    expect(getEmulatorJsCore("Sony PlayStation", "game.chd")).toBe("psx");
+    expect(getSaveFileCore("card.mcr")).toBe("psx");
+  });
+});
 
 describe("getEmulatorJsCore", () => {
   it("maps save editor platform ids to playable cores", () => {
@@ -27,6 +62,13 @@ describe("getEmulatorJsCore", () => {
     expect(getEmulatorJsCore("gba")).toBe("gba");
     expect(getEmulatorJsCore("nds")).toBe("nds");
     expect(getEmulatorJsCore("snes")).toBe("snes");
+  });
+  it("gives an installable 3DS package no core, even when its platform names the 3DS", () => {
+    stubAlphaTools("true");
+    for (const ext of ["cia", "zcia", "CIA"]) {
+      expect(getEmulatorJsCore(undefined, `game.${ext}`)).toBeUndefined();
+      expect(getEmulatorJsCore("Nintendo 3DS", `game.${ext}`)).toBeUndefined();
+    }
   });
   it("prefers the detected platform", () => {
     expect(getEmulatorJsCore("Nintendo Entertainment System", "game.sfc")).toBe("nes");
@@ -73,19 +115,24 @@ describe("getEmulatorJsAspectRatio", () => {
     expect(getEmulatorJsAspectRatio("nds")).toBe("2 / 3");
   });
 
+  it("stacks the 3DS screens portrait", () => {
+    expect(getEmulatorJsAspectRatio("3ds")).toBe("5 / 6");
+  });
+
   it("falls back to 4:3 for consoles and unknown cores", () => {
     expect(getEmulatorJsAspectRatio("nes")).toBe("4 / 3");
     expect(getEmulatorJsAspectRatio(undefined)).toBe("4 / 3");
   });
 
   it("covers every core the app can select", () => {
-    const cores = ["atari7800", "gb", "gba", "lynx", "n64", "nds", "nes", "psp", "psx"];
+    const cores = ["3ds", "atari7800", "gb", "gba", "lynx", "n64", "nds", "nes", "psp", "psx"];
     for (const core of cores) expect(getEmulatorJsAspectRatio(core)).toMatch(/^\d+ \/ \d+$/);
   });
 });
 
 /** The libretro core EmulatorJS 4.2.3 picks first for each system the app can select. */
 const EMULATORJS_SYSTEM_CORES: Readonly<Record<string, string>> = {
+  "3ds": "azahar",
   atari7800: "prosystem",
   dolphin: "dolphin",
   gb: "gambatte",
@@ -124,6 +171,13 @@ describe("emulatorBiosUrl", () => {
 
   it("starts Saturn with its bundled BIOS", () => {
     expect(emulatorBiosUrl("segaSaturn", false)).toMatch(/\/emulatorjs\/bios\/saturn_bios\.bin$/);
+  });
+
+  it("starts PS2 with its bundled BIOS, a file the lock pins", () => {
+    const path = "cores/tabstationtoo-bios.bin";
+    const { files } = JSON.parse(readFileSync("vendor/emulatorjs.lock.json", "utf8"));
+    expect(files[path]).toMatch(/^[0-9a-f]{64}$/);
+    expect(emulatorBiosUrl("tabstationtoo", false)).toMatch(new RegExp(`/emulatorjs/data/${path}$`));
   });
 
   it("gives other cores no BIOS", () => {
@@ -360,7 +414,7 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain("EJS_volume = 0");
     expect(document).toContain("EJS_startOnLoaded = true");
     expect(document).toContain("host.romWeaverAudioContext");
-    expect(document).toContain("checkForUpdates = () => {}");
+    expect(document).toContain("emulatorjs\\.org");
     expect(document).not.toContain("EJS_onSaveSave");
     expect(document).not.toContain("EJS_onLoadSave");
     expect(document).not.toContain("__romWeaverEmulatorAudio");
@@ -511,35 +565,125 @@ describe("createEmulatorDocument", () => {
     expect(calls).toEqual(["save", "pause", "play", "save", "pause", "play", "pause"]);
   });
 
-  it("neutralizes the EmulatorJS version check before the loader runs", () => {
-    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
-    const start = document.indexOf("Object.defineProperty(window, 'EmulatorJS'");
-    const script = document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
-    const scope: { EmulatorJS?: typeof FakeEmulatorJS } = {};
-    let checked = false;
+  it("pauses a game that starts while its view is hidden, and plays it when the view returns", () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.gba", "gba");
+    const source = document.indexOf('const source = "rom-weaver-emulator"');
+    const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
+    let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
+    const parent = { postMessage: () => undefined };
+    // EmulatorJS reports itself paused until the game starts.
+    const emulator = {
+      pause: () => {
+        emulator.paused = true;
+      },
+      paused: true,
+      play: () => {
+        emulator.paused = false;
+      },
+    };
+    const window = {
+      EJS_emulator: emulator,
+      addEventListener: (_kind: string, listener: typeof onMessage) => {
+        onMessage = listener;
+      },
+      parent,
+    };
+    const scope: { EJS_onGameStart?: () => void; window: typeof window } = { window };
+    const visibility = (kind: string) =>
+      onMessage?.({ source: parent, data: { gameId: "game.gba", kind, source: "rom-weaver-emulator" } });
 
+    runInNewContext(script, scope);
+    visibility("visibility-pause");
+    emulator.paused = false;
+    scope.EJS_onGameStart?.();
+    expect(emulator.paused).toBe(true);
+    visibility("visibility-resume");
+    expect(emulator.paused).toBe(false);
+  });
+
+  /** The first script to hook `window.EJS_emulator`, which fixes EmulatorJS behaviors for every core. */
+  const readPrepareScript = (gameName: string, core: string) => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", gameName, core);
+    const start = document.indexOf("Object.defineProperty(window, 'EJS_emulator'");
+    expect(start).toBeGreaterThan(-1);
+    expect(start).toBeLessThan(document.indexOf("loader.js"));
+    return document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
+  };
+
+  it("answers the EmulatorJS version check without a request and forwards every other one", async () => {
+    const nativeFetch = vi.fn(async () => ({ ok: true }));
+    const window: { fetch: (url: string) => Promise<{ ok: boolean }> } = { fetch: nativeFetch };
+    runInNewContext(readPrepareScript("game.nes", "nes"), { window });
+
+    expect((await window.fetch("https://cdn.emulatorjs.org/stable/data/version.json")).ok).toBe(false);
+    expect(nativeFetch).not.toHaveBeenCalled();
+    expect((await window.fetch("/emulatorjs/data/version.json")).ok).toBe(true);
+    expect(nativeFetch).toHaveBeenCalledExactlyOnceWith("/emulatorjs/data/version.json");
+  });
+
+  it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "abc.zcci", "3ds", { saveId: "abc" });
+    const scripts = [...documentNodes(parseDocument(document))]
+      .filter(
+        (node) => node.tagName === "script" && node.sourceCodeLocation?.startTag && node.sourceCodeLocation.endTag,
+      )
+      .map((node) =>
+        document.slice(node.sourceCodeLocation.startTag.endOffset, node.sourceCodeLocation.endTag.startOffset),
+      )
+      .filter((body) => body.includes("Object.defineProperty(window, 'EJS_emulator'"));
+    const posted: unknown[] = [];
+    const logged: string[] = [];
+    const fakeConsole = { log: (...args: unknown[]) => logged.push(args.join(" ")) };
+    const window: {
+      EJS_emulator?: FakeEmulatorJS;
+      EJS_gameUrl: string;
+      fetch: () => void;
+      parent: { __romWeaverEmulatorGames: Map<string, Blob>; postMessage: (data: unknown) => void };
+    } = {
+      EJS_gameUrl: "blob:game",
+      fetch: () => undefined,
+      parent: {
+        __romWeaverEmulatorGames: new Map([["blob:game", new Blob(["game"])]]),
+        postMessage: (data) => posted.push(data),
+      },
+    };
     class FakeEmulatorJS {
-      constructor() {
-        this.checkForUpdates();
-      }
-      checkForUpdates() {
-        checked = true;
+      debug = false;
+      debugAtStart: boolean | undefined;
+      startGame() {
+        this.debugAtStart = this.debug;
+        return "started";
       }
     }
+    const context = { console: fakeConsole, window };
+    for (const script of scripts) runInNewContext(script, context);
+    // The loader keeps the class to itself and exposes only the player.
+    const emulator = new FakeEmulatorJS();
+    window.EJS_emulator = emulator;
 
-    runInNewContext(script, { window: scope });
-    scope.EmulatorJS = FakeEmulatorJS;
-    new (scope.EmulatorJS as typeof FakeEmulatorJS)();
-
-    expect(checked).toBe(false);
-    expect(scope.EmulatorJS).toBe(FakeEmulatorJS);
-    expect(start).toBeLessThan(document.indexOf("loader.js"));
+    expect(scripts).toHaveLength(4);
+    expect(emulator.startGame()).toBe("started");
+    expect(emulator.debugAtStart).toBe(true);
+    fakeConsole.log("[WARN] [GL]: Could not get screen dimensions.");
+    fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!");
+    fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Failed to load ROM!");
+    expect(posted).toEqual([
+      {
+        gameId: "abc",
+        kind: "core-error",
+        message: "Failed to obtain loader for specified ROM!",
+        source: "rom-weaver-emulator",
+      },
+    ]);
+    expect(logged).toEqual([
+      "[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!",
+      "[INFO] [Environ]: SET_MESSAGE: Failed to load ROM!",
+    ]);
+    expect(createEmulatorDocument("/data/", "blob:game", "game.nes", "nes")).not.toContain("core-error");
   });
 
   it("skips the pinned disk menu's initial selection while forwarding real disc changes", () => {
-    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.pbp", "psx");
-    const start = document.indexOf("Object.defineProperty(window, 'EmulatorJS'");
-    const script = document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
+    const script = readPrepareScript("game.pbp", "psx");
     const calls: unknown[][] = [];
     class FakeEmulatorJS {
       gameManager = { getCurrentDisk: () => 0 };
@@ -548,10 +692,10 @@ describe("createEmulatorDocument", () => {
         return "changed";
       }
     }
-    const window: { EmulatorJS?: typeof FakeEmulatorJS } = {};
+    const window: { EJS_emulator?: FakeEmulatorJS } = {};
     runInNewContext(script, { window });
-    window.EmulatorJS = FakeEmulatorJS;
-    const emulator = new window.EmulatorJS();
+    const emulator = new FakeEmulatorJS();
+    window.EJS_emulator = emulator;
     expect(emulator.menuOptionChanged("disk", "0")).toBeUndefined();
     expect(calls).toEqual([]);
     expect(emulator.menuOptionChanged("disk", "1")).toBe("changed");
@@ -563,9 +707,7 @@ describe("createEmulatorDocument", () => {
   });
 
   it("writes the default core options on a game's first launch", () => {
-    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.iso", "segaSaturn");
-    const start = document.indexOf("Object.defineProperty(window, 'EmulatorJS'");
-    const script = document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
+    const script = readPrepareScript("game.iso", "segaSaturn");
     let saved = "";
     class FakeEmulatorJS {
       config = { defaultOptions: { ejs_threads: "disabled", yabause_addon_cartridge: "4M_ram" } };
@@ -573,10 +715,10 @@ describe("createEmulatorDocument", () => {
         return saved;
       }
     }
-    const window: { EmulatorJS?: typeof FakeEmulatorJS } = {};
+    const window: { EJS_emulator?: FakeEmulatorJS } = {};
     runInNewContext(script, { window });
-    window.EmulatorJS = FakeEmulatorJS;
-    const emulator = new window.EmulatorJS();
+    const emulator = new FakeEmulatorJS();
+    window.EJS_emulator = emulator;
 
     expect(emulator.getCoreSettings()).toBe('ejs_threads = "disabled"\nyabause_addon_cartridge = "4M_ram"\n');
     saved = 'yabause_addon_cartridge = "none"\n';
@@ -585,11 +727,71 @@ describe("createEmulatorDocument", () => {
 
   const readGameFileScript = (gameUrl: string, gameName: string, core: string) => {
     const document = createEmulatorDocument("/emulatorjs/data/", gameUrl, gameName, core);
-    const start = document.indexOf("Object.defineProperty(window, 'EJS_emulator'");
+    const start = document.indexOf("const hookGameFile = ");
     expect(start).toBeGreaterThan(-1);
     expect(start).toBeLessThan(document.indexOf("loader.js"));
     return document.slice(document.lastIndexOf("(() => {", start), document.indexOf("})();", start) + 5);
   };
+
+  it("gives the PS2 core the disc as a Blob to read in pieces, and EmulatorJS a placeholder", async () => {
+    const disc = new Blob([new Uint8Array(64)]);
+    const read = vi.spyOn(disc, "arrayBuffer");
+    const gameUrl = createEmulatorGameUrl(disc);
+    const nativeFetch = vi.fn();
+    // The page adds the file name to the game URL after a "#".
+    const playerUrl = `${gameUrl}#/game.iso`;
+    const window: Record<string, unknown> = { EJS_gameUrl: playerUrl, fetch: nativeFetch, parent: globalThis };
+    const html = createEmulatorDocument("/emulatorjs/data/", gameUrl, "game.iso", "tabstationtoo");
+    expect(html).toContain(`#/game.iso`);
+    const at = html.indexOf("window.EJS_tabStationToo =");
+    const script = html.slice(html.lastIndexOf("(() => {", at), html.indexOf("})();", at) + 5);
+    try {
+      runInNewContext(script, { window });
+      expect(window.EJS_tabStationToo).toEqual({ disc, waitForCard: true });
+      expect((await (await (window.fetch as typeof fetch)(playerUrl)).arrayBuffer()).byteLength).toBe(4);
+      expect(read).not.toHaveBeenCalled();
+      expect(nativeFetch).not.toHaveBeenCalled();
+    } finally {
+      revokeEmulatorGameUrl(gameUrl);
+    }
+    expect(createEmulatorDocument("/d/", "blob:x", "game.iso", "tabstationtoo", { headless: true })).toContain(
+      "waitForCard: false",
+    );
+  });
+
+  it("names the PS2 controls and gives the core the player's elements when the loader sets the player", () => {
+    const html = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.iso", "tabstationtoo");
+    const at = html.indexOf("const buttonNames =");
+    const script = html.slice(html.lastIndexOf("(() => {", at), html.indexOf("})();", at) + 5);
+    const createRow = (id: string, name: string) => {
+      const attributes: Record<string, string> = { "data-id": id, "data-label": name };
+      const label = { innerText: `${name}:` };
+      return {
+        addEventListener: () => undefined,
+        getAttribute: (key: string) => attributes[key],
+        label,
+        querySelector: () => label,
+        setAttribute: (key: string, value: string) => {
+          attributes[key] = value;
+        },
+      };
+    };
+    const rows = [createRow("0", "B"), createRow("8", "A"), createRow("3", "START")];
+    const window: Record<string, unknown> = {};
+    runInNewContext(script, { window });
+    const elements = { bottomBar: {} };
+    window.EJS_emulator = {
+      frontend: { controlMenu: { querySelectorAll: () => rows }, elements, localization: (text: string) => text },
+    };
+    expect(window.EJS_emulator).toMatchObject({ elements });
+    expect(rows.map(({ label }) => label.innerText)).toEqual(["CROSS:", "CIRCLE:", "START:"]);
+  });
+
+  it("gives every PS2 game the shared memory card, and its own settings", () => {
+    const checksum = "c".repeat(40);
+    const identity = createEmulatorGameIdentity({ checksum, core: "tabstationtoo", fileName: "game.iso" });
+    expect(identity).toMatchObject({ gameName: `${checksum}.iso`, saveId: "ps2-memory-card" });
+  });
 
   it("reads the game Blob once and lets the EmulatorJS file system keep that buffer", async () => {
     const game = new Blob([new Uint8Array([1, 2, 3])]);
@@ -697,6 +899,8 @@ describe("createEmulatorDocument", () => {
     { core: "psx", gameName: "game.zip", onDemand: false },
     { core: "psp", gameName: "game.iso", onDemand: false },
     { core: "snes", gameName: "game", onDemand: false },
+    { core: "3ds", gameName: "game.cci", onDemand: true },
+    { core: "3ds", gameName: "game", onDemand: true },
   ])("reads $gameName on $core on demand: $onDemand", ({ core, gameName, onDemand }) => {
     expect(readGameFileScript("blob:game", gameName, core).includes("XMLHttpRequest")).toBe(onDemand);
   });
@@ -715,6 +919,25 @@ describe("createEmulatorDocument", () => {
 
     expect(window.fetch).toBe(nativeFetch);
     expect(Object.getOwnPropertyDescriptor(window, "EJS_emulator")).toBeUndefined();
+  });
+
+  it("names the game file after the game name, which EmulatorJS takes from the URL's last segment", async () => {
+    const gameUrl = createEmulatorGameUrl(new Blob([new Uint8Array([1, 2, 3])]));
+    const nativeFetch = vi.fn();
+    try {
+      const emulatorGameUrl = `${gameUrl}#/game.zip`;
+      const document = createEmulatorDocument("/emulatorjs/data/", gameUrl, "game.zip", "psx");
+      expect(document).toContain(`EJS_gameUrl = ${JSON.stringify(emulatorGameUrl)};`);
+      expect(emulatorGameUrl.split("/").pop()).toBe("game.zip");
+      const window: Record<string, unknown> = { EJS_gameUrl: emulatorGameUrl, fetch: nativeFetch };
+      window.parent = globalThis;
+      runInNewContext(readGameFileScript(gameUrl, "game.zip", "psx"), { window });
+      const buffer = await (await (window.fetch as typeof fetch)(emulatorGameUrl)).arrayBuffer();
+      expect(new Uint8Array(buffer)).toEqual(new Uint8Array([1, 2, 3]));
+      expect(nativeFetch).not.toHaveBeenCalled();
+    } finally {
+      revokeEmulatorGameUrl(gameUrl);
+    }
   });
 });
 
@@ -743,7 +966,7 @@ describe("emulator game identity", () => {
     },
   );
 
-  it.each(["psx", "segaSaturn"])("keeps the .bin extension of a %s disc track", (core) => {
+  it.each(["psx", "segaSaturn", "tabstationtoo"])("keeps the .bin extension of a %s disc track", (core) => {
     const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
     expect(createEmulatorGameIdentity({ checksum, core, fileName: "Game.bin" }).gameName).toBe(`${checksum}.bin`);
   });
@@ -753,6 +976,20 @@ describe("emulator game identity", () => {
     (core) => {
       const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
       expect(createEmulatorGameIdentity({ checksum, core, fileName: "Game.bin" }).gameName).toBe(checksum);
+    },
+  );
+
+  it.each(["3ds", "cci", "cxi", "3dsx", "zcci", "zcxi", "z3dsx"])(
+    "keeps the .%s extension of a 3DS game, which Azahar needs to pick its loader",
+    (extension) => {
+      const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
+      const identity = createEmulatorGameIdentity({
+        checksum,
+        core: "3ds",
+        fileName: `Game.${extension.toUpperCase()}`,
+      });
+      expect(identity.gameName).toBe(`${checksum}.${extension}`);
+      expect(identity.saveId).toBe(checksum);
     },
   );
 

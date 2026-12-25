@@ -1232,18 +1232,28 @@ const deleteEmulatorJsDownloadDatabasesOnce = async (newPageClientId: string | u
   }
 };
 
+// A BIOS that ships with its core is an EmulatorJS file named `<core>-bios.bin`; the others are in `emulatorjs/bios/`.
+const isCoreBiosUrl = (url: URL) =>
+  isSameOriginRequest(url) &&
+  url.pathname.startsWith(EMULATORJS_DATA_PATH_PREFIX) &&
+  url.pathname.endsWith("-bios.bin");
+
+const isBundledBiosUrl = (url: URL) =>
+  url.pathname.startsWith(new URL("emulatorjs/bios/", self.registration.scope).pathname) &&
+  deferredPrecache.has(url.href);
+
+const matchOfflineBios = async (url: URL) =>
+  isCoreBiosUrl(url) ? (await caches.open(EMULATORJS_CACHE_NAME)).match(url.href) : deferredPrecache.match(url.href);
+
 // EmulatorJS sends HEAD for a BIOS before downloading it, and stalls
 // startup when that HEAD fails or returns an error status. Answer from the
 // offline copy; when the file is not cached and the network cannot answer, an
 // empty 200 sends it on to the GET, which reports the error.
 registerRoute(
-  ({ request, url }) =>
-    request.method === "HEAD" &&
-    url.pathname.startsWith(new URL("emulatorjs/bios/", self.registration.scope).pathname) &&
-    deferredPrecache.has(url.href),
+  ({ request, url }) => request.method === "HEAD" && (isCoreBiosUrl(url) || isBundledBiosUrl(url)),
   async ({ request, url }) => {
     const credentialless = await ensureCoepModeHydrated();
-    const cached = await deferredPrecache.match(url.href);
+    const cached = await matchOfflineBios(url);
     let response = cached
       ? new Response(null, { headers: cached.headers, status: cached.status, statusText: cached.statusText })
       : await fetch(request).catch((err: unknown) => {

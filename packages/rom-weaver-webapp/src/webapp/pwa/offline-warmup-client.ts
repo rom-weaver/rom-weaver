@@ -612,8 +612,13 @@ const scheduleOfflineWarmup = (options: ScheduleOfflineWarmupOptions = {}): (() 
 // the literal in step there when changing it.
 const OFFLINE_READY_STORAGE_KEY = "rom-weaver-offline-ready";
 
-const readPersistedOfflineReady = (): boolean => {
+/** The offline readiness the first render starts from: what `index.html` drew, else the persisted flag. */
+const readInitialOfflineReady = (): boolean => {
   try {
+    // The prerender has no document, and renders as not ready.
+    const drawn = document.documentElement.dataset.runtimeState;
+    if (drawn === "active" || drawn === "ready") return true;
+    if (drawn === "installing") return false;
     return localStorage.getItem(OFFLINE_READY_STORAGE_KEY) === "true";
   } catch {
     return false;
@@ -754,7 +759,7 @@ export {
   persistOfflineReady,
   queryOfflineCachedFiles,
   queryOfflineReadyState,
-  readPersistedOfflineReady,
+  readInitialOfflineReady,
   resumeOfflineWarmup,
   scheduleOfflineWarmup,
   setOfflineWarmupEnabled,

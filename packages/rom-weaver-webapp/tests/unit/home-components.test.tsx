@@ -170,7 +170,7 @@ describe("HomePage", () => {
     expect(commands[0]?.textContent).toContain(command);
     expect(container.querySelector(".home-install-copy")?.getAttribute("aria-label")).toBe(`Copy ${label}`);
     expect(container.querySelector(".home-install-methods [aria-pressed='true']")?.textContent).toBe(tab);
-    expect(container.querySelector(".home-install-doc")?.textContent).toBe(label);
+    expect(container.querySelector(".home-install-doc")?.textContent).toBe(`${label} install guide`);
     expect(container.querySelector(".home-install-doc")?.getAttribute("href")).toContain("/tools/docs/install#");
   });
 

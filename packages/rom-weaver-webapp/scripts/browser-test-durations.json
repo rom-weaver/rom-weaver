@@ -23,6 +23,7 @@
   "dropped-files.browser.test.js": 2.8,
   "emulator-dolphin.browser.test.js": 9.1,
   "emulator-pbp.browser.test.js": 18,
+  "emulator-ps2.browser.test.js": 20,
   "emulator-save-session.browser.test.js": 4.2,
   "emulator-saves.browser.test.js": 3.6,
   "expected-rom-card.browser.test.js": 7.7,

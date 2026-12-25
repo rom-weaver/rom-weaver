@@ -6,10 +6,7 @@ pub(super) fn split_checksum_thread_budget(operation_threads: usize, output_coun
     (operation_threads / output_count.max(1)).max(1)
 }
 
-/// Most threads a shared-pool CHD extract uses for decode plus checksum workers. The browser
-/// WASI pool is capped at 20 workers (`MAX_BROWSER_THREAD_POOL_SIZE`); 16 leaves slots for the
-/// coordinating thread and parked workers, and is the budget the browser GD-ROM repro passes at.
-pub(super) const SHARED_POOL_DISC_THREAD_LIMIT: usize = 16;
+use crate::extract_support::{SHARED_POOL_EXTRACT_THREAD_LIMIT, shared_pool_decode_threads};
 
 /// How a CHD extract spends its thread budget on the decode wave and the per-output checksum
 /// workers that run beside it.
@@ -26,7 +23,7 @@ pub(super) struct DiscThreadSplit {
 ///
 /// A `shared_worker_pool` host (browser WASI threads) serves every spawn from one bounded
 /// pool that cannot grow, and the checksum workers stay alive for the whole extract while the
-/// decode wave runs, so together they MUST NOT exceed [`SHARED_POOL_DISC_THREAD_LIMIT`]: the
+/// decode wave runs, so together they MUST NOT exceed [`SHARED_POOL_EXTRACT_THREAD_LIMIT`]: the
 /// pool holds at most 20 workers however many threads are requested (an "auto" budget follows
 /// the reported core count). A one-thread checksum share hashes inline and takes no pool slot.
 ///
@@ -56,13 +53,11 @@ pub(super) fn split_disc_threads(
         let per_output = algorithm_count.min(operation_threads).max(1);
         let checksum_workers = if per_output > 1 { per_output } else { 0 };
         return DiscThreadSplit {
-            decode_threads: operation_threads
-                .min(SHARED_POOL_DISC_THREAD_LIMIT.saturating_sub(checksum_workers))
-                .max(1),
+            decode_threads: shared_pool_decode_threads(operation_threads, checksum_workers),
             checksum_threads: Some(per_output),
         };
     }
-    let operation_threads = operation_threads.min(SHARED_POOL_DISC_THREAD_LIMIT);
+    let operation_threads = operation_threads.min(SHARED_POOL_EXTRACT_THREAD_LIMIT);
     let per_output = (operation_threads / 2 / output_count)
         .min(algorithm_count)
         .max(1);
