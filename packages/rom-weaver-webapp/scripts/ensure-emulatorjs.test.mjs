@@ -22,7 +22,7 @@ test("a path with a source resolves to that URL", () => {
 
 test("every lock source is a hash-pinned rom-weaver file and the vendored bytes match", () => {
   const sourced = Object.entries(lock.sources);
-  assert.ok(sourced.length > 0, "the Dolphin and PlayStation 2 cores have sources");
+  assert.ok(sourced.length > 0, "the Azahar, Dolphin and PlayStation 2 cores have sources");
   for (const [relativePath, url] of sourced) {
     // A release asset, or a licence at a full commit id: neither moves under the hash.
     assert.match(
