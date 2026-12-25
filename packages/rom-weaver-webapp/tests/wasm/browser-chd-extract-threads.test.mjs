@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
+import { MAX_BROWSER_THREAD_POOL_SIZE } from "../../src/wasm/browser-wasi-thread-sizing.ts";
 import { createRomWeaverCommand } from "../../src/wasm/rom-weaver-command.ts";
 import {
   assertRunJsonSucceeded,
   extractWithinThreadPool,
   joinGuestPath,
-  MAX_POOL_THREADS,
   withTempFixture,
   writeGuestFile,
 } from "./test-helpers.mjs";
@@ -71,7 +71,7 @@ it("single-output CHD extracts fit decode and checksum workers into the browser 
             input: [input],
             level: "min",
             output: chdPath,
-            threads: MAX_POOL_THREADS,
+            threads: MAX_BROWSER_THREAD_POOL_SIZE,
           }),
         ),
         { command: "compress" },
@@ -81,7 +81,7 @@ it("single-output CHD extracts fit decode and checksum workers into the browser 
         label,
         output: joinGuestPath(dir, `${label}-out`),
       });
-      expect(terminal.effective_threads, label).toBe(MAX_POOL_THREADS);
+      expect(terminal.effective_threads, label).toBe(MAX_BROWSER_THREAD_POOL_SIZE);
     }
   });
 });

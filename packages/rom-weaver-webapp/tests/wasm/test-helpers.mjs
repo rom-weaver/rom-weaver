@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { MAX_BROWSER_THREAD_POOL_SIZE } from "../../src/wasm/browser-wasi-thread-sizing.ts";
 import { runBrowserFullFormatMatrixCore } from "../../src/wasm/browser-format-matrix.ts";
 import { createRomWeaverCommand } from "../../src/wasm/rom-weaver-command.ts";
 import { createBrowserWorkerClient } from "../../src/wasm/workers/browser-worker-client.ts";
@@ -154,17 +155,14 @@ export async function sha1Hex(bytes) {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-// Matches `MAX_BROWSER_THREAD_POOL_SIZE`: this many requested threads size the browser WASI pool to its cap.
-export const MAX_POOL_THREADS = 20;
 const SPAWN_REQUEST_TRACE = /thread spawn requested/;
-// The spawner traces before it waits on a busy worker and before it refuses a spawn; each refusal
-// costs a 250 ms wait.
+// The spawner traces before waiting on a busy worker or refusing a spawn. Each refusal costs a
+// 250 ms wait.
 const SATURATED_POOL_TRACE = /thread spawn (waiting for idle pooled worker|no idle pooled worker)/;
 
 /**
- * Extract with three checksums at the largest pool size, check that the workers fit in the pool, and
- * return the terminal event. The extract MUST run one decode wave and one set of checksum workers, so
- * that its spawn count is the most pool workers it can hold at once.
+ * Run a three-checksum extract at the largest pool size and return its terminal event. The extract
+ * MUST run one decode wave, so that its spawn count is its peak worker count.
  */
 export async function extractWithinThreadPool(worker, { input, label, output }) {
   let spawnRequests = 0;
@@ -175,7 +173,7 @@ export async function extractWithinThreadPool(worker, { input, label, output }) 
       force: true,
       input,
       output,
-      threads: MAX_POOL_THREADS,
+      threads: MAX_BROWSER_THREAD_POOL_SIZE,
     }),
     {
       onTraceNonJsonLine: (line) => {
@@ -187,8 +185,8 @@ export async function extractWithinThreadPool(worker, { input, label, output }) 
   );
   const terminal = assertRunJsonSucceeded(result, { command: "extract" });
   // A threaded decode wave ran at all, so the bound below is not met trivially.
-  expect(spawnRequests, label).toBeGreaterThan(MAX_POOL_THREADS / 2);
-  expect(spawnRequests, label).toBeLessThanOrEqual(MAX_POOL_THREADS);
+  expect(spawnRequests, label).toBeGreaterThan(MAX_BROWSER_THREAD_POOL_SIZE / 2);
+  expect(spawnRequests, label).toBeLessThanOrEqual(MAX_BROWSER_THREAD_POOL_SIZE);
   expect(saturationTraces, label).toEqual([]);
   return terminal;
 }

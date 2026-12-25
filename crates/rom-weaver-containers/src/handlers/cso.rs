@@ -3,7 +3,7 @@ use rom_weaver_checksum::parallel_hashing_pays_off;
 use tracing::{debug, trace};
 
 /// Decoded bytes per extract task. Twice as many decoded tasks as threads are in flight, so this sets
-/// the extract's peak memory.
+/// peak memory.
 const CSO_EXTRACT_TASK_BYTES: u64 = 4 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
@@ -498,8 +498,8 @@ impl CsoContainerHandler {
         tasks
     }
 
-    /// Decode one task. `reader` starts empty and is filled by a worker's first task, since opening
-    /// the source can fail.
+    /// Decode one task. `reader` starts empty. Opening the source can fail, so a worker's first task
+    /// fills it.
     fn decode_extract_task(
         &self,
         reader: &mut Option<CsoImageReader>,

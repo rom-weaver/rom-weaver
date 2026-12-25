@@ -874,7 +874,7 @@ pub(crate) fn reserve_ordered_extract(
 }
 
 /// Heap for `threads` decoders and the decoded tasks in flight. Decoders allocate a whole task at a
-/// time, so without this they grow a WASM heap while their siblings run.
+/// time. Without this reservation, they grow the WASM heap while siblings run.
 fn ordered_extract_heap_reserve(
     threads: usize,
     task_count: usize,

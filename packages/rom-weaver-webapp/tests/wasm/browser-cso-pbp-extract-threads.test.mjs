@@ -3,8 +3,8 @@ import { buildRepeatingPbp } from "./pbp-fixture.mjs";
 import { extractWithinThreadPool, joinGuestPath, sha1Hex, withTempFixture, writeGuestFile } from "./test-helpers.mjs";
 
 const CSO_BLOCK_BYTES = 2048;
-// Each image holds 160 or 92 MiB, more tasks than threads, so nothing but the thread split limits
-// the decoders.
+// Each image holds 160 or 92 MiB, with more tasks than threads. Only the thread split limits the
+// decoders.
 const CSO_BLOCKS = (160 * 1024 * 1024) / CSO_BLOCK_BYTES;
 const PBP_BLOCKS = 2560;
 

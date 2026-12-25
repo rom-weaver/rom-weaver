@@ -78,7 +78,7 @@ impl PbpContainerHandler {
     const ISO_BLOCK_SECTORS: usize = 16;
     const ISO_BLOCK_BYTES: usize = Self::ISO_SECTOR_BYTES * Self::ISO_BLOCK_SECTORS;
     /// Decoded blocks per extract task (2.3 MiB). Twice as many decoded tasks as threads are in
-    /// flight, so this sets the extract's peak memory.
+    /// flight, so this sets peak memory.
     const PBP_EXTRACT_TASK_BLOCKS: usize = 64;
     const MULTI_DISC_SLOT_COUNT: usize = 5;
     const MULTI_DISC_MAGIC: [u8; 16] = *b"PSTITLEIMG000000";
@@ -657,8 +657,8 @@ impl PbpContainerHandler {
         Ok(tasks)
     }
 
-    /// Decode one task. `source_file` starts empty and is filled by a worker's first task, since
-    /// opening the source can fail.
+    /// Decode one task. `source_file` starts empty. Opening the source can fail, so a worker's first
+    /// task fills it.
     fn decode_disc_extract_task(
         &self,
         source_file: &mut Option<File>,
