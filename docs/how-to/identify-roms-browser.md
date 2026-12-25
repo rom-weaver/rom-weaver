@@ -6,7 +6,7 @@ Your file stays on your device.
 
 Already have a hash? [Search ROM checksums](search-rom-checksums-browser.md) without adding a file.
 
-Choose [Checksum](checksum-roms-browser.md) to calculate a file's hash and compare it with a published value. Choose [Test](test-roms-in-browser.md) to run a supported game in an emulator; successful playback does not establish that it is the exact ROM a patch requires.
+Choose [Checksum](checksum-roms-browser.md) to calculate a file's hash and compare it with a published value. Choose the [Emulator](test-roms-in-browser.md) to run a supported game; successful playback does not establish that it is the exact ROM a patch requires.
 
 <!-- START doctoc -->
 ## Table of contents

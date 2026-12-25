@@ -77,6 +77,6 @@ Test the compressed file in an emulator that supports its Z3DS subtype. Keep the
 
 To check the uncompressed bytes, [extract the compressed file](extract-z3ds-browser.md). Compare its checksum with the original through [Identify](identify-roms-browser.md).
 
-Keep enough free storage for the original and compressed output. Compression does not decrypt a ROM or convert a CIA package into a cartridge image.
+Keep enough free storage for the original and compressed output. Compression does not decrypt a ROM or convert a CIA package into a cartridge image. To convert one, follow [CIA to CCI](convert-cia-to-cci-browser.md).
 
 [Choosing a compression format](../explanation/compression-formats.md#3ds-rom-compression-z3ds) explains Z3DS compatibility. For GameCube and Wii discs, use [ISO to RVZ](convert-to-rvz-browser.md).

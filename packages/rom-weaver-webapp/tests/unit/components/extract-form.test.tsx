@@ -155,6 +155,87 @@ describe("ExtractForm", () => {
     expect(getAgentWorkflow("extract")?.getState().skippedFiles).toEqual(["b.zip", "c.zip"]);
   });
 
+  it("sends a CIA package to Convert instead of extracting it", () => {
+    const onUseFilesInConvert = vi.fn();
+    const cia = new File(["cia"], "game.CIA");
+    const view = render(<ExtractForm onUseFilesInConvert={onUseFilesInConvert} />);
+
+    addFile(cia);
+
+    const notice = "game.CIA is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image.";
+    expect(screen.getByRole("status").textContent).toContain(notice);
+    // The full-size drop zone would push the notice below the visible page.
+    expect(screen.queryByLabelText("Drop an archive or disc image to extract it")).toBeNull();
+    expect(getAgentWorkflow("extract")?.getState().error).toBe(notice);
+    expect(screen.queryByRole("button", { name: "Extract again" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open in Convert" }));
+    expect(onUseFilesInConvert).toHaveBeenCalledExactlyOnceWith([cia]);
+    expect(screen.queryByText(notice, { exact: false })).toBeNull();
+    expect(runtime.extract).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("frees the page when a CIA package replaces a running extraction", async () => {
+    runtime.extract.mockReturnValue(new Promise(() => undefined));
+    const view = render(<ExtractForm />);
+    addFile(new File(["zip"], "game.zip"));
+    await waitFor(() => expect(getWorkbenchActivity("extract")?.state).toBe("running"));
+
+    view.rerender(<ExtractForm pageDrop={{ files: [new File(["cia"], "game.cia")], id: 1 }} />);
+
+    await waitFor(() => expect(getWorkbenchActivity("extract")?.state).toBe("idle"));
+    expect((screen.getByLabelText("Replace the file") as HTMLInputElement).disabled).toBe(false);
+    view.unmount();
+  });
+
+  it("clears the last file's error when a CIA package replaces it", async () => {
+    runtime.extract.mockRejectedValue(new Error("damaged archive"));
+    const view = render(<ExtractForm />);
+    addFile(new File(["zip"], "game.zip"));
+    expect(await screen.findByText("damaged archive")).toBeTruthy();
+
+    addFile(new File(["cia"], "game.cia"), "Replace the file");
+
+    expect(screen.queryByText("damaged archive")).toBeNull();
+    expect(getAgentWorkflow("extract")?.getState().error).toContain("game.cia is a Nintendo 3DS package");
+    view.unmount();
+  });
+
+  it("names the files dropped together with a CIA package", () => {
+    const view = render(
+      <ExtractForm pageDrop={{ files: [new File(["cia"], "game.cia"), new File(["zip"], "discs.zip")], id: 1 }} />,
+    );
+
+    expect(
+      screen.getByText("Extract opens one archive per run: only game.cia was used; discs.zip was skipped."),
+    ).toBeTruthy();
+    view.unmount();
+  });
+
+  it("extracts an archive added after a CIA package", async () => {
+    runtime.extract.mockResolvedValue({ outputs: [output("game.nds")] });
+    const view = render(<ExtractForm onUseFilesInConvert={vi.fn()} />);
+    addFile(new File(["cia"], "game.cia"));
+    addFile(new File(["zip"], "game.zip"), "Replace the file");
+
+    expect(await screen.findByText("game.nds")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open in Convert" })).toBeNull();
+    view.unmount();
+  });
+
+  it("shows the warnings of a finished extraction until another file replaces it", async () => {
+    runtime.extract.mockResolvedValueOnce({ outputs: [output("game.iso")], warnings: ["partition 0 is damaged"] });
+    const view = render(<ExtractForm onUseFilesInConvert={vi.fn()} />);
+
+    addFile(new File(["rvz"], "game.rvz"));
+    expect(await screen.findByText("partition 0 is damaged")).toBeTruthy();
+
+    addFile(new File(["cia"], "game.cia"), "Replace the file");
+    expect(screen.getByRole("button", { name: "Open in Convert" })).toBeTruthy();
+    expect(screen.queryByText("partition 0 is damaged")).toBeNull();
+    view.unmount();
+  });
+
   it("names a file that is not an archive instead of the internal storage path", async () => {
     runtime.extract.mockRejectedValue(
       Object.assign(new Error("no registered container matched `/work/notes.txt` [extract.no_container]"), {

@@ -43,7 +43,7 @@ vi.mock("../../src/storage/browser/emulator-save-export.ts", () => ({
 
 vi.mock("../../src/public/react/emulator-player-save.ts", () => ({
   convertPlayerSave: mocks.convertPlayerSave,
-  MEMORY_CARD_SAVE_ERROR: "This save goes onto a memory card. Drop it on the Test page together with its game.",
+  MEMORY_CARD_SAVE_ERROR: "This save goes onto a memory card. Drop it in the Emulator together with its game.",
   readRawSave: mocks.readRawSave,
 }));
 
@@ -396,7 +396,7 @@ describe("EmulatorSavesPanel import", () => {
     mocks.convertPlayerSave.mockResolvedValueOnce({ cardFiles: [], warnings: [] });
     await waitFor(() => expect(screen.queryByLabelText("ROM SHA-1")).toBeNull());
     await importFile("melee.gci");
-    expect((await screen.findByRole("alert")).textContent).toMatch(/Drop it on the Test page/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Drop it in the Emulator/);
     expect(mocks.importEmulatorSavePart).toHaveBeenCalledTimes(1);
   });
 

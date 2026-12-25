@@ -13,6 +13,8 @@ mod checksum;
 #[path = "cli_smoke/checksum_output.rs"]
 mod checksum_output;
 
+#[path = "cli_smoke/cia.rs"]
+mod cia;
 #[path = "cli_smoke/cli_inputs.rs"]
 mod cli_inputs;
 
@@ -52,6 +54,9 @@ mod patch;
 
 #[path = "cli_smoke/patch_cli_usability.rs"]
 mod patch_cli_usability;
+
+#[path = "cli_smoke/patch_convert.rs"]
+mod patch_convert;
 
 #[path = "cli_smoke/patch_disc.rs"]
 mod patch_disc;

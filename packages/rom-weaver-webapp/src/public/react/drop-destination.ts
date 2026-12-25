@@ -67,7 +67,7 @@ type DropRedirect = {
 
 /** Raw saves, and the emulator and cheat device files that the player converts. PS2 names are an alpha feature. */
 const SAVE_NAME =
-  /\.(?:dss|dsv|duc|eep|fla|gci|gcp|gcs|gme|gsv|mcd|mcr|mcs|mem|mpk|ps1|psv|psx|sav|sps|sra|srm|ssm|vgs|vmp)$/i;
+  /\.(?:brm|dss|dsv|duc|eep|fla|gci|gcp|gcs|gme|gsv|mcd|mcr|mcs|mem|mpk|ps1|psv|psx|sav|sps|sra|srm|ssm|vgs|vmp)$/i;
 /**
  * The backups Saves & storage exports; `getCompressedFileName` turns the JSON name into the ZIP one. Browsers
  * download a repeat export as `name (1).zip`, so a counter MAY follow the marker.
@@ -243,8 +243,8 @@ const planConversionDestination = async (
   return destination;
 };
 
-/** Every tool a guide's picker can open: the disc conversions, plus checksum, identify, and trim. */
-type GuideDestination = ConversionDestination | "checksum" | "identify" | "trim";
+/** Every tool a guide's picker can open: the disc conversions, plus checksum, convert, identify, and trim. */
+type GuideDestination = ConversionDestination | "checksum" | "convert" | "identify" | "trim";
 
 /** The files a guide takes when it is not a disc conversion: a name pattern, and whether it takes just one. */
 type GuideFiles = { names: RegExp; single: boolean };

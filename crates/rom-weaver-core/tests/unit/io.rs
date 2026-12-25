@@ -10,7 +10,8 @@ use super::{
     SharedBlockCacheReader, StagedOutput, TempPathAllocator, bounded_items_for_threads,
     copy_file_retrying_interrupted, copy_file_retrying_with, copy_retrying_interrupted,
     create_extract_output_file, ensure_output_available, file_starts_with, files_equal,
-    ordered_streaming_compress, read_full, read_up_to, replace_file, retry_interrupted,
+    ordered_streaming_compress, paths_refer_to_same_file, read_full, read_up_to, replace_file,
+    retry_interrupted,
 };
 use crate::RomWeaverError;
 
@@ -1366,4 +1367,18 @@ fn staged_output_writes_in_place_when_no_sibling_can_replace_the_file() {
     fs::set_permissions(&locked_dir, fs::Permissions::from_mode(0o755)).expect("restore");
 
     fs::remove_dir_all(&root).expect("cleanup");
+}
+
+#[test]
+fn hard_linked_paths_refer_to_the_same_file() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let original = temp.path().join("save.sav");
+    let linked = temp.path().join("linked.sav");
+    let other = temp.path().join("other.sav");
+    fs::write(&original, b"data").expect("write save");
+    fs::hard_link(&original, &linked).expect("hard link");
+    fs::write(&other, b"data").expect("write other");
+
+    assert!(paths_refer_to_same_file(&original, &linked));
+    assert!(!paths_refer_to_same_file(&original, &other));
 }

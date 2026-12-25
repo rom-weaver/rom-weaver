@@ -51,13 +51,13 @@ A CHD for any other platform, including Saturn, is extracted first. A `.chd` ins
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
-Nintendo 3DS and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, 3DS games, PlayStation 2 discs, and PlayStation 2 saves do not load on Test.
+Nintendo 3DS and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, 3DS games, PlayStation 2 discs, and PlayStation 2 saves do not load in the Emulator.
 
 PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states are not available for PlayStation 2.
 
 Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS. Earlier versions of rom-weaver used the emulator's built-in BIOS emulation instead, so a save state made with one of them may not resume correctly.
 
-Saturn games start with the 4 MB RAM expansion cartridge inserted, because some games need it to boot. If a game misbehaves with it, open the emulator's settings, choose **Backend Core Options**, set **yabause addon cartridge** to `none`, then reload Test and start the game again. The emulator's **Restart** button keeps the cartridge. The browser remembers the choice for that game. In-game saves keep working, but loading a save state never restores the cartridge's memory, so a game that uses the cartridge can show broken graphics or freeze after you load one.
+Saturn games start with the 4 MB RAM expansion cartridge inserted, because some games need it to boot. If a game misbehaves with it, open the emulator's settings, choose **Backend Core Options**, set **yabause addon cartridge** to `none`, then reload the page and start the game again. The emulator's **Restart** button keeps the cartridge. The browser remembers the choice for that game. In-game saves keep working, but loading a save state never restores the cartridge's memory, so a game that uses the cartridge can show broken graphics or freeze after you load one.
 
 [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the platforms with bundled cores.
 
@@ -74,7 +74,7 @@ Saturn games start with the 4 MB RAM expansion cartridge inserted, because some 
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/test-player-mobile-dark.webp" width="1170" height="2314">
     <img src="../screenshots/test-player-desktop-dark.webp" alt="Test player showing the HELLO WORLD homebrew ROM and its SHA-1 fingerprint in the dark theme" width="1770" height="1489">
   </picture>
-  <figcaption>The supplied homebrew ROM runs in Test. The fingerprint identifies the file used for stored saves.</figcaption>
+  <figcaption>The supplied homebrew ROM runs in the Emulator. The fingerprint identifies the file used for stored saves.</figcaption>
 </figure>
 
 ## Test an Apply result
@@ -82,12 +82,12 @@ Saturn games start with the 4 MB RAM expansion cartridge inserted, because some 
 To test a patched ROM online, send the Apply result directly to the browser player:
 
 1. Load your ROM and patches on the [Apply Patches page](https://rom-weaver.com/apply-rom-patches).
-2. Under **Options**, keep **Open Test after patching** on **With a button** (or choose **Automatically**), then apply the patches.
+2. Under **Options**, keep **Open the Emulator after patching** on **With a button** (or choose **Automatically**), then apply the patches.
 3. Select **Open in the Test tab** after Apply finishes. If the button is disabled because the platform cannot be tested, use another emulator or the target hardware.
 4. Play far enough to exercise the patched content.
 5. Return to Apply and download the result if you have not downloaded it.
 
-The **Open Test after patching** option can open Test automatically or hide the Test button. Apply skips automatic testing for unsupported platforms. Its disabled Test button names the unsupported platform.
+The **Open the Emulator after patching** option can open the Emulator automatically or hide its button. Apply skips automatic testing for unsupported platforms. The disabled button names the unsupported platform.
 
 Use **Download after patching** to choose whether Apply downloads the result automatically.
 
@@ -97,7 +97,7 @@ An emulator test does not prove that every part of a patch works. Keep the clean
 
 1. On the [Apply Patches page](https://rom-weaver.com/apply-rom-patches), open **Options** and select **Verify boot after Apply**.
 2. Apply the patches.
-3. Read the result under the Test button.
+3. Read the result under the Emulator button.
 
 | Result | Meaning |
 | --- | --- |
@@ -105,25 +105,25 @@ An emulator test does not prove that every part of a patch works. Keep the clean
 | **Blank or crashed** | The game drew only a flat screen until the time ran out, or the emulator could not start it. For GameCube, the Dolphin core's own failure message appears under the result. |
 | **Timed out** | The check did not get a frame to judge within 15 seconds, or 45 seconds for GameCube. |
 
-The check starts the result in a hidden emulator and looks at its frames. It does not play sound or change your saves. For **Blank or crashed** or **Timed out**, open the result in Test to look at it yourself.
+The check starts the result in a hidden emulator and looks at its frames. It does not play sound or change your saves. For **Blank or crashed** or **Timed out**, open the result in the Emulator to look at it yourself.
 
 If you select the option under an Apply result that is already finished, the check runs on that result.
 
-The option is off by default. To keep it on for later sessions, select **Verify boot after Apply** in **Settings**. A change in Settings applies from the next Apply. Platforms that Test cannot start show no result. [Browser emulator support](../reference/formats.md#browser-emulator-support) lists those platforms.
+The option is off by default. To keep it on for later sessions, select **Verify boot after Apply** in **Settings**. A change in Settings applies from the next Apply. Platforms that the Emulator cannot start show no result. [Browser emulator support](../reference/formats.md#browser-emulator-support) lists those platforms.
 
 ## Play with an MSU-1 audio pack
 
-An MSU-1 audio pack adds CD-quality music to a Super Nintendo game made for it. Test offers the pack controls only for a Super Nintendo ROM.
+An MSU-1 audio pack adds CD-quality music to a Super Nintendo game made for it. The Emulator offers the pack controls only for a Super Nintendo ROM.
 
 1. Load the Super Nintendo ROM.
 2. Under **Play**, select **Add MSU-1 pack**. Choose the pack's `.msu` data file and `.pcm` tracks together, or one ZIP or `.msu1` archive. You can also drop those files on the page while the game is loaded.
 3. Wait for **MSU-1 pack attached**, then play.
 
-The pack's files do not need the ROM's name. Test renames its own copy of the pack to match the game and leaves your files as they are.
+The pack's files do not need the ROM's name. The Emulator renames its own copy of the pack to match the game and leaves your files as they are.
 
 To use different files, select **Replace MSU-1 pack** and choose the new pack. To play without a pack, select **Remove MSU-1 pack**.
 
-When you test an Apply result, Test keeps the pack chosen in [Rename an MSU-1 audio pack](apply-rom-patches.md#rename-an-msu-1-audio-pack).
+When you test an Apply result, the Emulator keeps the pack chosen in [Rename an MSU-1 audio pack](apply-rom-patches.md#rename-an-msu-1-audio-pack).
 
 Two warnings can appear under **MSU-1 pack attached**:
 
@@ -134,9 +134,9 @@ Two warnings can appear under **MSU-1 pack attached**:
 
 ## Switch games or stop
 
-Select **Choose another ROM** to replace the current game. Select **Stop** to unload the game and return to the Test start screen.
+Select **Choose another ROM** to replace the current game. Select **Stop** to unload the game and return to the Emulator start screen.
 
-The emulator pauses when you leave the Test page or hide the browser tab. It resumes when you return.
+The game pauses when you leave the Emulator page or hide the browser tab. It resumes when you return.
 
 A paused game larger than 128 MiB, such as a disc image, closes when another action starts, for example Apply or Compress. It also closes when you add more than 1 GiB of files at once on another page. This frees memory for that work. A banner on the other pages warns while such a game is paused. rom-weaver stores the game's in-game save when it pauses, but progress since the last in-game save is lost. Load the game again to continue.
 
@@ -152,19 +152,19 @@ Use the fullscreen button above the player to enter or leave fullscreen. On iPho
 
 ## Load a save from another emulator
 
-1. Drop the save on the home page or on Test. You can drop its ROM with it.
-2. If you dropped the save alone, add the ROM for that game on Test, unless the game is already loaded.
+1. Drop the save on the home page or in the Emulator. You can drop its ROM with it.
+2. If you dropped the save alone, add the ROM for that game in the Emulator, unless the game is already loaded.
 3. Check your progress in the game's own load menu.
 
-Test converts the save to what the game's emulator core reads, so files from other emulators, flashcarts, and cheat devices load too. The [save container table](../reference/save-editor.md#save-containers) lists them. Rename a Nintendo 64 DexDrive `.n64` file to `.mpk` first, because `.n64` is also a ROM extension.
+The Emulator converts the save to what the game's emulator core reads, so files from other emulators, flashcarts, and cheat devices load too. The [save container table](../reference/save-editor.md#save-containers) lists them. Rename a Nintendo 64 DexDrive `.n64` file to `.mpk` first, because `.n64` is also a ROM extension.
 
-The game restarts with the save. rom-weaver stores the save for that ROM if the ROM has no stored save. Otherwise the save plays as a preview: Test says so, and progress in it is not stored. To replace the stored save, import the new one in **Saves & storage**. That is not possible for GameCube, whose card is not listed there.
+The game restarts with the save. rom-weaver stores the save for that ROM if the ROM has no stored save. Otherwise the save plays as a preview: the Emulator says so, and progress in it is not stored. To replace the stored save, import the new one in **Saves & storage**. That is not possible for GameCube, whose card is not listed there.
 
-Only one save loads at a time, except the separate `.eep`, `.sra`, `.fla`, and `.mpk` files of one Nintendo 64 game, which you can drop together. When you drop more saves, Test names the ones it ignored.
+Only one save loads at a time, except the separate `.eep`, `.sra`, `.fla`, and `.mpk` files of one Nintendo 64 game, which you can drop together. When you drop more saves, the Emulator names the ones it ignored.
 
-A save dropped alone plays in the game that is already loaded when its system fits; otherwise it waits on Test until you add a ROM. The file extension names the system for most formats, such as `.gci` for GameCube or `.dsv` for Nintendo DS. A `.sav` or `.srm` file fits any system. A save waiting for a ROM does not replace one the Save editor sent to Test. While save storage is off, it is kept only until you reload or close the page, and Test shows a warning.
+A save dropped alone plays in the game that is already loaded when its system fits; otherwise it waits in the Emulator until you add a ROM. The file extension names the system for most formats, such as `.gci` for GameCube or `.dsv` for Nintendo DS. A `.sav` or `.srm` file fits any system. A save waiting for a ROM does not replace one the Save Editor sent to the Emulator. While save storage is off, it is kept only until you reload or close the page, and the Emulator shows a warning.
 
-If a save cannot be converted for the loaded game, the game starts without it and Test shows the reason.
+If a save cannot be converted for the loaded game, the game starts without it and the Emulator shows the reason.
 
 - **GameCube:** the save goes onto the player's own memory card. If that card already has a save with the same name, the dropped one plays as a preview.
 - **PlayStation 2:** while alpha tools are on, a `.psu`, `.max`, or `.cbs` export is added to a copy of the shared memory card. A whole `.ps2` card replaces it for the session. Import either one in **Saves & storage** to keep it.
@@ -188,7 +188,7 @@ Restore the save in a browser that has the same ROM:
 2. Select **Import save**.
 3. Choose the exported rom-weaver ZIP file, then select **Import**.
 4. Confirm that the ROM name and SHA-1 appear under **Emulator saves**.
-5. Load the same ROM on the Test page.
+5. Load the same ROM in the Emulator.
 6. In-game SRAM loads automatically; for a save state, select **Load State** from the emulator menu.
 
 **Saves & storage** also accepts the older uncompressed JSON export.
@@ -210,19 +210,19 @@ To import a raw SRAM or save-state file:
 
 The import merges with any other save part for the same SHA-1. You can select **Delete** before the import if you want to test the complete restore process.
 
-To load a save without the ROM's SHA-1, [drop it on Test](#load-a-save-from-another-emulator).
+To load a save without the ROM's SHA-1, [drop it in the Emulator](#load-a-save-from-another-emulator).
 
 ## Keep tested ROMs across visits
 
 1. Open **Settings** and enable **Keep tested ROMs on this device**.
 2. Select **Save**. Accept the browser's persistent-storage prompt if shown.
-3. Open a ROM on Test and start the game.
-4. After keeping finishes, reload Test. Find it under **Kept Test ROMs**.
+3. Open a ROM in the Emulator and start the game.
+4. After keeping finishes, reload the page. Find it under **Kept ROMs**.
 5. Select **Play** to prepare the original file again and load its matching save.
 
 The setting starts off. It keeps original files, including compressed archives, after the game starts. A failed copy shows a notice while the game keeps running. Apply outputs and created patches are excluded.
 
-Select **Remove** on Test, or **Delete** beside the ROM's size in **Saves & storage**. These actions keep its save. Turning the setting off stops new copies and keeps existing ones.
+Select **Remove** in the Emulator, or **Delete** beside the ROM's size in **Saves & storage**. These actions keep its save. Turning the setting off stops new copies and keeps existing ones.
 
 When storage fills, select **Open Saves & storage** in the job's error message. Delete unneeded kept ROMs, close **Saves & storage**, then select **Try again**. The app never evicts kept ROMs automatically. [Browser storage is full](browser-settings.md#browser-storage-is-full) lists other space you can free.
 

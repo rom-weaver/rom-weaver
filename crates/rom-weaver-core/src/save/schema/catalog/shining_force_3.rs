@@ -1,5 +1,5 @@
 use super::*;
-use crate::save::schema::{rules::Scalar, saturn_backup_ram::max_files};
+use crate::save::schema::saturn_backup_ram::max_files;
 
 // The general fields, party statistics, and checksum MUST follow this MIT-licensed source.
 // https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates/shining-force-3/saveEditor
@@ -84,14 +84,6 @@ const STATS: [Stat; 12] = [
     stat("luck", "Luck", (0x2430, Storage::U8), (0, 255)),
     stat("move", "Move", (0x24a0, Storage::U8), (0, 15)),
 ];
-
-fn scalar(offset: usize, storage: Storage) -> Scalar {
-    Scalar {
-        offset,
-        storage,
-        mask: None,
-    }
-}
 
 fn fields(scenario: &Scenario) -> Vec<FieldDefinition> {
     let mut fields = vec![

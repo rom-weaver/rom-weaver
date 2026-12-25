@@ -385,6 +385,7 @@ impl CliApp {
             cheat_summary,
             #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
             skipped_cheats,
+            warnings: patch_source_warnings,
         } = match self.resolve_patch_create_modified(
             &args,
             &context,
@@ -444,6 +445,9 @@ impl CliApp {
         {
             report.label = format!("{}; warning: {warning}", report.label);
             Self::append_report_warnings(&mut report, [warning.to_string()]);
+        }
+        if report.status == OperationStatus::Succeeded {
+            Self::append_report_warnings(&mut report, patch_source_warnings);
         }
         if report.status == OperationStatus::Succeeded
             && let Some(summary) = cheat_summary.as_ref()
@@ -906,8 +910,12 @@ impl CliApp {
             }
         }
 
-        if crate::path_access::paths_refer_to_same_file(&args.original, &create_output)
-            || crate::path_access::paths_refer_to_same_file(modified, &create_output)
+        if rom_weaver_core::paths_refer_to_same_file(&args.original, &create_output)
+            || rom_weaver_core::paths_refer_to_same_file(modified, &create_output)
+            || args
+                .patches
+                .iter()
+                .any(|patch| rom_weaver_core::paths_refer_to_same_file(patch, &create_output))
         {
             return Err(fail_error(RomWeaverError::Validation(
                 "patch create input and output resolve to the same file; choose a different --output path"
@@ -988,6 +996,13 @@ impl CliApp {
                 context.single_thread_execution(),
             ))
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        if !args.patches.is_empty() {
+            if let Some(message) = patch_source_conflict(args) {
+                return Err(fail("validate", message.to_string()));
+            }
+            return self.apply_patch_create_patches(args, context, format);
+        }
         // Native-only: the cheat database lives on disk and `cheat_selection`
         // is `serde(skip)`, so a wasm run never carries a selection.
         #[cfg(not(target_arch = "wasm32"))]
@@ -1004,6 +1019,7 @@ impl CliApp {
                 modified_path: plan.modified,
                 cheat_summary: Some(plan.summary),
                 skipped_cheats: plan.skipped,
+                warnings: Vec::new(),
             });
         }
         if !args.codes.is_empty() {
@@ -1034,7 +1050,7 @@ impl CliApp {
         let modified_path = args.modified.clone().ok_or_else(|| {
             fail(
                 "validate",
-                "patch create requires --modified or --code".to_string(),
+                "patch create requires --modified, --patch, or --code".to_string(),
             )
         })?;
         Ok(PatchCreateModifiedSource {
@@ -1044,12 +1060,113 @@ impl CliApp {
     }
 }
 
+/// Why `--patch` cannot supply the changed ROM alongside the other options, if it cannot.
+pub(super) fn patch_source_conflict(args: &PatchCreateCommand) -> Option<&'static str> {
+    if args.patches.is_empty() {
+        None
+    } else if args.modified.is_some() {
+        Some("--patch cannot be combined with --modified")
+    } else if !args.codes.is_empty() || !args.cheat_selection.cheats.is_empty() {
+        Some("--patch cannot be combined with --code or --cheat")
+    } else {
+        None
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl CliApp {
+    /// Applies the `--patch` files to a temporary copy of the original, which
+    /// the create step then diffs. The copy keeps the original's header and N64
+    /// byte order, so the new patch fits the file the user supplied.
+    fn apply_patch_create_patches(
+        &self,
+        args: &PatchCreateCommand,
+        context: &OperationContext,
+        format: Option<String>,
+    ) -> std::result::Result<PatchCreateModifiedSource, Box<OperationReport>> {
+        self.check_patch_create_patch_inputs(args, context)
+            .map_err(|error| {
+                Box::new(OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    format.clone(),
+                    "validate",
+                    error,
+                    context.single_thread_execution(),
+                ))
+            })?;
+        let extension = args.original.extension().and_then(|value| value.to_str());
+        let dest = context
+            .temp_paths()
+            .next_path("patch-create-patched", extension);
+        debug!(
+            original = %args.original.display(),
+            patches = args.patches.len(),
+            dest = %dest.display(),
+            "patch create applies its --patch files before the diff"
+        );
+        let apply = PatchApplyCommand {
+            output: Some(dest.clone()),
+            no_compress: true,
+            output_header: Some(PatchApplyOutputHeaderMode::Keep),
+            ignore_checksum_validation: args.ignore_checksum_validation,
+            threads: args.threads,
+            ..PatchApplyCommand::with_defaults(args.original.clone(), args.patches.clone())
+        };
+        let mut report = self.run_plain_patch_apply(apply);
+        if report.status != OperationStatus::Succeeded {
+            report.format = format.or(report.format);
+            return Err(Box::new(report));
+        }
+        Ok(PatchCreateModifiedSource {
+            modified_path: dest,
+            warnings: Self::report_warnings(&report),
+            ..PatchCreateModifiedSource::default()
+        })
+    }
+
+    /// `patch create` diffs the original's own bytes, while `patch apply` opens
+    /// containers and disc sheets. Refuse those, or the diff would compare a
+    /// container with the ROM inside it.
+    fn check_patch_create_patch_inputs(
+        &self,
+        args: &PatchCreateCommand,
+        context: &OperationContext,
+    ) -> Result<()> {
+        let original = &args.original;
+        if Self::is_disc_sheet_file_name(&original.to_string_lossy()) {
+            return Err(RomWeaverError::Validation(format!(
+                "`{}` is a disc sheet; pass the track file the patch changes as --original",
+                original.display()
+            )));
+        }
+        if self.apply_would_extract_container(original, context) {
+            return Err(RomWeaverError::Validation(format!(
+                "`{}` is compressed or an archive; extract the ROM first, then pass it as --original",
+                original.display()
+            )));
+        }
+        if let Some(patch) = args.patches.iter().find(|patch| {
+            patch
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("dcp"))
+        }) {
+            return Err(RomWeaverError::Validation(format!(
+                "`{}` is a DCP patch, which rebuilds a whole Dreamcast disc and cannot be converted to another patch format",
+                patch.display()
+            )));
+        }
+        Ok(())
+    }
+}
+
 /// The ROM `patch create` diffs against, plus what the cheat selection produced.
 #[derive(Default)]
 struct PatchCreateModifiedSource {
     modified_path: PathBuf,
     cheat_summary: Option<crate::cheats_apply::CheatApplySummary>,
     skipped_cheats: Vec<String>,
+    /// Warnings from applying the `--patch` files to the original.
+    warnings: Vec<String>,
 }
 
 #[cfg(test)]

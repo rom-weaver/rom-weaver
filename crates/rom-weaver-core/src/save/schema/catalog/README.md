@@ -60,6 +60,42 @@ Tactics Ogre: The Knight of Lodis follows facts from [totkol](https://github.com
 
 Fire Emblem: The Sacred Stones follows facts from [fireemblem8u](https://github.com/FireEmblemUniverse/fireemblem8u/tree/9b69898c1e27fa9e17283372aeb46b6bd160ee17). Its class limits were checked against the [published table](https://serenesforest.net/the-sacred-stones/classes/maximum-stats/). No code is copied.
 
+Metroid Fusion follows facts from [mf](https://github.com/metroidret/mf/tree/0a550c45e963108982a7a277fed301ed3d9b94ba), and Metroid: Zero Mission from [mzm](https://github.com/metroidret/mzm/tree/900e72e58684add737110a9244e75a71128e6d42). No code is copied.
+
+Kirby & The Amazing Mirror follows facts from [katam](https://github.com/jiangzhengwenjz/katam/tree/f88eeeec5425c9d356f4374737670aefa4ac9559). No code is copied.
+
+Mega Man Battle Network 1 to 3 follow facts from [MMBNSaveEditor](https://github.com/vgperson/MMBNSaveEditor/tree/3611239b68a4d9bf7f34ec10655df981bb7ab299). No code is copied.
+
+Pokémon Mystery Dungeon: Red Rescue Team follows facts from [pmd-red](https://github.com/pret/pmd-red/tree/b75098a56b72cf6f9cfb5f544269ab2557170501). No code is copied.
+
+Zelda II: The Adventure of Link follows the game code as disassembled in [z2disassembly](https://github.com/FiendsOfTheElements/z2disassembly/tree/c4c3a4c7d4156b41f54f726dc40644d45812ad29). Its slot offsets agree with [z2se](https://github.com/jdratlif/z2se/tree/0c070aacf521ff674934a0448e093f63ad186664). No code is copied.
+
+Ultima: Quest of the Avatar follows facts from [hack4u](https://github.com/jdratlif/hack4u/tree/bdc243643d6568e456c27b5dbc822fe4b46d4cba). No code is copied.
+
+Phantasy Star II follows facts from [SEGA_ps2_disasm](https://github.com/jon13doe/SEGA_ps2_disasm/tree/9a83e6afd4e0592a310392fde9c0d43724c7485a), and Phantasy Star IV from [ps4disasm](https://github.com/squidfeatures/ps4disasm/tree/8a658314850904c6888969f90177779845133a7e). No code is copied.
+
+Shining Force II follows facts from [SF2DISASM](https://github.com/ShiningForceCentral/SF2DISASM/tree/921163e4912b1d5c1239a46f51c4df848d393a1b). No code is copied.
+
+Super Mario 64 DS follows facts from [sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp/tree/3d7a941a1a6ac1c88f5b706ec2a058fdc69b65f0). New Super Mario Bros. follows facts from [NSMB-Code-Reference](https://github.com/MammaMiaTeam/NSMB-Code-Reference/tree/f0d558928cc0ba879c0f7f822251788773e89254), [New-Super-Mario-Bros-Save-Editor](https://github.com/newluigidev/New-Super-Mario-Bros-Save-Editor/tree/3d7360e), and [nsmbds](https://github.com/tylzars/nsmbds/tree/64a58d0c1b11c236cf0486a13df0820d34dfa0da). No code is copied.
+
+Sonic the Hedgehog CD follows the [save format notes](https://github.com/jcfieldsdev/sonic-cd-save-editor/blob/e43b4ac93d0b3975acf645f259424314e002c067/CD%20save%20format.md) of sonic-cd-save-editor. The backup RAM directory follows facts from [save-file-converter](https://github.com/euan-forrester/save-file-converter/tree/cbb550b59068227c7b53bb055e3c1e2d5b0531d2). No code is copied.
+
+Pikmin follows facts from [pikmin](https://github.com/projectPiki/pikmin/tree/9a2163626a269ae7c699fc195cf91a5ca791044d), Pikmin 2 from [pikmin2](https://github.com/projectPiki/pikmin2/tree/33278d4d1bae66b2acad12e02b9dfb9e84350285), and Mario Kart: Double Dash!! from [mkdd](https://github.com/doldecomp/mkdd/tree/0c3baef1ba96867f4ebbcdde02f7a43624224a85). No code is copied.
+
+Mario Party 4 follows facts from [marioparty4](https://github.com/mariopartyrd/marioparty4/tree/5b01c79b4910525e3fc5aa312eddd6d014e7f337), and Mario Party 5 from [marioparty5](https://github.com/mariopartyrd/marioparty5/tree/721f6ce7d0faf2f70f75e744665b060d184442dd). No code is copied.
+
+Tales of Symphonia follows facts from [SymphoniaSaveEdit](https://github.com/Meth962/SymphoniaSaveEdit/tree/476214d31bdc610ebf77ea443e0c6cb1eb40aeb0), and Animal Crossing from [ac-decomp](https://github.com/ACreTeam/ac-decomp/tree/986dce2514c2d4a2ba5fefb75360fa3e4f3a04c0). No code is copied.
+
+Mario Party 6 follows facts from [marioparty6](https://github.com/mariopartyrd/marioparty6/tree/a56adea71eb0d6f5b16ee7cef80a9111adec9636), and Super Monkey Ball from [smb-decomp](https://github.com/camthesaxman/smb-decomp/tree/5cd6ffccf3f8508231c7cd9cce5b722be4465a2b). No code is copied.
+
+Pokémon Colosseum, Pokémon XD, and Pokémon Box follow facts from [PKHeX](https://github.com/kwsch/PKHeX/tree/393742353e7f679f5be8838b30acfd362e05bf98). No code is copied.
+
+Sonic Adventure and Sonic Adventure DX follow [Robert Hart's format notes](https://rnhart.net/articles/sa-savefile.htm), [mcrecover](https://github.com/GerbilSoft/mcrecover/tree/6d87d5fc626d62dfa80bf4f5319a7c581348db32), and [SASave](https://github.com/sonicretro/sa_tools/tree/38d0c72d205d189d7978da57d7fbb005b4b363a3). No code is copied.
+
+Star Fox Adventures follows facts from [SFA-Decomp](https://github.com/zcanann/SFA-Decomp/tree/0c78175e0e339e2acf0ee2c9631c93c745075c6a), and Wave Race: Blue Storm from [wrbs-decomp](https://github.com/stuffed9/wrbs-decomp/tree/ea9b3586b5e47b93be7570286ebd75f8e097d625). No code is copied.
+
+The Legend of Zelda: Four Swords Adventures follows facts from [fsa](https://github.com/sh1ftmaker/fsa/tree/149e2d9990acaa898074eb3afae0f925060b040e), and Phantasy Star Online from [newserv](https://github.com/fuzziqersoftware/newserv/tree/4443ae975a291571f0cb8c5a99912eeaa2381d42). No code is copied.
+
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
 Final Fantasy Crystal Chronicles uses the save layout and artifact names of [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491). That project is copyright 2026 Elia Pari and uses the [MIT License](LICENSE-FFCC-GCI).
@@ -81,3 +117,5 @@ The Mystical Ninja 2 USA and Europe and Blast Corps Controller Pak profiles use 
 Gex 64 is not included because its fields are password-encoded.
 
 The GameCube, PlayStation 2, Dreamcast, Wii, PSP, Nintendo 3DS, and PC modules use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory, and the [source catalog](../../../../../../data/save-schemas/README.md#gamecube-playstation-2-and-other-platform-profiles) lists the modules, profile counts, and accepted storage. These profiles require explicit selection or container recognition and a game-made template.
+
+Fire Emblem: Path of Radiance and the GameCube versions of Ocarina of Time and Majora's Mask use revision [`40a7dbc6b3b34c05e06141f5312acacc8efbf434`](https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434) of the same source. The other GameCube games credited above use their own sources.

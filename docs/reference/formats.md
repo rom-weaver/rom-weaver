@@ -12,6 +12,7 @@ The [feature map](features.md) explains the capabilities in plain words. [Cheat 
 - [Container and compression formats](#container-and-compression-formats)
   - [WIA and RVZ payload integrity](#wia-and-rvz-payload-integrity)
   - [Z3DS filename variants](#z3ds-filename-variants)
+  - [CIA to CCI](#cia-to-cci)
 - [Create-time codecs](#create-time-codecs)
 - [Checksum support](#checksum-support)
 - [Trim support](#trim-support)
@@ -115,6 +116,7 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 | WBFS | none | `.wbfs` | ✅ | ✅ ⁴ | ❌ |
 | RVZ | none | `.rvz` | ✅ | ✅ | ✅ |
 | Z3DS | `3ds` | `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx` | ✅ | ✅ | ✅ |
+| CIA | none | `.cia` | ❌ | ⚠️ ⁷ | ❌ |
 | XISO | none | `.xiso`, `.xiso.iso` | ❌ | ⚠️ ¹ | ❌ |
 
 > ¹ XISO extraction rebuilds the detected XDVDFS filesystem as a normalized ISO. Detailed `probe` reports and `compress` to XISO are not supported. `compress` to an XISO output from one XDVDFS image offers to run `trim` instead. `--yes` skips the prompt. Without a terminal or `--yes`, the run fails and names `trim`. `--dry-run` skips both. An XISO is not accepted as CHD input: `compress --format chd` and the browser Compress and Trim pages reject or omit CHD for it.
@@ -128,6 +130,8 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 > ⁵ GameCube CISO shares the `CISO` magic and `.ciso` extension with PSP CSO. The value at bytes 4..8 separates them: 24 (any version) or 0 (v1 and earlier) is PSP CSO, a non-zero multiple of 32 KiB is the GameCube block size. GameCube CISO is extract-only, decoded by the same disc reader as GCZ and WBFS; extract writes an ISO, which `compress` accepts for RVZ, ZIP, or 7z. Creating `.ciso` is not supported.
 >
 > ⁶ ECM (Error Code Modeler) CD images, usually named `.bin.ecm`, extract to the original `.bin`, byte for byte the same as `unecm` output. Extract rebuilds the sync, mode byte, EDC, and ECC of mode 1 sectors, the first subheader copy, EDC, and ECC of mode 2 form 1 sectors, and the first subheader copy and EDC of mode 2 form 2 sectors. Mode 2 sectors are written as 2336-byte sectors without the sync and header, as `unecm` writes them. Extract fails when the decoded data does not match the checksum stored in the file. Other commands read the image inside a `.ecm` file directly. Creating `.ecm` is not supported.
+>
+> ⁷ The CLI `extract` command writes a decrypted CIA as a CCI cartridge image. The browser Convert page does the same. See [CIA to CCI](#cia-to-cci). Browser Extract does not take a `.cia`; it offers to open the file in Convert. `probe`, `checksum`, `compress`, and patching read the `.cia` file itself.
 
 Archive member names keep their exact Unicode spelling. A name that is not valid UTF-8 and carries no charset marker, as in older ZIP and tar files, is decoded as Shift-JIS when it reads as Japanese text, otherwise as CP437 for ZIP, RAR, CAB, and LHA and as Windows-1252 for tar and other Unix formats. For ZIP and tar, the result does not depend on the platform, locale, or code page. RAR5 stores names as UTF-8 and always reads them that way, so a RAR5 member name that is not valid UTF-8 is rejected as invalid data, except for a skipped link, whose name is only logged.
 
@@ -181,9 +185,27 @@ For `.z3ds`, the payload signature determines the extracted extension: NCSD beco
 
 Compression writes the payload type into the Z3DS header as `NCSD`, `NCCH`, `CIA\0`, or `3DSX`, as Azahar does, recognizing NCSD and NCCH at offset `0x100` and a CIA by its `0x2020` header size. A `.z3ds` written by an earlier rom-weaver release stored the payload's first four bytes instead, so only its CIA payloads still extract as `.cia`; NCSD and NCCH payloads extract as `.3ds`.
 
-Z3DS compression accepts an input only when it has `NCSD` or `NCCH` at offset `0x100`, or at offset 0 has the `NCSD`, `NCCH`, `CIA\0`, or `3DSX` magic or the CIA header size `0x2020`. Any other input fails with the `container.not_3ds` error before anything is written, whether it comes from `compress`, `patch apply`, or `tools ppf-undo` with a Z3DS output; a dry run reports the same error for a plain input file, while an archive or disc input is checked only when the real run resolves it. Z3DS compression and extraction preserve the payload bytes. They do not decrypt files or convert between cartridge images, CIA packages, and homebrew executables.
+Z3DS compression accepts an input only when it has `NCSD` or `NCCH` at offset `0x100`, or at offset 0 has the `NCSD`, `NCCH`, `CIA\0`, or `3DSX` magic or the CIA header size `0x2020`. Any other input fails with the `container.not_3ds` error before anything is written, whether it comes from `compress`, `patch apply`, or `tools ppf-undo` with a Z3DS output; a dry run reports the same error for a plain input file, while an archive or disc input is checked only when the real run resolves it. Z3DS compression and extraction preserve the payload bytes. They do not decrypt files or convert between cartridge images, CIA packages, and homebrew executables. [A CIA converts to a CCI separately](#cia-to-cci).
 
 Browser procedures: [compress Nintendo 3DS files](../how-to/convert-to-z3ds-browser.md) and [extract Z3DS files](../how-to/extract-z3ds-browser.md).
+
+### CIA to CCI
+
+The CLI `extract` command and the browser Convert page turn one `.cia` into one `.cci`. The conversion copies each NCCH partition unchanged and writes a new NCSD header.
+
+| Input | Result |
+| --- | --- |
+| Decrypted game, demo, download play child, or homebrew | Converts. Contents 0 to 7 become the partitions with the same number. |
+| CIA with a content encrypted by its title key, or with an encrypted NCCH partition | Fails with `cia.encrypted`. rom-weaver ships no console keys. |
+| Update, downloadable content, DSi title, or system title | Fails with `cia.unsupported_title`. |
+| Truncated or malformed file | Fails. No output is left behind. |
+| Content whose bytes do not match its SHA-256 in the title metadata | Converts with a warning. Some decryption tools keep the old hash. |
+
+The new header has no signature. It declares the smallest game card that fits, from 128 MiB to 8 GiB. The file ends after the last partition. It always declares a Card1 game card, whose save is outside the image.
+
+A `.cia` inside an archive, or one restored from `.zcia`, stays a `.cia`.
+
+Browser procedure: [convert CIA to CCI](../how-to/convert-cia-to-cci-browser.md). Terminal procedure: [Convert a 3DS CIA to CCI](../how-to/work-with-archives.md#convert-a-3ds-cia-to-cci).
 
 ## Create-time codecs
 
@@ -267,7 +289,7 @@ For format specifications and upstream implementations, see [`references.md`](..
 
 ## Browser emulator support
 
-The Test page supports these platforms:
+The Emulator page supports these platforms:
 
 - Atari 7800
 - Atari Lynx
@@ -317,13 +339,13 @@ The populated index count must cover the block count required by the selected di
 
 `checksum` and `identify` hash one extracted file, so they need `--select <name>.bin`, or `--select <name>.discNN.bin` for a multi-disc PBP. A CHD holds a single disc, so CHD conversion takes one disc's cue sheet per run; with several discs selected, the Compress page offers only ZIP and 7z, which keep every selected cue and bin file in one archive. The CLI `compress` command does not open a PBP: it stores the `.pbp` file as is.
 
-For a selected PS1 `.pbp`, including one inside nested archives, the Test page validates every disc. The Test page extracts every cue and bin file from every validated PS1 PBP, regardless of compression or index layout, then prepares a ZIP with an M3U playlist through the existing playlist command. The bundle retains every extracted disc and track, within the sizing rules above.
+For a selected PS1 `.pbp`, including one inside nested archives, the Emulator page validates every disc. The Emulator page extracts every cue and bin file from every validated PS1 PBP, regardless of compression or index layout, then prepares a ZIP with an M3U playlist through the existing playlist command. The bundle retains every extracted disc and track, within the sizing rules above.
 
 EmulatorJS unpacks the ZIP and exposes its native disc controls when the core reports multiple discs. Temporary bundle members use a fixed ASCII basename so original filenames cannot become playlist comments. The metadata probe reports the disc count, stored-block count, and whether every disc has a validated end-offset marker in its first unused index slot.
 
-Single-disc PBP saves keep the extracted disc's SHA-1 identity, matching earlier Test sessions. Multi-disc PBP saves use the SHA-1 of the complete PBP; saves from earlier first-disc Test sessions require manual export/import. Preparing any PS1 PBP bundle temporarily keeps the expanded discs and ZIP in browser storage, and EmulatorJS unpacks the bundle into memory. Large multi-disc games can exceed browser storage or memory. The Test page retains the selected inner PBP while opening outer archives, so its save identity is independent of outer archive bytes and names. Other workflows continue recursive extraction by default. For multi-disc games in general, use [Make an M3U playlist](../how-to/make-playlist-browser.md). Compatibility with commercial games and in-game requests to change discs has not been verified.
+Single-disc PBP saves keep the extracted disc's SHA-1 identity, matching earlier Emulator sessions. Multi-disc PBP saves use the SHA-1 of the complete PBP; saves from earlier first-disc Emulator sessions require manual export/import. Preparing any PS1 PBP bundle temporarily keeps the expanded discs and ZIP in browser storage, and EmulatorJS unpacks the bundle into memory. Large multi-disc games can exceed browser storage or memory. The Emulator page retains the selected inner PBP while opening outer archives, so its save identity is independent of outer archive bytes and names. Other workflows continue recursive extraction by default. For multi-disc games in general, use [Make an M3U playlist](../how-to/make-playlist-browser.md). Compatibility with commercial games and in-game requests to change discs has not been verified.
 
-A PSP PBP stays byte-identical for `checksum`, `identify`, ingest, and nested archives; the Test page passes it unchanged to the PSP core. Supported layouts are:
+A PSP PBP stays byte-identical for `checksum`, `identify`, ingest, and nested archives; the Emulator page passes it unchanged to the PSP core. Supported layouts are:
 
 - An empty `DATA.PSAR` section (the existing PSP homebrew path).
 - `DATA.PSAR` beginning with `NPUMDIMG` and containing at least its 256-byte header.
@@ -333,11 +355,11 @@ All eight PBP section offsets must be nondecreasing, start at or after the 40-by
 
 The [PBP format specification](https://www.psdevwiki.com/ps3/PBP) describes the section table. Header sizes and executable recognition follow [PPSSPP’s PBP reader](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PBPReader.h), [loader](https://github.com/hrydgard/ppsspp/blob/master/Core/Loaders.cpp), [NPUMDIMG reader](https://github.com/hrydgard/ppsspp/blob/master/Core/FileSystems/BlockDevices.cpp), and [PRX header](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PrxDecrypter.h).
 
-The Test page passes recognized PlayStation and Mega Drive or Genesis `.chd` files to the emulator core without extraction. It does the same for PlayStation 2 ones while alpha tools are on. rom-weaver reads the payload SHA-1 from the CHD header and the platform from the disc data, without extracting the file. Every other CHD is extracted first, including a Saturn CHD (the Saturn core cannot read one). So is a CHD inside a ZIP or 7z archive, except a PlayStation 2 one while alpha tools are on. A disc image keeps its real extension (`.iso`, `.cue`, `.img`, `.mds`, `.mdf`, `.ccd`, `.gdi`, `.toc`, `.cso`, `.pbp`, `.m3u`, `.zip` bundles, and `.bin` on PlayStation and Saturn) when it reaches the emulator, so EmulatorJS and the core can tell the format apart. A core can still lack an extension: the Saturn core does not list `.bin`, `.img`, or `.mdf`, so EmulatorJS treats those as raw 2352-byte tracks and invents a cue sheet. The one exception is a `.bin` whose cue sheet lists a single file with one `MODE1/2048` or `MODE2/2048` track: that `.bin` reaches the emulator as `.iso`, because its sectors are plain ISO data.
+The Emulator page passes recognized PlayStation and Mega Drive or Genesis `.chd` files to the emulator core without extraction. It does the same for PlayStation 2 ones while alpha tools are on. rom-weaver reads the payload SHA-1 from the CHD header and the platform from the disc data, without extracting the file. Every other CHD is extracted first, including a Saturn CHD (the Saturn core cannot read one). So is a CHD inside a ZIP or 7z archive, except a PlayStation 2 one while alpha tools are on. A disc image keeps its real extension (`.iso`, `.cue`, `.img`, `.mds`, `.mdf`, `.ccd`, `.gdi`, `.toc`, `.cso`, `.pbp`, `.m3u`, `.zip` bundles, and `.bin` on PlayStation and Saturn) when it reaches the emulator, so EmulatorJS and the core can tell the format apart. A core can still lack an extension: the Saturn core does not list `.bin`, `.img`, or `.mdf`, so EmulatorJS treats those as raw 2352-byte tracks and invents a cue sheet. The one exception is a `.bin` whose cue sheet lists a single file with one `MODE1/2048` or `MODE2/2048` track: that `.bin` reaches the emulator as `.iso`, because its sectors are plain ISO data.
 
 rom-weaver does not bundle EmulatorJS cores for these platforms:
 
-- Nintendo Wii (the Test page refuses a Wii disc in every form, including RVZ, with "Wii discs are not supported. Only GameCube discs can be played.")
+- Nintendo Wii (the Emulator page refuses a Wii disc in every form, including RVZ, with "Wii discs are not supported. Only GameCube discs can be played.")
 - Nintendo 3DS
 - Sega CD
 - Sega Dreamcast

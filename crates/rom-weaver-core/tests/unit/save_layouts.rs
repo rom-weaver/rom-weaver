@@ -395,6 +395,25 @@ fn a_cut_wrapper_is_an_error_and_not_a_raw_save() {
 }
 
 #[test]
+fn an_eeprom_snapshot_converts_to_the_games_byte_order_and_back() {
+    let save = pattern(512, 7);
+    let mut gsv = vec![0u8; 0x430];
+    gsv[0x1c] = 3;
+    gsv[0x42c..].copy_from_slice(b"xV4\x12");
+    gsv.extend(save.chunks_exact(8).flat_map(|block| block.iter().rev()));
+
+    let core = convert("a.gsv", &gsv, &for_core(SaveSystem::Gba)).unwrap();
+    assert_eq!(core.outputs[0].bytes, save);
+
+    let options = SaveConvertOptions {
+        template: Some(&gsv),
+        ..to(SaveLayout::Gsv)
+    };
+    let back = convert("a.srm", &save, &options).unwrap();
+    assert_eq!(back.outputs[0].bytes, gsv);
+}
+
+#[test]
 fn a_clock_record_is_kept_by_an_edit_and_dropped_by_a_wrapper() {
     // Ten 32-bit registers and a timestamp, or mGBA's seven clock digits, control, and timestamp.
     let game_boy = [[59, 0, 0, 0].repeat(10), vec![0x80, 0x25, 0x2d, 0x67]].concat();

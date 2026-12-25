@@ -601,6 +601,7 @@ impl ContainerHandlerOperations for CsoContainerHandler {
         request.ensure_single_output_selected(&output_name)?;
 
         let output_path = request.out_dir.join(&output_name);
+        request.ensure_output_is_not_source(&output_path)?;
         let layout = self.open_reader(&request.source)?.layout;
         let logical_bytes = layout.logical_bytes;
         debug!(
@@ -618,7 +619,6 @@ impl ContainerHandlerOperations for CsoContainerHandler {
             effective_threads = execution.effective_threads,
             "cso extract start"
         );
-        let extract_progress_label = format!("extracting `{}`", self.descriptor.name);
 
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
@@ -630,10 +630,10 @@ impl ContainerHandlerOperations for CsoContainerHandler {
             context,
             &execution,
             self.descriptor.name,
-            extract_progress_label,
             logical_bytes,
             &output_path,
             request.overwrite,
+            None,
         )?;
         let source = request.source.clone();
         // Workers MUST share the validated layout and open independent source handles.
@@ -644,7 +644,7 @@ impl ContainerHandlerOperations for CsoContainerHandler {
                 execution.effective_threads,
                 Self::extract_pipeline_messages(),
                 |task: &CsoExtractTask| task.len,
-                |task| self.decode_extract_task(&source, &layout, &task),
+                |(), task| self.decode_extract_task(&source, &layout, &task),
                 |chunk: CsoDecodedExtractChunk, task_len| {
                     extract_writer.write(chunk.index, chunk.data, task_len)
                 },

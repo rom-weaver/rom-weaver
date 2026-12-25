@@ -360,6 +360,8 @@ type CompressionExtractResult = {
   entries: CompressionEntryInfo[];
   outputs: PublicOutput[];
   output: PublicOutput;
+  /** Handler warnings reported while extracting; the outputs were still produced. */
+  warnings?: string[];
 };
 
 type CompressionCreateResult = {

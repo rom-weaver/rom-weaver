@@ -12,7 +12,7 @@ import { getSaveFileCore, PS2_CORE } from "./components/emulatorjs.ts";
 const logger = createLogger("emulator-player-save");
 
 const GAMECUBE_CORE = "dolphin";
-const MEMORY_CARD_SAVE_ERROR = "This save goes onto a memory card. Drop it on the Test page together with its game.";
+const MEMORY_CARD_SAVE_ERROR = "This save goes onto a memory card. Drop it in the Emulator together with its game.";
 /** ppsspp and Azahar keep each save as a folder of files, so they have no system here. */
 const CORE_SAVE_SYSTEMS: Readonly<Record<string, SaveSystem>> = {
   [GAMECUBE_CORE]: "gamecube",

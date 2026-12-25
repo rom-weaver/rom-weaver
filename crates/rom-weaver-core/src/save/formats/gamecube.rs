@@ -37,15 +37,25 @@ pub const FORMATS: &[SaveFormatDefinition] = &[SaveFormatDefinition {
     platform: "gamecube",
     platform_name: "Nintendo GameCube",
     supported_sizes: &[
+        file_size(1),
         file_size(2),
         file_size(3),
         file_size(4),
+        file_size(5),
         file_size(7),
         file_size(9),
         file_size(11),
         file_size(12),
+        file_size(15),
         file_size(17),
+        file_size(19),
+        file_size(21),
         file_size(22),
+        file_size(27),
+        file_size(43),
+        file_size(48),
+        file_size(57),
+        file_size(59),
     ],
     signature: Some(is_gci),
 }];
@@ -54,6 +64,7 @@ pub const FORMATS: &[SaveFormatDefinition] = &[SaveFormatDefinition {
 mod tests {
     use super::super::{SaveFormatDefinition, candidate_save_formats};
     use super::*;
+    use crate::save::SaveGameRegistry;
 
     fn gci(blocks: usize) -> Vec<u8> {
         let mut bytes = vec![0u8; file_size(blocks)];
@@ -85,5 +96,25 @@ mod tests {
             assert!(!format.matches(&bytes));
         }
         assert!(format.matches(&gci(12)));
+    }
+
+    #[test]
+    fn every_catalog_card_file_size_is_listed() {
+        let definitions = SaveGameRegistry::default().definitions();
+        let mut checked = 0;
+        for definition in definitions
+            .iter()
+            .filter(|definition| definition.platform == FORMATS[0].platform)
+        {
+            for size in &definition.supported_save_sizes {
+                assert!(
+                    FORMATS[0].supported_sizes.contains(&(*size as usize)),
+                    "{}: {size:#x} bytes is not a listed card file size",
+                    definition.identity.id
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked > 0, "no GameCube game is registered");
     }
 }

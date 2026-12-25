@@ -183,6 +183,11 @@ fn registry_lists_every_game_with_format_metadata() {
         "legend-of-zelda-nes",
         "mario-party-2-canonical-eeprom",
         "mario-party-canonical-eeprom",
+        "mario-party-4",
+        "mario-party-5",
+        "mario-party-6",
+        "wave-race-blue-storm",
+        "zelda-four-swords-adventures",
         "pokemon-red-schema",
         "pokemon-blue-schema",
         "pokemon-yellow-schema",
@@ -220,7 +225,9 @@ fn registry_lists_every_game_with_format_metadata() {
         "super-metroid-samus-a-supermetroid",
         "super-metroid-samus-b-supermetroid",
         "super-metroid-samus-c-supermetroid",
+        "ultima-quest-of-the-avatar",
         "wario-land-super-mario-land-3",
+        "zelda-ii-the-adventure-of-link",
         "zelda-a-link-to-the-past-file-1-schema",
         "zelda-a-link-to-the-past-file-2-schema",
         "zelda-a-link-to-the-past-file-3-schema",
@@ -267,6 +274,7 @@ fn registry_lists_every_game_with_format_metadata() {
         "zelda-oracle-of-seasons-slot-2",
         "zelda-oracle-of-seasons-slot-3",
         "mario-kart-64",
+        "mario-kart-double-dash",
         "actraiser-europe",
         "actraiser-usa",
         "actraiser-japan",
@@ -290,6 +298,8 @@ fn registry_lists_every_game_with_format_metadata() {
         "shining-force-16381",
         "shining-force-16382",
         "shining-force-65536",
+        "shining-force-ii",
+        "shining-force-ii-packed",
         "soleil-512",
         "soleil-4608",
         "soleil-8704",
@@ -305,6 +315,16 @@ fn registry_lists_every_game_with_format_metadata() {
         "phantasy-star-japan-slot-3",
         "phantasy-star-japan-slot-4",
         "phantasy-star-japan-slot-5",
+        "phantasy-star-ii-packed-8192",
+        "phantasy-star-ii-16384",
+        "phantasy-star-ii-65536",
+        "phantasy-star-iv-8192",
+        "phantasy-star-iv-packed-8192",
+        "phantasy-star-iv-16384",
+        "phantasy-star-iv-65536",
+        "phantasy-star-online-episode-i-and-ii",
+        "pikmin",
+        "pikmin-2",
         "castlevania-aria-of-sorrow",
         "castlevania-circle-of-the-moon",
         "1080-snowboarding",
@@ -347,6 +367,18 @@ fn registry_lists_every_game_with_format_metadata() {
         .extend((1..=3).map(|slot| format!("zelda-ocarina-of-time-canonical-sram-file-{slot}")));
     expected
         .extend((1..=2).map(|file| format!("zelda-majoras-mask-canonical-flashram-file-{file}")));
+    expected.extend(
+        [
+            ("ocarina-of-time", 3),
+            ("ocarina-of-time-master-quest", 3),
+            ("ocarina-of-time-collectors-edition", 3),
+            ("majoras-mask-collectors-edition", 2),
+        ]
+        .into_iter()
+        .flat_map(|(game, files)| {
+            (1..=files).map(move |file| format!("zelda-{game}-gamecube-file-{file}"))
+        }),
+    );
     for region in ["europe", "usa"] {
         expected
             .extend((1..=4).map(|slot| format!("castlevania-{region}-controller-pak-slot-{slot}")));
@@ -373,6 +405,8 @@ fn registry_lists_every_game_with_format_metadata() {
             "castlevania-dawn-of-sorrow",
             "castlevania-order-of-ecclesia",
             "castlevania-portrait-of-ruin",
+            "super-mario-64-ds",
+            "new-super-mario-bros",
             "game-boy-camera",
             "kingdom-hearts-chain-of-memories",
         ]
@@ -409,6 +443,13 @@ fn registry_lists_every_game_with_format_metadata() {
     expected.extend(
         [
             "fire-emblem-the-blazing-blade",
+            "metroid-fusion",
+            "metroid-zero-mission",
+            "kirby-and-the-amazing-mirror",
+            "mega-man-battle-network",
+            "mega-man-battle-network-2",
+            "mega-man-battle-network-3",
+            "pokemon-mystery-dungeon-red-rescue-team",
             "fire-emblem-the-sacred-stones",
             "azure-dreams",
         ]
@@ -463,6 +504,14 @@ fn registry_lists_every_game_with_format_metadata() {
         ["europe-usa-australia", "japan"]
             .map(|region| format!("pokemon-snap-canonical-flashram-{region}")),
     );
+    expected.extend(
+        [
+            "pokemon-colosseum",
+            "pokemon-xd",
+            "pokemon-box-ruby-sapphire",
+        ]
+        .map(String::from),
+    );
     for (game, regions) in [
         (
             "final-fantasy-ix",
@@ -499,6 +548,7 @@ fn registry_lists_every_game_with_format_metadata() {
     }
     expected.push("tactics-ogre-the-knight-of-lodis".into());
     expected.extend(tales_of_phantasia_ids());
+    expected.push("tales-of-symphonia".into());
     expected.extend(
         ["europe", "usa", "japan", "france", "germany"]
             .map(|region| format!("holy-magic-century-controller-pak-{region}")),
@@ -550,11 +600,17 @@ fn registry_lists_every_game_with_format_metadata() {
             "skies-of-arcadia-legends",
             "legend-of-zelda-the-wind-waker",
             "luigi-s-mansion",
+            "super-monkey-ball",
             "super-mario-sunshine",
             "resident-evil-zero-europe",
             "resident-evil-zero-usa",
             "resident-evil-zero-japan",
             "sonic-adventure-2-battle",
+            "sonic-cd",
+            "sonic-cd-ram-cartridge",
+            "sonic-adventure-dx",
+            "sonic-adventure",
+            "star-fox-adventures",
             "soulcalibur-ii-gamecube-europe",
             "soulcalibur-ii-gamecube-usa",
             "soulcalibur-ii-gamecube-japan",
@@ -563,6 +619,8 @@ fn registry_lists_every_game_with_format_metadata() {
             "007-agent-under-fire-gamecube",
             "legend-of-zelda-the-twilight-princess-gamecube",
             "final-fantasy-crystal-chronicles-gamecube",
+            "animal-crossing",
+            "fire-emblem-path-of-radiance",
             "paper-mario-the-thousand-year-door",
         ]
         .map(String::from),

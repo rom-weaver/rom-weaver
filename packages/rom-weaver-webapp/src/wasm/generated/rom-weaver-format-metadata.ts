@@ -1601,6 +1601,28 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
         "maxThreads": 1,
         "parallel": false
       },
+      "probeDetails": true
+    },
+    "defaultOutput": null,
+    "extensions": [
+      ".cia"
+    ],
+    "magic": [],
+    "name": "cia"
+  },
+  {
+    "aliases": [],
+    "capabilities": {
+      "create": false,
+      "createThreads": {
+        "maxThreads": 1,
+        "parallel": false
+      },
+      "extract": true,
+      "extractThreads": {
+        "maxThreads": 1,
+        "parallel": false
+      },
       "probeDetails": false
     },
     "defaultOutput": null,
@@ -2722,7 +2744,8 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "ssm",
     "vms",
     "raw",
-    "gcp"
+    "gcp",
+    "brm"
   ]
 } as const;
 
@@ -2734,6 +2757,8 @@ export const ROM_WEAVER_WEAVE_FILE_NAMES = {
 export const ROM_WEAVER_ERROR_CODES = {
   "archive.read_failed": "ARCHIVE_READ_FAILED",
   "archive.storage_failed": "COMPRESSION_FAILED",
+  "cia.encrypted": "UNSUPPORTED_FORMAT",
+  "cia.unsupported_title": "UNSUPPORTED_FORMAT",
   "container.not_3ds": "UNSUPPORTED_FORMAT",
   "disc.not_gamecube_wii": "UNSUPPORTED_FORMAT",
   "extract.all_entries_ignored": "COMPRESSION_FAILED",
