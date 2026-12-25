@@ -5,7 +5,7 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
-import { isPs2Enabled } from "../../public/react/components/emulatorjs.ts";
+import { areAlphaToolsEnabled } from "../../public/react/components/emulatorjs.ts";
 import {
   createEmulatorSaveExport,
   deleteEmulatorSave,
@@ -177,7 +177,7 @@ const EmulatorSavesPanel = ({
     if (importingRef.current) return;
     let kind: ImportKind = "sram";
     if (/\.(json|zip)$/i.test(file.name) || file.type === "application/zip") kind = "combined";
-    else if (isPs2Enabled() && /\.ps2$/i.test(file.name)) kind = "ps2Card";
+    else if (areAlphaToolsEnabled() && /\.ps2$/i.test(file.name)) kind = "ps2Card";
     else if (/\.(state|ss\d*|savestate)$/i.test(file.name)) kind = "state";
     setImportSha1("");
     setPendingImports([{ file, kind }]);
@@ -287,7 +287,7 @@ const EmulatorSavesPanel = ({
           >
             <option value="combined">{localizer.message("ui.saves.emulator.kindCombined")}</option>
             <option value="sram">SRAM</option>
-            {isPs2Enabled() ? (
+            {areAlphaToolsEnabled() ? (
               <option value="ps2Card">{localizer.message("ui.saves.emulator.kindPs2Card")}</option>
             ) : null}
             <option value="state">{localizer.message("ui.saves.emulator.kindState")}</option>

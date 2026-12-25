@@ -21,16 +21,33 @@ import {
   isWiiPlatform,
 } from "../../src/public/react/components/emulatorjs.ts";
 
-describe("PlayStation 2 behind the alpha tools setting", () => {
+const stubAlphaTools = (setting: string | undefined) => {
+  vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: setting } } });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+};
+
+describe("cores behind the alpha tools setting", () => {
+  it.each([
+    [undefined, undefined],
+    ["false", undefined],
+    ["true", "3ds"],
+  ])("alpha tools %s: the core for a 3DS game is %s", (setting, core) => {
+    stubAlphaTools(setting);
+    expect(getEmulatorJsCore("Nintendo 3DS")).toBe(core);
+    expect(getEmulatorJsCore("3ds")).toBe(core);
+    for (const ext of ["3ds", "3dsx", "cci", "cxi", "z3dsx", "zcci", "zcxi"])
+      expect(getEmulatorJsCore(undefined, `game.${ext}`)).toBe(core);
+    expect(getEmulatorJsCore("Nintendo DS", "game.nds")).toBe("nds");
+  });
+
   it.each([
     [undefined, undefined],
     ["false", undefined],
     ["true", "tabstationtoo"],
   ])("alpha tools %s: the core for a PS2 disc and memory card is %s", (setting, core) => {
-    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: setting } } });
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
+    stubAlphaTools(setting);
     expect(getEmulatorJsCore("Sony PlayStation 2", "game.iso")).toBe(core);
     expect(getSaveFileCore("card.ps2")).toBe(core);
     expect(getEmulatorJsCore("Sony PlayStation", "game.chd")).toBe("psx");
@@ -46,13 +63,8 @@ describe("getEmulatorJsCore", () => {
     expect(getEmulatorJsCore("nds")).toBe("nds");
     expect(getEmulatorJsCore("snes")).toBe("snes");
   });
-  it("maps Nintendo 3DS platforms and file extensions to the 3ds core", () => {
-    expect(getEmulatorJsCore("Nintendo 3DS")).toBe("3ds");
-    for (const ext of ["3ds", "3dsx", "cci", "cxi", "z3dsx", "zcci", "zcxi"])
-      expect(getEmulatorJsCore(undefined, `game.${ext}`)).toBe("3ds");
-  });
-
   it("gives an installable 3DS package no core, even when its platform names the 3DS", () => {
+    stubAlphaTools("true");
     for (const ext of ["cia", "zcia", "CIA"]) {
       expect(getEmulatorJsCore(undefined, `game.${ext}`)).toBeUndefined();
       expect(getEmulatorJsCore("Nintendo 3DS", `game.${ext}`)).toBeUndefined();

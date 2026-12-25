@@ -276,7 +276,7 @@ The Test page supports these platforms:
 - Nintendo Game Boy
 - Nintendo Game Boy Color
 - Nintendo Game Boy Advance
-- Nintendo 3DS (Azahar 2127.1.1 core rebuilt for EmulatorJS from [rom-weaver/azahar](https://github.com/rom-weaver/azahar); needs a decrypted ROM). The player reads `.zcci`, `.zcxi`, and `.z3dsx` files compressed. A `.cia` or `.zcia` is an install package and cannot be played.
+- Nintendo 3DS (alpha: only with **Enable alpha tools** on in Settings; Azahar 2127.1.1 core rebuilt for EmulatorJS from [rom-weaver/azahar](https://github.com/rom-weaver/azahar); needs a decrypted ROM). The player reads `.zcci`, `.zcxi`, and `.z3dsx` files compressed. A `.cia` or `.zcia` is an install package and cannot be played.
 - Nintendo GameCube (runs with the self-hosted [Dolphin](https://github.com/rom-weaver/dolphin) core and its bundled system files)
 - Nintendo 64
 - Nintendo DS

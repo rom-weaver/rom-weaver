@@ -1,18 +1,24 @@
 /** TabStationToo: PCSX2 in WebAssembly, packed as an EmulatorJS core by rom-weaver/TabStationToo. */
 const PS2_CORE = "tabstationtoo";
 
+/** Azahar, by the system name EmulatorJS gives it. */
+const N3DS_CORE = "3ds";
+
+/** Cores that are alpha features: they play only while alpha tools are on in Settings. */
+const ALPHA_CORES: ReadonlySet<string> = new Set([N3DS_CORE, PS2_CORE]);
+
 /**
- * PlayStation 2 is an alpha feature: it plays only while alpha tools are on in Settings. The page keeps that setting
- * on its root element from boot. With it off, a PS2 disc or memory card is handled like any file no core plays.
+ * The page keeps the alpha tools setting on its root element from boot. With it off, a 3DS game, a PS2 disc or a PS2
+ * memory card is handled like any file no core plays.
  */
-const isPs2Enabled = (): boolean =>
+const areAlphaToolsEnabled = (): boolean =>
   typeof document !== "undefined" && document.documentElement.dataset.alphaToolsEnabled === "true";
 
 const enabledCore = (core: string | undefined): string | undefined =>
-  core === PS2_CORE && !isPs2Enabled() ? undefined : core;
+  core && ALPHA_CORES.has(core) && !areAlphaToolsEnabled() ? undefined : core;
 
 const PLATFORM_CORES: Readonly<Record<string, string>> = {
-  "3ds": "3ds",
+  "3ds": N3DS_CORE,
   "game-boy": "gb",
   "game-boy-color": "gb",
   gba: "gba",
@@ -20,7 +26,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   snes: "snes",
   "Atari 7800": "atari7800",
   "Atari Lynx": "lynx",
-  "Nintendo 3DS": "3ds",
+  "Nintendo 3DS": N3DS_CORE,
   "Nintendo 64": "n64",
   "Nintendo DS": "nds",
   "Nintendo Entertainment System": "nes",
@@ -38,11 +44,11 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
 };
 
 const EXTENSION_CORES: Readonly<Record<string, string>> = {
-  ".3ds": "3ds",
-  ".3dsx": "3ds",
+  ".3ds": N3DS_CORE,
+  ".3dsx": N3DS_CORE,
   ".a78": "atari7800",
-  ".cci": "3ds",
-  ".cxi": "3ds",
+  ".cci": N3DS_CORE,
+  ".cxi": N3DS_CORE,
   ".dol": "dolphin",
   ".fds": "nes",
   ".gb": "gb",
@@ -59,10 +65,10 @@ const EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".smd": "segaMD",
   ".smc": "snes",
   ".sms": "segaMS",
-  ".z3dsx": "3ds",
+  ".z3dsx": N3DS_CORE,
   ".z64": "n64",
-  ".zcci": "3ds",
-  ".zcxi": "3ds",
+  ".zcci": N3DS_CORE,
+  ".zcxi": N3DS_CORE,
 };
 
 /**
@@ -126,7 +132,7 @@ const isDolphinDirectDiscName = (fileName: string): boolean => DOLPHIN_DIRECT_DI
 const Z3DS_DIRECT_EXTENSIONS: ReadonlySet<string> = new Set([".z3dsx", ".zcci", ".zcxi"]);
 
 const coreReadsZ3ds = (core: string | undefined, fileName: string): boolean =>
-  core === "3ds" &&
+  core === N3DS_CORE &&
   Z3DS_DIRECT_EXTENSIONS.has(
     fileName
       .trim()
@@ -142,7 +148,7 @@ const getEmulatorJsCore = (platform?: string, fileName?: string): string | undef
   if (extension && UNBOOTABLE_EXTENSIONS.has(extension)) return undefined;
   const normalizedPlatform = platform?.trim();
   if (normalizedPlatform) return enabledCore(PLATFORM_CORES[normalizedPlatform]);
-  return extension ? EXTENSION_CORES[extension] : undefined;
+  return extension ? enabledCore(EXTENSION_CORES[extension]) : undefined;
 };
 
 /** Save extensions only one system writes; `.sav` and `.srm` are shared by many, so they name no core. */
@@ -261,6 +267,6 @@ export {
   hasWebgl2,
   isDolphinDirectDiscName,
   isFdsGame,
-  isPs2Enabled,
+  areAlphaToolsEnabled,
   isWiiPlatform,
 };

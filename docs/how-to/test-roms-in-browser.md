@@ -48,7 +48,7 @@ A CHD that rom-weaver identifies as Sony PlayStation, Sega Mega Drive or Genesis
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
-PlayStation 2 support is an unfinished alpha feature and is off by default. To try it, open **Settings** and turn on **Enable alpha tools**. With it off, PlayStation 2 discs and `.ps2` memory cards do not load on Test.
+Nintendo 3DS and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, 3DS games, PlayStation 2 discs, and `.ps2` memory cards do not load on Test.
 
 PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states are not available for PlayStation 2.
 

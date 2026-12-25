@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
@@ -10,6 +10,17 @@ import { selectFileInputs } from "./patcher-test-shared.js";
 
 /** What the core printed, so a failure says why Azahar did not load the game. */
 const coreLog = [];
+
+// 3DS games load on Test only while alpha tools are on.
+beforeEach(() => {
+  const { dataset } = document.documentElement;
+  const alphaToolsBefore = dataset.alphaToolsEnabled;
+  dataset.alphaToolsEnabled = "true";
+  return () => {
+    if (alphaToolsBefore === undefined) delete dataset.alphaToolsEnabled;
+    else dataset.alphaToolsEnabled = alphaToolsBefore;
+  };
+});
 
 afterEach(() => {
   coreLog.length = 0;
@@ -118,6 +129,15 @@ test.each(Object.keys(fixtures))(
   },
   BOOT_TIMEOUT_MS + 30_000,
 );
+
+test.each(["3ds", "zcci"])("Test ROM does not play a .%s game while alpha tools are off", async (extension) => {
+  document.documentElement.dataset.alphaToolsEnabled = "false";
+  const rom = await fixtures[extension]();
+  render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+  selectFileInputs(document.getElementById("emulator-test-file-input"), [rom]);
+  await screen.findByText(/No emulator core is available for this file/, {}, { timeout: BOOT_TIMEOUT_MS });
+  expect(getEmulatorSessionState().entries).toHaveLength(0);
+});
 
 test("Test ROM stops an encrypted 3DS game with a message instead of a black screen", async () => {
   const bytes = build3dsCciTestProgram();
