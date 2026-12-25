@@ -618,7 +618,7 @@ async function checkNotFound(origin, prefix) {
 
 // ROM_WEAVER_DEFAULT_* (docs/hosting/self-hosting.md#seed-default-settings): the entrypoint writes
 // host-config/settings.js, every visitor starts from those values, and a visitor's saved choice wins.
-async function checkSeededSettings({ plain, seeded, seededReadOnly }) {
+async function checkSeededSettings({ plain, seeded, seededFile, seededReadOnly }) {
   const settingsScript = async (origin) => {
     const response = await fetch(`${origin}/host-config/settings.js`, {
       headers: { "Accept-Encoding": "br, gzip" },
@@ -637,13 +637,19 @@ async function checkSeededSettings({ plain, seeded, seededReadOnly }) {
     /globalThis\.ROM_WEAVER_HOST_SETTINGS = \{"byteUnits":"binary","onboardingEnabled":false,"threads":"2"\};/,
   );
   assert.match(await settingsScript(seededReadOnly.origin), /\{"zipCodec":"zstd:3"\};/);
+  // The mounted settings file seeds the same settings, and a variable wins over it.
+  assert.match(
+    await settingsScript(seededFile.origin),
+    /\{"language":"es","byteUnits":"binary","onboardingEnabled":false,"rvzBlockSize":"262144"\};/,
+  );
   const logs = spawnSync("docker", ["logs", seeded.container], { encoding: "utf8" });
   assert.equal(logs.status, 0, `docker logs ${seeded.container} failed: ${logs.stderr}`);
-  assert.match(logs.stdout + logs.stderr, /ROM_WEAVER_DEFAULT_\*: visitors without a saved choice start from/);
+  assert.match(logs.stdout + logs.stderr, /Seeded settings: visitors without a saved choice start from/);
   for (const [extra, code, message] of [
     [["--read-only", "--env", "ROM_WEAVER_DEFAULT_THREADS=2"], 73, /--tmpfs \/srv\/host-config:mode=1777/],
     [["--env", "ROM_WEAVER_DEFAULT_LANGAUGE=fr"], 64, /ROM_WEAVER_DEFAULT_LANGAUGE is not a setting/],
     [["--env", "ROM_WEAVER_DEFAULT_FIX_CHECKSUM=maybe"], 64, /is not a boolean/],
+    [["--env", "ROM_WEAVER_SETTINGS_FILE=/missing.toml"], 66, /does not exist/],
   ]) {
     assert.throws(
       () => docker("run", "--rm", ...extra, values.image),
@@ -710,6 +716,18 @@ async function checkWebapp() {
     "--env",
     "ROM_WEAVER_DEFAULT_ACCENT=",
   ]);
+  const settingsFile = join(scratch, "settings.toml");
+  await writeFile(
+    settingsFile,
+    "# Defaults for every visitor\nlanguage = \"de\"\nbyte_units = 'binary'\nonboarding_enabled = false\nrvz_block_size = 262144\n",
+  );
+  await chmod(settingsFile, 0o644);
+  const seededFile = await start("seeded-file", values.image, [
+    "--mount",
+    `type=bind,source=${settingsFile},target=/etc/rom-weaver/settings.toml,readonly`,
+    "--env",
+    "ROM_WEAVER_DEFAULT_LANGUAGE=es",
+  ]);
   const seededReadOnly = await start("seeded-ro", values.image, [
     "--read-only",
     "--tmpfs",
@@ -720,11 +738,11 @@ async function checkWebapp() {
   // Started together so their health waits overlap instead of adding up.
   const mounted = await startMountedCertificates();
   await Promise.all(
-    [web, sub, bare, tls, seeded, seededReadOnly, mounted.pair, mounted.named].map(({ container }) =>
+    [web, sub, bare, tls, seeded, seededFile, seededReadOnly, mounted.pair, mounted.named].map(({ container }) =>
       healthy(container),
     ),
   );
-  await checkSeededSettings({ plain: web, seeded, seededReadOnly });
+  await checkSeededSettings({ plain: web, seeded, seededFile, seededReadOnly });
   await checkContentEncoding(web.origin);
   const barePage = await fetch(`${bare.origin}/no-such-route/`);
   assert.equal(barePage.status, 404);
