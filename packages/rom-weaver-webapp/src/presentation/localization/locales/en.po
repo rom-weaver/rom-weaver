@@ -120,6 +120,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.emulator.openTest"
+#~ msgstr "Open in the Test tab"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -360,18 +365,13 @@ msgstr "{name} and its parts are longer than its WBFS header says. Remove any .w
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.ciaUnsupportedTitle"
-msgstr "{name} is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.openInConvert"
-msgstr "Open in Convert"
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2680,6 +2680,16 @@ msgstr "Done editing patch details"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.finished.saved"
+msgstr "Done. {fileName} is in your downloads."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.ready"
+msgstr "Done. {fileName} is ready to download."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.download"
 msgstr "Download"
 
@@ -2757,6 +2767,11 @@ msgstr "Download after patching"
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
 msgstr "Download after patching"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.downloadAgain"
+msgstr "Download again"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4715,8 +4730,8 @@ msgstr "Open game folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.emulator.openTest"
-msgstr "Open in the Test tab"
+msgid "ui.extract.openInConvert"
+msgstr "Open in Convert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5247,6 +5262,11 @@ msgstr "Play a ROM in Test, or import a rom-weaver save."
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody1"
 msgstr "Play a ROM in your browser with EmulatorJS to check that a game or a fresh patch works. Test runs NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation, and other supported games."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.play"
+msgstr "Play it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7367,6 +7387,11 @@ msgstr "Try again"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryIt"
 msgstr "Try it"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.tryPatch"
+msgstr "Try the patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -99,6 +99,7 @@ const makeFakeWorkflow = () => {
   const output = {
     dispose: vi.fn(async () => undefined),
     fileName: "example.bps",
+    getBlob: vi.fn(async () => new Blob(["patch bytes"])),
     prepareDownload: vi.fn(async () => undefined),
     saveAs: vi.fn(async () => undefined),
     size: 64,
@@ -290,6 +291,32 @@ describe("CreatePatchForm", () => {
     await vi.waitFor(() => expect(latest?.output.saveAs).toHaveBeenCalled());
     expect(onComplete).toHaveBeenCalledOnce();
     expect(container.textContent).toContain("Patch .ips");
+    expect(container.querySelector("#patch-builder-button-try")).toBeNull();
+  });
+
+  it("hands the original ROM and the finished patch to Apply", async () => {
+    const onTryPatch = vi.fn();
+    const { container } = renderForm(withSeams({ onTryPatch }));
+    const input = container.querySelector("#patch-builder-input-file-unified") as HTMLInputElement;
+    const original = new File(["original"], "original.nes");
+    await act(async () => {
+      Object.defineProperty(input, "files", {
+        configurable: true,
+        value: [original, new File(["modified"], "modified.nes")],
+      });
+      fireEvent.change(input);
+    });
+    const create = () => container.querySelector("#patch-builder-button-create") as HTMLButtonElement;
+    await vi.waitFor(() => expect(create()?.disabled).toBe(false));
+    expect(container.querySelector("#patch-builder-button-try")).toBeNull();
+    await act(async () => fireEvent.click(create()));
+    await vi.waitFor(() => expect(container.querySelector(".finished-note")?.textContent).toContain("Done."));
+    await act(async () => fireEvent.click(container.querySelector("#patch-builder-button-try") as HTMLButtonElement));
+    await vi.waitFor(() => expect(onTryPatch).toHaveBeenCalledOnce());
+    const [[[rom, patch]]] = onTryPatch.mock.calls as [[[File, File]]];
+    expect(rom).toBe(original);
+    expect(patch.name).toMatch(/\.bps$/);
+    expect(await patch.text()).toBe("patch bytes");
   });
 
   const stageOriginalOnly = async (settings: Record<string, never>) => {

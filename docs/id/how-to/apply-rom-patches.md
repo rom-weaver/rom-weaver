@@ -74,6 +74,6 @@ Bandingkan nilai **Computed** dengan **Expected**, lalu ganti ROM-nya. **Apply a
 
 ## Uji hasilnya
 
-Pilih **Open in the Test tab** untuk memainkan ROM hasilnya di browser, atau buka di emulator Anda. Uji bagian yang diubah patch: sampai ke layar judul belum membuktikan semuanya berfungsi.
+Pilih **Play it** untuk memainkan ROM hasilnya di browser, atau buka di emulator Anda. Uji bagian yang diubah patch: sampai ke layar judul belum membuktikan semuanya berfungsi.
 
 [Panduan lengkap (bahasa Inggris)](../../how-to/apply-rom-patches.md) membahas cheat, patch Dreamcast, audio MSU-1, dan pembuatan satu patch gabungan.

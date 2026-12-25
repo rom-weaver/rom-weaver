@@ -24,6 +24,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.emulator.openTest"
+#~ msgstr "Abrir na aba Testar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", uma extensão de saída. O seletor de formato já adiciona a extensão; remova-a para evitar um nome duplicado."
 
@@ -264,18 +269,13 @@ msgstr "{name} e suas partes são maiores do que o cabeçalho WBFS indica. Remov
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.ciaUnsupportedTitle"
-msgstr "{name} é uma atualização, conteúdo para download ou um título do sistema. Só jogos, demos e homebrew podem ser convertidos para CCI."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} é um pacote de Nintendo 3DS, não um arquivo compactado. O Converter transforma o pacote em uma imagem de cartucho CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.openInConvert"
-msgstr "Abrir no Converter"
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} é uma atualização, conteúdo para download ou um título do sistema. Só jogos, demos e homebrew podem ser convertidos para CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2584,6 +2584,16 @@ msgstr "Concluir a edição dos detalhes do patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.finished.saved"
+msgstr "Pronto. {fileName} está nos seus downloads."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.ready"
+msgstr "Pronto. {fileName} já pode ser baixado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.download"
 msgstr "Baixar"
 
@@ -2661,6 +2671,11 @@ msgstr "Baixar depois de aplicar"
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.downloadAgain"
+msgstr "Baixar de novo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4619,8 +4634,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.emulator.openTest"
-msgstr "Abrir na aba Testar"
+msgid "ui.extract.openInConvert"
+msgstr "Abrir no Converter"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5151,6 +5166,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody1"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.play"
+msgstr "Jogar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7271,6 +7291,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryIt"
 msgstr "Experimente"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.tryPatch"
+msgstr "Testar o patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

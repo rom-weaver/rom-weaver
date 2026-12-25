@@ -87,7 +87,7 @@ The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is
 
 ## Test the patched ROM
 
-After Apply finishes, choose **Open in the Test tab** to play the result in the browser. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what that test does and does not prove.
+After Apply finishes, choose **Play it** to play the result in the browser. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what that test does and does not prove.
 
 ## Related
 

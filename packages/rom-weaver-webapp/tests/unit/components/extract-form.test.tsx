@@ -338,6 +338,7 @@ describe("ExtractForm", () => {
     fireEvent.click(screen.getByLabelText(/docs › readme\.txt/));
     fireEvent.click(await screen.findByRole("button", { name: "Download 1 file" }));
     await waitFor(() => expect(outputs[0]?.saveAs).toHaveBeenCalledWith({ fileName: "game.sfc", interactive: true }));
+    expect(await screen.findByText("Done. game.sfc is in your downloads.")).toBeTruthy();
     expect(runtime.create).toHaveBeenCalledTimes(1);
   });
 

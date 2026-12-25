@@ -23,6 +23,7 @@ function PatcherPrimaryAction({
   controller,
   disableRun,
   disableReason,
+  quietDownload,
   showCompletedDownload = true,
   totalTime,
 }: {
@@ -31,6 +32,8 @@ function PatcherPrimaryAction({
   disableRun?: boolean;
   /** Why `disableRun` applies, shown instead of the checksum-override reason. */
   disableReason?: string;
+  /** Another button leads the finished step, so the download steps back. */
+  quietDownload?: boolean;
   /** Keep the completed output's Download action visible. */
   showCompletedDownload?: boolean;
   /** Total wall time for the finished run (download button right edge). */
@@ -73,6 +76,7 @@ function PatcherPrimaryAction({
         icon={<Download aria-hidden="true" />}
         id="rom-weaver-button-apply"
         onClick={() => controller.runPrimaryAction()}
+        quiet={quietDownload}
       />
     );
   }

@@ -120,6 +120,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.emulator.openTest"
+#~ msgstr "Abrir en la pestaña Prueba"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -360,18 +365,13 @@ msgstr "{name} y sus partes son más largos de lo que indica la cabecera WBFS. Q
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.ciaUnsupportedTitle"
-msgstr "{name} es una actualización, contenido descargable o un título del sistema. Solo los juegos, las demos y el homebrew se convierten a CCI."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} es un paquete de Nintendo 3DS, no un archivo comprimido. Convertir lo transforma en una imagen de cartucho CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.openInConvert"
-msgstr "Abrir en Convertir"
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} es una actualización, contenido descargable o un título del sistema. Solo los juegos, las demos y el homebrew se convierten a CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2680,6 +2680,16 @@ msgstr "Terminar de editar los detalles del parche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.finished.saved"
+msgstr "Listo. {fileName} está en tus descargas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.ready"
+msgstr "Listo. Ya puedes descargar {fileName}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.download"
 msgstr "Descargar"
 
@@ -2757,6 +2767,11 @@ msgstr "Descarga después de aplicar"
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
 msgstr "Descarga después de aplicar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.downloadAgain"
+msgstr "Descargar otra vez"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4715,8 +4730,8 @@ msgstr "Abrir carpeta del juego"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.emulator.openTest"
-msgstr "Abrir en la pestaña Prueba"
+msgid "ui.extract.openInConvert"
+msgstr "Abrir en Convertir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5247,6 +5262,11 @@ msgstr "Juega una ROM en Prueba o importa una partida de rom-weaver."
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody1"
 msgstr "Juega una ROM en tu navegador con EmulatorJS para comprobar que un juego o un parche nuevo funciona. Probar ejecuta juegos de NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation y otros sistemas compatibles."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.play"
+msgstr "Jugar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7367,6 +7387,11 @@ msgstr "Reintentar"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.tryIt"
 msgstr "Pruébalo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.tryPatch"
+msgstr "Probar el parche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

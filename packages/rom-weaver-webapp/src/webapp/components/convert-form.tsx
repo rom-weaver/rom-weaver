@@ -184,7 +184,7 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
     await extractSession.startExtract(selection.file, selection.companions);
   };
 
-  const downloadRaw = async () => {
+  const downloadRaw = async (interactive = true) => {
     if (extractSession.writtenZip) {
       await extractSession.downloadZip(zipFileName);
       return;
@@ -193,8 +193,20 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
     await extractSession.download(
       extractOutputs.map((output) => output.path),
       { single, zip: zipFileName },
+      interactive,
     );
   };
+
+  // Like a compressed output, an extracted one downloads as soon as it is ready. The effect also
+  // covers a run that waited for the track-layout question.
+  const autoSavedRef = useRef<typeof extractOutputs | null>(null);
+  const downloadRawRef = useRef(downloadRaw);
+  downloadRawRef.current = downloadRaw;
+  useEffect(() => {
+    if (extractSession.busy || !extractOutputs.length || autoSavedRef.current === extractOutputs) return;
+    autoSavedRef.current = extractOutputs;
+    void downloadRawRef.current(false);
+  }, [extractOutputs, extractSession.busy]);
 
   const download = () => (isRaw ? downloadRaw() : compressRun.download());
 
@@ -294,6 +306,14 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
             <OutputRunAction
               disabled={disabled || staging}
               download={downloadMeta}
+              finished={
+                downloadMeta
+                  ? {
+                      fileName: downloadMeta.name,
+                      saveStarted: isRaw ? !!extractSession.savedName : compressRun.saveStarted,
+                    }
+                  : undefined
+              }
               icon={hasOutput ? <Download aria-hidden="true" /> : <Repeat aria-hidden="true" />}
               id="convert-run"
               onClick={() => void (hasOutput ? download() : run())}

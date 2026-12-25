@@ -35,8 +35,9 @@ Convert does not chain steps. To convert CHD to RVZ, extract the ISO first. Then
 
 ## Download the result
 
-1. Select **Download** when the output is ready.
+1. The result downloads when it is ready.
 2. A conversion that produces several files, such as a BIN/CUE disc, downloads as one ZIP.
-3. If the ZIP did not save, select **Download** again. This can happen in an installed iOS web app.
+3. For another copy, select **Download again**.
+4. If the result did not save, select the **Download** button. This can happen in an installed iOS web app.
 
 Changing the input or output options clears the result. Leaving the page also clears it.

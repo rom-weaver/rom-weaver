@@ -1315,6 +1315,12 @@ function WebappRoot({
                       onPatchTypeChange={actions.onCreatorPatchTypeChange}
                       onSelectTab={handleSelectTab}
                       onSettingsChange={actions.onCreatorSettingsChange}
+                      onTryPatch={
+                        // Apply adds to the files it holds, so a patch is only tried on an empty bench.
+                        state.patcherSession.romFilePresent || state.patcherSession.patchCount
+                          ? undefined
+                          : (files) => void deliverDrop("patcher", files)
+                      }
                       pageDrop={pageDropFor("creator")}
                     />,
                   )}

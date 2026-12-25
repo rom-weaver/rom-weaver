@@ -15,6 +15,7 @@ import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
 import { FieldInfoToggle } from "./components/ds/compress-panel.tsx";
 import { Drawer, DrawerReadout } from "./components/ds/drawer.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
+import { FinishedNote, isKnownSaved } from "./components/ds/finished-note.tsx";
 import { OutputField } from "./components/ds/output-card.tsx";
 import { WorkflowOutputStep } from "./components/ds/workflow-output-step.tsx";
 import { PatcherPrimaryAction } from "./components/patcher-output-controls.tsx";
@@ -354,6 +355,33 @@ export const ApplyOutputAction = ({
   const showDownloadFallback = !emulatorCore && (postApplyTestOption.visible || postApplyTestOption.automatic);
   const verifyBoot = useVerifyBootAfterApplyValue(settings.verifyBootAfterApply);
   const completedOutput = outputState.pendingDownloadFileName ? emulatorOutput : null;
+  const saved = !!completedOutput && isKnownSaved(outputState.pendingDownloadSaved);
+  // With the file saved, playing it is the likelier next step.
+  const playFirst = saved && !!emulatorCore && postApplyTestOption.visible;
+  const primaryAction = (
+    <PatcherPrimaryAction
+      controller={controllers.output}
+      disableRun={!selectionEnabled || !!weaveVerificationError || !!cheatHeaderStripConflict}
+      disableReason={weaveVerificationError || cheatHeaderStripConflict || undefined}
+      key="download"
+      quietDownload={playFirst}
+      showCompletedDownload={postApplyDownloadOption.visible || showDownloadFallback}
+      totalTime={applyTotalTime || undefined}
+    />
+  );
+  const playAction = (
+    <EmulatorJsAction
+      core={emulatorCore}
+      fileName={emulatorFileName}
+      key="play"
+      msu1Files={msu1Files}
+      onSelectView={onSelectView}
+      output={completedOutput}
+      platform={emulatorPlatform}
+      primary={playFirst}
+      shown={postApplyTestOption.visible}
+    />
+  );
   return (
     <>
       <ApplyErrorNotice
@@ -368,22 +396,14 @@ export const ApplyOutputAction = ({
           <span>{disabledPatchCount ? localizer.messageCount("ui.patch.offCount", disabledPatchCount) : ""}</span>
         </p>
       </div>
-      <PatcherPrimaryAction
-        controller={controllers.output}
-        disableRun={!selectionEnabled || !!weaveVerificationError || !!cheatHeaderStripConflict}
-        disableReason={weaveVerificationError || cheatHeaderStripConflict || undefined}
-        showCompletedDownload={postApplyDownloadOption.visible || showDownloadFallback}
-        totalTime={applyTotalTime || undefined}
-      />
-      <EmulatorJsAction
-        msu1Files={msu1Files}
-        core={emulatorCore}
-        fileName={emulatorFileName}
-        onSelectView={onSelectView}
-        output={completedOutput}
-        platform={emulatorPlatform}
-        shown={postApplyTestOption.visible}
-      />
+      {completedOutput ? (
+        <FinishedNote
+          fileName={outputState.pendingDownloadFileName || ""}
+          saveStarted={outputState.pendingDownloadSaved}
+        />
+      ) : null}
+      {/* Keyed, so the buttons trade places without remounting when the download has been saved. */}
+      {playFirst ? [playAction, primaryAction] : [primaryAction, playAction]}
       <BootCheckStatus
         core={emulatorCore}
         enabled={verifyBoot}

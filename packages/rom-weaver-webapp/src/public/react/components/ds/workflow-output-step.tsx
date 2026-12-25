@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useUiLocalizer } from "../../settings-context.tsx";
+import { FinishedNote, isKnownSaved } from "./finished-note.tsx";
 import { type DownloadMeta, FileProgress, type FileProgressProps, RunButton } from "./feedback.tsx";
 import { StepSection } from "./layout.tsx";
 import { OutputCard, type OutputCardProps } from "./output-card.tsx";
@@ -23,10 +25,15 @@ type WorkflowOutputStepProps = OutputCardProps & {
   woven?: boolean;
 };
 
+/** A button that carries the finished file into the next job. */
+type NextAction = { icon: ReactNode; id: string; label: string; onClick: () => void };
+
 type OutputRunActionProps = {
   children: ReactNode;
   disabled?: boolean;
   download?: DownloadMeta;
+  /** The finished file. It adds the done line, and once the file is saved the button offers another copy. */
+  finished?: { fileName: string; next?: NextAction; saveStarted?: boolean };
   icon?: ReactNode;
   id?: string;
   onClick?: () => void;
@@ -69,20 +76,47 @@ const OutputRunAction = ({
   children,
   disabled,
   download,
+  finished,
   icon,
   id,
   onClick,
   progress,
   title,
-}: OutputRunActionProps) => (
-  <>
-    {progress ? <FileProgress {...progress} run /> : null}
-    {progress ? null : (
-      <RunButton disabled={disabled} download={download} icon={icon} id={id} onClick={onClick} title={title}>
+}: OutputRunActionProps) => {
+  const localizer = useUiLocalizer();
+  if (progress) return <FileProgress {...progress} run />;
+  const saved = !!(finished && download) && isKnownSaved(finished.saveStarted);
+  // Once the file is saved, what comes next leads. Until then the download does.
+  const next = finished?.next;
+  const nextButton = next ? (
+    <button className={saved ? "btn primary run" : "btn run"} id={next.id} onClick={next.onClick} type="button">
+      {next.icon}
+      {next.label}
+    </button>
+  ) : null;
+  return (
+    <>
+      {finished && download ? <FinishedNote fileName={finished.fileName} saveStarted={finished.saveStarted} /> : null}
+      {saved ? nextButton : null}
+      <RunButton
+        ariaLabel={saved ? localizer.message("ui.output.downloadFileAgain", { name: finished.fileName }) : undefined}
+        disabled={disabled}
+        download={
+          saved
+            ? { ...download, action: localizer.message("ui.finished.downloadAgain"), name: download?.format }
+            : download
+        }
+        icon={icon}
+        id={id}
+        onClick={onClick}
+        quiet={saved && !!finished.next}
+        title={title}
+      >
         {children}
       </RunButton>
-    )}
-  </>
-);
+      {saved ? null : nextButton}
+    </>
+  );
+};
 
 export { OutputRunAction, WorkflowOutputStep };

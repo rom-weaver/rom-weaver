@@ -84,8 +84,12 @@ type CompletedCreateOutput = {
   compressionTimeMs?: number;
   createTimeMs?: number;
   fileName: string;
+  /** The finished patch's bytes, for handing it to Apply. */
+  getBlob?: () => Promise<Blob>;
   patchType: string;
   rawSize?: number;
+  /** A save has started, so the patch is in the downloads where the browser allows it. */
+  saveStarted?: boolean;
   saveAs: (destination?: BrowserSaveDestination) => Promise<void>;
   size?: number;
   warnings?: string[];
