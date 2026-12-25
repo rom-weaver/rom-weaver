@@ -465,7 +465,6 @@ impl<R: Read + Seek> Seek for Z3dsPayloadReader<R> {
 }
 
 const MIB: usize = 1024 * 1024;
-/// Stack of each worker thread.
 const THREAD_STACK_BYTES: usize = 2 * MIB;
 
 /// Resident size of one zstd compression context after a 1 MiB frame, measured with
@@ -492,12 +491,8 @@ pub(crate) fn z3ds_create_heap_reserve(workers: usize, level: i32) -> usize {
         .saturating_add(parallel_heap_reserve(0))
 }
 
-/// Heap a threaded extract of frames above the chunk limit needs: every decoded frame in flight,
-/// each worker's 2 MiB stack, and the zstd window each decoder streams through. Workers allocate all
-/// of these while siblings run, so they MUST be reserved on the coordinating thread first.
-///
-/// These frames set the peak, so the margin is smaller than the shared one to limit how far the
-/// reservation raises it.
+/// Heap for a threaded extract of frames above the chunk limit. Workers allocate it while siblings
+/// run, so it MUST be reserved on the coordinating thread first.
 fn z3ds_extract_heap_reserve(
     threads: &Z3dsExtractThreads,
     task_count: usize,
@@ -508,6 +503,7 @@ fn z3ds_extract_heap_reserve(
     const DECODER_SCRATCH_BYTES: usize = MIB;
     /// Chunks the writer has handed to the checksum workers: the queued ones and one being hashed.
     const HASH_QUEUE_CHUNKS: usize = STREAMING_CHECKSUM_QUEUE_CHUNKS + 1;
+    /// Below `parallel_heap_reserve`'s margin, because these frames set the peak.
     const MARGIN_BYTES: usize = 8 * MIB;
     let queued_chunks = if threads.hash_workers > 0 {
         HASH_QUEUE_CHUNKS
