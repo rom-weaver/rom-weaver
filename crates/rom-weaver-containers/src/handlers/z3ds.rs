@@ -352,6 +352,8 @@ impl<'a> Z3dsFrameCompressor<'a> {
 struct Z3dsExtractThreads {
     decode: usize,
     hash: usize,
+    /// Checksum workers that `hash` starts beside the decoders.
+    hash_workers: usize,
 }
 
 impl Z3dsExtractThreads {
@@ -363,7 +365,11 @@ impl Z3dsExtractThreads {
         } else {
             decode
         };
-        Self { decode, hash }
+        Self {
+            decode,
+            hash,
+            hash_workers,
+        }
     }
 }
 
@@ -482,6 +488,43 @@ pub(crate) fn z3ds_create_heap_reserve(workers: usize, level: i32) -> usize {
             z3ds_compressor_context_bytes(level).saturating_add(THREAD_STACK_BYTES),
         ))
         .saturating_add(parallel_heap_reserve(0))
+}
+
+/// Heap a threaded extract of frames above the chunk limit needs: every decoded frame in flight,
+/// each worker's 2 MiB stack, and the zstd window each decoder streams through. Workers allocate all
+/// of these while siblings run, so they MUST be reserved on the coordinating thread first.
+///
+/// These frames set the peak, so the margin is smaller than the shared one to keep the peak where it
+/// was without the reservation.
+fn z3ds_extract_heap_reserve(
+    threads: &Z3dsExtractThreads,
+    task_count: usize,
+    largest_task: usize,
+    window: usize,
+) -> usize {
+    const MIB: usize = 1024 * 1024;
+    const THREAD_STACK_BYTES: usize = 2 * MIB;
+    /// zstd's context and block buffers, plus the read and copy buffers.
+    const DECODER_SCRATCH_BYTES: usize = MIB;
+    /// Chunks the writer has handed to the checksum workers: two queued and one being hashed.
+    const HASH_QUEUE_CHUNKS: usize = 3;
+    const MARGIN_BYTES: usize = 8 * MIB;
+    let queued_chunks = if threads.hash_workers > 0 {
+        HASH_QUEUE_CHUNKS
+    } else {
+        0
+    };
+    let chunks = bounded_items_for_threads(threads.decode)
+        .saturating_add(queued_chunks)
+        .min(task_count);
+    let decoder_bytes = THREAD_STACK_BYTES
+        .saturating_add(DECODER_SCRATCH_BYTES)
+        .saturating_add(window);
+    chunks
+        .saturating_mul(largest_task)
+        .saturating_add(threads.decode.saturating_mul(decoder_bytes))
+        .saturating_add(threads.hash_workers.saturating_mul(THREAD_STACK_BYTES))
+        .saturating_add(MARGIN_BYTES)
 }
 
 impl Z3dsContainerHandler {
@@ -901,6 +944,67 @@ impl Z3dsContainerHandler {
         Ok(threads)
     }
 
+    /// Reserve the heap for a threaded extract whose tasks are single large frames. Smaller frames
+    /// go through the recycled chunk pool instead.
+    fn reserve_large_frame_heap(
+        input: &Z3dsExtractInput<'_>,
+        threads: &Z3dsExtractThreads,
+        tasks: &[Z3dsExtractTask],
+    ) -> Result<()> {
+        let Some(largest) = tasks
+            .iter()
+            .max_by_key(|task| task.len)
+            .filter(|task| task.len > Z3DS_EXTRACT_MAX_CHUNK_BYTES as u64)
+        else {
+            return Ok(());
+        };
+        let window = Self::frame_window_bytes(input, largest.frames.start)?.min(largest.len);
+        let to_usize = |bytes: u64| usize::try_from(bytes).unwrap_or(usize::MAX);
+        let reserve = z3ds_extract_heap_reserve(
+            threads,
+            tasks.len(),
+            to_usize(largest.len),
+            to_usize(window),
+        );
+        debug!(
+            reserve,
+            window,
+            largest_task = largest.len,
+            "z3ds extract reserve parallel heap"
+        );
+        reserve_parallel_heap(reserve);
+        Ok(())
+    }
+
+    /// The window size in a frame's zstd header. A header that does not parse counts as no window,
+    /// and decoding that frame reports the error.
+    fn frame_window_bytes(input: &Z3dsExtractInput<'_>, frame: u32) -> Result<u64> {
+        /// `ZSTD_FRAMEHEADERSIZE_MAX`.
+        const FRAME_HEADER_MAX_BYTES: u64 = 18;
+        let table_error =
+            |error| Z3dsContainerHandler.map_zstd_error("extract frame offset", error);
+        let start = input
+            .seek_table
+            .frame_start_comp(frame)
+            .map_err(table_error)?;
+        let len = input
+            .seek_table
+            .frame_size_comp(frame)
+            .map_err(table_error)?;
+        let mut source = File::open(input.source)?;
+        source.seek(SeekFrom::Start(
+            input.header.payload_offset().saturating_add(start),
+        ))?;
+        let mut bytes = Vec::new();
+        source
+            .take(len.min(FRAME_HEADER_MAX_BYTES))
+            .read_to_end(&mut bytes)?;
+        Ok(match zstd::zstd_safe::get_frame_header(&bytes) {
+            Ok(zstd::zstd_safe::FrameHeaderStatus::Complete(header)) => header.windowSize,
+            _ => 0,
+        })
+    }
+
     fn extract_pipeline_messages() -> OrderedStreamingMessages {
         OrderedStreamingMessages {
             worker_closed: "z3ds extract workers ended before all chunks were consumed",
@@ -1154,6 +1258,15 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
             largest_task.min(Z3DS_EXTRACT_MAX_CHUNK_BYTES as u64) as usize,
             bounded_items_for_threads(threads.decode),
         ));
+        let input = Z3dsExtractInput {
+            source: &request.source,
+            header,
+            seek_table: &seek_table,
+            buffers: &output_buffers,
+        };
+        if execution.used_parallelism {
+            Self::reserve_large_frame_heap(&input, &threads, &tasks)?;
+        }
         // Hash the decompressed output as it is written so a requested `--checksum` is computed
         // during extract (overlapping the work) instead of forcing the caller into a second full
         // read of the output, matching the libarchive/chd/rvz extract paths.
@@ -1169,13 +1282,6 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
                 hash_threads: threads.hash,
             }),
         )?;
-        let input = Z3dsExtractInput {
-            source: &request.source,
-            header,
-            seek_table: &seek_table,
-            buffers: &output_buffers,
-        };
-
         let decode_result: Result<()> = if execution.used_parallelism {
             // Workers decode bounded, frame-aligned windows independently, keeping peak memory to
             // one task per worker instead of the full image.
