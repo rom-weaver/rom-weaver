@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
 
-use rom_weaver_core::{Result, RomWeaverError, file_starts_with};
+use rom_weaver_core::{Result, file_starts_with};
 use sha1::{Digest, Sha1};
 use tracing::{debug, trace};
 use zerocopy::{FromZeros, IntoBytes};
